@@ -3,8 +3,8 @@
 /**
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
- * G_Tick runs one fixed simulation step on the simulation thread: the mode update every step, and the frame timing and
- * the frame build every GAME_TICKS_PER_FRAME steps.
+ * G_Tick runs one simulation step on the simulation thread: the mode update, the frame timing and the frame build. The
+ * step is as long as the engine tick.
  * The build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>
@@ -28,19 +28,19 @@ extern void Game_FormatVersion(void);
 extern void Game_Boot(GameSession *session);
 
 /**
- * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build when
- * the step is due one (Game_StepFrame). Runs from G_Tick.
+ * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build. Runs
+ * from G_Tick.
  * @param session The game session record.
  * @param fixed_dt Length of the step in seconds, added to the authored time.
- * @return True when the step built a game frame, false while the frame up now still holds.
  */
-extern bool Game_Tick(GameSession *session, double fixed_dt);
+extern void Game_Tick(GameSession *session, double fixed_dt);
 
 /**
- * Gives the steps run since the frame up now was built.
- * @return The steps, 0 right after a build.
+ * Gives the game time the frame build that runs now passes: the tick, or a whole authored frame for each frame a mode
+ * switch adds.
+ * @return The step in game time units.
  */
-extern uint32_t Game_TicksSinceFrame(void);
+extern float Game_FrameStep(void);
 
 /**
  * Called by the frame build when the frame is captured and ready to draw.

@@ -28,6 +28,7 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
+double g_tickSeconds = 1.0 / 30.0;
 enum { ROOT, HIP, CHEST, LEG, BONES };
 enum { SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
 

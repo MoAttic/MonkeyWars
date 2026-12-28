@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The simulation steps at a fixed 60 Hz whatever rate the host renders at. The real MoTech engine loop is driven with the
- * frame times of each host rate, a game module counts the steps and game frames the way Game_Tick does, and the record of
- * every step must be the same at every rate. The rates are dynamic: 984 Hz and 37 Hz divide no tick evenly, and no table
- * in the code under test knows any of them. */
+/* The simulation steps at the rate it is given, whatever rate the host renders at. The real MoTech engine loop is driven
+ * with the frame times of each host rate at each tick rate, a game module steps the way Game_Tick does, and the record of
+ * every step must be the same at every host rate. The rates are dynamic: 984 Hz and 37 Hz divide no tick evenly, and no
+ * table in the code under test knows any of them. */
 #include "game/include/COMMON/FIXED_STEP.H"
 #include "motech/engine.h"
-#include "sys/sys_public.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
@@ -13,24 +12,17 @@
 #include <stdio.h>
 #include <string.h>
 
-/** Steps recorded from each run: ten seconds of simulation. */
-enum { STEPS = 600 };
-
-/** What the simulation did at one step. */
-typedef struct {
-    bool built;    /**< the step built a game frame */
-    uint32_t since; /**< steps since the frame up now, after this one */
-    float units;   /**< game time units passed up to and with this step */
-} Step;
+/** Seconds of simulation in each run, the fastest tick rate, and the ticks the engine runs at most in one host frame. */
+enum { SECONDS = 10, FASTEST = 240, TICKS_A_FRAME = 8 };
 
 /** The record of one run. */
 typedef struct {
-    Step steps[STEPS];
-    unsigned ran;      /**< steps the engine ran */
-    unsigned refused;  /**< steps of a length the game refuses */
-    uint32_t since;    /**< steps since the frame up now */
-    float units;       /**< game time units passed */
-    unsigned frames;   /**< game frames built */
+    float units[SECONDS * FASTEST]; /**< game time units passed up to and with each step */
+    unsigned wanted;                /**< steps of the run */
+    unsigned ran;                   /**< steps the engine ran */
+    unsigned refused;               /**< steps of another length than the rate asks for */
+    double length;                  /**< seconds of one step at the rate */
+    float passed;                   /**< game time units passed */
 } Sim;
 
 static Sim s_sim;
@@ -50,22 +42,17 @@ static void sim_shutdown(void *self) {
 
 static void sim_tick(void *self, double fixed_dt) {
     Sim *sim = self;
-    if (!Game_IsFixedStep(fixed_dt))
+    if (!Game_IsTickLength(fixed_dt) || fabs(fixed_dt - sim->length) > 1e-12)
         sim->refused++;
-    if (sim->ran >= STEPS)
+    if (sim->ran >= sim->wanted)
         return;
-    const bool built = Game_StepFrame(&sim->since);
-    if (built) {
-        sim->frames++;
-        sim->units += GAME_FRAME_TIME_UNITS;
-    }
-    sim->steps[sim->ran++] = (Step){.built = built, .since = sim->since, .units = sim->units};
+    sim->passed += Game_StepUnits(fixed_dt);
+    sim->units[sim->ran++] = sim->passed;
 }
 
 static void sim_render(void *self, double alpha) {
     (void)self;
-    const double phase = Game_FramePhase(s_sim.since, alpha);
-    Test_Check(phase >= 0.0 && phase <= 1.0, "a render stands in phase 0 to 1");
+    Test_Check(alpha >= 0.0 && alpha <= 1.0, "a render stands between two ticks");
 }
 
 static void sim_input(void *self, const MoTechInputEvent *event) {
@@ -106,11 +93,13 @@ static const MoTechGameModApi s_api = {
 /**
  * Runs the engine loop with one host frame every 1 / hz seconds until the record is full.
  *
+ * @param sim_hz Tick rate.
  * @param hz Host rate.
  * @return The host seconds the run took.
  */
-static double run_at(unsigned hz) {
-    const MoTechEngineConfig config = {.table = SIM_TABLE_HEADER(MoTechEngineConfig), .tick_rate = SYS_ENGINE_TICK_RATE};
+static double run_at(unsigned sim_hz, unsigned hz) {
+    const MoTechEngineConfig config = {.table = SIM_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = {.ticks = sim_hz, .period_ns = MOTECH_NS_PER_SECOND}};
     MoTechEngine *engine = motech_engine_create(&config);
     Test_Check(engine != nullptr, "the engine is created");
     const MoTechPluginInfo mod = {.table = SIM_TABLE_HEADER(MoTechPluginInfo),
@@ -120,9 +109,11 @@ static double run_at(unsigned hz) {
                                   .api = &s_api};
     Test_Check(motech_engine_register_plugin(engine, &mod) == MOTECH_OK, "the module registers");
     memset(&s_sim, 0, sizeof s_sim);
+    s_sim.wanted = SECONDS * sim_hz;
+    s_sim.length = 1.0 / (double)sim_hz;
     Test_Check(motech_engine_boot(engine) == MOTECH_OK, "the engine boots");
     unsigned frames = 0;
-    while (s_sim.ran < STEPS && frames < hz * 20u) {
+    while (s_sim.ran < s_sim.wanted && frames < hz * SECONDS * 2u) {
         Test_Check(motech_engine_advance(engine, 1.0 / (double)hz) >= 0, "the engine advances");
         frames++;
     }
@@ -131,60 +122,56 @@ static double run_at(unsigned hz) {
     return (double)frames / (double)hz;
 }
 
+/** A tick rate and the record of its run on a host of the same rate. */
+typedef struct {
+    unsigned hz;
+    Sim reference;
+} Rate;
+
 /**
- * Checks one host rate against the record of the 60 Hz host.
+ * Checks one host rate against the reference of the tick rate.
  *
- * @param rate Host rate row.
- * @param user The Sim recorded at 60 Hz.
+ * @param host Host rate row.
+ * @param user The Rate under test.
  * @return Zero.
  */
-static int check_rate(const TestMatrixRate *rate, void *user) {
-    const Sim *reference = user;
-    const double seconds = run_at(rate->hz);
+static int check_host(const TestMatrixRate *host, void *user) {
+    const Rate *rate = user;
+    if (rate->hz > host->hz * TICKS_A_FRAME)
+        return 0; /* past the ticks the engine runs in one host frame the game slows down, by design of the engine */
+    const double seconds = run_at(rate->hz, host->hz);
     char what[160];
-    (void)snprintf(what, sizeof what, "%u Hz host: %u of %u steps ran", rate->hz, s_sim.ran, (unsigned)STEPS);
-    Test_Check(s_sim.ran == STEPS, what);
-    (void)snprintf(what, sizeof what, "%u Hz host: every step is the fixed step", rate->hz);
-    Test_Check(s_sim.refused == 0, what);
-    (void)snprintf(what, sizeof what, "%u Hz host: ten seconds of steps take ten host seconds, got %.4f", rate->hz, seconds);
-    Test_Check(fabs(seconds - (double)STEPS / (double)GAME_TICK_HZ) <= 1.0 / (double)rate->hz + 1e-9, what);
-    for (unsigned i = 0; i < STEPS; ++i) {
-        const Step *a = &reference->steps[i], *b = &s_sim.steps[i];
-        (void)snprintf(what, sizeof what, "%u Hz host: step %u matches the 60 Hz host", rate->hz, i);
-        Test_Check(a->built == b->built && a->since == b->since && a->units == b->units, what);
-    }
-    printf("sim_tick: %s host: %u steps, %u frames, %.1f units in %.4f s\n", rate->label, s_sim.ran, s_sim.frames,
-           (double)s_sim.units, seconds);
+    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: %u of %u steps ran", rate->hz, host->hz, s_sim.ran, s_sim.wanted);
+    Test_Check(s_sim.ran == s_sim.wanted && s_sim.refused == 0, what);
+    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: ten seconds take ten host seconds, got %.4f", rate->hz, host->hz,
+                   seconds);
+    Test_Check(fabs(seconds - SECONDS) <= 1.0 / (double)host->hz + 1e-9, what);
+    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: every step is that of the reference", rate->hz, host->hz);
+    Test_Check(memcmp(s_sim.units, rate->reference.units, s_sim.wanted * sizeof s_sim.units[0]) == 0, what);
     return 0;
 }
 
 /**
- * Runs the fixed step checks.
+ * Runs the step checks.
  *
  * @return 0 when every check holds.
  */
 int main(void) {
-    Test_Check(Game_IsFixedStep(1.0 / 60.0), "a 60 Hz tick is the step");
-    Test_Check(!Game_IsFixedStep(1.0 / 37.0) && !Game_IsFixedStep(1.0 / 984.0) && !Game_IsFixedStep(1.0 / 30.0),
-               "a tick of another rate is not the step");
-    Test_Check(!Game_IsFixedStep(0.0) && !Game_IsFixedStep(-1.0 / 60.0) && !Game_IsFixedStep(NAN) && !Game_IsFixedStep(INFINITY),
-               "a tick of no length, a negative or an unreal one is not the step");
-
-    uint32_t since = 0;
-    Test_Check(!Game_StepFrame(&since) && since == 1, "the first step builds nothing");
-    Test_Check(Game_StepFrame(&since) && since == 0, "the second step builds a frame");
-    Test_Check(fabsf(GAME_FRAME_TIME_UNITS - 0.5f) < 1e-9f, "a frame passes half a game time unit");
-    Test_Check(Game_FramePhase(0, 0.0) == 0.0 && Game_FramePhase(0, 0.5) == 0.25 && Game_FramePhase(1, 1.0) == 1.0,
-               "the phase runs from a build to the next");
-    Test_Check(Game_FramePhase(9, 1.0) == 1.0 && Game_FramePhase(0, NAN) == 0.0 && Game_FramePhase(0, -3.0) == 0.0,
-               "the phase stays in 0 to 1");
-
-    static Sim reference;
-    (void)run_at(60);
-    reference = s_sim;
-    Test_Check(reference.ran == STEPS && reference.frames == STEPS / 2u && reference.units == 150.0f,
-               "ten seconds are 600 steps, 300 frames and 150 units");
-    Test_Check(TestMatrix_EachRate(check_rate, &reference) == 0, "every host rate steps the same simulation");
+    Test_Check(!Game_IsTickLength(0.0) && !Game_IsTickLength(-1.0 / 60.0) && !Game_IsTickLength((double)NAN) &&
+                   !Game_IsTickLength((double)INFINITY),
+               "a tick of no length, a negative or an unreal one is no step");
+    static const unsigned rates[] = {30, 60, 120, 240, 37, 144};
+    static Rate rate;
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        rate.hz = rates[i];
+        (void)run_at(rate.hz, rate.hz);
+        rate.reference = s_sim;
+        Test_Check(s_sim.ran == SECONDS * rate.hz && fabsf(s_sim.passed - 150.0f) < 0.01f,
+                   "ten seconds pass 150 units at any tick rate");
+        Test_Check(TestMatrix_EachRate(check_host, &rate) == 0, "every host rate steps the same simulation");
+        printf("sim_tick: %u ticks a second: %u steps, %.4f units in %d s, the same on every host\n", rate.hz,
+               rate.reference.ran, (double)rate.reference.passed, SECONDS);
+    }
     puts("sim_tick: ok");
     return 0;
 }

@@ -11,6 +11,8 @@
 #include "TYPES.H"
 #include "COMMON/CONTROLLER_READ_IMPORTS.H"
 #include "COMMON/CONTROLLER_STATUS.H"
+#include "COMMON/FIXED_STEP.H"
+#include "input/in_plugin.h"
 #include "motech/engine.h"
 #include "sys/sys_thread.h"
 /* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
@@ -232,6 +234,22 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
     profile->connected = bit;
 }
 
+/**
+ * Gives how many counts of the button history a read of a pad passes. The history counts sixtieths of a second, so a double
+ * tap, a short hold and the repeat of a held button take as long at any tick rate.
+ * @param port The port that was read, one of IN_PLAYERS.
+ * @return The counts, 1 for each read at 60 ticks a second.
+ */
+static s32 historyCounts(s32 port) {
+    static const double counts_per_second = 60.0;
+    static const double slack = 1e-6; /* a sum of equal ticks can round to just short of a count */
+    static double owed[IN_PLAYERS];
+    owed[port] += g_tickSeconds * counts_per_second;
+    const s32 counts = (s32)(owed[port] + slack);
+    owed[port] -= counts;
+    return counts;
+}
+
 void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 buttons) {
     f32 fx, fy;
     u32 old, pressed, mask;
@@ -265,6 +283,7 @@ void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 but
     pressed = (old ^ buttons) & buttons;
     Control_RecordButtons(state, old, buttons);
     or_word(&state->inputHistory[2], (s32)pressed);
+    const s32 counts = historyCounts(state->port); /* the record above refused a port out of range */
     mask = 1;
     button = state->buttonHistory;
     i = 19;
@@ -276,12 +295,13 @@ void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 but
                 if (button->taps > 1) { or_word(&state->inputHistory[1], (s32)mask); button->taps = 0; }
             } else { button->taps = 1; button->age = 0; }
         }
-        button->age++;
-        if ((s8)button->age > 30) button->age = 30;
+        for (s32 count = 0; count < counts && (s8)button->age < 30; count++) button->age++;
         if ((buttons & mask) != 0U) {
-            if ((s8)button->held >= 0) button->held += 2;
-            button->repeat--;
-            if ((s8)button->repeat < 0) { button->repeat += 5; or_word(&state->inputHistory[2], (s32)mask); }
+            for (s32 count = 0; count < counts; count++) {
+                if ((s8)button->held >= 0) button->held += 2;
+                button->repeat--;
+                if ((s8)button->repeat < 0) { button->repeat += 5; or_word(&state->inputHistory[2], (s32)mask); }
+            }
         } else {
             if ((u8)button->held < 17) {
                 if (((u32)state->inputPreviousButtons & mask) == 0U) button->held = 0;

@@ -20,7 +20,7 @@
 #include "PORT/SHOWCASE.H"
 #include "test_check.h"
 
-enum { MATCH = 13, MENU = 11, BOTS = 4, FIRST_BOT = 4, HUMAN = BOTS, PLAYERS = BOTS + 1, SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
+enum { MATCH = 13, MENU = 11, BOTS = 4, FIRST_BOT = 4, HUMAN = BOTS, PLAYERS = BOTS + 1, SECOND = GAME_AUTHORED_HZ };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;

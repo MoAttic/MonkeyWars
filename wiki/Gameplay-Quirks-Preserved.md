@@ -8,7 +8,7 @@ where it lives.
 | quirk | where |
 | --- | --- |
 | stick scale and dead zone feel | `code/input/in_look.h`, `code/input/in_padproc.h` |
-| 15 unit game clock, 30 game frames a second | `code/game/include/COMMON/FIXED_STEP.H` |
+| 15 unit game clock, 30 authored frames a second | `code/game/include/COMMON/FIXED_STEP.H` |
 | display rate interpolation between steps | `code/renderer/r_interp.h` |
 | three point texture filter | `code/sys/shaders/triangle.frag` |
 | empty high weapons show no first person model | `code/game/src/AI/WEAPON/WEAPON.c` |
@@ -26,7 +26,7 @@ where it lives.
 
 ## Simulation step and interpolation
 
-- One game frame is built every second simulation step. Detail:
+- One game frame is built every simulation step. Detail:
   [Movement and Feel Spec](Movement-and-Feel-Spec).
 - Pictures between steps are interpolated by the renderer only.
 

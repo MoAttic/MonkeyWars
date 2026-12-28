@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Full rate presentation without a 30 FPS cap and without a speedup. The engine runs the fixed 60 Hz step and renders at
- * the display rate. The game builds a frame every second step, and every render presents anyway: a render with no built
- * frame open repeats the last frame and draws the menus afresh at the phase of the build period. The rates and the
+/* Full rate presentation without a cap at the tick rate and without a speedup. The engine steps at the tick rate and renders
+ * at the display rate. The game builds a frame every step, and every render presents anyway: a render with no built
+ * frame open repeats the last frame and draws it at the phase of the tick. The rates and the
  * resolutions here are dynamic: standard ones beside odd ones (37 Hz, 984 Hz, 20000x10984, 1337x777, 419x1999), and
  * no table in the code under test knows any of them. */
 #include "game/include/COMMON/FIXED_STEP.H"
@@ -24,33 +24,31 @@ typedef struct {
 } Run;
 
 /**
- * Runs the engine loop the way the host does: a render every 1 / render_hz of wall time, the fixed steps taken from an
- * exact accumulator, the alpha the accumulator leaves, then the render the game does.
+ * Runs the engine loop the way the host does: a render every 1 / render_hz of wall time, the steps taken from an exact
+ * accumulator, the alpha the accumulator leaves, then the render the game does.
  *
+ * @param sim_hz Tick rate of the simulation.
  * @param render_hz Render rate of the display.
  * @param seconds Length of the run in seconds.
  * @return What the run did.
  */
-static Run run_loop(unsigned render_hz, unsigned seconds)
+static Run run_loop(unsigned sim_hz, unsigned render_hz, unsigned seconds)
 {
     unsigned owed = 0;
-    uint32_t since = 0;
     bool have_frame = false;
     bool open = false; /* a built frame is open and not yet presented */
     double last_phase = -1.0;
     Run r = {0, 0, 0, 0, 0.0f, 0.0, true};
     for (unsigned i = 0; i < render_hz * seconds; i++) {
         bool built_here = false;
-        for (owed += GAME_TICK_HZ; owed >= render_hz; owed -= render_hz) {
+        for (owed += sim_hz; owed >= render_hz; owed -= render_hz) {
             r.steps++;
-            if (!Game_StepFrame(&since))
-                continue;
-            r.units += GAME_FRAME_TIME_UNITS;
+            r.units += Game_StepUnits(1.0 / sim_hz);
             open = true;
             have_frame = true;
             built_here = true;
         }
-        const double phase = Game_FramePhase(since, (double)owed / (double)render_hz);
+        const double phase = (double)owed / (double)render_hz;
         if (!(phase >= 0.0 && phase <= 1.0))
             r.phase_in_range = false;
         r.renders++;
@@ -69,36 +67,36 @@ static Run run_loop(unsigned render_hz, unsigned seconds)
 }
 
 /**
- * Checks one render rate of the matrix against the fixed step.
+ * Checks one render rate of the matrix against a tick rate.
  *
  * @param rate Render rate of the display.
- * @param user Unused.
+ * @param user The tick rate.
  * @return Zero.
  */
 static int check_render_rate(const TestMatrixRate *rate, void *user)
 {
-    (void)user;
+    const unsigned sim_hz = *(const unsigned *)user;
     const unsigned seconds = 4;
-    const Run r = run_loop(rate->hz, seconds);
+    const Run r = run_loop(sim_hz, rate->hz, seconds);
     char what[160];
     /* every render after the first build presents: no cap at the rate frames are built */
-    const unsigned first_build_renders = rate->hz / 30u + 1u;
+    const unsigned first_build_renders = rate->hz / sim_hz + 1u;
     (void)snprintf(what, sizeof what, "%u Hz render presents every render", rate->hz);
     Test_Check(r.presents + first_build_renders >= r.renders && r.presents <= r.renders, what);
-    /* the simulation runs at its own speed whatever the render rate: 60 steps and 15 units a second, exactly */
-    (void)snprintf(what, sizeof what, "%u Hz render runs 240 steps in four seconds, got %u", rate->hz, r.steps);
-    Test_Check(r.steps == GAME_TICK_HZ * seconds, what);
+    /* the simulation runs at its own speed whatever the render rate: its steps and 15 units a second */
+    (void)snprintf(what, sizeof what, "%u Hz render runs %u steps in four seconds, got %u", rate->hz, sim_hz * seconds, r.steps);
+    Test_Check(r.steps == sim_hz * seconds, what);
     (void)snprintf(what, sizeof what, "%u Hz render passes 15 units a second, got %.2f", rate->hz, (double)r.units);
-    Test_Check(r.units == (float)(GAME_TIME_UNITS_PER_SECOND * seconds), what);
+    Test_Check(fabsf(r.units - (float)(GAME_TIME_UNITS_PER_SECOND * seconds)) < 1e-3f, what);
     (void)snprintf(what, sizeof what, "%u Hz render stands in phase 0 to 1", rate->hz);
     Test_Check(r.phase_in_range, what);
     /* a render at any rate moves the phase no faster than wall time does */
-    const double allowed = 60.0 / 2.0 / (double)rate->hz + 1e-9;
+    const double allowed = (double)sim_hz / (double)rate->hz + 1e-9;
     (void)snprintf(what, sizeof what, "%u Hz render phase rises %.4f at most %.4f", rate->hz, r.worst_step, allowed);
     Test_Check(r.worst_step <= allowed, what);
     /* a render faster than the builds repeats frames and a render slower never repeats */
     (void)snprintf(what, sizeof what, "%u Hz render repeats only when it outruns the builds", rate->hz);
-    Test_Check(rate->hz > 30u ? r.repeated > 0u : r.repeated == 0u, what);
+    Test_Check(rate->hz > sim_hz ? r.repeated > 0u : r.repeated == 0u, what);
     return 0;
 }
 
@@ -124,15 +122,9 @@ static int check_fit(const TestMatrixSize *size, void *user)
     return 0;
 }
 
-/** A hostile alpha, step count or size never takes the phase or the fit out of range. */
+/** A hostile size never takes the fit out of range. */
 static void check_hostile(void)
 {
-    Test_Check(Game_FramePhase(0u, (double)NAN) == 0.0 && Game_FramePhase(0u, -1.0) == 0.0 &&
-                   Game_FramePhase(0u, -(double)INFINITY) == 0.0,
-               "a negative or missing alpha stands at the build");
-    Test_Check(Game_FramePhase(0u, (double)INFINITY) == 0.5 && Game_FramePhase(0u, 1.0e9) == 0.5,
-               "an alpha past one is one tick");
-    Test_Check(Game_FramePhase(UINT32_MAX, 1.0) == 1.0, "a stalled frame stands at the next build");
     HudFitFrame f = {1.0f, 2.0f, 3.0f, 4.0f};
     Test_Check(!Hud_FitContain(0u, 480u, 640u, 480u, &f) && !Hud_FitContain(640u, 0u, 640u, 480u, &f) &&
                    !Hud_FitContain(640u, 480u, 0u, 480u, &f) && !Hud_FitContain(640u, 480u, 640u, 0u, &f) &&
@@ -155,7 +147,9 @@ static void check_hostile(void)
 int main(void)
 {
     check_hostile();
-    Test_Check(TestMatrix_EachRate(check_render_rate, nullptr) == 0, "every render rate keeps the pace");
+    static unsigned rates[] = {30, 60, 120, 240};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i)
+        Test_Check(TestMatrix_EachRate(check_render_rate, &rates[i]) == 0, "every render rate keeps the pace");
     /* the layout of the picture holds at any shape */
     Test_Check(TestMatrix_EachSize(check_fit, nullptr) == 0, "every size fits");
     puts("frame_pace: ok");

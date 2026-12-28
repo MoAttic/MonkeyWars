@@ -307,6 +307,23 @@ static void render_thread_setting(void) {
     motech_cvar_registry_destroy(cvars);
 }
 
+/** The simulation rate starts at 60, takes a whole rate in its range and refuses anything else. */
+static void check_sim_hz(void) {
+    MoTechEngine *engine = motech_engine_create(nullptr);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "the settings register");
+    int hz = 0;
+    Test_Check(Sys_CvarInt(cvars, SYS_CVAR_SIM_HZ, &hz) == MOTECH_OK && hz == 60, "sixty steps a second by default");
+    static const char *const taken[] = {"30", "60", "120", "144", "240"};
+    static const char *const refused[] = {"", "0", "-60", "29", "241", "60.5", "auto", "max"};
+    for (size_t i = 0; i < sizeof taken / sizeof *taken; ++i)
+        Test_Check(motech_cvar_set(cvars, SYS_CVAR_SIM_HZ, taken[i]) == MOTECH_OK, taken[i]);
+    for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i)
+        Test_Check(motech_cvar_set(cvars, SYS_CVAR_SIM_HZ, refused[i]) == MOTECH_ERR_INVALID, refused[i]);
+    Test_Check(Sys_CvarInt(cvars, SYS_CVAR_SIM_HZ, &hz) == MOTECH_OK && hz == 240, "a refused rate leaves the last");
+    motech_engine_destroy(engine);
+}
+
 /**
  * Runs the frame rate checks.
  *
@@ -318,6 +335,7 @@ int main(void) {
     commands();
     display_cvars();
     render_thread_setting();
+    check_sim_hz();
     puts("framerate: unlock, display and r_smp units passed; native and platform acceptance not claimed");
     return 0;
 }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The trigger at every host rate. A press travels the real path: the pad record takes one sample a simulation step, the game
- * frame commits it every second step, the state of the weapon reads it, and the clip of the weapon fires its shots by its
- * events. The host rate only decides when a device event reaches the pad. The model pack is faked, so nothing here reads a
+ * frame of that step commits it, the state of the weapon reads it, and the clip of the weapon fires its shots by its
+ * events. The host rate only decides when a device event reaches the pad, and the tick rate how long a step is. The model pack is faked, so nothing here reads a
  * cartridge or a clock. */
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/CALLBACK_TYPES.H"
@@ -20,10 +20,12 @@
 #include "CONTACTFX/INSTCOL_PROCESSENTITYCONTACTS.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "qcommon/com_rng.h"
+#include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
@@ -40,7 +42,6 @@ enum : unsigned { FIRE = 0x2000u, MODE = 0x4000u };
 enum : unsigned { STEPPED_ACTOR = 0x2000, LOADED_MODEL = 0x40000, PLAYER_ACTOR = 0x300000 };
 enum { CUT = 3 /* the frames a fire state ends before its clip */, CLIP_RATE = 15, MAX_SHOTS = 6, MAX_VOLLEYS = 64 };
 enum { REST = 20 /* the frames of a clip that fires nothing */ };
-enum { GAME_FRAMES = GAME_TICK_HZ / GAME_TICKS_PER_FRAME /* in a second */ };
 enum : int64_t { MILLISECOND = 1000, SECOND = 1000 * MILLISECOND };
 
 /** One clip of a weapon model. */
@@ -79,6 +80,7 @@ static struct Dest *const state = &player.weapon.behavior;
 static const Gun *gun; /* the weapon under test, or none when every weapon is */
 static int held;       /* the weapon the player holds */
 static int rate, idle_blend;
+static int sim_hz;             /* ticks in a second, each of which builds a game frame */
 static int frame;              /* game frames built so far */
 static int entered;            /* times the primary fire state was entered from another */
 static int shots;              /* shots fired so far */
@@ -89,7 +91,7 @@ static int fired[MAX_VOLLEYS]; /* the game frame of the first shot of each volle
 static void check(bool condition, const char *what)
 {
     if (condition) return;
-    (void)fprintf(stderr, "weapon %d at %d Hz, idle blend %d, frame %d, state %d, %d shots, %d entries: ", held, rate,
+    (void)fprintf(stderr, "weapon %d at %d ticks and %d Hz, idle blend %d, frame %d, state %d, %d shots, %d entries: ", held, sim_hz, rate,
             idle_blend, frame, state->state, shots, entered);
     Test_Check(false, what);
 }
@@ -268,7 +270,7 @@ static void build_frame(void)
     Control_CommitProfileInput(&pad);
     player.inputFlags = pad.buttons;
     player.actionFlags = (s32)pad.pressedButtons;
-    g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+    g_frameElapsedTime = Game_StepUnits(1.0 / sim_hz);
     const f32 step = Barrel_UpdateActorController(&player.weapon, state, g_frameElapsedTime);
     Gobjinst_AdvanceActorRootMotion(&player.weapon, step);
     if (!firing && state->state == STATE_PRIMARY) ++entered;
@@ -279,7 +281,6 @@ static void build_frame(void)
  *  are due. A press let go before the next step still reaches that one step, as the pad reader hands it over. */
 static void play(const Press *presses, int count, int64_t length)
 {
-    uint32_t since = 0;
     unsigned waiting = 0;
     int64_t steps = 0, seen = -1;
     for (int64_t host = 1; host * SECOND / rate <= length; ++host) {
@@ -290,22 +291,25 @@ static void play(const Press *presses, int count, int64_t length)
             if (seen < presses[i].down && presses[i].down <= now) waiting |= presses[i].buttons;
         }
         seen = now;
-        for (; steps < host * (int64_t)GAME_TICK_HZ / rate; ++steps) {
+        for (; steps < host * (int64_t)sim_hz / rate; ++steps) {
             Control_UpdateControllerInput(&pad, 0, 0, down | waiting);
             waiting = 0;
-            if (Game_StepFrame(&since)) build_frame();
+            build_frame();
         }
     }
 }
 
 /** The game frames from one volley of a held trigger to the next: the clip up to its cut and the frame that starts it. */
-static int pace(void) { return (gun->fire.count - CUT) * GAME_FRAMES / CLIP_RATE + 1; }
+static int pace(void) { return (gun->fire.count - CUT) * sim_hz / CLIP_RATE + 1; }
 
 /** The game frames after which a tapped weapon can start its next volley: the volley and the blend back to rest. */
-static int cycle(void) { return pace() + idle_blend * GAME_FRAMES / CLIP_RATE + 1; }
+static int cycle(void) { return pace() + idle_blend * sim_hz / CLIP_RATE + 1; }
 
 /** The game frames from the start of the clip to the frame that passes its first shot. */
-static int first_shot(void) { return gun->fire.at[0] * GAME_FRAMES / CLIP_RATE; }
+static int first_shot(void) { return gun->fire.at[0] * sim_hz / CLIP_RATE; }
+
+/** The steps a host frame can run at once: a press it brings belongs to the first of them, up to so many before its time. */
+static int late_steps(void) { return sim_hz / rate + 1; }
 
 /** A time after which a weapon is at rest again whatever it fired. */
 static int64_t recovery(void)
@@ -314,8 +318,8 @@ static int64_t recovery(void)
     return (int64_t)(longest + idle_blend + 2) * SECOND / CLIP_RATE;
 }
 
-/** A button counts as held in a game frame when it is down at its last step or went down in it. No press is lost, whatever
- *  its length and step, and none outlasts the frames it touched. Every pattern of eight steps is tried on every button. */
+/** A button counts as held in the game frame of a step it is down at. No press is lost, whatever its length and step, and
+ *  none outlasts the frames it touched. Every pattern of eight steps is tried on every button. */
 static void test_commit(void)
 {
     enum : unsigned { STEPS = 8 };
@@ -323,18 +327,15 @@ static void test_commit(void)
         for (unsigned pattern = 0; pattern < 1u << STEPS; ++pattern) {
             memset(&pad, 0, sizeof pad);
             pad.connected = 1;
-            uint32_t since = 0;
-            bool last = false, pressed = false;
+            bool last = false;
             for (unsigned step = 0; step < STEPS; ++step) {
                 const bool down = pattern >> step & 1u;
-                pressed = pressed || (down && !last);
+                const bool pressed = down && !last;
                 last = down;
                 Control_UpdateControllerInput(&pad, 0, 0, down ? bit : 0u);
-                if (!Game_StepFrame(&since)) continue;
                 Control_CommitProfileInput(&pad);
-                Test_Check((unsigned)pad.buttons == (down || pressed ? bit : 0u), "a button is held in the frame it is pressed in");
+                Test_Check((unsigned)pad.buttons == (down ? bit : 0u), "a button is held in the frame it is pressed in");
                 Test_Check(pad.pressedButtons == (pressed ? bit : 0u), "a press is told once");
-                pressed = false;
             }
         }
 }
@@ -346,7 +347,7 @@ static void test_every_weapon(void)
     gun = nullptr;
     for (int weapon = 0; weapon < WEAPONS; ++weapon)
         for (size_t l = 0; l < COUNT(lengths); ++l)
-            for (int64_t phase = 0; phase < SECOND / GAME_FRAMES; phase += 4 * MILLISECOND) {
+            for (int64_t phase = 0; phase < SECOND / sim_hz; phase += 4 * MILLISECOND) {
                 take(weapon, FULL);
                 const int64_t down = 100 * MILLISECOND + phase;
                 const Press tap = {down, down + lengths[l] * MILLISECOND, FIRE};
@@ -361,7 +362,7 @@ static void test_tap(void)
 {
     static const int lengths[] = {1, 4, 9, 17, 25, 34, 60};
     for (size_t l = 0; l < COUNT(lengths); ++l)
-        for (int64_t phase = 0; phase < SECOND / GAME_FRAMES; phase += 3 * MILLISECOND) {
+        for (int64_t phase = 0; phase < SECOND / sim_hz; phase += 3 * MILLISECOND) {
             take(gun->id, FULL);
             const int64_t down = 100 * MILLISECOND + phase;
             const Press tap = {down, down + lengths[l] * MILLISECOND, FIRE};
@@ -370,8 +371,8 @@ static void test_tap(void)
             check(player.ammo[0] == FULL - gun->fire.shots, "a volley takes its rounds once");
             check(state->state == STATE_IDLE, "the weapon comes to rest");
             /* The frame that ends at or after the press. A host frame that comes late hands its press to the one before. */
-            const int64_t due = (down * GAME_FRAMES + SECOND - 1) / SECOND - 1 + first_shot();
-            check(fired[0] >= due - 1 && fired[0] <= due, "the tap fires at once");
+            const int64_t due = (down * sim_hz + SECOND - 1) / SECOND - 1 + first_shot();
+            check(fired[0] >= due - late_steps() && fired[0] <= due, "the tap fires at once");
         }
 }
 
@@ -381,7 +382,7 @@ static void test_rapid(void)
     enum { TAPS = 20 };
     Press taps[TAPS];
     take(gun->id, FULL);
-    const int64_t apart = (int64_t)(cycle() + 2) * SECOND / GAME_FRAMES + 7 * MILLISECOND;
+    const int64_t apart = (int64_t)cycle() * SECOND / sim_hz + 2 * SECOND / GAME_AUTHORED_HZ + 7 * MILLISECOND;
     for (int i = 0; i < TAPS; ++i) taps[i] = (Press){apart * (i + 1), apart * (i + 1) + 8 * MILLISECOND, FIRE};
     play(taps, TAPS, apart * (TAPS + 2));
     check(shots == TAPS * gun->fire.shots, "every quick tap fires");
@@ -403,7 +404,7 @@ static void test_mash(void)
         check(shots % gun->fire.shots == 0 && volleys > 1, "every volley is whole");
         for (int i = 1; i < volleys; ++i) {
             const int gap = fired[i] - fired[i - 1];
-            check(gap >= pace() && gap <= cycle() + apart * GAME_FRAMES / SECOND + 2, "the next tap after the recovery fires");
+            check(gap >= pace() && gap <= cycle() + apart * sim_hz / SECOND + 1 + late_steps(), "the next tap after the recovery fires");
         }
     }
 }
@@ -418,7 +419,12 @@ static void test_held(void)
     const int volleys = shots / gun->fire.shots;
     check(shots % gun->fire.shots == 0, "a released trigger lets the volley end");
     for (int i = 1; i < volleys; ++i) check(fired[i] - fired[i - 1] == pace(), "no volley of a held trigger is dropped");
-    check(volleys >= 10 * GAME_FRAMES / pace() - 1 && volleys <= 10 * GAME_FRAMES / pace() + 1, "a held trigger fires all along");
+    check(volleys >= 10 * sim_hz / pace() - 1 && volleys <= 10 * sim_hz / pace() + 1, "a held trigger fires all along");
+    /* What the cartridge fires at its thirty frames a second: one volley at the press, then one for each pace of the frames
+     * the trigger is still down. */
+    const int down = (int)((hold.up - hold.down) * GAME_AUTHORED_HZ / SECOND);
+    const int authored = 1 + (down - 1) / ((gun->fire.count - CUT) * (int)GAME_AUTHORED_HZ / CLIP_RATE + 1);
+    check(volleys >= authored - 1 && volleys <= authored + 1, "a held trigger fires as often at any tick rate");
     check(entered == 1 && state->state == STATE_IDLE, "a held trigger keeps the weapon in its fire state until it is let go");
 }
 
@@ -426,7 +432,7 @@ static void test_held(void)
 static void test_recovery(void)
 {
     take(gun->id, FULL);
-    const int64_t first = 100 * MILLISECOND, second = first + (int64_t)(pace() / 2) * SECOND / GAME_FRAMES;
+    const int64_t first = 100 * MILLISECOND, second = first + (int64_t)(pace() / 2) * SECOND / sim_hz;
     const Press taps[] = {{first, first + 8 * MILLISECOND, FIRE}, {second, second + 8 * MILLISECOND, FIRE}};
     play(taps, 2, 4 * recovery());
     check(shots == gun->fire.shots, "a tap in the recovery fires nothing");
@@ -453,7 +459,7 @@ static void test_refused(void)
 /** A tap of the trigger lets the readied alternate shot go. */
 static void test_alternate(void)
 {
-    for (int64_t phase = 0; phase < SECOND / GAME_FRAMES; phase += 3 * MILLISECOND) {
+    for (int64_t phase = 0; phase < SECOND / sim_hz; phase += 3 * MILLISECOND) {
         const int64_t mode = 100 * MILLISECOND, tap = mode + 2 * SECOND + phase;
         const Press presses[] = {{mode, gun->id == MAG60 ? tap + SECOND / 5 : mode + 8 * MILLISECOND, MODE},
                                  {tap, tap + 8 * MILLISECOND, FIRE}};
@@ -483,7 +489,10 @@ static const struct {
 
 int main(int argc, char **argv)
 {
-    Test_Check(argc == 2, "one behaviour is named");
+    Test_Check(argc == 3, "one behaviour and the tick rate are named");
+    sim_hz = (int)strtol(argv[2], nullptr, 10);
+    Test_Check(sim_hz >= SYS_SIM_HZ_MIN && sim_hz <= SYS_SIM_HZ_MAX, "a tick rate the game takes");
+    g_tickSeconds = 1.0 / sim_hz;
     size_t at = 0;
     while (at < COUNT(behaviours) && strcmp(argv[1], behaviours[at].name) != 0) ++at;
     Test_Check(at < COUNT(behaviours), "no behaviour of that name");

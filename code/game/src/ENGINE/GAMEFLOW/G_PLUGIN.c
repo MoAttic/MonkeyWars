@@ -1,8 +1,9 @@
 /**
  * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its eight callbacks.
  *
- * G_Tick runs one fixed simulation step synchronously on the simulation thread and, every second step, builds a game
- * frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
+ * G_Init sets the tick rate of the engine from sim_hz. G_Tick runs one simulation step as long as the engine tick,
+ * synchronously on the simulation thread, builds a game frame and records it through R_FrameBegin and the R_Hud passes.
+ * G_Render presents on every render call: it
  * reads the picture window of the call, latches the turn of the view since the last tick onto the open frame and
  * publishes it, so a render with no new built frame still shows a fresh picture. Asset reads run as Sys_Jobs jobs and
  * complete on the simulation thread inside G_Tick.
@@ -22,6 +23,7 @@
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_cvars.h"
 #include "sys/sys_noise_seed.h"
 #include "sys/sys_public.h"
 
@@ -43,7 +45,6 @@
 typedef struct GameModule {
     const MoTechHost *host;
     uint64_t renderedFrames;
-    bool builtFrame; /* the last tick built a game frame */
     double fixedDt;  /* seconds of one engine tick, from the last tick */
     double menuSeconds; /* seconds ticked since the menus last stepped */
     double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
@@ -94,6 +95,20 @@ static double frameClock(void *user) {
     return (double)Sys_Nanoseconds() / 1e9;
 }
 
+/**
+ * Sets the tick rate of the engine from sim_hz, so the step of the simulation is as long as the player's setting asks.
+ * @param engine The engine that runs the game.
+ * @return MOTECH_OK, or the refusal of a missing cvar or of the rate.
+ */
+static int startTickRate(MoTechEngine *engine) {
+    int hz = 0;
+    const int status = Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_SIM_HZ, &hz);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    return motech_engine_set_tick_rate(engine, (MoTechTickRate){.ticks = (uint64_t)hz, .period_ns = MOTECH_NS_PER_SECOND});
+}
+
 MoTechPluginInfo G_Plugin(void) {
     return (MoTechPluginInfo){
         .table = G_TABLE_HEADER(MoTechPluginInfo),
@@ -110,6 +125,11 @@ int G_Init(void *self, const MoTechHost *host) {
         return MOTECH_ERR_CONTRACT;
     }
     module->host = host;
+    const int rateStatus = startTickRate(host->engine);
+    if (rateStatus != MOTECH_OK) {
+        host->log(host, 0, "the tick rate of " SYS_CVAR_SIM_HZ " was refused");
+        return rateStatus;
+    }
     const int loadStatus = Cache_LoadStart();
     if (loadStatus != MOTECH_OK) {
         host->log(host, 0, "the shared worker pool is absent, the game cannot start its load queue");
@@ -126,8 +146,8 @@ int G_Init(void *self, const MoTechHost *host) {
 
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
-    if (!Game_IsFixedStep(fixed_dt)) {
-        G_Fatal("the simulation steps %u times a second, the engine tick lasts %.9f seconds", GAME_TICK_HZ, fixed_dt);
+    if (!Game_IsTickLength(fixed_dt)) {
+        G_Fatal("the simulation cannot step by an engine tick of %.9f seconds", fixed_dt);
     }
     Com_RngSharedAdvance();
     module->fixedDt = fixed_dt;
@@ -138,12 +158,10 @@ void G_Tick(void *self, double fixed_dt) {
     } else {
         Cache_PumpLoads();
     }
-    module->builtFrame = Game_Tick(&g_gameSession, fixed_dt);
+    Game_Tick(&g_gameSession, fixed_dt);
+    IN_LookFrameBuilt();
     /* The alpha compare noise moves once a built frame, at any render rate. */
-    if (module->builtFrame) {
-        IN_LookFrameBuilt();
-        Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
-    }
+    Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
     /* The frontend steps once an authored frame, never once a simulation step. */
     if (G_TickAuthoredFrame()) {
         G_MenuFrameTick(module->menuSeconds);
@@ -158,15 +176,15 @@ void G_Tick(void *self, double fixed_dt) {
 }
 
 bool G_TickBuiltFrame(void) {
-    return s_module.builtFrame;
+    return s_module.fixedDt > 0.0; /* every tick builds one */
 }
 
 bool G_TickAuthoredFrame(void) {
-    return s_module.builtFrame && Game_AuthoredFrameDue();
+    return G_TickBuiltFrame() && Game_AuthoredFrameDue();
 }
 
 double G_FramePhase(double alpha) {
-    return Game_FramePhase(Game_TicksSinceFrame(), alpha);
+    return alpha; /* a frame stays up for one tick */
 }
 
 void G_Render(void *self, double alpha) {

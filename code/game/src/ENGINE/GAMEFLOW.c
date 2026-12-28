@@ -42,6 +42,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "ONSCRN/HUD_DRAW.H"
@@ -90,8 +91,10 @@ extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
 
-/** Simulation steps since the frame up now was built. */
-static uint32_t s_ticksSinceFrame;
+/** Game time the frame build that runs now passes. */
+static float s_frameStep;
+/** Tick time spent in the mode switch toward its next transition frame. */
+static double s_switchSeconds;
 
 static double (*s_clock)(void *user);
 static void *s_clockUser;
@@ -189,7 +192,7 @@ void Game_Boot(GameSession *session) {
         G_Fatal("no memory for the frame buffers");
     }
     g_gameModeTransitionFrames = 2;
-    s_ticksSinceFrame = 0;
+    s_switchSeconds = 0.0;
     Game_AuthoredClockReset();
     InitFrameRing(session);
     Pools_ResetPlayers(session->players);
@@ -217,33 +220,48 @@ void Game_Boot(GameSession *session) {
     BeginModeTransition(session, 0);
 }
 
-uint32_t Game_TicksSinceFrame(void) {
-    return s_ticksSinceFrame;
+float Game_FrameStep(void) {
+    return s_frameStep;
 }
 
 /**
- * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build when the
- * step is due one.
+ * Counts the transition frames of the mode switch by tick time, one for each authored frame of it, so a switch waits as
+ * long at any tick rate.
+ * @param seconds Length of the tick.
+ */
+static void advanceModeSwitch(double seconds) {
+    /* A sum of equal ticks can round to just short of a period, and a nanosecond covers that. */
+    static const double slack = 1e-9;
+    s_switchSeconds += seconds;
+    if (s_switchSeconds >= GAME_AUTHORED_SECONDS - slack) {
+        s_switchSeconds = fmax(0.0, s_switchSeconds - GAME_AUTHORED_SECONDS);
+        g_gameModeTransitionFrames++;
+    }
+}
+
+/**
+ * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build.
  * @param session The game session record.
  * @param fixed_dt Length of the step in seconds.
- * @return True when the step built a game frame.
  */
-bool Game_Tick(GameSession *session, double fixed_dt) {
+void Game_Tick(GameSession *session, double fixed_dt) {
+    g_tickSeconds = fixed_dt;
     Control_PollControllerPaks();
     Frontend_UpdateScreenMode();
     Game_AuthoredClockAdvance(fixed_dt);
+    /* The mode update builds two transition frames of its own after a switch. Each is a whole authored frame, so a switch
+     * passes the same game time at any tick rate. */
+    s_frameStep = GAME_AUTHORED_STEP;
+    Game_AuthoredFrameNote(true);
     UpdateGameMode(session);
-    if (!Game_StepFrame(&s_ticksSinceFrame)) {
-        return false;
-    }
-    /* Noted at the regular build only: a transition frame built between two keeps the value of the one before. */
+    s_frameStep = Game_StepUnits(fixed_dt);
     Game_AuthoredFrameNote(Game_AuthoredClockTake());
     if (session->mode == 20) {
-        g_gameModeTransitionFrames++;
+        advanceModeSwitch(fixed_dt);
     } else {
+        s_switchSeconds = 0.0;
         UpdateFrameTiming(session);
     }
-    return true;
 }
 
 /**

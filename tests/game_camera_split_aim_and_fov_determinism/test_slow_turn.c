@@ -56,19 +56,18 @@ static void build_frame(void) {
     EXPECT(R_FrameBegin(WIDTH, HEIGHT) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK, "no frame was built");
 }
 
-/** One tick: the pads are read, and every second tick the view takes the mouse and a frame is built. */
-static bool tick(uint32_t *since) {
+enum { SIM_HZ = 60 };
+
+/** One tick: the pads are read, the view takes the mouse and a frame is built. */
+static void tick(void) {
     IN_PadFrame pad;
     EXPECT(IN_PadRead(0, &pad) == MOTECH_OK, "the pad was not read");
-    if (!Game_StepFrame(since))
-        return false;
     ViewTuning tuning = k_tuning;
     IN_LookStage(0, IN_ModernInputRead(0).turn);
     Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     Player_UpdatePlayerCamera(&view_players[0], &body);
     build_frame();
     IN_LookFrameBuilt();
-    return true;
 }
 
 /** The camera of the player at a heading and a pitch, built by the game. The player stays as it was. */
@@ -134,7 +133,7 @@ static void shown_middle(double *yaw, double *pitch) {
 
 /** Puts the player in a world far from its origin, where a camera loses the most precision, with a view at rest. */
 static void stand(const Turn *turn) {
-    view_world(1, (ViewSurface){320, 240}, GAME_FRAME_TIME_UNITS);
+    view_world(1, (ViewSurface){320, 240}, Game_StepUnits(1.0 / SIM_HZ));
     body = (LevelActor){0};
     body.position0 = (CVector3){6100.0f, 220.0f, -5300.0f};
     body.rotation.w = 1.0f;
@@ -152,13 +151,11 @@ static Seen run(const Turn *turn, int hz) {
     const double sensitivity = strtod(turn->sensitivity, nullptr) / 10.0;
     const double count = sensitivity * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE;
     Seen seen = {0};
-    uint32_t since = 0;
     int64_t sent = 0, ticks = 0;
     double last_yaw = 0.0, last_pitch = turn->pitch;
     stand(turn);
     (void)InTest_Frame();
-    (void)tick(&since);
-    (void)tick(&since);
+    tick();
     bool open = true;
     for (int picture = 0; picture <= hz * SECONDS; ++picture) {
         const int64_t us = picture * INT64_C(1000000) / hz + (turn->uneven && picture ? late_us[picture % 8] : 0);
@@ -169,10 +166,14 @@ static Seen run(const Turn *turn, int hz) {
             ++sent;
         }
         (void)InTest_Frame();
-        for (; ticks < us * GAME_TICK_HZ / 1000000; ++ticks) {
-            if (open && since + 1 == GAME_TICKS_PER_FRAME) /* two ticks of one picture can build only one frame */
-                EXPECT(false, "a frame was built over an open one");
-            open = tick(&since) || open;
+        for (; ticks < us * SIM_HZ / 1000000; ++ticks) {
+            if (open) { /* two ticks of one picture leave the newer frame, as Hud_FrameOpen drops the older */
+                R_FramePacket dropped = {0};
+                EXPECT(R_FrameEnd(&dropped) == MOTECH_OK, "the older frame does not end");
+                R_FramePacketFree(&dropped);
+            }
+            tick();
+            open = true;
         }
         if (!open)
             EXPECT(R_FrameReplay(WIDTH, HEIGHT) == MOTECH_OK, "no frame to show again");
@@ -240,9 +241,7 @@ static void test_held_views(void) {
     static const Turn still = {"a cooldown", "80", 50, 1.0f, 0.0f, 0.0f, false};
     stand(&still);
     view_players[0].jumpCooldown = 1.0f;
-    uint32_t since = 0;
-    (void)tick(&since);
-    (void)tick(&since);
+    tick();
     const SDL_Event event = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .xrel = 9.0f}};
     IN_SdlEvent(&event);
     (void)InTest_Frame();

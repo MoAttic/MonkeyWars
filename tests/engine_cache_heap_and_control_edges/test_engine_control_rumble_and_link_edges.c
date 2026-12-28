@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Edge cases of the pad, rumble, snapshot, trigger, matrix pool and material helpers, over the real
- * units and the real globals. A tick is always one GAME_TICK_HZ th of a second; other tick lengths
+ * units and the real globals. A tick is a sixtieth of a second; other tick lengths
  * are set through the curve time scale. */
 #include "COMMON/ACTORRECAT5E0.H"
 #include "COMMON/CALLBACK_TYPES.H"
@@ -107,6 +107,7 @@ static s32 s_delta_table[8];
 
 /* Globals whose shipped definitions sit beside data that points at the rest of the game. */
 u32 g_gameFrameCounter;
+double g_tickSeconds = 1.0 / 60.0;
 s32 g_lightingBufferIndex;
 f32 g_gameplaySoundTable, k_triggerSoundWeight_de;
 s32 g_gameLoopFrameCount;
@@ -365,9 +366,9 @@ static void test_contpad(void) {
                "no wheel is open");
 }
 
-/** Curves of one second at tick lengths of 1, 37 and 984 to the second. */
+/** Curves of one second at tick rates that divide it and ones that do not. */
 static void test_curve_rates(void) {
-    static const int rates[] = {1, 37, GAME_TICK_HZ, 984};
+    static const int rates[] = {1, 30, 37, 60, 120, 240, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; r++) {
         SampledCurve curve = {.type = 0, .length = 1.0f};
         for (int i = 0; i < 16; i++) {
@@ -375,7 +376,7 @@ static void test_curve_rates(void) {
         }
         SampledEffectCurveState player;
         Control_InitializeCurvePlayer(&player, &curve);
-        g_controllerEffectTimeAdvanceScale.value = (float)GAME_TICK_HZ / (float)rates[r];
+        g_tickSeconds = 1.0 / rates[r];
         int ticks = 0;
         float last = 0.0f;
         do {
@@ -386,7 +387,7 @@ static void test_curve_rates(void) {
         } while (!Control_AdvanceEffectCurve(&player) && ticks <= 2 * rates[r]);
         Test_Check(abs(ticks - rates[r]) <= 1, "a curve lasts one second at every tick length");
     }
-    g_controllerEffectTimeAdvanceScale.value = 1.0f;
+    g_tickSeconds = 1.0 / 60.0;
 
     RandomCurve random = {.type = 1, .period = 0.0f, .minimum = 0, .maximum = 255};
     SampledEffectCurveState player;
@@ -483,7 +484,7 @@ static void test_rumble(void) {
     Test_Check(s_rumbles == calls && s_logs == 0, "a pad without a motor is left alone");
 
     Rumble_AllocatePoolNode(pool, &clip, origin, 10.0f, 1.0f, &owners[0]);
-    g_controllerEffectTimeAdvanceScale.value = (float)GAME_TICK_HZ;
+    g_controllerEffectTimeAdvanceScale.value = 60.0f; /* one tick runs the curve out */
     Rumble_RecycleFinishedEffectNodes(pool);
     Test_Check(owners[0] == NULL && pool->active.count == 0 && pool->free.count == NODES,
                "a finished node clears its owner and returns");
@@ -518,6 +519,11 @@ static void test_snapshot(void) {
     Control_TickSnapshotCountdown();
     Test_Check(g_controllerActorSnapshot.mode == 0 && g_controllerActorSnapshot.countdown == 0,
                "and ends at 240");
+    g_tickSeconds = 1.0 / 240.0;
+    Control_CycleActorSnapshotMode();
+    Test_Check(g_controllerActorSnapshot.countdown == 960, "four seconds are 960 ticks at 240 a second");
+    g_tickSeconds = 1.0 / 60.0;
+    Control_ResetActorSnapshot();
     s_replays_possible = 0;
     Control_CycleActorSnapshotMode();
     Test_Check(!Control_IsSnapshotActive() && g_controllerActorSnapshot.mode == 0,

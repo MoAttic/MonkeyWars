@@ -35,6 +35,8 @@ extern "C" {
 #define SYS_CVAR_ASPECT_RATIO "r_aspectRatio"
 /** 1 draws extra interpolated pictures between simulation ticks. */
 #define SYS_CVAR_FPS_UNLOCK "r_fpsUnlock"
+/** Simulation steps a second, read when the game starts. Every rate plays at the same speed. */
+#define SYS_CVAR_SIM_HZ "sim_hz"
 /** Frame cap: auto, max or a whole rate in Hz. */
 #define SYS_CVAR_FPS_CAP "r_fpsCap"
 /** 1 waits for the display refresh when presenting. */
@@ -84,6 +86,10 @@ extern "C" {
 #define SYS_FOV_N64 75
 /** The highest monitor index the display cvar accepts. */
 #define SYS_DISPLAY_MAX 15
+/** The slowest simulation rate: the menus step thirty times a second, and no tick may hold two of those steps. */
+#define SYS_SIM_HZ_MIN 30
+/** The fastest simulation rate: the engine runs up to eight ticks a picture, so this one still keeps time at 30. */
+#define SYS_SIM_HZ_MAX 240
 /** The fastest frame cap in Hz a fixed cap accepts. */
 #define SYS_FPS_CAP_HZ_MAX 100000
 /** The slowest frame cap in Hz a fixed cap accepts. */

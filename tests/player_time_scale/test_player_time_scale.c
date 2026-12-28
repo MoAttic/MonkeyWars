@@ -4,6 +4,7 @@
  * menus around a player are stand ins. */
 #include "COMMON/PLAYER_TIME_SCALE.H"
 
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
@@ -45,7 +46,7 @@ void *quiet_model_entry(void *actor) __asm__("__wrap_InstHdr_FindActorModelEntry
 void *quiet_model_entry(void *actor) { return (void)actor, nullptr; }
 
 enum { STATES = 48, WEAPON = 1, SPINNING = 1 };
-static const f32 WORLD = 0.5f; /* thirty frames a second */
+static f32 WORLD; /* the step of the world at the tick rate under test */
 static const f32 LONG = 1000.0f; /* a countdown that outlasts every test */
 
 static SharedPlayer players[2];
@@ -204,10 +205,14 @@ static void test_weapons(void) {
 }
 
 int main(void) {
+    static const int rates[] = {30, 60, 120, 240};
     test_scale();
-    test_bodies();
-    test_ends();
-    test_weapons();
-    puts("player_time_scale: ok");
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        WORLD = Game_StepUnits(1.0 / rates[i]);
+        test_bodies();
+        test_ends();
+        test_weapons();
+        printf("player_time_scale: ok at %d ticks a second\n", rates[i]);
+    }
     return 0;
 }

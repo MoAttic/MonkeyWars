@@ -17,10 +17,11 @@
 #include "in_sdl.h"
 #include "motech/status.h"
 #include "renderer/r_plugin.h"
-
-#include "COMMON/FIXED_STEP.H"
+#include "sys/sys_cvars.h"
 
 struct GameSession;
+
+enum { TICK_HZ = 60 };
 
 /* The default sensitivity is 8.0 and one unit is 0.025 degree. */
 #define RADIANS_PER_COUNT (8.0 * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE)
@@ -56,7 +57,7 @@ FAKE(void, G_MenuFrameTick, double seconds) {
 }
 
 /* One game step that builds a frame. The pads are read on every step, the view reads the mouse when there is one. */
-FAKE(bool, Game_Tick, struct GameSession *session, double fixed_dt) {
+FAKE(void, Game_Tick, struct GameSession *session, double fixed_dt) {
     (void)session;
     (void)fixed_dt;
     (void)Pipe_Read(0);
@@ -64,7 +65,6 @@ FAKE(bool, Game_Tick, struct GameSession *session, double fixed_dt) {
         (void)IN_ModernInputRead(0);
         IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 3.0, .up = 3.0});
     }
-    return true;
 }
 
 FAKE(bool, Hud_FrameIsOpen, void) {
@@ -138,7 +138,7 @@ static void host_log(const MoTechHost *host, int level, const char *message) {
 }
 
 static void tick(void) {
-    game->tick(game->self, 1.0 / GAME_TICK_HZ);
+    game->tick(game->self, 1.0 / TICK_HZ);
 }
 
 /* Sends motion and lets the pads read it, as a step that builds no frame does. */
@@ -151,7 +151,7 @@ static void move(float x, float y) {
 /* Draws one picture and tells whether the renderer took a turn for it. */
 static bool picture_turns(void) {
     const int calls = latch_calls, shown = published;
-    clock_seconds += 1.0 / GAME_TICK_HZ;
+    clock_seconds += 1.0 / TICK_HZ;
     game->render(game->self, 0.0);
     TEST_CHECK(published == shown + 1); /* every picture is shown, whatever the turn */
     TEST_CHECK(counted == published);   /* and the frame rate counter counts it, with or without a new built frame */
@@ -198,6 +198,25 @@ static void a_small_turn_is_latched(void) {
     TEST_CHECK(!picture_turns());
 }
 
+/* The game steps as often as sim_hz says, and does not start without the setting. */
+static void the_rate_is_the_setting(void) {
+    static const int rates[] = {30, 60, 120, 240, 144, TICK_HZ};
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    MoTechHost quiet = *motech_engine_host(InTest_Engine());
+    quiet.log = host_log;
+    game = G_Plugin().api;
+    TEST_CHECK(game->init(game->self, &quiet) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(motech_cvar_register(cvars, SYS_CVAR_SIM_HZ, "60", 0) != nullptr);
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        char text[16];
+        TEST_CHECK(snprintf(text, sizeof text, "%d", rates[i]) > 0);
+        TEST_CHECK(motech_cvar_set(cvars, SYS_CVAR_SIM_HZ, text) == MOTECH_OK);
+        TEST_CHECK(game->init(game->self, &quiet) == MOTECH_OK);
+        TEST_CHECK(fabs(motech_engine_fixed_dt(InTest_Engine()) - 1.0 / rates[i]) < 1e-12);
+    }
+    logged = 0;
+}
+
 int main(void) {
     static const R_HostSys platform = {.present = platform_present,
                                        .capture_to_memory = platform_capture,
@@ -206,7 +225,8 @@ int main(void) {
                                        .update_resources = platform_update,
                                        .render = platform_render,
                                        .set_render_size = platform_set_size};
-    Pipe_Start(GAME_TICK_HZ, nullptr, nullptr);
+    the_rate_is_the_setting(); /* the engine starts the game before its first tick, so before it is booted */
+    Pipe_Start(TICK_HZ, nullptr, nullptr);
     (void)Pipe_Poll();
     game = G_Plugin().api;
     MoTechHost host = *motech_engine_host(InTest_Engine());

@@ -84,7 +84,6 @@ static constexpr float FAR_METRES = 900.0f;  /* from the origin: no level reache
 static constexpr uint32_t PLAYER_BITS = 0x300000u; /* of the flags of an actor */
 static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
 static constexpr float HALF_TURN = 3.14159265f; /* a model at rest faces away from the yaw of its actor */
-static constexpr float FRAME_SECONDS = (float)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
 static constexpr float SINK_SECONDS = 1.0f; /* a body sinks into the ground before it goes */
 static constexpr float SINK_METRES = 0.7f;
 static constexpr float LOST_METRES = 100.0f;  /* a body this far under its death fell out of the level */
@@ -174,7 +173,8 @@ typedef struct Gibbed {
     s8 variation;
     GoreTier tier;
     s32 blood; /* the flags of its blood effects */
-    uint32_t frames;
+    uint32_t frames; /* authored frames of its age */
+    bool puffs;      /* this step leaves a puff of the trail */
     float age, start_y;
     Piece piece[GIB_PARTS];
 } Gibbed;
@@ -760,7 +760,7 @@ static int start_doll(Fallen *fallen, const Life *life) {
     const FighterFall fall = {.source = fallen->look.source,
                               .previous = fallen->look.previous,
                               .current = fallen->look.current,
-                              .rate = {GAME_TICK_HZ / GAME_TICKS_PER_FRAME, MOTECH_NS_PER_SECOND},
+                              .rate = {1, (uint64_t)llround(g_tickSeconds * (double)MOTECH_NS_PER_SECOND)},
                               .struck = life->struck ? &life->where : NULL};
     int status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
     while (status == MOTECH_ERR_FULL && s_count > 0) {
@@ -1062,7 +1062,7 @@ static void show_piece(Piece *piece, const MoTechBodyState *state, float sunk) {
 
 /* The trail of a flying part and the splat where it strikes. */
 static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
-    const bool sprays = gibbed->age < gibbed->tier.spray_seconds && gibbed->frames % gibbed->tier.spray_every == 0;
+    const bool sprays = gibbed->age < gibbed->tier.spray_seconds && gibbed->puffs;
     if (sprays && motech_vec3_length(state->velocity) > TRAIL_SPEED) {
         const MoTechVec3 out = motech_quat_rotate(state->rotation, piece->wound);
         spray(gibbed, EFFECT_BLOOD, motech_vec3_add(state->position, out), out);
@@ -1070,7 +1070,7 @@ static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyStat
     const GoreBounce bounce = {.before = piece->velocity,
                                .after = state->velocity,
                                .position = state->position,
-                               .fall = FALL_PER_SECOND * FRAME_SECONDS,
+                               .fall = FALL_PER_SECOND * (float)g_tickSeconds,
                                .min_speed = MARK_SPEED,
                                .reach = MARK_REACH,
                                .mask = FighterDolls_LevelGroup()};
@@ -1085,7 +1085,11 @@ static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyStat
 /* The parts lie as long as whole bodies do, and sink the same way. */
 static void keep_gibbed(size_t slot, int fade) {
     Gibbed *gibbed = s_gibbed[slot];
-    gibbed->age += FRAME_SECONDS;
+    gibbed->age += (float)g_tickSeconds;
+    /* The trail is laid in authored frames, so it is as dense at any tick rate. */
+    const uint32_t frames = (uint32_t)(gibbed->age * (float)GAME_AUTHORED_HZ + 0.001f);
+    gibbed->puffs = frames != gibbed->frames && (frames - 1u) % gibbed->tier.spray_every == 0;
+    gibbed->frames = frames;
     const float left = (float)fade - gibbed->age;
     if (fade > 0 && left <= 0.0f) {
         end_gibbed(slot);
@@ -1110,7 +1114,6 @@ static void keep_gibbed(size_t slot, int fade) {
         show_piece(piece, &state, sunk);
         any = true;
     }
-    ++gibbed->frames;
     if (!any)
         end_gibbed(slot);
 }
@@ -1142,13 +1145,14 @@ void Fighter_FallenStep(void) {
     watch_players(on);
     if (s_count == 0 && !any_gibbed())
         return;
+    const float seconds = (float)g_tickSeconds; /* a tick builds one frame */
     for (size_t i = 0; i < s_count; ++i) {
         drive_fallen(s_fallen[i]);
-        s_fallen[i]->age += FRAME_SECONDS;
-        s_fallen[i]->quiet -= FRAME_SECONDS;
+        s_fallen[i]->age += seconds;
+        s_fallen[i]->quiet -= seconds;
     }
     lay_under_parts();
-    check(FighterDolls_Step(s_dolls, FRAME_SECONDS), "the step");
+    check(FighterDolls_Step(s_dolls, seconds), "the step");
     for (size_t i = s_count; i-- > 0;) {
         if (!keep_fallen(s_fallen[i], fade))
             end_fallen(i);

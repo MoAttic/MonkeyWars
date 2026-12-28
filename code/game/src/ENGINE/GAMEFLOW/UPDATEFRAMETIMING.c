@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include "PORT/MENU_SEAM.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -44,10 +45,27 @@ static inline s32 idlePause(GameSession *world) {
  }
  return 0;
 }
+/* Tells whether the frame just built is one the still capture counts, thirty a second at any tick rate. The flyover counts by
+ * the place of its camera and not by the authored clock: that clock can stand half a frame off the start of the flyover. */
+static bool captureCounts(int flyover) {
+    static float s_place = -1.0f; /* the thirtieth the flyover camera counted last */
+    if (!flyover) {
+        s_place = -1.0f;
+        return Game_AuthoredFrameDue();
+    }
+    const float seconds = ((Shared_MenuContext *)g_cinemaSequenceState)->time;
+    const float place = floorf(seconds * (float)GAME_AUTHORED_HZ + 0.001f);
+    const bool moved = place != s_place;
+    s_place = place;
+    return moved;
+}
 /* Tells the still capture where the frame just built stands: the flyover camera or the match in play. */
 static void noteBuiltFrame(int drawn) {
     const int playing = Runner_MatchInPlay();
     const int flyover = playing && g_gameSession.simFrozen == 0 && Cinema_IsSequenceActive() != 0;
+    if (!captureCounts(flyover)) {
+        return;
+    }
     Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
                        playing && !flyover && g_world.frozen == 0, drawn);
     const GameplayCamera *const view = g_gameSession.players->active.head;
@@ -85,14 +103,14 @@ void UpdateFrameTiming(GameSession *world) {
     } else if (starting) {
         G_PauseWorldHold(true);
     }
-    /* Every frame passes the same game time, cinema sequences included: the step never reads the host clock. */
-    g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+    /* A frame passes the time of its tick, cinema sequences included: the step never reads the host clock. */
+    g_frameElapsedTime = Game_FrameStep();
     Cache_RunCompactionPasses(0);
     ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 121
     BuildAndSubmitSessionFrame(world);
     noteBuiltFrame(g_gameFrameCounter != framesBuilt);
-    if (g_gameFrameCounter != framesBuilt) {
+    if (g_gameFrameCounter != framesBuilt && Game_AuthoredFrameDue()) {
         G_ShowcaseFrame();
     }
     world->transitionTime = world->transitionTime + g_frameElapsedTime;

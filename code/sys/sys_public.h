@@ -5,8 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** Initializer of the exact MoTechTickRate the engine steps the simulation at: 60 ticks in one second. The game builds a
- * frame every GAME_TICKS_PER_FRAME ticks and counts an authored frame every GAME_AUTHORED_SECONDS of tick time. */
+/** Initializer of the MoTechTickRate an engine is created with, before any cvar is read: the default of sim_hz. The game sets
+ * the rate of sim_hz when it starts, builds a frame every tick and counts an authored frame every GAME_AUTHORED_SECONDS
+ * of tick time. */
 #define SYS_ENGINE_TICK_RATE {.ticks = 60, .period_ns = MOTECH_NS_PER_SECOND}
 
 enum { SYS_PLAYERS = 4, SYS_PAD_BUTTONS = 32, SYS_PAD_AXES = 6, SYS_PATH_SIZE = 4096 };

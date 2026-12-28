@@ -50,20 +50,23 @@ static void draw(const float step[3]) {
     EXPECT(R_RibbonDraw(corners, 3, plain, &state) == MOTECH_OK, "a triangle was refused");
 }
 
-/** One tick. Every second one takes the mouse and the walk, updates the camera and builds a frame. */
-static bool tick(uint32_t *since) {
+static int sim_hz; /* the tick rate of the run */
+
+/** The way of one tick. The player walks as fast at any tick rate: WALK in a thirtieth of a second. */
+static double walk(void) { return WALK * 30.0 / sim_hz; }
+
+/** One tick: it takes the mouse and the walk, updates the camera and builds a frame. */
+static void tick(void) {
     IN_PadFrame pad;
     EXPECT(IN_PadRead(0, &pad) == MOTECH_OK, "the pad was not read");
-    if (!Game_StepFrame(since))
-        return false;
     ViewTuning tuning = k_tuning;
     R_InterpGlobalBeginTick();
     IN_LookStage(0, IN_ModernInputRead(0).turn);
     Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     /* The way is the same whatever the heading, so an uneven eye is never the turn's doing. */
     EXPECT(pad.stick_y == 80, "the held key walks at %d of 80", pad.stick_y);
-    body.position0.x += (f32)(0.6 * WALK * pad.stick_y / 80.0);
-    body.position0.z -= (f32)(0.8 * WALK * pad.stick_y / 80.0);
+    body.position0.x += (f32)(0.6 * walk() * pad.stick_y / 80.0);
+    body.position0.z -= (f32)(0.8 * walk() * pad.stick_y / 80.0);
     Player_UpdatePlayerCamera(&view_players[0], &body);
     const float place[3] = {body.position0.x, body.position0.y, body.position0.z};
     float step[3];
@@ -74,7 +77,6 @@ static bool tick(uint32_t *since) {
     draw(nullptr);
     draw(step);
     IN_LookFrameBuilt();
-    return true;
 }
 
 /** The point a camera stands at: the one with no clip x, y and w. */
@@ -109,7 +111,7 @@ static double apart(const double a[3], const double b[3]) {
 
 /** Puts the player far from the origin of the world, where a camera loses the most precision, with the walk key held. */
 static void stand(void) {
-    view_world(1, (ViewSurface){320, 240}, GAME_FRAME_TIME_UNITS);
+    view_world(1, (ViewSurface){320, 240}, Game_StepUnits(1.0 / sim_hz));
     body = (LevelActor){0};
     body.position0 = (CVector3){6100.0f, 220.0f, -5300.0f};
     body.rotation.w = 1.0f;
@@ -132,12 +134,11 @@ static Steps run(int hz, bool glide, bool say) {
     const double count = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE;
     Steps steps = {.eye_least = INFINITY, .yaw_least = INFINITY};
     double last_eye[3] = {0}, last_yaw = 0.0, last_x = 0.0, last_speed = 0.0, wall[3] = {0};
-    uint32_t since = 0;
     int64_t sent = 0, ticks = 0;
     bool open = false;
     stand();
     (void)InTest_Frame();
-    const int first = hz * SETTLE_FRAMES * (int)GAME_TICKS_PER_FRAME / (int)GAME_TICK_HZ;
+    const int first = hz * SETTLE_FRAMES / sim_hz;
     for (int picture = 0; picture <= first + hz * SECONDS; ++picture) {
         const int64_t us = picture * INT64_C(1000000) / hz;
         while ((sent + 1) * INT64_C(1000000) / COUNTS_HZ <= us) {
@@ -148,14 +149,15 @@ static Steps run(int hz, bool glide, bool say) {
                 InTest_Key(SDL_SCANCODE_W, true);
         }
         (void)InTest_Frame();
-        for (; ticks <= us * GAME_TICK_HZ / 1000000; ++ticks)
-            open = tick(&since) || open;
+        for (; ticks <= us * sim_hz / 1000000; ++ticks) {
+            tick();
+            open = true;
+        }
         if (!open && !R_FrameReplayable())
             continue;
         if (!open)
             EXPECT(R_FrameReplay(WIDTH, HEIGHT) == MOTECH_OK, "no frame to show again");
-        const double alpha = (double)us * GAME_TICK_HZ / 1e6 + 1.0 - (double)ticks;
-        const double phase = Game_FramePhase(since, alpha);
+        const double phase = fmin(fmax((double)us * sim_hz / 1e6 + 1.0 - (double)ticks, 0.0), 1.0);
         EXPECT(R_FramePhaseSet(glide ? phase : 1.0) == MOTECH_OK, "no phase %g", phase);
         NativeMouseLook late;
         if (IN_LookLatePrimary(&late))
@@ -215,16 +217,19 @@ static void say_steps(const char *name, int hz, const Steps *steps) {
 }
 
 /** The eye and the heading move by even steps in every picture while the player walks and turns. */
-static void test_walk_and_look(void) {
+static void test_walk_and_look(int ticks_a_second) {
     static const int rates[] = {60, 120, 144, 240};
+    sim_hz = ticks_a_second;
     for (size_t r = 0; r < sizeof rates / sizeof *rates; ++r) {
         const int hz = rates[r];
+        if (hz <= sim_hz)
+            continue; /* a picture for each tick or fewer has no way between two frames to show */
         const Steps newest = run(hz, false, hz == 144), glide = run(hz, true, hz == 144);
-        const double even = WALK * GAME_TICK_HZ / GAME_TICKS_PER_FRAME / hz;
+        const double even = WALK * 30.0 / hz;
         say_steps("at the newest frame", hz, &newest);
         say_steps("on the way", hz, &glide);
         /* The measure sees the judder: at the newest frame the eye stands still and then jumps by a whole frame. */
-        EXPECT(newest.eye_least < 0.01 && fabs(newest.eye_most - WALK) < 0.02, "the measure misses the jump of the eye");
+        EXPECT(newest.eye_least < 0.01 && fabs(newest.eye_most - walk()) < 0.02, "the measure misses the jump of the eye");
         EXPECT(fabs(glide.eye_least - even) < 0.02 && fabs(glide.eye_most - even) < 0.02,
                "the eye moves %g to %g units a picture at %d Hz and not %g", glide.eye_least, glide.eye_most, hz, even);
         /* A picture holds whole counts, so its turn is off by one count at the most. */
@@ -264,7 +269,9 @@ static void test_cut_and_stop(void) {
 
 int main(void) {
     picture_start();
-    test_walk_and_look();
+    test_walk_and_look(30);
+    test_walk_and_look(60);
+    test_walk_and_look(120);
     test_cut_and_stop();
     return picture_finish("walk and look");
 }

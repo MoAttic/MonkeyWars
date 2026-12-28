@@ -86,12 +86,12 @@ typedef struct Click {
 } Click;
 
 /** Plays one click against a host rate. The host hands the pad to the 60 Hz steps of its frame, a click inside one frame
- * for one step, and every second step commits a game frame. */
+ * for one step, and every step commits a game frame. */
 static Click play_click(int hz, int64_t down_us, int64_t up_us, u32 button)
 {
     static ControllerProfile pad;
     Click seen = {0};
-    uint32_t since = 0;
+    enum { SIM_HZ = 60 };
     int64_t steps = 0, last = -1;
     bool waiting = false;
     memset(&pad, 0, sizeof pad);
@@ -101,10 +101,9 @@ static Click play_click(int hz, int64_t down_us, int64_t up_us, u32 button)
         const bool held = down_us <= now && now < up_us;
         waiting = waiting || (last < down_us && down_us <= now);
         last = now;
-        for (; steps < host * (int64_t)GAME_TICK_HZ / hz; ++steps) {
+        for (; steps < host * (int64_t)SIM_HZ / hz; ++steps) {
             Control_UpdateControllerInput(&pad, 0, 0, held || waiting ? button : 0U);
             waiting = false;
-            if (!Game_StepFrame(&since)) continue;
             Control_CommitProfileInput(&pad);
             seen.pressed += (pad.pressedButtons & button) != 0U;
             seen.down += ((u32)pad.buttons & button) != 0U;
@@ -125,7 +124,7 @@ static void check_short_clicks(void)
             for (int64_t down = 40000; down < 80000; down += 1700) {
                 const Click seen = play_click(rates[r], down, down + (int64_t)lengths_ms[l] * 1000, 0x2000U);
                 Test_Check(seen.pressed == 1, "a short click is one press");
-                Test_Check(seen.down >= 1 && seen.down <= 2, "a short click is down where it is pressed");
+                Test_Check(seen.down >= 1 && seen.down <= 3, "a short click is down where it is pressed");
                 Test_Check(seen.navigated >= 1, "a short click steps a menu");
             }
 }

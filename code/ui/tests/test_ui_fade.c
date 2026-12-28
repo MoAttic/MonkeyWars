@@ -200,28 +200,27 @@ int G_MenuAction(int owner, const MwuiAction *action)
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
 
-/** A host that renders at its own rate over the fixed step: what it owes the simulation, in exact integers. */
+/** A host that renders at its own rate over the authored frames: what it owes them, in exact integers. */
 typedef struct HostClock {
-    unsigned owed;  /* GAME_TICK_HZ for every host frame, less the host rate for every step run */
-    uint32_t since; /* steps since the last built frame */
+    unsigned owed; /* GAME_AUTHORED_HZ for every host frame, less the host rate for every authored frame */
 } HostClock;
 
 /**
- * Runs one host frame: the fixed steps that are due, the way the engine runs them.
+ * Runs one host frame.
  * @param clock the clock
  * @param hz the host rate
- * @return the game frames the steps built
+ * @return the authored frames that came due in it
  */
 static int host_frame(HostClock *clock, unsigned hz)
 {
-    int built = 0;
-    for (clock->owed += GAME_TICK_HZ; clock->owed >= hz; clock->owed -= hz)
-        built += Game_StepFrame(&clock->since) ? 1 : 0;
-    return built;
+    int due = 0;
+    for (clock->owed += GAME_AUTHORED_HZ; clock->owed >= hz; clock->owed -= hz)
+        ++due;
+    return due;
 }
 
 /*
- * The mode 20 fade of the cartridge, in built frames. Its rate is 0.1 a unit of frame time and a built frame of two steps
+ * The mode 20 fade of the cartridge, in authored frames. Its rate is 0.1 a unit of frame time and an authored frame
  * lasts 0.5 of it, so the timer moves 0.05 a built frame: a fade out of 20 frames to black, a hold of 5 frames and a fade in of
  * 20 frames. The veil alpha of a built frame is 255 - timer * 255, rounded.
  */
@@ -282,7 +281,7 @@ static void run_second(unsigned hz, Sweep *out)
         }
         if (built_alpha_seen < 0)
             continue;
-        const double phase = Game_FramePhase(clock.since, (double)clock.owed / (double)hz);
+        const double phase = (double)clock.owed / (double)hz;
         const int shown = veil_at(phase, 1920.0f, 1080.0f, nullptr);
         const int value = shown < 0 ? 0 : shown;
         const int low = before < now ? before : now;
@@ -333,9 +332,9 @@ static void check_fade_at_every_rate(void)
     Test_Check(alpha_of_built(FADE_FRAMES + HOLD_FRAMES) == 255 &&
                    alpha_of_built(FADE_FRAMES + HOLD_FRAMES + FADE_FRAMES) == 0,
                "the fade in runs from black to clear after the hold");
-    Test_Check(fabs((double)FADE_FRAMES * GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 2.0 / 3.0) < 1e-3,
+    Test_Check(fabs((double)FADE_FRAMES / GAME_AUTHORED_HZ - 2.0 / 3.0) < 1e-3,
                "20 built frames last 667 ms");
-    Test_Check(fabs((double)(FADE_FRAMES + HOLD_FRAMES) * GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 5.0 / 6.0) < 1e-3,
+    Test_Check(fabs((double)(FADE_FRAMES + HOLD_FRAMES) / GAME_AUTHORED_HZ - 5.0 / 6.0) < 1e-3,
                "25 built frames last 833 ms");
 }
 

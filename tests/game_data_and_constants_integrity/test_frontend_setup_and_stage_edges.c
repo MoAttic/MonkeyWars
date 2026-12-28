@@ -25,6 +25,7 @@
 #include "ui/screens/trials_screens.h"
 
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
@@ -329,18 +330,18 @@ static void check_match_end_reason(void) {
                "a team at the point target ends the match");
 }
 
-/* The clocks of the frontend count simulation steps, so no display or engine rate but one is taken.
- */
-static void check_fixed_step(void) {
-    static const double rates[] = {1.0, 37.0, 984.0, 0.0, -60.0};
+/* The simulation steps by the length of any tick, and refuses a length that is none. */
+static void check_tick_length(void) {
+    static const double rates[] = {1.0, 30.0, 37.0, 60.0, 120.0, 240.0, 984.0};
     for (size_t i = 0; i < COUNT_OF(rates); i++) {
-        Test_Check(!Game_IsFixedStep(1.0 / rates[i]), "another tick rate is refused");
+        Test_Check(Game_IsTickLength(1.0 / rates[i]), "any tick rate is taken");
+        Test_Check(fabs((double)Game_StepUnits(1.0 / rates[i]) * rates[i] - 15.0) < 1e-4,
+                   "a second of ticks passes fifteen units");
     }
-    Test_Check(Game_IsFixedStep(1.0 / 60.0) && !Game_IsFixedStep(NAN),
-               "only one sixtieth is the step");
-    Test_Check(Game_FramePhase(0, NAN) == 0.0 && Game_FramePhase(0, -1.0) == 0.0 &&
-                   Game_FramePhase(UINT32_MAX, 2.0) == 1.0,
-               "a frame phase stays in 0 to 1");
+    static const double none[] = {0.0, -1.0 / 60.0, NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < COUNT_OF(none); i++) {
+        Test_Check(!Game_IsTickLength(none[i]), "a tick of no length is refused");
+    }
 }
 
 int main(void) {
@@ -354,6 +355,6 @@ int main(void) {
     check_loadout_page();
     check_badges_and_ranks();
     check_match_end_reason();
-    check_fixed_step();
+    check_tick_length();
     return 0;
 }

@@ -987,11 +987,12 @@ static void game_render(void *self, double alpha) {
         return;
     }
     /* Every render presents: a render with no built frame open repeats the 3D and HUD of the last one and draws the
-     * menus afresh. The menus step once an authored frame and the world once a built frame, so each has its phase. */
+     * menus afresh. The menus step once an authored frame, and the world and its veil once a built frame, so each has its
+     * phase. */
     const double phase = Game_AuthoredPhase(alpha);
     const double built = G_FramePhase(alpha);
     UI_ScenePhaseSet(phase);
-    UI_FadePhaseSet(phase);
+    UI_FadePhaseSet(built);
     TitlePrompt_PhaseSet(phase);
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();

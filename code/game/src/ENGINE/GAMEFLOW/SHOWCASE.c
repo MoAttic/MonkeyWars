@@ -31,7 +31,8 @@ extern void Gsky_ResetFadeState(void *camera);
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 extern void Gsky_ClearScreenMessage(void *message);
 
-enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
+/* The showcase steps once an authored frame, so its times hold at any tick rate. */
+enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_AUTHORED_HZ };
 
 static Com_Showcase s_clock;
 static Com_ViewAsk s_ask;

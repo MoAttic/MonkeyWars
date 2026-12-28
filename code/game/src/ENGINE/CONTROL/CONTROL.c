@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/CONTROLLER_RUMBLE_POOL.H"
@@ -165,7 +166,7 @@ void Control_RecordButtons(const ControllerProfile *profile, u32 was, u32 now) {
 
 /** Commits the window of a port as the buttons of this game frame. */
 static MoTechTickInput commit_window(const ControllerProfile *profile) {
-    static constexpr MoTechTickRate frames = {GAME_TICK_HZ / GAME_TICKS_PER_FRAME, MOTECH_NS_PER_SECOND};
+    const MoTechTickRate frames = {1, (uint64_t)llround(g_tickSeconds * (double)MOTECH_NS_PER_SECOND)};
     MoTechTickInput tick;
 
     if (motech_tick_input_commit(port_window(profile), frames, &tick) != MOTECH_OK)

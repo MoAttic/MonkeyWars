@@ -420,7 +420,7 @@ static void gun_matrix(float out[16], const LevelActor *actor, const Look *look,
 }
 
 static float seconds_since(uint32_t frame) {
-    const float seconds = (float)(g_gameFrameCounter - frame) * GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
+    const float seconds = (float)(g_gameFrameCounter - frame) * (float)g_tickSeconds; /* a tick builds one frame */
     return seconds < LONGEST_STEP ? seconds : LONGEST_STEP;
 }
 

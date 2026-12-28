@@ -38,34 +38,9 @@ static void check_open_speed(void)
                        mwui_transition_pose(&t).rows.y == 1.0f,
                    "it lands at full extent");
         Test_Check(mwui_transition_hold_ticks(&t) == MWUI_SWITCH_HOLD_TICKS, "it holds the rock as long as any panel");
-        /* 6 built frames of two steps at 60 a second is 200 ms: the opening is not run in less */
-        Test_Check(fabs((double)ticks * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 12.0 / 60.0) < 1e-9,
-                   "200 ms at 60 steps");
+        /* 6 authored frames at 30 a second is 200 ms: the opening is not run in less */
+        Test_Check(fabs((double)ticks / GAME_AUTHORED_HZ - 0.2) < 1e-9, "the opening lasts 200 ms");
     }
-}
-
-/** Game_FramePhase never runs ahead: it reaches 1 at the next build and rises on each render in between. */
-static void check_phase_is_continuous(void)
-{
-    double last = -1.0;
-    for (int r = 0; r <= 8; r++) {
-        const double alpha = (double)(r % 4) / 4.0;
-        const double phase = Game_FramePhase((uint32_t)(r / 4), alpha);
-        Test_Check(phase >= last - 1e-12, "the phase never steps back inside a built frame");
-        Test_Check(phase >= 0.0 && phase <= 1.0, "the phase stays in 0 to 1");
-        if (r % 4)
-            last = phase;
-    }
-    Test_Check(Game_FramePhase(0, 0.0) == 0.0 && Game_FramePhase(2, 0.0) == 1.0,
-               "the phase runs from 0 on the build to 1 when the next frame is due");
-}
-
-/** A frame phase that is not a number or out of range stays in 0 to 1. */
-static void check_hostile_phase(void)
-{
-    Test_Check(Game_FramePhase(0, (double)NAN) == 0.0 && Game_FramePhase(0, -1.0) == 0.0 &&
-                   Game_FramePhase(UINT32_MAX, (double)INFINITY) == 1.0,
-               "the frame phase stays in 0 to 1");
 }
 
 /**
@@ -211,8 +186,8 @@ static void check_screen_change(void)
     (void)mwui_transition_step(&now);
     Test_Check(now.page.phase == MOTECH_UI_CLOSED && mwui_transition_pose(&now).rows.x == 0.0f,
                "the closing ends in six ticks with no width");
-    const double seconds = 13.0 * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
-    Test_Check(fabs(seconds * 1000.0 - 433.3333333) < 1e-5, "a screen change takes 433 ms at the 2 step frame");
+    const double seconds = 13.0 / GAME_AUTHORED_HZ;
+    Test_Check(fabs(seconds * 1000.0 - 433.3333333) < 1e-5, "a screen change takes 433 ms");
 }
 
 /**
@@ -225,8 +200,6 @@ int main(void)
     check_page_tables();
     check_screen_change();
     check_open_speed();
-    check_phase_is_continuous();
-    check_hostile_phase();
     check_font_parity();
     return 0;
 }

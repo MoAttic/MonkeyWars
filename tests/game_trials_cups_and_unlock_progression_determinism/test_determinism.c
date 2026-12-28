@@ -36,7 +36,6 @@ typedef struct Input {
 
 /* The match clock of one timed trial under the real engine loop. */
 typedef struct Clock {
-    uint32_t since;
     unsigned steps, wanted;
     float units;
 } Clock;
@@ -55,14 +54,12 @@ static void clock_shutdown(void *self) {
 
 static void clock_tick(void *self, double fixed_dt) {
     Clock *clock = self;
-    Test_Check(Game_IsFixedStep(fixed_dt), "the engine runs the fixed step");
+    Test_Check(Game_IsTickLength(fixed_dt), "the engine runs a step of a length");
     if (clock->steps >= clock->wanted) {
         return;
     }
     clock->steps++;
-    if (Game_StepFrame(&clock->since)) {
-        clock->units -= GAME_FRAME_TIME_UNITS;
-    }
+    clock->units -= Game_StepUnits(fixed_dt);
 }
 
 static void clock_render(void *self, double alpha) {
@@ -117,7 +114,7 @@ static float run_clock(unsigned hz, unsigned seconds) {
                                   .name = "progression_clock",
                                   .api = &k_clock_api};
     Test_Check(motech_engine_register_plugin(engine, &mod) == MOTECH_OK, "the module registers");
-    s_clock = (Clock){.wanted = seconds * GAME_TICK_HZ,
+    s_clock = (Clock){.wanted = seconds * (unsigned)lround(1.0 / motech_engine_fixed_dt(engine)),
                       .units = (float)(TIMED_PRESET_SECONDS * GAME_TIME_UNITS_PER_SECOND) + 0.5f};
     Test_Check(motech_engine_boot(engine) == MOTECH_OK, "the engine boots");
     for (unsigned frame = 0; s_clock.steps < s_clock.wanted && frame < hz * (seconds + 1u);

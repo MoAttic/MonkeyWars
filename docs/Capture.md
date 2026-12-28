@@ -10,12 +10,14 @@ monkeywars +set g_rngSeed 7 +set cl_shotDir /tmp/shots +set cl_flyoverShots 30,6
 ```
 
 - `cl_flyoverShots` lists ticks of the arena flyover. A tick is the position of its camera, thirty a second.
-- `cl_matchShots` lists ticks since play began, one for each frame the game builds, thirty a second.
+- `cl_matchShots` lists ticks since play began, thirty a second.
+- Both count thirty a second at any `sim_hz`. Compare two runs at the same `sim_hz`: the simulation steps differ at
+  another one.
 - Each list is up to 64 rising numbers joined by commas.
 - `cl_shotDir` is the folder of the stills, `flyover_000030.ppm` and `match_000150.ppm`. It must exist.
 
-While a list is set the game runs in lockstep at normal speed: one tick a picture, and the flyover moves by the frame
-time and not by the clock. The log names each still with its camera position and ends with one line:
+While a list is set the game runs in lockstep at normal speed: one simulation step a picture, `sim_hz` a second, and the
+flyover moves by the frame time and not by the clock. The log names each still with its camera position and ends with one line:
 
 ```
 capture: complete, 6 written, 0 failed, 0 missed

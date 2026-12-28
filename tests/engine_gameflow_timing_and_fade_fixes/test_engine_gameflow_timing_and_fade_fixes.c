@@ -124,6 +124,12 @@ int G_PauseStartBlack(void) {
 u64 Game_ClockTicks(void) {
     return 0;
 }
+/* The step the tick gives the frame build. */
+static float s_step = GAME_AUTHORED_STEP;
+float Game_FrameStep(void);
+float Game_FrameStep(void) {
+    return s_step;
+}
 void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "FAIL: fatal: %s\n", format);
     exit(EXIT_FAILURE);
@@ -240,7 +246,7 @@ static void fadeTo(u8 phase, u8 fast, f32 timer) {
 static int buildFramesUntil(u8 phase, int limit) {
     int frames = 0;
     while (s_session->phase != phase && frames < limit) {
-        g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+        g_frameElapsedTime = GAME_AUTHORED_STEP;
         BuildAndSubmitSessionFrame(s_session);
         frames++;
     }
@@ -276,7 +282,7 @@ static void checkFadeSteps(void) {
                    "fade out enters the transition mode");
     }
     BeginSessionFadeIn(s_session);
-    g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+    g_frameElapsedTime = GAME_AUTHORED_STEP;
     for (int i = 0; i < 100 && s_session->phase != 0; i++) {
         UpdateFadeTransition(s_session);
     }
@@ -286,26 +292,34 @@ static void checkFadeSteps(void) {
                "a missing string does not compare");
 }
 
-/* The step is the fixed game step whatever stood in it before, so no refresh rate or host clock
+/* The step is the one of the tick whatever stood in it before, so no refresh rate or host clock
  * reaches the session. */
 static void checkFrameTiming(void) {
     static const f32 before[] = {0.0f, -1.0f, 15.0f / 984.0f, 15.0f / 37.0f, 15.0f, INFINITY, NAN};
-    fadeTo(0, 0, 1.0f);
-    s_session->transitionTime = 0.0f;
+    static const f32 lengths[] = {0.5f, 0.25f, 0.125f, 0.0625f}; /* 30, 60, 120 and 240 ticks a second */
     const size_t steps = sizeof before / sizeof before[0];
-    for (size_t i = 0; i < steps; i++) {
-        g_frameElapsedTime = before[i];
-        UpdateFrameTiming(s_session);
-        Test_Check(g_frameElapsedTime == GAME_FRAME_TIME_UNITS, "the frame time is the fixed step");
+    for (size_t l = 0; l < sizeof lengths / sizeof lengths[0]; l++) {
+        s_step = lengths[l];
+        fadeTo(0, 0, 1.0f);
+        s_session->transitionTime = 0.0f;
+        for (size_t i = 0; i < steps; i++) {
+            g_frameElapsedTime = before[i];
+            UpdateFrameTiming(s_session);
+            Test_Check(g_frameElapsedTime == s_step, "the frame time is the step of the tick");
+        }
+        Test_Check(s_session->transitionTime == (f32)steps * s_step, "the mode time counts the steps");
     }
-    Test_Check(s_session->transitionTime == (f32)steps * GAME_FRAME_TIME_UNITS,
-               "the mode time counts fixed steps");
+    s_step = GAME_AUTHORED_STEP;
     Test_Check(s_veil == 0, "a finished fade builds no veil");
     Test_Check(s_showcase_frames == 0, "a skipped frame steps no showcase");
     s_slot_ready = 1;
+    Game_AuthoredFrameNote(false);
+    UpdateFrameTiming(s_session);
+    Test_Check(s_showcase_frames == 0, "a frame between two authored ones steps no showcase");
+    Game_AuthoredFrameNote(true);
     UpdateFrameTiming(s_session);
     s_slot_ready = 0;
-    Test_Check(s_showcase_frames == 1, "a built frame steps the showcase once");
+    Test_Check(s_showcase_frames == 1, "an authored frame steps the showcase once");
 }
 
 /* The walk stops on the terminator and leaves the credits when the last delay runs out. */
@@ -317,7 +331,7 @@ static void checkCredits(void) {
         g_creditsSkipRequested = 0;
         g_creditsReturnToFrontend = 1;
         g_creditsScrollPosition = (f32)heights[i];
-        g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+        g_frameElapsedTime = GAME_AUTHORED_STEP;
         s_target_calls = 0;
         for (int frame = 0; frame < 10000 && s_target_calls == 0; frame++) {
             CCredits_UpdateScroll(s_session);

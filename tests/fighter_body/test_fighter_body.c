@@ -37,6 +37,7 @@ struct Tuning g_playerGroundMovementParameters = {.speedLimit = 10.0f};
 int g_fragTagModelId = 999;
 uint32_t g_gameFrameCounter = 100;
 uint32_t g_gameLoopFrameCount = 100;
+double g_tickSeconds = 1.0 / 30.0;
 
 struct FighterRig {
     int unused;

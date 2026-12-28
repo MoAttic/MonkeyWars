@@ -160,7 +160,7 @@ void Control_CycleActorSnapshotMode(void) {
         snapshot->mode = 0;
     }
     if (snapshot->mode != 0) {
-        snapshot->countdown = 240;
+        snapshot->countdown = (s32)lround(4.0 / g_tickSeconds); /* four seconds of ticks */
         snapshot->active = 1;
     } else {
         snapshot->countdown = 0;
@@ -256,7 +256,7 @@ s32 Control_AdvanceEffectCurve(void *curvePlayer) {
     type = curve->type;
     switch (type) {
     case 0: {
-        f32 divisor = (f32)GAME_TICK_HZ;
+        f32 divisor = (f32)(1.0 / g_tickSeconds); /* ticks in a second */
         advancedTime = player->time + (g_controllerEffectTimeAdvanceScale.value / divisor);
         player->time = advancedTime;
         if (curve->length <= advancedTime) {
@@ -266,7 +266,7 @@ s32 Control_AdvanceEffectCurve(void *curvePlayer) {
     }
     case 1: {
         RandomCurve *random = (void *)curve;
-        f32 divisor = (f32)GAME_TICK_HZ;
+        f32 divisor = (f32)(1.0 / g_tickSeconds); /* ticks in a second */
         remainingTime = player->time - (g_controllerEffectTimeRetreatScale.value / divisor);
         player->time = remainingTime;
         if (remainingTime <= 0.0f) {

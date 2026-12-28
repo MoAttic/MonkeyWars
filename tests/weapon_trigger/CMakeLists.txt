@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The trigger of every weapon, and the shots of the Shotgun and the Mag 60, at host rates from 30 to 1000 Hz. Runs the real
-# game library over a faked model pack.
+# The trigger of every weapon, and the shots of the Shotgun and the Mag 60, at host rates from 30 to 1000 Hz and at each
+# tick rate. Runs the real game library over a faked model pack.
 add_executable(test_weapon_trigger test_weapon_trigger.c)
 rw_warnings(test_weapon_trigger)
 target_include_directories(test_weapon_trigger PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -16,6 +16,8 @@ foreach(call Cache_RequestResource Cache_UnlockResource Cache_IsResourceRetained
     target_link_options(test_weapon_trigger PRIVATE "LINKER:--wrap=${call}")
 endforeach()
 foreach(behaviour commit every_weapon tap rapid mash held recovery refused alternate)
-    add_test(NAME weapon_trigger_${behaviour} COMMAND test_weapon_trigger ${behaviour})
-    set_tests_properties(weapon_trigger_${behaviour} PROPERTIES LABELS unit TIMEOUT 10)
+    foreach(ticks 30 60 120 240)
+        add_test(NAME weapon_trigger_${behaviour}_${ticks} COMMAND test_weapon_trigger ${behaviour} ${ticks})
+        set_tests_properties(weapon_trigger_${behaviour}_${ticks} PROPERTIES LABELS unit TIMEOUT 10)
+    endforeach()
 endforeach()

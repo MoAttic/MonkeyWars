@@ -11,7 +11,6 @@
 #include "assets/pack_plugin.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
-#include "COMMON/FIXED_STEP.H"
 #include "input/in_plugin.h"
 #include "motech/conformance.h"
 #include "motech/engine.h"
@@ -55,19 +54,6 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "conformance: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
-}
-
-/**
- * Runs the game's tick for a step of the game's own rate. The engine checks also tick the engine at rates of their own,
- * which the game, fixed at its rate, never runs.
- * @param self The game's own state.
- * @param fixed_dt Length of the tick in seconds.
- */
-static void own_rate_tick(void *self, double fixed_dt)
-{
-    if (Game_IsFixedStep(fixed_dt)) {
-        G_Tick(self, fixed_dt);
-    }
 }
 
 /**
@@ -566,9 +552,6 @@ int main(int argc, char **argv)
     MoTechPluginInfo input = IN_Plugin();
     MoTechPluginInfo audio = S_Plugin();
     MoTechPluginInfo game = G_Plugin();
-    MoTechGameModApi game_api = *(const MoTechGameModApi *)game.api;
-    game_api.tick = own_rate_tick;
-    game.api = &game_api;
     status =register_plugin(engine, &pack, "Pack");
     if (status == MOTECH_OK) {
         status = register_plugin(engine, &input, "Input");

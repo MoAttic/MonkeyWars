@@ -52,7 +52,9 @@
 #include "ui/ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
+/* The tick rate of the flow. Every tick builds one frame. */
+enum { SIM_HZ = 60 };
+/* The length of one authored frame of the game, thirty a second. */
 #define SWEEP_FRAME (1.0 / 30.0)
 /* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
 #define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
@@ -108,6 +110,8 @@ s32 g_mode4TextureEffectState;
 s32 g_pakProbeRequested, g_pakRecheckRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
 s32 g_systemBootMarkerComparison;
 int g_frontendEntryState, g_gameModeTransitionFrames, g_sessionUpdateCount;
+double g_tickSeconds;
+extern float g_sessionFrameMinimumFadeStep;
 float g_frameElapsedTime = 1.0f, g_skyEffectProjectionMatrix[16];
 f32 rwFrameBuildSeconds;
 
@@ -496,7 +500,7 @@ static void match_begin(GameSession *session) {
 
 /* One engine tick: the game step, the title step and the state the digest follows. */
 static void tick(void) {
-    (void)Game_Tick(&g_gameSession, 1.0 / GAME_TICK_HZ);
+    Game_Tick(&g_gameSession, 1.0 / SIM_HZ);
     G_MenuTitleTick(SWEEP_FRAME);
     G_ResultsFrameTick(SWEEP_FRAME);
     mix_value(&s_flow_hash, g_gameSession.mode);
@@ -520,11 +524,11 @@ static double host_clock(void *user) {
 }
 
 static void step(void) {
-    while (s_host_frame * GAME_TICK_HZ / s_host_rate <= s_ticks_run) {
+    while (s_host_frame * SIM_HZ / s_host_rate <= s_ticks_run) {
         s_host_frame++;
         s_host_seconds = (double)s_host_frame / (double)s_host_rate;
-        const double due = (double)s_host_frame * GAME_TICK_HZ / s_host_rate;
-        const double phase = Game_FramePhase(Game_TicksSinceFrame(), due - (double)s_ticks_run);
+        const double due = (double)s_host_frame * SIM_HZ / s_host_rate;
+        const double phase = due - (double)s_ticks_run;
         mix_value(&s_draw_hash, (int64_t)(phase * 1e6));
     }
     tick();
@@ -584,6 +588,7 @@ static void boot(int poison) {
         Test_Check(g_colorImageBuffers[i] != nullptr, "a color buffer");
         memset(g_colorImageBuffers[i], poison, bytes);
     }
+    g_sessionFrameMinimumFadeStep = 0.0f; /* as resident.c ships it */
     G_SequenceBegin();
     Game_ClockBind(host_clock, nullptr);
     Game_Boot(&g_gameSession);
@@ -667,7 +672,7 @@ static void in_match(int poison) {
 /* The Start button of one player for one built frame. */
 static void press_start(unsigned mask) {
     s_start_mask = mask;
-    steps(GAME_TICKS_PER_FRAME);
+    steps(1);
     s_start_mask = 0;
 }
 
@@ -722,7 +727,7 @@ static void port_notice_is_timed(void) {
     G_BootPress();
     settle(MODE_NOTICE);
     settle(1);
-    const int per_second = (int)(GAME_TICK_HZ / GAME_TICKS_PER_FRAME);
+    const int per_second = SIM_HZ;
     Test_Check(s_notice.first > 200 && s_notice.least == 0 && s_notice.last == 255,
                "the notice fades in from black, clears and fades out to black");
     Test_Check(s_notice.frames > 12 * per_second && s_notice.frames < 14 * per_second, "it holds twelve seconds");
@@ -741,7 +746,7 @@ static void port_notice_takes_any_press(void) {
     Test_Check(g_gameSession.phase == 0, "no key leaves the notice up");
     G_SequencePress(true, false);
     settle(1);
-    Test_Check(s_notice.frames < 3 * (int)(GAME_TICK_HZ / GAME_TICKS_PER_FRAME), "a key ends the notice early");
+    Test_Check(s_notice.frames < 3 * SIM_HZ, "a key ends the notice early");
     steps(200);
     Test_Check(g_gameSession.mode == 1, "the press that ended the notice leaves the first logo up");
 }

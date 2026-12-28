@@ -1,0 +1,217 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module One authored frame for every two ticks whatever a built frame lasts, and menus and fades that keep their time.
+ * The build with two ticks a built frame runs the build with one, named by its first argument.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SESSION_CALLBACKS.H"
+#include "PORT/GAME_LOOP.H"
+#include "TYPES.H"
+#include "test_check.h"
+#include "ui/ui_scene.h"
+
+extern void UpdateFadeTransition(GameSession *session);
+extern void BuildAndSubmitSessionFrame(GameSession *session);
+
+/* The state the units read, with the values the game ships. */
+GameSession g_gameSession;
+struct SessionCallbacks g_sessionCallbacks[21];
+Frame *g_currentTaskFrame;
+void *g_displayListCursor;
+_Alignas(16) unsigned char g_fullScreenViewports[256];
+s32 g_hudReferenceViewportWidth = 320, g_hudReferenceViewportHeight = 240;
+s32 g_lightingBufferIndex, g_selectionMessageStage, g_gameModeTransitionFrames;
+u32 g_gameFrameCounter, g_gameLoopFrameCount, g_renderFrameBufferCount = 3;
+f32 g_frameElapsedTime, rwFrameBuildSeconds;
+f32 g_frameBuildTickScale = 9.99999997e-07f;
+f32 g_sessionFrameFadeAlphaScale = 255.0f, g_sessionFrameFadeLimit = 1.0f;
+f32 g_sessionFrameFadeRate = 0.1f, g_sessionFrameFastFadeRate = 0.5f, g_sessionFrameMinimumFadeStep;
+f32 g_sessionFrameFadeHoldStep = 1.0f, g_sessionFrameFadeTransitionThreshold = -4.0f,
+    g_sessionFrameFadeMaximum = 1.0f;
+
+void Control_PollControllerPaks(void) {}
+void Frontend_UpdateScreenMode(void) {}
+void UpdateGameMode(void *session) {}
+/* The frame build of a tick, cut down to the call that ends it. */
+void UpdateFrameTiming(void *session) {
+    GameSession *world = session;
+    Game_FrameBuilt(&world->ring, world->ring.current);
+}
+void Cache_SendCompletionMessage(s32 unused, s32 message) {}
+void Hud_FrameOpen(void) {}
+void Hud_FrameClose(void) {}
+void Hud_FrameDiscard(void) {}
+void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {}
+void Hud_FitBegin(uint32_t width, uint32_t height) {}
+void Hud_FitEnd(void) {}
+int Boot_ModeIsFramed(int mode) { return 0; }
+int Boot_ModeImage(int mode) { return 0; }
+void OnScreen_GetImageDimensions(s32 resource, s32 index, s32 *width, s32 *height) {}
+void ClearDepthRect(void *world, s32 a, s32 b, s32 c, s32 d, s32 e) {}
+void UI_FadeBuilt(u8 alpha) {}
+void UI_BootNoticeSet(bool shown) {}
+UI_SceneStage UI_SceneNextStage(int layer) { return UI_STAGE_MOVING; }
+bool UI_SceneSettled(int layer) { return false; }
+bool Cache_LoadAtOnce(bool at_once) { return false; }
+int G_PauseStartBlack(void) { return 0; }
+void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "FAIL: fatal: %s\n", format);
+    exit(EXIT_FAILURE);
+}
+s32 Cache_FinishResourceSlot(void) { return 0; }
+void Cache_SelectResourceSlot(s32 heap, s32 slot) {}
+void CCinema_UpdateSequence(void) {}
+void CommitSessionInputs(void *session) {}
+void Camera_UpdateViewportLayoutAndBounds(void *players) {}
+void Control_TrackControllerPakChanges(void) {}
+void Defs_ToggleSavedFlag(void) {}
+void Geometry_InitializeModelRenderState(void) {}
+void Menu_DrawCharacterPreviews(bool fighters) {}
+void Menu_DrawModels(void) {}
+void Onscrn_WarmFontCache(f32 width, f32 height) {}
+void R_InterpGlobalBeginTick(void) {}
+void TextLoad_ResetTextureCache(void) {}
+
+static GameSession *const s_session = &g_gameSession;
+static double s_seconds;
+
+/* Two milliseconds pass between two reads. */
+static double fakeClock(void *user) {
+    const double now = s_seconds;
+    s_seconds += 0.002;
+    return now;
+}
+
+/* Before any tick a frame is an authored one. Then every second tick is, whether a built frame lasts one tick or two, and
+ * the cartridge clock and the authored phase follow the ticks alone. */
+static void checkCadence(void) {
+    enum { TICKS = 240 };
+    Test_Check(GAME_TICKS_PER_FRAME == EXPECTED_TICKS && GAME_TICKS_PER_AUTHORED_FRAME == 2u, "the step under test");
+    Test_Check(Game_AuthoredFrameDue(), "due before the first tick");
+    int built = 0, due = 0;
+    s_session->mode = 3;
+    for (int tick = 1; tick <= TICKS; tick++) {
+        if (Game_Tick(s_session, 1.0 / GAME_TICK_HZ)) {
+            built++;
+            due += Game_AuthoredFrameDue();
+        }
+        Test_Check(Game_AuthoredPhase(0.5) == ((double)(tick % 2) + 0.5) / 2.0, "the phase of the authored frame");
+        Test_Check(Game_AuthoredPhase(NAN) == Game_AuthoredPhase(0.0) &&
+                       Game_AuthoredPhase(9.0) == Game_AuthoredPhase(1.0),
+                   "the alpha is held to its range");
+    }
+    Test_Check(built == TICKS / (int)EXPECTED_TICKS, "the built frames");
+    Test_Check(due == TICKS / 2, "one due frame for every two ticks");
+    Test_Check(g_gameFrameCounter == (u32)built, "the ring counts built frames");
+    Test_Check(g_gameLoopFrameCount == TICKS / 2, "the cartridge clock counts authored frames");
+}
+
+/* Ten seconds of ticks owe 300 authored frames at every tick rate, evenly spaced, and uneven ticks owe the same. */
+static void checkRates(void) {
+    static const int rates[] = {30, 60, 120, 240};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
+        Game_AuthoredClockReset();
+        const int every = rates[i] / 30;
+        int due = 0;
+        for (int tick = 1; tick <= rates[i] * 10; tick++) {
+            Game_AuthoredClockAdvance(1.0 / rates[i]);
+            const bool taken = Game_AuthoredClockTake();
+            Test_Check(taken == (tick % every == 0), "a frame is due each thirtieth of a second");
+            due += taken;
+            Test_Check(fabs(Game_AuthoredPhase(0.0) - (double)(tick % every) / every) < 1e-9,
+                       "the phase follows the tick time");
+        }
+        Test_Check(due == 300, "thirty authored frames a second");
+    }
+    Game_AuthoredClockReset();
+    int due = 0;
+    for (int pair = 0; pair < 300; pair++) {
+        Game_AuthoredClockAdvance(1.0 / 120.0);
+        due += Game_AuthoredClockTake();
+        Game_AuthoredClockAdvance(1.0 / 40.0);
+        due += Game_AuthoredClockTake();
+    }
+    Test_Check(due == 300, "uneven ticks owe the same");
+    Game_AuthoredClockAdvance(1.0);
+    Test_Check(Game_AuthoredPhase(0.0) == 1.0, "a period that ended holds at its end until built");
+    Test_Check(Game_AuthoredClockTake() && !Game_AuthoredClockTake(), "a long tick owes one frame");
+    Game_AuthoredClockReset();
+}
+
+static void checkHelpers(void) {
+    Test_Check(Game_StepScale(0.5f) == 1.0f && Game_StepScale(0.25f) == 0.5f, "an amount scales with the step");
+    for (int i = 0; i <= 1000; i++) {
+        const float share = (float)i / 1000.0f;
+        const float same = Game_StepBlend(share, 0.5f);
+        Test_Check(memcmp(&same, &share, sizeof share) == 0, "the authored step keeps the share bit for bit");
+        const float half = Game_StepBlend(share, 0.25f);
+        Test_Check(fabsf(1.0f - (1.0f - half) * (1.0f - half) - share) < 1e-6f, "two blends at 0.25 make one at 0.5");
+        const float quarter = 1.0f - Game_StepBlend(share, 0.125f);
+        Test_Check(fabsf(1.0f - quarter * quarter * quarter * quarter - share) < 1e-5f, "four at 0.125 too");
+    }
+}
+
+static void checkSelectionMessage(void) {
+    s_session->phase = 0;
+    g_selectionMessageStage = 5;
+    Game_AuthoredFrameNote(false);
+    BuildAndSubmitSessionFrame(s_session);
+    Test_Check(g_selectionMessageStage == 5, "a frame that is not due holds the message");
+    Game_AuthoredFrameNote(true);
+    BuildAndSubmitSessionFrame(s_session);
+    Test_Check(g_selectionMessageStage == 4, "a due frame counts it down");
+    g_selectionMessageStage = 0;
+    Test_Check(fabsf(rwFrameBuildSeconds - 2.0f) < 0.001f, "two milliseconds of build read as 2");
+}
+
+/* The game time a fade takes at a step, the built frame's own or the stepped one. */
+static float fadeTime(void (*stepFade)(GameSession *), float step, u8 phase, u8 fast) {
+    g_frameElapsedTime = step;
+    g_sessionFrameMinimumFadeStep = step; /* resident.c ships one built frame of time */
+    s_session->mode = 3;
+    s_session->phase = phase;
+    s_session->fastFade = fast;
+    s_session->timer = phase == 2 ? 1.0f : 0.0f;
+    int calls = 0;
+    while (s_session->phase == phase && calls < 1000) {
+        stepFade(s_session);
+        calls++;
+    }
+    Test_Check(calls < 1000, "the fade ends");
+    return (float)calls * step;
+}
+
+static void checkFades(void) {
+    void (*const fades[])(GameSession *) = {BuildAndSubmitSessionFrame, UpdateFadeTransition};
+    for (size_t i = 0; i < sizeof fades / sizeof fades[0]; i++) {
+        for (u8 phase = 1; phase <= 2; phase++) {
+            for (u8 fast = 0; fast <= 1; fast++) {
+                const float authored = fadeTime(fades[i], 0.5f, phase, fast);
+                const float half = fadeTime(fades[i], 0.25f, phase, fast);
+                Test_Check(fabsf(authored - half) <= GAME_AUTHORED_STEP, "a fade lasts as long at 0.25 as at 0.5");
+            }
+        }
+    }
+}
+
+int main(int argc, char **argv) {
+    g_gameSession.ring.current = &g_gameSession.ring.frames[0];
+    Game_ClockBind(fakeClock, NULL);
+    checkCadence();
+    checkRates();
+    checkHelpers();
+    checkSelectionMessage();
+    checkFades();
+    printf("authored_frame: ok at %u ticks a frame\n", GAME_TICKS_PER_FRAME);
+    if (argc > 1) {
+        (void)fflush(stdout);
+        Test_Check(system(argv[1]) == 0, "the run with one tick a frame");
+    }
+    return 0;
+}

@@ -4,13 +4,14 @@
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
  * G_Tick runs one fixed simulation step on the simulation thread: the mode update every step, and the frame timing and
- * the frame build every second step, thirty frames a second as on the original cartridge.
+ * the frame build every GAME_TICKS_PER_FRAME steps.
  * The build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "COMMON/DISPLAY.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
 #include "renderer/r_framequeue.h"
 #include "TYPES.H"
@@ -30,9 +31,10 @@ extern void Game_Boot(GameSession *session);
  * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build when
  * the step is due one (Game_StepFrame). Runs from G_Tick.
  * @param session The game session record.
+ * @param fixed_dt Length of the step in seconds, added to the authored time.
  * @return True when the step built a game frame, false while the frame up now still holds.
  */
-extern bool Game_Tick(GameSession *session);
+extern bool Game_Tick(GameSession *session, double fixed_dt);
 
 /**
  * Gives the steps run since the frame up now was built.
@@ -60,8 +62,8 @@ extern void Game_FrameSkipped(void);
 extern void Game_ClockBind(double (*clock)(void *user), void *user);
 
 /**
- * Reads the frame timing clock in the unit the original counter used, 46.875 million ticks a second.
- * @return Ticks since the clock was bound.
+ * Reads the frame timing clock.
+ * @return Nanoseconds since the clock was bound.
  */
 extern uint64_t Game_ClockTicks(void);
 

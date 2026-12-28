@@ -15,7 +15,7 @@
 #include <stdarg.h>
 #include <string.h>
 
-enum { VOICES = 128, HANDLES = 1024, CLOCK_RATE = 46875000 };
+enum { VOICES = 128, HANDLES = 1024, CLOCK_RATE = 1000000000 };
 
 static bool alive[HANDLES];
 static uint32_t next_voice = 1;

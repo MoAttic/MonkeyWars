@@ -137,12 +137,14 @@ void G_Tick(void *self, double fixed_dt) {
     } else {
         Cache_PumpLoads();
     }
-    module->builtFrame = Game_Tick(&g_gameSession);
-    /* the frontend steps once a built frame, never once a simulation step. The alpha compare
-     * noise moves with these frames too, at most 30 a second at any render rate. */
+    module->builtFrame = Game_Tick(&g_gameSession, fixed_dt);
+    /* The alpha compare noise moves once a built frame, at any render rate. */
     if (module->builtFrame) {
         IN_LookFrameBuilt();
         Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
+    }
+    /* The frontend steps once an authored frame, never once a simulation step. */
+    if (G_TickAuthoredFrame()) {
         G_MenuFrameTick(module->menuSeconds);
         module->menuSeconds = 0.0;
     }
@@ -156,6 +158,10 @@ void G_Tick(void *self, double fixed_dt) {
 
 bool G_TickBuiltFrame(void) {
     return s_module.builtFrame;
+}
+
+bool G_TickAuthoredFrame(void) {
+    return s_module.builtFrame && Game_AuthoredFrameDue();
 }
 
 double G_FramePhase(double alpha) {

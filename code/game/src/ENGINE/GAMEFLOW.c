@@ -48,7 +48,7 @@
 #include "COMMON/FIXED_STEP.H"
 
 enum {
-    GAME_CLOCK_TICKS_PER_SECOND = 46875000,
+    GAME_CLOCK_NANOSECONDS_PER_SECOND = 1000000000,
     /** Bytes of the native arena behind the main heap and the resource cache. */
     GAME_HEAP_BYTES = 256 * 1024 * 1024
 };
@@ -158,14 +158,14 @@ void Game_ClockBind(double (*clock)(void *user), void *user) {
 }
 
 /**
- * Reads the frame timing clock in ticks of 46.875 million a second.
- * @return Ticks since the clock was bound.
+ * Reads the frame timing clock.
+ * @return Nanoseconds since the clock was bound.
  */
 uint64_t Game_ClockTicks(void) {
     if (s_clock == NULL) {
         G_Fatal("the frame timing clock is read before Game_ClockBind");
     }
-    return (uint64_t)((s_clock(s_clockUser) - s_clockOrigin) * (double)GAME_CLOCK_TICKS_PER_SECOND);
+    return (uint64_t)((s_clock(s_clockUser) - s_clockOrigin) * (double)GAME_CLOCK_NANOSECONDS_PER_SECOND);
 }
 
 /**
@@ -190,6 +190,7 @@ void Game_Boot(GameSession *session) {
     }
     g_gameModeTransitionFrames = 2;
     s_ticksSinceFrame = 0;
+    Game_AuthoredClockReset();
     InitFrameRing(session);
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
@@ -221,18 +222,22 @@ uint32_t Game_TicksSinceFrame(void) {
 }
 
 /**
- * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build on every
- * second step.
+ * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build when the
+ * step is due one.
  * @param session The game session record.
+ * @param fixed_dt Length of the step in seconds.
  * @return True when the step built a game frame.
  */
-bool Game_Tick(GameSession *session) {
+bool Game_Tick(GameSession *session, double fixed_dt) {
     Control_PollControllerPaks();
     Frontend_UpdateScreenMode();
+    Game_AuthoredClockAdvance(fixed_dt);
     UpdateGameMode(session);
     if (!Game_StepFrame(&s_ticksSinceFrame)) {
         return false;
     }
+    /* Noted at the regular build only: a transition frame built between two keeps the value of the one before. */
+    Game_AuthoredFrameNote(Game_AuthoredClockTake());
     if (session->mode == 20) {
         g_gameModeTransitionFrames++;
     } else {
@@ -270,7 +275,9 @@ void BeginFrameDisplayList(void *world) {
 void Game_FrameBuilt(Display *display, Frame *frame) {
     Hud_FrameClose();
     g_gameFrameCounter++;
-    g_gameLoopFrameCount++;
+    if (Game_AuthoredFrameDue()) {
+        g_gameLoopFrameCount++;
+    }
     g_lightingBufferIndex = 1 - g_lightingBufferIndex;
     ((display->current) = (&display->frames[g_gameFrameCounter % g_renderFrameBufferCount]));
     Cache_SendCompletionMessage(0, (s32)frame->resourceSlot);

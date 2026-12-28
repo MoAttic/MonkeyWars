@@ -13,7 +13,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "motech/interp.h"
 #include "motech/status.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
@@ -23,9 +22,6 @@
 #include "sys_public.h"
 
 enum { SYS_ASPECT_MAX = 4, SYS_PAUSED_POLL_NS = 50000000 };
-
-/** The rate the cartridge authors its frames at, in frames a second. */
-#define SYS_AUTHORED_HZ 30.0
 
 static atomic_bool quit_requested;
 static bool window_open;
@@ -404,9 +400,6 @@ int Sys_FrameRun(MoTechEngine *engine) {
     const double fixed_dt = motech_engine_fixed_dt(engine);
     const double fixed_hz = 1.0 / fixed_dt;
     uint64_t deadline = 0;
-    uint64_t ticks_total = 0; /* simulation ticks since the loop started */
-    uint64_t authored_total = 0; /* authored frames that came due over those ticks */
-    double previous_seconds = (double)Sys_Nanoseconds() / 1e9;
     int result = MOTECH_OK;
     Sys_CrashSetActivity("running");
     int perf_log = 0;
@@ -452,25 +445,6 @@ int Sys_FrameRun(MoTechEngine *engine) {
         if (ticks < 0) {
             (void)fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
             result = ticks;
-            break;
-        }
-        /* The authored cadence stands on the ticks alone: the frames due follow the tick count and never the render count,
-         * so a render at any rate neither caps the cartridge nor speeds it up. A picture then follows every frame. */
-        ticks_total += (uint64_t)ticks;
-        uint64_t authored_due = 0;
-        int cadence = motech_interp_cadence_due(fixed_hz, SYS_AUTHORED_HZ, ticks_total, authored_total, &authored_due);
-        MoTechInterpPictureWindow window;
-        if (cadence == MOTECH_OK) {
-            authored_total += authored_due;
-            const double now_seconds = (double)Sys_Nanoseconds() / 1e9;
-            cadence = motech_interp_picture_window(previous_seconds, now_seconds, motech_engine_alpha(engine) * fixed_dt,
-                                                   fixed_dt, &window);
-            previous_seconds = now_seconds;
-            (void)window; /* the call is the check of the clock and the alpha, and the render reads its own window */
-        }
-        if (cadence != MOTECH_OK) {
-            (void)fprintf(stderr, "frame: the picture cadence is refused: %s\n", motech_status_name(cadence));
-            result = cadence;
             break;
         }
         if (hooks.picture)

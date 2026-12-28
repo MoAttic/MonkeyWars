@@ -35,6 +35,7 @@
 #include "client/cl_update_check.h"
 #include "debug/dbg_public.h"
 #include "game/g_public.h"
+#include "game/include/COMMON/FIXED_STEP.H"
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/ONSCRN/HUD_DRAW.H"
 #include "game/include/CAMERA/CAMERA_LENS.H"
@@ -975,7 +976,7 @@ static void unpack_hold_render(void) {
 }
 
 /**
- * Draws the menus at the phase of the build period over the frame up now, then runs the game's render.
+ * Draws the menus at the phase of the authored frame over the frame up now, then runs the game's render.
  *
  * @param self The game's own state.
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
@@ -985,17 +986,18 @@ static void game_render(void *self, double alpha) {
         unpack_hold_render();
         return;
     }
-    /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
-     * repeats the 3D and HUD of the last one and draws the menus afresh at the phase the build period stands at. */
-    const double phase = G_FramePhase(alpha);
+    /* Every render presents: a render with no built frame open repeats the 3D and HUD of the last one and draws the
+     * menus afresh. The menus step once an authored frame and the world once a built frame, so each has its phase. */
+    const double phase = Game_AuthoredPhase(alpha);
+    const double built = G_FramePhase(alpha);
     UI_ScenePhaseSet(phase);
     UI_FadePhaseSet(phase);
     TitlePrompt_PhaseSet(phase);
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
     /* A capture in lockstep compares built frames, so its pictures stand on the frame and never on the way to it. */
-    if (Hud_FrameIsOpen() && R_FramePhaseSet(CL_CaptureLockstep() ? 1.0 : phase) != MOTECH_OK)
-        (void)fprintf(stderr, "render: the phase %f was refused\n", phase);
+    if (Hud_FrameIsOpen() && R_FramePhaseSet(CL_CaptureLockstep() ? 1.0 : built) != MOTECH_OK)
+        (void)fprintf(stderr, "render: the phase %f was refused\n", built);
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;
     if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
@@ -1449,7 +1451,7 @@ static void note_pause_reasons(void) {
 
 /**
  * Runs the scenario script of the tick, which does nothing without a scenario, and the menu inputs, then the game's
- * tick, then, on a tick that built a cartridge frame, steps the menus one frame and plays their open and close sounds.
+ * tick, then, on a tick that built an authored frame, steps the menus one frame and plays their open and close sounds.
  *
  * @param self The game's own state.
  * @param fixed_dt Length of the tick in seconds.
@@ -1463,8 +1465,8 @@ static void game_tick(void *self, double fixed_dt) {
     note_pause_reasons();
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
-    /* the cartridge steps its menu panels once a built frame, at most thirty times a second */
-    if (!G_TickBuiltFrame())
+    /* the cartridge steps its menu panels once an authored frame */
+    if (!G_TickAuthoredFrame())
         return;
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)

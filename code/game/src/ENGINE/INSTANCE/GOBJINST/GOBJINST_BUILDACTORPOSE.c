@@ -79,7 +79,6 @@ extern f32 Graphu64_GetTrianglePlaneHeight(StateFlags *, f32, f32);
 extern void *Map_ReserveEntries(s32);
 extern void Scene_SampleWorldLighting(void *, CVector3 *, u8 *);
 extern void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneMatrices);
-#include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 
 static inline CVector3 randVec(void) {
     CVector3 v;

@@ -851,7 +851,7 @@ static void case_options(void) {
         MIX(G_HudFrameRate());
         s_showFps = 1;
         s_clock = 1000;
-        s_clockStep = 46875000u / (uint64_t)RATES[r];
+        s_clockStep = 1000000000u / (uint64_t)RATES[r];
         int rate = -1;
         for (int frame = 0; frame < RATES[r] * 3 + 4; frame++) {
             G_PictureShown();

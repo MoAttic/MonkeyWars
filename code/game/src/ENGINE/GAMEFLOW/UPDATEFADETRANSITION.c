@@ -10,6 +10,7 @@
 #include "RENDER/GAMEFLOW.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
+#include "COMMON/FIXED_STEP.H"
 
 extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
                           s32 right, s32 bottom);
@@ -125,7 +126,7 @@ void BeginSessionFadeIn(void *gameSession) {
 
 /* Steps the session's screen fade by the frame time g_frameElapsedTime (fastFade picks the fast rate). Phase 2 fades out: the
  * timer falls to zero, then keeps counting below it until -4 before the session switches to mode 0x14 and fades back
- * in. Phase 1 fades in, at least half the rate per frame, until the timer reaches one. */
+ * in. Phase 1 fades in, at least one built frame of the rate per call, until the timer reaches one. */
 void UpdateFadeTransition(GameSession *session) {
     f32 step;
     f32 rate;
@@ -151,7 +152,7 @@ void UpdateFadeTransition(GameSession *session) {
                 session->timer = 0.0f;
             }
         } else {
-            session->timer = timer - 1.0f;
+            session->timer = timer - Game_StepScale(g_frameElapsedTime);
         }
         if (session->timer < -4.0f) {
             s32 saved = session->mode;
@@ -163,8 +164,8 @@ void UpdateFadeTransition(GameSession *session) {
         break;
     case 1:
         timer = session->timer;
-        if (g_frameElapsedTime < 0.5f) {
-            next = timer + step * 0.5f;
+        if (g_frameElapsedTime < g_sessionFrameMinimumFadeStep) {
+            next = timer + step * g_sessionFrameMinimumFadeStep;
         } else {
             next = timer + step * g_frameElapsedTime;
         }

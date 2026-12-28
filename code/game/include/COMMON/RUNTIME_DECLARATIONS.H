@@ -2033,8 +2033,6 @@ extern void *g_pagerLruTail;
 
 extern char g_SelectPromptTextGroupOneStateOtherText[];
 
-extern OSIoMesg g_videoRetraceEvent;
-
 extern GeometryModelInstanceEntry g_materialInstances[];
 
 extern char g_SelectPromptTextGroupTwoCase5Text[];

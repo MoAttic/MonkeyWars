@@ -19,7 +19,6 @@ struct Frame {
     OSScMsg reservedDone; /* 0x0F0 */
     void * colorImage; /* 0x110 */
     u32 resourceSlot; /* 0x114 */
-    u32 ticks; /* 0x124: retrace count when the frame was built */
     Frame * previous; /* 0x12C */
     Frame * next; /* 0x130 */
 };

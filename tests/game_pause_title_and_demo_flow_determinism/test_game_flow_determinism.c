@@ -490,7 +490,7 @@ static void match_begin(GameSession *session) {
 
 /* One engine tick: the game step, the title step and the state the digest follows. */
 static void tick(void) {
-    (void)Game_Tick(&g_gameSession);
+    (void)Game_Tick(&g_gameSession, 1.0 / GAME_TICK_HZ);
     G_MenuTitleTick(SWEEP_FRAME);
     G_ResultsFrameTick(SWEEP_FRAME);
     mix_value(&s_flow_hash, g_gameSession.mode);

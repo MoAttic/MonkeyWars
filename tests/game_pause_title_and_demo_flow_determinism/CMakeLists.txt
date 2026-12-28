@@ -15,6 +15,7 @@ add_executable(test_game_flow_determinism
     "${flow_src}/MENU/SETTINGS/MENU_PAUSELOADOUT.c"
     "${flow_src}/ENGINE/GAMEFLOW.c"
     "${flow_src}/ENGINE/GAMEFLOW/ADVANCEDISPLAYFRAME.c"
+    "${flow_src}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${flow_src}/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c"
     "${flow_src}/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c"
     "${flow_src}/ENGINE/GAMEFLOW/CONFIGUREVIDEOANDENTERMODEUS.c"

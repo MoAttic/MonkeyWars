@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TICKS_PER_SECOND = 46875000, VIDEO_MODES = 42, FLAG_BITS = 32, BEHAVIOURS = 40 };
+enum { TICKS_PER_SECOND = 1000000000, VIDEO_MODES = 42, FLAG_BITS = 32, BEHAVIOURS = 40 };
 
 extern s32 g_barrelPrimaryFlagSoundTable[66];
 extern void *g_playerStatusMessage0;

@@ -56,8 +56,9 @@ FAKE(void, G_MenuFrameTick, double seconds) {
 }
 
 /* One game step that builds a frame. The pads are read on every step, the view reads the mouse when there is one. */
-FAKE(bool, Game_Tick, struct GameSession *session) {
+FAKE(bool, Game_Tick, struct GameSession *session, double fixed_dt) {
     (void)session;
+    (void)fixed_dt;
     (void)Pipe_Read(0);
     if (view_reads) {
         (void)IN_ModernInputRead(0);

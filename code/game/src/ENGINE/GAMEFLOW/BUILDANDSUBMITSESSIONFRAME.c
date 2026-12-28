@@ -1,6 +1,5 @@
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "TYPES.H"
-extern u32 osVirtualToPhysical(void *);
 #include "COMMON/GAME_SESSION.H"
 
 /* Builds and submits the current frame, records its timing, and advances the fade transition. */
@@ -12,7 +11,6 @@ extern u32 osVirtualToPhysical(void *);
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
-#include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/GROUP.H"
@@ -147,12 +145,13 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     if (g_selectionMessageStage != 0) {
         ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);
         Hud_Fill(0.0f, 0.0f, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
-        g_selectionMessageStage--;
+        if (Game_AuthoredFrameDue()) {
+            g_selectionMessageStage--;
+        }
     }
     Onscrn_WarmFontCache((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
-    ((Frame *)(g_currentTaskFrame))->ticks = GAME_TICKS_PER_FRAME;
     end = Game_ClockTicks();
-    duration = ((end - startTime) << 6u) / 3u;
+    duration = end - startTime;
     elapsed = (f32)duration;
     rwFrameBuildSeconds = elapsed * g_frameBuildTickScale;
     if (Cache_FinishResourceSlot() != 0) {
@@ -177,7 +176,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
                         world->timer = 0.0f;
                     }
                 } else {
-                    world->timer = fade - g_sessionFrameFadeHoldStep;
+                    world->timer = fade - g_sessionFrameFadeHoldStep * Game_StepScale(g_frameElapsedTime);
                 }
                 if (world->timer < g_sessionFrameFadeTransitionThreshold) {
                     previousMode = world->mode;

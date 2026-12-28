@@ -515,7 +515,6 @@ views-slice3 code/game/include/SYSTEM/EVENT_DAMAGE_AND_IMPACT_VIEWS.H
 views-slice3 code/game/include/SYSTEM/FX_SPAWNIMPACTMARK.H
 views-slice3 code/game/include/SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H
 views-slice3 code/game/include/SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H
-views-slice3 code/game/include/SYSTEM/VIDEO_CONTEXT_VIEWS.H
 views-slice3 code/game/include/UTIL/MAP.H
 views-slice3 code/game/include/UTIL/MEASUREDRECAT8V2.H
 views-slice3 code/game/include/WORLD/BARREL_SPAWNACTOREFFECT_DATA.H

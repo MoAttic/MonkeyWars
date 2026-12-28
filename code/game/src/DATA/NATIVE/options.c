@@ -9,7 +9,7 @@
 #include "PORT/GAME_LOOP.H"
 
 enum { WEAPON_MODELS_HIGH = 0, WEAPON_MODELS_ORIGINAL = 1, WEAPON_MODELS_LOW = 2 };
-enum { CLOCK_TICKS_PER_SECOND = 46875000 };
+enum { NANOSECONDS_PER_SECOND = 1000000000 };
 
 int use_hd_weapon_models(int player_weapon_class_mode) {
     const int mode = G_OptionInt("g_weaponModels");
@@ -56,8 +56,8 @@ void G_PictureShown(void) {
     /* Pictures are counted as intervals: the one that opens a window ends no interval of it. */
     ++pictures;
     const uint64_t elapsed = now - window_start;
-    if (elapsed >= CLOCK_TICKS_PER_SECOND) {
-        shown_rate = (int)(((uint64_t)pictures * CLOCK_TICKS_PER_SECOND + elapsed / 2) / elapsed);
+    if (elapsed >= NANOSECONDS_PER_SECOND) {
+        shown_rate = (int)(((uint64_t)pictures * NANOSECONDS_PER_SECOND + elapsed / 2) / elapsed);
         window_start = now;
         pictures = 0;
     }

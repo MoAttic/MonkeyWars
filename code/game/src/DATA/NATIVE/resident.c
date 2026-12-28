@@ -5,6 +5,7 @@
 #include "COMMON/OUTPUT.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "RESMGR/STATEPAIR.H"
+#include "COMMON/FIXED_STEP.H"
 
 CVector3 k_turretUpDirection = {0.0f, 1.0f, 0.0f};
 float k_turretVerticalAimUpperLimit = 0.999989986f;
@@ -268,7 +269,7 @@ float g_sessionFrameFadeRate = 0.100000001f;
 float g_sessionFrameFastFadeRate = 0.5f;
 float g_sessionFrameFadeHoldStep = 1.0f;
 float g_sessionFrameFadeTransitionThreshold = -4.0f;
-float g_sessionFrameMinimumFadeStep = 0.5f;
+float g_sessionFrameMinimumFadeStep = GAME_FRAME_TIME_UNITS;
 f32 g_sessionFrameFadeMaximum = 1.0f;
 f32 g_snapshotModeTransitionTimer = 1.0f;
 float g_gameClockTicksPerSecond = 15.0f;

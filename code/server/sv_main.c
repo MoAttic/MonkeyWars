@@ -24,6 +24,7 @@
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/PORT/CHEATS.H"
 #include "game/include/PORT/FIGHTER_BODY.H"
+#include "game/include/PORT/NET_GAME.H"
 #include "game/include/PORT/RUNNER_MATCH.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
@@ -460,14 +461,19 @@ static bool commands_start(const SysOptions *options) {
     static const Com_AwardStore awards = {award_present, award_get, award_set};
     static const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn,   Cheat_Set,      Cheat_Need,
                                        Cheat_Total, Cheat_Locked, Cheat_UnlockAll};
-    static const SysCommandHooks hooks = {.start_match = start_match,
-                                          .end_match = end_match,
-                                          .start_trial = start_trial,
-                                          .step_view = no_view,
-                                          .show_slot = no_view,
-                                          .awards = &awards,
-                                          .cheats = &cheats};
-    int status = Sys_CommandsRegister(engine, &hooks);
+    int step_hz = 0;
+    int status = Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_SIM_HZ, &step_hz);
+    if (status != MOTECH_OK)
+        return refused("the tick rate was", status);
+    const SysCommandHooks hooks = {.start_match = start_match,
+                                   .end_match = end_match,
+                                   .start_trial = start_trial,
+                                   .net = Net_GameOpen(motech_engine_console(engine), step_hz),
+                                   .step_view = no_view,
+                                   .show_slot = no_view,
+                                   .awards = &awards,
+                                   .cheats = &cheats};
+    status = Sys_CommandsRegister(engine, &hooks);
     if (status == MOTECH_OK)
         status = motech_console_register(
             motech_engine_console(engine), SERVER_STATUS, status_command, nullptr,
@@ -517,6 +523,7 @@ static int serve(bool once) {
         status = Sv_LoopRun(&seams, motech_engine_tick_rate(engine), &progress);
     }
     const uint64_t ticks = motech_engine_tick_count(engine);
+    Net_GameClose(); /* tells the other machines while the clock and the game still run */
     motech_engine_shutdown(engine);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "server: tick %llu failed: %s\n", (unsigned long long)ticks,
@@ -536,6 +543,7 @@ static void teardown(void) {
     if (motech_console_has_command(console, SERVER_STATUS))
         (void)motech_console_unregister(console, SERVER_STATUS);
     Sys_CommandsUnregister(engine);
+    Net_GameClose();
     Com_ThreadsShutdown();
     Fighter_Shutdown();
     Scene_LevelsUnbind();

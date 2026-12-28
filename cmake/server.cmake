@@ -57,13 +57,13 @@ add_executable(monkeywars_server "${PROJECT_SOURCE_DIR}/code/server/sv_main.c" $
 rage_server_options(monkeywars_server)
 rage_release_lto(monkeywars_server)
 set(server_archives "")
-foreach(archive rw_game rw_modes rw_level rw_fighter rw_trials rw_assets rw_sys rage_install rage_pk3 rage_sha256
+foreach(archive rw_game rw_modes rw_level rw_fighter rw_trials rw_assets rw_sys rw_net rage_install rage_pk3 rage_sha256
         rage_mod_vorbis rage_build_version)
     add_dependencies(monkeywars_server ${archive})
     list(APPEND server_archives "$<TARGET_FILE:${archive}>")
 endforeach()
 target_link_libraries(monkeywars_server PRIVATE -Wl,--start-group ${server_archives} -Wl,--end-group
-    motech_animation motech_ozz motech_jolt motech_physics motech_character_blend motech_gamemode
+    motech_animation motech_ozz motech_jolt motech_physics motech_character_blend motech_gamemode motech_netudp
     ${RAGE_MOTECH_CORE_LIBS} Threads::Threads m)
 target_compile_options(monkeywars_server PRIVATE -ffunction-sections -fdata-sections)
 target_link_options(monkeywars_server PRIVATE -no-pie -Wl,--gc-sections -static-libstdc++ -static-libgcc

@@ -7,7 +7,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
 #include "motech/status.h"
-#include "input/in_actions.h"
+#include "input/in_players.h"
 #include "ui/screens/select_state.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 

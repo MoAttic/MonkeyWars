@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "motech/status.h"
-#include "input/in_actions.h"
+#include "input/in_players.h"
 #include "ui/screens/trials_screens.h"
 
 extern char *Match_UpdateRankText(s32 index);

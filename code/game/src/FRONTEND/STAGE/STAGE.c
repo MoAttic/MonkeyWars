@@ -14,7 +14,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "motech/status.h"
-#include "input/in_actions.h"
+#include "input/in_players.h"
 #include "ui/ui_screen.h"
 
 #include <stdio.h>

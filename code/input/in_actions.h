@@ -12,14 +12,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "in_players.h"
 #include "in_plugin.h"
 #include "motech/input.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-enum { IN_PLAYERS = 4 };
 
 /** The bind targets of one player. The first fourteen are map actions, the rest are axis contributions. */
 typedef enum IN_Target {

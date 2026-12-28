@@ -10,7 +10,7 @@
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "TYPES.H"
-#include "input/in_actions.h"
+#include "input/in_players.h"
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "COMMON/SESSION_STATE.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"

@@ -12,6 +12,8 @@
 
 #include <stdlib.h>
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
 s32 Player_CheckScoreLimit(CPlayerPool *round);
 s32 Player_CheckTotalScoreWin(CPlayerPool *root);
 s32 Player_CheckTeamPointWin(CPlayerPool *world);

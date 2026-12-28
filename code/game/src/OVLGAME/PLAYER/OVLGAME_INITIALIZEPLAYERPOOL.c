@@ -18,7 +18,7 @@
 #include "AI/NAV/SCALED_INITPLAYERSTATE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
-#include "input/in_actions.h"
+#include "input/in_players.h"
 #include "RESMGR/X_PLUS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"

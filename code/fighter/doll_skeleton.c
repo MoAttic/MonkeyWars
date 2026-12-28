@@ -48,7 +48,9 @@ bool DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, 
     for (uint32_t i = 1; i < skeleton->count; ++i) {
         const bool knee = skeleton->anatomies[i] == MOTECH_ANATOMY_KNEE;
         const bool under_knee = skeleton->anatomies[skeleton->parents[i]] == MOTECH_ANATOMY_KNEE;
-        stands = stands && (!(knee || under_knee) || out[i].position.y < out[skeleton->parents[i]].position.y);
+        const bool shin = knee || under_knee;
+        const bool lower = !shin || out[i].position.y < out[skeleton->parents[i]].position.y;
+        stands = stands && lower;
     }
     return stands;
 }

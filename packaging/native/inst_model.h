@@ -23,6 +23,10 @@
 #define INST_MODEL_FLAG_UNSHADED 0x02u /* the combiner has no shade term, so the vertex bytes are never read */
 #define INST_MODEL_FLAG_CPU_LIT 0x40u  /* the game lights the vertices itself (Lighting_BuildLitModel), not the RSP */
 
+/* The part material flag bit of a part seen from both sides. The game sets G_CULL_BACK for every other one, so the inside of a
+ * collar or a helmet never draws through its outside. */
+#define INST_MODEL_FLAG_TWO_SIDED 0x04u
+
 /* The part material flag bits of a texture alpha from the shade and of a second texture level. No cartridge part of a
  * supported ROM sets either, and the pack has no form for them, so an import that meets one stops. */
 #define INST_MODEL_FLAGS_UNSUPPORTED 0x3000u

@@ -131,6 +131,28 @@ static int build(const Bytes *world, uint8_t **glb, size_t *size) {
     return code;
 }
 
+/* Only a part with flag 0x4 is seen from both sides, whatever else its flag word holds. */
+static void check_sides(void) {
+    static const uint32_t words[] = {0, INST_MODEL_FLAG_TWO_SIDED, 0x48, 0x48 | INST_MODEL_FLAG_TWO_SIDED, 0x02, 0x700};
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i) {
+        PartSpec part = {.texture = NO_TEXTURE, .flags = words[i], .commands = simple_commands()};
+        const ModelSpec spec = {.records = 3, .parts = &part, .part_count = 1};
+        Bytes pack = model_pack_of(&spec);
+        Bytes world = world_of_pack(&pack, NULL);
+        uint8_t *glb = NULL;
+        size_t size = 0;
+        Test_Check(build(&world, &glb, &size) == 0, "a part of any side builds");
+        char json[4096] = {0};
+        memcpy(json, glb + 20, size - 20 < sizeof json - 1 ? size - 20 : sizeof json - 1);
+        const bool both = strstr(json, "\"doubleSided\":true") != NULL;
+        Test_Check(both == ((words[i] & INST_MODEL_FLAG_TWO_SIDED) != 0), "the flag of the game picks the sides");
+        free(glb);
+        free(world.data);
+        free(pack.data);
+        free(part.commands.data);
+    }
+}
+
 static int build_spec(const ModelSpec *spec) {
     Bytes pack = model_pack_of(spec);
     Bytes world = world_of_pack(&pack, NULL);
@@ -700,6 +722,7 @@ int main(void) {
     hostile_commands();
     hostile_sections();
     textured_parts();
+    check_sides();
     writer_numbers();
     writer_counts();
     return 0;

@@ -29,7 +29,7 @@ static char g_work[FIXTURE_PATH];
 #define PACK(format, game, dump, sha)                                                              \
     "{\"format\":" format ",\"game\":\"" game "\",\"dump\":{\"id\":\"" dump "\",\"sha256\":\"" sha \
     "\"}}"
-#define GOOD PACK("2", "edges", "edge", HEX)
+#define GOOD PACK("3", "edges", "edge", HEX)
 
 static InstAssetsStatus verify_bytes(const void *bytes, size_t size) {
     char path[FIXTURE_PATH], why[512] = "";
@@ -56,13 +56,13 @@ static InstAssetsStatus verify_index(const char *json, size_t size) {
 
 static void pack_index(void) {
     CHECK(INDEX(GOOD) == INST_ASSETS_OK);
-    CHECK(INDEX(PACK("3", "edges", "edge", HEX)) == INST_ASSETS_NEWER);
+    CHECK(INDEX(PACK("4", "edges", "edge", HEX)) == INST_ASSETS_NEWER);
     CHECK(INDEX(PACK("1", "edges", "edge", HEX)) == INST_ASSETS_OLDER);
-    CHECK(INDEX(PACK("2", "other", "edge", HEX)) == INST_ASSETS_DAMAGED);
-    CHECK(INDEX(PACK("2", "edges", "gone", HEX)) == INST_ASSETS_DAMAGED);
-    CHECK(INDEX(PACK("2", "edges", "held", HEX)) == INST_ASSETS_DAMAGED);
-    CHECK(INDEX(PACK("2", "edges", "edge", OTHER)) == INST_ASSETS_DAMAGED);
-    CHECK(INDEX(PACK("2", "edges", "us-rev1", HEX)) == INST_ASSETS_OLDER); /* no pack version */
+    CHECK(INDEX(PACK("3", "other", "edge", HEX)) == INST_ASSETS_DAMAGED);
+    CHECK(INDEX(PACK("3", "edges", "gone", HEX)) == INST_ASSETS_DAMAGED);
+    CHECK(INDEX(PACK("3", "edges", "held", HEX)) == INST_ASSETS_DAMAGED);
+    CHECK(INDEX(PACK("3", "edges", "edge", OTHER)) == INST_ASSETS_DAMAGED);
+    CHECK(INDEX(PACK("3", "edges", "us-rev1", HEX)) == INST_ASSETS_OLDER); /* no pack version */
     CHECK(INDEX("") == INST_ASSETS_DAMAGED);
     CHECK(INDEX("{}") == INST_ASSETS_DAMAGED);
     CHECK(INDEX(GOOD "\0") == INST_ASSETS_DAMAGED); /* a NUL hides what follows it */
@@ -128,8 +128,8 @@ static void startup_check(void) {
     write_file(path, "", 0);
     CHECK(inst_assets_check(&a, &g_game, user, nullptr) == INST_ASSETS_DAMAGED && a.message[0]);
     static Zip z;
-    const ZipMember newer = {INST_PACK_FILE, PACK("3", "edges", "edge", HEX),
-                             sizeof PACK("3", "edges", "edge", HEX) - 1, 0, 0};
+    const ZipMember newer = {INST_PACK_FILE, PACK("4", "edges", "edge", HEX),
+                             sizeof PACK("4", "edges", "edge", HEX) - 1, 0, 0};
     zip_make(&z, &newer, 1);
     write_file(path, z.bytes, z.size);
     CHECK(inst_assets_check(&a, &g_game, user, nullptr) == INST_ASSETS_NEWER);

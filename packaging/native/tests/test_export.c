@@ -1011,6 +1011,7 @@ static void synthetic_exports(void)
     glb_open(glb, glb_size, &json, &bin, &bin_size);
     Test_Check(strstr(json, "\"extras\":{\"bone\":1,\"flags\":1352,\"mode\":8}"), "the part carries its bone, flag word and mode");
     Test_Check(strstr(json, "\"alphaMode\":\"BLEND\""), "flag 0x700 makes a translucent material");
+    Test_Check(strstr(json, "\"doubleSided\":false"), "a part without flag 0x4 hides its inside, as the game culls it");
     Test_Check(strstr(json, "\"frame_ticks\":4,\"variations\":["), "the material carries the time of its images");
     char worn[2][INST_GLB_IMAGE_BYTES];
     Test_Check(!variation_of(json, 0, worn[0]) && !variation_of(json, 1, worn[1]) && variation_of(json, 2, worn[1]) &&
@@ -1829,9 +1830,9 @@ static void fighter_fills(const uint8_t *world, size_t size)
         size_t object;
         unsigned corners;
         const char *what;
-    } rows[] = {{144, 3 * (563 + 20), "Turok's arms run on"},
-                {141, 3 * (446 + 5), "Syra's sleeve is closed"},
-                {137, 3 * (619 + 6), "the Lord of the Dead's shoulders are closed"},
+    } rows[] = {{144, 3 * (563 + 2 * 20), "Turok's arms run on"},
+                {141, 3 * (446 + 2 * 5), "Syra's sleeve is closed"},
+                {137, 3 * (619 + 2 * 6), "the Lord of the Dead's shoulders are closed"},
                 {143, 3 * 686, "Tal Set is as the cartridge has him"},
                 {128, 3 * 490, "Adon is as the cartridge has her"}};
     for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {

@@ -431,7 +431,8 @@ static const Fill *fill_of(const uint8_t *records, size_t record_count)
 }
 
 /**
- * Appends the triangles of the model's fill to the part being built.
+ * Appends the triangles of the model's fill to the part being built, each wound both ways, since a web is seen from both sides
+ * and the part it joins is not.
  * @param m The collection.
  * @param record_count The count of the model's vertex records.
  * @return 0 on success, -1 with errno EILSEQ for a record no part loaded and ENOMEM when memory is gone.
@@ -453,6 +454,8 @@ static int add_fill(Mesh *m, size_t record_count)
         if (push_vertex(m, &v) < 0) goto nomem;
     }
     for (size_t i = 0; i < fill->corner_count; ++i)
+        if (add_index(m, first + fill->corners[i])) goto nomem;
+    for (size_t i = fill->corner_count; i-- > 0;)
         if (add_index(m, first + fill->corners[i])) goto nomem;
     return 0;
 nomem:
@@ -488,7 +491,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     InstGlbPart *p = &m->parts[m->part_count];
     free(a->images); /* a part before this one that drew no triangle left its images in the slot */
     *a = (InstGlbMaterial){.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR,
-                           .alpha_cutoff = 0.5f, .double_sided = true};
+                           .alpha_cutoff = 0.5f, .double_sided = (flags & INST_MODEL_FLAG_TWO_SIDED) != 0};
     memcpy(a->prim, material + 12, sizeof a->prim);
     memcpy(a->env, material + 16, sizeof a->env);
     inst_uv_wrap(flags, &a->wrap_s, &a->wrap_t);

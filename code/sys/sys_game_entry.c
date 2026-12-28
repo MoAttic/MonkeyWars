@@ -727,6 +727,18 @@ static int config_write(void *user, const char *path, const char *text, size_t s
 }
 
 /**
+ * Writes a line of the console to stderr, which the log of the run keeps, so a report of a match holds what the console
+ * said of it. The console never prints a typed line back, so a passphrase stays out of the log.
+ *
+ * @param user Unused.
+ * @param text The line.
+ */
+static void console_line(void *user, const char *text) {
+    (void)user;
+    (void)fprintf(stderr, "console: %s\n", text);
+}
+
+/**
  * Loads a console script from the user folder for the exec command.
  *
  * @param user The user folder.
@@ -1986,6 +1998,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     MoTechConfig *settings = motech_engine_config(engine);
     motech_config_set_writer(settings, config_write, config_dir);
     motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
+    motech_console_set_output(motech_engine_console(engine), console_line, nullptr);
     if (!register_all_cvars(motech_engine_cvars(engine)))
         goto done;
     const int config_status = config_load();

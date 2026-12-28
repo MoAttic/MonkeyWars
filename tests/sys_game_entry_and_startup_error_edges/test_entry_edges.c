@@ -347,9 +347,15 @@ static void window_start(void) {
     Test_Check(edge_exists(user, "roms/junk.z64"),
                "a window that never opened leaves the inbox alone");
 
+    char config[EDGE_PATH];
+    user = user_folder("console");
+    roms_file(user, "junk.z64");
+    edge_path(config, sizeof config, user, "config");
+    edge_write(config, "config.cfg", "echo \"console marker\"\n");
+    expect(ARGS("--user-dir", user), 1, "\nconsole: console marker\n", "the log keeps what the console says");
+
     user = user_folder("config");
     roms_file(user, "junk.z64");
-    char config[EDGE_PATH];
     edge_path(config, sizeof config, user, "config/config.cfg");
     edge_mkdirs(config);
     expect_crash(ARGS("--user-dir", user), "startup error: corrupt settings", "a config.cfg that cannot be read");

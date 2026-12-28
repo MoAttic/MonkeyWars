@@ -63,10 +63,12 @@ typedef struct Layout {
     float raised; /* radians the arms stand out to the side in the stance */
     float rolled; /* radians the axes of every limb are rolled about it */
     float left;   /* the side of its left limbs, 1 or -1 */
+    float beside; /* metres that the skin of a limb stands to the side of its bone */
 } Layout;
-static const Layout LAYOUTS[] = {{"hanging arms", 0.0f, 0.0f, 1.0f},     {"mirrored", 0.0f, 0.0f, -1.0f},
-                                 {"arms out", 0.8f, 0.0f, 1.0f},          {"arms to the side", QUARTER, 0.0f, -1.0f},
-                                 {"rolled a quarter", 0.0f, QUARTER, 1.0f}, {"rolled back", 0.5f, -QUARTER, -1.0f}};
+static const Layout LAYOUTS[] = {{"hanging arms", 0.0f, 0.0f, 1.0f, 0.0f},       {"mirrored", 0.0f, 0.0f, -1.0f, 0.0f},
+                                 {"arms out", 0.8f, 0.0f, 1.0f, 0.0f},           {"arms to the side", QUARTER, 0.0f, -1.0f, 0.0f},
+                                 {"rolled a quarter", 0.0f, QUARTER, 1.0f, 0.0f}, {"rolled back", 0.5f, -QUARTER, -1.0f, 0.0f},
+                                 {"skin beside its bones", 0.0f, 0.0f, 1.0f, 0.2f}};
 
 /* A joint of a made figure: where it stands, where its bone ends and which joint of a body it is. */
 typedef struct Part {
@@ -129,6 +131,11 @@ static void make_figure(Rig *rig, const Layout *layout) {
         rig->stance[i] = (MoTechPose){from, turn};
         const MoTechVec3 end = motech_quat_rotate(motech_quat_inverse(turn), motech_vec3_sub(to, from));
         rig->bones[i] = bone_to(i, part->parent, part->anatomy, end, 0.04f);
+        if (part->limb) { /* outwards and to the front, as a plate or a claw stands */
+            const MoTechVec3 aside = {from.x < 0.0f ? -layout->beside : layout->beside, 0.0f, layout->beside};
+            const MoTechVec3 held = motech_quat_rotate(motech_quat_inverse(turn), aside);
+            rig->bones[i].box.position = motech_vec3_add(rig->bones[i].box.position, held);
+        }
     }
     finish_rig(rig, PART_COUNT, PART_COUNT);
 }

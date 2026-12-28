@@ -46,6 +46,28 @@ static MoTechPose standing_body(const Pack_Fighter *fighter, const Pack_DollBone
 }
 
 /**
+ * Finds the way a bone runs from the joint it turns about. A limb runs to the joint below it, since the middle of its skin lies
+ * beside the bone where a sleeve or a claw stands out. A bone of the trunk, and one with no joint below, runs to its middle.
+ * @param fighter The fighter.
+ * @param bone One of its bones.
+ * @param trunk True for a bone of the trunk, which may carry several joints.
+ * @param pivot The place of the joint it turns about.
+ * @param middle The place of its body.
+ * @return A unit direction, or the null vector for a bone without a length.
+ */
+static MoTechVec3 bone_line(const Pack_Fighter *fighter, const Pack_DollBone *bone, bool trunk, MoTechVec3 pivot,
+                            MoTechVec3 middle) {
+    MoTechVec3 end = middle;
+    for (uint32_t j = bone->joint + 1; !trunk && j < fighter->joint_count; ++j) {
+        if (fighter->joints[j].parent == (int32_t)bone->joint) {
+            end = fighter->stance[j].position;
+            break;
+        }
+    }
+    return motech_vec3_normalize(motech_vec3_sub(end, pivot));
+}
+
+/**
  * Takes the part of a direction across a bone.
  * @param way A unit direction.
  * @param along The unit direction of the bone.
@@ -62,7 +84,7 @@ static MoTechVec3 across(MoTechVec3 way, MoTechVec3 along) {
  * @param place The joint with its directions, which this turns onto the bone.
  */
 static void follow_bone(const MoTechTrunk *trunk, MoTechJointPlace *place) {
-    place->along = motech_vec3_normalize(motech_vec3_sub(place->child.position, place->pivot));
+    place->along = place->bone;
     MoTechVec3 bend = across(place->bend, place->along);
     if (motech_vec3_length(bend) < ACROSS_LEAST) {
         bend = across(place->anatomy == MOTECH_ANATOMY_TAIL ? trunk->front : trunk->up, place->along);
@@ -88,6 +110,9 @@ int Pack_DollBind(const Pack_Fighter *fighter, uint32_t index, MoTechRagdollJoin
                               .parent = standing_body(fighter, parent),
                               .child = standing_body(fighter, bone),
                               .pivot = fighter->stance[Pack_FighterPivot(fighter, bone)].position};
+    const bool trunk_joint = bone->anatomy == MOTECH_ANATOMY_SPINE || bone->anatomy == MOTECH_ANATOMY_NECK ||
+                             bone->anatomy == MOTECH_ANATOMY_CLAVICLE || bone->anatomy == MOTECH_ANATOMY_TAIL;
+    place.bone = bone_line(fighter, bone, trunk_joint, place.pivot, place.child.position);
     const float side = place.pivot.x - fighter->stance[fighter->bones[0].joint].position.x;
     const MoTechTrunk trunk = {.out = {side < 0.0f ? -1.0f : 1.0f, 0.0f, 0.0f},
                                .up = {0.0f, 1.0f, 0.0f},
@@ -97,8 +122,6 @@ int Pack_DollBind(const Pack_Fighter *fighter, uint32_t index, MoTechRagdollJoin
     if (status != MOTECH_OK) {
         return status;
     }
-    const bool trunk_joint = place.anatomy == MOTECH_ANATOMY_SPINE || place.anatomy == MOTECH_ANATOMY_NECK ||
-                             place.anatomy == MOTECH_ANATOMY_CLAVICLE || place.anatomy == MOTECH_ANATOMY_TAIL;
     if (trunk_joint) {
         follow_bone(&trunk, &place);
     }

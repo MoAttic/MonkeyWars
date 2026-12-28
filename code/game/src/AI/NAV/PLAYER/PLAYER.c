@@ -550,9 +550,23 @@ extern f32 g_targetSteeringAirForward;
 extern f32 g_targetSteeringDescendingPoseForward;
 extern f32 g_targetSteeringAscendingPoseForward;
 
+/* Turns a bot on its way elsewhere to its target, or along a link it is crossing. It shoots at a target it passes, but not
+ * from beyond what that target can see. */
+static void navigationAimOnTheWay(AiController *controller) {
+    static const f32 turnRate = 2.0f;
+    LevelActor *target = controller->target;
+    if (target == 0 || controller->jumpLinkActive != 0 || controller->kindFourLinkActive != 0 || controller->linkTraversalPhase != 0) {
+        Nav_SteerTowardPoint(controller, &controller->destination, turnRate, 0.0f);
+        return;
+    }
+    Nav_SteerTowardPoint(controller, &target->position0, turnRate, 0.0f);
+    if (Nav_WithinSight(controller->player, controller->target)) {
+        Portal_DispatchActorBehavior(controller);
+    }
+}
+
 void Nav_UpdateTargetSteering(AiController *controller) {
     CNavData *graph;
-    LevelActor *target;
     CVector3 delta;
     CVector3 desired;
     CVector3 facing;
@@ -568,18 +582,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
     s32 jumping;
     s32 falling;
 
-    target = ((LevelActor *)(controller->target));
-#line 530
-    if (target == 0 || controller->jumpLinkActive != 0 || controller->kindFourLinkActive != 0 || controller->linkTraversalPhase != 0) {
-        Nav_SteerTowardPoint(controller, &controller->destination, 2.0f, 0.0f);
-    } else {
-        Nav_SteerTowardPoint(controller, &target->position0, 2.0f, 0.0f);
-#line 534
-        /* A bot on its way elsewhere shoots at what it passes, but not from beyond what its target can see. */
-        if (Nav_WithinSight(controller->player, controller->target)) {
-            Portal_DispatchActorBehavior(controller);
-        }
-    }
+    navigationAimOnTheWay(controller);
     if (controller->routeComplete == 0) {
         destination = &controller->destination;
         jumping = (s32)((u32)((LevelActor *)controller->player)->motionState & 0x2000U);

@@ -58,7 +58,6 @@ clean.boolean-chain code/game/src/AI/NAV/PORTAL/PORTAL.c 1
 clean.boolean-chain code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 3
 clean.boolean-chain code/game/src/AI/NAV/ROUTE/ROUTE.c 1
 clean.boolean-chain code/game/src/AI/NAV/STALL/STALL.c 1
-clean.boolean-chain code/game/src/AI/NAV/TARGET/TARGET.c 1
 clean.boolean-chain code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 3
 clean.boolean-chain code/game/src/AI/PLAYER/PLAYERAI_APPLYSTUN.c 1
 clean.boolean-chain code/game/src/AI/PLAYER/PLAYERAI_BUILDFORCEMARKERTRANSFORM.c 1
@@ -318,7 +317,6 @@ clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c 12
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 544
 clean.duplicate-code code/game/src/AI/DEVICES/SPAWNAI/SPAWNAI.c 238
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
-clean.duplicate-code code/game/src/AI/NAV/COMBAT/COMBAT.c 1775
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1010
 clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 214
 clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_PROBECOLLISIONADJUSTEDPOSITION.c 328
@@ -422,15 +420,11 @@ clean.function-complexity code/game/src/AI/DEVICES/SPAWNAI/SPAWNAI.c 22
 clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_MOVE.c 2
 clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c 4
 clean.function-complexity code/game/src/AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.c 9
-clean.function-complexity code/game/src/AI/NAV/ATTACKTARGET/ATTACKTARGET.c 6
 clean.function-complexity code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 34
-clean.function-complexity code/game/src/AI/NAV/COMBAT/COMBAT.c 31
-clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 35
+clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 31
 clean.function-complexity code/game/src/AI/NAV/PLAYERSTATE/PLAYERSTATE.c 22
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL.c 29
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 14
-clean.function-complexity code/game/src/AI/NAV/STRAFE/STRAFE.c 2
-clean.function-complexity code/game/src/AI/NAV/TARGET/TARGET.c 5
 clean.function-complexity code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 19
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 10
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCESTATE_DATA.c 2

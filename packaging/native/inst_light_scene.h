@@ -2,9 +2,8 @@
 #ifndef INST_LIGHT_SCENE_H
 #define INST_LIGHT_SCENE_H
 /**
- * @module The still triangles of a level as the game places them, in metres, with the light that the cartridge gives each
- * corner. It reads the pack of an import: scene_index.bin and level_info.bin of the level, scene_geometry.bin, the models and
- * the pictures on them.
+ * @module The still triangles of a level as the game places them, in metres. It reads the pack of an import: scene_index.bin and
+ * level_info.bin of the level, scene_geometry.bin and the models.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,22 +19,15 @@ typedef struct {
     bool turned; /* the second and the third corner of each face change places in the scene */
 } InstLightPiece;
 
-/** The light of the cartridge at the corners of a face: the stored colour of each, and the mean paint, which is linear. */
-typedef struct {
-    float corner[3][3];
-    float paint[3];
-} InstLightOld;
-
 /** The scene of one level. */
 typedef struct {
     InstLightFace *faces;
-    InstLightOld *old; /* one for each face */
     size_t face_count, face_room;
     InstLightPiece *pieces;
     size_t piece_count, piece_room;
 } InstLightScene;
 
-/** Pictures and models that levels share, kept from one level to the next. */
+/** Models that levels share, kept from one level to the next. */
 typedef struct InstLightShelf InstLightShelf;
 
 /**

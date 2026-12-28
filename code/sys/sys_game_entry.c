@@ -461,6 +461,10 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     }
 
     if (playable) {
+        /* A pack of an older version of the game has no light yet. A level without it shows its original light. */
+        char unlit[512] = "";
+        if (inst_assets_light(&inst_game, user_dir, startup_bar_progress, &bar, unlit, sizeof unlit) != 0)
+            (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
         char opening[SYS_BOOT_TEXT_MAX + 1];
         const char *slash = strrchr(assets.cart, '/');
         Com_Text(opening, sizeof opening, "Opening %.48s", slash ? slash + 1 : assets.cart);

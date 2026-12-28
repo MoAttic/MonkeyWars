@@ -7,6 +7,7 @@
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
+#include "packaging/native/inst_light.h"
 #include "packaging/native/inst_zip.h"
 #include <dirent.h>
 #include <errno.h>
@@ -617,6 +618,45 @@ bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *e
     return status == INST_ASSETS_OK || status == INST_ASSETS_NEWER;
 }
 
+/* The pack of the baked light, which stands beside the editions and is none. */
+#define LIGHT_FILE "ragewars-light.pk3"
+
+int inst_assets_light(const InstGame *game, const char *user, InstExtractProgressFn cb, void *cb_ctx, char *err, size_t capacity) {
+    char games_dir[INST_PATH], pack[INST_PATH], light[INST_PATH], partial[INST_PATH];
+    const InstDump *edition = NULL;
+    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user, game_id_of(game)) >= (int)sizeof games_dir ||
+        join(light, sizeof light, games_dir, LIGHT_FILE) ||
+        snprintf(partial, sizeof partial, "%s/." LIGHT_FILE ".tmp.%ld", games_dir, (long)getpid()) >= (int)sizeof partial) {
+        snprintf(err, capacity, "path too long");
+        return -1;
+    }
+    const size_t dumps = inst_light_file_count ? game->dump_count : 0;
+    for (size_t i = 0; i < dumps && !edition; ++i) {
+        const InstDump *dump = &game->dumps[i];
+        if (!ragewars_recipe(dump->id) || snprintf(pack, sizeof pack, "%s/%s.pk3", games_dir, dump->id) >= (int)sizeof pack)
+            continue;
+        if (!access(pack, F_OK) && check_pk3(game, pack, false, NULL, NULL, 0) == INST_ASSETS_OK)
+            edition = dump;
+    }
+    if (!edition)
+        return 0;
+    if (!access(light, F_OK) && inst_light_current(light, edition->id))
+        return 0;
+    if (inst_light_build(pack, edition->id, partial, cb, cb_ctx, err, capacity))
+        return -1;
+#ifdef _WIN32
+    drop_partial(light);
+#endif
+    if (rename(partial, light) != 0) {
+        snprintf(err, capacity, "cannot install %s: %s", light, strerror(errno));
+        drop_partial(partial);
+        return -1;
+    }
+    if (sync_dir(games_dir))
+        fprintf(stderr, "installer: %s is installed, but %s cannot be flushed: %s\n", light, games_dir, strerror(errno));
+    return 0;
+}
+
 /* Names the pack the game starts from. */
 static void take_pack(InstAssets *a, const char *pk3, const InstDump *dump) {
     a->dump = dump;
@@ -670,6 +710,8 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
         for (struct dirent *e; (e = readdir(dir));) {
             const size_t n = strlen(e->d_name);
             if (e->d_name[0] == '.' || n < 5 || strcmp(e->d_name + n - 4, ".pk3") != 0)
+                continue;
+            if (!strcmp(e->d_name, LIGHT_FILE))
                 continue;
             char pk3[INST_PATH];
             if (join(pk3, sizeof pk3, games_dir, e->d_name))
@@ -725,6 +767,19 @@ InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, con
     return status;
 }
 
+/* Shows one step of an extraction in its part of the whole. */
+typedef struct {
+    InstExtractProgressFn cb;
+    void *ctx;
+    float from, width;
+} Span;
+
+static void span_progress(float fraction, const char *stage, void *ctx) {
+    const Span *span = ctx;
+    if (span->cb)
+        span->cb(span->from + span->width * fraction, stage, span->ctx);
+}
+
 int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity) {
@@ -765,6 +820,8 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     }
 
     const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
+    const float import_part = inst_light_file_count ? 0.8f : 1.0f; /* the light takes the rest */
+    Span import = {cb, cb_ctx, 0.0f, import_part}, light = {cb, cb_ctx, import_part, 1.0f - import_part};
     int rc = 0;
     if (recipe) {
         InstRom normalized = *rom;
@@ -778,7 +835,7 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
         }
         fail_point("bytes", rom->size / 2);
         rc = inst_import_media_pk3(&normalized, rom->bytes, recipe->layout, recipe->count, manifest_text, manifest_len, tmp_pk3,
-                                   cb, cb_ctx, NULL, err, capacity);
+                                   cb ? span_progress : NULL, &import, NULL, err, capacity);
         if (normalized.bytes != rom->bytes)
             free(normalized.bytes);
     } else {
@@ -850,6 +907,8 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
                 strerror(errno));
     if (out_pk3_path && out_pk3_cap)
         snprintf(out_pk3_path, out_pk3_cap, "%s", final_pk3);
+    if (inst_assets_light(game, user, span_progress, &light, err, capacity))
+        return -1;
     if (cb)
         cb(1.0f, "Pack installed.", cb_ctx);
     return 0;

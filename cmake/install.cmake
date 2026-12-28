@@ -267,15 +267,49 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_text.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_inbox.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_code.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_image.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_scene.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_tiles.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_walls.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_json.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${installer_m_c}")
+# The tracked light of the levels (code/assets/light), 7.5 MB. Only the game carries it, by the property RAGE_LIGHT_FILES. Every other
+# program links an empty list, and its import makes no light pack.
+set(light_digests "")
+foreach(level RANGE 35)
+    string(LENGTH "${level}" light_digits)
+    math(EXPR light_zeros "4 - ${light_digits}")
+    string(REPEAT "0" ${light_zeros} light_zeros)
+    foreach(kind tiles air json)
+        set(light_file "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/light/${light_zeros}${level}.${kind}")
+        file(SHA256 "${light_file}" light_digest)
+        string(APPEND light_digests "${light_digest}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${light_file}")
+    endforeach()
+endforeach()
+string(SHA256 light_digest "${light_digests}")
+add_library(rage_light_files STATIC packaging/native/inst_light_files.c)
+add_library(rage_light_none STATIC packaging/native/inst_light_none.c)
+target_compile_definitions(rage_light_files PRIVATE "RAGE_LIGHT_DIGEST=\"${light_digest}\"")
+foreach(light rage_light_files rage_light_none)
+    target_include_directories(${light} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
+    rw_warnings(${light})
+endforeach()
+find_package(Threads REQUIRED)
 function(install_library name facts)
     add_library(${name} STATIC ${install_sources} "${facts}")
     add_dependencies(${name} rage_install_icon_gen)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
     # The skin renderer and the theme table include their headers bare, as the skin_gen tool builds them.
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
-    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack shimmy
-        "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_BUILD_VERSION>>,rage_build_version,rage_test_version>")
+    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack shimmy Threads::Threads
+        "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_BUILD_VERSION>>,rage_build_version,rage_test_version>"
+        "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_LIGHT_FILES>>,rage_light_files,rage_light_none>")
+    if(UNIX)
+        target_link_libraries(${name} PUBLIC m)
+    endif()
     rw_warnings(${name})
 endfunction()
 install_library(rage_install "${install_generated}/inst_facts.c")
@@ -289,15 +323,6 @@ elseif(BUILD_TESTING)
     add_library(rage_install_instrumented ALIAS rage_install)
 endif()
 rw_warnings(rage_sha256)
-
-# The step of the import that makes the pack ragewars-light from the tracked light files and the imported cartridge.
-add_library(rage_light STATIC packaging/native/inst_light.c packaging/native/inst_light_scene.c packaging/native/inst_light_tiles.c
-    packaging/native/inst_light_walls.c code/qcommon/com_json.c)
-target_link_libraries(rage_light PUBLIC rage_install)
-if(NOT MSVC)
-    target_link_libraries(rage_light PUBLIC m)
-endif()
-rw_warnings(rage_light)
 
 if(RAGE_INSTALL_TEST)
     # Fixture rows: two fake "supported" dumps whose hashes are taken from the generated fixtures. Only the

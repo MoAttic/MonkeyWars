@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The walls of inst_light_walls.h. A machine that joined a product and a sum into one step would round otherwise and might
- * find another size, so that is off here. */
+ * find another size, so that is off here. The private baker of the light lays its walls the same way, step by step. */
 #include "packaging/native/inst_light_walls.h"
 
-#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,7 +104,10 @@ static void join_edge(const Edge *edges, size_t count, const double (*normals)[3
             }
         if (found != 2) continue;
         const uint32_t one = top_of(parent, same[0]), other = top_of(parent, same[1]);
-        parent[one > other ? one : other] = one > other ? other : one;
+        if (one > other)
+            parent[one] = other;
+        else
+            parent[other] = one;
     }
 }
 
@@ -190,7 +192,8 @@ static bool set_axes(InstLightWall *wall, const InstLightFace *faces, const uint
         extent(faces, members, wall->count, way, across);
         extent(faces, members, wall->count, second, down);
         const double size = to_six((across[1] - across[0]) * (down[1] - down[0]));
-        if (size < best || (size == best && length > longest)) {
+        const bool longer = size == best && length > longest;
+        if (size < best || longer) {
             best = size;
             longest = length;
             memcpy(wall->axes[0], way, sizeof way);
@@ -263,16 +266,61 @@ static bool lay(InstLightWalls *out)
     return out->height <= INST_LIGHT_HIGHEST;
 }
 
+/** A wall with what the light file sorts it by. */
+typedef struct {
+    double key[11];
+    uint32_t wall;
+} Placed;
+
+static int by_key(const void *left, const void *right)
+{
+    const Placed *a = left, *b = right;
+    for (size_t i = 0; i < sizeof a->key / sizeof *a->key; ++i)
+        if (a->key[i] != b->key[i]) return a->key[i] < b->key[i] ? -1 : 1;
+    return (a->wall > b->wall) - (a->wall < b->wall);
+}
+
+/** Lists the walls in the order of the light file: by size, then by the box around each in the level and by the way it faces. */
+static bool put_in_order(const InstLightFace *faces, InstLightWalls *out)
+{
+    Placed *rows = calloc(out->count, sizeof *rows);
+    out->order = calloc(out->count, sizeof *out->order);
+    const bool good = rows && out->order;
+    for (size_t i = 0; good && i < out->count; ++i) {
+        const InstLightWall *wall = &out->walls[i];
+        double facing[3];
+        cross(wall->axes[0], wall->axes[1], facing);
+        rows[i] = (Placed){.key = {-wall->size[1], -wall->size[0]}, .wall = (uint32_t)i};
+        for (int k = 0; k < 3; ++k) {
+            double low = INFINITY, high = -INFINITY;
+            for (size_t c = 0; c < 3 * wall->count; ++c) {
+                const double at = faces[out->members[wall->first + c / 3]].corner[c % 3][k];
+                low = fmin(low, at);
+                high = fmax(high, at);
+            }
+            rows[i].key[2 + k] = low;
+            rows[i].key[5 + k] = high;
+            rows[i].key[8 + k] = facing[k];
+        }
+    }
+    if (good) qsort(rows, out->count, sizeof *rows, by_key);
+    for (size_t i = 0; good && i < out->count; ++i) out->order[i] = rows[i].wall;
+    free(rows);
+    return good;
+}
+
 bool inst_light_walls_make(const InstLightFace *faces, size_t count, double density, InstLightWalls *out)
 {
     *out = (InstLightWalls){0};
-    if (!faces || count == 0 || count > UINT32_MAX / 3 || !(density > 0.0)) return false;
+    if (!faces || !(density > 0.0)) return false;
+    if (count == 0 || count > UINT32_MAX / 3) return false;
     uint32_t *group = group_faces(faces, count);
     out->walls = calloc(count, sizeof *out->walls);
     out->members = calloc(count, sizeof *out->members);
     out->where = calloc(count, sizeof *out->where);
     out->of = calloc(count, sizeof *out->of);
-    bool good = group && out->walls && out->members && out->where && out->of;
+    const bool room = out->walls && out->members && out->where;
+    bool good = group && out->of && room;
     for (size_t i = 0; good && i < count; ++i) {
         out->of[i] = group[i] == i ? (uint32_t)out->count++ : out->of[group[i]];
         ++out->walls[out->of[i]].count;
@@ -286,7 +334,7 @@ bool inst_light_walls_make(const InstLightFace *faces, size_t count, double dens
     }
     for (size_t i = 0; good && i < out->count; ++i)
         good = measure(&out->walls[i], faces, out->members + out->walls[i].first, density, out->where);
-    good = good && lay(out);
+    good = good && lay(out) && put_in_order(faces, out);
     if (!good) inst_light_walls_free(out);
     return good;
 }
@@ -296,63 +344,9 @@ uint32_t inst_light_walls_check(const InstLightWalls *walls)
     uint8_t *bytes = malloc(walls->count * 8 + 1);
     if (!bytes) return 0;
     for (size_t i = 0; i < 8 * walls->count; ++i)
-        bytes[i] = (uint8_t)((uint32_t)walls->walls[i / 8].size[i / 4 % 2] >> (8u * (i % 4)));
+        bytes[i] = (uint8_t)((uint32_t)walls->walls[walls->order[i / 8]].size[i / 4 % 2] >> (8u * (i % 4)));
     const uint32_t out = inst_zip_crc32(bytes, 8 * walls->count);
     free(bytes);
-    return out;
-}
-
-/** Tells how far a place lies outside of a triangle in the plane, squared, and the shares of its nearest place in it. */
-static double nearest(const double at[2], const double p[3][2], double weights[3])
-{
-    const double area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
-    if (area != 0.0) {
-        const double b = ((at[0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (at[1] - p[0][1])) / area;
-        const double c = ((p[1][0] - p[0][0]) * (at[1] - p[0][1]) - (at[0] - p[0][0]) * (p[1][1] - p[0][1])) / area;
-        if (b >= 0.0 && c >= 0.0 && b + c <= 1.0) {
-            weights[0] = 1.0 - b - c;
-            weights[1] = b;
-            weights[2] = c;
-            return 0.0;
-        }
-    }
-    double best = DBL_MAX;
-    for (size_t i = 0; i < 3; ++i) {
-        const double *a = p[i], *b = p[(i + 1) % 3], x = b[0] - a[0], y = b[1] - a[1], length = x * x + y * y;
-        const double part = length != 0.0 ? fmin(fmax(((at[0] - a[0]) * x + (at[1] - a[1]) * y) / length, 0.0), 1.0) : 0.0;
-        const double u = a[0] + x * part - at[0], v = a[1] + y * part - at[1], away = u * u + v * v;
-        if (away < best) {
-            best = away;
-            weights[i] = 1.0 - part;
-            weights[(i + 1) % 3] = part;
-            weights[(i + 2) % 3] = 0.0;
-        }
-    }
-    return best;
-}
-
-uint32_t inst_light_walls_face(const InstLightWalls *walls, const InstLightFace *faces, size_t number, int x, int y,
-                               double weights[3])
-{
-    const InstLightWall *wall = &walls->walls[number];
-    const uint32_t *members = walls->members + wall->first;
-    const double at[2] = {wall->low[0] + (wall->scale[0] != 0.0 ? x / wall->scale[0] : 0.0),
-                          wall->low[1] + (wall->scale[1] != 0.0 ? y / wall->scale[1] : 0.0)};
-    double best = DBL_MAX;
-    uint32_t out = members[0];
-    weights[0] = 1.0;
-    weights[1] = weights[2] = 0.0;
-    for (size_t i = 0; i < wall->count && best > 0.0; ++i) {
-        double plane[3][2], have[3] = {0};
-        for (int c = 0; c < 3; ++c)
-            for (int k = 0; k < 2; ++k) plane[c][k] = dot(faces[members[i]].corner[c], wall->axes[k]);
-        const double away = nearest(at, (const double (*)[2])plane, have);
-        if (away < best) {
-            best = away;
-            memcpy(weights, have, sizeof have);
-            out = members[i];
-        }
-    }
     return out;
 }
 
@@ -362,5 +356,6 @@ void inst_light_walls_free(InstLightWalls *walls)
     free(walls->members);
     free(walls->where);
     free(walls->of);
+    free(walls->order);
     *walls = (InstLightWalls){0};
 }

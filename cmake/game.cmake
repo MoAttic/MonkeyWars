@@ -46,6 +46,7 @@ function(rage_game target)
     endif()
     target_link_libraries(${target} PRIVATE rage_install rw_engine rw_crash_deps)
     rage_carries_build_version(${target})
+    set_target_properties(${target} PROPERTIES RAGE_LIGHT_FILES ON) # its ROM import lights the levels
     if(WIN32)
         target_link_libraries(${target} PRIVATE psapi) # the scenario runner of rw_input reads the process memory
     endif()

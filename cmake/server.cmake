@@ -59,7 +59,7 @@ rage_server_options(monkeywars_server)
 rage_release_lto(monkeywars_server)
 set(server_archives "")
 foreach(archive rw_game rw_modes rw_level rw_fighter rw_trials rw_assets rw_sys rw_net rage_install rage_pk3 rage_sha256
-        rage_mod_vorbis rage_build_version)
+        rage_mod_vorbis rage_build_version rage_light_none)
     add_dependencies(monkeywars_server ${archive})
     list(APPEND server_archives "$<TARGET_FILE:${archive}>")
 endforeach()

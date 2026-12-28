@@ -154,16 +154,25 @@ set_tests_properties(pack_export PROPERTIES LABELS unit)
 add_test(NAME pack_export_rom COMMAND test_export "${RAGE_DECOMP_ROM}")
 set_tests_properties(pack_export_rom PROPERTIES LABELS slice SKIP_RETURN_CODE 77)
 
-# The light tiles and the walls of a made room, whose file the private baker wrote.
-if(TARGET rage_light)
+# The light files of a made level, which the private baker wrote, the walls and the images.
+if(TARGET rage_install)
     add_executable(test_light_tiles test_light_tiles.c)
-    target_link_libraries(test_light_tiles PRIVATE rage_light)
+    target_link_libraries(test_light_tiles PRIVATE rage_install)
     set_target_properties(test_light_tiles PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     if(NOT MSVC)
         target_compile_options(test_light_tiles PRIVATE -Wall -Wextra -Wpedantic -Werror)
     endif()
     add_test(NAME pack_light_tiles COMMAND test_light_tiles)
     set_tests_properties(pack_light_tiles PROPERTIES LABELS unit)
+    # The real ROM import with the tracked light files, when RAGE_TEST_ROM or RAGE_DECOMP_ROM names a supported ROM, else it skips.
+    add_executable(test_light_import test_light_import.c "${format_root}/code/assets/pack_light.c" "${format_root}/code/assets/pack_texture.c"
+        "${format_root}/code/assets/pack_plugin.c"
+        "${format_root}/code/assets/pack_additive.c" "${format_root}/code/assets/pack_png.c" "${format_root}/code/qcommon/pack_mods.c")
+    set_target_properties(test_light_import PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF RAGE_LIGHT_FILES ON)
+    target_link_libraries(test_light_import PRIVATE rage_install motech_render ${RAGE_SDL_TARGET})
+    target_compile_options(test_light_import PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME pack_light_import COMMAND test_light_import "${CMAKE_CURRENT_BINARY_DIR}/light_import" "${RAGE_DECOMP_ROM}")
+    set_tests_properties(pack_light_import PROPERTIES LABELS slice TIMEOUT 300 SKIP_RETURN_CODE 77)
 endif()
 
 # The importer over mocked exporters, zip writer, catalog and pack reader: only inst_import.c is real.

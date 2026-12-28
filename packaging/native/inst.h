@@ -201,11 +201,18 @@ typedef struct {
 /* Progress callback signature matching InstImportProgressFn (fraction 0..1, stage text). */
 typedef void (*InstExtractProgressFn)(float fraction, const char *stage, void *ctx);
 
-/* Atomic extraction of a supported ROM into <user>/games/<game_id>/<edition>.pk3 with live progress callback.
+/* Atomic extraction of a supported ROM into <user>/games/<game_id>/<edition>.pk3 with live progress callback, and then its light
+ * (inst_assets_light). A pack whose light fails stays installed, and the next start makes the light.
  * Writes the committed .pk3 path to out_pk3_path (when non-NULL). 0 ok; -1 failed; 1 cancelled. */
 int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity);
+
+/* Makes <user>/games/<game_id>/ragewars-light.pk3, the baked light of the levels, for the edition whose levels the game shows: the first
+ * usable pack in catalog order. It keeps one that was made for that edition by the same light files. The game mounts it below every edition,
+ * pack, override and mod, so any other light of a level wins. inst_assets_extract_pk3 ends with it, and a start of the game asks for it too,
+ * so an installed pack gets its light without its ROM. 0 ok, also with no pack or in a program without light files; -1 failed. */
+int inst_assets_light(const InstGame *game, const char *user, InstExtractProgressFn cb, void *cb_ctx, char *err, size_t capacity);
 
 /* Verifies one .pk3 archive against game's dump table, format version, checksums, and required assets. Reads the
  * whole archive: for an import or a repair, never for a launch.

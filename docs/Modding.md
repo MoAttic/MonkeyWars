@@ -120,6 +120,10 @@ A level with a light profile and baked light takes these in place of `lights.jso
 images they name. The bake belongs to one profile by its sha256, and a level whose two files do not fit stops the game
 at load. No lamp is drawn.
 
+The ROM import writes the light of the 36 levels to `games/ragewars/ragewars-light.pk3`, from the files in `code/assets/light` and
+the walls of your own cartridge. It stands below every other layer, so files of the same paths in an override, a mod or a pack win.
+Do not edit that pack: the game makes it again after an update.
+
 ## Sample mod
 
 `examples/mods/Arcade` shows the folder and `mod.json`. Its asset files use an older layout that the game no longer

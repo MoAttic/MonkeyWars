@@ -1,0 +1,1356 @@
+{
+ "baked": {
+  "bounces": 3,
+  "rays": 128,
+  "texels_per_metre": 4.0
+ },
+ "level": "ragewars:0014",
+ "look": {
+  "ceiling": 0.9,
+  "floor": {
+   "match": 1.4883,
+   "percentile": 10
+  },
+  "key_to_fill": {
+   "least": 1,
+   "most": 1000
+  },
+  "style": "clean-directional"
+ },
+ "scene": {
+  "glows": [],
+  "ground": {
+   "color": [
+    1.0,
+    0.9,
+    0.78
+   ],
+   "intensity": 0.002
+  },
+  "points": [
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      12.51,
+      20.3,
+      -6.02
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.576,
+     1.0
+    ],
+    "intensity": 7.35,
+    "live": false,
+    "name": "origin-03-helper-06",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      8.88,
+      20.3,
+      3.47
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.576,
+     1.0
+    ],
+    "intensity": 2.04,
+    "live": false,
+    "name": "origin-03-helper-13",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -24.8,
+      11.3,
+      1.18
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 3.75,
+    "live": false,
+    "name": "origin-04-helper-22",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -11.33,
+      15.8,
+      13.09
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 1.27,
+    "live": false,
+    "name": "origin-01-helper-23",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -5.33,
+      8.3,
+      7.18
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 0.941,
+    "live": false,
+    "name": "origin-01-fill",
+    "radius": 5,
+    "range": 30.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -18.83,
+      14.3,
+      29.68
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.506,
+     1.0
+    ],
+    "intensity": 16.34,
+    "live": false,
+    "name": "origin-02-fill",
+    "radius": 5,
+    "range": 30.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      14.17,
+      17.3,
+      14.68
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.576,
+     1.0
+    ],
+    "intensity": 13.897,
+    "live": false,
+    "name": "origin-03-fill",
+    "radius": 5,
+    "range": 30.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -36.83,
+      18.8,
+      2.68
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 11.042,
+    "live": false,
+    "name": "origin-04-fill",
+    "radius": 5,
+    "range": 26.6,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -2.33,
+      14.3,
+      -22.82
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 18.942,
+    "live": false,
+    "name": "origin-05-fill",
+    "radius": 5,
+    "range": 25.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -24.83,
+      8.3,
+      -10.82
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.61,
+     1.0
+    ],
+    "intensity": 9.918,
+    "live": false,
+    "name": "origin-06-fill",
+    "radius": 5,
+    "range": 17.7,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -22.75,
+      18.13,
+      13.11
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 8.39,
+    "live": false,
+    "name": "origin-04-room-01",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      7.97,
+      8.58,
+      7.31
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 12.78,
+    "live": false,
+    "name": "origin-04-room-02",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      7.97,
+      16.12,
+      4.92
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 3.16,
+    "live": false,
+    "name": "origin-04-room-05",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      1.82,
+      15.24,
+      27.85
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 3.31,
+    "live": false,
+    "name": "origin-05-room-06",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      13.72,
+      13.15,
+      -8.99
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 4.06,
+    "live": false,
+    "name": "origin-05-room-07",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      4.79,
+      15.74,
+      -0.62
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 10.75,
+    "live": false,
+    "name": "origin-01-room-08",
+    "radius": 0.45,
+    "range": 9.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -8.51,
+      16.11,
+      -8.99
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 0.04,
+    "live": false,
+    "name": "origin-04-room-09",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      11.34,
+      21.81,
+      3.74
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 6.9,
+    "live": false,
+    "name": "origin-05-room-12",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      1.82,
+      16.64,
+      -5.16
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 0.04,
+    "live": false,
+    "name": "origin-01-room-13",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -30.88,
+      16.19,
+      -2.85
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.506,
+     1.0
+    ],
+    "intensity": 5.5,
+    "live": false,
+    "name": "origin-02-room-15",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -8.42,
+      13.35,
+      -4.85
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.506,
+     1.0
+    ],
+    "intensity": 6.64,
+    "live": false,
+    "name": "origin-02-room-16",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -4.39,
+      8.71,
+      -8.99
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 0.6,
+    "live": false,
+    "name": "origin-01-room-18",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -10.3,
+      15.7,
+      13.09
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 1.68,
+    "live": false,
+    "name": "origin-01-room-23",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -30.44,
+      18.07,
+      9.44
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 2.7,
+    "live": false,
+    "name": "origin-04-room-24",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -29.28,
+      15.34,
+      37.57
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 7.85,
+    "live": false,
+    "name": "origin-05-room-25",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -30.86,
+      15.54,
+      25.46
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 8.73,
+    "live": false,
+    "name": "origin-05-room-26",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      7.97,
+      7.27,
+      4.49
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 10.08,
+    "live": false,
+    "name": "origin-01-room-27",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      4.14,
+      13.2,
+      11.5
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 2.81,
+    "live": false,
+    "name": "origin-01-room-29",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -20.0,
+      8.6,
+      7.6
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.61,
+     1.0
+    ],
+    "intensity": 3.37,
+    "live": false,
+    "name": "origin-06-room-31",
+    "radius": 0.45,
+    "range": 9.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      7.97,
+      9.4,
+      -3.46
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 5.37,
+    "live": false,
+    "name": "origin-01-room-32",
+    "radius": 0.45,
+    "range": 9.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -5.1,
+      15.5,
+      29.92
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.506,
+     1.0
+    ],
+    "intensity": 2.45,
+    "live": false,
+    "name": "origin-02-room-33",
+    "radius": 0.45,
+    "range": 16.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -2.2,
+      8.53,
+      -2.79
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 4.631,
+    "live": false,
+    "name": "origin-01-fill-18",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -0.15,
+      9.21,
+      15.56
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 4.954,
+    "live": false,
+    "name": "origin-01-fill-24",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -5.33,
+      8.3,
+      7.18
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 19.54,
+    "live": false,
+    "name": "origin-01-fill-00",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -11.67,
+      9.51,
+      13.52
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 3.454,
+    "live": false,
+    "name": "origin-01-fill-25",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -7.38,
+      8.41,
+      16.32
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 3.242,
+    "live": false,
+    "name": "origin-01-fill-30",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      14.95,
+      15.32,
+      20.46
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 5.132,
+    "live": false,
+    "name": "origin-05-fill-37",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -3.4,
+      14.8,
+      -3.35
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 8.35,
+    "live": false,
+    "name": "origin-01-fill-100",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      8.03,
+      15.96,
+      28.82
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.506,
+     1.0
+    ],
+    "intensity": 4.212,
+    "live": false,
+    "name": "origin-02-fill-101",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -12.85,
+      9.94,
+      7.08
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 8.88,
+    "live": false,
+    "name": "origin-01-fill-102",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -11.73,
+      10.99,
+      -18.5
+     ],
+     "number": 0
+    },
+    "color": [
+     0.462,
+     0.501,
+     1.0
+    ],
+    "intensity": 4.4,
+    "live": false,
+    "name": "origin-05-fill-103",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -18.99,
+      9.79,
+      -2.13
+     ],
+     "number": 0
+    },
+    "color": [
+     0.465,
+     0.61,
+     1.0
+    ],
+    "intensity": 4.532,
+    "live": false,
+    "name": "origin-06-fill-105",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -10.83,
+      8.11,
+      -0.72
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 1.901,
+    "live": false,
+    "name": "origin-01-fill-106",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -1.82,
+      4.13,
+      11.83
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 1.111,
+    "live": false,
+    "name": "origin-01-fill-107",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -27.19,
+      15.87,
+      -6.92
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 0.645,
+    "live": false,
+    "name": "origin-04-fill-108",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      0.24,
+      6.12,
+      1.93
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 2.506,
+    "live": false,
+    "name": "origin-01-fill-109",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -2.53,
+      12.59,
+      11.83
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.611,
+     0.22
+    ],
+    "intensity": 3.581,
+    "live": false,
+    "name": "origin-01-fill-110",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -38.35,
+      19.01,
+      -7.63
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.89,
+     0.598
+    ],
+    "intensity": 1.56,
+    "live": false,
+    "name": "origin-04-fill-111",
+    "radius": 2.0,
+    "range": 9.0,
+    "shadow": false
+   }
+  ],
+  "rim": {
+   "color": [
+    0.86,
+    0.93,
+    1.0
+   ],
+   "direction": [
+    -0.35002,
+    -0.40002,
+    0.84704
+   ],
+   "intensity": 0.35
+  },
+  "shadow_tint": {
+   "color": [
+    0.7,
+    0.82,
+    1.0
+   ],
+   "intensity": 0.08
+  },
+  "sky": {
+   "color": [
+    0.82,
+    0.9,
+    1.0
+   ],
+   "contact": 1.0,
+   "intensity": 0.002,
+   "reach": 6.0
+  },
+  "spots": [
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -5.41,
+      11.67,
+      -0.0
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.556,
+     0.1983
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 31.6122,
+    "live": true,
+    "name": "shadow-00",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -21.8,
+      17.82,
+      26.04
+     ],
+     "number": 0
+    },
+    "color": [
+     0.4704,
+     0.5329,
+     1.0
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 11.4891,
+    "live": true,
+    "name": "shadow-01",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -36.13,
+      17.82,
+      1.46
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.9633,
+     0.7646
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 10.0457,
+    "live": true,
+    "name": "shadow-02",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -11.61,
+      10.17,
+      11.15
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.6289,
+     0.3734
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 12.7328,
+    "live": true,
+    "name": "shadow-03",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -25.6,
+      17.82,
+      34.52
+     ],
+     "number": 0
+    },
+    "color": [
+     0.4736,
+     0.5318,
+     1.0
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 13.5793,
+    "live": true,
+    "name": "shadow-04",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -1.02,
+      17.82,
+      30.72
+     ],
+     "number": 0
+    },
+    "color": [
+     0.4916,
+     0.5447,
+     1.0
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 10.8302,
+    "live": true,
+    "name": "shadow-05",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -25.31,
+      20.89,
+      13.17
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.9918,
+     0.9552
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 9.8442,
+    "live": true,
+    "name": "shadow-06",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   },
+   {
+    "at": {
+     "list": "level",
+     "move": [
+      -4.24,
+      8.6,
+      8.48
+     ],
+     "number": 0
+    },
+    "color": [
+     1.0,
+     0.5955,
+     0.3941
+    ],
+    "direction": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "inner": 25.0,
+    "intensity": 24.4953,
+    "live": true,
+    "name": "shadow-07",
+    "outer": 72.0,
+    "radius": 0.45,
+    "range": 15.0,
+    "shadow": true
+   }
+  ],
+  "suns": []
+ },
+ "schema": "motech.light-profile/2"
+}

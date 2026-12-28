@@ -3,7 +3,7 @@
 #define INST_LIGHT_WALLS_H
 /**
  * @module Lays the walls of a level into its light image. A wall is what the triangles of one piece make that lie in one plane
- * and share edges, and it takes a rectangle of texels. A tracked light file counts on the same walls in the same order, so
+ * and share edges, and it takes a rectangle of texels. A tracked light file counts on the same walls, so
  * every number here is part of its form, and inst_light_walls_check tells when they differ.
  */
 #include <stdbool.h>
@@ -33,6 +33,7 @@ typedef struct {
     uint32_t *members;    /* face numbers, wall after wall, in their order */
     double (*where)[3][2]; /* the corners of each face in texels of its wall */
     uint32_t *of;         /* the wall of each face */
+    uint32_t *order;      /* wall numbers in the order of a light file, which is one for every build with the same walls */
     size_t height;        /* rows of the image */
 } InstLightWalls;
 
@@ -46,21 +47,8 @@ typedef struct {
  */
 bool inst_light_walls_make(const InstLightFace *faces, size_t count, double density, InstLightWalls *out);
 
-/** Gives the crc32 of the sizes of all walls, two words each. */
+/** Gives the crc32 of the sizes of all walls in the order of a light file, two words each. */
 uint32_t inst_light_walls_check(const InstLightWalls *walls);
-
-/**
- * Finds the triangle of a wall under a texel, or the nearest one.
- * @param walls The walls.
- * @param faces The triangles that they were made of.
- * @param wall Number of the wall.
- * @param x Column in the wall.
- * @param y Row in it.
- * @param weights Receives the shares of the three corners there.
- * @return The number of the triangle.
- */
-uint32_t inst_light_walls_face(const InstLightWalls *walls, const InstLightFace *faces, size_t wall, int x, int y,
-                               double weights[3]);
 
 /** Releases the walls. */
 void inst_light_walls_free(InstLightWalls *walls);

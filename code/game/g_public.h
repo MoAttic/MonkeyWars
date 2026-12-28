@@ -79,9 +79,9 @@ void G_OnInput(void *self, const MoTechInputEvent *event);
 void G_Reseed(void *self, uint64_t seed);
 
 /**
- * Names the tick state the engine saves, restores and hashes for the game, which is none.
+ * Names the tick state the engine saves, restores and hashes for the game: the Shared random numbers, as one part.
  * @param self Opaque GameMod instance pointer.
- * @param out Receives an empty set.
+ * @param out Receives the set, which lives as long as the program.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID without out.
  */
 int G_State(void *self, MoTechStateSet *out);

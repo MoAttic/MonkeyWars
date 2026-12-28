@@ -360,8 +360,10 @@ static SDL_Window *text_target(void)
 void IN_SdlTextInput(bool wanted)
 {
     SDL_Window *target = wanted ? text_target() : nullptr;
-    if (wanted && (!target || target == text_window))
-        return; /* with no window yet the next frame asks again */
+    const bool waiting = wanted && !target; /* with no window yet the next frame asks again */
+    const bool kept = target && target == text_window;
+    if (waiting || kept)
+        return;
     if (text_window)
         (void)SDL_StopTextInput(text_window);
     text_window = target;

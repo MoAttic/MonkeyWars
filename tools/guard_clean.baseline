@@ -528,7 +528,7 @@ clean.function-complexity code/input/in_pad.c 13
 clean.function-complexity code/input/in_pfs.c 5
 clean.function-complexity code/input/in_plugin.c 4
 clean.function-complexity code/input/in_rig.c 1
-clean.function-complexity code/input/in_sdl.c 36
+clean.function-complexity code/input/in_sdl.c 34
 clean.function-complexity code/level/level_mesh.c 2
 clean.function-complexity code/level/level_nav.c 27
 clean.function-complexity code/level/level_root.c 33

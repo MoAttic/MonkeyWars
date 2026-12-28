@@ -10,7 +10,7 @@ enum { OPAQUE, MASKED, ADDITIVE, TRANSLUCENT, KINDS };
 
 static const uint32_t corners[3] = {0, 1, 2};
 static const uint8_t texel[4] = {1, 2, 3, 255};
-static const R_Texture table[1] = {{1, 1, texel}};
+static const R_Texture table[1] = {{1, 1, texel, 0}};
 static const R_Material surface = {.texture_index = 0};
 static const R_Batch whole = {.index_count = 3};
 

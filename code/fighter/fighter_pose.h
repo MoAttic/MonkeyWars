@@ -13,9 +13,13 @@
 #include "motech/animation.h"
 
 typedef struct FighterRig FighterRig; /* one loaded character, shared by all who wear it */
-/* The source and the plugin outlive the rig. why gets one line with the reason of a refusal. */
-int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
-                      char *why, size_t capacity);
+/* Makes a rig with its skeleton and no clip yet. The plugin takes one thread at a time, so the thread that poses the fighters
+ * calls this and all below. The source and the plugin outlive the rig. The model of the source is read here alone. why gets one
+ * line with the reason of a refusal. */
+int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
+                     char *why, size_t capacity);
+/* Adds one clip. A rig is whole, and may be posed, once it has all of them. */
+int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capacity);
 void FighterRig_Destroy(FighterRig *rig);
 typedef struct FighterInput {
     /* the speed as a share of the fastest run, -1 to 1. along is forward, side is to the right */

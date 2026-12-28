@@ -41,6 +41,7 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
+#include "../fake_jobs.h"
 #include "../test_check.h"
 
 R_ModelState g_selectPreviewState;
@@ -107,7 +108,7 @@ MoTechVfs *Geometry_ModelsVfs(void) {
     return nullptr;
 }
 
-int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
+int Pack_ArenaSolidLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
     (void)vfs;
     (void)why;
     (void)capacity;
@@ -218,7 +219,13 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
     return MOTECH_OK;
 }
 
-void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
+R_ModelHandle R_ModelRegister(const Pack_Model *model) {
+    Test_Check(model != nullptr, "the mark goes to the renderer");
+    return 1;
+}
+
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
+    Test_Check(handle == 1, "with the handle it got there");
     (void)model;
     s_mark_key = key;
 }
@@ -404,9 +411,28 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
 void Menu_ReleaseOptionsScene(void) {
 }
 
+static bool s_lit = true;     /* the light of the arena is there */
+static int s_light_asks;      /* how often it was asked for */
+static uint32_t s_light_level;
+
+bool Scene_LightReady(uint32_t level) {
+    ++s_light_asks;
+    s_light_level = level;
+    return s_lit;
+}
+
 void Menu_SetOptionsSceneSelection(int key) {
     (void)key;
+    Test_Check(s_lit, "no arena loads before its light is there");
     ++s_views;
+}
+
+/** Steps the view and lets a worker finish what it does after each frame. */
+static void step_and_work(int frames) {
+    for (int frame = 0; frame < frames; frame++) {
+        Menu_StepArenaView();
+        FakeJobs_Run();
+    }
 }
 
 /** A pack arena shows its plan once the cursor rested on it, loads it once in a run and asks for no live view. */
@@ -419,10 +445,13 @@ static void check_plan(void) {
     for (int frame = 0; frame < 19; frame++) {
         Menu_StepArenaView();
     }
-    Test_Check(s_loads == 0 && s_match.plan[0] == '\0', "a cursor that moves on loads nothing");
+    Test_Check(s_loads == 0 && s_jobs.started == 0 && s_match.plan[0] == '\0', "a cursor that moves on loads nothing");
     for (int frame = 0; frame < 30; frame++) {
         Menu_StepArenaView();
+        Test_Check(s_match.plan[0] == '\0', "the frames go on while a worker draws the plan");
     }
+    Test_Check(s_jobs.started == 1 && s_jobs.waited == 0, "which is asked for once, and nobody waits for it");
+    step_and_work(2);
     Test_Check(s_loads == 1 && s_adds == 1 && s_refreshes == 1 && strcmp(s_match.plan, "plan/65") == 0, "one plan is drawn");
     s_match.plan[0] = '\0';
     Menu_StepArenaView();
@@ -433,9 +462,7 @@ static void check_plan(void) {
     for (int arena = 1; arena <= ARENAS; arena++) {
         s_match.selection = arena;
         s_match.plan[0] = '\0';
-        for (int frame = 0; frame < 30; frame++) {
-            Menu_StepArenaView();
-        }
+        step_and_work(30);
         Test_Check(plan_index(s_match.plan) == arena - 1 && s_plan_held[arena - 1], "the plan of the row shows");
     }
     int held = 0;
@@ -450,11 +477,36 @@ static void check_plan(void) {
     Test_Check(s_loads == ARENAS && s_match.plan[0] != '\0', "a kept plan is not drawn again");
     s_match.selection = 1;
     s_match.plan[0] = '\0';
-    for (int frame = 0; frame < 30; frame++) {
-        Menu_StepArenaView();
-    }
+    step_and_work(30);
     Test_Check(s_loads == ARENAS + 1 && s_plan_held[0] && s_plan_held[ARENAS - 12] && !s_plan_held[ARENAS - 11],
                "a plan that left is drawn again in the place of the longest unused");
+
+    /* A cursor that moves on while a plan is drawn gets the plan of its own arena, and the other one is kept. */
+    s_match.selection = 2;
+    s_match.plan[0] = '\0';
+    for (int frame = 0; frame < 20; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_jobs.run != nullptr, "a worker draws the second arena");
+    s_match.selection = 3;
+    step_and_work(30);
+    Test_Check(plan_index(s_match.plan) == 2 && s_loads == ARENAS + 3, "the third one shows");
+    s_match.selection = 2;
+    s_match.plan[0] = '\0';
+    Menu_StepArenaView();
+    Test_Check(plan_index(s_match.plan) == 1 && s_loads == ARENAS + 3, "and the second one is there at once");
+
+    /* Packs that are mounted again wait for the worker and drop its plan. */
+    s_match.selection = 4;
+    s_match.plan[0] = '\0';
+    for (int frame = 0; frame < 20; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_jobs.run != nullptr, "a worker draws the fourth arena");
+    Menu_DropPlan();
+    Test_Check(s_jobs.run == nullptr, "and has let go of the packs");
+    s_match.selection = 2;
+    step_and_work(2);
 }
 
 /** Steps the arena view and counts the arenas it asks for. */
@@ -495,6 +547,19 @@ static void check_arena(void) {
     Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");
     s_match.selection = 1;
     Test_Check(arenas_in(20) == 0 && s_waits, "from there the bay stays glass until the cursor has rested and the arena stands");
+
+    /* The light of an arena is read ahead of its load, and a flick reads none. */
+    s_light_asks = 0;
+    for (int move = 0; move < 30; move++) {
+        s_match.selection = 2 + move % 8;
+        Test_Check(arenas_in(4) == 0, "a flick loads no arena");
+    }
+    Test_Check(s_light_asks == 0, "and asks for no light");
+    s_lit = false;
+    s_match.selection = 5;
+    Test_Check(arenas_in(200) == 0 && s_waits && s_light_level == 5, "the glass stands while a worker reads the light");
+    s_lit = true;
+    Test_Check(arenas_in(1) == 1, "and the arena loads in the frame that has it");
 
     s_top = -1;
     Menu_StepArenaView();

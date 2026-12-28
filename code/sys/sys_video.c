@@ -964,6 +964,11 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
     return ok;
 }
 
+uint64_t Sys_MemoryLimit(void) {
+    const uint64_t limit = process_memory_limit_bytes();
+    return limit ? limit : (uint64_t)SDL_GetSystemRAM() * 1024u * 1024u;
+}
+
 /**
  * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
@@ -1040,8 +1045,16 @@ static bool prewarm_pipelines(void) {
             Sys_Log(note);
             prepared = drawn;
         }
+        const bool at_extra = drawn == SYS_PIPELINE_STATES_FIRST && drawn < prepared;
+        if (!out_of_time && at_extra && !sys_prewarm_may_extend(memory_limit, memory_start, process_rss_bytes())) {
+            Sys_Log("video: pipeline prewarm leaves the states of the previews, this driver keeps too much for each");
+            prepared = drawn;
+        }
+        const uint32_t stop = drawn < SYS_PIPELINE_STATES_FIRST && prepared > SYS_PIPELINE_STATES_FIRST
+                                  ? SYS_PIPELINE_STATES_FIRST
+                                  : prepared;
         const uint32_t count =
-            first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, prepared - drawn);
+            first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, stop - drawn);
         last = !first && count == 0;
         const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
         SysBootLog log;

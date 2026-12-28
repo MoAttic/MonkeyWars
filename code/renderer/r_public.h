@@ -110,6 +110,9 @@ typedef struct {
     uint32_t width;
     uint32_t height;
     const uint8_t *rgba8;
+    /* Names these pixels for good: a set that holds the same serial at the same place holds the same texture. 0 for pixels
+     * that have none, which upload with every set. */
+    uint64_t serial;
 } R_Texture;
 typedef struct {
     uint32_t texture_index;

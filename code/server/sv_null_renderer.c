@@ -1085,16 +1085,55 @@ float R_LavaClock(void) {
 /**
  * Takes the baked light of a level and frees it.
  *
+ * @param level Not read.
  * @param profile The light profile.
  * @param bake The bake, empty afterwards.
+ * @param out Receives null, since nothing here draws with a light.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing argument.
  */
-int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
-    if (!profile || !bake)
+int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_BakedLight *bake, R_LevelLight **out) {
+    if (!profile || !bake || !out)
         return MOTECH_ERR_INVALID;
     Pack_BakedLightFree(bake);
     *bake = (Pack_BakedLight){0};
+    *out = nullptr;
     return MOTECH_OK;
+}
+
+/**
+ * Shows no light.
+ *
+ * @param light Null, as R_LevelLightMake gives it.
+ */
+void R_LevelLightShow(R_LevelLight *light) {
+}
+
+/**
+ * Tells that no light is kept here.
+ *
+ * @param level Not read.
+ * @return False.
+ */
+bool R_LevelLightShowKept(uint32_t level) {
+    return false;
+}
+
+/**
+ * Tells that no light is held here.
+ *
+ * @param level Not read.
+ * @return False.
+ */
+bool R_LevelLightHeld(uint32_t level) {
+    return false;
+}
+
+/**
+ * Frees nothing, since no light is made here.
+ *
+ * @param light Null, as R_LevelLightMake gives it.
+ */
+void R_LevelLightFree(R_LevelLight *light) {
 }
 
 /**

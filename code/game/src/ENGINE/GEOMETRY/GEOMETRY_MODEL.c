@@ -241,11 +241,10 @@ void Geometry_ModelLoad(uint32_t key) {
     pthread_mutex_unlock(&s_lock);
 }
 
-void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, Pack_Model *model) {
     if (key < GEOMETRY_PACK_KEY || model == NULL || Geometry_ModelHeld(key))
         G_Fatal("Geometry_ModelAdopt: key %u takes no model", key);
     Geometry_ModelKeyRegister(key, key); /* a pack model has no object index, its key stands for it */
-    const R_ModelHandle handle = R_ModelRegister(model);
     if (handle == R_MODEL_INVALID)
         G_Fatal("Geometry_ModelAdopt: the renderer refused the model of key %u", key);
     GeometryFlicker *flicker = calloc(model->material_count, sizeof *flicker);

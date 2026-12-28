@@ -50,6 +50,9 @@ typedef struct Pack_ArenaFile {
 /* directory is that of the arena. level.json, collision.bin, level.glb and the lift files are read. */
 int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity);
 
+/* The surfaces and the solid mesh alone, which are all a plan needs. The drawn scene is many times larger. */
+int Pack_ArenaSolidLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity);
+
 /**
  * Releases an arena and zeros the struct.
  * @param file Arena to release.

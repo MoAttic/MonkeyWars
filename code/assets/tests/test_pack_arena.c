@@ -44,6 +44,8 @@ static size_t mtlm(uint8_t *out, uint32_t last, uint16_t surface)
     return 68;
 }
 
+static bool s_solid; /* load reads the solid mesh alone */
+
 /**
  * Writes an arena and loads it.
  * @param level The text of level.json.
@@ -64,7 +66,8 @@ static int load(const char *level, uint32_t last, uint16_t surface, Pack_ArenaFi
     fx_write(root, "base", ARENA "/collision.bin", mesh, mtlm(mesh, last, surface));
     fx_write(root, "base", ARENA "/lift1.bin", mesh, mtlm(mesh, 2, 0));
     MoTechVfs *vfs = fx_mount(root, nullptr);
-    const int status = Pack_ArenaLoad(vfs, ARENA, file, why, sizeof why);
+    const int status = s_solid ? Pack_ArenaSolidLoad(vfs, ARENA, file, why, sizeof why)
+                               : Pack_ArenaLoad(vfs, ARENA, file, why, sizeof why);
     CHECK((status == MOTECH_OK) == (why[0] == '\0'));
     motech_vfs_destroy(vfs);
     fx_drop(root);
@@ -90,6 +93,19 @@ static void test_load(void)
     CHECK(file.scene.model_count == 1 && file.scene.node_count == 2);
     Pack_ArenaFree(&file);
     CHECK(file.surfaces == nullptr && file.lifts == nullptr && file.solid.bytes == nullptr);
+}
+
+/** A plan takes the solid mesh alone: the drawn scene stays unread, and a broken mesh is refused all the same. */
+static void test_solid(void)
+{
+    Pack_ArenaFile file;
+    s_solid = true;
+    CHECK(load(LEVEL(SURFACES, LIFT, ""), 2, 1, &file) == MOTECH_OK);
+    CHECK(file.surface_count == 2 && file.solid.tri_count == 1 && file.solid.surface[0] == 1);
+    CHECK(file.scene.nodes == nullptr && file.scene.model_count == 0 && file.lifts == nullptr && file.lift_count == 0);
+    Pack_ArenaFree(&file);
+    CHECK(load(LEVEL(SURFACES, "", ""), 3, 0, &file) == MOTECH_ERR_FORMAT && file.solid.bytes == nullptr);
+    s_solid = false;
 }
 
 /** Checks that each defect refuses the arena and leaves it empty. */
@@ -122,6 +138,7 @@ static void test_refusals(void)
 int main(void)
 {
     test_load();
+    test_solid();
     test_refusals();
     return failures ? 1 : 0;
 }

@@ -32,7 +32,7 @@ static void build_scene(Scene *scene, float seed) {
     }
     for (int i = 0; i < 16; ++i)
         scene->texels[i] = (uint8_t)(i * 7);
-    scene->textures[0] = (R_Texture){2, 2, scene->texels};
+    scene->textures[0] = (R_Texture){2, 2, scene->texels, 0};
     scene->materials[0] = (R_Material){.texture_index = 0};
     scene->batches[0] = (R_Batch){0, 3, 0, 0};
     scene->draw_states[0].depth_test = true;

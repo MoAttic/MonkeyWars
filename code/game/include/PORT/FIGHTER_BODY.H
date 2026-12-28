@@ -37,8 +37,14 @@ CVector3 Fighter_GunPlace(const struct LevelActor *actor, int bone, CVector3 pla
 /* Loads the look of a pack character now. False when it does not load, and then it is hidden. */
 bool Fighter_Ready(int number);
 /* Asked in each frame a bay shows a pack character. True once its look can be drawn. A look that is not loaded yet waits for
- * the bay to rest on it, so that a player who flicks through the cast loads nothing on the way. False for a hidden one. */
+ * the bay to rest on it, so that a player who flicks through the cast loads nothing on the way, and then a worker reads it while
+ * the frames go on. False for a hidden one. */
 bool Fighter_PortraitReady(int number, int seat);
+/* Asked by the question mark, which shows another fighter in each built frame. True for a look that can be drawn now. A worker
+ * reads the others one after another, and seldom once as many are loaded as are kept. */
+bool Fighter_WheelReady(int number);
+/* Waits for the look a worker reads and lets it go. Call it before the packs are mounted again. */
+void Fighter_DropReading(void);
 /* Takes the pose of a bay down once another fighter stands in it, so its look may leave the memory. */
 void Fighter_LeavePortrait(int seat);
 /* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. The bay is ready for it. */

@@ -19,6 +19,15 @@ static inline bool sys_prewarm_may_continue(uint64_t limit, uint64_t start, uint
     return now - start < (limit - start) / 2u;
 }
 
+/* Whether the states past the first ones (SYS_PIPELINE_STATES_FIRST) may be made too: the first took less than a sixteenth of
+ * the room. A driver of real hardware keeps little for a state and passes also on a small board. A software Vulkan on that board
+ * does not, and builds the few of them it comes to need. Takes what sys_prewarm_may_continue takes. */
+static inline bool sys_prewarm_may_extend(uint64_t limit, uint64_t start, uint64_t now) {
+    if (limit == 0 || now <= start)
+        return true;
+    return limit > start && now - start < (limit - start) / 16u;
+}
+
 /* The smaller of two limits, where 0 means no limit. */
 static inline uint64_t sys_prewarm_tighter(uint64_t a, uint64_t b) {
     if (a == 0)

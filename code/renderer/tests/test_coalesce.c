@@ -13,8 +13,8 @@ static const R_Vertex triangle[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}},
                                      {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
 static const uint32_t corners[3] = {0, 1, 2};
 static const uint8_t texel[4] = {9, 9, 9, 255};
-static const R_Texture table[2] = {{1, 1, texel}, {1, 1, texel}};
-static const R_Texture other_table[2] = {{1, 1, texel}, {1, 1, texel}};
+static const R_Texture table[2] = {{1, 1, texel, 0}, {1, 1, texel, 0}};
+static const R_Texture other_table[2] = {{1, 1, texel, 0}, {1, 1, texel, 0}};
 static const R_Material flat = {.texture_index = 0};
 static const R_Material second = {.texture_index = 1};
 static const R_Batch whole = {.index_count = 3};

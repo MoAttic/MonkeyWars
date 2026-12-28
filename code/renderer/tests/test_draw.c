@@ -14,7 +14,71 @@ static void fill(uint8_t *texels, uint32_t width, uint32_t height, uint8_t seed)
 /* A clone is a byte for byte copy, so its arrays are compared as bytes. */
 static bool same_bytes(const void *a, const void *b, size_t size) { return memcmp(a, b, size) == 0; }
 
+/* Brings a table up to the registry, as a frame does. */
+static void table_up(R_Build *build) {
+    R_CommandList none = {0};
+    Test_Check(R_BuildPasses(&none, build, NULL, 0, 64, 64, NULL, R_TEXFILTER_HARDWARE), "the table is built");
+}
+
+/* A released texture gives its place to the next new one, and a table names the first place that changed. */
+static void released_textures(void) {
+    enum { MANY = 300 };
+    uint8_t texels[4 * 4 * 4];
+    R_TextureHandle handles[MANY];
+    R_Build build = {0};
+    R_RegistryClear();
+    for (uint32_t i = 0; i < MANY; ++i) {
+        fill(texels, 4, 4, 0);
+        memcpy(texels, &i, sizeof i);
+        handles[i] = R_RegisterTexture(4, 4, texels);
+        Test_Check(handles[i] == i, "each picture has a place of its own");
+    }
+    table_up(&build);
+    Test_Check(build.table_changed && build.first_new == 0 && build.table_count == MANY, "a whole table");
+    const uint64_t second = build.table[1].serial;
+
+    /* Two owners of equal pixels: the texture stays until both gave it back. */
+    fill(texels, 4, 4, 0);
+    const uint32_t shared = 40;
+    memcpy(texels, &shared, sizeof shared);
+    Test_Check(R_RegisterTexture(4, 4, texels) == shared, "a second owner takes the same texture");
+    const uint64_t generation = R_RegistryGeneration();
+    R_ReleaseTexture(shared);
+    Test_Check(R_RegistryGeneration() == generation && R_TextureFromHandle(shared)->width == 4, "one owner is left");
+    R_ReleaseTexture(shared);
+    Test_Check(R_RegistryGeneration() != generation && R_TextureFromHandle(shared)->width == 1, "the last one frees the pixels");
+    R_ReleaseTexture(shared);
+    R_ReleaseTexture(R_TEXTURE_NONE);
+    table_up(&build);
+    Test_Check(build.table_changed && build.first_new == shared && build.table_count == MANY, "the table changed at that place");
+    Test_Check(build.table[1].serial == second, "the others are the textures they were");
+
+    /* Every other place is given back: each picture left is still found, and new ones fill the places before any is added. */
+    for (uint32_t i = 0; i < MANY; i += 2)
+        R_ReleaseTexture(handles[i]);
+    for (uint32_t i = 1; i < MANY; i += 2) {
+        fill(texels, 4, 4, 0);
+        memcpy(texels, &i, sizeof i);
+        Test_Check(R_RegisterTexture(4, 4, texels) == i, "a picture that stayed is found again");
+    }
+    for (uint32_t i = 0; i < MANY / 2; ++i) {
+        const uint32_t fresh = 10000u + i;
+        fill(texels, 4, 4, 0);
+        memcpy(texels, &fresh, sizeof fresh);
+        const R_TextureHandle taken = R_RegisterTexture(4, 4, texels);
+        Test_Check(taken < MANY && taken % 2 == 0, "a new picture takes an empty place");
+    }
+    Test_Check(R_RegistryTextureCount() == MANY, "so the table does not grow");
+    fill(texels, 4, 4, 77);
+    Test_Check(R_RegisterTexture(4, 4, texels) == MANY, "only then it does");
+    table_up(&build);
+    Test_Check(build.first_new == 0 && build.table[1].serial == second, "a kept texture keeps its serial");
+    R_BuildRelease(&build);
+    R_RegistryClear();
+}
+
 int main(void) {
+    released_textures();
     R_RegistryClear();
     uint8_t a[4 * 4 * 4];
     uint8_t b[4 * 4 * 4];

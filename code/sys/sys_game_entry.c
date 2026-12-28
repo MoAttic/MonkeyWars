@@ -47,8 +47,10 @@
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/PORT/NET_GAME.H"
 #include "game/include/PORT/PAUSE_STATE.H"
+#include "game/include/MENU/MENU_MODELS.H"
 #include "game/include/PORT/SHOWCASE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
+#include "game/include/SCENE/LEVEL_LIGHT.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
@@ -74,6 +76,7 @@
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_threads.h"
 #include "qcommon/pack_mods.h"
+#include "renderer/r_level_light.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
@@ -1043,6 +1046,17 @@ static int menu_cue_play(uint32_t cue) {
     return S_EventPlay(cue, &flat, nullptr);
 }
 
+/* The share of the memory that the lights of the levels left last may keep: about two on a board of 256 MiB, all of them on a
+ * desktop machine. */
+enum { LIGHT_BUDGET_SHARE = 16 };
+
+/** Waits for what workers read out of the packs ahead of the menus and lets it go. */
+static void drop_reads(void) {
+    Fighter_DropReading();
+    Menu_DropPlan();
+    Scene_DropLight();
+}
+
 /**
  * Remounts the packs and the mod, then refreshes the UI, the audio cues and cache, the models and the mods list in place.
  *
@@ -1051,6 +1065,8 @@ static int menu_cue_play(uint32_t cue) {
  */
 static int hot_reload_vfs(const char *fs_game) {
     const char *mod = (fs_game && fs_game[0]) ? fs_game : nullptr;
+    drop_reads();
+    R_LevelLightForget();
     int status = Pack_Reload(vfs, user_dir, inst_game.game_id, mod);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
@@ -1653,6 +1669,8 @@ static void options_outputs(OptOutputs *out) {
 static int bind_assets(void) {
     const R_ModelImageSource images = {
         .load = model_image_load, .release = model_image_release, .user = vfs, .normal = model_normal_load};
+    const uint64_t memory = Sys_MemoryLimit(); /* a 32 bit program reaches no more than its addresses */
+    R_LevelLightBudget((memory < SIZE_MAX ? (size_t)memory : SIZE_MAX) / LIGHT_BUDGET_SHARE);
     int status = R_ModelBindImages(&images);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: the model images were refused: %s\n", motech_status_name(status));
@@ -1704,6 +1722,7 @@ static int bind_assets(void) {
  * Takes down what bind_assets bound, in reverse order.
  */
 static void release_assets(void) {
+    drop_reads();
     Fighter_Shutdown();
     UI_Shutdown();
     Scene_LevelsUnbind();

@@ -29,8 +29,8 @@ typedef enum HudImageUse {
 } HudImageUse;
 
 /**
- * Registers every texture that a match can show on any level, in the weapon detail of one view and of a split screen. A host
- * that keeps no texture registers nothing.
+ * Registers every texture that a match can show on any level, in the weapon detail of one view and of a split screen, and the
+ * models that turn on character select and on the arena page. A host that keeps no texture registers nothing.
  * @param world The world, its root sections and any level loaded, and the character tables of the HUD built.
  */
 void Scene_RegisterCommonTextures(struct Shared_World *world);

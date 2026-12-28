@@ -93,8 +93,8 @@ static void test_queue_arguments(void) {
 
 static void test_capture_overflow(void) {
     static const uint8_t texel[4] = {1, 2, 3, 4};
-    const R_Texture small = {1, 1, texel};
-    const R_Texture huge = {UINT32_MAX, UINT32_MAX, texel};
+    const R_Texture small = {1, 1, texel, 0};
+    const R_Texture huge = {UINT32_MAX, UINT32_MAX, texel, 0};
     const R_Vertex vertex = {0};
     R_Pass pass = {.has_mesh = true, .mesh = {.textures = &small, .texture_count = 1}};
     const R_CommandList list = {.passes = &pass, .pass_count = 1};

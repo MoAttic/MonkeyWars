@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_local.h"
 #include "sys_video_policy.h"
+#ifdef __linux__
+#include <malloc.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,7 +104,21 @@ static bool valid_config(const Sys_Config *config) {
             return false;
     return true;
 }
+/**
+ * Gives every large block of memory a mapping of its own, which goes back to the system when it is freed. The C library of
+ * Linux raises that bound to the largest block freed so far, and the pictures a worker decodes then stay with its heap: 20 MiB
+ * after the light of one arena, on a board that has 256.
+ */
+static void return_large_blocks(void) {
+#ifdef __GLIBC__
+    enum { LARGE_BLOCK_BYTES = 512 * 1024 };
+    if (!mallopt(M_MMAP_THRESHOLD, LARGE_BLOCK_BYTES))
+        Sys_Log("Sys_Init: the C library keeps its own bound for large blocks");
+#endif
+}
+
 bool Sys_Init(const Sys_Config *config) {
+    return_large_blocks();
     if (initialized || !valid_config(config))
         return false;
     char message[512];

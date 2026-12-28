@@ -146,7 +146,7 @@ static void test_malformed_mesh_textures(void) {
     static const R_Material material = {.texture_index = 0};
     static const R_Batch batch = {.index_count = 3};
     static const R_Texture bad[] = {
-        {0, 1, texel}, {1, 0, texel}, {1, 1, NULL}, {UINT32_MAX, UINT32_MAX, texel}};
+        {0, 1, texel, 0}, {1, 0, texel, 0}, {1, 1, NULL, 0}, {UINT32_MAX, UINT32_MAX, texel, 0}};
     R_Mesh mesh = {.vertices = vertices,
                    .vertex_count = 3,
                    .indices = indices,

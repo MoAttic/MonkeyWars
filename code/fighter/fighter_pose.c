@@ -116,8 +116,16 @@ static int make_clip(FighterRig *rig, int id) {
     return status;
 }
 
-int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
-                      char *why, size_t capacity) {
+int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capacity) {
+    if (rig == nullptr || (unsigned)id >= PACK_CLIP_COUNT || rig->clips[id] != 0) {
+        return refuse(why, capacity, "no such clip to add", MOTECH_ERR_INVALID);
+    }
+    const int status = make_clip(rig, id);
+    return status == MOTECH_OK ? MOTECH_OK : refuse(why, capacity, CLIP_NAMES[id], status);
+}
+
+int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
+                     char *why, size_t capacity) {
     if (out != nullptr) {
         *out = nullptr;
     }
@@ -155,10 +163,6 @@ int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source,
         const MoTechSkeletonDesc desc = {source->joints, joints};
         status = api->skeleton_create(api->self, &desc, &rig->skeleton);
         reason = "the skeleton is refused";
-        for (int id = 0; status == MOTECH_OK && id < PACK_CLIP_COUNT; id++) {
-            status = make_clip(rig, id);
-            reason = CLIP_NAMES[id];
-        }
     }
     if (status != MOTECH_OK) {
         FighterRig_Destroy(rig);

@@ -192,6 +192,10 @@ bool Fighter_PortraitReady(int number, int seat) {
     return number != s_resting;
 }
 
+bool Fighter_WheelReady(int number) {
+    return number != s_resting;
+}
+
 void Fighter_LeavePortrait(int seat) {
     s_left[seat]++;
 }
@@ -583,6 +587,14 @@ static void check_random(void) {
         s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
     }
     Test_Check(menu.players[1].kind == g_frontendKeyEntries[2].key, "the bay of another player keeps its fighter");
+
+    s_resting = PACK_CHARACTER_FIRST;
+    memset(shown, 0, sizeof shown);
+    Test_Check(watch(&menu, 3 * FIGHTERS, shown) == 3 * FIGHTERS && shown[UI_SELECT_ROSTER] == 0,
+               "a fighter whose look is still read is passed over, and the wheel turns on");
+    s_resting = 0;
+    memset(shown, 0, sizeof shown);
+    Test_Check(watch(&menu, FIGHTERS, shown) == FIGHTERS && shown[UI_SELECT_ROSTER] == 1, "once it is there it has its turn");
 
     s_open = 1u << 0 | 1u << 5; /* and the second row, which is always open */
     memset(shown, 0, sizeof shown);

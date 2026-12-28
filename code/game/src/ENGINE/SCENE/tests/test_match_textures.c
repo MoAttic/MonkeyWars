@@ -57,6 +57,9 @@ enum {
     OBJECT_FRAG_TAG,
     OBJECT_PICKUP,
     OBJECT_SCOPE,
+    OBJECT_BUST,       /* one of the two busts of character select, which share an id */
+    OBJECT_OTHER_BUST,
+    OBJECT_HEAD,       /* the head over a chain of the arena page */
     OBJECT_WEAPONS /* one high and one low model for each weapon */
 };
 enum { OBJECTS = OBJECT_WEAPONS + 2 * WEAPON_COUNT };
@@ -540,6 +543,8 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id) {
     (void)world;
     if (id == FIGHTER_ID || id == FRAG_TAG_ID)
         return id == FIGHTER_ID ? OBJECT_FIGHTER : OBJECT_FRAG_TAG;
+    if (id >= 3750 && id < 3754)
+        return OBJECT_HEAD;
     if (id == PICKUP_ID || id == 3204)
         return id == PICKUP_ID ? OBJECT_PICKUP : OBJECT_SCOPE;
     for (s32 i = 0; i < WEAPON_COUNT; ++i)
@@ -867,6 +872,11 @@ static void build_world(void) {
     g_world.textureDirectory = texture_directory;
     g_world.sceneIndexData = scene_index;
     g_world.resourceKindTable = ids;
+    static _Alignas(8) u8 model_table[8 + 2 * OBJECTS];
+    SceneModelIdTable *const models = (SceneModelIdTable *)model_table;
+    models->count = OBJECTS;
+    models->entries[OBJECT_BUST] = models->entries[OBJECT_OTHER_BUST] = 75;
+    g_world.modelIds = models;
     g_world.gridBoundsAndSections = grid.bytes;
     g_world.batchSlotPool.resource = (void *)effects.bytes;
     g_world.actors = actors;
@@ -911,6 +921,8 @@ static void test_the_boot_covers_all_but_the_level(void) {
     Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG) && loaded_whole(OBJECT_WEAPONS) &&
                    loaded_whole(OBJECT_PICKUP) && loaded_whole(OBJECT_SCOPE) && loaded_whole(OBJECT_EFFECT),
                "the boot takes the models of every match");
+    Test_Check(loaded_whole(OBJECT_BUST) && loaded_whole(OBJECT_OTHER_BUST) && loaded_whole(OBJECT_HEAD),
+               "and those that turn on the select pages, so a flick over them makes none");
     Test_Check(images_read == 3 * FRAMES && glyphs_registered[0] == 26 && locks == 0, "and the effects and the HUD");
 }
 

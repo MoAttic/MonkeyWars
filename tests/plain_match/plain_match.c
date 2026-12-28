@@ -16,6 +16,7 @@ bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
 bool Fighter_KeepsGibBurst(const struct SharedPlayer *player);
 bool Fighter_Ready(int number);
 bool Fighter_PortraitReady(int number, int seat);
+bool Fighter_WheelReady(int number);
 void Fighter_LeavePortrait(int seat);
 void Fighter_DrawPortrait(int number, int seat);
 void G_Fatal(const char *format, ...);
@@ -58,6 +59,10 @@ bool Fighter_Ready(int number) {
 
 bool Fighter_PortraitReady(int number, int seat) {
     (void)seat;
+    return Fighter_Ready(number);
+}
+
+bool Fighter_WheelReady(int number) {
     return Fighter_Ready(number);
 }
 

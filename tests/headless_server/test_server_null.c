@@ -134,7 +134,11 @@ static void check_renderer(void) {
                "an unknown kind has none");
     static Pack_LightProfile profile;
     Pack_BakedLight bake = {.piece_count = 7};
-    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the light of a level is accepted");
+    R_LevelLight *light = nullptr;
+    Test_Check(R_LevelLightMake(3, &profile, &bake, &light) == MOTECH_OK && !light, "the light of a level is accepted");
+    R_LevelLightShow(light);
+    Test_Check(!R_LevelLightHeld(3) && !R_LevelLightShowKept(3), "and none is held");
+    R_LevelLightFree(light);
     Test_Check(bakes_freed == 1 && bake.piece_count == 0, "the renderer owns and frees the bake");
 }
 

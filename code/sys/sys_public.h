@@ -270,9 +270,13 @@ bool Sys_Render(const struct R_CommandList *commands);
 /* What the GPU path is inside right now ("idle" between calls), readable from any thread. The hang report names it. */
 const char *Sys_VideoStage(void);
 bool Sys_GetRenderStats(struct R_RenderStats *stats);
+/* The most memory this process can come to use, in bytes: what it holds and what the system or the container it runs in can
+ * still give, or the memory of the machine where neither says. */
+uint64_t Sys_MemoryLimit(void);
 bool Sys_SetRenderResources(const struct R_Mesh *mesh);
-/* Like Sys_SetRenderResources, but the first keep textures are the ones the current set already holds, in order and
- * unchanged, so only the textures after them are uploaded. keep 0 is a full replacement. */
+/* Like Sys_SetRenderResources, where a texture whose serial the current set holds at the same place stays too (R_Texture).
+ * The first keep textures are the ones the current set already holds, in order and
+ * unchanged, so only the new textures are uploaded. keep 0 says that none stays by its place alone. */
 bool Sys_UpdateRenderResources(const struct R_Mesh *mesh, size_t keep);
 const char *Sys_UserPath(Sys_PathKind kind);
 /* Bounded owned file bytes; free successful results with Sys_Free. */

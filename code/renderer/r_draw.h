@@ -8,7 +8,7 @@ extern "C" {
 
 /* The native submission API. The game registers textures and materials once, then submits draws that the renderer
  * places in the frame in order with the guest's own draws. Nothing here has a fixed count: storage grows with use.
- * Handles stay valid until R_RegistryClear. */
+ * Handles stay valid until R_RegistryClear, but for a texture its owner releases. */
 
 typedef uint32_t R_TextureHandle;
 typedef uint32_t R_MaterialHandle;
@@ -18,6 +18,10 @@ typedef uint32_t R_MaterialHandle;
  * a second call with equal size and bytes returns the first handle, found by a 64 bit content hash and confirmed
  * byte for byte. R_TEXTURE_NONE on a bad size or when memory ran out. Thread safe. */
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8);
+/* Gives back one registration of a texture that no material names. After the last one its texels are freed and the next new
+ * texture takes its place, so its handle is dead. Call it on the thread that builds the frames, where no recorded pass holds
+ * the texture. A handle that names no texture does nothing. */
+void R_ReleaseTexture(R_TextureHandle texture);
 /* Whether this renderer keeps what R_RegisterTexture takes. A host that shows nothing answers false, and a caller then
  * reads no picture for it ahead of time. */
 bool R_TexturesKept(void);
@@ -57,10 +61,11 @@ void R_ListRewind(R_CommandList *list, const R_ListMark *mark);
 
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
-/* A number that moves whenever a texture is added or the registry is cleared. */
+/* A number that moves whenever a texture is added or released or the registry is cleared. */
 uint64_t R_RegistryGeneration(void);
-/* A number that moves only when the registry is cleared. Between clears the registry only grows. */
+/* A number that moves only when the registry is cleared. */
 uint64_t R_RegistryEpoch(void);
+/* The places of the texture table, the empty ones of released textures too. */
 size_t R_RegistryTextureCount(void);
 size_t R_RegistryMaterialCount(void);
 
@@ -231,8 +236,8 @@ typedef struct {
     size_t normal_block_made;
     size_t *normal_block_verts;
     uint64_t generation;
-    uint64_t epoch;
-    size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */
+    size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged. One
+                           after it with the serial of the previous table at its place is unchanged too */
     bool table_ready;
     bool table_held; /* a list that points at the table is being built: a texture registered since waits for the next one */
     bool table_changed; /* the last build made a new table: hand R_BuildResources to Sys_UpdateRenderResources

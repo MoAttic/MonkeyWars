@@ -55,6 +55,7 @@ static GLuint shadow_program, shadow_fbo, shadow_atlas, shadow_tile_block, shado
 static uint32_t shadow_side;
 enum { kDataWidth = 1024 };
 static GLuint *textures;
+static uint64_t *texture_serials; /* what each texture holds (R_Texture.serial) */
 static size_t texture_count;
 static GLint color_location, light_location, tile_location, atlas_location, shadow_color_location;
 static GLint bake_light_location, bake_visibility_location, normal_map_location;
@@ -327,7 +328,9 @@ static void release_textures(void) {
     if (textures && texture_count)
         glDeleteTextures((GLsizei)texture_count, textures);
     SDL_free(textures);
+    SDL_free(texture_serials);
     textures = NULL;
+    texture_serials = NULL;
     texture_count = 0;
     if (white_texture)
         glDeleteTextures(1, &white_texture);
@@ -366,32 +369,51 @@ static bool upload_held(const R_Mesh *mesh, size_t keep) {
         return false;
     }
     GLuint *next = NULL;
+    uint64_t *serials = NULL;
     if (mesh->texture_count) {
         next = (GLuint *)SDL_calloc(mesh->texture_count, sizeof(*next));
-        if (!next)
+        serials = SDL_calloc(mesh->texture_count, sizeof(*serials));
+        if (!next || !serials) {
+            SDL_free(next);
+            SDL_free(serials);
             return Sys_VideoFail("allocate texture handles");
+        }
     }
-    for (size_t i = 0; i < keep; ++i)
-        next[i] = textures[i];
-    for (size_t i = keep; i < mesh->texture_count; ++i)
-        next[i] = upload_image(mesh->textures[i].rgba8, (int)mesh->textures[i].width, (int)mesh->textures[i].height);
+    uint64_t added = 0;
+    for (size_t i = 0; i < mesh->texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        const bool held = source->serial != 0 && i < texture_count && texture_serials[i] == source->serial;
+        serials[i] = source->serial;
+        if (i < keep || held) {
+            next[i] = textures[i];
+            continue;
+        }
+        next[i] = upload_image(source->rgba8, (int)source->width, (int)source->height);
+        ++added;
+    }
     const unsigned char white[4] = {255, 255, 255, 255};
     GLuint next_white = upload_image(white, 1, 1);
-    if (glGetError() != GL_NO_ERROR) {
-        if (mesh->texture_count > keep)
-            glDeleteTextures((GLsizei)(mesh->texture_count - keep), next + keep);
+    const bool uploaded = glGetError() == GL_NO_ERROR;
+    /* What both sets hold leaves the one that goes. Deleting the name 0 does nothing. */
+    GLuint *goes = uploaded ? textures : next;
+    const GLuint *stays = uploaded ? next : textures;
+    for (size_t i = 0; i < texture_count && i < mesh->texture_count; ++i)
+        if (goes[i] == stays[i])
+            goes[i] = 0;
+    if (!uploaded) {
+        if (mesh->texture_count)
+            glDeleteTextures((GLsizei)mesh->texture_count, next);
         glDeleteTextures(1, &next_white);
         SDL_free(next);
+        SDL_free(serials);
         return gl_fail("upload textures");
     }
-    /* The kept textures move to the new set, so release_textures must not delete them. */
-    for (size_t i = 0; i < keep; ++i)
-        textures[i] = 0;
     release_textures();
     textures = next;
+    texture_serials = serials;
     texture_count = mesh->texture_count;
     white_texture = next_white;
-    textures_created += mesh->texture_count - keep;
+    textures_created += added;
     texture_bytes_held = 0;
     for (size_t i = 0; i < mesh->texture_count; ++i)
         for (uint32_t w = mesh->textures[i].width, h = mesh->textures[i].height;; w = SDL_max(w / 2, 1u), h = SDL_max(h / 2, 1u)) {

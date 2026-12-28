@@ -27,6 +27,7 @@
 #include "qcommon/com_seat.h"
 #include "renderer/r_model.h"
 #include "ui/bay_fit.h"
+#include "fake_jobs.h"
 #include "test_check.h"
 
 enum { JOINTS = 2, DEATH_CUE = 70001 };
@@ -92,8 +93,18 @@ void Pack_FighterFree(Pack_Fighter *fighter) {
 MoTechVfs *Geometry_ModelsVfs(void) {
     return NULL;
 }
-void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
+static int s_models; /* models registered with the renderer and not given back */
+R_ModelHandle R_ModelRegister(const Pack_Model *model) {
+    Test_Check(model != NULL, "a model is registered");
+    return (R_ModelHandle)++s_models;
+}
+void R_ModelRelease(R_ModelHandle model) {
+    Test_Check(model != R_MODEL_INVALID, "a registered model is given back");
+    s_models--;
+}
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
     const uint32_t place = key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST);
+    Test_Check(handle != R_MODEL_INVALID, "the worker registered the model");
     Test_Check(place < CAST && !s_held[place] && model != NULL, "the look takes its own model key");
     s_held[place] = true;
 }
@@ -101,18 +112,40 @@ bool Geometry_ModelHeld(uint32_t key) {
     return s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)];
 }
 void Geometry_ModelDrop(uint32_t key) {
+    s_models--;
     s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)] = false;
 }
 void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
     memcpy(pack, &key, sizeof key);
 }
-int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out, char *why, size_t capacity) {
-    (void)api, (void)source, (void)why, (void)capacity;
+static int s_pieces; /* pieces of rigs built */
+static int s_rigs;   /* rigs begun and not destroyed */
+static int s_clips;  /* clips of the rig begun last */
+static uint64_t s_clock, s_piece_ns; /* the time, and what one piece takes of it */
+uint64_t Sys_Nanoseconds(void) {
+    return s_clock;
+}
+int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out, char *why, size_t capacity) {
+    (void)api, (void)why, (void)capacity;
+    Test_Check(s_jobs.run == NULL, "the plugin is the game thread's: no worker builds a rig");
+    Test_Check(source->model.bone_count == JOINTS, "the rig begins before the renderer takes the model");
     *out = &s_rig;
+    s_clock += s_piece_ns;
+    s_pieces++;
+    s_rigs++;
+    s_clips = 0;
+    return MOTECH_OK;
+}
+int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capacity) {
+    (void)why, (void)capacity;
+    Test_Check(rig == &s_rig && (int)id == s_clips, "clip after clip");
+    s_clock += s_piece_ns;
+    s_clips++;
+    s_pieces++;
     return MOTECH_OK;
 }
 void FighterRig_Destroy(FighterRig *rig) {
-    (void)rig;
+    s_rigs -= rig != NULL;
 }
 int FighterPose_Create(const FighterRig *rig, FighterPose **out) {
     (void)rig;
@@ -377,6 +410,55 @@ static bool stands_at(const float *matrix, float x, float y, float z) {
     return fabsf(matrix[12] - x) < 0.01f && fabsf(matrix[13] - y) < 0.01f && fabsf(matrix[14] - z) < 0.01f;
 }
 
+/* The looks held loaded now. */
+static int looks_held(void) {
+    int held = 0;
+    for (int i = 0; i < CAST; i++)
+        held += s_held[i];
+    return held;
+}
+
+/* The question mark walks through a cast larger than the looks kept, one fighter in each frame. No frame waits, the looks keep
+ * their bound, a few of them come in anew and every fighter gets his turn. */
+static void check_wheel(void) {
+    enum { FRAMES = 3000, KEPT = COM_SEAT_MAX + 8, REST = 30 };
+    bool seen[CAST] = {false};
+    s_jobs.waited = 0;
+    for (int frame = 0; frame < 3 * CAST; frame++) { /* the first laps fill the kept ones */
+        g_gameLoopFrameCount++;
+        (void)Fighter_WheelReady(PACK_CHARACTER_FIRST + frame % CAST);
+        FakeJobs_Run();
+    }
+    Test_Check(looks_held() == KEPT, "as many looks as are kept come in one after another");
+    s_jobs.started = 0;
+    for (int frame = 0; frame < FRAMES; frame++) {
+        const int at = frame * 7 % CAST;
+        g_gameLoopFrameCount++;
+        seen[at] = Fighter_WheelReady(PACK_CHARACTER_FIRST + at) || seen[at];
+        FakeJobs_Run();
+        Test_Check(looks_held() <= KEPT, "never more");
+    }
+    Test_Check(s_jobs.waited == 0, "no frame waits");
+    Test_Check(s_jobs.started > 0 && s_jobs.started <= FRAMES / REST + 1, "a full wheel seldom reads a look");
+    for (int i = 0; i < CAST; i++)
+        Test_Check(seen[i] || s_cast[i].hidden, "every fighter has his turn");
+}
+
+/* A look a worker still reads when the packs are mounted again is let go of with all it made. */
+static void check_reload(void) {
+    int missing = 0;
+    Fighter_DropReading();
+    while (s_held[missing] || s_cast[missing].hidden)
+        missing++;
+    const int models = s_models;
+    g_gameLoopFrameCount += 100;
+    Test_Check(!Fighter_WheelReady(PACK_CHARACTER_FIRST + missing) && s_jobs.run != NULL, "a worker reads a look");
+    Fighter_DropReading();
+    Test_Check(s_models == models && !s_held[missing] && s_jobs.run == NULL, "it is let go of");
+    Fighter_DropReading();
+    Test_Check(Fighter_Ready(PACK_CHARACTER_FIRST + missing), "and is read again when it is asked for");
+}
+
 int main(void) {
     static float base[22][16];
     static SharedPlayer player;
@@ -479,8 +561,24 @@ int main(void) {
     g_gameLoopFrameCount += 9;
     Test_Check(!Fighter_PortraitReady(far, 0) && !Fighter_PortraitReady(far, 1) && !s_held[2], "nine frames are too few");
     g_gameLoopFrameCount += 1;
-    Test_Check(Fighter_PortraitReady(far, 0) && s_held[2], "a bay that rests loads the look");
-    Test_Check(Fighter_PortraitReady(far, 1), "and it is ready for the other bays too");
+    s_jobs.started = s_jobs.waited = 0;
+    for (int frame = 0; frame < 50; frame++) {
+        g_gameLoopFrameCount += 1;
+        Test_Check(!Fighter_PortraitReady(far, 0) && !s_held[2], "the frames go on while a worker reads the look");
+    }
+    Test_Check(s_jobs.started == 1 && s_jobs.waited == 0, "which is asked for once, and nobody waits for it");
+    FakeJobs_Run();
+    s_pieces = 0;
+    s_piece_ns = 3000000; /* a slow machine */
+    for (int piece = 1; piece <= PACK_CLIP_COUNT; piece++) {
+        g_gameLoopFrameCount += 1;
+        Test_Check(!Fighter_PortraitReady(far, 0) && !Fighter_PortraitReady(far, 0) && s_pieces == piece,
+                   "each frame builds one piece of the rig, however often it is asked");
+    }
+    s_piece_ns = 100000; /* a fast one builds a rig in one frame, as the question mark shows below */
+    g_gameLoopFrameCount += 1;
+    Test_Check(Fighter_PortraitReady(far, 0) && s_held[2] && s_clips == PACK_CLIP_COUNT, "then the bay has it, rigged whole");
+    Test_Check(Fighter_PortraitReady(far, 1) && s_jobs.started == 1, "and it is ready for the other bays too");
     Fighter_LeavePortrait(0);
     Test_Check(Fighter_PortraitReady(far, 0), "a bay with no pose may be left, and the look stays loaded");
 
@@ -497,7 +595,10 @@ int main(void) {
     Test_Check(Fighter_Ready(near), "a good look is ready");
     check_bays();
     check_preview();
+    check_wheel();
+    check_reload();
     Fighter_Shutdown();
+    Test_Check(s_models == 0 && s_rigs == 0, "and gives every model back to the renderer and every rig to the plugin");
     for (int i = 0; i < CAST; i++)
         Test_Check(!s_held[i], "shutdown releases every model");
     return 0;

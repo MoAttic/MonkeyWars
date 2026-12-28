@@ -184,8 +184,14 @@ bool Geometry_ModelHeld(uint32_t key) {
     return false;
 }
 
-void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model) {
+R_ModelHandle R_ModelRegister(const struct Pack_Model *model) {
+    (void)model;
+    return (R_ModelHandle){0};
+}
+
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
     (void)key;
+    (void)handle;
     (void)model;
 }
 

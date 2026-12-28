@@ -184,12 +184,24 @@ static Pack_ModelPart s_part;
 static const Pack_Model s_model = {.parts = &s_part, .part_count = 1};
 
 /**
+ * Registers no model.
+ * @param model Not read.
+ * @return A handle.
+ */
+R_ModelHandle R_ModelRegister(const Pack_Model *model) {
+    (void)model;
+    return 1;
+}
+
+/**
  * Keeps no model.
  * @param key Not read.
+ * @param handle Not read.
  * @param model Not read.
  */
-void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, Pack_Model *model) {
     (void)key;
+    (void)handle;
     (void)model;
 }
 

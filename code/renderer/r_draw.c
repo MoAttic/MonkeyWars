@@ -13,6 +13,7 @@
 typedef struct {
     R_Texture texture; /* rgba8 points at the bytes after this struct */
     uint64_t hash;
+    uint64_t uses; /* registrations not given back, 0 for an empty place */
 } TextureEntry;
 typedef struct {
     R_MaterialSpec def;
@@ -27,6 +28,8 @@ typedef struct {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static TextureEntry **textures;
 static size_t texture_count, texture_capacity;
+static size_t texture_empty;    /* places of released textures, which the next new ones take */
+static uint64_t texture_serial; /* the last serial given out. It never goes back, so no serial names two textures */
 static Index texture_index;
 static MaterialEntry **materials;
 static size_t material_count, material_capacity;
@@ -80,13 +83,15 @@ static size_t probe(const Index *index, uint64_t hash, bool (*match)(uint32_t en
     return at;
 }
 
-static bool rebuild(Index *index, size_t entry_count, uint64_t (*hash_of)(uint32_t entry)) {
+static bool rebuild(Index *index, size_t entry_count, uint64_t (*hash_of)(uint32_t entry), bool (*lives)(uint32_t entry)) {
     const size_t slot_count = index->slot_count ? index->slot_count * 2 : 64;
     uint32_t *slots = calloc(slot_count, sizeof(*slots));
     if (!slots)
         return false;
     const size_t mask = slot_count - 1;
     for (uint32_t i = 0; i < entry_count; ++i) {
+        if (!lives(i))
+            continue;
         size_t at = (size_t)hash_of(i) & mask;
         while (slots[at])
             at = (at + 1) & mask;
@@ -100,6 +105,22 @@ static bool rebuild(Index *index, size_t entry_count, uint64_t (*hash_of)(uint32
 
 static uint64_t texture_hash_of(uint32_t entry) { return textures[entry]->hash; }
 static uint64_t material_hash_of(uint32_t entry) { return materials[entry]->hash; }
+static bool texture_lives(uint32_t entry) { return textures[entry]->uses > 0; }
+static bool material_lives(uint32_t entry) { return entry < material_count; }
+
+/* Empties a slot. Each entry the probe walks past it to reach moves up, so none is cut off from its hash. */
+static void vacate(Index *index, size_t at, uint64_t (*hash_of)(uint32_t entry)) {
+    const size_t mask = index->slot_count - 1;
+    for (size_t next = (at + 1) & mask; index->slots[next]; next = (next + 1) & mask) {
+        const size_t home = (size_t)hash_of(index->slots[next] - 1) & mask;
+        if (((next - home) & mask) >= ((next - at) & mask)) {
+            index->slots[at] = index->slots[next];
+            at = next;
+        }
+    }
+    index->slots[at] = 0;
+    --index->used;
+}
 
 typedef struct {
     uint32_t width, height;
@@ -130,13 +151,18 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
         const size_t at = probe(&texture_index, hash, texture_match, &key);
         if (texture_index.slots[at]) {
             handle = texture_index.slots[at] - 1;
+            ++textures[handle]->uses;
             goto done;
         }
     }
     if ((texture_index.used + 1) * 2 > texture_index.slot_count &&
-        !rebuild(&texture_index, texture_count, texture_hash_of))
+        !rebuild(&texture_index, texture_count, texture_hash_of, texture_lives))
         goto done;
-    if (texture_count >= texture_capacity) {
+    size_t place = texture_count;
+    for (size_t i = 0; texture_empty && place == texture_count && i < texture_count; ++i)
+        if (!textures[i]->uses)
+            place = i;
+    if (place >= texture_capacity) {
         const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
         if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*textures))
             goto done;
@@ -151,18 +177,48 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
         goto done;
     uint8_t *copy = (uint8_t *)(entry + 1);
     memcpy(copy, rgba8, bytes);
-    entry->texture = (R_Texture){.width = width, .height = height, .rgba8 = copy};
+    entry->texture = (R_Texture){.width = width, .height = height, .rgba8 = copy, .serial = ++texture_serial};
     entry->hash = hash;
-    textures[texture_count] = entry;
+    entry->uses = 1;
+    if (place < texture_count) {
+        free(textures[place]);
+        --texture_empty;
+    } else {
+        ++texture_count;
+    }
+    textures[place] = entry;
     const size_t at = probe(&texture_index, hash, texture_match, &key);
     /* The probe matched the new entry's own bytes only if it were in the table: it is not, so it ends empty. */
-    texture_index.slots[at] = (uint32_t)texture_count + 1;
+    texture_index.slots[at] = (uint32_t)place + 1;
     ++texture_index.used;
-    handle = (R_TextureHandle)texture_count++;
+    handle = (R_TextureHandle)place;
     ++registry_generation;
 done:
     pthread_mutex_unlock(&lock);
     return handle;
+}
+
+void R_ReleaseTexture(R_TextureHandle texture) {
+    pthread_mutex_lock(&lock);
+    TextureEntry *entry = texture < texture_count ? textures[texture] : NULL;
+    const bool last = entry && entry->uses == 1;
+    if (entry && entry->uses)
+        --entry->uses;
+    if (last) {
+        const TextureKey key = {entry->texture.width, entry->texture.height, entry->texture.rgba8};
+        vacate(&texture_index, probe(&texture_index, entry->hash, texture_match, &key), texture_hash_of);
+        /* One clear pixel holds the place, since a table has no holes. An entry has room for it: it held a pixel at least. */
+        TextureEntry *smaller = realloc(entry, sizeof(*entry) + 4u);
+        if (smaller)
+            entry = smaller;
+        uint8_t *pixel = (uint8_t *)(entry + 1);
+        memset(pixel, 0, 4u);
+        entry->texture = (R_Texture){.width = 1, .height = 1, .rgba8 = pixel, .serial = ++texture_serial};
+        textures[texture] = entry;
+        ++texture_empty;
+        ++registry_generation;
+    }
+    pthread_mutex_unlock(&lock);
 }
 
 bool R_TexturesKept(void) { return true; }
@@ -258,7 +314,7 @@ R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) {
         }
     }
     if ((material_index.used + 1) * 2 > material_index.slot_count &&
-        !rebuild(&material_index, material_count, material_hash_of))
+        !rebuild(&material_index, material_count, material_hash_of, material_lives))
         goto done;
     if (material_count >= material_capacity) {
         const size_t capacity = material_capacity ? material_capacity * 2 : 64;
@@ -307,7 +363,7 @@ void R_RegistryClear(void) {
     free((void *)materials);
     textures = NULL;
     materials = NULL;
-    texture_count = texture_capacity = material_count = material_capacity = 0;
+    texture_count = texture_capacity = texture_empty = material_count = material_capacity = 0;
     index_release(&texture_index);
     index_release(&material_index);
     ++registry_generation;
@@ -653,27 +709,26 @@ static float (*world_normals(R_Build *build, const R_Draw *draw))[3] {
 static bool build_table(R_Build *build) {
     if (build->table_ready && build->table_held)
         return true;
-    const uint64_t generation = R_RegistryGeneration();
-    const size_t count = R_RegistryTextureCount();
-    if (build->table_ready && build->generation == generation && build->table_count == count)
+    /* One lock for the whole copy: a loading thread may take an empty place meanwhile. */
+    pthread_mutex_lock(&lock);
+    const uint64_t generation = registry_generation;
+    const size_t count = texture_count;
+    const bool current = build->table_ready && build->generation == generation && build->table_count == count;
+    R_Texture *table = !current && count && count <= SIZE_MAX / sizeof(*table) ? malloc(count * sizeof(*table)) : NULL;
+    for (size_t i = 0; table && i < count; ++i)
+        table[i] = textures[i]->texture;
+    pthread_mutex_unlock(&lock);
+    if (current)
         return true;
-    if (count > SIZE_MAX / sizeof(R_Texture))
-        return false;
-    R_Texture *table = count ? malloc(count * sizeof(*table)) : NULL;
     if (count && !table)
         return false;
-    for (size_t i = 0; i < count; ++i) {
-        const R_Texture *texture = R_TextureFromHandle((R_TextureHandle)i);
-        if (!texture) {
-            free(table);
-            return false;
-        }
-        table[i] = *texture;
-    }
-    /* The registry only appends between clears, so a table of the same epoch keeps all of its old textures in place. */
-    const uint64_t epoch = R_RegistryEpoch();
-    build->first_new = build->table_ready && build->epoch == epoch && count >= build->table_count ? build->table_count : 0;
-    build->epoch = epoch;
+    /* What the last table has at the same place stays there, up to the first texture that is new. */
+    size_t both = build->table_ready ? build->table_count : 0;
+    if (both > count)
+        both = count;
+    build->first_new = 0;
+    while (build->first_new < both && table[build->first_new].serial == build->table[build->first_new].serial)
+        ++build->first_new;
     free(build->table);
     build->table = table;
     build->table_count = count;

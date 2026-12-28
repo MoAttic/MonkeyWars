@@ -209,6 +209,22 @@ static void dies(FighterPose *pose) {
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_HIPS].rotation, 2), 0.0f));
 }
 
+/* Builds a rig as the game does, clip after clip. One that is refused leaves none. */
+static int whole_rig(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out, char *why, size_t capacity) {
+    int status = FighterRig_Begin(api, source, out, why, capacity);
+    for (int id = 0; status == MOTECH_OK && id < PACK_CLIP_COUNT; id++) {
+        status = FighterRig_AddClip(*out, (Pack_ClipId)id, why, capacity);
+    }
+    if (status == MOTECH_OK) {
+        CHECK(FighterRig_AddClip(*out, PACK_CLIP_RUN, why, capacity) == MOTECH_ERR_INVALID);
+        CHECK(FighterRig_AddClip(*out, PACK_CLIP_COUNT, why, capacity) == MOTECH_ERR_INVALID);
+        return MOTECH_OK;
+    }
+    FighterRig_Destroy(*out);
+    *out = nullptr;
+    return status;
+}
+
 static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
                                const FighterRig *rig, FighterPose *pose) {
     MoTechPose places[FIXTURE_JOINTS];
@@ -226,11 +242,11 @@ static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
     FighterRig *refused = nullptr;
     MoTechAnimationApi blind = *api;
     blind.capabilities = MOTECH_ANIMATION_CAP_EQUAL_BITS;
-    CHECK(FighterRig_Create(&blind, &f->fighter, &refused, why, sizeof(why)) ==
+    CHECK(FighterRig_Begin(&blind, &f->fighter, &refused, why, sizeof(why)) ==
           MOTECH_ERR_CONTRACT);
     CHECK(refused == nullptr && strstr(why, "no aim") != nullptr);
     f->fighter.clips[PACK_CLIP_PAIN].frames = 0;
-    CHECK(FighterRig_Create(api, &f->fighter, &refused, why, sizeof(why)) == MOTECH_ERR_INVALID);
+    CHECK(whole_rig(api, &f->fighter, &refused, why, sizeof(why)) == MOTECH_ERR_INVALID);
     CHECK(refused == nullptr && strstr(why, "pain") != nullptr);
 }
 
@@ -242,7 +258,7 @@ int main(void) {
     FighterFixture_Make(&fixture);
     char why[128] = "";
     FighterRig *rig = nullptr;
-    CHECK(FighterRig_Create(api, &fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
+    CHECK(whole_rig(api, &fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
     FighterPose *pose = nullptr;
     CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
     /* the renderer takes the model once the rig is made, and the rig keeps what it skins with */

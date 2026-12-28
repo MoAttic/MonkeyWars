@@ -104,6 +104,7 @@ static size_t pass_scratch_capacity;
 static SDL_GPUSampler *samplers[3][3][2];
 typedef struct {
     SDL_GPUTexture **textures;
+    uint64_t *serials; /* what each texture holds (R_Texture.serial) */
     size_t texture_count;
 } RenderResources;
 static RenderResources resources;
@@ -408,20 +409,37 @@ static void release_resources(RenderResources *set) {
             }
     }
     SDL_free((void *)set->textures);
+    SDL_free(set->serials);
     *set = (RenderResources){0};
 }
 
 /**
- * Frees a set under construction. Its first keep textures belong to the set it was built from, so they stay.
+ * Takes the textures two sets share out of one of them, so releasing it leaves them to the other.
  *
- * @param set The set under construction.
- * @param keep How many leading textures it shares with the current set.
+ * @param set The set that is released next.
+ * @param other The set that keeps them.
  */
-static void release_new_resources(RenderResources *set, size_t keep) {
-    if (set->textures)
-        for (size_t i = 0; i < keep && i < set->texture_count; ++i)
+static void leave_shared(RenderResources *set, const RenderResources *other) {
+    if (!set->textures || !other->textures)
+        return;
+    for (size_t i = 0; i < set->texture_count && i < other->texture_count; ++i)
+        if (set->textures[i] == other->textures[i])
             set->textures[i] = NULL;
-    release_resources(set);
+}
+
+/**
+ * Tells whether the current set holds a texture of the next one at its place.
+ *
+ * @param mesh The mesh whose textures are the next set.
+ * @param place The place.
+ * @param keep How many leading textures the caller says stay.
+ * @return True for a texture that stays on the GPU.
+ */
+static bool texture_stays(const R_Mesh *mesh, size_t place, size_t keep) {
+    const uint64_t serial = mesh->textures[place].serial;
+    if (place < keep)
+        return true;
+    return serial != 0 && place < resources.texture_count && resources.serials[place] == serial;
 }
 
 /** An upload longer than this is a stall the player sees: three frames at 60 Hz. */
@@ -430,18 +448,15 @@ static const uint64_t UPLOAD_SLOW_NS = (uint64_t)50 * 1000000u;
 /**
  * Logs one line for a slow upload, so the next stall names itself.
  *
- * @param mesh The mesh whose textures went up.
- * @param keep How many leading textures were on the GPU already.
+ * @param added How many textures went up.
+ * @param bytes Their bytes with every mip level.
  * @param took_ns How long the upload took.
  */
-static void upload_report(const R_Mesh *mesh, size_t keep, uint64_t took_ns) {
+static void upload_report(size_t added, uint64_t bytes, uint64_t took_ns) {
     if (took_ns <= UPLOAD_SLOW_NS)
         return;
-    uint64_t bytes = 0;
-    for (size_t i = keep; i < mesh->texture_count; ++i)
-        bytes += Sys_TextureBytes(mesh->textures[i].width, mesh->textures[i].height);
     char note[160];
-    if (snprintf(note, sizeof note, "video: slow upload: %zu textures, %llu bytes, %llu ms", mesh->texture_count - keep,
+    if (snprintf(note, sizeof note, "video: slow upload: %zu textures, %llu bytes, %llu ms", added,
                  (unsigned long long)bytes, (unsigned long long)(took_ns / 1000000u)) > 0)
         Sys_Log(note);
 }
@@ -449,102 +464,119 @@ static void upload_report(const R_Mesh *mesh, size_t keep, uint64_t took_ns) {
 /**
  * Logs one line for a load that filled the staging buffer: what the whole set takes on the GPU and in staging memory.
  *
- * @param mesh The mesh whose textures the set holds.
- * @param keep How many leading textures were on the GPU already.
+ * @param added How many textures went up.
  * @param runs How many full staging buffers the load sent.
  */
-static void load_report(const R_Mesh *mesh, size_t keep, uint64_t runs) {
+static void load_report(size_t added, uint64_t runs) {
     if (runs == 0)
         return;
-    uint64_t bytes = 0;
-    for (size_t i = 0; i < mesh->texture_count; ++i)
-        bytes += Sys_TextureBytes(mesh->textures[i].width, mesh->textures[i].height);
+    const uint64_t bytes = texture_bytes_held;
     char note[200];
     if (snprintf(note, sizeof note, "video: texture load: %zu new, %zu held, %llu bytes on the GPU, %llu runs of %u staging bytes",
-                 mesh->texture_count - keep, mesh->texture_count, (unsigned long long)bytes, (unsigned long long)runs,
+                 added, resources.texture_count, (unsigned long long)bytes, (unsigned long long)runs,
                  (unsigned)SYS_UPLOAD_STAGING_BYTES) > 0)
         Sys_Log(note);
 }
 
 /**
- * Replaces the texture set with mesh's textures. The first keep textures are the ones the current set already holds, in
- * the same order and unchanged, so they stay on the GPU and only the textures after them are created and staged. A
- * registry that only grows then costs the new textures, not the whole table. The next frame drawn carries the last copies.
+ * Makes the textures of the next set that the current one lacks, and stages their pixels in groups.
+ *
+ * @param mesh The mesh whose textures the next set takes.
+ * @param keep How many leading textures the caller says stay.
+ * @param next The next set, its arrays made. Receives the textures of both kinds.
+ * @param added Receives how many were made.
+ * @param added_bytes Receives their bytes with every mip level.
+ * @return True when all are made and staged.
+ */
+static bool make_new_textures(const R_Mesh *mesh, size_t keep, RenderResources *next, size_t *added, uint64_t *added_bytes) {
+    if (!next->textures || !next->serials)
+        return next->texture_count == 0;
+    R_Texture sources[SYS_UPLOAD_TEXTURES_AT_ONCE];
+    SDL_GPUTexture *targets[SYS_UPLOAD_TEXTURES_AT_ONCE];
+    size_t grouped = 0;
+    for (size_t i = 0; i < next->texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        next->serials[i] = source->serial;
+        if (texture_stays(mesh, i, keep)) {
+            next->textures[i] = resources.textures ? resources.textures[i] : NULL;
+            continue;
+        }
+        if (grouped == SYS_UPLOAD_TEXTURES_AT_ONCE) {
+            if (!Sys_TextureUploadsStage(&texture_uploads, device, targets, sources, grouped) ||
+                !Sys_TextureUploadsFinish(&texture_uploads, device))
+                return false;
+            grouped = 0;
+        }
+        Sys_CrashProgress();
+        const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                               .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                               .usage = sampled_usage,
+                                               .width = source->width,
+                                               .height = source->height,
+                                               .layer_count_or_depth = 1,
+                                               .num_levels = Sys_TextureLevels(source->width, source->height),
+                                               .sample_count = SDL_GPU_SAMPLECOUNT_1};
+        next->textures[i] = SDL_CreateGPUTexture(device, &info);
+        if (!next->textures[i])
+            return Sys_VideoFail("create scene texture");
+        ++textures_created;
+        ++*added;
+        *added_bytes += Sys_TextureBytes(source->width, source->height);
+        sources[grouped] = *source;
+        targets[grouped++] = next->textures[i];
+    }
+    return !grouped || Sys_TextureUploadsStage(&texture_uploads, device, targets, sources, grouped);
+}
+
+/**
+ * Replaces the texture set with mesh's textures. The first keep textures, and each one after them whose serial the current
+ * set holds at the same place, stay on the GPU. Only the others are created and staged, so a registry that grows or takes a
+ * released place again costs the new textures, not the whole table. The next frame drawn carries the last copies.
  *
  * @param mesh The mesh whose textures are the new set.
  * @param keep How many leading textures stay.
  * @return True when the set was replaced.
  */
 static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
+    if (!device)
+        return Sys_VideoFail("set render resources before GPU initialization");
+    if (keep > resources.texture_count || keep > mesh->texture_count) {
+        Sys_Log("video: kept textures are not in the current set");
+        return false;
+    }
     Sys_VideoStageSet("texture upload");
     const uint64_t started_ns = Sys_Nanoseconds();
     const uint64_t runs_before = texture_uploads.runs;
-    bool ok = false;
-    do {
-        if (!device) {
-            (void)Sys_VideoFail("set render resources before GPU initialization");
-            break;
-        }
-        if (keep > resources.texture_count || keep > mesh->texture_count) {
-            Sys_Log("video: kept textures are not in the current set");
-            break;
-        }
-        RenderResources next = {.texture_count = mesh->texture_count};
-        if (next.texture_count) {
-            next.textures = (SDL_GPUTexture **)SDL_calloc(next.texture_count, sizeof(*next.textures));
-            if (!next.textures) {
-                (void)Sys_VideoFail("allocate texture handles");
-                break;
-            }
-        }
-        for (size_t i = 0; i < keep; ++i)
-            next.textures[i] = resources.textures[i];
-        bool made = true;
-        for (size_t i = keep; i < next.texture_count && made; ++i) {
-            const R_Texture *source = &mesh->textures[i];
-            Sys_CrashProgress();
-            const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
-                                                   .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                   .usage = sampled_usage,
-                                                   .width = source->width,
-                                                   .height = source->height,
-                                                   .layer_count_or_depth = 1,
-                                                   .num_levels = Sys_TextureLevels(source->width, source->height),
-                                                   .sample_count = SDL_GPU_SAMPLECOUNT_1};
-            next.textures[i] = SDL_CreateGPUTexture(device, &info);
-            if (!next.textures[i]) {
-                (void)Sys_VideoFail("create scene texture");
-                made = false;
-            } else {
-                ++textures_created;
-            }
-        }
-        if (!made) {
-            release_new_resources(&next, keep);
-            break;
-        }
-        const size_t added = next.texture_count - keep;
-        if (added && !Sys_TextureUploadsStage(&texture_uploads, device, next.textures + keep, mesh->textures + keep, added)) {
-            release_new_resources(&next, keep);
-            break;
-        }
-        RenderResources old = resources;
-        resources = next;
-        /* The kept textures moved to the new set. The rest of the old set is released. */
-        if (old.textures)
-            for (size_t i = 0; i < keep; ++i)
-                old.textures[i] = NULL;
-        release_resources(&old);
-        uint64_t held = 0;
-        for (size_t i = 0; i < mesh->texture_count; ++i)
-            held += Sys_TextureBytes(mesh->textures[i].width, mesh->textures[i].height);
-        texture_bytes_held = held;
-        upload_report(mesh, keep, Sys_Nanoseconds() - started_ns);
-        load_report(mesh, keep, texture_uploads.runs - runs_before);
-        ok = true;
-    } while (false);
+    RenderResources next = {0};
+    size_t added = 0;
+    uint64_t added_bytes = 0;
+    bool ok = true;
+    if (mesh->texture_count) {
+        next.textures = (SDL_GPUTexture **)SDL_calloc(mesh->texture_count, sizeof(*next.textures));
+        next.serials = SDL_calloc(mesh->texture_count, sizeof(*next.serials));
+        ok = next.textures && next.serials;
+        if (!ok)
+            (void)Sys_VideoFail("allocate texture handles");
+        next.texture_count = ok ? mesh->texture_count : 0;
+    }
+    if (!ok || !make_new_textures(mesh, keep, &next, &added, &added_bytes)) {
+        leave_shared(&next, &resources);
+        release_resources(&next);
+        Sys_VideoStageSet("idle");
+        return false;
+    }
+    RenderResources old = resources;
+    resources = next;
+    leave_shared(&old, &resources);
+    release_resources(&old);
+    uint64_t held = 0;
+    for (size_t i = 0; i < mesh->texture_count; ++i)
+        held += Sys_TextureBytes(mesh->textures[i].width, mesh->textures[i].height);
+    texture_bytes_held = held;
+    upload_report(added, added_bytes, Sys_Nanoseconds() - started_ns);
+    load_report(added, texture_uploads.runs - runs_before);
     Sys_VideoStageSet("idle");
-    return ok;
+    return true;
 }
 
 /**
@@ -760,6 +792,13 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     const uint64_t took_ns = Sys_Nanoseconds() - created_ns;
     pipeline_ns_total += took_ns;
     const uint64_t pipelines_made = ++pipelines_created;
+    if (!Sys_VideoPrewarming()) { /* a state the prewarm table lacks: the first frame that draws it waited for it */
+        char note[200];
+        if (snprintf(note, sizeof note,
+                     "video: pipeline made in play, body %d, depth test %d, depth write %d, cull %u, blend %u, %.1f ms", (int)variant,
+                     depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode, (double)took_ns / 1e6) > 0)
+            Sys_Log(note);
+    }
     if (took_ns >= (uint64_t)250 * 1000000u) {
         char note[160];
         if (snprintf(note, sizeof note, "video: pipeline %llu took %llu ms (total %llu ms)",

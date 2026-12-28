@@ -25,6 +25,10 @@ struct SysTextureCopy;
  * of this size for each frame in flight that carries a copy. */
 #define SYS_UPLOAD_STAGING_BYTES UINT32_C(262144)
 
+/** The textures made before the GPU is waited for. SDL submits a command buffer with a fence for each one, and a driver has no
+ * more than about a thousand of those at once. */
+#define SYS_UPLOAD_TEXTURES_AT_ONCE 256u
+
 /** The widest texture whose row fits the staging buffer, in pixels. */
 #define SYS_UPLOAD_WIDEST (SYS_UPLOAD_STAGING_BYTES / 4u)
 
@@ -70,6 +74,16 @@ uint64_t Sys_TextureBytes(uint32_t width, uint32_t height);
  */
 [[nodiscard]] bool Sys_TextureUploadsStage(SysTextureUploads *uploads, struct SDL_GPUDevice *device,
                                            struct SDL_GPUTexture *const *textures, const R_Texture *sources, size_t count);
+
+/**
+ * Sends the waiting copies on their own and waits until the GPU has done all that was submitted for them, the making of their
+ * textures too.
+ *
+ * @param uploads The waiting copies, none afterwards.
+ * @param device The device.
+ * @return True when the GPU is done with them.
+ */
+[[nodiscard]] bool Sys_TextureUploadsFinish(SysTextureUploads *uploads, struct SDL_GPUDevice *device);
 
 /**
  * Records every waiting copy into a command buffer outside of any pass.

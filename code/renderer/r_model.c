@@ -1107,6 +1107,7 @@ void R_ModelShutdown(void) {
     shooter_drawn = 0;
     frame_lights.ready = false;
     frame_lights.level = nullptr;
+    R_LevelLightForget();
     R_LevelLightSweep();
     free(bodies);
     bodies = nullptr;

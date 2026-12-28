@@ -706,16 +706,17 @@ static RandomWheel draw_wheel(u32 rows) {
 }
 
 /**
- * Tells whether a fighter may be played now. It loads the look of a pack character, which hides one that does not load.
+ * Tells whether the question mark may show a fighter in this frame: one that is open, and of the pack characters one whose look is
+ * loaded. A worker reads the others meanwhile.
  * @param row The row of the roster, or SELECT_ROSTER plus the place of a pack character in the cast.
  * @param unlocked One bit for each row of the roster.
  * @return True for a fighter that Menu_ConfirmPlayerCharacter takes.
  */
-static bool playable(s32 row, u8 unlocked[4]) {
+static bool showable(s32 row, u8 unlocked[4]) {
     if (row < SELECT_ROSTER) {
         return Defs_TestBit(unlocked, row) != 0;
     }
-    return !Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden && Fighter_Ready(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
+    return !Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {
@@ -734,7 +735,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     const s32 before = entry->kind;
     for (u32 i = 0; i < rows && entry->kind == before; i++) {
         wheel->at = (wheel->at + wheel->step) % rows;
-        if (!playable((s32)wheel->at, unlocked)) {
+        if (!showable((s32)wheel->at, unlocked)) {
             continue;
         }
         const int status = Menu_ChoosePlayerCharacter(player, (s32)wheel->at);

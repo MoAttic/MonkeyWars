@@ -31,3 +31,22 @@ if(UNIX)
 endif()
 add_test(NAME match_textures COMMAND test_match_textures)
 set_tests_properties(match_textures PROPERTIES LABELS unit TIMEOUT 10)
+
+# The light a worker reads ahead of a level load, over a faked pack, renderer and pool.
+set(light_unit "${game}/ENGINE/SCENE/SCENE_LEVELLIGHT.c")
+set_source_files_properties("${light_unit}" PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+add_executable(test_level_light_ahead test_level_light_ahead.c "${light_unit}")
+target_include_directories(test_level_light_ahead PRIVATE "${root}/code" "${root}/tests")
+target_compile_definitions(test_level_light_ahead PRIVATE ${RAGE_GAME_DEFINITIONS})
+target_compile_features(test_level_light_ahead PRIVATE c_std_23)
+target_compile_options(test_level_light_ahead PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
+    -idirafter "${root}/code/game/include")
+target_link_libraries(test_level_light_ahead PRIVATE motech_core motech_render motech_pack)
+if(RAGE_SANITIZERS)
+    target_compile_options(test_level_light_ahead PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_level_light_ahead PRIVATE -fsanitize=address,undefined)
+endif()
+add_test(NAME level_light_ahead COMMAND test_level_light_ahead)
+set_tests_properties(level_light_ahead PROPERTIES LABELS unit TIMEOUT 10)

@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The light of the level on screen: the suns and live lamps of its profile, what the level adds to them and its baked
- * light. The level loader hands it over once, and the model renderer borrows it for each frame. A level without a profile has
- * none and keeps its rig (r_rig.h). A screen may change the level while a frame is open, so a light that leaves the screen
- * stays whole until the next frame begins.
+ * light. Any thread makes it from its files, the level loader puts it on screen, and the model renderer borrows it for each
+ * frame. A level without a profile has none and keeps its rig (r_rig.h). A screen may change the level while a frame is open,
+ * so a light that leaves the screen stays whole until the next frame begins.
+ *
+ * The images of a light are the largest textures of a level. The lights that left last are kept for a player who goes back and
+ * forth between arenas, as many as the budget holds, and the others give their textures back.
  */
 #ifndef R_LEVEL_LIGHT_H
 #define R_LEVEL_LIGHT_H
@@ -48,26 +51,65 @@ typedef struct R_LevelLight {
     size_t wall_count, wall_capacity;
     uint8_t *walled;
     size_t walled_count;
-    uint64_t serial;              /* counted from 1, another one for each level that came on screen */
-    struct R_LevelLight *retired; /* the next one that waits for R_LevelLightSweep */
+    uint64_t serial;           /* counted from 1, another one each time a level came on screen */
+    uint32_t level;            /* the level it belongs to */
+    size_t bytes;              /* what its images, corners and pieces take in memory and on the GPU */
+    struct R_LevelLight *next; /* the one that left the screen before it */
 } R_LevelLight;
 
 /**
- * Puts a level's light on screen in place of the last one. The exposure and the ceiling of the bake replace those of the
- * profile, since the baker solved them.
+ * Makes a level's light and registers its images. Safe on any thread. The exposure and the ceiling of the bake replace those of
+ * the profile, since the baker solved them.
+ * @param level The level.
  * @param profile Profile. It is copied.
- * @param bake Bake of that profile. On success the renderer owns its memory and *bake is empty. On failure it is unchanged.
+ * @param bake Bake of that profile. On success the light owns its memory and *bake is empty. On failure it is unchanged.
+ * @param out Receives the light, for R_LevelLightShow or R_LevelLightFree.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument or a bake without its images or its probes, MOTECH_ERR_FORMAT
  *         when the bake was made from another profile or misses the channel of a light, or MOTECH_ERR_NOMEM.
  */
-int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake);
+int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_BakedLight *bake, R_LevelLight **out);
 
-/** The level on screen has no profile. The light it had stays whole for the open frame until R_LevelLightSweep. */
+/**
+ * Puts a light on screen in place of the last one.
+ * @param light A light of R_LevelLightMake, which the renderer owns from then on.
+ */
+void R_LevelLightShow(R_LevelLight *light);
+
+/**
+ * Puts the light of a level that left the screen back on it.
+ * @param level The level.
+ * @return False when no light of that level is kept. Nothing changed then.
+ */
+bool R_LevelLightShowKept(uint32_t level);
+
+/**
+ * Tells whether the light of a level is on screen or kept, so nobody has to read it.
+ * @param level The level.
+ * @return True for one that is there.
+ */
+bool R_LevelLightHeld(uint32_t level);
+
+/**
+ * Frees a light that was never on screen, and its textures. Call it on the thread that builds the frames.
+ * @param light A light of R_LevelLightMake, or null.
+ */
+void R_LevelLightFree(R_LevelLight *light);
+
+/** The level on screen has no profile. The light it had is kept, whole for the open frame at least. */
 void R_LevelLightClear(void);
 
 /**
- * Frees every light that left the screen. The model renderer calls it where no frame holds one: as a frame begins and as it
- * shuts down.
+ * Sets how much the lights that left the screen may take together, in memory and on the GPU. None is kept before the first call.
+ * @param bytes The budget.
+ */
+void R_LevelLightBudget(size_t bytes);
+
+/** Lets go of every kept light at the next sweep, and of the one on screen once it leaves, for packs that are mounted again. */
+void R_LevelLightForget(void);
+
+/**
+ * Frees the lights that left the screen longest ago until the others fit the budget. The model renderer calls it as a frame
+ * begins, where no frame holds one.
  */
 void R_LevelLightSweep(void);
 

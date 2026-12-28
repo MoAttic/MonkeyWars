@@ -32,6 +32,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
+#include "SCENE/LEVEL_LIGHT.H"
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
@@ -39,7 +40,9 @@
 #include "motech/status.h"
 #include "motech/viewport.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
+#include "sys/sys_jobs.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
@@ -102,8 +105,10 @@ static constexpr float ARENA_LENS = 45.0f;
 /** The camera track an empty view waits on, and the track of arena 0. */
 static constexpr s32 TRACK_IDLE = 637;
 static constexpr s32 TRACK_FIRST_ARENA = 601;
-/** The built frames the cursor rests on an arena before the view loads it. */
+/** The built frames the cursor rests on an arena before the view loads it, and those before a worker reads its light ahead, so a
+ * flick over the arenas reads nothing. */
 static constexpr int ARENA_REST_FRAMES = 20;
+static constexpr int ARENA_AHEAD_FRAMES = 6;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static MenuModelItem s_mark;
@@ -144,6 +149,15 @@ static uint32_t s_plan_turn;
 enum { PLAN_KEY_BYTES = 16 };
 static uint32_t s_plan_level; /* the pack arena the cursor rests on, 0 for none */
 static int s_plan_rest;
+/** The plan a worker draws, one at a time. The game thread touches the rest only while the fence is done. */
+static struct Drawing {
+    uint32_t level; /* 0 while none is drawn */
+    const char *name, *directory;
+    uint8_t pixels[PLAN_BYTES];
+    int status;
+    char why[256];
+    Sys_JobFence fence;
+} s_drawing;
 
 /** The seats of a match that can hold a player of the mission tree, and the roster placement of each of its two bays. */
 static constexpr int TREE_SEATS = 4;
@@ -247,7 +261,7 @@ static void draw_mark(void) {
         if (status != MOTECH_OK) {
             G_Fatal("Menu: %s does not load, status %d", BUILTIN_MARK_MODEL, status);
         }
-        Geometry_ModelAdopt(MARK_KEY, &model);
+        Geometry_ModelAdopt(MARK_KEY, R_ModelRegister(&model), &model);
     }
     draw_model_in(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY);
 }
@@ -541,21 +555,21 @@ static int view_level(bool tree, bool notice) {
 }
 
 /**
- * Loads a pack arena, draws its plan and lets the arena go.
- * @param arena The arena.
- * @param pixels Receives the plan.
+ * Worker body: reads the solid mesh of a pack arena, draws its plan and lets the mesh go.
+ * @param context The Drawing.
  */
-static void draw_plan(const Pack_Arena *arena, uint8_t *pixels) {
+static void draw_plan(void *context) {
+    struct Drawing *drawing = context;
     Pack_ArenaFile file;
-    char why[256] = "";
 
-    if (Pack_ArenaLoad(Geometry_ModelsVfs(), arena->directory, &file, why, sizeof why) != MOTECH_OK) {
-        G_Fatal("the plan of %s: %s", arena->name, why);
+    drawing->status = Pack_ArenaSolidLoad(Geometry_ModelsVfs(), drawing->directory, &file, drawing->why, sizeof drawing->why);
+    if (drawing->status != MOTECH_OK) {
+        return;
     }
-    const int status = Pack_PlanDraw(&file, pixels, PLAN_BYTES);
+    drawing->status = Pack_PlanDraw(&file, drawing->pixels, PLAN_BYTES);
     Pack_ArenaFree(&file);
-    if (status != MOTECH_OK) {
-        G_Fatal("the plan of %s: %s", arena->name, motech_status_name(status));
+    if (drawing->status != MOTECH_OK) {
+        Com_Text(drawing->why, sizeof drawing->why, "%s", motech_status_name(drawing->status));
     }
 }
 
@@ -607,7 +621,48 @@ static struct Plan *plan_room(void) {
 }
 
 /**
- * Puts the plan of the pack arena the match is set to into the lower bay. A plan not drawn yet waits for the cursor to rest.
+ * Takes the plan a worker finished, and has the plan of an arena drawn when it was another one.
+ * @param arena The arena the cursor rests on, whose plan is not kept.
+ * @return Its plan, nullptr while a worker draws it.
+ */
+static struct Plan *drawn_plan(const Pack_Arena *arena) {
+    if (!Sys_JobFenceDone(&s_drawing.fence)) {
+        return nullptr;
+    }
+    if (s_drawing.level != 0) {
+        if (s_drawing.status != MOTECH_OK) {
+            G_Fatal("the plan of %s: %s", s_drawing.name, s_drawing.why);
+        }
+        struct Plan *plan = plan_room();
+        memcpy(plan->pixels, s_drawing.pixels, PLAN_BYTES);
+        plan->level = s_drawing.level;
+        plan->used = ++s_plan_turn;
+        s_drawing.level = 0;
+        if (plan->level == arena->level) {
+            return plan;
+        }
+    }
+    Sys_Jobs *const jobs = Com_ThreadsJobs();
+    if (jobs == nullptr) {
+        G_Fatal("the plan of %s cannot be drawn: the job pool is not running", arena->name);
+    }
+    s_drawing.level = arena->level;
+    s_drawing.name = arena->name;
+    s_drawing.directory = arena->directory;
+    Sys_JobsSubmitOrRun(jobs, draw_plan, &s_drawing, &s_drawing.fence);
+    return nullptr;
+}
+
+void Menu_DropPlan(void) {
+    if (!Sys_JobFenceDone(&s_drawing.fence)) {
+        Sys_JobsWait(Com_ThreadsJobs(), &s_drawing.fence);
+    }
+    s_drawing.level = 0;
+}
+
+/**
+ * Puts the plan of the pack arena the match is set to into the lower bay. A plan not drawn yet waits for the cursor to rest and
+ * then for a worker.
  * @param top The setup page on top.
  */
 static void step_plan(int top) {
@@ -626,12 +681,14 @@ static void step_plan(int top) {
             s_plan_level = arena->level;
             s_plan_rest = 0;
         }
-        if (++s_plan_rest < ARENA_REST_FRAMES) {
+        s_plan_rest += s_plan_rest < ARENA_REST_FRAMES;
+        if (s_plan_rest < ARENA_REST_FRAMES) {
             return;
         }
-        plan = plan_room();
-        draw_plan(arena, plan->pixels);
-        plan->level = arena->level;
+        plan = drawn_plan(arena);
+        if (!plan) {
+            return;
+        }
     }
     plan->used = ++s_plan_turn;
     static_assert(sizeof match->plan == PLAN_KEY_BYTES, "the match holds the key of a plan");
@@ -710,7 +767,9 @@ void Menu_StepArenaView(void) {
         return;
     }
     if (s_view_rest < ARENA_REST_FRAMES) {
-        s_view_rest++;
+        /* The last frame of the rest lasts until the light is there, so the load that follows does not read it. */
+        const bool lit = s_view_rest < ARENA_AHEAD_FRAMES || Scene_LightReady((uint32_t)level);
+        s_view_rest += lit || s_view_rest < ARENA_REST_FRAMES - 1;
         if (s_view_rest == ARENA_REST_FRAMES) {
             Cinema_ReleaseSequenceContext();
             place_view();

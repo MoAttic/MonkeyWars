@@ -186,7 +186,7 @@ bool Sys_TextureUploadsRecord(SysTextureUploads *uploads, SDL_GPUCommandBuffer *
  * @param device The device.
  * @return True when the GPU is done with them.
  */
-static bool finish(SysTextureUploads *uploads, SDL_GPUDevice *device) {
+bool Sys_TextureUploadsFinish(SysTextureUploads *uploads, SDL_GPUDevice *device) {
     close_staging(uploads, device);
     SDL_GPUCommandBuffer *const buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
@@ -241,7 +241,7 @@ static bool stage_level(SysTextureUploads *uploads, SDL_GPUDevice *device, SDL_G
     for (uint32_t top = 0; top < level.height;) {
         const uint32_t room = (SYS_UPLOAD_STAGING_BYTES - uploads->used) / row;
         if (room == 0) {
-            if (!finish(uploads, device))
+            if (!Sys_TextureUploadsFinish(uploads, device))
                 return false;
             continue;
         }

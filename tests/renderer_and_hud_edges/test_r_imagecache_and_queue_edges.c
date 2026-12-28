@@ -290,7 +290,7 @@ static void check_packet_refusals(void) {
     Test_Check(!R_FramePacketCapture(&packet, &huge, R_TEXELS_BORROW) && packet.list.pass_count == 0,
                "a vertex array past size_t is refused");
     static const uint8_t texel[4];
-    static const R_Texture giant = {UINT32_MAX, UINT32_MAX, texel};
+    static const R_Texture giant = {UINT32_MAX, UINT32_MAX, texel, 0};
     pass.mesh = (R_Mesh){.textures = &giant, .texture_count = 1};
     Test_Check(!R_FramePacketCapture(&packet, &huge, R_TEXELS_COPY), "copied texels past size_t are refused");
     Test_Check(R_FramePacketCapture(&packet, &huge, R_TEXELS_BORROW) && packet.list.passes[0].mesh.textures &&

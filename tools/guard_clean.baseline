@@ -225,7 +225,7 @@ clean.boolean-chain code/renderer/r_host.c 8
 clean.boolean-chain code/renderer/r_hud.c 4
 clean.boolean-chain code/renderer/r_interp.c 8
 clean.boolean-chain code/renderer/r_lava_lights.c 1
-clean.boolean-chain code/renderer/r_level_light.c 5
+clean.boolean-chain code/renderer/r_level_light.c 4
 clean.boolean-chain code/renderer/r_lights.c 3
 clean.boolean-chain code/renderer/r_main.c 22
 clean.boolean-chain code/renderer/r_model.c 41

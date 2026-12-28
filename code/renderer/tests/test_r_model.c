@@ -583,29 +583,102 @@ static Pack_BakedLight small_bake(void) {
     return bake;
 }
 
+/**
+ * Makes the light of level 0 and puts it on screen.
+ *
+ * @param profile Its profile.
+ * @param bake Its bake, empty afterwards.
+ * @return The status of R_LevelLightMake.
+ */
+static int light_set(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
+    R_LevelLight *light = nullptr;
+    const int status = R_LevelLightMake(0, profile, bake, &light);
+    if (status == MOTECH_OK)
+        R_LevelLightShow(light);
+    return status;
+}
+
+/**
+ * Shows a level with a light of its own colour.
+ *
+ * @param level The level.
+ */
+static void show_level(uint32_t level) {
+    enum { SIDE = 64 };
+    Pack_LightProfile profile = {0};
+    Pack_BakedLight bake = small_bake();
+    free(bake.light.rgba);
+    bake.light = (Pack_Image){.rgba = calloc((size_t)SIDE * SIDE, 4), .width = SIDE, .height = SIDE};
+    Test_Check(bake.light.rgba != nullptr, "memory for the light of a level");
+    memcpy(bake.light.rgba, &level, sizeof level);
+    R_LevelLight *light = nullptr;
+    Test_Check(R_LevelLightMake(level, &profile, &bake, &light) == MOTECH_OK, "the light of a level is made");
+    R_LevelLightShow(light);
+}
+
+/** A walk through the arenas holds the light on screen and those the budget has room for, and a light that is kept comes back
+ * without its files. */
+static void test_level_lights_have_a_budget(void) {
+    enum { LEVELS = 40, KEPT = 3 };
+    show_level(0);
+    const size_t one = R_LevelLightGet()->bytes;
+    Test_Check(one >= (size_t)64 * 64 * 4 * 2, "a light counts its pixels in memory and on the GPU");
+    const size_t places = R_RegistryTextureCount();
+    for (uint32_t level = 1; level < LEVELS; ++level) { /* no budget is set yet */
+        show_level(level);
+        R_LevelLightSweep();
+        Test_Check(!R_LevelLightHeld(level - 1u) && R_LevelLightHeld(level), "without a budget none is kept");
+    }
+    Test_Check(R_RegistryTextureCount() <= places + 1, "the textures of the walk take the places of those before");
+
+    R_LevelLightBudget(one * KEPT);
+    for (uint32_t level = 0; level < LEVELS; ++level) {
+        show_level(level);
+        R_LevelLightSweep();
+    }
+    for (uint32_t level = 0; level < LEVELS; ++level)
+        Test_Check(R_LevelLightHeld(level) == (level + 1 + KEPT >= LEVELS), "the last lights are kept, as many as fit");
+    const size_t walked = R_RegistryTextureCount();
+    const uint64_t generation = R_RegistryGeneration(), serial = R_LevelLightGet()->serial;
+    Test_Check(R_LevelLightShowKept(LEVELS - 2) && R_LevelLightGet()->level == LEVELS - 2, "a kept light comes back");
+    Test_Check(R_LevelLightGet()->serial > serial, "as another one on screen");
+    Test_Check(R_LevelLightShowKept(LEVELS - 1) && R_LevelLightShowKept(LEVELS - 2), "and back and forth");
+    R_LevelLightSweep();
+    Test_Check(R_RegistryGeneration() == generation && R_RegistryTextureCount() == walked, "which makes and frees no texture");
+    Test_Check(!R_LevelLightShowKept(0) && !R_LevelLightGet(), "a light that left for good does not");
+
+    show_level(7);
+    R_LevelLightForget();
+    Test_Check(!R_LevelLightHeld(7) && !R_LevelLightHeld(LEVELS - 1) && R_LevelLightGet(), "other packs, other lights");
+    R_LevelLightClear();
+    R_LevelLightSweep();
+    Test_Check(!R_LevelLightShowKept(7), "the one on screen goes too once it leaves");
+    R_LevelLightBudget(0);
+}
+
 /** A profile without its whole bake never comes on screen, and the light that stands there stays. */
 static void test_level_light_needs_its_bake(void) {
     Pack_LightProfile profile = {0};
     profile.level.exposure = profile.level.ceiling = 1.0f;
     Pack_BakedLight none = {0};
     R_LevelLightClear();
-    Test_Check(R_LevelLightSet(&profile, nullptr) == MOTECH_ERR_INVALID, "a profile needs a bake");
-    Test_Check(R_LevelLightSet(&profile, &none) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an empty bake is refused");
+    Test_Check(light_set(&profile, nullptr) == MOTECH_ERR_INVALID, "a profile needs a bake");
+    Test_Check(light_set(&profile, &none) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an empty bake is refused");
 
     Pack_BakedLight bake = small_bake();
     uint8_t *const probes = bake.air.probes;
     bake.air.probes = nullptr;
-    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "a bake needs its probes");
+    Test_Check(light_set(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "a bake needs its probes");
     bake.air.probes = probes;
     for (size_t k = 0; k < 3; ++k) {
         bake.air.count[k] = 0;
-        Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an axis needs a probe");
+        Test_Check(light_set(&profile, &bake) == MOTECH_ERR_INVALID && !R_LevelLightGet(), "an axis needs a probe");
         bake.air.count[k] = 1;
     }
     Test_Check(bake.pieces && bake.light.rgba && bake.air.probes == probes, "a refused bake is left as it was");
-    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK && !bake.air.probes, "the whole bake is taken");
+    Test_Check(light_set(&profile, &bake) == MOTECH_OK && !bake.air.probes, "the whole bake is taken");
     const R_LevelLight *on = R_LevelLightGet();
-    Test_Check(on && R_LevelLightSet(&profile, &none) == MOTECH_ERR_INVALID && R_LevelLightGet() == on,
+    Test_Check(on && light_set(&profile, &none) == MOTECH_ERR_INVALID && R_LevelLightGet() == on,
                "a refused bake leaves the level its light");
     R_LevelLightClear();
 }
@@ -635,7 +708,7 @@ static void test_level_light_changes_under_a_frame(void) {
     for (int i = 0; i < CASES; ++i) {
         const bool clears = i == CLEARS || i == CLEARS_AND_CHANGES, changes = i == CHANGES || i == CLEARS_AND_CHANGES;
         Pack_BakedLight bake = small_bake();
-        Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the level takes its light");
+        Test_Check(light_set(&profile, &bake) == MOTECH_OK, "the level takes its light");
         frame_open();
         view_with(0, 0.0f, 0.0f);
         R_ModelState s = plain_state(0);
@@ -650,7 +723,7 @@ static void test_level_light_changes_under_a_frame(void) {
         if (changes) {
             Pack_BakedLight dark = small_bake();
             memset(dark.air.probes + 1, 0, 36);
-            Test_Check(R_LevelLightSet(&profile, &dark) == MOTECH_OK, "a dark level comes while the frame is open");
+            Test_Check(light_set(&profile, &dark) == MOTECH_OK, "a dark level comes while the frame is open");
         }
         R_FramePacket packet = {0};
         frame_close(&packet);
@@ -717,7 +790,7 @@ static void test_level_light(void) {
     Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
     memset(bake.air.probes, 255, 37);
     uint8_t *const probes = bake.air.probes; /* the level holds them from here on */
-    Test_Check(R_LevelLightSet(&profile, &bake) == MOTECH_OK, "the level takes its light");
+    Test_Check(light_set(&profile, &bake) == MOTECH_OK, "the level takes its light");
 
     R_LightsReset();
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
@@ -2666,6 +2739,7 @@ static void run(bool smp) {
     test_self_shadow();
     test_level_light();
     test_level_light_needs_its_bake();
+    test_level_lights_have_a_budget();
     test_level_light_changes_under_a_frame();
     test_lights();
     test_own_shots();

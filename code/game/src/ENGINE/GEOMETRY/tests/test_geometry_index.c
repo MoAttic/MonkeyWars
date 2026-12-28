@@ -89,7 +89,7 @@ static uint32_t key_of(uint32_t number) { return GEOMETRY_PACK_KEY + number * 12
 static void adopt_all(uint32_t parts) {
     for (uint32_t i = 0; i < MODELS; ++i) {
         Pack_Model model = {.part_count = parts + i, .material_count = 1};
-        Geometry_ModelAdopt(key_of(i), &model);
+        Geometry_ModelAdopt(key_of(i), R_ModelRegister(&model), &model);
     }
 }
 
@@ -172,7 +172,7 @@ static void check_owners(void) {
     static int thing;
     Pack_Model model = {.parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
     const uint32_t key = key_of(MODELS + 1u);
-    Geometry_ModelAdopt(key, &model);
+    Geometry_ModelAdopt(key, R_ModelRegister(&model), &model);
     const GeometryDraw draw = {.matrix = record, .lights = light, .look = &look, .caster = 5};
     Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.owner == 0 && !s_drawn.preview &&
                    s_drawn.caster == 5,

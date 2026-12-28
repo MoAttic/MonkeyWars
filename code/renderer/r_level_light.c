@@ -6,9 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static R_LevelLight *s_light;   /* of the level on screen, null when it has none */
-static R_LevelLight *s_retired; /* left the screen, and the open frame may still hold one of them */
+static R_LevelLight *s_light; /* of the level on screen, null when it has none */
+static R_LevelLight *s_kept;  /* left the screen, the last one first. The open frame may still hold one of them */
 static uint64_t s_serial;
+static size_t s_budget;
 
 /**
  * Tells whether a grid can be read: it has probes on every axis.
@@ -19,8 +20,11 @@ static bool air_whole(const Pack_LightProbes *air) {
     return air->probes && air->count[0] > 0 && air->count[1] > 0 && air->count[2] > 0;
 }
 
-int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
-    if (!profile || !bake || !bake->light.rgba || !bake->visibility.rgba || !air_whole(&bake->air))
+int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_BakedLight *bake, R_LevelLight **out) {
+    if (!profile || !bake || !out)
+        return MOTECH_ERR_INVALID;
+    const bool images = bake->light.rgba && bake->visibility.rgba;
+    if (!images || !air_whole(&bake->air))
         return MOTECH_ERR_INVALID;
     if (strcmp(profile->digest, bake->profile) != 0)
         return MOTECH_ERR_FORMAT;
@@ -31,53 +35,119 @@ int R_LevelLightSet(const Pack_LightProfile *profile, Pack_BakedLight *bake) {
             return MOTECH_ERR_FORMAT;
         channels[i] = (uint32_t)channel;
     }
-    const R_TextureHandle light = R_RegisterTexture(bake->light.width, bake->light.height, bake->light.rgba);
-    const R_TextureHandle visibility =
-        R_RegisterTexture(bake->visibility.width, bake->visibility.height, bake->visibility.rgba);
-    if (light == R_TEXTURE_NONE || visibility == R_TEXTURE_NONE)
+    R_LevelLight *light = calloc(1, sizeof *light);
+    if (!light)
         return MOTECH_ERR_NOMEM;
-    R_LevelLight *next = calloc(1, sizeof *next);
-    uint8_t *walled = calloc(bake->piece_count, sizeof *walled);
-    if (!next || !walled) {
-        free(next);
-        free(walled);
+    light->walled = calloc(bake->piece_count, sizeof *light->walled);
+    light->light_texture = R_RegisterTexture(bake->light.width, bake->light.height, bake->light.rgba);
+    light->visibility_texture = R_RegisterTexture(bake->visibility.width, bake->visibility.height, bake->visibility.rgba);
+    if (!light->walled || light->light_texture == R_TEXTURE_NONE || light->visibility_texture == R_TEXTURE_NONE) {
+        R_LevelLightFree(light);
         return MOTECH_ERR_NOMEM;
     }
-    /* The registry holds the pixels now. */
+    /* The registry holds the pixels, and the GPU holds them again with a third more for the mip levels. */
+    const size_t texels = (size_t)bake->light.width * bake->light.height + (size_t)bake->visibility.width * bake->visibility.height;
+    light->bytes = texels * 4u * 7u / 3u + (size_t)bake->corner_count * sizeof *bake->corners +
+                   (size_t)bake->piece_count * sizeof *bake->pieces;
     Pack_ImageFree(&bake->light);
     Pack_ImageFree(&bake->visibility);
-    next->profile = *profile;
-    next->profile.level.exposure = bake->exposure;
-    next->profile.level.ceiling = bake->ceiling;
-    next->bake = *bake;
-    memcpy(next->channels, channels, sizeof next->channels);
-    next->light_texture = light;
-    next->visibility_texture = visibility;
-    next->walled = walled;
-    next->serial = ++s_serial;
+    light->level = level;
+    light->profile = *profile;
+    light->profile.level.exposure = bake->exposure;
+    light->profile.level.ceiling = bake->ceiling;
+    light->bake = *bake;
+    memcpy(light->channels, channels, sizeof light->channels);
     *bake = (Pack_BakedLight){0};
-    R_LevelLightClear();
-    s_light = next;
+    *out = light;
     return MOTECH_OK;
+}
+
+void R_LevelLightFree(R_LevelLight *light) {
+    if (!light)
+        return;
+    R_ReleaseTexture(light->light_texture);
+    R_ReleaseTexture(light->visibility_texture);
+    Pack_BakedLightFree(&light->bake);
+    free(light->walls);
+    free(light->skins);
+    free(light->walled);
+    free(light);
+}
+
+void R_LevelLightShow(R_LevelLight *light) {
+    R_LevelLightClear();
+    light->serial = ++s_serial;
+    s_light = light;
+}
+
+/** Marks a light that fits no budget, since its files may have changed. */
+static constexpr size_t FORGOTTEN = SIZE_MAX;
+
+/** Tells whether a light is the current one of a level. */
+static bool light_of(const R_LevelLight *light, uint32_t level) {
+    return light->level == level && light->bytes != FORGOTTEN;
+}
+
+/** Finds the link that holds the kept light of a level, or the null link at the end. */
+static R_LevelLight **kept_link(uint32_t level) {
+    R_LevelLight **link = &s_kept;
+    while (*link && !light_of(*link, level))
+        link = &(*link)->next;
+    return link;
+}
+
+bool R_LevelLightShowKept(uint32_t level) {
+    R_LevelLightClear();
+    R_LevelLight **link = kept_link(level);
+    R_LevelLight *light = *link;
+    if (!light)
+        return false;
+    *link = light->next;
+    light->next = nullptr;
+    R_LevelLightShow(light);
+    return true;
+}
+
+bool R_LevelLightHeld(uint32_t level) {
+    if (s_light && light_of(s_light, level))
+        return true;
+    return *kept_link(level) != nullptr;
 }
 
 void R_LevelLightClear(void) {
     if (!s_light)
         return;
-    s_light->retired = s_retired;
-    s_retired = s_light;
+    s_light->next = s_kept;
+    s_kept = s_light;
     s_light = nullptr;
 }
 
+void R_LevelLightBudget(size_t bytes) { s_budget = bytes; }
+
+void R_LevelLightForget(void) {
+    if (s_light)
+        s_light->bytes = FORGOTTEN;
+    for (R_LevelLight *light = s_kept; light; light = light->next)
+        light->bytes = FORGOTTEN;
+}
+
+/** What a kept light takes with the walls that were handed over while it was on screen. */
+static size_t light_bytes(const R_LevelLight *light) {
+    return light->bytes + light->wall_capacity * (sizeof *light->walls + sizeof *light->skins);
+}
+
 void R_LevelLightSweep(void) {
-    while (s_retired) {
-        R_LevelLight *light = s_retired;
-        s_retired = light->retired;
-        Pack_BakedLightFree(&light->bake);
-        free(light->walls);
-        free(light->skins);
-        free(light->walled);
-        free(light);
+    size_t left = s_budget;
+    for (R_LevelLight **link = &s_kept; *link;) {
+        R_LevelLight *light = *link;
+        if (light->bytes != FORGOTTEN && light_bytes(light) <= left) {
+            left -= light_bytes(light);
+            link = &light->next;
+            continue;
+        }
+        left = light->bytes == FORGOTTEN ? left : 0; /* an older one is not kept in place of a newer one */
+        *link = light->next;
+        R_LevelLightFree(light);
     }
 }
 

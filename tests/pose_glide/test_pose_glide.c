@@ -84,7 +84,7 @@ static uint32_t adopt(uint32_t number) {
     const uint32_t key = GEOMETRY_PACK_KEY + number * 128u;
     memset(material.prim, 255, sizeof material.prim);
     memset(material.env, 255, sizeof material.env);
-    Geometry_ModelAdopt(key, &model);
+    Geometry_ModelAdopt(key, R_ModelRegister(&model), &model);
     return key;
 }
 

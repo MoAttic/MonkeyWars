@@ -74,6 +74,15 @@ int main(void) {
         }
         check(made == SYS_PIPELINE_STATES, "a 256 MiB board holds every prewarm state");
     }
+    /* The states of the previews: a hardware driver that keeps 200 KiB for each state builds them on that board, a software
+     * one that keeps 4 MiB does not, and a desktop machine builds them with either. */
+    const uint64_t first = SYS_PIPELINE_STATES_FIRST;
+    check(sys_prewarm_may_extend(256 * mib, 100 * mib, 100 * mib + first * 200u * 1024u), "a small board with cheap states");
+    check(!sys_prewarm_may_extend(256 * mib, 100 * mib, 100 * mib + first * 4 * mib), "a small board with large ones");
+    check(sys_prewarm_may_extend(16384 * mib, 300 * mib, 300 * mib + first * 4 * mib), "a desktop machine");
+    check(sys_prewarm_may_extend(0, 5, 500) && sys_prewarm_may_extend(100, 50, 40), "nothing known or nothing taken");
+    check(!sys_prewarm_may_extend(100, 150, 160), "a limit below what the process held");
+
     const uint64_t huge = 20000ull * 10984ull * 8u;
     check(!sys_prewarm_may_continue(256 * mib, huge, huge + 4 * mib), "a target larger than the board stops at once");
 

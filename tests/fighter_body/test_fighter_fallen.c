@@ -162,8 +162,12 @@ bool Geometry_FallenPartShows(const struct Shared_PlayerSettingsRecord *record, 
     Test_Check(record != NULL, "the record of the dead says what shows");
     return mode != HIDDEN_MODE;
 }
-void Geometry_ModelAdopt(uint32_t key, Pack_Model *model) {
-    Test_Check(is_part(key) && !Geometry_ModelHeld(key) && model->vertex_count > 0, "a part gets a key of its own");
+R_ModelHandle R_ModelRegister(const Pack_Model *model) {
+    Test_Check(model->vertex_count > 0, "a part goes to the renderer whole");
+    return 1;
+}
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, Pack_Model *model) {
+    Test_Check(handle != R_MODEL_INVALID && is_part(key) && !Geometry_ModelHeld(key) && model->vertex_count > 0, "a part gets a key of its own");
     const uint32_t slot = key - (GEOMETRY_PACK_KEY + 0x200000u);
     Test_Check(model->vertex_count <= SKIN_MOST, "the skin of a part fits");
     s_skin_count[slot] = model->vertex_count;

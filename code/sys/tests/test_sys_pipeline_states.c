@@ -52,6 +52,12 @@ int main(void) {
     check(has_state(R_COMBINER_MODULATE, false, false, R_CULL_NONE, R_BLEND_NONE, false), "the loading bar is built");
     check(has_state(R_COMBINER_MODULATE, true, true, R_CULL_BACK, R_BLEND_NONE, true), "the lit level is built");
     check(has_state(R_COMBINER_GUEST, true, false, R_CULL_NONE, R_BLEND_ADDITIVE, false), "the additive effects are built");
+    /* What the previews of character select and of the arena page draw with, each of which stopped a picture before. */
+    check(has_state(R_COMBINER_MODULATE, true, true, R_CULL_NONE, R_BLEND_NONE, true), "the lit fighters are built");
+    check(has_state(R_COMBINER_MODULATE, true, false, R_CULL_BACK, R_BLEND_ALPHA, true), "their blended parts are built");
+    check(has_state(R_COMBINER_GUEST, true, true, R_CULL_BACK, R_BLEND_NONE, true), "the lit walls of a program are built");
+    check(has_state(R_COMBINER_GUEST, true, false, R_CULL_BACK, R_BLEND_ALPHA, true), "their blended parts are built");
+    check(has_state(R_COMBINER_MODULATE, true, true, R_CULL_BACK, R_BLEND_NONE, false), "the level without lights is built");
 
     for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i)
         check(sys_pipeline_state_name(i) && sys_pipeline_state_name(i)[0], "every state has a name to show");

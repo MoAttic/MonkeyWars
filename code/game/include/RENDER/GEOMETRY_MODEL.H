@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "renderer/r_model.h"
 #include "renderer/r_public.h"
 
 typedef struct MoTechVfs MoTechVfs;
@@ -103,9 +104,10 @@ void Geometry_ModelLoad(uint32_t key);
 
 /** Keys from here up name pack models, beside the cartridge keys. */
 #define GEOMETRY_PACK_KEY 0xF0000000u
-/* Takes a loaded model under a key from GEOMETRY_PACK_KEY up and registers it with the renderer. The registry owns the arrays
- * from then on and *model is empty. It stops the game when the key is taken or the renderer refuses the model. */
-void Geometry_ModelAdopt(uint32_t key, struct Pack_Model *model);
+/* Takes a loaded model under a key from GEOMETRY_PACK_KEY up, with the handle R_ModelRegister gave for it on any thread. The
+ * registry owns the arrays and the handle from then on and *model is empty. It stops the game when the key is taken or the
+ * renderer refused the model. */
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model);
 bool Geometry_ModelHeld(uint32_t key); /* false after a live reload released the models */
 /* Releases one adopted model and its renderer handle. A key that holds no model is left as it is. */
 void Geometry_ModelDrop(uint32_t key);

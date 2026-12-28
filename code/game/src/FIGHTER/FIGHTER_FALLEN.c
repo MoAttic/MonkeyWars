@@ -971,7 +971,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
         piece->half = cut->boxes[part].half;
         piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
         const uint32_t key = key_of(slot, part);
-        Geometry_ModelAdopt(key, &cut->models[part]);
+        Geometry_ModelAdopt(key, R_ModelRegister(&cut->models[part]), &cut->models[part]);
         Geometry_ModelBlockWrite(piece->block, key);
         piece->node = (CacheResourceNode){.data = piece->block, .references = 1, .flags = NODE_IN_USE};
     }

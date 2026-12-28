@@ -41,6 +41,9 @@ enum {
     CELL_OBJECTS = 1,
     LOW_WEAPON_MODELS = 23, /* the low detail model of a weapon stands this far behind the high one */
     SCOPE_MARKER = 3204,    /* and the next */
+    PORTRAIT_MODEL = 75,    /* the id every bust of character select has, one object for each fighter */
+    HEAD_MODELS = 3750,     /* the heads over the chains of the arena page */
+    HEADS = 4,
     ONE_VIEW = 1,
     SPLIT_VIEWS = 2, /* the weapon detail of two views is the one of every split screen */
     CHARACTER_MODELS = sizeof g_characterModelIds / sizeof g_characterModelIds[0]
@@ -323,10 +326,27 @@ static void register_common(Shared_World *world) {
     register_hud(world);
 }
 
+/**
+ * Registers the models that turn on character select and on the arena page, so a cursor that flicks over them makes none.
+ * @param world The world.
+ */
+static void register_previews(Shared_World *world) {
+    const SceneModelIdTable *models = world->modelIds;
+    for (s32 i = 0; i < models->count; ++i) {
+        if (models->entries[i] == PORTRAIT_MODEL) {
+            register_object(world, i);
+        }
+    }
+    for (s32 i = 0; i < HEADS; ++i) {
+        register_model(world, HEAD_MODELS + i);
+    }
+}
+
 void Scene_RegisterCommonTextures(Shared_World *world) {
     if (!R_TexturesKept()) {
         return;
     }
+    register_previews(world);
     register_common(world);
     register_weapons(world, ONE_VIEW);
     register_weapons(world, SPLIT_VIEWS);

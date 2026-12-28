@@ -39,7 +39,10 @@
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
+#include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
+#include "sys/sys_jobs.h"
+#include "sys/sys_public.h"
 #include "ui/bay_fit.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
@@ -108,6 +111,28 @@ static size_t s_looks_loaded;
 static uint32_t s_look_turn;
 /* The built frames a bay rests on a character before its look is loaded: a third of a second. */
 enum { PORTRAIT_REST_FRAMES = 10 };
+/* The built frames between two looks the question mark takes in once the kept ones are full: it shows the others meanwhile, and a
+ * cast larger than that takes its turn without a load in every frame. */
+enum { WHEEL_REST_FRAMES = 30 };
+static uint32_t s_wheel_since;
+/* The one look that is read now. A worker reads its files and registers its model with the images. The animation plugin takes one
+ * thread at a time, so the game thread builds the rig afterwards, a few pieces in each built frame. So no picture waits for a look,
+ * and one at a time gives a flick through the cast a bound in memory. The game thread touches this, and the fighter of the look,
+ * only while the fence is done. */
+static constexpr uint64_t PIECES_NS = 2000000; /* no piece of a rig begins later than this in a built frame */
+static struct Reading {
+    int number; /* 0 while none is read or waits to be taken */
+    const Pack_Character *character;
+    Look *look; /* its place, which has no rig until the look is taken */
+    R_ModelHandle model;
+    float top;
+    int status;
+    char why[256];
+    Sys_JobFence fence;
+    FighterRig *rig; /* its skeleton and the first clips, NULL before the first piece */
+    int clips;
+    uint32_t piece_frame; /* the built frame of the last piece */
+} s_reading;
 /* What each bay was last asked for, and since which built frame. */
 static struct {
     int number;
@@ -197,7 +222,100 @@ void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *p
     Fighter_FallenBind(physics);
 }
 
+/* Worker body: the files, the highest vertex and the model with its images. The renderer refuses a model
+ * by an invalid handle, which stops the game when the look is taken. */
+static void read_look(void *context) {
+    struct Reading *reading = context;
+    Pack_Fighter *fighter = &reading->look->fighter;
+    int status = Pack_FighterLoad(Geometry_ModelsVfs(), reading->character, fighter, reading->why, sizeof reading->why);
+    const bool fits = fighter->joint_count <= MOTECH_SKELETON_MAX_JOINTS && fighter->model.bone_count <= fighter->joint_count;
+    if (status == MOTECH_OK && !fits) {
+        static constexpr char TOO_MANY_BONES[] = "it has more bones than joints";
+        static_assert(sizeof TOO_MANY_BONES <= sizeof reading->why, "the reason fits");
+        memcpy(reading->why, TOO_MANY_BONES, sizeof TOO_MANY_BONES);
+        status = MOTECH_ERR_FORMAT;
+    }
+    reading->status = status;
+    if (status != MOTECH_OK)
+        return;
+    for (uint32_t v = 0; v < fighter->model.vertex_count; ++v)
+        reading->top = fmaxf(reading->top, fighter->model.vertices[v].position[1]);
+    reading->model = R_ModelRegister(&fighter->model);
+}
+
+static void wait_reading(void) {
+    if (!Sys_JobFenceDone(&s_reading.fence))
+        Sys_JobsWait(Com_ThreadsJobs(), &s_reading.fence);
+}
+
+/* Begins to read a look that is not loaded. No other is being read. */
+static void begin_look(int number) {
+    const Pack_Character *character = Pack_CastByNumber(number);
+    Sys_Jobs *jobs = Com_ThreadsJobs();
+    if (character == NULL || s_animation == NULL || jobs == NULL)
+        G_Fatal("Fighter: character %d has no pack, no animation plugin or no job pool", number);
+    drop_look(number); /* a live reload released its model */
+    s_reading.number = number;
+    s_reading.character = character;
+    s_reading.look = look_slot(number);
+    s_reading.rig = NULL;
+    s_reading.clips = 0;
+    s_reading.piece_frame = g_gameLoopFrameCount;
+    s_reading.model = R_MODEL_INVALID;
+    s_reading.top = 0.0f;
+    Sys_JobsSubmitOrRun(jobs, read_look, &s_reading, &s_reading.fence);
+}
+
+/* Builds the next piece of the rig of a look that is read: the skeleton, then clip after clip. True once none is left, or after a
+ * refusal, which stands in the status. */
+static bool build_piece(void) {
+    if (s_reading.status != MOTECH_OK)
+        return true;
+    s_reading.status = s_reading.rig == NULL
+                           ? FighterRig_Begin(s_animation, &s_reading.look->fighter, &s_reading.rig, s_reading.why, sizeof s_reading.why)
+                           : FighterRig_AddClip(s_reading.rig, (Pack_ClipId)s_reading.clips++, s_reading.why, sizeof s_reading.why);
+    return s_reading.status != MOTECH_OK || s_reading.clips == PACK_CLIP_COUNT;
+}
+
+/* Lets go of the look that is read with all that was made for it. */
+static void drop_reading(void) {
+    FighterRig_Destroy(s_reading.rig);
+    if (s_reading.model != R_MODEL_INVALID)
+        R_ModelRelease(s_reading.model);
+    Pack_FighterFree(&s_reading.look->fighter);
+    *s_reading.look = (Look){0};
+    s_reading.number = 0;
+}
+
+/* Takes the look that is read and rigged in among the loaded ones. One that did not load is hidden. */
+static void take_look(void) {
+    const int number = s_reading.number;
+    const Pack_Character *character = s_reading.character;
+    Look *look = s_reading.look;
+    if (s_reading.status == MOTECH_ERR_NOMEM)
+        G_Fatal("Fighter: no memory for %s:%s", character->pack, character->id);
+    if (s_reading.status != MOTECH_OK) {
+        drop_reading();
+        Pack_CastHide(number, s_reading.why);
+        return;
+    }
+    s_reading.number = 0;
+    make_room();
+    Geometry_ModelAdopt(GEOMETRY_PACK_KEY + (uint32_t)number, s_reading.model, &look->fighter.model);
+    look->rig = s_reading.rig;
+    look->top = s_reading.top;
+    look->used = ++s_look_turn;
+    s_looks_loaded++;
+}
+
+void Fighter_DropReading(void) {
+    wait_reading();
+    if (s_reading.number != 0)
+        drop_reading();
+}
+
 void Fighter_Shutdown(void) {
+    Fighter_DropReading();
     for (size_t i = 0; i < s_look_slots; ++i) {
         if (s_looks[i] != NULL)
             drop_look(PACK_CHARACTER_FIRST + (int)i);
@@ -211,46 +329,56 @@ void Fighter_Shutdown(void) {
     s_animation = NULL;
 }
 
-/* The loaded look of a number, NULL for one that does not load, which is hidden then. A live reload releases the models, and
- * then the look is read again. */
-static const Look *look_of(int number) {
+/* The look of a number when it is loaded, else NULL. A live reload releases the models, and then the look is read again. */
+static Look *loaded_look(int number) {
     if (number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
         G_Fatal("Fighter: %d is no pack character", number);
-    Look *look = look_slot(number);
-    const uint32_t key = GEOMETRY_PACK_KEY + (uint32_t)number;
-    if (look->rig != NULL && Geometry_ModelHeld(key)) {
-        look->used = ++s_look_turn;
-        return look;
-    }
-    drop_look(number);
-    make_room();
+    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
+    Look *look = slot < s_look_slots ? s_looks[slot] : NULL;
+    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number);
+    return loaded ? look : NULL;
+}
+
+static bool hidden(int number) {
     const Pack_Character *character = Pack_CastByNumber(number);
-    if (character == NULL || s_animation == NULL)
-        G_Fatal("Fighter: character %d has no pack or no animation plugin", number);
-    if (character->hidden)
-        return NULL;
-    char why[256] = "it has more bones than joints";
-    int status = Pack_FighterLoad(Geometry_ModelsVfs(), character, &look->fighter, why, sizeof why);
-    if (status == MOTECH_OK) {
-        const bool oversized = look->fighter.joint_count > MOTECH_SKELETON_MAX_JOINTS ||
-                               look->fighter.model.bone_count > look->fighter.joint_count;
-        status = oversized ? MOTECH_ERR_FORMAT : FighterRig_Create(s_animation, &look->fighter, &look->rig, why, sizeof why);
+    if (character == NULL)
+        G_Fatal("Fighter: character %d has no pack", number);
+    return character->hidden;
+}
+
+/* The loaded look of a number, NULL for one that does not load, which is hidden then. It waits for a look that is not there. */
+static const Look *look_of(int number) {
+    Look *look = loaded_look(number);
+    while (look == NULL && !hidden(number)) {
+        if (s_reading.number == 0)
+            begin_look(number);
+        wait_reading();
+        while (!build_piece()) {
+        }
+        take_look();
+        look = loaded_look(number);
     }
-    if (status == MOTECH_ERR_NOMEM)
-        G_Fatal("Fighter: no memory for %s:%s", character->pack, character->id);
-    if (status != MOTECH_OK) {
-        Pack_FighterFree(&look->fighter);
-        *look = (Look){0};
-        Pack_CastHide(number, why);
-        return NULL;
-    }
-    look->top = 0.0f;
-    for (uint32_t v = 0; v < look->fighter.model.vertex_count; ++v)
-        look->top = fmaxf(look->top, look->fighter.model.vertices[v].position[1]);
-    Geometry_ModelAdopt(key, &look->fighter.model);
-    look->used = ++s_look_turn;
-    s_looks_loaded++;
+    if (look != NULL)
+        look->used = ++s_look_turn;
     return look;
+}
+
+/* Asks for a look and never waits. While another one is read it has to be asked for again. True once it is loaded. */
+static bool ask_look(int number) {
+    if (s_reading.number != 0 && Sys_JobFenceDone(&s_reading.fence) && s_reading.piece_frame != g_gameLoopFrameCount) {
+        s_reading.piece_frame = g_gameLoopFrameCount;
+        const uint64_t began = Sys_Nanoseconds();
+        bool whole = build_piece();
+        while (!whole && Sys_Nanoseconds() - began < PIECES_NS)
+            whole = build_piece();
+        if (whole)
+            take_look();
+    }
+    if (loaded_look(number) != NULL)
+        return true;
+    if (s_reading.number == 0 && !hidden(number))
+        begin_look(number);
+    return false;
 }
 
 bool Fighter_Ready(int number) {
@@ -264,11 +392,18 @@ bool Fighter_PortraitReady(int number, int seat) {
         s_rest[seat].number = number;
         s_rest[seat].since = g_gameLoopFrameCount;
     }
-    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
-    const Look *look = number >= PACK_CHARACTER_FIRST && slot < s_look_slots ? s_looks[slot] : NULL;
-    const bool loaded = look != NULL && look->rig != NULL;
-    const bool rested = loaded || g_gameLoopFrameCount - s_rest[seat].since >= PORTRAIT_REST_FRAMES;
-    return rested && look_of(number) != NULL;
+    if (loaded_look(number) != NULL)
+        return true;
+    return g_gameLoopFrameCount - s_rest[seat].since >= PORTRAIT_REST_FRAMES && ask_look(number);
+}
+
+bool Fighter_WheelReady(int number) {
+    if (loaded_look(number) != NULL)
+        return true;
+    if (s_looks_loaded >= LOOKS_KEPT && g_gameLoopFrameCount - s_wheel_since < WHEEL_REST_FRAMES)
+        return false;
+    s_wheel_since = g_gameLoopFrameCount;
+    return ask_look(number);
 }
 
 /* Makes a seat ready to wear a look, with a fresh pose. */

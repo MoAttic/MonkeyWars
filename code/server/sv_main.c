@@ -26,6 +26,7 @@
 #include "game/include/PORT/NET_GAME.H"
 #include "game/include/PORT/RUNNER_MATCH.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
+#include "game/include/SCENE/LEVEL_LIGHT.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_plugin.h"
 #include "motech/config.h"
@@ -548,6 +549,7 @@ static void teardown(void) {
     Net_GameClose();
     Com_ThreadsShutdown();
     Fighter_Shutdown();
+    Scene_DropLight();
     Scene_LevelsUnbind();
     Geometry_ModelsRelease();
     Pack_Unmount(vfs);

@@ -193,12 +193,13 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
  * @param vfs The file system.
  * @param json Its path.
  * @param doc The document.
+ * @param drawn False to leave the drawn scene and the lifts, which stand in it, unread.
  * @param out Receives the arena.
  * @param why Receives a refusal.
  * @param capacity Size of why.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, Pack_ArenaFile *out, char *why,
+static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, bool drawn, Pack_ArenaFile *out, char *why,
                       size_t capacity)
 {
     const char *schema = Com_JsonGetString(Com_JsonMember(doc, "schema"), nullptr);
@@ -209,6 +210,7 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, Pac
     int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
     if (status != MOTECH_OK) return refuse(why, capacity, json, "bad surfaces", status);
     status = load_mesh(vfs, collision, out->surface_count, &out->solid, why, capacity);
+    if (!drawn) return status;
     if (status == MOTECH_OK) status = Pack_SceneLoad(vfs, geometry, &out->scene, why, capacity);
     if (status != MOTECH_OK || !Com_JsonContains(doc, "lifts")) return status;
     const Com_Json *lifts = Com_JsonMember(doc, "lifts");
@@ -222,7 +224,17 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, Pac
     return status;
 }
 
-int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity)
+/**
+ * Reads the files of an arena.
+ * @param vfs The file system.
+ * @param directory Its directory.
+ * @param drawn False for its surfaces and its solid mesh alone.
+ * @param out Receives the arena, empty after a refusal.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int load(MoTechVfs *vfs, const char *directory, bool drawn, Pack_ArenaFile *out, char *why, size_t capacity)
 {
     *out = (Pack_ArenaFile){0};
     char path[ARENA_PATH_BYTES];
@@ -235,10 +247,20 @@ int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, c
     if (status != MOTECH_OK) return refuse(why, capacity, path, motech_status_name(status), status);
     Com_Json *doc = Com_JsonParse(bytes, size);
     motech_vfs_free(bytes);
-    status = read_level(vfs, path, doc, out, why, capacity);
+    status = read_level(vfs, path, doc, drawn, out, why, capacity);
     Com_JsonFree(doc);
     if (status != MOTECH_OK) Pack_ArenaFree(out);
     return status;
+}
+
+int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    return load(vfs, directory, true, out, why, capacity);
+}
+
+int Pack_ArenaSolidLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    return load(vfs, directory, false, out, why, capacity);
 }
 
 void Pack_ArenaFree(Pack_ArenaFile *file)

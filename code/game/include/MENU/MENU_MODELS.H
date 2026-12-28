@@ -45,6 +45,9 @@ void Menu_StepArenaView(void);
  */
 bool Menu_ArenaShown(void);
 
+/** Waits for the plan a worker draws and lets it go. Call it before the packs are mounted again and at the end. */
+void Menu_DropPlan(void);
+
 /** Releases the scene of the arena view, before a match loads its own. Does nothing when none is open. */
 void Menu_CloseArenaView(void);
 

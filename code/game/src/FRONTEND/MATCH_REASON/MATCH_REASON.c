@@ -27,6 +27,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "../RESULTS/RESULTS_ACTION.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 
 extern int Menu_IsQuickmatchMatch(void);
@@ -101,6 +102,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
         G_ScreenSwitch(Menu_ResolveMatchExitScreen(MATCH_SCREEN_SCENARIO));
     } else {
+        G_PauseHoldBlack(); /* the veil takes the black of the sweep over before the results close under it */
         Stage_StartConfiguredMatch();
     }
 }

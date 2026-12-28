@@ -383,11 +383,11 @@ void G_ResultsRecordMatch(void) {
 }
 
 /**
- * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage or
- * the arena page.
+ * Goes on from the results behind the black of the sweep: a trial returns to the trial page and a match opens the next
+ * quickmatch, the next cup stage or the arena page.
  * @return MOTECH_OK.
  */
-static int results_continue(void) {
+static int results_arrive_next(void) {
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode != 0) {
         Frontend_OpenControllerModeResults();
@@ -395,6 +395,14 @@ static int results_continue(void) {
         Frontend_ContinueCupOrOpenResults();
     }
     return MOTECH_OK;
+}
+
+/**
+ * Continues from the results: the whoosh and its sweep, and what follows opens behind the black.
+ * @return The status of the sweep.
+ */
+static int results_continue(void) {
+    return G_PauseSweep(MENU_GO_RESULTS_NEXT, results_arrive_next);
 }
 
 /**

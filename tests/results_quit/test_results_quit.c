@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Leaving the match results: QUIT and back end a Quickmatch on the Main Menu, CONTINUE opens the next one, and a match set up
  * by hand goes back to its setup, also out of a cup. SAVE writes the players back and stays. The match start notice marks the match as the game does. The screen stack, the
- * wipe and the calls of the row actions are stand ins that note their use. Only the CONTINUE of a Quickmatch, which opens
- * the next match start notice, sounds no confirm. */
+ * wipe and the calls of the row actions are stand ins that note their use. CONTINUE whooshes and goes on behind the black of its
+ * sweep. QUIT and back sound nothing of their own: the pages that fold do. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +39,8 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues, s_raised;
+static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues;
+static int s_cue, s_raised;
 static MatchState s_match;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -53,6 +54,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)voice;
     Test_Check(cue != 0 && source != nullptr, "a cue names its source");
+    s_cue = (int)cue;
     s_cues++;
     return MOTECH_OK;
 }
@@ -73,15 +75,14 @@ int UI_ScreenClose(int owner) {
     return MOTECH_OK;
 }
 
-/* Only a sweep that leads to a page asks this, and these walks start none. */
 void UI_SceneClear(int layer) {
     (void)layer;
 }
 
+/** The page behind the black gives way at once. */
 bool UI_SceneChanging(int layer) {
     (void)layer;
-    Test_Check(false, "no sweep waits for a page");
-    return true;
+    return false;
 }
 
 void UI_SceneRaise(int layer, int events) {
@@ -203,6 +204,18 @@ static void act(MwuiActionKind kind, int id) {
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, &action) == MOTECH_OK, "the results take the action");
 }
 
+/** Presses CONTINUE: one whoosh, the match stands until the sweep is black, and a second press during it does nothing. */
+static void press_continue(void) {
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
+    Test_Check(s_cues == 1 && s_cue == 3715 && s_wipe == 1, "CONTINUE whooshes once and starts the sweep");
+    Test_Check(s_releases == 0 && s_continues == 0 && s_trials == 0 && s_top == RESULTS_OWNER_RESULTS,
+               "the results stand until the sweep is black");
+    G_PauseStartTick(SWEEP_FRAME);
+    Test_Check(s_releases == 1 && s_cues == 1, "the match ends behind the black");
+    G_PauseStartTick(SWEEP_FRAME);
+}
+
 int main(void) {
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
@@ -215,22 +228,21 @@ int main(void) {
     Test_Check(s_top == PAUSE_EXIT_MAIN_MENU && s_releases == 1 && s_continues == 0, "back leaves as QUIT does");
 
     play(1);
-    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_continues == 1 && s_releases == 1 && Menu_IsQuickmatchMatch() == 1, "CONTINUE goes on with another Quickmatch");
-    Test_Check(s_cues == 0, "CONTINUE starts no sound: the page that follows has its own");
+    press_continue();
+    Test_Check(s_continues == 1 && Menu_IsQuickmatchMatch() == 1, "CONTINUE goes on with another Quickmatch");
 
     play(0);
-    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_continues == 1 && s_cues == 0, "nor does CONTINUE of a match set up by hand");
+    press_continue();
+    Test_Check(s_continues == 1, "CONTINUE of a match set up by hand sweeps the same way");
 
     play(0);
     g_gameSettings.controllerMode = 1;
-    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_trials == 1 && s_continues == 0 && s_cues == 0, "nor of a trial");
+    press_continue();
+    Test_Check(s_trials == 1 && s_continues == 0, "and so does that of a two player trial");
 
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
-    Test_Check(s_cues == 0, "nor does QUIT");
+    Test_Check(s_cues == 0, "QUIT covers nothing");
 
     play(0);
     act(MWUI_ACT_BACK, 0);

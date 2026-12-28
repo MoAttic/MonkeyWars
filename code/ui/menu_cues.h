@@ -133,6 +133,7 @@ typedef enum {
     MENU_GO_MATCH_START,
     MENU_GO_TRIAL_START,
     MENU_GO_RESULTS, /* a finished match gives way to its results */
+    MENU_GO_RESULTS_NEXT, /* the results of a match are left with CONTINUE */
     MENU_GO_TITLE,   /* the main menu is left for the title */
     MENU_GO_DESKTOP, /* the game is quit */
     MENU_GO_BOOT,    /* the held loading bar gives way to the boot */
@@ -157,6 +158,7 @@ static inline MenuTransition menu_transition(MenuGo go)
         [MENU_GO_MATCH_START] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_TRIAL_START] = {MENU_ACT_WHOOSH, MENU_SWEEP_TRIALS},
         [MENU_GO_RESULTS] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
+        [MENU_GO_RESULTS_NEXT] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_TITLE] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_DESKTOP] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},
         [MENU_GO_BOOT] = {MENU_ACT_WHOOSH, MENU_SWEEP_MATCH},

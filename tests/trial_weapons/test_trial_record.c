@@ -16,6 +16,7 @@
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -97,6 +98,13 @@ void UI_SceneRaise(int layer, int events)
 {
     (void)layer;
     s_raised = events;
+}
+
+/** The sweep out of the match results ends at once. No trial of this test is left that way. */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival)
+{
+    (void)go;
+    return arrival();
 }
 
 /** Ends the trial and steps the sweep over it until the results page opens. */

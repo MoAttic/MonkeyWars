@@ -29,6 +29,7 @@ typedef struct FixtureLog {
     int top;            /* the menu screen on top */
     int opened;         /* screens opened */
     int releases;       /* matches released */
+    int sweeps;         /* sweeps out of the match results */
     int continues;      /* next matches asked for */
     int cup;            /* the cup category set last, 99 while none was */
     int exit_from;      /* the screen the match exit resolved from */

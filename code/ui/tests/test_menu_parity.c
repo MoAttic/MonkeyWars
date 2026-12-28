@@ -109,7 +109,7 @@ static void check_menu_table(void)
         int ticks;
     } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_PAUSE_RETURN, 10}, {MENU_GO_MATCH_QUIT, 11},
                   {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18},
-                  {MENU_GO_RESULTS, 11},       {MENU_GO_TITLE, 11},
+                  {MENU_GO_RESULTS, 11},       {MENU_GO_RESULTS_NEXT, 11}, {MENU_GO_TITLE, 11},
                   {MENU_GO_DESKTOP, 11},       {MENU_GO_BOOT, 11}};
     for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
         const MenuTransition transition = menu_transition(sweeps[i].go);

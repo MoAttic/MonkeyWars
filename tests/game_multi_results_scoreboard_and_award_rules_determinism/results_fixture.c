@@ -8,6 +8,7 @@
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "results_fixture.h"
+#include "ui/screens/pause_ids.h"
 
 extern void Player_InitializeProfiles(void);
 
@@ -69,6 +70,13 @@ int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE
 
 void G_PauseReleaseMatch(void) {
     g_log.releases++;
+}
+
+/** The sweep ends at once: what it leads to runs. */
+int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
+    Test_Check(go == MENU_GO_RESULTS_NEXT, "only CONTINUE sweeps");
+    g_log.sweeps++;
+    return arrival();
 }
 
 void UI_SceneRaise(int layer, int events) {

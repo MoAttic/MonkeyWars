@@ -4,7 +4,7 @@
  * @brief The rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
  *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
- *        whoosh. A change within one frame sounds nothing
+ *        whoosh. CONTINUE leaves the match results behind the same whoosh as a quit. A change within one frame sounds nothing
  *        for the frame and a change between frames sounds the old page going and the new one coming, for every pair of frames.
  *        The notice arrives as its frame does and leaves with the whoosh.
  */
@@ -544,7 +544,8 @@ static void check_title_layout(void) {
     Test_Check(fabsf(press_mid - 120.0f) < 2.0f, "the logo stands in the middle of the page");
 }
 
-/** A quit from the pause sweeps to the screen that follows under black, to the Main Menu of a Quickmatch as to any other. The screen that is left is not heard, and the one that follows sounds as it comes into view. */
+/** A quit from the pause and CONTINUE on the match results sweep to the screen that follows under black, to the Main Menu of a
+ * Quickmatch as to any other. The screen that is left is not heard, and the one that follows sounds as it comes into view. */
 static void check_exit_whoosh(void) {
     static const struct {
         MenuGo go;
@@ -553,6 +554,8 @@ static void check_exit_whoosh(void) {
     } ways[] = {
         {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
         {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+        {MENU_GO_RESULTS_NEXT, RESULTS_OWNER_RESULTS, -1, PAUSE_SCREEN_START, {3703}},
+        {MENU_GO_RESULTS_NEXT, RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_SCENARIO, {3704, 3705}},
     };
     s_notice = PAUSE_NOTICE_BOX;
     for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {

@@ -281,7 +281,7 @@ s32 Control_AnyControllerConnected(void) {
     while (1) {
         if (!Control_IsControllerConnected(i)) {
             i += 1;
-            if (i >= 4) {
+            if (i >= IN_PLAYERS) {
                 return 0;
             }
         } else {
@@ -301,7 +301,7 @@ s32 Control_CountConnectedControllers(void) {
             count += 1;
         }
         i += 1;
-    } while (i < 4);
+    } while (i < IN_PLAYERS);
     return count;
 }
 
@@ -330,7 +330,7 @@ s32 Control_IsAnyControllerPakEnabled(void) {
     while (1) {
         if (g_controllerPakEnabledBytes[i] == 0) {
             i += 1;
-            if (i >= 4) {
+            if (i >= IN_PLAYERS) {
                 return 0;
             }
         } else {
@@ -353,14 +353,14 @@ void Control_DisableControllerPak(int controllerPort) {
 
 void Control_EnableAllControllerPaks(void) {
     s32 controllerIndex;
-    for (controllerIndex = 3; controllerIndex >= 0; --controllerIndex) {
+    for (controllerIndex = IN_PLAYERS - 1; controllerIndex >= 0; --controllerIndex) {
         g_controllerPakEnabledBytes[controllerIndex] = 1;
     }
 }
 
 void Control_DisableAllControllerPaks(void) {
     s32 controllerIndex;
-    for (controllerIndex = 3; controllerIndex >= 0; --controllerIndex) {
+    for (controllerIndex = IN_PLAYERS - 1; controllerIndex >= 0; --controllerIndex) {
         g_controllerPakEnabledBytes[controllerIndex] = 0;
     }
 }

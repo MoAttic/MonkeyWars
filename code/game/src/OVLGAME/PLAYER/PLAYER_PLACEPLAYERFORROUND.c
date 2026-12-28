@@ -3,6 +3,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "input/in_players.h"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -42,8 +43,9 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     }
     scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_gameSettings.local != 0) {
-        /* There are four local profiles. */
-        if (g_gameControllerMode == 1 && Player_IsHumanSeat(player) && (u32)player->playerIndex < 4U) {
+        /* Each local pad has its own profile. */
+        if (g_gameControllerMode == 1 && Player_IsHumanSeat(player) &&
+            (u32)player->playerIndex < IN_PLAYERS) {
             player->laps = (s32)(((u32)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) & 0xFFU) >> 1U) + 1;
 #line 38
         }

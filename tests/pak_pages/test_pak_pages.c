@@ -532,8 +532,8 @@ static void trials_go_on(void)
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->unusable);
 }
 
-/** The Trials options open the pages with no Continue. A player loaded there takes the seat of the trial: the one player of a one
- * player trial whichever controller holds the pak, and the player of that controller in a two player trial. */
+/** The pages show one seat with no Continue. A player loaded there takes the seat of the trial: the one player of a one player
+ * trial whichever controller holds the pak, and the player of that controller in a two player trial. */
 static void trials_change_player(void)
 {
     static const struct {

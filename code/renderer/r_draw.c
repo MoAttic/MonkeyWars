@@ -649,6 +649,8 @@ static float (*world_normals(R_Build *build, const R_Draw *draw))[3] {
 
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
 static bool build_table(R_Build *build) {
+    if (build->table_ready && build->table_held)
+        return true;
     const uint64_t generation = R_RegistryGeneration();
     const size_t count = R_RegistryTextureCount();
     if (build->table_ready && build->generation == generation && build->table_count == count)

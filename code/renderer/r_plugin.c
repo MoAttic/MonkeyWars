@@ -915,6 +915,26 @@ static int submit_native(bool overlay) {
 }
 
 /**
+ * Submits the native passes, the 2D draws over them and the overlays, all with the texture table that is held.
+ *
+ * @param clear Clear colour of the frame.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the list was refused.
+ */
+static int submit_recording(const float clear[4]) {
+    int status = submit_native(false);
+    if (status != MOTECH_OK)
+        return status;
+    status = flush_batch();
+    if (status != MOTECH_OK)
+        return status;
+    if (frame.draw_count != 0 &&
+        !R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count, frame.width,
+                       frame.height, clear, R_TEXFILTER_HARDWARE))
+        return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
+    return submit_native(true);
+}
+
+/**
  * Turns the recording into one command list and uploads the textures it needs.
  *
  * @return MOTECH_OK with frame.commands ready to draw, MOTECH_ERR_CONTRACT when the list was refused, or
@@ -933,20 +953,11 @@ static int build_commands(void) {
     if (status != MOTECH_OK)
         return status;
     R_ModelsPose(frame.phase);
-    status = submit_native(false);
-    if (status != MOTECH_OK)
-        return status;
-    const int flushed = flush_batch();
-    if (flushed != MOTECH_OK)
-        return flushed;
-    if (frame.draw_count != 0) {
-        if (!R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count,
-                           frame.width, frame.height, clear, R_TEXFILTER_HARDWARE))
-            return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
-        note_table_change();
-    }
-    /* The table may have grown with the 2D draws, so the overlays are pointed at it last. */
-    status = submit_native(true);
+    /* Every texture the frame names was registered before the sync. One that another thread registers from here on would
+     * replace the table under the passes that point at it, so the table stays as it is until the list is whole. */
+    frame.build.table_held = true;
+    status = submit_recording(clear);
+    frame.build.table_held = false;
     if (status != MOTECH_OK)
         return status;
     if (frame.upload_pending) {

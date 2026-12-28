@@ -231,6 +231,7 @@ typedef struct {
     uint64_t epoch;
     size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */
     bool table_ready;
+    bool table_held; /* a list that points at the table is being built: a texture registered since waits for the next one */
     bool table_changed; /* the last build made a new table: hand R_BuildResources to Sys_UpdateRenderResources
                            with first_new, so only the new textures upload */
     /* Sys_SetRenderResources checks a whole mesh, so the resource mesh carries one placeholder triangle. */

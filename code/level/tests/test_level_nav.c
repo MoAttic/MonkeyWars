@@ -128,6 +128,7 @@ typedef struct Arena {
     const Floor *floors;
     int count, cons;
     const char *spawns, *waypoints;
+    Pack_Ladder *ladder; /* or null */
 } Arena;
 
 /* Writes the arena, then builds its graph. */
@@ -152,6 +153,8 @@ static Built build_arena(const Arena *made, size_t collision_size) {
                   .tri_count = 6,
                   .bytes = collision_bytes,
                   .size = collision_size},
+        .ladders = made->ladder,
+        .ladder_count = made->ladder ? 1 : 0,
     };
     const Pack_Arena arena = {.level = PACK_LEVEL_FIRST, .directory = "levels/fixture/yard"};
     const LevelSource source = {.vfs = vfs, .arena = &arena, .file = &file};
@@ -165,8 +168,9 @@ static Built build_arena(const Arena *made, size_t collision_size) {
     return built;
 }
 
-/* The yard with this many off mesh links, this first item and these waypoints. */
-static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints) {
+/* The yard with this many off mesh links, this first item, these waypoints and this ladder or none. */
+static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints,
+                        Pack_Ladder *ladder) {
     char spawns[800];
     (void)snprintf(
         spawns, sizeof(spawns),
@@ -174,15 +178,20 @@ static Built build_with(int cons, const char *kind, size_t collision_size, const
         "{\"position\":[5,3,17]}],\"items\":[{\"kind\":\"%s\",\"position\":[15,0,5]},"
         "{\"kind\":\"ammo\",\"position\":[18,0,8]},{\"kind\":\"ammo\",\"position\":[12,0,2]}]}",
         kind);
-    const Arena yard = {FLOORS, BASE, cons, spawns, waypoints};
+    const Arena yard = {FLOORS, BASE, cons, spawns, waypoints, ladder};
     return build_arena(&yard, collision_size);
 }
 
-static Built build(int cons, const char *kind, size_t collision_size) {
+static Built build_climbed(int cons, const char *kind, size_t collision_size, Pack_Ladder *ladder) {
     return build_with(cons, kind, collision_size,
                       "{\"schema\":\"motech.waypoints/1\",\"points\":["
                       "{\"kind\":\"item\",\"position\":[15,0,5]},"
-                      "{\"kind\":\"swim\",\"position\":[22,-0.5,5]}]}");
+                      "{\"kind\":\"swim\",\"position\":[22,-0.5,5]}]}",
+                      ladder);
+}
+
+static Built build(int cons, const char *kind, size_t collision_size) {
+    return build_climbed(cons, kind, collision_size, nullptr);
 }
 
 static void drop(Built *built) {
@@ -270,6 +279,23 @@ static void test_graph(void) {
     drop(&built);
 }
 
+/* Without the lift only the ladder leads up to the ledge. It is one link that the game takes both ways. */
+static void test_ladder(void) {
+    Pack_Ladder ladder = {{8, 0, 9.5F}, {8, 3, 14.5F}};
+    Built built = build_climbed(CONS - 1, "health", sizeof(collision_bytes), &ladder);
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    const uint8_t *p = built.out[0].data + 8;
+    const int foot = find(p, n, 8, 0, 9.5F), head = find(p, n, 8, 3, 14.5F);
+    CHECK(foot >= 0 && head >= 0);
+    CHECK(linked(&built.out[1], foot, head, 4) && !linked(&built.out[1], head, foot, 4));
+    CHECK(!linked(&built.out[1], foot, head, 1) && !linked(&built.out[1], foot, head, 8));
+    drop(&built);
+}
+
 /* The two starts are 3 metres apart with a wall between them, and each middle of the floor is
  * within 8 metres of one of them. The strip at the far end still needs its own point, and the graph
  * must lead around the wall. A bot that turned early at the end of the wall would stand against it. */
@@ -278,7 +304,8 @@ static void test_bend(void) {
         BEND, BENT, 0,
         "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[1,0,1]},{\"position\":[4,0,1]}],"
         "\"items\":[]}",
-        "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[1,0,1]}]}"};
+        "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[1,0,1]}]}",
+        nullptr};
     Built built = build_arena(&bend, sizeof(collision_bytes));
     CHECK(built.status == MOTECH_OK);
     if (built.status != MOTECH_OK)
@@ -308,7 +335,7 @@ static void test_dense(void) {
                                      0.2 + 0.85 * ix, 0.2 + 0.85 * iz);
     used += (size_t)snprintf(waypoints + used, sizeof(waypoints) - used, "]}");
     CHECK(used < sizeof(waypoints));
-    Built built = build_with(CONS, "health", sizeof(collision_bytes), waypoints);
+    Built built = build_with(CONS, "health", sizeof(collision_bytes), waypoints, nullptr);
     CHECK(built.status == MOTECH_OK);
     if (built.status != MOTECH_OK)
         return;
@@ -337,6 +364,10 @@ static void test_refusals(void) {
     Built trapped = build(CONS - 1, "health", sizeof(collision_bytes));
     CHECK(trapped.status != MOTECH_OK && strstr(trapped.why, "no way"));
     drop(&trapped);
+    Pack_Ladder astray = {{8, 0, 9.5F}, {8, 9, 14.5F}};
+    Built loose = build_climbed(CONS, "health", sizeof(collision_bytes), &astray);
+    CHECK(loose.status != MOTECH_OK && strstr(loose.why, "a ladder ends on no polygon"));
+    drop(&loose);
     Built other = build(CONS, "health", sizeof(collision_bytes) - 1);
     CHECK(other.status == MOTECH_ERR_CONTRACT && strstr(other.why, "navmesh.bin"));
     drop(&other);
@@ -351,6 +382,7 @@ int main(int argc, char **argv) {
         test_dense();
     } else {
         test_graph();
+        test_ladder();
         test_bend();
         test_refusals();
     }

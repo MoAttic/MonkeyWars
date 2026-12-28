@@ -95,6 +95,25 @@ static void test_load(void)
     CHECK(file.surfaces == nullptr && file.lifts == nullptr && file.solid.bytes == nullptr);
 }
 
+/** A climb surface and its ladders. An arena that names neither has neither. */
+static void test_ladders(void)
+{
+    Pack_ArenaFile file;
+    CHECK(load(LEVEL("{\"solid\":true},{\"solid\":true,\"climb\":true}", LIFT,
+                     ",\"ladders\":[{\"foot\":[1,0,2],\"head\":[1,6,4]},{\"foot\":[3,1,2],\"head\":[3,2,1]}]"),
+               2, 1, &file) == MOTECH_OK);
+    CHECK(file.surface_count == 2 && !file.surfaces[0].climb && file.surfaces[1].climb && file.surfaces[1].solid);
+    CHECK(file.ladder_count == 2 && file.lift_count == 1);
+    if (file.ladder_count == 2) {
+        CHECK(file.ladders[0].foot[2] == 2.0f && file.ladders[0].head[1] == 6.0f && file.ladders[1].head[2] == 1.0f);
+    }
+    Pack_ArenaFree(&file);
+    CHECK(file.ladders == nullptr && file.ladder_count == 0);
+    CHECK(load(LEVEL(SURFACES, LIFT, ""), 2, 0, &file) == MOTECH_OK);
+    CHECK(file.ladders == nullptr && file.ladder_count == 0 && !file.surfaces[0].climb);
+    Pack_ArenaFree(&file);
+}
+
 /** A plan takes the solid mesh alone: the drawn scene stays unread, and a broken mesh is refused all the same. */
 static void test_solid(void)
 {
@@ -119,6 +138,11 @@ static void test_refusals(void)
         {LEVEL(SURFACES, "", ",\"extra\":1"), 2, 0},
         {LEVEL(SURFACES ",{\"solid\":true,\"ice\":true}", "", ""), 2, 0},
         {LEVEL("{\"damage\":1}", "", ""), 2, 0},
+        {LEVEL("{\"solid\":true,\"climb\":1}", "", ""), 2, 0},
+        {LEVEL(SURFACES, "", ",\"ladders\":{}"), 2, 0},
+        {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,0,0]}]"), 2, 0},
+        {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,2,0],\"head\":[0,2,1]}]"), 2, 0},
+        {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,0,0],\"head\":[0,2,1],\"rungs\":4}]"), 2, 0},
         {LEVEL(SURFACES, "{\"node\":\"lift1\"}", ""), 2, 0},
         {LEVEL(SURFACES, LIFT, ""), 3, 0},
         {LEVEL(SURFACES, LIFT, ""), 2, 2},
@@ -128,6 +152,7 @@ static void test_refusals(void)
         Pack_ArenaFile file;
         CHECK(load(bad[i].level, bad[i].last, bad[i].surface, &file) == MOTECH_ERR_FORMAT);
         CHECK(file.surfaces == nullptr && file.solid.bytes == nullptr && file.scene.nodes == nullptr);
+        CHECK(file.ladders == nullptr);
     }
 }
 
@@ -138,6 +163,7 @@ static void test_refusals(void)
 int main(void)
 {
     test_load();
+    test_ladders();
     test_solid();
     test_refusals();
     return failures ? 1 : 0;

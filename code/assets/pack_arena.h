@@ -14,8 +14,8 @@
 extern "C" {
 #endif
 
-/** What one surface number of a solid mesh means. */
-typedef struct Pack_Surface { bool solid, wet; float water_y, damage; } Pack_Surface;
+/** What one surface number of a solid mesh means. A fighter climbs the upright faces of a climb surface. */
+typedef struct Pack_Surface { bool solid, wet, climb; float water_y, damage; } Pack_Surface;
 
 /* MTLM version 1: magic, version, vertex count, triangle count, f32 xyz, u32 abc, u16 surface. */
 typedef struct Pack_CollisionMesh {
@@ -37,6 +37,9 @@ typedef struct Pack_Lift {
     Pack_CollisionMesh mesh;
 } Pack_Lift;
 
+/** A ladder that a bot takes: the floor before its foot and the floor behind its head. */
+typedef struct Pack_Ladder { float foot[3], head[3]; } Pack_Ladder;
+
 /** Everything the files of one arena directory hold. */
 typedef struct Pack_ArenaFile {
     Pack_Surface *surfaces;
@@ -44,6 +47,8 @@ typedef struct Pack_ArenaFile {
     Pack_CollisionMesh solid;
     Pack_Lift *lifts;
     uint32_t lift_count;
+    Pack_Ladder *ladders;
+    uint32_t ladder_count;
     Pack_Scene scene;
 } Pack_ArenaFile;
 

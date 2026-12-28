@@ -43,7 +43,7 @@ static void subtract(float out[3], const float a[3], const float b[3]) {
 
 /* Adds a triangle with its front side normal. A triangle with no area is left out. */
 static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], const float c[3], uint16_t surface,
-                         bool wall) {
+                         bool wall, bool climb) {
     LevelTriangle *tri = &mesh->tris[mesh->count];
     float ab[3], ac[3];
     subtract(ab, b, a);
@@ -59,6 +59,7 @@ static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], co
     }
     tri->surface = surface;
     tri->wall = wall;
+    tri->climb = climb;
     ++mesh->count;
 }
 
@@ -304,8 +305,8 @@ static bool raise_walls(LevelMesh *mesh) {
         if (!edge_is_open(mesh, a, b)) continue;
         const float a_top[3] = {a[0], a[1] + WALL_UNITS, a[2]}, b_top[3] = {b[0], b[1] + WALL_UNITS, b[2]};
         /* The front of the wall looks back over the floor. The grid is not told of walls until it is built again. */
-        add_triangle(mesh, b, a, a_top, tri->surface, true);
-        add_triangle(mesh, b, a_top, b_top, tri->surface, true);
+        add_triangle(mesh, b, a, a_top, tri->surface, true, false);
+        add_triangle(mesh, b, a_top, b_top, tri->surface, true, false);
     }
     free(edges);
     return true;
@@ -320,12 +321,13 @@ int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
     mesh->tris = malloc(((size_t)solid->tri_count * 7 + 1) * sizeof *mesh->tris);
     if (!mesh->tris) goto fail;
     for (uint32_t i = 0; i < solid->tri_count; ++i) {
-        if (!file->surfaces[solid->surface[i]].solid) continue;
+        const Pack_Surface *surface = &file->surfaces[solid->surface[i]];
+        if (!surface->solid) continue;
         float corner[3][3];
         for (int c = 0; c < 3; ++c) {
             for (int k = 0; k < 3; ++k) corner[c][k] = solid->verts[solid->tris[i][c]][k] * LEVEL_UNITS_PER_METRE;
         }
-        add_triangle(mesh, corner[0], corner[1], corner[2], solid->surface[i], false);
+        add_triangle(mesh, corner[0], corner[1], corner[2], solid->surface[i], false, surface->climb);
     }
     if (!build_grid(mesh) || !raise_walls(mesh) || !build_grid(mesh)) goto fail;
     *out = mesh;

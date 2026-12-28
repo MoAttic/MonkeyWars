@@ -8,16 +8,16 @@
 #include "motech/status.h"
 
 /* Metres. A floor of 4 by 4 at height 0, a wall on its x = 0 side, a lower floor past its x = 4 side, and a sheet of
- * a surface that is not solid. The z sides drop into nothing. */
+ * a surface that is not solid. The z sides drop into nothing. Half of the wall is a ladder. */
 static float s_verts[][3] = {{0, 0, 0},   {4, 0, 0},  {4, 0, 4},  {0, 0, 4},  {0, 2, 0},  {0, 2, 4},
                              {4, -2, -1}, {8, -2, -1}, {8, -2, 5}, {4, -2, 5}};
 static uint32_t s_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {0, 4, 5}, {0, 5, 3}, {6, 8, 7}, {6, 9, 8}, {1, 2, 4}};
-static uint16_t s_surface[] = {0, 0, 0, 0, 0, 0, 1};
-static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = false}};
+static uint16_t s_surface[] = {0, 0, 0, 2, 0, 0, 1};
+static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = false}, {.solid = true, .climb = true}};
 
 int main(void) {
     const Pack_ArenaFile file = {.surfaces = s_surfaces,
-                                 .surface_count = 2,
+                                 .surface_count = 3,
                                  .solid = {.verts = s_verts, .vert_count = 10, .tris = s_tris, .surface = s_surface,
                                            .tri_count = 7}};
     LevelMesh *mesh = nullptr;
@@ -44,6 +44,13 @@ int main(void) {
         else ++other;
     }
     CHECK(south == 2 && north == 2 && other == 0);
+    int climbs = 0;
+    for (size_t i = 0; i < all; ++i) {
+        const LevelTriangle *tri = LevelMesh_Triangle(mesh, found[i]);
+        CHECK(!tri->climb || (tri->surface == 2 && !tri->wall));
+        climbs += tri->climb;
+    }
+    CHECK(climbs == 1);
 
     const float over[3] = {120, 50, 90}, under[3] = {120, -50, 90};
     CHECK(LevelMesh_Blocked(mesh, over, under) && LevelMesh_Blocked(mesh, under, over));

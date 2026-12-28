@@ -28,7 +28,7 @@ static constexpr uint32_t POINT_TIGHT = 0x100U << 16U; /* a bot gets to it befor
 static constexpr uint32_t POINT_PLATFORM = 0x200U << 16U;
 
 /* Link kinds of the game. */
-enum { WALK = 1, INTO_WATER = 2, FALL = 3, PLATFORM = 5, SWIM = 7, LEAP = 8 };
+enum { WALK = 1, INTO_WATER = 2, FALL = 3, CLIMB = 4, PLATFORM = 5, SWIM = 7, LEAP = 8 };
 
 /* Lengths in game units. */
 static constexpr float JOIN_REACH = 1365.0F; /* the longest straight link */
@@ -420,6 +420,30 @@ static int add_links(Graph *g) {
     for (int i = 0; status == MOTECH_OK && (link = motech_nav_link(g->nav, i)) != nullptr; i++)
         status = add_off_mesh(g, link);
     return status;
+}
+
+/**
+ * Adds the ladders of the arena, each a climb that the game takes both ways.
+ * @param g The graph.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_ladders(Graph *g) {
+    const Pack_ArenaFile *file = g->source->file;
+    for (uint32_t i = 0; i < file->ladder_count; i++) {
+        const float *const at[2] = {file->ladders[i].foot, file->ladders[i].head};
+        int end[2];
+        for (int k = 0; k < 2; k++) {
+            MoTechNavPoint place;
+            if (!snap(g, motech_vec3(at[k][0], at[k][1], at[k][2]), MOTECH_NAV_ANY_AREA, &place))
+                return refuse(g, "level.json", "a ladder ends on no polygon");
+            end[k] = add_point(g, place, 0);
+            if (end[k] < 0)
+                return MOTECH_ERR_FORMAT;
+        }
+        if (!add_link(g, end[0], end[1], CLIMB))
+            return MOTECH_ERR_FORMAT;
+    }
+    return MOTECH_OK;
 }
 
 /**
@@ -1033,7 +1057,7 @@ static void flood(const Graph *g, bool back, bool *seen) {
         grew = false;
         for (uint32_t i = 0; i < g->links; i++) {
             const Link *link = &g->link[i];
-            const bool both = link->kind == WALK || link->kind == SWIM;
+            const bool both = link->kind == WALK || link->kind == SWIM || link->kind == CLIMB;
             const uint16_t from = back ? link->second : link->first;
             const uint16_t to = back ? link->first : link->second;
             if (seen[from] && !seen[to])
@@ -1166,10 +1190,9 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     g->source = source;
     g->why = why;
     g->capacity = capacity;
-    static int (*const steps[])(Graph *) = {load_mesh,    find_parts,  add_links,
-                                            add_shallows, add_places,  add_centres,
-                                            add_straight, join_splits, check_starts,
-                                            mark_tight,   put_on_ground};
+    static int (*const steps[])(Graph *) = {load_mesh,   find_parts,   add_links,   add_ladders,
+                                            add_shallows, add_places,  add_centres, add_straight,
+                                            join_splits, check_starts, mark_tight,  put_on_ground};
     int status = MOTECH_OK;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
         status = steps[i](g);

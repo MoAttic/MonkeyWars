@@ -58,6 +58,26 @@ materials show, or -1 to run through all. There is no default. A node is placed 
 `translation`, `rotation` or `scale`, and has at most one parent. A broken node tree hides the arena, and the log line
 says why.
 
+A metre of an arena is 50 game units. A fighter is 184.32 units tall, 81.92 wide and steps up 30.72, which is 3.69, 1.64
+and 0.61 metres. Build doors, gaps and stairs of an arena for that body.
+
+### Ladders
+
+A surface of `level.json` with `"climb": true` is a wall to climb: a fighter who walks into an upright face of it climbs,
+and steps off over its top. The faces look at the climber, and the floor above ends flush with the top of the ladder.
+`ladders` lists the ones that bots take, each with the floor before its foot and the floor behind its head in metres. Both
+must lie on the navmesh, or the arena is refused.
+
+```json
+"surfaces": [{"solid": true}, {"solid": true, "climb": true}],
+"ladders": [{"foot": [4, 0, 2], "head": [4, 6, -1]}]
+```
+
+### Camera tour
+
+`camera_tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the
+camera of a cartridge level. A stick or any other button does not end it. The log names its start, `showcase: intro started`.
+
 ### Arena music
 
 An arena entry of `pack.json` may list its own tracks as `music`. Each match start picks one at random and plays it in

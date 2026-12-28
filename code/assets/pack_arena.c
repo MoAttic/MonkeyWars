@@ -147,14 +147,17 @@ static int read_surfaces(const Com_Json *list, Pack_ArenaFile *out)
     for (size_t i = 0; i < count; ++i) {
         const Com_Json *entry = Com_JsonAt(list, i);
         const Com_Json *solid = Com_JsonMember(entry, "solid");
+        const Com_Json *climb = Com_JsonMember(entry, "climb");
         Pack_Surface *surface = &out->surfaces[i];
         surface->wet = Com_JsonContains(entry, "water_y");
-        if (!members_within(entry, "solid water_y damage ") || !Com_JsonIsBool(solid) ||
+        if (!members_within(entry, "solid water_y damage climb ") || !Com_JsonIsBool(solid) ||
+            (climb && !Com_JsonIsBool(climb)) ||
             (surface->wet && !number(Com_JsonMember(entry, "water_y"), &surface->water_y)) ||
             (Com_JsonContains(entry, "damage") &&
              (!number(Com_JsonMember(entry, "damage"), &surface->damage) || surface->damage < 0.0f)))
             return MOTECH_ERR_FORMAT;
         surface->solid = Com_JsonGetBool(solid);
+        surface->climb = climb && Com_JsonGetBool(climb);
     }
     return MOTECH_OK;
 }
@@ -189,11 +192,63 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
 }
 
 /**
+ * Reads the lifts, which stand in the drawn scene. An arena without the field has none.
+ * @param vfs The file system.
+ * @param json level.json, for the refusals.
+ * @param lifts The field, or null.
+ * @param out The arena, whose scene is loaded.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_lifts(MoTechVfs *vfs, const char *json, const Com_Json *lifts, Pack_ArenaFile *out, char *why,
+                      size_t capacity)
+{
+    if (!lifts) return MOTECH_OK;
+    if (!Com_JsonIsArray(lifts)) return refuse(why, capacity, json, "lifts is no array", MOTECH_ERR_FORMAT);
+    const size_t count = Com_JsonSize(lifts);
+    if (!count) return MOTECH_OK;
+    out->lifts = calloc(count, sizeof *out->lifts);
+    if (!out->lifts) return refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
+    int status = MOTECH_OK;
+    for (size_t i = 0; status == MOTECH_OK && i < count; ++i)
+        status = read_lift(vfs, json, Com_JsonAt(lifts, i), out, why, capacity);
+    return status;
+}
+
+/**
+ * Reads the ladders. An arena without the field has none.
+ * @param json level.json, for the refusals.
+ * @param ladders The field, or null.
+ * @param out Receives them.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_ladders(const char *json, const Com_Json *ladders, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    if (!ladders) return MOTECH_OK;
+    if (!Com_JsonIsArray(ladders)) return refuse(why, capacity, json, "ladders is no array", MOTECH_ERR_FORMAT);
+    const size_t count = Com_JsonSize(ladders);
+    if (!count) return MOTECH_OK;
+    out->ladders = calloc(count, sizeof *out->ladders);
+    if (!out->ladders) return refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
+    for (; out->ladder_count < count; ++out->ladder_count) {
+        const Com_Json *entry = Com_JsonAt(ladders, out->ladder_count);
+        Pack_Ladder *ladder = &out->ladders[out->ladder_count];
+        if (!members_within(entry, "foot head ") || !numbers(Com_JsonMember(entry, "foot"), ladder->foot, 3) ||
+            !numbers(Com_JsonMember(entry, "head"), ladder->head, 3) || ladder->head[1] <= ladder->foot[1])
+            return refuse(why, capacity, json, "a ladder is not a foot and a head above it", MOTECH_ERR_FORMAT);
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads what a parsed level.json names.
  * @param vfs The file system.
  * @param json Its path.
  * @param doc The document.
- * @param drawn False to leave the drawn scene and the lifts, which stand in it, unread.
+ * @param drawn False to leave the drawn scene, its lifts and the ladders unread.
  * @param out Receives the arena.
  * @param why Receives a refusal.
  * @param capacity Size of why.
@@ -204,7 +259,7 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
 {
     const char *schema = Com_JsonGetString(Com_JsonMember(doc, "schema"), nullptr);
     const char *geometry = path_member(doc, "geometry"), *collision = path_member(doc, "collision");
-    if (!members_within(doc, "schema name geometry collision surfaces starts instances pickups lifts nav ") ||
+    if (!members_within(doc, "schema name geometry collision surfaces starts instances pickups lifts ladders nav ") ||
         !schema || strcmp(schema, "motech.level/1") != 0 || !geometry || !collision)
         return refuse(why, capacity, json, "not a motech.level/1 document", MOTECH_ERR_FORMAT);
     int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
@@ -212,15 +267,8 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
     status = load_mesh(vfs, collision, out->surface_count, &out->solid, why, capacity);
     if (!drawn) return status;
     if (status == MOTECH_OK) status = Pack_SceneLoad(vfs, geometry, &out->scene, why, capacity);
-    if (status != MOTECH_OK || !Com_JsonContains(doc, "lifts")) return status;
-    const Com_Json *lifts = Com_JsonMember(doc, "lifts");
-    if (!Com_JsonIsArray(lifts)) return refuse(why, capacity, json, "lifts is no array", MOTECH_ERR_FORMAT);
-    const size_t count = Com_JsonSize(lifts);
-    if (!count) return MOTECH_OK;
-    out->lifts = calloc(count, sizeof *out->lifts);
-    if (!out->lifts) return refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
-    for (size_t i = 0; status == MOTECH_OK && i < count; ++i)
-        status = read_lift(vfs, json, Com_JsonAt(lifts, i), out, why, capacity);
+    if (status == MOTECH_OK) status = read_lifts(vfs, json, Com_JsonMember(doc, "lifts"), out, why, capacity);
+    if (status == MOTECH_OK) status = read_ladders(json, Com_JsonMember(doc, "ladders"), out, why, capacity);
     return status;
 }
 
@@ -269,6 +317,7 @@ void Pack_ArenaFree(Pack_ArenaFile *file)
     motech_vfs_free(file->solid.bytes);
     free(file->surfaces);
     free(file->lifts);
+    free(file->ladders);
     Pack_SceneFree(&file->scene);
     *file = (Pack_ArenaFile){0};
 }

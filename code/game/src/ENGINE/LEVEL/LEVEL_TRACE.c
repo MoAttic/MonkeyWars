@@ -18,6 +18,8 @@ enum {
     TRACE_FLOOR = 1,
     TRACE_CEILING = 2,
     TRACE_WALL = 3,
+    TRACE_CLIMB = 4,
+    TRACE_SWIMS = 0x1000, /* the flag of a move in water, where nobody climbs */
     TRACE_NEAR_TRIANGLES = 256,
     FIGHTER_FLAGS = 0x300000
 };
@@ -49,7 +51,7 @@ static void trace_triangle(ActorMotion *ray, const LevelTriangle *tri, s32 segme
     const int flat = polygon.normal.y < 0.0f ? -polygon.normal.y < g_collisionDownwardNormalThreshold
                                              : polygon.normal.y < g_collisionUpwardNormalThreshold;
     if (flat) {
-        polygon.type = TRACE_WALL;
+        polygon.type = tri->climb && ((uint32_t)ray->flags & (uint32_t)TRACE_SWIMS) == 0 ? TRACE_CLIMB : TRACE_WALL;
         polygon.kind = (int32_t)surface->WallBehavior;
     } else {
         polygon.type = polygon.normal.y < 0.0f ? TRACE_CEILING : TRACE_FLOOR;
@@ -68,7 +70,7 @@ static void trace_triangle(ActorMotion *ray, const LevelTriangle *tri, s32 segme
         } else if (i == 0) {
             skip = polygon.type == TRACE_FLOOR;
         } else {
-            skip = polygon.type != TRACE_WALL;
+            skip = !flat;
         }
         if (!skip) {
             CCollision_TestOffsetPolygon(ray, &offset, ray->sweepExtentFirst, &polygon, 1);

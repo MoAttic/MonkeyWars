@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What a bot needs to fight: it reaches its target, keeps its fire mode, hurts what it hits and owns its explosions.
-foreach(name bot_direct_hit bot_kill_credit bot_weapon_state bot_routes bot_actor_step bot_clip_end bot_climb_wall bot_shot_trail bot_child_effect bot_close_combat bot_fire_aim bot_aim_bounds
+foreach(name bot_direct_hit bot_kill_credit bot_weapon_state bot_routes bot_actor_step bot_clip_end bot_climb_wall bot_climb_arena bot_shot_trail bot_child_effect bot_close_combat bot_fire_aim bot_aim_bounds
     bot_barrel_actors bot_stall)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
@@ -24,6 +24,11 @@ set_source_files_properties("${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c
     "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c" PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_bot_barrel_actors PRIVATE "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c"
     "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c")
+set_source_files_properties("${game}/ENGINE/LEVEL/LEVEL_TRACE.c" PROPERTIES
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+target_sources(test_bot_climb_arena PRIVATE "${game}/ENGINE/LEVEL/LEVEL_TRACE.c"
+    "${PROJECT_SOURCE_DIR}/code/level/level_mesh.c")
+target_link_libraries(test_bot_climb_arena PRIVATE motech_core m)
 target_sources(test_bot_child_effect PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")
 target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c")
 target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"

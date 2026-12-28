@@ -156,7 +156,9 @@ static inline float sys_boot_punctuation_rows(const SysBootFont *font, char c) {
 /* True for a character of the atlas that draws something. */
 static inline bool sys_boot_inked(const SysBootFont *font, char c) {
     const unsigned index = (unsigned char)c - SYS_BOOT_FONT_FIRST;
-    return c != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index];
+    if (c == ' ' || index >= SYS_BOOT_FONT_COUNT)
+        return false;
+    return font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index];
 }
 
 /* Measures a line at the size of the atlas up to the right end of its ink. 0 for a character outside the atlas or a line

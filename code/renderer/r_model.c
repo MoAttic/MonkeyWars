@@ -1025,7 +1025,8 @@ static bool material_build(const R_MaterialDef *pack, Model *built, uint32_t i) 
  * @return True, or false when an image is missing or memory ran out.
  */
 static bool model_build(const Pack_Model *model, Model *built) {
-    built->parts = calloc(model->part_count, sizeof *built->parts);
+    const uint32_t part_count = model->part_count;
+    built->parts = calloc(part_count, sizeof *built->parts);
     built->materials = calloc(model->material_count, sizeof *built->materials);
     built->variations = calloc(model->material_count, sizeof *built->variations);
     built->states = calloc(model->material_count, sizeof *built->states);
@@ -1034,10 +1035,10 @@ static bool model_build(const Pack_Model *model, Model *built) {
     bool ok = built->parts && surfaces && remap;
     for (uint32_t i = 0; ok && i < model->material_count; ++i)
         ok = material_build(&model->materials[i], built, i);
-    while (ok && built->part_count < model->part_count) {
-        ok = part_build(model, &model->parts[built->part_count], remap, &built->parts[built->part_count]);
+    for (uint32_t i = 0; ok && i < part_count; ++i) {
+        ok = part_build(model, &model->parts[i], remap, &built->parts[i]);
         if (ok)
-            ++built->part_count;
+            built->part_count = i + 1u;
     }
     free(remap);
     return ok;

@@ -2,8 +2,8 @@
 /* Every menu widget shares one pointer grammar. Every screen the game routes in code/game/src/MENU/ROUTER/ROUTER.c is opened
  * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen) and its tree is solved by the real layout. Each focusable
  * row of each screen then takes the pointer of its kind: hover focuses it, a click on a button activates it, a press or drag
- * on a slider track sets its level, a press on the left or right half of a choice or tab turns it by minus one or one, the
- * wheel turns it and a secondary press goes back. Every event serial is consumed once.
+ * on a slider track sets its level, a press on the left arrow of a choice or tab turns it by minus one and a press anywhere
+ * else on it by one, the wheel turns it and a secondary press goes back. Every event serial is consumed once.
  *
  * A window is a size of the test matrix, either with the target's own aspect or with bars around the picture. The tree is
  * solved for the theme's design size whatever the window, and the window only maps the pointer into it, so rows and windows
@@ -305,7 +305,27 @@ static void check_button(int owner, int layer, const UI_SceneRow *row, const Win
 }
 
 /**
- * Proves a choice or tab row turns minus one on its left half and one on its right half, and a wheel turns it by the sign.
+ * Presses a choice or tab row at one place and proves which way it turns, and that the release does nothing.
+ * @param owner the screen owner
+ * @param layer the layer of the screen
+ * @param row the row
+ * @param window the window
+ * @param fx the press x as a fraction of the picture
+ * @param fy the press y as a fraction of the picture
+ * @param delta minus one or one
+ */
+static void press_turns(int owner, int layer, const UI_SceneRow *row, const Window *window, float fx, float fy, int delta)
+{
+    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_PRESS, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST &&
+              g_id == row->id && g_delta == delta && UI_SceneFocus(layer) == row->id,
+          "a press at %.4f of row %d of screen %d turns %d, got %d", (double)fx, row->id, owner, delta, g_delta);
+    e = event_at(window, MOTECH_POINTER_RELEASE, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a turn of row %d does nothing", row->id);
+}
+
+/**
+ * Proves a choice or tab row turns minus one on its left arrow and one anywhere else, and a wheel turns it by the sign.
  * @param owner the screen owner
  * @param layer the layer of the screen
  * @param row the row
@@ -314,18 +334,21 @@ static void check_button(int owner, int layer, const UI_SceneRow *row, const Win
  */
 static void check_turn(int owner, int layer, const UI_SceneRow *row, const Window *window, float fy)
 {
-    const float left = row->x0 + 0.25f * (row->x1 - row->x0), right = row->x0 + 0.75f * (row->x1 - row->x0);
-    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_PRESS, left, fy, 0);
-    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST &&
-              g_id == row->id && g_delta == -1 && UI_SceneFocus(layer) == row->id,
-          "the left half of row %d of screen %d turns minus one", row->id, owner);
-    e = event_at(window, MOTECH_POINTER_RELEASE, left, fy, 0);
-    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a turn of row %d does nothing", row->id);
-    e = event_at(window, MOTECH_POINTER_PRESS, right, fy, 0);
-    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id && g_delta == 1,
-          "the right half of row %d of screen %d turns one", row->id, owner);
-    e = event_at(window, MOTECH_POINTER_RELEASE, right, fy, 0);
-    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a second turn of row %d does nothing", row->id);
+    const float right = row->x0 + 0.75f * (row->x1 - row->x0);
+    const bool arrow = row->back_x1 > row->back_x0;
+    check(arrow || row->kind != MWUI_TABS, "tab row %d of screen %d has a left arrow", row->id, owner);
+    if (arrow) {
+        const float from = fmaxf(row->back_x0, row->x0), to = row->back_x1;
+        press_turns(owner, layer, row, window, from + 0.05f * (to - from), fy, -1);
+        press_turns(owner, layer, row, window, (from + to) * 0.5f, fy, -1);
+        press_turns(owner, layer, row, window, from + 0.95f * (to - from), fy, -1);
+    }
+    for (int i = 0; i < 10; ++i) {
+        const float fx = row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0);
+        if (!arrow || fx < row->back_x0 - 1.0e-3f || fx > row->back_x1 + 1.0e-3f)
+            press_turns(owner, layer, row, window, fx, fy, 1);
+    }
+    MoTechPointerEvent e;
     for (int wheel = -1; wheel <= 1; wheel += 2) {
         e = event_at(window, MOTECH_POINTER_WHEEL, right, fy, wheel);
         check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id &&

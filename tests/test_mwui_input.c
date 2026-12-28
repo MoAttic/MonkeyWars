@@ -212,8 +212,130 @@ static void sizes_and_broken_input(void)
     Test_Check(mwui_nav_take_events(NULL) == 0, "no state has no events");
 }
 
+/** Sends one pointer event to a page and gives its action. */
+static MwuiAction point(MwuiNav *nav, const MwuiBox *boxes, int count, MoTechPointerEventKind kind, float x, float y)
+{
+    static uint64_t serial;
+    const MoTechPointerEvent event = {.serial = ++serial, .kind = kind, .point = {x, y}, .wheel = 1};
+    MwuiAction action = {.kind = MWUI_ACT_NONE};
+    Test_Check(mwui_nav_pointer(nav, boxes, count, mwui_theme_shared(), 1.0f, &event, &action) == MOTECH_OK, "the event is taken");
+    return action;
+}
+
+static const MwuiBox *box_of(const MwuiBox *boxes, int count, int id)
+{
+    for (int i = 0; i < count; i++)
+        if (boxes[i].focusable && boxes[i].node->id == id)
+            return &boxes[i];
+    Test_Check(false, "the row is on the page");
+    return NULL;
+}
+
+/* A row takes the pointer in the gap beside it and just past its edges. Far from every row, and on a greyed one, nothing does. */
+static void near_a_row(void)
+{
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_BUTTON, .id = 61}, {.kind = MWUI_BUTTON, .id = 62, .disabled = 1}, {.kind = MWUI_BUTTON, .id = 63},
+        {.kind = MWUI_BUTTON, .id = 64}, {.kind = MWUI_SPACER, .min_h = 60.0f},          {.kind = MWUI_BUTTON, .id = 65},
+    };
+    static const MwuiNode page = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = mwui_layout(&page, mwui_theme_shared(), (MwuiRect){40, 40, 240, 220}, 1.0f, b, 8);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect first = box_of(b, n, 61)->rect, third = box_of(b, n, 63)->rect, fourth = box_of(b, n, 64)->rect;
+    const float x = (first.x0 + first.x1) * 0.5f, near = MWUI_POINTER_REACH - 1.0f, far = MWUI_POINTER_REACH + 1.0f;
+    Test_Check(mwui_reach(b, n, 1.0f, x, first.y0 - near) == 61 && mwui_reach(b, n, 1.0f, first.x0 - near, first.y0 + 1.0f) == 61 &&
+                   mwui_reach(b, n, 1.0f, first.x1 + near, first.y0 + 1.0f) == 61,
+               "a row takes the pointer just past its edges");
+    Test_Check(mwui_reach(b, n, 1.0f, x, first.y0 - far) == 0 && mwui_reach(b, n, 1.0f, first.x0 - far, first.y0 + 1.0f) == 0,
+               "and not from further off");
+    Test_Check(mwui_reach(b, n, 1.0f, x, third.y1 + 0.5f) == 63 && mwui_reach(b, n, 1.0f, x, fourth.y0 - 0.5f) == 64,
+               "the gap between two rows belongs to the nearer one");
+    Test_Check(mwui_reach(b, n, 1.0f, x, first.y1 + 4.0f) == 0 && mwui_reach(b, n, 1.0f, x, third.y0 - 4.0f) == 0,
+               "a greyed row never hands the pointer to its neighbour");
+    Test_Check(mwui_reach(b, n, 1.0f, x, fourth.y1 + 30.0f) == 0, "nor does the free room of a page");
+    Test_Check(mwui_reach(b, n, 0.0f, x, first.y0 - near) == 0 && mwui_reach(b, n, 1.0f, NAN, first.y0) == 0,
+               "no scale and no point reach nothing");
+    Test_Check(point(&nav, b, n, MOTECH_POINTER_MOVE, x, fourth.y1 + near).id == 64 && nav.focus == 64, "hover takes the near row");
+    Test_Check(point(&nav, b, n, MOTECH_POINTER_PRESS, first.x0 - near, first.y0 - near).kind == MWUI_ACT_NONE, "a press waits");
+    const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_RELEASE, first.x1 + near, first.y0 + 1.0f);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == 61, "a click just off a button activates it");
+}
+
+/* A press on or near the left arrow turns a row back, and a press anywhere else on it turns it on. */
+static void left_arrow_and_the_rest(void)
+{
+    static const MwuiNode children[] = {
+        {.kind = MWUI_TABS, .id = 71, .text_key = "=TAB", .cells = {40, 20, 200, 15}},
+        {.kind = MWUI_CHOICE, .id = 72, .bare = 1, .cells = {40, 60, 200, 15}},
+        {.kind = MWUI_IMAGE, .turns_back = 72, .cells = {120, 62, 4, 10}},
+        {.kind = MWUI_IMAGE, .cells = {230, 62, 4, 10}},
+        {.kind = MWUI_CHOICE, .id = 73, .text_key = "=MODE", .value_key = "=ON", .cells = {40, 100, 200, 15}},
+    };
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    for (int id = 71; id <= 73; id++) {
+        const MwuiRect row = box_of(b, n, id)->rect;
+        float x0 = 0, x1 = 0;
+        const bool arrow = mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, id, &x0, &x1);
+        Test_Check(arrow == (id != 73), "a row that shows a left arrow has a stretch that turns it back");
+        int back = 0, on = 0;
+        for (float x = row.x0; x < row.x1; x += 1.0f) {
+            const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, x, (row.y0 + row.y1) * 0.5f);
+            Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == id && nav.focus == id, "every press on the row turns it");
+            Test_Check(a.delta == (arrow && x >= x0 && x < x1 ? -1 : 1), "back at the left arrow alone");
+            back += a.delta < 0;
+            on += a.delta > 0;
+        }
+        Test_Check(arrow ? back >= 15 && back < on : back == 0, "the arrow is easy to hit and the most of the row turns on");
+        const MwuiAction below = point(&nav, b, n, MOTECH_POINTER_PRESS, row.x1 - 2.0f, row.y1 + 4.0f);
+        Test_Check(below.kind == MWUI_ACT_ADJUST && below.id == id && below.delta == 1, "a press just under the row turns it too");
+    }
+    const MwuiRect picture = b[3].rect;
+    float x0 = 0, x1 = 0;
+    Test_Check(mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 72, &x0, &x1) && fabsf(picture.x0 - x0 - MWUI_ARROW_REACH) < 0.01f &&
+                   fabsf(x1 - picture.x1 - MWUI_ARROW_REACH) < 0.01f,
+               "the stretch lies on both sides of the drawn arrow");
+    const MwuiRect tab = box_of(b, n, 71)->rect;
+    const MwuiRect left = mwui_tab_arrow(mwui_theme_shared(), 1.0f, tab, 10.0f, false);
+    const MwuiRect right = mwui_tab_arrow(mwui_theme_shared(), 1.0f, tab, 10.0f, true);
+    Test_Check(fabsf((left.x0 - tab.x0) - (tab.x1 - right.x1)) < 0.01f && fabsf(left.x0 - tab.x0 - mwui_theme_shared()->spacing.pad) < 0.01f,
+               "the arrows of a tab selector stand one pad off the two edges of its row");
+    Test_Check(!mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 99, &x0, &x1) && !mwui_back_zone(NULL, 0, NULL, 1.0f, 71, &x0, &x1),
+               "a row that is not there has no arrow");
+}
+
+/* A press just beside the track sets the end it is next to, a press on the caption sets nothing, and a drag keeps its slider. */
+static void beside_a_track(void)
+{
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&k_options, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect row = box_of(b, n, VOLUME)->rect;
+    const float y = (row.y0 + row.y1) * 0.5f, right = row.x1 - mwui_theme_shared()->spacing.pad;
+    const float left = right - mwui_slider_track(mwui_theme_shared(), 1.0f, row.x1 - row.x0);
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, right + 3.0f, y);
+    Test_Check(a.kind == MWUI_ACT_LEVEL && a.id == VOLUME && !(a.level < 1.0f), "a press past the right end is the whole level");
+    a = point(&nav, b, n, MOTECH_POINTER_MOVE, left + 0.5f * (right - left), row.y1 + 100.0f);
+    Test_Check(a.kind == MWUI_ACT_LEVEL && fabsf(a.level - 0.5f) < 0.001f, "a drag off the row keeps its place across");
+    (void)point(&nav, b, n, MOTECH_POINTER_RELEASE, left, y);
+    a = point(&nav, b, n, MOTECH_POINTER_PRESS, left - 2.0f, y);
+    Test_Check(a.kind == MWUI_ACT_LEVEL && !(a.level > 0.0f), "a press just left of the track is none");
+    (void)point(&nav, b, n, MOTECH_POINTER_RELEASE, left, y);
+    a = point(&nav, b, n, MOTECH_POINTER_PRESS, row.x0 + 5.0f, y);
+    Test_Check(a.kind == MWUI_ACT_NONE, "a press on the words of a slider sets no level");
+}
+
 int main(void)
 {
+    near_a_row();
+    left_arrow_and_the_rest();
+    beside_a_track();
     sizes_and_broken_input();
     confirmation();
     pointer();

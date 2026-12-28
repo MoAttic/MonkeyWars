@@ -262,6 +262,12 @@ static void check_many(void) {
     press(MWUI_ACT_FOCUS, TEAM_SELECT_ID_ROW + 3, 0);
     G_TeamSelectSnapshot(&view);
     Test_Check(view.first == 3, "and scrolls back by one");
+    const uint32_t before = room[2].team, shown = room[3].team;
+    press(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 2, 1);
+    G_TeamSelectSnapshot(&view);
+    Test_Check(view.first == 2 && view.cursor == 2 && room[2].team == before, "a press on the scroll mark scrolls and turns no team");
+    press(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 3, 1);
+    Test_Check(room[3].team != shown, "a press on a row on show turns its team");
     *teams = kept;
 }
 

@@ -1490,8 +1490,58 @@ static void check_bots(const UI_Assets *assets) {
                "the options input presses the strap");
 }
 
+/** Presses the primary button at a point given as fractions of a full HD window and gives the action the page answers. */
+static MwuiAction press_at(float fx, float fy) {
+    static uint64_t serial = 1000;
+    const MoTechPointerEvent press = {.serial = ++serial, .kind = MOTECH_POINTER_PRESS, .point = {fx * 1920.0f, fy * 1080.0f}};
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenPointer(&press, 1920.0f, 1080.0f) == MOTECH_OK, "the press is taken");
+    return s_action;
+}
+
+/** Draws the page at full HD and gives where its two arrows stand. */
+static void arrows_of(const UI_Assets *assets, MwuiRect *left, MwuiRect *right) {
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+    Test_Check(shows(UI_ART_ARROW_LEFT) && shows(UI_ART_ARROW_RIGHT), "with its arrows");
+    *left = s_drawn.span[picture_of(UI_ART_ARROW_LEFT)];
+    *right = s_drawn.span[picture_of(UI_ART_ARROW_RIGHT)];
+}
+
+/** Presses a row on its left arrow, on its value and on its right arrow: back, on and on. */
+static void check_presses(int id, MwuiRect left, MwuiRect right) {
+    const float y = (left.y0 + left.y1) * 0.5f / 1080.0f;
+    const float at[] = {left.x0 - 8.0f, (left.x0 + left.x1) * 0.5f, left.x1 + 8.0f, (left.x0 + right.x1) * 0.5f, (right.x0 + right.x1) * 0.5f};
+    for (size_t i = 0; i < sizeof at / sizeof at[0]; i++) {
+        const MwuiAction action = press_at(at[i] / 1920.0f, y);
+        Test_Check(action.kind == MWUI_ACT_ADJUST && action.id == id && action.delta == (i < 3 ? -1 : 1),
+                   "on and near the left arrow a press turns back, on the value and the right arrow it turns on");
+    }
+}
+
+/** The arrows of the mode of a match stand still under its shortest and its longest title and turn it both ways, and so do those
+ * of a bot, which stand beside its plate. */
+static void check_page_arrows(const UI_Assets *assets) {
+    static const char *const modes[] = {"mode_frag_tag", "mode_capture_the_flag", "mode_team_blood_lust"};
+    MwuiRect left[3], right[3];
+    for (int i = 0; i < 3; i++) {
+        Match_StateGet()->options = (MatchOptions){.limit = {10, 10, 10, 10}, .bots = 1, .bots_max = 3, .mode = modes[i], .modes = 6};
+        open_page(MATCH_SCREEN_OPTIONS);
+        arrows_of(assets, &left[i], &right[i]);
+        Test_Check(same_box(left[i], left[0], 0.01f) && same_box(right[i], right[0], 0.01f), "no title moves the arrows");
+        check_presses(MATCH_ROW_MODE, left[i], right[i]);
+    }
+    Match_StateGet()->options = (MatchOptions){0};
+    memset(&s_game, 0, sizeof s_game);
+    s_game.bots = 1;
+    s_game.join[0] = (UI_SelectBot){.cell = 6, .team = 2, .name = "FIREBORN", .tier = "EASY"};
+    open_page(UI_SELECT_OWNER_JOIN);
+    arrows_of(assets, &left[0], &right[0]);
+    check_presses(UI_SELECT_ID_JOIN_ROW, left[0], right[0]);
+}
+
 /** The pages of the two screens this test adds: a tab row, and a pause panel. */
-static const MwuiNode k_tab_rows[] = {{.kind = MWUI_TABS, .id = 1, .text_key = "=CONTROLLER 1"}};
+static MwuiNode k_tab_rows[] = {{.kind = MWUI_TABS, .id = 1, .text_key = "=CONTROLLER 1"}};
 static const MwuiNode k_tab_root = {.kind = MWUI_PANEL, .min_w = 200.0f, MWUI_CHILDREN(k_tab_rows)};
 enum { TAB_SCREEN = 900, PAUSE_PANEL_SCREEN = 901 };
 
@@ -1521,6 +1571,20 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
                    fabsf((left.x1 - left.x0) - 0.4f * (left.y1 - left.y0)) <= 1.0f &&
                    fabsf((right.x1 - right.x0) - (left.x1 - left.x0)) <= 1.0f,
                "the arrows flank the name, as tall as its line and 4 by 10");
+    UI_SceneRow row;
+    Test_Check(row_of(1, &row) && fabsf((left.x0 - row.x0 * 1920.0f) - (row.x1 * 1920.0f - right.x1)) <= 1.0f &&
+                   left.x0 - row.x0 * 1920.0f < 0.1f * (row.x1 - row.x0) * 1920.0f,
+               "the arrows stand at the two edges of the row");
+    static const char *const names[] = {"=A", "=CONTROLLER 1", "=A NAME THAT IS FAR TOO LONG FOR THE ROW IT IS IN"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        MwuiRect now_left, now_right;
+        k_tab_rows[0].text_key = names[i];
+        Test_Check(UI_ScreenRefresh(TAB_SCREEN) == MOTECH_OK, "the name changes");
+        arrows_of(assets, &now_left, &now_right);
+        Test_Check(same_box(now_left, left, 0.01f) && same_box(now_right, right, 0.01f), "and the arrows stand still");
+        check_presses(1, now_left, now_right);
+    }
+    k_tab_rows[0].text_key = "=CONTROLLER 1";
     open_page(PAUSE_PANEL_SCREEN);
     Test_Check(UI_ScreenClose(PAUSE_PANEL_SCREEN) == MOTECH_OK, "the pause panel closes");
     UI_SceneTick(nullptr);
@@ -1583,6 +1647,7 @@ int main(int argc, char **argv) {
     open_page(MATCH_SCREEN_SCENARIO);
     check_steel(assets);
     check_bots(assets);
+    check_page_arrows(assets);
     check_notice(assets);
     check_rack_swap();
     check_arrows_and_closing(assets);

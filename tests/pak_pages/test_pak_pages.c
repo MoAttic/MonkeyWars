@@ -7,6 +7,7 @@
  * managed, a damaged pak is repaired after a question, and the boot probe and the pages say the same of a slot with no usable
  * card.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -690,6 +691,8 @@ static void create_types_and_asks(void)
     for (int i = 0; i < 10; ++i)
         TEST_CHECK(act(MWUI_ACT_ADJUST, PAK_ID_NAME_SLOT, 1, 0) == MOTECH_OK);
     TEST_CHECK(state->cursor == 6 && !strcmp(state->name, "AAAAAAA"));
+    TEST_CHECK(click(PAK_ID_NAME_ARROW_LEFT) == MOTECH_OK && state->cursor == 5 && focused() == PAK_ID_NAME_SLOT);
+    TEST_CHECK(click(PAK_ID_NAME_ARROW_RIGHT) == MOTECH_OK && state->cursor == 6);
     TEST_CHECK(act(MWUI_ACT_ADJUST, PAK_ID_NAME_SLOT, -1, 0) == MOTECH_OK && state->cursor == 5);
     stand_on(PAK_ID_NAME_UP);
     TEST_CHECK(!strcmp(state->name, "AAAAABA"));

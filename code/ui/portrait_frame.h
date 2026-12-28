@@ -30,6 +30,7 @@ typedef struct PortraitShape {
     float middle; /* the middle of the head across */
     float width;  /* the width of the head */
     float left, right; /* the sides of the bust as far down as a bay shows it */
+    uint32_t bone; /* the bone that carries the head */
 } PortraitShape;
 
 /* The part of the picture a bay shows. */
@@ -46,6 +47,11 @@ typedef struct PortraitFrame {
  * finite, or MOTECH_ERR_NOT_FOUND for a bust with nothing near the axis. A refusal leaves out unchanged. */
 [[nodiscard]] int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t *indices, uint32_t index_count,
                                    float axis, float panel, PortraitShape *out);
+
+/* Finds the middle across of the points one bone carries, so that a head is followed when its fighter turns.
+ * Answers MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer or a point that is not finite, or MOTECH_ERR_NOT_FOUND for a bone that
+ * carries nothing. A refusal leaves out unchanged. */
+[[nodiscard]] int Portrait_BoneMiddle(const PortraitPoint *points, uint32_t count, uint32_t bone, float *out);
 
 /* How much larger a fighter stands in a bay than in a bay of the cartridge as tall. The cartridge fills its narrow bays from side
  * to side. A head grows by the root of what a bay is wider, so it keeps its share of the surface of the bay and the shoulders run

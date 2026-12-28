@@ -24,6 +24,8 @@ static struct {
     float axis, panel;
     PortraitShape shape;
     bool measured;
+    bool follows; /* only the head of the shape is looked for, and its middle goes to head */
+    float head;
 } s_measure;
 
 /**
@@ -79,6 +81,10 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
         see(g_gameSession.players->rendering.viewProjection, bone, model->vertices[i].position, &points[i]);
         points[i].bone = carries;
     }
+    if (s_measure.follows) {
+        s_measure.measured = Portrait_BoneMiddle(points, model->vertex_count, s_measure.shape.bone, &s_measure.head) == MOTECH_OK;
+        return;
+    }
     s_measure.measured = Portrait_Measure(points, model->vertex_count, model->indices, model->index_count, s_measure.axis,
                                           s_measure.panel, &s_measure.shape) == MOTECH_OK;
 }
@@ -90,10 +96,22 @@ bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
     s_measure.axis = axis;
     s_measure.panel = panel;
     s_measure.measured = false;
+    s_measure.follows = false;
     Preview_DrawThrough(self, measure);
     if (s_measure.measured) {
         self->shape = s_measure.shape;
         self->measured = true;
+    }
+    return s_measure.measured;
+}
+
+bool Preview_FollowHead(ModelPreview *self, f32 *middle) {
+    s_measure.shape = self->shape;
+    s_measure.measured = false;
+    s_measure.follows = true;
+    Preview_DrawThrough(self, measure);
+    if (s_measure.measured) {
+        *middle = s_measure.head;
     }
     return s_measure.measured;
 }

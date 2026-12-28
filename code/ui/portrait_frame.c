@@ -251,7 +251,7 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
     if (head < 0)
         return MOTECH_ERR_NOT_FOUND;
     float left = INFINITY, right = -INFINITY;
-    PortraitShape shape = {.top = INFINITY, .chin = parts[head].y1};
+    PortraitShape shape = {.top = INFINITY, .chin = parts[head].y1, .bone = (uint32_t)head};
     for (int i = 0; i < PORTRAIT_BONES; ++i) {
         if (i != head && !sits_on(&parts[i], &parts[head]))
             continue;
@@ -270,6 +270,24 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
         return MOTECH_ERR_NOT_FOUND;
     find_sides(&bust, &shape);
     *out = shape;
+    return MOTECH_OK;
+}
+
+int Portrait_BoneMiddle(const PortraitPoint *points, uint32_t count, uint32_t bone, float *out) {
+    if (!points || !out)
+        return MOTECH_ERR_INVALID;
+    float left = INFINITY, right = -INFINITY;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (points[i].bone != bone)
+            continue;
+        if (!isfinite(points[i].x))
+            return MOTECH_ERR_INVALID;
+        left = fminf(left, points[i].x);
+        right = fmaxf(right, points[i].x);
+    }
+    if (left > right)
+        return MOTECH_ERR_NOT_FOUND;
+    *out = 0.5f * (left + right);
     return MOTECH_OK;
 }
 

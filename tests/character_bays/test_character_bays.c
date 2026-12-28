@@ -119,11 +119,21 @@ static bool s_no_shape;
 /** How far the head of a bust moves across the picture for each degree its bay turns it. */
 static f32 s_neck;
 
+bool Preview_FollowHead(ModelPreview *self, f32 *middle) {
+    Test_Check(fabsf(self->sub190.yaw - self->angleDegrees * 0.017453294f) < 1e-5f, "the head is followed in the pose it is drawn in");
+    *middle = 0.17f + s_neck * (self->angleDegrees - s_load.angle);
+    return true;
+}
+
+/** Three pack characters of the test: the one of the cast and two whose looks load. */
+static Pack_Character s_cast[3];
+
+const Pack_Character *Pack_CastByNumber(int number) {
+    return number >= PACK_CHARACTER_FIRST && number < PACK_CHARACTER_FIRST + 3 ? &s_cast[number - PACK_CHARACTER_FIRST] : NULL;
+}
+
 bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
-    if (!self->measured && s_neck != 0.0f) {
-        self->shape.middle = 0.17f + s_neck * (self->angleDegrees - s_load.angle);
-        self->measured = true;
-    }
+    (void)self;
     s_axis = axis;
     s_panel = panel;
     return !s_no_shape;
@@ -523,6 +533,13 @@ static void check_occupancy(void) {
     Test_Check(motech_viewport_embed_fit(target, bay_of_box(bay), &camera, &plain) == MOTECH_OK &&
                    fabsf(s_looks.fit.scale_x / plain.scale_x - closer) < 1e-3f && fabsf(s_looks.fit.scale_y / plain.scale_y - closer) < 1e-3f,
                "a pack character is as much larger, alike across and down");
+    s_cast[0].preview.right = 0.25f;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    const float head = 2.0f * (0.5f * (cells.x0 + cells.x1) + 0.25f * (cells.x1 - cells.x0)) / BAY_GRID_COLUMNS - 1.0f;
+    Test_Check(fabsf((head * s_looks.fit.scale_x + s_looks.fit.offset_x) - (head * plain.scale_x + plain.offset_x)) < 1e-3f,
+               "and its head keeps the place across the bay its pack gave it");
+    s_cast[0].preview.right = 0.0f;
     g_characterSelectionMenu = NULL;
 }
 
@@ -597,7 +614,6 @@ static void check_random(void) {
         menu.players[0].kind = g_frontendKeyEntries[1].key; /* the row that is always open */
         Test_Check(Menu_LoadCharacterPreview(&menu.players[0], 0) == MOTECH_OK, "the fighter loads");
         frame(&menu.players[0].model, 1.0f);
-        menu.players[0].model.measured = true;
         reset();
         Menu_DrawCharacterPreviews(true); /* the first frame of a swing */
         const f32 turn = s_portrait[0].angle - menu.players[0].model.angleDegrees;

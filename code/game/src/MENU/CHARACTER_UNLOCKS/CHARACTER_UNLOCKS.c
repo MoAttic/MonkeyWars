@@ -145,30 +145,27 @@ static void face(ModelPreview *model, f32 degrees) {
 }
 
 /**
- * Finds how far the head of a fighter moves across the picture when it turns. A long neck turns about the feet far behind the
- * head, which would leave the bay.
+ * Finds how far the head of a fighter moves across the picture when it turns. A head on a long neck stands far before the line the
+ * fighter turns about and would leave the bay.
  * @param model The preview, measured as it stands.
  * @param turn The degrees.
- * @param axis The line across the picture the faces of its bay stand on.
- * @param panel The width of the panel there.
- * @return The way in heights of the picture, 0 when the turned head is not found.
+ * @return The way in heights of the picture, 0 when the model is not there.
  */
-static f32 head_moves(ModelPreview *model, f32 turn, f32 axis, f32 panel) {
-    const PortraitShape shape = model->shape;
+static f32 head_moves(ModelPreview *model, f32 turn) {
     const f32 stands = model->angleDegrees;
-    face(model, stands + turn);
-    model->measured = false;
-    const f32 moves = Preview_Measure(model, axis, panel) ? model->shape.middle - shape.middle : 0.0f;
-    model->shape = shape;
-    model->measured = true;
+    f32 before = 0.0f, after = 0.0f;
     face(model, stands);
-    return moves;
+    const bool stood = Preview_FollowHead(model, &before);
+    face(model, stands + turn);
+    const bool turned = Preview_FollowHead(model, &after);
+    face(model, stands);
+    return stood && turned ? after - before : 0.0f;
 }
 
 /**
  * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
  * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel, and a wide
- * bay the upper middle of it, as much closer as a fighter of the cartridge stands there.
+ * bay the part of it around the head, as much closer as a fighter of the cartridge stands there.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
  * @param seat The seat.
@@ -185,21 +182,23 @@ static bool fit_bay(ModelPreview *model, int pack, int seat, f32 turn, MoTechVie
     int status = MOTECH_OK;
     if (pack != 0) {
         const f32 closer = Portrait_Closer(bay.w / bay.h);
-        const f32 middle = 0.5f * (f32)(panel->left + panel->right), half = 0.5f * (f32)(panel->right - panel->left) / closer;
+        const f32 across = (f32)(panel->right - panel->left), half = 0.5f * across / closer;
+        /* The bay moves in about the head, so the head keeps the place across the bay its pack gave it. */
+        const f32 aside = Pack_CastByNumber(pack)->preview.right * across * (1.0f - 1.0f / closer);
+        const f32 middle = 0.5f * (f32)(panel->left + panel->right) + aside;
         const MwuiRect cells = {middle - half, (f32)panel->top, middle + half,
                                 (f32)panel->top + (f32)(panel->bottom - panel->top) / closer};
         const MoTechSubViewportCamera camera = bay_camera(cells);
         status = motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit);
     } else {
         const f32 cell = BAY_PICTURE / BAY_GRID_COLUMNS;
-        const f32 axis = 0.5f * (f32)(panel->left + panel->right) * cell, width = (f32)(panel->right - panel->left) * cell;
-        if (!Preview_Measure(model, axis, width)) {
+        if (!Preview_Measure(model, 0.5f * (f32)(panel->left + panel->right) * cell, (f32)(panel->right - panel->left) * cell)) {
             return false;
         }
         PortraitFrame frame;
         status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
         if (turn != 0.0f) {
-            frame.x += head_moves(model, turn, axis, width);
+            frame.x += head_moves(model, turn);
         }
         if (status == MOTECH_OK) {
             status = bay_show(target, bay, &frame, &g_selectPreviewFit);

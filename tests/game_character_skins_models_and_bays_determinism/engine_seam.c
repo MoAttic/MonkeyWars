@@ -512,6 +512,12 @@ bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
     return true;
 }
 
+bool Preview_FollowHead(ModelPreview *self, f32 *middle) {
+    Seam_MixFloat(self->angleDegrees);
+    *middle = self->shape.middle;
+    return true;
+}
+
 void Gobjinst_DrawVisibleCachedActor(void *actor, void *view);
 void Gobjinst_DrawVisibleCachedActor(void *actor, void *view) {
     const LevelActor *draw = actor;

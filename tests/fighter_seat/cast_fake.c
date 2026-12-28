@@ -18,7 +18,8 @@ const Pack_Character *Pack_CastAt(size_t index) {
     return index == 0 ? &s_scout : nullptr;
 }
 
-const Pack_Character *Pack_CastByNumber(int number) {
+/* Weak, so a test with a cast of its own answers for it. */
+__attribute__((weak)) const Pack_Character *Pack_CastByNumber(int number) {
     return number == PACK_CHARACTER_FIRST ? &s_scout : nullptr;
 }
 

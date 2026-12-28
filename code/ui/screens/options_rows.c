@@ -26,7 +26,7 @@ static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
 static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
 /* A horizontal split puts one view over the other, a vertical one puts them side by side. */
-static const char *const k_two_player[] = {"HORIZONTAL SPLIT", "VERTICAL SPLIT", nullptr};
+static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};
 static const char *const k_two_player_values[] = {"1", "0", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
@@ -236,7 +236,7 @@ static const OptRow k_game_rows[] = {
     SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
-    SEC_TOGGLE(2, "FLYOVER RUN IN PLACE:", "g_flyoverRun"),
+    SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
     SEC_TOGGLE(2, "CENSORED MODELS:", "g_censoredModels"),
     FOOT_LINK(2, "RESET TO N64 EXPERIENCE", OPT_PAGE_N64_RESET),
     BACK,

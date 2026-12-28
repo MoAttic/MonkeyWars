@@ -881,7 +881,7 @@ static void check_game_tabs(void) {
         const char *caption;
     } rows[] = {{0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
                 {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"},
-                {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE:"}, {2, "CENSORED MODELS:"},
+                {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"}, {2, "CENSORED MODELS:"},
                 {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
     enum { ROWS = sizeof rows / sizeof rows[0], TABS = sizeof tabs / sizeof tabs[0] };
@@ -1162,7 +1162,7 @@ static void check_menus(bool threaded) {
         Test_Check(!row_named(Options_PageAt(p)->owner, "EXPANSION PAK:", &(int){0}), "no page has the Expansion Pak");
     static const struct {
         const char *caption, *cvar;
-    } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE:", "g_flyoverRun"},
+    } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"},
                   {"CENSORED MODELS:", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
         const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
@@ -1172,13 +1172,13 @@ static void check_menus(bool threaded) {
     }
     static const struct {
         const char *caption, *shown;
-    } starts[] = {{"2P SPLIT SCREEN:", "VERTICAL SPLIT"}, {"3P SPLIT POSITION:", "CENTER"}, {"RAGDOLLS:", "ON"},
+    } starts[] = {{"2P SPLIT SCREEN:", "VERTICAL"}, {"3P SPLIT POSITION:", "CENTER"}, {"RAGDOLLS:", "ON"},
                   {"CORPSE DURATION:", "10 SECONDS"}, {"SKIP INTRO:", "OFF"}};
     for (size_t i = 0; i < sizeof starts / sizeof starts[0]; ++i)
         reads(row_named(20005, starts[i].caption, &id), starts[i].shown);
     row_named(20005, "2P SPLIT SCREEN:", &id);
     Test_Check(turn(20005, id, 1) == MOTECH_OK, "the split turns");
-    reads(&game->rows[id - 1], "HORIZONTAL SPLIT");
+    reads(&game->rows[id - 1], "HORIZONTAL");
     holds(cvars, "g_twoPlayerLayout", "1");
     Test_Check(turn(20005, id, 1) == MOTECH_OK, "and back");
 

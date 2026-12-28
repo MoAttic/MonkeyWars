@@ -2,6 +2,7 @@
 /* The way from the strap of the mission tree to the Options page, through each page under it and back to the tree, over the
  * real game library and its real screen registry, router and page trees. Every one of those pages stands on the glass of the
  * steel console, and the console is gone once the Options page closes. The game data of the tree is faked. */
+#include <stdio.h>
 #include <string.h>
 
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
@@ -35,7 +36,7 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column)
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity)
 {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Test_Check(snprintf(name, (size_t)capacity, "level %d", (int)level) < capacity, "the name of the level fits");
 }
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons)

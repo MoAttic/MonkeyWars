@@ -5,6 +5,9 @@
 
 #include "motech/status.h"
 
+/* The packet that ends a connection: its kind and the code in little endian. */
+enum { END_KIND = 0xC9, END_BYTES = 5, END_COPIES = 8 };
+
 enum { PEER_PLACES = sizeof((NetChannel *)nullptr)->peers / sizeof((NetChannel *)nullptr)->peers[0] };
 
 static int channel_open(void *self, const MoTechNetConfig *config) {
@@ -46,6 +49,11 @@ static int channel_disconnect(void *self, MoTechNetPeerId peer, uint32_t code) {
         return MOTECH_OK;
     }
     forget(channel, peer);
+    const uint8_t last[END_BYTES] = {END_KIND, (uint8_t)code, (uint8_t)(code >> 8), (uint8_t)(code >> 16),
+                                     (uint8_t)(code >> 24)};
+    /* A connection that is not up yet takes none, and the transport ends it by itself. */
+    for (int i = 0; i < END_COPIES; ++i)
+        (void)channel->inner.send(channel->inner.self, peer, MOTECH_NET_UNRELIABLE, last, sizeof last);
     return channel->inner.disconnect(channel->inner.self, peer, code);
 }
 
@@ -78,13 +86,24 @@ static bool heard_refused(NetChannel *channel, MoTechNetPeerId peer) {
     return true;
 }
 
+/** Ends a connection by the last packet of the other side: the session gets the end with its code. */
+static void end_by_packet(NetChannel *channel, MoTechNetEvent *event) {
+    const uint8_t *data = event->data;
+    const uint32_t code = (uint32_t)data[1] | (uint32_t)data[2] << 8 | (uint32_t)data[3] << 16 | (uint32_t)data[4] << 24;
+    forget(channel, event->peer);
+    /* The session does not know the connection any more when the event of this call arrives. */
+    (void)channel->inner.disconnect(channel->inner.self, event->peer, code);
+    *event = (MoTechNetEvent){.kind = MOTECH_NET_EVENT_DISCONNECT, .peer = event->peer, .reason = MOTECH_NET_REASON_REMOTE,
+                              .code = code, .receive_ns = event->receive_ns, .address = event->address};
+}
+
 /**
  * Takes the events that are not for the session.
  * @param channel The channel.
- * @param event The event.
+ * @param event The event. The last packet of a machine becomes the end of its connection.
  * @return True when the session must not see it.
  */
-static bool keeps(NetChannel *channel, const MoTechNetEvent *event) {
+static bool keeps(NetChannel *channel, MoTechNetEvent *event) {
     switch (event->kind) {
     case MOTECH_NET_EVENT_CONNECT:
         remember(channel, event->peer);
@@ -99,6 +118,10 @@ static bool keeps(NetChannel *channel, const MoTechNetEvent *event) {
         const uint8_t *data = event->data;
         if (heard_refused(channel, event->peer))
             return true;
+        if (data && event->size == END_BYTES && data[0] == END_KIND) {
+            end_by_packet(channel, event);
+            return false;
+        }
         if (!data || event->size < 1 || data[0] != NET_CHANNEL_KIND)
             return false;
         if (event->size > 1 && event->size <= NET_CHANNEL_BODY_MAX + 1)

@@ -6,6 +6,9 @@
  *
  * A refusal waits for the first packet of the machine it is for. The last answer of the join can be lost, and a machine
  * that never got it would take the refusal for silence.
+ *
+ * A machine that leaves closes its socket at once, so the transport cannot send its last packet again. The end of a
+ * connection therefore goes out in several small packets first, and any one of them ends it on the other side.
  */
 #ifndef NET_CHANNEL_H
 #define NET_CHANNEL_H

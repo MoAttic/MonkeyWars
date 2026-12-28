@@ -10,6 +10,9 @@ The weapon part of the [mod pack standard](ModPackStandard.md). An entry of `wea
 [motech.weapon.v1.schema.json](../code/assets/schemas/motech.weapon.v1.schema.json). The weapon is offered on the Weapon
 Loadout page, drawn by Quickmatch and carried by bots. Its sounds stand in the cue table under the owner kind `weapon`.
 
+An optional field without a value is left out. `null` stands for nothing and is refused. A weapon without rounds has the
+`ammo` class `none`, not a missing `ammo`.
+
 ## Models and pictures
 
 | Field | Content |

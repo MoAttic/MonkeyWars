@@ -913,7 +913,7 @@ static void test_the_boot_covers_all_but_the_level(void) {
 static void test_a_load_covers_the_match(void) {
     const size_t after_boot = made_count;
     Scene_RegisterMatchTextures(&g_world);
-    Test_Check(made_count == after_boot + 3 * OTHER_VARIANTS, "the load makes the textures of the level and no other");
+    Test_Check(made_count == after_boot + 3u * OTHER_VARIANTS, "the load makes the textures of the level and no other");
     Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM), "the level");
     Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG), "the fighters with every weapon in their hands");
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {
@@ -927,7 +927,7 @@ static void test_a_load_covers_the_match(void) {
     Test_Check(masks == 2 && discs == 2 && clouds == 1, "the masks, the disc and the clouds");
     Test_Check(menu_sets == 0, "a picture of the menus is left alone");
     Test_Check(glyphs_known[0] == 26 && glyphs_known[1] == 26, "the glyphs both match fonts have");
-    Test_Check(glyphs_registered[0] == 2 * 26 && glyphs_registered[1] == 2 * 26, "each glyph asked for at the boot and here");
+    Test_Check(glyphs_registered[0] == 52 && glyphs_registered[1] == 52, "each of the 26 glyphs asked for at the boot and here");
     Test_Check(locks == 0, "every handle went back");
 }
 

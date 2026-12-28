@@ -5,6 +5,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
+#include "PORT/PLAYER_EYE.H"
 #include "PORT/MOUSE_LOOK.H"
 #include "input/in_look.h"
 #include "COMMON/FIXED_STEP.H"
@@ -229,8 +230,7 @@ void Player_BuildPlayerOrientation(SharedPlayer *player, CQuatern *output)
 extern void MatrixFromQuaternion(f32 *, f32 *);
 extern void Graphu64_BuildTranslationMatrix(f32 matrix[4][4], f32 x, f32 y, f32 z);
 extern void Graphu64_MultiplyAffineMatrices(f32 out[4][4], f32 a[4][4], f32 b[4][4]);
-/* Builds a player view matrix: the eye height (base height plus camera offset less the crouch depth,
-   at least 40.96) and the view pitch, yaw and roll (each with its kick and sway, the pitch less the
+/* Builds a player view matrix: the eye height (Player_EyeHeight) and the view pitch, yaw and roll (each with its kick and sway, the pitch less the
    head bob) become one half-angle quaternion per axis, combined roll * (pitch * yaw), then the
    matrix is rotation * eye-height lift * body orientation * translation to the player position plus
    its side and forward weapon offsets. */
@@ -248,9 +248,8 @@ void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4])
     f32 placement[4][4];
     f32 lifted[4][4];
     f32 oriented[4][4];
-    f32 eyeHeight, height, pitch, yaw, roll, x, y, z, scale, heading;
+    f32 height, pitch, yaw, roll, x, y, z, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    eyeHeight = player->weaponOffset.y + player->cameraHeightOffset - player->crouch;
     pitch = player->pitch + player->sway[0] - player->viewPitch;
     yaw = player->kickPitch + player->sway[1];
     roll = player->strideRoll + player->sway[2];
@@ -258,7 +257,7 @@ void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4])
     z = player->actor.position0.z + player->weaponOffset.z;
     heading = player->actor.yaw;
     y = player->actor.position0.y;
-    height = (eyeHeight < 40.96f) ? 40.96f : eyeHeight;
+    height = Player_EyeHeight(player, 0.0f);
     scale = 0.5f;
     rollAngle = roll * scale;
     orientation = player->actor.rotation;

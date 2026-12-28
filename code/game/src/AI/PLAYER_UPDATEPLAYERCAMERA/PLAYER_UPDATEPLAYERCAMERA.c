@@ -1,4 +1,5 @@
 #include "PORT/PLAYER_COMMAND.H"
+#include "PORT/PLAYER_EYE.H"
 #include <stdio.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
@@ -642,7 +643,7 @@ void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body) {
             Gsky_SetPlayerViewInputs(view, 0, model->yaw, actor->pitch + actor->sway[0] - actor->viewPitch,
                           actor->kickPitch + actor->sway[1], actor->strideRoll + actor->sway[2],
                           body->position0.x + actor->weaponOffset.x, body->position0.y, body->position0.z + actor->weaponOffset.z,
-                          ((actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim) < (40.96f) ? (40.96f) : (actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim)), rotation, model->model, actor->zoomed,
+                          Player_EyeHeight(actor, actor->swim), rotation, model->model, actor->zoomed,
                           3.0f);
         } else if (actor->controlKind == 2) {
             if (actor->inputFlags & 0x200) {
@@ -1245,7 +1246,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         ((SharedPlayer *)player)->movementPosition = player->actor.position0;
       }
+      const bool stood = InstHdr_GetActorMotionState(actor) != 0;
       hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (u32 *)collisionInfo, frameStep);
+      Player_EyeStep(player, actor->actor.position0.y - prev.y, stood && InstHdr_GetActorMotionState(actor) != 0, frameStep);
       actor->actor.flags &= ~0x10000;
     }
     else

@@ -17,6 +17,7 @@
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "TYPES.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
+#include "PORT/PLAYER_EYE.H"
 extern f32 g_playerMotionResetAndProbeScales[2];
 
 
@@ -84,6 +85,7 @@ void Playerai_ResetControllerMotion(void *player) {
     (&object->velocity)->x = (&object->velocity)->y = (&object->velocity)->z = zero;
     object->velocityScale = g_playerMotionResetAndProbeScales[0];
     object->cameraHeightOffset = zero;
+    Player_EyeReset(object);
     object->movementRate = g_playerMotionResetAndProbeScales[0];
     object->movementPosition = object->actor.position0;
     object->previousTargetPosition = object->actor.position0;

@@ -114,6 +114,8 @@ struct SharedPlayer {
     s16 requestedWeapon;
     CVector3 requestedPosition;
     f32 cameraHeightOffset;
+    f32 eyeLag; /* how far the eye stands over its place, PORT/PLAYER_EYE.H */
+    f32 eyeSpeed;
     f32 movementRate;
     s32 icons;
     f32 controllerTimer;

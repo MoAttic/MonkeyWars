@@ -62,6 +62,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "renderer/r_model.h"
+#include "PORT/PLAYER_EYE.H"
 
 /* 802192C0.CPP */
 /* Steps an animation cursor one frame: looks up the clip in g_world_AchieveUpdateresultsscreen, keeps the previous frame,
@@ -868,6 +869,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->velocity.x = player->velocity.y = player->velocity.z = 0;
     player->velocityScale = default_value;
     player->cameraHeightOffset = 0;
+    Player_EyeReset(player);
     player->movementRate = default_value;
     player->movementPosition = player->actor.position0;
     player->previousTargetPosition = player->actor.position0;
@@ -1297,6 +1299,7 @@ done:
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)((SharedPlayer *)player)->view);
         Fighter_Placed(player);
+        Player_EyeReset(player);
     }
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((SharedPlayer *)player)->actor.position0);
     (((AiController *)(((SharedPlayer *)player)->aiController)))->current = cell;

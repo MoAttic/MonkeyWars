@@ -310,7 +310,8 @@ static bool lands(const LevelMesh *mesh, const float from[3]) {
 /* True when a fighter who steps over a point of an edge finds something to land on before his body is over it. A crack
  * that is narrower than that takes nobody. */
 static bool goes_on(const LevelMesh *mesh, const float at[3], const float out[2]) {
-    for (float past = PROBE_OUT; past <= BODY_RADIUS; past += PROBE_OUT) {
+    for (int i = 1; (float)i * PROBE_OUT <= BODY_RADIUS; ++i) {
+        const float past = (float)i * PROBE_OUT;
         const float beyond[3] = {at[0] + out[0] * past, at[1], at[2] + out[1] * past};
         if (lands(mesh, beyond)) return true;
     }

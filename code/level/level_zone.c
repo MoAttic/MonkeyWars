@@ -172,6 +172,9 @@ static bool add_cut(Cuts *cuts, float x) {
     return true;
 }
 
+/* True for a part of the way along a side that is clear of both its ends. */
+static bool within_side(float part) { return part > 1e-3f && part < 1.0f - 1e-3f; }
+
 /* Adds the x where the sides of two zones cross inside both. */
 static bool cut_crossings(Cuts *cuts, const Zone *a, const Zone *b) {
     for (int n = 0; n < 9; ++n) {
@@ -181,7 +184,8 @@ static bool cut_crossings(Cuts *cuts, const Zone *a, const Zone *b) {
         if (fabsf(det) < 1e-3f) continue;
         const float dx = b->x[j] - a->x[i], dz = b->z[j] - a->z[i];
         const float t = (dx * bz - dz * bx) / det, u = (dx * az - dz * ax) / det;
-        if (t > 1e-3f && t < 1.0f - 1e-3f && u > 1e-3f && u < 1.0f - 1e-3f && !add_cut(cuts, a->x[i] + ax * t)) return false;
+        const bool cross = within_side(t) && within_side(u);
+        if (cross && !add_cut(cuts, a->x[i] + ax * t)) return false;
     }
     return true;
 }

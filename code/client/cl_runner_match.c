@@ -173,6 +173,15 @@ int Runner_TakeConsoleRoundEnd(void)
 }
 
 /**
+ * Tells whether a round was asked to end and has not ended yet. Any thread.
+ * @return True while the request waits.
+ */
+bool Runner_RoundEndWaiting(void)
+{
+    return atomic_load(&round_end_waiting);
+}
+
+/**
  * Drops an endmatch request no round took.
  */
 void Runner_CancelRoundEnd(void)

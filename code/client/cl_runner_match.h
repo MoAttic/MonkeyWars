@@ -96,6 +96,12 @@ bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size);
  */
 int Runner_TakeConsoleRoundEnd(void);
 
+/**
+ * Tells whether a round was asked to end and has not ended yet. Any thread.
+ * @return True while the request waits.
+ */
+bool Runner_RoundEndWaiting(void);
+
 #ifdef __cplusplus
 }
 #endif

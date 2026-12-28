@@ -588,9 +588,10 @@ static void round_end(void) {
     RUNNER_ROUND_CLOCK(clock);
     Test_Check(clock == 0.0f, "a refused endmatch leaves the clock alone");
 
-    Test_Check(Runner_RequestRoundEnd(true, err, sizeof err), "endmatch is taken in a match");
+    Test_Check(!Runner_RoundEndWaiting() && Runner_RequestRoundEnd(true, err, sizeof err) && Runner_RoundEndWaiting(),
+               "endmatch is taken in a match and waits");
     RUNNER_ROUND_CLOCK(clock);
-    Test_Check(clock == 0.001f, "a match with no time limit ends too");
+    Test_Check(clock == 0.001f && !Runner_RoundEndWaiting(), "a match with no time limit ends too");
     clock = 90.0f;
     RUNNER_ROUND_CLOCK(clock);
     Test_Check(clock == 90.0f, "one request ends one round");

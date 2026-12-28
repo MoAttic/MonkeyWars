@@ -57,6 +57,7 @@ static AiController s_brains[SLOTS];
 static GameplayCamera s_views[SLOTS];
 static bool s_pending, s_playing;
 static int s_round_ends; /* rounds asked to end */
+static bool s_ending;    /* the last one has not ended yet */
 static uint32_t s_draw;
 static int s_humans, s_bots;
 
@@ -74,8 +75,10 @@ bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size) {
     (void)err, (void)err_size;
     s_playing = false;
     s_round_ends += in_play;
+    s_ending |= in_play;
     return in_play;
 }
+bool Runner_RoundEndWaiting(void) { return s_ending; }
 bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_size) {
     s_humans = spec->players;
     s_bots = spec->bots;
@@ -347,7 +350,8 @@ static void guest(uint16_t port) {
     Test_Check(s_returns == 1, "the guest starts its fighter afresh once");
     atomic_store(&s_shared->done, STAGE_RETURN);
     run_until(left_alone, "the match ends with its host");
-    Test_Check(!s_playing && g_netSeam == NULL, "and the game is left");
+    s_ending = false;
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && !s_playing && g_netSeam == NULL, "and the game is left");
     Net_GameClose();
 }
 
@@ -362,7 +366,10 @@ static bool open_match(uint16_t port) {
 /* A match is left at each point of its start, and a match of one player alone is never touched. */
 static void leave_early(uint16_t port) {
     s_net = open_net();
+    Test_Check(!open_match(port), "the round of the match before still ends");
+    s_ending = false;
     s_round_ends = 0;
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam == NULL, "then the machine is free");
     Test_Check(open_match(port) && s_pending && Net_ServiceLeave(s_net), "a match that waits for the menu");
     Test_Check(!s_pending && g_netSeam == NULL && s_round_ends == 0, "is called back");
 
@@ -377,7 +384,9 @@ static void leave_early(uint16_t port) {
     Test_Check(!open_match(port), "no other match starts over it");
     Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam != NULL, "it still loads");
     s_playing = true;
-    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam == NULL, "it opened");
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam != NULL, "it opened, and its flight is skipped until the round ends");
+    s_ending = false;
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam == NULL, "the round ended");
 
     Test_Check(!open_match(port) && s_playing && s_round_ends == 1, "a refused match leaves the one in play alone");
     s_playing = false;
@@ -385,7 +394,17 @@ static void leave_early(uint16_t port) {
     g_netSeam->seat();
     s_pending = false;
     s_playing = true;
-    Test_Check(Net_GameTick(1.0 / STEP_HZ) && Net_ServiceLeave(s_net) && !s_playing, "it is played and left");
+    Test_Check(Net_GameTick(1.0 / STEP_HZ) && Net_ServiceLeave(s_net) && s_round_ends == 2, "it is played and left");
+    s_ending = false;
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && open_match(port), "one more starts");
+    g_netSeam->seat();
+    s_pending = false;
+    s_playing = true;
+    g_gameSettings.counters.state = 1;
+    Test_Check(Net_GameTick(1.0 / STEP_HZ) && Net_ServiceLeave(s_net) && s_round_ends == 2 && g_netSeam == NULL,
+               "a match left at its results asks for no other end");
+    g_gameSettings.counters.state = 0;
+    s_playing = false;
     char error[NET_ERROR_BYTES] = "";
     NetJoinOptions join = {.name = "Bert", .local_seats = PEOPLE};
     Test_Check(motech_net_address_parse("127.0.0.1", port, &join.address) == MOTECH_OK &&

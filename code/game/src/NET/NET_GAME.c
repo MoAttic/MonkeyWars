@@ -311,7 +311,7 @@ static void follow_host(void) {
 
 /* Queues a match in the frontend. It starts from the main menu, as the map command does. */
 static bool queue_match(const Com_MatchSpec *spec, uint32_t players, uint64_t seed, bool shadow, char *error, size_t size) {
-    /* A match left while it loaded keeps its seam until it opens and ends. */
+    /* A match that was left keeps its seam until its round ends. */
     if (Runner_MatchInPlay() || g_netSeam != NULL) {
         (void)snprintf(error, size, "a match is in play here, leave it first");
         return false;
@@ -371,22 +371,24 @@ static bool world_enter(void *self, const Com_MatchSpec *spec, const char *conte
     return true;
 }
 
-/* A match that the frontend took and that still loads cannot be called back. It keeps a seam without fighters, so it opens
- * with no flight over the arena, and its round ends on the first step. */
+/* A match that the frontend took cannot be called back, so its round is asked to end. Until it does, the match keeps a seam
+ * without fighters: the flight over the arena, which would hold the end back, is skipped even when the arena still loads. */
 static void world_leave(void *self) {
     char error[ERROR_BYTES];
     (void)self;
     if (s_players == 0) {
         return; /* the match was refused here, so a match in play is another one */
     }
-    const bool loads = s_seated && !s_played && !Runner_MatchInPlay();
+    const CGameStatus *round = &g_gameSettings.counters;
+    const bool over = round->elapsed != 0 || round->state != 0; /* the results come by themselves */
+    const bool runs = Runner_MatchInPlay() ? !over : s_seated && !s_played;
     Runner_CancelMatch();
     s_players = 0;
     s_seated = s_played = false; /* or the next match would end as this one did */
     s_seam.shadow = false;
-    g_netSeam = loads ? &s_seam : NULL;
+    g_netSeam = runs ? &s_seam : NULL;
     /* The results lead back to the menu. */
-    (void)Runner_RequestRoundEnd(loads || Runner_MatchInPlay(), error, sizeof error);
+    (void)Runner_RequestRoundEnd(runs, error, sizeof error);
 }
 
 static const char *world_content(void *self, char *error, size_t size) {
@@ -648,8 +650,8 @@ void Net_GameClose(void) {
 
 bool Net_GameTick(double fixed_dt) {
     if (s_service == NULL || Net_ServiceMatch(s_service) == NULL) {
-        if (g_netSeam != NULL && Runner_MatchInPlay()) {
-            g_netSeam = NULL; /* the match that was left while it loaded has opened */
+        if (g_netSeam != NULL && !Runner_RoundEndWaiting()) {
+            g_netSeam = NULL; /* the round of the match that was left has ended */
         }
         return false;
     }

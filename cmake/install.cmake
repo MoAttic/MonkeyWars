@@ -247,12 +247,14 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_convert.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_layouts.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_images.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_embedded.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_steel.c ${steel_embedded}
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cursor.c ${cursor_embedded}
     ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c
     ${CMAKE_CURRENT_SOURCE_DIR}/code/ui/mwui_theme.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_glb.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_level.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_json_text.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cues.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_model.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_export.c

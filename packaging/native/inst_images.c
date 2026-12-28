@@ -31,6 +31,46 @@ typedef struct {
     size_t size, capacity;
 } IndexText;
 
+/** An RGBA picture, 4 bytes a pixel. */
+typedef struct {
+    uint8_t *rgba;
+    uint32_t width, height;
+} Picture;
+
+/**
+ * Fails for a bad argument.
+ * @return -1, with errno EINVAL.
+ */
+static int invalid(void)
+{
+    errno = EINVAL;
+    return -1;
+}
+
+/**
+ * Fails for cartridge bytes that do not read.
+ * @return -1, with errno EILSEQ.
+ */
+static int malformed(void)
+{
+    errno = EILSEQ;
+    return -1;
+}
+
+/**
+ * Builds the path of a name below a folder.
+ * @param out Receives the path.
+ * @param dir The folder.
+ * @param name The name.
+ * @return 0 on success, -1 with errno ENAMETOOLONG.
+ */
+static int join(char out[4096], const char *dir, const char *name)
+{
+    if (snprintf(out, 4096, "%s/%s", dir, name) < 4096) return 0;
+    errno = ENAMETOOLONG;
+    return -1;
+}
+
 /**
  * Reads a big endian word.
  * @param p Four readable bytes.
@@ -114,6 +154,28 @@ static void recolour(uint8_t *palette, size_t size, unsigned mode)
 }
 
 /**
+ * Writes an RGBA picture as one PNG file.
+ * @param path The file path.
+ * @param picture The picture.
+ * @param write The file writer.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_picture(const char *path, const Picture *picture, InstWriteFile write)
+{
+    InstPng png = {.width = picture->width, .height = picture->height, .depth = 8, .type = INST_PNG_RGBA,
+                   .stride = 4 * (size_t)picture->width, .rows = picture->rgba};
+    uint8_t *bytes = nullptr;
+    size_t bytes_size = 0;
+    if (inst_png_write(&png, &bytes, &bytes_size)) {
+        errno = ENOMEM;
+        return -1;
+    }
+    const int bad = write(path, bytes, bytes_size);
+    free(bytes);
+    return bad ? -1 : 0;
+}
+
+/**
  * Writes the PNG of one frame in one palette of a block copy, once per name.
  * @param dir The images/world folder.
  * @param copy A private copy of the unpacked texture resource, its palette already recoloured.
@@ -137,27 +199,11 @@ static int write_image(const char *dir, const uint8_t *copy, size_t size, size_t
     }
     if (exists(path)) return 0; /* the same frame in the same first 16 colours: one file */
     InstWorldImage image;
-    if (inst_world_texture_rgba(copy, size, frame, palette, &image)) {
-        errno = EILSEQ;
-        return -1;
-    }
-    InstPng png = {.width = image.width, .height = image.height, .depth = 8, .type = INST_PNG_RGBA,
-                   .stride = 4 * (size_t)image.width, .rows = image.rgba};
-    uint8_t *bytes = nullptr;
-    size_t bytes_size = 0;
-    int bad = inst_png_write(&png, &bytes, &bytes_size);
-    if (bad) errno = ENOMEM;
-    if (!bad && write(path, bytes, bytes_size)) {
-        if (errno == EEXIST) {
-            free(bytes);
-            free(image.rgba);
-            return 0;
-        }
-        bad = -1;
-    }
-    free(bytes);
+    if (inst_world_texture_rgba(copy, size, frame, palette, &image)) return malformed();
+    const Picture picture = {image.rgba, image.width, image.height};
+    const int bad = write_picture(path, &picture, write);
     free(image.rgba);
-    if (bad) return -1;
+    if (bad) return errno == EEXIST ? 0 : -1;
     ++*written;
     return 0;
 }
@@ -186,61 +232,134 @@ unsigned inst_images_modes(unsigned format)
     return inst_world_paletted(format) && format != 3 ? INST_WORLD_COLOUR_MODES : 1u;
 }
 
+/** The export of one texture entry. */
+typedef struct {
+    const char *dir;             /* the images/world folder */
+    size_t entry;                /* the entry's place in the texture group */
+    const uint8_t *block;        /* the unpacked resource */
+    size_t size;
+    const InstWorldTexture *shape;
+    uint8_t *copy;               /* of the resource, whose palettes the colour modes change */
+    IndexText *index;
+    InstWriteFile write;
+    size_t *written;             /* counts the files written */
+} EntryExport;
+
 /**
- * Writes every frame of one texture entry in every palette and colour mode and adds its index lines.
- * @param dir The images/world folder.
- * @param entry The entry's place in the texture group.
- * @param block The unpacked resource.
- * @param size Its length.
- * @param shape The resource's shape.
- * @param index The index text.
- * @param write The file writer.
- * @param written Counts the files written.
- * @return 0 on success, -1 with errno set.
+ * Adds the index line of one recoloured palette.
+ * @param e The entry.
+ * @param at The palette's place in the resource.
+ * @param palette_size Its bytes.
+ * @param palette The palette.
+ * @param mode The colour mode.
+ * @return 0 on success, -1 when memory is gone.
  */
-static int export_entry(const char *dir, size_t entry, const uint8_t *block, size_t size, const InstWorldTexture *shape,
-                        IndexText *index, InstWriteFile write, size_t *written)
+static int index_palette(const EntryExport *e, size_t at, size_t palette_size, size_t palette, unsigned mode)
 {
     char line[96];
-    int result = -1;
-    uint8_t *copy = malloc(size ? size : 1);
-    if (!copy) return -1;
-    memcpy(copy, block, size);
-    const bool paletted = inst_world_paletted(shape->format);
-    const unsigned modes = inst_images_modes(shape->format);
-    for (size_t f = 0; f < shape->frames; ++f) {
+    const uint8_t *colours = e->copy + at;
+    snprintf(line, sizeof line, "p %016llx %zu %zu %u %zu %016llx\n",
+             (unsigned long long)inst_world_palette_key(colours, palette_size), e->entry, palette, mode, palette_size,
+             (unsigned long long)Com_Fnv64Bytes(COM_FNV64_OFFSET, colours, palette_size));
+    return index_line(e->index, line);
+}
+
+/**
+ * Writes one frame in one palette in every colour mode. The first frame adds the index lines of the palette.
+ * @param e The entry.
+ * @param frame The frame.
+ * @param palette The palette.
+ * @param frame_key The frame key.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_modes(const EntryExport *e, size_t frame, size_t palette, uint64_t frame_key)
+{
+    const uint8_t *source;
+    size_t palette_size;
+    if (inst_world_texture_palette(e->block, e->size, palette, &source, &palette_size)) return -1;
+    const size_t at = (size_t)(source - e->block);
+    const unsigned modes = inst_images_modes(e->shape->format);
+    for (unsigned mode = 0; mode < modes; ++mode) {
+        memcpy(e->copy + at, source, palette_size);
+        recolour(e->copy + at, palette_size, mode);
+        const uint64_t palette_key = inst_world_palette_key(e->copy + at, palette_size);
+        if (write_image(e->dir, e->copy, e->size, frame, palette, frame_key, palette_key, e->write, e->written)) return -1;
+        if (frame == 0 && index_palette(e, at, palette_size, palette, mode)) return -1;
+    }
+    memcpy(e->copy + at, source, palette_size);
+    return 0;
+}
+
+/**
+ * Writes every frame of one texture entry in every palette and colour mode and adds its index lines.
+ * @param e The entry.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_entry(const EntryExport *e)
+{
+    const bool paletted = inst_world_paletted(e->shape->format);
+    for (size_t f = 0; f < e->shape->frames; ++f) {
+        char line[96];
         uint64_t frame_key;
-        if (inst_world_texture_frame_key(block, size, f, &frame_key)) goto done;
-        snprintf(line, sizeof line, "f %016llx %zu %zu\n", (unsigned long long)frame_key, entry, f);
-        if (index_line(index, line)) goto done;
+        if (inst_world_texture_frame_key(e->block, e->size, f, &frame_key)) return -1;
+        snprintf(line, sizeof line, "f %016llx %zu %zu\n", (unsigned long long)frame_key, e->entry, f);
+        if (index_line(e->index, line)) return -1;
         if (!paletted) {
-            if (write_image(dir, copy, size, f, 0, frame_key, 0, write, written)) goto done;
+            if (write_image(e->dir, e->copy, e->size, f, 0, frame_key, 0, e->write, e->written)) return -1;
             continue;
         }
-        for (size_t p = 0; p < shape->palettes; ++p) {
-            const uint8_t *source;
-            size_t palette_size;
-            if (inst_world_texture_palette(block, size, p, &source, &palette_size)) goto done;
-            const size_t at = (size_t)(source - block);
-            for (unsigned mode = 0; mode < modes; ++mode) {
-                memcpy(copy + at, source, palette_size);
-                recolour(copy + at, palette_size, mode);
-                const uint64_t palette_key = inst_world_palette_key(copy + at, palette_size);
-                if (write_image(dir, copy, size, f, p, frame_key, palette_key, write, written)) goto done;
-                if (f == 0) {
-                    snprintf(line, sizeof line, "p %016llx %zu %zu %u %zu %016llx\n", (unsigned long long)palette_key,
-                             entry, p, mode, palette_size,
-                             (unsigned long long)Com_Fnv64Bytes(COM_FNV64_OFFSET, copy + at, palette_size));
-                    if (index_line(index, line)) goto done;
-                }
-            }
-            memcpy(copy + at, source, palette_size);
-        }
+        for (size_t p = 0; p < e->shape->palettes; ++p)
+            if (export_modes(e, f, p, frame_key)) return -1;
     }
-    result = 0;
-done:
-    free(copy);
+    return 0;
+}
+
+/**
+ * Reads one texture entry and exports it.
+ * @param world The world slice.
+ * @param size Its length.
+ * @param count The entries of the group, for the message.
+ * @param e The entry, its block, shape and copy set here.
+ * @return 0 on success, -1 with errno set. An entry that is no readable texture is EILSEQ.
+ */
+static int export_texture(const uint8_t *world, size_t size, size_t count, EntryExport e)
+{
+    uint8_t *owned = nullptr;
+    InstWorldTexture shape;
+    bool readable = !inst_world_texture_block(world, size, e.entry, &owned, &e.block, &e.size) &&
+                    !inst_world_texture_shape(e.block, e.size, &shape);
+    if (readable && inst_world_paletted(shape.format)) readable = shape.palettes != 0;
+    if (!readable) {
+        free(owned);
+        fprintf(stderr, "import: world texture entry %zu of %zu holds no readable texture\n", e.entry, count);
+        return malformed();
+    }
+    int result = -1;
+    e.shape = &shape;
+    e.copy = malloc(e.size ? e.size : 1);
+    if (e.copy) {
+        memcpy(e.copy, e.block, e.size);
+        result = export_entry(&e);
+    }
+    free(e.copy);
+    free(owned);
     return result;
+}
+
+/**
+ * Reads how many entries the texture group of a world slice has.
+ * @param world The world slice.
+ * @param size Its length, past the group table.
+ * @param count Receives the entries, at least one.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int texture_count(const uint8_t *world, size_t size, size_t *count)
+{
+    const size_t start = be32(world + 4 * (INST_WORLD_GROUP_TEXTURES + 1)), end = be32(world + 4 * (INST_WORLD_GROUP_TEXTURES + 2));
+    if (start > size || size - start < 8) return malformed();
+    if (end > size || end < start) return malformed();
+    *count = be32(world + start);
+    return !*count || *count > (size - start - 8) / 4 ? malformed() : 0;
 }
 
 /**
@@ -255,54 +374,22 @@ done:
 int inst_images_export(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
 {
     char top[4096], dir[4096], path[4096];
-    IndexText index = {0};
-    size_t local = 0;
+    size_t local = 0, count = 0;
     if (!written) written = &local;
     *written = 0;
-    if (!stage || !world || !write || size < 4u * (INST_WORLD_GROUP_TEXTURES + 3u)) {
-        errno = EINVAL;
-        return -1;
-    }
-    const size_t start = be32(world + 4 * (INST_WORLD_GROUP_TEXTURES + 1)), end = be32(world + 4 * (INST_WORLD_GROUP_TEXTURES + 2));
-    if (start > size || size - start < 8 || end > size || end < start) {
-        errno = EILSEQ;
-        return -1;
-    }
-    const size_t count = be32(world + start);
-    if (!count || count > (size - start - 8) / 4) {
-        errno = EILSEQ;
-        return -1;
-    }
-    if (snprintf(top, sizeof top, "%s/textures", stage) >= (int)sizeof top ||
-        snprintf(dir, sizeof dir, "%s/" INST_IMAGES_DIR, stage) >= (int)sizeof dir ||
-        snprintf(path, sizeof path, "%s/" INST_IMAGES_INDEX, dir) >= (int)sizeof path) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
+    if (!stage || !world || !write) return invalid();
+    if (size < 4u * (INST_WORLD_GROUP_TEXTURES + 3u)) return invalid();
+    if (texture_count(world, size, &count)) return -1;
+    if (join(top, stage, "textures") || join(dir, stage, INST_IMAGES_DIR) || join(path, dir, INST_IMAGES_INDEX)) return -1;
     if (make_dir(top) || make_dir(dir)) return -1;
-    int result = -1;
-    for (size_t i = 0; i < count; ++i) {
-        uint8_t *owned = nullptr;
-        const uint8_t *block;
-        size_t block_size = 0;
-        InstWorldTexture shape;
-        if (inst_world_texture_block(world, size, i, &owned, &block, &block_size) ||
-            inst_world_texture_shape(block, block_size, &shape) || (inst_world_paletted(shape.format) && !shape.palettes)) {
-            free(owned);
-            fprintf(stderr, "import: world texture entry %zu of %zu holds no readable texture\n", i, count);
-            errno = EILSEQ;
-            goto done;
-        }
-        const int bad = export_entry(dir, i, block, block_size, &shape, &index, write, written);
-        free(owned);
-        if (bad) goto done;
+    IndexText index = {0};
+    int result = 0;
+    for (size_t i = 0; !result && i < count; ++i) {
+        const EntryExport e = {.dir = dir, .entry = i, .index = &index, .write = write, .written = written};
+        result = export_texture(world, size, count, e);
     }
-    if (!*written) {
-        errno = EILSEQ;
-        goto done;
-    }
-    result = write(path, (const uint8_t *)(index.text ? index.text : ""), index.size);
-done:
+    if (!result && !*written) result = malformed();
+    if (!result) result = write(path, (const uint8_t *)(index.text ? index.text : ""), index.size);
     free(index.text);
     return result;
 }
@@ -326,30 +413,6 @@ static int ui_dir(const char *stage, char *dir, size_t capacity)
 }
 
 /**
- * Writes an RGBA picture as one PNG file.
- * @param path The file path.
- * @param width Pixels in a row.
- * @param height Rows.
- * @param rgba The pixels, 4 bytes each.
- * @param write The file writer.
- * @return 0 on success, -1 with errno set.
- */
-static int write_rgba(const char *path, uint32_t width, uint32_t height, uint8_t *rgba, InstWriteFile write)
-{
-    InstPng png = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .stride = 4 * (size_t)width,
-                   .rows = rgba};
-    uint8_t *bytes = nullptr;
-    size_t bytes_size = 0;
-    if (inst_png_write(&png, &bytes, &bytes_size)) {
-        errno = ENOMEM;
-        return -1;
-    }
-    const int bad = write(path, bytes, bytes_size);
-    free(bytes);
-    return bad ? -1 : 0;
-}
-
-/**
  * Reads a signed big endian 16 bit word.
  * @param p Two readable bytes.
  * @return The word.
@@ -357,6 +420,72 @@ static int write_rgba(const char *path, uint32_t width, uint32_t height, uint8_t
 static int be16s(const uint8_t *p)
 {
     return (int16_t)((uint16_t)p[0] << 8 | p[1]);
+}
+
+/**
+ * Decodes a colour. One whose 5551 alpha bit is clear is transparent.
+ * @param p Two bytes, 5551.
+ * @param out Receives the RGBA pixel.
+ */
+static void colour_5551(const uint8_t *p, uint8_t out[4])
+{
+    const unsigned word = (unsigned)be16s(p) & 0xffffu;
+    out[0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
+    out[1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
+    out[2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
+    out[3] = word & 1 ? 255 : 0;
+}
+
+/** One 8 bit colour indexed texture of the menu resource archive. */
+typedef struct {
+    int width, height, colours;
+    size_t stride;
+    const uint8_t *pixels, *palette;
+} ArchiveTexture;
+
+/**
+ * Finds one record of the archive's texture table.
+ * @param rom The ROM.
+ * @param size Its length.
+ * @param index The record.
+ * @param images Receives the place of the image block in the archive.
+ * @return The record, nullptr when the table or the block is not inside the archive.
+ */
+static const uint8_t *archive_record(const uint8_t *rom, size_t size, size_t index, size_t *images)
+{
+    if (size < (size_t)ARCHIVE + 4u * (IMAGES_WORD + 1u)) return nullptr;
+    const uint8_t *header = rom + ARCHIVE;
+    const size_t table = be32(header + 4 * TABLE_WORD), end = be32(header + 4 * TABLE_END_WORD), room = size - ARCHIVE;
+    *images = be32(header + 4 * IMAGES_WORD);
+    if (end < table || end > room) return nullptr;
+    if (index >= (end - table) / RECORD_BYTES || *images >= room) return nullptr;
+    return header + table + index * RECORD_BYTES;
+}
+
+/**
+ * Reads one record of the archive's texture table and checks that its pixels and colours lie in the archive.
+ * @param rom The ROM.
+ * @param size Its length.
+ * @param index The record.
+ * @param t Receives the texture.
+ * @return True for a texture that reads.
+ */
+static bool archive_texture(const uint8_t *rom, size_t size, size_t index, ArchiveTexture *t)
+{
+    size_t images = 0;
+    const uint8_t *record = archive_record(rom, size, index, &images);
+    if (!record) return false;
+    const int bits = be16s(record + 8), w = be16s(record + 10), h = be16s(record + 12), colours = be16s(record + 14);
+    const size_t image = be32(record + 20), palette = be32(record + 24), room = size - ARCHIVE - images;
+    const size_t stride = (size_t)((w + 7) & ~7);
+    if (bits != 8 || w < 16 || h < 16) return false;
+    if (w > INST_TITLE_MAX || h > INST_TITLE_MAX) return false;
+    if (colours < 1 || colours > 256) return false;
+    if (image > room || stride * (size_t)h > room - image) return false;
+    if (palette > room || 2u * (size_t)colours > room - palette) return false;
+    const uint8_t *block = rom + ARCHIVE + images;
+    *t = (ArchiveTexture){w, h, colours, stride, block + image, block + palette};
+    return true;
 }
 
 /**
@@ -371,43 +500,69 @@ static int be16s(const uint8_t *p)
  */
 uint8_t *inst_images_archive_texture(const uint8_t *rom, size_t size, size_t index, uint32_t *width, uint32_t *height)
 {
-    if (size < (size_t)ARCHIVE + 4u * (IMAGES_WORD + 1u)) return nullptr;
-    const uint8_t *header = rom + ARCHIVE;
-    const size_t table = be32(header + 4 * TABLE_WORD), end = be32(header + 4 * TABLE_END_WORD),
-                 images = be32(header + 4 * IMAGES_WORD), room_total = size - ARCHIVE;
-    if (end < table || end > room_total || index >= (end - table) / RECORD_BYTES || images >= room_total) return nullptr;
-    const uint8_t *record = header + table + index * RECORD_BYTES;
-    const int bits = be16s(record + 8), w = be16s(record + 10), h = be16s(record + 12), colours = be16s(record + 14);
-    const size_t image = be32(record + 20), palette = be32(record + 24), room = room_total - images;
-    const size_t stride = (size_t)((w + 7) & ~7);
-    if (bits != 8 || w < 16 || h < 16 || w > INST_TITLE_MAX || h > INST_TITLE_MAX || colours < 1 || colours > 256 ||
-        image > room || stride * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
-        return nullptr;
-    uint8_t *out = malloc((size_t)w * (size_t)h * 4);
+    ArchiveTexture t;
+    if (!archive_texture(rom, size, index, &t)) return nullptr;
+    uint8_t *out = malloc((size_t)t.width * (size_t)t.height * 4);
     if (!out) return nullptr;
     uint8_t colour[256][4] = {{0}};
-    for (int i = 0; i < colours; ++i) {
-        const unsigned word = (unsigned)be16s(header + images + palette + 2u * (unsigned)i) & 0xffffu;
-        colour[i][0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
-        colour[i][1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
-        colour[i][2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
-        colour[i][3] = word & 1 ? 255 : 0;
-    }
-    for (int y = 0; y < h; ++y) {
-        const uint8_t *src_row = header + images + image + (size_t)y * stride;
-        uint8_t *dst_row = out + (size_t)y * (size_t)w * 4u;
-        for (int x = 0; x < w; ++x) {
+    for (int i = 0; i < t.colours; ++i) colour_5551(t.palette + 2u * (unsigned)i, colour[i]);
+    for (int y = 0; y < t.height; ++y) {
+        const uint8_t *src_row = t.pixels + (size_t)y * t.stride;
+        uint8_t *dst_row = out + (size_t)y * (size_t)t.width * 4u;
+        for (int x = 0; x < t.width; ++x) {
             const uint8_t pixel = src_row[x];
-            if (pixel >= colours) {
+            if (pixel >= t.colours) {
                 free(out);
                 return nullptr;
             }
             memcpy(dst_row + 4 * x, colour[pixel], 4);
         }
     }
-    *width = (uint32_t)w;
-    *height = (uint32_t)h;
+    *width = (uint32_t)t.width;
+    *height = (uint32_t)t.height;
     return out;
+}
+
+/**
+ * Reads one sprite of the world's sprite group as picture files.
+ * @param world The world slice.
+ * @param size Its length.
+ * @param entry The sprite's place in the group.
+ * @param files Receives the files, released by the caller.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int sprite_files(const uint8_t *world, size_t size, size_t entry, InstWorldSpriteFiles *files)
+{
+    uint8_t *owned = nullptr;
+    const uint8_t *block;
+    size_t block_size = 0;
+    const int unreadable =
+        inst_world_sprite_block(world, size, entry, &owned, &block, &block_size) || inst_world_sprite_export(block, block_size, files);
+    free(owned);
+    return unreadable ? malformed() : 0;
+}
+
+/**
+ * Writes every frame of one sprite at its pack path.
+ * @param stage The staging folder.
+ * @param entry The sprite's place in the group.
+ * @param files The sprite.
+ * @param write Writes one new file.
+ * @param written Counts the files written.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_frames(const char *stage, size_t entry, const InstWorldSpriteFiles *files, InstWriteFile write, size_t *written)
+{
+    for (size_t k = 0; k < files->frames; ++k) {
+        char name[64], path[4096];
+        if (inst_images_sprite_path(name, sizeof name, entry, files->id, k)) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        if (join(path, stage, name) || write(path, files->file[k].data, files->file[k].size)) return -1;
+        ++*written;
+    }
+    return 0;
 }
 
 /**
@@ -421,57 +576,25 @@ uint8_t *inst_images_archive_texture(const uint8_t *rom, size_t size, size_t ind
  */
 int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
 {
-    char dir[4096], path[4096];
+    char dir[4096];
     size_t count = 0, local = 0;
     if (!written) written = &local;
     *written = 0;
-    if (!stage || !world || !write) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (!stage || !world || !write) return invalid();
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) return malformed();
     if (ui_dir(stage, dir, sizeof dir)) return -1;
     for (size_t i = 0; i < count; ++i) {
-        uint8_t *owned = nullptr;
-        const uint8_t *block;
-        size_t block_size = 0;
         InstWorldSpriteFiles files;
-        const int unreadable = inst_world_sprite_block(world, size, i, &owned, &block, &block_size) ||
-                               inst_world_sprite_export(block, block_size, &files);
-        free(owned);
-        if (unreadable) {
-            errno = EILSEQ;
-            return -1;
-        }
-        int result = 0;
+        if (sprite_files(world, size, i, &files)) return -1;
         if (files.id != WHOOSH_SPRITE_ID) {
             inst_world_sprite_files_free(&files);
             continue;
         }
-        if (files.frames != WHOOSH_FRAMES) {
-            errno = EILSEQ;
-            result = -1;
-        }
-        for (size_t k = 0; !result && k < files.frames; ++k) {
-            char name[64];
-            if (inst_images_sprite_path(name, sizeof name, i, files.id, k) ||
-                snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path) {
-                errno = ENAMETOOLONG;
-                result = -1;
-            } else if (write(path, files.file[k].data, files.file[k].size)) {
-                result = -1;
-            } else {
-                ++*written;
-            }
-        }
+        const int result = files.frames == WHOOSH_FRAMES ? write_frames(stage, i, &files, write, written) : malformed();
         inst_world_sprite_files_free(&files);
         return result;
     }
-    errno = EILSEQ;
-    return -1;
+    return malformed();
 }
 
 int inst_images_sprite_path(char *out, size_t capacity, size_t entry, unsigned id, size_t frame)
@@ -486,142 +609,138 @@ int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t s
     size_t count = 0, local = 0;
     if (!written) written = &local;
     *written = 0;
-    if (!stage || !world || !write) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (!stage || !world || !write) return invalid();
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) return malformed();
     for (size_t i = 0; i < count; ++i) {
-        uint8_t *owned = nullptr;
-        const uint8_t *block;
-        size_t block_size = 0;
         InstWorldSpriteFiles files;
-        const int unreadable = inst_world_sprite_block(world, size, i, &owned, &block, &block_size) ||
-                               inst_world_sprite_export(block, block_size, &files);
-        free(owned);
-        if (unreadable) {
+        if (sprite_files(world, size, i, &files)) {
             fprintf(stderr, "import: sprite bundle %zu of %zu does not read\n", i, count);
-            errno = EILSEQ;
-            return -1;
+            return malformed();
         }
-        int result = 0;
-        for (size_t k = 0; !result && files.id != WHOOSH_SPRITE_ID && k < files.frames; ++k) {
-            char name[64], path[4096];
-            if (inst_images_sprite_path(name, sizeof name, i, files.id, k) ||
-                snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path) {
-                errno = ENAMETOOLONG;
-                result = -1;
-            } else if (write(path, files.file[k].data, files.file[k].size)) {
-                result = -1;
-            } else {
-                ++*written;
-            }
-        }
+        const int result = files.id == WHOOSH_SPRITE_ID ? 0 : write_frames(stage, i, &files, write, written);
         inst_world_sprite_files_free(&files);
         if (result) return -1;
     }
     return 0;
 }
 
+/** The title logo in the 284x222 precomposed splash and the 284x183 rock behind it, which starts ART_TOP rows down. */
+enum {
+    ART_WIDTH = 284,
+    ART_TOP = 11,
+    INSET_X = 18,
+    INSET_Y = 110,
+    BOX_X0 = 31,
+    BOX_Y0 = 50,
+    BOX_X1 = 249,
+    BOX_Y1 = 146,
+};
+
+/**
+ * Clamps a share to 0 and 1.
+ * @param value The share.
+ * @return The clamped share.
+ */
+static float clamp_unit(float value)
+{
+    if (value < 0.0f) value = 0.0f;
+    if (value > 1.0f) value = 1.0f;
+    return value;
+}
+
+/**
+ * Draws the rock's inset over the rock. An inset that does not fit is left out.
+ * @param clean The rock, changed.
+ * @param inset The inset.
+ */
+static void plug_inset(const Picture *clean, const Picture *inset)
+{
+    if (INSET_X + inset->width > clean->width || INSET_Y + inset->height > clean->height) return;
+    for (uint32_t y = 0; y < inset->height; ++y) {
+        for (uint32_t x = 0; x < inset->width; ++x) {
+            const uint8_t *sp = inset->rgba + ((size_t)y * inset->width + x) * 4u;
+            uint8_t *dp = clean->rgba + ((size_t)(INSET_Y + y) * clean->width + (INSET_X + x)) * 4u;
+            if (sp[3]) memcpy(dp, sp, 4u);
+        }
+    }
+}
+
+/**
+ * Measures how much darker the splash shows a row of the rock, on pixels the logo and its shadow leave free.
+ * @param splash_row The row of the splash.
+ * @param rock_row The same row of the rock.
+ * @return The splash's light as a share of the rock's.
+ */
+static float ring_light(const uint8_t *splash_row, const uint8_t *rock_row)
+{
+    static const uint32_t k_taps[4] = {6, 12, 260, 268};
+    float lit = 0.0f, bare = 0.0f;
+    for (int t = 0; t < 4; ++t) {
+        const uint8_t *fp = splash_row + k_taps[t] * 4u;
+        const uint8_t *rp = rock_row + k_taps[t] * 4u;
+        lit += (0.299f * fp[0] + 0.587f * fp[1] + 0.114f * fp[2]) / 255.0f;
+        bare += (0.299f * rp[0] + 0.587f * rp[1] + 0.114f * rp[2]) / 255.0f;
+    }
+    return clamp_unit(bare > 1e-3f ? lit / bare : 1.0f);
+}
+
+/**
+ * Lifts one pixel off the rock: the logo's own colour, or black for its shadow.
+ * @param fp The pixel of the splash.
+ * @param rp The pixel of the rock.
+ * @param ring The light of the row.
+ * @param dp Receives the RGBA pixel.
+ */
+static void lift_pixel(const uint8_t *fp, const uint8_t *rp, float ring, uint8_t *dp)
+{
+    const float fr = fp[0] / 255.0f, fg = fp[1] / 255.0f, fb = fp[2] / 255.0f;
+    const float gr = (rp[0] / 255.0f) * ring, gg = (rp[1] / 255.0f) * ring, gb = (rp[2] / 255.0f) * ring;
+    const float dr = fr - gr, dg = fg - gg, db = fb - gb;
+    const float dist = sqrtf(dr * dr + dg * dg + db * db) * 255.0f;
+    const float a = clamp_unit((dist - 18.0f) / 26.0f);
+    const float lr = 0.299f * gr + 0.587f * gg + 0.114f * gb;
+    const float lf = 0.299f * fr + 0.587f * fg + 0.114f * fb;
+    const bool darker = fr <= gr + 6.0f / 255.0f && fg <= gg + 6.0f / 255.0f && fb <= gb + 6.0f / 255.0f;
+    if (darker && lr > 20.0f / 255.0f) {
+        const float sa = clamp_unit((1.0f - lf / lr) * a);
+        dp[0] = dp[1] = dp[2] = 0;
+        dp[3] = (uint8_t)lroundf(sa * 255.0f);
+    } else {
+        memcpy(dp, fp, 3);
+        dp[3] = (uint8_t)lroundf(a * 255.0f);
+    }
+}
+
 /**
  * Lifts the TUROK RAGE WARS title logo and its baked drop shadow out of the 284x222 precomposed splash against the
  * aligned 284x183 rock plugged with its 67x73 inset at (18, 110). Matches the 1.0 kTitleLogoBox (31..249, 43..139) and
  * kTitleLogoRingTaps (6, 12, 260, 268) so images/ui/logo.png is a clean transparent sprite over any aspect ratio.
- * @param splash Decoded 284x222 RGBA splash.
- * @param sw Splash width.
- * @param sh Splash height.
- * @param rock Decoded 284x183 RGBA rock.
- * @param rw Rock width.
- * @param rh Rock height.
- * @param inset Decoded 67x73 RGBA rock inset.
- * @param iw Inset width.
- * @param ih Inset height.
- * @param out_w Receives lifted logo width.
- * @param out_h Receives lifted logo height.
- * @return Malloc'd RGBA buffer, or nullptr when the inputs are smaller than the cartridge art or memory is gone.
+ * @param splash The decoded splash.
+ * @param rock The decoded rock.
+ * @param inset The decoded inset of the rock.
+ * @param logo Receives the lifted logo, its pixels freed by the caller. They stay nullptr when the inputs are smaller
+ *             than the cartridge art or memory is gone.
  */
-static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uint8_t *rock, uint32_t rw, uint32_t rh,
-                                const uint8_t *inset, uint32_t iw, uint32_t ih, uint32_t *out_w, uint32_t *out_h)
+static void lift_title_logo(const Picture *splash, const Picture *rock, const Picture *inset, Picture *logo)
 {
-    enum {
-        ART_TOP = 11,
-        INSET_X = 18,
-        INSET_Y = 110,
-        BOX_X0 = 31,
-        BOX_Y0 = 50,
-        BOX_X1 = 249,
-        BOX_Y1 = 146,
-    };
-    static const uint32_t k_taps[4] = {6, 12, 260, 268};
-    if (sw < 284 || sh < ART_TOP + BOX_Y1 || rw < 284 || rh < BOX_Y1)
-        return nullptr;
-    uint8_t *clean = malloc((size_t)rw * (size_t)rh * 4u);
-    if (!clean)
-        return nullptr;
-    memcpy(clean, rock, (size_t)rw * (size_t)rh * 4u);
-    if (inset && INSET_X + iw <= rw && INSET_Y + ih <= rh) {
-        for (uint32_t y = 0; y < ih; ++y) {
-            for (uint32_t x = 0; x < iw; ++x) {
-                const uint8_t *sp = inset + ((size_t)y * iw + x) * 4u;
-                uint8_t *dp = clean + ((size_t)(INSET_Y + y) * rw + (INSET_X + x)) * 4u;
-                if (sp[3])
-                    memcpy(dp, sp, 4u);
-            }
-        }
+    if (splash->width < ART_WIDTH || splash->height < ART_TOP + BOX_Y1) return;
+    if (rock->width < ART_WIDTH || rock->height < BOX_Y1) return;
+    const size_t bytes = (size_t)rock->width * (size_t)rock->height * 4u;
+    const Picture clean = {malloc(bytes), rock->width, rock->height};
+    if (!clean.rgba) return;
+    memcpy(clean.rgba, rock->rgba, bytes);
+    plug_inset(&clean, inset);
+    *logo = (Picture){.width = BOX_X1 - BOX_X0, .height = BOX_Y1 - BOX_Y0};
+    logo->rgba = calloc((size_t)logo->width * (size_t)logo->height, 4u);
+    for (uint32_t y = BOX_Y0; logo->rgba && y < BOX_Y1; ++y) {
+        const uint8_t *splash_row = splash->rgba + (size_t)(y + ART_TOP) * splash->width * 4u;
+        const uint8_t *rock_row = clean.rgba + (size_t)y * clean.width * 4u;
+        uint8_t *logo_row = logo->rgba + (size_t)(y - BOX_Y0) * logo->width * 4u;
+        const float ring = ring_light(splash_row, rock_row);
+        for (uint32_t x = BOX_X0; x < BOX_X1; ++x)
+            lift_pixel(splash_row + x * 4u, rock_row + x * 4u, ring, logo_row + (x - BOX_X0) * 4u);
     }
-    const uint32_t lw = BOX_X1 - BOX_X0, lh = BOX_Y1 - BOX_Y0;
-    uint8_t *out = calloc((size_t)lw * (size_t)lh, 4u);
-    if (!out) {
-        free(clean);
-        return nullptr;
-    }
-    for (uint32_t y = BOX_Y0; y < BOX_Y1; ++y) {
-        const uint32_t sy = y + ART_TOP;
-        float lit = 0.0f, bare = 0.0f;
-        for (int t = 0; t < 4; ++t) {
-            const uint8_t *fp = splash + ((size_t)sy * (size_t)sw + k_taps[t]) * 4u;
-            const uint8_t *rp = clean + ((size_t)y * rw + k_taps[t]) * 4u;
-            lit += (0.299f * fp[0] + 0.587f * fp[1] + 0.114f * fp[2]) / 255.0f;
-            bare += (0.299f * rp[0] + 0.587f * rp[1] + 0.114f * rp[2]) / 255.0f;
-        }
-        float ring = bare > 1e-3f ? lit / bare : 1.0f;
-        if (ring < 0.0f) ring = 0.0f;
-        if (ring > 1.0f) ring = 1.0f;
-        for (uint32_t x = BOX_X0; x < BOX_X1; ++x) {
-            const uint8_t *fp = splash + ((size_t)sy * (size_t)sw + x) * 4u;
-            const uint8_t *rp = clean + ((size_t)y * rw + x) * 4u;
-            const float fr = fp[0] / 255.0f, fg = fp[1] / 255.0f, fb = fp[2] / 255.0f;
-            const float gr = (rp[0] / 255.0f) * ring, gg = (rp[1] / 255.0f) * ring, gb = (rp[2] / 255.0f) * ring;
-            const float dr = fr - gr, dg = fg - gg, db = fb - gb;
-            const float dist = sqrtf(dr * dr + dg * dg + db * db) * 255.0f;
-            float a = (dist - 18.0f) / 26.0f;
-            if (a < 0.0f) a = 0.0f;
-            if (a > 1.0f) a = 1.0f;
-            const float lr = 0.299f * gr + 0.587f * gg + 0.114f * gb;
-            const float lf = 0.299f * fr + 0.587f * fg + 0.114f * fb;
-            uint8_t *dp = out + ((size_t)(y - BOX_Y0) * lw + (x - BOX_X0)) * 4u;
-            if (fr <= gr + 6.0f / 255.0f && fg <= gg + 6.0f / 255.0f && fb <= gb + 6.0f / 255.0f &&
-                lr > 20.0f / 255.0f) {
-                float sa = (1.0f - lf / lr) * a;
-                if (sa < 0.0f) sa = 0.0f;
-                if (sa > 1.0f) sa = 1.0f;
-                dp[0] = dp[1] = dp[2] = 0;
-                dp[3] = (uint8_t)lroundf(sa * 255.0f);
-            } else {
-                dp[0] = fp[0];
-                dp[1] = fp[1];
-                dp[2] = fp[2];
-                dp[3] = (uint8_t)lroundf(a * 255.0f);
-            }
-        }
-    }
-    free(clean);
-    *out_w = lw;
-    *out_h = lh;
-    return out;
+    free(clean.rgba);
 }
 
 /* Archive fonts of the menu resource archive: Font 0 is the menu font, Font 1 the thin 6 pixel title prompt font. The
@@ -673,6 +792,210 @@ int inst_images_font_count(const uint8_t *rom, size_t size, size_t *count)
     return 0;
 }
 
+/** One archive font, checked to lie in the archive. */
+typedef struct {
+    const uint8_t *glyphs;   /* 96 records of 8 bytes */
+    const uint8_t *bits;     /* the bitmaps of every font */
+    size_t bits_size;
+    const uint8_t *palettes; /* one for each bank */
+    size_t palette_stride;
+    int colours, vertical_offset, line_height, bank_count, letter_spacing;
+    int cell; /* the side of one atlas cell */
+} ArchiveFont;
+
+/** One glyph of an archive font. */
+typedef struct {
+    int width, height, pitch; /* pitch counts pixels, two a byte */
+    size_t bitmap, stride;
+} Glyph;
+
+enum { GLYPHS = 96, GLYPH_BYTES = 8, FONT_METRICS_BYTES = GLYPHS * 2 + 4 * 2, ATLAS_COLUMNS = 16, ATLAS_ROWS = 6 };
+
+/**
+ * Reads the place and length of one block of the archive.
+ * @param header The archive.
+ * @param room Its length.
+ * @param word The header word of the place. The length follows it.
+ * @param length Receives the length.
+ * @return The block, nullptr when it runs past the archive.
+ */
+static const uint8_t *archive_block(const uint8_t *header, size_t room, unsigned word, size_t *length)
+{
+    const size_t at = be32(header + 4u * word);
+    *length = be32(header + 4u * (word + 1u));
+    return at > room || *length > room - at ? nullptr : header + at;
+}
+
+/**
+ * Counts the banks of the fonts before one. The palette table holds one offset a bank, in font order.
+ * @param table The font table.
+ * @param font The font.
+ * @param record_bytes The bytes of one font record.
+ * @param banks Receives the count.
+ * @return False for a font with a bank count out of range.
+ */
+static bool banks_before(const uint8_t *table, unsigned font, size_t record_bytes, size_t *banks)
+{
+    *banks = 0;
+    for (unsigned f = 0; f < font; ++f) {
+        const int count = be16s(table + f * record_bytes + 14);
+        if (count < 0 || count > FONT_BANKS_MAX) return false;
+        *banks += (size_t)count;
+    }
+    return true;
+}
+
+/**
+ * Reads the record of one archive font and finds its glyphs and palettes.
+ * @param rom The ROM.
+ * @param size Its length.
+ * @param font The font.
+ * @param f Receives the font, its cell not yet set.
+ * @return True for a font whose tables lie in the archive.
+ */
+static bool archive_font(const uint8_t *rom, size_t size, unsigned font, ArchiveFont *f)
+{
+    enum { FONT_TABLE_WORD = 2, CLUT_TABLE_WORD = 4, FONT_DATA_WORD = 6, CHAR_DATA_WORD = 18, FONT_RECORD_BYTES = 32 };
+    if (size < (size_t)ARCHIVE + 84u) return false;
+    const uint8_t *header = rom + ARCHIVE;
+    const size_t room = size - ARCHIVE;
+    size_t fonts_size, cluts_size, data_size, bits_size, bank = 0;
+    const uint8_t *fonts = archive_block(header, room, FONT_TABLE_WORD, &fonts_size);
+    const uint8_t *cluts = archive_block(header, room, CLUT_TABLE_WORD, &cluts_size);
+    const uint8_t *data = archive_block(header, room, FONT_DATA_WORD, &data_size);
+    const uint8_t *bits = archive_block(header, room, CHAR_DATA_WORD, &bits_size);
+    if (!fonts || fonts_size / FONT_RECORD_BYTES <= font) return false;
+    if (!cluts || !data || !bits) return false;
+    if (!banks_before(fonts, font, FONT_RECORD_BYTES, &bank)) return false;
+    const uint8_t *record = fonts + (size_t)font * FONT_RECORD_BYTES;
+    *f = (ArchiveFont){.bits = bits, .bits_size = bits_size, .colours = be16s(record + 8), .vertical_offset = be16s(record + 10),
+                       .line_height = be16s(record + 12), .bank_count = be16s(record + 14), .letter_spacing = be16s(record + 16)};
+    f->palette_stride = (size_t)((f->colours * 2 + 7) & ~7);
+    const size_t glyphs = be32(record + 20);
+    f->glyphs = data + (glyphs > data_size ? 0 : glyphs);
+    if (f->line_height <= 0 || f->bank_count < 1 || f->bank_count > FONT_BANKS_MAX) return false;
+    if (f->colours < 2 || f->colours > 256) return false;
+    if (glyphs > data_size || (size_t)GLYPHS * GLYPH_BYTES > data_size - glyphs) return false;
+    if ((bank + 1u) * 4u > cluts_size) return false;
+    const size_t palettes = be32(cluts + bank * 4u);
+    f->palettes = bits + (palettes > bits_size ? 0 : palettes);
+    return palettes <= bits_size && (size_t)f->bank_count * f->palette_stride <= bits_size - palettes;
+}
+
+/**
+ * Reads one glyph.
+ * @param f The font.
+ * @param index The glyph.
+ * @return The glyph, of no width or no height for one that draws nothing.
+ */
+static Glyph read_glyph(const ArchiveFont *f, int index)
+{
+    const uint8_t *g = f->glyphs + index * GLYPH_BYTES;
+    const int pitch = (int)(int8_t)g[6];
+    return (Glyph){(int)(int8_t)g[4], (int)(int8_t)g[5], pitch, be32(g), (size_t)pitch / 2u};
+}
+
+/**
+ * Checks that the bitmap of a glyph that draws something lies in the archive.
+ * @param f The font.
+ * @param g The glyph.
+ * @return True when it does.
+ */
+static bool glyph_ok(const ArchiveFont *f, const Glyph *g)
+{
+    if (g->pitch < g->width || g->stride == 0) return false;
+    if (g->bitmap > f->bits_size || (size_t)g->height * g->stride > f->bits_size - g->bitmap) return false;
+    /* an odd width makes the last row's last pixel one byte past height strides */
+    return (size_t)(g->height - 1) * g->stride + ((size_t)g->width + 1u) / 2u <= f->bits_size - g->bitmap;
+}
+
+/**
+ * Stores a little endian halfword.
+ * @param p Two writable bytes.
+ * @param value The value.
+ */
+static void put_le16(uint8_t *p, int value)
+{
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)((unsigned)value >> 8);
+}
+
+/**
+ * Checks every glyph, finds the cell that holds the largest and fills the metrics file.
+ * @param f The font, its cell set here.
+ * @param metrics Receives the file.
+ * @return True when every glyph reads and the atlas is one the PNG writer takes.
+ */
+static bool measure_font(ArchiveFont *f, uint8_t metrics[FONT_METRICS_BYTES])
+{
+    f->cell = (f->line_height + 3) & ~3;
+    for (int i = 0; i < GLYPHS; ++i) {
+        const Glyph g = read_glyph(f, i);
+        metrics[i] = f->glyphs[i * GLYPH_BYTES + 4];
+        metrics[GLYPHS + i] = f->glyphs[i * GLYPH_BYTES + 7];
+        if (g.width <= 0 || g.height <= 0) continue;
+        if (!glyph_ok(f, &g)) return false;
+        const int need = ((g.width > g.height ? g.width : g.height) + 3) & ~3;
+        if (need > f->cell) f->cell = need;
+    }
+    put_le16(metrics + 192, f->letter_spacing);
+    put_le16(metrics + 194, f->line_height);
+    put_le16(metrics + 196, f->vertical_offset);
+    put_le16(metrics + 198, f->bank_count);
+    return f->cell <= INST_PNG_MAX_SIDE / ATLAS_COLUMNS;
+}
+
+/**
+ * Draws one glyph into its cell of a bank's atlas. A 4 bit index of 0 stays clear.
+ * @param f The font.
+ * @param index The glyph.
+ * @param palette The bank's palette.
+ * @param atlas The atlas.
+ * @return 0 on success, -1 with errno EILSEQ for an index past the palette, which is a malformed bitmap, never a guess.
+ */
+static int draw_glyph(const ArchiveFont *f, int index, const uint8_t *palette, const Picture *atlas)
+{
+    const Glyph g = read_glyph(f, index);
+    if (g.width <= 0 || g.height <= 0) return 0;
+    const size_t cx = (size_t)(index % ATLAS_COLUMNS) * (size_t)f->cell, cy = (size_t)(index / ATLAS_COLUMNS) * (size_t)f->cell;
+    for (int row = 0; row < g.height; ++row) {
+        for (int col = 0; col < g.width; ++col) {
+            const uint8_t byte = f->bits[g.bitmap + (size_t)row * g.stride + (size_t)(col / 2)];
+            const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
+            if (nib == 0) continue;
+            if (nib >= (unsigned)f->colours) return malformed();
+            colour_5551(palette + 2u * nib, atlas->rgba + ((cy + (size_t)row) * atlas->width + cx + (size_t)col) * 4u);
+        }
+    }
+    return 0;
+}
+
+/**
+ * Writes the atlas of one style bank.
+ * @param f The font.
+ * @param font Its number.
+ * @param bank The bank.
+ * @param stage The staging folder.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_bank(const ArchiveFont *f, unsigned font, unsigned bank, const char *stage, InstWriteFile write)
+{
+    char pack_path[256], path[4096];
+    Picture atlas = {.width = (uint32_t)(ATLAS_COLUMNS * f->cell), .height = (uint32_t)(ATLAS_ROWS * f->cell)};
+    atlas.rgba = calloc((size_t)atlas.width * atlas.height * 4u, 1u);
+    if (!atlas.rgba) {
+        errno = ENOMEM;
+        return -1;
+    }
+    int bad = 0;
+    for (int i = 0; !bad && i < GLYPHS; ++i) bad = draw_glyph(f, i, f->palettes + bank * f->palette_stride, &atlas);
+    if (!bad) bad = inst_images_font_path(pack_path, sizeof pack_path, font, bank) || join(path, stage, pack_path);
+    if (!bad) bad = write_picture(path, &atlas, write);
+    free(atlas.rgba);
+    return bad ? -1 : 0;
+}
+
 /* Exports one archive font as one 16 by 6 atlas per style bank and a metrics file. The cell is the font's lineHeight
  * rounded up to a multiple of 4, grown only when a glyph needs more. A glyph bitmap is 4 bit indexed: the nibble picks an
  * entry of the bank's own palette (RGBA5551 at the bank's palette block of the palette table), which gives the colour and,
@@ -686,149 +1009,16 @@ int inst_images_font_count(const uint8_t *rom, size_t size, size_t *count)
 static int export_archive_font(unsigned font, const char *stage, const uint8_t *rom, size_t size,
                                InstWriteFile write)
 {
-    enum {
-        FONT_TABLE_WORD = 2,
-        FONT_TABLE_LEN_WORD = 3,
-        CLUT_TABLE_WORD = 4,
-        CLUT_TABLE_LEN_WORD = 5,
-        FONT_DATA_WORD = 6,
-        FONT_DATA_LEN_WORD = 7,
-        CHAR_DATA_WORD = 18,
-        CHAR_DATA_LEN_WORD = 19,
-        FONT_RECORD_BYTES = 32,
-        COLS = 16,
-        ROWS = 6,
-    };
-    if (size < (size_t)ARCHIVE + 84u) {
-        errno = EILSEQ;
-        return -1;
-    }
-    const uint8_t *hdr = rom + ARCHIVE;
-    const size_t room = size - ARCHIVE;
-    const size_t ftable = be32(hdr + 4u * FONT_TABLE_WORD);
-    const size_t ftable_len = be32(hdr + 4u * FONT_TABLE_LEN_WORD);
-    const size_t ctable = be32(hdr + 4u * CLUT_TABLE_WORD);
-    const size_t ctable_len = be32(hdr + 4u * CLUT_TABLE_LEN_WORD);
-    const size_t fdata = be32(hdr + 4u * FONT_DATA_WORD);
-    const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
-    const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
-    const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
-    if (ftable_len / FONT_RECORD_BYTES <= font || ftable > room || ftable_len > room - ftable ||
-        ctable > room || ctable_len > room - ctable || fdata > room || fdata_len > room - fdata || cdata > room ||
-        cdata_len > room - cdata) {
-        errno = EILSEQ;
-        return -1;
-    }
-    /* The palette table holds one offset a bank, in font order. */
-    size_t clut_base = 0;
-    for (unsigned f = 0; f < font; ++f) {
-        const int count = be16s(hdr + ftable + f * FONT_RECORD_BYTES + 14);
-        if (count < 0 || count > FONT_BANKS_MAX) {
-            errno = EILSEQ;
-            return -1;
-        }
-        clut_base += (size_t)count;
-    }
-    const uint8_t *frec = hdr + ftable + (size_t)font * FONT_RECORD_BYTES;
-    const int colours = be16s(frec + 8), vertical_offset = be16s(frec + 10), line_height = be16s(frec + 12),
-              bank_count = be16s(frec + 14), letter_spacing = be16s(frec + 16);
-    const size_t gtable = be32(frec + 20);
-    const size_t palette_stride = (size_t)((colours * 2 + 7) & ~7);
-    if (line_height <= 0 || bank_count < 1 || bank_count > FONT_BANKS_MAX || colours < 2 || colours > 256 ||
-        gtable > fdata_len || 96u * 8u > fdata_len - gtable || (clut_base + 1u) * 4u > ctable_len) {
-        errno = EILSEQ;
-        return -1;
-    }
-    const size_t clut_off = be32(hdr + ctable + clut_base * 4u);
-    if (clut_off > cdata_len || (size_t)bank_count * palette_stride > cdata_len - clut_off) {
-        errno = EILSEQ;
-        return -1;
-    }
-
-    const uint8_t *glyphs = hdr + fdata + gtable;
-    const uint8_t *bits = hdr + cdata;
-    uint8_t metrics[96 * 2 + 4 * 2];
-    int cell = (line_height + 3) & ~3;
-    for (int idx = 0; idx < 96; ++idx) {
-        const uint8_t *g = glyphs + idx * 8;
-        const int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6];
-        metrics[idx] = g[4];
-        metrics[96 + idx] = g[7];
-        if (gw <= 0 || gh <= 0) continue;
-        const size_t bmap = be32(g);
-        const size_t stride = (size_t)pw / 2u;
-        /* an odd width makes the last row's last pixel one byte past gh strides */
-        if (pw < gw || stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap ||
-            (size_t)(gh - 1) * stride + ((size_t)gw + 1u) / 2u > cdata_len - bmap) {
-            errno = EILSEQ;
-            return -1;
-        }
-        const int need = ((gw > gh ? gw : gh) + 3) & ~3;
-        if (need > cell) cell = need;
-    }
-    if (cell > INST_PNG_MAX_SIDE / COLS) { /* an atlas the PNG writer would refuse, so nothing is allocated for it */
-        errno = EILSEQ;
-        return -1;
-    }
-    metrics[192] = (uint8_t)letter_spacing;
-    metrics[193] = (uint8_t)((unsigned)letter_spacing >> 8);
-    metrics[194] = (uint8_t)line_height;
-    metrics[195] = (uint8_t)((unsigned)line_height >> 8);
-    metrics[196] = (uint8_t)vertical_offset;
-    metrics[197] = (uint8_t)((unsigned)vertical_offset >> 8);
-    metrics[198] = (uint8_t)bank_count;
-    metrics[199] = (uint8_t)((unsigned)bank_count >> 8);
-
-    const size_t atlas_w = (size_t)COLS * (size_t)cell, atlas_h = (size_t)ROWS * (size_t)cell;
-    char fonts_dir[4096], data_dir[4096], path[4096];
-    int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
-              snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
-              make_dir(fonts_dir) || make_dir(data_dir);
-    for (int bank = 0; !bad && bank < bank_count; ++bank) {
-        uint8_t *atlas = calloc(atlas_w * atlas_h * 4u, 1u);
-        if (!atlas) {
-            errno = ENOMEM;
-            return -1;
-        }
-        const uint8_t *palette = bits + clut_off + (size_t)bank * palette_stride;
-        for (int idx = 0; idx < 96; ++idx) {
-            const uint8_t *g = glyphs + idx * 8;
-            const int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6];
-            if (gw <= 0 || gh <= 0) continue;
-            const size_t bmap = be32(g);
-            const size_t stride = (size_t)pw / 2u;
-            const size_t cx = (size_t)(idx % COLS) * (size_t)cell, cy = (size_t)(idx / COLS) * (size_t)cell;
-            for (int row = 0; row < gh; ++row) {
-                for (int col = 0; col < gw; ++col) {
-                    const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
-                    const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
-                    if (nib == 0) continue;
-                    if (nib >= (unsigned)colours) {
-                        free(atlas);
-                        errno = EILSEQ; /* a nibble past the bank's palette is a malformed bitmap, never a guess */
-                        return -1;
-                    }
-                    const unsigned word = (unsigned)be16s(palette + 2u * nib) & 0xffffu;
-                    uint8_t *dst = atlas + ((cy + (size_t)row) * atlas_w + cx + (size_t)col) * 4u;
-                    dst[0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
-                    dst[1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
-                    dst[2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
-                    dst[3] = word & 1 ? 255 : 0;
-                }
-            }
-        }
-        char pack_path[256];
-        bad = inst_images_font_path(pack_path, sizeof pack_path, font, (unsigned)bank) ||
-              snprintf(path, sizeof path, "%s/%s", stage, pack_path) >= (int)sizeof path ||
-              write_rgba(path, (uint32_t)atlas_w, (uint32_t)atlas_h, atlas, write);
-        free(atlas);
-    }
-    char metrics_path[64];
-    if (!bad)
-        bad = inst_images_font_metrics_path(metrics_path, sizeof metrics_path, font) ||
-              snprintf(path, sizeof path, "%s/%s", stage, metrics_path) >= (int)sizeof path ||
-              write(path, metrics, sizeof metrics);
-    return bad ? -1 : 0;
+    ArchiveFont f;
+    uint8_t metrics[FONT_METRICS_BYTES];
+    char fonts_dir[4096], data_dir[4096], path[4096], metrics_path[64];
+    if (!archive_font(rom, size, font, &f) || !measure_font(&f, metrics)) return malformed();
+    if (join(fonts_dir, stage, "fonts") || join(data_dir, stage, "data")) return -1;
+    if (make_dir(fonts_dir) || make_dir(data_dir)) return -1;
+    for (int bank = 0; bank < f.bank_count; ++bank)
+        if (export_bank(&f, font, (unsigned)bank, stage, write)) return -1;
+    if (inst_images_font_metrics_path(metrics_path, sizeof metrics_path, font) || join(path, stage, metrics_path)) return -1;
+    return write(path, metrics, sizeof metrics) ? -1 : 0;
 }
 
 int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_t size, unsigned font, InstWriteFile write)
@@ -840,49 +1030,63 @@ int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_
     return export_archive_font(font, stage, rom, size, write);
 }
 
+/** The pictures of the title screen. */
+typedef struct {
+    Picture splash, rock, inset, logo;
+} Title;
+
+/**
+ * Decodes the splash, the rock and the rock's inset and lifts the logo off them.
+ * @param rom The ROM.
+ * @param size Its length.
+ * @param t Receives the pictures, their pixels freed by the caller in any case.
+ * @return 0 on success, -1 with errno set.
+ */
+static int decode_title(const uint8_t *rom, size_t size, Title *t)
+{
+    int w = 0, h = 0;
+    t->splash.rgba = inst_title_decode(rom, size, &w, &h);
+    if (!t->splash.rgba) return malformed();
+    t->splash.width = (uint32_t)w;
+    t->splash.height = (uint32_t)h;
+    t->rock.rgba = inst_images_archive_texture(rom, size, ROCK_RECORD, &t->rock.width, &t->rock.height);
+    if (!t->rock.rgba) return malformed();
+    t->inset.rgba = inst_images_archive_texture(rom, size, ROCK_INSET_RECORD, &t->inset.width, &t->inset.height);
+    if (!t->inset.rgba) return malformed();
+    errno = EILSEQ; /* pictures too small for the logo's box hold no title */
+    lift_title_logo(&t->splash, &t->rock, &t->inset, &t->logo);
+    return t->logo.rgba ? 0 : -1;
+}
+
+/**
+ * Writes the logo, the rock and the rock's inset.
+ * @param dir The images/ui folder.
+ * @param t The pictures.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_title(const char *dir, const Title *t, InstWriteFile write)
+{
+    char path[4096];
+    if (join(path, dir, "logo.png") || write_picture(path, &t->logo, write)) return -1;
+    if (join(path, dir, "rock.png") || write_picture(path, &t->rock, write)) return -1;
+    return join(path, dir, "rock_inset.png") || write_picture(path, &t->inset, write) ? -1 : 0;
+}
+
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
 {
-    char dir[4096], path[4096];
-    if (!stage || !rom || !write) {
-        errno = EINVAL;
-        return -1;
-    }
+    char dir[4096];
+    if (!stage || !rom || !write) return invalid();
     if (ui_dir(stage, dir, sizeof dir)) return -1;
-    int w = 0, h = 0;
-    uint8_t *splash = inst_title_decode(rom, size, &w, &h);
-    if (!splash) {
-        errno = EILSEQ;
-        return -1;
-    }
-    uint32_t rw = 0, rh = 0, iw = 0, ih = 0;
-    uint8_t *rock = inst_images_archive_texture(rom, size, ROCK_RECORD, &rw, &rh);
-    uint8_t *inset = rock ? inst_images_archive_texture(rom, size, ROCK_INSET_RECORD, &iw, &ih) : nullptr;
-    if (!rock || !inset) {
-        free(splash);
-        free(rock);
-        free(inset);
-        errno = EILSEQ;
-        return -1;
-    }
-    uint32_t lw = (uint32_t)w, lh = (uint32_t)h;
+    Title title = {0};
     size_t fonts = 0;
-    errno = EILSEQ; /* pictures too small for the logo's box hold no title */
-    uint8_t *lifted = lift_title_logo(splash, w, h, rock, rw, rh, inset, iw, ih, &lw, &lh);
-    int bad = !lifted || snprintf(path, sizeof path, "%s/logo.png", dir) >= (int)sizeof path ||
-              write_rgba(path, lw, lh, lifted, write);
-    if (!bad)
-        bad = snprintf(path, sizeof path, "%s/rock.png", dir) >= (int)sizeof path ||
-              write_rgba(path, rw, rh, rock, write);
-    if (!bad)
-        bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
-              write_rgba(path, iw, ih, inset, write);
-    if (!bad) bad = inst_images_font_count(rom, size, &fonts);
+    int bad = decode_title(rom, size, &title) || write_title(dir, &title, write) || inst_images_font_count(rom, size, &fonts);
     for (size_t font = 0; !bad && font < fonts; ++font)
         bad = inst_images_export_archive_font(stage, rom, size, (unsigned)font, write);
-    free(lifted);
-    free(splash);
-    free(rock);
-    free(inset);
+    free(title.logo.rgba);
+    free(title.splash.rgba);
+    free(title.rock.rgba);
+    free(title.inset.rgba);
     return bad ? -1 : 0;
 }
 
@@ -961,6 +1165,83 @@ typedef struct InstFontCapture {
 } InstFontCapture;
 
 /**
+ * Finds the font sprite of the world's sprite group.
+ * @param world The world slice.
+ * @param size Its length.
+ * @param owned Receives a buffer the caller frees, or nullptr.
+ * @param block Receives the sprite's bundle.
+ * @param block_size Receives its length.
+ * @return 0 on success, -1 with errno EILSEQ for a slice with no font sprite.
+ */
+static int font_sprite(const uint8_t *world, size_t size, uint8_t **owned, const uint8_t **block, size_t *block_size)
+{
+    size_t count = 0;
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count)) return malformed();
+    for (size_t i = 0; i < count; ++i) {
+        *owned = nullptr;
+        *block_size = 0;
+        /* an empty entry holds no sprite */
+        const bool there = !inst_world_sprite_block(world, size, i, owned, block, block_size) && *block_size >= 8;
+        if (there && ((unsigned)(*block)[2] << 8 | (*block)[3]) == FONT_SPRITE_ID) return 0;
+        free(*owned);
+    }
+    *owned = nullptr;
+    return malformed();
+}
+
+/**
+ * Draws a glyph left aligned in its character's cell after its clear columns are trimmed, and keeps the trimmed width.
+ * @param font The atlas.
+ * @param character The character, 32 to 127.
+ * @param glyph The glyph, no larger than a cell.
+ */
+static void place_glyph(InstFontCapture *font, unsigned character, const Picture *glyph)
+{
+    const size_t cell = character - FONT_FIRST;
+    const size_t cell_x = (cell % FONT_COLUMNS) * FONT_CELL, cell_y = (cell / FONT_COLUMNS) * FONT_CELL;
+    int first = 0;
+    const int inked = inst_images_glyph_trim(glyph->rgba, (int)glyph->width, (int)glyph->height, &first);
+    font->widths[cell] = (uint8_t)inked;
+    for (size_t y = 0; inked && y < glyph->height; ++y)
+        memcpy(font->rgba + ((cell_y + y) * font->width + cell_x) * 4, glyph->rgba + (y * glyph->width + (size_t)first) * 4,
+               (size_t)inked * 4);
+}
+
+/**
+ * Draws every character of the font sprite, and a percent sign of the installer's own when the sprite has none.
+ * @param font The atlas.
+ * @param block The sprite's bundle.
+ * @param block_size Its length.
+ * @return 0 on success, -1 with errno EILSEQ for a glyph that does not read or does not fit its cell.
+ */
+static int draw_font(InstFontCapture *font, const uint8_t *block, size_t block_size)
+{
+    enum { NO_GLYPH = 0xff };
+    uint8_t glyph_of[256];
+    memset(glyph_of, NO_GLYPH, sizeof glyph_of);
+    for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
+    for (unsigned c = FONT_FIRST; c < FONT_FIRST + FONT_COLUMNS * FONT_ROWS; ++c) {
+        if (glyph_of[c] == NO_GLYPH) continue;
+        int gw = 0, gh = 0;
+        uint8_t *pixels = inst_sprite_decode_bundle(block, block_size, glyph_of[c], &gw, &gh);
+        if (!pixels || gw > FONT_CELL || gh > FONT_CELL) {
+            free(pixels);
+            return malformed();
+        }
+        const Picture glyph = {pixels, (uint32_t)gw, (uint32_t)gh};
+        place_glyph(font, c, &glyph);
+        free(pixels);
+    }
+    if (glyph_of['%'] == NO_GLYPH) {
+        uint8_t pixels[FONT_CELL * FONT_CELL * 4];
+        const Picture percent = {pixels, FONT_CELL, FONT_CELL};
+        synthesize_percent_glyph(pixels);
+        place_glyph(font, '%', &percent);
+    }
+    return 0;
+}
+
+/**
  * Builds Sprite 2 of the world's sprite group in memory, as inst_images_export_font writes it, with no file made.
  *
  * @param world The world slice, big endian.
@@ -970,111 +1251,32 @@ typedef struct InstFontCapture {
  */
 static int hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
 {
-    size_t count = 0;
-    if (!world || !capture) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
-        errno = EILSEQ;
-        return -1;
-    }
-    uint8_t glyph_of[256];
-    memset(glyph_of, 0xff, sizeof glyph_of);
-    for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
-    *capture = (InstFontCapture){0};
-    for (size_t i = 0; i < count; ++i) {
-        uint8_t *owned = nullptr;
-        const uint8_t *block;
-        size_t block_size = 0;
-        if (inst_world_sprite_block(world, size, i, &owned, &block, &block_size)) {
-            free(owned); /* an empty entry holds no sprite */
-            continue;
-        }
-        if (block_size < 8 || ((unsigned)block[2] << 8 | block[3]) != FONT_SPRITE_ID) {
-            free(owned);
-            continue;
-        }
-        const size_t width = (size_t)FONT_COLUMNS * FONT_CELL, height = (size_t)FONT_ROWS * FONT_CELL;
-        uint8_t *atlas = calloc(width * height, 4);
-        if (!atlas) {
-            free(owned);
-            return -1;
-        }
-        int result = 0;
-        uint8_t *widths = capture->widths;
-        for (unsigned c = FONT_FIRST; !result && c < FONT_FIRST + FONT_COLUMNS * FONT_ROWS; ++c) {
-            if (glyph_of[c] == 0xff) continue;
-            int gw = 0, gh = 0;
-            uint8_t *glyph = inst_sprite_decode_bundle(block, block_size, glyph_of[c], &gw, &gh);
-            if (!glyph || gw > FONT_CELL || gh > FONT_CELL) {
-                free(glyph);
-                errno = EILSEQ;
-                result = -1;
-                break;
-            }
-            const size_t cell_x = (size_t)((c - FONT_FIRST) % FONT_COLUMNS) * FONT_CELL;
-            const size_t cell_y = (size_t)((c - FONT_FIRST) / FONT_COLUMNS) * FONT_CELL;
-            /* The glyph sits left aligned in its cell after its clear columns are trimmed, and the trimmed width is kept. */
-            int first = 0;
-            const int inked = inst_images_glyph_trim(glyph, gw, gh, &first);
-            widths[c - FONT_FIRST] = (uint8_t)inked;
-            for (int y = 0; inked && y < gh; ++y)
-                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4,
-                       glyph + ((size_t)y * (size_t)gw + (size_t)first) * 4, (size_t)inked * 4);
-            free(glyph);
-        }
-        if (!result && glyph_of['%'] == 0xff) {
-            uint8_t pct[FONT_CELL * FONT_CELL * 4];
-            synthesize_percent_glyph(pct);
-            int first = 0;
-            const int inked = inst_images_glyph_trim(pct, FONT_CELL, FONT_CELL, &first);
-            const size_t cell = (size_t)('%' - FONT_FIRST);
-            const size_t cell_x = (cell % FONT_COLUMNS) * FONT_CELL;
-            const size_t cell_y = (cell / FONT_COLUMNS) * FONT_CELL;
-            widths[cell] = (uint8_t)inked;
-            for (int y = 0; inked && y < FONT_CELL; ++y)
-                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4,
-                       pct + ((size_t)y * FONT_CELL + (size_t)first) * 4, (size_t)inked * 4);
-        }
-        free(owned);
-        if (result) {
-            free(atlas);
-            return result;
-        }
-        capture->rgba = atlas;
-        capture->width = (uint32_t)width;
-        capture->height = (uint32_t)height;
-        return 0;
-    }
-    errno = EILSEQ;
+    uint8_t *owned = nullptr;
+    const uint8_t *block = nullptr;
+    size_t block_size = 0;
+    *capture = (InstFontCapture){.width = FONT_COLUMNS * FONT_CELL, .height = FONT_ROWS * FONT_CELL};
+    if (font_sprite(world, size, &owned, &block, &block_size)) return -1;
+    capture->rgba = calloc((size_t)capture->width * capture->height, 4);
+    const int bad = !capture->rgba || draw_font(capture, block, block_size);
+    free(owned);
+    if (!bad) return 0;
+    free(capture->rgba);
     return -1;
 }
 
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
 {
-    if (!stage || !world || !write) {
-        errno = EINVAL;
-        return -1;
-    }
+    if (!stage || !world || !write) return invalid();
     char dir[4096], data_dir[4096], hud_path[4096], hud_widths_path[4096];
-    if (snprintf(dir, sizeof dir, "%s/" INST_IMAGES_FONTS_DIR, stage) >= (int)sizeof dir ||
-        snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
-        snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
-        snprintf(hud_widths_path, sizeof hud_widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >=
-            (int)sizeof hud_widths_path) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
+    if (join(dir, stage, INST_IMAGES_FONTS_DIR) || join(data_dir, stage, "data")) return -1;
+    if (join(hud_path, dir, "hud_font.png") || join(hud_widths_path, stage, INST_IMAGES_HUD_FONT_WIDTHS)) return -1;
     InstFontCapture font;
     if (hud_font_build(world, size, &font)) return -1;
-    int result = make_dir(dir) || make_dir(data_dir) ||
-                         write_rgba(hud_path, font.width, font.height, font.rgba, write) ||
-                         write(hud_widths_path, font.widths, sizeof font.widths)
-                     ? -1
-                     : 0;
+    const Picture atlas = {font.rgba, font.width, font.height};
+    int bad = make_dir(dir) || make_dir(data_dir) || write_picture(hud_path, &atlas, write);
+    if (!bad) bad = write(hud_widths_path, font.widths, sizeof font.widths);
     free(font.rgba);
-    return result;
+    return bad ? -1 : 0;
 }
 
 /**
@@ -1091,21 +1293,15 @@ static int export_skin(const char *stage, const MwuiTheme *theme, MwuiSkin skin,
 {
     char path[4096];
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
-    if (!spec || spec->width != width || spec->height != height || !spec->pack_path) {
-        errno = EILSEQ;
-        return -1;
-    }
-    if (snprintf(path, sizeof path, "%s/%s", stage, spec->pack_path) >= (int)sizeof path) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
+    if (!spec || !spec->pack_path) return malformed();
+    if (spec->width != width || spec->height != height) return malformed();
+    if (join(path, stage, spec->pack_path)) return -1;
     const size_t bytes = (size_t)width * (size_t)height * 4u;
-    uint8_t *rgba = malloc(bytes);
-    if (!rgba) return -1;
-    int result = -1;
-    if (skin_pixels(theme, skin, rgba, bytes) != bytes) errno = EILSEQ;
-    else result = write_rgba(path, (uint32_t)width, (uint32_t)height, rgba, write);
-    free(rgba);
+    const Picture picture = {malloc(bytes), (uint32_t)width, (uint32_t)height};
+    if (!picture.rgba) return -1;
+    const bool drawn = skin_pixels(theme, skin, picture.rgba, bytes) == bytes;
+    const int result = drawn ? write_picture(path, &picture, write) : malformed();
+    free(picture.rgba);
     return result;
 }
 

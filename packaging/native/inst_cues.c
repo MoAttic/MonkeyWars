@@ -2,15 +2,49 @@
 /* The audio cue table of inst_cues.h. */
 #include "packaging/native/inst_cues.h"
 
+#include "packaging/native/inst_json_text.h"
 #include "packaging/native/inst_midi.h"
 
 #include <errno.h>
 #include <math.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+
+/**
+ * Fails for a bad argument.
+ * @return -1, with errno EINVAL.
+ */
+static int invalid(void)
+{
+    errno = EINVAL;
+    return -1;
+}
+
+/**
+ * Fails for cartridge bytes that do not read.
+ * @return -1, with errno EILSEQ.
+ */
+static int malformed(void)
+{
+    errno = EILSEQ;
+    return -1;
+}
+
+/**
+ * Tells whether a path fits a row and is safe in JSON as it stands.
+ * @param path The path.
+ * @param room The bytes it must fit in with its NUL.
+ * @return True for a short path with no quote, backslash or control character.
+ */
+static bool path_ok(const char *path, size_t room)
+{
+    if (strlen(path) >= room || strpbrk(path, "\"\\")) return false;
+    for (const char *c = path; *c; ++c)
+        if ((unsigned char)*c < 0x20) return false;
+    return true;
+}
 
 /**
  * Adds a row.
@@ -23,15 +57,8 @@
  */
 int inst_cue_add(InstCueList *list, uint32_t id, const char *path, float gain, bool loop)
 {
-    if (!list || !path || strlen(path) >= sizeof list->rows->path || strpbrk(path, "\"\\") || !isfinite(gain) || gain < 0.0f) {
-        errno = EINVAL;
-        return -1;
-    }
-    for (const char *c = path; *c; ++c)
-        if ((unsigned char)*c < 0x20) {
-            errno = EINVAL;
-            return -1;
-        }
+    if (!list || !path || !path_ok(path, sizeof list->rows->path)) return invalid();
+    if (!isfinite(gain) || gain < 0.0f) return invalid();
     if (list->count == list->capacity) {
         const size_t capacity = list->capacity ? 2 * list->capacity : 256;
         InstCue *grown = realloc(list->rows, capacity * sizeof *grown);
@@ -68,49 +95,29 @@ static void gain_text(char out[48], float gain)
 }
 
 /**
- * Appends one array of rows to the text.
- * @param text The text, grown here.
- * @param size The text length so far.
- * @param capacity The text capacity so far.
- * @param name The array name.
+ * Appends the rows of one array.
+ * @param t The text.
  * @param cues True for the sound effect rows, false for the music rows.
  * @param list The rows.
- * @return 0 on success, -1 when memory is gone.
+ * @return 0 on success, -1 with errno set.
  */
-static int append_rows(char **text, size_t *size, size_t *capacity, const char *name, bool cues, const InstCueList *list)
+static int put_rows(InstJsonText *t, bool cues, const InstCueList *list)
 {
-    for (size_t i = 0; i <= list->count; ++i) {
-        char piece[512];
-        int n;
-        if (i == 0) n = snprintf(piece, sizeof piece, "%s\"%s\":[", (*text)[*size - 1] == '{' ? "" : ",", name);
-        else {
-            const InstCue *r = &list->rows[i - 1];
-            char gain[48];
-            gain_text(gain, r->gain);
-            char rest[192];
-            if (cues)
-                snprintf(rest, sizeof rest,
-                         "\"loop_start\":%u,\"loop_end\":%u,\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d",
-                         r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff);
-            else snprintf(rest, sizeof rest, "\"fade_ms\":%u", r->fade_ms);
-            const char *separator = i > 1 ? "," : "";
-            n = snprintf(piece, sizeof piece, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,%s}", separator,
-                         r->id, r->path, gain, r->loop ? "true" : "false", rest);
-        }
-        if (n < 0 || (size_t)n >= sizeof piece) return -1;
-        if (*size + (size_t)n + 4 > *capacity) {
-            size_t grown = *capacity ? 2 * *capacity : 4096;
-            while (grown < *size + (size_t)n + 4) grown *= 2;
-            char *bigger = realloc(*text, grown);
-            if (!bigger) return -1;
-            *text = bigger;
-            *capacity = grown;
-        }
-        memcpy(*text + *size, piece, (size_t)n + 1);
-        *size += (size_t)n;
+    for (size_t i = 0; i < list->count; ++i) {
+        const InstCue *r = &list->rows[i];
+        char gain[48];
+        gain_text(gain, r->gain);
+        if (inst_json_put(t, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,", i ? "," : "", r->id, r->path, gain,
+                          r->loop ? "true" : "false"))
+            return -1;
+        const int bad =
+            cues ? inst_json_put(t,
+                                 "\"loop_start\":%u,\"loop_end\":%u,\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,"
+                                 "\"falloff\":%d}",
+                                 r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff)
+                 : inst_json_put(t, "\"fade_ms\":%u}", r->fade_ms);
+        if (bad) return -1;
     }
-    memcpy(*text + *size, "]", 2);
-    ++*size;
     return 0;
 }
 
@@ -275,6 +282,48 @@ typedef struct {
 } SoundTable;
 
 /**
+ * Finds the control container and the sample table from the slice's head.
+ * @param r The reader.
+ * @param slice The audio slice.
+ * @param table Receives the places.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int read_places(Reader *r, const InstPackSlice *slice, SoundTable *table)
+{
+    const uint32_t control = get32(r, 0), samples = get32(r, 8), bank = get32(r, 12);
+    if (r->bad || get32(r, 4) != samples || get32(r, 16) != bank) return malformed();
+    if (control < slice->offset + 24 || control >= samples) return malformed();
+    if (samples >= bank || bank - slice->offset > slice->size) return malformed();
+    *table = (SoundTable){.container = control - slice->offset, .samples = samples - slice->offset,
+                          .samples_end = bank - slice->offset};
+    return 0;
+}
+
+/**
+ * Finds the first instrument of the sound player's font: bank 0 of the second file of the container.
+ * @param r The reader.
+ * @param table The sound table, its places set.
+ * @param count Receives how many sounds the instrument lists.
+ * @return The slice offset of the instrument, 0 for a font that does not read.
+ */
+static size_t find_instrument(Reader *r, const SoundTable *table, uint32_t *count)
+{
+    enum { MOST_SOUNDS = 4096 };
+    const size_t c = table->container;
+    const uint32_t files = get32(r, c);
+    const size_t file = c + (get32(r, c + 12) & OFFSET_MASK);
+    const size_t bank_record = c + (get32(r, file + 4) & OFFSET_MASK);
+    const size_t instrument = c + (get32(r, bank_record + 12) & OFFSET_MASK);
+    const uint32_t banks = get16(r, file + 2), instruments = get16(r, bank_record), n = get16(r, instrument + 14);
+    if (r->bad || files < 2) return 0;
+    if (!banks || !instruments) return 0;
+    if (!n || n > MOST_SOUNDS) return 0;
+    if (file >= table->samples || bank_record >= table->samples || instrument >= table->samples) return 0;
+    *count = n;
+    return instrument;
+}
+
+/**
  * Reads the sound table.
  * @param r The reader.
  * @param slice The audio slice.
@@ -283,33 +332,14 @@ typedef struct {
  */
 static int read_sound_table(Reader *r, const InstPackSlice *slice, SoundTable *table)
 {
-    const uint32_t control = get32(r, 0), samples = get32(r, 8), bank = get32(r, 12);
-    if (r->bad || get32(r, 4) != samples || get32(r, 16) != bank || control < slice->offset + 24 || control >= samples ||
-        samples >= bank || bank - slice->offset > slice->size) {
-        errno = EILSEQ;
-        return -1;
-    }
-    *table = (SoundTable){.container = control - slice->offset, .samples = samples - slice->offset,
-                          .samples_end = bank - slice->offset};
-    /* the sound player's font: bank 0 of the second file of the container */
-    const size_t c = table->container;
-    const uint32_t files = get32(r, c);
-    const size_t file = c + (get32(r, c + 12) & OFFSET_MASK);
-    const size_t bank_record = c + (get32(r, file + 4) & OFFSET_MASK);
-    const size_t instrument = c + (get32(r, bank_record + 12) & OFFSET_MASK);
-    const uint32_t banks = get16(r, file + 2), instruments = get16(r, bank_record), n = get16(r, instrument + 14);
-    if (r->bad || files < 2 || !banks || !instruments || !n || n > 4096 || file >= table->samples ||
-        bank_record >= table->samples || instrument >= table->samples) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (read_places(r, slice, table)) return -1;
+    uint32_t n = 0;
+    const size_t instrument = find_instrument(r, table, &n);
+    if (!instrument) return malformed();
     table->offsets = malloc(n * sizeof *table->offsets);
     if (!table->offsets) return -1;
     for (uint32_t i = 0; i < n; ++i) table->offsets[i] = get32(r, instrument + 16 + 4 * (size_t)i) & OFFSET_MASK;
-    if (r->bad) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (r->bad) return malformed();
     qsort(table->offsets, n, sizeof *table->offsets, by_offset);
     table->count = n;
     return 0;
@@ -338,25 +368,31 @@ static float high_float(const uint8_t *p)
     return value;
 }
 
+/**
+ * Tells whether a voice record's preset number is one the bank holds.
+ * @param preset The number, -1 for none.
+ * @param count The presets of the bank.
+ * @return True for none and for a preset that is there.
+ */
+static bool preset_ok(int32_t preset, uint32_t count)
+{
+    if (preset == -1) return true;
+    return preset >= 0 && (uint32_t)preset < count;
+}
+
 int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_t volume_count,
                    const uint8_t *pitch_presets, uint32_t pitch_count, unsigned sound_volume, InstCue *cue)
 {
     enum { CURVE_STEPS = 90, FLAT_FLAG = 0x800 };
     const uint32_t flags = (uint32_t)record[6] << 8 | record[7];
     const int32_t volume_preset = s16(record + 8), pitch_preset = s16(record + 10);
-    if ((volume_preset != -1 && (volume_preset < 0 || (uint32_t)volume_preset >= volume_count)) ||
-        (pitch_preset != -1 && (pitch_preset < 0 || (uint32_t)pitch_preset >= pitch_count)) || sound_volume > 127) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (!preset_ok(volume_preset, volume_count) || !preset_ok(pitch_preset, pitch_count) || sound_volume > 127)
+        return malformed();
     const float step = volume_preset == -1 ? (float)(int8_t)record[15]
                                            : high_float(volume_presets + INST_VOICE_PRESET_BYTES * (size_t)volume_preset);
     const float cents = pitch_preset == -1 ? (float)s16(record + 16)
                                            : high_float(pitch_presets + INST_VOICE_PRESET_BYTES * (size_t)pitch_preset);
-    if (!(fabsf(step) <= (float)CURVE_STEPS) || !(fabsf(cents) <= 32767.0f)) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (!(fabsf(step) <= (float)CURVE_STEPS) || !(fabsf(cents) <= 32767.0f)) return malformed();
     /* Audio_InitializeVoicePool: the level falls with the fifth power over ninety steps, from 32000 of 32767 */
     const float closeness = (float)(CURVE_STEPS - abs((int)step)) / (float)CURVE_STEPS;
     const float level = truncf(closeness * closeness * closeness * closeness * closeness * 32000.0f) / 32767.0f;
@@ -378,10 +414,7 @@ int inst_cue_song(const uint8_t *header, InstCue *track)
     const uint32_t percent =
         (uint32_t)header[0] << 24 | (uint32_t)header[1] << 16 | (uint32_t)header[2] << 8 | header[3];
     const float seconds = high_float(header + 4);
-    if (percent > 100 || !(fabsf(seconds) <= 600.0f)) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (percent > 100 || !(fabsf(seconds) <= 600.0f)) return malformed();
     const float volume = (float)percent / 100.0f;
     track->gain = volume * volume;
     /* the music player never fades faster than a tenth of a second, and a header with no time takes that */
@@ -411,60 +444,136 @@ static size_t preset_table(Reader *r, size_t instruments, uint32_t index, uint32
     return table + 8;
 }
 
+/** The payloads of the audio slice, in order of start. */
+typedef struct {
+    const InstPayload *items;
+    size_t count;
+} Payloads;
+
+/** The sample a sound names, and the volume of the sound. */
+typedef struct {
+    size_t start; /* the slice offset of its frames */
+    uint32_t loop_start, loop_end;
+    bool loops;
+    uint32_t volume;
+} Sample;
+
+/**
+ * Tells whether the loop of a sample lies in its frames.
+ * @param sample The sample.
+ * @param length The bytes of its frames, 9 for each 16 samples.
+ * @return True for a sample with no loop and for one whose loop is inside.
+ */
+static bool loop_ok(const Sample *sample, uint32_t length)
+{
+    if (!sample->loops) return true;
+    return sample->loop_start < sample->loop_end && sample->loop_end <= length / 9 * 16;
+}
+
+/**
+ * Reads the sample of one sound.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param number The sound's number in the table.
+ * @param payloads The payloads of the slice.
+ * @param sample Receives the sample.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int read_sample(Reader *r, const SoundTable *table, uint32_t number, const Payloads *payloads, Sample *sample)
+{
+    const size_t sound = table->container + table->offsets[number];
+    const size_t wave = table->container + (get32(r, sound + 8) & OFFSET_MASK);
+    const uint32_t base = get32(r, wave), length = get32(r, wave + 4), type = get8(r, wave + 8);
+    const uint32_t loop = get32(r, wave + 12) & OFFSET_MASK;
+    const uint32_t repeats = loop ? get32(r, table->container + loop + 8) : 0;
+    *sample = (Sample){.start = table->samples + base, .loops = repeats != 0};
+    if (repeats) {
+        sample->loop_start = get32(r, table->container + loop);
+        sample->loop_end = get32(r, table->container + loop + 4);
+    }
+    const size_t room = table->samples_end - table->samples;
+    if (r->bad || sound >= table->samples || wave >= table->samples) return malformed();
+    if (type != 0 || !length || length % 9) return malformed();
+    if (!loop_ok(sample, length)) return malformed();
+    if (base > room || length > room - base) return malformed();
+    if (!payload_at(payloads->items, payloads->count, sample->start, "adpcm")) return malformed();
+    sample->volume = get8(r, sound + 13);
+    return 0;
+}
+
 /**
  * Adds the row of one voice record of a sound id.
  * @param r The reader.
  * @param table The sound table.
  * @param presets The voice presets.
  * @param payloads The payloads of the slice.
- * @param count How many.
  * @param id The sound id.
  * @param group The voice group of the variant.
  * @param place The record's place in the group.
  * @param cues Receives the row.
  * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
  */
-static int add_sound(Reader *r, const SoundTable *table, const Presets *presets, const InstPayload *payloads, size_t count,
-                     uint32_t id, size_t group, uint32_t place, InstCueList *cues)
+static int add_sound(Reader *r, const SoundTable *table, const Presets *presets, const Payloads *payloads, uint32_t id,
+                     size_t group, uint32_t place, InstCueList *cues)
 {
     const uint32_t stride = get32(r, group), records = get32(r, group + 4);
     const size_t record = group + 8 + (size_t)place * stride;
     const uint32_t number = get16(r, record);
     (void)get16(r, record + INST_VOICE_RECORD_BYTES - 2);
-    if (r->bad || place >= records || stride < INST_VOICE_RECORD_BYTES || number >= table->count || !table->offsets[number]) {
-        errno = EILSEQ;
-        return -1;
-    }
-    const size_t sound = table->container + table->offsets[number];
-    const size_t wave = table->container + (get32(r, sound + 8) & OFFSET_MASK);
-    const uint32_t base = get32(r, wave), length = get32(r, wave + 4), type = get8(r, wave + 8);
-    const uint32_t loop = get32(r, wave + 12) & OFFSET_MASK;
-    const uint32_t repeats = loop ? get32(r, table->container + loop + 8) : 0;
-    const uint32_t loop_start = repeats ? get32(r, table->container + loop) : 0;
-    const uint32_t loop_end = repeats ? get32(r, table->container + loop + 4) : 0;
-    const size_t start = table->samples + base;
-    if (r->bad || sound >= table->samples || wave >= table->samples || type != 0 || !length || length % 9 ||
-        (repeats && (loop_start >= loop_end || loop_end > length / 9 * 16)) ||
-        base > table->samples_end - table->samples || length > table->samples_end - table->samples - base ||
-        !payload_at(payloads, count, start, "adpcm")) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (r->bad || place >= records || stride < INST_VOICE_RECORD_BYTES) return malformed();
+    if (number >= table->count || !table->offsets[number]) return malformed();
+    Sample sample;
+    if (read_sample(r, table, number, payloads, &sample)) return -1;
     InstCue voice = {0};
     if (inst_cue_voice(r->bytes + record, r->bytes + presets->volumes, presets->volume_count, r->bytes + presets->pitches,
-                       presets->pitch_count, get8(r, sound + 13), &voice))
+                       presets->pitch_count, sample.volume, &voice))
         return -1;
     char path[96];
-    if (inst_cues_sample_path(path, sizeof path, start) || inst_cue_add(cues, id, path, voice.gain, repeats != 0)) return -1;
+    if (inst_cues_sample_path(path, sizeof path, sample.start) || inst_cue_add(cues, id, path, voice.gain, sample.loops))
+        return -1;
     InstCue *row = &cues->rows[cues->count - 1];
-    row->loop_start = loop_start;
-    row->loop_end = loop_end;
+    row->loop_start = sample.loop_start;
+    row->loop_end = sample.loop_end;
     row->cents = voice.cents;
     row->swing_base = voice.swing_base;
     row->swing_reach = voice.swing_reach;
     row->falloff = voice.falloff;
-    row->source = start;
+    row->source = sample.start;
     return 0;
+}
+
+/**
+ * Finds the heaviest of the variants of one sound id, the first on a tie. A negative weight makes the reader bad.
+ * @param r The reader.
+ * @param weights The slice offset of the weight table.
+ * @param first The first variant.
+ * @param last The last variant.
+ * @return The variant.
+ */
+static uint32_t heaviest_variant(Reader *r, size_t weights, uint32_t first, uint32_t last)
+{
+    uint32_t best = first;
+    int32_t heaviest = -1;
+    for (uint32_t i = first; i <= last; ++i) {
+        const int32_t weight = (int32_t)get32(r, weights + 8 + 4 * (size_t)i);
+        if (weight < 0) r->bad = true;
+        if (weight > heaviest) {
+            heaviest = weight;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/**
+ * Tells whether an id comes after the last row of a list.
+ * @param list The list.
+ * @param id The id.
+ * @return True when the list is empty or its last id is lower.
+ */
+static bool ascends(const InstCueList *list, uint32_t id)
+{
+    return !list->count || id > list->rows[list->count - 1].id;
 }
 
 /**
@@ -473,12 +582,10 @@ static int add_sound(Reader *r, const SoundTable *table, const Presets *presets,
  * @param table The sound table.
  * @param bank The slice offset of the sound bank.
  * @param payloads The payloads of the slice.
- * @param count How many.
  * @param cues Receives one row for each id.
  * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
  */
-static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const InstPayload *payloads, size_t count,
-                       InstCueList *cues)
+static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const Payloads *payloads, InstCueList *cues)
 {
     const size_t instruments = section(r, bank, 0);
     const size_t keys = section(r, instruments, 0), weights = section(r, instruments, 1), index = section(r, instruments, 2);
@@ -487,31 +594,44 @@ static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const In
     presets.volumes = preset_table(r, instruments, 3, &presets.volume_count);
     presets.pitches = preset_table(r, instruments, 4, &presets.pitch_count);
     /* the keys lie in the slice: a count past them would walk billions of zero words */
-    if (r->bad || !n || n > (r->size - keys - 8) / 4 || get32(r, weights + 4) != n || get32(r, index) != n) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (r->bad || !n || n > (r->size - keys - 8) / 4) return malformed();
+    if (get32(r, weights + 4) != n || get32(r, index) != n) return malformed();
     for (uint32_t first = 0; first < n;) {
         const uint32_t id = get32(r, keys + 8 + 4 * (size_t)first);
-        uint32_t last = first, best = first;
-        int32_t heaviest = -1;
+        uint32_t last = first;
         while (last + 1 < n && get32(r, keys + 8 + 4 * (size_t)(last + 1)) == id) ++last;
-        for (uint32_t i = first; i <= last; ++i) {
-            const int32_t weight = (int32_t)get32(r, weights + 8 + 4 * (size_t)i);
-            if (weight < 0) r->bad = true;
-            if (weight > heaviest) {
-                heaviest = weight;
-                best = i;
-            }
-        }
-        if (r->bad || id >= SOUND_KEY_LIMIT || (cues->count && id <= cues->rows[cues->count - 1].id)) {
-            errno = EILSEQ;
-            return -1;
-        }
+        const uint32_t best = heaviest_variant(r, weights, first, last);
+        if (r->bad || id >= SOUND_KEY_LIMIT || !ascends(cues, id)) return malformed();
         const size_t variant = section(r, index, best);
-        if (add_sound(r, table, &presets, payloads, count, id, section(r, variant, 1), 0, cues)) return -1;
+        if (add_sound(r, table, &presets, payloads, id, section(r, variant, 1), 0, cues)) return -1;
         first = last + 1;
     }
+    return 0;
+}
+
+/**
+ * Adds the row of one song.
+ * @param r The reader.
+ * @param header The slice offset of the song header.
+ * @param payloads The payloads of the slice.
+ * @param id The song key.
+ * @param tracks Receives the row.
+ * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
+ */
+static int add_song(Reader *r, size_t header, const Payloads *payloads, uint32_t id, InstCueList *tracks)
+{
+    const InstPayload *song = r->bad ? nullptr : payload_at(payloads->items, payloads->count, header, "sequence");
+    if (!song || !ascends(tracks, id)) return malformed();
+    if (song->size <= INST_SONG_HEADER_BYTES || song->size > r->size - header) return malformed();
+    InstCue words = {0};
+    const int loops = inst_midi_loops(r->bytes + header + INST_SONG_HEADER_BYTES, song->size - INST_SONG_HEADER_BYTES);
+    if (loops < 0) return malformed();
+    char path[96];
+    if (inst_cue_song(r->bytes + header, &words) || inst_cues_track_path(path, sizeof path, id) ||
+        inst_cue_add(tracks, id, path, words.gain, loops != 0))
+        return -1;
+    tracks->rows[tracks->count - 1].fade_ms = words.fade_ms;
+    tracks->rows[tracks->count - 1].source = header;
     return 0;
 }
 
@@ -520,95 +640,47 @@ static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const In
  * @param r The reader.
  * @param bank The slice offset of the sound bank.
  * @param payloads The payloads of the slice.
- * @param count How many.
  * @param tracks Receives one row for each song.
  * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
  */
-static int read_songs(Reader *r, size_t bank, const InstPayload *payloads, size_t count, InstCueList *tracks)
+static int read_songs(Reader *r, size_t bank, const Payloads *payloads, InstCueList *tracks)
 {
     const size_t songs = section(r, bank, 1);
     const size_t keys = section(r, songs, 0), index = section(r, songs, 1);
     const uint32_t n = get32(r, keys + 4);
-    if (r->bad || !n || get32(r, index) != 2 * (size_t)n) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (r->bad || !n || get32(r, index) != 2 * (size_t)n) return malformed();
     for (uint32_t i = 0; i < n; ++i) {
         const uint32_t id = get32(r, keys + 8 + 4 * (size_t)i);
-        const size_t header = section(r, index, 2 * i);
-        const InstPayload *song = r->bad ? nullptr : payload_at(payloads, count, header, "sequence");
-        if (!song || song->size <= INST_SONG_HEADER_BYTES || song->size > r->size - header ||
-            (tracks->count && id <= tracks->rows[tracks->count - 1].id)) {
-            errno = EILSEQ;
-            return -1;
-        }
-        InstCue words = {0};
-        const int loops = inst_midi_loops(r->bytes + header + INST_SONG_HEADER_BYTES, song->size - INST_SONG_HEADER_BYTES);
-        if (loops < 0) {
-            errno = EILSEQ;
-            return -1;
-        }
-        char path[96];
-        if (inst_cue_song(r->bytes + header, &words) || inst_cues_track_path(path, sizeof path, id) ||
-            inst_cue_add(tracks, id, path, words.gain, loops != 0))
-            return -1;
-        tracks->rows[tracks->count - 1].fade_ms = words.fade_ms;
-        tracks->rows[tracks->count - 1].source = header;
+        if (add_song(r, section(r, index, 2 * i), payloads, id, tracks)) return -1;
     }
     return 0;
+}
+
+/**
+ * Tells whether the slice arguments of a public call are there.
+ * @param slice The audio slice.
+ * @param audio Its bytes.
+ * @param payloads Its payloads.
+ * @return True when all are.
+ */
+static bool slice_given(const InstPackSlice *slice, const uint8_t *audio, const Payloads *payloads)
+{
+    const bool bytes = slice && audio;
+    return bytes && payloads->items && payloads->count;
 }
 
 int inst_cues_decode(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
                      InstCueList *cues, InstCueList *tracks)
 {
-    if (!slice || !audio || !payloads || !count || !cues || !tracks || cues->count || tracks->count) {
-        errno = EINVAL;
-        return -1;
-    }
+    const Payloads list = {payloads, count};
+    if (!slice_given(slice, audio, &list) || !cues || !tracks) return invalid();
+    if (cues->count || tracks->count) return invalid();
     Reader r = {.bytes = audio, .size = slice->size};
     SoundTable table = {0};
-    int result = read_sound_table(&r, slice, &table);
-    if (!result) {
-        const size_t bank = table.samples_end;
-        result = read_sounds(&r, &table, bank, payloads, count, cues) || read_songs(&r, bank, payloads, count, tracks) ? -1 : 0;
-    }
+    const int bad = read_sound_table(&r, slice, &table) || read_sounds(&r, &table, table.samples_end, &list, cues) ||
+                    read_songs(&r, table.samples_end, &list, tracks);
     free(table.offsets);
-    return result;
-}
-
-/** A growing text. */
-typedef struct {
-    char *bytes;
-    size_t size, capacity;
-} BankText;
-
-/**
- * Appends formatted text.
- * @param t The text.
- * @param format The text to add, 511 bytes at most.
- * @return 0 on success, -1 with errno ENOMEM or EOVERFLOW.
- */
-[[gnu::format(printf, 2, 3)]] static int bank_put(BankText *t, const char *format, ...)
-{
-    char piece[512];
-    va_list args;
-    va_start(args, format);
-    const int n = vsnprintf(piece, sizeof piece, format, args);
-    va_end(args);
-    if (n < 0 || (size_t)n >= sizeof piece) {
-        errno = EOVERFLOW;
-        return -1;
-    }
-    if (t->size + (size_t)n + 1 > t->capacity) {
-        const size_t capacity = t->capacity ? 2 * t->capacity : (size_t)1 << 14;
-        char *grown = realloc(t->bytes, capacity);
-        if (!grown) return -1;
-        t->bytes = grown;
-        t->capacity = capacity;
-    }
-    memcpy(t->bytes + t->size, piece, (size_t)n + 1);
-    t->size += (size_t)n;
-    return 0;
+    return bad ? -1 : 0;
 }
 
 /**
@@ -619,16 +691,13 @@ typedef struct {
  * @param size The bytes.
  * @return 0 on success, -1 with errno set.
  */
-static int bank_hex(BankText *t, Reader *r, size_t at, size_t size)
+static int bank_hex(InstJsonText *t, const Reader *r, size_t at, size_t size)
 {
-    if (at > r->size || size > r->size - at) {
-        errno = EILSEQ;
-        return -1;
-    }
-    if (bank_put(t, "\"")) return -1;
+    if (at > r->size || size > r->size - at) return malformed();
+    if (inst_json_put(t, "\"")) return -1;
     for (size_t i = 0; i < size; ++i)
-        if (bank_put(t, "%02x", r->bytes[at + i])) return -1;
-    return bank_put(t, "\"");
+        if (inst_json_put(t, "%02x", r->bytes[at + i])) return -1;
+    return inst_json_put(t, "\"");
 }
 
 /**
@@ -640,18 +709,18 @@ static int bank_hex(BankText *t, Reader *r, size_t at, size_t size)
  * @param stride Its bytes.
  * @return 0 on success, -1 with errno set.
  */
-static int bank_voice(BankText *t, Reader *r, const InstCue *row, size_t at, size_t stride)
+static int bank_voice(InstJsonText *t, Reader *r, const InstCue *row, size_t at, size_t stride)
 {
     char gain[48];
     gain_text(gain, row->gain);
     const char *loop = row->loop ? "true" : "false";
-    return bank_put(t, "{\"sound\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,\"loop_start\":%u,\"loop_end\":%u,", get16(r, at),
-                    row->path, gain, loop, row->loop_start, row->loop_end) ||
-                   bank_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"record\":", row->cents,
-                            row->swing_base, row->swing_reach, row->falloff) ||
-                   bank_hex(t, r, at, stride) || bank_put(t, "}")
-               ? -1
-               : 0;
+    if (inst_json_put(t, "{\"sound\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,\"loop_start\":%u,\"loop_end\":%u,", get16(r, at),
+                      row->path, gain, loop, row->loop_start, row->loop_end) ||
+        inst_json_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"record\":", row->cents,
+                      row->swing_base, row->swing_reach, row->falloff))
+        return -1;
+    if (bank_hex(t, r, at, stride)) return -1;
+    return inst_json_put(t, "}");
 }
 
 /**
@@ -663,84 +732,124 @@ static int bank_voice(BankText *t, Reader *r, const InstCue *row, size_t at, siz
  * @param count The presets.
  * @return 0 on success, -1 with errno set.
  */
-static int bank_presets(BankText *t, Reader *r, const char *name, size_t at, uint32_t count)
+static int bank_presets(InstJsonText *t, const Reader *r, const char *name, size_t at, uint32_t count)
 {
-    if (bank_put(t, ",\n\"%s\":[", name)) return -1;
-    for (uint32_t i = 0; i < count; ++i)
-        if ((i && bank_put(t, ",")) || bank_hex(t, r, at + (size_t)i * INST_VOICE_PRESET_BYTES, INST_VOICE_PRESET_BYTES))
-            return -1;
-    return bank_put(t, "]");
+    if (inst_json_put(t, ",\n\"%s\":[", name)) return -1;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (i && inst_json_put(t, ",")) return -1;
+        if (bank_hex(t, r, at + (size_t)i * INST_VOICE_PRESET_BYTES, INST_VOICE_PRESET_BYTES)) return -1;
+    }
+    return inst_json_put(t, "]");
+}
+
+/** What every variant of the sound bank is read with. */
+typedef struct {
+    const SoundTable *table;
+    const Presets *presets;
+    const Payloads *payloads;
+} Bank;
+
+/**
+ * Appends one voice record of a variant.
+ * @param t The text.
+ * @param r The reader.
+ * @param bank The bank.
+ * @param id The sound id.
+ * @param group The slice offset of the voice group.
+ * @param place The record's place in the group.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_record(InstJsonText *t, Reader *r, const Bank *bank, uint32_t id, size_t group, uint32_t place)
+{
+    const uint32_t stride = get32(r, group);
+    InstCueList one = {0};
+    int bad = add_sound(r, bank->table, bank->presets, bank->payloads, id, group, place, &one);
+    if (!bad && place) bad = inst_json_put(t, ",");
+    if (!bad) bad = bank_voice(t, r, one.rows, group + 8 + (size_t)place * stride, stride);
+    inst_cue_free(&one);
+    return bad;
+}
+
+/**
+ * Appends one variant with each of its voice records.
+ * @param t The text.
+ * @param r The reader.
+ * @param bank The bank.
+ * @param variant The slice offset of the variant.
+ * @param id The sound id.
+ * @param weight The variant's weight.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_variant(InstJsonText *t, Reader *r, const Bank *bank, size_t variant, uint32_t id, int32_t weight)
+{
+    const size_t head = section(r, variant, 0), group = section(r, variant, 1);
+    const uint32_t records = get32(r, group + 4);
+    if (r->bad || group < head || !records) return malformed();
+    if (inst_json_put(t, "\n{\"id\":%u,\"weight\":%d,\"head\":", id, weight) || bank_hex(t, r, head, group - head) ||
+        inst_json_put(t, ",\"voices\":["))
+        return -1;
+    for (uint32_t k = 0; k < records; ++k)
+        if (bank_record(t, r, bank, id, group, k)) return -1;
+    return inst_json_put(t, "]}");
 }
 
 /**
  * Appends every variant of the sound bank.
  * @param t The text.
  * @param r The reader.
- * @param table The sound table.
+ * @param bank The bank.
  * @param instruments The slice offset of the bank's sound section.
- * @param presets The voice presets.
- * @param payloads The payloads of the slice.
- * @param count How many.
  * @return 0 on success, -1 with errno set.
  */
-static int bank_variants(BankText *t, Reader *r, const SoundTable *table, size_t instruments, const Presets *presets,
-                         const InstPayload *payloads, size_t count)
+static int bank_variants(InstJsonText *t, Reader *r, const Bank *bank, size_t instruments)
 {
     const size_t keys = section(r, instruments, 0), weights = section(r, instruments, 1), index = section(r, instruments, 2);
     const uint32_t n = get32(r, keys + 4);
-    if (r->bad || !n || get32(r, weights + 4) != n || get32(r, index) != n) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (r->bad || !n) return malformed();
+    if (get32(r, weights + 4) != n || get32(r, index) != n) return malformed();
     for (uint32_t i = 0; i < n; ++i) {
         const uint32_t id = get32(r, keys + 8 + 4 * (size_t)i), weight = get32(r, weights + 8 + 4 * (size_t)i);
-        const size_t variant = section(r, index, i), head = section(r, variant, 0), group = section(r, variant, 1);
-        const uint32_t stride = get32(r, group), records = get32(r, group + 4);
-        if (r->bad || group < head || !records) {
-            errno = EILSEQ;
-            return -1;
-        }
-        if (bank_put(t, "%s\n{\"id\":%u,\"weight\":%d,\"head\":", i ? "," : "", id, (int32_t)weight) ||
-            bank_hex(t, r, head, group - head) || bank_put(t, ",\"voices\":["))
-            return -1;
-        for (uint32_t k = 0; k < records; ++k) {
-            InstCueList one = {0};
-            const int bad = add_sound(r, table, presets, payloads, count, id, group, k, &one) || (k && bank_put(t, ",")) ||
-                            bank_voice(t, r, one.rows, group + 8 + (size_t)k * stride, stride);
-            inst_cue_free(&one);
-            if (bad) return -1;
-        }
-        if (bank_put(t, "]}")) return -1;
+        if (i && inst_json_put(t, ",")) return -1;
+        if (bank_variant(t, r, bank, section(r, index, i), id, (int32_t)weight)) return -1;
     }
     return 0;
+}
+
+/**
+ * Appends the whole sound bank.
+ * @param t The text.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param payloads The payloads of the slice.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_document(InstJsonText *t, Reader *r, const SoundTable *table, const Payloads *payloads)
+{
+    const size_t instruments = section(r, table->samples_end, 0);
+    Presets presets = {0};
+    uint32_t distance_count = 0;
+    presets.volumes = preset_table(r, instruments, 3, &presets.volume_count);
+    presets.pitches = preset_table(r, instruments, 4, &presets.pitch_count);
+    const size_t distances = preset_table(r, instruments, 5, &distance_count);
+    if (r->bad) return malformed();
+    const Bank bank = {table, &presets, payloads};
+    if (inst_json_put(t, "{\"variants\":[") || bank_variants(t, r, &bank, instruments) || inst_json_put(t, "]")) return -1;
+    if (bank_presets(t, r, "volume_presets", presets.volumes, presets.volume_count) ||
+        bank_presets(t, r, "pitch_presets", presets.pitches, presets.pitch_count) ||
+        bank_presets(t, r, "section_5_presets", distances, distance_count))
+        return -1;
+    return inst_json_put(t, "}\n");
 }
 
 int inst_cues_bank_build(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
                          char **out, size_t *size)
 {
-    if (!slice || !audio || !payloads || !count || !out || !size) {
-        errno = EINVAL;
-        return -1;
-    }
+    const Payloads list = {payloads, count};
+    if (!slice_given(slice, audio, &list) || !out || !size) return invalid();
     Reader r = {.bytes = audio, .size = slice->size};
     SoundTable table = {0};
-    BankText t = {0};
-    if (read_sound_table(&r, slice, &table)) {
-        free(table.offsets);
-        return -1;
-    }
-    const size_t instruments = section(&r, table.samples_end, 0);
-    Presets presets = {0};
-    uint32_t distance_count = 0;
-    presets.volumes = preset_table(&r, instruments, 3, &presets.volume_count);
-    presets.pitches = preset_table(&r, instruments, 4, &presets.pitch_count);
-    const size_t distances = preset_table(&r, instruments, 5, &distance_count);
-    int bad = r.bad ? -1 : 0;
-    if (bad) errno = EILSEQ;
-    bad = bad || bank_put(&t, "{\"variants\":[") || bank_variants(&t, &r, &table, instruments, &presets, payloads, count) ||
-          bank_put(&t, "]") || bank_presets(&t, &r, "volume_presets", presets.volumes, presets.volume_count) ||
-          bank_presets(&t, &r, "pitch_presets", presets.pitches, presets.pitch_count) ||
-          bank_presets(&t, &r, "section_5_presets", distances, distance_count) || bank_put(&t, "}\n");
+    InstJsonText t = {0};
+    const int bad = read_sound_table(&r, slice, &table) || bank_document(&t, &r, &table, &list);
     free(table.offsets);
     if (bad) {
         free(t.bytes);
@@ -761,45 +870,40 @@ int inst_cues_bank_build(const InstPackSlice *slice, const uint8_t *audio, const
  */
 int inst_cues_build(const InstCueList *cues, const InstCueList *tracks, char **out, size_t *size)
 {
-    char *text = nullptr;
-    size_t length = 0, capacity = 0;
-    if (!cues || !tracks || !out || !size || !cues->count || !tracks->count) {
-        errno = EINVAL;
-        return -1;
-    }
+    const bool given = cues && tracks;
+    if (!given || !out || !size) return invalid();
+    if (!cues->count || !tracks->count) return invalid();
     static const uint32_t required[] = INST_CUES_REQUIRED_CUES;
     bool complete = has_id(tracks, INST_CUES_REQUIRED_TRACK);
     for (size_t i = 0; i < sizeof required / sizeof required[0]; ++i) complete = complete && has_id(cues, required[i]);
-    if (!complete) {
-        errno = EILSEQ; /* a table without a cue the screens play is refused, never a silent cue */
-        return -1;
-    }
-    /* the opening brace, then the two arrays, then the closing brace */
-    capacity = 4096;
-    text = malloc(capacity);
-    if (!text) return -1;
-    text[length++] = '{';
-    text[length] = 0;
-    if (append_rows(&text, &length, &capacity, "cues", true, cues) ||
-        append_rows(&text, &length, &capacity, "tracks", false, tracks)) {
-        free(text);
+    if (!complete) return malformed(); /* a table without a cue the screens play is refused, never a silent cue */
+    InstJsonText t = {0};
+    int bad = inst_json_put(&t, "{\"cues\":[") || put_rows(&t, true, cues) || inst_json_put(&t, "],\"tracks\":[");
+    bad = bad || put_rows(&t, false, tracks) || inst_json_put(&t, "]}");
+    if (bad) {
+        free(t.bytes);
         errno = ENOMEM;
         return -1;
     }
-    if (length + 2 > capacity) {
-        char *bigger = realloc(text, length + 2);
-        if (!bigger) {
-            free(text);
-            errno = ENOMEM;
-            return -1;
-        }
-        text = bigger;
-    }
-    text[length++] = '}';
-    text[length] = 0;
-    *out = text;
-    *size = length;
+    *out = t.bytes;
+    *size = t.size;
     return 0;
+}
+
+/**
+ * Makes one folder below the staging folder, which may already exist.
+ * @param stage The staging folder.
+ * @param name The folder's path below it.
+ * @return 0 when the folder is there, -1 with errno set.
+ */
+static int make_dir(const char *stage, const char *name)
+{
+    char dir[4096];
+    if (snprintf(dir, sizeof dir, "%s/%s", stage, name) >= (int)sizeof dir) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    return mkdir(dir, 0755) && errno != EEXIST ? -1 : 0;
 }
 
 /**
@@ -812,24 +916,12 @@ int inst_cues_build(const InstCueList *cues, const InstCueList *tracks, char **o
  */
 int inst_cues_write(const char *stage, const InstCueList *cues, const InstCueList *tracks, InstWriteFile write)
 {
-    char dir[4096], path[4096];
+    char path[4096];
     char *text;
     size_t size;
-    if (!stage || !write) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (snprintf(dir, sizeof dir, "%s/data", stage) >= (int)sizeof dir) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-    if (mkdir(dir, 0755) && errno != EEXIST) return -1;
-    if (snprintf(dir, sizeof dir, "%s/data/audio", stage) >= (int)sizeof dir) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-    if ((mkdir(dir, 0755) && errno != EEXIST) || snprintf(path, sizeof path, "%s/" INST_CUES_FILE, stage) >= (int)sizeof path ||
-        inst_cues_build(cues, tracks, &text, &size))
+    if (!stage || !write) return invalid();
+    if (make_dir(stage, "data") || make_dir(stage, "data/audio")) return -1;
+    if (snprintf(path, sizeof path, "%s/" INST_CUES_FILE, stage) >= (int)sizeof path || inst_cues_build(cues, tracks, &text, &size))
         return -1;
     const int result = write(path, (const uint8_t *)text, size);
     free(text);

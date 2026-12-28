@@ -8,7 +8,7 @@ endif()
 set(native "${PROJECT_SOURCE_DIR}/packaging/native")
 # The units under test are compiled here so the sanitizer options reach them. The library only supplies what they call.
 add_executable(test_packaging_codec_determinism harness.c suite_midi_cues.c suite_model_sprite.c suite_text_inbox.c
-    "${native}/inst_cues.c" "${native}/inst_midi.c" "${native}/inst_model.c" "${native}/inst_glb.c"
+    "${native}/inst_json_text.c" "${native}/inst_cues.c" "${native}/inst_midi.c" "${native}/inst_model.c" "${native}/inst_glb.c"
     "${native}/inst_text.c" "${native}/inst_inbox.c" "${native}/inst_paths.c" "${native}/inst_sprite.c"
     "${native}/inst_texture.c" "${native}/inst_world.c" "${native}/inst_png.c")
 # The tests' own units use memmem, mkdtemp, nftw and malloc_usable_size. The units under test keep their own feature set.

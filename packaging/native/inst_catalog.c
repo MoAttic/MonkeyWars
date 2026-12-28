@@ -2,6 +2,8 @@
 /* The asset catalog of inst_catalog.h. */
 #include "packaging/native/inst_catalog.h"
 
+#include "packaging/native/inst_json_text.h"
+
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -41,12 +43,6 @@ struct InstCatalog {
     size_t file_count, file_capacity;
 };
 
-/** A growing text. */
-typedef struct {
-    char *bytes;
-    size_t size, capacity;
-} Text;
-
 /**
  * Makes room for one more element of a list.
  * @param list The list.
@@ -84,32 +80,13 @@ static void *grow(void *list, size_t count, size_t *capacity, size_t element)
 }
 
 /**
- * Appends formatted text.
- * @param t The text.
- * @param format The text to add, 511 bytes at most.
- * @return 0 on success, -1 with errno ENOMEM or EOVERFLOW.
+ * Fails for a bad argument.
+ * @return -1, with errno EINVAL.
  */
-[[gnu::format(printf, 2, 3)]] static int put(Text *t, const char *format, ...)
+static int invalid(void)
 {
-    char piece[512];
-    va_list args;
-    va_start(args, format);
-    const int n = vsnprintf(piece, sizeof piece, format, args);
-    va_end(args);
-    if (n < 0 || (size_t)n >= sizeof piece) {
-        errno = EOVERFLOW;
-        return -1;
-    }
-    if (t->size + (size_t)n + 1 > t->capacity) {
-        const size_t capacity = t->capacity ? 2 * t->capacity : (size_t)1 << 16;
-        char *grown = realloc(t->bytes, capacity);
-        if (!grown) return -1;
-        t->bytes = grown;
-        t->capacity = capacity;
-    }
-    memcpy(t->bytes + t->size, piece, (size_t)n + 1);
-    t->size += (size_t)n;
-    return 0;
+    errno = EINVAL;
+    return -1;
 }
 
 /**
@@ -121,8 +98,10 @@ static void *grow(void *list, size_t count, size_t *capacity, size_t element)
 static bool plain(const char *text, size_t room)
 {
     if (!text || !*text || strlen(text) >= room) return false;
-    for (const char *c = text; *c; ++c)
-        if ((unsigned char)*c < 0x21 || (unsigned char)*c > 0x7e || *c == '"' || *c == '\\') return false;
+    for (const char *c = text; *c; ++c) {
+        const bool printable = (unsigned char)*c >= 0x21 && (unsigned char)*c <= 0x7e;
+        if (!printable || *c == '"' || *c == '\\') return false;
+    }
     return true;
 }
 
@@ -144,10 +123,7 @@ void inst_catalog_free(InstCatalog *catalog)
 
 int inst_catalog_table(InstCatalog *catalog, const char *name, size_t count)
 {
-    if (!catalog || !plain(name, TABLE_NAME) || !strcmp(name, INST_CATALOG_INSTALLER)) {
-        errno = EINVAL;
-        return -1;
-    }
+    if (!catalog || !plain(name, TABLE_NAME) || !strcmp(name, INST_CATALOG_INSTALLER)) return invalid();
     for (size_t i = 0; i < catalog->table_count; ++i)
         if (!strcmp(catalog->tables[i].name, name)) {
             errno = EEXIST;
@@ -162,14 +138,23 @@ int inst_catalog_table(InstCatalog *catalog, const char *name, size_t count)
     return (int)catalog->table_count++;
 }
 
+/**
+ * Tells whether a row fits its table.
+ * @param catalog The catalog.
+ * @param table The table's number.
+ * @param row The row.
+ * @return True for a declared table that has the entry, with few enough parts and plain names.
+ */
+static bool row_fits(const InstCatalog *catalog, int table, const InstCatalogRow *row)
+{
+    if (table < 0 || (size_t)table >= catalog->table_count) return false;
+    if (row->index >= catalog->tables[table].count || row->part_count > INST_CATALOG_PARTS) return false;
+    return plain(row->kind, TABLE_NAME) && plain(row->path, INST_CATALOG_PATH);
+}
+
 int inst_catalog_add(InstCatalog *catalog, int table, const InstCatalogRow *row)
 {
-    if (!catalog || !row || table < 0 || (size_t)table >= catalog->table_count ||
-        row->index >= catalog->tables[table].count || row->part_count > INST_CATALOG_PARTS || !plain(row->kind, TABLE_NAME) ||
-        !plain(row->path, INST_CATALOG_PATH)) {
-        errno = EINVAL;
-        return -1;
-    }
+    if (!catalog || !row || !row_fits(catalog, table, row)) return invalid();
     Row *rows = grow(catalog->rows, catalog->row_count, &catalog->row_capacity, sizeof *rows);
     if (!rows) return -1;
     catalog->rows = rows;
@@ -184,10 +169,8 @@ int inst_catalog_add(InstCatalog *catalog, int table, const InstCatalogRow *row)
 int inst_catalog_file(InstCatalog *catalog, const char *path, const uint8_t *bytes, size_t size)
 {
     static const uint8_t magic[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-    if (!catalog || !plain(path, INST_CATALOG_PATH) || (size && !bytes)) {
-        errno = EINVAL;
-        return -1;
-    }
+    const bool missing = size && !bytes;
+    if (!catalog || !plain(path, INST_CATALOG_PATH) || missing) return invalid();
     File *files = grow(catalog->files, catalog->file_count, &catalog->file_capacity, sizeof *files);
     if (!files) return -1;
     catalog->files = files;
@@ -224,6 +207,95 @@ static int find_path(const void *key, const void *file)
 }
 
 /**
+ * Releases the marks of the entries.
+ * @param c The catalog.
+ * @param seen The marks, may be nullptr.
+ */
+static void seen_free(const InstCatalog *c, bool **seen)
+{
+    for (size_t t = 0; seen && t < c->table_count; ++t) free(seen[t]);
+    free(seen);
+}
+
+/**
+ * Makes one clear mark for each entry of each table.
+ * @param c The catalog.
+ * @return The marks by table and entry, nullptr with errno ENOMEM.
+ */
+static bool **seen_new(const InstCatalog *c)
+{
+    bool **seen = calloc(c->table_count + 1, sizeof *seen);
+    for (size_t t = 0; seen && t < c->table_count; ++t) {
+        seen[t] = calloc(c->tables[t].count + 1, sizeof **seen);
+        if (!seen[t]) {
+            seen_free(c, seen);
+            return nullptr;
+        }
+    }
+    return seen;
+}
+
+/**
+ * Checks one row against its file and gives a picture with no size of its own the size of the file.
+ * @param c The catalog, its files in order of path.
+ * @param r The row.
+ * @param err Receives the defect.
+ * @param err_cap Room in err.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int check_row(InstCatalog *c, Row *r, char *err, size_t err_cap)
+{
+    const char *table = c->tables[r->table].name;
+    File *f = bsearch(r->path, c->files, c->file_count, sizeof *c->files, find_path);
+    if (!f) return defect(err, err_cap, "%s entry %zu names %s, which was not written", table, r->row.index, r->path);
+    const bool same = r->row.width == f->width && r->row.height == f->height;
+    if (r->row.width && !r->row.within && !same)
+        return defect(err, err_cap, "%s entry %zu is %u by %u and %s is %u by %u", table, r->row.index, r->row.width,
+                      r->row.height, r->path, f->width, f->height);
+    if (!r->row.width && !r->row.within) {
+        r->row.width = f->width;
+        r->row.height = f->height;
+    }
+    f->named = true;
+    return 0;
+}
+
+/**
+ * Checks every row and marks the entry it stands for.
+ * @param c The catalog, its files in order of path.
+ * @param seen The marks.
+ * @param err Receives the first defect.
+ * @param err_cap Room in err.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int check_rows(InstCatalog *c, bool **seen, char *err, size_t err_cap)
+{
+    for (size_t i = 0; i < c->row_count; ++i) {
+        Row *r = &c->rows[i];
+        if (check_row(c, r, err, err_cap)) return -1;
+        seen[r->table][r->row.index] = true;
+    }
+    return 0;
+}
+
+/**
+ * Checks that every entry was marked.
+ * @param c The catalog.
+ * @param seen The marks.
+ * @param err Receives the first defect.
+ * @param err_cap Room in err.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int check_seen(const InstCatalog *c, bool **seen, char *err, size_t err_cap)
+{
+    for (size_t t = 0; t < c->table_count; ++t)
+        for (size_t i = 0; i < c->tables[t].count; ++i)
+            if (!seen[t][i])
+                return defect(err, err_cap, "%s entry %zu of %zu was not extracted", c->tables[t].name, i, c->tables[t].count);
+    return 0;
+}
+
+/**
  * Checks that every entry has a row and every row its file, and gives each picture the size of its file.
  * @param c The catalog, its files in order of path.
  * @param err Receives the first defect.
@@ -235,39 +307,11 @@ static int check(InstCatalog *c, char *err, size_t err_cap)
     for (size_t i = 1; i < c->file_count; ++i)
         if (!strcmp(c->files[i - 1].path, c->files[i].path))
             return defect(err, err_cap, "%s was written twice", c->files[i].path);
-    bool **seen = calloc(c->table_count + 1, sizeof *seen);
-    int result = seen ? 0 : -1;
-    for (size_t t = 0; !result && t < c->table_count; ++t) {
-        seen[t] = calloc(c->tables[t].count + 1, sizeof **seen);
-        if (!seen[t]) result = -1;
-    }
-    for (size_t i = 0; !result && i < c->row_count; ++i) {
-        Row *r = &c->rows[i];
-        const char *table = c->tables[r->table].name;
-        File *f = bsearch(r->path, c->files, c->file_count, sizeof *c->files, find_path);
-        if (!f) {
-            result = defect(err, err_cap, "%s entry %zu names %s, which was not written", table, r->row.index, r->path);
-            break;
-        }
-        if (r->row.width && !r->row.within && (r->row.width != f->width || r->row.height != f->height)) {
-            result = defect(err, err_cap, "%s entry %zu is %u by %u and %s is %u by %u", table, r->row.index, r->row.width,
-                            r->row.height, r->path, f->width, f->height);
-            break;
-        }
-        if (!r->row.width && !r->row.within) {
-            r->row.width = f->width;
-            r->row.height = f->height;
-        }
-        f->named = true;
-        seen[r->table][r->row.index] = true;
-    }
-    for (size_t t = 0; !result && t < c->table_count; ++t)
-        for (size_t i = 0; !result && i < c->tables[t].count; ++i)
-            if (!seen[t][i])
-                result = defect(err, err_cap, "%s entry %zu of %zu was not extracted", c->tables[t].name, i, c->tables[t].count);
-    for (size_t t = 0; seen && t < c->table_count; ++t) free(seen[t]);
-    free(seen);
-    return result;
+    bool **seen = seen_new(c);
+    if (!seen) return -1;
+    const int bad = check_rows(c, seen, err, err_cap) || check_seen(c, seen, err, err_cap);
+    seen_free(c, seen);
+    return bad ? -1 : 0;
 }
 
 /**
@@ -278,49 +322,94 @@ static int check(InstCatalog *c, char *err, size_t err_cap)
  * @param path The pack path.
  * @return 0 on success, -1 with errno set.
  */
-static int put_tail(Text *t, uint32_t width, uint32_t height, const char *path)
+static int put_tail(InstJsonText *t, uint32_t width, uint32_t height, const char *path)
 {
-    if (width && put(t, ",\"width\":%u,\"height\":%u", width, height)) return -1;
-    return put(t, ",\"path\":\"%s\"}", path);
+    if (width && inst_json_put(t, ",\"width\":%u,\"height\":%u", width, height)) return -1;
+    return inst_json_put(t, ",\"path\":\"%s\"}", path);
+}
+
+/**
+ * Appends the head of the document and the tables, the installer's own table last.
+ * @param t The text.
+ * @param c The checked catalog.
+ * @return 0 on success, -1 with errno set.
+ */
+static int put_tables(InstJsonText *t, const InstCatalog *c)
+{
+    size_t unnamed = 0;
+    for (size_t i = 0; i < c->file_count; ++i) unnamed += !c->files[i].named;
+    if (inst_json_put(t, "{\"version\":%d,\"cart\":\"%s\",\"tables\":[\n", INST_CATALOG_VERSION, c->cart)) return -1;
+    for (size_t i = 0; i < c->table_count; ++i)
+        if (inst_json_put(t, "{\"name\":\"%s\",\"count\":%zu},\n", c->tables[i].name, c->tables[i].count)) return -1;
+    return inst_json_put(t, "{\"name\":\"" INST_CATALOG_INSTALLER "\",\"count\":%zu}],\"assets\":[", unnamed);
+}
+
+/**
+ * Appends one row of a cartridge table.
+ * @param t The text.
+ * @param c The checked catalog.
+ * @param i The row.
+ * @return 0 on success, -1 with errno set.
+ */
+static int put_row(InstJsonText *t, const InstCatalog *c, size_t i)
+{
+    const Row *r = &c->rows[i];
+    if (inst_json_put(t, "%s\n{\"table\":\"%s\",\"index\":%zu", i ? "," : "", c->tables[r->table].name, r->row.index)) return -1;
+    for (unsigned p = 0; p < r->row.part_count; ++p)
+        if (inst_json_put(t, "%s%u", p ? "," : ",\"part\":[", r->row.part[p])) return -1;
+    if (inst_json_put(t, "%s,\"kind\":\"%s\",\"rom\":%zu,\"size\":%zu", r->row.part_count ? "]" : "", r->row.kind, r->row.rom,
+                      r->row.size))
+        return -1;
+    return put_tail(t, r->row.width, r->row.height, r->path);
+}
+
+/**
+ * Appends one row for each file that no cartridge entry names.
+ * @param t The text.
+ * @param c The checked catalog.
+ * @return 0 on success, -1 with errno set.
+ */
+static int put_unnamed(InstJsonText *t, const InstCatalog *c)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < c->file_count; ++i) {
+        const File *f = &c->files[i];
+        if (f->named) continue;
+        if (inst_json_put(t, ",\n{\"table\":\"" INST_CATALOG_INSTALLER "\",\"index\":%zu,\"kind\":\"file\",\"size\":%zu", n++,
+                          f->size) ||
+            put_tail(t, f->width, f->height, f->path))
+            return -1;
+    }
+    return 0;
+}
+
+/**
+ * Appends the whole document.
+ * @param t The text.
+ * @param c The checked catalog.
+ * @return 0 on success, -1 with errno set.
+ */
+static int put_document(InstJsonText *t, const InstCatalog *c)
+{
+    if (put_tables(t, c)) return -1;
+    for (size_t i = 0; i < c->row_count; ++i)
+        if (put_row(t, c, i)) return -1;
+    if (put_unnamed(t, c)) return -1;
+    return inst_json_put(t, "]}\n");
 }
 
 int inst_catalog_finish(InstCatalog *catalog, char **json, size_t *size, char *err, size_t err_cap)
 {
-    if (!catalog || !json || !size || !catalog->row_count || !catalog->file_count) {
-        errno = EINVAL;
-        return -1;
-    }
+    if (!catalog || !json || !size) return invalid();
+    if (!catalog->row_count || !catalog->file_count) return invalid();
     qsort(catalog->files, catalog->file_count, sizeof *catalog->files, by_path);
     if (check(catalog, err, err_cap)) return -1;
-    size_t unnamed = 0;
-    for (size_t i = 0; i < catalog->file_count; ++i) unnamed += !catalog->files[i].named;
-    Text t = {0};
-    if (put(&t, "{\"version\":%d,\"cart\":\"%s\",\"tables\":[\n", INST_CATALOG_VERSION, catalog->cart)) goto fail;
-    for (size_t i = 0; i < catalog->table_count; ++i)
-        if (put(&t, "{\"name\":\"%s\",\"count\":%zu},\n", catalog->tables[i].name, catalog->tables[i].count)) goto fail;
-    if (put(&t, "{\"name\":\"" INST_CATALOG_INSTALLER "\",\"count\":%zu}],\"assets\":[", unnamed)) goto fail;
-    for (size_t i = 0; i < catalog->row_count; ++i) {
-        const Row *r = &catalog->rows[i];
-        if (put(&t, "%s\n{\"table\":\"%s\",\"index\":%zu", i ? "," : "", catalog->tables[r->table].name, r->row.index)) goto fail;
-        for (unsigned p = 0; p < r->row.part_count; ++p)
-            if (put(&t, "%s%u", p ? "," : ",\"part\":[", r->row.part[p])) goto fail;
-        if (put(&t, "%s,\"kind\":\"%s\",\"rom\":%zu,\"size\":%zu", r->row.part_count ? "]" : "", r->row.kind, r->row.rom,
-                r->row.size) ||
-            put_tail(&t, r->row.width, r->row.height, r->path))
-            goto fail;
+    InstJsonText t = {0};
+    if (put_document(&t, catalog)) {
+        free(t.bytes);
+        return -1;
     }
-    for (size_t i = 0, n = 0; i < catalog->file_count; ++i) {
-        const File *f = &catalog->files[i];
-        if (f->named) continue;
-        if (put(&t, ",\n{\"table\":\"" INST_CATALOG_INSTALLER "\",\"index\":%zu,\"kind\":\"file\",\"size\":%zu", n++, f->size) ||
-            put_tail(&t, f->width, f->height, f->path))
-            goto fail;
-    }
-    if (put(&t, "]}\n")) goto fail;
     *json = t.bytes;
     *size = t.size;
     return 0;
-fail:
-    free(t.bytes);
-    return -1;
 }

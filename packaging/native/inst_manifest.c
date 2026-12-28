@@ -17,37 +17,44 @@
  * format yields its number alone and nothing else is read. */
 #include "packaging/native/inst.h"
 #include <ctype.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static bool hex64(const char *s) {
-    if (strlen(s) != 64)
-        return false;
-    for (const char *p = s; *p; p++)
-        if (!isdigit((unsigned char)*p) && !(*p >= 'a' && *p <= 'f'))
-            return false;
-    return true;
+    return strlen(s) == 64 && strspn(s, "0123456789abcdef") == 64;
 }
 
 static bool word(const char *s, size_t capacity) {
     size_t n = strlen(s);
     if (!n || n >= capacity)
         return false;
-    for (const char *p = s; *p; p++)
-        if ((unsigned char)*p <= 0x20 || (unsigned char)*p >= 0x7f || *p == '"' || *p == '\\')
+    for (const char *p = s; *p; p++) {
+        const bool printable = (unsigned char)*p > 0x20 && (unsigned char)*p < 0x7f;
+        if (!printable || *p == '"' || *p == '\\')
             return false;
+    }
     return true;
 }
 
+/* One part of a path between slashes: not empty, no "." and no "..". */
+static bool safe_part(const char *part, size_t length) {
+    const bool here = length == 1 && part[0] == '.';
+    const bool up = length == 2 && !memcmp(part, "..", 2);
+    return length && !here && !up;
+}
+
 bool inst_safe_path(const char *path) {
-    if (!path || !*path || *path == '/' || strchr(path, '\\') || strlen(path) >= 256)
+    if (!path || !*path || *path == '/')
+        return false;
+    if (strchr(path, '\\') || strlen(path) >= 256)
         return false;
     const char *p = path;
     while (*p) {
         const char *end = strchr(p, '/');
         size_t n = end ? (size_t)(end - p) : strlen(p);
-        if (!n || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.'))
+        if (!safe_part(p, n))
             return false;
         if (!end)
             break;
@@ -63,8 +70,7 @@ typedef struct {
 } Cursor;
 
 static void blank(Cursor *c) {
-    while (*c->at == ' ' || *c->at == '\n' || *c->at == '\r' || *c->at == '\t')
-        c->at++;
+    c->at += strspn(c->at, " \n\r\t");
 }
 
 static bool take(Cursor *c, char want) {
@@ -76,7 +82,8 @@ static bool take(Cursor *c, char want) {
 }
 
 /* A string member into out (capacity bytes with the NUL). Only \" and \\ are escapes, control bytes are refused. */
-static bool text(Cursor *c, char *out, size_t capacity) {
+static bool text(Cursor *c, void *out, size_t capacity) {
+    char *to = out;
     if (!take(c, '"'))
         return false;
     size_t n = 0;
@@ -91,10 +98,10 @@ static bool text(Cursor *c, char *out, size_t capacity) {
         }
         if (n + 1 >= capacity)
             return false;
-        out[n++] = *c->at;
+        to[n++] = *c->at;
     }
     c->at++;
-    out[n] = 0;
+    to[n] = 0;
     return true;
 }
 
@@ -105,7 +112,8 @@ static bool whole(Cursor *c, uint64_t *out) {
     uint64_t value = 0;
     for (; isdigit((unsigned char)c->at[n]); n++)
         value = value * 10 + (uint64_t)(c->at[n] - '0');
-    if (!n || n > 18 || (n > 1 && c->at[0] == '0'))
+    const bool padded = n > 1 && c->at[0] == '0';
+    if (!n || n > 18 || padded)
         return false;
     c->at += n;
     *out = value;
@@ -127,56 +135,108 @@ static bool member(Cursor *c, char *key, size_t capacity, bool *first, bool *mor
     return text(c, key, capacity) && take(c, ':');
 }
 
-static bool file_entry(Cursor *c, InstFile *file) {
-    if (!take(c, '{'))
+/* One member of an object. A plain one is read into the size bytes at offset of the object's struct. A list has item
+ * instead, which reads each of its items with that struct at hand. */
+typedef struct {
+    const char *name;
+    bool (*read)(Cursor *c, void *out, size_t size);
+    size_t offset, size;
+    bool (*item)(Cursor *c, void *into);
+} Field;
+
+#define PLAIN(name, read, type, member) {name, read, offsetof(type, member), sizeof((type *)nullptr)->member, nullptr}
+#define NESTED(name, read, type) {name, read, 0, sizeof(type), nullptr}
+#define LIST(name, item) {name, nullptr, 0, 0, item}
+#define COUNT(fields) (sizeof(fields) / sizeof(fields)[0])
+
+static bool list(Cursor *c, bool (*item)(Cursor *c, void *into), void *into) {
+    if (!take(c, '['))
         return false;
-    bool first = true, more, path = false, size = false, digest = false;
-    char key[16], value[300];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
+    if (take(c, ']'))
+        return true;
+    while (item(c, into)) {
+        if (take(c, ']'))
+            return true;
+        if (!take(c, ','))
             return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "path") && !path && text(c, value, sizeof value) && inst_safe_path(value)) {
-            strcpy(file->path, value);
-            path = true;
-        } else if (!strcmp(key, "size") && !size) {
-            uint64_t bytes;
-            if (!whole(c, &bytes))
-                return false;
-            file->size = bytes;
-            size = true;
-        } else if (!strcmp(key, "sha256") && !digest && text(c, value, sizeof value) && hex64(value)) {
-            strcpy(file->sha256, value);
-            digest = true;
-        } else {
-            return false;
-        }
     }
-    return path && size && digest;
+    return false;
 }
 
-static bool dump_entry(Cursor *c, InstManifest *m) {
-    if (!take(c, '{'))
-        return false;
-    bool first = true, more, id = false, digest = false;
-    char key[16], value[300];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
+/* The members of an object after its opening brace, each a listed field and there once at most. False for any other
+ * member, for a value its reader refuses and when one of the first required fields of the list is not there. */
+static bool members(Cursor *c, void *into, const Field *fields, size_t count, size_t required, bool first) {
+    char key[16];
+    bool more;
+    unsigned seen = 0;
+    while (member(c, key, sizeof key, &first, &more)) {
+        const unsigned needed = (1u << required) - 1u;
         if (!more)
-            break;
-        if (!strcmp(key, "id") && !id && text(c, value, sizeof value) && word(value, sizeof m->dump)) {
-            strcpy(m->dump, value);
-            id = true;
-        } else if (!strcmp(key, "sha256") && !digest && text(c, value, sizeof value) && hex64(value)) {
-            strcpy(m->dump_sha256, value);
-            digest = true;
-        } else {
+            return (seen & needed) == needed;
+        size_t i = 0;
+        while (i < count && strcmp(key, fields[i].name))
+            i++;
+        if (i == count || (seen >> i & 1u))
             return false;
-        }
+        seen |= 1u << i;
+        const Field *f = &fields[i];
+        if (!(f->item ? list(c, f->item, into) : f->read(c, (char *)into + f->offset, f->size)))
+            return false;
     }
-    return id && digest;
+    return false;
+}
+
+/* A whole number of 32 or 64 bits, by the size of its place. */
+static bool number(Cursor *c, void *out, size_t size) {
+    uint64_t value;
+    if (!whole(c, &value))
+        return false;
+    if (size == sizeof value) {
+        memcpy(out, &value, sizeof value);
+        return true;
+    }
+    if (value > 0xffffffffu)
+        return false;
+    const uint32_t narrow = (uint32_t)value;
+    memcpy(out, &narrow, sizeof narrow);
+    return true;
+}
+
+/* A string of 64 hex digits. */
+static bool digest(Cursor *c, void *out, size_t size) {
+    char value[65];
+    if (!text(c, value, sizeof value) || !hex64(value))
+        return false;
+    memcpy(out, value, size);
+    return true;
+}
+
+/* A string that is one word. */
+static bool name(Cursor *c, void *out, size_t size) {
+    char value[300];
+    if (!text(c, value, sizeof value) || !word(value, size))
+        return false;
+    strcpy(out, value);
+    return true;
+}
+
+static bool safe_path(Cursor *c, void *out, size_t size) {
+    char value[300];
+    if (!text(c, value, sizeof value) || !inst_safe_path(value) || strlen(value) >= size)
+        return false;
+    strcpy(out, value);
+    return true;
+}
+
+/* The byte order of the ROM file the pack came from. */
+static bool order(Cursor *c, void *out, size_t size) {
+    char value[8];
+    if (!text(c, value, sizeof value))
+        return false;
+    if (strcmp(value, "z64") && strcmp(value, "v64") && strcmp(value, "n64"))
+        return false;
+    snprintf(out, size, "%s", value);
+    return true;
 }
 
 /* ---- the world descriptor ---- */
@@ -199,51 +259,31 @@ void inst_manifest_release(InstManifest *m) {
     m->world = NULL;
 }
 
-/* A whole number that fits 32 bits. */
-static bool whole32(Cursor *c, uint32_t *out) {
-    uint64_t value;
-    if (!whole(c, &value) || value > 0xffffffffu)
-        return false;
-    *out = (uint32_t)value;
-    return true;
-}
-
-/* A list of count whole numbers, written [a, b, c]. */
-static bool numbers(Cursor *c, uint32_t *out, size_t count) {
+/* A list of as many whole numbers as fit the place, written [a, b, c]. */
+static bool numbers(Cursor *c, void *out, size_t size) {
+    uint32_t *values = out;
     if (!take(c, '['))
         return false;
-    for (size_t i = 0; i < count; i++)
-        if ((i && !take(c, ',')) || !whole32(c, &out[i]))
+    for (size_t i = 0; i < size / sizeof *values; i++) {
+        if (i && !take(c, ','))
             return false;
+        if (!number(c, &values[i], sizeof values[i]))
+            return false;
+    }
     return take(c, ']');
 }
 
-/* A list of whole numbers of any length into a new array. */
-static bool number_list(Cursor *c, uint32_t **out, size_t *count) {
-    if (!take(c, '['))
+/* A string of 0 and 1, one for each frame, into a new text. */
+static bool frame_tags(Cursor *c, void *out, size_t size) {
+    char tags[4096];
+    if (!text(c, tags, sizeof tags) || !tags[0] || tags[strspn(tags, "01")])
         return false;
-    blank(c);
-    size_t capacity = 0;
-    if (*c->at == ']') {
-        c->at++;
-        return true;
-    }
-    for (;;) {
-        if (*count == capacity) {
-            capacity = capacity ? 2 * capacity : 8;
-            uint32_t *grown = realloc(*out, capacity * sizeof **out);
-            if (!grown)
-                return false;
-            *out = grown;
-        }
-        if (!whole32(c, &(*out)[*count]))
-            return false;
-        (*count)++;
-        if (take(c, ']'))
-            return true;
-        if (!take(c, ','))
-            return false;
-    }
+    char *copy = malloc(strlen(tags) + 1);
+    if (!copy)
+        return false;
+    strcpy(copy, tags);
+    memcpy(out, &copy, size);
+    return true;
 }
 
 /* A new zeroed element at the end of a heap array. */
@@ -258,107 +298,42 @@ static void *next_item(void **array, size_t *count, size_t size) {
     return item;
 }
 
-static bool sprite_entry(Cursor *c, InstWorldEntry *e) {
-    if (!take(c, '{'))
+static bool sprite_item(Cursor *c, void *into) {
+    static const Field fields[] = {
+        PLAIN("index", number, InstWorldEntry, index), PLAIN("start", number, InstWorldEntry, start),
+        PLAIN("size", number, InstWorldEntry, size),   PLAIN("id", number, InstWorldEntry, id),
+        PLAIN("tags", frame_tags, InstWorldEntry, tags),
+    };
+    InstWorldDesc *w = into;
+    InstWorldEntry *e = next_item((void **)&w->sprites, &w->sprite_count, sizeof *w->sprites);
+    if (!e || !take(c, '{') || !members(c, e, fields, COUNT(fields), COUNT(fields), true))
         return false;
-    bool first = true, more, index = false, start = false, size = false, id = false, tags = false;
-    char key[16];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "index") && !index && whole32(c, &e->index))
-            index = true;
-        else if (!strcmp(key, "start") && !start && whole32(c, &e->start))
-            start = true;
-        else if (!strcmp(key, "size") && !size && whole32(c, &e->size))
-            size = true;
-        else if (!strcmp(key, "id") && !id && whole32(c, &e->id) && e->id <= 0xffff)
-            id = true;
-        else if (!strcmp(key, "tags") && !tags) {
-            char text_buffer[4096];
-            if (!text(c, text_buffer, sizeof text_buffer) || !text_buffer[0])
-                return false;
-            for (const char *p = text_buffer; *p; p++)
-                if (*p != '0' && *p != '1')
-                    return false;
-            e->tags = malloc(strlen(text_buffer) + 1);
-            if (!e->tags)
-                return false;
-            strcpy(e->tags, text_buffer);
-            tags = true;
-        } else
-            return false;
-    }
-    return index && start && size && id && tags && e->size;
+    return e->size && e->id <= 0xffff;
 }
 
-static bool merge_entry(Cursor *c, InstWorldMerge *e) {
-    if (!take(c, '{'))
-        return false;
-    bool first = true, more, into = false, from = false;
-    char key[16];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "into") && !into && whole32(c, &e->into))
-            into = true;
-        else if (!strcmp(key, "from") && !from && number_list(c, &e->from, &e->from_count))
-            from = true;
-        else
-            return false;
-    }
-    return into && from && e->from_count;
+static bool merge_source(Cursor *c, void *into) {
+    InstWorldMerge *e = into;
+    uint32_t *source = next_item((void **)&e->from, &e->from_count, sizeof *e->from);
+    return source && number(c, source, sizeof *source);
 }
 
-static bool remap_entry(Cursor *c, InstWorldRemap *e) {
-    if (!take(c, '{'))
+static bool merge_item(Cursor *c, void *into) {
+    static const Field fields[] = {PLAIN("into", number, InstWorldMerge, into), LIST("from", merge_source)};
+    InstWorldDesc *w = into;
+    InstWorldMerge *e = next_item((void **)&w->merges, &w->merge_count, sizeof *w->merges);
+    if (!e || !take(c, '{') || !members(c, e, fields, COUNT(fields), COUNT(fields), true))
         return false;
-    bool first = true, more, texture = false, into = false, map = false;
-    char key[16];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "texture") && !texture && whole32(c, &e->texture))
-            texture = true;
-        else if (!strcmp(key, "into") && !into && whole32(c, &e->into))
-            into = true;
-        else if (!strcmp(key, "map") && !map && numbers(c, e->map, 4))
-            map = true;
-        else
-            return false;
-    }
-    return texture && into && map;
+    return e->from_count;
 }
 
-/* A list of objects into a heap array of items of size bytes, each read by entry. */
-static bool object_list(Cursor *c, void **array, size_t *count, size_t size, bool (*entry)(Cursor *, void *)) {
-    if (!take(c, '['))
-        return false;
-    blank(c);
-    if (*c->at == ']') {
-        c->at++;
-        return true;
-    }
-    for (;;) {
-        void *item = next_item(array, count, size);
-        if (!item || !entry(c, item))
-            return false;
-        if (take(c, ']'))
-            return true;
-        if (!take(c, ','))
-            return false;
-    }
+static bool remap_item(Cursor *c, void *into) {
+    static const Field fields[] = {PLAIN("texture", number, InstWorldRemap, texture),
+                                   PLAIN("into", number, InstWorldRemap, into),
+                                   PLAIN("map", numbers, InstWorldRemap, map)};
+    InstWorldDesc *w = into;
+    InstWorldRemap *e = next_item((void **)&w->remaps, &w->remap_count, sizeof *w->remaps);
+    return e && take(c, '{') && members(c, e, fields, COUNT(fields), COUNT(fields), true);
 }
-
-static bool sprite_item(Cursor *c, void *e) { return sprite_entry(c, e); }
-static bool merge_item(Cursor *c, void *e) { return merge_entry(c, e); }
-static bool remap_item(Cursor *c, void *e) { return remap_entry(c, e); }
 
 /* Entries of one group list ascend by index and by start, so the directory is walked once. */
 static bool ascending(const InstWorldEntry *e, size_t count) {
@@ -368,106 +343,73 @@ static bool ascending(const InstWorldEntry *e, size_t count) {
     return true;
 }
 
-static bool world_entry(Cursor *c, InstManifest *m) {
-    if (!take(c, '{'))
-        return false;
+/* The world descriptor, its lists optional. */
+static bool world(Cursor *c, void *out, size_t size) {
+    static const Field fields[] = {PLAIN("overlay", number, InstWorldDesc, overlay),
+                                   PLAIN("pristine", digest, InstWorldDesc, pristine), LIST("sprites", sprite_item),
+                                   LIST("merges", merge_item), LIST("remaps", remap_item)};
     InstWorldDesc *w = calloc(1, sizeof *w);
     if (!w)
         return false;
-    m->world = w;
-    bool first = true, more, overlay = false, pristine = false, sprites = false, merges = false, remaps = false;
-    char key[16], value[300];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "overlay") && !overlay && whole32(c, &w->overlay))
-            overlay = true;
-        else if (!strcmp(key, "pristine") && !pristine && text(c, value, sizeof value) && hex64(value)) {
-            strcpy(w->pristine, value);
-            pristine = true;
-        } else if (!strcmp(key, "sprites") && !sprites &&
-                 object_list(c, (void **)&w->sprites, &w->sprite_count, sizeof *w->sprites, sprite_item))
-            sprites = true;
-        else if (!strcmp(key, "merges") && !merges &&
-                 object_list(c, (void **)&w->merges, &w->merge_count, sizeof *w->merges, merge_item))
-            merges = true;
-        else if (!strcmp(key, "remaps") && !remaps &&
-                 object_list(c, (void **)&w->remaps, &w->remap_count, sizeof *w->remaps, remap_item))
-            remaps = true;
-        else
-            return false;
-    }
-    return overlay && pristine && ascending(w->sprites, w->sprite_count);
+    memcpy(out, &w, size); /* the manifest owns it from here, read or not */
+    return take(c, '{') && members(c, w, fields, COUNT(fields), 2, true) && ascending(w->sprites, w->sprite_count);
 }
 
-static bool file_list(Cursor *c, InstManifest *m) {
-    if (!take(c, '['))
+static bool file_item(Cursor *c, void *into) {
+    static const Field fields[] = {PLAIN("path", safe_path, InstFile, path), PLAIN("size", number, InstFile, size),
+                                   PLAIN("sha256", digest, InstFile, sha256)};
+    InstManifest *m = into;
+    if (m->file_count >= INST_MAX_FILES)
         return false;
-    blank(c);
-    if (*c->at == ']') {
-        c->at++;
-        return true;
-    }
-    for (;;) {
-        if (m->file_count >= INST_MAX_FILES)
+    InstFile *file = &m->files[m->file_count];
+    if (!take(c, '{') || !members(c, file, fields, COUNT(fields), COUNT(fields), true))
+        return false;
+    for (size_t i = 0; i < m->file_count; i++)
+        if (!strcmp(m->files[i].path, file->path))
             return false;
-        InstFile *file = &m->files[m->file_count];
-        if (!file_entry(c, file))
-            return false;
-        for (size_t i = 0; i < m->file_count; i++)
-            if (!strcmp(m->files[i].path, file->path))
-                return false;
-        m->file_count++;
-        if (take(c, ']'))
-            return true;
-        if (!take(c, ','))
-            return false;
-    }
+    m->file_count++;
+    return true;
+}
+
+/* The identity of the ROM, an object whose members the manifest holds itself. */
+static bool dump(Cursor *c, void *out, size_t size) {
+    static const Field fields[] = {PLAIN("id", name, InstManifest, dump), PLAIN("sha256", digest, InstManifest, dump_sha256)};
+    return size == sizeof(InstManifest) && take(c, '{') && members(c, out, fields, COUNT(fields), COUNT(fields), true);
+}
+
+/* The format number, which comes first. */
+static bool format(Cursor *c, InstManifest *m) {
+    char key[16];
+    bool first = true, more;
+    uint64_t value;
+    if (!member(c, key, sizeof key, &first, &more) || !more)
+        return false;
+    if (strcmp(key, "format") || !whole(c, &value))
+        return false;
+    if (!value || value > 1000000)
+        return false;
+    m->format = (int)value;
+    return true;
 }
 
 static int parse_body(const char *json, InstManifest *m) {
+    static const Field fields[] = {PLAIN("game", name, InstManifest, game),
+                                   NESTED("dump", dump, InstManifest),
+                                   PLAIN("source_order", order, InstManifest, source_order),
+                                   PLAIN("extracted", text, InstManifest, extracted),
+                                   LIST("files", file_item),
+                                   PLAIN("world", world, InstManifest, world)};
     if (!json)
         return -1;
     Cursor cursor = {json}, *c = &cursor;
-    if (!take(c, '{'))
+    if (!take(c, '{') || !format(c, m))
         return -1;
-    bool first = true, more, game = false, dump = false, order = false, extracted = false, files = false, world = false;
-    char key[16], value[300];
-    for (bool header = true;; header = false) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return -1;
-        if (!more)
-            break;
-        if (header) {
-            uint64_t number;
-            if (strcmp(key, "format") || !whole(c, &number) || !number || number > 1000000)
-                return -1;
-            m->format = (int)number;
-            if (m->format != INST_FORMAT)
-                return 0; /* another layout: the caller refuses it, nothing more is read */
-        } else if (!strcmp(key, "game") && !game && text(c, value, sizeof value) && word(value, sizeof m->game)) {
-            strcpy(m->game, value);
-            game = true;
-        } else if (!strcmp(key, "dump") && !dump && dump_entry(c, m)) {
-            dump = true;
-        } else if (!strcmp(key, "source_order") && !order && text(c, value, sizeof value) &&
-                   (!strcmp(value, "z64") || !strcmp(value, "v64") || !strcmp(value, "n64"))) {
-            strcpy(m->source_order, value);
-            order = true;
-        } else if (!strcmp(key, "extracted") && !extracted && text(c, m->extracted, sizeof m->extracted)) {
-            extracted = true;
-        } else if (!strcmp(key, "files") && !files && file_list(c, m)) {
-            files = true;
-        } else if (!strcmp(key, "world") && !world && !m->world && world_entry(c, m)) {
-            world = true;
-        } else {
-            return -1;
-        }
-    }
+    if (m->format != INST_FORMAT)
+        return 0; /* another layout: the caller refuses it, nothing more is read */
+    if (!members(c, m, fields, COUNT(fields), 2, false))
+        return -1;
     blank(c);
-    return !*c->at && m->format == INST_FORMAT && game && dump ? 0 : -1;
+    return *c->at ? -1 : 0;
 }
 
 int inst_manifest_parse(const char *json, InstManifest *m) {
@@ -478,19 +420,16 @@ int inst_manifest_parse(const char *json, InstManifest *m) {
     return rc;
 }
 
-/* Where the text goes: a buffer of fixed capacity, or one that grows. The text is always closed with a NUL, and a
- * write that would not leave room for it fails. */
+/* Where the text goes: a buffer of fixed capacity, or one that grows. The text is always closed with a NUL. A write that
+ * would not leave room for it fails, and so does every write after it. */
 typedef struct {
     char *buf;
     size_t len, capacity;
-    bool grow;
+    bool grow, failed;
 } Sink;
 
-static bool room(Sink *k, size_t need) {
-    if (k->len + need < k->capacity)
-        return true;
-    if (!k->grow)
-        return false;
+/* Moves the text to a buffer that has room for need more bytes. */
+static bool enlarge(Sink *k, size_t need) {
     size_t capacity = k->capacity ? k->capacity : 4096;
     while (k->len + need >= capacity)
         capacity *= 2;
@@ -502,122 +441,132 @@ static bool room(Sink *k, size_t need) {
     return true;
 }
 
-/* Appends one string member's text with its escapes. */
-static bool put_text(Sink *k, const char *s) {
-    for (; *s; s++) {
-        size_t need = *s == '"' || *s == '\\' ? 2 : 1;
-        if (!room(k, need))
-            return false;
-        if (need == 2)
-            k->buf[k->len++] = '\\';
-        k->buf[k->len++] = *s;
-    }
-    k->buf[k->len] = 0;
-    return true;
-}
-
 /* Appends literal text. */
-static bool put(Sink *k, const char *s) {
+static void put(Sink *k, const char *s) {
     size_t n = strlen(s);
-    if (!room(k, n))
-        return false;
+    if (k->failed)
+        return;
+    const bool fits = k->len + n < k->capacity;
+    k->failed = !fits && (!k->grow || !enlarge(k, n));
+    if (k->failed)
+        return;
     memcpy(k->buf + k->len, s, n + 1);
     k->len += n;
-    return true;
 }
 
-/* Appends a quoted string member. */
-static bool put_string(Sink *k, const char *s) {
-    return put(k, "\"") && put_text(k, s) && put(k, "\"");
+/* Appends a string member, its value with its escapes. */
+static void put_string(Sink *k, const char *lead, const char *value) {
+    put(k, lead);
+    put(k, "\"");
+    for (const char *s = value; *s; s++) {
+        const char escaped[] = {'\\', *s, 0};
+        put(k, *s == '"' || *s == '\\' ? escaped : escaped + 1);
+    }
+    put(k, "\"");
 }
 
-static bool put_number(Sink *k, unsigned long long value) {
-    char number[32];
-    snprintf(number, sizeof number, "%llu", value);
-    return put(k, number);
+/* Appends a number member. */
+static void put_number(Sink *k, const char *lead, unsigned long long value) {
+    char digits[32];
+    snprintf(digits, sizeof digits, "%llu", value);
+    put(k, lead);
+    put(k, digits);
 }
 
-/* A list of numbers, [a, b, c]. */
-static bool put_numbers(Sink *k, const uint32_t *values, size_t count) {
-    if (!put(k, "["))
-        return false;
+/* Appends a member that is a list of numbers, [a, b, c]. */
+static void put_numbers(Sink *k, const char *lead, const uint32_t *values, size_t count) {
+    put(k, lead);
+    put(k, "[");
     for (size_t i = 0; i < count; i++)
-        if ((i && !put(k, ", ")) || !put_number(k, values[i]))
-            return false;
-    return put(k, "]");
+        put_number(k, i ? ", " : "", values[i]);
+    put(k, "]");
 }
 
-static bool put_entry_head(Sink *k, size_t i, const InstWorldEntry *e) {
-    return put(k, i ? ",\n    {\"index\": " : "\n    {\"index\": ") && put_number(k, e->index) &&
-           put(k, ", \"start\": ") && put_number(k, e->start) && put(k, ", \"size\": ") && put_number(k, e->size);
+/* Starts the next object of a list on a line of its own. */
+static void put_item(Sink *k, size_t i) {
+    put(k, i ? ",\n    {" : "\n    {");
 }
 
-static bool put_world(Sink *k, const InstWorldDesc *w) {
-    if (!put(k, ",\n  \"world\": {\n  \"overlay\": ") || !put_number(k, w->overlay) || !put(k, ",\n  \"pristine\": ") ||
-        !put_string(k, w->pristine))
-        return false;
-    if (w->sprite_count) {
-        if (!put(k, ",\n  \"sprites\": ["))
-            return false;
-        for (size_t i = 0; i < w->sprite_count; i++) {
-            const InstWorldEntry *e = &w->sprites[i];
-            if (!put_entry_head(k, i, e) || !put(k, ", \"id\": ") || !put_number(k, e->id) || !put(k, ", \"tags\": ") ||
-                !put_string(k, e->tags) || !put(k, "}"))
-                return false;
-        }
-        if (!put(k, "\n  ]"))
-            return false;
+static void put_sprites(Sink *k, const InstWorldDesc *w) {
+    if (!w->sprite_count)
+        return;
+    put(k, ",\n  \"sprites\": [");
+    for (size_t i = 0; i < w->sprite_count; i++) {
+        const InstWorldEntry *e = &w->sprites[i];
+        put_item(k, i);
+        put_number(k, "\"index\": ", e->index);
+        put_number(k, ", \"start\": ", e->start);
+        put_number(k, ", \"size\": ", e->size);
+        put_number(k, ", \"id\": ", e->id);
+        put_string(k, ", \"tags\": ", e->tags);
+        put(k, "}");
     }
-    if (w->merge_count) {
-        if (!put(k, ",\n  \"merges\": ["))
-            return false;
-        for (size_t i = 0; i < w->merge_count; i++) {
-            const InstWorldMerge *e = &w->merges[i];
-            if (!put(k, i ? ",\n    {\"into\": " : "\n    {\"into\": ") || !put_number(k, e->into) ||
-                !put(k, ", \"from\": ") || !put_numbers(k, e->from, e->from_count) || !put(k, "}"))
-                return false;
-        }
-        if (!put(k, "\n  ]"))
-            return false;
+    put(k, "\n  ]");
+}
+
+static void put_merges(Sink *k, const InstWorldDesc *w) {
+    if (!w->merge_count)
+        return;
+    put(k, ",\n  \"merges\": [");
+    for (size_t i = 0; i < w->merge_count; i++) {
+        put_item(k, i);
+        put_number(k, "\"into\": ", w->merges[i].into);
+        put_numbers(k, ", \"from\": ", w->merges[i].from, w->merges[i].from_count);
+        put(k, "}");
     }
-    if (w->remap_count) {
-        if (!put(k, ",\n  \"remaps\": ["))
-            return false;
-        for (size_t i = 0; i < w->remap_count; i++) {
-            const InstWorldRemap *e = &w->remaps[i];
-            if (!put(k, i ? ",\n    {\"texture\": " : "\n    {\"texture\": ") || !put_number(k, e->texture) ||
-                !put(k, ", \"into\": ") || !put_number(k, e->into) || !put(k, ", \"map\": ") ||
-                !put_numbers(k, e->map, 4) || !put(k, "}"))
-                return false;
-        }
-        if (!put(k, "\n  ]"))
-            return false;
+    put(k, "\n  ]");
+}
+
+static void put_remaps(Sink *k, const InstWorldDesc *w) {
+    if (!w->remap_count)
+        return;
+    put(k, ",\n  \"remaps\": [");
+    for (size_t i = 0; i < w->remap_count; i++) {
+        put_item(k, i);
+        put_number(k, "\"texture\": ", w->remaps[i].texture);
+        put_number(k, ", \"into\": ", w->remaps[i].into);
+        put_numbers(k, ", \"map\": ", w->remaps[i].map, 4);
+        put(k, "}");
     }
-    return put(k, "\n  }");
+    put(k, "\n  ]");
+}
+
+static void put_world(Sink *k, const InstWorldDesc *w) {
+    put_number(k, ",\n  \"world\": {\n  \"overlay\": ", w->overlay);
+    put_string(k, ",\n  \"pristine\": ", w->pristine);
+    put_sprites(k, w);
+    put_merges(k, w);
+    put_remaps(k, w);
+    put(k, "\n  }");
+}
+
+static void put_files(Sink *k, const InstManifest *m) {
+    put(k, ",\n  \"files\": [");
+    for (size_t i = 0; i < m->file_count; i++) {
+        put_item(k, i);
+        put_string(k, "\"path\": ", m->files[i].path);
+        put_number(k, ", \"size\": ", m->files[i].size);
+        put_string(k, ", \"sha256\": ", m->files[i].sha256);
+        put(k, "}");
+    }
+    put(k, m->file_count ? "\n  ]" : "]");
 }
 
 static bool format_into(const InstManifest *m, Sink *k) {
-    if (!put(k, "{\n  \"format\": ") || !put_number(k, (unsigned)m->format) || !put(k, ",\n  \"game\": ") ||
-        !put_string(k, m->game) || !put(k, ",\n  \"dump\": {\"id\": ") || !put_string(k, m->dump) ||
-        !put(k, ", \"sha256\": ") || !put_string(k, m->dump_sha256) || !put(k, "}"))
-        return false;
-    if (m->source_order[0] && (!put(k, ",\n  \"source_order\": ") || !put_string(k, m->source_order)))
-        return false;
-    if (m->extracted[0] && (!put(k, ",\n  \"extracted\": ") || !put_string(k, m->extracted)))
-        return false;
-    if (!put(k, ",\n  \"files\": ["))
-        return false;
-    for (size_t i = 0; i < m->file_count; i++) {
-        if (!put(k, i ? ",\n    {\"path\": " : "\n    {\"path\": ") || !put_string(k, m->files[i].path) ||
-            !put(k, ", \"size\": ") || !put_number(k, m->files[i].size) || !put(k, ", \"sha256\": ") ||
-            !put_string(k, m->files[i].sha256) || !put(k, "}"))
-            return false;
-    }
-    if (!put(k, m->file_count ? "\n  ]" : "]"))
-        return false;
-    if (m->world && !put_world(k, m->world))
-        return false;
-    return put(k, "\n}\n");
+    put_number(k, "{\n  \"format\": ", (unsigned)m->format);
+    put_string(k, ",\n  \"game\": ", m->game);
+    put_string(k, ",\n  \"dump\": {\"id\": ", m->dump);
+    put_string(k, ", \"sha256\": ", m->dump_sha256);
+    put(k, "}");
+    if (m->source_order[0])
+        put_string(k, ",\n  \"source_order\": ", m->source_order);
+    if (m->extracted[0])
+        put_string(k, ",\n  \"extracted\": ", m->extracted);
+    put_files(k, m);
+    if (m->world)
+        put_world(k, m->world);
+    put(k, "\n}\n");
+    return !k->failed;
 }
 
 size_t inst_manifest_format(const InstManifest *m, char *out, size_t capacity) {

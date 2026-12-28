@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Inspects Windows PE/PE32+ RT_MANIFEST (type 24) and RT_GROUP_ICON (type 14) resources. */
+#include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +16,40 @@ typedef struct {
     uint32_t raw_ptr;
     uint32_t raw_size;
 } Section;
+
+/* What the command line asks of the image. */
+typedef struct {
+    const char *path;
+    const char *level;
+    const char *version;
+    bool icon;
+} Options;
+
+/* The image and its resource section. */
+typedef struct {
+    const char *path;
+    uint8_t *data;
+    size_t len;
+    Section *secs;
+    uint16_t nsec;
+    size_t rsrc_base;
+} Image;
+
+/* One entry of a resource directory. The high bit of the target marks a directory, that of the id a name. */
+typedef struct {
+    uint32_t id;
+    uint32_t target;
+} Entry;
+
+/* The resources of the two types the check asks about. */
+typedef struct {
+    int manifests;
+    uint32_t manifest_id;
+    uint32_t manifest_lang;
+    const uint8_t *manifest;
+    size_t manifest_len;
+    bool icon1;
+} Found;
 
 static uint16_t u16le(const uint8_t *p) {
     return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
@@ -68,224 +104,241 @@ static const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
     const char *bslash = strrchr(path, '\\');
     /* Pointers are ordered only when both point into the path. */
-    const char *p = !slash || (bslash && bslash > slash) ? bslash : slash;
+    bool later = slash && bslash && bslash > slash;
+    const char *p = !slash || later ? bslash : slash;
     return p ? p + 1 : path;
 }
 
-static int truncated(const char *path, void *data) {
-    fprintf(stderr, "FAIL: %s has truncated PE headers\n", path);
-    free(data);
-    return 1;
+/* Reports what is wrong with the image. */
+static bool fail(const char *path, const char *format, ...) {
+    va_list args;
+    fprintf(stderr, "FAIL: %s ", path);
+    va_start(args, format);
+    vfprintf(stderr, format, args);
+    va_end(args);
+    fputc('\n', stderr);
+    return false;
 }
 
-int main(int argc, char **argv) {
-    const char *pe_path = NULL;
-    const char *expect_level = NULL;
-    const char *expect_version = NULL;
-    int expect_icon = 0;
+static bool truncated(const char *path) {
+    return fail(path, "has truncated PE headers");
+}
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--expect-level") == 0 && i + 1 < argc) {
-            expect_level = argv[++i];
-        } else if (strcmp(argv[i], "--expect-version") == 0 && i + 1 < argc) {
-            expect_version = argv[++i];
-        } else if (strcmp(argv[i], "--expect-icon") == 0) {
-            expect_icon = 1;
-        } else if (argv[i][0] == '-') {
-            fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-version A.B.C.D] [--expect-icon] PE\n");
-            return 2;
-        } else if (!pe_path) {
-            pe_path = argv[i];
-        } else {
-            fprintf(stderr, "unexpected argument: %s\n", argv[i]);
-            return 2;
-        }
-    }
-    if (!pe_path || !expect_level ||
-        (strcmp(expect_level, "asInvoker") != 0 && strcmp(expect_level, "requireAdministrator") != 0)) {
-        fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-version A.B.C.D] [--expect-icon] PE\n");
-        return 2;
-    }
+static bool high(uint32_t word) {
+    return (word & 0x80000000u) != 0;
+}
 
-    FILE *f = fopen(pe_path, "rb");
+/* Reads the whole file into the image. */
+static bool read_file(Image *image) {
+    FILE *f = fopen(image->path, "rb");
     if (!f) {
-        fprintf(stderr, "FAIL: cannot open %s\n", pe_path);
-        return 1;
+        fprintf(stderr, "FAIL: cannot open %s\n", image->path);
+        return false;
     }
     if (fseek(f, 0, SEEK_END) != 0) {
         fclose(f);
-        return 1;
+        return false;
     }
     long fsize = ftell(f);
     if (fsize < 0x40) {
         fclose(f);
-        fprintf(stderr, "FAIL: %s is not a DOS/PE image\n", pe_path);
-        return 1;
+        return fail(image->path, "is not a DOS/PE image");
     }
     rewind(f);
-    size_t len = (size_t)fsize;
-    uint8_t *data = (uint8_t *)malloc(len);
-    if (!data || fread(data, 1, len, f) != len) {
-        free(data);
-        fclose(f);
-        fprintf(stderr, "FAIL: read error on %s\n", pe_path);
-        return 1;
-    }
+    image->len = (size_t)fsize;
+    image->data = (uint8_t *)malloc(image->len);
+    bool whole = image->data && fread(image->data, 1, image->len, f) == image->len;
     fclose(f);
+    if (!whole) fprintf(stderr, "FAIL: read error on %s\n", image->path);
+    return whole;
+}
 
-    if (data[0] != 'M' || data[1] != 'Z') {
-        fprintf(stderr, "FAIL: %s is not a DOS/PE image\n", pe_path);
-        free(data);
-        return 1;
-    }
+/* Finds the optional header and the number of bytes before its data directories. */
+static bool find_headers(const Image *image, size_t *opt_off, size_t *directories) {
+    const uint8_t *data = image->data;
+    if (data[0] != 'M' || data[1] != 'Z') return fail(image->path, "is not a DOS/PE image");
     uint32_t pe_off = u32le(data + 0x3C);
-    if ((uint64_t)pe_off + 24 > len || memcmp(data + pe_off, "PE\0\0", 4) != 0) {
-        fprintf(stderr, "FAIL: %s missing PE signature\n", pe_path);
-        free(data);
-        return 1;
+    if ((uint64_t)pe_off + 24 > image->len || memcmp(data + pe_off, "PE\0\0", 4) != 0)
+        return fail(image->path, "missing PE signature");
+    *opt_off = pe_off + 24;
+    if (*opt_off + 2 > image->len) return truncated(image->path);
+    uint16_t magic = u16le(data + *opt_off);
+    if (magic != 0x10Bu && magic != 0x20Bu) return fail(image->path, "unknown PE optional header magic 0x%x", magic);
+    *directories = *opt_off + (magic == 0x10Bu ? 96 : 112);
+    return *directories + 24 <= image->len || truncated(image->path);
+}
+
+/* Reads the section table. */
+static bool read_sections(Image *image, size_t opt_off) {
+    const uint8_t *coff = image->data + opt_off - 20;
+    image->nsec = u16le(coff + 2);
+    size_t sec_off = opt_off + u16le(coff + 16);
+    if (sec_off + (size_t)image->nsec * 40 > image->len) return truncated(image->path);
+    image->secs = (Section *)malloc(sizeof(Section) * (image->nsec ? image->nsec : 1));
+    if (!image->secs) {
+        fprintf(stderr, "FAIL: out of memory on %s\n", image->path);
+        return false;
     }
-    uint16_t num_sections = u16le(data + pe_off + 6);
-    uint16_t opt_size = u16le(data + pe_off + 20);
-    size_t opt_off = pe_off + 24;
-    if (opt_off + 2 > len) return truncated(pe_path, data);
-    uint16_t magic = u16le(data + opt_off);
-    size_t dd_off;
-    if (magic == 0x10Bu) {
-        dd_off = opt_off + 96;
-    } else if (magic == 0x20Bu) {
-        dd_off = opt_off + 112;
-    } else {
-        fprintf(stderr, "FAIL: %s unknown PE optional header magic 0x%x\n", pe_path, magic);
-        free(data);
-        return 1;
+    for (uint16_t i = 0; i < image->nsec; i++) {
+        const uint8_t *e = image->data + sec_off + (size_t)i * 40;
+        image->secs[i].vsize = u32le(e + 8);
+        image->secs[i].vaddr = u32le(e + 12);
+        image->secs[i].raw_size = u32le(e + 16);
+        image->secs[i].raw_ptr = u32le(e + 20);
     }
-    if (dd_off + 24 > len) return truncated(pe_path, data);
-    uint32_t rsrc_rva = u32le(data + dd_off + 16);
-    uint32_t rsrc_size = u32le(data + dd_off + 20);
-    if (rsrc_rva == 0 || rsrc_size == 0) {
-        fprintf(stderr, "FAIL: %s expected exactly 1 RT_MANIFEST resource, found 0\n", pe_path);
-        free(data);
-        return 1;
-    }
+    return true;
+}
 
-    size_t sec_off = opt_off + opt_size;
-    if (sec_off + (size_t)num_sections * 40 > len) return truncated(pe_path, data);
-    Section *secs = (Section *)malloc(sizeof(Section) * (num_sections ? num_sections : 1));
-    if (!secs) {
-        fprintf(stderr, "FAIL: out of memory on %s\n", pe_path);
-        free(data);
-        return 1;
-    }
-    for (uint16_t i = 0; i < num_sections; i++) {
-        const uint8_t *e = data + sec_off + (size_t)i * 40;
-        secs[i].vsize = u32le(e + 8);
-        secs[i].vaddr = u32le(e + 12);
-        secs[i].raw_size = u32le(e + 16);
-        secs[i].raw_ptr = u32le(e + 20);
-    }
+/* Reads the headers of the image and finds its resource section. */
+static bool open_image(Image *image) {
+    size_t opt_off, directories;
+    if (!read_file(image) || !find_headers(image, &opt_off, &directories)) return false;
+    uint32_t rva = u32le(image->data + directories + 16);
+    uint32_t size = u32le(image->data + directories + 20);
+    if (rva == 0 || size == 0) return fail(image->path, "expected exactly 1 RT_MANIFEST resource, found 0");
+    if (!read_sections(image, opt_off)) return false;
+    if (!rva_to_offset(image->secs, image->nsec, rva, image->len, &image->rsrc_base) ||
+        image->rsrc_base + 16 > image->len)
+        return fail(image->path, "resource RVA 0x%x does not map to any PE section", rva);
+    return true;
+}
 
-    size_t rsrc_base = 0;
-    if (!rva_to_offset(secs, num_sections, rsrc_rva, len, &rsrc_base) || rsrc_base + 16 > len) {
-        fprintf(stderr, "FAIL: %s resource RVA 0x%x does not map to any PE section\n", pe_path, rsrc_rva);
-        free(secs);
-        free(data);
-        return 1;
-    }
+/* The number of entries of a resource directory, those with a name first. */
+static uint32_t entry_count(const Image *image, size_t dir) {
+    return (uint32_t)u16le(image->data + dir + 12) + (uint32_t)u16le(image->data + dir + 14);
+}
 
-    int manifest_count = 0;
-    uint32_t manifest_id = 0, manifest_lang = 0;
-    const uint8_t *manifest_data = NULL;
-    size_t manifest_len = 0;
-    int has_icon1 = 0;
+/* Reads one entry of a resource directory. False past the end of the file. */
+static bool read_entry(const Image *image, size_t dir, uint32_t index, Entry *entry) {
+    size_t at = dir + 16 + (size_t)index * 8;
+    if (at + 8 > image->len) return false;
+    entry->id = u32le(image->data + at);
+    entry->target = u32le(image->data + at + 4);
+    return true;
+}
 
-    uint32_t root_count = (uint32_t)u16le(data + rsrc_base + 12) + (uint32_t)u16le(data + rsrc_base + 14);
-    for (uint32_t ti = 0; ti < root_count; ti++) {
-        size_t te = rsrc_base + 16 + (size_t)ti * 8;
-        if (te + 8 > len) break;
-        uint32_t type_id = u32le(data + te);
-        uint32_t type_tgt = u32le(data + te + 4);
-        if ((type_id & 0x80000000u) || !(type_tgt & 0x80000000u)) continue;
-        if (type_id != RT_MANIFEST && type_id != RT_GROUP_ICON) continue;
+/* The directory an entry leads to. False for an entry of data and for a directory outside the file. */
+static bool subdirectory(const Image *image, const Entry *entry, size_t *dir) {
+    *dir = image->rsrc_base + (entry->target & 0x7FFFFFFFu);
+    return high(entry->target) && *dir + 16 <= image->len;
+}
 
-        size_t id_dir = rsrc_base + (type_tgt & 0x7FFFFFFFu);
-        if (id_dir + 16 > len) continue;
-        uint32_t id_count = (uint32_t)u16le(data + id_dir + 12) + (uint32_t)u16le(data + id_dir + 14);
-        for (uint32_t ii = 0; ii < id_count; ii++) {
-            size_t ie = id_dir + 16 + (size_t)ii * 8;
-            if (ie + 8 > len) break;
-            uint32_t res_id = u32le(data + ie);
-            uint32_t res_tgt = u32le(data + ie + 4);
-            if (!(res_tgt & 0x80000000u)) continue;
+/* Finds the bytes of one resource in the file. */
+static bool resource_data(const Image *image, const Entry *lang, size_t *raw, uint32_t *size) {
+    if (high(lang->id) || high(lang->target)) return false;
+    size_t at = image->rsrc_base + lang->target;
+    if (at + 8 > image->len) return false;
+    *size = u32le(image->data + at + 4);
+    return rva_to_offset(image->secs, image->nsec, u32le(image->data + at), image->len, raw) && *size <= image->len - *raw;
+}
 
-            size_t lang_dir = rsrc_base + (res_tgt & 0x7FFFFFFFu);
-            if (lang_dir + 16 > len) continue;
-            uint32_t lang_count = (uint32_t)u16le(data + lang_dir + 12) + (uint32_t)u16le(data + lang_dir + 14);
-            for (uint32_t li = 0; li < lang_count; li++) {
-                size_t le = lang_dir + 16 + (size_t)li * 8;
-                if (le + 8 > len) break;
-                uint32_t lang_id = u32le(data + le);
-                uint32_t data_tgt = u32le(data + le + 4);
-                if ((lang_id & 0x80000000u) || (data_tgt & 0x80000000u)) continue;
-                size_t de = rsrc_base + (data_tgt & 0x7FFFFFFFu);
-                if (de + 8 > len) continue;
-                uint32_t data_rva = u32le(data + de);
-                uint32_t data_size = u32le(data + de + 4);
-                size_t raw = 0;
-                if (!rva_to_offset(secs, num_sections, data_rva, len, &raw) || data_size > len - raw) continue;
-
-                if (type_id == RT_MANIFEST) {
-                    manifest_count++;
-                    manifest_id = res_id;
-                    manifest_lang = lang_id;
-                    manifest_data = data + raw;
-                    manifest_len = data_size;
-                } else if (type_id == RT_GROUP_ICON) {
-                    if (!(res_id & 0x80000000u) && res_id == 1u) {
-                        has_icon1 = 1;
-                    }
-                }
-            }
+/* Notes each language of one resource. */
+static void find_languages(const Image *image, uint32_t type, const Entry *resource, Found *found) {
+    size_t dir;
+    Entry lang;
+    if (!subdirectory(image, resource, &dir)) return;
+    uint32_t count = entry_count(image, dir);
+    for (uint32_t i = 0; i < count && read_entry(image, dir, i, &lang); i++) {
+        size_t raw = 0;
+        uint32_t size = 0;
+        if (!resource_data(image, &lang, &raw, &size)) continue;
+        if (type == RT_MANIFEST) {
+            found->manifests++;
+            found->manifest_id = resource->id;
+            found->manifest_lang = lang.id;
+            found->manifest = image->data + raw;
+            found->manifest_len = size;
+        } else if (resource->id == 1u) {
+            found->icon1 = true;
         }
     }
+}
 
-    int rc = 0;
-    if (manifest_count != 1) {
-        fprintf(stderr, "FAIL: %s expected exactly 1 RT_MANIFEST resource, found %d\n", pe_path, manifest_count);
-        rc = 1;
-    } else if ((manifest_id & 0x80000000u) || manifest_id != 1u) {
-        fprintf(stderr, "FAIL: %s expected RT_MANIFEST id=1, got id=%u lang=0x%x\n",
-                pe_path, manifest_id, manifest_lang);
-        rc = 1;
-    } else {
-        char wanted[64];
-        snprintf(wanted, sizeof(wanted), "level=\"%s\"", expect_level);
-        const char *other = strcmp(expect_level, "asInvoker") == 0 ? "requireAdministrator" : "asInvoker";
-        if (!mem_contains(manifest_data, manifest_len, wanted)) {
-            fprintf(stderr, "FAIL: %s manifest missing %s\n", pe_path, wanted);
-            rc = 1;
-        } else if (mem_contains(manifest_data, manifest_len, other)) {
-            fprintf(stderr, "FAIL: %s manifest unexpectedly contains %s\n", pe_path, other);
-            rc = 1;
-        } else if (!mem_contains(manifest_data, manifest_len, "Microsoft.Windows.Common-Controls") ||
-                   !mem_contains(manifest_data, manifest_len, "6.0.0.0") ||
-                   !mem_contains(manifest_data, manifest_len, "dpiAware")) {
-            fprintf(stderr, "FAIL: %s manifest missing required Common-Controls / dpiAware tokens\n", pe_path);
-            rc = 1;
-        } else if (expect_version && !identity_version_is(manifest_data, manifest_len, expect_version)) {
-            fprintf(stderr, "FAIL: %s manifest assemblyIdentity version is not %s\n", pe_path, expect_version);
-            rc = 1;
+/* Walks the resource tree: the types, then their resources, then the languages. */
+static void find_resources(const Image *image, Found *found) {
+    Entry type, resource;
+    uint32_t types = entry_count(image, image->rsrc_base);
+    for (uint32_t i = 0; i < types && read_entry(image, image->rsrc_base, i, &type); i++) {
+        size_t dir;
+        if (type.id != RT_MANIFEST && type.id != RT_GROUP_ICON) continue;
+        if (!subdirectory(image, &type, &dir)) continue;
+        uint32_t resources = entry_count(image, dir);
+        for (uint32_t k = 0; k < resources && read_entry(image, dir, k, &resource); k++)
+            find_languages(image, type.id, &resource, found);
+    }
+}
+
+/* Checks the text of the manifest against the options. */
+static bool check_text(const Options *options, const Found *found) {
+    static const char *const tokens[] = {"Microsoft.Windows.Common-Controls", "6.0.0.0", "dpiAware"};
+    const uint8_t *text = found->manifest;
+    size_t len = found->manifest_len;
+    char wanted[64];
+    if (snprintf(wanted, sizeof(wanted), "level=\"%s\"", options->level) >= (int)sizeof(wanted)) return false;
+    const char *other = strcmp(options->level, "asInvoker") == 0 ? "requireAdministrator" : "asInvoker";
+    if (!mem_contains(text, len, wanted)) return fail(options->path, "manifest missing %s", wanted);
+    if (mem_contains(text, len, other)) return fail(options->path, "manifest unexpectedly contains %s", other);
+    for (size_t i = 0; i < sizeof tokens / sizeof tokens[0]; i++)
+        if (!mem_contains(text, len, tokens[i]))
+            return fail(options->path, "manifest missing required Common-Controls / dpiAware tokens");
+    if (options->version && !identity_version_is(text, len, options->version))
+        return fail(options->path, "manifest assemblyIdentity version is not %s", options->version);
+    return true;
+}
+
+/* Checks the resources the image holds against the options. */
+static bool check_resources(const Options *options, const Found *found) {
+    if (found->manifests != 1)
+        return fail(options->path, "expected exactly 1 RT_MANIFEST resource, found %d", found->manifests);
+    if (found->manifest_id != 1u)
+        return fail(options->path, "expected RT_MANIFEST id=1, got id=%u lang=0x%x", found->manifest_id,
+                    found->manifest_lang);
+    if (!check_text(options, found)) return false;
+    return !options->icon || found->icon1 || fail(options->path, "missing RT_GROUP_ICON id=1");
+}
+
+static bool usage(void) {
+    fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-version A.B.C.D] [--expect-icon] PE\n");
+    return false;
+}
+
+static bool parse_options(int argc, char **argv, Options *options) {
+    for (int i = 1; i < argc; i++) {
+        const char *arg = argv[i];
+        bool followed = i + 1 < argc;
+        if (followed && strcmp(arg, "--expect-level") == 0) {
+            options->level = argv[++i];
+        } else if (followed && strcmp(arg, "--expect-version") == 0) {
+            options->version = argv[++i];
+        } else if (strcmp(arg, "--expect-icon") == 0) {
+            options->icon = true;
+        } else if (arg[0] == '-') {
+            return usage();
+        } else if (!options->path) {
+            options->path = arg;
+        } else {
+            fprintf(stderr, "unexpected argument: %s\n", arg);
+            return false;
         }
     }
+    if (!options->path || !options->level) return usage();
+    bool known = strcmp(options->level, "asInvoker") == 0 || strcmp(options->level, "requireAdministrator") == 0;
+    return known || usage();
+}
 
-    if (rc == 0 && expect_icon && !has_icon1) {
-        fprintf(stderr, "FAIL: %s missing RT_GROUP_ICON id=1\n", pe_path);
-        rc = 1;
+int main(int argc, char **argv) {
+    Options options = {0};
+    if (!parse_options(argc, argv, &options)) return 2;
+    Image image = {.path = options.path};
+    Found found = {0};
+    bool ok = open_image(&image);
+    if (ok) {
+        find_resources(&image, &found);
+        ok = check_resources(&options, &found);
     }
-
-    if (rc == 0) {
-        printf("pe manifest ok: %s (%s, id=1, lang=0x%x)\n", base_name(pe_path), expect_level, manifest_lang);
-    }
-    free(secs);
-    free(data);
-    return rc;
+    if (ok)
+        printf("pe manifest ok: %s (%s, id=1, lang=0x%x)\n", base_name(options.path), options.level, found.manifest_lang);
+    free(image.secs);
+    free(image.data);
+    return ok ? 0 : 1;
 }

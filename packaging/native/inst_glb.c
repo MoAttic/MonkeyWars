@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <math.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,19 +111,135 @@ static void le32(uint8_t *p, uint32_t v)
 }
 
 /**
- * Checks the images of a material: paths that end inside their room, need no JSON escape and are not empty, and a time
- * for each when there is more than one.
+ * Checks that numbers are finite.
+ * @param values The numbers.
+ * @param count How many.
+ * @return True when each is.
+ */
+static bool all_finite(const float *values, size_t count)
+{
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i])) return false;
+    return true;
+}
+
+/**
+ * Checks one image path: it ends inside its room, needs no JSON escape and is not empty.
+ * @param image The path, INST_GLB_IMAGE_BYTES of room.
+ * @return True when it can be written.
+ */
+static bool image_ok(const char *image)
+{
+    if (!image[0] || !memchr(image, 0, INST_GLB_IMAGE_BYTES) || strpbrk(image, "\"\\")) return false;
+    for (const char *c = image; *c; ++c)
+        if ((unsigned char)*c < 0x20) return false;
+    return true;
+}
+
+/**
+ * Checks the images of a material: paths that can be written, and a time for each when there is more than one.
  * @param a The material.
  * @return True when they can be written.
  */
 static bool images_ok(const InstGlbMaterial *a)
 {
-    bool ok = !a->image_count || (a->images && (a->image_count == 1 || a->frame_ticks));
-    for (uint32_t k = 0; ok && k < a->image_count; ++k) {
-        ok = a->images[k][0] && memchr(a->images[k], 0, sizeof a->images[k]) && !strpbrk(a->images[k], "\"\\");
-        for (const char *c = a->images[k]; ok && *c; ++c) ok = (unsigned char)*c >= 0x20;
-    }
-    return ok;
+    if (!a->image_count) return true;
+    if (!a->images) return false;
+    if (a->image_count > 1 && !a->frame_ticks) return false;
+    for (uint32_t k = 0; k < a->image_count; ++k)
+        if (!image_ok(a->images[k])) return false;
+    return true;
+}
+
+/**
+ * Checks that a model has every array it counts.
+ * @param m The model.
+ * @return True when it does.
+ */
+static bool arrays_ok(const InstGlbModel *m)
+{
+    if (!m) return false;
+    if (!m->vertices || !m->vertex_count || m->vertex_count > 65535u) return false;
+    if (!m->indices || !m->index_count || m->index_count % 3) return false;
+    if (!m->parts || !m->part_count) return false;
+    if (!m->materials || !m->material_count) return false;
+    if (m->bone_count && !m->bind) return false;
+    return !m->event_count || m->events;
+}
+
+/**
+ * Checks one part: whole triangles inside the index list, and a material and a bone that are there.
+ * @param m The model.
+ * @param p The part.
+ * @return True when it holds.
+ */
+static bool part_ok(const InstGlbModel *m, const InstGlbPart *p)
+{
+    if (!p->index_count || p->index_count % 3) return false;
+    if (p->first_index > m->index_count || p->index_count > m->index_count - p->first_index) return false;
+    if (p->material >= m->material_count) return false;
+    return !m->bone_count || p->bone < m->bone_count;
+}
+
+/**
+ * Checks a texture wrap mode.
+ * @param wrap The mode.
+ * @return True for one of the three modes.
+ */
+static bool wrap_ok(uint32_t wrap)
+{
+    return wrap == INST_GLB_REPEAT || wrap == INST_GLB_CLAMP || wrap == INST_GLB_MIRROR;
+}
+
+/**
+ * Checks one material.
+ * @param a The material.
+ * @return True when it can be written.
+ */
+static bool material_ok(const InstGlbMaterial *a)
+{
+    if (!images_ok(a) || a->alpha > INST_GLB_BLEND) return false;
+    if (a->alpha == INST_GLB_MASK && !isfinite(a->alpha_cutoff)) return false;
+    if (!wrap_ok(a->wrap_s) || !wrap_ok(a->wrap_t)) return false;
+    return a->filter == INST_GLB_NEAREST || a->filter == INST_GLB_LINEAR;
+}
+
+/**
+ * Checks one vertex: finite numbers, and joints that are there when the model has bones.
+ * @param m The model.
+ * @param v The vertex.
+ * @return True when it holds.
+ */
+static bool vertex_ok(const InstGlbModel *m, const InstGlbVertex *v)
+{
+    if (!all_finite(v->position, 3) || !all_finite(v->normal, 3)) return false;
+    if (!all_finite(v->baked, 4) || !all_finite(v->uv, 2)) return false;
+    if (!m->bone_count) return true;
+    for (int k = 0; k < 4; ++k)
+        if (v->joints[k] >= m->bone_count) return false;
+    return all_finite(v->weights, 4);
+}
+
+/**
+ * Checks every element of a model whose arrays are there.
+ * @param m The model.
+ * @return True when each holds.
+ */
+static bool elements_ok(const InstGlbModel *m)
+{
+    for (uint32_t i = 0; i < m->index_count; ++i)
+        if (m->indices[i] >= m->vertex_count) return false;
+    for (uint32_t i = 0; i < m->part_count; ++i)
+        if (!part_ok(m, &m->parts[i])) return false;
+    for (uint32_t i = 0; i < m->material_count; ++i)
+        if (!material_ok(&m->materials[i])) return false;
+    for (uint32_t i = 0; i < m->vertex_count; ++i)
+        if (!vertex_ok(m, &m->vertices[i])) return false;
+    for (uint32_t i = 0; i < m->bone_count; ++i)
+        if (!all_finite(m->bind[i], 16)) return false;
+    for (uint32_t i = 0; i < m->event_count; ++i)
+        if (!isfinite(m->events[i].gain)) return false;
+    return true;
 }
 
 /**
@@ -132,100 +249,260 @@ static bool images_ok(const InstGlbMaterial *a)
  */
 static int check(const InstGlbModel *m)
 {
-    bool ok = m && m->vertices && m->vertex_count && m->vertex_count <= 65535u && m->indices && m->index_count &&
-              m->index_count % 3 == 0 && m->parts && m->part_count && m->materials && m->material_count &&
-              (!m->bone_count || m->bind) && (!m->event_count || m->events);
-    for (uint32_t i = 0; ok && i < m->index_count; ++i) ok = m->indices[i] < m->vertex_count;
-    for (uint32_t i = 0; ok && i < m->part_count; ++i) {
-        const InstGlbPart *p = &m->parts[i];
-        ok = p->index_count && p->index_count % 3 == 0 && p->first_index <= m->index_count &&
-             p->index_count <= m->index_count - p->first_index && p->material < m->material_count &&
-             (!m->bone_count || p->bone < m->bone_count);
-    }
-    for (uint32_t i = 0; ok && i < m->material_count; ++i) {
-        const InstGlbMaterial *a = &m->materials[i];
-        ok = images_ok(a) && a->alpha <= INST_GLB_BLEND && (a->alpha != INST_GLB_MASK || isfinite(a->alpha_cutoff)) &&
-             (a->wrap_s == INST_GLB_REPEAT || a->wrap_s == INST_GLB_CLAMP || a->wrap_s == INST_GLB_MIRROR) &&
-             (a->wrap_t == INST_GLB_REPEAT || a->wrap_t == INST_GLB_CLAMP || a->wrap_t == INST_GLB_MIRROR) &&
-             (a->filter == INST_GLB_NEAREST || a->filter == INST_GLB_LINEAR);
-    }
-    for (uint32_t i = 0; ok && i < m->vertex_count; ++i) {
-        const InstGlbVertex *v = &m->vertices[i];
-        for (int k = 0; k < 3; ++k)
-            ok = ok && isfinite(v->position[k]) && isfinite(v->normal[k]);
-        for (int k = 0; k < 4; ++k) ok = ok && isfinite(v->baked[k]);
-        ok = ok && isfinite(v->uv[0]) && isfinite(v->uv[1]);
-        for (int k = 0; m->bone_count && k < 4; ++k) ok = ok && v->joints[k] < m->bone_count && isfinite(v->weights[k]);
-    }
-    for (uint32_t i = 0; ok && i < m->bone_count; ++i)
-        for (int k = 0; k < 16; ++k) ok = ok && isfinite(m->bind[i][k]);
-    for (uint32_t i = 0; ok && i < m->event_count; ++i) ok = isfinite(m->events[i].gain);
-    if (ok) return 0;
+    if (arrays_ok(m) && elements_ok(m)) return 0;
     errno = EINVAL;
     return -1;
+}
+
+/** The buffer views, in the order the binary buffer holds them. A model with no bones has no joints, weights and bind. */
+enum { VIEW_POSITION, VIEW_NORMAL, VIEW_UV, VIEW_COLOR, VIEW_JOINTS, VIEW_WEIGHTS, VIEW_INDICES, VIEW_BIND, VIEW_BAKED, VIEWS };
+
+/** The place of one buffer view, of length 0 for a piece the model lacks. */
+typedef struct {
+    size_t at, size;
+} View;
+
+/** The place and the size of one attribute in a vertex. */
+typedef struct {
+    size_t offset, size;
+} Field;
+
+/**
+ * Appends one attribute of every vertex and records its view.
+ * @param m The model.
+ * @param field The attribute.
+ * @param bin The binary buffer.
+ * @param view Receives the view.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int fill_attribute(const InstGlbModel *m, const Field *field, Blob *bin, View *view)
+{
+    *view = (View){bin->size, field->size * m->vertex_count};
+    for (uint32_t i = 0; i < m->vertex_count; ++i)
+        if (blob_add(bin, (const uint8_t *)&m->vertices[i] + field->offset, field->size)) return -1;
+    return blob_align(bin);
 }
 
 /**
  * Appends the attribute and index data and records where each piece went.
  * @param m The model.
  * @param bin The binary buffer.
- * @param views Receives the byte offset and length of each buffer view, in order position, normal, uv, color, joints,
- *              weights, indices, inverse bind, baked light. Pieces a model lacks have length 0.
+ * @param views Receives each buffer view.
  * @return 0 on success, -1 when memory is gone.
  */
-static int fill(const InstGlbModel *m, Blob *bin, size_t views[9][2])
+static int fill(const InstGlbModel *m, Blob *bin, View views[VIEWS])
 {
-    float *f = malloc((size_t)m->vertex_count * 4 * sizeof *f);
-    uint16_t *j = malloc((size_t)m->vertex_count * 4 * sizeof *j);
-    uint8_t *c = malloc((size_t)m->vertex_count * 4);
-    int bad = !f || !j || !c;
-    for (int piece = 0; !bad && piece < 6; ++piece) {
-        if ((piece == 4 || piece == 5) && !m->bone_count) continue;
-        size_t bytes = 0;
-        const void *data = f;
-        for (uint32_t i = 0; i < m->vertex_count; ++i) {
-            const InstGlbVertex *v = &m->vertices[i];
-            switch (piece) {
-            case 0: memcpy(f + 3 * i, v->position, 12); bytes = 12; break;
-            case 1: memcpy(f + 3 * i, v->normal, 12); bytes = 12; break;
-            case 2: memcpy(f + 2 * i, v->uv, 8); bytes = 8; break;
-            case 3: memcpy(c + 4 * i, v->color, 4); data = c; bytes = 4; break;
-            case 4: memcpy(j + 4 * i, v->joints, 8); data = j; bytes = 8; break;
-            default: memcpy(f + 4 * i, v->weights, 16); bytes = 16; break;
-            }
-        }
-        views[piece][0] = bin->size;
-        views[piece][1] = bytes * m->vertex_count;
-        bad = blob_add(bin, data, bytes * m->vertex_count) || blob_align(bin);
-    }
-    free(f);
-    free(j);
-    free(c);
-    if (bad) return -1;
-    views[6][0] = bin->size;
-    views[6][1] = (size_t)m->index_count * 2;
-    if (blob_add(bin, m->indices, views[6][1]) || blob_align(bin)) return -1;
+    static const Field fields[VIEW_INDICES] = {
+        [VIEW_POSITION] = {offsetof(InstGlbVertex, position), sizeof m->vertices->position},
+        [VIEW_NORMAL] = {offsetof(InstGlbVertex, normal), sizeof m->vertices->normal},
+        [VIEW_UV] = {offsetof(InstGlbVertex, uv), sizeof m->vertices->uv},
+        [VIEW_COLOR] = {offsetof(InstGlbVertex, color), sizeof m->vertices->color},
+        [VIEW_JOINTS] = {offsetof(InstGlbVertex, joints), sizeof m->vertices->joints},
+        [VIEW_WEIGHTS] = {offsetof(InstGlbVertex, weights), sizeof m->vertices->weights},
+    };
+    static const Field baked = {offsetof(InstGlbVertex, baked), sizeof m->vertices->baked};
+    const int pieces = m->bone_count ? VIEW_INDICES : VIEW_JOINTS;
+    for (int piece = 0; piece < pieces; ++piece)
+        if (fill_attribute(m, &fields[piece], bin, &views[piece])) return -1;
+    views[VIEW_INDICES] = (View){bin->size, (size_t)m->index_count * 2};
+    if (blob_add(bin, m->indices, views[VIEW_INDICES].size) || blob_align(bin)) return -1;
     if (m->bone_count) {
-        views[7][0] = bin->size;
-        views[7][1] = (size_t)m->bone_count * 64;
-        if (blob_add(bin, m->bind, views[7][1])) return -1;
+        views[VIEW_BIND] = (View){bin->size, (size_t)m->bone_count * 64};
+        if (blob_add(bin, m->bind, views[VIEW_BIND].size)) return -1;
     }
-    views[8][0] = bin->size;
-    views[8][1] = (size_t)m->vertex_count * sizeof m->vertices[0].baked;
-    for (uint32_t i = 0; i < m->vertex_count; ++i)
-        if (blob_add(bin, m->vertices[i].baked, sizeof m->vertices[i].baked)) return -1;
-    return 0;
+    return fill_attribute(m, &baked, bin, &views[VIEW_BAKED]);
+}
+
+/** The accessor and view numbers of a model: 0 to 3 attributes, 4 and 5 joints and weights, then one accessor for each
+ * part, then the inverse bind, then the baked light. */
+typedef struct {
+    bool skin;
+    uint32_t attributes;     /* also the view of the indices */
+    uint32_t bind_accessor;
+    uint32_t baked_accessor, baked_view;
+} Numbers;
+
+/**
+ * Numbers the accessors and views of a model.
+ * @param m The model.
+ * @return The numbers.
+ */
+static Numbers number(const InstGlbModel *m)
+{
+    const bool skin = m->bone_count != 0;
+    const uint32_t attributes = skin ? 6u : 4u, bind = skin ? 1u : 0u;
+    return (Numbers){.skin = skin,
+                     .attributes = attributes,
+                     .bind_accessor = attributes + m->part_count,
+                     .baked_accessor = attributes + m->part_count + bind,
+                     .baked_view = attributes + 1u + bind};
 }
 
 /**
- * Writes the JSON chunk text of a model.
+ * Appends the head of the document, the scene and the nodes: the mesh, then one for each bone.
+ * @param t The text.
  * @param m The model.
- * @param views The buffer view table of fill.
- * @param total The binary buffer's length.
- * @param t Receives the JSON.
- * @return 0 on success, -1 when memory is gone or a value is not finite.
+ * @return 0 on success, -1 when memory is gone.
  */
-static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Text *t)
+static int put_nodes(Text *t, const InstGlbModel *m)
+{
+    if (put(t, "{\"asset\":{\"version\":\"2.0\",\"generator\":\"MoTech importer\"},\"scene\":0,\"scenes\":[{\"nodes\":[0")) return -1;
+    for (uint32_t b = 0; b < m->bone_count; ++b)
+        if (put(t, ",%u", b + 1)) return -1;
+    if (put(t, "]}],\"nodes\":[{\"name\":\"mesh\",\"mesh\":0%s}", m->bone_count ? ",\"skin\":0" : "")) return -1;
+    for (uint32_t b = 0; b < m->bone_count; ++b)
+        if (put(t, ",{\"name\":\"bone%u\"}", b)) return -1;
+    return put(t, "]");
+}
+
+/**
+ * Appends the mesh, one primitive for each part.
+ * @param t The text.
+ * @param m The model.
+ * @param n Its numbers.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_mesh(Text *t, const InstGlbModel *m, const Numbers *n)
+{
+    if (put(t, ",\"meshes\":[{\"primitives\":[")) return -1;
+    for (uint32_t i = 0; i < m->part_count; ++i) {
+        const InstGlbPart *p = &m->parts[i];
+        if (put(t, "%s{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"COLOR_0\":3", i ? "," : "")) return -1;
+        if (n->skin && put(t, ",\"JOINTS_0\":4,\"WEIGHTS_0\":5")) return -1;
+        if (put(t, ",\"_BAKED_LIGHT\":%u", n->baked_accessor)) return -1;
+        if (put(t, "},\"indices\":%u,\"material\":%u,\"mode\":4,\"extras\":{\"bone\":%u,\"flags\":%u,\"mode\":%u}}",
+                n->attributes + i, p->material, p->bone, p->flags, p->mode))
+            return -1;
+    }
+    return put(t, "]}]");
+}
+
+/**
+ * Appends the skin of a model with bones.
+ * @param t The text.
+ * @param m The model.
+ * @param n Its numbers.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_skin(Text *t, const InstGlbModel *m, const Numbers *n)
+{
+    if (!n->skin) return 0;
+    if (put(t, ",\"skins\":[{\"inverseBindMatrices\":%u,\"joints\":[", n->bind_accessor)) return -1;
+    for (uint32_t b = 0; b < m->bone_count; ++b)
+        if (put(t, "%s%u", b ? "," : "", b + 1)) return -1;
+    return put(t, "]}]");
+}
+
+/**
+ * Appends the extras of a material: the blend mode, the two colours and the images it cycles.
+ * @param t The text.
+ * @param a The material.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_material_extras(Text *t, const InstGlbMaterial *a)
+{
+    if (put(t, ",\"extras\":{\"blend_mode\":%u,\"prim\":[%u,%u,%u,%u],\"env\":[%u,%u,%u,%u]", a->blend_mode, a->prim[0],
+            a->prim[1], a->prim[2], a->prim[3], a->env[0], a->env[1], a->env[2], a->env[3]))
+        return -1;
+    if (!a->image_count) return put(t, "}");
+    if (put(t, ",\"frame_ticks\":%u,\"variations\":[", a->frame_ticks)) return -1;
+    for (uint32_t k = 0; k < a->image_count; ++k)
+        if (put(t, "%s\"%s\"", k ? "," : "", a->images[k])) return -1;
+    return put(t, "]}");
+}
+
+/**
+ * Appends one material.
+ * @param t The text.
+ * @param a The material.
+ * @param textures The textures so far, counted on for a material with images.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_material(Text *t, const InstGlbMaterial *a, uint32_t *textures)
+{
+    static const char *const mode[] = {"OPAQUE", "MASK", "BLEND"};
+    if (put(t, "{\"pbrMetallicRoughness\":{")) return -1;
+    if (a->image_count && put(t, "\"baseColorTexture\":{\"index\":%u},", (*textures)++)) return -1;
+    if (put(t, "\"metallicFactor\":0,\"roughnessFactor\":1},\"alphaMode\":\"%s\"", mode[a->alpha])) return -1;
+    if (a->alpha == INST_GLB_MASK) {
+        if (put(t, ",\"alphaCutoff\":") || put_float(t, a->alpha_cutoff)) return -1;
+    }
+    if (put(t, ",\"doubleSided\":%s", a->double_sided ? "true" : "false")) return -1;
+    return put_material_extras(t, a) || put(t, "}") ? -1 : 0;
+}
+
+/**
+ * Appends the textures and the first image of each material that has one.
+ * @param t The text.
+ * @param m The model.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_textures(Text *t, const InstGlbModel *m)
+{
+    if (put(t, ",\"textures\":[")) return -1;
+    for (uint32_t i = 0, k = 0; i < m->material_count; ++i) {
+        if (!m->materials[i].image_count) continue;
+        if (put(t, "%s{\"sampler\":%u,\"source\":%u}", k ? "," : "", i, k)) return -1;
+        ++k;
+    }
+    if (put(t, "],\"images\":[")) return -1;
+    for (uint32_t i = 0, k = 0; i < m->material_count; ++i) {
+        if (!m->materials[i].image_count) continue;
+        if (put(t, "%s{\"uri\":\"%s\"}", k++ ? "," : "", m->materials[i].images[0])) return -1;
+    }
+    return put(t, "]");
+}
+
+/**
+ * Appends the materials, their textures and their samplers.
+ * @param t The text.
+ * @param m The model.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_materials(Text *t, const InstGlbModel *m)
+{
+    uint32_t textures = 0;
+    if (put(t, ",\"materials\":[")) return -1;
+    for (uint32_t i = 0; i < m->material_count; ++i) {
+        if (i && put(t, ",")) return -1;
+        if (put_material(t, &m->materials[i], &textures)) return -1;
+    }
+    if (put(t, "]")) return -1;
+    if (textures && put_textures(t, m)) return -1;
+    if (put(t, ",\"samplers\":[")) return -1;
+    for (uint32_t i = 0; i < m->material_count; ++i) {
+        const InstGlbMaterial *a = &m->materials[i];
+        if (put(t, "%s{\"wrapS\":%u,\"wrapT\":%u,\"magFilter\":%u,\"minFilter\":%u}", i ? "," : "", a->wrap_s, a->wrap_t,
+                a->filter, a->filter))
+            return -1;
+    }
+    return put(t, "]");
+}
+
+/**
+ * Appends three numbers as a JSON array member.
+ * @param t The text.
+ * @param name The member's name.
+ * @param v The numbers.
+ * @return 0 on success, -1 for a value that is not finite or when memory is gone.
+ */
+static int put_corner(Text *t, const char *name, const float v[3])
+{
+    if (put(t, ",\"%s\":[", name)) return -1;
+    for (int k = 0; k < 3; ++k) {
+        if (k && put(t, ",")) return -1;
+        if (put_float(t, v[k])) return -1;
+    }
+    return put(t, "]");
+}
+
+/**
+ * Appends the lowest and the highest corner of the vertex positions.
+ * @param t The text.
+ * @param m The model.
+ * @return 0 on success, -1 for a value that is not finite or when memory is gone.
+ */
+static int put_bounds(Text *t, const InstGlbModel *m)
 {
     float lo[3] = {INFINITY, INFINITY, INFINITY}, hi[3] = {-INFINITY, -INFINITY, -INFINITY};
     for (uint32_t i = 0; i < m->vertex_count; ++i)
@@ -233,104 +510,107 @@ static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Tex
             if (m->vertices[i].position[k] < lo[k]) lo[k] = m->vertices[i].position[k];
             if (m->vertices[i].position[k] > hi[k]) hi[k] = m->vertices[i].position[k];
         }
-    const bool skin = m->bone_count != 0;
-    int bad = put(t, "{\"asset\":{\"version\":\"2.0\",\"generator\":\"MoTech importer\"},\"scene\":0,\"scenes\":[{\"nodes\":[0");
-    for (uint32_t b = 0; !bad && b < m->bone_count; ++b) bad = put(t, ",%u", b + 1);
-    bad = bad || put(t, "]}],\"nodes\":[{\"name\":\"mesh\",\"mesh\":0%s}", skin ? ",\"skin\":0" : "");
-    for (uint32_t b = 0; !bad && b < m->bone_count; ++b) bad = put(t, ",{\"name\":\"bone%u\"}", b);
-    /* the accessors: 0 to 3 attributes, 4 and 5 joints and weights, then one per part, then the inverse bind, then the
-     * baked light */
-    const uint32_t attributes = skin ? 6u : 4u;
-    const uint32_t baked_accessor = attributes + m->part_count + (skin ? 1u : 0u);
-    const uint32_t baked_view = attributes + (skin ? 2u : 1u);
-    bad = bad || put(t, "],\"meshes\":[{\"primitives\":[");
-    for (uint32_t i = 0; !bad && i < m->part_count; ++i) {
-        bad = put(t, "%s{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"COLOR_0\":3", i ? "," : "");
-        if (skin) bad = bad || put(t, ",\"JOINTS_0\":4,\"WEIGHTS_0\":5");
-        bad = bad || put(t, ",\"_BAKED_LIGHT\":%u", baked_accessor);
-        bad = bad || put(t, "},\"indices\":%u,\"material\":%u,\"mode\":4,\"extras\":{\"bone\":%u,\"flags\":%u,\"mode\":%u}}",
-                         attributes + i, m->parts[i].material, m->parts[i].bone, m->parts[i].flags, m->parts[i].mode);
+    return put_corner(t, "min", lo) || put_corner(t, "max", hi) ? -1 : 0;
+}
+
+/**
+ * Appends the accessors.
+ * @param t The text.
+ * @param m The model.
+ * @param n Its numbers.
+ * @return 0 on success, -1 when memory is gone or a value is not finite.
+ */
+static int put_accessors(Text *t, const InstGlbModel *m, const Numbers *n)
+{
+    static const char *const kind[VIEW_INDICES] = {"VEC3", "VEC3", "VEC2", "VEC4", "VEC4", "VEC4"};
+    static const unsigned component[VIEW_INDICES] = {5126, 5126, 5126, 5121, 5123, 5126};
+    if (put(t, ",\"accessors\":[")) return -1;
+    for (uint32_t a = 0; a < n->attributes; ++a) {
+        if (put(t, "%s{\"bufferView\":%u,\"componentType\":%u,\"count\":%u,\"type\":\"%s\"", a ? "," : "", a, component[a],
+                m->vertex_count, kind[a]))
+            return -1;
+        if (a == VIEW_COLOR && put(t, ",\"normalized\":true")) return -1;
+        if (a == VIEW_POSITION && put_bounds(t, m)) return -1;
+        if (put(t, "}")) return -1;
     }
-    bad = bad || put(t, "]}]");
-    if (skin) {
-        bad = bad || put(t, ",\"skins\":[{\"inverseBindMatrices\":%u,\"joints\":[", attributes + m->part_count);
-        for (uint32_t b = 0; !bad && b < m->bone_count; ++b) bad = put(t, "%s%u", b ? "," : "", b + 1);
-        bad = bad || put(t, "]}]");
+    for (uint32_t i = 0; i < m->part_count; ++i)
+        if (put(t, ",{\"bufferView\":%u,\"byteOffset\":%zu,\"componentType\":5123,\"count\":%u,\"type\":\"SCALAR\"}",
+                n->attributes, (size_t)m->parts[i].first_index * 2, m->parts[i].index_count))
+            return -1;
+    if (n->skin && put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"MAT4\"}", n->attributes + 1, m->bone_count))
+        return -1;
+    return put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC4\"}]", n->baked_view, m->vertex_count);
+}
+
+/** The buffer targets of a view: vertex attributes, indices, and none for data the renderer reads by itself. */
+enum { TARGET_NONE = 0, TARGET_ATTRIBUTES = 34962, TARGET_INDICES = 34963 };
+
+/**
+ * Appends one buffer view.
+ * @param t The text.
+ * @param view The view.
+ * @param target Its target.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_view(Text *t, const View *view, int target)
+{
+    if (put(t, "{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu", view->at, view->size)) return -1;
+    return target == TARGET_NONE ? put(t, "}") : put(t, ",\"target\":%d}", target);
+}
+
+/**
+ * Appends the buffer views and the buffer.
+ * @param t The text.
+ * @param n The model's numbers.
+ * @param views The views.
+ * @param total The binary buffer's length.
+ * @return 0 on success, -1 when memory is gone.
+ */
+static int put_views(Text *t, const Numbers *n, const View views[VIEWS], size_t total)
+{
+    if (put(t, ",\"bufferViews\":[")) return -1;
+    for (uint32_t a = 0; a < n->attributes; ++a)
+        if (put_view(t, &views[a], TARGET_ATTRIBUTES) || put(t, ",")) return -1;
+    if (put_view(t, &views[VIEW_INDICES], TARGET_INDICES) || put(t, ",")) return -1;
+    if (n->skin) {
+        if (put_view(t, &views[VIEW_BIND], TARGET_NONE) || put(t, ",")) return -1;
     }
-    bad = bad || put(t, ",\"materials\":[");
-    uint32_t textures = 0;
-    for (uint32_t i = 0; !bad && i < m->material_count; ++i) {
-        const InstGlbMaterial *a = &m->materials[i];
-        static const char *const mode[] = {"OPAQUE", "MASK", "BLEND"};
-        bad = put(t, "%s{\"pbrMetallicRoughness\":{", i ? "," : "");
-        if (a->image_count) bad = bad || put(t, "\"baseColorTexture\":{\"index\":%u},", textures++);
-        bad = bad || put(t, "\"metallicFactor\":0,\"roughnessFactor\":1},\"alphaMode\":\"%s\"", mode[a->alpha]);
-        if (a->alpha == INST_GLB_MASK) {
-            bad = bad || put(t, ",\"alphaCutoff\":") || put_float(t, a->alpha_cutoff);
-        }
-        bad = bad || put(t, ",\"doubleSided\":%s,\"extras\":{\"blend_mode\":%u", a->double_sided ? "true" : "false",
-                         a->blend_mode);
-        bad = bad || put(t, ",\"prim\":[%u,%u,%u,%u],\"env\":[%u,%u,%u,%u]", a->prim[0], a->prim[1], a->prim[2],
-                         a->prim[3], a->env[0], a->env[1], a->env[2], a->env[3]);
-        if (a->image_count) bad = bad || put(t, ",\"frame_ticks\":%u,\"variations\":[", a->frame_ticks);
-        for (uint32_t k = 0; !bad && k < a->image_count; ++k) bad = put(t, "%s\"%s\"", k ? "," : "", a->images[k]);
-        bad = bad || put(t, "%s}}", a->image_count ? "]" : "");
+    if (put_view(t, &views[VIEW_BAKED], TARGET_ATTRIBUTES)) return -1;
+    return put(t, "],\"buffers\":[{\"byteLength\":%zu}]", total);
+}
+
+/**
+ * Appends the model's extras, its animation events, and the end of the document.
+ * @param t The text.
+ * @param m The model.
+ * @return 0 on success, -1 when memory is gone or a value is not finite.
+ */
+static int put_events(Text *t, const InstGlbModel *m)
+{
+    if (put(t, ",\"extras\":{\"events\":[")) return -1;
+    for (uint32_t i = 0; i < m->event_count; ++i) {
+        const InstGlbEvent *e = &m->events[i];
+        if (put(t, "%s{\"clip\":%u,\"frame\":%u,\"cue\":%u,\"gain\":", i ? "," : "", e->clip, e->frame, e->cue) ||
+            put_float(t, e->gain) || put(t, "}"))
+            return -1;
     }
-    bad = bad || put(t, "]");
-    if (textures) {
-        bad = bad || put(t, ",\"textures\":[");
-        for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
-            if (m->materials[i].image_count) {
-                bad = put(t, "%s{\"sampler\":%u,\"source\":%u}", k ? "," : "", i, k);
-                ++k;
-            }
-        bad = bad || put(t, "],\"images\":[");
-        for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
-            if (m->materials[i].image_count) bad = put(t, "%s{\"uri\":\"%s\"}", k++ ? "," : "", m->materials[i].images[0]);
-        bad = bad || put(t, "]");
-    }
-    bad = bad || put(t, ",\"samplers\":[");
-    for (uint32_t i = 0; !bad && i < m->material_count; ++i) {
-        const InstGlbMaterial *a = &m->materials[i];
-        bad = put(t, "%s{\"wrapS\":%u,\"wrapT\":%u,\"magFilter\":%u,\"minFilter\":%u}", i ? "," : "", a->wrap_s,
-                  a->wrap_t, a->filter, a->filter);
-    }
-    bad = bad || put(t, "]");
-    static const char *const kind[4] = {"VEC3", "VEC3", "VEC2", "VEC4"};
-    static const unsigned component[6] = {5126, 5126, 5126, 5121, 5123, 5126};
-    static const char *const joint_kind[2] = {"VEC4", "VEC4"};
-    bad = bad || put(t, ",\"accessors\":[");
-    for (uint32_t a = 0; !bad && a < attributes; ++a) {
-        const char *type = a < 4 ? kind[a] : joint_kind[a - 4];
-        bad = put(t, "%s{\"bufferView\":%u,\"componentType\":%u,\"count\":%u,\"type\":\"%s\"", a ? "," : "", a, component[a],
-                  m->vertex_count, type);
-        if (a == 3) bad = bad || put(t, ",\"normalized\":true");
-        if (a == 0) {
-            bad = bad || put(t, ",\"min\":[") || put_float(t, lo[0]) || put(t, ",") || put_float(t, lo[1]) ||
-                  put(t, ",") || put_float(t, lo[2]) || put(t, "],\"max\":[") || put_float(t, hi[0]) || put(t, ",") ||
-                  put_float(t, hi[1]) || put(t, ",") || put_float(t, hi[2]) || put(t, "]");
-        }
-        bad = bad || put(t, "}");
-    }
-    for (uint32_t i = 0; !bad && i < m->part_count; ++i)
-        bad = put(t, ",{\"bufferView\":%u,\"byteOffset\":%zu,\"componentType\":5123,\"count\":%u,\"type\":\"SCALAR\"}",
-                  attributes, (size_t)m->parts[i].first_index * 2, m->parts[i].index_count);
-    if (skin) bad = bad || put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"MAT4\"}", attributes + 1, m->bone_count);
-    bad = bad || put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC4\"}", baked_view, m->vertex_count);
-    bad = bad || put(t, "],\"bufferViews\":[");
-    for (uint32_t a = 0; !bad && a < attributes; ++a)
-        bad = put(t, "%s{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962}", a ? "," : "", views[a][0],
-                  views[a][1]);
-    bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34963}", views[6][0], views[6][1]);
-    if (skin) bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu}", views[7][0], views[7][1]);
-    bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962}", views[8][0], views[8][1]);
-    bad = bad || put(t, "],\"buffers\":[{\"byteLength\":%zu}],\"extras\":{\"events\":[", total);
-    for (uint32_t i = 0; !bad && i < m->event_count; ++i) {
-        bad = put(t, "%s{\"clip\":%u,\"frame\":%u,\"cue\":%u,\"gain\":", i ? "," : "", m->events[i].clip,
-                  m->events[i].frame, m->events[i].cue);
-        bad = bad || put_float(t, m->events[i].gain) || put(t, "}");
-    }
-    return bad || put(t, "]}}");
+    return put(t, "]}}");
+}
+
+/**
+ * Writes the JSON chunk text of a model.
+ * @param m The model.
+ * @param views The buffer views of fill.
+ * @param total The binary buffer's length.
+ * @param t Receives the JSON.
+ * @return 0 on success, -1 when memory is gone or a value is not finite.
+ */
+static int describe(const InstGlbModel *m, const View views[VIEWS], size_t total, Text *t)
+{
+    const Numbers n = number(m);
+    if (put_nodes(t, m) || put_mesh(t, m, &n) || put_skin(t, m, &n)) return -1;
+    if (put_materials(t, m) || put_accessors(t, m, &n)) return -1;
+    return put_views(t, &n, views, total) || put_events(t, m) ? -1 : 0;
 }
 
 /**
@@ -344,7 +624,7 @@ int inst_glb_build(const InstGlbModel *m, uint8_t **out, size_t *size)
 {
     Blob bin = {0};
     Text json = {0};
-    size_t views[9][2] = {{0}};
+    View views[VIEWS] = {0};
     int result = -1;
     if (!out || !size) {
         errno = EINVAL;

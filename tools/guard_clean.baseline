@@ -165,7 +165,7 @@ clean.boolean-chain code/game/src/FX/FX_RIBBONSEGMENTS.c 6
 clean.boolean-chain code/game/src/ITEMMENU/ITEMMENU.c 3
 clean.boolean-chain code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 5
 clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPHICSETTYPE.c 1
-clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 1
+clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
 clean.boolean-chain code/game/src/MENU/ITEMS/SESSION/INITIAL_DATA.c 1
 clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
@@ -180,12 +180,13 @@ clean.boolean-chain code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 3
 clean.boolean-chain code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 1
 clean.boolean-chain code/game/src/MULTI/SETUP/SETUP_APPENDNAMECHARACTER.c 1
 clean.boolean-chain code/game/src/MULTI/SETUP/SETUP_NAME_CURSOR_CONSTANT_WORDS.c 1
-clean.boolean-chain code/game/src/NET/NET_GAME.c 1
+clean.boolean-chain code/game/src/NET/NET_GAME.c 2
 clean.boolean-chain code/game/src/NET/WORLD_SNAPSHOT.c 2
 clean.boolean-chain code/game/src/ONSCRN/HUD_DRAW.c 5
 clean.boolean-chain code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c 1
 clean.boolean-chain code/game/src/ONSCRN/ONSCRN.c 1
 clean.boolean-chain code/game/src/ONSCRN/TEXT_DRAWTILEGRID.c 2
+clean.boolean-chain code/game/src/OVLGAME/MATCH/MATCH.c 1
 clean.boolean-chain code/game/src/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c 2
 clean.boolean-chain code/game/src/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c 1
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 2

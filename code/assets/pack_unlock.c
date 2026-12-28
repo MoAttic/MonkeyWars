@@ -30,7 +30,8 @@ void Pack_UnlockSources(Pack_UnlockAllFn all, Pack_StepDoneFn done, void *user)
  */
 bool Pack_EntryOpen(const Pack_Additive *pack, Pack_List list, const char *id)
 {
-    if (!pack->earned_only[list] && (!unlock_all || unlock_all(sources_user, pack->id, list, id))) return true;
+    const bool all = !unlock_all || unlock_all(sources_user, pack->id, list, id);
+    if (all && !pack->earned_only[list]) return true;
     for (size_t i = 0; i < pack->unlock_count; ++i) {
         const Pack_Unlock *step = &pack->unlocks[i];
         for (size_t k = 0; k < step->open_count; ++k)

@@ -345,8 +345,10 @@ int Options_Bind(const OptBinding *binding) {
         return MOTECH_ERR_INVALID;
     const bool cheats = binding->cheat_is_on && binding->cheat_set && binding->cheat_is_locked;
     const bool machine = binding->outputs && binding->audio && binding->controls_reset;
-    const bool mods = binding->mods.count && binding->mods.title && binding->mods.state && binding->mods.set;
-    if (!cheats || !machine || !mods || !binding->credits_line)
+    const bool mods_read = binding->mods.count && binding->mods.title && binding->mods.state;
+    if (!cheats || !machine || !binding->credits_line)
+        return MOTECH_ERR_INVALID;
+    if (!mods_read || !binding->mods.set)
         return MOTECH_ERR_INVALID;
     s_bind = *binding;
     s_bound = true;

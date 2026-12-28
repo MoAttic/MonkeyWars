@@ -51,8 +51,7 @@ static int weapons_held(void)
 int main(void)
 {
     uint8_t card[IN_PAKFMT_PROFILE_BYTES];
-    const MoTechEngineConfig config = {
-        .table = {.size = sizeof(MoTechEngineConfig), .abi_version = MOTECH_ABI_VERSION}, .tick_rate = SYS_ENGINE_TICK_RATE};
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig), .tick_rate = SYS_ENGINE_TICK_RATE};
     MoTechEngine *engine = motech_engine_create(&config);
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "an engine with the options");
     Sys_EngineBind(engine);

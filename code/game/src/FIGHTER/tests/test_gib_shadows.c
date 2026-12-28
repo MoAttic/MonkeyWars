@@ -145,14 +145,14 @@ int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, Fight
  * Gives each part a body number of its own.
  * @param api Not read.
  * @param world Not read.
- * @param gib Not read.
+ * @param thrown Not read.
  * @param out Receives the number.
  * @return MOTECH_OK.
  */
-int motech_gib_spawn(const MoTechPhysicsApi *api, MoTechPhysicsWorld *world, const MoTechGibThrow *gib, MoTechBodyId *out) {
+int motech_debris_spawn(const MoTechPhysicsApi *api, MoTechPhysicsWorld *world, const MoTechDebrisThrow *thrown, MoTechBodyId *out) {
     (void)api;
     (void)world;
-    (void)gib;
+    (void)thrown;
     *out = k_first_body + s_spawned++;
     return MOTECH_OK;
 }

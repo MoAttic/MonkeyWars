@@ -11,7 +11,7 @@
 
 #include "fighter/gib_split.h"
 #include "motech/character_blend.h"
-#include "motech/gib.h"
+#include "motech/debris.h"
 #include "motech/rng.h"
 
 /* The levels of g_gibs, in the order of its row in the options. */
@@ -55,7 +55,7 @@ typedef struct GoreBlow {
 } GoreBlow;
 
 typedef struct GoreThrows {
-    MoTechGibThrow list[GIB_PARTS];
+    MoTechDebrisThrow list[GIB_PARTS];
     uint8_t part[GIB_PARTS];
     size_t count;
 } GoreThrows;

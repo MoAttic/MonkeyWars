@@ -1002,7 +1002,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
     for (size_t i = 0; i < throws.count; ++i) {
         const size_t part = throws.part[i];
         Piece *piece = &gibbed->piece[part];
-        check(motech_gib_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
+        check(motech_debris_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)piece);
         piece->wound = part == GIB_TORSO ? socket_of(cut) : cut->wounds[part];
         piece->half = cut->boxes[part].half;

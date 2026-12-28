@@ -7,7 +7,7 @@
 #include "fighter/fighter_doll.h"
 #include "fighter/gore.h"
 #include "gib_figure.h"
-#include "motech/gib.h"
+#include "motech/debris.h"
 #include "motech/status.h"
 #include "motech_jolt.h"
 #include "test_check.h"
@@ -80,7 +80,7 @@ static void check_drop(const MoTechPhysicsApi *api, float height, float heading,
     const MoTechCharacterWorld world = FighterDolls_World(dolls);
     MoTechBodyId bodies[GIB_PARTS] = {0};
     for (size_t i = 0; i < throws.count; ++i) {
-        const int status = motech_gib_spawn(world.api, world.world, &throws.list[i], &bodies[throws.part[i]]);
+        const int status = motech_debris_spawn(world.api, world.world, &throws.list[i], &bodies[throws.part[i]]);
         Test_Check(status == MOTECH_OK, "a part flies");
     }
     settle(dolls, bodies);

@@ -184,7 +184,7 @@ int Gore_Plan(const GoreBlow *blow, const GibBox boxes[GIB_PARTS], const MoTechB
         const MoTechVec3 apart = direction_of(motech_vec3_sub(boxes[i].center, boxes[GIB_TORSO].center));
         const MoTechVec3 push = motech_vec3_add(push_of(blow, boxes[i].center, apart, i),
                                                 motech_vec3_scale(jitter, JITTER * blow->speed));
-        throws.list[throws.count] = (MoTechGibThrow){.body = own, .impulse = motech_vec3_scale(push, own.mass)};
+        throws.list[throws.count] = (MoTechDebrisThrow){.body = own, .impulse = motech_vec3_scale(push, own.mass)};
         throws.part[throws.count++] = (uint8_t)i;
     }
     *rng = drawn;

@@ -66,7 +66,7 @@ static void check_throws(void) {
         Test_Check(throws.list[i].impulse.z > 0, "a bullet throws every part its way");
     }
     Test_Check(fabsf(mass - 70) < 0.01f, "the parts share the mass of the fighter");
-    const MoTechGibThrow *left = &throws.list[GIB_LEFT_LEG], *right = &throws.list[GIB_RIGHT_LEG];
+    const MoTechDebrisThrow *left = &throws.list[GIB_LEFT_LEG], *right = &throws.list[GIB_RIGHT_LEG];
     Test_Check(left->body.rotation.z == 0.6f && right->body.rotation.z == 0.0f, "a body starts with the turn of its box");
     Test_Check(left->body.mass == right->body.mass, "two legs of one size weigh the same");
 

@@ -28,7 +28,8 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
-enum { ROOT, HIP, CHEST, LEG, BONES, SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
+enum { ROOT, HIP, CHEST, LEG, BONES };
+enum { SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
 
 Shared_World g_world;
 GameSession g_gameSession;

@@ -483,7 +483,7 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
     Base *base = calloc(1, sizeof *base);
     if (base == NULL)
         G_Fatal("Fighter: no memory for a body");
-    float sizes[BONES], whole = 0.0f;
+    float sizes[BONES] = {0}, whole = 0.0f;
     const uint32_t count = (uint32_t)table->count;
     uint32_t bones = 0;
     for (uint32_t i = 0; i < count; ++i) {

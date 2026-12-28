@@ -291,7 +291,7 @@ static const MwuiNode *pause_build_match(void *state, int *focus_id) {
  * @return The root.
  */
 static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
-    static const char *const labels[PAUSE_CHEAT_COUNT] = {"rules.weapons", "rules.ammo", "rules.characters",
+    static const char *const labels[PAUSE_CHEAT_COUNT] = {"rules.characters", "rules.weapons", "rules.ammo",
                                                           "rules.modes"};
     static const char *const values[PAUSE_CHEAT_COUNT] = {"value.cheat0", "value.cheat1", "value.cheat2",
                                                           "value.cheat3"};

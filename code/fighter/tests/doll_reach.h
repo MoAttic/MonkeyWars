@@ -16,6 +16,8 @@
 /* The roll of an upper arm and of a thigh that MoTech lets the plane of a hinge have, with a little for the solver. */
 constexpr float REACH_ELBOW_ROLL = 1.40f, REACH_KNEE_ROLL = 0.80f;
 constexpr float REACH_BENT = 0.15f; /* radians. A limb bent less than this shows no plane */
+/* Radians that the oval cone of a shoulder reaches over a side of its range while the arm is far to the front. A hip has 0.04. */
+constexpr float REACH_OVAL = 0.16f;
 
 /* The place of the body of a bone. */
 static inline MoTechPose DollReach_Body(const Pack_DollBone *bone, const MoTechPose *joints) {
@@ -26,7 +28,7 @@ static inline MoTechPose DollReach_Body(const Pack_DollBone *bone, const MoTechP
 
 /* Radians that a direction rises past a reach over the plane at right angles to an axis. No reach of a right angle ends there. */
 static inline float DollReach_Rises(float along_axis, float most) {
-    return most < 1.5f ? asinf(fminf(fmaxf(along_axis, -1.0f), 1.0f)) - most : -INFINITY;
+    return most < 1.5f ? asinf(fminf(fmaxf(along_axis, -1.0f), 1.0f)) - most - REACH_OVAL : -INFINITY;
 }
 
 /* The same for a ball. turn is the bone as its joint sees it, x along the straight limb, y the way it flexes and z to a side.

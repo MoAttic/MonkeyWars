@@ -648,8 +648,14 @@ static void push_and_wall(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, &ROOM);
     FighterDoll *doll = drop(dolls, scout, 0.0f, 0.0f);
     CHECK(FighterDoll_Push(doll, motech_vec3(18.0f, 8.0f, 0.0f), nullptr) == MOTECH_OK);
-    run(dolls, 240);
-    CHECK(middle(doll).x > 1.0f && middle(doll).x < WALL);
+    int through = 0; /* the first tick with the hips past the wall */
+    for (int t = 1; t <= 240; t++) {
+        run(dolls, 1);
+        through = through == 0 && middle(doll).x >= WALL ? t : through;
+    }
+    (void)printf("a push at a wall %.1f m away: the hips end at %.2f m, %.2f m high, past it from tick %d\n", (double)WALL,
+                 (double)middle(doll).x, (double)middle(doll).y, through);
+    CHECK(middle(doll).x > 1.0f && middle(doll).x < WALL && through == 0);
     FighterDolls_Destroy(dolls);
 }
 

@@ -29,18 +29,20 @@ trap 'rm -rf -- "$stage"' EXIT
 case "$platform" in
     linux)
         [ -x "$src/monkeywars" ] || { echo "pack-portable: missing executable $src/monkeywars" >&2; exit 1; }
+        [ -x "$src/monkeywars_server" ] || { echo "pack-portable: missing executable $src/monkeywars_server" >&2; exit 1; }
         [ -f "$src/default.cfg" ] || { echo "pack-portable: missing $src/default.cfg" >&2; exit 1; }
         [ -f "$src/VERSION" ] || { echo "pack-portable: missing $src/VERSION" >&2; exit 1; }
         [ -f "$src/licenses/sdl3/LICENSE" ] || { echo "pack-portable: missing $src/licenses/sdl3/LICENSE" >&2; exit 1; }
         cp -R -- "$src/." "$stage/"
         rm -f -- "$stage/launch" "$stage/LINUX-INSTALL.md"
         cp -- "$MANIFEST" "$stage/recomplauncher.json"
-        chmod 0755 "$stage/monkeywars"
+        chmod 0755 "$stage/monkeywars" "$stage/monkeywars_server"
         rm -f -- "$out_abs"
         (cd "$stage" && tar -czf "$out_abs" -- *)
         list=$(tar -tzf "$out_abs")
         printf '%s\n' "$list" | grep -Eq '^(\./)?monkeywars$' || { echo "pack-portable: monkeywars missing at archive root" >&2; exit 1; }
         printf '%s\n' "$list" | grep -Eq '^(\./)?recomplauncher\.json$' || { echo "pack-portable: recomplauncher.json missing at archive root" >&2; exit 1; }
+        printf '%s\n' "$list" | grep -Eq '^(\./)?monkeywars_server$' || { echo "pack-portable: monkeywars_server missing at archive root" >&2; exit 1; }
         ;;
     windows)
         [ -f "$src/monkeywars.exe" ] || { echo "pack-portable: missing $src/monkeywars.exe" >&2; exit 1; }

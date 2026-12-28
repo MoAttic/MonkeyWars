@@ -30,6 +30,12 @@ static const char *recommends = "libx11-6, libwayland-client0, xdg-desktop-porta
 static const char *needed = " 0x1 (NEEDED) Shared library: [libc.so.6]\n";
 static const char *symbols = " 1: 0 0 FUNC GLOBAL DEFAULT 1 shimmy_linux_x11_acquire\n";
 static const char *extra_entry = "";
+static const char *server_mode = "-rwxr-xr-x";
+static const char *server_link_mode = "lrwxrwxrwx";
+static const char *server_link = SERVER_LINK " -> " SERVER_LINK_TARGET;
+static const char *server_needed = " 0x1 (NEEDED) Shared library: [libc.so.6]\n"
+                                   " 0x1 (NEEDED) Shared library: [libm.so.6]\n"
+                                   " 0x1 (NEEDED) Shared library: [ld-linux-x86-64.so.2]\n";
 static const char *apps = "games/apps.d";
 static bool cover_cut;
 static bool tar_fails;
@@ -47,6 +53,8 @@ static void write_listing(FILE *out) {
     write_entry(out, launch_mode, LAUNCHER);
     write_entry(out, "-rw-r--r--", COVER);
     write_entry(out, "-rwxr-xr-x", PROGRAM);
+    write_entry(out, server_mode, SERVER);
+    write_entry(out, server_link_mode, server_link);
     (void)fputs(extra_entry, out);
 }
 
@@ -83,7 +91,9 @@ bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
         Test_Check(strcmp(arguments[0], "readelf") == 0, "only the package tools run");
         if (strcmp(arguments[1], "-d") == 0) {
             programs_read++;
-            (void)fputs(needed, out);
+            (void)fputs(strstr(arguments[2], "monkeywars_server.bin") != nullptr ? server_needed
+                                                                               : needed,
+                        out);
         } else {
             (void)fputs(symbols, out);
         }
@@ -149,11 +159,11 @@ static void refused_in_both(const char **held, const char *path, const char *tex
 
 static void check_files(void) {
     passes("a whole package");
-    Test_Check(programs_read == 1, "one program, no installer");
+    Test_Check(programs_read == 2, "the game and the server, no installer");
     extra_entry = "-rwxr-xr-x 0/0 10 2026-01-02 03:04 ./usr/lib/monkeywars/MonkeyWarsInstaller\n";
     programs_read = 0;
     passes("a package with the installer");
-    Test_Check(programs_read == 2, "the installer is read too");
+    Test_Check(programs_read == 3, "the installer is read too");
     extra_entry = "-rw-r--r-- 0/0 10 2026-01-02 03:04 ./etc/games/apps.d/monkey-wars.json\n";
     refused("obsolete package entry");
     extra_entry = "-rwxr-xr-x 0/0 10 2026-01-02 03:04 ./usr/lib/games/monkeywars/launch\n";
@@ -206,6 +216,34 @@ static void check_control_and_programs(void) {
     tar_fails = false;
 }
 
+static void check_server_entries(void) {
+    const char *link = server_link;
+    server_mode = "-rw-r--r--";
+    refused("invalid package entry: " SERVER " ");
+    server_mode = "lrwxrwxrwx";
+    refused("invalid package entry: " SERVER " ");
+    server_mode = "-rwxr-xr-x";
+    server_link = "/usr/games/other";
+    refused("invalid package entry: " SERVER_LINK);
+    server_link = SERVER_LINK " -> /usr/bin/other";
+    refused("invalid package entry: " SERVER_LINK);
+    server_link = link;
+    server_link_mode = "-rwxr-xr-x";
+    refused("invalid package entry: " SERVER_LINK);
+    server_link_mode = "lrwxrwxrwx";
+    const char *whole = server_needed;
+    server_needed = " 0x1 (NEEDED) Shared library: [libc.so.6]\n"
+                    " 0x1 (NEEDED) Shared library: [libSDL3.so.0]\n";
+    refused("the server needs more");
+    server_needed = " 0x1 (NEEDED) Shared library: [libpthread.so.0]\n";
+    refused("not limited to libc, libm and the loader");
+    server_needed = " 0x1 (NEEDED) Shared library: [ld-linux.so.2]\n";
+    passes("the 32-bit loader");
+    server_needed = "";
+    refused("not limited to libc, libm and the loader");
+    server_needed = whole;
+}
+
 static void check_arguments(void) {
     apps = "cast/apps";
     Test_Check(setenv("RAGE_SCREENCAST_APPS_DIR", " /cast/apps/ ", 1) == 0, "another folder");
@@ -226,6 +264,7 @@ int main(int argc, char **argv) {
     write_checkout();
     check_files();
     check_control_and_programs();
+    check_server_entries();
     check_arguments();
     return EXIT_SUCCESS;
 }

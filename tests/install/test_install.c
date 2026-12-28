@@ -1297,8 +1297,9 @@ static void shimmy_setup(void) {
     Test_Check(!desc.install_binary, "the game's own descriptor carries no setup callback");
     const uint8_t game_bytes[] = "game-program";
     const uint8_t default_bytes[] = "seta r_mode 1\n";
-    const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1,
-                                       default_bytes, sizeof default_bytes - 1};
+    const uint8_t server_bytes[] = "server-program";
+    const InstShimmyPayload payload = {game_bytes,   sizeof game_bytes - 1,   default_bytes, sizeof default_bytes - 1,
+                                       server_bytes, sizeof server_bytes - 1};
     inst_shimmy_setup(&desc, &payload);
     Test_Check(desc.install_binary == inst_shimmy_install_binary && desc.userdata == &payload,
                "setup wires the install callback and the payload");

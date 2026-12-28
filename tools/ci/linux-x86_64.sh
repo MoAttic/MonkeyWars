@@ -40,6 +40,7 @@ nice cmake --build "$b" --parallel "$JOBS" --target monkeywars
 readelf -h "$b/monkeywars" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: monkeywars is not ELF64" >&2; exit 1; }
 audit_release_link "$b" monkeywars linux
 nice cmake --build "$b" --parallel "$JOBS"
+audit_release_link "$b" monkeywars_server linux
 ctest --test-dir "$b" -L '^(unit|install|audit|slice)$' --no-tests=error --output-on-failure -j "$JOBS"
 package_dir="$b/packages"
 if [ -n "$offline_deps" ]; then

@@ -23,6 +23,7 @@ ICON="$ROOT/packaging/linux/monkeywars.png"
 [ -f "$MANIFEST" ] || { echo "pack-appimage: missing $MANIFEST" >&2; exit 1; }
 [ -f "$ICON" ] || { echo "pack-appimage: missing $ICON" >&2; exit 1; }
 [ -x "$src/monkeywars" ] || { echo "pack-appimage: missing executable $src/monkeywars" >&2; exit 1; }
+[ -x "$src/monkeywars_server" ] || { echo "pack-appimage: missing executable $src/monkeywars_server" >&2; exit 1; }
 [ -f "$src/default.cfg" ] || { echo "pack-appimage: missing $src/default.cfg" >&2; exit 1; }
 [ -f "$src/VERSION" ] || { echo "pack-appimage: missing $src/VERSION" >&2; exit 1; }
 [ -f "$src/licenses/sdl3/LICENSE" ] || { echo "pack-appimage: missing $src/licenses/sdl3/LICENSE" >&2; exit 1; }
@@ -40,7 +41,7 @@ cp -R -- "$src/." "$appdir/"
 rm -f -- "$appdir/launch" "$appdir/LINUX-INSTALL.md"
 cp -- "$MANIFEST" "$appdir/recomplauncher.json"
 cp -- "$ICON" "$appdir/monkeywars.png"
-chmod 0755 "$appdir/monkeywars"
+chmod 0755 "$appdir/monkeywars" "$appdir/monkeywars_server"
 
 cat > "$appdir/AppRun" <<'EOF'
 #!/bin/sh

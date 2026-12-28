@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Inspects a built deb without installing it or running its scripts: the screencast host's
- * declaration, the desktop launcher and cover, the dependency lists and the X11 backend of each
- * program.
+ * declaration, the desktop launcher and cover, the dependency lists, the X11 backend of each
+ * windowed program, and the dedicated server, which may need libc, libm and the loader alone.
  *
  * Usage: deb_record CHECKOUT DEB...
  * RAGE_SCREENCAST_APPS_DIR names the folder of the declaration under /usr/share. */
@@ -16,6 +16,10 @@
 #define LAUNCHER "/usr/lib/games/monkeywars/launch"
 #define PROGRAM "/usr/lib/games/monkeywars/monkeywars"
 #define INSTALLER "/usr/lib/monkeywars/MonkeyWarsInstaller"
+#define SERVER "/usr/lib/games/monkeywars/monkeywars_server"
+#define SERVER_LINK "/usr/games/monkeywars_server"
+#define SERVER_LINK_TARGET "../lib/games/monkeywars/monkeywars_server"
+#define SERVER_NEEDS "\\[(libc\\.so\\.6|libm\\.so\\.6|ld-linux[^]/]*\\.so\\.[0-9]+)\\]"
 #define COVER "/usr/share/pixmaps/monkeywars-cover.png"
 #define DESKTOP "/usr/share/applications/monkeywars.desktop"
 #define X11_NEEDED "\\(NEEDED\\).*(lib(X11|X11-xcb|xcb|Xext|Xau|Xdmcp)[.-]|lib(GL|GLX)\\.so)"
@@ -113,7 +117,8 @@ static int entries(const char *path, bool *fit) {
         if (name == nullptr || strcmp(name, wanted) != 0)
             continue;
         found++;
-        if (mode[0] != '-' || (strcmp(path, LAUNCHER) == 0 && strchr(mode, 'x') == nullptr))
+        const bool program = strcmp(path, LAUNCHER) == 0 || strcmp(path, SERVER) == 0;
+        if (mode[0] != '-' || (program && strchr(mode, 'x') == nullptr))
             *fit = false;
     }
     Host_Require(!ferror(file) && fclose(file) == 0, "the listing reads");
@@ -202,6 +207,61 @@ static bool check_program(const char *path, const char *name) {
     }
     Host_Require(!ferror(out) && fclose(out) == 0, "the file reads");
     return held || refuse("missing Shimmy X11 backend symbol", path);
+}
+
+/** The listing holds the server's command once, as a link to the server. */
+static bool check_server_link(void) {
+    char list[PATH_ROOM];
+    in_work(list, "list");
+    FILE *file = fopen(list, "r");
+    Host_Require(file != nullptr, "the listing opens");
+    static const char wanted[] = " ." SERVER_LINK " -> " SERVER_LINK_TARGET;
+    int found = 0;
+    char line[LINE_ROOM];
+    while (fgets(line, sizeof line, file) != nullptr) {
+        line[strcspn(line, "\n")] = '\0';
+        const size_t length = strlen(line);
+        if (line[0] == 'l' && length >= sizeof wanted - 1 &&
+            strcmp(line + length - (sizeof wanted - 1), wanted) == 0)
+            found++;
+    }
+    Host_Require(!ferror(file) && fclose(file) == 0, "the listing reads");
+    return found == 1 || refuse("invalid package entry", SERVER_LINK);
+}
+
+/** The server is in the package and needs the C library, its math library and the loader alone, so
+ * no window, GPU or sound library comes with it. */
+static bool check_server(void) {
+    bool fit = false;
+    if (entries(SERVER, &fit) != 1 || !fit)
+        return refuse("invalid package entry", SERVER);
+    if (!check_server_link() || !extract(SERVER, "monkeywars_server.bin"))
+        return false;
+    char program[PATH_ROOM];
+    in_work(program, "monkeywars_server.bin");
+    char *const needed[] = {(char *)"readelf", (char *)"-d", program, nullptr};
+    FILE *out = output_of(needed, "needed");
+    if (out == nullptr)
+        return false;
+    regex_t allowed;
+    Host_Require(regcomp(&allowed, SERVER_NEEDS, REG_EXTENDED | REG_NOSUB) == 0, "the pattern");
+    char line[LINE_ROOM];
+    int libraries = 0;
+    bool only = true;
+    while (fgets(line, sizeof line, out) != nullptr) {
+        if (strstr(line, "(NEEDED)") == nullptr)
+            continue;
+        libraries++;
+        if (regexec(&allowed, line, 0, nullptr, 0) != 0) {
+            line[strcspn(line, "\n")] = '\0';
+            (void)fprintf(stderr, "deb_record: the server needs more: %s\n", line);
+            only = false;
+        }
+    }
+    regfree(&allowed);
+    Host_Require(!ferror(out) && fclose(out) == 0, "the file reads");
+    const bool limited = libraries > 0 && only;
+    return limited || refuse("not limited to libc, libm and the loader", SERVER);
 }
 
 /** The control field names every one of the packages. */
@@ -313,7 +373,8 @@ static bool verify(const char *apps) {
     if (!check_file(DESKTOP, "monkeywars.desktop") || !check_exec() ||
         !check_file(LAUNCHER, "launch") || !check_file(COVER, "monkeywars-cover.png") ||
         !check_cover() || !check_field("Depends", depends) ||
-        !check_field("Recommends", recommends) || !check_program(PROGRAM, "monkeywars.bin"))
+        !check_field("Recommends", recommends) || !check_program(PROGRAM, "monkeywars.bin") ||
+        !check_server())
         return false;
     return entries(INSTALLER, &fit) == 0 || check_program(INSTALLER, "MonkeyWarsInstaller.bin");
 }
@@ -327,6 +388,7 @@ static void clear_work(void) {
                                         "monkeywars-cover.png",
                                         "monkeywars.bin",
                                         "MonkeyWarsInstaller.bin",
+                                        "monkeywars_server.bin",
                                         "needed",
                                         "symbols",
                                         "field"};
@@ -373,7 +435,7 @@ int main(int argc, char **argv) {
         clear_work();
         if (verified)
             (void)printf("Verified %s screencast declaration, desktop launcher, 600x900 cover, "
-                         "and X11 dialog support\n",
+                         "X11 dialog support and dedicated server\n",
                          deb);
     }
     Host_Require(rmdir(work) == 0, "the work folder is removed");

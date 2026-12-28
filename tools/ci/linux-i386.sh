@@ -38,6 +38,7 @@ cmake --preset linux-i386-release -B "$b" -DRAGE_INSTALL_TEST=ON "$@"
 nice cmake --build "$b" --parallel "$JOBS" --target monkeywars
 audit_release_link "$b" monkeywars linux
 nice cmake --build "$b" --parallel "$JOBS"
+audit_release_link "$b" monkeywars_server linux
 ctest --test-dir "$b" -L '^(unit|install|audit|slice)$' --no-tests=error --output-on-failure
 package_dir="$b/packages"
 if [ -n "$offline_deps" ]; then

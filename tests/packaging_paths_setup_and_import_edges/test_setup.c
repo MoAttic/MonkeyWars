@@ -6,13 +6,18 @@
 
 #define GAME_TEXT "synthetic setup game"
 #define DEFAULTS_TEXT "seta synthetic 1"
+#define SERVER_TEXT "synthetic setup server"
 
-/* The two blobs the real build embeds. Their _end symbols are placed by the linker
+/* The blobs the real build embeds. Their _end symbols are placed by the linker
  * (CMakeLists.txt), which holds the same lengths. */
 const unsigned char rage_setup_game[] = GAME_TEXT;
 const unsigned char rage_setup_defaults[] = DEFAULTS_TEXT;
 _Static_assert(sizeof rage_setup_game == 20 + 1 && sizeof rage_setup_defaults == 16 + 1,
                "the linker's blob lengths");
+#ifdef __linux__
+const unsigned char rage_setup_server[] = SERVER_TEXT;
+_Static_assert(sizeof rage_setup_server == 22 + 1, "the linker's server length");
+#endif
 
 int packaging_edges_setup_main(int argc, char **argv);
 int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, char **argv);
@@ -32,7 +37,13 @@ int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, c
     CHECK(desc->install_binary(desc, dir, err, sizeof err, desc->userdata));
     CHECK(holds(path_of("%s/%s", dir, desc->executable_name), GAME_TEXT, strlen(GAME_TEXT)));
     CHECK(holds(path_of("%s/default.cfg", dir), DEFAULTS_TEXT, strlen(DEFAULTS_TEXT)));
+#ifdef __linux__
+    CHECK(holds(path_of("%s/%s_server", dir, desc->executable_name), SERVER_TEXT,
+                strlen(SERVER_TEXT)));
+    CHECK(entries(dir) == 3);
+#else
     CHECK(entries(dir) == 2);
+#endif
     return 7;
 }
 

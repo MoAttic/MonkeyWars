@@ -56,6 +56,19 @@ static void binary_placement(void) {
     payload.defaults = NULL;
     const char *bare = folder(path_of("%s/bare", work));
     CHECK(install(&payload, bare, err) && entries(bare) == 1);
+
+    static const uint8_t server[] = "synthetic server bytes";
+    payload.server = server;
+    CHECK(!install(&payload, bare, err) && strstr(err, "empty server program") != NULL);
+    CHECK(entries(bare) == 1);
+    payload.server_size = sizeof server;
+    CHECK(install(&payload, bare, err) && entries(bare) == 2);
+    CHECK(holds(path_of("%s/monkeywars_server", bare), server, sizeof server));
+    CHECK(stat(path_of("%s/monkeywars_server", bare), &st) == 0 &&
+          ((unsigned)st.st_mode & 0777U) == 0755U);
+    const char *taken = folder(path_of("%s/taken", work));
+    folder(path_of("%s/monkeywars_server", taken));
+    CHECK(!install(&payload, taken, err) && strstr(err, "Cannot write") != NULL);
 }
 
 int main(int argc, char **argv) {

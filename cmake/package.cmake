@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Install rules and the deb, without any game data:
 #   deb: /usr/lib/games/monkeywars/{monkeywars, lib/, docs, licenses/, VERSION}, /usr/games/monkeywars,
-#   desktop file, icon. MonkeyWars Setup (cmake/game.cmake) is the desktop install of every other player.
+#   desktop file, icon, and the dedicated server {monkeywars_server, /usr/games/monkeywars_server}.
+#   MonkeyWars Setup (cmake/game.cmake) is the desktop install of every other player.
 # The build tree keeps the target name monkeywars. The deb names the program RAGE_GAME (monkeywars).
 foreach(tool release_audit bundle_check)
     string(TOUPPER "RAGE_${tool}" tool_variable)
@@ -21,22 +22,28 @@ function(rage_install_release_audit component)
     if(WIN32)
         set(pe_map "--pe-map")
     endif()
-    install(CODE "
-        execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
-            \"${CMAKE_CURRENT_BINARY_DIR}/monkeywars.map\" \"${rules}\" ${pe_map}
-            COMMAND_ERROR_IS_FATAL ANY)
-        execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
-            \"$<TARGET_FILE:monkeywars>\" \"${rules}\" --nm \"${CMAKE_NM}\"
-            COMMAND_ERROR_IS_FATAL ANY)
-    " COMPONENT ${component})
-    if(NOT WIN32) # the Windows-only names are not in the census yet
+    set(programs monkeywars)
+    if(NOT WIN32) # no dedicated server on Windows (cmake/server.cmake)
+        list(APPEND programs monkeywars_server)
+    endif()
+    foreach(program IN LISTS programs)
         install(CODE "
-            execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" switches
-                \"$<TARGET_FILE:monkeywars>\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-census.txt\"
-                \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-keep.txt\"
+            execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
+                \"${CMAKE_CURRENT_BINARY_DIR}/${program}.map\" \"${rules}\" ${pe_map}
+                COMMAND_ERROR_IS_FATAL ANY)
+            execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
+                \"$<TARGET_FILE:${program}>\" \"${rules}\" --nm \"${CMAKE_NM}\"
                 COMMAND_ERROR_IS_FATAL ANY)
         " COMPONENT ${component})
-    endif()
+        if(NOT WIN32) # the Windows-only names are not in the census yet
+            install(CODE "
+                execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" switches
+                    \"$<TARGET_FILE:${program}>\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-census.txt\"
+                    \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-keep.txt\"
+                    COMMAND_ERROR_IS_FATAL ANY)
+            " COMPONENT ${component})
+        endif()
+    endforeach()
 endfunction()
 
 function(rage_install_mod_example prog component)
@@ -84,6 +91,8 @@ foreach(layout deb)
     rage_install_release_audit(${layout})
     rage_install_mod_example("${prog}" ${layout})
     install(PROGRAMS "$<TARGET_FILE:monkeywars>" DESTINATION "${prog}" RENAME "${program_name}" COMPONENT ${layout})
+    # Links only libc, libm and the loader, so it brings no dependency to the package.
+    install(PROGRAMS "$<TARGET_FILE:monkeywars_server>" DESTINATION "${prog}" COMPONENT ${layout})
     install(FILES "${install_generated}/VERSION"
         "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/SOURCES.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
@@ -113,7 +122,9 @@ endforeach()
 install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games\")
     file(CHMOD \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games\" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
         GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-    file(CREATE_LINK \"../${prog_deb}/${RAGE_GAME}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games/${RAGE_GAME}\" SYMBOLIC)"
+    file(CREATE_LINK \"../${prog_deb}/${RAGE_GAME}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games/${RAGE_GAME}\" SYMBOLIC)
+    file(CREATE_LINK \"../${prog_deb}/monkeywars_server\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games/monkeywars_server\"
+        SYMBOLIC)"
     COMPONENT deb)
 install(FILES "${package_dir}/default.cfg" DESTINATION "${prog_deb}" COMPONENT deb)
 install(PROGRAMS "${package_dir}/launch" DESTINATION "${prog_deb}" COMPONENT deb)

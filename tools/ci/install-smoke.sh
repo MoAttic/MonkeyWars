@@ -45,4 +45,5 @@ mkdir -p "$work"
 "${CC:-clang-23}" -std=c23 -D_XOPEN_SOURCE=700 -I "$here/cmake/tools" -I "$here/code" "$here/tools/ci/install_smoke.c" \
     "$here/cmake/tools/host_run.c" -o "$work/install_smoke"
 "$work/install_smoke" "$deb_exe" "$work/smoke-deb" "$work/make_fixtures"
+"${deb_exe}_server" --version
 echo "install-smoke: ok"

@@ -104,7 +104,8 @@ shimmy_add_win32_manifest_and_icon(TARGET monkeywars TITLE "${RAGE_PRODUCT}" VER
     ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
 
 # MonkeyWars Setup of each desktop platform: Shimmy's installer (shimmy_installer_main) with the ROM callbacks of
-# packaging/native/inst_shimmy.c, and the clean game and its default settings embedded. Hosted as
+# packaging/native/inst_shimmy.c, and the clean game, its default settings and, on Linux, the dedicated server embedded.
+# Hosted as
 # MonkeyWars-<ver>-linux-<arch>.run (packaging/linux/cpack-installer.cmake) and MonkeyWars-<ver>-windows-x86_64.exe
 # (tools/ci/windows-x64.sh).
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
@@ -120,6 +121,11 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         set(setup_section_end ".popsection")
     endif()
     set(setup_blobs "game=$<TARGET_FILE:monkeywars>" "defaults=${setup_defaults}")
+    set(setup_server "")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # the dedicated server of cmake/server.cmake
+        list(APPEND setup_blobs "server=$<TARGET_FILE:monkeywars_server>")
+        set(setup_server monkeywars_server "$<TARGET_FILE:monkeywars_server>")
+    endif()
     # 32-bit PE/COFF spells every C symbol with a leading underscore, so the assembler names carry it too.
     set(setup_prefix "")
     if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -137,7 +143,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         CONTENT "extern const unsigned char rage_setup_game[];\n__asm__(\"${setup_asm}\");\n")
     add_custom_command(OUTPUT "${setup_payload}"
         COMMAND ${CMAKE_COMMAND} -E copy "${setup_payload_in}" "${setup_payload}"
-        DEPENDS monkeywars "$<TARGET_FILE:monkeywars>" "${setup_defaults}" "${setup_payload_in}"
+        DEPENDS monkeywars "$<TARGET_FILE:monkeywars>" ${setup_server} "${setup_defaults}" "${setup_payload_in}"
         VERBATIM)
     add_executable(MonkeyWarsInstaller "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" "${setup_payload}")
     target_link_libraries(MonkeyWarsInstaller PRIVATE rage_install)

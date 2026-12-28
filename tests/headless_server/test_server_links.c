@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Reads the ELF file of monkeywars_server: the shared libraries it needs are the C library
- * and its parts alone, and no function that opens a window, a GPU or a sound device is in it, not
+ * @module Reads the ELF file of monkeywars_server: the shared libraries it needs are the C library,
+ * its math library and the loader alone, and no function that opens a window, a GPU or a sound device is in it, not
  * even one that would load its library by name.
  */
 #include <elf.h>
@@ -27,8 +27,7 @@ enum { ELF_CLASS = ELFCLASS32 };
 #endif
 
 /** What the program may need at run time. */
-static const char *const allowed[] = {"libc.so.",  "libm.so.", "libdl.so.",   "libpthread.so.",
-                                      "librt.so.", "ld-linux", "libgcc_s.so."};
+static const char *const allowed[] = {"libc.so.", "libm.so.", "ld-linux"};
 
 /** The starts of names that belong to a window, a GPU or a sound device. */
 static const char *const banned[] = {
@@ -121,7 +120,7 @@ static int check_needed(const File *file, const ElfSection *section, const ElfSe
         const char *name = name_at(file, strings, (size_t)entry.d_un.d_val);
         (void)printf("needs %s\n", name);
         Test_Check(starts_with_any(name, allowed, sizeof allowed / sizeof allowed[0]),
-                   "every library the server needs is part of the C library");
+                   "the server needs libc, libm and the loader alone");
         ++needed;
     }
     return needed;

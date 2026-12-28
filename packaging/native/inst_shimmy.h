@@ -50,14 +50,17 @@ typedef struct {
     size_t game_size;
     const uint8_t *defaults; /* default.cfg, written beside the game */
     size_t defaults_size;
+    const uint8_t *server; /* the dedicated server, written beside the game. NULL where none is built */
+    size_t server_size;
 } InstShimmyPayload;
 
 /* With `payload`, adds to `desc` the callback that installs the clean game binary. `payload` must outlive `desc`. */
 void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payload);
 
-/* ShimmyInstallBinaryFn: writes the payload's game and defaults (userdata, an InstShimmyPayload) into install_dir, each
- * through a temporary file renamed into place, then deletes the superseded files. False with the cause in err when a file
- * cannot be written or deleted. */
+/* ShimmyInstallBinaryFn: writes the payload's game, defaults and server (userdata, an InstShimmyPayload) into
+ * install_dir, each through a temporary file renamed into place, then deletes the superseded files. The server takes the
+ * game's name with "_server". False with the cause in err when a file cannot be written or deleted, or when the server is
+ * empty. */
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap,
                                 void *userdata);
 

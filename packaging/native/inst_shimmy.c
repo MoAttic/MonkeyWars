@@ -155,6 +155,10 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         snprintf(err, err_cap, "This setup carries no game program.");
         return false;
     }
+    if (payload->server && !payload->server_size) {
+        snprintf(err, err_cap, "This setup carries an empty server program.");
+        return false;
+    }
     if (!shimmy_desktop_clean_binary_path(desc, install_dir, path, sizeof path)) {
         snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
         return false;
@@ -174,6 +178,14 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
             return false;
         }
         if (!write_file(path, files[i].bytes, files[i].size, false, err, err_cap))
+            return false;
+    }
+    if (payload->server) {
+        if (snprintf(path, sizeof path, "%s/%s_server", install_dir, desc->executable_name) >= (int)sizeof path) {
+            snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+            return false;
+        }
+        if (!write_file(path, payload->server, payload->server_size, true, err, err_cap))
             return false;
     }
     return remove_superseded(install_dir, err, err_cap);

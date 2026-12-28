@@ -13,19 +13,20 @@ audit_release_link() {
     exe=$2
     platform=$3
     audit=$CI_OUT/audit/$platform
+    map=${exe%.exe}.map
     mkdir -p "$audit"
-    cp "$build/$exe" "$build/monkeywars.map" "$audit/"
+    cp "$build/$exe" "$build/$map" "$audit/"
     sha1sum "$audit/$exe"
     sha256sum "$audit/$exe"
     "$build/host-tools/release_audit" paths "$audit/$exe" "$ROOT" "$build" "${RAGE_RELEASE_PATH_AUDIT_ROOT:-}"
     if [ "$platform" = windows ]; then
-        "$build/host-tools/release_audit" sdk "$audit/monkeywars.map" tools/ci/sdk-deny.txt --pe-map
+        "$build/host-tools/release_audit" sdk "$audit/$map" tools/ci/sdk-deny.txt --pe-map
         "$build/host-tools/release_audit" sdk "$audit/$exe" tools/ci/sdk-deny.txt --nm i686-w64-mingw32-nm
     elif [ "$platform" = windows-x64 ]; then
-        "$build/host-tools/release_audit" sdk "$audit/monkeywars.map" tools/ci/sdk-deny.txt --pe-map
+        "$build/host-tools/release_audit" sdk "$audit/$map" tools/ci/sdk-deny.txt --pe-map
         "$build/host-tools/release_audit" sdk "$audit/$exe" tools/ci/sdk-deny.txt --nm x86_64-w64-mingw32-nm
     else
-        "$build/host-tools/release_audit" sdk "$audit/monkeywars.map" tools/ci/sdk-deny.txt
+        "$build/host-tools/release_audit" sdk "$audit/$map" tools/ci/sdk-deny.txt
         "$build/host-tools/release_audit" sdk "$audit/$exe" tools/ci/sdk-deny.txt
     fi
 }

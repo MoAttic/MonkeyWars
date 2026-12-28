@@ -74,7 +74,7 @@ typedef struct Pack_PickupNative {
     uint32_t model;    /* the model id */
     uint32_t sound;    /* the cue at the fighter, 0 for none */
     uint32_t announce; /* the cue with no place, 0 for none */
-    uint32_t effect;   /* the effect as it comes back, whose sound is part of it */
+    uint32_t effect;   /* the effect as it comes back, 0 for none */
 } Pack_PickupNative;
 
 /** One look of a pickup. */
@@ -139,7 +139,7 @@ void Pack_PickupsFree(Pack_PickupSet *set);
 int Pack_PickupsRegister(Pack_PickupSet *set, char *why, size_t capacity);
 
 /**
- * Reads and registers the set of every accepted additive pack.
+ * Empties the registry, then reads and registers the set of every accepted additive pack.
  * @param vfs Where the packs are mounted.
  * @param why Receives the reason of a refusal.
  * @param capacity Size of why.

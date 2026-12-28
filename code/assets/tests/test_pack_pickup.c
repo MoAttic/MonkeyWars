@@ -110,6 +110,7 @@ static void test_looks(void)
     char why[320] = "";
     served = document;
     Test_Check(Pack_PickupsOpen(nullptr, why, sizeof why) == MOTECH_OK && !why[0], "the packs are read");
+    Test_Check(Pack_PickupsOpen(nullptr, why, sizeof why) == MOTECH_OK, "and read again at a second start");
     Test_Check(Pack_PickupsOf("fixture")->count == 3 && !Pack_PickupsOf("spare"), "a pack may bring no pickups");
 
     expect("fixture", "health_25", PACK_PICKUP_SINGLEPLAYER, "fixture", "models/fixture/solo.glb");

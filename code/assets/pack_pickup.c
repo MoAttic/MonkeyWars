@@ -325,6 +325,7 @@ int Pack_PickupsRegister(Pack_PickupSet *set, char *why, size_t capacity)
 int Pack_PickupsOpen(const MoTechVfs *vfs, char *why, size_t capacity)
 {
     int status = MOTECH_OK;
+    Pack_PickupsClose();
     for (size_t i = 0; status == MOTECH_OK && i < Pack_AdditiveCount(); ++i) {
         Pack_PickupSet set;
         status = Pack_PickupsRead(vfs, Pack_AdditiveAt(i)->id, &set, why, capacity);

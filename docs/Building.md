@@ -26,6 +26,13 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
 ```
 
+While you work, build only the programs you changed and run their tests. The whole build belongs to the CI script:
+
+```sh
+cmake --build build/linux-x86_64-release --target test_build_env
+ctest --test-dir build/linux-x86_64-release -R '^build_env$' --output-on-failure
+```
+
 The scenario runner plays the game by hand and measures its frame rates ([Runner.md](Runner.md)).
 
 Each `unit` and `install` test takes at most 100 ms of CPU time, setup and teardown included. Longer tests carry `slice` (real frames, crashes, whole installs, long
@@ -38,12 +45,32 @@ test over 100 ms of wall time only gets a hint.
 
 `JOBS=8 sh tools/ci/ci.sh` runs the whole CI test job without ThinLTO, so relinks stay fast. It also needs the packages
 of `requirements.sh apt linux-test` and `requirements.sh llvm ci`. `--full` adds the release
-ThinLTO in its own build tree, `build/ci-x86_64-lto`. With ccache installed every worktree shares one cache
-(`CCACHE_DIR`, or ccache's own default). These environment variables reach the build when they are set:
+ThinLTO in its own build tree, `build/ci-x86_64-lto`. These environment variables reach the build when they are set:
 `RAGE_DEPS_DIR` and `RAGE_DEPS_OFFLINE` for pinned dependency sources read in place, `RAGE_DECOMP_ROM` for a USA v1.1
 ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `RAGE_INSTALL_ROM_DIR` for a folder of
 `baserom.<id>.z64` files. Without the ROMs the real ROM tests skip.
 `RAGE_TEST_SCRATCH` names a folder, best one in memory, for the files the installer and packaging tests write.
+
+## Build folders and the compiler cache
+
+Give each worktree a build folder of its own. Never point two worktrees at one folder: they share compiled objects through
+the compiler cache instead. The cache is ccache when it is installed (`CCACHE_DIR`, or ccache's own default), or the
+launcher that `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` name.
+
+These rules keep a second worktree and a repeated build warm:
+
+- A compile command names no worktree. `tools/build_env.c` runs before each compile. It names a source file through the
+  `.src` link in the build folder and writes every path of the build folder relative to it. The `-ffile-prefix-map` values
+  still hold full paths, so a launcher must leave them out of its key, as ccache does. A test that needs a source folder at
+  run time takes it in a definition, and only those units compile once per worktree.
+- A second configure changes nothing. `cmake/deps.cmake` adds the same prefix maps on every configure and
+  `cmake/shaders.cmake` writes a shader only when its text changes, so Ninja has nothing to do afterwards. A file that CMake
+  writes and a target reads must follow the same rule.
+- A new commit links only the programs that ship. The version text is the library `rage_build_version`, which a program
+  takes through `rage_carries_build_version`. Every other program links the fixed text of `rage_test_version`.
+- A unit that several test programs build with the same command compiles once. `cmake/shared_units` finds these units after
+  all tests are declared, so a suite lists its sources and does nothing more. A program that links with
+  `--allow-multiple-definition` compiles its own units, because its link depends on the order of the objects.
 
 ## Release (no tests)
 

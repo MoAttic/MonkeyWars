@@ -121,7 +121,7 @@ static void scenario(const DetInput *input, Det *det) {
     record_layout(det, input);
     click(det, input, PAK_ID_SEAT + SLOT);
     record_layout(det, input);
-    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the strip reaches the card");
+    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the arrow reaches the card");
 
     /* The seed picks the letters. */
     click(det, input, PAK_ID_CREATE);

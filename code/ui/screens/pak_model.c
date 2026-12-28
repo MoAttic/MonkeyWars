@@ -36,7 +36,6 @@ static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1
 /** The player a controller has loaded, kept over the visits to the pages. */
 typedef struct PakTick {
     bool set;
-    int profile;
     char name[PAK_NAME_BYTES];
 } PakTick;
 
@@ -528,19 +527,8 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
 void Pak_Tick(int profile)
 {
     PakTick *tick = &ticked[state.slot];
-    *tick = (PakTick){.set = true, .profile = profile};
+    tick->set = true;
     (void)snprintf(tick->name, sizeof tick->name, "%s", state.profile_names[profile]);
-}
-
-/**
- * Tells whether a profile of the card now shown is the player the game has loaded on its controller.
- * @param profile Zero based profile.
- * @return True while the card still holds that player under the same name.
- */
-bool Pak_Ticked(int profile)
-{
-    const PakTick *tick = &ticked[state.slot];
-    return tick->set && tick->profile == profile && strcmp(tick->name, state.profile_names[profile]) == 0;
 }
 
 /**

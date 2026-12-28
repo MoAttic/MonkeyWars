@@ -1292,10 +1292,6 @@ static uint8_t blend_alpha(uint8_t alpha, const MwuiNode *node)
     return (uint8_t)lroundf((float)alpha * (float)node_alpha(node) / 255.0f);
 }
 
-/** How far the drop shadow of a word falls, in design units, and how strong it is out of 255. */
-static const float k_shadow_drop = 0.67f;
-static const uint8_t k_shadow_alpha = 224;
-
 /**
  * Draws a flat color over a rectangle.
  * @return a MoTechStatus
@@ -2273,12 +2269,6 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             }
             bool draws = false;
             int status = fit_box(font, line, &box, &draws);
-            if (status == MOTECH_OK && draws && node->shadow) {
-                const float drop = k_shadow_drop * scale;
-                const UI_TextBox under = {box.x0 + drop, box.y0 + drop, box.x1 + drop, box.y1 + drop};
-                const MoTechColor dark = {6, 4, 0, blend_alpha(k_shadow_alpha, node)};
-                status = emit_line(&held, font, r, line, under, align, style, dark);
-            }
             if (status == MOTECH_OK && draws)
                 status = emit_line(&held, font, r, line, box, align, style, color);
             if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)

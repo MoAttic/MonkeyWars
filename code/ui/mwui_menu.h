@@ -141,7 +141,6 @@ struct MwuiNode {
     MenuGlassKind glass_kind; /* a pane of glass: how its glass comes and goes */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
                              letters sizes its words too, never past the height of its box */
-    int shadow;          /* 1 lays the words over their own drop shadow, down and to the right */
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */

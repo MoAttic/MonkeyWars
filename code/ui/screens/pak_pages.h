@@ -7,10 +7,9 @@
  * square and nothing in the corners of the window. Every controller always has a pak in it. Screen 19 carries the menu (load,
  * create, copy and delete players, manage the pak, make a new pak and import one), the player list, the name entry, the copy
  * target, the notes of the pak, the shelf of paks and the notice of a pak that is damaged or full. Screen 29 is the dialog
- * layer over it: every
- * question and the result of a failed action. The player strip at the foot of the square tells whose pak is shown. One cursor
- * serves every controller, but only the one that opened a name or a question is heard until it closes. The model under the
- * pages reads and writes the card only through IN_PakRead and IN_PakWrite.
+ * layer over it: every question and the result of a failed action. The first line of the menu tells whose pak is shown and
+ * turns to the other controllers. One cursor serves every controller, but only the one that opened a name or a question is
+ * heard until it closes. The model under the pages reads and writes the card only through IN_PakRead and IN_PakWrite.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
@@ -83,7 +82,8 @@ enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
     PAK_ID_CONTINUE = 2,          /* a one player trial: on to character select with no player loaded */
-    PAK_ID_SEAT = 4,              /* + slot, 4 ids: a cell of the player strip */
+    PAK_ID_PLAYER = 3,            /* menu: whose pak is shown. Left, right and a press turn it to another controller */
+    PAK_ID_SEAT = 4,              /* + slot, 4 ids: the drawn arrow that leads to a controller, for the pointer */
     PAK_ID_DELETE = 33,           /* menu: delete players */
     PAK_ID_COPY = 34,             /* menu: copy players */
     PAK_ID_MANAGE = 35,           /* menu: manage the pak */
@@ -273,13 +273,6 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
  * @param profile Zero based profile.
  */
 void Pak_Tick(int profile);
-
-/**
- * Tells whether a profile of the card now shown is the player the game has loaded on its controller.
- * @param profile Zero based profile.
- * @return True while the card still holds that player under the same name.
- */
-bool Pak_Ticked(int profile);
 
 /**
  * Gives the name of the player a controller has loaded.

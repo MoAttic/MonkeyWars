@@ -75,7 +75,7 @@ static int pak_seat(const PakState *state)
 
 /**
  * Loads a player of the pak into the seat of its controller. A one player trial seats it first and asks whether to start a
- * new game or play its trials on. Else the menu comes back with the name on the strip.
+ * new game or play its trials on. Else the menu comes back with the name on its first line.
  * @param profile Zero based profile.
  * @return MOTECH_OK, or the first failing status.
  */
@@ -152,6 +152,18 @@ static int pak_act(const MwuiAction *action, int delta)
 }
 
 /**
+ * Turns the menu to the pak of the next controller or the one before.
+ * @param delta Plus or minus one for a turn, zero for a press, which goes to the next.
+ * @return The status of the page.
+ */
+static int pak_turn(int delta)
+{
+    const int step = delta < 0 ? PAK_SLOTS - 1 : 1;
+    Pak_Focus(PAK_ID_PLAYER);
+    return Pak_SeatShow((Pak_State()->slot + step) % PAK_SLOTS);
+}
+
+/**
  * Takes a press. On the menu a press of another controller shows its pak first.
  * @param action The action.
  * @return The status of the press.
@@ -159,8 +171,12 @@ static int pak_act(const MwuiAction *action, int delta)
 static int pak_press(const MwuiAction *action)
 {
     const PakState *state = Pak_State();
-    if (action->id >= PAK_ID_SEAT && action->id < PAK_ID_SEAT + PAK_SLOTS)
+    if (action->id >= PAK_ID_SEAT && action->id < PAK_ID_SEAT + PAK_SLOTS) {
+        Pak_Focus(PAK_ID_PLAYER); /* the arrow goes with its controller, and the line it turned keeps the cursor */
         return Pak_SeatShow(action->id - PAK_ID_SEAT);
+    }
+    if (action->id == PAK_ID_PLAYER)
+        return pak_turn(0);
     if (state->page == PAK_PAGE_MENU && action->seat > 0 && action->seat != state->slot) {
         const int shown = Pak_SeatShow(action->seat);
         if (shown != MOTECH_OK)
@@ -199,7 +215,7 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
     case MWUI_ACT_ACTIVATE:
         return pak_press(action);
     case MWUI_ACT_ADJUST:
-        return pak_act(action, action->delta);
+        return action->id == PAK_ID_PLAYER ? pak_turn(action->delta) : pak_act(action, action->delta);
     case MWUI_ACT_BACK:
         return Pak_Back();
     case MWUI_ACT_LEVEL:

@@ -6,7 +6,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(flow "${game}/ENGINE/GAMEFLOW")
-set(flow_units "${flow}/AUTHORED_FRAME.c" "${flow}/BOOT_SEQUENCE.c""${flow}/BUILDANDSUBMITSESSIONFRAME.c" "${flow}/CCREDITS_UPDATESCROLL.c"
+set(flow_units "${flow}/AUTHORED_FRAME.c" "${flow}/BOOT_SEQUENCE.c" "${flow}/BUILDANDSUBMITSESSIONFRAME.c" "${flow}/CCREDITS_UPDATESCROLL.c"
     "${flow}/CONFIGUREVIDEOANDENTERMODEUS.c" "${flow}/DRAWCOLORRECTANGLE.c" "${flow}/DRAWFULLSCREENBACKDROP.c"
     "${flow}/DRAWINTROBACKDROP.c" "${flow}/DRAWMODE4BACKDROP.c"
     "${flow}/SETFRAMEDIRECTION.c" "${flow}/STARTROUND.c" "${flow}/STARTSESSIONTHREADS.c" "${flow}/UPDATEFADETRANSITION.c"
@@ -15,7 +15,8 @@ set(flow_units "${flow}/AUTHORED_FRAME.c" "${flow}/BOOT_SEQUENCE.c""${flow}/BUIL
 set_source_files_properties(${flow_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_engine_gameflow_timing_and_fade_fixes test_engine_gameflow_timing_and_fade_fixes.c ${flow_units})
+add_executable(test_engine_gameflow_timing_and_fade_fixes test_engine_gameflow_timing_and_fade_fixes.c ${flow_units}
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
 target_include_directories(test_engine_gameflow_timing_and_fade_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_engine_gameflow_timing_and_fade_fixes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

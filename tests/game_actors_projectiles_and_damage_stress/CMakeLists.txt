@@ -8,7 +8,7 @@ set_source_files_properties(${damage_units} "${game}/DATA/NATIVE/game_values.c" 
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_stress_player_damage test_stress_player_damage.c ${damage_units} "${game}/DATA/NATIVE/game_values.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
 target_include_directories(test_stress_player_damage PRIVATE
     "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
 add_executable(test_stress_actor_effects test_stress_actor_effects.c)

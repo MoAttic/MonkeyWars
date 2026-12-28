@@ -8,7 +8,8 @@ set(effect_room_units "${game}/ENGINE/GAMEFLOW/GAMEFLOW.c" "${game}/ENGINE/INSTA
 set_source_files_properties(${effect_room_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include")
 add_executable(test_effect_room test_effect_room.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c"
-    ${effect_room_units})
+    ${effect_room_units}
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
 target_include_directories(test_effect_room PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_effect_room PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own unit.

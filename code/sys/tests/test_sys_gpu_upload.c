@@ -11,11 +11,9 @@
 
 enum { TEXTURES = 64, LEVELS = 12, SIDE = 64, MATCH_FRAMES = 3600, NEW_EVERY = 47, PICTURE_SIDE = 1024, REGIONS = 8192 };
 
-/* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here
- * is reserved. */
-#define FAKE(type, symbol, ...)                                                                    \
-    type fake_##symbol(__VA_ARGS__) __asm__("__wrap_" #symbol);                                    \
-    type fake_##symbol(__VA_ARGS__)
+/* Declares fake_<symbol> under the name the linker gives the wrapped symbol, so no C
+ * identifier here is reserved. */
+#define FAKE(type, symbol, ...) type fake_##symbol(__VA_ARGS__) __asm__("__wrap_" #symbol)
 
 /* A texture of the fake keeps the pixels copied to it, so a test can read back what arrived. */
 typedef struct FakeTexture {
@@ -43,11 +41,26 @@ static FakeTexture textures[TEXTURES];
 static SDL_GPUDevice *const device = (SDL_GPUDevice *)&gpu;
 static int frame_commands, run_commands, pass_mark, fence_mark;
 
+/**
+ * Gives a texture of the fake as SDL names it.
+ * @param i Its number.
+ * @return The texture.
+ */
 static SDL_GPUTexture *texture(size_t i) {
     return (SDL_GPUTexture *)&textures[i];
 }
 
-FAKE(SDL_GPUTransferBuffer *, SDL_CreateGPUTransferBuffer, SDL_GPUDevice *on, const SDL_GPUTransferBufferCreateInfo *info) {
+FAKE(SDL_GPUTransferBuffer *, SDL_CreateGPUTransferBuffer, SDL_GPUDevice *on,
+     const SDL_GPUTransferBufferCreateInfo *info);
+
+/**
+ * Makes the one staging buffer, unless the test refuses it.
+ * @param on The device.
+ * @param info What is asked for.
+ * @return The buffer, or null when refused.
+ */
+SDL_GPUTransferBuffer *fake_SDL_CreateGPUTransferBuffer(SDL_GPUDevice *on,
+                                                        const SDL_GPUTransferBufferCreateInfo *info) {
     Test_Check(on == device && info->usage == SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, "staging memory of the device");
     Test_Check(info->size == SYS_UPLOAD_STAGING_BYTES, "the staging buffer has its one fixed size");
     if (gpu.refuse_create)
@@ -58,7 +71,16 @@ FAKE(SDL_GPUTransferBuffer *, SDL_CreateGPUTransferBuffer, SDL_GPUDevice *on, co
     return (SDL_GPUTransferBuffer *)gpu.staging;
 }
 
-FAKE(void *, SDL_MapGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer, bool cycle) {
+FAKE(void *, SDL_MapGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer, bool cycle);
+
+/**
+ * Opens the staging buffer. Memory that a frame in flight reads has to be cycled.
+ * @param on The device.
+ * @param buffer The staging buffer.
+ * @param cycle Whether SDL may give other memory.
+ * @return The memory, or null when refused.
+ */
+void *fake_SDL_MapGPUTransferBuffer(SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer, bool cycle) {
     Test_Check(on == device && buffer == (SDL_GPUTransferBuffer *)gpu.staging && !gpu.mapped, "the buffer is opened once");
     if (gpu.refuse_map)
         return nullptr;
@@ -71,19 +93,40 @@ FAKE(void *, SDL_MapGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer 
     return gpu.staging;
 }
 
-FAKE(void, SDL_UnmapGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer) {
+FAKE(void, SDL_UnmapGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer);
+
+/**
+ * Closes the staging buffer.
+ * @param on The device.
+ * @param buffer The staging buffer.
+ */
+void fake_SDL_UnmapGPUTransferBuffer(SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer) {
     Test_Check(on == device && buffer == (SDL_GPUTransferBuffer *)gpu.staging && gpu.mapped, "an open buffer is closed");
     gpu.mapped = false;
 }
 
-FAKE(void, SDL_ReleaseGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer) {
+FAKE(void, SDL_ReleaseGPUTransferBuffer, SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer);
+
+/**
+ * Releases the staging buffer, once and closed.
+ * @param on The device.
+ * @param buffer The staging buffer.
+ */
+void fake_SDL_ReleaseGPUTransferBuffer(SDL_GPUDevice *on, SDL_GPUTransferBuffer *buffer) {
     Test_Check(on == device && buffer == (SDL_GPUTransferBuffer *)gpu.staging && gpu.staging_live && !gpu.mapped,
                "a closed buffer is released once");
     gpu.staging_live = false;
     ++gpu.buffers_released;
 }
 
-FAKE(SDL_GPUCopyPass *, SDL_BeginGPUCopyPass, SDL_GPUCommandBuffer *buffer) {
+FAKE(SDL_GPUCopyPass *, SDL_BeginGPUCopyPass, SDL_GPUCommandBuffer *buffer);
+
+/**
+ * Begins a copy pass, unless the test refuses it.
+ * @param buffer The command buffer of the frame or of a run.
+ * @return The pass, or null when refused.
+ */
+SDL_GPUCopyPass *fake_SDL_BeginGPUCopyPass(SDL_GPUCommandBuffer *buffer) {
     Test_Check(buffer == (SDL_GPUCommandBuffer *)&frame_commands || buffer == (SDL_GPUCommandBuffer *)&run_commands,
                "a command buffer that is open");
     if (gpu.refuse_pass)
@@ -93,15 +136,32 @@ FAKE(SDL_GPUCopyPass *, SDL_BeginGPUCopyPass, SDL_GPUCommandBuffer *buffer) {
     return (SDL_GPUCopyPass *)&pass_mark;
 }
 
-FAKE(void, SDL_EndGPUCopyPass, SDL_GPUCopyPass *pass) {
+FAKE(void, SDL_EndGPUCopyPass, SDL_GPUCopyPass *pass);
+
+/**
+ * Ends the copy pass. The GPU reads the staging buffer from here on.
+ * @param pass The open pass.
+ */
+void fake_SDL_EndGPUCopyPass(SDL_GPUCopyPass *pass) {
     Test_Check(pass == (SDL_GPUCopyPass *)&pass_mark && gpu.passes_open == 1, "the open pass ends");
     --gpu.passes_open;
     gpu.busy = true;
 }
 
 /* Carries the copy out at once, which is what the GPU makes of it as long as nobody writes the memory before it is done. */
-FAKE(void, SDL_UploadToGPUTexture, SDL_GPUCopyPass *pass, const SDL_GPUTextureTransferInfo *from, const SDL_GPUTextureRegion *to,
-     bool cycle) {
+FAKE(void, SDL_UploadToGPUTexture, SDL_GPUCopyPass *pass, const SDL_GPUTextureTransferInfo *from,
+     const SDL_GPUTextureRegion *to, bool cycle);
+
+/**
+ * Carries the copy out at once, which is what the GPU makes of it as long as nobody writes the
+ * memory before it is done.
+ * @param pass The open pass.
+ * @param from Where the pixels stand.
+ * @param to Where they go.
+ * @param cycle Whether the texture may be cycled, which no copy here asks for.
+ */
+void fake_SDL_UploadToGPUTexture(SDL_GPUCopyPass *pass, const SDL_GPUTextureTransferInfo *from,
+                                 const SDL_GPUTextureRegion *to, bool cycle) {
     Test_Check(pass == (SDL_GPUCopyPass *)&pass_mark && !cycle && gpu.regions < REGIONS, "a copy inside the pass");
     Test_Check(!gpu.mapped, "the pixels are written before the copy");
     const size_t bytes = (size_t)to->w * to->h * 4u;
@@ -114,19 +174,40 @@ FAKE(void, SDL_UploadToGPUTexture, SDL_GPUCopyPass *pass, const SDL_GPUTextureTr
         memcpy(target->level[to->mip_level] + (size_t)to->y * to->w * 4u, gpu.staging + from->offset, bytes);
 }
 
-FAKE(SDL_GPUCommandBuffer *, SDL_AcquireGPUCommandBuffer, SDL_GPUDevice *on) {
+FAKE(SDL_GPUCommandBuffer *, SDL_AcquireGPUCommandBuffer, SDL_GPUDevice *on);
+
+/**
+ * Gives the command buffer of a run of its own.
+ * @param on The device.
+ * @return The command buffer.
+ */
+SDL_GPUCommandBuffer *fake_SDL_AcquireGPUCommandBuffer(SDL_GPUDevice *on) {
     Test_Check(on == device, "a command buffer of the device");
     ++gpu.acquires;
     return (SDL_GPUCommandBuffer *)&run_commands;
 }
 
-FAKE(bool, SDL_CancelGPUCommandBuffer, SDL_GPUCommandBuffer *buffer) {
+FAKE(bool, SDL_CancelGPUCommandBuffer, SDL_GPUCommandBuffer *buffer);
+
+/**
+ * Counts a cancelled run.
+ * @param buffer The command buffer of the run.
+ * @return True.
+ */
+bool fake_SDL_CancelGPUCommandBuffer(SDL_GPUCommandBuffer *buffer) {
     Test_Check(buffer == (SDL_GPUCommandBuffer *)&run_commands, "only a run of its own is cancelled");
     ++gpu.cancels;
     return true;
 }
 
-FAKE(SDL_GPUFence *, SDL_SubmitGPUCommandBufferAndAcquireFence, SDL_GPUCommandBuffer *buffer) {
+FAKE(SDL_GPUFence *, SDL_SubmitGPUCommandBufferAndAcquireFence, SDL_GPUCommandBuffer *buffer);
+
+/**
+ * Counts a run that is sent, unless the test refuses it.
+ * @param buffer The command buffer of the run.
+ * @return Its fence, or null when refused.
+ */
+SDL_GPUFence *fake_SDL_SubmitGPUCommandBufferAndAcquireFence(SDL_GPUCommandBuffer *buffer) {
     Test_Check(buffer == (SDL_GPUCommandBuffer *)&run_commands, "the frame is never submitted here");
     ++gpu.submits;
     if (gpu.refuse_submit)
@@ -135,20 +216,43 @@ FAKE(SDL_GPUFence *, SDL_SubmitGPUCommandBufferAndAcquireFence, SDL_GPUCommandBu
     return (SDL_GPUFence *)&fence_mark;
 }
 
-FAKE(bool, SDL_WaitForGPUFences, SDL_GPUDevice *on, bool all, SDL_GPUFence *const *fences, Uint32 count) {
+FAKE(bool, SDL_WaitForGPUFences, SDL_GPUDevice *on, bool all, SDL_GPUFence *const *fences, Uint32 count);
+
+/**
+ * Counts a wait, after which the GPU reads the staging buffer no more.
+ * @param on The device.
+ * @param all Whether every fence is waited for.
+ * @param fences The fence of the run.
+ * @param count How many there are.
+ * @return False when the test refuses it.
+ */
+bool fake_SDL_WaitForGPUFences(SDL_GPUDevice *on, bool all, SDL_GPUFence *const *fences, Uint32 count) {
     Test_Check(on == device && all && count == 1 && fences[0] == (SDL_GPUFence *)&fence_mark, "the fence of the run");
     ++gpu.waits;
     gpu.busy = false;
     return !gpu.refuse_wait;
 }
 
-FAKE(void, SDL_ReleaseGPUFence, SDL_GPUDevice *on, SDL_GPUFence *fence) {
+FAKE(void, SDL_ReleaseGPUFence, SDL_GPUDevice *on, SDL_GPUFence *fence);
+
+/**
+ * Takes the fence of a run back.
+ * @param on The device.
+ * @param fence The fence.
+ */
+void fake_SDL_ReleaseGPUFence(SDL_GPUDevice *on, SDL_GPUFence *fence) {
     Test_Check(on == device && fence == (SDL_GPUFence *)&fence_mark, "the fence of the run is released");
     --gpu.fences;
 }
 
 static unsigned char pixels[PICTURE_SIDE * PICTURE_SIDE * 4];
 
+/**
+ * Gives a source over the shared pixels.
+ * @param width Width in pixels.
+ * @param height Height in pixels.
+ * @return The source.
+ */
 static R_Texture picture(uint32_t width, uint32_t height) {
     R_Texture out = {0};
     out.width = width;
@@ -157,17 +261,33 @@ static R_Texture picture(uint32_t width, uint32_t height) {
     return out;
 }
 
+/**
+ * Stages one texture.
+ * @param uploads The waiting copies.
+ * @param i The number of the texture.
+ * @param width Width in pixels.
+ * @param height Height in pixels.
+ * @return What the staging answered.
+ */
 static bool stage(SysTextureUploads *uploads, size_t i, uint32_t width, uint32_t height) {
     SDL_GPUTexture *const target = texture(i);
     const R_Texture source = picture(width, height);
     return Sys_TextureUploadsStage(uploads, device, &target, &source, 1);
 }
 
+/**
+ * Records the waiting copies into the command buffer of the frame.
+ * @param uploads The waiting copies.
+ * @return What the recording answered.
+ */
 static bool record(SysTextureUploads *uploads) {
     return Sys_TextureUploadsRecord(uploads, (SDL_GPUCommandBuffer *)&frame_commands);
 }
 
-/* Closes the uploads and checks that every buffer, fence and pass went back. */
+/**
+ * Closes the uploads and checks that every buffer, fence and pass went back.
+ * @param uploads The waiting copies.
+ */
 static void close_and_forget(SysTextureUploads *uploads) {
     Sys_TextureUploadsClear(uploads, device);
     Test_Check(uploads->count == 0 && !uploads->copies && !uploads->staging, "cleared uploads are empty");
@@ -176,7 +296,10 @@ static void close_and_forget(SysTextureUploads *uploads) {
     memset(&gpu, 0, sizeof gpu);
 }
 
-/* A minute of a match at 60 pictures a second in which something new comes into view every 0.8 seconds. */
+/**
+ * A minute of a match at 60 pictures a second in which something new comes into view every 0.8
+ * seconds makes no submit and no wait.
+ */
 static void test_match_never_waits(void) {
     SysTextureUploads uploads = {0};
     size_t shown = 0;
@@ -200,7 +323,7 @@ static void test_match_never_waits(void) {
     close_and_forget(&uploads);
 }
 
-/* The textures of a level, several times the staging buffer. */
+/** The textures of a level, several times the staging buffer, go through one buffer. */
 static void test_level_load_is_bounded(void) {
     SysTextureUploads uploads = {0};
     uint64_t bytes = 0;
@@ -220,7 +343,7 @@ static void test_level_load_is_bounded(void) {
     close_and_forget(&uploads);
 }
 
-/* One picture of 4 MiB, sixteen times the buffer, read back level by level. */
+/** One picture of 4 MiB, sixteen times the buffer, is read back level by level. */
 static void test_large_texture_arrives_whole(void) {
     SysTextureUploads uploads = {0};
     for (size_t i = 0; i < sizeof pixels; ++i)
@@ -251,6 +374,10 @@ static void test_large_texture_arrives_whole(void) {
     close_and_forget(&uploads);
 }
 
+/**
+ * A pixel of a level is the mean of the four over it, and the sizes of odd and thin textures are
+ * right.
+ */
 static void test_mip_chain(void) {
     static const unsigned char wide[3 * 2 * 4] = {0,  10, 20, 255, 4,  10, 20, 255, 100, 0, 0, 0,
                                                   8,  10, 20, 255, 13, 10, 24, 255, 50,  0, 0, 2};
@@ -271,6 +398,7 @@ static void test_mip_chain(void) {
     close_and_forget(&uploads);
 }
 
+/** A texture released before its frame takes only its own copies along. */
 static void test_released_texture_is_dropped(void) {
     SysTextureUploads uploads = {0};
     for (size_t i = 0; i < 3; ++i)
@@ -287,6 +415,7 @@ static void test_released_texture_is_dropped(void) {
     close_and_forget(&uploads);
 }
 
+/** Every step the GPU can refuse makes the upload fail and leaves nothing open. */
 static void test_refusals(void) {
     SysTextureUploads uploads = {0};
     gpu.refuse_create = true;
@@ -308,6 +437,10 @@ static void test_refusals(void) {
     close_and_forget(&uploads);
 }
 
+/**
+ * Runs the tests.
+ * @return EXIT_SUCCESS. A failed check stops the program.
+ */
 int main(void) {
     test_match_never_waits();
     test_level_load_is_bounded();

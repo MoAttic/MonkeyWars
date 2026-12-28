@@ -95,15 +95,30 @@ static struct {
 static u8 s_title[64], s_way[64];
 static u8 s_released[] = "RELEASE";
 
+/**
+ * Turns a place or a way in metres into units of the game.
+ * @param v The vector in metres.
+ * @return The same in units.
+ */
 static CVector3 units(MoTechVec3 v) {
     return (CVector3){v.x * UNITS, v.y * UNITS, v.z * UNITS};
 }
 
+/**
+ * Gives the place some way off another.
+ * @param from The place in metres.
+ * @param way The way, of length 1.
+ * @param metres How far.
+ * @return The place in metres.
+ */
 static MoTechVec3 beside(MoTechVec3 from, MoTechVec3 way, float metres) {
     return motech_vec3_add(from, motech_vec3_scale(way, metres));
 }
 
-/** Gives the frames of the simulation in a second. Each tick builds one. */
+/**
+ * Gives the frames of the simulation in a second. Each tick builds one.
+ * @return The frames.
+ */
 static uint32_t frames_per_second(void) {
     return (uint32_t)lround(1.0 / g_tickSeconds);
 }
@@ -158,17 +173,33 @@ static int room_at(Spot *spot) {
     return ROW_PLACES;
 }
 
-/** Where one of those who die stands. */
+/**
+ * Tells where one of those who die stands.
+ * @param spot Where the row stands.
+ * @param number Its number in the row.
+ * @return The place in metres.
+ */
 static MoTechVec3 mark_of(const Spot *spot, int number) {
     return beside(spot->middle, spot->along, ((float)number - 0.5f * (float)(s_stage.count - 1)) * SPACING);
 }
 
+/**
+ * Tells where the camera stands.
+ * @param spot Where the row stands.
+ * @return The place in metres.
+ */
 static MoTechVec3 eye_of(const Spot *spot) {
     return beside(beside(spot->middle, spot->back, CAMERA_BACK), UP, CAMERA_HIGH);
 }
 
-/** Tells whether nothing stands between two places but the fighter itself. A wall stops what meets its front alone, so one who
- * stands behind it is found on the way back. */
+/**
+ * Tells whether nothing stands between two places but the fighter itself. A wall stops what meets
+ * its front alone, so one who stands behind it is found on the way back.
+ * @param fighter The fighter, which does not count.
+ * @param from One place in metres.
+ * @param to The other.
+ * @return True when the way is open.
+ */
 static bool way_open(SharedPlayer *fighter, MoTechVec3 from, MoTechVec3 to) {
     return CCollision_SweepPoint(&fighter->actor, units(from), units(to), &g_particleCollisionProbeResult) == 0 &&
            CCollision_SweepPoint(&fighter->actor, units(to), units(from), &g_particleCollisionProbeResult) == 0;
@@ -190,8 +221,9 @@ static bool row_open(void) {
     const int last = s_stage.count - 1;
     const MoTechVec3 low = beside(mark_of(spot, 0), UP, CHEST), high = beside(mark_of(spot, last), UP, CHEST);
     const MoTechVec3 lower = beside(low, spot->along, -OPEN_BESIDE), higher = beside(high, spot->along, OPEN_BESIDE);
-    return way_open(s_stage.victims[0], low, lower) && way_open(s_stage.victims[0], lower, eye_of(spot)) &&
-           way_open(s_stage.victims[last], high, higher) && way_open(s_stage.victims[last], higher, eye_of(spot));
+    const bool low_end = way_open(s_stage.victims[0], low, lower) && way_open(s_stage.victims[0], lower, eye_of(spot));
+    return low_end && way_open(s_stage.victims[last], high, higher) &&
+           way_open(s_stage.victims[last], higher, eye_of(spot));
 }
 
 /**
@@ -217,7 +249,9 @@ static void next_spot(int32_t after) {
     G_Fatal("the death stage finds no open flat ground at %d places of this level", (int)g_navigationGraph.m_nNavNodes);
 }
 
-/** Looks at the spot the row stands on once its walls are there, and moves on when it is not open. */
+/**
+ * Looks at the spot the row stands on once its walls are there, and moves on when it is not open.
+ */
 static void survey(void) {
     s_stage.waited += g_tickSeconds;
     s_stage.looked += g_tickSeconds;
@@ -252,7 +286,11 @@ static void stand(SharedPlayer *player, MoTechVec3 place, MoTechVec3 facing) {
     player->weapon.model = player->actor.model;
 }
 
-/** Brings one of those who die back, holds it on its mark and kills it, as the take asks. */
+/**
+ * Brings one of those who die back, holds it on its mark and kills it, as the take asks.
+ * @param number Its number in the row.
+ * @param take The take that runs.
+ */
 static void play_victim(int number, const DeathTake *take) {
     SharedPlayer *const victim = s_stage.victims[number];
     if (take->begins)
@@ -268,7 +306,10 @@ static void play_victim(int number, const DeathTake *take) {
     }
 }
 
-/** Takes every input away and plays the take. */
+/**
+ * Takes every input away and plays the take.
+ * @param take The take that runs.
+ */
 static void hold_players(const DeathTake *take) {
     for (SharedPlayer *player = g_transientPlayerList; player; player = player->next) {
         ContPad_ClearControllerInput(player->tuning);
@@ -285,6 +326,7 @@ static void hold_players(const DeathTake *take) {
 
 /* ---- the picture ---- */
 
+/** Sets the camera of the viewer on its place, with the row in the middle of the picture. */
 static void aim_camera(void) {
     const Spot *const spot = &s_stage.spot;
     const MoTechVec3 eye = eye_of(spot);
@@ -297,22 +339,35 @@ static void aim_camera(void) {
                              VIEW_DEGREES);
 }
 
+/** Takes every line off the view. */
 static void clear_lines(void) {
     const GameplayCamera *const view = (const GameplayCamera *)s_stage.viewer->view;
     for (CCameraText *line = (CCameraText *)view->objects.head; line; line = (CCameraText *)line->next)
         Gsky_ClearScreenMessage(line);
 }
 
+/**
+ * Shows a line on the view.
+ * @param line The text, which has to stay as it is while it shows.
+ * @param seconds How long it shows.
+ */
 static void post(u8 *line, float seconds) {
     (void)Gsky_PostScaledScreenMessage(g_gameSession.players, s_stage.viewer->view, line, seconds);
 }
 
+/**
+ * Writes a line to the log at once. A log that cannot be written stops the run.
+ * @param line The line with its line break.
+ */
 static void log_line(const char *line) {
     if (fputs(line, stdout) < 0 || fflush(stdout) != 0)
         G_Fatal("the death stage could not write its log");
 }
 
-/** Writes which death animations the model of each fighter has. One without the clip keeps the pose it died in. */
+/**
+ * Writes which death animations the model of each fighter has. One without the clip keeps the pose
+ * it died in.
+ */
 static void log_clips(void) {
     DeathTake take = {.clip = nullptr};
     for (int i = 0; i < s_stage.count; ++i) {
@@ -339,7 +394,10 @@ static void log_start(void) {
     log_line(line);
 }
 
-/** Names the take on the view and in the log. */
+/**
+ * Names the take on the view and in the log.
+ * @param take The take that begins.
+ */
 static void name_take(const DeathTake *take) {
     clear_lines();
     const DeathClip *const clip = take->clip;
@@ -379,16 +437,27 @@ static void open_stage(void) {
     s_stage.on = true;
 }
 
-/** Tells whether the match is past its intro and moves. */
+/**
+ * Tells whether the match is past its intro and moves.
+ * @return True when it is.
+ */
 static bool in_play(void) {
-    return Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0 && g_world.frozen == 0 &&
-           g_gameSession.simFrozen == 0;
+    const bool intro = Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
+    return !intro && g_world.frozen == 0 && g_gameSession.simFrozen == 0;
 }
 
+/**
+ * Answers whether the stage holds the match in play.
+ * @return True while it does.
+ */
 bool G_DeathStageOn(void) {
     return s_stage.on;
 }
 
+/**
+ * Steps the stage by one built frame, before the players move.
+ * @return True while it holds them, so nobody reads a pad or a bot.
+ */
 bool G_DeathStageStep(void) {
     const int number = G_OptionInt("g_deathStage");
     if (number == 0)

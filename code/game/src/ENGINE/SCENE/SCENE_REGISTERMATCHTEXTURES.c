@@ -73,6 +73,11 @@ extern void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 
 extern void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation);
 
+/**
+ * Tells how a match draws an image set of the world.
+ * @param id Resource id of the set, as Scene_StartWorldEffect takes it.
+ * @return Its use, HUD_IMAGE_NONE for a font and for a set of the menus.
+ */
 HudImageUse Scene_MatchImageUse(s32 id) {
     for (size_t i = 0; i < sizeof matchImages / sizeof matchImages[0]; ++i) {
         if (id >= matchImages[i].first && id <= matchImages[i].last) {
@@ -82,8 +87,12 @@ HudImageUse Scene_MatchImageUse(s32 id) {
     return HUD_IMAGE_NONE;
 }
 
-/** Loads the model of an object in all its variants, which registers their images. A fighter holds each weapon as a variant
- * of its own model. */
+/**
+ * Loads the model of an object in all its variants, which registers their images. A fighter holds
+ * each weapon as a variant of its own model.
+ * @param world The world.
+ * @param object The object by its place in the directory. One outside of it registers nothing.
+ */
 static void register_object(Shared_World *world, s32 object) {
     s32 *directory = world->indexedDirectory;
     s32 *variants;
@@ -110,12 +119,21 @@ static void register_object(Shared_World *world, s32 object) {
     Cache_UnlockResource(0, (void *)found);
 }
 
-/** Loads the model of an id. The table of a level names some ids that the cartridge has no model for. */
+/**
+ * Loads the model of an id. The table of a level names some ids that the cartridge has no model
+ * for.
+ * @param world The world.
+ * @param id The model id.
+ */
 static void register_model(Shared_World *world, s32 id) {
     register_object(world, Scene_FindModelIdIndex(world, id));
 }
 
-/** Registers one cell of the level: its props and the things that stand in it. */
+/**
+ * Registers one cell of the level: its props and the things that stand in it.
+ * @param world The world.
+ * @param cell The loaded cell.
+ */
 static void register_cell(Shared_World *world, void *cell) {
     const struct {
         s32 kind, count;
@@ -133,6 +151,10 @@ static void register_cell(Shared_World *world, void *cell) {
     }
 }
 
+/**
+ * Registers the actors of the level, the geometry of a pack arena and every cell of its grid.
+ * @param world The world, its level loaded.
+ */
 static void register_level(Shared_World *world) {
     const LevelActor *actors = world->actors;
     for (s32 i = 0; i < world->actorCount; ++i) {
@@ -166,6 +188,10 @@ static void register_level(Shared_World *world) {
     }
 }
 
+/**
+ * Registers every character a match can cast, and the monkey of Frag Tag.
+ * @param world The world.
+ */
 static void register_fighters(Shared_World *world) {
     for (size_t i = 0; i < CHARACTER_MODELS; ++i) {
         register_model(world, g_characterModelIds[i]);
@@ -173,7 +199,10 @@ static void register_fighters(Shared_World *world) {
     register_model(world, g_fragTagModelId);
 }
 
-/** Registers the weapons as the views of this match draw them. */
+/**
+ * Registers the weapons as the views of this match draw them.
+ * @param world The world.
+ */
 static void register_weapons(Shared_World *world) {
     const s32 views = g_gameSession.players->active.count;
     const bool high[2] = {use_hd_weapon_models(views) != 0, use_hd_actor_weapon_models(1, views) != 0};
@@ -190,7 +219,10 @@ static void register_weapons(Shared_World *world) {
     register_model(world, SCOPE_MARKER + 1);
 }
 
-/** Registers what a fighter picks up. Some of it lies in no level and is dropped in play. */
+/**
+ * Registers what a fighter picks up. Some of it lies in no level and is dropped in play.
+ * @param world The world.
+ */
 static void register_pickups(Shared_World *world) {
 #define REGISTER_ROWS(table, rows)                 \
     for (size_t i = 0; i < (size_t)(rows); ++i) {  \
@@ -206,6 +238,11 @@ static void register_pickups(Shared_World *world) {
 #undef REGISTER_ROWS
 }
 
+/**
+ * Registers every frame of one texture of the world.
+ * @param world The world.
+ * @param texture The texture number. One outside of the directory registers nothing.
+ */
 static void register_texture(Shared_World *world, s32 texture) {
     s32 resource[2];
     if (texture < 0 || texture >= *(const s32 *)world->textureDirectory) {
@@ -219,6 +256,10 @@ static void register_texture(Shared_World *world, s32 texture) {
     }
 }
 
+/**
+ * Registers the sprites, ribbons and models of the effects, and the images they share.
+ * @param world The world.
+ */
 static void register_effects(Shared_World *world) {
     const EffectBlock *effects = GetPackSection(world->batchSlotPool.resource, EFFECT_RECORDS);
     for (s32 i = 0; i < effects->count; ++i) {
@@ -236,6 +277,10 @@ static void register_effects(Shared_World *world) {
     Sky_RegisterPackClouds();
 }
 
+/**
+ * Registers the pictures and the glyphs of the HUD.
+ * @param world The world.
+ */
 static void register_hud(Shared_World *world) {
     const SceneModelIdTable *sets = world->resourceKindTable;
     for (s32 i = 0; i < sets->count; ++i) {
@@ -251,6 +296,11 @@ static void register_hud(Shared_World *world) {
     }
 }
 
+/**
+ * Registers every texture a match on the loaded level can show. A menu level, which has no fighter,
+ * and a host that keeps no texture register nothing.
+ * @param world The world, its level loaded.
+ */
 void Scene_RegisterMatchTextures(Shared_World *world) {
     if (!R_TexturesKept() || g_gameSession.menu->m_ActiveList.head == NULL) {
         return;

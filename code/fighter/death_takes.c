@@ -18,10 +18,22 @@ enum { TAKES = 2 };
 constexpr float STANDS_SECONDS = 1.0f; /* before the kill */
 constexpr float TAKE_SECONDS = 6.0f;
 
+/**
+ * Turns a time into built frames, rounded to the nearest.
+ * @param seconds The time, 0 or more.
+ * @param frames_per_second Built frames in one second.
+ * @return The frames.
+ */
 static uint32_t frames_in(float seconds, uint32_t frames_per_second) {
     return (uint32_t)(seconds * (float)frames_per_second + 0.5f);
 }
 
+/**
+ * Gives how long a body plays the death animation of a player state.
+ * @param state The player state.
+ * @param usual What a state without an animation here gets.
+ * @return The seconds, FighterFall.release.
+ */
 float DeathTakes_Release(int state, float usual) {
     for (int i = 0; i < DEATH_CLIPS; ++i) {
         if (CLIPS[i].state == state) {
@@ -31,6 +43,14 @@ float DeathTakes_Release(int state, float usual) {
     return usual;
 }
 
+/**
+ * Gives the take that runs in the showing of one clip: first the clip alone, then with its release.
+ * @param number The clip, 1 to DEATH_CLIPS.
+ * @param frame Built frames since the first take began.
+ * @param frames_per_second Built frames in one second, above 0.
+ * @param out Receives the take.
+ * @return False once both takes are over or for a clip there is not, and out is untouched.
+ */
 bool DeathTakes_At(int number, uint32_t frame, uint32_t frames_per_second, DeathTake *out) {
     const uint32_t length = frames_in(TAKE_SECONDS, frames_per_second);
     if (number < 1 || number > DEATH_CLIPS || frame >= TAKES * length) {

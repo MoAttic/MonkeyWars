@@ -6,6 +6,12 @@
 #include "fighter/fighter_doll.h"
 #include "test_check.h"
 
+/**
+ * Steps one showing frame by frame: each take begins, kills and, with a release, lets go once and
+ * in that order.
+ * @param number The clip.
+ * @param rate Built frames in one second.
+ */
 static void runs_through(int number, uint32_t rate) {
     DeathTake take;
     uint32_t begun = 0, killed = 0, released = 0, kill = 0, frame = 0;
@@ -41,6 +47,10 @@ static void runs_through(int number, uint32_t rate) {
                "nothing runs after the last take");
 }
 
+/**
+ * Runs every clip at three frame rates.
+ * @return EXIT_SUCCESS. A failed check stops the program.
+ */
 int main(void) {
     static const uint32_t rates[] = {30, 60, 120};
     for (int number = 1; number <= DEATH_CLIPS; ++number) {

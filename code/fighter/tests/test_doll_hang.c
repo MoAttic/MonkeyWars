@@ -13,6 +13,13 @@ static const float LORD_SIZES[JOINTS] = {0.0f, 5.6f, 1.9f,  4.6f, 4.9f, 2.0f, 4.
                                          0.0f, 0.0f, 0.5f,  0.5f, 2.6f, 0.0f};
 enum { HIPS = 1, THIGH = 2, WAIST = 8, CHEST = 10, HEAD = 11, ARM_RIGHT = 14, ARM_LEFT = 18 };
 
+/**
+ * Finds the body of a joint.
+ * @param hangs The listed bodies.
+ * @param count How many there are.
+ * @param joint The joint.
+ * @return The body. The test stops when there is none.
+ */
 static const DollHang *body_of(const DollHang *hangs, uint32_t count, uint32_t joint) {
     for (uint32_t i = 0; i < count; ++i) {
         if (hangs[i].joint == joint)
@@ -22,11 +29,18 @@ static const DollHang *body_of(const DollHang *hangs, uint32_t count, uint32_t j
     return hangs;
 }
 
+/**
+ * Gives the joint of the body another hangs on.
+ * @param hangs The listed bodies.
+ * @param body A body that hangs on one.
+ * @return The joint.
+ */
 static uint32_t joint_above(const DollHang *hangs, const DollHang *body) {
     Test_Check(body->parent >= 0, "it hangs on one");
     return hangs[body->parent].joint;
 }
 
+/** The arms and the head of the Lord of the Dead hang on his chest and his legs on his hips. */
 static void lord_hangs_together(void) {
     DollHang hangs[JOINTS];
     const uint32_t count = DollHang_List(LORD, LORD_SIZES, JOINTS, hangs);
@@ -48,7 +62,10 @@ static void lord_hangs_together(void) {
                "the legs hang on the hips");
 }
 
-/* The arm stands before the chest that carries it, and the first joint shows nothing. */
+/**
+ * The arm stands before the chest that carries it and the first joint shows nothing, and still the
+ * chest is listed first.
+ */
 static void order_follows_the_bodies(void) {
     static const int32_t parents[] = {-1, 0, 1, 1};
     static const float sizes[] = {0.0f, 0.0f, 1.0f, 9.0f};
@@ -60,6 +77,7 @@ static void order_follows_the_bodies(void) {
                "and the arm hangs on it");
 }
 
+/** A loop and a skeleton without skin list no body, and a chain hangs link on link. */
 static void refuses_what_is_no_skeleton(void) {
     static const int32_t loops[] = {-1, 2, 1};
     static const float sizes[] = {1.0f, 1.0f, 1.0f}, bare[] = {0.0f, 0.0f, 0.0f};
@@ -72,6 +90,10 @@ static void refuses_what_is_no_skeleton(void) {
                "a chain hangs link on link");
 }
 
+/**
+ * Runs the tests.
+ * @return EXIT_SUCCESS. A failed check stops the program.
+ */
 int main(void) {
     lord_hangs_together();
     order_follows_the_bodies();

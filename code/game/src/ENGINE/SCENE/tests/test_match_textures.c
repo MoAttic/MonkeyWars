@@ -89,7 +89,10 @@ static int images_read, masks, discs, clouds, menu_sets;
 static size_t glyphs_known[2], glyphs_registered[2];
 static bool glyph_known[2][128];
 
-/** The fatal seam: no test here expects a stop. */
+/**
+ * The fatal seam: no test here expects a stop.
+ * @param format The message, as printf takes it.
+ */
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
     va_start(args, format);
@@ -106,9 +109,29 @@ static struct {
 } made[MADE];
 static size_t made_count, asked_count;
 
-bool R_TexturesKept(void) { return host_keeps; }
-uint64_t R_RegistryEpoch(void) { return 1; }
+/**
+ * Tells whether the host of the test keeps textures.
+ * @return What the test set.
+ */
+bool R_TexturesKept(void) {
+    return host_keeps;
+}
 
+/**
+ * Gives the one epoch of the fake registry.
+ * @return 1.
+ */
+uint64_t R_RegistryEpoch(void) {
+    return 1;
+}
+
+/**
+ * Keeps one texture for equal pixels and counts what it had to make.
+ * @param width Width in pixels.
+ * @param height Height in pixels.
+ * @param rgba8 The pixels.
+ * @return The texture.
+ */
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
     const size_t bytes = (size_t)width * height * 4u;
     Test_Check(host_keeps, "a host that keeps no texture is handed none");
@@ -126,25 +149,70 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
     return (R_TextureHandle)made_count++;
 }
 
-R_MaterialSpec R_MaterialDefault(R_TextureHandle texture) { return (R_MaterialSpec){.texture = texture}; }
+/**
+ * Gives a plain material of a texture.
+ * @param texture The texture.
+ * @return The material.
+ */
+R_MaterialSpec R_MaterialDefault(R_TextureHandle texture) {
+    return (R_MaterialSpec){.texture = texture};
+}
 
-R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) { return def->texture; }
+/**
+ * Names a material by its texture.
+ * @param def The material.
+ * @return The number of its texture.
+ */
+R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) {
+    return def->texture;
+}
 
+/**
+ * Draws nothing.
+ * @param texture The texture.
+ * @param quad Not read.
+ * @param rgba Not read.
+ * @param blend Not read.
+ * @return MOTECH_OK for a registered texture, else MOTECH_ERR_INVALID.
+ */
 int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend) {
     (void)quad, (void)rgba, (void)blend;
     return texture < made_count ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 
+/**
+ * Draws nothing, as R_HudImage.
+ * @param texture The texture.
+ * @param quad Not read.
+ * @param rgba Not read.
+ * @return MOTECH_OK for a registered texture, else MOTECH_ERR_INVALID.
+ */
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
     return R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
 }
 
+/**
+ * Tells whether the font cache holds a glyph.
+ * @param language The text language.
+ * @param code The character.
+ * @param out Receives an empty glyph, when given.
+ * @return 1 when it does.
+ */
 int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
     if (out)
         *out = (R_FontGlyph){0};
     return glyph_known[language][code];
 }
 
+/**
+ * Takes a glyph over, once.
+ * @param language The text language.
+ * @param code The character.
+ * @param texels Its texels.
+ * @param width Their width.
+ * @param height Their height.
+ * @param cell_width The width of its cell.
+ */
 void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height, int cell_width) {
     Test_Check(texels && width == TILE_W && height == TILE_H && cell_width > 0, "a glyph comes with its texels and its cell");
     Test_Check(!glyph_known[language][code], "a glyph is handed over once");
@@ -152,24 +220,53 @@ void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int 
     ++glyphs_known[language];
 }
 
-/* Only the draw of a glyph image with a language hands one over this way, and no draw here names one. */
+/**
+ * Stops the test. Only the draw of a glyph image with a language hands one over this way, and no
+ * draw here names one.
+ * @param language Not read.
+ * @param code Not read.
+ * @param texels Not read.
+ * @param width Not read.
+ * @param height Not read.
+ */
 void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
     (void)language, (void)code, (void)texels, (void)width, (void)height;
     Test_Check(false, "no picture of the HUD is a glyph");
 }
 
+/**
+ * Counts a registered glyph, which the font cache has to hold.
+ * @param language The text language.
+ * @param code The character.
+ * @return MOTECH_OK.
+ */
 int R_HudGlyphRegister(int language, unsigned code) {
     Test_Check(glyph_known[language][code], "a glyph is registered once the font cache holds it");
     ++glyphs_registered[language];
     return MOTECH_OK;
 }
 
+/**
+ * Gives every glyph the same width.
+ * @param c Not read.
+ * @param next Not read.
+ * @param sx The scale along x.
+ * @param sy Not read.
+ * @return The scale.
+ */
 float Menu_GetGlyphAdvance(int c, unsigned char next, float sx, float sy) {
     (void)c, (void)next, (void)sy;
     return sx;
 }
 
-/* The pack seam: a picture for each pair of keys, with pixels of its own. */
+/**
+ * The pack seam: a picture for each pair of keys, with pixels of its own.
+ * @param vfs Not read.
+ * @param frame_key The key of the frame.
+ * @param palette_key The key of the palette.
+ * @param out Receives the picture.
+ * @return MOTECH_OK.
+ */
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out) {
     (void)vfs;
     ++images_read;
@@ -180,12 +277,22 @@ int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, P
     return MOTECH_OK;
 }
 
+/**
+ * Frees a picture.
+ * @param image The picture, empty afterwards.
+ */
 void Pack_ImageFree(Pack_Image *image) {
     free(image->rgba);
     *image = (Pack_Image){0};
 }
 
-MoTechVfs *Geometry_ModelsVfs(void) { return nullptr; }
+/**
+ * Has no files behind the pack.
+ * @return Null.
+ */
+MoTechVfs *Geometry_ModelsVfs(void) {
+    return nullptr;
+}
 
 /* A pack in memory: a count, an offset for each section and the sections. */
 typedef struct TestPack {
@@ -193,11 +300,23 @@ typedef struct TestPack {
     size_t used;
 } TestPack;
 
+/**
+ * Starts a pack.
+ * @param pack The pack.
+ * @param sections How many sections it gets.
+ */
 static void pack_begin(TestPack *pack, s32 sections) {
     *pack = (TestPack){.used = ((size_t)sections + 1u) * sizeof(s32)};
     memcpy(pack->bytes, &sections, sizeof sections);
 }
 
+/**
+ * Adds a section to a pack, on a boundary of 16 bytes.
+ * @param pack The pack.
+ * @param index The number of the section.
+ * @param size Its bytes.
+ * @return The section, cleared.
+ */
 static void *pack_section(TestPack *pack, s32 index, size_t size) {
     pack->used = (pack->used + 15u) & ~(size_t)15u;
     Test_Check(pack->used + size <= PACK_BYTES, "the pack of the test has room");
@@ -207,12 +326,25 @@ static void *pack_section(TestPack *pack, s32 index, size_t size) {
     return pack->bytes + offset;
 }
 
+/**
+ * Finds a section of a pack.
+ * @param table The pack.
+ * @param index The number of the section.
+ * @return The section.
+ */
 void *GetPackSection(void *table, s32 index) {
     const s32 *words = table;
     Test_Check(index >= 0 && index < words[0], "a section of the pack");
     return (u8 *)table + words[1 + index];
 }
 
+/**
+ * Finds a section of a pack and its size.
+ * @param table The pack.
+ * @param index The number of the section.
+ * @param size Receives its bytes, 0 for the last one.
+ * @return The section.
+ */
 void *GetSizedPackSection(void *table, s32 index, s32 *size) {
     const s32 *words = table;
     *size = index + 1 < words[0] ? words[2 + index] - words[1 + index] : 0;
@@ -224,6 +356,13 @@ static s32 object_directory[1] = {OBJECTS}, texture_directory[1] = {TEXTURES}, s
 static s32 variant_tables[OBJECTS];
 static _Alignas(16) u8 sets[SETS][SET_BYTES];
 
+/**
+ * Gives the key of an object, or of the models of one.
+ * @param directory The object directory, or the variants of an object.
+ * @param bank Not read.
+ * @param entry The place in it.
+ * @return The key.
+ */
 s32 GetDirectoryEntry(s32 *directory, s32 bank, s32 entry) {
     (void)bank;
     if (directory == object_directory)
@@ -232,6 +371,14 @@ s32 GetDirectoryEntry(s32 *directory, s32 bank, s32 entry) {
     return KEY_MODELS + (s32)(directory - variant_tables);
 }
 
+/**
+ * Gives the key of a cell, or of a variant of an object.
+ * @param directory The scene index, or the variants of an object.
+ * @param bank The key of the models of the object.
+ * @param section The place in it.
+ * @param size Receives a size.
+ * @return The key.
+ */
 s32 LocatePackSection(void *directory, s32 bank, s32 section, s32 *size) {
     *size = 64;
     if (directory == scene_index)
@@ -244,20 +391,51 @@ s32 LocatePackSection(void *directory, s32 bank, s32 section, s32 *size) {
 /* The cache seam: every handle it gives is one lock, which the caller gives back. */
 static void *handles[SETS + TEXTURES + CELLS + OBJECTS];
 
+/**
+ * The cache seam: every handle it gives is one lock, which the caller gives back.
+ * @param slot The place of the handle.
+ * @param data What it holds.
+ * @return The handle.
+ */
 static void *lock(size_t slot, void *data) {
     ++locks;
     handles[slot] = data;
     return (void *)&handles[slot];
 }
 
+/**
+ * Takes a lock back.
+ * @param cache Not read.
+ * @param resource The handle.
+ */
 void Cache_UnlockResource(void *cache, void *resource) {
     (void)cache;
     Test_Check(resource != nullptr && locks > 0, "a handle is given back once");
     --locks;
 }
 
-void Cache_MarkResourceInUse(s32 heap, void **resource) { (void)heap, (void)resource; }
+/**
+ * Has no age of a resource to keep.
+ * @param heap Not read.
+ * @param resource Not read.
+ */
+void Cache_MarkResourceInUse(s32 heap, void **resource) {
+    (void)heap, (void)resource;
+}
 
+/**
+ * Gives a cell or an object of the test.
+ * @param unused Not read.
+ * @param key The key asked for.
+ * @param source The same key.
+ * @param size Not read.
+ * @param mode Not read.
+ * @param owner Not read.
+ * @param tag Not read.
+ * @param spare Not read.
+ * @param direct Whether the caller waits, which a load does.
+ * @return The handle.
+ */
 void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner, void *tag, const char *spare,
                             u32 direct) {
     (void)unused, (void)size, (void)mode, (void)owner, (void)tag, (void)spare;
@@ -267,20 +445,49 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
     return lock(SETS + TEXTURES + CELLS + key - KEY_OBJECT, &variant_tables[key - KEY_OBJECT]);
 }
 
+/**
+ * Gives the variants of an object.
+ * @param unused Not read.
+ * @param data Receives them.
+ * @param key The key of the models of the object.
+ * @param tag Not read.
+ * @param direct Not read.
+ * @return The handle.
+ */
 void **Cache_RequestWordCountedResource(s32 unused, void **data, s32 key, void *tag, s32 direct) {
     (void)unused, (void)tag, (void)direct;
     *data = &variant_tables[key - KEY_MODELS];
     return (void **)lock(SETS + TEXTURES + CELLS + (size_t)(key - KEY_MODELS), *data);
 }
 
-void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *request) { (void)argument, (void)request; }
+/**
+ * Builds nothing. The walk hands it to the cache alone.
+ * @param argument Not read.
+ * @param request Not read.
+ */
+void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *request) {
+    (void)argument, (void)request;
+}
 
+/**
+ * Gives the key of a texture.
+ * @param world Not read.
+ * @param section The texture number.
+ * @param address Receives the key.
+ * @param size Receives a size.
+ */
 void Scene_LocateTextureResource(void *world, s32 section, s32 *address, s32 *size) {
     (void)world;
     *address = KEY_TEXTURE + section;
     *size = PACK_BYTES;
 }
 
+/**
+ * Gives a texture of the world. One that no effect names stops the test.
+ * @param resource The key and the size of the texture.
+ * @param variation -1, for all of it.
+ * @return The handle.
+ */
 void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation) {
     const s32 texture = resource[0] - KEY_TEXTURE;
     Test_Check(texture >= 0 && texture < TEXTURES && variation == -1, "a texture of the world");
@@ -288,6 +495,14 @@ void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation) {
     return (void **)lock(SETS + (size_t)texture, textures[texture].bytes);
 }
 
+/**
+ * Gives an image set of the world and counts the sets of the menus.
+ * @param world Not read.
+ * @param id The resource id.
+ * @param flags Not read.
+ * @param extra Not read.
+ * @return The handle, or null for an id the world has not.
+ */
 void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
     (void)world, (void)flags, (void)extra;
     for (size_t i = 0; i < SETS; ++i)
@@ -298,6 +513,13 @@ void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) 
     return id == 1 ? lock(0, sets[0]) : nullptr;
 }
 
+/**
+ * Finds an image of a set.
+ * @param handle The handle of the set.
+ * @param index The number of the image.
+ * @param out Receives the image.
+ * @param tag Receives 1 for an image of intensity.
+ */
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag) {
     const OnScreenImageTableView *table = *handle;
     const ImageTableEntry *entry = &table->entries[index % table->count];
@@ -305,6 +527,12 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
     *tag = entry->tag;
 }
 
+/**
+ * Finds the object of a model id.
+ * @param world Not read.
+ * @param id The model id.
+ * @return The object, or -1 for an id without one.
+ */
 s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id) {
     (void)world;
     if (id == FIGHTER_ID || id == FRAG_TAG_ID)
@@ -318,16 +546,31 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id) {
     return -1;
 }
 
+/**
+ * Finds the object of a key.
+ * @param world Not read.
+ * @param key The key.
+ * @return The object.
+ */
 s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 key) {
     (void)world;
     return key - KEY_OBJECT;
 }
 
-/* The model seam: a load registers the image of its variant once, as Geometry_ModelLoad does. */
+/**
+ * The model seam: checks that a key names its object and its variant.
+ * @param key The key.
+ * @param object The object.
+ * @param variant The variant.
+ */
 void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object, uint32_t variant) {
     Test_Check(key == KEY_VARIANT + object * FIGHTER_VARIANTS + variant, "a key names its object and its variant");
 }
 
+/**
+ * Registers the image of a variant once, as the game does.
+ * @param key The key of the variant.
+ */
 void Geometry_ModelLoad(uint32_t key) {
     const uint32_t at = key - KEY_VARIANT;
     int *const loaded = &models_loaded[at / FIGHTER_VARIANTS][at % FIGHTER_VARIANTS];
@@ -338,34 +581,157 @@ void Geometry_ModelLoad(uint32_t key) {
     R_RegisterTexture(16, 16, image);
 }
 
-s32 Fx_RibbonTexture(s32 ribbon) { return ribbon == 7 ? TEXTURE_RIBBON : -1; }
-void Fx_RegisterMasks(void) { ++masks; }
-void Geometry_RegisterSoftDisc(void) { ++discs; }
-void Sky_RegisterPackClouds(void) { ++clouds; }
-const Level *Level_InPlay(void) { return nullptr; }
-const Pack_Arena *Level_ArenaOf(const Level *level) { return (const Pack_Arena *)level; }
-int LevelDraw_Register(const Level *level) { return level ? MOTECH_OK : MOTECH_ERR_INVALID; }
+/**
+ * Gives the texture of the one ribbon that has one.
+ * @param ribbon The ribbon.
+ * @return The texture number, or -1.
+ */
+s32 Fx_RibbonTexture(s32 ribbon) {
+    return ribbon == 7 ? TEXTURE_RIBBON : -1;
+}
 
+/** Counts the call. */
+void Fx_RegisterMasks(void) {
+    ++masks;
+}
+
+/** Counts the call. */
+void Geometry_RegisterSoftDisc(void) {
+    ++discs;
+}
+
+/** Counts the call. */
+void Sky_RegisterPackClouds(void) {
+    ++clouds;
+}
+
+/**
+ * Has no pack arena in play.
+ * @return Null.
+ */
+const Level *Level_InPlay(void) {
+    return nullptr;
+}
+
+/**
+ * Gives a level as its arena. No level is in play here.
+ * @param level The level.
+ * @return The same address.
+ */
+const Pack_Arena *Level_ArenaOf(const Level *level) {
+    return (const Pack_Arena *)level;
+}
+
+/**
+ * Registers a level.
+ * @param level The level.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID without one.
+ */
+int LevelDraw_Register(const Level *level) {
+    return level ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Tells which weapon models the views draw.
+ * @param mode Not read.
+ * @return What the test set.
+ */
 int use_hd_weapon_models(int mode) {
     (void)mode;
     return high_weapons;
 }
 
+/**
+ * Tells which weapon models the views draw in the hands of a bot.
+ * @param computer Not read.
+ * @param mode Not read.
+ * @return What the test set.
+ */
 int use_hd_actor_weapon_models(int computer, int mode) {
     (void)computer;
     return use_hd_weapon_models(mode);
 }
 
-/* The pickup rows name their effects, which no load runs. */
-int Pickup_HandlePowerWeaponPickup(struct SharedPlayer *p, const PickupPowerupRow *r) { return p && r; }
-s32 Pickup_ApplyAmmo(struct SharedPlayer *p, const PickupWeaponRow *r) { return p && r; }
-s32 Pickup_ApplyHealth(struct SharedPlayer *p, const PickupHealthRow *r) { return p && r; }
-s32 Pickup_ApplyLifePoints(struct SharedPlayer *p, const PickupLifeRow *r) { return p && r; }
-s32 Pickup_ApplyAmmoBundle(struct SharedPlayer *p, const PickupBundleRow *r) { return p && r; }
-s32 Pickup_ApplyPowerup(struct SharedPlayer *p, const PickupTimedRow *r, void *pickup) { return p && r && pickup; }
-s32 Pickup_ApplySpecialPickup(struct SharedPlayer *p, const PickupSpecialRow *r) { return p && r; }
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+int Pickup_HandlePowerWeaponPickup(struct SharedPlayer *p, const PickupPowerupRow *r) {
+    return p && r;
+}
 
-/* The draw of an effect asks for its material by the keys of the frame it bound. */
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+s32 Pickup_ApplyAmmo(struct SharedPlayer *p, const PickupWeaponRow *r) {
+    return p && r;
+}
+
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+s32 Pickup_ApplyHealth(struct SharedPlayer *p, const PickupHealthRow *r) {
+    return p && r;
+}
+
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+s32 Pickup_ApplyLifePoints(struct SharedPlayer *p, const PickupLifeRow *r) {
+    return p && r;
+}
+
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+s32 Pickup_ApplyAmmoBundle(struct SharedPlayer *p, const PickupBundleRow *r) {
+    return p && r;
+}
+
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @param pickup The pickup.
+ * @return Whether all are there.
+ */
+s32 Pickup_ApplyPowerup(struct SharedPlayer *p, const PickupTimedRow *r, void *pickup) {
+    return p && r && pickup;
+}
+
+/**
+ * Stands for an effect that a pickup row names and no load runs.
+ * @param p The player.
+ * @param r The row.
+ * @return Whether both are there.
+ */
+s32 Pickup_ApplySpecialPickup(struct SharedPlayer *p, const PickupSpecialRow *r) {
+    return p && r;
+}
+
+/**
+ * Asks for the material of an effect by the keys of the frame it bound, as its draw does.
+ * @param frame_key The key of the frame.
+ * @param palette_key The key of the palette.
+ * @param wrap_s How the texture repeats along s.
+ * @param wrap_t How it repeats along t.
+ * @param scale_s Not read.
+ * @param scale_t Not read.
+ */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrap_s, unsigned int wrap_t,
                            unsigned int scale_s, unsigned int scale_t) {
     uint32_t width = 0, height = 0;
@@ -374,7 +740,10 @@ void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned in
     Test_Check(width == SPRITE_SIDE && height == SPRITE_SIDE, "a material tells the size of its image");
 }
 
-/* An image set: three images of two tiles side by side, the last one in colour. */
+/**
+ * Builds an image set: three images of two tiles side by side, the last one in colour.
+ * @param set The number of the set.
+ */
 static void build_set(size_t set) {
     OnScreenImageTableView *table = (OnScreenImageTableView *)sets[set];
     size_t at = 64;
@@ -399,6 +768,10 @@ static void build_set(size_t set) {
     Test_Check(at <= SET_BYTES, "the set fits");
 }
 
+/**
+ * Builds a texture resource of three frames, each with pixels of its own.
+ * @param index The texture number.
+ */
 static void build_texture(size_t index) {
     static const u8 info[4] = {2, 1, 2, 2}; /* 32 bit colour, 4 by 4 texels */
     TestPack frames;
@@ -411,6 +784,12 @@ static void build_texture(size_t index) {
     memset(pack_section(&textures[index], 2, sizeof(s32)), 0, sizeof(s32));
 }
 
+/**
+ * Builds a cell with one prop and one thing that stands in it.
+ * @param index The number of the cell.
+ * @param prop The object of the prop.
+ * @param item The object of the thing.
+ */
 static void build_cell(size_t index, u16 prop, u16 item) {
     struct {
         s32 kind, count;
@@ -425,6 +804,7 @@ static void build_cell(size_t index, u16 prop, u16 item) {
     memcpy(pack_section(&cells[index], 1, sizeof objects), &objects, sizeof objects);
 }
 
+/** Builds the grid of the level, one row of cells. */
 static void build_grid(void) {
     static const s32 counts[] = {CELLS, 0, 1, 0};
     pack_begin(&grid, 5);
@@ -434,6 +814,7 @@ static void build_grid(void) {
                  sizeof(DraftStreamTable) + sizeof(DraftStreamCell) * CELLS);
 }
 
+/** Builds the effects: two sprites, a ribbon with a texture, and one without that shows a model. */
 static void build_effects(void) {
     static const EffectEntry entries[EFFECTS] = {
         {.textureId = TEXTURE_SPRITE, .ribbonId = -1},
@@ -449,6 +830,7 @@ static void build_effects(void) {
     memcpy(block->entries, entries, sizeof entries);
 }
 
+/** Builds the world, the weapons and the fonts, with a fighter in the match. */
 static void build_world(void) {
     static LevelActor actors[1] = {{.modelIndex = OBJECT_ACTOR}};
     static _Alignas(8) u8 table[8 + sizeof set_ids];
@@ -487,6 +869,11 @@ static void build_world(void) {
     g_gameSession.menu->m_ActiveList.head = (void *)&fighter;
 }
 
+/**
+ * Tells whether every variant of an object was loaded.
+ * @param object The object.
+ * @return True when it was.
+ */
 static bool loaded_whole(size_t object) {
     for (s32 v = 0; v < variant_tables[object]; ++v)
         if (models_loaded[object][v] == 0)
@@ -494,6 +881,7 @@ static bool loaded_whole(size_t object) {
     return true;
 }
 
+/** Without a fighter, and on a host that keeps no texture, the load registers nothing. */
 static void test_a_menu_and_a_server_register_nothing(void) {
     void *const fighter = g_gameSession.menu->m_ActiveList.head;
     g_gameSession.menu->m_ActiveList.head = nullptr;
@@ -505,6 +893,7 @@ static void test_a_menu_and_a_server_register_nothing(void) {
     Test_Check(made_count == 0 && images_read == 0 && glyphs_known[0] == 0, "no fighter or no renderer, no texture");
 }
 
+/** The load registers what a match can show, reads each image once and gives every handle back. */
 static void test_a_load_covers_the_match(void) {
     Scene_RegisterMatchTextures(&g_world);
     Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM), "the level");
@@ -524,7 +913,7 @@ static void test_a_load_covers_the_match(void) {
     Test_Check(locks == 0, "every handle went back");
 }
 
-/* The draws of a match over everything the load registered. */
+/** Draws everything the load registered, as a match does. */
 static void draw_the_match(void) {
     const HudCorner corner = {.x = 0, .y = 0, .sx = 1, .sy = 1, .left = 0, .top = 0, .right = 320, .bottom = 240};
     extern void Textload_BindMaterialFrame(void *, u32, u32, u32, u32, u32, u32);
@@ -555,6 +944,7 @@ static void draw_the_match(void) {
     }
 }
 
+/** The draws of a match find every texture made. */
 static void test_a_match_makes_no_texture(void) {
     const size_t after_load = made_count, asked = asked_count;
     const int read = images_read;
@@ -564,6 +954,7 @@ static void test_a_match_makes_no_texture(void) {
     Test_Check(images_read == read, "no draw of the match reads the pack");
 }
 
+/** A second load makes no texture again, and no two textures are equal. */
 static void test_the_next_round_makes_none_again(void) {
     const size_t after_load = made_count, glyphs = glyphs_known[0];
     const int read = images_read;
@@ -576,6 +967,7 @@ static void test_the_next_round_makes_none_again(void) {
                        "no texture is made twice");
 }
 
+/** The load takes the low weapon models when the option asks for them. */
 static void test_low_weapons(void) {
     high_weapons = false;
     Scene_RegisterMatchTextures(&g_world);
@@ -583,6 +975,7 @@ static void test_low_weapons(void) {
     Test_Check(loaded_whole(OBJECT_WEAPONS + 1), "the low models when the option asks for them");
 }
 
+/** Each image set has the use its draw asks for, and the fonts and the menus have none. */
 static void test_image_uses(void) {
     Test_Check(Scene_MatchImageUse(4) == HUD_IMAGE_PICTURE && Scene_MatchImageUse(520) == HUD_IMAGE_FLASH &&
                    Scene_MatchImageUse(600) == HUD_IMAGE_TILES && Scene_MatchImageUse(3199) == HUD_IMAGE_PICTURE,
@@ -592,6 +985,10 @@ static void test_image_uses(void) {
                "a font and the menus are none of them");
 }
 
+/**
+ * Runs the tests.
+ * @return EXIT_SUCCESS. A failed check stops the program.
+ */
 int main(void) {
     build_world();
     test_image_uses();

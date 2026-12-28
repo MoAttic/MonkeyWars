@@ -344,9 +344,6 @@ clean.duplicate-code code/game/src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECA
 clean.duplicate-code code/game/src/ENGINE/CINEMA/CINEMA/CINEMA.c 265
 clean.duplicate-code code/game/src/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c 114
 clean.duplicate-code code/game/src/ENGINE/EVENTS/EVENTS_COMPUTEDAMAGESCALE.c 114
-clean.duplicate-code code/game/src/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c 650
-clean.duplicate-code code/game/src/ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.c 594
-clean.duplicate-code code/game/src/ENGINE/GRAPHU64/GRAPHU64_PACKFIXEDMATRIX.c 1140
 clean.duplicate-code code/game/src/ENGINE/GREGION/GREGION.c 270
 clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 288
 clean.duplicate-code code/game/src/ENGINE/LIGHTING/LIGHTING.c 212

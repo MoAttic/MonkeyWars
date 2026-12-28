@@ -27,52 +27,33 @@ extern f32 g_boundedIntegrationAndEaseConstants[2];
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
 
-static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
-    CVector3 a;
-    CVector3 b;
-    char *p;
-    char *q;
+/* The way from one corner of a polygon to another along its ceiling. */
+static CVector3 ceiling_edge(const CollisionBuildVertex *from, const CollisionBuildVertex *to) {
+    CVector3 edge;
 
+    edge.x = to->x - from->x;
+    edge.y = to->ceiling - from->ceiling;
+    edge.z = to->z - from->z;
+    return edge;
+}
+
+/* Measures the cross product of the two edges that meet in the current corner of a node, into the shared cache. */
+static void measure_ceiling_cross(const Node75 *node) {
+    CVector3 arriving = ceiling_edge(node->prev, node->cur);
+    CVector3 leaving = ceiling_edge(node->cur, node->next);
+
+    Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &leaving, &arriving);
+}
+
+static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
     if (node == 0) {
         g_cachedCeilingCrossProduct.x = 0;
         g_cachedCeilingCrossProduct.z = 0;
         g_cachedCeilingCrossProduct.y = g_defaultCeilingNormalY;
     } else if ((void *)node != g_cachedCeilingCrossProductNode) {
-#line 51
-        p = ((char *)(node->cur));
-#line 52
-        q = ((char *)(node->prev));
-#line 53
-        a.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-        p = ((char *)(node->cur));
-#line 55
-        q = ((char *)(node->prev));
-#line 56
-        a.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-        p = ((char *)(node->cur));
-#line 58
-        q = ((char *)(node->prev));
-#line 59
-        a.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-        p = ((char *)(node->next));
-#line 61
-        q = ((char *)(node->cur));
-#line 62
-        b.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-        p = ((char *)(node->next));
-#line 64
-        q = ((char *)(node->cur));
-#line 65
-        b.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-        p = ((char *)(node->next));
-#line 67
-        q = ((char *)(node->cur));
-#line 68
-        b.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-        Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
+        measure_ceiling_cross(node);
     }
     g_cachedCeilingCrossProductNode = node;
-#line 72
     *out = g_cachedCeilingCrossProduct;
     return out;
 }
@@ -324,49 +305,35 @@ void Graphu64_InitializeEdge(void *geometryEdge, void *startPoint, void *endPoin
     dst->normal.x = zdiff;
 }
 
+/* Sets the unit direction of an edge from the square of its length and the pooled 1. An edge of no length has none. */
+static void set_unit_direction(GeometryEdge *edge, f32 lengthSquared, f32 unit) {
+    if (lengthSquared != 0.0f) {
+        const f32 scale = unit / sqrtf(lengthSquared);
+        edge->unitDirection.x = edge->direction.x * scale;
+        edge->unitDirection.y = edge->direction.y * scale;
+        edge->unitDirection.z = edge->direction.z * scale;
+    } else {
+        edge->unitDirection.x = 0.0f;
+        edge->unitDirection.y = 0.0f;
+        edge->unitDirection.z = 0.0f;
+    }
+}
+
 void Graphu64_NormalizeEdgeHorizontal(GeometryEdge *o)
 {
-    f32 magSq;
-    f32 mag;
-    f32 zOut;
+    const f32 lengthSquared = (o->direction.x * o->direction.x) +
+                              (o->direction.z * o->direction.z);
 
-    magSq = (o->direction.x * o->direction.x) +
-            (o->direction.z * o->direction.z);
-    zOut = 0.0f;
-    if (magSq != 0.0f) {
-        mag = sqrtf(magSq);
-        magSq = *(f32 *)&g_horizontalEdgeNormalizeScale / mag;
-        o->unitDirection.x = o->direction.x * magSq;
-        o->unitDirection.y = o->direction.y * magSq;
-        zOut = o->direction.z * magSq;
-    } else {
-        o->unitDirection.x = 0.0f;
-        o->unitDirection.y = 0.0f;
-    }
-    o->unitDirection.z = zOut;
+    set_unit_direction(o, lengthSquared, *(f32 *)&g_horizontalEdgeNormalizeScale);
 }
 
 void Graphu64_NormalizeEdgeDirection(GeometryEdge *o)
 {
-    f32 magSq;
-    f32 mag;
-    f32 zOut;
+    const f32 lengthSquared = (o->direction.x * o->direction.x) +
+                              (o->direction.y * o->direction.y) +
+                              (o->direction.z * o->direction.z);
 
-    magSq = (o->direction.x * o->direction.x) +
-            (o->direction.y * o->direction.y) +
-            (o->direction.z * o->direction.z);
-    zOut = 0.0f;
-    if (magSq != 0.0f) {
-        mag = sqrtf(magSq);
-        magSq = g_edgeDirectionNormalizeScale / mag;
-        o->unitDirection.x = o->direction.x * magSq;
-        o->unitDirection.y = o->direction.y * magSq;
-        zOut = o->direction.z * magSq;
-    } else {
-        o->unitDirection.x = 0.0f;
-        o->unitDirection.y = 0.0f;
-    }
-    o->unitDirection.z = zOut;
+    set_unit_direction(o, lengthSquared, g_edgeDirectionNormalizeScale);
 }
 
 s32 Graphu64_GetHorizontalIntersectionParameter(f32 *edgePlane, f32 *intersectingEdge, f32 *parameterOutput) {
@@ -497,47 +464,13 @@ CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node) {
 f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z) {
     CVector3 normal;
     CVector3 point;
-    CVector3 a;
-    CVector3 b;
     char *p;
-    char *q;
 
     if (node == 0) {
         return 0.0f;
     }
     if ((void *)node != g_cachedCeilingCrossProductNode) {
-#line 542
-        p = ((char *)(node->cur));
-#line 543
-        q = ((char *)(node->prev));
-#line 544
-        a.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-        p = ((char *)(node->cur));
-#line 546
-        q = ((char *)(node->prev));
-#line 547
-        a.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-        p = ((char *)(node->cur));
-#line 549
-        q = ((char *)(node->prev));
-#line 550
-        a.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-        p = ((char *)(node->next));
-#line 552
-        q = ((char *)(node->cur));
-#line 553
-        b.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-        p = ((char *)(node->next));
-#line 555
-        q = ((char *)(node->cur));
-#line 556
-        b.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-        p = ((char *)(node->next));
-#line 558
-        q = ((char *)(node->cur));
-#line 559
-        b.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-        Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
+        measure_ceiling_cross(node);
     }
     normal = g_cachedCeilingCrossProduct;
     g_cachedCeilingCrossProductNode = node;

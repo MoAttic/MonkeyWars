@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stddef.h>
 #include "COMMON/GRAPHICS_MATRIX_AND_VECTOR_MATH.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -213,18 +214,7 @@ void Graphu64_ProjectPoint(void *matrix, void *inputPoint, CVector3 *localDirect
     f32 w;
     f32 scale;
 
-    localDirection->x = (m->m[0] * v->x)
-                       + (m->m[4] * v->y)
-                       + (m->m[8] * v->z)
-                       + m->m[12];
-    localDirection->y = (m->m[1] * v->x)
-                       + (m->m[5] * v->y)
-                       + (m->m[9] * v->z)
-                       + m->m[13];
-    localDirection->z = (m->m[2] * v->x)
-                       + (m->m[6] * v->y)
-                       + (m->m[10] * v->z)
-                       + m->m[14];
+    Graphu64_TransformPoint(matrix, inputPoint, localDirection);
     w = (m->m[3] * v->x)
         + (m->m[7] * v->y)
         + (m->m[11] * v->z)
@@ -237,36 +227,20 @@ void Graphu64_ProjectPoint(void *matrix, void *inputPoint, CVector3 *localDirect
     }
 }
 
-void Graphu64_TransformDirection(void *matrix, void *inputDirection, void *transformedDirection) {
-    Matrix *m = matrix;
-    CVector3 *v = inputDirection;
-    CVector3 *out = transformedDirection;
+/** Turns a direction by the 3x3 part of a matrix. The strides are the elements from one term to the next and from one
+ * result to the next, so 4 and 1 take the matrix and 1 and 4 its transpose. */
+static __inline__ void turn_direction(const Matrix *m, const CVector3 *v, CVector3 *out, size_t term, size_t result) {
+    out->x = (m->m[0] * v->x) + (m->m[term] * v->y) + (m->m[2 * term] * v->z);
+    out->y = (m->m[result] * v->x) + (m->m[result + term] * v->y) + (m->m[result + 2 * term] * v->z);
+    out->z = (m->m[2 * result] * v->x) + (m->m[2 * result + term] * v->y) + (m->m[2 * result + 2 * term] * v->z);
+}
 
-    out->x = (m->m[0] * v->x)
-                       + (m->m[4] * v->y)
-                       + (m->m[8] * v->z);
-    out->y = (m->m[1] * v->x)
-                       + (m->m[5] * v->y)
-                       + (m->m[9] * v->z);
-    out->z = (m->m[2] * v->x)
-                       + (m->m[6] * v->y)
-                       + (m->m[10] * v->z);
+void Graphu64_TransformDirection(void *matrix, void *inputDirection, void *transformedDirection) {
+    turn_direction(matrix, inputDirection, transformedDirection, 4, 1);
 }
 
 void Graphu64_TransformDirectionTranspose(void *matrix, void *inputDirection, void *outputDirection) {
-    Matrix *m = matrix;
-    CVector3 *v = inputDirection;
-    CVector3 *out = outputDirection;
-
-    out->x = (m->m[0] * v->x)
-                       + (m->m[1] * v->y)
-                       + (m->m[2] * v->z);
-    out->y = (m->m[4] * v->x)
-                       + (m->m[5] * v->y)
-                       + (m->m[6] * v->z);
-    out->z = (m->m[8] * v->x)
-                       + (m->m[9] * v->y)
-                       + (m->m[10] * v->z);
+    turn_direction(matrix, inputDirection, outputDirection, 1, 4);
 }
 
 void Graphu64_BuildTranslationMatrix(void *matrix, f32 translationX, f32 translationY, f32 translationZ) {

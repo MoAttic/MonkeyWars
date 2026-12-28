@@ -329,89 +329,62 @@ void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src) {
 
 
 
-void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 amount, CQuatern *a, CQuatern *b) {
-    CQuatern negative;
-    CQuatern *other;
-    f32 dot;
-    f32 negativeDot;
-    f32 angle;
-    f32 sine;
-    f32 inverseSine;
-    f32 scaleA;
-    f32 scaleB;
+/** The nearer of a quaternion and its negation, which turn alike, and the cosine between it and the start. */
+typedef struct NearerTurn {
+    CQuatern end;
+    f32 cosine;
+} NearerTurn;
 
-    other = b;
-    negative = *b;
-    negative.x = -negative.x;
-    negative.y = -negative.y;
-    negative.z = -negative.z;
-    negative.w = -negative.w;
+/** Picks the end of the shorter arc from one quaternion to another. */
+static NearerTurn Graphu64_NearerTurn(const CQuatern *a, const CQuatern *b) {
+    const CQuatern negative = {-b->x, -b->y, -b->z, -b->w};
+    const f32 dot = (a->x * b->x) + (a->y * b->y) + (a->z * b->z) + (a->w * b->w);
+    const f32 negativeDot = (a->x * negative.x) + (a->y * negative.y) +
+                            (a->z * negative.z) + (a->w * negative.w);
 
-    dot = (a->x * b->x) + (a->y * b->y) + (a->z * b->z) + (a->w * b->w);
-    negativeDot = (a->x * negative.x) + (a->y * negative.y) +
-                  (a->z * negative.z) + (a->w * negative.w);
     if (dot < negativeDot) {
-        dot = negativeDot;
-        other = &negative;
+        return (NearerTurn){negative, negativeDot};
     }
+    return (NearerTurn){*b, dot};
+}
 
-    angle = Graphu64_ArcCos(dot);
-    sine = sinf(angle);
+/** Blends along the arc from a quaternion to the end of a turn. The unit is the pooled 1 of the caller. */
+static void Graphu64_BlendAlongArc(CQuatern *out, f32 amount, const CQuatern *a, const NearerTurn *turn, f32 unit) {
+    const f32 angle = Graphu64_ArcCos(turn->cosine);
+    const f32 sine = sinf(angle);
+
     if (sine == 0.0f) {
         *out = *a;
         return;
     }
 
-    inverseSine = g_matrixAndSlerpUnitConstants[1] / sine;
-    scaleA = sinf((g_matrixAndSlerpUnitConstants[1] - amount) * angle) * inverseSine;
-    scaleB = sinf(amount * angle) * inverseSine;
-    if (dot < negativeDot) {
-        other = &negative;
-    }
+    const f32 inverseSine = unit / sine;
+    const f32 scaleA = sinf((unit - amount) * angle) * inverseSine;
+    const f32 scaleB = sinf(amount * angle) * inverseSine;
 
-    out->x = (scaleA * a->x) + (scaleB * other->x);
-    out->y = (scaleA * a->y) + (scaleB * other->y);
-    out->z = (scaleA * a->z) + (scaleB * other->z);
-    out->w = (scaleA * a->w) + (scaleB * other->w);
+    out->x = (scaleA * a->x) + (scaleB * turn->end.x);
+    out->y = (scaleA * a->y) + (scaleB * turn->end.y);
+    out->z = (scaleA * a->z) + (scaleB * turn->end.z);
+    out->w = (scaleA * a->w) + (scaleB * turn->end.w);
 }
 
+void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 amount, CQuatern *a, CQuatern *b) {
+    const NearerTurn turn = Graphu64_NearerTurn(a, b);
 
-
+    Graphu64_BlendAlongArc(out, amount, a, &turn, g_matrixAndSlerpUnitConstants[1]);
+}
 
 void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount, CQuatern *a, CQuatern *b) {
-    CQuatern negative;
-    CQuatern *other;
-    f32 dot;
-    f32 negativeDot;
-    f32 angle;
-    f32 sine;
-    f32 inverseSine;
-    f32 scaleA;
-    f32 scaleB;
+    const NearerTurn turn = Graphu64_NearerTurn(a, b);
 
-    other = b;
-    negative = *b;
-    negative.x = -negative.x;
-    negative.y = -negative.y;
-    negative.z = -negative.z;
-    negative.w = -negative.w;
-
-    dot = (a->x * b->x) + (a->y * b->y) + (a->z * b->z) + (a->w * b->w);
-    negativeDot = (a->x * negative.x) + (a->y * negative.y) +
-                  (a->z * negative.z) + (a->w * negative.w);
-    if (dot < negativeDot) {
-        dot = negativeDot;
-        other = &negative;
-    }
-
-    if (g_quaternionInterpolationThresholdConstants[0] < dot) {
+    if (g_quaternionInterpolationThresholdConstants[0] < turn.cosine) {
         f32 magnitude;
         f32 scale;
 
-        out->x = a->x + amount * (other->x - a->x);
-        out->y = a->y + amount * (other->y - a->y);
-        out->z = a->z + amount * (other->z - a->z);
-        out->w = a->w + amount * (other->w - a->w);
+        out->x = a->x + amount * (turn.end.x - a->x);
+        out->y = a->y + amount * (turn.end.y - a->y);
+        out->z = a->z + amount * (turn.end.z - a->z);
+        out->w = a->w + amount * (turn.end.w - a->w);
         magnitude = sqrtf((out->x * out->x) + (out->y * out->y) +
                                   (out->z * out->z) + (out->w * out->w));
         if (magnitude != 0.0f) {
@@ -422,196 +395,79 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount,
             out->w *= scale;
         }
     } else {
-        angle = Graphu64_ArcCos(dot);
-        sine = sinf(angle);
-        if (sine == 0.0f) {
-            *out = *a;
-            return;
-        }
-
-        inverseSine = g_quaternionSlerpUnitScale / sine;
-        scaleA = sinf((g_quaternionSlerpUnitScale - amount) * angle) * inverseSine;
-        scaleB = sinf(amount * angle) * inverseSine;
-        if (dot < negativeDot) {
-            other = &negative;
-        }
-
-        out->x = (scaleA * a->x) + (scaleB * other->x);
-        out->y = (scaleA * a->y) + (scaleB * other->y);
-        out->z = (scaleA * a->z) + (scaleB * other->z);
-        out->w = (scaleA * a->w) + (scaleB * other->w);
+        Graphu64_BlendAlongArc(out, amount, a, &turn, g_quaternionSlerpUnitScale);
     }
 }
 
+/** Scales a vector to a length. A vector of no length stays as it is. */
+static void Graphu64_ScaleToLength(CVector3 *vector, f32 length) {
+    const f32 magnitude = sqrtf((vector->x * vector->x) + (vector->y * vector->y) + (vector->z * vector->z));
+
+    if (magnitude != 0.0f) {
+        const f32 scale = length / magnitude;
+        vector->x *= scale;
+        vector->y *= scale;
+        vector->z *= scale;
+    }
+}
+
+/** Gives the vector a share of the way from one vector to another. */
+static CVector3 Graphu64_BlendVectors(const CVector3 *from, const CVector3 *to, f32 amount) {
+    CVector3 result;
+
+    result.x = from->x + amount * (to->x - from->x);
+    result.y = from->y + amount * (to->y - from->y);
+    result.z = from->z + amount * (to->z - from->z);
+    return result;
+}
 
 CVector3 Graphu64_BlendRandomDirection(CVector3 *in, f32 amount) {
     CVector3 random;
-    CVector3 result;
-    CVector3 *randomPtr;
-    f32 randomMagnitude;
-    f32 randomScale;
-    f32 inputMagnitude;
-    f32 inputScale;
 
     random.x = (f32)((Graphu64_NextRandom() % 20000) - 10000);
     random.y = (f32)((Graphu64_NextRandom() % 20000) - 10000);
     random.z = (f32)((Graphu64_NextRandom() % 20000) - 10000);
-    randomPtr = &random;
-
-    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
-                                    (randomPtr->y * randomPtr->y) +
-                                    (randomPtr->z * randomPtr->z));
-    if (randomMagnitude != 0.0f) {
-        randomScale = g_randomDirectionNormalizeScale / randomMagnitude;
-        randomPtr->x *= randomScale;
-        randomPtr->y *= randomScale;
-        randomPtr->z *= randomScale;
-    }
-
-    inputMagnitude = sqrtf((in->x * in->x) +
-                                   (in->y * in->y) +
-                                   (in->z * in->z));
-    if (inputMagnitude != 0.0f) {
-        inputScale = g_inputDirectionNormalizeScale[0] / inputMagnitude;
-        in->x *= inputScale;
-        in->y *= inputScale;
-        in->z *= inputScale;
-    }
-
-    result.x = in->x + amount * (randomPtr->x - in->x);
-    result.y = in->y + amount * (randomPtr->y - in->y);
-    result.z = in->z + amount * (randomPtr->z - in->z);
-    return result;
+    Graphu64_ScaleToLength(&random, g_randomDirectionNormalizeScale);
+    Graphu64_ScaleToLength(in, g_inputDirectionNormalizeScale[0]);
+    return Graphu64_BlendVectors(in, &random, amount);
 }
 
 
 CVector3 Graphu64_BlendRandomXDirection(CVector3 *in, f32 amount) {
     CVector3 random;
-    CVector3 result;
-    CVector3 *randomPtr;
-    f32 randomMagnitude;
-    f32 randomScale;
-    f32 inputMagnitude;
-    f32 inputScale;
 
     random.x = (f32)((Graphu64_NextRandom() % 20000) - 10000) *
                g_inputDirectionNormalizeScale[1];
     random.y = in->y;
     random.z = in->z;
-    randomPtr = &random;
-
-    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
-                                    (randomPtr->y * randomPtr->y) +
-                                    (randomPtr->z * randomPtr->z));
-    if (randomMagnitude != 0.0f) {
-        randomScale = g_randomDirectionPairNormalizeConstants[0] / randomMagnitude;
-        randomPtr->x *= randomScale;
-        randomPtr->y *= randomScale;
-        randomPtr->z *= randomScale;
-    }
-
-    inputMagnitude = sqrtf((in->x * in->x) +
-                                   (in->y * in->y) +
-                                   (in->z * in->z));
-    if (inputMagnitude != 0.0f) {
-        inputScale = g_randomDirectionPairNormalizeConstants[1] / inputMagnitude;
-        in->x *= inputScale;
-        in->y *= inputScale;
-        in->z *= inputScale;
-    }
-
-    result.x = in->x + amount * (randomPtr->x - in->x);
-    result.y = in->y + amount * (randomPtr->y - in->y);
-    result.z = in->z + amount * (randomPtr->z - in->z);
-    return result;
+    Graphu64_ScaleToLength(&random, g_randomDirectionPairNormalizeConstants[0]);
+    Graphu64_ScaleToLength(in, g_randomDirectionPairNormalizeConstants[1]);
+    return Graphu64_BlendVectors(in, &random, amount);
 }
 
 
 CVector3 Graphu64_BlendRandomYDirection(CVector3 *in, f32 amount) {
     CVector3 random;
-    CVector3 result;
-    CVector3 *randomPtr;
-    f32 randomMagnitude;
-    f32 randomScale;
-    f32 inputMagnitude;
-    f32 inputScale;
 
     random.x = in->x;
     random.y = ((f32)(Graphu64_NextRandom() % 20000) - g_randomDirectionYRangeConstants[0]) * g_randomDirectionYRangeConstants[1];
     random.z = in->z;
-    randomPtr = &random;
-
-    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
-                                    (randomPtr->y * randomPtr->y) +
-                                    (randomPtr->z * randomPtr->z));
-    if (randomMagnitude != 0.0f) {
-        randomScale = g_randomDirectionRotationNormalizeConstants[0] / randomMagnitude;
-        randomPtr->x *= randomScale;
-        randomPtr->y *= randomScale;
-        randomPtr->z *= randomScale;
-    }
-
-    inputMagnitude = sqrtf((in->x * in->x) +
-                                   (in->y * in->y) +
-                                   (in->z * in->z));
-    if (inputMagnitude != 0.0f) {
-        inputScale = g_randomDirectionRotationNormalizeConstants[1] / inputMagnitude;
-        in->x *= inputScale;
-        in->y *= inputScale;
-        in->z *= inputScale;
-    }
-
-    result.x = in->x + amount * (randomPtr->x - in->x);
-    result.y = in->y + amount * (randomPtr->y - in->y);
-    result.z = in->z + amount * (randomPtr->z - in->z);
-    return result;
+    Graphu64_ScaleToLength(&random, g_randomDirectionRotationNormalizeConstants[0]);
+    Graphu64_ScaleToLength(in, g_randomDirectionRotationNormalizeConstants[1]);
+    return Graphu64_BlendVectors(in, &random, amount);
 }
 
 
 CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount) {
     CVector3 random;
-    CVector3 result;
-    CVector3 *randomPtr;
 
     random.x = in->x;
     random.y = in->y;
     random.z = ((f32)(Graphu64_NextRandom() % 20000) - g_randomDirectionZRangeConstants[0]) *
                g_randomDirectionZRangeConstants[1];
-
-    randomPtr = &random;
-    {
-        f32 magnitude;
-        f32 scale;
-
-        magnitude = sqrtf((randomPtr->x * randomPtr->x) +
-                                  (randomPtr->y * randomPtr->y) +
-                                  (randomPtr->z * randomPtr->z));
-        if (magnitude != 0.0f) {
-            scale = g_quaternionNormalizeConstants[0] / magnitude;
-            randomPtr->x *= scale;
-            randomPtr->y *= scale;
-            randomPtr->z *= scale;
-        }
-    }
-    {
-        f32 magnitude;
-        f32 scale;
-
-        magnitude = sqrtf((in->x * in->x) +
-                                  (in->y * in->y) +
-                                  (in->z * in->z));
-        if (magnitude != 0.0f) {
-            scale = g_quaternionNormalizeConstants[1] / magnitude;
-            in->x *= scale;
-            in->y *= scale;
-            in->z *= scale;
-        }
-    }
-
-    result.x = in->x + amount * (randomPtr->x - in->x);
-    result.y = in->y + amount * (randomPtr->y - in->y);
-    result.z = in->z + amount * (randomPtr->z - in->z);
-    *out = result;
+    Graphu64_ScaleToLength(&random, g_quaternionNormalizeConstants[0]);
+    Graphu64_ScaleToLength(in, g_quaternionNormalizeConstants[1]);
+    *out = Graphu64_BlendVectors(in, &random, amount);
     return out;
 }
 

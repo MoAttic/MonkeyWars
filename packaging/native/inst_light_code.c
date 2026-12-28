@@ -40,18 +40,13 @@ static int chance_of(int leaning)
     return (marks[at / 128] * (128 - part) + marks[at / 128 + 1] * part + 64) / 128;
 }
 
-/** Gives the leaning of a chance, by looking for it. */
-static int leaning_of(int chance)
+/** Lists for each chance the least leaning that gives it. */
+static void fill_leanings(int16_t out[static INST_LIGHT_CHANCES])
 {
-    int low = -FAR, high = FAR;
-    while (low < high) {
-        const int middle = low + (high - low) / 2;
-        if (chance_of(middle) >= chance)
-            high = middle;
-        else
-            low = middle + 1;
-    }
-    return low;
+    int chance = 0;
+    for (int leaning = -FAR; leaning < FAR; ++leaning)
+        for (const int most = chance_of(leaning); chance <= most; ++chance) out[chance] = (int16_t)leaning;
+    for (; chance < INST_LIGHT_CHANCES; ++chance) out[chance] = FAR;
 }
 
 void inst_light_reader_open(InstLightReader *reader, const uint8_t *stream, size_t size)
@@ -63,7 +58,7 @@ void inst_light_reader_open(InstLightReader *reader, const uint8_t *stream, size
     reader->range = UINT32_MAX;
     reader->code = 0;
     for (int i = 0; i < 4; ++i) reader->code = reader->code << 8u | next_byte(reader);
-    for (int i = 0; i < INST_LIGHT_CHANCES; ++i) reader->leanings[i] = (int16_t)leaning_of(i);
+    fill_leanings(reader->leanings);
 }
 
 bool inst_light_reader_done(const InstLightReader *reader) { return !reader->missing && reader->at == reader->end; }

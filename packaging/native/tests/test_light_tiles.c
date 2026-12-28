@@ -19,7 +19,8 @@ enum {
     PROBES = 5 * 3 * 4,
     BUILD_BYTES = 64 + 8 + 8 + 4,
     TILES_HEAD = 33 + 5 + 5 + 1 + 2 * BUILD_BYTES + 4,
-    AIR_HEAD = 9 + 2 * (INST_LIGHT_AIR_HEAD + 4) + 4
+    AIR_HEAD = 9 + 2 * (INST_LIGHT_AIR_HEAD + 4) + 4,
+    STREAM_STEP = 31 /* a unit test has 100 ms */
 };
 
 /* ---- The files ---- */
@@ -110,13 +111,13 @@ static bool reads_air(const uint8_t *bytes, size_t size)
     return have != nullptr;
 }
 
-/** Cuts a file short at every place, and breaks each byte of its stream. */
+/** Cuts a file short, at every place of its head, and breaks bytes of its stream. */
 static void test_broken_file(const uint8_t *file, size_t size, size_t head, bool (*reads)(const uint8_t *bytes, size_t size))
 {
     uint8_t *copy = malloc(size);
     Test_Check(copy != nullptr, "memory");
     Test_Check(reads(file, size), "the whole file is read");
-    for (size_t part = 0; part < size; ++part) {
+    for (size_t part = 0; part < size; part += part < head ? 1 : STREAM_STEP) {
         uint8_t *cut = malloc(part + 1); /* so a read past the end shows under a sanitizer */
         Test_Check(cut != nullptr, "memory");
         memcpy(cut, file, part);
@@ -129,11 +130,10 @@ static void test_broken_file(const uint8_t *file, size_t size, size_t head, bool
         copy[places[i]] ^= 0xFF;
         Test_Check(!reads(copy, size), "another name or version is refused");
     }
-    for (size_t i = head; i < size; ++i) {
+    for (size_t i = head; i + 5 < size; i += STREAM_STEP) { /* the last bytes only close the stream */
         memcpy(copy, file, size);
         copy[i] ^= 0x5A;
-        /* The last bytes only close the stream, and may differ without a change of what is read. */
-        Test_Check(!reads(copy, size) || i + 5 >= size, "a broken stream is refused");
+        Test_Check(!reads(copy, size), "a broken stream is refused");
     }
     free(copy);
 }

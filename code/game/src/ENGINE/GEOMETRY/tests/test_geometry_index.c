@@ -131,6 +131,20 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
     (void)owner, (void)kind, (void)sub, (void)tag, (void)addr, (void)matrix, (void)flags;
 }
 
+/** The pose seam: keeps no held pose. */
+void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16], const float matrix[16]) {
+    (void)owner, (void)sub, (void)tag, (void)eye, (void)matrix;
+}
+
+/** The pose seam: nothing was cut. */
+bool R_InterpGlobalOwnerCut(uint64_t owner) {
+    (void)owner;
+    return false;
+}
+
+/** The pose seam: takes no cut. */
+void R_InterpGlobalCutOwner(uint64_t owner) { (void)owner; }
+
 void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 /** The matrix seam: every record holds the identity. */
 void Graphu64_UnpackFixedMatrix(float *matrix, void *record) {

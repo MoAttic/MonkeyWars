@@ -25,9 +25,11 @@ typedef struct {
     uint32_t sub;
     float prev[16];
     float curr[16];
+    float eye[16]; /* the eye that prev and curr stand against, while held */
     uint8_t used;
     uint8_t snapped;
     uint8_t moved;
+    uint8_t held;
 } InterpTrack;
 
 typedef struct {
@@ -523,8 +525,48 @@ static void snap_add(InterpTickSnap *snap, uintptr_t addr, const InterpTrack *tr
     item->moved = track->moved;
 }
 
-void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
-                    uintptr_t addr, const float curr[16], uint32_t flags)
+/* The determinant of the upper 3x3, in double. */
+static double determinant3(const float m[16])
+{
+    return (double)m[0] * ((double)m[5] * m[10] - (double)m[6] * m[9]) -
+           (double)m[1] * ((double)m[4] * m[10] - (double)m[6] * m[8]) +
+           (double)m[2] * ((double)m[4] * m[9] - (double)m[5] * m[8]);
+}
+
+/* Moves an affine matrix from where it stands against one eye to where it stands the same way against another:
+ * m * inverse(from) * to, row vectors. The offset from the old eye is taken first and in double, so a walk far from the
+ * world origin loses nothing. from has an inverse: R_InterpRecordHeld checked it. */
+static void ride_eye(float m[16], const float from[16], const float to[16])
+{
+    const double inv_det = 1.0 / determinant3(from);
+    double inverse[9], turn[9];
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            const int r1 = (r + 1) % 3, r2 = (r + 2) % 3, c1 = (c + 1) % 3, c2 = (c + 2) % 3;
+            inverse[c * 3 + r] =
+                ((double)from[r1 * 4 + c1] * from[r2 * 4 + c2] - (double)from[r1 * 4 + c2] * from[r2 * 4 + c1]) * inv_det;
+        }
+    }
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            turn[r * 3 + c] = inverse[r * 3 + 0] * to[c] + inverse[r * 3 + 1] * to[4 + c] + inverse[r * 3 + 2] * to[8 + c];
+        }
+    }
+    for (int r = 0; r < 4; ++r) {
+        double row[3];
+        for (int c = 0; c < 3; ++c) {
+            row[c] = (double)m[r * 4 + c] - (r == 3 ? (double)from[12 + c] : 0.0);
+        }
+        for (int c = 0; c < 3; ++c) {
+            const double turned = row[0] * turn[c] + row[1] * turn[3 + c] + row[2] * turn[6 + c];
+            m[r * 4 + c] = (float)(turned + (r == 3 ? (double)to[12 + c] : 0.0));
+        }
+    }
+}
+
+/* One record of a track. eye is null for a matrix that stands in the world, and the eye of a held one. */
+static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                         uintptr_t addr, const float curr[16], const float eye[16], uint32_t flags)
 {
     /* A matrix that is not finite is not published: blending it would spread NaN over the picture, and the display list
      * keeps the matrix the game built. */
@@ -550,6 +592,13 @@ void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_
             break;
         }
         slot = (slot + 1u) & mask;
+    }
+    if (track && track->held != (eye != NULL)) {
+        /* A thing taken into the hand or let go has no motion from where it was. */
+        flags |= (uint32_t)R_INTERP_FLAG_SNAP;
+    } else if (track && eye && !matrices_equal(track->eye, eye)) {
+        ride_eye(track->prev, track->eye, eye);
+        ride_eye(track->curr, track->eye, eye);
     }
     if (!track) {
         track = &state->tracks[slot];
@@ -599,8 +648,32 @@ void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_
             state->active_cameras++;
         }
     }
+    state->tracks[slot].held = eye != NULL;
+    if (eye) {
+        memcpy(state->tracks[slot].eye, eye, 16u * sizeof(float));
+    }
     bind_addr_to_track(state, addr, (uint32_t)slot);
     snap_add(&state->snaps[state->tick & 1u], addr, &state->tracks[slot]);
+}
+
+void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                    uintptr_t addr, const float curr[16], uint32_t flags)
+{
+    record_track(state, owner, kind, sub, tag, addr, curr, NULL, flags);
+}
+
+void R_InterpRecordHeld(R_InterpState *state, uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16],
+                        const float curr[16])
+{
+    if (!eye || !matrix_finite(eye) || !(fabs(determinant3(eye)) > 1e-12)) {
+        return;
+    }
+    record_track(state, owner, R_INTERP_ACTOR_BONE, sub, tag, 0, curr, eye, R_INTERP_FLAG_NONE);
+}
+
+bool R_InterpOwnerCut(R_InterpState *state, uint64_t owner)
+{
+    return owner_has_cut_for_tick(state, owner);
 }
 
 void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
@@ -1182,6 +1255,16 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags)
 {
     R_InterpRecordPackedFixed(R_InterpGlobal(), owner, kind, sub, tag, addr, packed_fixed_64b, flags);
+}
+
+void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16], const float curr[16])
+{
+    R_InterpRecordHeld(R_InterpGlobal(), owner, sub, tag, eye, curr);
+}
+
+bool R_InterpGlobalOwnerCut(uint64_t owner)
+{
+    return R_InterpOwnerCut(R_InterpGlobal(), owner);
 }
 
 void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3])

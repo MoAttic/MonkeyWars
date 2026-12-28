@@ -60,6 +60,32 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
  */
 void Geometry_PoseOwner(const void *owner);
 
+/** What the model draws show now. */
+typedef struct GeometryPoseName {
+    uint64_t owner; /* what Geometry_PoseOwner or Geometry_PreviewOwner named, or 0 */
+    bool preview;   /* a model of a menu or a notice */
+} GeometryPoseName;
+
+/**
+ * Gives the name the draws have now.
+ * @param name Receives it.
+ */
+void Geometry_PoseNameGet(GeometryPoseName *name);
+
+/**
+ * Gives the following draws a name that Geometry_PoseNameGet read, as a queued draw does when it is drawn.
+ * @param name The name.
+ */
+void Geometry_PoseNameSet(const GeometryPoseName *name);
+
+/**
+ * Says that the following draws with an owner show a thing the eye holds, so a picture between two built frames shows its
+ * motion as the eye sees it.
+ * @param eye The affine pose of the eye in the world, or null to end.
+ * @param tag What must stay the same from one frame to the next for a blend: another tag starts the poses afresh.
+ */
+void Geometry_HeldEye(const float eye[16], uint64_t tag);
+
 /**
  * Says how far the thing the following models, effects and contact shadows show moved since the frame before, so every picture
  * between two built frames shows it on the way. A queued model keeps the step it was queued with.

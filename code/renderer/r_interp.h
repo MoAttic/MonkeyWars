@@ -79,6 +79,18 @@ bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t t
 /* The sample an owner published for (kind, sub): the newest tick that recorded it, whatever memory slot it was bound to. */
 bool R_InterpLookupOwner(const R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out);
 
+/* Records a bone of a thing the eye holds, such as the first person weapon, under (owner, R_INTERP_ACTOR_BONE, sub). eye is
+ * the affine pose of the eye in the world and curr the bone in the world, both as this tick has them. A newer eye moves the
+ * stored older matrix into its frame, so a blend between the two is the motion of the thing as the eye sees it: a thing
+ * fixed to the eye stands still on screen however the eye walks and turns. The rules of a record hold, and a track that
+ * was not held starts afresh. An eye or a bone that is not finite, or an eye with no inverse, is not published. */
+void R_InterpRecordHeld(R_InterpState *state, uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16],
+                        const float curr[16]);
+
+/* True when a cut of the owner takes effect on this tick. The query counts as the owner's first use of the cut, so a
+ * caller that publishes under a key of its own can carry the cut over to that key. */
+bool R_InterpOwnerCut(R_InterpState *state, uint64_t owner);
+
 /* Publishes where an owner stands on this tick: the eye of a camera or the root of an actor, in world units. The rules of a
  * record hold: another tag, a cut, a tick with no place and a jump no real motion makes start it afresh. */
 void R_InterpRecordPlace(R_InterpState *state, uint64_t owner, uint64_t tag, const float place[3]);
@@ -114,6 +126,8 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
                           uintptr_t addr, const float curr[16], uint32_t flags);
 void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags);
+void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16], const float curr[16]);
+bool R_InterpGlobalOwnerCut(uint64_t owner);
 void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3]);
 bool R_InterpGlobalStep(uint64_t owner, float step[3]);
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out);

@@ -35,6 +35,10 @@ before, and `state.step` how far a thing drawn did. A pass holds the difference,
 of the way. The game publishes places with `R_InterpGlobalRecordPlace` and reads the step with `R_InterpGlobalStep`, which is
 zero after a cut.
 
+What the eye holds goes with the eye, so it takes no step. The game publishes its bones with `R_InterpGlobalRecordHeld`,
+which takes the eye of the tick as well. A newer eye moves the pose of the tick before into its frame, so a picture between
+the two shows the motion of the weapon as the eye sees it. A weapon fixed to the eye stands still on screen.
+
 A draw whose state carries an `R_LightState` shades the model's lit vertices by ambient plus diffuse (`R_LightShadeVertex`)
 before the pass is built. A zero authored normal takes the ambient term alone, except in a part the game lights or no
 light shades, where it keeps its stored colour. A draw with `state.vertex_light` gives the vertices the game lights itself the colours the game computed from its light volumes and baked light. The count

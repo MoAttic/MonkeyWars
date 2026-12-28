@@ -484,6 +484,27 @@ void Geometry_PoseOwner(const void *owner) {
     s_owner_preview = false;
 }
 
+void Geometry_PoseNameGet(GeometryPoseName *name) {
+    *name = (GeometryPoseName){.owner = s_pose_owner, .preview = s_owner_preview};
+}
+
+void Geometry_PoseNameSet(const GeometryPoseName *name) {
+    s_pose_owner = name->owner;
+    s_owner_preview = name->preview;
+}
+
+/** Whether what the draws show now is held by the eye, and then that eye and the tag of its poses. */
+static bool s_held;
+static float s_held_eye[16];
+static uint64_t s_held_tag;
+
+void Geometry_HeldEye(const float eye[16], uint64_t tag) {
+    s_held = eye != NULL;
+    if (s_held)
+        memcpy(s_held_eye, eye, sizeof s_held_eye);
+    s_held_tag = tag;
+}
+
 /** How far what the draws show now moved since the frame before. */
 static float s_step[3];
 
@@ -579,10 +600,17 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         bones = grown;
         bones_capacity = wanted;
     }
+    /* A cut names the thing, and its poses are published under a key for each of its models. */
+    if (state.owner != 0 && R_InterpGlobalOwnerCut(s_pose_owner))
+        R_InterpGlobalCutOwner(state.owner);
     for (uint32_t i = 0; i < wanted; ++i) {
         const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
         Graphu64_UnpackFixedMatrix(bones[i], (void *)record);
-        if (state.owner != 0)
+        if (state.owner == 0)
+            continue;
+        if (s_held)
+            R_InterpGlobalRecordHeld(state.owner, i, s_held_tag + wanted * UINT64_C(0x9E3779B97F4A7C15), s_held_eye, bones[i]);
+        else
             R_InterpGlobalRecord(state.owner, R_INTERP_ACTOR_BONE, i, wanted, (uintptr_t)record, bones[i], R_INTERP_FLAG_NONE);
     }
     return R_ModelDraw(entry->handle, part, (const float (*)[16])bones, wanted, &state);

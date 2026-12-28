@@ -19,6 +19,8 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
+#include "ENGINE/GRAPHU64_MATH.H"
+#include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 
 
@@ -97,10 +99,19 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
         ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
                       (s32)bottom, camera->monochrome);
 
+        /* The weapon glides as this eye sees it. A view that was cut or passed on starts its poses afresh. */
+        R_InterpSample view;
+        if (R_InterpGlobalLookupOwner((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, &view) && view.snapped)
+            R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
+        f32 eye[16];
+        Graphu64_InvertAffineMatrix(eye, camera->worldToView);
+        Geometry_HeldEye(eye, ((uint64_t)(uintptr_t)camera << 8) ^ (uint32_t)((SharedPlayer *)player)->selectedWeapon);
+
         R_ModelWeaponSet(true);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(&((SharedPlayer *)player)->weapon, camera);
         Geometry_FlushModelBatch();
         R_ModelWeaponSet(false);
+        Geometry_HeldEye(NULL, 0);
     }
 }

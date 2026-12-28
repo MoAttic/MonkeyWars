@@ -702,17 +702,24 @@ void Gobjinst_StepBegin(const LevelActor *object) {
     Geometry_StepSet(step);
 }
 
-/** Runs the drawer of an actor on its way, with a platform marked as level geometry that moves. */
+/** Runs the drawer of an actor on its way. The models of an actor glide by the poses published under its name, and its
+ * effects and contact shadow by its step. A platform is level geometry that moves and takes the step alone. A preview
+ * keeps the name its menu gave it. */
 static void draw_actor(LevelActor *object, ActorRenderSettings *context) {
     const bool platform = object->type == ACTOR_PLATFORM;
+    GeometryPoseName outer = {0};
+    Geometry_PoseNameGet(&outer);
     Gobjinst_StepBegin(object);
     if (platform) {
         R_ModelElevated(true);
+    } else if (!outer.preview) {
+        Geometry_PoseOwner(object);
     }
     object->behavior.draw(object, &object->behavior, context);
     if (platform) {
         R_ModelElevated(false);
     }
+    Geometry_PoseNameSet(&outer);
     Geometry_StepSet(NULL);
 }
 

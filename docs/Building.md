@@ -71,12 +71,15 @@ These rules keep a second worktree and a repeated build warm:
   takes through `rage_carries_build_version`. Every other program links the fixed text of `rage_test_version`.
 - A unit that several test programs build with the same command compiles once. `cmake/shared_units` finds these units after
   all tests are declared, so a suite lists its sources and does nothing more.
-- A source that still compiles more than once does so on purpose:
+- A source still compiles more than once for these reasons:
   - The commands differ. Game units are built with the flags of the program under test: warning lists, include paths,
     version definitions, sanitizer and profiler switches. Their order counts too, because include order picks headers.
   - A program that links with `--allow-multiple-definition` compiles its own units, because its link depends on the order
     of the objects.
   - A shipped program, a position independent one and a source with properties such as `OBJECT_DEPENDS` keep their own.
+  - Some commands are equal and still run twice, because the pass compares target settings as written. Sharing more of
+    them is not free: a program that relies on `--gc-sections` to drop a data table can stop linking when its object order
+    changes.
 
 ## Release (no tests)
 

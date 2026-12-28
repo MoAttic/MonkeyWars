@@ -534,7 +534,8 @@ static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
 
 constexpr size_t LEAD = 4096;    /* frames of the first song before the next one is asked for, on the chunk grid */
 constexpr size_t TAIL = 8192;    /* frames rendered from that request on */
-constexpr size_t HANDOVER = 2304; /* a 100 ms fade at 22050 Hz ends with its 18th chunk of 128 frames */
+constexpr size_t HANDOVER = 2432; /* a 100 ms fade at 22050 Hz takes 18 chunks of 128 frames and glides through one more */
+constexpr size_t CUT_TAIL = 128;  /* what a song cut off takes to fall silent */
 
 /**
  * Parses the test song at another key.
@@ -575,7 +576,8 @@ static void render_alone(const MoTechCvar *volume, const MoTechCvar *music, S_Mi
 
 /**
  * One song sounds at a time: songs asked for together leave only the last, a song that replaces another carries nothing of
- * it, and a fade hands over from the old song to the new one without ever adding them.
+ * it past the few milliseconds it takes to fall silent, and a fade hands over from the old song to the new one without ever
+ * adding them.
  *
  * @param volume The master volume cvar, at 1.
  * @param music The music volume cvar, at 1.
@@ -604,7 +606,7 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerMusicPlay(m, song_at(bank, 67), 1.0f, true, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out + 2 * LEAD, TAIL) == (int)TAIL);
     CHECK(memcmp(out, first, 2 * LEAD * sizeof out[0]) == 0);
-    CHECK(memcmp(out + 2 * LEAD, second, 2 * TAIL * sizeof out[0]) == 0);
+    CHECK(memcmp(out + 2 * (LEAD + CUT_TAIL), second + 2 * CUT_TAIL, 2 * (TAIL - CUT_TAIL) * sizeof out[0]) == 0);
     S_MixerDestroy(m);
 
     /* two requests during one fade: the song asked for in between is never heard */
@@ -983,6 +985,7 @@ int main(void)
     CHECK(audible(songs));
     CHECK(S_MixerMusicActive(songs));
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);
+    skip_frames(songs, 256); /* the song glides to silence */
     CHECK(!audible(songs));
     CHECK(S_MixerMusicStop(songs) == MOTECH_OK);
     CHECK(!audible(songs));

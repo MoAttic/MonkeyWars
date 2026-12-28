@@ -27,6 +27,7 @@ constexpr size_t MAX_SOUNDS = 1u << 16u;
 constexpr size_t FIXED_ONE_BITS = 32;
 constexpr float QUARTER_TURN = 1.57079632679f;
 constexpr float HALF_POWER = 0.70710678118f;
+constexpr uint32_t GLIDES_PER_SECOND = 300; /* a note cut short, a pan or a level glides this part of a second, so none clicks */
 
 /* The cartridge's sequence player forms a note volume from 7 bit controls and a 15 bit song volume with truncating
  * shifts, written here as divisions of positive values, so a note with every control at full scale comes out a little under
@@ -125,7 +126,13 @@ typedef struct Voice {
     float gain, target, gain_step;
     uint32_t ramp; /* frames until gain reaches target */
     float left, right, dry, wet;
+    float last; /* the sample of the last frame, its level applied */
 } Voice;
+
+/* What a voice adds to the left channel, the right channel and the effect send. */
+typedef struct Shares {
+    float left, right, effect;
+} Shares;
 
 typedef struct Channel {
     uint8_t program, volume, expression, pan, effect;
@@ -150,6 +157,9 @@ struct S_MidiPlayer {
     Cursor cursors[MAX_TRACKS];
     uint8_t loop_left[MAX_COUNTED_LOOPS]; /* the repeats left of a counted loop plus one, 0 before it is met */
     Voice voices[S_MIDI_VOICES];
+    Shares tail; /* what cut notes and moved pans left behind, on its way to silence */
+    Shares tail_step;
+    uint32_t tail_frames; /* until the tail is silent */
 };
 
 /* 2 to the power of k twelfths in Q24, k from 0 to 12. */
@@ -516,6 +526,36 @@ static void note_closed(OpenNotes *open, Track *track, uint8_t channel, uint8_t 
 }
 
 /**
+ * Gives the tick a loop goes back to. A compact loop goes back to the delta time in front of an event, so the rest before
+ * that event is part of every repeat, and the clock stands at the event before it. Without the rest each track would come
+ * back after a time of its own and the parts of a song would drift over each other.
+ *
+ * @param track The track.
+ * @param target The event the loop goes back to.
+ * @return The tick.
+ */
+static uint32_t loop_start(const Track *track, size_t target)
+{
+    return target ? track->events[target - 1].tick : 0;
+}
+
+/**
+ * Drops the earlier loops without end that go back to the same event as a later one. The end of the track is its last mark:
+ * a stray one before it would cut the notes in between and turn that track in a shorter time than the others.
+ *
+ * @param track The track.
+ * @param target The event the later loop goes back to.
+ */
+static void drop_stray_loops(Track *track, uint32_t target)
+{
+    for (size_t i = target; i < track->count; i++) {
+        Event *ev = &track->events[i];
+        if (ev->type == EV_LOOP && ev->b == 255 && ev->value == target)
+            *ev = (Event){.tick = ev->tick, .type = EV_NONE};
+    }
+}
+
+/**
  * Reads one of the importer's marks.
  *
  * @param song The song.
@@ -542,13 +582,15 @@ static int parse_mark(S_MidiSong *song, Track *track, const uint8_t *body, uint3
     while (at < track->count && track->events[at].tick < target)
         at++;
     at += body[11];
-    if (at >= track->count || track->events[at].tick != target || (forever && target == tick))
+    if (at >= track->count || track->events[at].tick != target || (forever && loop_start(track, at) == tick))
         return MOTECH_ERR_FORMAT;
     Event ev = {.tick = tick, .value = (uint32_t)at, .type = EV_LOOP, .b = forever ? 255 : body[6]};
     if (!forever) {
         if (song->counted_loops == MAX_COUNTED_LOOPS)
             return MOTECH_ERR_FORMAT;
         ev.slot = (uint32_t)song->counted_loops++;
+    } else {
+        drop_stray_loops(track, ev.value);
     }
     return push_event(song, track, ev);
 }
@@ -961,6 +1003,59 @@ static void place_voice(const S_MidiPlayer *p, Voice *v)
 }
 
 /**
+ * Gives what a voice added to the mix in the last frame.
+ *
+ * @param v The voice.
+ * @return The shares, all 0 for a voice that is off.
+ */
+static Shares voice_shares(const Voice *v)
+{
+    if (!v->on)
+        return (Shares){0};
+    return (Shares){v->last * v->left * v->dry, v->last * v->right * v->dry,
+                    v->last * v->wet * (v->left + v->right) * HALF_POWER};
+}
+
+/**
+ * Lets what a voice no longer adds fall to silence over a glide in place of a step, which is heard as a click.
+ *
+ * @param p The player.
+ * @param before The shares before the change.
+ * @param after The shares after it.
+ */
+static void leave_tail(S_MidiPlayer *p, Shares before, Shares after)
+{
+    if (before.left == after.left && before.right == after.right && before.effect == after.effect)
+        return;
+    p->tail.left += before.left - after.left;
+    p->tail.right += before.right - after.right;
+    p->tail.effect += before.effect - after.effect;
+    p->tail_frames = p->rate / GLIDES_PER_SECOND;
+    const float frames = (float)p->tail_frames;
+    p->tail_step = (Shares){p->tail.left / frames, p->tail.right / frames, p->tail.effect / frames};
+}
+
+/**
+ * Moves the tail one frame nearer to silence.
+ *
+ * @param p The player.
+ * @return The tail of this frame.
+ */
+static Shares next_tail(S_MidiPlayer *p)
+{
+    if (p->tail_frames == 0)
+        return (Shares){0};
+    if (--p->tail_frames == 0) {
+        p->tail = (Shares){0};
+    } else {
+        p->tail.left -= p->tail_step.left;
+        p->tail.right -= p->tail_step.right;
+        p->tail.effect -= p->tail_step.effect;
+    }
+    return p->tail;
+}
+
+/**
  * Starts the release of a voice. The level falls to silence over the sound's release time, but never faster than two
  * milliseconds, so an instrument with no release does not click.
  *
@@ -991,7 +1086,7 @@ static void release_all(S_MidiPlayer *p, unsigned channel)
 }
 
 /**
- * Carries a change of a channel's controls to its sounding voices.
+ * Carries a change of a channel's controls to its sounding voices. A held note glides to its new level.
  *
  * @param p The player.
  * @param channel The channel.
@@ -1002,9 +1097,12 @@ static void update_channel(S_MidiPlayer *p, uint8_t channel)
         Voice *v = &p->voices[i];
         if (!v->on || v->channel != channel)
             continue;
+        const Shares before = voice_shares(v);
         place_voice(p, v);
+        leave_tail(p, before, voice_shares(v));
+        const uint32_t glide = p->rate / GLIDES_PER_SECOND;
         if (v->stage != STAGE_RELEASE)
-            ramp_to(v, voice_level(p, v), v->ramp);
+            ramp_to(v, voice_level(p, v), v->stage == STAGE_SUSTAIN && v->ramp < glide ? glide : v->ramp);
     }
 }
 
@@ -1029,8 +1127,8 @@ static const BankSound *find_sound(const S_MidiBank *bank, uint32_t instrument, 
 }
 
 /**
- * Starts a note on a free voice, taking the quietest one when none is free. A note of the same key still sounding is
- * released first.
+ * Starts a note on a free voice, taking the quietest one when none is free, whose sound glides to silence under the new
+ * note. A note of the same key still sounding is released first.
  *
  * @param p The player.
  * @param ev The note event.
@@ -1057,6 +1155,7 @@ static void note_on(S_MidiPlayer *p, const Event *ev)
     const BankSound *sound = find_sound(bank, instrument, ev->a, ev->b);
     if (!sound)
         return;
+    leave_tail(p, voice_shares(pick), (Shares){0});
     *pick = (Voice){.on = true,
                     .channel = ev->channel,
                     .note = ev->a,
@@ -1135,7 +1234,7 @@ static void follow_loop(S_MidiPlayer *p, const Track *track, Cursor *cursor, con
         if (--*left == 0)
             return;
     }
-    const uint32_t span = ev->tick - track->events[ev->value].tick;
+    const uint32_t span = ev->tick - loop_start(track, ev->value);
     /* a loop over no time adds nothing to hear, and nested ones would multiply their repeats inside one output frame */
     if (span == 0)
         return;
@@ -1272,6 +1371,8 @@ void S_MidiPlayerStop(S_MidiPlayer *player)
     player->playing = false;
     player->song = nullptr;
     memset(player->voices, 0, sizeof player->voices);
+    player->tail_frames = 0;
+    player->tail = (Shares){0};
 }
 
 /**
@@ -1345,6 +1446,7 @@ static float voice_sample(const S_MidiPlayer *p, Voice *v)
     const float b = after < smp->frames ? (float)smp->pcm[after] : 0.0f;
     const float frac = (float)(v->pos & UINT32_MAX) / 4294967296.0f;
     const float out = (a + (b - a) * frac) * v->gain;
+    v->last = out;
     if (v->ramp)
         v->gain = --v->ramp ? v->gain + v->gain_step : v->target;
     if (v->ramp == 0 && v->stage != STAGE_SUSTAIN)
@@ -1372,12 +1474,13 @@ static float voice_sample(const S_MidiPlayer *p, Voice *v)
  */
 void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain)
 {
-    if (!player || !mix || !send || !isfinite(gain) || !S_MidiPlayerActive(player))
+    if (!player || !mix || !send || !isfinite(gain) || (!S_MidiPlayerActive(player) && player->tail_frames == 0))
         return;
     for (size_t f = 0; f < frames; f++) {
         if (player->playing)
             step_clock(player);
-        float left = 0.0f, right = 0.0f, effect = 0.0f;
+        const Shares tail = next_tail(player);
+        float left = tail.left, right = tail.right, effect = tail.effect;
         for (size_t i = 0; i < S_MIDI_VOICES; i++) {
             Voice *v = &player->voices[i];
             if (!v->on)

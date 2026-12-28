@@ -147,7 +147,7 @@ bool S_MixerVoiceActive(const S_Mixer *mixer, int voice);
  * waiting song's.
  * @param mixer The mixer.
  * @param gain Target linear level, 0 to 1.
- * @param milliseconds Ramp time, 0 for at once.
+ * @param milliseconds Ramp time, 0 for the few milliseconds that keep the change free of a pop.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
  */
 int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);

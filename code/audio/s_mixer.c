@@ -18,6 +18,7 @@ constexpr uint64_t MAX_STEP = 1ull << 48u; /* 65536 source frames an output fram
 constexpr double MIN_PITCH = 1.0 / 256.0;
 constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
+constexpr uint32_t TAIL_FRAMES = 128;      /* a song cut off falls to silence over this many frames */
 constexpr uint32_t HOLD_RAMP_FRAMES = 64;  /* a voice falls silent and comes back over this many frames of a pause */
 constexpr uint32_t RELEASE_PER_SECOND = 200; /* a released voice falls to silence in 1/200 second */
 constexpr float HALF_POWER = 0.70710678118f;
@@ -75,6 +76,21 @@ typedef struct Weights {
     float left, right, send;
 } Weights;
 
+/* The one song that sounds and the one that waits for its fade. A new song always takes the place of the old one. */
+typedef struct MusicSlot {
+    S_MidiSong *song;
+    CmdMusic next;    /* the song that waits for the fade of the current one, no song when none waits */
+    float gain;       /* linear, the song's own volume, which no fade changes */
+    float level;      /* linear, the fade over it */
+    float target;     /* linear, where the fade goes */
+    float step;       /* linear change of the level per output frame */
+    bool started;     /* a song begins at its volume and glides to every later change */
+    uint32_t ramp;    /* the frames until now reaches aim */
+    float now, aim;   /* what the song is multiplied by: gain, level and the volumes */
+    float ramp_step;
+    Weights last;     /* what the song added to the last frame */
+} MusicSlot;
+
 typedef struct Voice {
     int id; /* 0 when free, owned by the audio side */
     const MoTechPcm *pcm;
@@ -111,12 +127,10 @@ struct S_Mixer {
     S_MidiPlayer *player;
     S_Reverb *reverb;
     float effect_dry, effect_wet; /* audio side, how the sound effects split between the direct mix and the effect bus */
-    S_MidiSong *song;
-    CmdMusic next;      /* audio side, the song that waits for the fade of the current one, no song when none waits */
-    float music_gain;   /* audio side, linear, the song's own volume, which no fade changes */
-    float music_level;  /* audio side, linear, the fade over it */
-    float music_target; /* audio side, linear */
-    float music_step;   /* audio side, linear change per output frame */
+    MusicSlot music;    /* audio side */
+    Weights tail;       /* audio side, what cut songs left behind, on its way to silence */
+    Weights tail_step;
+    uint32_t tail_frames; /* until the tail is silent */
     uint64_t clock;     /* audio side, output frames mixed so far */
     RecentStart recent[RECENT_STARTS]; /* audio side, the latest accepted one shot starts */
     size_t recent_next;
@@ -308,8 +322,8 @@ void S_MixerDestroy(S_Mixer *mixer)
     }
     S_MidiPlayerDestroy(mixer->player);
     S_ReverbDestroy(mixer->reverb);
-    S_MidiFree(mixer->song);
-    S_MidiFree(mixer->next.song);
+    S_MidiFree(mixer->music.song);
+    S_MidiFree(mixer->music.next.song);
     S_CommandRingFree(&mixer->ring);
     free(mixer);
 }
@@ -566,15 +580,59 @@ int S_MixerMusicStop(S_Mixer *mixer)
 }
 
 /**
- * Drops the current song after its player stopped.
+ * Lets a song that is cut off fall to silence over a few milliseconds in place of a step, which is heard as a pop.
+ *
+ * @param m The mixer.
+ * @param last What the song added to the last frame.
+ */
+static void leave_tail(S_Mixer *m, const Weights *last)
+{
+    constexpr float FRAMES = (float)TAIL_FRAMES;
+    if (last->left == 0.0f && last->right == 0.0f && last->send == 0.0f)
+        return;
+    m->tail.left += last->left;
+    m->tail.right += last->right;
+    m->tail.send += last->send;
+    m->tail_step = (Weights){m->tail.left / FRAMES, m->tail.right / FRAMES, m->tail.send / FRAMES};
+    m->tail_frames = TAIL_FRAMES;
+}
+
+/**
+ * Adds the tail to one chunk.
+ *
+ * @param m The mixer.
+ * @param mix Interleaved stereo frames, added to.
+ * @param send One effect send sample a frame, added to.
+ * @param frames The frame count.
+ */
+static void mix_tail(S_Mixer *m, float *mix, float *send, size_t frames)
+{
+    for (size_t f = 0; f < frames && m->tail_frames; f++) {
+        if (--m->tail_frames == 0) {
+            m->tail = (Weights){0};
+            return;
+        }
+        m->tail.left -= m->tail_step.left;
+        m->tail.right -= m->tail_step.right;
+        m->tail.send -= m->tail_step.send;
+        mix[f * 2u] += m->tail.left;
+        mix[f * 2u + 1u] += m->tail.right;
+        send[f] += m->tail.send;
+    }
+}
+
+/**
+ * Empties the music slot of the song that sounds: every note ends and the sound left over falls to silence.
  *
  * @param m The mixer.
  */
 static void retire_song(S_Mixer *m)
 {
+    leave_tail(m, &m->music.last);
+    m->music.last = (Weights){0};
     S_MidiPlayerStop(m->player);
-    S_MidiFree(m->song);
-    m->song = nullptr;
+    S_MidiFree(m->music.song);
+    m->music.song = nullptr;
 }
 
 /**
@@ -584,8 +642,8 @@ static void retire_song(S_Mixer *m)
  */
 static void retire_next(S_Mixer *m)
 {
-    S_MidiFree(m->next.song);
-    m->next = (CmdMusic){0};
+    S_MidiFree(m->music.next.song);
+    m->music.next = (CmdMusic){0};
 }
 
 /**
@@ -597,12 +655,13 @@ static void retire_next(S_Mixer *m)
 static void start_song(S_Mixer *m, const CmdMusic *music)
 {
     retire_song(m);
-    m->song = music->song;
-    m->music_gain = music->gain;
-    m->music_level = music->level;
-    m->music_target = music->level;
-    m->music_step = 0.0f;
-    (void)S_MidiPlayerStart(m->player, m->song, music->loop != 0);
+    m->music.song = music->song;
+    m->music.gain = music->gain;
+    m->music.level = music->level;
+    m->music.target = music->level;
+    m->music.step = 0.0f;
+    m->music.started = false;
+    (void)S_MidiPlayerStart(m->player, m->music.song, music->loop != 0);
 }
 
 /**
@@ -615,10 +674,10 @@ static void start_song(S_Mixer *m, const CmdMusic *music)
 static void fade_song(S_Mixer *m, float target, uint32_t milliseconds)
 {
     const float frames = (float)milliseconds * (float)m->rate / 1000.0f;
-    m->music_target = target;
+    m->music.target = target;
     if (frames < 1.0f)
-        m->music_level = target;
-    m->music_step = frames < 1.0f ? 0.0f : fabsf(target - m->music_level) / frames;
+        m->music.level = target;
+    m->music.step = frames < 1.0f ? 0.0f : fabsf(target - m->music.level) / frames;
 }
 
 /**
@@ -781,8 +840,8 @@ static void apply(S_Mixer *m, const S_Command *command)
         CmdFade fade;
         memcpy(&fade, command->payload, sizeof fade);
         /* while a song waits, the current one is already on its way out: the level is the waiting song's */
-        if (m->next.song)
-            m->next.level = fade.target;
+        if (m->music.next.song)
+            m->music.next.level = fade.target;
         else
             fade_song(m, fade.target, fade.milliseconds);
         break;
@@ -790,13 +849,13 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_MUSIC_PLAY: {
         CmdMusic music;
         memcpy(&music, command->payload, sizeof music);
-        const bool fading = m->next.song != nullptr;
+        const bool fading = m->music.next.song != nullptr;
         retire_next(m);
-        if (music.fade_ms == 0 || m->music_level <= 0.0f || !S_MidiPlayerActive(m->player)) {
+        if (music.fade_ms == 0 || m->music.level <= 0.0f || !S_MidiPlayerActive(m->player)) {
             start_song(m, &music);
             break;
         }
-        m->next = music;
+        m->music.next = music;
         if (!fading)
             fade_song(m, 0.0f, music.fade_ms);
         break;
@@ -946,23 +1005,61 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
 }
 
 /**
+ * Mixes one chunk of the song. A pause, a fade and a volume change glide over the length of a chunk, so none of them makes
+ * a step in the sound.
+ *
+ * @param m The mixer.
+ * @param mix Interleaved stereo frames, added to.
+ * @param send One effect send sample a frame, added to.
+ * @param frames The frame count, at most CHUNK_FRAMES.
+ */
+static void mix_song(S_Mixer *m, float *mix, float *send, size_t frames)
+{
+    MusicSlot *slot = &m->music;
+    float song[CHUNK_FRAMES * 2] = {0};
+    float effect[CHUNK_FRAMES] = {0};
+    const float aim = slot->gain * slot->level * (unit(m->volumes.master->value) * unit(m->volumes.music->value));
+    if (!slot->started) {
+        slot->started = true;
+        slot->now = aim;
+        slot->aim = aim;
+        slot->ramp = 0;
+    } else if (aim != slot->aim) {
+        slot->aim = aim;
+        slot->ramp = (uint32_t)CHUNK_FRAMES;
+        slot->ramp_step = (aim - slot->now) / (float)CHUNK_FRAMES;
+    }
+    S_MidiRender(m->player, song, effect, frames, 1.0f);
+    for (size_t f = 0; f < frames; f++) {
+        if (slot->ramp)
+            slot->now = --slot->ramp ? slot->now + slot->ramp_step : slot->aim;
+        slot->last = (Weights){song[f * 2u] * slot->now, song[f * 2u + 1u] * slot->now, effect[f] * slot->now};
+        mix[f * 2u] += slot->last.left;
+        mix[f * 2u + 1u] += slot->last.right;
+        send[f] += slot->last.send;
+    }
+}
+
+/**
  * Moves the song gain toward its fade target by one chunk, and starts the waiting song once the current one is silent.
  *
  * @param m The mixer.
  */
-static void advance_music_gain(S_Mixer *m)
+static void advance_song(S_Mixer *m)
 {
-    if (m->music_level != m->music_target) {
-        const float delta = m->music_step * (float)CHUNK_FRAMES;
-        if (m->music_level < m->music_target)
-            m->music_level = m->music_level + delta > m->music_target ? m->music_target : m->music_level + delta;
-        else
-            m->music_level = m->music_level - delta < m->music_target ? m->music_target : m->music_level - delta;
-    }
-    if (m->next.song && (m->music_level <= 0.0f || !S_MidiPlayerActive(m->player))) {
-        const CmdMusic next = m->next;
-        m->next = (CmdMusic){0};
+    MusicSlot *slot = &m->music;
+    if (slot->next.song && ((slot->level <= 0.0f && slot->ramp == 0) || !S_MidiPlayerActive(m->player))) {
+        const CmdMusic next = slot->next;
+        slot->next = (CmdMusic){0};
         start_song(m, &next);
+        return;
+    }
+    if (slot->level != slot->target) {
+        const float delta = slot->step * (float)CHUNK_FRAMES;
+        if (slot->level < slot->target)
+            slot->level = slot->level + delta > slot->target ? slot->target : slot->level + delta;
+        else
+            slot->level = slot->level - delta < slot->target ? slot->target : slot->level - delta;
     }
 }
 
@@ -981,7 +1078,6 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
     S_Command command;
     while (S_CommandRingPop(&mixer->ring, &command) == MOTECH_OK)
         apply(mixer, &command);
-    const float music = unit(mixer->volumes.master->value) * unit(mixer->volumes.music->value);
     float mix[CHUNK_FRAMES * 2];
     float send[CHUNK_FRAMES];
     for (size_t done = 0; done < frames;) {
@@ -991,7 +1087,8 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         memset(mix, 0, n * 2u * sizeof mix[0]);
         memset(send, 0, n * sizeof send[0]);
         mix_voices(mixer, mix, send, n);
-        S_MidiRender(mixer->player, mix, send, n, mixer->music_gain * mixer->music_level * music);
+        mix_song(mixer, mix, send, n);
+        mix_tail(mixer, mix, send, n);
         for (size_t i = 0; i < n; i++) {
             const float wet = S_ReverbSample(mixer->reverb, send[i]);
             out[(done + i) * 2u] = limit16(mix[i * 2u] + wet);
@@ -999,7 +1096,7 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         }
         mixer->clock += n;
         if (mixer->clock % CHUNK_FRAMES == 0)
-            advance_music_gain(mixer);
+            advance_song(mixer);
         done += n;
     }
     return (int)frames;

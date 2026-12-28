@@ -145,13 +145,14 @@ void R_HudFrameBegin(void) {
  * @param blend R_BlendMode of the quad.
  * @param combiner R_CombinerMode of the quad.
  * @param shadow Glyph shadow strength, 0 for none.
+ * @param filter R_Filter of the quad.
  * @return The state index, or SIZE_MAX when memory ran out.
  */
-static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode combiner, float shadow) {
+static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode combiner, float shadow, R_Filter filter) {
     for (size_t i = 0; i < segment->state_count; ++i) {
         const R_DrawState *s = &segment->states[i];
         if (s->blend_mode == (uint32_t)blend && s->combiner_mode == (uint32_t)combiner &&
-            s->glyph_shadow_strength == shadow)
+            s->glyph_shadow_strength == shadow && s->sampler.filter == (uint32_t)filter)
             return i;
     }
     if (!reserve((void **)&segment->states, &segment->state_capacity, segment->state_count, 1, sizeof *segment->states))
@@ -160,7 +161,7 @@ static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode co
     state.blend_mode = (uint32_t)blend;
     state.combiner_mode = (uint32_t)combiner;
     state.glyph_shadow_strength = shadow;
-    state.sampler = (R_SamplerState){R_WRAP_CLAMP, R_WRAP_CLAMP, R_FILTER_LINEAR};
+    state.sampler = (R_SamplerState){R_WRAP_CLAMP, R_WRAP_CLAMP, filter};
     segment->states[segment->state_count] = state;
     return segment->state_count++;
 }
@@ -201,10 +202,11 @@ static size_t material_index(Segment *segment, R_TextureHandle texture, int *sta
  * @param blend Blend mode.
  * @param combiner Combiner mode.
  * @param shadow Glyph shadow strength.
+ * @param filter R_Filter of the quad.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT without an open pass, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_NOMEM.
  */
 static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend,
-                     R_CombinerMode combiner, float shadow) {
+                     R_CombinerMode combiner, float shadow, R_Filter filter) {
     if (!hud.open)
         return fail(MOTECH_ERR_CONTRACT, "no HUD pass is open");
     if (!quad || !rgba || !isfinite(quad->x0) || !isfinite(quad->y0) || !isfinite(quad->x1) || !isfinite(quad->y1) ||
@@ -225,7 +227,7 @@ static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t 
     const size_t material = material_index(seg, texture, &status);
     if (status != MOTECH_OK)
         return status;
-    const size_t state = state_index(seg, blend, combiner, shadow);
+    const size_t state = state_index(seg, blend, combiner, shadow, filter);
     if (state == SIZE_MAX || !reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4,
                                       sizeof *seg->vertices) ||
         !reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices) ||
@@ -394,7 +396,7 @@ int R_HudDepthClear(void) {
  */
 int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
     const R_Quad quad = {x0, y0, x1, y1, 0.0f, 0.0f, 1.0f, 1.0f};
-    return emit_quad(R_TEXTURE_NONE, &quad, rgba, R_BLEND_ALPHA, R_COMBINER_UNTEXTURED, 0.0f);
+    return emit_quad(R_TEXTURE_NONE, &quad, rgba, R_BLEND_ALPHA, R_COMBINER_UNTEXTURED, 0.0f, R_FILTER_LINEAR);
 }
 
 /**
@@ -408,7 +410,20 @@ int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
 int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend) {
     if (texture == R_TEXTURE_NONE)
         return fail(MOTECH_ERR_INVALID, "the HUD image has no texture");
-    return emit_quad(texture, quad, rgba, blend, R_COMBINER_MODULATE, 0.0f);
+    return emit_quad(texture, quad, rgba, blend, R_COMBINER_MODULATE, 0.0f, R_FILTER_LINEAR);
+}
+
+/**
+ * Emits a whole 2D picture in active view pixels, alpha blended.
+ * @param texture Registered texture handle of the picture.
+ * @param quad Destination rectangle and UV bounds.
+ * @param rgba Tint color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
+    if (texture == R_TEXTURE_NONE)
+        return fail(MOTECH_ERR_INVALID, "the HUD picture has no texture");
+    return emit_quad(texture, quad, rgba, R_BLEND_ALPHA, R_COMBINER_MODULATE, 0.0f, R_FILTER_PICTURE);
 }
 
 /**
@@ -496,7 +511,7 @@ int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y
             break;
         const R_Quad quad = {places[i].x, places[i].y, places[i].x + places[i].w, places[i].y + places[i].h,
                              0.0f, 0.0f, 1.0f, 1.0f};
-        status = emit_quad(texture, &quad, rgba, R_BLEND_PREMULTIPLIED, R_COMBINER_GLYPH, shadow);
+        status = emit_quad(texture, &quad, rgba, R_BLEND_PREMULTIPLIED, R_COMBINER_GLYPH, shadow, R_FILTER_LINEAR);
     }
     free(places);
     return status;

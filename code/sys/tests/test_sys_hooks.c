@@ -196,6 +196,19 @@ static void test_filters(void) {
           "hardware on both stays hardware");
     check(Sys_SetTextureFilter(SYS_TEXTURE_FILTER_HARDWARE), "back to hardware");
 
+    float three = -1.0f;
+    check(Sys_SampleFilter(R_FILTER_LINEAR, R_TEXFILTER_THREE_POINT, &three) == R_FILTER_NEAREST && three == 1.0f,
+          "a linear texture under three point is point sampled and blended in the shader");
+    check(Sys_SampleFilter(R_FILTER_PICTURE, R_TEXFILTER_THREE_POINT, &three) == R_FILTER_LINEAR && three == 0.0f,
+          "a whole picture stays bilinear under three point");
+    check(Sys_SampleFilter(R_FILTER_PICTURE, R_TEXFILTER_HARDWARE, &three) == R_FILTER_LINEAR && three == 0.0f,
+          "a whole picture is bilinear on hardware");
+    check(Sys_SampleFilter(R_FILTER_PICTURE, R_TEXFILTER_POINT, &three) == R_FILTER_NEAREST && three == 0.0f &&
+              Sys_SampleFilter(R_FILTER_LINEAR, R_TEXFILTER_POINT, &three) == R_FILTER_NEAREST,
+          "point applies to pictures and textures alike");
+    check(Sys_SampleFilter(R_FILTER_NEAREST, R_TEXFILTER_THREE_POINT, &three) == R_FILTER_NEAREST && three == 0.0f,
+          "a nearest texture stays nearest");
+
     check(Sys_GetWorldSmooth(), "the world starts smooth");
     check(Sys_ScaleLinear(false, true), "a scaled target is linear when smooth");
     check(!Sys_ScaleLinear(false, false), "a scaled target keeps hard pixels when not smooth");

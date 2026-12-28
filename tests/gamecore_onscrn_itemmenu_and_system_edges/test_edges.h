@@ -10,6 +10,7 @@
 /** What the fakes of the renderer and the loader recorded. */
 typedef struct Recording {
     int fills, images, texts, begins, ends, textures, unlocks, cells, remembered, fatals;
+    int pictures; /* the images drawn as whole pictures, which images counts too */
     float fill[4];
     float quad[4];
     float uv[4];

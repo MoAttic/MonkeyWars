@@ -392,6 +392,21 @@ static void tintBytes(uint32_t tint, uint8_t out[4]) {
 }
 
 /**
+ * Registers texels with the renderer.
+ * @param rgba Width by height texels of four bytes.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ * @return The texture, a refusal is fatal.
+ */
+static R_TextureHandle texelsRegister(const uint8_t *rgba, int width, int height) {
+    const R_TextureHandle texture = R_RegisterTexture((uint32_t)width, (uint32_t)height, rgba);
+    if (texture == R_TEXTURE_NONE) {
+        G_Fatal("the renderer refused a %dx%d HUD texture", width, height);
+    }
+    return texture;
+}
+
+/**
  * Registers texels with the renderer and draws them as one quad of the open view.
  * @param rgba Width by height texels of four bytes.
  * @param width Width in texels.
@@ -400,11 +415,7 @@ static void tintBytes(uint32_t tint, uint8_t out[4]) {
  * @param tint Tint bytes.
  */
 static void imageDraw(const uint8_t *rgba, int width, int height, const R_Quad *quad, const uint8_t tint[4]) {
-    const R_TextureHandle texture = R_RegisterTexture((uint32_t)width, (uint32_t)height, rgba);
-    if (texture == R_TEXTURE_NONE) {
-        G_Fatal("the renderer refused a %dx%d HUD texture", width, height);
-    }
-    check(R_HudImage(texture, quad, tint, R_BLEND_ALPHA), "R_HudImage");
+    check(R_HudImage(texelsRegister(rgba, width, height), quad, tint, R_BLEND_ALPHA), "R_HudImage");
 }
 
 /**
@@ -514,7 +525,7 @@ void Hud_Image(const uint8_t *rgba, int width, int height, float x0, float y0, f
         G_Fatal("a HUD image has no texels or no area");
     }
     tintBytes(tint, tintRgba);
-    imageDraw(rgba, width, height, &quad, tintRgba);
+    check(R_HudPicture(texelsRegister(rgba, width, height), &quad, tintRgba), "R_HudPicture");
 }
 
 void Hud_Gradient(float x0, float y0, float x1, float y1, const uint8_t rgba[4][4]) {

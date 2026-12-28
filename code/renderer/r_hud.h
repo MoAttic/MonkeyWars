@@ -76,6 +76,16 @@ int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]);
 int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend);
 
 /**
+ * Emits a whole 2D picture in active view pixels, alpha blended.
+ * @behavior Samples it by R_FILTER_PICTURE, so the three point texture filter never applies to it.
+ * @param texture Registered texture handle of the picture.
+ * @param quad Destination rectangle and UV bounds.
+ * @param rgba Tint color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]);
+
+/**
  * Emits fractional-kerning UTF-8 HUD text in active view pixels.
  * @param utf8 Null-terminated UTF-8 text string.
  * @param x Left origin in view pixels.

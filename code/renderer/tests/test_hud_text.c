@@ -254,6 +254,25 @@ static void pass_checks(void) {
                    "the second batch indexes the blue texture globally");
     }
     R_FramePacketFree(&packet);
+
+    /* A whole picture and a texture of the same handle differ in their filter, so they are two draw states. */
+    Test_Check(R_FrameBegin(640, 360) == MOTECH_OK, "the picture frame opens");
+    Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
+                   R_HudImage(t_red, &q, white, R_BLEND_ALPHA) == MOTECH_OK &&
+                   R_HudPicture(t_red, &q, white) == MOTECH_OK && R_HudPicture(t_red, &q, white) == MOTECH_OK &&
+                   R_HudPicture(R_TEXTURE_NONE, &q, white) == MOTECH_ERR_INVALID && R_HudEnd() == MOTECH_OK,
+               "an image and two pictures of one texture draw, a picture with no texture is refused");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1 &&
+                   packet.list.passes[0].mesh.batch_count == 2 && packet.list.passes[0].draw_state_count == 2,
+               "the two pictures join and stay apart from the image");
+    if (packet.list.pass_count == 1 && packet.list.passes[0].draw_state_count == 2) {
+        const R_Pass *pass = &packet.list.passes[0];
+        Test_Check(pass->draw_states[0].sampler.filter == R_FILTER_LINEAR &&
+                       pass->draw_states[1].sampler.filter == R_FILTER_PICTURE &&
+                       R_ValidateDrawState(&pass->draw_states[1]),
+                   "the image takes the player's filter and the picture its own");
+    }
+    R_FramePacketFree(&packet);
 }
 
 /**

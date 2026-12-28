@@ -937,14 +937,8 @@ static bool draw_held(const R_CommandList *commands) {
             const uint32_t pass_filter = state.combiner_mode == R_COMBINER_FXAA
                                              ? (uint32_t)R_TEXFILTER_HARDWARE
                                              : Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
-            uint32_t sampler_filter = state.sampler.filter;
-            float three_point = 0.0f;
-            if (sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
-                sampler_filter = R_FILTER_NEAREST;
-                three_point = 1.0f;
-            } else if (pass_filter == R_TEXFILTER_POINT) {
-                sampler_filter = R_FILTER_NEAREST;
-            }
+            float three_point;
+            const uint32_t sampler_filter = Sys_SampleFilter(state.sampler.filter, pass_filter, &three_point);
             const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
             const float scale_s = Sys_GpuTileScale(shift_s);
             const float scale_t = Sys_GpuTileScale(shift_t);

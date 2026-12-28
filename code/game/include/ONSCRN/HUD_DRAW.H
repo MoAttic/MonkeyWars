@@ -2,7 +2,7 @@
 #define ONSCRN_HUD_DRAW_H
 /**
  * @module The game side of the 2D HUD: every fill, image tile, gradient and depth clear of the frame goes through R_HudBegin,
- * R_HudEnd, R_HudDepthClear, R_HudFill and R_HudImage from here. Coordinates are in the pixels of the reference viewport
+ * R_HudEnd, R_HudDepthClear, R_HudFill, R_HudImage and R_HudPicture from here. Coordinates are in the pixels of the reference viewport
  * the game lays out in (g_hudReferenceViewportWidth by g_hudReferenceViewportHeight), measured in the open view. Every call
  * fails fast through G_Fatal on a renderer error. Nothing here has a fallback.
  */
@@ -259,7 +259,7 @@ void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, floa
                    float top, float right, float bottom, uint32_t tint);
 
 /**
- * Draws a decoded menu image into a rectangle of the open view.
+ * Draws a decoded menu image into a rectangle of the open view, as a whole picture (R_HudPicture).
  * @param rgba Width by height texels of four bytes.
  * @param width Width of the image in texels.
  * @param height Height of the image in texels.

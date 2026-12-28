@@ -1514,14 +1514,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
     const uint32_t pass_filter = plan->state.combiner_mode == R_COMBINER_FXAA
                                      ? (uint32_t)R_TEXFILTER_HARDWARE
                                      : Sys_EffectiveTextureFilter(sys_texture_filter, pass->texture_filter);
-    plan->sampler_filter = plan->state.sampler.filter;
-    plan->three_point = 0.0f;
-    if (plan->sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
-        plan->sampler_filter = R_FILTER_NEAREST;
-        plan->three_point = 1.0f;
-    } else if (pass_filter == R_TEXFILTER_POINT) {
-        plan->sampler_filter = R_FILTER_NEAREST;
-    }
+    plan->sampler_filter = Sys_SampleFilter(plan->state.sampler.filter, pass_filter, &plan->three_point);
     return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
                         sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));

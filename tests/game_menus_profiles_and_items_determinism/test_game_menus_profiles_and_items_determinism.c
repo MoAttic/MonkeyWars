@@ -282,6 +282,10 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
     return MOTECH_OK;
 }
 
+int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
+    return R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
+}
+
 void OnScreen_GetImageDimensions(s32 resourceId, s32 imageIndex, s32 *widthOut, s32 *heightOut) {
     MIX(resourceId);
     MIX(imageIndex);

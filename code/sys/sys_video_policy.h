@@ -28,6 +28,21 @@ static inline uint32_t Sys_EffectiveTextureFilter(Sys_TextureFilter chosen, uint
     return pass_filter == R_TEXFILTER_HARDWARE ? (uint32_t)chosen : pass_filter;
 }
 
+/* The sampler one draw is read with: the NEAREST or LINEAR sampler of the device, and in three_point 1 when the shader
+ * blends three texels over the point sample. own is the R_Filter of the draw and pass_filter the filter in effect. */
+static inline uint32_t Sys_SampleFilter(uint32_t own, uint32_t pass_filter, float *three_point) {
+    *three_point = 0.0f;
+    if (pass_filter == R_TEXFILTER_POINT)
+        return (uint32_t)R_FILTER_NEAREST;
+    if (own == R_FILTER_PICTURE)
+        return (uint32_t)R_FILTER_LINEAR;
+    if (own == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
+        *three_point = 1.0f;
+        return (uint32_t)R_FILTER_NEAREST;
+    }
+    return own;
+}
+
 /* The render target is copied to the window as it is when the sizes match, and scaled by the linear filter only when
  * they differ and the world is smooth. Off, a scaled target keeps its hard pixels. */
 static inline bool Sys_ScaleLinear(bool same_size, bool world_smooth) { return !same_size && world_smooth; }

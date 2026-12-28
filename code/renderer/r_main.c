@@ -212,7 +212,7 @@ bool R_ValidateDrawState(const R_DrawState *state) {
            state->combiner_mode <= R_COMBINER_FXAA && isfinite(state->glyph_shadow_strength) &&
            state->glyph_shadow_strength >= 0.0f && state->glyph_shadow_strength <= 1.0f &&
            state->sampler.wrap_u <= R_WRAP_MIRROR && state->sampler.wrap_v <= R_WRAP_MIRROR &&
-           state->sampler.filter <= R_FILTER_LINEAR;
+           state->sampler.filter <= R_FILTER_PICTURE;
 }
 
 bool R_ValidateViewport(const R_Viewport *viewport) {

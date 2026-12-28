@@ -16,7 +16,10 @@
 #define R_TEXTURE_NONE UINT32_MAX
 
 typedef enum { R_WRAP_REPEAT = 0, R_WRAP_CLAMP = 1, R_WRAP_MIRROR = 2 } R_Wrap;
-typedef enum { R_FILTER_NEAREST = 0, R_FILTER_LINEAR = 1 } R_Filter;
+/* LINEAR takes the texture filter the player chose. PICTURE is for a whole 2D picture: the cartridge draws it texel for
+ * pixel, where the three point filter shows nothing, but scaled up it draws diagonal lines through the lettering. So
+ * PICTURE stays bilinear under the three point setting and takes the point setting like any other. */
+typedef enum { R_FILTER_NEAREST = 0, R_FILTER_LINEAR = 1, R_FILTER_PICTURE = 2 } R_Filter;
 typedef enum { R_ALPHA_OPAQUE = 0, R_ALPHA_MASK = 1, R_ALPHA_BLEND = 2 } R_AlphaMode;
 typedef enum { R_CULL_NONE = 0, R_CULL_FRONT = 1, R_CULL_BACK = 2 } R_CullMode;
 typedef enum {

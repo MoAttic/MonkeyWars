@@ -139,6 +139,11 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
     return MOTECH_OK;
 }
 
+int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
+    ++g_record.pictures;
+    return R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
+}
+
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y,
                 const uint8_t rgba[4]) {
     ++g_record.texts;

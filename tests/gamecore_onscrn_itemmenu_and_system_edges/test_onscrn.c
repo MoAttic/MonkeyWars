@@ -340,6 +340,7 @@ static void sprite_picture(void) {
     Test_Reset();
     OnScreen_DrawSpriteResource(1, 0, 0, 0, 1, 1, 1, 0xffffffffu);
     Test_Check(g_record.images == 1 && g_record.textures == 1, "a grid uploads one texture");
+    Test_Check(g_record.pictures == 1, "a grid draws as a whole picture, which the three point filter leaves alone");
     for (size_t y = 0; y < (size_t)2 * TILE_H; ++y) {
         for (size_t x = 0; x < (size_t)2 * TILE_W; ++x) {
             const size_t tile = y / TILE_H * 2 + x / TILE_W;

@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "SCENE/SCENE_STEP.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/VALUE_BITS.H"
@@ -141,9 +142,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
             ((CDLight_t *)(uintptr_t)(p->handle))->m_bEnabled = 0;
         }
         if (p->time < (f32)p->life && p->life != 1 && !(p->flags & 0x1000)) {
-            if ((g_cameraVolumeBounds.max.x > p->inst.pos.x && g_cameraVolumeBounds.max.y > p->inst.pos.y && g_cameraVolumeBounds.max.z > p->inst.pos.z &&
-                 g_cameraVolumeBounds.min.x <= p->inst.pos.x && g_cameraVolumeBounds.min.y <= p->inst.pos.y && g_cameraVolumeBounds.min.z <= p->inst.pos.z) ||
-                p->inst.type == 1054) {
+            if (Scene_StepVolumeHolds(&p->inst.pos) || p->inst.type == 1054) {
                 Particle_Update(p, frameStep);
                 light = ((CDLight_t *)(uintptr_t)(p->handle));
                 if (light) {

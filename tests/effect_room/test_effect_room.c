@@ -31,7 +31,7 @@ s32 g_screenImageResourcesEnabled[1] = {1};
 int g_defaultCameraSurfaceType = 1;
 float g_frameElapsedTime = 0.01f;
 float g_effectDefaultRadius = 1.0f;
-Box g_cameraVolumeBounds = {.min = {-1000.0f, -1000.0f, -1000.0f}, .max = {1000.0f, 1000.0f, 1000.0f}};
+Box g_stepVolumeBounds = {.min = {-1000.0f, -1000.0f, -1000.0f}, .max = {1000.0f, 1000.0f, 1000.0f}};
 EffectDefinitionBounds g_defaultEffectDefinition, g_boundedEffectDefinition;
 float g_simpleObjectScaleTransitionTiming[2] = {1.0f, 0.5f};
 ScalarFloatView g_simpleObjectScaleTransitionFactor, g_simpleObjectScaleTransitionTarget;

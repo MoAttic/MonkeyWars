@@ -6,9 +6,6 @@
 
 float k_actionFadeStrengthScale = 8.5f;
 float k_actionFadeMaximum = 255.0f;
-f32 g_actorModelViewEffectConstants[2] = {
-    1.78289358e+28f, 0.5f,
-};
 float g_defaultMusicGain = 1.0f;
 s32 g_controllerSetupSaved = 0;
 char *g_profileRankTitles[PROFILE_RANK_COUNT] = {

@@ -170,7 +170,6 @@ void Gobjinst_RotatePoseMatrixBuffers(void *actorRenderState) {
 }
 
 extern s32 g_lightingBufferIndex;
-extern void Gobjinst_SpawnAnimatedModelViewEffect(void *actor, void *lookup);
 
 void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
                               struct Dest *unusedShadowContext,
@@ -188,7 +187,6 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
 #line 196
                           &((LevelActor *)actor)->lighting[g_lightingBufferIndex],
                           0, ((struct LevelActor *)(actor))->renderPass);
-            Gobjinst_SpawnAnimatedModelViewEffect(actor, renderSettings);
         }
     }
 }
@@ -209,7 +207,6 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
 #line 219
                           &((LevelActor *)actor)->lighting[g_lightingBufferIndex],
                           0, ((struct LevelActor *)(actor))->renderPass);
-            Gobjinst_SpawnAnimatedModelViewEffect(actor, renderSettings);
         }
     }
 }

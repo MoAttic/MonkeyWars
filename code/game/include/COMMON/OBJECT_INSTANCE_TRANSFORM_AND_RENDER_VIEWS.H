@@ -12,10 +12,8 @@
 #include "COMMON/OBJRECAT4V7.H"
 #include "COMMON/LOCALDECODERANGE.H"
 
-extern float g_actorBlendedViewEffectTuning[2];
 
 
-extern float g_actorPartsViewEffectTuning[2];
 
 
 

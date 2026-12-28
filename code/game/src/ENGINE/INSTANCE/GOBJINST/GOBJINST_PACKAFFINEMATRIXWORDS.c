@@ -32,31 +32,6 @@ extern f32 Gobjinst_GetActorRadius(LevelActor *actor);
 /* The definition takes the blend as f32, so an s32 here sends the float in the wrong register on x86_64. */
 extern void Graphu64_InterpolateQuaternionArc(void *out, f32 amount, void *firstQuaternion, void *secondQuaternion);
 
-void Gobjinst_SpawnAnimatedModelViewEffect(LevelActor *actor, ActorRenderSettings *lookup) {
-    CVector3 position;
-    struct Shared_Particle *effect;
-    f32 scale;
-    s32 *node;
-
-    if (Geometry_GetViewEffect() != 0) {
-        node = GetPackSection(*lookup->view, 2);
-#line 62
-        if ((*node != 0) &&
-            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
-            position = actor->position0;
-            position.y += Gobjinst_GetActorHeight(actor) * g_maskedModelViewEffectTuning[0];
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
-                          actor->position1, actor->rotation, position, 0, -1, 0);
-            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
-            if (effect != 0) {
-                scale = g_maskedModelViewEffectTuning[1];
-                effect->size.x = Gobjinst_GetActorRadius(actor) * scale;
-                effect->size.y = Gobjinst_GetActorHeight(actor) * scale;
-            }
-        }
-    }
-}
-
 /** Lerp a 3-component vector: out = a + t * (b - a). */
 void Gobjinst_InterpolatePoseTranslation(void *outVector, f32 t, void *a, void *b) {
     CVector3 *out = outVector;

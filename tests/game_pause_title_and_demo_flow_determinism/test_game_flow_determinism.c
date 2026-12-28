@@ -477,8 +477,6 @@ void Scene_StepWorld(void *world) {
 }
 void Scene_DrawWorld(void *world);
 void Scene_DrawWorld(void *world) { (void)world; }
-void Scene_StepAfterDraw(void *world);
-void Scene_StepAfterDraw(void *world) { (void)world; }
 void Scene_FinishWorld(void *world);
 void Scene_FinishWorld(void *world) { (void)world; }
 

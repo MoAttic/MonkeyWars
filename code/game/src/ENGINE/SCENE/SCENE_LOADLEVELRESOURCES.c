@@ -1066,12 +1066,11 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
     }
 }
 
+#include "SCENE/SCENE_STEP.H"
 extern void Playerai_UpdatePlayerRenderResources(void *pool, void *world);
 extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 extern s32 InstHdr_HasEnabledMotionHooks(void *actor);
 extern void Gobjinst_RotatePoseMatrixBuffers(void *actor);
-extern f32 Gsky_GetDistanceTo(void *camera, CVector3 *position);
-extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 
 
@@ -1084,40 +1083,29 @@ extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
     (box)->max.y > (actor)->bounds.min.y && \
     (box)->min.y < (actor)->bounds.max.y)
 
-/* Per-frame visibility scan over the world's actors. Rebuilds the lists of registered, interactive, mover, flagged and
- * per-model actors from the actors that are visible this frame (inside the clip box and the camera frustum, or within
- * range for kind 14), copies each actor's visible bit into bit 15 of its flags, then culls the scene's effects. */
+/* Per step scan over the world's actors. Rebuilds the lists of registered, interactive, mover, flagged and per-model
+ * actors from the actors in the step volume, copies each actor's old bit 31 into bit 15 of its flags, then culls the
+ * scene's effects. No camera takes part, so the actors that step are the same wherever a player looks. */
 
 void Scene_UpdateActorVisibility(Shared_World *world) {
     LevelActor *actors;
     LevelActor *actor;
-    GameplayCamera *camera;
     ActorDefinitionHeader *definition;
-    const Box *clipBox;
-    const Box *rangeBox;
     s32 end;
     u32 mask;
     s32 i;
     s32 visible;
-    s32 cull;
 
     mask = g_gameSettings.sceneMask;
     world->registeredCount = 0;
     world->kind1Count = 0;
     world->flaggedCount = 0;
     Playerai_UpdatePlayerRenderResources(g_gameSession.menu, world);
-    camera = g_gameSettings.local ? 0 : g_gameSession.players->active.head;
-    cull = 0;
-    if (Cinema_IsSequenceInWindow() == 0) {
-        cull = world->visibilityEnabled == 0;
-    }
     i = world->actorCapacity;
     end = world->actorCount;
     actors = ((LevelActor *)(world->actors));
 #line 1025
     for (; i < end; i++) {
-        clipBox = (const Box *)&g_cameraClipBounds;
-        rangeBox = (const Box *)&g_cameraVolumeBounds;
         actor = &actors[i];
         if (((u32)actor->flags & 0x100U) == 0U) {
             continue;
@@ -1126,32 +1114,9 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 #line 1033
         visible = 0;
         if (((u32)definition->gate & mask) != 0U) {
-            if (cull && ((u32)actor->flags & 2U) == 0U && actor->currentTrack.active == 0 &&
-                ((u32)actor->flags & 0x400U) == 0U && definition->kind != 3) {
-                if (definition->kind == 14) {
-                    goto distance_visible;
-                }
-                if (!InstHdr_CanActorReceiveInteraction(actor)) {
-                    if (ACTOR_OVERLAPS(actor, clipBox)) {
-                        if (camera != 0) {
-                            visible = Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &actor->bounds);
-                        } else {
-                            visible = 1;
-                        }
-                    }
-                    goto visibility_ready;
-                }
-            }
-            if (definition->kind == 14) {
-            distance_visible:
-                if (Gsky_GetDistanceTo(camera, &actor->position0) < g_sceneActorVisibilityDistance) {
-                    visible = 1;
-                }
-            } else {
-                visible = ACTOR_OVERLAPS(actor, rangeBox);
-            }
+            visible = definition->kind == 14 ? Scene_StepVolumeHolds(&actor->position0)
+                                             : ACTOR_OVERLAPS(actor, &g_stepVolumeBounds);
         }
-    visibility_ready:
         if (Cinema_IsSequenceInWindow() && g_playerSequenceWindowEnabled) {
             if (((u32)definition->gate & 0x200U) == 0U) {
                 visible = 0;
@@ -1178,7 +1143,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
                 ((world->movers[world->moverCount++]) = (actor));
 #line 1084
             }
-            if (world->registeredCount < 128) {
+            if (world->registeredCount < WORLD_REGISTERED_MAX) {
                 ((world->registered[world->registeredCount++]) = (actor));
 #line 1087
             }

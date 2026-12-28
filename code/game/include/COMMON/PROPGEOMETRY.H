@@ -131,7 +131,6 @@ struct OwnerStaticInstanceDrawDistanceFadedModel;
 
 
 
-extern float g_simpleObjectViewEffectScale;
 
 
 

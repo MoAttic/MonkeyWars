@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <motech/participant.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #define BUTTON_MASK 0xFFFFFu /* the input bits of the pad record */
@@ -15,6 +16,8 @@
 #define TAP_MASK 0xFu
 #define TAP_SHIFT 20 /* the double tap toggles follow the press toggles */
 #define AXIS_SCALE 16384.0f
+#define LOOK_BIT 1u /* of title byte 3: yaw and pitch are the view a device asks for */
+#define TURN 6.283185307179586
 
 /* One seat of the match. */
 typedef struct CommandSeat {
@@ -22,6 +25,10 @@ typedef struct CommandSeat {
     uint32_t written; /* toggles of the command read last */
     uint32_t applied; /* toggles of the command applied last */
     MoTechMoveCmd last;
+    double look[2];     /* yaw and pitch a device turned since the last read */
+    bool looks;         /* a device turns the view of this seat */
+    uint32_t view[2];   /* yaw and pitch of the command applied last */
+    bool turns;         /* and whether they wait for the step */
 } CommandSeat;
 
 static CommandSeat s_seats[MOTECH_PARTICIPANT_MAX];
@@ -50,9 +57,43 @@ static int16_t axis_of(float value) {
 static uint32_t turns_of(float radians) {
     if (!isfinite(radians))
         G_Fatal("a view angle is not a number");
-    double turns = (double)radians / 6.283185307179586;
+    double turns = (double)radians / TURN;
     turns -= floor(turns);
     return (uint32_t)(uint64_t)(turns * 4294967296.0);
+}
+
+/* The shortest way from one angle to another, in radians. It is exactly 0 between equal angles. */
+static double way_between(uint32_t from, uint32_t to) {
+    return (double)(int32_t)(to - from) * (TURN / 4294967296.0);
+}
+
+void Player_CommandLook(const SharedPlayer *player, double yaw, double pitch) {
+    CommandSeat *seat = seat_of(player);
+    if (!isfinite(yaw) || !isfinite(pitch))
+        G_Fatal("a look turn is not a number");
+    seat->look[0] = yaw;
+    seat->look[1] = pitch;
+    seat->looks = true;
+}
+
+bool Player_CommandTakeLook(const SharedPlayer *player, double *yaw, double *pitch) {
+    CommandSeat *seat = seat_of(player);
+    if (!seat->turns)
+        return false;
+    seat->turns = false;
+    *yaw = way_between(turns_of(player->actor.yaw), seat->view[0]);
+    *pitch = way_between(turns_of(player->pitch), seat->view[1]);
+    return true;
+}
+
+/* Writes the angles a device asks for. The pitch stays short of the far side, where the way back would turn around. */
+static void write_look(CommandSeat *seat, const SharedPlayer *player, MoTechMoveCmd *command) {
+    const double half = TURN / 2.0 - 0.01;
+    const double pitch = fmax(-half, fmin(half, (double)player->pitch + seat->look[1])) - (double)player->pitch;
+    command->yaw = turns_of(player->actor.yaw) + (uint32_t)(int32_t)lround(remainder(seat->look[0], TURN) * (4294967295.0 / TURN));
+    command->pitch = turns_of(player->pitch) + (uint32_t)(int32_t)lround(remainder(pitch, TURN) * (4294967295.0 / TURN));
+    command->title[3] = LOOK_BIT;
+    seat->looks = false;
 }
 
 void Player_CommandRead(const SharedPlayer *player, MoTechMoveCmd *out) {
@@ -69,6 +110,8 @@ void Player_CommandRead(const SharedPlayer *player, MoTechMoveCmd *out) {
     };
     if (player->computerControlled != 0 && player->aiController->fireRequested != 0)
         command.buttons |= BOT_FIRE_BIT;
+    if (seat->looks)
+        write_look(seat, player, &command);
     *out = command;
 }
 
@@ -78,6 +121,9 @@ void Player_CommandApply(SharedPlayer *player, const MoTechMoveCmd *command) {
                              ((uint32_t)command->title[2] << 16);
     const uint32_t changed = toggles ^ seat->applied;
     seat->applied = toggles;
+    seat->view[0] = command->yaw;
+    seat->view[1] = command->pitch;
+    seat->turns = (command->title[3] & LOOK_BIT) != 0;
 
     player->stick = (float)command->axes[0] / AXIS_SCALE;
     player->pitchInput = (float)command->axes[1] / AXIS_SCALE;

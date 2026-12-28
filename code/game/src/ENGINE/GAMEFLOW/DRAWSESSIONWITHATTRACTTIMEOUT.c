@@ -112,7 +112,6 @@ void DrawSessionWithAttractTimeout(void *session) {
     }
     Scene_StepWorld(&g_world);
     Scene_DrawWorld(&g_world);
-    Scene_StepAfterDraw(&g_world);
     Scene_FinishWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&state->hud);
@@ -194,7 +193,6 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
     }
     Scene_StepWorld(&g_world);
     Scene_DrawWorld(&g_world);
-    Scene_StepAfterDraw(&g_world);
     Scene_FinishWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&session->hud);

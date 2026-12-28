@@ -297,8 +297,6 @@ extern float g_cinemaHighResolutionMessageScale;
 extern float g_cinemaLowResolutionMessageScale;
 extern float g_cinemaFirstMessageScale;
 extern float g_cinemaFollowingMessageScale;
-extern float g_actorModelViewEffectHeightScale;
-extern float g_actorModelViewEffectScale;
 extern float g_defaultModelParticleScale;
 extern float g_maskedModelViewEffectScale;
 extern float g_soundContextVolumePercentScale;

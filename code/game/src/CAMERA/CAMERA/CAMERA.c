@@ -110,7 +110,7 @@ void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVec
         value = sinf(wave->m_Angle * g_cameraShakeXAngleScale) * wave->m_Amp;
         goto x_done;
 x_sine:
-        value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
+        value = Graphu64_ShakeBetween(-wave->m_Amp, wave->m_Amp);
         goto x_done;
 x_zero:
         value = 0.0f;
@@ -123,7 +123,7 @@ x_done:
         value = sinf(wave->m_Angle * g_cameraShakeYAngleScale) * wave->m_Amp;
         goto y_done;
 y_sine:
-        value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
+        value = Graphu64_ShakeBetween(-wave->m_Amp, wave->m_Amp);
         goto y_done;
 y_zero:
         value = 0.0f;
@@ -136,7 +136,7 @@ y_done:
         value = sinf(wave->m_Angle * g_cameraShakeZAngleScale) * wave->m_Amp;
         goto z_done;
 z_sine:
-        value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
+        value = Graphu64_ShakeBetween(-wave->m_Amp, wave->m_Amp);
         goto z_done;
 z_zero:
         value = 0.0f;

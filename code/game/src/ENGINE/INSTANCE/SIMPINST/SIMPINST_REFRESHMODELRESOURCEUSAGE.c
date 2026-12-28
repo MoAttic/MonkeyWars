@@ -18,7 +18,6 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
 
-extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
 
 
@@ -43,31 +42,6 @@ extern void Cache_UnlockResource(void *, void *);
 
 
 
-
-void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
-    CVector3 position;
-    CQuatern rotation;
-    struct Shared_Particle *effect;
-    f32 scale;
-
-    if (Geometry_GetViewEffect() != 0 && resource != 0 && *resource != 0) {
-        const uint32_t key = Geometry_ModelBlockKey(*resource);
-        rotation.x = rotation.y = rotation.z = 0.0f;
-        rotation.w = g_simpleObjectViewEffectRotationAndHeight[0];
-        if (Geometry_ModelPartCount(key) > 0 && (Geometry_ModelPartFlags(key, 0) & 0x8000u)) {
-            position = actor->position;
-            position.y += Gobjinst_GetActorHeight(actor) * g_simpleObjectViewEffectRotationAndHeight[1];
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
-                          actor->velocity, rotation, position, 0, -1, 0);
-            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
-            if (effect != 0) {
-                scale = g_simpleObjectViewEffectScale;
-                effect->size.x = Gobjinst_GetActorRadius(actor) * scale;
-                effect->size.y = Gobjinst_GetActorHeight(actor) * scale;
-            }
-        }
-    }
-}
 
 void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
     void *variantDirectory;

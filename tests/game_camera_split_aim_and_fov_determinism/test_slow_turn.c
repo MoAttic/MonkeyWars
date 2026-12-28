@@ -64,6 +64,7 @@ static void tick(void) {
     EXPECT(IN_PadRead(0, &pad) == MOTECH_OK, "the pad was not read");
     ViewTuning tuning = k_tuning;
     IN_LookStage(0, IN_ModernInputRead(0).turn);
+    view_pass_look(0);
     Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     Player_UpdatePlayerCamera(&view_players[0], &body);
     build_frame();

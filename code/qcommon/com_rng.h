@@ -31,6 +31,7 @@ typedef enum Com_RngModule {
     COM_RNG_NOISE,      /* monkeywars.noise: the noise alpha compare of the renderer */
     COM_RNG_SPRITE,     /* monkeywars.sprite: the frame pick of a drawn particle sprite */
     COM_RNG_RIBBON,     /* monkeywars.ribbon: the frame pick of a drawn ribbon */
+    COM_RNG_CAMERA,     /* monkeywars.camera: the random shakes of a view */
     COM_RNG_MODULE_COUNT
 } Com_RngModule;
 

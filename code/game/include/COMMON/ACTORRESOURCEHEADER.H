@@ -32,7 +32,6 @@ _Static_assert(offsetof(ModelBoneRecord, flags) == 0x65, "model section 5 bone r
 _Static_assert(offsetof(ModelBoneRecord, eventMask) == 0x6C, "model section 5 bone record");
 /* The impact-twist solver builds its ancestor chain at +0x14. */
 
-extern float g_maskedModelViewEffectTuning[2];
 
 
 

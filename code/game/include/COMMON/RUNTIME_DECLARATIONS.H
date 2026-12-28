@@ -92,7 +92,6 @@ extern char g_pakOperationFiveStateThreeLabel[];
 
 extern FftTables g_audioTransformBandTables;
 
-extern f32 g_actorModelViewEffectConstants[];
 
 extern char g_initialDialogRowThreeResource[];
 
@@ -685,7 +684,6 @@ extern u32 g_destinationRedMask;
 
 extern char g_SelectPromptTextGroupTwoCase4Text[];
 
-extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
 extern int g_profileRank12LocalizedTitles[];
 

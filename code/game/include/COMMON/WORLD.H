@@ -27,6 +27,8 @@ typedef struct WorldSector {
     void *bounds;
     u16 ids[2];
 } WorldSector;
+/* The actors that step and the loaded cells of the level: a whole arena, since no view thins them. */
+enum { WORLD_REGISTERED_MAX = 512, WORLD_SECTORS_MAX = 512 };
 /* The one world record (g_world). Every reader names its field: no view struct, no byte offset. */
 typedef struct Shared_World {
     s32 mode;
@@ -84,7 +86,7 @@ typedef struct Shared_World {
     s32 moverCount;
     void *queued[64];
     s32 queuedCount;
-    void *registered[128];
+    void *registered[WORLD_REGISTERED_MAX];
     s32 registeredCount;
     void *kind1[64];
     s32 kind1Count;
@@ -109,7 +111,7 @@ typedef struct Shared_World {
     struct CActiveLink linkPool[48];
     s32 sectorEntryCount; /* Link_SumWorldSectionCounts */
     s32 sectorCount;
-    WorldSector sectors[128];
+    WorldSector sectors[WORLD_SECTORS_MAX];
     SlotPool batchSlotPool;
     EffectSlotPool system11778;
     struct CAnimPool effectPool[1];

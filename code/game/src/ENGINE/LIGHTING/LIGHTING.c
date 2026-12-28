@@ -318,7 +318,7 @@ _Static_assert(sizeof(HitBoxTable) == 0xC8, "hit box table record");
 s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
     u32 keys[64];
     /* A query may intersect every world sector; accepted volumes are capped at 64. */
-    WorldSector *sectors[128];
+    WorldSector *sectors[WORLD_SECTORS_MAX];
     s32 flag;
     s32 matches;
     s32 count;

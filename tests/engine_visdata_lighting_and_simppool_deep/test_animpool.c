@@ -30,7 +30,7 @@ extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 enum { POOL = 32 };
 
 Shared_World g_world;
-Box g_cameraVolumeBounds;
+Box g_stepVolumeBounds;
 extern s32 g_screenImageResourcesEnabled;
 
 static int g_modelIndex = 3;
@@ -234,8 +234,8 @@ static void culling(void) {
     Animpool_UpdateSceneEffects(g_pool, NULL);
     CHECK(g_registered == 0);
 
-    g_cameraVolumeBounds.min = (CVector3){-10.0f, -10.0f, -10.0f};
-    g_cameraVolumeBounds.max = (CVector3){10.0f, 10.0f, 10.0f};
+    g_stepVolumeBounds.min = (CVector3){-10.0f, -10.0f, -10.0f};
+    g_stepVolumeBounds.max = (CVector3){10.0f, 10.0f, 10.0f};
     s32 ref = 0;
     SceneActor *inside = Animpool_AcquireSceneEffect(g_pool, &ref);
     SceneActor *idle = Animpool_AcquireSceneEffect(g_pool, &ref);

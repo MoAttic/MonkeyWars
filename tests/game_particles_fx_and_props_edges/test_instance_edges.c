@@ -24,7 +24,6 @@
 
 extern void Simple_InitSimpleInstance(StaticObject *instance, CROMSimpleInstance *record, s32 owner,
                                       char *segments);
-extern void Simpinst_ClearCachedResource(void *instance);
 extern void Simpinst_UpdateModelAndScale(void *instance);
 extern void Simpinst_UpdateScaleTransition(StaticObject *instance);
 extern void Simpinst_UpdateAnimationFrameDelta(StaticObject *instance);
@@ -108,11 +107,6 @@ static void test_model_and_frame(void) {
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(object.frameDelta == 2.0f && object.scene == 41 && object.model == 0,
                "an instance in no room takes the default scene");
-
-    object.cached = &object;
-    Simpinst_ClearCachedResource(&object);
-    Simpinst_ClearCachedResource(&object);
-    Test_Check(object.cached == 0, "a second clear is harmless");
 }
 
 static void test_record_ends(void) {

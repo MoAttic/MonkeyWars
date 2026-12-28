@@ -60,10 +60,10 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
     o->shakeHorizontal = value;
     o->shakeVertical +=
         (targetY - o->shakeVertical) * Game_StepBlend(k_floorShakeVerticalBlend.value, g_frameElapsedTime);
-    out->x = Graphu64_RandomBetween(-o->shakeHorizontal * scale, o->shakeHorizontal * scale);
-    out->y = Graphu64_RandomBetween(0.0f, o->shakeVertical * k_floorShakeVerticalScale.value);
+    out->x = Graphu64_ShakeBetween(-o->shakeHorizontal * scale, o->shakeHorizontal * scale);
+    out->y = Graphu64_ShakeBetween(0.0f, o->shakeVertical * k_floorShakeVerticalScale.value);
     value = -o->shakeHorizontal * scale;
-    out->z = Graphu64_RandomBetween(value, o->shakeHorizontal * scale);
+    out->z = Graphu64_ShakeBetween(value, o->shakeHorizontal * scale);
 }
 
 /** Preserve the empty hook at VRAM 0x80239FBC. */

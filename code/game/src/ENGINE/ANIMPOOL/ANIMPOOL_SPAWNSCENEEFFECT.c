@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "SCENE/SCENE_STEP.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
@@ -50,8 +51,7 @@ static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
     return effect;
 }
 
-/* Culls a scene's active effects against the view box: effects whose bounds overlap the box ending at
- * the camera volume are passed to Scene_RegisterActorInSceneLists and, when idle, drop their counted reference; the others are
+/* Culls a scene's active effects against the step volume: effects whose bounds overlap it are passed to Scene_RegisterActorInSceneLists and, when idle, drop their counted reference; the others are
  * reset, release their reference, and are unlinked from the active list (List_RemoveIntrusive) and returned to
  * the free list (List_AppendIntrusive). */
 
@@ -61,8 +61,8 @@ static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
 extern void Scene_RegisterActorInSceneLists(void *, LevelActor *);
 
 static inline s32 overlaps(LevelActor *effect) {
-    if (g_cameraVolumeBounds.max.x > effect->bounds.min.x && g_cameraVolumeBounds.min.x < effect->bounds.max.x && g_cameraVolumeBounds.max.z > effect->bounds.min.z &&
-        g_cameraVolumeBounds.min.z < effect->bounds.max.z && g_cameraVolumeBounds.max.y > effect->bounds.min.y && g_cameraVolumeBounds.min.y < effect->bounds.max.y) {
+    if (g_stepVolumeBounds.max.x > effect->bounds.min.x && g_stepVolumeBounds.min.x < effect->bounds.max.x && g_stepVolumeBounds.max.z > effect->bounds.min.z &&
+        g_stepVolumeBounds.min.z < effect->bounds.max.z && g_stepVolumeBounds.max.y > effect->bounds.min.y && g_stepVolumeBounds.min.y < effect->bounds.max.y) {
         return 1;
     }
     return 0;

@@ -21,7 +21,10 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
+#include "PORT/PLAYER_COMMAND.H"
+#include "input/in_look.h"
 #include "motech/engine.h"
+#include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 
@@ -112,6 +115,14 @@ static inline int view_finish(const char *name) {
     }
     (void)printf("%s: ok\n", name);
     return 0;
+}
+
+/* Passes the turn of a player's device through a move command, as the match does before the view moves. */
+static inline void view_pass_look(int seat) {
+    const NativeMouseLook turn = IN_LookTakeStep(seat);
+    Com_RngReseed(1); /* a command names the step of the shared record */
+    Player_CommandLook(&view_players[seat], turn.x, turn.y);
+    Player_CommandPass(&view_players[seat]);
 }
 
 /* One camera as the pool leaves it: cleared, then the fields the game sets before its first update.

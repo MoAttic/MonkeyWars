@@ -108,7 +108,7 @@ const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *wor
     (void)world;
     return modelIndex ? s_surface : NULL;
 }
-f32 Graphu64_RandomBetween(f32 low, f32 high) {
+f32 Graphu64_ShakeBetween(f32 low, f32 high) {
     return (low + high) * 0.5f;
 }
 int Cinema_IsSequenceInWindow(void) {

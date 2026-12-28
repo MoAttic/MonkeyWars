@@ -60,10 +60,8 @@ void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 
     v.y = inst->position.y + Gobjinst_GetActorHeight(inst) * 0.5f;
     v.z = inst->position.z;
     inst->particleLights = g_playerModelLighting[0];
-    inst->cached = 0;
 }
 extern void **Simpinst_RequestModelVariant(StaticObject *, s32);
-extern void Simpinst_SpawnModelEffect(StaticObject *, void **);
 #include "renderer/r_lights.h"
 #include "renderer/r_particle_lights.h"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
@@ -91,10 +89,6 @@ void Simple_DrawCachedModel(StaticObject *obj) {
             Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);
         }
         Geometry_PoseOwner(NULL);
-        if (!((uintptr_t)(obj->cached))) {
-            Simpinst_SpawnModelEffect(obj, resource);
-            ((obj->cached) = (void *)(uintptr_t)(1));
-        }
     }
     Cache_UnlockResource(0, resource);
 }

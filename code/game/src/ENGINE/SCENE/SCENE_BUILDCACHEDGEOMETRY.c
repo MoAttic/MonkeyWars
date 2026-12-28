@@ -13,6 +13,8 @@
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
+#include "SCENE/SCENE_STEP.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -42,20 +44,37 @@ extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadReque
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void **Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
 extern void Cache_LockResource(void *, CacheResourceNode *);
+/* The box of the grid that is loaded: the step volume, and what a camera shows past it. */
+static Box section_volume(const GameplayCamera *viewers) {
+    Box box = g_stepVolumeBounds;
+    if (viewers == NULL) {
+        return box;
+    }
+    const Box *seen = &g_cameraVolumeBounds;
+    box.min.x = seen->min.x < box.min.x ? seen->min.x : box.min.x;
+    box.min.z = seen->min.z < box.min.z ? seen->min.z : box.min.z;
+    box.max.x = seen->max.x > box.max.x ? seen->max.x : box.max.x;
+    box.max.z = seen->max.z > box.max.z ? seen->max.z : box.max.z;
+    return box;
+}
+
+/* Loads the cells of the level grid in that box. A world without a view loads them too, because rays and lights read them. */
 void Scene_RequestVisibleGridSections(Shared_World *world)
 {
     s32 xCount, firstX, count;
     DraftStreamCell *cells;
-    GameplayCamera *viewers, *viewer;
+    GameplayCamera *viewers;
+    Box volume;
     DraftStreamTable *table;
     f32 *xLow, *xHigh, *zLow, *zHigh;
     DraftStreamCell *cell;
     DraftStreamHandle *resource;
     WorldSector *entry;
     s32 zCount, lastX, firstZ, lastZ;
-    s32 x, z, row, loaded, size, visible, slot;
+    s32 x, z, row, loaded, size, slot;
     viewers = g_gameSession.players->active.head;
-    if (viewers) {
+    if (world->gridBoundsAndSections) {
+        volume = section_volume(viewers);
         firstX = count = 0;
         table = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);
         firstZ=0;
@@ -72,13 +91,13 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
         table = GetPackSection(((void *)(world->gridBoundsAndSections)), 4);
         lastZ = zCount - 1;
         cells = table->data.cells;
-        while (firstX < xCount && xHigh[firstX] < g_cameraVolumeBounds.min.x) firstX++;
-        while (lastX >= 0 && g_cameraVolumeBounds.max.x < xLow[lastX]) lastX--;
-        while (firstZ < zCount && zHigh[firstZ] < g_cameraVolumeBounds.min.z) firstZ++;
-        while (lastZ >= 0 && g_cameraVolumeBounds.max.z < zLow[lastZ]) lastZ--;
+        while (firstX < xCount && xHigh[firstX] < volume.min.x) firstX++;
+        while (lastX >= 0 && volume.max.x < xLow[lastX]) lastX--;
+        while (firstZ < zCount && zHigh[firstZ] < volume.min.z) firstZ++;
+        while (lastZ >= 0 && volume.max.z < zLow[lastZ]) lastZ--;
         entry = world->sectors;
         { s32 focusX,focusZ;
-        if (world->visibilityRegionEnabled == 1) {
+        if (viewers && world->visibilityRegionEnabled == 1) {
             focusX = (s32)((viewers->position.x - world->visibilityOriginX) / world->visibilityCellX);
             focusZ = (s32)((viewers->position.z - world->visibilityOriginZ) / world->visibilityCellZ);
         } else focusZ = focusX = -1;
@@ -98,15 +117,8 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
             for (x = firstX, slot=x+row; x <= lastX; x++,slot=x+row) {
                         cell = &cells[slot];
                 if (cell->occupied) continue;
-                visible = 0;
-                for (viewer = viewers; viewer; viewer = ((GameplayCamera *)(viewer->next))) {
-                    if (viewer->volumeBounds[0].x < cell->maxX && cell->minX < viewer->volumeBounds[1].x &&
-                        cell->maxZ > viewer->volumeBounds[0].z && cell->minZ < viewer->volumeBounds[1].z) {
-                        visible = 1;
-                        break;
-                    }
-                }
-                if (visible) {
+                if (volume.min.x < cell->maxX && cell->minX < volume.max.x && cell->maxZ > volume.min.z &&
+                    cell->minZ < volume.max.z) {
                     loaded = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &size);
                     resource = Cache_RequestResource(0, loaded, loaded, size, 8, ((uintptr_t)(world)),
                                               Scene_BuildPlacedInstances, s_gridSectionText, 0);
@@ -118,7 +130,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
                             entry->ids[1] = z;
                             entry++;
                             count++;
-                            if (count == 128) goto finished;
+                            if (count == WORLD_SECTORS_MAX) goto finished;
                         } else Cache_UnlockResource(0,(void *)resource);
                     }
                 }
@@ -340,6 +352,44 @@ static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
     }
     return -1;
 }
+/* Whether a fighter that a person plays is near enough for an event prop to run. */
+static bool near_person(const PlacedProp *prop) {
+    const f32 range = g_sceneActorVisibilityDistance;
+    for (const SharedPlayer *player = (const SharedPlayer *)g_gameSession.menu[0].m_ActiveList.head; player != NULL;
+         player = player->next) {
+        const CVector3 at = player->actor.position0;
+        if (Player_IsHumanSeat(player) && prop->min.x - range < at.x && at.x < prop->max.x + range &&
+            prop->min.y - range < at.y && at.y < prop->max.y + range && prop->min.z - range < at.z &&
+            at.z < prop->max.z + range) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Scene_QueueEventProps(Shared_World *world) {
+    const s32 room = sizeof world->queued / sizeof world->queued[0];
+    /* A match draws its level from the cached geometry, which runs no event prop. */
+    if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
+        return;
+    }
+    const s32 ship = SceneFindShip((SceneModelIdTable *)world->modelIds);
+    for (s32 i = 0; i < world->sectorCount; i++) {
+        const ScenePropSection *section =
+            GetPackSection(((struct CacheResourceNode *)world->sectors[i].resource)->data, 0);
+        for (s32 p = 0; p < section->count; p++) {
+            PlacedProp *prop = (PlacedProp *)&section->props[p];
+            const ActorDefinitionHeader *definition = (const ActorDefinitionHeader *)prop->model;
+            if (((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8u) == 0 ||
+                (prop->id == ship && g_gameSettings.local != 0)) {
+                continue;
+            }
+            if (world->queuedCount < room && (((u32)definition->flags & 4u) != 0 || near_person(prop))) {
+                world->queued[world->queuedCount++] = prop;
+            }
+        }
+    }
+}
 /* Draws the pack arena in play for one view, with the viewport, scissor and fog the camera solved for it. A cartridge
  * level has none. */
 static void Scene_DrawPackArena(const GameplayCamera *camera) {
@@ -373,9 +423,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     s32 sectorCount;
     u32 mask;
     s32 viewMask;
-    s32 shipModel;
-    s32 showShip;
-    SharedPlayer *player;
     WorldSector *sector;
     WorldSector *sectors;
     StaticObject *statics;
@@ -383,7 +430,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     SceneStaticSection *staticSection;
     s32 propCount;
     s32 staticCount;
-    s32 queued;
     s32 i;
     mask = g_gameSettings.sceneMask;
     viewMask = camera->floorSurface;
@@ -392,12 +438,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
         Scene_DrawCachedOpaqueGeometry(world, camera);
         return;
-    }
-    player = Gsky_FindScreenMessage(camera);
-    shipModel = SceneFindShip(((SceneModelIdTable *)(world->modelIds)));
-    showShip = 0;
-    if (player != NULL && shipModel != -1) {
-        showShip = g_gameSettings.local == 0;
     }
     scene = world;
     Geometry_BeginModelBatch();
@@ -421,7 +461,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
         for (i = 0; i < propCount; i++) {
             prop = props;
             prop += i;
-            queued = 0;
             if (!((u32)((ActorDefinitionHeader *)(prop->model))->gate & (u32)mask)) {
                 continue;
             }
@@ -430,16 +469,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
             Statinst_GiveWalls(prop);
             if (g_gameLoopFrameCount == 0) {
                 Statinst_RegisterGeometryResources(prop);
-            }
-            if (((u32)prop->flags & 8u) && ((u32)((ActorDefinitionHeader *)(prop->model))->flags & 4u)) {
-                queued = 1;
-                if (prop->id == shipModel) {
-                    if (showShip && scene->queuedCount != 64) {
-                        ((scene->queued[scene->queuedCount++]) = (prop));
-                    }
-                } else if (scene->queuedCount != 64) {
-                    ((scene->queued[scene->queuedCount++]) = (prop));
-                }
             }
             if (scene->visibilityRegionPresent != 0 &&
                 Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) == 0) {
@@ -450,11 +479,6 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                 camera->clipBounds[1].z > prop->min.z && camera->clipBounds[0].z < prop->max.z &&
                 camera->clipBounds[1].y > prop->min.y && camera->clipBounds[0].y < prop->max.y &&
                 Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
-                if (((u32)prop->flags & 8u) && !queued && (prop->id != shipModel || showShip)) {
-                    if (scene->queuedCount != 64) {
-                        ((scene->queued[scene->queuedCount++]) = (prop));
-                    }
-                }
                 if (Statinst_UpdateDistanceFade(prop, camera)) {
                     if ((u32)prop->flags & 4u) {
                         if (scene->drawableCount != 64) {

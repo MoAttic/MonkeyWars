@@ -73,7 +73,6 @@ void **Simpinst_RequestModelVariant(StaticObject *object, s32 variant) {
     return &s_resource;
 }
 void Simpinst_BuildObjectTransform(void *object) {}
-void Simpinst_SpawnModelEffect(StaticObject *object, void **resource) {}
 void Playerai_InitializeCompactAnimationState(void *definition) {
     memset(definition, 0, sizeof(ActorDefinitionHeader));
 }

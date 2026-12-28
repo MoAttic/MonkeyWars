@@ -1,4 +1,5 @@
 #include <string.h>
+#include "SCENE/SCENE_STEP.H"
 #include <stddef.h>
 #include <stdint.h>
 #include "PORT/GAME_FAIL.H"
@@ -220,7 +221,6 @@ _Static_assert(offsetof(struct EffectSlot, rotation) == offsetof(LevelActor, pos
 _Static_assert(offsetof(struct EffectSlot, motionState) == offsetof(LevelActor, motionState), "EffectSlot.motionState matches LevelActor");
 _Static_assert(offsetof(struct EffectSlot, flags) == offsetof(struct StaticObject, flags), "EffectSlot.flags matches StaticObject");
 _Static_assert(offsetof(struct EffectSlot, lights) == offsetof(struct StaticObject, lights), "EffectSlot.lights matches StaticObject");
-_Static_assert(offsetof(struct EffectSlot, cached) == offsetof(struct StaticObject, cached), "EffectSlot.cached matches StaticObject");
 _Static_assert(offsetof(struct EffectSlot, next) == offsetof(SceneEffect, next), "EffectSlot.next matches SceneEffect");
 _Static_assert(offsetof(SceneEffect, room) == offsetof(struct StaticObject, room), "SceneEffect.room matches StaticObject");
 _Static_assert(offsetof(SceneEffect, definition) == offsetof(struct StaticObject, type), "SceneEffect.definition matches StaticObject");
@@ -316,7 +316,7 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
   return effect;
 }
 
-/* Updates a world's active actors: counts each actor's lifetime down by the frame time and expires it when the lifetime runs out or when its bounds leave the world box g_cameraVolumeBounds (unless it is flagged 0x200); an expired active actor loses its active bit, decrements its owner's counter and moves from the active list to the free list, and every other actor is updated through UpdateEffectMotionAndBounds. */
+/* Updates a world's active actors: counts each actor's lifetime down by the frame time and expires it when the lifetime runs out or when its bounds leave the world box g_stepVolumeBounds (unless it is flagged 0x200); an expired active actor loses its active bit, decrements its owner's counter and moves from the active list to the free list, and every other actor is updated through UpdateEffectMotionAndBounds. */
 
 extern float g_frameElapsedTime;
 
@@ -341,9 +341,9 @@ void UpdateEffectPool(EffectSlotPool *world) {
                 expired = 1;
             }
         }
-        if (!((g_cameraVolumeBounds.max.x > actor->minX) && (g_cameraVolumeBounds.min.x < actor->maxX) &&
-              (g_cameraVolumeBounds.max.z > actor->minZ) && (g_cameraVolumeBounds.min.z < actor->maxZ) &&
-              (g_cameraVolumeBounds.max.y > actor->minY) && (g_cameraVolumeBounds.min.y < actor->maxY))) {
+        if (!((g_stepVolumeBounds.max.x > actor->minX) && (g_stepVolumeBounds.min.x < actor->maxX) &&
+              (g_stepVolumeBounds.max.z > actor->minZ) && (g_stepVolumeBounds.min.z < actor->maxZ) &&
+              (g_stepVolumeBounds.max.y > actor->minY) && (g_stepVolumeBounds.min.y < actor->maxY))) {
             if (!((u32)actor->flags & 0x200U)) {
                 expired = 1;
             }
@@ -506,16 +506,15 @@ void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) 
     if (node != NULL) {
         limit = 512;
         do {
-            Simpinst_ClearCachedResource(node);
             if ((((u32)node->flags & 3U) == 2U) &&
                 (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
                 !((u32)node->flags & 0x100U) &&
-                (g_cameraVolumeBounds.max.x > node->minX) &&
-                (g_cameraVolumeBounds.min.x < node->maxX) &&
-                (g_cameraVolumeBounds.max.z > node->minZ) &&
-                (g_cameraVolumeBounds.min.z < node->maxZ) &&
-                (g_cameraVolumeBounds.max.y > node->minY) &&
-                (g_cameraVolumeBounds.min.y < node->maxY)) {
+                (g_stepVolumeBounds.max.x > node->minX) &&
+                (g_stepVolumeBounds.min.x < node->maxX) &&
+                (g_stepVolumeBounds.max.z > node->minZ) &&
+                (g_stepVolumeBounds.min.z < node->maxZ) &&
+                (g_stepVolumeBounds.max.y > node->minY) &&
+                (g_stepVolumeBounds.min.y < node->maxY)) {
                 count = world->interactiveCount;
                 if (count != limit) {
                     world->interactive[count] = node;

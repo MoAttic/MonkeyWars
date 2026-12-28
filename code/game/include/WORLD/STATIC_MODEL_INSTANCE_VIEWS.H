@@ -48,7 +48,6 @@ struct StaticObject {
         char lights[24]; /* SIMPLE_DRAWCACHEDMODEL.c and GAMEFLOW.c still read the lighting as bytes */
     };
     s32 scene;
-    void *cached;
 };
 
 extern char g_simpleObjectModelResourceTagData;

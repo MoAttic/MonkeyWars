@@ -66,7 +66,6 @@ struct SceneEffect {
     f32 frameDelta;
     char lights[24];
     s32 scene;
-    void *cached;
     s32 effectState;
     f32 lifetime;
     f32 lifetimeState;
@@ -132,7 +131,6 @@ struct EffectSlot {
     f32 frameDelta;
     char lights[24];
     s32 scene;
-    void *cached;
     s32 effectState;
     f32 lifetime;
     f32 lifetimeState;

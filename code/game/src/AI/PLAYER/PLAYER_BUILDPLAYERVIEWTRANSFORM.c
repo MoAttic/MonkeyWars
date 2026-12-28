@@ -3,6 +3,8 @@
 #include "ui/screens/results_screens.h"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
+#include "PORT/MOUSE_LOOK.H"
+#include "input/in_look.h"
 #include "COMMON/FIXED_STEP.H"
 #include <math.h>
 extern void ContPad_BuildControllerState(void *, void *);
@@ -106,6 +108,15 @@ static bool spectated_match(const CPlayerPool *world) {
     return true;
 }
 
+/* Hands the turn of a mouse, a gyro or a modern stick to the command of its player. */
+static void hand_look(SharedPlayer *player) {
+    const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
+    if (((const Shared_PlayerSettingsRecord *)player->record)->profileMode == 2 && port >= 0) {
+        const NativeMouseLook turn = IN_LookTakeStep(port);
+        Player_CommandLook(player, turn.x, turn.y);
+    }
+}
+
 void Player_UpdateWorldPlayers(CPlayerPool *world) {
     SharedPlayer *player;
     CGameStatus *rules;
@@ -122,6 +133,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 86
             ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
             if (player->computerControlled == 0) {
+                hand_look(player);
                 Player_CommandPass(player); /* a bot passes its own after it thinks */
             }
             if (rules->teams != 0 || rules->m_bCTFOn != 0) {

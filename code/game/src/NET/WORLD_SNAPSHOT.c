@@ -130,14 +130,15 @@ static void take_census(void) {
     take_movers();
 }
 
-/** An angle in radians as a full turn in 32 bits. */
+/** An angle in radians as a full turn in 32 bits, of which a snapshot sends the upper 16. The record holds no more than
+ * that, so the digest of a joined machine equals that of its host. */
 static uint32_t turn_of(float radians) {
     if (!isfinite(radians)) {
         G_Fatal("an angle of the world is not a number");
     }
     double turns = (double)radians / 6.283185307179586476925286766559;
     turns -= floor(turns);
-    return (uint32_t)(uint64_t)(turns * 4294967296.0);
+    return (uint32_t)(uint64_t)(turns * 4294967296.0) & 0xFFFF0000u;
 }
 
 static void put_vector(float out[3], CVector3 in) {

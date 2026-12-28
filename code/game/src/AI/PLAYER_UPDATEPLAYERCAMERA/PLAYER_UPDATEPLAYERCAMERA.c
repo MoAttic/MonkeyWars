@@ -1,3 +1,4 @@
+#include "PORT/PLAYER_COMMAND.H"
 #include <stdio.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
@@ -1969,34 +1970,34 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     decay = player->smoothedZoom * 0.99f;
     profile = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record));
 #line 1950
-    if (profile->profileMode == 2) {
-        const struct ControllerProfile *controller = ((const struct ControllerProfile *)(((SharedPlayer *)player)->controller));
-        const int port = Port_LocalControllerPort(controller);
+    double turn = 0.0;
+    double rise = 0.0;
+    if (Player_CommandTakeLook(player, &turn, &rise)) {
+        surface = InstHdr_FindActorModelEntry(body);
+        const bool turns = tuning->yawScale != 0.0f && (surface == 0 || (surface->flags52 & 0x6000) != 0x2000);
+        if (turn != 0.0 && turns)
+            body->yaw = (f32)(body->yaw + turn);
+        /* Convert the arena's full-stick limits to radians. The device
+           rates are angular deltas and do not use the legacy view gains. */
+        const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
+        const f32 low = full_pitch * tuning->downScale;
+        const f32 high = full_pitch * tuning->upScale;
+        /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
+        const double want = (double)player->pitch + rise;
+        if (want < (double)low)
+            player->pitch = low;
+        else
+            player->pitch = (f32)(want > (double)high ? (double)high : want);
+        const f32 limit = player->pitch < 0.0f ? -low : high;
+        player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
+        /* The pictures until the next built frame turn on from here, and only as far as the view itself can. */
+        const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
         if (port >= 0) {
-            const NativeMouseLook angles = IN_LookTakeStep(port);
-            surface = InstHdr_FindActorModelEntry(body);
-            const bool turns = tuning->yawScale != 0.0f && (surface == 0 || (surface->flags52 & 0x6000) != 0x2000);
-            if (angles.x != 0.0 && turns)
-                body->yaw = (f32)(body->yaw + angles.x);
-            /* Convert the arena's full-stick limits to radians. The device
-               rates are angular deltas and do not use the legacy view gains. */
-            const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
-            const f32 low = full_pitch * tuning->downScale;
-            const f32 high = full_pitch * tuning->upScale;
-            /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
-            const double want = (double)player->pitch + angles.y;
-            if (want < (double)low)
-                player->pitch = low;
-            else
-                player->pitch = (f32)(want > (double)high ? (double)high : want);
-            const f32 limit = player->pitch < 0.0f ? -low : high;
-            player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
-            /* The pictures until the next built frame turn on from here, and only as far as the view itself can. */
             IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
                                                   .down = (double)player->pitch - (double)low,
                                                   .up = (double)high - (double)player->pitch});
-            return;
         }
+        return;
     }
     sens = (f32)profile->yawSensitivity * 0.0078125f - 1.0f;
     yawSens = sens * 0.5f;

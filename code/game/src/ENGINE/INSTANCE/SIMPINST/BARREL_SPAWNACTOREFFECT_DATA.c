@@ -15,12 +15,6 @@
 
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
-/** Clear the word at object offset 0x1C4. */
-void Simpinst_ClearCachedResource(void *staticObject) {
-    ((((StaticObject *)(staticObject))->cached) = (void *)(0));
-#line 20
-}
-
 CQuatern Insthdr_BuildActorGroundRotation(void *);
 CQuatern Simpinst_BuildGroundRotation(void *actor) {
     return Insthdr_BuildActorGroundRotation(actor);

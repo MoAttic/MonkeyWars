@@ -5,7 +5,6 @@
 
 extern void Simpinst_UpdateScaleTransition(struct StaticObject *staticObject);
 extern void Simpinst_UpdateAnimationFrameDelta(struct StaticObject *staticObject);
-extern void Simpinst_ClearCachedResource(void *staticObject);
 extern void Simpinst_BuildObjectTransform(void *staticObject);
 extern s32 Simpinst_SelectModelVariant(StaticObject *staticObject);
 #endif

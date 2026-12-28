@@ -39,7 +39,7 @@ foreach(name aim_non_finite aim_coincident aim_behind aim_side tilt_non_finite t
     add_test(NAME engine_geometry_and_gobjinst_${name} COMMAND test_engine_geometry_and_gobjinst_fixes ${name})
     set_tests_properties(engine_geometry_and_gobjinst_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-foreach(name bone_parent twist_step platform_casts)
+foreach(name bone_parent twist_step picture_pose platform_casts)
     add_test(NAME engine_geometry_and_gobjinst_${name} COMMAND test_engine_geometry_and_gobjinst_pose ${name})
     set_tests_properties(engine_geometry_and_gobjinst_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

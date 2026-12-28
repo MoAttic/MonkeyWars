@@ -302,6 +302,13 @@ f32 Graphu64_RandomBetween(f32 shakeMin, f32 shakeMax) {
     return (unit * shakeMin) + ((1.0f - unit) * shakeMax);
 }
 
+/** Blends two bounds by one draw of the camera's Local generator, for a shake that only a picture shows. */
+f32 Graphu64_ShakeBetween(f32 shakeMin, f32 shakeMax) {
+    const f32 unit = motech_rng_unit_f32(Com_RngLocal(COM_RNG_CAMERA));
+
+    return (unit * shakeMin) + ((1.0f - unit) * shakeMax);
+}
+
 s32 Graphu64_UpdateCountdown(f32 *countdown)
 {
     const f32 remaining = (*countdown) - g_frameElapsedTime;

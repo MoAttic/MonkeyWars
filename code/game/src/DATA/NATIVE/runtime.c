@@ -26,6 +26,7 @@ u64 g_worldSnapshotNoteData[22528 / 8];
 int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];
 Box g_cameraVolumeBounds;
+Box g_stepVolumeBounds;
 Box g_cameraClipBounds;
 ViewFlags g_cameraRenderFlagState;
 f32 g_cameraFramingTransitionTimer;

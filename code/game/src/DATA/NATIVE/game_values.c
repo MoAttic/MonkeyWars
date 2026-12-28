@@ -361,10 +361,6 @@ float g_defaultModelParticleScale = 1.0f;
 f32 g_inactiveCollisionShapeShadowRadius = 256.0f;
 f32 g_hiddenStaticObjectShadowRadius = 81.9199982f;
 float g_defaultActorShadowRadius = 61.4399986f;
-f32 g_simpleObjectViewEffectRotationAndHeight[2] = {
-    1.0f, 0.5f,
-};
-float g_simpleObjectViewEffectScale = 0.100000001f;
 char g_simpleObjectModelResourceTagData[4] = {
     61, -52, -52, -51,
 };

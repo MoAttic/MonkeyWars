@@ -106,6 +106,7 @@ static Look mouse_tick(bool invert, double dx, double dy, float start_pitch) {
     ViewTuning tuning = k_tuning;
     view_records[0].profileMode = 2;
     player->pitch = start_pitch;
+    view_pass_look(0);
     Player_UpdateViewAngles(player, &body, &tuning, g_frameElapsedTime);
     return (Look){body.yaw, player->pitch};
 }
@@ -132,9 +133,13 @@ static void test_mouse_invert_and_pitch_clamp(void) {
     EXPECT(close_to(view_players[0].pitchInput, -1.0f, 1e-5f), "the pitch input at the top is %g",
            view_players[0].pitchInput);
 
+    /* A command holds the heading a turn ends at, so whole turns within one step drop out and nothing else does. */
+    const IN_MouseTune tune = {.vertical_ratio = 100};
+    const double full_turn = 6.283185307179586;
+    const double asked = IN_LookMouseAngles(IN_MouseUnits(&tune, 50, false, 1.0e6, 0.0)).x;
     const Look spun = mouse_tick(false, 1.0e6, 0.0, 0.0f);
-    EXPECT(isfinite(spun.yaw) && fabsf(spun.yaw) > 2.0f * k_pi, "a long mouse turn was cut to %g",
-           spun.yaw);
+    EXPECT(fabs(asked) > full_turn && close_to(spun.yaw, (float)remainder(asked, full_turn), 1e-5f),
+           "a long mouse turn of %g ends at %g", asked, spun.yaw);
 }
 
 static void test_yaw_wraps(void) {

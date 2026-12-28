@@ -138,6 +138,7 @@ extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f3
 extern f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep);
 
 extern f32 Graphu64_RandomBetween(f32 shakeMin, f32 shakeMax);
+extern f32 Graphu64_ShakeBetween(f32 shakeMin, f32 shakeMax);
 
 extern void Gregion_DesaturateColor(u8 amount, u8 r, u8 g, u8 b, u8 *outR, u8 *outG, u8 *outB);
 

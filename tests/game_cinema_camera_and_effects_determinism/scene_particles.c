@@ -11,6 +11,7 @@
 #include "COMMON/SCENE_RESOURCE_STATE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "SCENE/SCENE_STEP.H"
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
 #include "determinism.h"
@@ -201,8 +202,8 @@ static void particles(Run run, uint64_t *hash) {
         p->list = &world->lists[i % 3];
         List_AppendIntrusive(&world->lists[i % 3], p);
     }
-    g_cameraVolumeBounds.min = (CVector3){-10000.0f, -10000.0f, -10000.0f};
-    g_cameraVolumeBounds.max = (CVector3){10000.0f, 10000.0f, 10000.0f};
+    g_stepVolumeBounds.min = (CVector3){-10000.0f, -10000.0f, -10000.0f};
+    g_stepVolumeBounds.max = (CVector3){10000.0f, 10000.0f, 10000.0f};
 
     for (int frame = 0; frame < run.hz * 4; frame++) {
         g_frameElapsedTime = UNITS_PER_SECOND / (float)run.hz;

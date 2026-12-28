@@ -279,7 +279,7 @@ void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
     }
     {
         s32 n = world->registeredCount;
-        if (n < 128) {
+        if (n < WORLD_REGISTERED_MAX) {
             ((world->registered[n]) = (object));
 #line 262
             world->registeredCount = n + 1;

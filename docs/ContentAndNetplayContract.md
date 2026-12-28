@@ -112,13 +112,17 @@ Two players who compare these lines see at once which pack differs.
 
 ## The world snapshot
 
-A frame of a match runs in four calls: `Scene_StepWorld`, `Scene_DrawWorld`, `Scene_StepAfterDraw` and `Scene_FinishWorld`.
-The step and the draw are not yet independent. Two links remain between them, and a host without a picture or at another
-rate must remove both:
+A frame of a match runs in three calls: `Scene_StepWorld`, `Scene_DrawWorld` and `Scene_FinishWorld`. The draw changes
+nothing that a step reads, so a host without a view steps the same world:
 
-1. The draw takes numbers from the shared authority stream. Drawing an actor can spawn effect 148, which draws from it.
-   `Scene_DrawTookSharedRandom` tells whether the last draw moved the stream.
-2. `Scene_StepAfterDraw` runs `Scene_UpdateStaticEventInstances`, which reads a queue that the frame filled.
+- The step builds every pose with its attachment effects, glints and hit twists. The draw finds each pose made. On a paused
+  frame it builds one for the picture alone, which draws no number and spawns nothing.
+- `g_stepVolumeBounds` decides which actors, particles and effects step. It surrounds the fighters and no camera moves it.
+- The random shakes of a camera draw from the camera's own generator. `Scene_DrawTookSharedRandom` tells whether a draw moved
+  the Shared record. It never may.
+
+The view angles of a player also reach the step in the move command. A mouse sends the angles it wants with the look bit. Any
+other device sends its stick, and the step eases the view after it.
 
 The tick state of the game is one part named `random`, the Shared random record. The world is not a part, because it
 cannot restore itself.

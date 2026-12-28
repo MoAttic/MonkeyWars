@@ -29,18 +29,14 @@ IDLE(Gastate_ReleaseAnimationResource)
 IDLE(Gobjinst_ApplyImpactBoneTwist)
 IDLE(Gobjinst_ApplyTimedMatrixWobble)
 IDLE(Gobjinst_GetActorHeight)
-IDLE(Ghot_DispatchAttachmentEffects)
 IDLE(Graphu64_ConvertMatrixToFloat)
 IDLE(Graphu64_InterpolateQuaternionArc)
 IDLE(Graphu64_ScaleVector)
 IDLE(Graphu64_GetTrianglePlaneHeight)
-IDLE(Graphu64_NextRandom)
 IDLE(CopyMatrix)
 IDLE(TranslateMatrix)
 IDLE(ScaleMatrixLocal)
-IDLE(Geometry_ModelAttachments)
 IDLE(Scene_SampleWorldLighting)
-IDLE(Fx_AddActorRibbonSamples)
 IDLE(R_InterpGlobalRecord)
 IDLE(R_InterpGlobalRecordPlace)
 IDLE(R_InterpGlobalStep)
@@ -55,6 +51,26 @@ unsigned char g_actorParticleScene[65536];
 int g_lightingBufferIndex;
 int g_gameFrameCounter;
 char g_actorRotationBlendAndResourceTuning[16];
+
+/* What a pose did to the match: the numbers it drew, the effects it sent and the ribbons it grew. */
+static int s_randoms, s_effects, s_ribbons;
+int Graphu64_NextRandom(void);
+int Graphu64_NextRandom(void) {
+    return ++s_randoms;
+}
+void Ghot_DispatchAttachmentEffects(void);
+void Ghot_DispatchAttachmentEffects(void) {
+    ++s_effects;
+}
+void Fx_AddActorRibbonSamples(void);
+void Fx_AddActorRibbonSamples(void) {
+    ++s_ribbons;
+}
+void *Geometry_ModelAttachments(void);
+void *Geometry_ModelAttachments(void) {
+    static const int one_attachment[4] = {1, 1};
+    return (void *)one_attachment;
+}
 
 /* The shipped curve holds 24 steps. The 25th word here stands for whatever follows it in memory. */
 #define CANARY 1000.0f
@@ -156,6 +172,33 @@ static void build(const signed char parents[PARTS], unsigned char twist_step) {
     Test_Check(s_multiplied == PARTS, "each part is posed");
 }
 
+extern void Gobjinst_PoseForPicture(bool on);
+
+/* A pose with attachments, ribbons and a hit twist, built by the step or for a picture alone. Gives the twist steps left. */
+static int build_lively(bool picture) {
+    static unsigned char definition[0x200];
+    static LevelActor actor;
+    const int stride = STRIDE, count = PARTS;
+    memset(s_table, 0, sizeof s_table);
+    memcpy(s_table, &stride, sizeof stride);
+    memcpy(s_table + 4, &count, sizeof count);
+    memset(&actor, 0, sizeof actor);
+    actor.definition = definition;
+    actor.flags = 8;
+    actor.renderFlags = 1;
+    actor.state13B = 1;
+    actor.behavior.handle = -1;
+    actor.behavior.state12 = 5;
+    actor.behavior.state14[0] = 2;
+    actor.behavior.state14[1] = 1;
+    actor.behavior.updateAngle = idle_pose;
+    s_randoms = s_effects = s_ribbons = s_twists = 0;
+    Gobjinst_PoseForPicture(picture);
+    Test_Check(Gobjinst_BuildActorPose(&actor, s_table, NULL) == 1, "the pose is built");
+    Gobjinst_PoseForPicture(false);
+    return actor.behavior.state12;
+}
+
 /* The seams of the actor draw. The view holds what reaches under a height of 100. */
 IDLE(Geometry_InvalidateMaterialKeys)
 IDLE(TextLoad_ResetTextureCache)
@@ -244,6 +287,11 @@ int main(int argc, char **argv) {
         build(chain, 1);
         Test_Check(s_twists == 2 && s_angle == 0.0f,
                    "the last twist step reads nothing past the curve");
+    } else if (strcmp(name, "picture_pose") == 0) {
+        Test_Check(build_lively(false) == 4 && s_effects == 1 && s_ribbons == 1, "a step counts the twist and sends effects");
+        const int twists = s_twists;
+        Test_Check(build_lively(true) == 5 && s_twists == twists, "a picture shows the twist and does not count it");
+        Test_Check(s_effects == 0 && s_ribbons == 0 && s_randoms == 0, "a picture sends nothing and draws no number");
     } else if (strcmp(name, "platform_casts") == 0) {
         draw_above_view(1602, 550.0f);
         Test_Check(s_drawn == 1 && s_marked_draws == 1 && !s_elevated,

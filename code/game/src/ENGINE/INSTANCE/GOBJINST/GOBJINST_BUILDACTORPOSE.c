@@ -89,7 +89,7 @@ static inline CVector3 randVec(void) {
     return v;
 }
 
-static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i) {
+static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i, bool counts) {
     CVector3 turn;
     CVector3 axis;
     PoseMatrix rotm;
@@ -112,7 +112,7 @@ static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i) {
         Graphu64_MultiplyAffineMatrices(cur, inv, rotm);
         Graphu64_ScaleVector(&turn, &turn, -1.0f);
         TranslateMatrix(cur, turn.x, turn.y, turn.z);
-        if (part->state14[0] == i) {
+        if (counts && part->state14[0] == i) {
             part->state12--;
         }
     }
@@ -287,6 +287,16 @@ static struct {
 
 /** The pose being built only casts: it draws no random number, spawns nothing and counts no twist down. */
 static bool s_shadowOnly;
+
+/** A view of the world is drawn. The step made every pose with its effects, so a pose built now, as on a paused frame,
+ *  shows the same twists and changes nothing. */
+static bool s_forPicture;
+
+/** Marks the poses built from now on as made for a picture of the world alone. */
+void Gobjinst_PoseForPicture(bool on);
+void Gobjinst_PoseForPicture(bool on) {
+    s_forPicture = on;
+}
 
 /**
  * Finds the bone storage of a fighter that only casts.
@@ -545,9 +555,9 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     }
                     if (n != 0 && ((uintptr_t)(actor->behavior.updateAngle))!= 0) {
 #line 455
-                        twistPart(&actor->behavior, *cur, n, i);
+                        twistPart(&actor->behavior, *cur, n, i, !s_forPicture);
                     }
-                } else if (i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
+                } else if (!s_forPicture && i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
 #line 458
                            ModelBoneFlags_AllowImpactTwist(((Shared_PosePartEntry *)(ctx.part))->u.b.flags)) {
 #line 459
@@ -640,7 +650,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     actor->eyeHeight = 0.0f;
                     break;
             }
-            if (actor->renderFlags != 0 && !s_shadowOnly) {
+            if (actor->renderFlags != 0 && !s_shadowOnly && !s_forPicture) {
                 s32 bit = 1 << actor->team;
 
                 if (actor->behavior.handle & bit) {
@@ -654,7 +664,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     }
                 }
             }
-            if (actor->state13B && !s_shadowOnly) {
+            if (actor->state13B && !s_shadowOnly && !s_forPicture) {
                 Fx_AddActorRibbonSamples(&g_actorParticleScene, actor, &mtx[1]);
 #line 558
             }

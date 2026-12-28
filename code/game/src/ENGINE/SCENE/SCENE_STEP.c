@@ -7,6 +7,7 @@
 #include "SCENE/SCENE_STEP.H"
 
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -211,7 +212,8 @@ static bool any_monochrome_view(void) {
 }
 
 void Scene_StepGlints(Shared_World *world) {
-    if (!any_monochrome_view()) {
+    /* The cartridge spawned them once a frame of its own, and each lives a set time. */
+    if (!Game_AuthoredFrameDue() || !any_monochrome_view()) {
         return;
     }
     int spawned = 0;

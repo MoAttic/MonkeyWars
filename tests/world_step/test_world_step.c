@@ -4,6 +4,7 @@
  * it. */
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/CHANNEL.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -11,11 +12,15 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/OBJRECAT4V7.H"
+#include "COMMON/TRIPLE.H"
+#include "ENGINE/GHOT.H"
 #include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
 #include "PORT/PLAYER_COMMAND.H"
 #include "PORT/WORLD_SNAPSHOT.H"
 #include "SCENE/SCENE_STEP.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
+#include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 #include "motech/participant.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -30,6 +35,8 @@ typedef struct ViewTuning {
 extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep);
 extern void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVector3 *out);
 extern f32 Graphu64_RandomBetween(f32 low, f32 high);
+extern void Ghot_DispatchAttachmentEffects(struct ModelAttachmentEffect *effects, s32 count, struct MatrixF *matrices,
+                                           LevelActor *actor, AttachmentTable *nodes);
 
 enum { ACTORS = 6, FAR_ACTOR = 5, SHAKES = 100 };
 
@@ -149,6 +156,66 @@ static void test_draw_takes_no_number(void) {
     Test_Check(Scene_DrawTookSharedRandom(), "a draw that takes a number is told");
 }
 
+/* Stands in for the model of an actor and counts who asks for it. No model glints here. */
+static int s_modelsAsked;
+void **Gobjinst_RequestAnimatedModelVariant(void *actor, int variant) {
+    (void)actor;
+    (void)variant;
+    s_modelsAsked++;
+    return NULL;
+}
+
+/* The glints of a second are as many at every tick rate. */
+static void test_glints_follow_authored_frames(void) {
+    build_world();
+    s_players[0].view = &s_camera;
+    s_players[0].score = 1; /* a monochrome view */
+    s_players[1].actor.flags = 0x2000;
+    s_players[1].actor.position0.x = 1.0f;
+    for (int steps = 1; steps <= 8; steps *= 2) {
+        s_modelsAsked = 0;
+        for (int step = 1; step <= 30 * steps; step++) {
+            Game_AuthoredFrameNote(step % steps == 0);
+            Scene_StepGlints(&g_world);
+        }
+        Test_Check(s_modelsAsked == 30, "a model is looked at once an authored frame");
+    }
+    Game_AuthoredFrameNote(true);
+}
+
+/* Stand in for what an attachment sends, and count it. */
+static int s_effectsSent, s_contactsSent;
+void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
+    (void)actor, (void)kind, (void)input, (void)unused0;
+    s_effectsSent++;
+}
+void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unused, CVector3 position, ContactEffectStyle style) {
+    (void)target, (void)source, (void)effect, (void)unused, (void)position, (void)style;
+    s_contactsSent++;
+}
+
+/* A flag that stays up sends its effect and its contact as often at every tick rate, and the muzzle follows each step. */
+static void test_attachments_follow_authored_frames(void) {
+    static _Alignas(16) u8 definition[512];
+    static LevelActor actor;
+    static struct MatrixF bone;
+    static AttachmentTable nodes;
+    struct ModelAttachmentEffect sent[3] = {{.effectMask = 2}, {.effectMask = 0x800000}, {.effectMask = 0x10000000}};
+    actor.definition = definition;
+    actor.renderFlags = 2 | 0x800000 | 0x10000000;
+    for (int steps = 1; steps <= 8; steps *= 2) {
+        s_effectsSent = s_contactsSent = 0;
+        for (int step = 1; step <= 30 * steps; step++) {
+            Game_AuthoredFrameNote(step % steps == 0);
+            bone.m[3][0] = 65536.0f * (float)step;
+            Ghot_DispatchAttachmentEffects(sent, 3, &bone, &actor, &nodes);
+            Test_Check(actor.behavior.muzzle.x == (float)step, "the muzzle stands where the step has it");
+        }
+        Test_Check(s_effectsSent == 30 && s_contactsSent == 30, "an attachment sends once an authored frame");
+    }
+    Game_AuthoredFrameNote(true);
+}
+
 /* One step of the view after a command, for a player of any kind. */
 static void turn_by(SharedPlayer *player, const MoTechMoveCmd *command) {
     ViewTuning tuning = {1.0f, 0.1f, 0.1f, 1.0f, -1.0f, 1.2f};
@@ -209,6 +276,8 @@ static void test_repeat_turns_nothing(void) {
 int main(void) {
     test_camera_changes_nothing();
     test_draw_takes_no_number();
+    test_glints_follow_authored_frames();
+    test_attachments_follow_authored_frames();
     test_every_participant_turns_alike();
     test_repeat_turns_nothing();
     puts("world_step: ok");

@@ -79,6 +79,7 @@ extern f32 Graphu64_GetTrianglePlaneHeight(StateFlags *, f32, f32);
 extern void *Map_ReserveEntries(s32);
 extern void Scene_SampleWorldLighting(void *, CVector3 *, u8 *);
 extern void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneMatrices);
+#include "COMMON/FIXED_STEP.H"
 
 static inline CVector3 randVec(void) {
     CVector3 v;
@@ -555,7 +556,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     }
                     if (n != 0 && ((uintptr_t)(actor->behavior.updateAngle))!= 0) {
 #line 455
-                        twistPart(&actor->behavior, *cur, n, i, !s_forPicture);
+                        twistPart(&actor->behavior, *cur, n, i, !s_forPicture && Game_AuthoredFrameDue());
                     }
                 } else if (!s_forPicture && i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
 #line 458

@@ -3,6 +3,7 @@
 #include "COMMON/WORLD.H"
 #include "include_asm.h"
 #include "ENGINE/GHOT.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
 /* Attachment event dispatch. Reference logic/order adapted to current symbols and shared types. */
@@ -56,6 +57,10 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
     u8 *node;
     AttachmentEffectBinding *effectBinding;
 
+    /* The flags stay up while an effect lasts and every pose finds them, so what they send goes out once an authored
+     * frame. The two places they name follow every step. */
+    enum { AIM_PLACE = 64, MUZZLE_PLACE = 0x10000000 };
+    const bool sends = Game_AuthoredFrameDue();
     attachmentsRemaining = attachmentsRemaining - 1;
     if (attachmentsRemaining != -1) {
         do {
@@ -73,6 +78,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 __builtin_memcpy(&pos, &moved, sizeof pos);
                 particleLifeRange = 0;
                 attachmentMask = effectBinding->effectMask;
+                if (!sends && attachmentMask != AIM_PLACE && attachmentMask != MUZZLE_PLACE) {
+                    attachmentMask = 0;
+                }
                 switch (attachmentMask) {                  /* irregular */
                 case 2:
                     Barrel_SpawnActorEffect(actor, 81, pos, attachmentEffectFlags);
@@ -85,11 +93,11 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 case 16:
                 case 32:
                     break;
-                case 64:
+                case AIM_PLACE:
                     __builtin_memcpy(&actor->behavior.attachmentPosition, &pos, sizeof pos);
                     actorDefinitionKind = *((s32 *)(actor->definition));
 #line 68
-                    if (((actorDefinitionKind == 1) && (actor->behavior.state == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->behavior.animation))->actionState == 38))) {
+                    if (sends && (((actorDefinitionKind == 1) && (actor->behavior.state == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->behavior.animation))->actionState == 38)))) {
 #line 69
                         InstHdr_CopyActorPositionAndModel(actor, pos, &mapped, &room, 0, 1);
                         __builtin_memcpy(&direction, &actor->behavior.attachmentDirection, sizeof direction);
@@ -165,7 +173,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 case 0x8000000:
                     Barrel_SpawnActorEffect(actor, 284, pos, attachmentEffectFlags);
                     break;
-                case 0x10000000:
+                case MUZZLE_PLACE:
                     __builtin_memcpy(&actor->behavior.muzzle, &pos, sizeof pos);
                     break;
                 case 0x800000:

@@ -42,7 +42,7 @@ void Scene_QueueEventProps(Shared_World *world);
 void Scene_StepActorPoses(Shared_World *world);
 
 /**
- * Spawns the glint of each marked model near a player whose view is monochrome.
+ * Spawns the glint of each marked model near a player whose view is monochrome, on a step that ends an authored frame.
  * @param world The world.
  */
 void Scene_StepGlints(Shared_World *world);

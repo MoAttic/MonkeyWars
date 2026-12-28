@@ -32,6 +32,8 @@ typedef struct Stand {
  */
 typedef struct Layer {
     MwuiNav nav;
+    MwuiTransition tr;
+    Stand before; /* how the layer stood one menu tick ago, which a render blends toward how it stands now */
     UI_Scene scene;
     UI_Scene next;         /* the scene that installs once the closing and the hold end */
     int hold_left;         /* built frames of hold still to wait */
@@ -39,8 +41,6 @@ typedef struct Layer {
     unsigned age;          /* menu ticks its scene has been up, the clock of the rising band */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
     unsigned acts;         /* 1 << MenuAct bits raised since the last tick, handed on by the next one */
-    MwuiTransition tr;
-    Stand before; /* how the layer stood one menu tick ago, which a render blends toward how it stands now */
     bool have;
     bool queued;  /* next is waiting behind the closing or the hold */
     bool holding; /* the closing ended and the hold runs */

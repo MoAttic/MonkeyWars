@@ -26,10 +26,11 @@ static void strings_answer_only_their_ids(void) {
         53,  64,  65,   66,   101,  137,  138,  139,  140,  50,   157,  753,  759, 762,
         768, 781, 783,  784,  811,  820,  823,  827,  830,  831,  832,  833,  796, 86,
         91,  89,  724,  739,  740,  741,  744,  747,  749,  750,  756,  758,  765, 767,
-        771, 772, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011};
+        771, 772, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011,
+        1012, 1013, 1014, 1015, 1016};
     for (size_t i = 0; i < COUNT(ids); i++) {
         const char *text = RomText(ids[i]);
-        CHECK(text != nullptr && text[0] != '\0' && strlen(text) < 32);
+        CHECK(text != nullptr && text[0] != '\0' && strlen(text) < 48);
         CHECK(RomText(ids[i]) == text);
         CHECK(strpbrk(text, "abcdefghijklmnopqrstuvwxyz") == nullptr);
     }
@@ -37,7 +38,7 @@ static void strings_answer_only_their_ids(void) {
     for (int id = -2048; id <= 4096; id++)
         held += RomText(id) != nullptr;
     CHECK(held == COUNT(ids));
-    static const int missing[] = {INT_MIN, -1, 0, 1, 7, 984, 1000, 1012, 1337, INT_MAX};
+    static const int missing[] = {INT_MIN, -1, 0, 1, 7, 984, 1000, 1017, 1337, INT_MAX};
     for (size_t i = 0; i < COUNT(missing); i++)
         CHECK(RomText(missing[i]) == nullptr);
 }

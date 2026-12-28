@@ -414,6 +414,25 @@ static void add_tick_box(float left, float middle, bool ticked, bool dim)
         (void)add_fill(px(left + 8.0f, middle - 10.0f, left + 32.0f, middle + 8.0f), RGB_DARK, 0);
 }
 
+/** Lets down from the foot of the menu lead to the cells of the player strip, left and right walk them and up lead back. */
+static void walk_strip(void)
+{
+    MwuiNode *before = nullptr;
+    for (int i = 0; i < PAK_SLOTS; ++i) {
+        MwuiNode *cell = row_of(PAK_ID_SEAT + i);
+        if (!cell)
+            continue;
+        steps_of(cell)->up = PAK_ID_BACK;
+        if (before)
+            pair(before->id, cell->id);
+        else
+            steps_of(row_of(PAK_ID_BACK))->down = cell->id;
+        before = cell;
+    }
+    if (before && row_of(PAK_ID_CONTINUE))
+        steps_of(row_of(PAK_ID_CONTINUE))->down = before->id;
+}
+
 /** Builds the menu: the things a pak is for, each beside its icon, over Back and, for a trial, Continue. */
 static void page_menu(void)
 {
@@ -442,6 +461,7 @@ static void page_menu(void)
                                 PAK_ID_MANAGE, PAK_ID_NEW_PAK, PAK_ID_IMPORT, PAK_ID_BACK};
     walk(order, (int)(sizeof order / sizeof order[0]));
     pair(PAK_ID_BACK, PAK_ID_CONTINUE);
+    walk_strip();
     s_page->light_left = 610.0f;
     s_page->light_right = 1310.0f;
 }
@@ -796,7 +816,8 @@ static void light_row(int id)
     if (!row)
         return;
     MwuiCells box = row->cells;
-    if (s_page->light_right > 0.0f && id != PAK_ID_BACK && id != PAK_ID_CONTINUE) {
+    const bool cell = id >= PAK_ID_SEAT && id < PAK_ID_SEAT + PAK_SLOTS;
+    if (s_page->light_right > 0.0f && id != PAK_ID_BACK && id != PAK_ID_CONTINUE && !cell) {
         const MwuiCells sides = px(s_page->light_left, 0.0f, s_page->light_right, 0.0f);
         box.x = sides.x;
         box.w = sides.w;

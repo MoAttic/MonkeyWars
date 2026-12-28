@@ -114,8 +114,9 @@ static int rack_number(const int *rack) {
 
 /* The five weapons of a loadout as one bit each, whichever key holds them. */
 static unsigned rack_weapons(const int *rack) {
-    return 1u << rack[0] | 1u << rack[1] | 1u << (CL_QUICK_RACK_MAIN + rack[2]) | 1u << (CL_QUICK_RACK_MAIN + rack[3]) |
-           1u << (CL_QUICK_RACK_MAIN + CL_QUICK_RACK_SPECIAL + rack[4]);
+    const unsigned special = CL_QUICK_RACK_MAIN, heavy = special + CL_QUICK_RACK_SPECIAL;
+    return 1u << (unsigned)rack[0] | 1u << (unsigned)rack[1] | 1u << (special + (unsigned)rack[2]) |
+           1u << (special + (unsigned)rack[3]) | 1u << (heavy + (unsigned)rack[4]);
 }
 
 /* Chi squared over all 2016 loadouts. An even draw gives 2015 with a deviation of 63, so 2400 is six deviations out. */

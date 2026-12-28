@@ -78,7 +78,7 @@ static uint32_t held_weapons(void) {
     uint32_t held = 0;
     for (int weapon = 0; weapon < WEAPONS; ++weapon) {
         if (g_gameSettings.playerSettings[0].weapons[weapon] == 1) {
-            held |= UINT32_C(1) << weapon;
+            held |= UINT32_C(1) << (unsigned)weapon;
         }
     }
     return held;
@@ -133,7 +133,7 @@ static void check_rotation(void) {
         Test_Check(held != before, "no loadout twice in a row");
         before = held;
         for (int weapon = 0; weapon < WEAPONS; ++weapon) {
-            s_weapons[weapon] += (held >> weapon & 1u) != 0;
+            s_weapons[weapon] += (held >> (unsigned)weapon & 1u) != 0;
         }
         if (Fighter_Number(human) == 0) {
             bool known = false;

@@ -412,6 +412,15 @@ static void menu_walks_its_rows(void)
         TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
         TEST_CHECK(mwui_focus_step(boxes, count, order[i + 1], MWUI_DIR_UP) == order[i]);
     }
+    /* The strip shows the pak of controller 1, so its cells for the other three are the row under Back. */
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_BACK, MWUI_DIR_DOWN) == PAK_ID_SEAT + 1);
+    for (int slot = 1; slot < PAK_SLOTS; ++slot) {
+        TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SEAT + slot, MWUI_DIR_UP) == PAK_ID_BACK);
+        if (slot + 1 < PAK_SLOTS) {
+            TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SEAT + slot, MWUI_DIR_RIGHT) == PAK_ID_SEAT + slot + 1);
+            TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SEAT + slot + 1, MWUI_DIR_LEFT) == PAK_ID_SEAT + slot);
+        }
+    }
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = 999};
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &stranger) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(G_MenuPakAction(7, &stranger) == MOTECH_ERR_NOT_FOUND);

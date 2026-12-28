@@ -84,8 +84,15 @@ static void flight_fill(void)
     g_world.batchSlotPool.resource = &flight;
 }
 
-/** Flies one shot for one second of play in steps of one length. */
-static Flown fly(Shot shot, f32 step)
+/** The course of a homing shot: the way it heads first and the place it homes on. */
+typedef struct Course {
+    CVector3 heading, goal;
+} Course;
+
+static const Course SIDE = {{1.0f, 0.0f, 0.0f}, {6000.0f, 0.0f, 6000.0f}};
+
+/** Flies one shot for one second of play in steps of one length. Only a homing shot has a course. */
+static Flown fly(Shot shot, Course course, f32 step)
 {
     static LevelActor target;
     static Shared_Particle particle;
@@ -118,12 +125,13 @@ static Flown fly(Shot shot, f32 step)
     if (shot == SHOT_ROCKET) {
         particle.desc = &powered_effect;
     } else {
-        /* A homing shot that already flies, after a far target off to its side. It flies away from the world's z axis:
-         * within a few degrees of it the cartridge's table arc cosine reads a heading short, and shorter steps lose more. */
+        /* A homing shot that already flies, after a far target. */
+        const f32 pace = 120.0f / length_of(course.heading);
         particle.desc = &still_effect;
-        particle.direction = (CVector3){1.0f, 0.0f, 0.0f};
-        particle.inst.velocity = (CVector3){120.0f, 0.0f, 0.0f};
-        target.position0 = (CVector3){6000.0f, 0.0f, 6000.0f};
+        particle.direction = course.heading;
+        particle.inst.velocity =
+            (CVector3){course.heading.x * pace, course.heading.y * pace, course.heading.z * pace};
+        target.position0 = course.goal;
         particle.target = &target;
         particle.time = 2.0f;
     }
@@ -148,15 +156,44 @@ static void check_flight(void)
 {
     static const Shot shots[] = {SHOT_ROCKET, SHOT_HOMING, SHOT_ARC};
     for (size_t i = 0; i < sizeof shots / sizeof *shots; ++i) {
-        const Flown whole = fly(shots[i], GAME_AUTHORED_STEP);
+        const Flown whole = fly(shots[i], SIDE, GAME_AUTHORED_STEP);
         for (int part = 2; part <= 4; part *= 2) {
-            const Flown fine = fly(shots[i], GAME_AUTHORED_STEP / (f32)part);
+            const Flown fine = fly(shots[i], SIDE, GAME_AUTHORED_STEP / (f32)part);
             const f32 apart = length_of(
                 (CVector3){whole.end.x - fine.end.x, whole.end.y - fine.end.y, whole.end.z - fine.end.z});
             (void)printf("shot %zu at a step of 1/%d: ends %g apart over a path of %g, top speeds %g and %g\n", i, part,
                          apart, whole.path, whole.top, fine.top);
             Test_Check(whole.path > 1.0f && apart <= 0.02f * whole.path, "a shorter step ends a flight within 2 percent");
             Test_Check(fabsf(whole.top - fine.top) <= 0.001f * whole.top, "a shorter step keeps the top speed");
+        }
+    }
+}
+
+/** Homes on and close to the world's z axis, both ways, at 30, 60, 120 and 240 steps a second. */
+static void check_homing_near_z(void)
+{
+    static const Course courses[] = {
+        {{0.0f, 0.0f, 1.0f}, {6000.0f, 0.0f, 6000.0f}}, {{0.0f, 0.0f, 1.0f}, {2000.0f, 0.0f, 6000.0f}},
+        {{0.0f, 0.0f, 1.0f}, {300.0f, 200.0f, 6000.0f}}, {{0.0f, 0.0f, 1.0f}, {100.0f, 0.0f, 6000.0f}},
+        {{0.02f, 0.01f, 1.0f}, {1500.0f, -800.0f, 6000.0f}}, {{1.0f, 0.0f, 0.0f}, {300.0f, 0.0f, 6000.0f}},
+    };
+    static const int rates[] = {60, 120, 240};
+    for (size_t i = 0; i < 2 * sizeof courses / sizeof *courses; ++i) {
+        Course course = courses[i / 2];
+        if (i % 2 == 1) {
+            course.heading.z = -course.heading.z;
+            course.goal.z = -course.goal.z;
+        }
+        const Flown whole = fly(SHOT_HOMING, course, GAME_AUTHORED_STEP);
+        const CVector3 to_goal = {course.goal.x - whole.end.x, course.goal.y - whole.end.y, course.goal.z - whole.end.z};
+        Test_Check(length_of(to_goal) < length_of(course.goal) - 0.5f * whole.path, "a homing shot closes on its target");
+        for (size_t r = 0; r < sizeof rates / sizeof *rates; ++r) {
+            const Flown fine = fly(SHOT_HOMING, course, (f32)GAME_TIME_UNITS_PER_SECOND / (f32)rates[r]);
+            const f32 apart = length_of(
+                (CVector3){whole.end.x - fine.end.x, whole.end.y - fine.end.y, whole.end.z - fine.end.z});
+            (void)printf("homing course %zu at %d a second: ends %g apart over a path of %g\n", i, rates[r], apart,
+                         whole.path);
+            Test_Check(apart <= 0.02f * whole.path, "homing near the z axis ends within 2 percent at every rate");
         }
     }
 }
@@ -488,6 +525,7 @@ static void check_flash(void)
 int main(void)
 {
     check_flight();
+    check_homing_near_z();
 
     char root[64];
     fx_tree(root, sizeof root);

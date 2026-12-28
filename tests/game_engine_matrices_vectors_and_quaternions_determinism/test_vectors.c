@@ -300,14 +300,25 @@ static void CheckQuaternions(void) {
             Math_CheckNear(Vec3_Dot(aimed, d) / Vec3_Length(d), 1.0F, 1e-3F,
                            "direction quaternion aims Z");
     }
+
+    /* Headings on the z axis and close to it, each way. */
+    const float leans[] = {0.0F, 1e-6F, 1e-4F, 1e-3F, 4e-3F, 5e-3F, 0.02F, 0.1F};
+    for (int i = 0; i < 16; ++i) {
+        const float lean = leans[i / 2];
+        Vec3 d = {0.6F * lean, -0.8F * lean, i % 2 == 0 ? 1.0F : -1.0F}, z = {0, 0, 1}, aimed;
+        const float length = Vec3_Length(d);
+        Quat q = Graphu64_BuildDirectionQuaternion(&d);
+        Math_CheckNear(QuatDot(q, q), 1.0F, 1e-6F, "a heading near z gives a unit quaternion");
+        MatrixFromQuaternion(&q.x, ma.m);
+        Graphu64_TransformDirection(ma.m, &z, &aimed);
+        Math_CheckNear(aimed.x, d.x / length, 1e-6F, "a heading near z keeps its x");
+        Math_CheckNear(aimed.y, d.y / length, 1e-6F, "a heading near z keeps its y");
+        Math_CheckNear(aimed.z, d.z / length, 1e-6F, "a heading near z keeps its side");
+    }
 }
 
 /* Behaviour that looks wrong today. Reported, not asserted. */
 static void ReportFindings(void) {
-    Vec3 back = {0, 0, -1};
-    const Quat q = Graphu64_BuildDirectionQuaternion(&back);
-    printf("observed: BuildDirectionQuaternion(0,0,-1) = %g %g %g %g\n", (double)q.x, (double)q.y,
-           (double)q.z, (double)q.w);
     volatile float huge = 1e20F;
     printf("observed: 1e20 - 2pi == 1e20 is %d, so the wrap loops cannot end\n",
            huge - TAU_F == huge);

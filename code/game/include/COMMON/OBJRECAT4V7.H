@@ -20,10 +20,6 @@ extern float g_affineFixedMatrixElement2ConversionConstants[2];
 
 extern void Geometry_SetPrimitiveColorOverride(unsigned char first, unsigned char second, unsigned char third, unsigned char fourth);
 
-extern float g_quaternionOppositeDirectionThreshold;
-
-extern float g_quaternionAxisNormalizeScale;
-
 extern float g_fullFixedMatrixElement8ConversionConstants[2];
 
 extern float g_quaternionMatrixUnitScale;
@@ -51,8 +47,6 @@ extern float g_fullFixedMatrixElement6ConversionConstants[2];
 struct AttachmentEffectBinding;
 
 extern unsigned char g_primitiveColorOverrideBlue;
-
-extern float g_quaternionParallelDirectionThreshold;
 
 extern float g_quaternionNormalizeConstants[2];
 
@@ -135,13 +129,9 @@ extern float g_fullFixedMatrixElement11ConversionConstants[2];
 struct AttachmentTable;
 typedef struct AttachmentTable AttachmentTable;
 
-extern float g_quaternionDirectionUnitScale;
-
 extern float g_quaternionInterpolationUnitScale;
 
 struct AttachmentTable;
-
-extern float g_quaternionHalfAngleScale;
 
 extern float g_affineFixedMatrixElement10ConversionConstants[2];
 

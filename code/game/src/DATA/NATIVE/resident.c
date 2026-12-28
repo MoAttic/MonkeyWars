@@ -182,11 +182,6 @@ float g_quaternionInterpolationThresholdConstants[2] = {
 };
 float g_quaternionSlerpUnitScale = 1.0f;
 float g_quaternionIdentityW = 1.0f;
-float g_quaternionDirectionUnitScale = 1.0f;
-float g_quaternionOppositeDirectionThreshold = 0.999989986f;
-float g_quaternionParallelDirectionThreshold = 0.999989986f;
-float g_quaternionAxisNormalizeScale = 1.0f;
-float g_quaternionHalfAngleScale = 0.5f;
 float g_vectorVerticalAngleLowerConstants[2] = {
     1.0f, -1.0f,
 };

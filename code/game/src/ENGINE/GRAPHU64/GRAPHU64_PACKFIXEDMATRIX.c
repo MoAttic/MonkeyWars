@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "include_asm.h"
@@ -619,89 +620,28 @@ CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount
 
 
 
+/**
+ * Gives the rotation that turns +z onto a direction, about an axis level with the xy plane.
+ * @param input The direction, of any length.
+ * @return A unit rotation. No direction gives no rotation, and straight back is a half turn about y.
+ */
 CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *input) {
-    CQuatern result;
-    CVector3 normalized;
-    CVector3 basis;
-    CVector3 axis;
-    f32 magnitude;
-    f32 angle;
-    f32 axisMagnitude;
-
-    magnitude = sqrtf((input->x * input->x) +
-                              (input->y * input->y) +
-                              (input->z * input->z));
+    const f32 magnitude = sqrtf((input->x * input->x) + (input->y * input->y) + (input->z * input->z));
     if (magnitude == 0.0f) {
-        result.z = 0.0f;
-        result.y = 0.0f;
-        result.x = 0.0f;
-        result.w = g_quaternionIdentityW;
-    } else {
-        f32 normalizationScale;
-
-        normalizationScale = g_quaternionDirectionUnitScale / magnitude;
-        normalized.x = input->x * normalizationScale;
-        normalized.y = input->y * normalizationScale;
-        normalized.z = input->z * normalizationScale;
-
-        basis.x = 0.0f;
-        basis.y = 0.0f;
-        basis.z = g_quaternionDirectionUnitScale;
-
-        if (normalized.z < 0.0f) {
-            if (g_quaternionOppositeDirectionThreshold < -normalized.z) {
-                goto pole;
-            }
-            goto general;
-        }
-        if (g_quaternionParallelDirectionThreshold < normalized.z) {
-pole:
-        {
-            f32 halfAngle;
-            f32 scale;
-
-            halfAngle = 0.0f;
-            scale = sinf(halfAngle);
-            result.z = normalized.z * scale;
-            g_turretAimSine = scale;
-            result.x = halfAngle;
-            result.y = halfAngle;
-            result.w = cosf(halfAngle);
-        }
-        } else {
-general:
-        {
-            f32 halfAngle;
-            f32 scale;
-
-            angle = Graphu64_ArcCos((normalized.x * basis.x) +
-                                  (normalized.y * basis.y) +
-                                  (normalized.z * basis.z));
-            axis.x = (basis.y * normalized.z) - (basis.z * normalized.y);
-            axis.y = (basis.z * normalized.x) - (basis.x * normalized.z);
-            axis.z = (basis.x * normalized.y) - (basis.y * normalized.x);
-
-            axisMagnitude = sqrtf((axis.x * axis.x) +
-                                          (axis.y * axis.y) +
-                                          (axis.z * axis.z));
-            if (axisMagnitude != 0.0f) {
-                f32 axisScale;
-
-                axisScale = g_quaternionAxisNormalizeScale / axisMagnitude;
-                axis.x *= axisScale;
-                axis.y *= axisScale;
-                axis.z *= axisScale;
-            }
-
-            halfAngle = angle * g_quaternionHalfAngleScale;
-            scale = sinf(halfAngle);
-            result.x = axis.x * scale;
-            result.y = axis.y * scale;
-            result.z = axis.z * scale;
-            g_turretAimSine = scale;
-            result.w = cosf(halfAngle);
-        }
-        }
+        return (CQuatern){0.0f, 0.0f, 0.0f, 1.0f};
     }
-    return result;
+
+    const f32 x = input->x / magnitude;
+    const f32 y = input->y / magnitude;
+    const f32 z = input->z / magnitude;
+    const f32 across = sqrtf((x * x) + (y * y));
+    /* The arc cosine of z loses small angles near the z axis, where a float cosine stands at 1. A short step turns a
+     * homing shot by less than that, so the angle comes from both sides of the triangle. */
+    const f32 halfAngle = atan2f(across, z) * 0.5f;
+    const f32 sine = sinf(halfAngle);
+    g_turretAimSine = sine;
+    if (across == 0.0f) {
+        return z < 0.0f ? (CQuatern){0.0f, 1.0f, 0.0f, 0.0f} : (CQuatern){0.0f, 0.0f, 0.0f, 1.0f};
+    }
+    return (CQuatern){-y / across * sine, x / across * sine, 0.0f, cosf(halfAngle)};
 }

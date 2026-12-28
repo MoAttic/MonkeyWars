@@ -992,7 +992,7 @@ static int scan_counted(Run *c, InstCartTypeId t, size_t at, size_t limit, unsig
     const size_t head = c->size[ty->counted.head], element = c->size[ty->counted.element];
     const size_t array[2] = {at, limit};
     const Bases own = {array, 1};
-    uint32_t count;
+    uint32_t count = 0;
     if (head > limit - at) return fail_head(c, t, at, head, limit);
     if (eval(c, t, &ty->counted.count, c->s.data + at, at, &count)) return -1;
     if (count > (limit - at - head) / element) return fail(c, t, at, EILSEQ, "count %u is out of bounds", count);
@@ -1008,13 +1008,13 @@ static int scan_chain(Run *c, InstCartTypeId t, size_t at, size_t limit, const B
 {
     const InstCartType *ty = &c->layout->types[t];
     const size_t head = c->size[ty->chain.head], block = c->size[ty->chain.block];
-    uint32_t count;
+    uint32_t count = 0;
     size_t p = at + head;
     if (head > limit - at) return fail_head(c, t, at, head, limit);
     if (eval(c, t, &ty->chain.count, c->s.data + at, at, &count)) return -1;
     if (scan(c, ty->chain.head, at, at + head, bases, depth + 1)) return -1;
     for (uint32_t i = 0; i < count; ++i) {
-        uint32_t payload;
+        uint32_t payload = 0;
         if (block > limit - p) return fail(c, t, p, EILSEQ, "block %u does not fit the extent", i);
         if (eval(c, t, &ty->chain.payload, c->s.data + p, p, &payload)) return -1;
         if (payload > limit - p - block) return fail(c, t, p, EILSEQ, "block %u payload of %u bytes is out of bounds", i, payload);

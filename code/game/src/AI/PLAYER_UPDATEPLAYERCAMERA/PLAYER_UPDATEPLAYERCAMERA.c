@@ -828,9 +828,9 @@ static s32 still_animation(const SharedPlayer *player, s32 animation) {
 
 /* Tells whether the state of a player takes its step. The window of a track stops all but the falls and deaths. The option
  * lets the moving states of an arena intro go on, or no one would be seen to run in place. */
-static bool state_steps(const SharedPlayer *player, bool held) {
+static bool state_steps(const SharedPlayer *player, bool holdsIdle) {
     const u32 state = (u16)player->actionState;
-    if (state < MOVING_STATES && held) {
+    if (state < MOVING_STATES && holdsIdle) {
         return false;
     }
     if (Cinema_IsSequenceInWindow() == 0 || state - 22U < 12U) {
@@ -1008,8 +1008,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   for (remaining = frameStep; remaining > 0.0f;)
   {
     remaining = 0.0f;
-    const bool held = Player_FlyoverHoldsIdle();
-    if (held)
+    const bool holdsIdle = Player_FlyoverHoldsIdle();
+    if (holdsIdle)
     {
       settle_for_flyover(player, &actor->actor);
     }
@@ -1096,7 +1096,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->smoothedZoom = 0.0f;
       }
     }
-    if (state_steps(player, held))
+    if (state_steps(player, holdsIdle))
     {
       update = ((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].update;
 #line 984

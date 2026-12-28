@@ -37,7 +37,6 @@ struct Shared_Game {
     u8 resolution;
     u8 language;
     s32 state;
-    s32 gameplayMenuOpen; /* set when a player opens the in-game menu */
     s32 talsetSpawnPoint;
     CGameStatus counters; /* g_matchRoundCounters */
 };

@@ -63,7 +63,7 @@ static void raise_weapon(int weapon, float hz) {
     memset(&pad, 0, sizeof pad);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_world, 0, sizeof g_world);
-    g_gameSettings.gameplayMenuOpen = 1; /* a shot spawns no effect */
+    g_gameSession.simFrozen = 1; /* a shot spawns no effect in a paused world */
     g_gameSession.players[0].active.count = 1;
     set_rate(hz);
     player.record = &settings;

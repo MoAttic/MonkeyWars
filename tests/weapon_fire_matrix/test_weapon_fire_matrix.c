@@ -170,7 +170,7 @@ static void raise_weapon(int weapon, int seat, bool computer)
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_world, 0, sizeof g_world);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
-    g_gameSettings.gameplayMenuOpen = 1; /* a shot spends its ammunition and spawns no effect */
+    g_gameSession.simFrozen = 1; /* a shot spends its ammunition and spawns no effect in a paused world */
     g_gameSession.players[0].active.count = 1;
     g_frameElapsedTime = 1.0f;
     held = weapon;

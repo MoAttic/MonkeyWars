@@ -82,6 +82,7 @@ static int rate, idle_blend;
 static int frame;              /* game frames built so far */
 static int entered;            /* times the primary fire state was entered from another */
 static int shots;              /* shots fired so far */
+static int bullets;            /* effects those shots spawned */
 static int fired[MAX_VOLLEYS]; /* the game frame of the first shot of each volley */
 
 /** Fails with the weapon and the host rate in the message. */
@@ -128,6 +129,8 @@ void sample_root(void *track, s32 bone, f32 at, CVector3 *out) WRAPPED(Polytrak2
 void deliver_effect(void *target, void *source, s32 effect, s32 unused, CVector3 position, ContactEffectStyle style)
     WRAPPED(Events_DeliverContactEffect);
 void update_model(SharedPlayer *owner) WRAPPED(Playerai_UpdateHeldWeaponModel);
+s32 spawn_effect(struct EffectSystem *system, void *source, void *owner, s32 *count, void *target, s32 kind, CVector3 velocity,
+    CQuatern rotation, CVector3 position, CVector3 *aim, s32 mode, s32 flags) WRAPPED(Particle_SpawnEffectGroup);
 
 void *request_resource(s32 cache, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner, void *tag, const char *spare,
     u32 direct)
@@ -173,6 +176,16 @@ void sample_root(void *track, s32 bone, f32 at, CVector3 *out)
 
 void update_model(SharedPlayer *owner) { (void)owner; }
 
+s32 spawn_effect(struct EffectSystem *system, void *source, void *owner, s32 *count, void *target, s32 kind, CVector3 velocity,
+    CQuatern rotation, CVector3 position, CVector3 *aim, s32 mode, s32 flags)
+{
+    (void)system, (void)source, (void)count, (void)target, (void)kind, (void)velocity;
+    (void)rotation, (void)position, (void)aim, (void)mode, (void)flags;
+    check(owner == &player, "the bullet belongs to the player who fired it");
+    ++bullets;
+    return 1;
+}
+
 /** Counts one shot of the running clip and takes its round as the game does. */
 void deliver_effect(void *target, void *source, s32 effect, s32 unused, CVector3 position, ContactEffectStyle style)
 {
@@ -190,6 +203,7 @@ void deliver_effect(void *target, void *source, s32 effect, s32 unused, CVector3
     const s16 *mode = primary ? classes->weaponClass : classes->alternateClass;
     if (!own) mode = classes->computerClasses[primary ? 0 : 1];
     Playerai_DispatchWeaponFireEffect(&player, mode[2]);
+    check(bullets == shots, "every shot spawns its bullet");
 }
 
 static void build_clip(int index, const GunClip *clip)
@@ -206,14 +220,13 @@ static void take(int weapon, int rounds)
 {
     const GunClip rest = {.count = REST, .blend = idle_blend};
     held = weapon;
-    frame = shots = entered = 0;
+    frame = shots = entered = bullets = 0;
     Com_RngReseed(1); /* a weapon draws its clip among those of a kind */
     memset(&player, 0, sizeof player);
     memset(&settings, 0, sizeof settings);
     memset(&pad, 0, sizeof pad);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_world, 0, sizeof g_world);
-    g_gameSettings.gameplayMenuOpen = 1; /* a shot spends its ammunition and spawns no effect */
     g_gameSession.players[0].active.count = 1;
     g_world.mode = WORLD_RUNS;
     variants.count = CLIPS;

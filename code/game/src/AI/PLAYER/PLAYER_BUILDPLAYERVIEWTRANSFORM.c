@@ -138,7 +138,6 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                 } else if (!G_FrontendActive() && !ResultsSweep_Active() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
                            && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
-                    g_gameSettings.gameplayMenuOpen = 1;
                     TeamSelect_EmptyWeaponWheelHook();
                     player->selection = -1;
                     player->choice = -1;

@@ -561,7 +561,6 @@ static void boot(int poison) {
     g_gameSettings.local = 0;
     g_gameSettings.laps = 0;
     g_gameSettings.state = 0;
-    g_gameSettings.gameplayMenuOpen = 0;
     g_world.frozen = 0;
     for (int i = 0; i < 128; i++) {
         g_joinPlayerNamesDefault[i].names = "SEAT";
@@ -890,18 +889,23 @@ static void demo_timeout_restarts_boot(void) {
 static void every_player_pauses(void) {
     in_match(0xA5);
     for (int player = 0; player < PLAYERS; player++) {
+        static unsigned char before[offsetof(Shared_Game, counters)];
+        memcpy(before, &g_gameSettings, sizeof before);
         s_log[0] = '\0';
         press_start(1u << (unsigned)player);
         Test_Check(G_MatchPaused() && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
                        count_of("o1 ") == 1 && count_of("hold1 ") == 1,
                    "any player's Start opens the one pause bay");
-        Test_Check(g_gameSettings.gameplayMenuOpen == 1 && s_players[player].selection == -1,
+        Test_Check(g_gameSession.simFrozen != 0 && s_players[player].selection == -1,
                    "the pausing player's menu state is reset");
         Test_Check(ConsoleFrame_Get()->up && s_pauseFighter == s_players[player].record,
                    "the console shows the player who paused");
         Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK &&
                        !G_MatchPaused() && !ConsoleFrame_Get()->up,
                    "Back resumes");
+        Test_Check(g_gameSession.simFrozen == 0 &&
+                       memcmp(before, &g_gameSettings, sizeof before) == 0,
+                   "the resumed match keeps no trace of the pause");
         for (int i = 0; i < PLAYERS; i++) {
             Test_Check(g_controllerProfiles[i].mode == i + 1, "resume restores every port");
         }

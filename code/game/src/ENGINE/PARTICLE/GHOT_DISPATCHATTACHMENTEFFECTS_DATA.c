@@ -213,7 +213,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
     s32 sourceType;
     s32 sound;
 
-    if (g_gameSettings.gameplayMenuOpen != 0) {
+    /* A paused world spawns nothing. The pause flag alone says so, and a resume clears it. */
+    if (g_gameSession.simFrozen != 0) {
         return 0;
     }
     count = 0;

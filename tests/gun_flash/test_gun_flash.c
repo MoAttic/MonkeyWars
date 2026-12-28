@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The flash and the bullet of a gun. An animation event of the gun in the hand spawns the effects through the game's own
  * path, and the game's own particle pass draws them: a flash of one tick is one opaque quad in the weapon pass, and a
- * bullet is a short faint streak in Dynamic lighting and the cartridge's sprite in Original. */
+ * bullet is a short faint streak in Dynamic lighting and the cartridge's sprite in Original. A pause leaves both whole. */
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -12,6 +12,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
 #include "PORT/PARTICLE_PASS.H"
+#include "PORT/PAUSE_STATE.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SYSTEM/LIST.H"
 #include "TEXTURE/TEXTURE_KEY.H"
@@ -381,6 +382,31 @@ static void check_bullet(void)
     Test_Check(z.max - z.min < 0.5f && fabsf(z.max - bullet->inst.pos.z) < 0.5f, "Original lighting shows the sprite alone");
 }
 
+/** A paused match spawns no effect, and every shot after the resume has its flash and its bullet again. */
+static void check_pause(void)
+{
+    static const s32 flashes[] = {1065, 1066, 1067, 1068, 1017};
+    G_PauseStateReset();
+    for (int pauses = 0; pauses < 2; ++pauses) {
+        reset(1);
+        G_PauseReason(MOTECH_PAUSE_MENU, true);
+        fire(1065);
+        fire(1009);
+        Test_Check(pool()->lists[1].count == 0, "a paused match spawns nothing");
+        G_PauseReason(MOTECH_PAUSE_MENU, false);
+        G_PauseWorldHold(false);
+        for (size_t i = 0; i < sizeof flashes / sizeof flashes[0]; ++i) {
+            reset(1);
+            fire(flashes[i]);
+            Test_Check(one_quad(draw(PARTICLE_PASS_WEAPON), R_BLEND_ADDITIVE, 254.0f), "a gun flashes after a pause");
+        }
+        reset(1);
+        fire(1009);
+        (void)particle_of(1009, 15);
+        Test_Check(draw(PARTICLE_PASS_WORLD) != nullptr, "a bullet flies after a pause");
+    }
+}
+
 static void check_other_fades(void)
 {
     reset(1);
@@ -420,6 +446,7 @@ int main(void)
     check_flashes();
     check_bullet();
     check_other_fades();
+    check_pause();
 
     R_FramePacketFree(&packet);
     Geometry_ModelsRelease();

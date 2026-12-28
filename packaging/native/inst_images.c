@@ -371,17 +371,29 @@ static int texture_count(const uint8_t *world, size_t size, size_t *count)
  * @param written Receives the number of PNG files written, may be nullptr.
  * @return 0 on success, -1 with errno set.
  */
+/**
+ * Makes stage/images/world and names it.
+ * @param stage The staging folder, which already exists.
+ * @param dir Receives the folder.
+ * @param index Receives the path of its index file.
+ * @return 0 when the folder is there, -1 with errno set.
+ */
+static int world_dir(const char *stage, char dir[4096], char index[4096])
+{
+    char top[4096];
+    if (join(top, stage, "textures") || join(dir, stage, INST_IMAGES_DIR) || join(index, dir, INST_IMAGES_INDEX)) return -1;
+    return make_dir(top) || make_dir(dir) ? -1 : 0;
+}
+
 int inst_images_export(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
 {
-    char top[4096], dir[4096], path[4096];
+    char dir[4096], path[4096];
     size_t local = 0, count = 0;
     if (!written) written = &local;
     *written = 0;
     if (!stage || !world || !write) return invalid();
     if (size < 4u * (INST_WORLD_GROUP_TEXTURES + 3u)) return invalid();
-    if (texture_count(world, size, &count)) return -1;
-    if (join(top, stage, "textures") || join(dir, stage, INST_IMAGES_DIR) || join(path, dir, INST_IMAGES_INDEX)) return -1;
-    if (make_dir(top) || make_dir(dir)) return -1;
+    if (texture_count(world, size, &count) || world_dir(stage, dir, path)) return -1;
     IndexText index = {0};
     int result = 0;
     for (size_t i = 0; !result && i < count; ++i) {
@@ -846,6 +858,17 @@ static bool banks_before(const uint8_t *table, unsigned font, size_t record_byte
 }
 
 /**
+ * Checks the numbers of a font's record.
+ * @param f The font.
+ * @return True for a line height, a bank count and a palette size in range.
+ */
+static bool font_numbers_ok(const ArchiveFont *f)
+{
+    if (f->line_height <= 0 || f->bank_count < 1 || f->bank_count > FONT_BANKS_MAX) return false;
+    return f->colours >= 2 && f->colours <= 256;
+}
+
+/**
  * Reads the record of one archive font and finds its glyphs and palettes.
  * @param rom The ROM.
  * @param size Its length.
@@ -873,8 +896,7 @@ static bool archive_font(const uint8_t *rom, size_t size, unsigned font, Archive
     f->palette_stride = (size_t)((f->colours * 2 + 7) & ~7);
     const size_t glyphs = be32(record + 20);
     f->glyphs = data + (glyphs > data_size ? 0 : glyphs);
-    if (f->line_height <= 0 || f->bank_count < 1 || f->bank_count > FONT_BANKS_MAX) return false;
-    if (f->colours < 2 || f->colours > 256) return false;
+    if (!font_numbers_ok(f)) return false;
     if (glyphs > data_size || (size_t)GLYPHS * GLYPH_BYTES > data_size - glyphs) return false;
     if ((bank + 1u) * 4u > cluts_size) return false;
     const size_t palettes = be32(cluts + bank * 4u);

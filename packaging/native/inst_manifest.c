@@ -446,8 +446,8 @@ static void put(Sink *k, const char *s) {
     size_t n = strlen(s);
     if (k->failed)
         return;
-    const bool fits = k->len + n < k->capacity;
-    k->failed = !fits && (!k->grow || !enlarge(k, n));
+    if (k->len + n >= k->capacity)
+        k->failed = !k->grow || !enlarge(k, n);
     if (k->failed)
         return;
     memcpy(k->buf + k->len, s, n + 1);

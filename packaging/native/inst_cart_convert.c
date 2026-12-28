@@ -256,7 +256,8 @@ size_t inst_cart_type_size(const InstCartLayout *layout, InstCartTypeId type)
 
 static bool id_ok(const InstCartLayout *layout, InstCartTypeId id, bool allow_raw)
 {
-    return id < layout->type_count || (allow_raw && id == INST_CART_RAW);
+    if (id < layout->type_count) return true;
+    return allow_raw && id == INST_CART_RAW;
 }
 
 /** Whether a record has a scalar field of exactly this offset and width, never a reference. */

@@ -24,6 +24,7 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_session
     motech_nav
     motech_pause
+    motech_frame_limit
 )
 
 function(rage_configure_slice_target target_name)

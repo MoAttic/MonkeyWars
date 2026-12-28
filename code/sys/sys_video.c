@@ -1255,7 +1255,8 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
 }
 
 bool Sys_GetDisplayModes(MoTechDisplayMode *modes, size_t capacity, size_t *count) {
-    if (!modes || !count || sys_headless || !sys_window)
+    const bool wanted = modes && count;
+    if (!wanted || sys_headless || !sys_window)
         return false;
     int total = 0;
     SDL_DisplayMode **listed = SDL_GetFullscreenDisplayModes(SDL_GetDisplayForWindow(sys_window), &total);

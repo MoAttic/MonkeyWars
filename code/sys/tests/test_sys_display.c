@@ -85,6 +85,7 @@ FAKE(SDL_DisplayMode **, SDL_GetFullscreenDisplayModes, SDL_DisplayID display, i
         listed[i] = (SDL_DisplayMode *)&modes[i];
     return listed;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): the seam takes the signature of SDL. */
 FAKE(bool, SDL_GetClosestFullscreenDisplayMode, SDL_DisplayID display, int w, int h,
      float refresh_rate, bool include_high_density_modes, SDL_DisplayMode *closest) {
     (void)w;
@@ -94,6 +95,7 @@ FAKE(bool, SDL_GetClosestFullscreenDisplayMode, SDL_DisplayID display, int w, in
     *closest = desktop_mode;
     return display == DISPLAY && listed_modes > 0;
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 FAKE(SDL_Window *, SDL_CreateWindow, const char *title, int w, int h, SDL_WindowFlags flags) {
     (void)title;
     window.w = w;

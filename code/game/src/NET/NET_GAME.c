@@ -311,7 +311,8 @@ static void follow_host(void) {
 
 /* Queues a match in the frontend. It starts from the main menu, as the map command does. */
 static bool queue_match(const Com_MatchSpec *spec, uint32_t players, uint64_t seed, bool shadow, char *error, size_t size) {
-    if (Runner_MatchInPlay()) {
+    /* A match left while it loaded keeps its seam until it opens and ends. */
+    if (Runner_MatchInPlay() || g_netSeam != NULL) {
         (void)snprintf(error, size, "a match is in play here, leave it first");
         return false;
     }
@@ -370,14 +371,22 @@ static bool world_enter(void *self, const Com_MatchSpec *spec, const char *conte
     return true;
 }
 
+/* A match that the frontend took and that still loads cannot be called back. It keeps a seam without fighters, so it opens
+ * with no flight over the arena, and its round ends on the first step. */
 static void world_leave(void *self) {
     char error[ERROR_BYTES];
     (void)self;
+    if (s_players == 0) {
+        return; /* the match was refused here, so a match in play is another one */
+    }
+    const bool loads = s_seated && !s_played && !Runner_MatchInPlay();
     Runner_CancelMatch();
     s_players = 0;
-    g_netSeam = NULL;
+    s_seated = s_played = false; /* or the next match would end as this one did */
+    s_seam.shadow = false;
+    g_netSeam = loads ? &s_seam : NULL;
     /* The results lead back to the menu. */
-    (void)Runner_RequestRoundEnd(Runner_MatchInPlay() != 0, error, sizeof error);
+    (void)Runner_RequestRoundEnd(loads || Runner_MatchInPlay(), error, sizeof error);
 }
 
 static const char *world_content(void *self, char *error, size_t size) {
@@ -639,6 +648,9 @@ void Net_GameClose(void) {
 
 bool Net_GameTick(double fixed_dt) {
     if (s_service == NULL || Net_ServiceMatch(s_service) == NULL) {
+        if (g_netSeam != NULL && Runner_MatchInPlay()) {
+            g_netSeam = NULL; /* the match that was left while it loaded has opened */
+        }
         return false;
     }
     /* The match was opened for the tick rate of the start. A script that set another one before the boot ends it. */

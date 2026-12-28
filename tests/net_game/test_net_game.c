@@ -56,6 +56,7 @@ static SharedPlayer s_pool[SLOTS];
 static AiController s_brains[SLOTS];
 static GameplayCamera s_views[SLOTS];
 static bool s_pending, s_playing;
+static int s_round_ends; /* rounds asked to end */
 static uint32_t s_draw;
 static int s_humans, s_bots;
 
@@ -72,6 +73,7 @@ void Runner_CancelMatch(void) { s_pending = false; }
 bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size) {
     (void)err, (void)err_size;
     s_playing = false;
+    s_round_ends += in_play;
     return in_play;
 }
 bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_size) {
@@ -349,6 +351,49 @@ static void guest(uint16_t port) {
     Net_GameClose();
 }
 
+static bool open_match(uint16_t port) {
+    char error[NET_ERROR_BYTES] = "";
+    NetHostOptions options = {.seed = 77, .name = "Hosta", .port = port, .local_only = true, .max_peers = 1,
+                              .max_players = PLAYERS, .snapshot_rate = 30};
+    Com_MatchSpecDefault(&options.spec);
+    return Net_ServiceHost(s_net, &options, error, sizeof error);
+}
+
+/* A match is left at each point of its start, and a match of one player alone is never touched. */
+static void leave_early(uint16_t port) {
+    s_net = open_net();
+    s_round_ends = 0;
+    Test_Check(open_match(port) && s_pending && Net_ServiceLeave(s_net), "a match that waits for the menu");
+    Test_Check(!s_pending && g_netSeam == NULL && s_round_ends == 0, "is called back");
+
+    Test_Check(open_match(port), "a match that loads");
+    for (int slot = 0; slot < COM_SEAT_MAX; slot++) {
+        g_gameSettings.playerSettings[slot].enabled = slot < PLAYERS;
+    }
+    g_netSeam->seat();
+    s_pending = false;
+    Test_Check(Net_ServiceLeave(s_net) && s_round_ends == 1, "ends as soon as it opens");
+    Test_Check(g_netSeam != NULL && !Net_SeamShadow() && !g_netSeam->command(&s_pool[0]), "it opens at once, with bots alone");
+    Test_Check(!open_match(port), "no other match starts over it");
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam != NULL, "it still loads");
+    s_playing = true;
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && g_netSeam == NULL, "it opened");
+
+    Test_Check(!open_match(port) && s_playing && s_round_ends == 1, "a refused match leaves the one in play alone");
+    s_playing = false;
+    Test_Check(open_match(port), "the next match starts");
+    g_netSeam->seat();
+    s_pending = false;
+    s_playing = true;
+    Test_Check(Net_GameTick(1.0 / STEP_HZ) && Net_ServiceLeave(s_net) && !s_playing, "it is played and left");
+    char error[NET_ERROR_BYTES] = "";
+    NetJoinOptions join = {.name = "Bert", .local_seats = PEOPLE};
+    Test_Check(motech_net_address_parse("127.0.0.1", port, &join.address) == MOTECH_OK &&
+                   Net_ServiceJoin(s_net, &join, error, sizeof error), error);
+    Test_Check(!Net_GameTick(1.0 / STEP_HZ) && Net_ServiceMatch(s_net) != NULL, "a machine that played a match joins another");
+    Net_GameClose();
+}
+
 int main(void) {
     struct sockaddr_in address = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     socklen_t size = sizeof address;
@@ -369,6 +414,7 @@ int main(void) {
     host(port);
     int status = 0;
     Test_Check(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0, "the guest agrees");
+    leave_early(port);
     puts("net_game: ok");
     return 0;
 }

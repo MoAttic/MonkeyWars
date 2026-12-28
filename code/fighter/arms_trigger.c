@@ -49,6 +49,46 @@ static uint32_t wind(ArmsHands *hands, const Pack_WeaponMode *mode, float second
 }
 
 /**
+ * Holds or lets go of a trigger that fires while the weapon is wound up.
+ * @param hands The hands.
+ * @param mode The mode.
+ * @param input The step.
+ * @param answer Receives the cues.
+ * @return True for a shot.
+ */
+static bool spin(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInput *input, ArmsAnswer *answer) {
+    if (input->held) {
+        answer->cues |= wind(hands, mode, input->seconds);
+        return hands->wait <= 0.0f && hands->wound >= mode->windup;
+    }
+    hands->wound = fmaxf(hands->wound - input->seconds, 0.0f);
+    if (hands->phase == ARMS_WINDING)
+        begin(hands, ARMS_READY);
+    return false;
+}
+
+/**
+ * Holds or lets go of a trigger that fires as it is let go.
+ * @param hands The hands.
+ * @param mode The mode.
+ * @param input The step.
+ * @param answer Receives the power and the cues.
+ * @return True for a shot.
+ */
+static bool charge(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInput *input, ArmsAnswer *answer) {
+    if (input->held && hands->wait <= 0.0f) {
+        answer->cues |= wind(hands, mode, input->seconds);
+        return false;
+    }
+    if (input->held || hands->phase != ARMS_WINDING)
+        return false;
+    answer->power = hands->wound / mode->windup;
+    hands->wound = 0.0f;
+    begin(hands, ARMS_READY);
+    return true;
+}
+
+/**
  * Decides whether the trigger fires a shot now, and winds the weapon up.
  * @param hands The hands.
  * @param mode The mode.
@@ -66,29 +106,28 @@ static bool pull(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInput 
     case PACK_TRIGGER_AUTO:
         return input->held && ready;
     case PACK_TRIGGER_SPIN:
-        if (input->held) {
-            answer->cues |= wind(hands, mode, input->seconds);
-            return ready && hands->wound >= mode->windup;
-        }
-        hands->wound = fmaxf(hands->wound - input->seconds, 0.0f);
-        if (hands->phase == ARMS_WINDING)
-            begin(hands, ARMS_READY);
-        return false;
+        return spin(hands, mode, input, answer);
     case PACK_TRIGGER_CHARGE:
-        if (input->held && ready) {
-            answer->cues |= wind(hands, mode, input->seconds);
-            return false;
-        }
-        if (input->held || hands->phase != ARMS_WINDING)
-            return false;
-        answer->power = hands->wound / mode->windup;
-        hands->wound = 0.0f;
-        begin(hands, ARMS_READY);
-        return true;
+        return charge(hands, mode, input, answer);
     case PACK_TRIGGER_COUNT:
     default:
         return false;
     }
+}
+
+/**
+ * Goes on with a reload and fills the magazine at its end.
+ * @param hands The hands.
+ * @param ammo The ammunition of the weapon.
+ * @param input The step.
+ * @param answer Receives the loaded rounds.
+ */
+static void reload(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const ArmsInput *input, ArmsAnswer *answer) {
+    hands->reload -= input->seconds;
+    if (hands->reload > 0.0f)
+        return;
+    answer->loaded = input->rounds < (int32_t)ammo->magazine ? input->rounds : (int32_t)ammo->magazine;
+    begin(hands, ARMS_READY);
 }
 
 /**
@@ -106,11 +145,7 @@ ArmsAnswer Arms_Step(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const Pack_W
     hands->since += input->seconds;
     hands->wait = fmaxf(hands->wait - input->seconds, -input->seconds); /* a late frame keeps the cadence */
     if (hands->phase == ARMS_RELOADING) {
-        hands->reload -= input->seconds;
-        if (hands->reload <= 0.0f) {
-            answer.loaded = input->rounds < (int32_t)ammo->magazine ? input->rounds : (int32_t)ammo->magazine;
-            begin(hands, ARMS_READY);
-        }
+        reload(hands, ammo, input, &answer);
         hands->held = input->held;
         return answer;
     }

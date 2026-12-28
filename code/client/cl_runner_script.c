@@ -310,18 +310,24 @@ static const char *primary_fault(const RunnerArms *seat, unsigned needs, int con
     return needs_ammo && !seat->spent ? "fired without spending ammunition" : NULL;
 }
 
+/* What is wrong with a pinned weapon after a pass over its alternate mode, or NULL. */
+static const char *alternate_fault(const RunnerArms *seat, unsigned needs, int condition)
+{
+    const bool locked = condition == RUNNER_ARMS_LOCKED && !(needs & (unsigned)RUNNER_ALTERNATE_OPEN);
+    if (!(needs & (unsigned)RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
+    if (locked) return seat->alternate ? "entered its locked alternate mode" : NULL;
+    if (condition == RUNNER_ARMS_SHORT && (needs & (unsigned)RUNNER_ALTERNATE_AMMO))
+        return seat->alternate ? "entered its alternate mode one round short" : NULL;
+    return seat->alternate ? NULL : "never entered its alternate mode";
+}
+
 /* What is wrong with a pinned weapon after a pass over one of its modes, or NULL. */
 static const char *arms_fault(const RunnerArms *seat, unsigned needs, int condition, int alternate)
 {
     if (!seat->seated || !seat->held) return "never held its weapon";
     if (condition == RUNNER_ARMS_LOCKED && seat->unlocked) return "has its alternate mode unlocked";
-    if (!alternate) return primary_fault(seat, needs, condition);
-    if (!(needs & (unsigned)RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
-    if (condition == RUNNER_ARMS_LOCKED && !(needs & (unsigned)RUNNER_ALTERNATE_OPEN))
-        return seat->alternate ? "entered its locked alternate mode" : NULL;
-    if (condition == RUNNER_ARMS_SHORT && (needs & (unsigned)RUNNER_ALTERNATE_AMMO))
-        return seat->alternate ? "entered its alternate mode one round short" : NULL;
-    return seat->alternate ? NULL : "never entered its alternate mode";
+    if (alternate) return alternate_fault(seat, needs, condition);
+    return primary_fault(seat, needs, condition);
 }
 
 /* Whether every player of the match has had its pinned weapon raised and idle since the pads came to rest. */

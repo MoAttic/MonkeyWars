@@ -343,6 +343,11 @@ static bool refuse(char *err, size_t size, const char *format, ...) {
     }
     return false;
 }
+/* Whether a seat can hold a weapon number, -1 for its own weapons. */
+static bool weapon_exists(int weapon) {
+    const bool named = weapon < COM_MATCH_WEAPONS || source_weapon(weapon) != NULL;
+    return weapon >= -1 && named;
+}
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size) {
     if (!spec)
         return refuse(err, err_size, "no match spec");
@@ -377,8 +382,7 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         if (spec->characters[i] < -1 ||
             (spec->characters[i] >= COM_MATCH_CHARACTERS && !source_character(spec->characters[i])))
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
-        const bool unknown = spec->weapons[i] >= COM_MATCH_WEAPONS && !source_weapon(spec->weapons[i]);
-        if (spec->weapons[i] < -1 || unknown)
+        if (!weapon_exists(spec->weapons[i]))
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);
     }
     return true;

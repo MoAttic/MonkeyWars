@@ -50,6 +50,16 @@ AiConfig g_actorBehaviorActionConfigs[22];
 
 extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *actor, CVector3 point);
 
+/* Presses the mode button of a bot for the frames its burst still asks for. */
+static void press_action(AiController *brain) {
+    if (brain->actionFlagFrames > 0) {
+        SharedPlayer *firing = brain->player;
+        firing->actionFlags = (s32)((u32)firing->actionFlags | 0x4000U);
+        firing->inputFlags = (s32)((u32)firing->inputFlags | 0x4000U);
+        brain->actionFlagFrames -= 1;
+    }
+}
+
 void Portal_DispatchActorBehavior(void *controller)
 {
     /* Dispatch the current actor mode through its per-type behavior table. */
@@ -106,12 +116,7 @@ void Portal_DispatchActorBehavior(void *controller)
         }
     }
 
-    if (((AiController *)state)->actionFlagFrames > 0) {
-        SharedPlayer *firing = (SharedPlayer *)(*(void **)state);
-        firing->actionFlags = (s32)((u32)firing->actionFlags | 0x4000U);
-        firing->inputFlags = (s32)((u32)firing->inputFlags | 0x4000U);
-        ((AiController *)state)->actionFlagFrames -= 1;
-    }
+    press_action(state);
 }
 
 void Portal_UpdateAlternatingActionBursts(AiController *controller, AiConfig *aiConfig)

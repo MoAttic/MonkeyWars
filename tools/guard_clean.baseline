@@ -343,8 +343,8 @@ clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 224
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 1764
 clean.duplicate-code code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 1074
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DECAYSPINANDACTIVATEEFFECT.c 326
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 218
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 366
+clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 183
+clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 331
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TOGGLEFIRINGMODEWITHAMMOCHECK.c 305
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TRYENTERALTERNATEAMMOMODE.c 302
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TRYENTERAMMOCOSTSTATE.c 300
@@ -396,8 +396,6 @@ clean.duplicate-code code/qcommon/com_math.c 102
 clean.duplicate-code code/renderer/r_draw.c 228
 clean.duplicate-code code/renderer/r_model.c 106
 clean.duplicate-code code/renderer/r_shots.c 106
-clean.duplicate-code code/server/sv_content.c 315
-clean.duplicate-code code/sys/sys_game_entry.c 315
 clean.duplicate-code code/sys/sys_gpu_gles3.c 127
 clean.duplicate-code code/sys/sys_gpu_sdl.c 127
 clean.duplicate-code packaging/native/inst_catalog.c 167
@@ -438,7 +436,7 @@ clean.function-complexity code/client/cl_framerate.c 6
 clean.function-complexity code/client/cl_quick_match.c 9
 clean.function-complexity code/client/cl_runner.c 41
 clean.function-complexity code/client/cl_runner_catalog.c 4
-clean.function-complexity code/client/cl_runner_script.c 120
+clean.function-complexity code/client/cl_runner_script.c 113
 clean.function-complexity code/client/cl_update_check.c 2
 clean.function-complexity code/client/cl_update_http.c 16
 clean.function-complexity code/fighter/fighter_doll.c 1
@@ -468,7 +466,7 @@ clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL.c 29
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 14
 clean.function-complexity code/game/src/AI/NAV/STRAFE/STRAFE.c 2
 clean.function-complexity code/game/src/AI/NAV/TARGET/TARGET.c 6
-clean.function-complexity code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 19
+clean.function-complexity code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 18
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 10
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCESTATE_DATA.c 2
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c 15
@@ -480,11 +478,11 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYER_DEATH.c 93
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_FLY_AND_STANDING_STATES.c 13
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.c 46
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.c 26
-clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 170
+clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 162
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 1
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 108
 clean.function-complexity code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 313
-clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 8
+clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 5
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 7
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEANIMATEDFIRINGMODE.c 4
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.c 2
@@ -535,7 +533,7 @@ clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUE
 clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/game/src/ENGINE/VISDATA/VISDATA.c 3
 clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
-clean.function-complexity code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 5
+clean.function-complexity code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 1
 clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 10
 clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 13
@@ -563,8 +561,8 @@ clean.function-complexity code/game/src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERP
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 7
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 21
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
-clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 7
-clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 20
+clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 4
+clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 19
 clean.function-complexity code/input/in_keymap.c 14
 clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
@@ -581,7 +579,7 @@ clean.function-complexity code/net/net_channel.c 3
 clean.function-complexity code/net/net_match.c 4
 clean.function-complexity code/qcommon/com_award.c 4
 clean.function-complexity code/qcommon/com_json.c 79
-clean.function-complexity code/qcommon/com_matchspec.c 41
+clean.function-complexity code/qcommon/com_matchspec.c 40
 clean.function-complexity code/qcommon/com_split.c 9
 clean.function-complexity code/qcommon/com_surface.c 7
 clean.function-complexity code/renderer/r_composite.c 2

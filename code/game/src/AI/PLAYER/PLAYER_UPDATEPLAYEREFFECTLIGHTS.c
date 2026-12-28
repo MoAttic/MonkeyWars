@@ -16,6 +16,15 @@
 #include "ONSCRN/PACK_PICTURE.H"
 #include "WEAPONS/WEAPON_RACK.H"
 
+/* Puts the crosshair of a pack weapon in place of the one of the game. */
+static void own_crosshair(const SharedPlayer *player, s32 *icon, f32 *scale) {
+    const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
+    if (operations != NULL && operations->crosshair >= 0) {
+        *icon = operations->crosshair;
+        *scale = 0.5f * PACK_PICTURE_SIDE;
+    }
+}
+
 void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     s32 icon;
     s32 show;
@@ -123,11 +132,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
             break;
         }
         if (show) {
-            const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
-            if (operations != NULL && operations->crosshair >= 0) {
-                icon = operations->crosshair;
-                scale = 0.5f * PACK_PICTURE_SIDE;
-            }
+            own_crosshair(player, &icon, &scale);
             Playerai_DrawProjectedAimIcon(view, &player->carriedPosition, icon, player->targetTimer, scale, 1.0f);
         }
     }

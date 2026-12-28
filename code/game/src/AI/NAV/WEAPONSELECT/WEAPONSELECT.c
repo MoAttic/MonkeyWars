@@ -132,6 +132,20 @@ static void Weapon_ArmPinned(SharedPlayer *actor, s32 weapon) {
     }
 }
 
+/* Whether the profile of a seat holds the alternate mode of its pinned weapon. No profile holds one of a pack weapon. */
+static int Weapon_AlternateUnlocked(const SharedPlayer *actor, s32 weapon) {
+    return weapon < WEAPON_COUNT && Player_GetProfileAchievementFlag(&g_localPlayerProfiles[actor->playerIndex], weapon) != 0;
+}
+
+/* Gives a pinned seat of a check its ammunition, and counts the shots of a pack weapon. */
+static void Weapon_ArmChecked(SharedPlayer *actor, s32 weapon, int restart, RunnerArms *seat) {
+    if (weapon >= WEAPON_COUNT) {
+        PackArms_Check(actor, weapon, armsCondition, restart, seat);
+    } else {
+        Weapon_ArmPinned(actor, weapon);
+    }
+}
+
 void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
     static s16 given[RUNNER_SEATS][AMMO_CLASS_COUNT];
     SharedPlayer *actor;
@@ -165,8 +179,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
         seat = &arms[slot];
         state = &actor->weapon.behavior;
         seat->seated = 1;
-        seat->unlocked = weapon < WEAPON_COUNT &&
-                         Player_GetProfileAchievementFlag(&g_localPlayerProfiles[actor->playerIndex], weapon) != 0;
+        seat->unlocked = Weapon_AlternateUnlocked(actor, weapon);
         /* An empty weapon is put away and raised over and over, so each seat counts its own idle ticks. */
         seat->ready += Cinema_IsSequenceActive() == 0 && actor->health > 0 && actor->selectedWeapon == weapon &&
                       (state->state == ARMS_STATE_IDLE || state->state == ARMS_STATE_WALK);
@@ -194,11 +207,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
         if (actor->health > 0) {
             actor->health = Player_GetMaxHealth(actor);
         }
-        if (weapon >= WEAPON_COUNT) {
-            PackArms_Check(actor, weapon, condition, restart, seat);
-        } else {
-            Weapon_ArmPinned(actor, weapon);
-        }
+        Weapon_ArmChecked(actor, weapon, restart, seat);
         memcpy(given[slot], actor->ammo, sizeof given[slot]);
     }
 }
@@ -259,6 +268,15 @@ int Nav_HoldPinnedWeapon(AiController *brain) {
         brain->actionDelay = 0;
     }
     return 1;
+}
+
+/* Lets a bot reach for a weapon, at once when it is another one than it holds. */
+static void Nav_RequestWeapon(AiController *brain, s32 weapon) {
+    SharedPlayer *const player = brain->player;
+    player->requestedWeapon = (s16)weapon;
+    if (weapon != player->selectedWeapon) {
+        brain->actionDelay = 0;
+    }
 }
 
 void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
@@ -327,10 +345,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     }
     const s32 arms = PackArms_BotChoice(brain, count);
     if (arms >= 0) {
-        ((SharedPlayer *)(brain->player))->requestedWeapon = (s16)arms;
-        if (arms != ((SharedPlayer *)(brain->player))->selectedWeapon) {
-            brain->actionDelay = 0;
-        }
+        Nav_RequestWeapon(brain, arms);
         return;
     }
     if (holding) {
@@ -350,12 +365,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
         return;
     }
     pick = choices[Graphu64_NextRandom() % count];
-    ((SharedPlayer *)(brain->player))->requestedWeapon = (s16)pick;
-#line 99
-    if (pick != ((SharedPlayer *)(brain->player))->selectedWeapon) {
-#line 100
-        brain->actionDelay = 0;
-    }
+    Nav_RequestWeapon(brain, pick);
 }
 
 int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {

@@ -292,8 +292,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
             ((SharedPlayer *)state)->specialChanged = 1;
         }
         ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
-        ((struct Dest *)body)->table = Weapon_Info(state, (s16)unsigned_index)->states;
-        ((struct Dest *)body)->updateAngle = Weapon_Info(state, (s16)unsigned_index)->update;
+        Weapon_Bind(state, body);
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
@@ -301,7 +300,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
                 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                 ((void *)(((void **)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon)))))[g_gameSettings.language])));
 #else
-                ((void *)(*((void **)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon))))))));
+                Weapon_Title(state));
 #endif
         }
         ((struct Dest *)body)->pitch = 0;

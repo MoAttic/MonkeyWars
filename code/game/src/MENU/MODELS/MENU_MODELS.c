@@ -312,6 +312,25 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
     draw_model_in(&shown->item, picture, target_w, target_h, key);
 }
 
+/**
+ * Stands the reward of the cartridge on its page, once for each trial.
+ * @param outcome The finished trial.
+ */
+static void place_reward(const TrialOutcome *outcome) {
+    if (s_reward_serial == outcome->serial) {
+        return;
+    }
+    const s32 model = outcome->reward;
+    const bool low = model == 5008 || model == 5010;
+    const bool large = low || model == 5001 || model == 5002 || model == 5016 || model == 5023 || model == 5024 ||
+                       model == 5053 || model == 5057;
+    place(&s_reward, model, large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE,
+          (CVector3){0.0f, low ? REWARD_LOW_Y : REWARD_Y, REWARD_DEPTH}, 0.0f);
+    Frontend_SetPreviewRotationSpeed(&s_reward, (CVector3){0.0f, REWARD_TURN, 0.0f});
+    s_reward_serial = outcome->serial;
+    s_reward_fade = REWARD_FADE_FIRST;
+}
+
 /** Draws the model of the reward the finished trial gave, in the middle of its results page. */
 static void draw_reward(void) {
     const TrialOutcome *outcome = Achieve_TrialOutcome();
@@ -330,17 +349,7 @@ static void draw_reward(void) {
                   0.0f, picture, (float)target_w, (float)target_h);
         return;
     }
-    if (s_reward_serial != outcome->serial) {
-        const s32 model = outcome->reward;
-        const bool low = model == 5008 || model == 5010;
-        const bool large = low || model == 5001 || model == 5002 || model == 5016 || model == 5023 || model == 5024 ||
-                           model == 5053 || model == 5057;
-        place(&s_reward, model, large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE,
-              (CVector3){0.0f, low ? REWARD_LOW_Y : REWARD_Y, REWARD_DEPTH}, 0.0f);
-        Frontend_SetPreviewRotationSpeed(&s_reward, (CVector3){0.0f, REWARD_TURN, 0.0f});
-        s_reward_serial = outcome->serial;
-        s_reward_fade = REWARD_FADE_FIRST;
-    }
+    place_reward(outcome);
     const f32 opaque = g_menuModelFillColor[3];
     g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
     g_menuModelFillColor[3] = s_reward_fade;

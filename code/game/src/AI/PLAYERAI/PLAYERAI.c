@@ -693,12 +693,13 @@ reaction_statistics_done:
 enum { BODY_GUN_BONE = 16 };
 
 /* Draws the pack weapon a body holds, by the matrix of its gun or of the gun bone. False for a weapon of the cartridge. */
-static bool draw_pack_weapon(SharedPlayer *player, const void *gun) {
+static bool draw_pack_weapon(SharedPlayer *player, const FighterBody *look) {
     const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
     if (operations == NULL) return false;
     const LevelActor *const body = &player->actor;
     const u8 *const bones = body->animationMatrices;
-    operations->drawHeld(player, gun != NULL ? gun : bones + BODY_GUN_BONE * 64, &body->lighting[g_lightingBufferIndex]);
+    const void *const gun = look != NULL ? (const void *)look->gun : bones + BODY_GUN_BONE * 64;
+    operations->drawHeld(player, gun, &body->lighting[g_lightingBufferIndex]);
     return true;
 }
 
@@ -742,18 +743,6 @@ static void draw_body_and_weapon(LevelActor *actor,
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
         g_menuModelFillEnabled = 0;
         if (temporaryFlag) player->fxFlags = (s32)((u32)player->fxFlags & ~0x8000u);
-        if ((u32)(player->slot - 17) < 2) return;
-    if (player->slot == 15) return;
-    if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
-#line 691
-    if (player->health == 0) return;
-    if (player->actor.type == g_fragTagModelId) return;
-    if ((u32)player->fxFlags & 0x20u) return;
-    if (draw_pack_weapon(player, look ? look->gun : NULL)) return;
-    { s32 weaponModel = Weapon_Info(player, player->selectedWeapon)->fields.model;
-    model = weaponModel - 1203;
-    if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
-        goto weapon;
     } else {
         if (g_gameSettings.local) {
             if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
@@ -785,11 +774,10 @@ static void draw_body_and_weapon(LevelActor *actor,
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
     if ((u32)player->fxFlags & 0x20u) return;
-    if (draw_pack_weapon(player, look ? look->gun : NULL)) return;
+    if (draw_pack_weapon(player, look)) return;
     model = Weapon_Info(player, player->selectedWeapon)->fields.model;
     model -= 1203;
     if (player->selectedWeapon >= 16) model -= 2;
-weapon:
     if (model >= 0) {
         resource = Gobjinst_RequestAnimatedModelVariant(actor, model);
         if (resource) {

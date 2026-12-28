@@ -478,6 +478,22 @@ static bool splash(const Reader *reader, const Com_Json *item, Pack_WeaponMode *
 }
 
 /**
+ * Reads what a mode shows: its line, its effects and its lights.
+ * @param reader The reader.
+ * @param item The mode.
+ * @param out Receives them.
+ * @return True when each one is missing or good.
+ */
+static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMode *out) {
+    if (!line(reader, item, "beam", &out->beam))
+        return false;
+    if (!effect(reader, item, "muzzle_fx", &out->muzzle_fx) || !effect(reader, item, "impact_fx", &out->impact_fx))
+        return false;
+    return light(reader, item, "muzzle_light", true, &out->muzzle_light) &&
+           light(reader, item, "impact_light", true, &out->impact_light);
+}
+
+/**
  * Reads one mode.
  * @param reader The reader.
  * @param item The mode.
@@ -511,12 +527,7 @@ static bool read_mode(const Reader *reader, const Com_Json *item, Pack_AmmoClass
         return false;
     if (Com_JsonContains(item, "projectile") && !read_projectile(reader, Com_JsonMember(item, "projectile"), &out->projectile))
         return false;
-    if (!line(reader, item, "beam", &out->beam))
-        return false;
-    if (!effect(reader, item, "muzzle_fx", &out->muzzle_fx) || !effect(reader, item, "impact_fx", &out->impact_fx))
-        return false;
-    return light(reader, item, "muzzle_light", true, &out->muzzle_light) &&
-           light(reader, item, "impact_light", true, &out->impact_light) && mode_fits(reader, out, store);
+    return read_looks(reader, item, out) && mode_fits(reader, out, store);
 }
 
 /**

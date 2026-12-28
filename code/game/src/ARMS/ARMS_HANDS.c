@@ -200,6 +200,23 @@ static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 be
 }
 
 /**
+ * Lets a shot go: what it fires, the kick, the clip and the count.
+ * @param player The player.
+ * @param arm The weapon.
+ * @param seat The hands.
+ * @param m The mode.
+ * @param power The share of the damage.
+ */
+static void discharge(SharedPlayer *player, Arm *arm, ArmsSeat *seat, uint32_t m, float power) {
+    Arms_Fire(player, arm, m, power);
+    recoil(player, seat, &arm->spec->modes[m]);
+    seat->clip = m == 1 && arm->spec->clips[PACK_VIEW_ALT_FIRE].frames != 0 ? PACK_VIEW_ALT_FIRE : PACK_VIEW_FIRE;
+    seat->clock = 0.0f;
+    player->actor.currentTrack.blending = 0;
+    g_playerCountedShots[player->playerIndex]++;
+}
+
+/**
  * Runs the hands of a player for one frame.
  * @param actor The first person actor of the player.
  * @param fireState Its state.
@@ -224,14 +241,8 @@ void PackArms_Tick(struct LevelActor *actor, struct Dest *fireState) {
     const ArmsAnswer answer = Arms_Step(&seat->hands, &arm->spec->ammo, mode, &input);
     spend(player, arm, held, rounds, &answer);
     play(player, arm, seat, &answer, m == 1);
-    if (answer.fired) {
-        Arms_Fire(player, arm, m, answer.power);
-        recoil(player, seat, mode);
-        seat->clip = m == 1 && arm->spec->clips[PACK_VIEW_ALT_FIRE].frames != 0 ? PACK_VIEW_ALT_FIRE : PACK_VIEW_FIRE;
-        seat->clock = 0.0f;
-        player->actor.currentTrack.blending = 0;
-        g_playerCountedShots[player->playerIndex]++;
-    }
+    if (answer.fired)
+        discharge(player, arm, seat, m, answer.power);
     const bool dry = !arm->operations.armed(player, &arm->record, 1) && !arm->operations.armed(player, &arm->record, 2);
     const bool wants = input.held || input.repeat;
     if (dry && wants && seat->hands.wait <= 0.0f)

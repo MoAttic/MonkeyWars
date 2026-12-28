@@ -281,6 +281,17 @@ static void follow_shown(SharedPlayer *player, const WorldFighterState *shown) {
     player->pitch = (float)((double)(int32_t)shown->pitch * RADIANS);
 }
 
+/* Lets a shown fighter reach for the weapon the host names. One that no pack here brings is passed over. */
+static void show_weapon(SharedPlayer *player, s32 weapon) {
+    if (weapon == player->selectedWeapon) {
+        return;
+    }
+    PackArms_Show(player, weapon);
+    if (Weapon_Info(player, weapon) != NULL) {
+        player->requestedWeapon = (s16)weapon;
+    }
+}
+
 /* After the fighters of a shadow stepped, the word of the host stands. */
 static void follow_host(void) {
     for (uint32_t i = 0; s_seam.shadow && i < s_players; i++) {
@@ -300,11 +311,8 @@ static void follow_host(void) {
             (void)Player_SetPlayerState(player, &player->actor, shown->action);
         }
         player->health = player->actor.behavior.health = shown->health;
-        if (!own && shown->weapon != player->selectedWeapon) {
-            PackArms_Show(player, shown->weapon);
-            if (Weapon_Info(player, shown->weapon) != NULL) {
-                player->requestedWeapon = (s16)shown->weapon;
-            }
+        if (!own) {
+            show_weapon(player, shown->weapon);
         }
         ((Shared_PlayerSettingsRecord *)player->record)->score = (s16)shown->score;
         if (own && !other_life) {

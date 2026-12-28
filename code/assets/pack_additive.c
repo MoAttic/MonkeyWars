@@ -636,6 +636,13 @@ static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
     return MOTECH_OK;
 }
 
+/** Tells whether pack.json holds its three lists. */
+static bool lists_there(const Com_Json *root)
+{
+    return Com_JsonIsArray(Com_JsonMember(root, "characters")) && Com_JsonIsArray(Com_JsonMember(root, "arenas")) &&
+           Com_JsonIsArray(Com_JsonMember(root, "weapons"));
+}
+
 /** Fills the pack from the parsed pack.json. */
 static int read_members(Loaded *pack, const Com_Json *root, const char *kind, const char *path, char *why, size_t capacity)
 {
@@ -646,7 +653,7 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     Pack_Additive *info = &pack->info;
     if (!members(root, keys, 7, may, 2) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
-        !Com_JsonIsArray(characters) || !Com_JsonIsArray(arenas) || !Com_JsonIsArray(weapons))
+        !lists_there(root))
         return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
     const size_t most[PACK_LIST_COUNT] = {Com_JsonSize(characters), Com_JsonSize(arenas), Com_JsonSize(weapons)};
     const size_t numbers = PACK_LEVEL_LAST - PACK_LEVEL_FIRST + 1;

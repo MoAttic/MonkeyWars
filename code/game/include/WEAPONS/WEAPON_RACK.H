@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WEAPON_RECORD.H"
@@ -45,6 +46,22 @@ static inline WeaponRecord *Weapon_Info(const SharedPlayer *player, s32 number) 
     }
     const WeaponHeld *held = Weapon_Held(player, number);
     return held != NULL ? held->record : NULL;
+}
+
+/**
+ * Gives a weapon actor the states and the turn of the weapon in hand.
+ * @param player The player, whose selectedWeapon is new.
+ * @param fire The weapon state of the player.
+ */
+static inline void Weapon_Bind(const SharedPlayer *player, struct Dest *fire) {
+    const WeaponRecord *info = Weapon_Info(player, player->selectedWeapon);
+    fire->table = info->states;
+    fire->updateAngle = info->update;
+}
+
+/** The title of the weapon in hand, for the message of a switch. */
+static inline void *Weapon_Title(const SharedPlayer *player) {
+    return *(void **)Weapon_Info(player, player->selectedWeapon)->name;
 }
 
 /**

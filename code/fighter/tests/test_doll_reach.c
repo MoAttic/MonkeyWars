@@ -187,6 +187,7 @@ static void make_cartridge(Rig *rig, const int32_t *parents, const MoTechVec3 *w
         const MoTechVec3 end = below < count ? ways[below] : motech_vec3_scale(ways[i], 0.6f);
         const uint32_t rise = bare != 0 && parents[i] == (int32_t)bare ? 1 : 0;
         const int32_t above = rise != 0 ? parents[bare] : parents[i];
+        Test_Check(i == first || above >= (int32_t)first, "a bone hangs on one before it");
         rig->bones[used] = bone_to(i, i == first ? -1 : bones[above], DollSkeleton_Anatomy(skeleton, i, rise), end, 0.03f);
         rig->bones[used].rise = rise;
         bones[i] = (int32_t)used++;
@@ -340,6 +341,30 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
     (void)printf("%s: thrown, the worst joint goes %.1f degrees past\n", name, (double)worst * 57.2958);
 }
 
+/* The measure of these tests on its own: a head that is turned or bent by an angle about an axis of the stance. */
+static void measures(void) {
+    static Rig rig;
+    static const struct {
+        uint32_t bone;
+        int axis;
+        float angle, past; /* radians. A past below 0 is any place within the reach */
+    } bends[] = {{2, 1, 0.9f, -1.0f}, {2, 1, 1.6f, 0.55f},  {2, 0, 0.6f, -1.0f}, {2, 0, 1.2f, 0.41f},  {5, 0, -1.5f, -1.0f},
+                 {5, 0, 0.6f, 0.6f},  {12, 0, 1.5f, -1.0f}, {12, 0, -0.6f, 0.6f}, {4, 0, -2.0f, -1.0f}, {4, 0, 1.2f, 0.33f},
+                 {11, 0, -1.8f, -1.0f}, {11, 0, 0.8f, 0.45f}, {4, 1, 1.8f, 0.4f}};
+    make_figure(&rig, &LAYOUTS[0]);
+    for (size_t i = 0; i < sizeof bends / sizeof bends[0]; ++i) {
+        MoTechPose joints[PART_COUNT];
+        memcpy(joints, rig.stance, sizeof joints);
+        joints[bends[i].bone].rotation = turn_about(bends[i].axis, bends[i].angle);
+        const float past = DollReach_Past(&rig.fighter, bends[i].bone, joints);
+        const bool right = bends[i].past < 0.0f ? past <= 0.0f : fabsf(past - bends[i].past) < 0.12f;
+        if (!right) {
+            ++s_wrong;
+            (void)fprintf(stderr, "the measure: bend %zu lies %.2f past and not %.2f\n", i, (double)past, (double)bends[i].past);
+        }
+    }
+}
+
 /* A doll whose joint is named wrongly is refused: a knee for an elbow bends the wrong way and an elbow needs a shoulder. */
 static void refuses(void) {
     static Rig rig;
@@ -405,6 +430,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     refuses();
+    measures();
     for (size_t i = 0; i < sizeof LAYOUTS / sizeof LAYOUTS[0]; ++i) {
         make_figure(&rig, &LAYOUTS[i]);
         forced(api, LAYOUTS[i].name, &rig.fighter);

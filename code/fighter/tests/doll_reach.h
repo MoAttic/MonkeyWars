@@ -24,6 +24,34 @@ static inline MoTechPose DollReach_Body(const Pack_DollBone *bone, const MoTechP
                         motech_quat_normalize(motech_quat_mul(at.rotation, bone->box.rotation))};
 }
 
+/* Radians that a direction rises past a reach over the plane at right angles to an axis. No reach of a right angle ends there. */
+static inline float DollReach_Rises(float along_axis, float most) {
+    return most < 1.5f ? asinf(fminf(fmaxf(along_axis, -1.0f), 1.0f)) - most : -INFINITY;
+}
+
+/* The same for a ball. turn is the bone as its joint sees it, x along the straight limb, y the way it flexes and z to a side.
+ * The reach is an oval cone around the middle of the range, and the twist counts from that middle too. */
+static inline float DollReach_Ball(const MoTechRagdollJoint *bound, MoTechQuat turn) {
+    const float half_bend = 0.5f * (bound->bend_max - bound->bend_min), half_side = 0.5f * (bound->side_max - bound->side_min);
+    const MoTechVec3 middle = {0.0f, -0.5f * (bound->side_max + bound->side_min), 0.5f * (bound->bend_max + bound->bend_min)};
+    const float leans = motech_vec3_length(middle);
+    const MoTechVec3 about = leans > 0.0f ? motech_vec3_scale(middle, sinf(0.5f * leans) / leans) : middle;
+    MoTechQuat off = motech_quat_mul(motech_quat(-about.x, -about.y, -about.z, cosf(0.5f * leans)), turn);
+    const float whole = off.w < 0.0f ? -1.0f : 1.0f;
+    const float twist = 2.0f * fabsf(atan2f(whole * off.x, whole * off.w));
+    off = motech_quat_mul(off, motech_quat_normalize(motech_quat(-off.x, 0.0f, 0.0f, off.w)));
+    const float swung = fminf(sqrtf(off.y * off.y + off.z * off.z), 1.0f);
+    const float across = off.y / sinf(0.5f * half_side), flexed = off.z / sinf(0.5f * half_bend);
+    const float share = sqrtf(across * across + flexed * flexed); /* 1 on the edge of the cone */
+    const float edge = share > 0.0f ? 2.0f * asinf(fminf(swung / share, 1.0f)) : 0.0f;
+    const float cone = share > 0.0f ? 2.0f * asinf(swung) - edge : -half_side;
+    /* and on its own, whatever cone holds it: not to the back, nor to a side, past what the range names */
+    const MoTechVec3 way = motech_quat_rotate(turn, motech_vec3(1.0f, 0.0f, 0.0f));
+    const float bent = fmaxf(DollReach_Rises(-way.y, -bound->bend_min), DollReach_Rises(way.y, bound->bend_max));
+    const float aside = fmaxf(DollReach_Rises(-way.z, -bound->side_min), DollReach_Rises(way.z, bound->side_max));
+    return fmaxf(fmaxf(cone, twist - bound->twist), fmaxf(bent, aside));
+}
+
 /* Radians that a bone lies past the reach of its joint. 0 or less is a place that a body can take. */
 static inline float DollReach_Past(const Pack_Fighter *fighter, uint32_t index, const MoTechPose *joints) {
     MoTechRagdollJoint bound = {0};
@@ -33,8 +61,12 @@ static inline float DollReach_Past(const Pack_Fighter *fighter, uint32_t index, 
     }
     const MoTechPose parent = DollReach_Body(&fighter->bones[fighter->bones[index].parent], joints);
     const MoTechPose child = DollReach_Body(&fighter->bones[index], joints);
-    const bool hinge = bound.kind == MOTECH_JOINT_HINGE;
-    const MoTechVec3 along_bone = hinge ? motech_vec3(0.0f, 1.0f, 0.0f) : motech_vec3(1.0f, 0.0f, 0.0f);
+    if (bound.kind != MOTECH_JOINT_HINGE) {
+        const MoTechQuat upper = motech_quat_mul(parent.rotation, bound.parent_frame.rotation);
+        const MoTechQuat lower = motech_quat_mul(child.rotation, bound.child_frame.rotation);
+        return DollReach_Ball(&bound, motech_quat_normalize(motech_quat_mul(motech_quat_inverse(upper), lower)));
+    }
+    const MoTechVec3 along_bone = {0.0f, 1.0f, 0.0f};
     const MoTechQuat turn = motech_quat_mul(motech_quat_inverse(parent.rotation), child.rotation);
     const MoTechVec3 straight = motech_quat_rotate(bound.parent_frame.rotation, along_bone);
     const MoTechVec3 bone = motech_quat_rotate(turn, motech_quat_rotate(bound.child_frame.rotation, along_bone));
@@ -45,14 +77,8 @@ static inline float DollReach_Past(const Pack_Fighter *fighter, uint32_t index, 
     const MoTechVec3 aside = motech_vec3_sub(bone, motech_vec3_scale(straight, motech_vec3_dot(bone, straight)));
     const MoTechVec3 way = motech_vec3_normalize(aside);
     const float forward = motech_vec3_dot(way, bound.bend);
-    if (hinge) {
-        const float most = bound.anatomy == MOTECH_ANATOMY_ELBOW ? REACH_ELBOW_ROLL : REACH_KNEE_ROLL;
-        return forward < cosf(most) ? angle : angle - range.bend_most;
-    }
-    const MoTechVec3 z = motech_quat_rotate(bound.parent_frame.rotation, motech_vec3(0.0f, 0.0f, 1.0f));
-    const float bend = angle * forward, side = angle * motech_vec3_dot(way, z);
-    const float bent = bend < 0.0f ? -bend - range.bend_back : bend - range.bend_most;
-    return fmaxf(bent, side < 0.0f ? -side + bound.side_min : side - bound.side_max);
+    const float most = bound.anatomy == MOTECH_ANATOMY_ELBOW ? REACH_ELBOW_ROLL : REACH_KNEE_ROLL;
+    return forward < cosf(most) ? angle : angle - range.bend_most;
 }
 
 /* The bone that lies the farthest past its reach, and by how much. */

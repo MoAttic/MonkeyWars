@@ -612,7 +612,9 @@ static void keeps_what_lies_over(const MoTechPhysicsApi *api, const Scout *scout
     low.fighter.bind = low.bind;
     low.fighter.stance = low.stance;
     low.fighter.bones = low.bones;
+    low.bones[3].anatomy = MOTECH_ANATOMY_SPINE; /* no leg stands over its hip */
     low.bind[LEG_LEFT].position.y = -0.1f;
+    low.stance[LEG_LEFT].position.y = -0.1f;
     low.bones[3].box.position.y = 0.6f;
     low.bones[3].half.y = 0.2f;
     FighterDolls *dolls = make_world(api, &FLOOR);

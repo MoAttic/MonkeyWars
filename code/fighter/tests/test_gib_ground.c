@@ -92,7 +92,13 @@ static void check_drop(const MoTechPhysicsApi *api, float height, float heading,
         over = fmaxf(over, lowest);
         under = fminf(under, lowest);
         Test_Check(states[p].resting != 0, "every part comes to rest");
-        Test_Check(flatness(states[p].rotation) > FLAT, "and lies flat on a side");
+        const float flat = flatness(states[p].rotation);
+        if (!(flat > FLAT)) {
+            const MoTechVec3 half = cut.boxes[p].half;
+            (void)fprintf(stderr, "from %.1f m, heading %.2f: part %d of %.3f by %.3f by %.3f m stands at %.4f, its lowest skin at %.4f m\n",
+                          (double)height, (double)heading, p, (double)half.x, (double)half.y, (double)half.z, (double)flat, (double)lowest);
+        }
+        Test_Check(flat > FLAT, "and lies flat on a side");
     }
     (void)printf("from %.1f m, heading %.2f: %.1f mm over the floor at most, %.1f mm in it\n", (double)height,
                  (double)heading, (double)(over * 1000.0f), (double)(-under * 1000.0f));

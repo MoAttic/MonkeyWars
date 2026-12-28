@@ -400,10 +400,11 @@ int main(void) {
         for (size_t i = 0; i < sizeof shows / sizeof *shows; ++i) {
             run(shows[i].hz, shows[i].vrr);
             const Uneven now = measure();
-            /* The engine rounds a variable frame near a whole or half tick, which moves it by up to a twentieth. */
+            /* The engine rounds a variable frame near a whole or half tick, which moves it by up to a twentieth, and the climb
+             * of a slope, near 2 units a picture, with it. */
             const double rounded = shows[i].vrr ? 0.06 : 0.0;
             const bool even = now.along < along_limits[ground] + rounded && now.turn < 1e-3;
-            const bool level = now.height < height_limits[ground] && s.airborne == 0u;
+            const bool level = now.height < height_limits[ground] + 2.0 * rounded && s.airborne == 0u;
             failed += !(even && level);
             printf("%s %-7s %-9s along %.4f turn %.4f, height of the feet %.3f and of the eye %.3f, lag %.2f, %u steps in the air\n",
                    even && level ? "ok  " : "FAIL", ground_names[ground], shows[i].name, now.along, now.turn, now.feet,

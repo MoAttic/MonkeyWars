@@ -383,6 +383,7 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
         options->character = (s8)i;
         options->characterSkin = (s8)i;
         record->enabled = 1;
+        record->drawnRack = 0; /* every way of arming a seat writes it */
         record->rank = i % 2;
         record->team = i % 3;
         record->variant = 0;
@@ -565,6 +566,25 @@ static void search(CPlayerPool *pool, const Scenario *scenario) {
     }
 }
 
+/* A person with a drawn energy weapon returns with its ammunition, through the respawn a match runs. */
+static void drawn_rack_respawn(SharedPlayer *player) {
+    static s16 energy[4] = {1, 100, 0, 10};
+    Shared_PlayerSettingsRecord *record = (Shared_PlayerSettingsRecord *)player->record;
+
+    Test_Check(player->computerControlled == 0, "the first seat is a person");
+    const WeaponRecordClasses classes = s_weapon.classes;
+    s_weapon.classes = (WeaponRecordClasses){.weaponClass = energy};
+    memset(record->weapons, 0, sizeof record->weapons);
+    record->weapons[2] = 1;
+    record->drawnRack = 1;
+    player->ammo[1] = 0;
+    Player_PlacePlayerForRound(player);
+    Test_Check(player->ammo[0] == 0 && player->ammo[1] == 100 && player->ammo[2] == 0,
+               "a respawn supplies the drawn rack again");
+    record->drawnRack = 0;
+    s_weapon.classes = classes;
+}
+
 static void rounds(CPlayerPool *pool, const Scenario *scenario) {
     for (int i = 0; i < scenario->players; i++) {
         SharedPlayer *player = &pool_players()[i];
@@ -576,6 +596,7 @@ static void rounds(CPlayerPool *pool, const Scenario *scenario) {
                    "a new round restores health and starting ammunition");
     }
     mix_match(pool);
+    drawn_rack_respawn(&pool_players()[0]);
 }
 
 static void frag_tag(CPlayerPool *pool, s32 selection) {

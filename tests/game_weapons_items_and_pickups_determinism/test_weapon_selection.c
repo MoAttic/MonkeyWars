@@ -45,12 +45,12 @@ static void check_reset(Det *det) {
     Fixture_Digest(det, player);
 }
 
-/** Arms a seat with a drawn rack and starts a new life, the way the respawn of a Quickmatch match does. */
+/** Arms a seat with a drawn rack and resets its weapons, as every spawn and respawn of a local match does. */
 static SharedPlayer *spawn_drawn(const s32 items[EQUIP_ITEM_COLUMNS]) {
     SharedPlayer *player = &g_fixPlayers[0];
     Equip_ArmDrawn(&g_fixRecords[0], items);
     fill_classes(player, 7);
-    Player_ResetRespawnedPlayer(player);
+    Player_ResetPlayerWeapons(player);
     return player;
 }
 
@@ -99,10 +99,10 @@ static void check_drawn_rack_ammo(Det *det) {
 
     (void)spawn_drawn(special);
     g_fixRecords[0].drawnRack = 0;
-    Player_ResetRespawnedPlayer(player);
+    Player_ResetPlayerWeapons(player);
     Test_Check(ammo_is(player, 50, 0, 0), "an unmarked seat spawns as before");
     Equip_ArmRecord(&g_fixRecords[0], page);
-    Player_ResetRespawnedPlayer(player);
+    Player_ResetPlayerWeapons(player);
     Test_Check(ammo_is(player, 50, 0, 0), "a rack of the loadout page spawns with bullets alone");
     (void)spawn_drawn(special);
     player->computerControlled = 1;

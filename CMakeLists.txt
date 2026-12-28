@@ -40,7 +40,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
     rage_release_ccache_namespace()
     # Include the real roots for builds reached through symlinks. The build
     # maps come last so they win for builds nested under the source root.
-    set(rage_release_path_maps)
+    # A compiler cache names the sources from the build directory (base_dir), so that form maps to the same place.
+    # It comes first: every map below is the more specific one.
+    cmake_path(RELATIVE_PATH CMAKE_SOURCE_DIR BASE_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_VARIABLE rage_relative_source)
+    set(rage_release_path_maps "-ffile-prefix-map=${rage_relative_source}=/src/monkeywars")
     foreach(kind SOURCE BINARY)
         set(root "${CMAKE_${kind}_DIR}")
         file(REAL_PATH "${root}" physical_root)

@@ -87,7 +87,9 @@ typedef struct GpuTargets {
     SDL_GPUTexture *color, *depth, *msaa;
     uint32_t width, height, samples;
 } GpuTargets;
-/* full is what the capture and the present blit read. world holds the 3D picture of a frame with a world size, which the
+/* No pass cycles a target or the shadow atlas (SDL's cycle flag). The frames run in order on one queue, so a frame draws
+ * over the last one once that is read, and the memory holds one copy of each and not one for every frame in flight.
+ * full is what the capture and the present blit read. world holds the 3D picture of a frame with a world size, which the
  * frame's composite pass samples into full. */
 static GpuTargets full, world;
 static uint32_t target_msaa = 1;
@@ -1282,8 +1284,7 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
                                                  .load_op = SDL_GPU_LOADOP_CLEAR,
                                                  .store_op = SDL_GPU_STOREOP_STORE,
                                                  .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
-                                                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
-                                                 .cycle = true};
+                                                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, NULL, 0, &depth);
     if (!pass)
         return Sys_VideoFail("begin the shadow pass");
@@ -1491,7 +1492,6 @@ static bool gpu_draw(const R_CommandList *commands) {
         const GpuTargets *set = in_world ? &world : &full;
         /* The passes of one set of targets: the world's end at the composite pass. */
         const size_t set_end = in_world ? composite_at : pass_count;
-        const bool set_start = p == 0 || (commands->world_width && p == composite_at);
         R_PassTarget plan;
         R_ResolvePassTarget(p_desc, p, set->width, set->height, &plan);
         const bool clear_color = plan.clear_color;
@@ -1526,17 +1526,14 @@ static bool gpu_draw(const R_CommandList *commands) {
                                 .b = plan.color[2] * sys_brightness,
                                 .a = plan.color[3]},
                 .load_op = color_load,
-                .store_op = color_store,
-                .cycle = set_start && clear_color,
-                .cycle_resolve_texture = multisampled && set_start && clear_color};
+                .store_op = color_store};
             const SDL_GPUDepthStencilTargetInfo depth = {
                 .texture = set->depth,
                 .clear_depth = p_desc->clear_depth,
                 .load_op = depth_load,
                 .store_op = group_end < set_end ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
-                .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
-                .cycle = set_start && clear_depth};
+                .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
             pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
             if (!pass)
                 return submit_after_acquire_failed(buffer, "begin GPU render pass");

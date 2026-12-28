@@ -7,8 +7,10 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "../../../packaging/native/inst_png.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../../tests/test_text.h"
@@ -312,9 +314,9 @@ static void check_port_notice_at(const UI_Assets *assets, const TestMatrixSize *
         Test_Check(at <= rec.quads && at <= MAX_QUADS, "every character of the line draws");
         const MoTechRect first = face[0].dst, last = face[glyphs - 1].dst;
         for (int i = 0; i < glyphs; ++i)
-            Test_Check(face[i].image == UI_AssetsHudFont(assets)->banks[0] && face[i].color.r == 255 &&
+            Test_Check(face[i].image == UI_AssetsPromptFont(assets)->banks[0] && face[i].color.r == 255 &&
                            face[i].color.g == 255 && face[i].color.b == 255,
-                       "the line is white in the font of the assets");
+                       "the line is untinted in Font 1 of the assets");
         Test_Check(first.x >= 0.0f && last.x + last.w <= w && first.y >= below && first.y + first.h <= h,
                    "the line lies on the target under the one above");
         Test_Check(fabsf((first.x + last.x + last.w) * 0.5f - w * 0.5f) <= 0.51f, "the line is centred");
@@ -362,6 +364,194 @@ static void check_port_notice(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the notice");
 }
 
+/* A pack held in memory, so the notice is checked over a loaded set, whose Font 1 and Sprite 2 are two atlases. */
+#define MEMORY_ROOT "mem"
+enum { MEMORY_FILES = 32, FONT1_CELL = 12, FONT1_CAPITAL_ROWS = 6, FONT1_INK = 5 };
+
+static struct {
+    char path[64];
+    uint8_t *bytes;
+    size_t size;
+} g_file[MEMORY_FILES];
+static int g_files;
+
+/* The file of a path under the root, or -1. */
+static int memory_find(const char *path)
+{
+    const size_t root = sizeof MEMORY_ROOT - 1;
+    if (strncmp(path, MEMORY_ROOT "/", root + 1) != 0)
+        return -1;
+    for (int i = 0; i < g_files; ++i)
+        if (strcmp(g_file[i].path, path + root + 1) == 0)
+            return i;
+    return -1;
+}
+
+static MoTechFsKind memory_kind(void *self, const char *path)
+{
+    (void)self;
+    if (memory_find(path) >= 0)
+        return MOTECH_FS_FILE;
+    return strncmp(path, MEMORY_ROOT, sizeof MEMORY_ROOT - 1) == 0 ? MOTECH_FS_DIR : MOTECH_FS_MISSING;
+}
+
+static int memory_read(void *self, const char *path, size_t max, void **data, size_t *size)
+{
+    (void)self;
+    const int at = memory_find(path);
+    if (at < 0 || g_file[at].size > max)
+        return MOTECH_ERR_NOT_FOUND;
+    *data = malloc(g_file[at].size);
+    if (!*data)
+        return MOTECH_ERR_NOMEM;
+    memcpy(*data, g_file[at].bytes, g_file[at].size);
+    *size = g_file[at].size;
+    return MOTECH_OK;
+}
+
+static int memory_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
+{
+    (void)self;
+    (void)dir;
+    (void)fn;
+    (void)user;
+    return MOTECH_OK;
+}
+
+/* Adds a file and takes its bytes. */
+static void memory_add(const char *path, uint8_t *bytes, size_t size)
+{
+    Test_Check(g_files < MEMORY_FILES && bytes, path);
+    Test_Text(g_file[g_files].path, sizeof g_file[g_files].path, "%s", path);
+    g_file[g_files].bytes = bytes;
+    g_file[g_files].size = size;
+    ++g_files;
+}
+
+/* Adds an RGBA picture as a PNG file. */
+static void memory_picture(const char *path, uint32_t width, uint32_t height, uint8_t *rgba)
+{
+    const InstPng png = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .rows = rgba,
+                         .stride = (size_t)width * 4u};
+    uint8_t *bytes = nullptr;
+    size_t size = 0;
+    Test_Check(inst_png_write(&png, &bytes, &size) == 0, path);
+    memory_add(path, bytes, size);
+}
+
+/* Adds an archive font record of one bank: every width the same, the space 4, the spacing of the cartridge's Font 1. */
+static void memory_metrics(const char *path)
+{
+    uint8_t *bytes = calloc(1, UI_FONT_METRICS_BYTES);
+    Test_Check(bytes, path);
+    memset(bytes, FONT1_INK + 2, UI_FONT_COUNT);
+    bytes[0] = 4;
+    uint8_t *tail = bytes + (size_t)UI_FONT_COUNT * 2u;
+    tail[0] = 0xfe;
+    tail[1] = 0xff; /* letter spacing -2 */
+    tail[2] = 9;    /* line height */
+    tail[6] = 1;    /* one bank */
+    memory_add(path, bytes, UI_FONT_METRICS_BYTES);
+}
+
+/* Font 1 as the archive holds it: capitals in the top rows of a cell, a period in two, no last row or column inked. */
+static void memory_font1(void)
+{
+    static uint8_t atlas[UI_FONT_COLUMNS * FONT1_CELL * UI_FONT_ROWS * FONT1_CELL * 4];
+    for (unsigned i = 1; i < UI_FONT_COUNT; ++i) {
+        const char c = (char)(UI_FONT_FIRST + i);
+        const int rows = c == '.' || c == ',' ? 2 : FONT1_CAPITAL_ROWS;
+        for (int y = 0; y < rows; ++y)
+            memset(&atlas[((size_t)((i / UI_FONT_COLUMNS) * FONT1_CELL + (unsigned)y) * UI_FONT_COLUMNS * FONT1_CELL +
+                           (size_t)(i % UI_FONT_COLUMNS) * FONT1_CELL) *
+                          4u],
+                   255, (size_t)FONT1_INK * 4u);
+    }
+    memory_picture(UI_PROMPT_FONT_PATH, UI_FONT_COLUMNS * FONT1_CELL, UI_FONT_ROWS * FONT1_CELL, atlas);
+    memory_metrics(UI_PROMPT_FONT_METRICS_PATH);
+}
+
+/* Fills the pack and loads the assets from it. */
+static UI_Assets *memory_assets(void)
+{
+    static uint8_t white[384 * 144 * 4];
+    memset(white, 255, sizeof white);
+    const MwuiTheme *theme = mwui_theme_shared();
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
+        if (memory_find(spec->pack_path) >= 0)
+            continue;
+        uint8_t *clear = calloc((size_t)spec->width * (size_t)spec->height, 4u);
+        Test_Check(clear, spec->pack_path);
+        memory_picture(spec->pack_path, (uint32_t)spec->width, (uint32_t)spec->height, clear);
+        free(clear);
+    }
+    memory_font1();
+    memory_picture(UI_FONT_PATH, 256, 96, white);
+    memory_metrics(UI_FONT_METRICS_PATH);
+    memory_picture(UI_HUD_FONT_PATH, 384, 144, white);
+    uint8_t *hud_widths = malloc(UI_FONT_COUNT);
+    Test_Check(hud_widths, "widths");
+    memset(hud_widths, 16, UI_FONT_COUNT);
+    memory_add(UI_HUD_FONT_WIDTHS_PATH, hud_widths, UI_FONT_COUNT);
+    memory_picture(UI_ART_ROCK_PATH, 8, 8, white);
+    memory_picture(UI_ART_ROCK_INSET_PATH, 4, 4, white);
+
+    static const MoTechFs fs = {.kind = memory_kind, .read = memory_read, .list = memory_list};
+    MoTechVfs *vfs = motech_vfs_create();
+    Test_Check(vfs, "a VFS");
+    motech_vfs_set_fs(vfs, &fs);
+    UI_Assets *assets = nullptr;
+    Test_Check(motech_vfs_add_layer(vfs, "fixture", MEMORY_ROOT) == MOTECH_OK &&
+                   UI_AssetsLoad(vfs, theme, &assets) == MOTECH_OK,
+               "the pack in memory loads");
+    motech_vfs_destroy(vfs);
+    return assets;
+}
+
+/**
+ * Checks the port notice over a loaded set: every glyph comes from Font 1, stays clear of the last row and column of its
+ * cell, so no filter reads a neighbouring glyph, and has the letter size of the copyright screen.
+ */
+static void check_port_notice_font(void)
+{
+    UI_Assets *assets = memory_assets();
+    const MoTechImage *font1 = UI_AssetsPromptFont(assets)->banks[0];
+    Test_Check(font1 != UI_AssetsHudFont(assets)->banks[0] && font1->width == UI_FONT_COLUMNS * FONT1_CELL,
+               "Font 1 is an atlas of its own");
+    UI_BootNoticeSet(true);
+    static Recorder rec;
+    /* A sentence is one line, so a 4:3 target is too narrow for the full size and the lines shrink to fit it. */
+    static const struct {
+        float width, height;
+        bool shrinks;
+    } sizes[] = {{1920.0f, 1080.0f, false}, {3840.0f, 2160.0f, false}, {1280.0f, 960.0f, true}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float capital = sizes[s].height * 6.0f / 222.0f;
+        Test_Check(frame(assets, &rec, sizes[s].width, sizes[s].height) == MOTECH_OK && rec.quads > 1 &&
+                       rec.quads <= MAX_QUADS,
+                   "the notice draws");
+        for (int i = 1; i < rec.quads; ++i) {
+            const MoTechQuad *quad = &rec.quad[i];
+            const float column = floorf(quad->src.x / FONT1_CELL) * FONT1_CELL;
+            const float row = floorf(quad->src.y / FONT1_CELL) * FONT1_CELL;
+            Test_Check(quad->image == font1, "a glyph of the notice shows Font 1");
+            Test_Check(quad->src.x + quad->src.w <= column + FONT1_CELL - 1.0f + 1e-3f &&
+                           quad->src.y + quad->src.h <= row + FONT1_CELL - 1.0f + 1e-3f,
+                       "a glyph samples nothing past its cell");
+            Test_Check(sizes[s].shrinks ? quad->dst.h < capital && quad->dst.x >= 0.0f &&
+                                              quad->dst.x + quad->dst.w <= sizes[s].width
+                                        : fabsf(quad->dst.h - capital) < 1e-2f,
+                       "the letters are the size of the copyright screen's, or smaller to fit");
+        }
+    }
+    UI_Shutdown();
+    UI_AssetsFree(assets);
+    for (int i = 0; i < g_files; ++i)
+        free(g_file[i].bytes);
+    g_files = 0;
+}
+
 /**
  * Runs the boot checks.
  * @return 0 when every check passes
@@ -396,6 +586,7 @@ int main(void)
     check_bar_inputs(assets);
     check_hold(assets);
     check_port_notice(assets);
+    check_port_notice_font();
 
     UI_Shutdown();
     UI_AssetsFree(assets);

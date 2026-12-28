@@ -140,15 +140,14 @@ void UI_Shutdown(void)
 }
 
 /**
- * Binds Sprite 2 of the assets as the boot bar's font. It is bound on every frame the bar shows and never kept, so it
- * cannot outlive the atlas it borrows.
- * @param assets the assets
- * @param out receives the font
+ * Binds a font of the assets as a boot font: Sprite 2 for the boot bar, Font 1 for the port notice. It is bound on every
+ * frame that shows it and never kept, so it cannot outlive the atlas it borrows.
+ * @param font the font of the assets
+ * @param out receives the boot font
  * @return false when the atlas is not a 16 by 6 grid of cells the boot bar takes
  */
-static bool overlay_font(const UI_Assets *assets, SysBootFont *out)
+static bool boot_font(const UI_Font *font, SysBootFont *out)
 {
-    const UI_Font *font = UI_AssetsHudFont(assets);
     const MoTechImage *bank = font ? font->banks[0] : nullptr;
     if (!bank || !bank->rgba)
         return false;
@@ -235,7 +234,8 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
 
     SysBootFont font;
     static SysBootScene scene;
-    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, log, &scene)) {
+    if (!boot_font(UI_AssetsHudFont(assets), &font) ||
+        !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, log, &scene)) {
         static bool reported;
         if (!reported)
             (void)fprintf(stderr, "ui: the boot bar overlay cannot lay out its text\n");
@@ -285,9 +285,13 @@ static int draw_work(const UI_Assets *assets, const MoTechRendererApi *renderer,
     return draw_progress_overlay(assets, renderer, target_w, target_h, 153, &log);
 }
 
+/* The letters of the copyright screen, the first original screen: capitals 6 rows tall in a picture 222 rows tall that
+ * fills a 4:3 frame of the target. */
+static constexpr float COPYRIGHT_CAPITAL_ROWS = 6.0f, COPYRIGHT_SCREEN_ROWS = 222.0f;
+
 /**
- * Lays out the port notice: the sentences at the middle of the target, in the size of the loading text. They shrink
- * together when the widest one, or all of them stacked, would not fit.
+ * Lays out the port notice: the sentences at the middle of the target, in the letter size of the copyright screen. They
+ * shrink together when the widest one, or all of them stacked, would not fit.
  * @param font the boot font
  * @param notice the lines
  * @param count how many lines
@@ -306,7 +310,8 @@ static bool port_notice_layout(const SysBootFont *font, const UI_BootNoticeLine 
         widest = fmaxf(widest, out[i].right - out[i].left);
         tall += notice[i].gap + 1.0f;
     }
-    const float line_h = fminf(sys_boot_text_height((uint32_t)target_h),
+    const float frame_h = fminf(target_h, target_w * 0.75f);
+    const float line_h = fminf(frame_h * COPYRIGHT_CAPITAL_ROWS / COPYRIGHT_SCREEN_ROWS,
                                fminf(target_w * 0.9f / widest, target_h * 0.6f / tall));
     float top = (target_h - tall * line_h) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -319,8 +324,8 @@ static bool port_notice_layout(const SysBootFont *font, const UI_BootNoticeLine 
 }
 
 /**
- * Draws the port notice in white on black.
- * @param assets the assets whose menu font the lines are set in
+ * Draws the port notice on black in Font 1, the font of the copyright screen, in the atlas's own shades.
+ * @param assets the assets whose Font 1 the lines are set in
  * @param renderer the renderer
  * @param target_w the target width, checked by the caller
  * @param target_h the target height, checked by the caller
@@ -336,7 +341,8 @@ static int draw_port_notice(const UI_Assets *assets, const MoTechRendererApi *re
     const int count = UI_BootNoticeLines(notice);
     SysBootFont font;
     SysBootText lines[UI_BOOT_NOTICE_LINES_MAX];
-    if (count == 0 || !overlay_font(assets, &font) ||
+    const UI_Font *copyright = UI_AssetsPromptFont(assets);
+    if (count == 0 || !boot_font(copyright, &font) ||
         !port_notice_layout(&font, notice, count, target_w, target_h, lines)) {
         static bool reported;
         if (!reported)
@@ -344,9 +350,9 @@ static int draw_port_notice(const UI_Assets *assets, const MoTechRendererApi *re
         reported = true;
         return MOTECH_OK;
     }
-    const MoTechImage *atlas = UI_AssetsHudFont(assets)->banks[0];
     for (int i = 0; status == MOTECH_OK && i < count; ++i)
-        status = emit_boot_text(renderer, atlas, &font, &lines[i], (MoTechColor){255, 255, 255, 255}, target_h);
+        status = emit_boot_text(renderer, copyright->banks[0], &font, &lines[i], (MoTechColor){255, 255, 255, 255},
+                                target_h);
     return status;
 }
 

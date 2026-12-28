@@ -44,6 +44,7 @@ static BossSpec *whole(const char *name, const char *text) {
 /** Places of the arena take 50 units a metre and places of the body 100, and the left of a pack is the right of the game. */
 static void whole_files_read(void) {
     BossSpec *spec = whole("fixture:warden", warden);
+    Test_Check(spec->rank == BOSS_STORY, "a story boss");
     Test_Check(strcmp(spec->pack, "fixture") == 0 && strcmp(spec->id, "warden") == 0 &&
                    strcmp(spec->title, "THE WARDEN") == 0 && strcmp(spec->body, "fixture:scout") == 0 &&
                    strcmp(spec->arena, "fixture:yard") == 0,
@@ -74,6 +75,7 @@ static void whole_files_read(void) {
     Test_Check(spec->phase[0].move.kind == BOSS_HUNT && spec->phase[0].attacks == 0 &&
                    spec->phase[1].move.kind == BOSS_TELEPORT,
                "a hunt and a teleport");
+    Test_Check(spec->rank == BOSS_MINI && spec->tour == nullptr, "a mini-boss goes without a pan");
     BossSpec_Free(spec);
     BossSpec_Free(nullptr);
 }
@@ -88,6 +90,8 @@ static void faults_are_named(void) {
     static const Fault faults[] = {
         {"monkeywars.boss/1", "monkeywars.boss/2", "schema"},
         {"\"id\": \"warden\"", "\"id\": \"other\"", "id"},
+        {"\"rank\": \"story\"", "\"rank\": \"huge\"", "rank: it is neither"},
+        {"  \"rank\": \"story\",\n", "", "rank: it is missing"},
         {"\"title\": \"THE WARDEN\",", "", "title: it is missing"},
         {"\"title\"", "\"mood\": 1, \"title\"", "does not belong"},
         {"fixture:scout", "scout", "body"},
@@ -127,6 +131,25 @@ static void faults_are_named(void) {
     }
 }
 
+/** A story boss needs its pan, and a mini-boss that brings one keeps it. */
+static void ranks_and_pans(void) {
+    static const char mini[] = "\"rank\": \"mini\"", story[] = "\"rank\": \"story\"";
+    char text[sizeof warden + 64], why[256] = "";
+    BossSpec *spec = nullptr;
+    const char *at = strstr(ranger, mini);
+    Test_Check(at != nullptr, "the mini-boss names its rank");
+    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - ranger), ranger, story, at + strlen(mini));
+    Test_Check(BossSpec_Read("fixture:ranger", text, strlen(text), &spec, why, sizeof why) == MOTECH_ERR_FORMAT && !spec &&
+                   strstr(why, "intro: it is missing") != nullptr,
+               "a story boss without a pan is refused");
+    at = strstr(warden, story);
+    Test_Check(at != nullptr, "the story boss names its rank");
+    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, mini, at + strlen(story));
+    spec = whole("fixture:warden", text);
+    Test_Check(spec->rank == BOSS_MINI && spec->tour != nullptr, "a mini-boss with a pan");
+    BossSpec_Free(spec);
+}
+
 /** A name has two ids, and a text has to be JSON. */
 static void names_and_texts(void) {
     static const char *const names[] = {"warden", ":warden", "fixture:", "fixture:../up", "a:b:c"};
@@ -150,6 +173,7 @@ static void names_and_texts(void) {
 int main(void) {
     whole_files_read();
     faults_are_named();
+    ranks_and_pans();
     names_and_texts();
     return 0;
 }

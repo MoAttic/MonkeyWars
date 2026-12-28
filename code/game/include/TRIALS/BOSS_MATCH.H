@@ -33,10 +33,10 @@ int BossMatch_Begin(const BossMatchSetup *setup);
 /** Ends the fight and forgets the boss. */
 void BossMatch_End(void);
 
-/** The camera pan of the boss in place of the tour of its arena, or nullptr without a boss. */
+/** The camera pan of the boss in place of the tour of its arena, or nullptr without a boss or for a mini-boss without a pan. */
 const LevelTour *BossMatch_Tour(void);
 
-/** The players the intro loads: up to the seat of the boss, or 1 without a boss. */
+/** The players the intro loads: up to the seat of the boss, or 1 when no boss has a pan. */
 s32 BossMatch_IntroSeats(void);
 
 /**

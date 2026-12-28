@@ -90,17 +90,22 @@ typedef struct BossPhase {
     BossMove move;
 } BossPhase;
 
+/** What a boss is to a map: the boss of a story, or a mini-boss that shares its arena with the other rooms. */
+typedef enum BossRank { BOSS_STORY, BOSS_MINI } BossRank;
+
 /** One boss, whole and checked. */
 typedef struct BossSpec {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
     char name[PACK_NAME_BYTES];  /* "<pack>:<id>" */
+    BossRank rank;
     char title[BOSS_TITLE_BYTES];
     char body[PACK_NAME_BYTES];  /* "<pack>:<character>" */
     char arena[PACK_NAME_BYTES]; /* "<pack>:<arena>" */
     float health;                /* points */
     float radius, height;        /* the hull that shots meet */
     BossPlace start;
-    /* The intro. The file holds a place for the hero and no model: the fighter of player 1 stands there. */
+    /* The intro. The file holds a place for the hero and no model: the fighter of player 1 stands there.
+     * A mini-boss may have none: tour is null then, and hero and entrance hold nothing. */
     LevelTour *tour;
     BossPlace hero, entrance; /* where the hero and the boss stand in it */
     int weak_count, attack_count, phase_count;

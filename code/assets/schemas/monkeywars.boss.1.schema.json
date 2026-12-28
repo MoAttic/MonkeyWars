@@ -4,11 +4,14 @@
   "title": "Pack boss",
   "description": "A boss that an additive pack brings. The file is data/<pack>/bosses/<id>.json and the boss is named <pack>:<id>. Every member is required unless it is marked optional, and no other member is allowed. docs/PackBosses.md states the rules a schema cannot.",
   "type": "object",
-  "required": ["schema", "id", "title", "body", "arena", "health", "hull", "start", "intro", "weak_points", "attacks", "phases"],
+  "required": ["schema", "id", "rank", "title", "body", "arena", "health", "hull", "start", "weak_points", "attacks", "phases"],
+  "if": {"properties": {"rank": {"const": "story"}}},
+  "then": {"required": ["intro"]},
   "additionalProperties": false,
   "properties": {
     "schema": {"const": "monkeywars.boss/1"},
     "id": {"$ref": "#/$defs/id", "description": "The file name without .json."},
+    "rank": {"enum": ["story", "mini"], "description": "A story boss has an arena of its own and an intro. A mini-boss shares its arena with other rooms and may go without an intro."},
     "title": {"type": "string", "minLength": 1, "maxLength": 24},
     "body": {"$ref": "#/$defs/name", "description": "The character that is its body, <pack>:<character>."},
     "arena": {"$ref": "#/$defs/name", "description": "The arena it fights in, <pack>:<arena>."},
@@ -22,6 +25,7 @@
     },
     "start": {"$ref": "#/$defs/place"},
     "intro": {
+      "description": "Optional for a mini-boss.",
       "type": "object",
       "required": ["tour", "hero", "boss"],
       "additionalProperties": false,

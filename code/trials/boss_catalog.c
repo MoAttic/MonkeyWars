@@ -109,3 +109,8 @@ int BossCatalog_Level(const char *name) {
     const BossSpec *spec = BossCatalog_Find(name);
     return spec ? Pack_ArenaFind(spec->arena) : -1;
 }
+
+bool BossCatalog_IsMini(const char *name) {
+    const BossSpec *spec = BossCatalog_Find(name);
+    return spec && spec->rank == BOSS_MINI;
+}

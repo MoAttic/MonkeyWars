@@ -373,17 +373,28 @@ static void check_order(Reader *r, const BossSpec *spec) {
     }
 }
 
+/** Reads whether the boss is one of a story or a mini-boss. */
+static BossRank read_rank(Reader *r, const Com_Json *doc) {
+    char word[16];
+    text(r, doc, "", "rank", word, sizeof word);
+    const bool mini = strcmp(word, "mini") == 0;
+    if (!mini && strcmp(word, "story") != 0)
+        fault(r, "", "rank", "it is neither story nor mini");
+    return mini ? BOSS_MINI : BOSS_STORY;
+}
+
 static void read_boss(Reader *r, const Com_Json *doc, BossSpec *spec, int *status) {
     static const char all[] =
-        "schema id title body arena health hull start intro weak_points attacks phases";
+        "schema id rank title body arena health hull start weak_points attacks phases";
     char word[PACK_ID_BYTES], where[48];
-    members(r, doc, "", all, "");
+    members(r, doc, "", all, "intro");
     text(r, doc, "", "schema", word, sizeof word);
     if (!r->bad && strcmp(word, "monkeywars.boss/1") != 0)
         fault(r, "", "schema", "it is not monkeywars.boss/1");
     identity(r, doc, "", word);
     if (!r->bad && strcmp(word, spec->id) != 0)
         fault(r, "", "id", "it is not the name of the file");
+    spec->rank = read_rank(r, doc);
     text(r, doc, "", "title", spec->title, sizeof spec->title);
     entry(r, doc, "body", spec->body);
     entry(r, doc, "arena", spec->arena);
@@ -412,7 +423,10 @@ static void read_boss(Reader *r, const Com_Json *doc, BossSpec *spec, int *statu
     }
     check_twins(r, spec);
     check_order(r, spec);
-    read_intro(r, Com_JsonMember(doc, "intro"), spec, status);
+    if (Com_JsonContains(doc, "intro"))
+        read_intro(r, Com_JsonMember(doc, "intro"), spec, status);
+    else if (spec->rank == BOSS_STORY)
+        fault(r, "", "intro", "it is missing, and only a mini-boss goes without");
 }
 
 int BossSpec_Read(const char *name, const char *source, size_t length, BossSpec **out, char *why, size_t capacity) {

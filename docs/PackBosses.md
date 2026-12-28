@@ -11,6 +11,12 @@ A character with `"boss": true` in `pack.json` is a body for bosses alone. No me
 Try a boss from the console: `boss fixture:warden`, `boss fixture:warden 3 bot` with a bot beside you, or
 `boss fixture:warden 3 human:2` for two people. Three falls of the players lose it.
 
+## Rank
+
+`rank` is `story` or `mini`. A story boss owns its arena: no room without a boss plays there. A mini-boss shares its arena with
+the other rooms, so it can stand in any arena of any pack, and it may go without `intro`. The match then opens as every match in
+that arena does, and the boss waits at its `start`. Both fight by the same rules, and one match has one boss of either rank.
+
 ## Places
 
 Places of the arena are metres of the arena. A yaw of 0 looks along -z and one of 90 along -x. Places on the body are metres

@@ -34,6 +34,9 @@ const BossSpec *BossCatalog_At(size_t place);
 /** Finds a boss by "<pack>:<id>". @return The boss, or nullptr. */
 const BossSpec *BossCatalog_Find(const char *name);
 
+/** Tells whether a boss is a mini-boss. @return False also for no such boss. */
+bool BossCatalog_IsMini(const char *name);
+
 /** Gives the level of the arena of a boss by its name, or -1 for no such boss. */
 int BossCatalog_Level(const char *name);
 

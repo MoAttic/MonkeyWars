@@ -168,16 +168,21 @@ void BossMatch_End(void) {
 
 /* ---- the intro ---- */
 
+/** Tells whether the boss of this match has a pan of its own. A mini-boss without one waits in its arena. */
+static bool has_intro(void) {
+    return live() && s_boss.spec->tour != nullptr;
+}
+
 const LevelTour *BossMatch_Tour(void) {
     return live() ? s_boss.spec->tour : nullptr;
 }
 
 s32 BossMatch_IntroSeats(void) {
-    return live() ? s_boss.seat + 1 : 1;
+    return has_intro() ? s_boss.seat + 1 : 1;
 }
 
 void BossMatch_IntroCast(GameSession *session) {
-    if (!live()) {
+    if (!has_intro()) {
         return;
     }
     s_boss.opened = false;
@@ -196,7 +201,7 @@ void BossMatch_IntroCast(GameSession *session) {
 }
 
 void BossMatch_IntroFrame(void) {
-    if (!live() || g_world.frozen != 0) {
+    if (!has_intro() || g_world.frozen != 0) {
         return;
     }
     SharedPlayer *hero = player_of(&g_gameSettings.playerSettings[0]);
@@ -235,7 +240,8 @@ void BossMatch_RoundStart(void) {
     s_boss.falls = 0;
     s_boss.down = 0;
     s_boss.aimed = BOSS_NOWHERE;
-    (void)printf("boss: %s fight, %d points, phase %s\n", s_boss.spec->name, (int)s_boss.spec->health,
+    (void)printf("boss: %s %s fight, %d points, phase %s\n", s_boss.spec->name,
+                 s_boss.spec->rank == BOSS_MINI ? "mini-boss" : "story boss", (int)s_boss.spec->health,
                  s_boss.spec->phase[0].id);
 }
 

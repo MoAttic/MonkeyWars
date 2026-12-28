@@ -1,6 +1,7 @@
 {
   "schema": "monkeywars.boss/1",
   "id": "skyship",
+  "rank": "story",
   "title": "THE SKYSHIP",
   "body": "fixture:scout",
   "arena": "fixture:yard",

@@ -1,6 +1,7 @@
 {
   "schema": "monkeywars.boss/1",
   "id": "warden",
+  "rank": "story",
   "title": "THE WARDEN",
   "body": "fixture:scout",
   "arena": "fixture:yard",

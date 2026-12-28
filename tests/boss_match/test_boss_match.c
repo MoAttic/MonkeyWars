@@ -31,9 +31,13 @@ static const char warden[] = {
 #embed "../../code/trials/tests/fixtures/data/fixture/bosses/warden.json"
     , '\0'};
 
+static const char ranger[] = {
+#embed "../../code/trials/tests/fixtures/data/fixture/bosses/ranger.json"
+    , '\0'};
+
 enum { ARENA = 70, SEATS = 3, ALLY = 1, BOSS = 15, HERO_PACK_CHARACTER = PACK_CHARACTER_FIRST + 1, POINT = 256 };
 
-static BossSpec *s_spec;
+static BossSpec *s_spec, *s_mini; /* the story boss and the mini-boss */
 static SharedPlayer s_players[SEATS]; /* player 1, player 2 and the boss */
 static int s_ended, s_effects, s_blows;
 static s32 s_blow;
@@ -44,10 +48,17 @@ static Pack_Character s_cast[2] = {{.pack = "fixture", .id = "scout", .name = "f
 /* ---- the stand ins ---- */
 
 const BossSpec *BossCatalog_Find(const char *name) {
+    if (strcmp(name, "fixture:ranger") == 0) {
+        return s_mini;
+    }
     return strcmp(name, "fixture:warden") == 0 ? s_spec : nullptr;
 }
 const BossSpec *BossCatalog_At(size_t place) {
-    return place == 0 ? s_spec : nullptr;
+    BossSpec *const bosses[] = {s_mini, s_spec};
+    return place < 2 ? bosses[place] : nullptr;
+}
+bool BossCatalog_IsMini(const char *name) {
+    return BossCatalog_Find(name) == s_mini;
 }
 int BossCatalog_Level(const char *name) {
     return BossCatalog_Find(name) ? ARENA : -1;
@@ -203,6 +214,37 @@ static void hero_swap(void) {
     Test_Check(BossMatch_HoldsInput(first) && BossMatch_HoldsInput(second), "nobody acts in the pan");
 }
 
+/** A mini-boss without a pan leaves the arena its own opening, and then fights by the same rules. */
+static void mini_boss(void) {
+    const BossMatchSetup setup = {.name = "fixture:ranger", .tier = 1, .respawns = 1};
+    seat_players();
+    Test_Check(BossMatch_Begin(&setup) == MOTECH_OK, "a mini-boss takes a seat");
+    Test_Check(BossMatch_Tour() == nullptr && BossMatch_IntroSeats() == 1, "the arena keeps its own tour");
+    g_gameSession.mode = 12;
+    fill_pool();
+    BossMatch_IntroCast(&g_gameSession);
+    s_players[0].actor.position0.x = 7.0f;
+    BossMatch_IntroFrame();
+    Test_Check(g_gameSession.menu[0].m_ActiveList.head == &s_players[0] && s_players[0].next == &s_players[1] &&
+                   s_players[0].actor.position0.x == 7.0f,
+               "nobody is moved in it");
+    g_gameSession.mode = 13;
+    BossMatch_RoundStart();
+    fill_pool();
+    SharedPlayer *boss = &s_players[2];
+    boss->health = Player_GetMaxHealth(boss);
+    g_frameElapsedTime = g_gameClockTicksPerSecond / 60.0f;
+    Test_Check(!BossMatch_Frame(&g_gameSession.menu[0]) && boss->health == 300 * POINT && boss->actor.position0.z == -200.0f,
+               "it has its own health and start");
+    Test_Check(!BossMatch_HoldsInput(boss), "its first phase hunts");
+    boss->health = 140 * POINT;
+    (void)BossMatch_Frame(&g_gameSession.menu[0]);
+    Test_Check(BossMatch_HoldsInput(boss), "half its health turns the phase");
+    s_players[0].health = 0;
+    Test_Check(BossMatch_Frame(&g_gameSession.menu[0]) && s_ended == 1, "the falls lose against it too");
+    BossMatch_End();
+}
+
 /** The round gives the teams, the health bar, the start and the boxes. */
 static void round_opens(void) {
     SharedPlayer *boss = open_round(3);
@@ -295,7 +337,10 @@ static void trials_seam(void) {
     G_BossSourceBind();
     const TrialsBossFight fight = {.id = "fixture:warden", .tier = 0, .respawns = 2, .seats = 2};
     Test_Check(TrialsBoss_Level("fixture:warden") == ARENA && TrialsBoss_Level("fixture:nobody") == -1, "the arena of a pack boss");
-    Test_Check(strcmp(TrialsBoss_At(4), "fixture:warden") == 0 && TrialsBoss_At(5) == nullptr, "after the four of the cartridge");
+    Test_Check(strcmp(TrialsBoss_At(4), "fixture:ranger") == 0 && strcmp(TrialsBoss_At(5), "fixture:warden") == 0 &&
+                   TrialsBoss_At(6) == nullptr, "after the four of the cartridge");
+    Test_Check(TrialsBoss_IsMini("fixture:ranger") && !TrialsBoss_IsMini("fixture:warden") && !TrialsBoss_IsMini("bastille"),
+               "the maps tell a mini-boss from a boss of a story");
     Test_Check(TrialsBoss_Begin(&fight) == MOTECH_OK && BossMatch_Tour() == s_spec->tour, "a room begins the fight");
     TrialsBoss_End();
     Test_Check(BossMatch_Tour() == nullptr, "and ends it");
@@ -304,13 +349,16 @@ static void trials_seam(void) {
 int main(void) {
     char why[256] = "";
     Test_Check(BossSpec_Read("fixture:warden", warden, strlen(warden), &s_spec, why, sizeof why) == MOTECH_OK, why);
+    Test_Check(BossSpec_Read("fixture:ranger", ranger, strlen(ranger), &s_mini, why, sizeof why) == MOTECH_OK, why);
     launch();
     hero_swap();
+    mini_boss();
     round_opens();
     weak_points();
     phases_strike();
     falls_and_victory();
     trials_seam();
     BossSpec_Free(s_spec);
+    BossSpec_Free(s_mini);
     return 0;
 }

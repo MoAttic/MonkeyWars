@@ -1,24 +1,13 @@
 {
   "schema": "monkeywars.boss/1",
   "id": "ranger",
+  "rank": "mini",
   "title": "THE RANGER",
   "body": "fixture:scout",
   "arena": "fixture:yard",
   "health": 300,
   "hull": {"radius": 0.45, "height": 1.85},
   "start": {"position": [0, 0, -4], "yaw": 180},
-  "intro": {
-    "tour": {
-      "schema": "motech.camera-tour/1",
-      "loop": false,
-      "keys": [
-        {"seconds": 0, "position": [6, 3, 6], "target": [0, 1, 0]},
-        {"seconds": 4, "position": [-6, 3, 6], "target": [0, 1, 0]}
-      ]
-    },
-    "hero": {"position": [0, 0, 4], "yaw": 0},
-    "boss": {"position": [0, 0, -4], "yaw": 180}
-  },
   "weak_points": [
     {"id": "head", "at": [0, 1.7, 0], "radius": 0.2, "scale": 2}
   ],

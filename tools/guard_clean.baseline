@@ -122,7 +122,7 @@ clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_RELEASEOWNERLISTONEEF
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c 1
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 4
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATETYPEDMOTION.c 2
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 9
+clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 8
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c 1
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 1
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c 1
@@ -456,7 +456,6 @@ clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_BUILDMATRIX.c 3
 clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 39
 clean.function-complexity code/game/src/ENGINE/PPDECOM/PPDECOM_QUICKSORTRECORDS.c 1
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORSTATEBIT.c 2
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 39
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 7
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 77
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c 1

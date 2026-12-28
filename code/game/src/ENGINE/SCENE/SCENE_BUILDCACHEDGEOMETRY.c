@@ -58,91 +58,95 @@ static Box section_volume(const GameplayCamera *viewers) {
     return box;
 }
 
-/* Loads the cells of the level grid in that box. A match without a view loads them too, because rays and lights read them.
+/* The first and the last of a count of spans along one axis that a range touches. */
+static void clip_spans(const f32 *low, const f32 *high, f32 from, f32 to, s32 count, s32 *first, s32 *last) {
+    *first = 0;
+    *last = count - 1;
+    while (*first < count && high[*first] < from) ++*first;
+    while (*last >= 0 && to < low[*last]) --*last;
+}
+
+/* Loads what can be seen from the cell of the visibility grid a view stands in. The region is absent without a view, with
+ * the grid off and outside the grid. */
+static void load_visibility_region(Shared_World *world, GameplayCamera *viewers, s32 xCount, s32 zCount) {
+    s32 focusX = -1, focusZ = -1;
+    if (viewers && world->visibilityRegionEnabled == 1) {
+        focusX = (s32)((viewers->position.x - world->visibilityOriginX) / world->visibilityCellX);
+        focusZ = (s32)((viewers->position.z - world->visibilityOriginZ) / world->visibilityCellZ);
+    }
+    if (focusX < 0 || focusX >= xCount || focusZ < 0 || focusZ >= zCount) {
+        world->visibilityRegionPresent = 0;
+        return;
+    }
+    world->visibilityRegionPresent = 1;
+    ((world->visibilityRegion) = ((void *)Cache_RequestPackSection(0, ((void *)(world->visibilityRegionTable)), focusX + focusZ * xCount + 1,
+        world->visibilityResourceKey, world, CResource_UnpackRequest, "Vis Info")));
+    Cache_LockResource(0, ((void *)(world->visibilityRegion)));
+    Visdata_DecodeRegionGrid(world->visibilityRegionGrid, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->visibilityRegion))->data)), &viewers->position);
+}
+
+/* Whether a grid cell with something in it reaches into a volume. */
+static bool cell_is_wanted(const DraftStreamCell *cell, const Box *volume) {
+    return !cell->occupied && volume->min.x < cell->maxX && cell->minX < volume->max.x && cell->maxZ > volume->min.z &&
+           cell->minZ < volume->max.z;
+}
+
+/* Requests one cell of the grid as the given sector of the world, and tells whether the sector is filled. A cell with
+ * nothing placed in it fills none. */
+static bool load_sector(Shared_World *world, WorldSector *entry, DraftStreamCell *cell, s32 x, s32 z, s32 slot) {
+    s32 size;
+    const s32 loaded = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &size);
+    DraftStreamHandle *resource = Cache_RequestResource(0, loaded, loaded, size, 8, ((uintptr_t)(world)),
+                                                        Scene_BuildPlacedInstances, s_gridSectionText, 0);
+    if (!resource) {
+        return false;
+    }
+    if (!((DraftStreamData *)(resource->data))->count) {
+        Cache_UnlockResource(0,(void *)resource);
+        return false;
+    }
+    entry->resource = resource;
+    entry->bounds = cell;
+    entry->ids[0] = x;
+    entry->ids[1] = z;
+    return true;
+}
+
+/* Loads the cells of the level grid in the box of section_volume. A match without a view loads them too, because rays and lights read them.
  * The level behind the menus has neither a view nor a fighter and loads none. */
 void Scene_RequestVisibleGridSections(Shared_World *world)
 {
-    s32 xCount, firstX, count;
-    DraftStreamCell *cells;
+    s32 xCount, zCount, firstX, lastX, firstZ, lastZ;
+    s32 count = 0;
     GameplayCamera *viewers;
     Box volume;
-    DraftStreamTable *table;
-    f32 *xLow, *xHigh, *zLow, *zHigh;
-    DraftStreamCell *cell;
-    DraftStreamHandle *resource;
-    WorldSector *entry;
-    s32 zCount, lastX, firstZ, lastZ;
-    s32 x, z, row, loaded, size, slot;
+    DraftStreamTable *xLow, *xHigh, *zLow, *zHigh;
+    DraftStreamCell *cells;
     viewers = g_gameSession.players->active.head;
-    if (world->gridBoundsAndSections && (viewers != NULL || g_gameSession.menu[0].m_ActiveList.head != NULL)) {
-        volume = section_volume(viewers);
-        firstX = count = 0;
-        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);
-        firstZ=0;
-        xLow = table->data.coordinates;
-        xCount = table->count;
-        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 1);
-        xHigh = table->data.coordinates;
-        lastX = xCount - 1;
-        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 2);
-        zLow = table->data.coordinates;
-        zCount = table->count;
-        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 3);
-        zHigh = table->data.coordinates;
-        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 4);
-        lastZ = zCount - 1;
-        cells = table->data.cells;
-        while (firstX < xCount && xHigh[firstX] < volume.min.x) firstX++;
-        while (lastX >= 0 && volume.max.x < xLow[lastX]) lastX--;
-        while (firstZ < zCount && zHigh[firstZ] < volume.min.z) firstZ++;
-        while (lastZ >= 0 && volume.max.z < zLow[lastZ]) lastZ--;
-        entry = world->sectors;
-        { s32 focusX,focusZ;
-        if (viewers && world->visibilityRegionEnabled == 1) {
-            focusX = (s32)((viewers->position.x - world->visibilityOriginX) / world->visibilityCellX);
-            focusZ = (s32)((viewers->position.z - world->visibilityOriginZ) / world->visibilityCellZ);
-        } else focusZ = focusX = -1;
-        if (focusX < 0 || focusX >= xCount || focusZ < 0 || focusZ >= zCount) world->visibilityRegionPresent = 0;
-        else {
-            world->visibilityRegionPresent = 1;
-            ((world->visibilityRegion) = ((void *)Cache_RequestPackSection(0, ((void *)(world->visibilityRegionTable)), focusX + focusZ * xCount + 1,
-                world->visibilityResourceKey, world, CResource_UnpackRequest, "Vis Info")));
-            Cache_LockResource(0, ((void *)(world->visibilityRegion)));
-            Visdata_DecodeRegionGrid(world->visibilityRegionGrid, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->visibilityRegion))->data)), &viewers->position);
-        }
-        }
-        z = firstZ;
-        if(z<=lastZ && xCount > 0) {
-        row = z * xCount;
-        do {
-            for (x = firstX, slot=x+row; x <= lastX; x++,slot=x+row) {
-                        cell = &cells[slot];
-                if (cell->occupied) continue;
-                if (volume.min.x < cell->maxX && cell->minX < volume.max.x && cell->maxZ > volume.min.z &&
-                    cell->minZ < volume.max.z) {
-                    loaded = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &size);
-                    resource = Cache_RequestResource(0, loaded, loaded, size, 8, ((uintptr_t)(world)),
-                                              Scene_BuildPlacedInstances, s_gridSectionText, 0);
-                    if (resource) {
-                        if (((DraftStreamData *)(resource->data))->count) {
-                            ((entry->resource) = (resource));
-                            ((entry->bounds) = (cell));
-                            entry->ids[0] = x;
-                            entry->ids[1] = z;
-                            entry++;
-                            count++;
-                            if (count == WORLD_SECTORS_MAX) goto finished;
-                        } else Cache_UnlockResource(0,(void *)resource);
-                    }
-                }
-            }
-            row+=xCount; z++;
-        } while(z<=lastZ);
-        }
-finished:
-        world->sectorEntryCount = count;
-        world->sectorCount = count;
+    if (!world->gridBoundsAndSections || (viewers == NULL && g_gameSession.menu[0].m_ActiveList.head == NULL)) {
+        return;
     }
+    volume = section_volume(viewers);
+    xLow = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);
+    xHigh = GetPackSection(((void *)(world->gridBoundsAndSections)), 1);
+    zLow = GetPackSection(((void *)(world->gridBoundsAndSections)), 2);
+    zHigh = GetPackSection(((void *)(world->gridBoundsAndSections)), 3);
+    cells = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data.cells;
+    xCount = xLow->count;
+    zCount = zLow->count;
+    clip_spans(xLow->data.coordinates, xHigh->data.coordinates, volume.min.x, volume.max.x, xCount, &firstX, &lastX);
+    clip_spans(zLow->data.coordinates, zHigh->data.coordinates, volume.min.z, volume.max.z, zCount, &firstZ, &lastZ);
+    load_visibility_region(world, viewers, xCount, zCount);
+    for (s32 z = firstZ; z <= lastZ && count < WORLD_SECTORS_MAX; z++) {
+        for (s32 x = firstX; x <= lastX && count < WORLD_SECTORS_MAX; x++) {
+            const s32 slot = x + z * xCount;
+            if (cell_is_wanted(&cells[slot], &volume) && load_sector(world, &world->sectors[count], &cells[slot], x, z, slot)) {
+                count++;
+            }
+        }
+    }
+    world->sectorEntryCount = count;
+    world->sectorCount = count;
 }
 /* One geometry vertex of a prop's collision mesh (stride from its section header). */
 typedef struct ScenePoint { s16 x, y, z; } ScenePoint;
@@ -415,112 +419,114 @@ static void Scene_DrawPackArena(const GameplayCamera *camera) {
         G_Fatal("%s did not draw, status %d", Level_ArenaOf(level)->name, status);
     }
 }
+/* Whether a sector of the world reaches into the box a camera sees. */
+static bool sector_in_view(const WorldSector *sector, const GameplayCamera *camera) {
+    const CBoundsRect_t *bounds = sector->bounds;
+    return bounds->m_MaxX > camera->clipBounds[0].x && bounds->m_MinX < camera->clipBounds[1].x &&
+           bounds->m_MaxZ > camera->clipBounds[0].z && bounds->m_MinZ < camera->clipBounds[1].z;
+}
+/* Whether a box reaches into the box a camera sees. */
+static bool box_in_view(const CVector3 *min, const CVector3 *max, const GameplayCamera *camera) {
+    return camera->clipBounds[1].x > min->x && camera->clipBounds[0].x < max->x &&
+           camera->clipBounds[1].z > min->z && camera->clipBounds[0].z < max->z &&
+           camera->clipBounds[1].y > min->y && camera->clipBounds[0].y < max->y;
+}
+/* Keeps an instance for the pass after the opaque ones. The list drops what it has no room for. */
+static void keep_drawable(Shared_World *scene, void *instance) {
+    if (scene->drawableCount != 64) {
+        scene->drawables[scene->drawableCount++] = instance;
+    }
+}
+/* Draws a prop the camera sees and marks one it does not see. */
+static void draw_prop(Shared_World *scene, PlacedProp *prop, GameplayCamera *camera) {
+    /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
+    if (!box_in_view(&prop->min, &prop->max, camera) || !Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
+        prop->flags = (u16)((u32)prop->flags | 0x200u);
+        return;
+    }
+    if (Statinst_UpdateDistanceFade(prop, camera)) {
+        if ((u32)prop->flags & 4u) {
+            keep_drawable(scene, prop);
+        } else {
+            Statinst_DrawDistanceFadedModel(prop);
+        }
+    }
+    prop->flags = (u16)((u32)prop->flags & ~0x200u);
+}
+/* Draws the placed props of a sector that the match shows and the visibility grid lets through. */
+static void draw_sector_props(Shared_World *scene, const WorldSector *sector, ScenePropSection *section, s32 firstPiece, GameplayCamera *camera) {
+    const u32 mask = g_gameSettings.sceneMask;
+    for (s32 i = 0; i < section->count; i++) {
+        PlacedProp *prop = section->props;
+        prop += i;
+        if (!((u32)((ActorDefinitionHeader *)(prop->model))->gate & mask)) {
+            continue;
+        }
+        prop->resource = sector->resource;
+        prop->bake = R_LevelLightPiece((uint32_t)firstPiece, (uint32_t)i);
+        Statinst_GiveWalls(prop);
+        if (g_gameLoopFrameCount == 0) {
+            Statinst_RegisterGeometryResources(prop);
+        }
+        if (scene->visibilityRegionPresent == 0 ||
+            Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) != 0) {
+            draw_prop(scene, prop, camera);
+        }
+    }
+}
+/* Whether a simple instance is shown in the match and on the floor of the camera, and the camera sees it. */
+static bool static_in_view(StaticObject *instance, GameplayCamera *camera) {
+    if (!((u32)((ActorDefinitionHeader *)(instance->type))->gate & (u32)g_gameSettings.sceneMask) ||
+        ((u32)instance->flags & 3u) != 2u || !((u32)camera->floorSurface & (u32)instance->scene)) {
+        return false;
+    }
+    return box_in_view(&instance->bounds.min, &instance->bounds.max, camera) &&
+           Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &instance->bounds);
+}
+/* Draws the simple instances of a sector. */
+static void draw_sector_statics(Shared_World *scene, const WorldSector *sector, SceneStaticSection *section, GameplayCamera *camera) {
+    StaticObject *statics = section->statics;
+    for (s32 i = 0; i < section->count; i++) {
+        statics[i].renderResource = sector->resource;
+        if (g_gameLoopFrameCount == 0) {
+            Simpinst_RegisterModelVariantResources(&statics[i], camera);
+        }
+        if (!static_in_view(&statics[i], camera)) {
+            continue;
+        }
+        if ((u32)statics[i].flags & 0x20u) {
+            keep_drawable(scene, &statics[i]);
+        } else {
+            Simple_DrawCachedModel(&statics[i]);
+        }
+    }
+}
 void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
-    Shared_World *scene;
-    PlacedProp *props;
-    PlacedProp *prop;
-    void *model;
-    s32 sectorIndex;
-    s32 sectorCount;
-    u32 mask;
-    s32 viewMask;
-    WorldSector *sector;
-    WorldSector *sectors;
-    StaticObject *statics;
-    ScenePropSection *propSection;
-    SceneStaticSection *staticSection;
-    s32 propCount;
-    s32 staticCount;
-    s32 i;
-    mask = g_gameSettings.sceneMask;
-    viewMask = camera->floorSurface;
     world->drawableCount = 0;
     Scene_DrawPackArena(camera);
     if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
         Scene_DrawCachedOpaqueGeometry(world, camera);
         return;
     }
-    scene = world;
     Geometry_BeginModelBatch();
-    scene->drawableCount = 0;
-    sectorCount = scene->sectorCount;
-    sectors = scene->sectors;
     /* An entry of the scene index is a cell of the streaming grid, row by row. */
     const s32 gridColumns =
         ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 0))->count;
-    for (sectorIndex = 0; sectorIndex < sectorCount; sectorIndex++) {
-        sector = &sectors[sectorIndex];
-        if (!(((CBoundsRect_t *)(sector->bounds))->m_MaxX > camera->clipBounds[0].x && ((CBoundsRect_t *)(sector->bounds))->m_MinX < camera->clipBounds[1].x &&
-              ((CBoundsRect_t *)(sector->bounds))->m_MaxZ > camera->clipBounds[0].z && ((CBoundsRect_t *)(sector->bounds))->m_MinZ < camera->clipBounds[1].z)) {
+    const s32 sectorCount = world->sectorCount;
+    for (s32 index = 0; index < sectorCount; index++) {
+        const WorldSector *sector = &world->sectors[index];
+        if (!sector_in_view(sector, camera)) {
             continue;
         }
         Cache_MarkResourceInUse(0, ((struct CacheResourceNode *)(sector->resource)));
-        model = ((struct CacheResourceNode *)(sector->resource))->data;
-        propSection = GetPackSection(model, 0);
-        propCount = propSection->count;
-        props = propSection->props;
-        for (i = 0; i < propCount; i++) {
-            prop = props;
-            prop += i;
-            if (!((u32)((ActorDefinitionHeader *)(prop->model))->gate & (u32)mask)) {
-                continue;
-            }
-            prop->resource = sector->resource;
-            prop->bake = R_LevelLightPiece((uint32_t)(sector->ids[0] + sector->ids[1] * gridColumns), (uint32_t)i);
-            Statinst_GiveWalls(prop);
-            if (g_gameLoopFrameCount == 0) {
-                Statinst_RegisterGeometryResources(prop);
-            }
-            if (scene->visibilityRegionPresent != 0 &&
-                Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) == 0) {
-                continue;
-            }
-            /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
-            if (camera->clipBounds[1].x > prop->min.x && camera->clipBounds[0].x < prop->max.x &&
-                camera->clipBounds[1].z > prop->min.z && camera->clipBounds[0].z < prop->max.z &&
-                camera->clipBounds[1].y > prop->min.y && camera->clipBounds[0].y < prop->max.y &&
-                Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
-                if (Statinst_UpdateDistanceFade(prop, camera)) {
-                    if ((u32)prop->flags & 4u) {
-                        if (scene->drawableCount != 64) {
-                            ((scene->drawables[scene->drawableCount++]) = (prop));
-                        }
-                    } else {
-                        Statinst_DrawDistanceFadedModel(prop);
-                    }
-                }
-                prop->flags = (u16)((u32)prop->flags & ~0x200u);
-            } else {
-                prop->flags = (u16)((u32)prop->flags | 0x200u);
-            }
-        }
-        staticSection = GetPackSection(model, 1);
-        staticCount = staticSection->count;
-        statics = staticSection->statics;
-        for (i = 0; i < staticCount; i++) {
-            statics[i].renderResource = sector->resource;
-            if (g_gameLoopFrameCount == 0) {
-                Simpinst_RegisterModelVariantResources(&statics[i], camera);
-            }
-            if (((u32)((ActorDefinitionHeader *)(statics[i].type))->gate & (u32)mask) &&!((u32)statics[i].flags & 1u) && ((u32)viewMask & (u32)statics[i].scene) &&
-                camera->clipBounds[1].x > statics[i].bounds.min.x && camera->clipBounds[0].x < statics[i].bounds.max.x &&
-                camera->clipBounds[1].z > statics[i].bounds.min.z && camera->clipBounds[0].z < statics[i].bounds.max.z &&
-                camera->clipBounds[1].y > statics[i].bounds.min.y && camera->clipBounds[0].y < statics[i].bounds.max.y &&
-                ((u32)statics[i].flags & 2u) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].bounds)) {
-                if ((u32)statics[i].flags & 0x20u) {
-                    if (scene->drawableCount != 64) {
-                        ((scene->drawables[scene->drawableCount++]) = (&statics[i]));
-                    }
-                } else {
-                    Simple_DrawCachedModel(&statics[i]);
-                }
-            }
-        }
+        void *model = ((struct CacheResourceNode *)(sector->resource))->data;
+        draw_sector_props(world, sector, GetPackSection(model, 0), sector->ids[0] + sector->ids[1] * gridColumns, camera);
+        draw_sector_statics(world, sector, GetPackSection(model, 1), camera);
     }
     Geometry_FlushModelBatch();
-    if (scene->visibilityRegionPresent != 0) {
-        Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(scene->visibilityRegion)));
-        Cache_ReleaseResource(NULL, ((struct CacheResourceNode *)(scene->visibilityRegion)));
+    if (world->visibilityRegionPresent != 0) {
+        Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(world->visibilityRegion)));
+        Cache_ReleaseResource(NULL, ((struct CacheResourceNode *)(world->visibilityRegion)));
     }
 }
 #if defined(__has_include)

@@ -26,6 +26,8 @@ add_executable(test_game_flow_determinism
     "${flow_src}/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c"
     "${flow_src}/ENGINE/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c"
     "${flow_src}/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c"
+    "${flow_src}/NET/PLAYER_COMMAND.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c"
     "${flow_src}/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c"
     "${flow_src}/FRONTEND/MATCH_REASON/MATCH_REASON.c"
     "${flow_src}/FRONTEND/PAUSE/PAUSE_ACTION.c"

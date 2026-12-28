@@ -8,6 +8,7 @@ set(preview_lifecycle_units
     "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c")
 set(level_lifecycle_units
     "${game}/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c"
+    "${game}/NET/PLAYER_COMMAND.c"
     "${game}/CAMERA/GSKY/GSKY_GETFLOORSURFACESHAKE.c"
     "${game}/ENGINE/CACHE/LIST/LIST.c"
     "${game}/ENGINE/DEFS/DEFS.c"

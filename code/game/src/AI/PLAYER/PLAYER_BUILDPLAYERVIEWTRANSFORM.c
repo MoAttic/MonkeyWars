@@ -2,6 +2,8 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_COMMAND.H"
+#include "COMMON/FIXED_STEP.H"
 #include <math.h>
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
@@ -40,6 +42,7 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
     void **handle;
     int i;
 
+    Player_CommandReset(); /* a new player list is a new match */
     handle = Cache_AllocateResource(0, playerSize + stateSize, 35, s_playersText);
     list->handle = (void *)handle;
 #line 36
@@ -108,14 +111,19 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
     CGameStatus *rules;
 
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
-        ((CPlayerPool *)world)->m_TriangleSpin += 5;
-        if (((CPlayerPool *)world)->m_TriangleSpin >= 360) {
-            ((CPlayerPool *)world)->m_TriangleSpin = 0;
+        if (Game_AuthoredFrameDue()) {
+            ((CPlayerPool *)world)->m_TriangleSpin += 5;
+            if (((CPlayerPool *)world)->m_TriangleSpin >= 360) {
+                ((CPlayerPool *)world)->m_TriangleSpin = 0;
+            }
         }
         rules = &g_gameSettings.counters;
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
             ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
+            if (player->computerControlled == 0) {
+                Player_CommandPass(player); /* a bot passes its own after it thinks */
+            }
             if (rules->teams != 0 || rules->m_bCTFOn != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
             }

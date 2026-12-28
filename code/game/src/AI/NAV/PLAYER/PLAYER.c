@@ -1,6 +1,8 @@
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/PLAYER_COMMAND.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/BOSS_STATE.H"
 #include "COMMON/VECTOR4F.H"
@@ -101,6 +103,11 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
 #line 108
         return;
     }
+    /* A bot decides on authored frames alone. Its last command stands in between them. */
+    if (!Game_AuthoredFrameDue()) {
+        Player_CommandRepeat(brain->player);
+        return;
+    }
     if (brain->previous == -1) {
         brain->previous = brain->current;
     }
@@ -172,6 +179,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         ((SharedPlayer *)player)->lapTimer++;
         Scaled_HandlePlayerTimeout(brain);
     }
+    Player_CommandPass(brain->player);
 }
 
 extern CNavData g_navigationGraph;

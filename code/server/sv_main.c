@@ -43,6 +43,7 @@
 #include "server/sv_content.h"
 #include "server/sv_loop.h"
 #include "server/sv_quit.h"
+#include "server/sv_results.h"
 #include "sys/sys_commands.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
@@ -360,6 +361,8 @@ static int loop_tick(void *user) {
     const int drained = motech_engine_pump_input(engine);
     const int ran =
         drained < 0 ? drained : motech_engine_advance(engine, motech_engine_fixed_dt(engine));
+    if (ran >= 0 && Sv_ResultsLeave())
+        say("server: the match is over, the next one may start");
     return ran < 0 ? ran : MOTECH_OK;
 }
 

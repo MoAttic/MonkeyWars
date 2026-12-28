@@ -23,6 +23,7 @@
 #include "renderer/r_model.h"
 #include "renderer/r_particle_lights.h"
 #include "renderer/r_plugin.h"
+#include "server/sv_results.h"
 #include "test_check.h"
 #include "ui/menu_motion.h"
 #include "ui/screens/results_screens.h"
@@ -36,6 +37,7 @@ enum { UNKNOWN_OWNER = 4242, OWNER_OPTIONS = 20001, OWNER_MATCH = 14, OWNER_PAK_
 static int heard[32];
 static int heard_count;
 static int bakes_freed;
+static int matches_released;
 
 /**
  * Stands in for the game's hook of an opened screen.
@@ -51,6 +53,12 @@ void G_MenuOpened(int owner) {
  */
 void G_MenuClosed(int owner) {
     heard[heard_count++] = -owner;
+}
+
+/** Stands in for the game's release of a match, which must come while the results still stand. */
+void G_PauseReleaseMatch(void) {
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == RESULTS_OWNER_RESULTS, "the match goes before its page");
+    ++matches_released;
 }
 
 /**
@@ -208,6 +216,19 @@ static void check_sweep(void) {
                "the sweep ends on the step the menus end it");
 }
 
+/** Nobody presses a key at a server, so it leaves the results by itself and no other page. */
+static void check_results(void) {
+    heard_count = 0;
+    Test_Check(UI_ScreenOpen(OWNER_OPTIONS) == MOTECH_OK && !Sv_ResultsLeave() &&
+                   UI_ScreenTop(UI_LAYER_MENU) == OWNER_OPTIONS && matches_released == 0,
+               "another page stays");
+    Test_Check(UI_ScreenCut(RESULTS_OWNER_RESULTS, UI_CUT_SETTLED) == MOTECH_OK && Sv_ResultsLeave(),
+               "the results are left");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_MAIN && matches_released == 1,
+               "the main menu stands and the match is released once");
+    Test_Check(!Sv_ResultsLeave() && matches_released == 1, "the main menu stays");
+}
+
 /**
  * Runs the checks.
  * @return 0 when all pass.
@@ -218,5 +239,6 @@ int main(void) {
     check_devices();
     check_screens();
     check_sweep();
+    check_results();
     return 0;
 }

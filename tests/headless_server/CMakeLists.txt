@@ -20,6 +20,7 @@ headless_server_test(server_null
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_menus.c"
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_renderer.c"
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_screens.c"
+    "${PROJECT_SOURCE_DIR}/code/server/sv_results.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c")
 headless_server_test(server_links)
 headless_server_test(server_boot)

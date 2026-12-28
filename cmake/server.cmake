@@ -24,6 +24,7 @@ set(RAGE_SERVER_SEAMS
     code/server/sv_null_screens.c
     code/server/sv_platform.c
     code/server/sv_quit.c
+    code/server/sv_results.c
     code/server/sv_thread.c)
 # Units of the left out slices that the simulation reads and that touch no device: the match requests of the console, the
 # Quickmatch draw, the check of pack cue tables, the words of the modes and the timed sweeps. A server that timed a sweep

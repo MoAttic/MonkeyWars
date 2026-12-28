@@ -128,7 +128,7 @@ void Session_StartRound(GameSession *session) {
     game->mode1E = COM_SEAT_MAX;
     /* The saved BLOOD choice reaches the match here. The options row only carries a change made while it runs. */
     const int blood = G_OptionInt("g_bloodColor");
-    if (Shared_BloodChoiceTake(game, blood) != MOTECH_OK) {
+    if (!Shared_BloodChoiceTake(game, blood)) {
         G_Fatal("the option cvar g_bloodColor holds %d, which names no blood color", blood);
     }
     ResetSessionPlayerPools(session, game->mode1E, 0);

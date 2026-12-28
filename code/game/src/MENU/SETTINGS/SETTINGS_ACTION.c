@@ -45,7 +45,7 @@ static int s_match_rank;
  */
 static int row_mirror(const OptRow *row) {
     if (strcmp(row->cvar, "g_bloodColor") == 0) {
-        return Shared_BloodChoiceTake(&g_gameSettings, Options_RowIndex(row));
+        return Shared_BloodChoiceTake(&g_gameSettings, Options_RowIndex(row)) ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
     if (strcmp(row->cvar, "r_brightness") == 0) {
         g_gameSettings.lightingGamma = (u32)(Options_RowLevel(row) * 255.0f + 0.5f);

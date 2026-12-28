@@ -250,6 +250,9 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall, MoTechRa
         if (bound != MOTECH_OK) {
             return bound;
         }
+        /* the joint is where the limb is now, since not every limb turns about its own joint in an animation */
+        const MoTechVec3 anchor = compose(current[i], joints[i].child_frame).position;
+        joints[i].parent_frame.position = relative(current[bone->parent], (MoTechPose){anchor, motech_quat_identity()}).position;
     }
     const MoTechRagdollEntry entry = {previous, current, source->bone_count, fall->rate, SPIN_MOST};
     int status = motech_ragdoll_enter(&entry, joints, source->bone_count);

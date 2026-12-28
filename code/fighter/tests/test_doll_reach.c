@@ -341,6 +341,23 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
     (void)printf("%s: thrown, the worst joint goes %.1f degrees past\n", name, (double)worst * 57.2958);
 }
 
+/* Bodies that lie before their joint, as real ones of the cartridge do: a hand whose joint stands far off at its weapon, and the
+ * pad of a shoulder over its joint. Each is taken, and the hand turns at its own end. */
+static void behind(const MoTechPhysicsApi *api) {
+    static Rig rig;
+    enum { ARM = 8, HAND = 6 };
+    constexpr float WEAPON = 0.8f;
+    make_figure(&rig, &LAYOUTS[0]);
+    rig.stance[HAND].position.y -= WEAPON;
+    rig.bones[HAND].box.position.y += WEAPON;
+    rig.bones[ARM].box.position = motech_vec3(0.0f, 0.02f, 0.0f);
+    MoTechRagdollJoint hand = {0};
+    Test_Check(Pack_DollBind(&rig.fighter, HAND, &hand) == MOTECH_OK, "a hand before its joint is bound");
+    Test_Check(fabsf(motech_vec3_length(hand.child_frame.position) - rig.bones[HAND].half.y) < 0.02f, "it turns at its own end");
+    forced(api, "bodies before their joints", &rig.fighter);
+    thrown(api, "bodies before their joints", &rig.fighter, rig.stance);
+}
+
 /* The measure of these tests on its own: a head that is turned or bent by an angle about an axis of the stance. */
 static void measures(void) {
     static Rig rig;
@@ -431,6 +448,7 @@ int main(int argc, char **argv) {
     }
     refuses();
     measures();
+    behind(api);
     for (size_t i = 0; i < sizeof LAYOUTS / sizeof LAYOUTS[0]; ++i) {
         make_figure(&rig, &LAYOUTS[i]);
         forced(api, LAYOUTS[i].name, &rig.fighter);

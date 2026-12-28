@@ -32,6 +32,10 @@ stance in `rig.json`. A joint of a cartridge model that is not turned lies along
 it straight by turning none. `code/fighter/doll_cast.c` says which joint is which in the two skeletons that leave a body, the one
 of all playable characters and the one of the raptor. A pack character with a joint that no body has does not load.
 
+A joint that stands behind the body it moves, or past it, goes back to that body. The hand that holds the weapon of a base
+character is one: its joint stands at the weapon, so the hand turns where it meets the forearm. As a fall begins, each joint is where
+the animation holds the limb.
+
 The animation may take a limb past its reach. The physics then brings it back as the animation lets go.
 
 The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at

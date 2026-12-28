@@ -13,6 +13,8 @@
 
 /* The least part of a direction that has to be left across a bone to say which way that bone bends. */
 constexpr float ACROSS_LEAST = 0.3f;
+/* Metres along a bone that the middle of its body lies past its joint at least. */
+constexpr float AHEAD_LEAST = 0.01f;
 
 /**
  * Finds the anatomy that a ragdoll.json names.
@@ -113,6 +115,23 @@ static void follow_bone(const MoTechTrunk *trunk, MoTechJointPlace *place) {
 }
 
 /**
+ * Moves a joint back along its bone until the body it turns lies ahead of it. The skin of a shoulder may reach a little over its
+ * joint. The hand that holds the weapon of a cartridge character lies far before a joint that stands at the weapon, so it turns
+ * where that hand begins.
+ * @param half The half sides of the body.
+ * @param place The joint with its bone. Its pivot moves.
+ */
+static void stand_behind(MoTechVec3 half, MoTechJointPlace *place) {
+    const MoTechVec3 own = motech_quat_rotate(motech_quat_inverse(place->child.rotation), place->bone);
+    const float reach = fabsf(own.x) * half.x + fabsf(own.y) * half.y + fabsf(own.z) * half.z;
+    const float past = motech_vec3_dot(motech_vec3_sub(place->pivot, place->child.position), place->bone);
+    if (past > -AHEAD_LEAST) {
+        const float back = past + (past > reach ? reach : AHEAD_LEAST);
+        place->pivot = motech_vec3_sub(place->pivot, motech_vec3_scale(place->bone, back));
+    }
+}
+
+/**
  * Binds the joint between a bone and its parent in the stance of the fighter.
  * @param fighter The fighter, with its joints, stance and bones.
  * @param index A bone that has a parent.
@@ -146,6 +165,7 @@ int Pack_DollBind(const Pack_Fighter *fighter, uint32_t index, MoTechRagdollJoin
     } else if (below == nullptr && of_limb(bone->anatomy)) {
         place.bone = place.along; /* only skin shows where it runs, and the stance is straight */
     }
+    stand_behind(bone->half, &place);
     return motech_joint_bind(&place, out);
 }
 

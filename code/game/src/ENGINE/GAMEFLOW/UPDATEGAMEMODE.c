@@ -131,7 +131,7 @@ void UpdateGameMode(void *session) {
 s32 CheckTimedSessionTransition(GameSession *session, f32 duration, s32 eight, s32 inputTargetMode) {
     s32 *flag = (s32 *)&g_combinedControllerProfile.pressedButtons;
 
-    if ((*flag != 0) && (inputTargetMode != -1)) {
+    if ((*flag != 0) && !G_BootActive()) {
         session->phase = 2;
         session->target = inputTargetMode;
         *flag = 0;

@@ -53,7 +53,6 @@ extern float g_gameClockSecondsPerMinute;
 
 extern void Frontend_RequestScreenMode(s32 value);
 extern void Textload_SetTextureEffect(unsigned int value);
-extern s32 g_introExitPending;
 
 
 extern s32 g_geometryFogEffectEnabled;

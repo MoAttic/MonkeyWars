@@ -110,26 +110,10 @@ void Session_ResetSceneForIntro(struct GameSession *owner) {
 }
 
 void Session_AdvanceIntroForMemorySize(GameSession *session) {
-    s32 eight;
-    s32 call_result;
-    u32 result;
+    const bool notice = Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled != 0;
+    const s32 next = Boot_ModeAfter(BOOT_MODE_FIRST_LOGO, notice);
 
-    result = Defs_GetMemorySize();
-    eight = 4;
-    if ((result > 0x400000U) && (g_expansionMemoryIntroEnabled != 0)) {
-        eight = 3;
-    }
-    if (session->transitionTime > g_introTransitionDelay) {
-        g_introExitPending = 0;
-    }
-    if (g_introExitPending != 0) {
-        call_result = CheckTimedSessionTransition(session, 12.0f, eight, -1);
-    } else {
-        call_result = CheckTimedSessionTransition(session, 12.0f, eight, eight);
-    }
-    if (call_result != 0) {
-        g_introExitPending = 0;
-    }
+    CheckTimedSessionTransition(session, 12.0f, next, next);
 }
 
 void Session_DrawIntroBackdrop(struct GameSession *unusedGameSession) {

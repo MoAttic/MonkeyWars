@@ -132,8 +132,6 @@ void AdvanceBootOnPress(GameSession *session) {
     if (!G_BootTake(session->phase == 2 ? -1 : mode)) return;
     if (mode == BOOT_MODE_PAK_PROBE) {
         G_ScreenSwitch(2);
-    } else if (mode == BOOT_MODE_FIRST_LOGO) {
-        g_introExitPending = 0;
     } else if (mode == BOOT_MODE_MEMORY_NOTICE) {
         g_expansionMemoryIntroEnabled = 0;
     }

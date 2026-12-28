@@ -461,7 +461,6 @@ extern float g_timedTransitionDurationScale;
 extern float g_gameClockUnitIncrement;
 extern float g_roundTimeoutBegin;
 extern float g_roundTimeoutFinish;
-extern float g_introTransitionDelay;
 extern double g_primaryScreenEventTickScale;
 extern double k_xmathScaleExponentOverflow;
 extern double k_xmathScaleExponentUnit;

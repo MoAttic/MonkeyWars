@@ -103,7 +103,7 @@ u32 g_renderFrameBufferCount = 2, g_gameFrameCounter, g_gameLoopFrameCount;
 u8 g_controllerPresenceBits[4] = {1, 1, 1, 1};
 s32 g_hudReferenceViewportWidth = 4, g_hudReferenceViewportHeight = 4;
 s32 g_lightingBufferIndex, g_selectionMessageStage, g_sessionUpdateResetFlag = 1, g_selectedLevelId;
-s32 g_expansionMemoryIntroEnabled = 1, g_introExitPending = 1, g_initialMatchStartPending;
+s32 g_expansionMemoryIntroEnabled = 1, g_initialMatchStartPending;
 s32 g_mode4TextureEffectState;
 s32 g_pakProbeRequested, g_pakRecheckRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
 s32 g_systemBootMarkerComparison;
@@ -727,10 +727,8 @@ static void port_notice_is_timed(void) {
 static void port_notice_takes_any_press(void) {
     boot(0x5A);
     settle(0);
+    steps(1);
     G_SequencePress(true, false);
-    steps(4);
-    Test_Check(g_gameSession.mode == 0 && g_gameSession.phase == 0, "the pak probe takes no loose key");
-    G_BootPress();
     settle(MODE_NOTICE);
     steps(4);
     G_SequencePress(false, true);
@@ -739,9 +737,50 @@ static void port_notice_takes_any_press(void) {
     G_SequencePress(true, false);
     settle(1);
     Test_Check(s_notice.frames < 3 * (int)(GAME_TICK_HZ / GAME_TICKS_PER_FRAME), "a key ends the notice early");
-    G_SequencePress(true, false);
     steps(200);
-    Test_Check(g_gameSession.mode == 1, "the first logo keeps its own press rule");
+    Test_Check(g_gameSession.mode == 1, "the press that ended the notice leaves the first logo up");
+}
+
+/* Ticks until the session stands in a mode, its fade in still running. */
+static void arrive(int mode) {
+    for (int i = 0; i < 4000 && g_gameSession.mode != mode; i++) {
+        step();
+    }
+    Test_Check(g_gameSession.mode == mode, "the boot screen comes up");
+}
+
+/* Each boot screen leaves on a press of its second tick, and that one press ends no other screen. */
+static void every_boot_screen_takes_one_press_at_once(void) {
+    static const int modes[] = {0, MODE_NOTICE, 1, 3, 4, MODE_TITLE};
+    boot(0xA5);
+    for (size_t i = 0; i + 1 < sizeof modes / sizeof modes[0]; i++) {
+        arrive(modes[i]);
+        steps(1);
+        G_SequencePress(true, false);
+        steps(1);
+        Test_Check(g_gameSession.phase == 2 && g_gameSession.target == modes[i + 1],
+                   "a press leaves a boot screen with no minimum time");
+        arrive(modes[i + 1]);
+        steps(120);
+        Test_Check(g_gameSession.mode == modes[i + 1], "one press moves one screen");
+    }
+}
+
+/* A pad press reaches a boot screen through the latch alone, so it cannot end a screen a second time. */
+static void boot_takes_no_second_press_path(void) {
+    boot(0x5A);
+    static const int before[] = {0, MODE_NOTICE};
+    for (size_t i = 0; i < sizeof before / sizeof before[0]; i++) {
+        arrive(before[i]);
+        steps(1);
+        G_SequencePress(true, false);
+    }
+    arrive(1);
+    steps(1);
+    g_combinedControllerProfile.pressedButtons = 0x8000;
+    steps(60);
+    Test_Check(g_gameSession.mode == 1 && g_gameSession.phase != 2, "the pad state alone ends no boot screen");
+    g_combinedControllerProfile.pressedButtons = 0;
 }
 
 static void skipped_intro_lands_on_main(void) {
@@ -1199,6 +1238,8 @@ static const struct {
     SCENARIO(early_press_is_dropped),
     SCENARIO(port_notice_is_timed),
     SCENARIO(port_notice_takes_any_press),
+    SCENARIO(every_boot_screen_takes_one_press_at_once),
+    SCENARIO(boot_takes_no_second_press_path),
     SCENARIO(skipped_intro_lands_on_main),
     SCENARIO(idle_title_starts_the_demo),
     SCENARIO(demo_button_abort),

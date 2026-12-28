@@ -516,7 +516,6 @@ float g_attractTimeoutFinish = 675.0f;
 float g_roundTimeoutBegin = 30.0f;
 float g_roundTimeoutFinish = 675.0f;
 float g_introInitialFadeTimer = 1.0f;
-float g_introTransitionDelay = 45.0f;
 f32 g_roundTransitionTimerUsRev1 = 1.0f;
 float g_creditsInitialLineTimer = 15.0f;
 f32 g_artsendTextureTitleScale = 1.0f;

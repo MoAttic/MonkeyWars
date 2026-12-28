@@ -420,7 +420,6 @@ float g_skyRotorSpinScale = 1.0f;
 f32 rwFrameBuildSeconds = 0.0f;
 s32 g_screenImageResourcesEnabled = 0;
 s32 g_expansionMemoryIntroEnabled = 1;
-s32 g_introExitPending = 1;
 u32 g_maximumDisplayListBytes = 0;
 s32 g_textureVariationBypassEnabled = 0;
 int g_textureCacheResource = 0;

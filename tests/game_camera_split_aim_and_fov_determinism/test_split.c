@@ -131,54 +131,43 @@ static float projected_aspect(const GameplayCamera *camera) {
     return y / x;
 }
 
-static void check_surface(const char *choice, uint32_t width, uint32_t height, int count,
+static void check_surface(uint32_t width, uint32_t height, int count,
                           float want) {
-    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), SYS_CVAR_ASPECT_RATIO, choice) ==
-               MOTECH_OK,
-           "r_aspectRatio %s is refused", choice);
     view_target_width = width;
     view_target_height = height;
     view_world(count, (ViewSurface){320, 240}, 1.0f);
     frame();
     for (int i = 0; i < count; i++) {
         EXPECT(close_to(view_cams[i].aspect, want, 1e-4f),
-               "choice %s on %ux%u, %d views: aspect %g, want %g", choice, width, height, count,
+               "%ux%u, %d views: aspect %g, want %g", width, height, count,
                view_cams[i].aspect, want);
         EXPECT(close_to(projected_aspect(&view_cams[i]), want, 2e-3f),
-               "choice %s on %ux%u, %d views: matrix draws %g, want %g", choice, width, height,
-               count, projected_aspect(&view_cams[i]), want);
+               "%ux%u, %d views: matrix draws %g, want %g", width, height, count, projected_aspect(&view_cams[i]), want);
     }
 }
 
 static void test_surface_aspect(void) {
-    check_surface("0", 1024, 768, 1, 4.0f / 3.0f);
-    check_surface("0", 1920, 1080, 1, 16.0f / 9.0f);
-    check_surface("0", 1000, 1000, 1, 1.0f);
-    check_surface("1", 1920, 1080, 1, 4.0f / 3.0f);
-    check_surface("2", 1920, 1080, 1, 16.0f / 9.0f);
-    check_surface("2", 1024, 768, 1, 16.0f / 9.0f);
-    check_surface("3", 1920, 1080, 1, 16.0f / 10.0f);
-    check_surface("4", 1920, 1080, 1, 21.0f / 9.0f);
+    check_surface(1024, 768, 1, 4.0f / 3.0f);
+    check_surface(1920, 1080, 1, 16.0f / 9.0f);
+    check_surface(1000, 1000, 1, 1.0f);
+    check_surface(3344, 2074, 1, 3344.0f / 2074.0f);
     /* Two views divide the 4:3 frame into columns of 2:3, or with the stacked layout into rows of
      * 8:3. */
-    check_surface("0", 1024, 768, 2, 2.0f / 3.0f);
-    check_surface("0", 1920, 1080, 2, 8.0f / 9.0f);
+    check_surface(1024, 768, 2, 2.0f / 3.0f);
+    check_surface(1920, 1080, 2, 8.0f / 9.0f);
     EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), "g_twoPlayerLayout", "1") == MOTECH_OK,
            "the stacked layout is refused");
-    check_surface("0", 1024, 768, 2, 8.0f / 3.0f);
-    check_surface("0", 1920, 1080, 2, 32.0f / 9.0f);
+    check_surface(1024, 768, 2, 8.0f / 3.0f);
+    check_surface(1920, 1080, 2, 32.0f / 9.0f);
     EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), "g_twoPlayerLayout", "0") == MOTECH_OK,
            "the column layout is refused");
-    check_surface("0", 1920, 1080, 4, 16.0f / 9.0f);
+    check_surface(1920, 1080, 4, 16.0f / 9.0f);
 
     /* The preview camera has no owner and stays on the authored frame whatever the surface is. */
     view_world(1, (ViewSurface){320, 240}, 1.0f);
     Camera_UpdateViewProjectionAndEffects(&g_gameSession.players[0].rendering);
     EXPECT(close_to(g_gameSession.players[0].rendering.aspect, 4.0f / 3.0f, 1e-4f),
            "the preview camera is %g", g_gameSession.players[0].rendering.aspect);
-    EXPECT(motech_cvar_set(motech_engine_cvars(view_engine), SYS_CVAR_ASPECT_RATIO, "0") ==
-               MOTECH_OK,
-           "r_aspectRatio 0 is refused");
     view_target_width = 640;
     view_target_height = 480;
 }
@@ -256,9 +245,6 @@ static void test_weapon_anchor(void) {
                "surface %g: weapon point at %g,%g, want %g,%g", surfaces[s], b[0] / b[3],
                b[1] / b[3], want_x, want_y);
     }
-    EXPECT(Camera_SurfaceAspect(5, 640.0f, 480.0f) == 0.0f &&
-               Camera_SurfaceAspect(0, 0.0f, 480.0f) == 0.0f,
-           "an unknown choice or an empty surface has an aspect");
 }
 
 int main(void) {

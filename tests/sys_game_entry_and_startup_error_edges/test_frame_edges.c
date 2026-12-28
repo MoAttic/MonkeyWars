@@ -52,6 +52,12 @@ EDGE_STUB(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
     return window.width && window.height;
 }
 
+static int shaped; /* the choice the video was last told */
+EDGE_STUB(bool, Sys_SetRenderAspect, int choice) {
+    shaped = choice;
+    return true;
+}
+
 EDGE_STUB(bool, Sys_ApplyDisplay, const Sys_DisplayRequest *request, char *error, size_t capacity) {
     (void)request;
     if (!window.apply_ok) {
@@ -173,6 +179,11 @@ static void tiny_drawable(void) {
         Test_Check(Sys_FrameDisplayApply(&want, &got, error, sizeof error),
                    "a tiny display applies");
         Test_Check(got.width == side && got.height == side, "what the window realized is reported");
+        want.aspect_ratio = SYS_ASPECT_CHOICES - 1;
+        Test_Check(Sys_FrameDisplayApply(&want, &got, error, sizeof error) && shaped == want.aspect_ratio &&
+                       got.aspect_ratio == want.aspect_ratio,
+                   "the picture takes the shape the display asks for");
+        want.aspect_ratio = 0;
         want.mode = SYS_FRAME_FULLSCREEN + 1;
         Test_Check(!Sys_FrameDisplayApply(&want, &got, error, sizeof error),
                    "an unknown mode is refused");
@@ -180,6 +191,9 @@ static void tiny_drawable(void) {
         want.aspect_ratio = -1;
         Test_Check(!Sys_FrameDisplayApply(&want, &got, error, sizeof error),
                    "an unknown aspect is refused");
+        want.aspect_ratio = SYS_ASPECT_CHOICES;
+        Test_Check(!Sys_FrameDisplayApply(&want, &got, error, sizeof error) && shaped == SYS_ASPECT_CHOICES - 1,
+                   "a refused aspect changes no picture");
         Test_Check(!Sys_FrameDisplayApply(nullptr, &got, error, sizeof error), "no display asked");
         Sys_FrameClose();
         Test_Check(window.shutdowns == 1, "closed once");

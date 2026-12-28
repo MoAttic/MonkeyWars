@@ -70,15 +70,6 @@ void Camera_SetCullPane(float width, float height, float projection_aspect);
 #define CAMERA_BASE_ASPECT (4.0f / 3.0f)
 
 /**
- * Gives the aspect of the surface a world view is projected for under an r_aspectRatio choice.
- * @param choice CL_ASPECT_AUTO follows the surface's own pixels, every other choice names its ratio.
- * @param width Surface width in pixels, read by AUTO.
- * @param height Surface height in pixels, read by AUTO.
- * @return Width over height, or 0 for an unknown choice or an AUTO surface with no size.
- */
-float Camera_SurfaceAspect(int choice, float width, float height);
-
-/**
  * Fits a lens authored for CAMERA_BASE_ASPECT to a surface. A wider surface shows more at the sides (Hor+) and keeps the
  * vertical angle. A taller one shows more above and below (Vert+) and keeps the horizontal angle. A picture grows with the
  * tangent of half its angle, so that is what the fit scales.

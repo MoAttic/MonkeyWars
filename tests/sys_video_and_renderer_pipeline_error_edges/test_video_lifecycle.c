@@ -129,6 +129,30 @@ static void odd_sizes(void) {
     Sys_VideoShutdown();
 }
 
+/* A fixed ratio is the largest picture of that shape in the window, so nothing drawn into it is stretched. */
+static void fixed_aspects(void) {
+    static const struct {
+        int choice;
+        uint32_t width, height;
+    } cuts[] = {{0, 1920, 1080}, {1, 1440, 1080}, {2, 1920, 1080}, {3, 1728, 1080}, {4, 1920, 823}};
+    harness_reset();
+    CHECK(start(1920, 1080));
+    for (size_t i = 0; i < sizeof cuts / sizeof cuts[0]; ++i) {
+        uint32_t width = 0, height = 0;
+        CHECK(Sys_SetRenderAspect(cuts[i].choice) && draw_scene(0));
+        CHECK(Sys_RenderTargetSize(&width, &height) && width == cuts[i].width && height == cuts[i].height);
+        CHECK(harness_seen.target_width == width && harness_seen.target_height == height);
+        CHECK(Sys_VideoSize(&width, &height) && width == 1920 && height == 1080);
+    }
+    CHECK(!Sys_SetRenderAspect(-1) && !Sys_SetRenderAspect(SYS_ASPECT_CHOICES));
+    CHECK(Sys_SetRenderAspect(1) && Sys_SetWindowSize(480, 640) && draw_scene(0));
+    CHECK(harness_seen.target_width == 480 && harness_seen.target_height == 360);
+    Sys_VideoShutdown();
+    harness_reset();
+    CHECK(start(1920, 1080) && draw_scene(0) && harness_seen.target_width == 1920);
+    Sys_VideoShutdown();
+}
+
 static void size_limits(void) {
     harness_reset();
     CHECK(start(640, 480));
@@ -467,6 +491,7 @@ int main(void) {
     init_failures();
     startup_task_and_dummy_driver();
     odd_sizes();
+    fixed_aspects();
     size_limits();
     events();
     display_changes();

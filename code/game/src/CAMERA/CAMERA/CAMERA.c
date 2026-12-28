@@ -55,7 +55,6 @@
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_present.h"
-#include "sys/sys_cvars.h"
 #include "sys/sys_public.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "CAMERA/CAMERA_LENS.H"
@@ -883,8 +882,8 @@ static float Camera_SeatAspect(const GameplayCamera *camera) {
     return Camera_ViewAspect(Camera_SharedViews(g_gameSession.players));
 }
 
-/* The aspect of the surface a camera's picture fills. A player camera takes r_aspectRatio over its seat's own window or
- * the render target. The ownerless rendering camera draws the menu previews, which are laid out on the authored 4:3
+/* The aspect of the surface a camera's picture fills. A player camera takes the pixels of its seat's own window or of
+ * the render target, which already has the shape r_aspectRatio names. The ownerless rendering camera draws the menu previews, which are laid out on the authored 4:3
  * frame, so it keeps the base aspect. */
 static float Camera_FilledAspect(const GameplayCamera *camera) {
     if (camera == &g_gameSession.players->rendering) {
@@ -901,12 +900,10 @@ static float Camera_FilledAspect(const GameplayCamera *camera) {
         width = (float)targetW;
         height = (float)targetH;
     }
-    const int choice = G_OptionInt(SYS_CVAR_ASPECT_RATIO);
-    const float aspect = Camera_SurfaceAspect(choice, width, height);
-    if (!(aspect > 0.0f)) {
-        G_Fatal("%s %d gives no aspect on a %g by %g surface", SYS_CVAR_ASPECT_RATIO, choice, width, height);
+    if (!(width > 0.0f) || !(height > 0.0f)) {
+        G_Fatal("a %g by %g surface has no aspect", width, height);
     }
-    return aspect;
+    return width / height;
 }
 
 /* Solves the rectangle of every active view through the seat and surface contract: one shared surface of the

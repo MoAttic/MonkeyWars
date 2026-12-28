@@ -1171,7 +1171,8 @@ static bool gpu_read_pixels(unsigned char **rgb, uint32_t *width, uint32_t *heig
 }
 
 /**
- * Shows the last rendered target in the window, scaled, and swaps.
+ * Shows the last rendered target in the window and swaps. The target keeps its aspect: a window of another aspect gets bars
+ * cleared to black, never a stretch.
  *
  * @param mode The present mode: vsync waits for the display, immediate does not.
  * @return True when shown.
@@ -1184,8 +1185,10 @@ static bool gpu_present(Sys_PresentMode mode) {
         return false;
     bool ok = false;
     int window_width = 0, window_height = 0;
+    Sys_PresentRect fit;
     const int wanted_interval = mode == SYS_PRESENT_VSYNC ? 1 : 0;
-    if (!SDL_GetWindowSizeInPixels(window, &window_width, &window_height) || window_width < 1 || window_height < 1) {
+    if (!SDL_GetWindowSizeInPixels(window, &window_width, &window_height) || window_width < 1 || window_height < 1 ||
+        !Sys_PresentFit((uint32_t)full.width, (uint32_t)full.height, (uint32_t)window_width, (uint32_t)window_height, &fit)) {
         (void)Sys_VideoFail("window size");
     } else if (wanted_interval != swap_interval && !SDL_GL_SetSwapInterval(wanted_interval)) {
         (void)Sys_VideoFail("set the swap interval");
@@ -1194,8 +1197,16 @@ static bool gpu_present(Sys_PresentMode mode) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, full.fbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         glViewport(0, 0, window_width, window_height);
-        glBlitFramebuffer(0, 0, full.width, full.height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
-                          Sys_ScaleLinear(full.width == window_width && full.height == window_height, sys_world_smooth)
+        const GLint shown_w = (GLint)fit.width, shown_h = (GLint)fit.height;
+        const GLint left = (GLint)fit.x, bottom = window_height - (GLint)fit.y - shown_h; /* GL counts rows from the bottom */
+        if (shown_w != window_width || shown_h != window_height) {
+            glDisable(GL_SCISSOR_TEST);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glBlitFramebuffer(0, 0, full.width, full.height, left, bottom, left + shown_w, bottom + shown_h, GL_COLOR_BUFFER_BIT,
+                          Sys_ScaleLinear(full.width == shown_w && full.height == shown_h, sys_world_smooth)
                               ? GL_LINEAR
                               : GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, full.fbo);

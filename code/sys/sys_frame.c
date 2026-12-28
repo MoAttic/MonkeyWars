@@ -21,7 +21,7 @@
 #include "sys_process.h"
 #include "sys_public.h"
 
-enum { SYS_ASPECT_MAX = 4, SYS_PAUSED_POLL_NS = 50000000 };
+enum { SYS_PAUSED_POLL_NS = 50000000 };
 
 static atomic_bool quit_requested;
 static bool window_open;
@@ -176,7 +176,7 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
         (void)snprintf(error, capacity, "settings: no display to apply");
         return false;
     }
-    if (requested->aspect_ratio < 0 || requested->aspect_ratio > SYS_ASPECT_MAX) {
+    if (requested->aspect_ratio < 0 || requested->aspect_ratio >= SYS_ASPECT_CHOICES) {
         (void)snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
         return false;
     }
@@ -187,6 +187,7 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
     if (!display_move(requested, error, capacity))
         return false;
     aspect_now = requested->aspect_ratio;
+    (void)Sys_SetRenderAspect(aspect_now); /* the choice is checked above */
     refresh_read();
     display_realized(effective);
     char step[128];
@@ -366,7 +367,9 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
         open_failed(offscreen, "cannot watch the window close", error);
         return MOTECH_ERR_IO;
     }
-    aspect_now = display.aspect_ratio;
+    /* An offscreen run applies no display, so the shape of its picture is set here. */
+    if (Sys_SetRenderAspect(display.aspect_ratio))
+        aspect_now = display.aspect_ratio;
     SysDisplay effective;
     /* Every display is applied, a plain window at its own size included: a compositor may hand a new window a size of
      * its own, and only the apply sets the requested size on the window and waits for the platform to take it. */

@@ -5,7 +5,6 @@
  */
 #include "CAMERA/CAMERA_LENS.H"
 
-#include "client/cl_resolution.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -74,24 +73,6 @@ void Camera_SetCullPane(float width, float height, float projection_aspect)
     }
     Camera_SetCullWidening(widening);
     Camera_SetCullHeightening(heightening);
-}
-
-float Camera_SurfaceAspect(int choice, float width, float height)
-{
-    switch (choice) {
-    case CL_ASPECT_AUTO:
-        return width > 0.0f && height > 0.0f ? width / height : 0.0f;
-    case CL_ASPECT_4_3:
-        return 4.0f / 3.0f;
-    case CL_ASPECT_16_9:
-        return 16.0f / 9.0f;
-    case CL_ASPECT_16_10:
-        return 16.0f / 10.0f;
-    case CL_ASPECT_21_9:
-        return 21.0f / 9.0f;
-    default:
-        return 0.0f;
-    }
 }
 
 void Camera_FitLens(float surface_aspect, float *fovy, float *aspect)

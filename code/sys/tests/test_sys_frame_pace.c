@@ -42,6 +42,9 @@ FAKE(void, Sys_SleepUntil, uint64_t deadline_ns) {
 FAKE(bool, Sys_Init, const Sys_Config *config) {
     return config != nullptr;
 }
+FAKE(bool, Sys_SetRenderAspect, int choice) {
+    return choice == 0;
+}
 FAKE(void, Sys_Shutdown, void) {
 }
 FAKE(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {

@@ -98,6 +98,24 @@ static inline uint32_t Sys_PickedDeviceEdge(const Sys_DeviceEdge *devices, size_
     return edge;
 }
 
+/* Cuts a size to the shape r_aspectRatio names: the largest picture of that shape inside it. Choice 0 keeps the size. The
+ * window shows the rest as bars, so the picture of a fixed ratio is never stretched. False for an unknown choice. */
+static inline bool Sys_AspectCut(int choice, uint32_t *width, uint32_t *height) {
+    static const uint32_t shapes[SYS_ASPECT_CHOICES][2] = {{0, 0}, {4, 3}, {16, 9}, {16, 10}, {21, 9}};
+    if (choice < 0 || choice >= SYS_ASPECT_CHOICES)
+        return false;
+    if (choice == 0)
+        return true;
+    const uint64_t across = shapes[choice][0], down = shapes[choice][1];
+    const uint64_t wide = ((uint64_t)*height * across + down / 2) / down;
+    const uint64_t tall = ((uint64_t)*width * down + across / 2) / across;
+    if (wide < *width)
+        *width = wide ? (uint32_t)wide : 1u;
+    else if (tall < *height)
+        *height = tall ? (uint32_t)tall : 1u;
+    return true;
+}
+
 /* The part of the window the render target is drawn into. A window of another aspect than the target takes the target
  * whole, scaled to the largest size that fits, centered, with the rest cleared to black: bars at the sides of a window
  * wider than the target and bars above and below a window taller than it. The picture is never stretched. A target

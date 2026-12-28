@@ -41,6 +41,7 @@ static bool gpu_ready;
 static uint32_t device_edge;
 /* Render scale and MSAA. The render target is the window times the scale, or the fixed size. */
 static uint32_t fixed_width, fixed_height;
+static int render_aspect; /* a choice of Sys_SetRenderAspect */
 static uint32_t msaa_samples = 1;
 /* The target the device holds now, and the one size it could not make: a loop at 10000 frames a second neither retries
  * the allocation nor writes the same log line every frame. Asking for another scale, size or sample count forgets it. */
@@ -230,7 +231,7 @@ static void window_within(int *width, int *height) {
 
 /**
  * Gives the render target size for a swapchain of width by height: the fixed size when one is set, else the size of the
- * window. A size past the device limit is cut to it with its aspect kept.
+ * window cut to the shape asked for. A size past the device limit is cut to it with its aspect kept.
  *
  * @param width The window width in pixels.
  * @param height The window height in pixels.
@@ -245,7 +246,8 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
         return true;
     }
     MoTechViewportSize cut;
-    if (motech_viewport_clamp((MoTechViewportSize){width, height}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
+    if (!Sys_AspectCut(render_aspect, &width, &height) ||
+        motech_viewport_clamp((MoTechViewportSize){width, height}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
         return false;
     *out_w = cut.width;
     *out_h = cut.height;
@@ -489,6 +491,14 @@ bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
     }
     fixed_width = width;
     fixed_height = height;
+    failed_width = 0;
+    return true;
+}
+
+bool Sys_SetRenderAspect(int choice) {
+    if (choice < 0 || choice >= SYS_ASPECT_CHOICES)
+        return false;
+    render_aspect = choice;
     failed_width = 0;
     return true;
 }
@@ -1491,6 +1501,7 @@ void Sys_VideoShutdown(void) {
     msaa_samples = 1;
     device_edge = 0;
     fixed_width = fixed_height = 0;
+    render_aspect = 0;
     failed_width = 0;
     has_frame = false;
     resources_ready = false;

@@ -43,7 +43,7 @@ target_include_directories(test_entry_routes SYSTEM PRIVATE "${PROJECT_SOURCE_DI
 add_test(NAME sys_edges_entry_routes COMMAND test_entry_routes)
 set_tests_properties(sys_edges_entry_routes PROPERTIES LABELS unit TIMEOUT 10)
 
-sys_edge_test(test_frame_edges WRAP Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_VideoSize Sys_ApplyDisplay
+sys_edge_test(test_frame_edges WRAP Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_VideoSize Sys_SetRenderAspect Sys_ApplyDisplay
     Sys_VideoPaused Sys_SetPresentMode Sys_PollInput Sys_SleepUntil SDL_AddEventWatch)
 add_test(NAME sys_edges_frame COMMAND test_frame_edges)
 

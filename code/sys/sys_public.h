@@ -125,7 +125,7 @@ struct SDL_Window *Sys_Window(void);
 /* Asks the window for a size in pixels and waits for it to take effect. False when the window refuses. */
 bool Sys_SetWindowSize(uint32_t width, uint32_t height);
 /* The size of the render target in pixels: what Sys_Render draws into and Sys_CaptureFrame reads back. It is the window
- * size, or the fixed size when one is set. A caller builds its passes against it, so nothing is
+ * size cut to the shape of Sys_SetRenderAspect, or the fixed size when one is set. A caller builds its passes against it, so nothing is
  * fixed to a resolution. False with no window. */
 bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height);
 /* A fixed render size in pixels, whatever the window is. Width and height are nonzero and the product of the two with
@@ -133,6 +133,12 @@ bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height);
  * the size of the window. A target the device cannot make makes the frame fail and leaves the last good frame in place, so a
  * caller reads the size back. */
 bool Sys_SetRenderSize(uint32_t width, uint32_t height);
+/* The choices of r_aspectRatio in menu order: the shape of the window, 4:3, 16:9, 16:10 and 21:9. */
+enum { SYS_ASPECT_CHOICES = 5 };
+/* The shape of the render target: 0 for the shape of the window, else the largest target of that choice that fits the window,
+ * shown with bars beside it. The world, the HUD and the menus are all built for the target, so none of them is stretched. A
+ * fixed render size goes before it. False, with nothing changed, for an unknown choice. */
+bool Sys_SetRenderAspect(int choice);
 /* Multisampling of the render target: 1 for off, or 2, 4 or 8. Support is the device's. A count it cannot do is
  * refused and the count stays as it was. The result is resolved into the target, so capture reads a resolved frame. */
 bool Sys_MsaaSupported(uint32_t samples);

@@ -218,7 +218,8 @@ static int trials_options(void) {
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int trials_quit(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_NO)) {
+    const bool declined = action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_NO;
+    if (action->kind == MWUI_ACT_BACK || declined) {
         return UI_ScreenClose(TRIALS_OWNER_QUIT);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_YES) {

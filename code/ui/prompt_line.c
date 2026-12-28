@@ -105,7 +105,8 @@ static int first_pad_button(int target)
             continue;
         char *end = NULL;
         const long button = strtol(keys[i] + 3, &end, 10);
-        if (end != keys[i] + 3 && *end == '\0' && button >= 0 && button < PAD_BUTTON_KEYS)
+        const bool number = end != keys[i] + 3 && *end == '\0';
+        if (number && button >= 0 && button < PAD_BUTTON_KEYS)
             return (int)button;
     }
     return -1;
@@ -170,7 +171,9 @@ int prompt_turn(int right, char *out, size_t capacity)
         return status;
     if (family != INPUT_FAMILY_KBM)
         return whole_line(out, capacity, snprintf(out, capacity, "%s", right ? "< OR >" : "MOVE STICK"));
-    return write_bound(right ? IN_MENU_RIGHT : IN_MENU_LEFT, family, right ? "OR" : "PRESS", out, capacity);
+    const int target = right ? IN_MENU_RIGHT : IN_MENU_LEFT;
+    const char *words = right ? "OR" : "PRESS";
+    return write_bound(target, family, words, out, capacity);
 }
 
 int prompt_press_confirm(char *out, size_t capacity)

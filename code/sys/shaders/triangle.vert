@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The mesh vertex stage, one body for both devices. The prologue in front of it (prologue_spirv.glsl or prologue_es3.glsl)
- * gives the version line and the placement macros. */
+/* The mesh vertex stage, one body for every device. The prologue in front of it (prologue_spirv.glsl, prologue_es3.glsl or
+ * prologue_es2.glsl) gives the version line and the placement macros. */
 RW_VERTEX_IN(0) vec3 position;
 RW_VERTEX_IN(1) vec4 color;
 RW_VERTEX_IN(2) vec2 uv;
@@ -20,7 +20,7 @@ vec3 normal_of_vertex() {
     uint at = (uint(camera.light_info.z) * 65536u + uint(camera.light_info.y)) + uint(RW_VERTEX_INDEX) * 3u;
     return vec3(normals.data[at], normals.data[at + 1u], normals.data[at + 2u]);
 }
-#else
+#elif RW_SHADER_LIT
 /* GLES 3.0 has no storage buffers: the lit pass's normals are a vertex stream. */
 RW_VERTEX_IN(3) vec3 normal;
 vec3 normal_of_vertex() {
@@ -51,7 +51,11 @@ void main() {
     if (camera.light_info.x > 0.5 || volumetric) {
         vec4 world = camera.model * vec4(position, 1.0);
         vertex_world = world.xyz;
+#if RW_SHADER_LIT
         vertex_normal = camera.light_info.x > 0.5 ? mat3(camera.model) * normal_of_vertex() : vec3(0.0);
+#else
+        vertex_normal = vec3(0.0);
+#endif
     } else {
         vertex_world = vec3(0.0);
         vertex_normal = vec3(0.0);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The mesh fragment stage, one body for both devices. The prologue in front of it (prologue_spirv.glsl or
- * prologue_es3.glsl) gives the version line and the placement macros. */
+/* The mesh fragment stage, one body for every device. The prologue in front of it (prologue_spirv.glsl, prologue_es3.glsl or
+ * prologue_es2.glsl) gives the version line and the placement macros. */
 /* RW_VARIANT picks how much of the body is built. 0 is the whole body. 1 (plain) has the modulate, untextured, texture only
  * and decal combiners, the tint, the alpha compare and linear or vertex factor fog, with no lights, no combiner program, no
  * glyph and no volumetric fog. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
@@ -20,6 +20,24 @@
 #define RW_HAS_LIGHTS (RW_VARIANT == 0 || RW_VARIANT == 3)
 #define RW_HAS_PROGRAM (RW_VARIANT == 0 || RW_VARIANT == 4)
 #define RW_HAS_FULL (RW_VARIANT == 0)
+/* A device whose programs are made for one draw state has the volumetric fog in each of them, and no branch for it. */
+#define RW_HAS_VOLUMETRIC (RW_HAS_FULL || RW_STATE_FIXED)
+/* The parts of the draw state that the body branches on. They are read from the material block, but for a device that makes a
+ * program for each state (RW_STATE_FIXED), whose own lines give them as constants. */
+#if !RW_STATE_FIXED
+#define RW_STATE_COMBINER material.combiner.x
+#define RW_STATE_COMPARE material.parameters.y
+#define RW_STATE_HARD material.combiner.y
+#define RW_STATE_FOG material.fog_color.a
+#define RW_STATE_FOG_MIX material.extra.x
+#define RW_STATE_TWO_CYCLE material.extra.y
+#define RW_STATE_TINT material.tint.a
+#define RW_STATE_SHIFT material.extra.zw
+#define RW_STATE_COLOR_1 material.comb[0]
+#define RW_STATE_ALPHA_1 material.comb[1]
+#define RW_STATE_COLOR_2 material.comb[2]
+#define RW_STATE_ALPHA_2 material.comb[3]
+#endif
 RW_VARYING_IN(0) vec4 vertex_color;
 RW_VARYING_IN(1) vec2 vertex_uv;
 RW_VARYING_IN(2) vec2 vertex_clip;
@@ -27,6 +45,7 @@ RW_VARYING_IN(3) float vertex_fog;
 RW_VARYING_IN(4) vec3 vertex_world;
 RW_VARYING_IN(5) vec3 vertex_normal;
 RW_SAMPLER(2, 0) sampler2D color_texture;
+#if RW_SHADER_LIT
 RW_SAMPLER(2, 1) sampler2D shadow_atlas;
 /* The baked light of the level and the share of each of its lights that the walls let through. */
 RW_SAMPLER(2, 2) sampler2D bake_light;
@@ -52,6 +71,7 @@ vec4 motech_tile_at(int row) { return texelFetch(tile_data, ivec2(row & 1023, ro
 #endif
 float motech_shadow_depth(vec2 uv) { return textureLod(shadow_atlas, uv, 0.0).r; }
 vec2 motech_shadow_texel() { return 1.0 / vec2(textureSize(shadow_atlas, 0)); }
+#endif
 RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 parameters;
     vec4 fog_color;
@@ -77,11 +97,12 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 share[17];   /* for each level light the visibility channel of a wall, or the share that reaches a body */
     vec4 air[6];      /* rgb the weak light around a body from +x, -x, +y, -y, +z, -z */
     vec4 room;        /* x the number of lamps after the level lights whose light the baked walls hold already, y what a body
-                         takes of the light of the level */
+                         takes of the light of the level, z and w the size of the image, for a draw that reads single texels */
     vec4 own_ambient;   /* rgb the even light of the draw, w the material has a normal map */
     vec4 own_diffuse;   /* rgb the light of the draw from one side, w the colour takes relief or a shadow under these two */
     vec4 own_direction; /* xyz the way to that light, w the row, from 1, whose tile holds it off a preview, or 0 */
 } material;
+#if RW_SHADER_LIT
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
 int level_total() { return int(material.rig_sky.w) + int(material.room.x); }
 /* The visibility texel of a baked wall, read before its lights are added. */
@@ -100,12 +121,13 @@ float motech_light_visibility(int light) {
     float share = material.share[light >> 2][light & 3];
     return material.level.w > 1.5 ? share : wall_visibility[int(share + 0.5)];
 }
-RW_FRAG_OUT(0) vec4 output_color;
+#endif
+RW_FRAG_OUT
 #if RW_HAS_SURFACE
 /* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
-vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return texture(color_texture, coord - off / size); }
+vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(color_texture, coord - off / size); }
 vec4 filter3point(vec2 coord) {
-    vec2 size = vec2(textureSize(color_texture, 0));
+    vec2 size = material.room.zw;
     vec2 offset = fract(coord * size - vec2(0.5));
     offset -= step(1.0, offset.x + offset.y);
     vec4 c0 = three_point_tap(coord, offset, size);
@@ -127,27 +149,35 @@ float glyph_alpha_smooth(vec2 uv, vec2 size) {
     vec2 w = smoothstep(vec2(0.16), vec2(0.84), f);
     vec2 t00 = clamp((i0 + vec2(0.5)) / size, 0.0, 1.0);
     vec2 t11 = clamp((i0 + vec2(1.5)) / size, 0.0, 1.0);
-    float a00 = textureLod(color_texture, vec2(t00.x, t00.y), 0.0).a;
-    float a10 = textureLod(color_texture, vec2(t11.x, t00.y), 0.0).a;
-    float a01 = textureLod(color_texture, vec2(t00.x, t11.y), 0.0).a;
-    float a11 = textureLod(color_texture, vec2(t11.x, t11.y), 0.0).a;
+    float a00 = RW_SAMPLE_BASE(color_texture, vec2(t00.x, t00.y)).a;
+    float a10 = RW_SAMPLE_BASE(color_texture, vec2(t11.x, t00.y)).a;
+    float a01 = RW_SAMPLE_BASE(color_texture, vec2(t00.x, t11.y)).a;
+    float a11 = RW_SAMPLE_BASE(color_texture, vec2(t11.x, t11.y)).a;
     return mix(mix(a00, a10, w.x), mix(a01, a11, w.x), w.y);
 }
+#if RW_SHADER_ES2
+/* VideoCore IV has no screen derivatives, so the device works out from the corners how many texels a pixel spans. */
+uniform vec2 texels_a_pixel;
+#endif
 vec4 glyph_color() {
-    vec2 size = max(vec2(textureSize(color_texture, 0)), vec2(1.0));
+    vec2 size = material.room.zw;
     vec2 uv = clamp(vertex_uv, 0.0, 1.0);
     vec2 p = uv * size - vec2(0.5);
     vec2 i0 = floor(p);
     vec2 f = p - i0;
+#if RW_SHADER_ES2
+    vec2 fw = max(texels_a_pixel, vec2(1e-4));
+#else
     vec2 fw = max(fwidth(p), vec2(1e-4));
+#endif
     vec2 edge = clamp(fw * 1.5, vec2(0.22), vec2(0.50));
     vec2 w = smoothstep(vec2(0.5) - edge, vec2(0.5) + edge, f);
     vec2 t00 = clamp((i0 + vec2(0.5)) / size, 0.0, 1.0);
     vec2 t11 = clamp((i0 + vec2(1.5)) / size, 0.0, 1.0);
-    float a00 = textureLod(color_texture, vec2(t00.x, t00.y), 0.0).a;
-    float a10 = textureLod(color_texture, vec2(t11.x, t00.y), 0.0).a;
-    float a01 = textureLod(color_texture, vec2(t00.x, t11.y), 0.0).a;
-    float a11 = textureLod(color_texture, vec2(t11.x, t11.y), 0.0).a;
+    float a00 = RW_SAMPLE_BASE(color_texture, vec2(t00.x, t00.y)).a;
+    float a10 = RW_SAMPLE_BASE(color_texture, vec2(t11.x, t00.y)).a;
+    float a01 = RW_SAMPLE_BASE(color_texture, vec2(t00.x, t11.y)).a;
+    float a11 = RW_SAMPLE_BASE(color_texture, vec2(t11.x, t11.y)).a;
     float coverage = clamp(mix(mix(a00, a10, w.x), mix(a01, a11, w.x), w.y), 0.0, 1.0);
     float strength = material.combiner.z;
     float shadow = 0.0;
@@ -170,12 +200,12 @@ vec4 glyph_color() {
  * reached past the edge. The sampler is linear. A hard picture holds each pixel at its middle first, so it scales in
  * squares. */
 float fxaa_light(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
-vec3 fxaa_tap(vec2 uv) { return textureLod(color_texture, uv, 0.0).rgb; }
+vec3 fxaa_tap(vec2 uv) { return RW_SAMPLE_BASE(color_texture, uv).rgb; }
 vec4 fxaa_color() {
-    vec2 size = vec2(textureSize(color_texture, 0));
+    vec2 size = material.room.zw;
     vec2 texel = 1.0 / size;
     vec2 uv = material.combiner.y > 0.5 ? (floor(vertex_uv * size) + vec2(0.5)) * texel : vertex_uv;
-    vec4 middle = textureLod(color_texture, uv, 0.0);
+    vec4 middle = RW_SAMPLE_BASE(color_texture, uv);
     float here = fxaa_light(middle.rgb);
     float nw = fxaa_light(fxaa_tap(uv + vec2(-1.0, -1.0) * texel));
     float ne = fxaa_light(fxaa_tap(uv + vec2(1.0, -1.0) * texel));
@@ -574,20 +604,18 @@ float combine_alpha_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
     if (sel == 5) return 1.0;
     return 0.0;
 }
+vec4 combine_cycle(vec4 rgb, vec4 alpha, vec4 tex, vec4 shade, vec4 comb) {
+    vec3 color = (combine_color_input(int(rgb.x), tex, shade, comb) - combine_color_input(int(rgb.y), tex, shade, comb)) *
+                     combine_color_input(int(rgb.z), tex, shade, comb) +
+                 combine_color_input(int(rgb.w), tex, shade, comb);
+    float a = (combine_alpha_input(int(alpha.x), tex, shade, comb) - combine_alpha_input(int(alpha.y), tex, shade, comb)) *
+                  combine_alpha_input(int(alpha.z), tex, shade, comb) +
+              combine_alpha_input(int(alpha.w), tex, shade, comb);
+    return clamp(vec4(color, a), 0.0, 1.0);
+}
 vec4 combine_modes(vec4 tex, vec4 shade) {
-    vec4 comb = vec4(0.0);
-    int cycles = material.extra.y > 0.5 ? 2 : 1;
-    for (int c = 0; c < cycles; ++c) {
-        vec4 rgb = material.comb[c * 2];
-        vec4 alpha = material.comb[c * 2 + 1];
-        vec3 color = (combine_color_input(int(rgb.x), tex, shade, comb) - combine_color_input(int(rgb.y), tex, shade, comb)) *
-                         combine_color_input(int(rgb.z), tex, shade, comb) +
-                     combine_color_input(int(rgb.w), tex, shade, comb);
-        float a = (combine_alpha_input(int(alpha.x), tex, shade, comb) - combine_alpha_input(int(alpha.y), tex, shade, comb)) *
-                      combine_alpha_input(int(alpha.z), tex, shade, comb) +
-                  combine_alpha_input(int(alpha.w), tex, shade, comb);
-        comb = clamp(vec4(color, a), 0.0, 1.0);
-    }
+    vec4 comb = combine_cycle(RW_STATE_COLOR_1, RW_STATE_ALPHA_1, tex, shade, vec4(0.0));
+    if (RW_STATE_TWO_CYCLE > 0.5) comb = combine_cycle(RW_STATE_COLOR_2, RW_STATE_ALPHA_2, tex, shade, comb);
     return comb;
 }
 #endif
@@ -596,42 +624,48 @@ vec4 combine_modes(vec4 tex, vec4 shade) {
  * pixel and by the frame seed light_info.y, which the host steps at 30 hertz of the wall clock: the static crawls at the
  * same speed at any render rate and every pass of one frame holds the same noise. */
 float pixel_noise() {
+#if RW_SHADER_ES2
+    /* GLSL ES 1.00 has no integer hash. This one has the same spread and other values. */
+    vec2 p = gl_FragCoord.xy + vec2(mod(material.light_info.y, 64.0)) * vec2(5.588238, 3.217);
+    return floor(256.0 * fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))))) / 256.0;
+#else
     uvec2 p = uvec2(gl_FragCoord.xy);
     uint h = p.x * 1973u + p.y * 9277u + uint(material.light_info.y) * 26699u + 26699u;
     h = (h ^ (h >> 13)) * 1274126177u;
     h ^= h >> 16;
     return float(h & 255u) / 256.0;
+#endif
 }
 #endif
 #if RW_VARIANT == 2
 void main() {
     /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
     vec4 glyph = glyph_color();
-    output_color = vec4(glyph.rgb * material.combiner.w, glyph.a);
+    RW_WRITE(vec4(glyph.rgb * material.combiner.w, glyph.a));
 }
 #elif RW_VARIANT == 5
 void main() {
     vec4 smoothed = fxaa_color();
-    output_color = vec4(smoothed.rgb * material.combiner.w, smoothed.a);
+    RW_WRITE(vec4(smoothed.rgb * material.combiner.w, smoothed.a));
 }
 #else
 void main() {
 #if RW_HAS_FULL
-    if (material.combiner.x > 5.5) {
+    if (RW_STATE_COMBINER > 5.5) {
         vec4 smoothed = fxaa_color();
-        output_color = vec4(smoothed.rgb * material.combiner.w, smoothed.a);
+        RW_WRITE(vec4(smoothed.rgb * material.combiner.w, smoothed.a));
         return;
     }
-    if (material.combiner.x > 3.5 && material.combiner.x < 4.5) {
+    if (RW_STATE_COMBINER > 3.5 && RW_STATE_COMBINER < 4.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
         vec4 glyph = glyph_color();
-        output_color = vec4(glyph.rgb * material.combiner.w, glyph.a);
+        RW_WRITE(vec4(glyph.rgb * material.combiner.w, glyph.a));
         return;
     }
 #endif
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
-    vec2 uv = vertex_uv * material.extra.zw;
-    vec4 tex = material.combiner.y > 0.5 ? filter3point(uv) : texture(color_texture, uv);
+    vec2 uv = vertex_uv * RW_STATE_SHIFT;
+    vec4 tex = RW_STATE_HARD > 0.5 ? filter3point(uv) : RW_SAMPLE(color_texture, uv);
     vec4 shade = vertex_color;
 #if RW_HAS_LIGHTS
     /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake
@@ -640,13 +674,13 @@ void main() {
     if (material.level.x > 0.5 && material.level.w < 1.5) shade.rgb = vec3(1.0);
 #endif
     vec4 shaded;
-    if (material.combiner.x < 0.5) {
+    if (RW_STATE_COMBINER < 0.5) {
         shaded = tex * shade;
-    } else if (material.combiner.x < 1.5) {
+    } else if (RW_STATE_COMBINER < 1.5) {
         shaded = shade;
-    } else if (material.combiner.x < 2.5) {
+    } else if (RW_STATE_COMBINER < 2.5) {
         shaded = vec4(tex.rgb, tex.a * shade.a);
-    } else if (material.combiner.x < 3.5) {
+    } else if (RW_STATE_COMBINER < 3.5) {
         shaded = vec4(mix(shade.rgb, tex.rgb, tex.a), shade.a);
     } else {
 #if RW_HAS_PROGRAM
@@ -655,12 +689,12 @@ void main() {
         shaded = tex * shade;
 #endif
     }
-    shaded.rgb = mix(shaded.rgb, material.tint.rgb, material.tint.a);
-    if (material.parameters.y > 0.5) {
-        if (material.parameters.y < 1.5) {
+    shaded.rgb = mix(shaded.rgb, material.tint.rgb, RW_STATE_TINT);
+    if (RW_STATE_COMPARE > 0.5) {
+        if (RW_STATE_COMPARE < 1.5) {
             if (shaded.a < material.parameters.x)
                 discard;
-        } else if (material.parameters.y < 2.5) {
+        } else if (RW_STATE_COMPARE < 2.5) {
             if (shaded.a >= material.parameters.x)
                 discard;
         } else if (shaded.a < pixel_noise()) {
@@ -684,15 +718,16 @@ void main() {
         shaded.rgb = weapon_floor(shaded.rgb, tex.rgb);
 #endif
     /* One fog for both lighting modes. The host states the mode, the colour and the range (Sys_GpuFogUniforms). */
-    if (material.fog_color.a > 0.5) {
+    if (RW_STATE_FOG > 0.5) {
         float factor;
         vec3 fog_rgb = material.fog_color.rgb;
-#if RW_HAS_FULL
-        if (material.fog_color.a > 2.5 && material.fog_color.a < 3.5) {
+#if RW_HAS_VOLUMETRIC
+        if (RW_STATE_FOG > 2.5 && RW_STATE_FOG < 3.5) {
             /* Volumetric: exponential in the view distance, thinner with height. parameters.z is the density per unit
              * of distance and parameters.w the falloff per unit of height. */
             float thickness = exp(-material.parameters.w * max(vertex_world.y, 0.0));
             factor = clamp(1.0 - exp(-material.parameters.z * vertex_clip.y * thickness), 0.0, 1.0);
+#if RW_HAS_LIGHTS
             /* The dynamic lights near the surface light the haze a little. */
             int lit = light_total();
             vec3 scatter = vec3(0.0);
@@ -711,21 +746,22 @@ void main() {
                 scatter += vec3(1.0, 0.95, 0.85) * (0.08 * pow(toward, 6.0));
             }
             fog_rgb = clamp(fog_rgb + min(scatter, vec3(0.35)), 0.0, 1.0);
+#endif
         } else
 #endif
-        if (material.fog_color.a > 1.5 && material.fog_color.a < 2.5) {
+        if (RW_STATE_FOG > 1.5 && RW_STATE_FOG < 2.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
             /* Mode 4 runs by the view distance, mode 1 by the depth. */
-            factor = fog_linear(vertex_clip, material.parameters.z, material.parameters.w, material.fog_color.a > 3.5);
+            factor = fog_linear(vertex_clip, material.parameters.z, material.parameters.w, RW_STATE_FOG > 3.5);
         }
-        if (material.extra.x > 1.5)
+        if (RW_STATE_FOG_MIX > 1.5)
             shaded.a *= 1.0 - factor;
-        else if (material.extra.x > 0.5)
+        else if (RW_STATE_FOG_MIX > 0.5)
             shaded.rgb *= 1.0 - factor;
         else
             shaded.rgb = mix(shaded.rgb, fog_rgb, factor);
     }
-    output_color = vec4(shaded.rgb * material.combiner.w, shaded.a); /* combiner.w is the brightness */
+    RW_WRITE(vec4(shaded.rgb * material.combiner.w, shaded.a)); /* combiner.w is the brightness */
 }
 #endif

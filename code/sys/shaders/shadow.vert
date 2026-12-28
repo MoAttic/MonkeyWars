@@ -9,6 +9,6 @@ RW_UNIFORM_BLOCK(1, 0) Tile {
 RW_VARYING_OUT(0) vec2 vertex_uv;
 void main() {
     vec4 clip = tile.to_clip * vec4(position, 1.0);
-    gl_Position = RW_CLIP(clip);
+    gl_Position = RW_CLIP_TILE(clip);
     vertex_uv = uv;
 }

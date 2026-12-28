@@ -34,7 +34,7 @@ typedef struct Platform {
     int backend_swaps, drains, remounts;
     /* refusals */
     const char *refuse_display, *refuse_swap, *refuse_backend, *refuse_msaa, *refuse_mods,
-        *refuse_threading, *refuse_monitor, *refuse_filter, *refuse_brightness;
+        *refuse_threading, *refuse_monitor, *refuse_filter, *refuse_brightness, *refuse_lights;
     unsigned refuse_display_width; /* refuse only a display of this width, 0 for every display */
     const char *refuse_backend_name; /* refuse only this renderer, nullptr for every swap */
     unsigned supported_msaa; /* the highest sample count the device takes */
@@ -131,13 +131,16 @@ static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     return true;
 }
 
-static void p_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
+static bool p_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump, char *error, size_t capacity) {
     Platform *p = user;
+    if (mode != 0 && p->refuse_lights)
+        return refused_with(p->refuse_lights, error, capacity);
     p->bump = bump;
     p->weapon_lights = weapon;
     p->prop_lights = prop;
     p->light_mode = mode;
     p->shadow = shadow;
+    return true;
 }
 
 static void p_fog(void *user, int level) {
@@ -299,6 +302,15 @@ static void test_graphics_live(void) {
     Test_Check(!rig.platform.weapon_lights && !rig.platform.prop_lights && rig.platform.light_mode == 1 &&
                    rig.platform.shadow == 3 && !rig.platform.bump,
                "the light uniforms reached the platform");
+    /* A device without dynamic lights refuses them with its cause, and the setting goes back. */
+    set(&rig, "r_levelDynamicLighting", "0");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.light_mode == 0, "the baked light is taken");
+    rig.platform.refuse_lights = "no lights here";
+    set(&rig, "r_levelDynamicLighting", "1");
+    Test_Check(SysLive_Reconcile(&rig.live) != 0 && rig.platform.light_mode == 0, "the dynamic lights are refused");
+    int level = -1;
+    Test_Check(Sys_CvarInt(rig.cvars, "r_levelDynamicLighting", &level) == MOTECH_OK && level == 0, "the setting goes back");
+    rig.platform.refuse_lights = nullptr;
     /* Each lighting layer switches with no restart, and each shadow tier reaches the platform. With the light of the level off
      * the others are off with it, whatever they hold. */
     static const char *const layers[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting",

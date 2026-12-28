@@ -3,9 +3,9 @@
  * @module The GPU device under the one sys_video.c body.
  *
  * sys_video.c owns the window, the render target sizes, the frame loop, the loading bar, the display and the capture
- * files, and drives one Sys_GpuDevice. sys_gpu_sdl.c is the desktop device (SDL_GPU over SPIR-V). sys_gpu_gles3.c is the
- * Android device (OpenGL ES 3.0 over the same shader bodies). One of them is built into a platform, and it answers
- * Sys_GpuBackend. The shared body never names a platform.
+ * files, and drives one Sys_GpuDevice. sys_gpu_sdl.c is the desktop device (SDL_GPU over SPIR-V). sys_gpu_gl.c is the
+ * OpenGL ES device over the same shader bodies, with sys_gpu_gles3.c (3.0) for Android or sys_gpu_gles2.c (2.0) for the Tiny
+ * target. One of them is built into a platform, and it answers Sys_GpuBackend. The shared body never names a platform.
  */
 #ifndef SYS_GPU_H
 #define SYS_GPU_H
@@ -66,6 +66,8 @@ typedef struct Sys_GpuDevice {
     bool (*present_supported)(Sys_PresentMode mode);
     /** Says whether the targets can have samples samples. */
     bool (*msaa_supported)(uint32_t samples);
+    /** Says whether the device draws lit passes. One that does not draws the baked light of the levels alone. */
+    bool (*draws_lights)(void);
     /** Sets how many frames the device queues, false when it has no such setting. */
     bool (*frames_in_flight)(uint32_t frames);
     /** Fills the device's description. */
@@ -87,19 +89,7 @@ typedef struct Sys_GpuDevice {
 } Sys_GpuDevice;
 
 /**
- * Returns the desktop SDL_GPU device (sys_gpu_sdl.c).
- * @return The static device table.
- */
-const Sys_GpuDevice *Sys_GpuSdl(void);
-
-/**
- * Returns the Android OpenGL ES 3.0 device (sys_gpu_gles3.c).
- * @return The static device table.
- */
-const Sys_GpuDevice *Sys_GpuGles3(void);
-
-/**
- * Returns the device this platform is built with. sys_gpu_sdl.c answers it on the desktop and sys_gpu_gles3.c on Android.
+ * Returns the device this platform is built with, from sys_gpu_sdl.c or sys_gpu_gl.c.
  * @return The static device table.
  */
 const Sys_GpuDevice *Sys_GpuBackend(void);

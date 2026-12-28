@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 
@@ -220,7 +221,11 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         return refuse(error, capacity, what, cause);
     }
     const bool dynamic = mode != 0;
-    platform->lighting(platform->user, mode, dynamic && weapon, dynamic && prop, dynamic ? shadow : 0, bump != 0);
+    if (!platform->lighting(platform->user, mode, dynamic && weapon, dynamic && prop, dynamic ? shadow : 0, bump != 0, cause,
+                            sizeof cause)) {
+        Com_Text(what, sizeof what, "r_levelDynamicLighting %d", mode);
+        return refuse(error, capacity, what, cause);
+    }
     platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < COM_SEAT_MAX; ++player)

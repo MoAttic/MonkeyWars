@@ -61,6 +61,16 @@ static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 #define SESSION_RANGE(name, hi) {name, "0", 0, SYS_KIND_RANGE, 0, hi, nullptr}
 #define CHOICE(name, def, list) {name, def, ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
 
+/* The picture that a new player starts with. VideoCore IV draws no dynamic lights, and the three point filter costs it eight
+ * times the shader cycles of the bilinear one for each pixel, so the Tiny target starts without either. */
+#ifdef RAGE_TINY
+#define START_LEVEL_LIGHTS "0"
+#define START_TEXTURE_FILTER "1"
+#else
+#define START_LEVEL_LIGHTS "1"
+#define START_TEXTURE_FILTER "0"
+#endif
+
 /* The table lists every setting the options pages and config.cfg name. Registration runs before config.cfg loads, so a
  * missing cvar after that point is a defect that is named, never defaulted. */
 static const SysCvarRow table[] = {
@@ -89,7 +99,7 @@ static const SysCvarRow table[] = {
     {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
-    RANGE("r_textureFilter", "0", 0, 2),
+    RANGE("r_textureFilter", START_TEXTURE_FILTER, 0, 2),
     CHOICE("r_msaa", "0", aa_level_choices),
     CHOICE("r_aaMethod", "0", aa_method_choices),
     CHOICE("r_renderLines", "0", render_lines_choices),
@@ -112,7 +122,7 @@ static const SysCvarRow table[] = {
     RANGE("r_fov15", "0", 0, SYS_FOV_MAX),
     RANGE("r_fov16", "0", 0, SYS_FOV_MAX),
     TOGGLE("r_renderScaleSmooth", "0"),
-    TOGGLE("r_levelDynamicLighting", "1"),
+    TOGGLE("r_levelDynamicLighting", START_LEVEL_LIGHTS),
     TOGGLE("r_weaponDynamicLighting", "1"),
     TOGGLE("r_propDynamicLighting", "1"),
     TOGGLE("r_bumpMaps", "1"),

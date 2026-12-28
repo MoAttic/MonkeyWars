@@ -1,0 +1,632 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The Tiny version of the OpenGL ES device (sys_gpu_gl.h): OpenGL ES 2.0 for VideoCore IV under Mesa's vc4 driver, over
+ * the same shader bodies as every other device.
+ *
+ * It differs from OpenGL ES 3.0 in these points:
+ * - A program is made for one draw state, with the state as constants (sys_gles2_state.h). Programs are kept.
+ * - The GPU reads 16 bit indices alone, so batches are cut into runs (sys_gpu_index.h).
+ * - Uniforms belong to a program, so each program remembers what it was given and takes only what changed.
+ * - A wrap and a filter belong to a texture, which remembers them the same way (SysGlTexture.sampling).
+ * - It draws no dynamic lights and refuses a lit pass. The baked light of the levels is in the vertex colours.
+ * - A target has one sample. The edge smoothing of the composite needs none.
+ *
+ * VideoCore IV draws in tiles. The depth of a target is never read after its last pass, so it is discarded there, and the GPU
+ * does not write it to memory.
+ */
+#include "sys_gles2_state.h"
+#include "sys_gpu_gl.h"
+#include "sys_gpu_index.h"
+#include "sys_local.h"
+#include "triangle_es2_frag.h"
+#include "triangle_es2_vert.h"
+#include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
+#include <string.h>
+
+/* The members of the material block that a body without lights reads: where each starts in it. All are one vec4. */
+enum { MEMBERS = 9 };
+static const struct {
+    const char *name;
+    size_t at;
+} members[MEMBERS] = {{"material.parameters", 0}, {"material.fog_color", 4}, {"material.combiner", 8},
+                      {"material.light_info", 12}, {"material.extra", 24},    {"material.prim_color", 28},
+                      {"material.env_color", 32},  {"material.tint", 52},     {"material.room", 180}};
+
+/* One program and the uniforms it holds. */
+typedef struct Program {
+    SysGles2State state;
+    GLuint name;
+    GLint view_projection, model, fog_params, texels_a_pixel;
+    GLint places[MEMBERS];
+    uint32_t given[MEMBERS][4]; /* as words, so no float is compared through memory */
+    uint64_t pass;              /* the pass whose camera it holds */
+} Program;
+
+/* One set of render targets. */
+typedef struct Target {
+    GLuint fbo, depth;
+    SysGlTexture color;
+    int width, height;
+} Target;
+
+/* One draw call: where its indices start in the index buffer, in indices, and its run. */
+typedef struct Draw {
+    size_t first;
+    Sys_GpuIndexRun run;
+} Draw;
+
+/* An array that is kept across frames and grows, so a frame allocates nothing. */
+typedef struct Grown {
+    void *items;
+    size_t count, capacity;
+} Grown;
+
+static struct {
+    Grown programs; /* of Program */
+    size_t used;    /* the program in use, SIZE_MAX for none */
+    uint64_t pass;  /* counts every pass drawn since the opening */
+    GLuint vertices, indices;
+    Grown offsets;  /* of size_t: where the vertices of each pass start in the buffer, in bytes */
+    Grown draws;    /* of Draw: of every batch in order */
+    Grown shorts;   /* of uint16_t: the indices of every draw */
+    size_t pointed; /* where the vertex attributes point, SIZE_MAX for nowhere */
+    /* full is what the capture and the present read. world holds the 3D picture of a frame with a world size, which the frame's
+     * composite pass samples into full. */
+    Target full, world;
+    int edge_most;
+    SysGlPicture copy;
+    PFNGLDISCARDFRAMEBUFFEREXTPROC discard;
+} gl;
+
+/**
+ * Gives room for more items at the end of an array and counts them in.
+ *
+ * @param array The array.
+ * @param more How many.
+ * @param size Bytes of one.
+ * @return The first new item, or NULL with the cause said.
+ */
+static void *grow(Grown *array, size_t more, size_t size) {
+    if (more > SIZE_MAX / 2 / size - array->count) {
+        (void)Sys_VideoFail("a frame larger than memory");
+        return NULL;
+    }
+    const size_t wanted = array->count + more;
+    if (wanted > array->capacity) {
+        const size_t capacity = wanted + wanted / 2;
+        void *items = SDL_realloc(array->items, capacity * size);
+        if (!items) {
+            (void)Sys_VideoFail("allocate the arrays of a frame");
+            return NULL;
+        }
+        array->items = items;
+        array->capacity = capacity;
+    }
+    unsigned char *first = (unsigned char *)array->items + array->count * size;
+    array->count = wanted;
+    return first;
+}
+
+/**
+ * Deletes the images of a target. The framebuffer name stays for the next size.
+ *
+ * @param target The target.
+ */
+static void drop_images(Target *target) {
+    glDeleteTextures(1, &target->color.name);
+    glDeleteRenderbuffers(1, &target->depth);
+    target->color = (SysGlTexture){0};
+    target->depth = 0;
+}
+
+/**
+ * Makes the colour and the depth of a target.
+ *
+ * @param target The target to replace.
+ * @param width Width.
+ * @param height Height.
+ * @return True when the target is complete.
+ */
+static bool make_target(Target *target, uint32_t width, uint32_t height) {
+    drop_images(target);
+    if (!target->fbo)
+        glGenFramebuffers(1, &target->fbo);
+    target->width = (int)width;
+    target->height = (int)height;
+    glActiveTexture(GL_TEXTURE0);
+    glGenTextures(1, &target->color.name);
+    glBindTexture(GL_TEXTURE_2D, target->color.name);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, target->width, target->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target->color.name, 0);
+    glGenRenderbuffers(1, &target->depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, target->depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24_OES, target->width, target->height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target->depth);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE && glGetError() == GL_NO_ERROR)
+        return true;
+    drop_images(target);
+    target->width = target->height = 0;
+    return Sys_GlFail("create render target");
+}
+
+/**
+ * Makes the target of the picture.
+ *
+ * @param width Width.
+ * @param height Height.
+ * @param samples Sample count, 1 alone.
+ * @return True when made.
+ */
+static bool es2_target(uint32_t width, uint32_t height, uint32_t samples) {
+    if (samples > 1)
+        return Sys_VideoFail("the OpenGL ES 2.0 device draws one sample a pixel");
+    return make_target(&gl.full, width, height);
+}
+
+/**
+ * Makes the buffers and checks what the context must have.
+ *
+ * @return True when the context can draw.
+ */
+static bool es2_open(void) {
+    static const char *const needed[] = {"GL_OES_depth24", "GL_OES_texture_npot", "GL_EXT_discard_framebuffer"};
+    for (size_t i = 0; i < sizeof needed / sizeof *needed; ++i)
+        if (!SDL_GL_ExtensionSupported(needed[i])) {
+            Sys_Log(needed[i]);
+            return Sys_VideoFail("the OpenGL ES 2.0 context lacks an extension, named in the log");
+        }
+    gl.discard = (PFNGLDISCARDFRAMEBUFFEREXTPROC)SDL_GL_GetProcAddress("glDiscardFramebufferEXT");
+    if (!gl.discard)
+        return Sys_VideoFail("find glDiscardFramebufferEXT");
+    GLint texture_edge = 0, buffer_edge = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_edge);
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &buffer_edge);
+    gl.edge_most = texture_edge < buffer_edge ? texture_edge : buffer_edge;
+    gl.used = SIZE_MAX;
+    glGenBuffers(1, &gl.vertices);
+    glGenBuffers(1, &gl.indices);
+    for (GLuint place = 0; place < 3; ++place)
+        glEnableVertexAttribArray(place);
+    return true;
+}
+
+/**
+ * Makes the program of a state.
+ *
+ * @param state The state.
+ * @return True when it stands at the end of the programs.
+ */
+static bool make_program(const SysGles2State *state) {
+    static const char *const attributes[] = {"position", "color", "uv", NULL};
+    char head[SYS_GLES2_TEXT_BYTES];
+    if (!Sys_Gles2StateText(head, sizeof head, state))
+        return Sys_VideoFail("write the lines of a draw state");
+    const GLuint name = Sys_GlProgram(&(SysGlStage){"#version 100\n", triangle_es2_vert, sizeof triangle_es2_vert},
+                                      &(SysGlStage){head, triangle_es2_frag, sizeof triangle_es2_frag}, attributes);
+    if (!name) {
+        Sys_Log(head);
+        return Sys_VideoFail("compile and link the program of a draw state, named in the log");
+    }
+    Program *made = grow(&gl.programs, 1, sizeof *made);
+    if (!made) {
+        glDeleteProgram(name);
+        return false;
+    }
+    *made = (Program){.state = *state,
+                      .name = name,
+                      .view_projection = glGetUniformLocation(name, "camera.view_projection"),
+                      .model = glGetUniformLocation(name, "camera.model"),
+                      .fog_params = glGetUniformLocation(name, "camera.fog_params"),
+                      .texels_a_pixel = glGetUniformLocation(name, "texels_a_pixel")};
+    for (size_t m = 0; m < MEMBERS; ++m)
+        made->places[m] = glGetUniformLocation(name, members[m].name);
+    /* A new program holds zero in every uniform, as given does, and reads its image from unit 0. */
+    return true;
+}
+
+/**
+ * Puts the program of a state in use, and makes it at the first draw that asks for it.
+ *
+ * @param state The state.
+ * @return The program, or NULL when the driver refused it.
+ */
+static Program *use_program(const SysGles2State *state) {
+    const Program *programs = gl.programs.items;
+    size_t at = gl.used;
+    if (at >= gl.programs.count || memcmp(&programs[at].state, state, sizeof *state) != 0)
+        for (at = 0; at < gl.programs.count && memcmp(&programs[at].state, state, sizeof *state) != 0;)
+            ++at;
+    if (at == gl.programs.count && !make_program(state))
+        return NULL;
+    Program *found = (Program *)gl.programs.items + at;
+    if (at != gl.used)
+        glUseProgram(found->name);
+    gl.used = at;
+    return found;
+}
+
+/**
+ * Gives a program the camera of the pass, once a pass.
+ *
+ * @param program The program in use.
+ * @param camera The camera block (Sys_GpuCameraUniforms).
+ */
+static void give_camera(Program *program, const float *camera) {
+    if (program->pass == gl.pass)
+        return;
+    program->pass = gl.pass;
+    glUniformMatrix4fv(program->view_projection, 1, GL_FALSE, camera);
+    glUniform4fv(program->fog_params, 1, camera + 16);
+    glUniformMatrix4fv(program->model, 1, GL_FALSE, camera + 20);
+}
+
+/**
+ * Gives a program the members of the material block that it reads and does not hold yet.
+ *
+ * @param program The program in use.
+ * @param block The block (Sys_GpuMaterialUniforms).
+ */
+static void give_material(Program *program, const float *block) {
+    for (size_t m = 0; m < MEMBERS; ++m) {
+        uint32_t words[4];
+        if (program->places[m] < 0)
+            continue;
+        memcpy(words, block + members[m].at, sizeof words);
+        if (memcmp(words, program->given[m], sizeof words) == 0)
+            continue;
+        memcpy(program->given[m], words, sizeof words);
+        glUniform4fv(program->places[m], 1, block + members[m].at);
+    }
+}
+
+/**
+ * Gives the glyph program how many texels a pixel of a batch spans.
+ *
+ * @param program The program in use.
+ * @param mesh The mesh of the batch.
+ * @param batch The batch.
+ * @param camera The camera block of the pass.
+ * @param plan Where the pass draws.
+ * @param block The material block of the batch.
+ */
+static void give_span(const Program *program, const R_Mesh *mesh, const R_Batch *batch, const float *camera,
+                      const R_PassTarget *plan, const float *block) {
+    const uint32_t *index = mesh->indices + batch->first_index;
+    const R_Vertex *const corners[3] = {mesh->vertices + index[0], mesh->vertices + index[1], mesh->vertices + index[2]};
+    float span[2];
+    Sys_Gles2GlyphSpan(span, corners, camera, (const float[2]){plan->viewport_w, plan->viewport_h}, block + SYS_MATERIAL_IMAGE);
+    glUniform2fv(program->texels_a_pixel, 1, span);
+}
+
+/**
+ * Binds an image and sets how it is sampled, when that differs from the last time.
+ *
+ * @param texture The image.
+ * @param wrap Its wraps.
+ * @param linear True for the linear filter.
+ * @param smaller True to read its smaller levels where it is drawn small.
+ */
+static void bind_image(SysGlTexture *texture, const R_SamplerState *wrap, bool linear, bool smaller) {
+    static const GLint wraps[3] = {[R_WRAP_REPEAT] = GL_REPEAT, [R_WRAP_CLAMP] = GL_CLAMP_TO_EDGE, [R_WRAP_MIRROR] = GL_MIRRORED_REPEAT};
+    glBindTexture(GL_TEXTURE_2D, texture->name);
+    const uint32_t filter = (uint32_t)linear + (uint32_t)(linear && smaller);
+    const uint32_t wanted = 1u + wrap->wrap_u + wrap->wrap_v * 3u + filter * 9u;
+    if (texture->sampling == wanted)
+        return;
+    texture->sampling = wanted;
+    const GLint plain = linear ? GL_LINEAR : GL_NEAREST;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linear && smaller ? GL_LINEAR_MIPMAP_LINEAR : plain);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, plain);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wraps[wrap->wrap_u]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wraps[wrap->wrap_v]);
+}
+
+/**
+ * Points the vertex attributes at a vertex of the buffer.
+ *
+ * @param at Where it starts, in bytes.
+ */
+static void point_at(size_t at) {
+    if (gl.pointed == at)
+        return;
+    gl.pointed = at;
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, position)));
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, color)));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, uv)));
+}
+
+/**
+ * Cuts a batch into draws and writes their indices.
+ *
+ * @param mesh The mesh of the batch.
+ * @param batch The batch.
+ * @return True when written.
+ */
+static bool cut_batch(const R_Mesh *mesh, const R_Batch *batch) {
+    const uint32_t *from = mesh->indices + batch->first_index;
+    size_t first = gl.shorts.count;
+    uint16_t *to = grow(&gl.shorts, batch->index_count, sizeof *to);
+    if (!to)
+        return false;
+    for (size_t left = batch->index_count; left;) {
+        Draw *draw = grow(&gl.draws, 1, sizeof *draw);
+        if (!draw)
+            return false;
+        draw->first = first;
+        if (!Sys_GpuFirstRun(from, left, &draw->run))
+            return Sys_VideoFail("a triangle whose corners lie more than 65535 vertices apart");
+        for (size_t i = 0; i < draw->run.count; ++i)
+            *to++ = (uint16_t)(*from++ - draw->run.base);
+        first += draw->run.count;
+        left -= draw->run.count;
+    }
+    return true;
+}
+
+/**
+ * Uploads the vertices of every pass and the indices of every draw.
+ *
+ * @param commands The frame.
+ * @return True when uploaded.
+ */
+static bool upload_geometry(const R_CommandList *commands) {
+    gl.offsets.count = gl.draws.count = gl.shorts.count = 0;
+    size_t *offsets = grow(&gl.offsets, commands->pass_count, sizeof *offsets);
+    if (!offsets)
+        return false;
+    size_t total = 0;
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        offsets[p] = total;
+        if (!pass->has_mesh)
+            continue;
+        total += pass->mesh.vertex_count * sizeof(R_Vertex);
+        if (total > INT32_MAX)
+            return Sys_VideoFail("mesh upload larger than a GL buffer");
+        for (size_t i = 0; i < pass->mesh.batch_count; ++i)
+            if (!cut_batch(&pass->mesh, &pass->mesh.batches[i]))
+                return false;
+    }
+    /* Each buffer is made anew, so the GPU never waits on the last frame's copy. */
+    glBindBuffer(GL_ARRAY_BUFFER, gl.vertices);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)total, NULL, GL_STREAM_DRAW);
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Mesh *mesh = &commands->passes[p].mesh;
+        if (commands->passes[p].has_mesh)
+            glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)offsets[p], (GLsizeiptr)(mesh->vertex_count * sizeof(R_Vertex)), mesh->vertices);
+    }
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl.indices);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(gl.shorts.count * sizeof(uint16_t)), gl.shorts.items, GL_STREAM_DRAW);
+    gl.pointed = SIZE_MAX;
+    return true;
+}
+
+/**
+ * Turns the image of the composite the way GL holds a target, with the last row first.
+ *
+ * @param commands The frame, whose vertices are uploaded.
+ * @param at Index of the composite pass, the pass count without one.
+ */
+static void turn_composite(const R_CommandList *commands, size_t at) {
+    if (at == commands->pass_count)
+        return;
+    const R_Mesh *mesh = &commands->passes[at].mesh;
+    const size_t from = ((const size_t *)gl.offsets.items)[at];
+    for (size_t v = 0; v < mesh->vertex_count; ++v) {
+        const float turned = 1.0f - mesh->vertices[v].uv[1];
+        glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)(from + v * sizeof(R_Vertex) + offsetof(R_Vertex, uv) + sizeof turned),
+                        sizeof turned, &turned);
+    }
+}
+
+/**
+ * Draws the mesh of a pass.
+ *
+ * @param pass The pass.
+ * @param target Where it draws, which is set.
+ * @param from Where its vertices start in the buffer.
+ * @param picture The picture.
+ * @param textures The texture set.
+ * @param draw The first draw of the pass, moved past its last.
+ * @param in_force The state in force, updated.
+ * @return True when drawn.
+ */
+static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t from, const Sys_GpuPicture *picture,
+                      SysGlTextures *textures, const Draw **draw, uint32_t *in_force) {
+    float camera[SYS_CAMERA_FLOATS], block[SYS_MATERIAL_FLOATS];
+    if (pass->lit)
+        return Sys_VideoFail("the OpenGL ES 2.0 device draws no dynamic lights, r_levelDynamicLighting must be 0");
+    Sys_GpuCameraUniforms(camera, pass, NULL);
+    ++gl.pass;
+    for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
+        const R_Batch *batch = &pass->mesh.batches[i];
+        const R_Material *material = &pass->mesh.materials[batch->material_index];
+        const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
+        Sys_GpuMaterialUniforms(block, pass, material, &plan, NULL, picture);
+        const SysGles2State state = Sys_Gles2StateOf(block);
+        Program *program = use_program(&state);
+        if (!program)
+            return false;
+        give_camera(program, camera);
+        give_material(program, block);
+        if (state.body == SYS_GLES2_GLYPH)
+            give_span(program, &pass->mesh, batch, camera, target, block);
+        Sys_GlBatchState(&plan.state, in_force);
+        const bool levels = state.body != SYS_GLES2_GLYPH && !pass->composite;
+        bind_image(pass->composite ? &gl.world.color : Sys_GlTextureOf(textures, material->texture_index), &plan.state.sampler,
+                   plan.shown_filter == R_FILTER_LINEAR, levels);
+        for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
+            point_at(from + (size_t)(*draw)->run.base * sizeof(R_Vertex));
+            glDrawElements(GL_TRIANGLES, (GLsizei)(*draw)->run.count, GL_UNSIGNED_SHORT,
+                           (const void *)((*draw)->first * sizeof(uint16_t)));
+        }
+    }
+    return true;
+}
+
+/** Tells the GPU that nothing reads the depth of the bound target again. */
+static void discard_depth(void) { gl.discard(GL_FRAMEBUFFER, 1, &(const GLenum){GL_DEPTH_ATTACHMENT}); }
+
+/**
+ * Draws a frame into the target.
+ *
+ * @param commands The frame, with at least one pass.
+ * @param picture The picture.
+ * @param textures The texture set.
+ * @return True when drawn.
+ */
+static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+    size_t composite_at = 0;
+    if (!Sys_GlCompositeAt(commands, &composite_at))
+        return false;
+    const bool sized = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height;
+    if (commands->world_width && !sized && !make_target(&gl.world, commands->world_width, commands->world_height))
+        return false;
+    if (!upload_geometry(commands))
+        return false;
+    turn_composite(commands, composite_at);
+    glActiveTexture(GL_TEXTURE0);
+    const Target *target = commands->world_width ? &gl.world : &gl.full;
+    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
+    const size_t *offsets = gl.offsets.items;
+    const Draw *draw = gl.draws.items;
+    uint32_t in_force = SYS_GL_STATE_NONE;
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        if (p == composite_at) {
+            /* The world is done: the rest is drawn over it in the full target. */
+            discard_depth();
+            target = &gl.full;
+            glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
+        }
+        R_PassTarget plan;
+        R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
+        if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
+            in_force = SYS_GL_STATE_NONE;
+        if (pass->has_mesh && !draw_mesh(pass, &plan, offsets[p], picture, textures, &draw, &in_force))
+            return false;
+    }
+    discard_depth();
+    return true;
+}
+
+/**
+ * Draws the target into the cleared window, as one image without shade.
+ *
+ * @param rect Where, from the top left.
+ * @param window_height Height of the window.
+ * @param linear True to filter it.
+ */
+static void es2_show(const Sys_PresentRect *rect, int window_height, bool linear) {
+    /* GL holds the last row of the target first. */
+    static const R_Vertex corners[4] = {{{-1, 1, 0}, {1, 1, 1, 1}, {0, 1}},
+                                        {{1, 1, 0}, {1, 1, 1, 1}, {1, 1}},
+                                        {{-1, -1, 0}, {1, 1, 1, 1}, {0, 0}},
+                                        {{1, -1, 0}, {1, 1, 1, 1}, {1, 0}}};
+    static const float camera[SYS_CAMERA_FLOATS] = {[0] = 1, [5] = 1, [10] = 1, [15] = 1};
+    static const float block[SYS_MATERIAL_FLOATS] = {[8] = R_COMBINER_TEXTURE_ONLY, [11] = 1.0f, [26] = 1.0f, [27] = 1.0f};
+    const SysGles2State state = Sys_Gles2StateOf(block);
+    Program *program = use_program(&state);
+    if (!program)
+        return; /* the cause is said, and the window stays black */
+    ++gl.pass;
+    give_camera(program, camera);
+    give_material(program, block);
+    uint32_t in_force = SYS_GL_STATE_NONE;
+    Sys_GlBatchState(&(R_DrawState){.blend_mode = R_BLEND_NONE}, &in_force);
+    glActiveTexture(GL_TEXTURE0);
+    bind_image(&gl.full.color, &(R_SamplerState){.wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP}, linear, false);
+    glBindBuffer(GL_ARRAY_BUFFER, gl.vertices);
+    glBufferData(GL_ARRAY_BUFFER, sizeof corners, corners, GL_STREAM_DRAW);
+    gl.pointed = SIZE_MAX;
+    point_at(0);
+    glViewport((GLint)rect->x, window_height - (GLint)(rect->y + rect->height), (GLsizei)rect->width, (GLsizei)rect->height);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+/**
+ * Reads the target, waiting for the GPU.
+ *
+ * @param out Receives the picture.
+ * @return True when read.
+ */
+static bool es2_read(SysGlPicture *out) {
+    glBindFramebuffer(GL_FRAMEBUFFER, gl.full.fbo);
+    return Sys_GlRead(out, gl.full.width, gl.full.height);
+}
+
+/**
+ * Copies the target at once. OpenGL ES 2.0 has no buffer to copy into, so the frame of a capture waits for the GPU.
+ *
+ * @return True when copied.
+ */
+static bool es2_copy(void) { return es2_read(&gl.copy); }
+
+/**
+ * Gives the copy.
+ *
+ * @param out Receives the picture.
+ * @return SYS_GL_COPY_DONE.
+ */
+static SysGlCopy es2_copied(SysGlPicture *out) {
+    *out = gl.copy;
+    gl.copy = (SysGlPicture){0};
+    return SYS_GL_COPY_DONE;
+}
+
+/** Deletes every object and forgets every setting. */
+static void es2_close(void) {
+    const Program *programs = gl.programs.items;
+    for (size_t i = 0; i < gl.programs.count; ++i)
+        glDeleteProgram(programs[i].name);
+    Target *const targets[2] = {&gl.full, &gl.world};
+    for (size_t i = 0; i < 2; ++i) {
+        drop_images(targets[i]);
+        glDeleteFramebuffers(1, &targets[i]->fbo);
+    }
+    glDeleteBuffers(1, &gl.vertices);
+    glDeleteBuffers(1, &gl.indices);
+    Grown *const arrays[4] = {&gl.programs, &gl.offsets, &gl.draws, &gl.shorts};
+    for (size_t i = 0; i < 4; ++i)
+        SDL_free(arrays[i]->items);
+    SDL_free(gl.copy.rgb);
+    gl = (typeof(gl)){0};
+}
+
+/**
+ * Gives the largest edge of a target.
+ *
+ * @return The edge in pixels.
+ */
+static int es2_edge_most(void) { return gl.edge_most; }
+
+/**
+ * Gives the most samples of a target.
+ *
+ * @return One.
+ */
+static uint32_t es2_samples_most(void) { return 1; }
+
+/**
+ * Counts the programs made since the opening.
+ *
+ * @return The count.
+ */
+static uint64_t es2_programs_made(void) { return gl.programs.count; }
+
+const SysGlVersion sys_gl_version = {.name = "OpenGL ES 2.0",
+                                     .major = 2,
+                                     .draws_lights = false,
+                                     .open = es2_open,
+                                     .close = es2_close,
+                                     .edge_most = es2_edge_most,
+                                     .samples_most = es2_samples_most,
+                                     .programs_made = es2_programs_made,
+                                     .target = es2_target,
+                                     .draw = es2_draw,
+                                     .show = es2_show,
+                                     .read = es2_read,
+                                     .copy = es2_copy,
+                                     .copied = es2_copied};

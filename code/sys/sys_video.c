@@ -5,7 +5,7 @@
  * This file owns what every platform shares: the window, its cached size, the lifecycle and audio device events, the
  * render target size and scale, the MSAA and present mode settings, the frame loop around the device, the loading bar
  * frames, the display requests and the capture files. The GPU objects live in the device (sys_gpu_sdl.c on the desktop,
- * sys_gpu_gles3.c on Android), which Sys_GpuBackend gives. No platform is named here.
+ * sys_gpu_gl.c for OpenGL ES), which Sys_GpuBackend gives. No platform is named here.
  */
 #include "qcommon/com_format.h"
 #include "renderer/r_lights.h"
@@ -512,6 +512,7 @@ bool Sys_MsaaSupported(uint32_t samples) {
         return false;
     return gpu->msaa_supported(samples);
 }
+bool Sys_DynamicLightsSupported(void) { return sys_headless || !gpu_ready || gpu->draws_lights(); }
 bool Sys_SetMsaa(uint32_t samples) {
     if (!Sys_MsaaSupported(samples))
         return false;
@@ -1033,7 +1034,7 @@ static bool prewarm_pipelines(void) {
         states[i].depth_write = wanted.depth_write;
         states[i].cull_mode = wanted.cull;
         states[i].blend_mode = wanted.blend;
-        lit[i] = wanted.lit;
+        lit[i] = wanted.lit && gpu->draws_lights();
     }
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};

@@ -447,6 +447,9 @@ static bool device_present_supported(Sys_PresentMode mode) {
 static bool device_msaa_supported(uint32_t samples) {
     return samples == 2 || samples == 4;
 }
+static bool device_draws_lights(void) {
+    return true;
+}
 static bool device_frames(uint32_t frames) {
     return frames >= 1 && frames <= 3;
 }
@@ -489,6 +492,7 @@ const Sys_GpuDevice *wrap_gpu_backend(void) {
         .name = device_name,
         .present_supported = device_present_supported,
         .msaa_supported = device_msaa_supported,
+        .draws_lights = device_draws_lights,
         .frames_in_flight = device_frames,
         .info = device_info,
         .arm_capture = device_arm,

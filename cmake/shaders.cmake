@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Compiles the shared GLSL stage bodies in code/sys/shaders. Each body has no version line. The prologue in front of it is
-# prologue_spirv.glsl on the desktop and prologue_es3.glsl on Android, where the joined text is embedded for GLES 3.0.
+# prologue_spirv.glsl on the desktop. OpenGL ES embeds the joined text behind prologue_es3.glsl or prologue_es2.glsl.
 # The desktop bytes are what the platform's one SDL_GPU driver takes: Linux embeds the SPIR-V of glslangValidator for
 # Vulkan. Windows embeds DXIL for Direct3D 12, which SPIRV-Cross and then DXC make from that SPIR-V, so a PC or VM with no
 # Vulkan driver draws on its Direct3D 12 hardware or on WARP. Every target writes generated/<shader>_<stage>.h with the
@@ -9,12 +9,10 @@ set(shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders")
 set(shader_gen "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(shader_headers)
 
-if(RAGE_ANDROID)
-    set(shader_prologue "${shader_dir}/prologue_es3.glsl")
-else()
+if(RAGE_GPU STREQUAL "sdl")
     find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
-    set(shader_prologue "${shader_dir}/prologue_spirv.glsl")
 endif()
+set(shader_prologue "${shader_dir}/prologue_spirv.glsl")
 
 # The Windows shader tools run on the build host: DXC from its pinned release, and SPIRV-Cross built from its pin with the
 # host's Clang, so no toolchain setting of the cross build reaches it.
@@ -90,13 +88,9 @@ function(rage_shader symbol stage body defines)
     rage_shader_join("${joined}" "${shader_prologue_text}" "${body}" "${defines}")
     set(commands)
     set(tools)
-    if(RAGE_ANDROID)
-        set(embedded "${joined}")
-    else()
-        set(spirv "${shader_gen}/${symbol}.spv")
-        set(commands COMMAND ${GLSLANG_VALIDATOR} -S ${stage} -V "${joined}" -o "${spirv}")
-        set(embedded "${spirv}")
-    endif()
+    set(spirv "${shader_gen}/${symbol}.spv")
+    set(commands COMMAND ${GLSLANG_VALIDATOR} -S ${stage} -V "${joined}" -o "${spirv}")
+    set(embedded "${spirv}")
     if(WIN32)
         set(hlsl "${shader_gen}/${symbol}.hlsl")
         set(embedded "${shader_gen}/${symbol}.dxil")
@@ -114,16 +108,22 @@ function(rage_shader symbol stage body defines)
     set(shader_headers ${shader_headers} "${output}" PARENT_SCOPE)
 endfunction()
 
-# rage_shaders_es3(<folder> <headers variable>): the four texts the GLES 3.0 device embeds, for a test that runs that device
-# on a Linux host. The folder goes before generated/ on the include path.
-function(rage_shaders_es3 folder headers)
+# rage_shaders_es(<gles3|gles2> <folder> <headers variable>): the texts that a version of OpenGL ES embeds, behind its
+# prologue. A version of a test on a Linux host puts the folder on its include path.
+set(shader_prologue_gles3 prologue_es3.glsl)
+set(shader_texts_gles3 triangle_vert:triangle.vert triangle_frag:triangle.frag shadow_vert:shadow.vert shadow_frag:shadow.frag)
+set(shader_prologue_gles2 prologue_es2.glsl)
+set(shader_texts_gles2 triangle_es2_vert:triangle.vert triangle_es2_frag:triangle.frag)
+function(rage_shaders_es version folder headers)
     file(MAKE_DIRECTORY "${folder}")
-    set_property(DIRECTORY "${PROJECT_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${shader_dir}/prologue_es3.glsl")
-    file(READ "${shader_dir}/prologue_es3.glsl" prologue_text)
+    set(prologue "${shader_dir}/${shader_prologue_${version}}")
+    set_property(DIRECTORY "${PROJECT_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${prologue}")
+    file(READ "${prologue}" prologue_text)
     set(made)
-    foreach(symbol triangle_vert triangle_frag shadow_vert shadow_frag)
-        string(REPLACE "_" "." body "${symbol}")
+    foreach(text IN LISTS shader_texts_${version})
+        string(REGEX MATCH "^(.*):(.*)$" unused "${text}")
+        set(symbol "${CMAKE_MATCH_1}")
+        set(body "${CMAKE_MATCH_2}")
         set(joined "${folder}/${symbol}.glsl")
         rage_shader_join("${joined}" "${prologue_text}" "${body}" "")
         add_custom_command(OUTPUT "${folder}/${symbol}.h"
@@ -131,11 +131,14 @@ function(rage_shaders_es3 folder headers)
             DEPENDS "${joined}" "${RAGE_EMBED_BINARY}" VERBATIM)
         list(APPEND made "${folder}/${symbol}.h")
     endforeach()
-    # clang-tidy reads the device's unit after a build of rage_shaders alone.
-    add_custom_target(rage_shaders_es3 DEPENDS ${made})
-    add_dependencies(rage_shaders rage_shaders_es3)
     set(${headers} "${made}" PARENT_SCOPE)
 endfunction()
+
+if(NOT RAGE_GPU STREQUAL "sdl")
+    rage_shaders_es(${RAGE_GPU} "${shader_gen}" shader_headers)
+    add_custom_target(rage_shaders DEPENDS ${shader_headers})
+    return()
+endif()
 
 foreach(stage vert frag)
     rage_shader(triangle_${stage} ${stage} triangle.${stage} "")

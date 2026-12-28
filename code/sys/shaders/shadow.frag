@@ -6,5 +6,5 @@ RW_UNIFORM_BLOCK(3, 0) Cut {
     vec4 cut; /* x the least alpha that casts, z and w the tile shift scale of s and t */
 } material;
 void main() {
-    if (texture(color_texture, vertex_uv * material.cut.zw).a < material.cut.x) discard;
+    if (RW_SAMPLE(color_texture, vertex_uv * material.cut.zw).a < material.cut.x) discard;
 }

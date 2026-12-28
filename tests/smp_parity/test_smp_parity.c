@@ -231,8 +231,8 @@ static bool world_passes(const World *frame, TakePass take, void *user) {
         pass.draw_states = states;
         pass.draw_state_count = TEXTURES;
         pass.has_mesh = true;
-        pass.lit = true;
-        pass.lights = &frame->lights->set;
+        pass.lit = Sys_DynamicLightsSupported();
+        pass.lights = pass.lit ? &frame->lights->set : nullptr;
         pass.clear_flags = v ? R_CLEAR_NONE : R_CLEAR_ALL;
         pass.clear_color[2] = 0.2f;
         pass.clear_color[3] = 1.0f;
@@ -296,7 +296,8 @@ static void lay_target(unsigned n, uint32_t *width, uint32_t *height) {
     *width = sizes[n / 8u % 4u][0];
     *height = sizes[n / 8u % 4u][1];
     R_SmpDrain();
-    Test_Check(Sys_SetRenderSize(*width, *height) && Sys_SetMsaa(n < FRAMES / 2 ? 1 : 4), "the target of the frame is set");
+    const uint32_t samples = n >= FRAMES / 2 && Sys_MsaaSupported(4) ? 4 : 1;
+    Test_Check(Sys_SetRenderSize(*width, *height) && Sys_SetMsaa(samples), "the target of the frame is set");
 }
 
 /** Draws one frame through the plugin, presents it and digests what the device drew. */

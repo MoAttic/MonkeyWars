@@ -99,12 +99,13 @@ static bool msaa(void *user, unsigned samples, char *error, size_t capacity) {
     fake->samples = samples;
     return record(fake, MSAA, samples, 0, error, capacity);
 }
-static void lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
+static bool lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump,
+                     char *error, size_t capacity) {
     Fake *fake = user;
     digest_number(&fake->digest, weapon);
     digest_number(&fake->digest, prop);
     digest_number(&fake->digest, bump);
-    (void)record(fake, LIGHTING, (uint64_t)(int64_t)mode, (uint64_t)(int64_t)shadow, NULL, 0);
+    return record(fake, LIGHTING, (uint64_t)(int64_t)mode, (uint64_t)(int64_t)shadow, error, capacity);
 }
 static void fog(void *user, int level) {
     (void)record(user, FOG, (uint64_t)(int64_t)level, 0, NULL, 0);

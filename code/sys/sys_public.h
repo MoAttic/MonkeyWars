@@ -142,6 +142,9 @@ bool Sys_SetRenderAspect(int choice);
 /* Multisampling of the render target: 1 for off, or 2, 4 or 8. Support is the device's. A count it cannot do is
  * refused and the count stays as it was. The result is resolved into the target, so capture reads a resolved frame. */
 bool Sys_MsaaSupported(uint32_t samples);
+/* Whether the device draws the dynamic lights of the levels, the weapons and the props. One that does not draws the levels in
+ * their baked light. True with no device open. */
+bool Sys_DynamicLightsSupported(void);
 bool Sys_SetMsaa(uint32_t samples);
 uint32_t Sys_GetMsaa(void);
 /* Makes the render target now with the current window size, render scale and sample count. A target the device refuses

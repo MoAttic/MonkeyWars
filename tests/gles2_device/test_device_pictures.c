@@ -1,0 +1,291 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The pictures of two GPU devices side by side, on real devices and with no cartridge. The program is built once for
+ * each device. The scenes hold every combiner, blend, alpha compare, wrap, filter and fog that a draw without dynamic lights
+ * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, and a mesh with more vertices than 16 bits
+ * count. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
+ * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
+ *
+ *   draw <file>           draws every scene and writes the pictures
+ *   compare <file> <file> fails when a scene differs by more than rounding
+ */
+#include "renderer/r_composite.h"
+#include "renderer/r_draw.h"
+#include "sys/sys_public.h"
+#include "test_check.h"
+
+#include <math.h>
+#include <string.h>
+
+enum { WIDTH = 320, HEIGHT = 240, COLUMNS = 8, ROWS = 6, CELLS = COLUMNS * ROWS, IMAGE = 16, BYTES = WIDTH * HEIGHT * 3 };
+enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel, and the pixels that may lie past it */
+enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
+enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
+
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_VOLUMETRIC, WORLD, WORLD_SMOOTHED, LARGE, SCENES } Scene;
+static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
+                                          "smoothed composite", "large mesh"};
+
+static int larger(int a, int b) { return a > b ? a : b; }
+
+static R_Vertex vertices[CELLS * 4];
+static uint32_t indices[CELLS * 6];
+static R_Batch batches[CELLS];
+static R_Material materials[CELLS];
+static R_DrawState states[CELLS];
+static uint8_t images[2][IMAGE * IMAGE * 4];
+static R_Texture table[2];
+
+/** Two images: a pattern with four alphas, and a glyph's coverage. */
+static void paint(void) {
+    for (uint32_t y = 0; y < IMAGE; ++y)
+        for (uint32_t x = 0; x < IMAGE; ++x) {
+            const size_t at = ((size_t)y * IMAGE + x) * 4u;
+            uint8_t *pattern = &images[0][at], *glyph = &images[1][at];
+            pattern[0] = (uint8_t)(x * 16);
+            pattern[1] = (uint8_t)(y * 16);
+            pattern[2] = (uint8_t)((x ^ y) & 4u ? 220 : 30);
+            pattern[3] = (uint8_t)(64u * (1u + ((x / 4 + y / 4) & 3u)) - 1u);
+            memset(glyph, 255, 3);
+            glyph[3] = (uint8_t)(x > 4 && x < 11 && y > 2 && y < 13 ? 255 : 0);
+        }
+    for (int i = 0; i < 2; ++i)
+        table[i] = (R_Texture){.width = IMAGE, .height = IMAGE, .rgba8 = images[i], .serial = (uint64_t)i + 1u};
+}
+
+/** The draw state of a cell. Each row turns one part of the state, over a coloured backdrop that the blends read. */
+static R_DrawState state_of(int row, int column) {
+    static const uint32_t mixes[COLUMNS][4] = {
+        {R_CI_TEXEL, R_CI_ZERO, R_CI_SHADE, R_CI_ZERO},      {R_CI_PRIM, R_CI_ENV, R_CI_TEXEL, R_CI_ENV},
+        {R_CI_ONE, R_CI_TEXEL, R_CI_SHADE_ALPHA, R_CI_ZERO}, {R_CI_TEXEL, R_CI_SHADE, R_CI_TEXEL_ALPHA, R_CI_SHADE},
+        {R_CI_SHADE, R_CI_PRIM, R_CI_ENV_ALPHA, R_CI_PRIM},  {R_CI_TEXEL, R_CI_ENV, R_CI_PRIM_ALPHA, R_CI_ENV},
+        {R_CI_ZERO, R_CI_ZERO, R_CI_ZERO, R_CI_PRIM},        {R_CI_ENV, R_CI_ZERO, R_CI_TEXEL, R_CI_SHADE}};
+    R_DrawState state = R_DrawStateFromMaterial(&(R_Material){.filter = R_FILTER_LINEAR});
+    state.depth_test = state.depth_write = false;
+    switch (row) {
+    case 0: state.combiner_mode = (uint32_t)column % 4u; state.sampler.filter = (uint32_t)column / 4u; break;
+    case 1: state.blend_mode = (uint32_t)column % 7u; break;
+    case 2:
+        state.alpha_compare = 1u + (uint32_t)column % 2u;
+        state.alpha_cutoff = 0.207f + 0.1f * (float)column; /* no alpha of a pixel */
+        state.cull_mode = (uint32_t)column / 3u;
+        break;
+    case 3:
+        state.sampler.wrap_u = (uint32_t)column % 3u;
+        state.sampler.wrap_v = (uint32_t)column / 3u;
+        state.tile_shift_s = column == 7 ? 1u : 0u;
+        state.tile_shift_t = column == 6 ? 15u : 0u;
+        break;
+    default:
+        state.combiner_mode = R_COMBINER_GUEST;
+        state.two_cycle = row == 5;
+        for (uint32_t slot = 0; slot < 4; ++slot) {
+            state.combine[R_COMBINE_SLOT(0, 0, slot)] = state.combine[R_COMBINE_SLOT(0, 1, slot)] = mixes[column][slot];
+            state.combine[R_COMBINE_SLOT(1, 0, slot)] = state.combine[R_COMBINE_SLOT(1, 1, slot)] =
+                slot == 0 ? (uint32_t)R_CI_COMBINED : mixes[(column + 3) % COLUMNS][slot];
+        }
+        state.tint_amount = 0.05f * (float)column;
+        break;
+    }
+    memcpy(state.prim_color, (const float[4]){0.9f, 0.4f, 0.1f, 0.6f}, sizeof state.prim_color);
+    memcpy(state.env_color, (const float[4]){0.1f, 0.3f, 0.8f, 0.7f}, sizeof state.env_color);
+    state.tint_color[0] = 1.0f;
+    return state;
+}
+
+/** Builds the grid of cells, each a leaning quad with its own state. */
+static void make_cells(void) {
+    for (int cell = 0; cell < CELLS; ++cell) {
+        const int row = cell / COLUMNS, column = cell % COLUMNS;
+        const float left = -1.0f + 2.0f * (float)column / COLUMNS, top = 1.0f - 2.0f * (float)row / ROWS;
+        /* The row of wraps starts before the image, and its shifted cell reads half as far. The others stay inside it, and
+         * no pixel of theirs lies on the edge of a texel, where each device rounds its own way. */
+        const float start = row == 3 ? -0.5f : 0.02f;
+        float reach = row == 3 ? 1.0f : 0.95f;
+        if (row == 3 && column == 6)
+            reach = 0.5f;
+        for (int corner = 0; corner < 4; ++corner) {
+            const float across = corner == 1 || corner == 2 ? 1.0f : 0.0f, down = corner >= 2 ? 1.0f : 0.0f;
+            vertices[cell * 4 + corner] =
+                (R_Vertex){.position = {left + across * 1.9f / COLUMNS, top - down * 1.9f / ROWS, 0.1f + 0.7f * down},
+                           .color = {0.3f + 0.7f * across, 1.0f - 0.5f * down, 0.6f, 0.4f + 0.6f * across},
+                           .uv = {start + across * reach, start + down * reach}};
+        }
+        const uint32_t first = (uint32_t)cell * 4u;
+        memcpy(indices + (size_t)cell * 6u, (const uint32_t[6]){first, first + 1, first + 2, first, first + 2, first + 3},
+               6 * sizeof *indices);
+        states[cell] = state_of(row, column);
+        materials[cell] = (R_Material){.texture_index = 0, .filter = R_FILTER_LINEAR};
+        batches[cell] = (R_Batch){.first_index = (uint32_t)cell * 6u, .index_count = 6, .material_index = (uint32_t)cell,
+                                  .draw_state_index = (uint32_t)cell};
+    }
+    /* The last cell of the row of blends is a glyph with its shadow. */
+    states[COLUMNS * 2 - 1].combiner_mode = R_COMBINER_GLYPH;
+    states[COLUMNS * 2 - 1].blend_mode = R_BLEND_PREMULTIPLIED;
+    states[COLUMNS * 2 - 1].glyph_shadow_strength = 0.8f;
+    materials[COLUMNS * 2 - 1].texture_index = 1;
+}
+
+/** A pass over the whole target with the cells. */
+static R_Pass cells_pass(Scene scene) {
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.clear_flags = R_CLEAR_ALL;
+    memcpy(pass.clear_color, (const float[4]){0.25f, 0.5f, 0.35f, 1.0f}, sizeof pass.clear_color);
+    pass.mesh = (R_Mesh){.vertices = vertices, .vertex_count = (size_t)CELLS * 4, .indices = indices,
+                         .index_count = (size_t)CELLS * 6,
+                         .textures = table, .texture_count = 2, .materials = materials, .material_count = CELLS,
+                         .batches = batches, .batch_count = CELLS};
+    pass.has_mesh = true;
+    pass.draw_states = states;
+    pass.draw_state_count = CELLS;
+    pass.texture_filter = scene == THREE_POINT ? R_TEXFILTER_THREE_POINT : R_TEXFILTER_HARDWARE;
+    if (scene == FOG_DEPTH || scene == FOG_VOLUMETRIC) {
+        const bool volumetric = scene == FOG_VOLUMETRIC;
+        pass.fog = (R_FogState){.enabled = true, .mode = volumetric ? R_FOG_VOLUMETRIC : R_FOG_LINEAR_DEPTH,
+                                .color = {0.8f, 0.8f, 0.9f, 1}, .near_plane = volumetric ? 0.9f : 0.2f,
+                                .far_plane = volumetric ? 0.4f : 0.9f};
+        pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
+    }
+    return pass;
+}
+
+/** Draws a list and writes its picture. */
+static void take(const R_CommandList *list, FILE *out) {
+    unsigned char *rgb = nullptr;
+    uint32_t width = 0, height = 0;
+    Test_Check(Sys_Render(list) && Sys_Present(), "the frame is drawn and shown");
+    Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height) && width == WIDTH && height == HEIGHT, "the frame reads back");
+    Test_Check(fwrite(rgb, 1, BYTES, out) == BYTES, "the picture is written");
+    Sys_FreeCapture(rgb);
+}
+
+/** The world at half the size under a bar of the HUD. */
+static void draw_world(bool smoothed, FILE *out) {
+    static const float black[4] = {0, 0, 0, 1};
+    static const R_Vertex bar[4] = {{.position = {-0.9f, 0.9f, 0}, .color = {1, 0.8f, 0, 1}},
+                                    {.position = {0.2f, 0.9f, 0}, .color = {1, 0.8f, 0, 1}},
+                                    {.position = {0.2f, 0.8f, 0}, .color = {1, 0, 0, 1}},
+                                    {.position = {-0.9f, 0.8f, 0}, .color = {1, 0, 0, 1}}};
+    static const uint32_t order[6] = {0, 1, 2, 0, 2, 3};
+    static const R_Material flat = {.texture_index = R_TEXTURE_NONE};
+    static const R_Batch batch = {.index_count = 6};
+    R_CommandList built = {0};
+    R_Composite composite = {0};
+    R_Pass world = cells_pass(PLAIN), hud;
+    R_PassInit(&hud);
+    hud.ui = true;
+    hud.has_mesh = true;
+    hud.mesh = (R_Mesh){.vertices = bar, .vertex_count = 4, .indices = order, .index_count = 6, .textures = table,
+                        .texture_count = 2, .materials = &flat, .material_count = 1, .batches = &batch, .batch_count = 1};
+    R_Begin(&built, black);
+    Test_Check(R_SubmitPass(&built, &world) && R_SubmitPass(&built, &hud) &&
+                   R_CompositeStage(&composite, &built, WIDTH, HEIGHT, smoothed) == 0,
+               "the world is staged");
+    composite.list.world_width = WIDTH / 2;
+    composite.list.world_height = HEIGHT / 2;
+    take(&composite.list, out);
+    R_CompositeFree(&composite);
+    R_Free(&built);
+}
+
+/** A mesh of quads along a circle whose last ones lie past the reach of a 16 bit index. One batch holds them all. */
+static void draw_large(FILE *out) {
+    static const float grey[4] = {0.2f, 0.2f, 0.2f, 1};
+    static R_Vertex many[MANY];
+    static uint32_t order[QUADS * 6];
+    static const R_Material plain = {.texture_index = 0, .filter = R_FILTER_LINEAR};
+    for (uint32_t quad = 0; quad < QUADS; ++quad) {
+        const float turn = (float)quad * 6.2831853f / (float)QUADS;
+        for (uint32_t corner = 0; corner < 4; ++corner) {
+            const float across = corner == 1 || corner == 2 ? 0.1f : 0.0f, down = corner >= 2 ? 0.1f : 0.0f;
+            many[quad * 4 + corner] = (R_Vertex){.position = {0.7f * cosf(turn) + across, 0.7f * sinf(turn) - down, 0},
+                                                 .color = {0.5f + 0.5f * cosf(turn), 0.5f + 0.5f * sinf(turn), 0.5f, 1},
+                                                 .uv = {0.25f + across * 5, 0.25f + down * 5}};
+        }
+        const uint32_t first = quad * 4;
+        memcpy(order + (size_t)quad * 6u, (const uint32_t[6]){first, first + 1, first + 2, first, first + 2, first + 3},
+               6 * sizeof *order);
+    }
+    const R_Batch batch = {.index_count = QUADS * 6};
+    R_DrawState state = R_DrawStateFromMaterial(&plain);
+    state.depth_test = state.depth_write = false;
+    R_Pass pass = cells_pass(PLAIN);
+    pass.mesh = (R_Mesh){.vertices = many, .vertex_count = MANY, .indices = order,
+                         .index_count = (size_t)QUADS * 6, .textures = table, .texture_count = 2, .materials = &plain, .material_count = 1, .batches = &batch, .batch_count = 1};
+    pass.draw_states = &state;
+    pass.draw_state_count = 1;
+    R_CommandList list = {0};
+    R_Begin(&list, grey);
+    Test_Check(R_SubmitPass(&list, &pass), "the large mesh is a valid pass");
+    take(&list, out);
+    R_Free(&list);
+}
+
+static void draw(const char *path) {
+    const Sys_Config config = {.application_id = "rage-device-pictures-test", .window_title = "device pictures",
+                               .width = WIDTH, .height = HEIGHT, .offscreen = true};
+    static const float black[4] = {0, 0, 0, 1};
+    FILE *out = fopen(path, "wb");
+    Test_Check(out != nullptr, "the file of the pictures opens");
+    Test_Check(Sys_Init(&config) && Sys_SetRenderSize(WIDTH, HEIGHT), "the device opens offscreen");
+    paint();
+    make_cells();
+    const R_Pass first = cells_pass(PLAIN);
+    Test_Check(Sys_SetRenderResources(&first.mesh), "the textures upload");
+    for (Scene scene = PLAIN; scene <= FOG_VOLUMETRIC; ++scene) {
+        const R_Pass pass = cells_pass(scene);
+        R_CommandList list = {0};
+        R_Begin(&list, black);
+        Test_Check(R_SubmitPass(&list, &pass), "the pass is valid");
+        take(&list, out);
+        R_Free(&list);
+    }
+    draw_world(false, out);
+    draw_world(true, out);
+    draw_large(out);
+    Sys_Shutdown();
+    Test_Check(fclose(out) == 0, "the pictures are stored");
+}
+
+static int compare(const char *const paths[2]) {
+    static unsigned char pictures[2][BYTES];
+    FILE *files[2];
+    int failed = 0;
+    for (int i = 0; i < 2; ++i) {
+        files[i] = fopen(paths[i], "rb");
+        Test_Check(files[i] != nullptr, "a file of pictures opens");
+    }
+    for (Scene scene = PLAIN; scene < SCENES; ++scene) {
+        for (int i = 0; i < 2; ++i)
+            Test_Check(fread(pictures[i], 1, BYTES, files[i]) == BYTES, "a file holds every picture");
+        int most = 0, off = 0, colours = 0;
+        for (size_t pixel = 0; pixel < BYTES; pixel += 3) {
+            int apart = 0;
+            for (size_t c = 0; c < 3; ++c)
+                apart = larger(apart, abs(pictures[0][pixel + c] - pictures[1][pixel + c]));
+            most = larger(most, apart);
+            off += apart > STEP;
+            colours += pixel && memcmp(&pictures[0][pixel], &pictures[0][pixel - 3], 3) != 0;
+        }
+        const int allowed = scene == WORLD_SMOOTHED ? OFF_SMOOTHED : OFF_MOST;
+        const bool ok = off <= allowed && colours > WIDTH;
+        (void)printf("%-20s %s  most %3d, %d of %d pixels past %d\n", names[scene], ok ? "same" : "DIFFERS", most, off,
+                     WIDTH * HEIGHT, STEP);
+        failed += !ok;
+    }
+    for (int i = 0; i < 2; ++i)
+        Test_Check(fclose(files[i]) == 0, "a file closes");
+    return failed ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "draw")) {
+        draw(argv[2]);
+        return EXIT_SUCCESS;
+    }
+    if (argc == 4 && !strcmp(argv[1], "compare"))
+        return compare((const char *const[2]){argv[2], argv[3]});
+    (void)fprintf(stderr, "usage: %s draw <file> | compare <file> <file>\n", argv[0]);
+    return EXIT_FAILURE;
+}

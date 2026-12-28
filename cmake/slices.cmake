@@ -117,15 +117,14 @@ function(rage_define_slices sdl_target)
         list(APPEND builtin_sources "${art_c}")
     endforeach()
     target_sources(rw_assets PRIVATE ${builtin_sources})
-    # One sys_video.c body over one Sys_GpuDevice backend per platform (sys_gpu_sdl.c desktop, sys_gpu_gles3.c Android).
-    if(ANDROID)
-        set(gpu_backend code/sys/sys_gpu_gles3.c)
-    else()
-        set(gpu_backend code/sys/sys_gpu_sdl.c code/sys/sys_gpu_upload.c)
-    endif()
+    # One sys_video.c body over the one Sys_GpuDevice that cmake/gpu.cmake chose.
+    set(gpu_sdl code/sys/sys_gpu_sdl.c code/sys/sys_gpu_upload.c)
+    set(gpu_gles3 code/sys/sys_gpu_gl.c code/sys/sys_gpu_gles3.c)
+    set(gpu_gles2 code/sys/sys_gpu_gl.c code/sys/sys_gpu_gles2.c)
+    set(gpu_backend ${gpu_${RAGE_GPU}})
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}
-        LINK ${sdl_target} shimmy motech_decal Threads::Threads)
+        LINK ${sdl_target} shimmy motech_decal Threads::Threads ${RAGE_GLESV2})
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
@@ -146,7 +145,7 @@ function(rage_define_slices sdl_target)
     target_compile_options(rw_modes PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     target_compile_definitions(rw_modes PRIVATE ${RAGE_GAME_DEFINITIONS})
     target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
-    if(NOT ANDROID)
+    if(RAGE_GPU STREQUAL "sdl")
         # The Vulkan headers SDL carries: the GPU device reads the size limit SDL_GPU does not report.
         target_include_directories(rw_renderer SYSTEM PRIVATE "${sdl3_SOURCE_DIR}/src/video/khronos")
     endif()

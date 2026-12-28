@@ -9,7 +9,7 @@
 #include "sys_crash.h"
 #include "sys_frame_ring.h"
 #include "sys_gpu.h"
-#include "sys_gpu_light.h"
+#include "sys_gpu_material.h"
 #include "sys_gpu_upload.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
@@ -697,7 +697,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color_info, 1, &depth_info);
         if (pass) {
             static const float zeros[SYS_MATERIAL_FLOATS];
-            SDL_PushGPUVertexUniformData(buffer, 0, zeros, 40 * sizeof(float));
+            SDL_PushGPUVertexUniformData(buffer, 0, zeros, SYS_CAMERA_FLOATS * sizeof(float));
             SDL_PushGPUFragmentUniformData(buffer, 0, zeros, sizeof(zeros));
             SDL_BindGPUGraphicsPipeline(pass, pipeline);
             const SDL_GPUBufferBinding vertices = {.buffer = run_once_buffer};
@@ -1375,35 +1375,22 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
     return true;
 }
 
-/* How one batch is drawn: its state, and the filter its sampler and shader use. */
-typedef struct {
-    R_DrawState state;
-    uint32_t sampler_filter;
-    float three_point;
-} BatchPlan;
-
 /**
  * Plans a batch of a pass and gives its pipeline, built and run with the batch's sampler.
  *
  * @param pass The pass, which has a mesh.
  * @param batch A batch of its mesh.
+ * @param picture What the picture gives each batch.
  * @param plan Receives the plan.
  * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch *batch, BatchPlan *plan) {
-    plan->state = pass->draw_state_count > 0 ? pass->draw_states[batch->draw_state_index]
-                                             : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
+static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture,
+                                               Sys_GpuBatchPlan *plan) {
+    *plan = Sys_GpuPlanBatch(pass, batch, picture);
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
     const FragVariant variant =
         fragment_variant_of(&plan->state, light_set,
                             pass->fog.enabled && pass->fog.mode == R_FOG_VOLUMETRIC);
-    /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the three point
-     * filter in the shader over a point sample, or by point. */
-    /* The edge smoothing reads between the pixels of the world picture whatever filter the player chose. */
-    const uint32_t pass_filter = plan->state.combiner_mode == R_COMBINER_FXAA
-                                     ? (uint32_t)R_TEXFILTER_HARDWARE
-                                     : Sys_EffectiveTextureFilter(sys_texture_filter, pass->texture_filter);
-    plan->sampler_filter = Sys_SampleFilter(plan->state.sampler.filter, pass_filter, &plan->three_point);
     return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
                         sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
@@ -1415,15 +1402,16 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
  *
  * @param passes The passes.
  * @param pass_count Their count.
+ * @param picture What the picture gives each batch.
  * @return True when every pipeline is ready.
  */
-static bool prepare_pipelines(const R_Pass *passes, size_t pass_count) {
+static bool prepare_pipelines(const R_Pass *passes, size_t pass_count, const Sys_GpuPicture *picture) {
     for (size_t p = 0; p < pass_count; ++p) {
         if (!passes[p].has_mesh)
             continue;
         for (size_t i = 0; i < passes[p].mesh.batch_count; ++i) {
-            BatchPlan plan;
-            if (!batch_pipeline(&passes[p], &passes[p].mesh.batches[i], &plan))
+            Sys_GpuBatchPlan plan;
+            if (!batch_pipeline(&passes[p], &passes[p].mesh.batches[i], picture, &plan))
                 return false;
         }
     }
@@ -1464,10 +1452,14 @@ static bool gpu_draw(const R_CommandList *commands) {
     Sys_CrashProgress();
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
-    if (!prepare_pipelines(passes, pass_count))
+    const Sys_GpuPicture picture = {.noise_seed = (float)Sys_NoiseSeed(),
+                                    .brightness = sys_brightness,
+                                    .texture_filter = sys_texture_filter,
+                                    .world_smooth = sys_world_smooth,
+                                    .world_width = commands->world_width,
+                                    .world_height = commands->world_height};
+    if (!prepare_pipelines(passes, pass_count, &picture))
         return Sys_VideoFail("prepare material pipelines");
-    /* One noise seed for the whole frame, so every pass of it shows the same static. */
-    const float noise_seed = (float)Sys_NoiseSeed();
     Sys_VideoStageSet("acquire command buffer");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
@@ -1606,17 +1598,12 @@ static bool gpu_draw(const R_CommandList *commands) {
         /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light
          * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
         const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
-        const uint32_t lights_used = Sys_GpuLightsUsed(light_set, p_desc->weapon_pass);
-        float camera_uniforms[40] = {0};
-        memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
-        camera_uniforms[18] = Sys_GpuCameraFog(p_desc);
-        camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
-        memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
-        camera_uniforms[36] = light_set ? 1.0f : 0.0f;
+        float camera_uniforms[SYS_CAMERA_FLOATS];
+        Sys_GpuCameraUniforms(camera_uniforms, p_desc, light_set);
         camera_uniforms[37] = (float)normal_lo[p];
         camera_uniforms[38] = (float)normal_hi[p];
         /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
-        uint32_t camera_bits[40];
+        uint32_t camera_bits[SYS_CAMERA_FLOATS];
         _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");
         memcpy(camera_bits, camera_uniforms, sizeof(camera_bits));
         if (!have_camera || memcmp(set_camera, camera_bits, sizeof(camera_bits)) != 0) {
@@ -1644,64 +1631,15 @@ static bool gpu_draw(const R_CommandList *commands) {
             for (size_t i = 0; i < mesh->batch_count; ++i) {
                 const R_Batch *batch = &mesh->batches[i];
                 const R_Material *material = &mesh->materials[batch->material_index];
-                BatchPlan plan_of_batch;
-                SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(p_desc, batch, &plan_of_batch);
+                Sys_GpuBatchPlan plan_of_batch;
+                SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(p_desc, batch, &picture, &plan_of_batch);
                 if (!pipeline) {
                     SDL_EndGPURenderPass(pass);
                     return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
                 const R_DrawState state = plan_of_batch.state;
-                const uint32_t sampler_filter = plan_of_batch.sampler_filter;
-                const float three_point = plan_of_batch.three_point;
-                /* The tile shift of the guest tile: 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it. */
-                const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
-                const float scale_s = Sys_GpuTileScale(shift_s);
-                const float scale_t = Sys_GpuTileScale(shift_t);
-                const float body_mark = light_set ? Sys_GpuBodyMark(p_desc) : 0.0f;
-                const float light_enabled = (float)(light_set != nullptr);
-                const float *camera = light_set ? light_set->camera : (const float[3]){0};
-                const bool additive_fog = state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
-                                          state.blend_mode == R_BLEND_PREMULTIPLIED;
-                const bool edge_smoothing = state.combiner_mode == R_COMBINER_FXAA;
-                float uniforms[SYS_MATERIAL_FLOATS] = {state.alpha_cutoff,
-                                      (float)state.alpha_compare,
-                                      0.0f, /* 2 to 7: Sys_GpuFogUniforms */
-                                      0.0f,
-                                      0.0f,
-                                      0.0f,
-                                      0.0f,
-                                      0.0f,
-                                      (float)state.combiner_mode,
-                                      Sys_DrawHard(edge_smoothing, three_point, sys_world_smooth),
-                                      state.glyph_shadow_strength,
-                                      p_desc->composite ? 1.0f : sys_brightness,
-                                      light_enabled,
-                                      noise_seed,
-                                      body_mark,
-                                      (float)(light_set && p_desc->weapon_pass),
-                                      camera[0],
-                                      camera[1],
-                                      camera[2],
-                                      (float)additive_fog,
-                                      (float)(lights_used & 0xFFFFu),
-                                      (float)(lights_used >> 16u),
-                                      0.0f,
-                                      0.0f,
-                                      (float)p_desc->fog.mix,
-                                      (float)(state.two_cycle != 0),
-                                      scale_s,
-                                      scale_t};
-                memcpy(uniforms + 28, state.prim_color, sizeof(state.prim_color));
-                memcpy(uniforms + 32, state.env_color, sizeof(state.env_color));
-                for (size_t k = 0; k < R_COMBINE_SLOTS; ++k)
-                    uniforms[36 + k] = (float)state.combine[k];
-                memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
-                uniforms[55] = state.tint_amount;
-                Sys_GpuFogUniforms(uniforms, p_desc, light_set);
-                if (light_set) {
-                    Sys_GpuRigUniforms(uniforms, light_set, p_desc);
-                    Sys_GpuOwnLightUniforms(uniforms, p_desc, material);
-                }
+                float uniforms[SYS_MATERIAL_FLOATS];
+                Sys_GpuMaterialUniforms(uniforms, p_desc, material, &plan_of_batch, light_set, &picture);
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
                  * so a run of draws of one material costs the draw call alone. */
                 if (!have_uniforms || memcmp((const unsigned char *)bound_uniforms, (const unsigned char *)uniforms, sizeof(uniforms)) != 0) {
@@ -1720,9 +1658,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                           ? default_white
                                           : resources.textures[material->texture_index];
                 SDL_GPUTexture *texture = p_desc->composite ? world.color : own;
-                const uint32_t shown_filter =
-                    Sys_DrawFilter(p_desc->composite && !edge_smoothing, sampler_filter, sys_world_smooth);
-                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][shown_filter];
+                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][plan_of_batch.shown_filter];
                 SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
                                                                            : default_white;
                 if (pipeline_changed || texture != bound_texture || normal != bound_normal || sampler != bound_sampler ||
@@ -1996,6 +1932,13 @@ static bool gpu_msaa_supported(uint32_t samples) {
     return SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, sample_count_enum(samples)) &&
            SDL_GPUTextureSupportsSampleCount(device, depth_format, sample_count_enum(samples));
 }
+
+/**
+ * Says whether the device draws lit passes.
+ *
+ * @return True.
+ */
+static bool gpu_draws_lights(void) { return true; }
 
 /**
  * Sets how many frames the swapchain queues.
@@ -2277,6 +2220,7 @@ static const Sys_GpuDevice sdl_device = {.open = gpu_open,
                                          .name = gpu_name,
                                          .present_supported = gpu_present_supported,
                                          .msaa_supported = gpu_msaa_supported,
+                                         .draws_lights = gpu_draws_lights,
                                          .frames_in_flight = gpu_frames_in_flight,
                                          .info = gpu_info,
                                          .arm_capture = gpu_arm_capture,
@@ -2286,21 +2230,12 @@ static const Sys_GpuDevice sdl_device = {.open = gpu_open,
                                          .select = gpu_select};
 
 /**
- * Returns the desktop SDL_GPU device.
- *
- * @return The static device table.
- */
-const Sys_GpuDevice *Sys_GpuSdl(void) {
-    return &sdl_device;
-}
-
-/**
  * Returns the device this platform is built with, which on the desktop is SDL_GPU.
  *
  * @return The static device table.
  */
 const Sys_GpuDevice *Sys_GpuBackend(void) {
-    return Sys_GpuSdl();
+    return &sdl_device;
 }
 
 /**

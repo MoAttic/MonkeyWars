@@ -3,7 +3,7 @@
 # the engine libraries exist.
 #   - main (libmain.so): the game library Shimmy's SDL game Activity loads next to libSDL3.so.
 #     The platform seam is the desktop Sys_* layer. code/sys/sys_video.c is the one video body, and its GPU device is
-#     code/sys/sys_gpu_gles3.c (OpenGL ES 3.0) in place of code/sys/sys_gpu_sdl.c (SDL_GPU), over the shared shader
+#     code/sys/sys_gpu_gl.c with sys_gpu_gles3.c (OpenGL ES 3.0) in place of code/sys/sys_gpu_sdl.c (SDL_GPU), over the shared shader
 #     bodies cmake/shaders.cmake embeds as text. The r_smp render thread takes the GL context through the device's
 #     bind_thread, so r_smp 1 runs here as it does on the desktop.
 # packaging/android/android_build.c hands SDL's Java sources and the pinned Shimmy recorded here to packaging/android/apk.cmake.
@@ -21,7 +21,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/sdl3-source-dir.txt" "${sdl3_SOURCE_DIR}")
 file(WRITE "${CMAKE_BINARY_DIR}/shimmy-source-dir.txt" "${shimmy_SOURCE_DIR}")
 # The library already exists (cmake/game.cmake builds the game and every slice into it) and the shell's sources join it;
 # the game starts from android_entry.c's main() (Android_RunGame, android_game.c), which boots Sys_Main, which asks for a ROM
-# when no pack is installed. The OpenGL ES device (sys_gpu_gles3.c) is a unit of rw_renderer.
+# when no pack is installed. The OpenGL ES device (cmake/gpu.cmake) is part of rw_renderer.
 target_sources(main PRIVATE code/sys/android/android_game.c code/sys/android/android_entry.c)
 target_include_directories(main PRIVATE code code/sys)
 target_link_libraries(main PRIVATE GLESv3 log android)

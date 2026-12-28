@@ -40,7 +40,7 @@ typedef struct SysLivePlatform {
     /** Makes the render targets with samples samples, 1 for off. */
     bool (*msaa)(void *user, unsigned samples, char *error, size_t capacity);
     /** Sets the frame's lights: the level mode, the weapon and prop switches, the shadow quality and the bump maps. */
-    void (*lighting)(void *user, int mode, bool weapon, bool prop, int shadow, bool bump);
+    bool (*lighting)(void *user, int mode, bool weapon, bool prop, int shadow, bool bump, char *error, size_t capacity);
     /** Sets the distance fog level: 0 Off, 1 On (the cartridge's linear fog), 2 Volumetric. */
     void (*fog)(void *user, int level);
     /** Sets a field of view in degrees for one player, or for all when player is -1. Zero is the scene default. */

@@ -1281,13 +1281,19 @@ static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity
     return true;
 }
 
-static void live_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
+static bool live_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump, char *error,
+                          size_t capacity) {
     (void)user;
+    if (mode != 0 && !Sys_DynamicLightsSupported()) {
+        Com_Text(error, capacity, "this device draws no dynamic lights");
+        return false;
+    }
     R_LightsSetMode(mode);
     R_LightsSetWeaponLighting(weapon ? 1 : 0);
     R_LightsSetPropLighting(prop ? 1 : 0);
     R_LightsSetShadowQuality(shadow);
     R_LightsSetBumpMaps(bump ? 1 : 0);
+    return true;
 }
 
 static void live_fog(void *user, int level) {
@@ -1388,6 +1394,7 @@ static bool live_start(void) {
     (void)SysLive_SetGood(&live, "r_textureFilter", "0");
     (void)SysLive_SetGood(&live, "r_aaMethod", "0");
     (void)SysLive_SetGood(&live, "r_msaa", "0");
+    (void)SysLive_SetGood(&live, "r_levelDynamicLighting", "0");
     SysLive_MarkDirty(&live, SYS_LIVE_GRAPHICS);
     const char *renderer = Sys_CvarText(cvars, SYS_CVAR_RENDERER);
     const char *adapter = Sys_CvarText(cvars, SYS_CVAR_ADAPTER);

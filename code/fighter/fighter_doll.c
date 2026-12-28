@@ -840,7 +840,8 @@ static int way_is_free(const FighterDoll *doll, const MoTechPose *next) {
     return 1;
 }
 
-/* Makes the ragdoll anew from the last two places of the animation, so it starts in that pose and with that speed. What pushed the body in this frame goes on top. */
+/* Makes the ragdoll anew from the last two places of the animation, so it starts in that pose and with that speed. What
+ * pushed the body in this frame goes on top. */
 static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
     Held *held = &doll->held;
     held->on = false;

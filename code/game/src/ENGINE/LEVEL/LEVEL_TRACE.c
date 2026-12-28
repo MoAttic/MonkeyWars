@@ -55,7 +55,9 @@ static void trace_triangle(ActorMotion *ray, const LevelTriangle *tri, s32 segme
         polygon.kind = (int32_t)surface->WallBehavior;
     } else {
         polygon.type = polygon.normal.y < 0.0f ? TRACE_CEILING : TRACE_FLOOR;
-        polygon.response = surface->GroundFriction;
+        /* A walk has paid the friction of the ground before its sweep. Paid again at every facet it meets, the rest of the
+         * step is cut and the walk hitches. A fall pays it where it lands. */
+        polygon.response = ray->grounded != 0 ? 0.0f : surface->GroundFriction;
         polygon.kind = (int32_t)surface->GroundBehavior;
     }
     if (ray->sweepExtentFirst == 0.0f && ray->radius == 0.0f) {

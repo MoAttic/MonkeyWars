@@ -194,6 +194,22 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
 }
 
 /**
+ * Counts the columns of the ring of the character page.
+ * @param state The select state with its characters set.
+ * @return The columns.
+ */
+static int ring_columns(const UI_SelectState *state) {
+    int spare = 0, shown = 0;
+    for (int i = 0; i < UI_SELECT_ROSTER; i++) {
+        spare += !state->open[i];
+    }
+    for (int place = 0; place < state->packs; place++) {
+        shown += !state->pack_hidden(place);
+    }
+    return SelectSlots_Columns(spare, shown);
+}
+
+/**
  * Turns the ring of the character page for its pointer: the wheel over a portrait, the two arrows and the track. None of them
  * chooses a character, so a player who confirmed may turn it too.
  * @param state Shared select state.
@@ -202,7 +218,7 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
  */
 static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
     const int id = action->id;
-    const int columns = SelectRing_Columns(state->packs);
+    const int columns = ring_columns(state);
     const int segments = columns < UI_SELECT_TRACK ? columns : UI_SELECT_TRACK;
     const bool arrow = id == UI_SELECT_ID_RING_PREV || id == UI_SELECT_ID_RING_NEXT;
     const bool track = id >= UI_SELECT_ID_RING_TRACK && id < UI_SELECT_ID_RING_TRACK + segments;

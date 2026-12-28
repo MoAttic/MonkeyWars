@@ -1,7 +1,9 @@
 # Pack characters
 
 A character of an [additive pack](Modding.md#additive-packs) is named `<pack>:<character>`, such as `fixture:scout`.
-Their number has no fixed limit, and character select shows 24 a page. A character is read when first shown or played.
+Their number has no fixed limit. On character select they fill the squares of the locked base characters, left to right
+and top to bottom, then columns of six after the grid. An unlocked base character always has its own square, and the
+pack characters move on to the squares left. A character is read when first shown or played.
 It is a look on base character 1, whose speed, health, hit boxes and weapons it has. Quickmatch, the console, the demo,
 the attract demo, the bot page and matches set up by hand offer it. Trials and the random draw keep to the base
 characters. Quickmatch and the attract demo also draw the pack arenas that [list the mode](ArenaModes.md).
@@ -28,4 +30,4 @@ All files are right handed with y up, as glTF is: the character faces +z, its le
 of `idle_breath`. `tag_weapon` lies in the right palm: every gun's grip goes there, barrel along +z of the tag and top
 along +y. The clips hold that tag level and facing +z, and the game leans the chest to aim up and down. `run`,
 `run_back`, `strafe_left` and `strafe_right` share one stride, so all lift the left foot in the same part of the clip.
-A character that does not load is hidden, and a player who already has it plays on in the base body.
+A character that does not load is hidden and takes no square, and a player who already has it plays on in the base body.

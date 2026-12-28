@@ -10,6 +10,7 @@
 
 #include "ui/mwui_menu.h"
 #include "ui/screens/select_ring.h"
+#include "ui/screens/select_slots.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,8 +25,6 @@ enum {
 
 /** Players a select screen seats. */
 constexpr int UI_SELECT_PLAYERS = 4;
-/** Characters of the portrait grid, in roster order. */
-constexpr int UI_SELECT_ROSTER = 17;
 /** The most segments of the ring track: a longer ring has several columns to a segment. */
 constexpr int UI_SELECT_TRACK = 51;
 /** Costumes of a character the rack of a seat has room for. */
@@ -101,6 +100,7 @@ typedef struct UI_SelectBot {
 typedef struct UI_SelectRing {
     int turn;                    /* the ring column in the left column of the grid */
     int seen[UI_SELECT_PLAYERS]; /* the id each seat's cursor stood on when the ring last followed it, 0 for none yet */
+    int column[UI_SELECT_PLAYERS]; /* the ring column that id had then */
 } UI_SelectRing;
 
 /**
@@ -118,8 +118,8 @@ typedef struct UI_SelectState {
     int bots; /* how many of join the match has */
     UI_SelectBot join[UI_SELECT_BOTS];
     bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
-    int packs;                                 /* pack characters that may be chosen */
-    bool (*pack_hidden)(int place);            /* tells whether a pack character is locked or did not load, whose square stays empty */
+    int packs;                                 /* pack characters of the cast */
+    bool (*pack_hidden)(int place);            /* tells whether a pack character is not on show, which takes no square */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */
     UI_SelectRing ring;

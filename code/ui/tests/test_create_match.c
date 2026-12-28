@@ -956,7 +956,7 @@ static void check_cast(const UI_Assets *assets) {
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.glyphs > untitled, "and draws");
 
-    /* A character that did not load leaves its square empty, and its row steps over it. */
+    /* A hidden character has no square, and the ones after it close up. */
     cast_game(13);
     s_hidden[1] = true;
     open_page(UI_SELECT_OWNER_CHARACTER);
@@ -966,13 +966,65 @@ static void check_cast(const UI_Assets *assets) {
                "a hidden character has no square");
     bool seen[MAX_IDS] = {0};
     (void)walk_row(UI_SELECT_ID_CHARACTER_CELL + 10, MWUI_IN_RIGHT, seen);
-    Test_Check(!seen[UI_SELECT_ID_PACK_CELL + 1] && seen[UI_SELECT_ID_PACK_CELL + 7], "the row goes on past it");
+    Test_Check(!seen[UI_SELECT_ID_PACK_CELL + 1] && seen[UI_SELECT_ID_PACK_CELL + 2] && seen[UI_SELECT_ID_PACK_CELL + 8],
+               "the second row has the characters after it");
 
     /* A bay that waits for its fighter has the glass of a free seat and no 3D box. */
     s_game.waiting[0] = true;
     open_page(UI_SELECT_OWNER_CHARACTER);
     draw_everywhere(assets, "character select with a bay that waits");
     Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW, &gone), "a bay that waits is glass");
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/** The box of a row of the page, in pixels at 1920 by 1080. */
+static MwuiRect box_of(int id) {
+    UI_SceneRow row;
+    Test_Check(row_of(id, &row), "the character has a square");
+    return (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
+}
+
+/**
+ * Pack characters stand in the squares of the locked characters. An unlock gives the character its own square back, moves the
+ * pack character on and keeps the cursor on it, also where that turns the ring.
+ * @param assets The assets.
+ */
+static void check_unlock_square(const UI_Assets *assets) {
+    enum { LOCKED = 10, FILLERS = 13 };
+    cast_game(0);
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    const MwuiRect own = box_of(UI_SELECT_ID_CHARACTER_CELL + LOCKED);
+
+    cast_game(1);
+    s_game.open[LOCKED] = false;
+    s_game.seat[0].cell = UI_SELECT_ROSTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    UI_SceneRow row;
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_CELL + LOCKED, &row) && same_box(box_of(UI_SELECT_ID_PACK_CELL), own, 1.0f),
+               "the pack character fills the square of the locked one");
+    Test_Check(s_drawn.icon[0].x1 > s_drawn.icon[0].x0, "with its portrait");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_CHARACTER_CELL + 9,
+               "and the cursor steps from it to its neighbour in the grid");
+
+    s_game.open[LOCKED] = true;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the unlock is shown");
+    show_at(assets, 1920.0f, 1080.0f);
+    Test_Check(same_box(box_of(UI_SELECT_ID_CHARACTER_CELL + LOCKED), own, 1.0f), "the unlocked character has its own square");
+    Test_Check(on_screen(UI_SELECT_ID_PACK_CELL) && !same_box(box_of(UI_SELECT_ID_PACK_CELL), own, 1.0f), "the pack character moved on");
+
+    cast_game(FILLERS);
+    s_game.open[LOCKED] = false;
+    s_game.seat[0].cell = UI_SELECT_ROSTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1024.0f, 768.0f);
+    Test_Check(on_screen(UI_SELECT_ID_PACK_CELL), "the cursor stands in the grid");
+    s_game.open[LOCKED] = true;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the unlock is shown");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_CELL && on_screen(UI_SELECT_ID_PACK_CELL),
+               "the ring turns to the column its character moved to");
     memset(&s_game, 0, sizeof s_game);
 }
 
@@ -1459,6 +1511,7 @@ int main(int argc, char **argv) {
     if (cast || loadout) {
         if (cast) {
             check_cast(assets);
+            check_unlock_square(assets);
         } else {
             check_loadouts(assets);
             check_wires(assets);

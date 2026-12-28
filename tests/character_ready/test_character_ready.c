@@ -1190,9 +1190,17 @@ static void check_pack_character(void) {
     g_joinRequestEntries[0] = bot;
 }
 
-/** The wheel, the arrows and the track turn the ring of one pack column after the three of the grid, and choose nobody. */
+/** The wheel, the arrows and the track turn the ring of one pack column after the three of the grid, and choose nobody. A
+ * locked character leaves its square to the pack character, whose column is gone then. */
 static void check_ring_turns(void) {
     open_characters(1);
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    s_select.ring = (UI_SelectRing){0};
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_PREV, 0) == MOTECH_OK && s_select.ring.turn == 2,
+               "with characters locked the ring is the grid alone");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    open_characters(1);
+    memset(s_unlocked, true, sizeof s_unlocked);
     (void)shown(UI_SELECT_OWNER_CHARACTER);
     const s32 kind = entry_of(0)->kind;
     s_select.ring = (UI_SelectRing){0};

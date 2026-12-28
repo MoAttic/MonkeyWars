@@ -11,9 +11,9 @@
  * show empty squares, fainter the farther out they stand. What is left over at the two sides of the window is black. On
  * character select a veil over those squares and the glass deepens from the grid out to each console.
  *
- * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them the pack
- * characters. A window that holds every column shows them around the grid. A narrower one shows part of the ring, which
- * turns with the cursors, the arrows, the track and the wheel.
+ * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them those of the pack
+ * characters the grid has no square to spare for (select_slots.h). A window that holds every column shows them around the
+ * grid. A narrower one shows part of the ring, which turns with the cursors, the arrows, the track and the wheel.
  *
  * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
@@ -40,6 +40,9 @@ static UI_SelectState s_state = {.named = -1};
 static BayMotion s_bays;
 /** The columns beside each side of the grid the character page was last built for. */
 static int s_sides;
+/** Where the pack characters of the page that is built stand. */
+static SelectSlots s_slots;
+static_assert(PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST < SELECT_SLOTS_CAST, "every pack character has a place");
 
 /** The bays of each menu: their width and how they get there. */
 static const struct {
@@ -420,17 +423,11 @@ static void build_consoles(int percent, MwuiNode pages[2]) {
 
 /* ---- character select, owner 7 ---------------------------------------------------------------------------------- */
 
-/** One character of the grid, in roster order: its picture and the square it stands in. */
-static const struct {
-    const char *portrait;
-    int column, row;
-} k_roster[UI_SELECT_ROSTER] = {
-    {"0035", 1, 1}, {"0022", 0, 2}, {"0029", 1, 0}, {"0026", 2, 0}, {"0020", 2, 3}, {"0032", 2, 2},
-    {"0023", 2, 1}, {"0027", 1, 3}, {"0025", 0, 4}, {"0024", 0, 0}, {"0028", 0, 1}, {"0033", 1, 4},
-    {"0034", 0, 5}, {"0031", 1, 5}, {"0021", 2, 5}, {"0030", 0, 3}, {"0036", 2, 4},
-};
+/** The picture of each character of the grid, in roster order. */
+static const char *const k_portraits[UI_SELECT_ROSTER] = {"0035", "0022", "0029", "0026", "0020", "0032", "0023", "0027", "0025",
+                                                          "0024", "0028", "0033", "0034", "0031", "0021", "0030", "0036"};
 /** The square of the question mark. */
-enum { RANDOM_COLUMN = 1, RANDOM_ROW = 2 };
+static const SelectSquare k_random = {SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW};
 /** The corner of the portrait grid, its columns and rows, and the frame around the portrait in a square of it. */
 enum { GRID_X = 91, GRID_Y = 8, GRID_COLUMNS = 3, GRID_ROWS = 6, GRID_FRAME = 2, GRID_ALPHA = 80 };
 static_assert(GRID_COLUMNS == SELECT_RING_HOME && GRID_ROWS == SELECT_RING_ROWS, "the ring turns the grid");
@@ -536,11 +533,6 @@ enum {
     RING_UNSEEN_MAX = 2 * SELECT_RING_ROWS + 5 * UI_SELECT_PLAYERS
 };
 
-/** A square of the ring. */
-typedef struct Square {
-    int column, row;
-} Square;
-
 /** The title under the grid. It widens with the page, so a long title has room. */
 static const MwuiCells k_pack_title = {91, 212, 102, 10};
 /** The row of the costume button, and the rows of a column from the one beside it outward. */
@@ -560,58 +552,52 @@ static int cell_id(int cell) {
 
 /**
  * Finds the cell of a button id.
- * @param state The select state.
  * @param id The id.
- * @return The cell, or -1 for an id that is no square of the ring.
+ * @return The cell, or -1 for an id that is no square of the ring, as that of a hidden pack character.
  */
-static int id_cell(const UI_SelectState *state, int id) {
+static int id_cell(int id) {
     if (id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER) {
         return id - UI_SELECT_ID_CHARACTER_CELL;
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
         return CELL_RANDOM;
     }
-    return id >= UI_SELECT_ID_PACK_CELL && id - UI_SELECT_ID_PACK_CELL < state->packs
-               ? CELL_PACK + id - UI_SELECT_ID_PACK_CELL
-               : -1;
+    SelectSquare at;
+    return SelectSlots_PackSquare(&s_slots, id - UI_SELECT_ID_PACK_CELL, &at) ? CELL_PACK + id - UI_SELECT_ID_PACK_CELL : -1;
 }
 
 /**
- * Finds the square of a cell: a character of the roster keeps its square of the grid, the cast fills the columns after it.
- * @param cell The cell.
+ * Finds the square of a cell.
+ * @param cell A cell id_cell or cell_at gave.
  * @return The square.
  */
-static Square cell_square(int cell) {
+static SelectSquare cell_square(int cell) {
     if (cell < UI_SELECT_ROSTER) {
-        return (Square){k_roster[cell].column, k_roster[cell].row};
+        return SelectSlots_Own(cell);
     }
-    if (cell == CELL_RANDOM) {
-        return (Square){RANDOM_COLUMN, RANDOM_ROW};
+    SelectSquare at = k_random;
+    if (cell >= CELL_PACK) {
+        (void)SelectSlots_PackSquare(&s_slots, cell - CELL_PACK, &at);
     }
-    const int place = cell - CELL_PACK;
-    return (Square){SELECT_RING_HOME + place / SELECT_RING_ROWS, place % SELECT_RING_ROWS};
+    return at;
 }
 
 /**
  * Finds what may be chosen in a square.
  * @param state The select state.
  * @param at The square.
- * @return The cell, or -1 for a locked, hidden or absent character.
+ * @return The cell, or -1 for an empty square.
  */
-static int cell_at(const UI_SelectState *state, Square at) {
-    if (at.column < SELECT_RING_HOME) {
-        if (at.column == RANDOM_COLUMN && at.row == RANDOM_ROW) {
-            return CELL_RANDOM;
-        }
-        for (int i = 0; i < UI_SELECT_ROSTER; i++) {
-            if (k_roster[i].column == at.column && k_roster[i].row == at.row) {
-                return state->open[i] ? i : -1;
-            }
-        }
-        return -1;
+static int cell_at(const UI_SelectState *state, SelectSquare at) {
+    if (SelectSlots_Same(at, k_random)) {
+        return CELL_RANDOM;
     }
-    const int place = (at.column - SELECT_RING_HOME) * SELECT_RING_ROWS + at.row;
-    return place < state->packs && !state->pack_hidden(place) ? CELL_PACK + place : -1;
+    const int owner = SelectSlots_Owner(at);
+    if (owner >= 0 && state->open[owner]) {
+        return owner;
+    }
+    const int place = SelectSlots_PackAt(&s_slots, at);
+    return place >= 0 ? CELL_PACK + place : -1;
 }
 
 /**
@@ -621,10 +607,10 @@ static int cell_at(const UI_SelectState *state, Square at) {
  * @param way -1 for the left, 1 for the right.
  * @return The id of its button, or 0 for a row with no other one.
  */
-static int beside_id(const UI_SelectState *state, Square at, int way) {
-    const int columns = SelectRing_Columns(state->packs);
+static int beside_id(const UI_SelectState *state, SelectSquare at, int way) {
+    const int columns = SelectSlots_Columns(s_slots.spare, s_slots.shown);
     for (int i = 1; i < columns; i++) {
-        const int cell = cell_at(state, (Square){SelectRing_Wrap(at.column + way * i, columns), at.row});
+        const int cell = cell_at(state, (SelectSquare){SelectRing_Wrap(at.column + way * i, columns), at.row});
         if (cell >= 0) {
             return cell_id(cell);
         }
@@ -639,9 +625,9 @@ static int beside_id(const UI_SelectState *state, Square at, int way) {
  * @param way -1 for up, 1 for down.
  * @return The id of its button, or 0 at the end of the column.
  */
-static int along_id(const UI_SelectState *state, Square at, int way) {
+static int along_id(const UI_SelectState *state, SelectSquare at, int way) {
     for (int row = at.row + way; row >= 0 && row < SELECT_RING_ROWS; row += way) {
-        const int cell = cell_at(state, (Square){at.column, row});
+        const int cell = cell_at(state, (SelectSquare){at.column, row});
         if (cell >= 0) {
             return cell_id(cell);
         }
@@ -655,7 +641,7 @@ static int along_id(const UI_SelectState *state, Square at, int way) {
  * @param at The square.
  * @return The steps.
  */
-static MwuiStep cell_step(const UI_SelectState *state, Square at) {
+static MwuiStep cell_step(const UI_SelectState *state, SelectSquare at) {
     const int down = along_id(state, at, 1);
     return (MwuiStep){.left = beside_id(state, at, -1), .right = beside_id(state, at, 1), .up = along_id(state, at, -1),
                       .down = down != 0 ? down : UI_SELECT_ID_CHARACTER_COSTUME};
@@ -707,22 +693,25 @@ static int window_sides(void) {
 }
 
 /**
- * Turns the ring to every cursor that moved since the last build, so the character it went to is on the screen. The first
- * player is followed last and wins over the others.
+ * Turns the ring to every cursor that moved since the last build, so the character it went to is on the screen, and to one whose
+ * character an unlock moved to another column. The first player is followed last and wins over the others.
  * @param state The select state, whose ring is turned.
  * @param sides Columns the window has room for beside each side of the grid.
  * @return The window to show.
  */
 static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
-    const int columns = SelectRing_Columns(state->packs);
+    const int columns = SelectSlots_Columns(s_slots.spare, s_slots.shown);
     SelectWindow window = SelectRing_Window(columns, sides, state->ring.turn);
     for (int seat = UI_SELECT_PLAYERS - 1; seat >= 0; seat--) {
         const int focus = character_focus(state, seat);
-        const int cell = id_cell(state, focus);
-        if (cell >= 0 && focus != state->ring.seen[seat]) {
-            window = SelectRing_Window(columns, sides, SelectRing_Reveal(window, cell_square(cell).column));
+        const int cell = id_cell(focus);
+        const int column = cell >= 0 ? cell_square(cell).column : 0;
+        const bool moved = focus != state->ring.seen[seat] || column != state->ring.column[seat];
+        if (cell >= 0 && moved) {
+            window = SelectRing_Window(columns, sides, SelectRing_Reveal(window, column));
         }
         state->ring.seen[seat] = focus;
+        state->ring.column[seat] = column;
     }
     state->ring.turn = window.turn;
     return window;
@@ -744,7 +733,7 @@ typedef struct Unseen {
  * @param id The id of the square, or any other id, which adds nothing.
  */
 static void add_unseen(PageNodes *page, Unseen *unseen, const UI_SelectState *state, SelectWindow window, int id) {
-    const int cell = id_cell(state, id);
+    const int cell = id_cell(id);
     int slot = 0;
     if (cell < 0 || SelectRing_Slot(window, cell_square(cell).column, &slot)) {
         return;
@@ -783,14 +772,14 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     unseen.count = 0;
     for (int i = 0; i < window.shown * SELECT_RING_ROWS; i++) {
         const int slot = window.first + i / SELECT_RING_ROWS;
-        const Square square = {SelectRing_Column(window, slot), i % SELECT_RING_ROWS};
+        const SelectSquare square = {SelectRing_Column(window, slot), i % SELECT_RING_ROWS};
         const int cell = cell_at(state, square);
         if (cell < 0) {
             continue;
         }
         const char *portrait = UI_ART_PORTRAIT_RANDOM;
         if (cell < UI_SELECT_ROSTER) {
-            portrait = k_roster[cell].portrait;
+            portrait = k_portraits[cell];
         } else if (cell >= CELL_PACK) {
             UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + cell - CELL_PACK, keys[i]);
             portrait = keys[i];
@@ -804,7 +793,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     }
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
         const int focus = character_focus((void *)state, i);
-        const int cell = id_cell(state, focus);
+        const int cell = id_cell(focus);
         if (cell >= 0) {
             const MwuiStep step = cell_step(state, cell_square(cell));
             add_unseen(&page, &unseen, state, window, focus);
@@ -817,7 +806,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
         const UI_SelectSeat *seat = &state->seat[i];
         const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
-        const int cell = asks ? CELL_RANDOM : id_cell(state, seat_character(state, i));
+        const int cell = asks ? CELL_RANDOM : id_cell(seat_character(state, i));
         int slot = 0;
         if (seat->seated && cell >= 0 && SelectRing_Slot(window, cell_square(cell).column, &slot)) {
             add(&page, grid_picture(cursors[i], square_cells(slot, cell_square(cell).row)));
@@ -841,12 +830,12 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
 static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow window) {
     const int last = window.first + window.shown - 1;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const int cell = state->seat[i].seated ? id_cell(state, seat_character(state, i)) : -1;
+        const int cell = state->seat[i].seated ? id_cell(seat_character(state, i)) : -1;
         int slot = 0;
         if (cell < 0 || SelectRing_Slot(window, cell_square(cell).column, &slot)) {
             continue;
         }
-        const Square at = cell_square(cell);
+        const SelectSquare at = cell_square(cell);
         const bool right = SelectRing_Wrap(at.column - window.turn - last, window.columns) <=
                            SelectRing_Wrap(window.turn + window.first - at.column, window.columns);
         const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH - 1)
@@ -902,7 +891,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
     int inward = 0;
     for (int i = 0; i < window.shown * SELECT_RING_ROWS && inward == 0; i++) {
         const int column = SelectRing_Column(window, window.first + i / SELECT_RING_ROWS);
-        const int cell = cell_at(state, (Square){column, k_strap_rows[i % SELECT_RING_ROWS]});
+        const int cell = cell_at(state, (SelectSquare){column, k_strap_rows[i % SELECT_RING_ROWS]});
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};
@@ -962,6 +951,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
+    SelectSlots_Fill(&s_slots, select->open, select->packs, select->pack_hidden);
     UI_SelectBaysTake(UI_SELECT_OWNER_CHARACTER);
     *focus_id = character_focus(select, 0);
     s_sides = window_sides();
@@ -1203,7 +1193,7 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     static char icons[UI_SELECT_BOTS][16];
     const char *portrait = nullptr;
     if (entry->cell < UI_SELECT_ROSTER) {
-        portrait = k_roster[entry->cell].portrait;
+        portrait = k_portraits[entry->cell];
     } else {
         UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + entry->cell - UI_SELECT_ROSTER, icons[bot]);
         portrait = icons[bot];

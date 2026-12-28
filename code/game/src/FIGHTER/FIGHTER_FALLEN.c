@@ -164,6 +164,10 @@ typedef struct Piece {
     MoTechVec3 wound, velocity;
     Shared_ParticleLighting lighting;
     Box bounds;
+    MoTechVec3 half; /* of the box of the part in metres, along its own axes */
+    CVector3 foot;   /* under its middle at its lowest point */
+    f32 reach;       /* half its widest extent over the ground, in units */
+    bool still;      /* it rests and does not sink */
 } Piece;
 
 typedef struct Gibbed {
@@ -942,6 +946,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
         Piece *piece = &gibbed->piece[part];
         check(motech_gib_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
         piece->wound = cut->wounds[part];
+        piece->half = cut->boxes[part].half;
         piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
         const uint32_t key = key_of(slot, part);
         Geometry_ModelAdopt(key, &cut->models[part]);
@@ -1042,18 +1047,26 @@ static void lay_under_parts(void) {
     }
 }
 
-/* The record the part is drawn with: the turn and place of its body. */
+/* The record the part is drawn with, from the turn and place of its body, and what its contact shadow takes. */
 static void show_piece(Piece *piece, const MoTechBodyState *state, float sunk) {
     const CVector3 at = units(motech_vec3(state->position.x, state->position.y - sunk, state->position.z));
     float m[16] = {[12] = at.x, [13] = at.y, [14] = at.z, [15] = 1.0f};
     static const MoTechVec3 axes[3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    const float half[3] = {piece->half.x, piece->half.y, piece->half.z};
+    MoTechVec3 extent = {0.0f, 0.0f, 0.0f}; /* half of the upright box round the turned one */
     for (size_t column = 0; column < 3; ++column) {
         const MoTechVec3 axis = motech_quat_rotate(state->rotation, axes[column]);
         m[column * 4] = axis.x;
         m[column * 4 + 1] = axis.y;
         m[column * 4 + 2] = axis.z;
+        extent.x += fabsf(axis.x) * half[column];
+        extent.y += fabsf(axis.y) * half[column];
+        extent.z += fabsf(axis.z) * half[column];
     }
     GraphU64_PackFixedMatrix(m, piece->record);
+    piece->foot = (CVector3){at.x, at.y - extent.y * UNITS, at.z};
+    piece->reach = fmaxf(extent.x, extent.z) * UNITS;
+    piece->still = state->resting != 0 && sunk == 0.0f;
     piece->bounds = (Box){{at.x - BOUNDS_UNITS, at.y - BOUNDS_UNITS, at.z - BOUNDS_UNITS},
                           {at.x + BOUNDS_UNITS, at.y + BOUNDS_UNITS, at.z + BOUNDS_UNITS}};
     CVector3 middle = at;
@@ -1163,6 +1176,12 @@ void Fighter_FallenStep(void) {
     }
 }
 
+static void shade_piece(const Piece *piece) {
+    CVector3 base = piece->foot;
+    void *const floor = Scene_FindFloorPolygon(&g_world, &base);
+    ContactShadow_Add(base, floor, piece->still, piece->reach);
+}
+
 static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
     for (size_t part = 0; part < GIB_PARTS; ++part) {
         Piece *piece = &gibbed->piece[part];
@@ -1174,6 +1193,7 @@ static void draw_gibbed(GameplayCamera *view, Gibbed *gibbed) {
         Geometry_DrawFallenParts((void **)&piece->node, &gibbed->record, piece->record, &piece->lighting,
                                  gibbed->variation);
         Geometry_PoseOwner(NULL);
+        shade_piece(piece);
     }
 }
 

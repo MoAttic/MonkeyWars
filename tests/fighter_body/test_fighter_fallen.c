@@ -283,10 +283,13 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
 
 /* The contact shadows the last pass asked for. */
 static int s_shaded;
+static float s_shade_lowest, s_shade_highest; /* of the bases, in metres */
 void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
     (void)floor, (void)resting;
     Test_Check(isfinite(base.x) && isfinite(base.y) && isfinite(base.z) && radius > 0,
                "a body casts where it lies");
+    s_shade_lowest = fminf(s_shade_lowest, base.y / 100);
+    s_shade_highest = fmaxf(s_shade_highest, base.y / 100);
     s_shaded++;
 }
 void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *position) {
@@ -300,8 +303,9 @@ static int draw(void) {
     s_part_draws = 0;
     s_part_lowest = INFINITY, s_part_highest = -INFINITY;
     s_shaded = 0;
+    s_shade_lowest = INFINITY, s_shade_highest = -INFINITY;
     Fighter_DrawFallen(&view);
-    Test_Check(s_shaded == s_drawn, "every body drawn casts one contact shadow");
+    Test_Check(s_shaded == s_drawn + s_part_draws, "every body and every part drawn has one contact shadow");
     return s_drawn;
 }
 
@@ -604,6 +608,7 @@ static void check_grounded(void) {
         (void)printf("parts from %.1f m: the lowest skin of each lies from %.1f to %.1f mm over the floor\n",
                      (double)heights[h] / 100, (double)s_part_lowest * 1000, (double)s_part_highest * 1000);
         Test_Check(s_part_draws == 3 && s_part_lowest > -0.025f && s_part_highest < 0.025f, "no part floats and none sinks");
+        Test_Check(s_shade_lowest > -0.025f && s_shade_highest < 0.025f, "the shadow of each part starts at its lowest point");
     }
 }
 

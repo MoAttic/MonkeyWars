@@ -57,6 +57,10 @@ tumbles freely while its limbs still follow the animation. A fighter that dies i
 physics holds each part as a box, turned to where it is the smallest around the skin that is drawn. A shield or a flag that is
 in the model and not on the screen is in no box. So a part lies on the floor with its skin.
 
+Under Dynamic level lighting every part has a soft contact shadow of its size on the surface under it. With shadows on, every
+part also casts a shadow of its own onto floors and walls. The nearest bodies take the shadow tiles of the tier first, so in
+a crowded view a far part has its contact shadow alone. Original lighting draws neither.
+
 ## What throws a body
 
 `code/fighter/fighter_force.c` holds one row for each effect a weapon fires, for a player and for a bot. A shot throws along

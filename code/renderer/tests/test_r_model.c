@@ -1115,6 +1115,78 @@ static void test_nearest_bodies_cast(void) {
     R_ModelRelease(model);
 }
 
+/**
+ * The parts of a split fighter are rigid models of one bone, each drawn as a body of its own. Under Dynamic every part takes a
+ * shadow tile at every tier, and with the shadows off or under Authentic none does.
+ */
+static void test_gib_parts_cast(void) {
+    enum { PARTS = 6 };
+    static const struct {
+        int mode, quality;
+        size_t tiles;
+        const char *what;
+    } rows[] = {{R_LIGHT_MODE_DYNAMIC, R_SHADOW_LOW, PARTS, "Low casts every part"},
+                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_MEDIUM, PARTS, "Medium casts every part"},
+                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_HIGH, PARTS, "High casts every part"},
+                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_OFF, 0, "no part casts with the shadows off"},
+                {R_LIGHT_MODE_AUTHENTIC, R_SHADOW_HIGH, 0, "no part casts under Original lighting"}};
+    Fixture f;
+    fixture_init(&f);
+    f.model.part_count = 1;
+    f.model.bone_count = 1;
+    f.parts[0].index_count = 6;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 10};
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (size_t row = 0; row < sizeof rows / sizeof rows[0]; ++row) {
+        R_LightsReset();
+        R_LightsSetMode(rows[row].mode);
+        R_LightsSetShadowQuality(rows[row].quality);
+        R_RigSet(&k_sunny);
+        frame_open();
+        Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a camera in the projection");
+        float bones[1][16];
+        translation(bones[0], 0.0f, 0.0f, 0.0f);
+        R_ModelState room = plain_state(0);
+        room.level = true;
+        Test_Check(R_ModelDraw(model, 0, bones, 1, &room) == MOTECH_OK, "a wall of the level");
+        uint8_t records[PARTS][64]; /* the game names a part by the address of its matrix record */
+        for (int i = 0; i < PARTS; ++i) {
+            translation(bones[0], 40.0f * (float)i, 0.0f, 0.0f);
+            R_ModelState s = plain_state(0);
+            s.caster = (uint64_t)(uintptr_t)records[i];
+            Test_Check(R_ModelDraw(model, 0, bones, 1, &s) == MOTECH_OK, "a part of a split fighter");
+        }
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        /* Draws that cast nothing may join into fewer passes. */
+        size_t drawn = 0;
+        for (size_t n = 0; n < packet.list.pass_count; ++n)
+            drawn += packet.list.passes[n].mesh.index_count;
+        Test_Check(drawn == (PARTS + 1) * 6, "every part is drawn");
+        Test_Check(rows[row].tiles == 0 || packet.list.pass_count == PARTS + 1, "every part that casts is a pass of its own");
+        const R_LightSet *set = packet.list.passes[0].lights;
+        Test_Check((set ? set->tile_count : 0u) == rows[row].tiles, rows[row].what);
+        for (size_t n = 0; n < packet.list.pass_count && rows[row].tiles == 0; ++n)
+            Test_Check(packet.list.passes[n].shadow_caster == 0, rows[row].what);
+        for (int i = 0; i < PARTS && rows[row].tiles != 0; ++i) {
+            const uint32_t caster = packet.list.passes[i + 1].shadow_caster;
+            Test_Check(caster != 0, rows[row].what);
+            size_t own = 0;
+            for (size_t t = 0; set && t < set->tile_count; ++t)
+                own += (uint32_t)set->tiles[t].caster == caster ? 1u : 0u;
+            Test_Check(own == 1, "a part has a tile of its own");
+            for (int k = 0; k < i; ++k)
+                Test_Check(packet.list.passes[k + 1].shadow_caster != caster, "no two parts are one body");
+        }
+        R_FramePacketFree(&packet);
+        R_RigClear();
+    }
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
 /** A caster that hangs or moves over a floor throws its shadow 8 metres down and more, a fighter as far as before. */
 static void test_elevated_throws_far(void) {
     Fixture f;
@@ -2589,6 +2661,7 @@ static void run(bool smp) {
     test_multibone_part();
     test_multibone_rotation();
     test_nearest_bodies_cast();
+    test_gib_parts_cast();
     test_elevated_throws_far();
     test_self_shadow();
     test_level_light();

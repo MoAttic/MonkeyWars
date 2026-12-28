@@ -2,8 +2,8 @@
 #ifndef WORLD_CONTACT_SHADOW_H
 #define WORLD_CONTACT_SHADOW_H
 /**
- * @module The soft shadow that stands every fighter, fallen body and pickup on the surface below it
- * under Dynamic level lighting. Original lighting draws nothing of it.
+ * @module The soft shadow that stands every fighter, fallen body, part of a split fighter and pickup
+ * on the surface below it under Dynamic level lighting. Original lighting draws nothing of it.
  *
  * A body is added as its drawer finds it, and the view draws all of them once its level is drawn,
  * so no floor drawn later covers a shadow.

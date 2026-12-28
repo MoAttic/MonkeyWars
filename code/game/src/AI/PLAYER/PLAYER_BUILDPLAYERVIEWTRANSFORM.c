@@ -149,6 +149,8 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         }
         if (g_netSeam != NULL) {
             g_netSeam->follow();
+            /* No camera track holds a network match, as if someone pressed the button that skips it. */
+            Cinema_RequestSequenceFade();
         }
         const bool spectated = spectated_match(world);
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {

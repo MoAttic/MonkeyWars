@@ -150,6 +150,34 @@ static MwuiNode chain_picture(const char *key, MwuiCells cells, int alpha) {
 }
 
 /**
+ * Builds the two halves of a chain link.
+ * @param out Receives the two nodes.
+ * @param x The left edge of the link in cells.
+ * @param y The top of the link in cells.
+ * @param alpha The draw alpha.
+ * @return The number of nodes built.
+ */
+static int link_halves(MwuiNode *out, float x, float y, int alpha) {
+    out[0] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){x, y, 7, 12}, alpha);
+    out[1] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){x + 9, y, 7, 12}, alpha);
+    return 2;
+}
+
+/**
+ * Builds the page of a live chain, which stays with the left console. Its nodes are on the glass: hidden while the doors
+ * move, though held to their side.
+ * @param nodes The nodes of the chain.
+ * @param count The number of nodes.
+ * @return The page that holds them.
+ */
+static MwuiNode live_chain(MwuiNode *nodes, int count) {
+    for (int i = 0; i < count; i++) {
+        nodes[i].pane = 1;
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+}
+
+/**
  * Builds the row of a Gauntlet, which the game draws a head on, and the chain below it. The chosen Gauntlet wears a mark in
  * each corner. Every entry is a row of its own, so the four directions walk the chains as they hang.
  * @param category The category.
@@ -181,13 +209,9 @@ static MwuiNode chain_page(int category, int chosen) {
             const float y = entry > CHAIN_COLUMN_LINKS ? at.y + 10 : at.y - 4;
             out[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, y, 3, 6}, CHAIN_ALPHA);
         }
-        out[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
-        out[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
+        count += link_halves(&out[count], at.x, at.y, alpha);
     }
-    for (int i = 0; i < count; i++) {
-        out[i].pane = 1; /* on the glass: hidden while the doors move, though held to their side */
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = out, .child_count = count};
+    return live_chain(out, count);
 }
 
 /** The links of a ghost chain, the column of its box and the nodes of one: two halves a link and an upright between two. */
@@ -232,8 +256,7 @@ static MwuiNode ghost_page(void) {
             if (link > 0) {
                 nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x + 6, y - 4, 3, 6}, alpha);
             }
-            nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){x, y, 7, 12}, alpha);
-            nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){x + 9, y, 7, 12}, alpha);
+            count += link_halves(&nodes[count], x, y, alpha);
             for (int i = first; i < count; i++) {
                 ghost_part(&nodes[i], x);
             }
@@ -274,13 +297,9 @@ static MwuiNode pack_page(int chosen) {
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
         /* The one above the first link is the post the question mark stands on. */
         nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, at.y - 4, 3, 6}, CHAIN_ALPHA);
-        nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
-        nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
+        count += link_halves(&nodes[count], at.x, at.y, alpha);
     }
-    for (int i = 0; i < count; i++) {
-        nodes[i].pane = 1;
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+    return live_chain(nodes, count);
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */

@@ -365,7 +365,7 @@ static void check_frame_table(void) {
     for (int from = 0; from < FRAME_PAGES; from++) {
         for (int to = 0; to < FRAME_PAGES; to++) {
             char name[48];
-            (void)snprintf(name, sizeof name, "frame %d to frame %d", from, to);
+            Test_Check(snprintf(name, sizeof name, "frame %d to frame %d", from, to) < (int)sizeof name, "the pair is named");
             stand_quiet(frame_owner((FramePage)from, 0));
             Test_Check(UI_ScreenOpen(frame_owner((FramePage)to, 1)) == MOTECH_OK &&
                            heard(table[from][to].cues, cue_count(table[from][to].cues, 4)),

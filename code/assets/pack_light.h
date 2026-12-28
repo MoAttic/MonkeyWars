@@ -117,10 +117,10 @@ int Pack_BakedLightChannel(const Pack_BakedLight *light, const char *name);
 
 /**
  * Reads the weak light at a place: the eight probes around it, without those inside a wall. With none left it is that of the
- * nearest probe outside a wall. A place outside the grid takes its edge.
- * @param air Grid with at least one probe outside a wall, as Pack_BakedLightLoad gives it.
+ * nearest probe outside a wall. A place outside the grid takes its edge. A grid without such a probe holds no light.
+ * @param air Grid as Pack_BakedLightLoad gives it, or null.
  * @param metres Place in metres.
- * @param out Receives the light.
+ * @param out Receives the light, black when the grid holds none.
  */
 void Pack_LightAirAt(const Pack_LightProbes *air, const float metres[3], Pack_LightCube *out);
 

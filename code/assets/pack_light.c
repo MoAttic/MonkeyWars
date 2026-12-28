@@ -504,6 +504,8 @@ static void probe_add(const Pack_LightProbes *air, size_t index, float share, Pa
 
 void Pack_LightAirAt(const Pack_LightProbes *air, const float metres[3], Pack_LightCube *out) {
     *out = (Pack_LightCube){0};
+    if (!air || !air->probes || air->count[0] == 0 || air->count[1] == 0 || air->count[2] == 0)
+        return;
     size_t low[3], high[3];
     float part[3], place[3];
     for (size_t k = 0; k < 3; ++k) {
@@ -538,7 +540,7 @@ void Pack_LightAirAt(const Pack_LightProbes *air, const float metres[3], Pack_Li
         return;
     }
     /* Every probe around the place lies inside a wall. */
-    size_t best = 0;
+    size_t best = SIZE_MAX;
     float nearest = INFINITY;
     for (size_t z = 0; z < air->count[2]; ++z)
         for (size_t y = 0; y < air->count[1]; ++y)
@@ -554,7 +556,8 @@ void Pack_LightAirAt(const Pack_LightProbes *air, const float metres[3], Pack_Li
                     best = index;
                 }
             }
-    probe_add(air, best, 1.0f, out);
+    if (best != SIZE_MAX)
+        probe_add(air, best, 1.0f, out);
 }
 
 void Pack_LightCubeFacing(const float faces[PACK_LIGHT_FACES][3], const float normal[3], float out[3]) {

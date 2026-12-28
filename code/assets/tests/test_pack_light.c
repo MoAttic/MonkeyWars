@@ -294,7 +294,39 @@ static void test_corner_files(void) {
     }
 }
 
+/** A grid that holds no probe, or none outside a wall, gives no light and is never read. */
+static void test_empty_air(void) {
+    uint8_t walled[2 * 37], open[2 * 37];
+    memset(walled, 255, sizeof walled);
+    memset(open, 255, sizeof open);
+    walled[0] = walled[37] = 0;
+    open[0] = open[37] = 1;
+    const Pack_LightProbes whole = {.step = {2.0f, 2.0f, 2.0f},
+                                    .count = {2, 1, 1},
+                                    .sky_scale = 1.0f,
+                                    .bounce_scale = 1.0f,
+                                    .probes = open};
+    const Pack_LightProbes none = {0};
+    Pack_LightProbes unread = whole, inside = whole, flat[3] = {whole, whole, whole};
+    unread.probes = nullptr;
+    inside.probes = walled;
+    for (size_t k = 0; k < 3; ++k)
+        flat[k].count[k] = 0;
+    const Pack_LightProbes *const rows[] = {nullptr, &none, &unread, &inside, &flat[0], &flat[1], &flat[2]};
+    Pack_LightCube cube;
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        memset(&cube, 255, sizeof cube);
+        Pack_LightAirAt(rows[i], (const float[3]){1.0f, 0.0f, 0.0f}, &cube);
+        for (size_t face = 0; face < PACK_LIGHT_FACES; ++face)
+            for (size_t k = 0; k < 3; ++k)
+                CHECK(cube.sky[face][k] == 0.0f && cube.bounce[face][k] == 0.0f);
+    }
+    Pack_LightAirAt(&whole, (const float[3]){1.0f, 0.0f, 0.0f}, &cube);
+    CHECK(near(cube.sky[0][0], 1.0f) && near(cube.bounce[5][2], 1.0f));
+}
+
 int main(void) {
+    test_empty_air();
     test_whole_bake();
     test_arena_and_style();
     test_cube_faces();

@@ -167,7 +167,7 @@ static void test_alternate_charge_cost(float hz) {
     }
 }
 
-/** The blade wheel of the boomerang stays between one and two frames a tick. */
+/** The blade wheel of the boomerang stays between one and two frames an authored frame, and winds up in twenty of them. */
 static void test_animated_spin(float hz) {
     raise_weapon(BOOMERANG, hz);
     player.ammo[1] = INT16_MAX;
@@ -175,7 +175,8 @@ static void test_animated_spin(float hz) {
     Weaponai_UpdateAnimatedFiringMode(&player.weapon, state);
     Test_Check(player.spin == 1.0f, "a slow wheel is raised to one");
     state->fireMode = 2;
-    for (int i = 0; i < 64; ++i) {
+    const int steps = (int)ceilf(21.0f / Game_StepScale(g_frameElapsedTime));
+    for (int i = 0; i < steps; ++i) {
         Weaponai_UpdateAnimatedFiringMode(&player.weapon, state);
         Test_Check(player.spin >= 1.0f && player.spin <= 2.0f && player.spinFrame >= 0 &&
                        player.spinFrame < 8,

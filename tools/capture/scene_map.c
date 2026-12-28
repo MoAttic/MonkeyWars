@@ -62,9 +62,10 @@ static const Rule rules[] = {
     {{"code/renderer/*", "code/sys/*", "code/qcommon/*", "code/common/*"}, CORE},
     {{"code/audio/*"}, "boot quickmatch_results pm_quit_yes"},
     {{"code/assets/*"}, "boot opt_av"},
-    /* These run only in modes, pack arenas, pack characters and Trials runs, which no scene records
-       yet. */
+    /* These run only in modes, pack arenas, pack characters, Trials runs, network matches and the server, which
+       no scene records yet. */
     {{"code/modes/*", "code/level/*", "code/fighter/*", "code/trials/*"}, ""},
+    {{"code/net/*", "code/server/*"}, ""},
     {{"code/client/cl_runner*", "code/client/cl_update*", "code/client/cl_capture.*"}, ""},
     {{"code/client/*"}, "quickmatch split_1p_1cam"},
     {{"code/input/*"}, "opt_bind select_2p"},

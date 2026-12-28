@@ -516,7 +516,7 @@ static int icon_turn(int slot, int builds) {
     g_gameSettings.counters.m_bCTFOn = slot == 11;
     SharedPlayer *player = &s_players[0];
     for (int other = 9; other <= 11; ++other) {
-        player->hudMovers[other].state = other == slot ? 2 : 1;
+        player->hudMovers[other].state = other == slot ? 3 : 1; /* 3 waits, and the icon turns */
     }
     const s32 *shown = slot == 9 ? &player->scoreFrame : slot == 10 ? &player->countFrame : &player->squadFrame;
     for (int frame = 1; frame <= 200; ++frame) {

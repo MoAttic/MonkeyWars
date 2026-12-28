@@ -138,7 +138,7 @@ int main(void) {
     Test_Check(source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "UI_FadeBuilt") == 1 &&
                    source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "DrawColorRectangle") == 0,
                "the session fade veil is not drawn into the built frame");
-    Test_Check(source_has("code/sys/sys_game_entry.c", "UI_FadePhaseSet(phase)") == 1 &&
+    Test_Check(source_has("code/sys/sys_game_entry.c", "UI_FadePhaseSet(built)") == 1 &&
                    source_has("code/ui/ui_boot.c", "UI_FadeEmit") == 1,
                "the render sets the veil phase and draws the veil");
     Test_Check(source_has("code/game/src/CAMERA/CAMERA/CAMERA.c", "Hud_TargetX(clamped.left)") == 1,

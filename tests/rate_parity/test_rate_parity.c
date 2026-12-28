@@ -54,6 +54,8 @@ static void check_rise(bool leap) {
         if (leap) {
             rig->in.strafe = rig->player.strafe = 1.0f;
             Rig_Enter(rig, STATE_LEAP);
+            /* A state is entered inside a step, which then moves the player with no state time spent. */
+            rig->player.stateTime = -Rig_Step(rates[i]);
         } else {
             rig->in.pressed = PRESS_JUMP;
         }

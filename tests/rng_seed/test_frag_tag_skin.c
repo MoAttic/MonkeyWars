@@ -12,6 +12,7 @@
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/NET_SEAM.H"
 #include "motech/shared_random.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -24,6 +25,7 @@ enum { SEED = 7, NAMES = 51, FIRST_SEAT = 4, SEATS = 4, SEED_SKIN = 1, NEXT_SEED
 enum { DRAWS_BEFORE_COSTUMES = 202 };
 
 struct Shared_Game g_gameSettings;
+const NetSeam *g_netSeam; /* no network match */
 LevelGoal g_currentResultMode;
 SceneSpecialActors g_sceneSpecialActorTables;
 void *g_sceneSpecialModelBd6Actor;

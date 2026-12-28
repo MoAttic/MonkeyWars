@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "SCENE/SCENE_STEP.H"
 #include "fxdet_digest.h"
 
 #include <math.h>
@@ -192,8 +193,8 @@ static void reset_world(int poison) {
     memset(&g_currentActorInstance, 0, sizeof g_currentActorInstance);
     g_gameSession.simFrozen = 0;
     g_world.frozen = 0;
-    g_cameraVolumeBounds.min = (CVector3){-1000, -1000, -1000};
-    g_cameraVolumeBounds.max = (CVector3){1000, 1000, 1000};
+    g_stepVolumeBounds.min = (CVector3){-1000, -1000, -1000};
+    g_stepVolumeBounds.max = (CVector3){1000, 1000, 1000};
 }
 
 /* Particles of different lives leave the world on the step their time reaches their life, and no

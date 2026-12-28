@@ -654,6 +654,42 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
 }
 
 /**
+ * Takes a bone of a thing the eye holds.
+ *
+ * @param owner Not read.
+ * @param sub Not read.
+ * @param tag Not read.
+ * @param eye Not read.
+ * @param curr Not read.
+ */
+void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16],
+                              const float curr[16]) {
+}
+
+/**
+ * Tells that no owner jumped, since no place is kept.
+ *
+ * @param owner Not read.
+ * @return False.
+ */
+bool R_InterpGlobalOwnerCut(uint64_t owner) {
+    return false;
+}
+
+/**
+ * Finds the place an owner left, of which none is kept.
+ *
+ * @param owner Not read.
+ * @param kind Not read.
+ * @param sub Not read.
+ * @param out Left as it is.
+ * @return False.
+ */
+bool R_InterpGlobalLookupOwner(uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out) {
+    return false;
+}
+
+/**
  * Takes the point of an owner.
  *
  * @param owner Not read.

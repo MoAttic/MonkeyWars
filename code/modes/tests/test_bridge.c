@@ -24,6 +24,7 @@
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MUSIC_TRACKS.H"
+#include "PORT/NET_SEAM.H"
 #include "PORT/PACK_AUDIO.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
@@ -54,6 +55,7 @@ Preset *g_currentStagePreset;
 s32 g_selectedLevelId;
 struct Profile g_localPlayerProfiles[4];
 float g_frameElapsedTime = 1.0f;
+const NetSeam *g_netSeam; /* no network match */
 struct PlayerJoinRequestEntry g_joinRequestEntries[3];
 
 static SharedPlayer s_players[FIGHTERS];
@@ -72,6 +74,7 @@ unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; 
 s32 Join_CountUsedSlots(void) { return BOTS; }
 s32 Graphu64_NextRandom(void) { return s_draw; }
 uint32_t Com_RngSharedEvent(void) { return 0; }
+void Com_RngReseed(uint64_t seed) { (void)seed; }
 s32 Random_GetStageTransitionResource(void) { return 0; }
 void Match_StartMatchTransition(GameSession *session, s32 resource) {
     (void)session;

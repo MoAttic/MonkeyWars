@@ -12,6 +12,7 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/HUD_COUNTER.H"
 #include "SYSTEM/LIST.H"
+#include "qcommon/com_rng.h"
 #include "qcommon/com_seat.h"
 #include "test_check.h"
 
@@ -357,6 +358,7 @@ static void check_colour_blend_rates(void) {
 }
 
 int main(void) {
+    Com_RngReseed(7); /* the shakes draw numbers */
     check_cull_and_fov();
     check_matrices_and_conversion();
     check_hud_layout();

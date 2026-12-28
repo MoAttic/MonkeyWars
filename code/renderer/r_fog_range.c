@@ -23,6 +23,7 @@ static float linear_end(float start, float full) {
     return start + HIDDEN_SHARE * (full - start);
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): the clip planes go near then far. */
 /**
  * Gives the view distance of an encoded depth.
  *
@@ -31,7 +32,7 @@ static float linear_end(float start, float full) {
  * @param far_clip Distance of the far clip plane.
  * @return The view distance.
  */
-static float depth_distance(float depth, float near_clip, float far_clip) { /* NOLINT(bugprone-easily-swappable-parameters) */
+static float depth_distance(float depth, float near_clip, float far_clip) {
     return far_clip * near_clip / (far_clip - depth * (far_clip - near_clip));
 }
 
@@ -43,7 +44,7 @@ static float depth_distance(float depth, float near_clip, float far_clip) { /* N
  * @param far_clip Distance of the far clip plane, above near_clip.
  * @return The distance, at most far_clip.
  */
-float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) { /* NOLINT(bugprone-easily-swappable-parameters) */
+float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
     const R_FogState submitted = {
         .enabled = true, .mode = R_FOG_LINEAR_DEPTH, .near_plane = fog_start, .far_plane = 1.0f};
     const R_FogState fog = R_FogResolve(&submitted);
@@ -58,3 +59,4 @@ float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) { /* N
         return fminf(far_clip, linear_end(rig_near, rig_far));
     return fminf(far_clip, depth_distance(linear_end(fog_start, 1.0f), near_clip, far_clip));
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */

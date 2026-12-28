@@ -21,8 +21,8 @@
 
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
+#include "assets/pack_cues.h"
 #include "assets/pack_cast.h"
-#include "assets/pack_fighter.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
@@ -417,84 +417,99 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
 
 static char boot_cpak_path[INST_PATH];
 
-/* Runs inside Sys_VideoInit right after GPU opens and right before Sys_PrewarmPipelines(). */
-static Sys_StartupResult startup_inbox_task(void *ctx) {
-    StartupInboxCtx *s = (StartupInboxCtx *)ctx;
+/**
+ * Ends a start whose ROM could not be extracted, unless a pack that plays is installed. A failed update leaves that whole.
+ *
+ * @param s The start. Receives its exit code.
+ * @param bar The loading bar.
+ * @param error Why the extraction failed.
+ * @param playable True when an installed pack plays.
+ * @return True when the start goes on.
+ */
+static bool startup_unpack_failed(StartupInboxCtx *s, StartupBarProgress *bar, const char *error, bool playable) {
+    startup_bar_fail(bar, error);
+    (void)fprintf(stderr, "%s: %s\n", inst_game.game, error);
+    if (playable)
+        return true;
+    if (!Sys_CrashDetectHeadless())
+        (void)Sys_PrepackNotice("The game data could not be extracted", error, true);
+    s->exit_code = EXIT_RUNTIME;
+    return false;
+}
+
+/**
+ * Installs the ROMs of the inbox.
+ *
+ * @param s The start. Receives the ROM that was unpacked, or the exit code.
+ * @param bar The loading bar, which holds the result of the inbox.
+ * @param res Receives the result.
+ * @param playable True when an installed pack plays.
+ * @return False when the start ends here.
+ */
+static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
-    InstInboxResult res = {0};
-    bool unpacked = false;
-    const char *extra = extra_rom_dir();
-    const bool pending = inst_inbox_has_pending(user_dir, extra, &importer, 1);
-    StartupBarProgress bar = {.plan = sys_boot_plan(pending), .inbox = &res};
+    const bool failed =
+        inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
+    if (failed && !startup_unpack_failed(s, bar, res->error, playable))
+        return false;
+    const bool unpacked = res->installed_count > 0;
+    s->unpacked = unpacked && !failed;
+    Com_Text(s->rom, sizeof s->rom, "%s", bar->rom);
+    if (res->last_cpak_path[0])
+        Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res->last_cpak_path);
+    if (!unpacked && !failed) {
+        bar->plan = sys_boot_plan(false);
+        bar->plan.failed[SYS_BOOT_STAGE_VERIFY] = res->rejected_count > 0 && res->current_count == 0;
+    }
+    return true;
+}
 
-    /* The bar has text from its first frame: an installed pack gives the menu font now, and a start with no such pack uses
-     * the built in font until its first ROM is extracted. Packs and ROM both missing show no bar, the first run screen
-     * follows. */
-    InstAssets assets;
-    InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-    bool playable = st == INST_ASSETS_OK;
-    if (playable || pending) {
-        if (!playable || !startup_font_from_pack(assets.cart))
-            startup_font_default();
-        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f,
-                               pending ? "Looking through the ROM folder" : "Checking the installed game packs");
-    }
-    if (pending) {
-        const bool failed = inst_inbox_process(user_dir, extra, &importer, 1, startup_bar_progress, &bar, &res) != 0;
-        if (failed) {
-            startup_bar_fail(&bar, res.error);
-            (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
-            /* A failed update leaves the installed pack whole, so a pack that plays still starts. */
-            if (!playable) {
-                if (!Sys_CrashDetectHeadless())
-                    (void)Sys_PrepackNotice("The game data could not be extracted", res.error, true);
-                s->exit_code = EXIT_RUNTIME;
-                return SYS_STARTUP_ENDED;
-            }
-        }
-        unpacked = res.installed_count > 0;
-        s->unpacked = unpacked && !failed;
-        Com_Text(s->rom, sizeof s->rom, "%s", bar.rom);
-        if (res.last_cpak_path[0])
-            Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
-        if (!unpacked && !failed) {
-            bar.plan = sys_boot_plan(false);
-            bar.plan.failed[SYS_BOOT_STAGE_VERIFY] = res.rejected_count > 0 && res.current_count == 0;
-        }
-        st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-        playable = st == INST_ASSETS_OK;
-    }
+/**
+ * Opens an installed pack: its levels get their light and the loading bar goes on to the assets.
+ *
+ * @param bar The loading bar.
+ * @param assets The installed pack.
+ */
+static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
+    /* A pack of an older version of the game has no light yet. A level without it shows its original light. */
+    char unlit[512] = "";
+    if (inst_assets_light(&inst_game, user_dir, startup_bar_progress, bar, unlit, sizeof unlit) != 0)
+        (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
+    char opening[SYS_BOOT_TEXT_MAX + 1];
+    const char *slash = strrchr(assets->cart, '/');
+    Com_Text(opening, sizeof opening, "Opening %.48s", slash ? slash + 1 : assets->cart);
+    (void)startup_bar_draw(bar, SYS_BOOT_STAGE_ASSETS, 0.0f, opening);
+    Sys_VideoSetBootSteps(&bar->plan, bar->rom);
+}
 
-    if (playable) {
-        /* A pack of an older version of the game has no light yet. A level without it shows its original light. */
-        char unlit[512] = "";
-        if (inst_assets_light(&inst_game, user_dir, startup_bar_progress, &bar, unlit, sizeof unlit) != 0)
-            (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
-        char opening[SYS_BOOT_TEXT_MAX + 1];
-        const char *slash = strrchr(assets.cart, '/');
-        Com_Text(opening, sizeof opening, "Opening %.48s", slash ? slash + 1 : assets.cart);
-        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f, opening);
-        Sys_VideoSetBootSteps(&bar.plan, bar.rom);
-        return SYS_STARTUP_READY;
-    }
-    refuse_broken_data(st, &assets);
+/**
+ * Asks for a ROM, since no installed pack plays. A run with no screen ends instead.
+ *
+ * @param s The start. Receives its exit code.
+ * @param st What is wrong with the installed data.
+ * @param assets The installed data.
+ * @param res Result of the inbox.
+ * @return How the start goes on.
+ */
+static Sys_StartupResult startup_first_run(StartupInboxCtx *s, InstAssetsStatus st, const InstAssets *assets,
+                                           const InstInboxResult *res) {
+    refuse_broken_data(st, assets);
     if (st == INST_ASSETS_NEWER) {
-        s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, &assets);
+        s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, assets);
         return SYS_STARTUP_ENDED;
     }
 
     /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
-    const bool headless = Sys_CrashDetectHeadless();
-    if (headless) {
-        s->exit_code = missing_data(false, user_dir, &assets);
+    if (Sys_CrashDetectHeadless()) {
+        s->exit_code = missing_data(false, user_dir, assets);
         return SYS_STARTUP_ENDED;
     }
     /* A refused file says why. Else stale data says why the screen of a first run is back. */
     const char *notice = nullptr;
-    if (res.rejected_count > 0)
-        notice = res.rejected[0].reason;
+    if (res->rejected_count > 0)
+        notice = res->rejected[0].reason;
     else if (st == INST_ASSETS_OLDER)
-        notice = assets.message;
+        notice = assets->message;
     switch (Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
     case SYS_FIRST_RUN_IMPORTED:
         return SYS_STARTUP_READY;
@@ -506,6 +521,37 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     }
     s->exit_code = EXIT_RUNTIME;
     return SYS_STARTUP_FAILED;
+}
+
+/* Runs inside Sys_VideoInit right after GPU opens and right before Sys_PrewarmPipelines(). */
+static Sys_StartupResult startup_inbox_task(void *ctx) {
+    StartupInboxCtx *s = (StartupInboxCtx *)ctx;
+    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    InstInboxResult res = {0};
+    const bool pending = inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
+    StartupBarProgress bar = {.plan = sys_boot_plan(pending), .inbox = &res};
+
+    /* The bar has text from its first frame: an installed pack gives the menu font now, and a start with no such pack uses
+     * the built in font until its first ROM is extracted. Packs and ROM both missing show no bar, the first run screen
+     * follows. */
+    InstAssets assets;
+    InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+    const bool playable = st == INST_ASSETS_OK;
+    if (playable || pending) {
+        if (!playable || !startup_font_from_pack(assets.cart))
+            startup_font_default();
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f,
+                               pending ? "Looking through the ROM folder" : "Checking the installed game packs");
+    }
+    if (pending) {
+        if (!startup_unpack(s, &bar, &res, playable))
+            return SYS_STARTUP_ENDED;
+        st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+    }
+    if (st != INST_ASSETS_OK)
+        return startup_first_run(s, st, &assets, &res);
+    startup_open(&bar, &assets);
+    return SYS_STARTUP_READY;
 }
 
 #if !defined(__ANDROID__)
@@ -1560,73 +1606,108 @@ static void name_page_poll(void) {
 }
 
 /**
- * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
- * consume them, routing them to the active UI screen once per tick when the console is closed. Each input keeps the seat it
- * came from.
+ * Tells whether the console is down over the game.
+ *
+ * @return True while it takes the input.
  */
-static void menu_poll_inputs(void) {
+static bool console_is_open(void) {
     MoTechConsole *con = engine ? motech_engine_console(engine) : nullptr;
-    /* The first tick a menu takes input after one that did not: the inputs latched while it was closed are dropped, and
-     * every action held or pressed on that tick is latched until it is released. */
-    static bool menu_was_taking_input;
-    const bool taking_input = UI_SceneActive() && !(con && motech_console_is_open(con));
-    const bool opening = taking_input && !menu_was_taking_input;
-    menu_was_taking_input = taking_input;
-    name_page_poll();
-    /* Read every tick: the idle demo and the camera that opens a match have no menu open. An open menu keeps its confirm. */
-    const bool any_button = IN_ConsumeAnyButtonPress();
-    if (!(con && motech_console_is_open(con)))
-        G_SequencePress(any_button, !taking_input && IN_ConfirmPressed());
-    /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
-    if (taking_input)
-        IN_PadClearPending();
-    if (!taking_input || opening) {
-        IN_ClearMenuInputs();
-        for (int seat = 0; seat < IN_PLAYERS; ++seat)
-            for (int i = 0; i < IN_MENU_COUNT; ++i)
-                sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
-        return;
-    }
+    return con && motech_console_is_open(con);
+}
 
-    /* Every pointer event of the tick goes through the one pointer grammar of the menus, each serial once. */
-    bool pointer_sent = false;
+/**
+ * Drops the inputs latched while no menu took them, and latches every action held or pressed on this tick until it is released.
+ */
+static void menu_inputs_drop(void) {
+    IN_ClearMenuInputs();
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        for (int i = 0; i < IN_MENU_COUNT; ++i)
+            sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
+}
+
+/**
+ * Hands every pointer event of the tick to the one pointer grammar of the menus, each serial once.
+ *
+ * @return True when one of them was a press.
+ */
+static bool menu_poll_pointers(void) {
     MoTechPointerEvent pointer_events[IN_POINTER_QUEUE];
     const size_t pointer_count = IN_DrainPointerEvents(pointer_events, IN_POINTER_QUEUE);
-    if (pointer_count > 0) {
-        SDL_Window *window = Sys_Window();
-        int ww = 0, wh = 0;
-        const bool sized = window && SDL_GetWindowSize(window, &ww, &wh);
-        if (!sized || SDL_min(ww, wh) <= 0) {
-            (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
-        } else {
-            for (size_t i = 0; i < pointer_count; ++i) {
-                const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
-                if (status != MOTECH_OK)
-                    (void)fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
-                            (unsigned long long)pointer_events[i].serial, motech_status_name(status));
-                if (pointer_events[i].kind == MOTECH_POINTER_PRESS)
-                    pointer_sent = true;
-            }
-        }
+    if (pointer_count == 0)
+        return false;
+    SDL_Window *window = Sys_Window();
+    int ww = 0, wh = 0;
+    const bool sized = window && SDL_GetWindowSize(window, &ww, &wh);
+    if (!sized || SDL_min(ww, wh) <= 0) {
+        (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
+        return false;
     }
+    bool pressed = false;
+    for (size_t i = 0; i < pointer_count; ++i) {
+        const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
+        if (status != MOTECH_OK)
+            (void)fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
+                    (unsigned long long)pointer_events[i].serial, motech_status_name(status));
+        if (pointer_events[i].kind == MOTECH_POINTER_PRESS)
+            pressed = true;
+    }
+    return pressed;
+}
 
-    const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
-    bool accept_sent = pointer_sent && !on_press_any;
+/**
+ * Sends the menu actions of every seat.
+ *
+ * @param clicked True when a click of this tick already confirmed. Left click also binds +menu_confirm of the first seat, so
+ *        that action does not fire twice on the same click outside Press Any Button.
+ * @return True when an action confirmed.
+ */
+static bool menu_poll_actions(bool clicked) {
+    bool accepted = false;
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const uint32_t edges = IN_ConsumeMenuEdges(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i) {
             if (!sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & (1u << (unsigned)i)) != 0u))
                 continue;
-            /* Left click also binds +menu_confirm of the first seat; avoid firing accept twice on the same click outside
-             * Press Any Button. */
-            const bool clicked = pointer_sent && !on_press_any;
             const bool confirms = seat == 0 && i == IN_MENU_CONFIRM;
             if (clicked && confirms)
                 continue;
             menu_send(menu_inputs[i], seat);
-            accept_sent = accept_sent || i == IN_MENU_CONFIRM;
+            accepted = accepted || i == IN_MENU_CONFIRM;
         }
     }
+    return accepted;
+}
+
+/**
+ * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
+ * consume them, routing them to the active UI screen once per tick when the console is closed. Each input keeps the seat it
+ * came from.
+ */
+static void menu_poll_inputs(void) {
+    /* The first tick a menu takes input after one that did not: the inputs latched while it was closed are dropped, and
+     * every action held or pressed on that tick is latched until it is released. */
+    static bool menu_was_taking_input;
+    const bool taking_input = UI_SceneActive() && !console_is_open();
+    const bool opening = taking_input && !menu_was_taking_input;
+    menu_was_taking_input = taking_input;
+    name_page_poll();
+    /* Read every tick: the idle demo and the camera that opens a match have no menu open. An open menu keeps its confirm. */
+    const bool any_button = IN_ConsumeAnyButtonPress();
+    if (!console_is_open())
+        G_SequencePress(any_button, !taking_input && IN_ConfirmPressed());
+    /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
+    if (taking_input)
+        IN_PadClearPending();
+    if (!taking_input || opening) {
+        menu_inputs_drop();
+        return;
+    }
+
+    const bool pointer_sent = menu_poll_pointers();
+    const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
+    const bool clicked = pointer_sent && !on_press_any;
+    const bool acted = menu_poll_actions(clicked);
+    const bool accept_sent = clicked || acted;
 
     /* On Press Any Button (owner 24), any keyboard, mouse click anywhere, or gamepad button press advances the prompt. */
     if (any_button && !accept_sent && on_press_any)
@@ -1730,69 +1811,6 @@ static void release_assets(void) {
     (void)R_ModelBindImages(nullptr);
 }
 
-/** Tells the cue check whether the pack holds a sound. */
-static bool pack_holds(void *user, const char *path) {
-    return motech_vfs_exists(user, path);
-}
-
-/**
- * Names the owners of cues in a pack: its characters, its arenas and then the hidden ones, whose rows are read over.
- *
- * @param pack The pack.
- * @param out Receives the source, whose owners point into the pack.
- * @return The owner array to free after the source, or null when memory is gone.
- */
-static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out) {
-    S_PackOwner *owners = calloc(pack->character_count + pack->arena_count + pack->hidden_count + 1, sizeof *owners);
-    if (!owners)
-        return nullptr;
-    size_t n = 0;
-    for (size_t i = 0; i < pack->character_count; ++i)
-        owners[n++] = (S_PackOwner){S_OWNER_CHARACTER, pack->characters[i].id, false};
-    for (size_t i = 0; i < pack->arena_count; ++i)
-        owners[n++] = (S_PackOwner){S_OWNER_LEVEL, pack->arenas[i].id, false};
-    for (size_t i = 0; i < pack->hidden_count; ++i)
-        if (pack->hidden[i].list != PACK_LIST_WEAPONS)
-            owners[n++] = (S_PackOwner){pack->hidden[i].list == PACK_LIST_ARENAS ? S_OWNER_LEVEL : S_OWNER_CHARACTER,
-                                        pack->hidden[i].id, true};
-    *out = (S_PackSource){.id = pack->id, .owners = owners, .owner_count = n};
-    return owners;
-}
-
-/** Hides each owner that data/<pack>/cue-table.json does not answer for and each character that misses a document. A table
- * that is wrong as a whole refuses the pack. No character is loaded here: its first use does that. */
-static bool check_pack_entries(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
-    (void)user;
-    char path[PACK_DIR_BYTES];
-    Com_Text(path, sizeof path, "data/%s/cue-table.json", pack->id);
-    void *json = nullptr;
-    size_t size = 0;
-    if (motech_vfs_read(packed, path, &json, &size) != MOTECH_OK) {
-        Com_Text(why, capacity, "%s: cannot be read", path);
-        return false;
-    }
-    S_PackSource source;
-    S_PackOwner *owners = pack_cue_owners(pack, &source);
-    bool good = false;
-    if (!owners)
-        Com_Text(why, capacity, "%s: no memory to check it", path);
-    /* Every turn but the last hides one more owner. */
-    for (int fault = 0; owners && !good && fault >= 0;) {
-        good = S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) == MOTECH_OK;
-        if (!good && fault >= 0) {
-            owners[fault].hidden = true;
-            Pack_EntryHide(pack->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
-                           owners[fault].id, why);
-        }
-    }
-    free(owners);
-    motech_vfs_free(json);
-    for (size_t i = 0; good && i < pack->character_count; ++i)
-        if (!pack->characters[i].hidden && !Pack_FighterThere(packed, &pack->characters[i], why, capacity))
-            Pack_EntryHide(pack->id, PACK_LIST_CHARACTERS, pack->characters[i].id, why);
-    return good;
-}
-
 /**
  * Names the music tracks of the arenas of a pack.
  *
@@ -1825,7 +1843,7 @@ static int register_pack_cues(void) {
     S_PackSong **songs = (S_PackSong **)calloc(count + 1, sizeof *songs);
     int status = sources && owners && songs ? MOTECH_OK : MOTECH_ERR_NOMEM;
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
-        owners[i] = pack_cue_owners(Pack_AdditiveAt(i), &sources[i]);
+        owners[i] = Pack_CueOwners(Pack_AdditiveAt(i), &sources[i]);
         songs[i] = pack_songs(Pack_AdditiveAt(i), &sources[i]);
         if (!owners[i] || !songs[i])
             status = MOTECH_ERR_NOMEM;
@@ -1878,7 +1896,7 @@ static int register_plugins(const char *fs_game) {
     if (!vfs)
         return MOTECH_ERR_NOMEM;
     Com_Text(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
-    Pack_AdditiveSetCheck(check_pack_entries, nullptr);
+    Pack_AdditiveSetCheck(Pack_EntriesCheck, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
@@ -2022,30 +2040,20 @@ static int commands_start(const SysOptions *options, const SysCommandHooks *hook
 }
 
 /**
- * Creates the engine, boots it, runs the frame loop and tears everything down.
+ * Loads the settings of the user and of the run line into the engine, and starts a capture the run line asks for.
  *
  * @param options Parsed options.
- * @return The process exit code.
+ * @param threading Receives how many threads the game takes.
+ * @return 0, or the exit code of a refused setting.
  */
-static int run_engine(const SysOptions *options, const char *base) {
+static int engine_settings(const SysOptions *options, Com_ThreadingSettings *threading) {
     char error[512];
-    int result = EXIT_RUNTIME;
-    bool window = false, booted = false;
-    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
-                                       .tick_rate = SYS_ENGINE_TICK_RATE,
-                                       .fs = motech_fs_host()};
-    engine = motech_engine_create(&config);
-    if (!engine) {
-        (void)fprintf(stderr, "engine: cannot create the MoTech engine\n");
-        return EXIT_RUNTIME;
-    }
-    Sys_EngineBind(engine);
     MoTechConfig *settings = motech_engine_config(engine);
     motech_config_set_writer(settings, config_write, config_dir);
     motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
     motech_console_set_output(motech_engine_console(engine), console_line, nullptr);
     if (!register_all_cvars(motech_engine_cvars(engine)))
-        goto done;
+        return EXIT_RUNTIME;
     const int config_status = config_load();
     if (config_status != MOTECH_OK) {
         char config_path[INST_PATH + 32];
@@ -2054,46 +2062,35 @@ static int run_engine(const SysOptions *options, const char *base) {
     }
     if (!Sys_OptionsSet(engine, options, error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
-        result = EXIT_USAGE;
-        goto done;
+        return EXIT_USAGE;
     }
     Sys_CrashRecordCvars(motech_engine_cvars(engine));
     sync_dialog_policy();
-    Com_ThreadingSettings threading;
-    if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
-        goto done;
+    if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), threading))
+        return EXIT_RUNTIME;
     if (!capture_start(error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
-        result = EXIT_USAGE;
-        goto done;
+        return EXIT_USAGE;
     }
-    StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};
-    Sys_VideoSetStartupTask(startup_inbox_task, &inbox_ctx);
-    if (Sys_FrameOpen(engine, Sys_VideoDriverOffscreen()) != MOTECH_OK) {
-        Sys_VideoSetStartupTask(nullptr, nullptr);
-        result = inbox_ctx.exit_code;
-        goto done;
-    }
-    Sys_VideoSetStartupTask(nullptr, nullptr);
-    window = true;
-    /* +quit ends the run once the window opened and the startup inbox installed and checked the game data. */
-    if (options->quit) {
-        result = 0;
-        goto done;
-    }
-    /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
-     * worker threads still attached. */
-    if (!Com_ThreadsStart(&threading))
-        (void)fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
+    return 0;
+}
+
+/**
+ * Registers the plugins and the commands and boots the engine.
+ *
+ * @param options Parsed options.
+ * @return 0, or the exit code of a refused start.
+ */
+static int engine_boot(const SysOptions *options) {
     const char *fs_game = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
     if (!fs_game)
-        goto done;
+        return EXIT_RUNTIME;
     const int plugin_status = register_plugins(fs_game);
     if (plugin_status != MOTECH_OK)
         Sys_CrashFatal("game packs refused", user_dir, motech_status_name(plugin_status));
     int step_hz = 0;
     if (Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_SIM_HZ, &step_hz) != MOTECH_OK)
-        goto done;
+        return EXIT_RUNTIME;
     const Com_AwardStore awards = {award_present, award_get, award_set};
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
@@ -2103,17 +2100,19 @@ static int run_engine(const SysOptions *options, const char *base) {
                                    .awards = &awards, .cheats = &cheats,
                                    .net = Net_GameOpen(motech_engine_console(engine), step_hz)};
     const int started = commands_start(options, &hooks);
-    if (started) {
-        result = started;
-        goto done;
-    }
+    if (started)
+        return started;
     crash_watch();
     if (motech_engine_boot(engine) != MOTECH_OK)
         Sys_CrashFatal("engine boot refused", user_dir, motech_engine_contract_error(engine));
-    booted = true;
+    return 0;
+}
+
+/** Puts the pak that came with the ROM into the first controller and opens the shelf of the paks. */
+static void paks_open(void) {
     if (boot_cpak_path[0]) {
         (void)motech_cvar_set(motech_engine_cvars(engine), "in_pak1", boot_cpak_path);
-        (void)motech_config_save(settings, SYS_CONFIG_FILE);
+        (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
         (void)IN_PakReload(0);
         boot_cpak_path[0] = '\0';
     }
@@ -2123,26 +2122,33 @@ static int run_engine(const SysOptions *options, const char *base) {
         shelved = IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), shelf);
     if (shelved != MOTECH_OK) /* the slots stay as they are and the pages show a pak that cannot be used */
         (void)fprintf(stderr, "input: the Controller Pak shelf is refused: %s\n", motech_status_name(shelved));
+}
+
+/**
+ * Opens the audio device and puts the saved audio settings into force. A machine with no audio plays on in silence.
+ *
+ * @return False when the settings were refused.
+ */
+static bool audio_start(void) {
     const int audio_rc = S_Open(motech_engine_host(engine));
     audio_open = audio_rc == MOTECH_OK;
     if (!audio_open) {
         (void)fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
-    } else {
-        /* config.cfg and the run line ran, so the saved audio settings go live here. */
-        const int status = S_OptionsOpen(motech_engine_cvars(engine), !Sys_VideoPaused(), audio_refused, nullptr);
-        if (status != MOTECH_OK) {
-            (void)fprintf(stderr, "audio: the options did not open: %s\n", motech_status_name(status));
-            goto done;
-        }
+        return true;
     }
-    if (!live_start()) {
-        (void)fprintf(stderr, "live: the live apply seam did not start\n");
-        goto done;
-    }
-    /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
-    UI_BootHoldRomSet(inbox_ctx.rom);
-    UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
-    /* The scenario runner rig. Each call does nothing when no scenario runs. */
+    /* config.cfg and the run line ran, so the saved audio settings go live here. */
+    const int status = S_OptionsOpen(motech_engine_cvars(engine), !Sys_VideoPaused(), audio_refused, nullptr);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "audio: the options did not open: %s\n", motech_status_name(status));
+    return status == MOTECH_OK;
+}
+
+/**
+ * Runs the frame loop with the hooks of the scenario runner. Each hook does nothing when no scenario runs.
+ *
+ * @return The process exit code.
+ */
+static int engine_play(void) {
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,
                                               .interval = RageRunner_Interval,
@@ -2153,9 +2159,20 @@ static int run_engine(const SysOptions *options, const char *base) {
     Sys_FrameHooksSet(&frame_hooks);
     static const RunnerRenderHooks render_hooks = {.work = runner_work};
     runner_render_install(&render_hooks);
-    result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
+    const int result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);
-done:
+    return result;
+}
+
+/**
+ * Takes down everything run_engine started, in reverse order.
+ *
+ * @param window True when the window opened.
+ * @param booted True when the engine booted.
+ * @param result The exit code so far.
+ * @return The exit code, changed when the capture or the settings could not be saved.
+ */
+static int engine_teardown(bool window, bool booted, int result) {
     Net_GameClose(); /* tells the other machines while the clock and the game still run */
     if (!CL_CaptureClose())
         result = EXIT_RUNTIME;
@@ -2171,7 +2188,7 @@ done:
     Sys_CrashWatchHangs(0, nullptr);
     /* Quit saves the archive once: run line values are put back first so the file keeps what the player chose. */
     Sys_OptionsRelease(motech_engine_cvars(engine));
-    if (booted && motech_config_save(settings, SYS_CONFIG_FILE) != MOTECH_OK) {
+    if (booted && motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE) != MOTECH_OK) {
         (void)fprintf(stderr, "config: cannot save %s\n", SYS_CONFIG_FILE);
         result = EXIT_RUNTIME;
     }
@@ -2195,6 +2212,63 @@ done:
 }
 
 /**
+ * Creates the engine, boots it, runs the frame loop and tears everything down.
+ *
+ * @param options Parsed options.
+ * @return The process exit code.
+ */
+static int run_engine(const SysOptions *options, const char *base) {
+    int result = EXIT_RUNTIME;
+    bool window = false, booted = false;
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .fs = motech_fs_host()};
+    engine = motech_engine_create(&config);
+    if (!engine) {
+        (void)fprintf(stderr, "engine: cannot create the MoTech engine\n");
+        return EXIT_RUNTIME;
+    }
+    Sys_EngineBind(engine);
+    Com_ThreadingSettings threading = {0};
+    result = engine_settings(options, &threading);
+    if (result)
+        goto done;
+    StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};
+    Sys_VideoSetStartupTask(startup_inbox_task, &inbox_ctx);
+    window = Sys_FrameOpen(engine, Sys_VideoDriverOffscreen()) == MOTECH_OK;
+    Sys_VideoSetStartupTask(nullptr, nullptr);
+    if (!window) {
+        result = inbox_ctx.exit_code;
+        goto done;
+    }
+    /* +quit ends the run once the window opened and the startup inbox installed and checked the game data. */
+    if (options->quit)
+        goto done;
+    /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
+     * worker threads still attached. */
+    if (!Com_ThreadsStart(&threading))
+        (void)fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
+    result = engine_boot(options);
+    if (result)
+        goto done;
+    booted = true;
+    paks_open();
+    result = EXIT_RUNTIME;
+    if (!audio_start())
+        goto done;
+    if (!live_start()) {
+        (void)fprintf(stderr, "live: the live apply seam did not start\n");
+        goto done;
+    }
+    /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
+    UI_BootHoldRomSet(inbox_ctx.rom);
+    UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
+    result = engine_play();
+done:
+    return engine_teardown(window, booted, result);
+}
+
+/**
  * Writes the first line of the session log, so a start stalled on slow storage still leaves a trace.
  *
  * @param user User folder.
@@ -2206,6 +2280,18 @@ static void log_start(const char *user) {
         (void)SDL_TimeToDateTime(now, &utc, false);
     (void)fprintf(stderr, "[info] %s: %04d-%02d-%02dT%02d:%02d:%02dZ starting, checking the game packs in %s\n",
                   inst_game.game, utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second, user);
+}
+
+/**
+ * Opens the session log in the user folder. A path too long for its buffer keeps the output on the terminal alone.
+ */
+static void log_open(void) {
+    char logs[INST_PATH], log_path[INST_PATH];
+    if (snprintf(logs, sizeof logs, "%s/logs", user_dir) < (int)sizeof logs &&
+        snprintf(log_path, sizeof log_path, "%s/%s.log", logs, inst_game.game) < (int)sizeof log_path) {
+        inst_log_rotate(logs, inst_game.game, 5);
+        Sys_TeeStderr(log_path);
+    }
 }
 
 /**
@@ -2243,12 +2329,7 @@ int Sys_Main(int argc, char **argv) {
     int code = resolve_user(&options, base, user_dir, sizeof user_dir);
     if (code)
         return code;
-    char logs[INST_PATH], log_path[INST_PATH];
-    if (snprintf(logs, sizeof logs, "%s/logs", user_dir) < (int)sizeof logs &&
-        snprintf(log_path, sizeof log_path, "%s/%s.log", logs, inst_game.game) < (int)sizeof log_path) {
-        inst_log_rotate(logs, inst_game.game, 5);
-        Sys_TeeStderr(log_path);
-    }
+    log_open();
     log_start(user_dir);
 #if !defined(__ANDROID__)
     install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless());

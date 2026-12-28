@@ -392,8 +392,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
 clean.duplicate-code code/game/src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c 916
 clean.duplicate-code code/qcommon/com_math.c 102
-clean.duplicate-code code/server/sv_content.c 315
-clean.duplicate-code code/sys/sys_game_entry.c 315
 clean.duplicate-code code/sys/sys_gpu_gles3.c 127
 clean.duplicate-code code/sys/sys_gpu_sdl.c 127
 clean.duplicate-code packaging/native/inst_catalog.c 167
@@ -579,7 +577,6 @@ clean.function-complexity code/sys/sys_commands.c 10
 clean.function-complexity code/sys/sys_core.c 3
 clean.function-complexity code/sys/sys_file.c 2
 clean.function-complexity code/sys/sys_frame.c 16
-clean.function-complexity code/sys/sys_game_entry.c 43
 clean.function-complexity code/sys/sys_gpu_gles3.c 96
 clean.function-complexity code/sys/sys_gpu_sdl.c 146
 clean.function-complexity code/sys/sys_input.c 1

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The nav graph of a made up arena: two floors and a shallow pool, a ledge with a lift and a drop,
- * a step to jump on and two waters joined under a wall. A second arena is a floor bent around a
- * wall. The navmesh tile is written here byte for byte. */
+ * a step to jump on, two waters joined under a wall and a roof that nobody gets to. A second arena
+ * is a floor bent around a wall. The navmesh tile is written here byte for byte. */
 #include "level/level_nav.h"
 
 #include <math.h>
@@ -13,7 +13,7 @@
 #include "assets/tests/pack_fixture.h"
 #include "level/level_mesh.h"
 
-enum { BASE = 7, CONS = 4, BENT = 5 };
+enum { BASE = 8, CONS = 5, BENT = 5 };
 
 typedef struct Floor {
     float x0, z0, x1, z1, y;
@@ -24,7 +24,7 @@ static const Floor FLOORS[BASE] = {
     {0, 0, 10, 10, 0, 1, 1, 1, -1, -1},        {10, 0, 20, 10, 0, 1, 3, 0, 1, 2},
     {20, 0, 24, 10, -0.5F, 2, 3, 1, -1, -1},   {0, 14, 10, 20, 3, 1, -1, -1, -1, -1},
     {12, 12, 14, 14, 1, 1, -1, -1, -1, -1},    {30, 0, 34, 10, -0.5F, 2, -1, -1, -1, -1},
-    {34, 0, 38, 10, -1.5F, 2, -1, -1, -1, -1},
+    {34, 0, 38, 10, -1.5F, 2, -1, -1, -1, -1}, {0, 24, 10, 30, 9, 1, -1, -1, -1, -1},
 };
 
 /* Two legs of a floor, a wall between them, joined by a strip across their far ends. */
@@ -44,6 +44,7 @@ static const Off OFFS[CONS] = {
     {{12, 0, 9.5F}, {12.5F, 1, 12.5F}, MOTECH_NAV_LINK_JUMP},
     {{2, 3, 14.5F}, {2, 0, 9.5F}, MOTECH_NAV_LINK_DROP},
     {{33, -0.5F, 5}, {35, -1.5F, 5}, MOTECH_NAV_LINK_DIVE},
+    {{19, 0, 9.5F}, {31, -0.5F, 9.5F}, MOTECH_NAV_LINK_SHORE},
     {{5, 0, 9.5F}, {5, 3, 14.5F}, MOTECH_NAV_LINK_LIFT},
 };
 
@@ -267,6 +268,20 @@ static void test_graph(void) {
     CHECK(attributes(p, first) == 0x00200000U && attributes(p, second) == 0x00200000U);
     CHECK(linked(links, first, second, 7));
     CHECK(linked(links, first, upper, 7) && linked(links, second, lower, 7));
+
+    /* No bot is sent to the roof, which has no way up or down. */
+    uint32_t link_count = 0;
+    memcpy(&link_count, links->data + 4, sizeof(link_count));
+    for (uint32_t i = 0; i < n; i++) {
+        float height;
+        memcpy(&height, p + (size_t)i * 16 + 4, sizeof(height));
+        CHECK(height < 400.0F);
+    }
+    for (uint32_t i = 0; i < link_count; i++) {
+        uint16_t ends[2];
+        memcpy(ends, links->data + 8 + (size_t)i * 6, sizeof(ends));
+        CHECK(ends[0] < n && ends[1] < n);
+    }
 
     /* The wall hides the two starts from each other. */
     const int left = find(p, n, 2, 0, 2), right = find(p, n, 8, 0, 2);

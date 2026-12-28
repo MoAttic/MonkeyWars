@@ -1069,9 +1069,48 @@ static void flood(const Graph *g, bool back, bool *seen) {
 }
 
 /**
- * Refuses a graph where one start has no way to another.
+ * Leaves out every point that the starts do not reach or that has no way back to them. The game sends a bot to any point
+ * of the graph, and a bot whose goal has no route stands still. Its links go with it, and the starts keep their points.
  * @param g The graph.
- * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ * @param out The points that the first start reaches.
+ * @param in The points that reach the first start.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int keep_reached(Graph *g, const bool *out, const bool *in) {
+    uint32_t *moved = malloc(sizeof(*moved) * g->points);
+    if (!moved)
+        return MOTECH_ERR_NOMEM;
+    uint32_t kept = 0;
+    for (uint32_t i = 0; i < g->points; i++) {
+        moved[i] = out[i] && in[i] ? kept : UINT32_MAX;
+        if (moved[i] == UINT32_MAX)
+            continue;
+        g->point[kept] = g->point[i];
+        g->degree[kept] = 0;
+        kept++;
+    }
+    g->points = kept;
+    uint32_t links = 0;
+    for (uint32_t i = 0; i < g->links; i++) {
+        const Link link = g->link[i];
+        const uint32_t first = moved[link.first], second = moved[link.second];
+        if (first == UINT32_MAX || second == UINT32_MAX)
+            continue;
+        g->link[links++] = (Link){(uint16_t)first, (uint16_t)second, link.kind, 0};
+        g->degree[first]++;
+        g->degree[second]++;
+    }
+    g->links = links;
+    for (uint32_t i = 0; i < g->starts; i++)
+        g->start[i] = moved[g->start[i]];
+    free(moved);
+    return MOTECH_OK;
+}
+
+/**
+ * Refuses a graph where one start has no way to another, and leaves the points out that no start uses.
+ * @param g The graph.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
 static int check_starts(Graph *g) {
     bool *out = calloc(2 * (size_t)g->points, sizeof(*out));
@@ -1089,6 +1128,8 @@ static int check_starts(Graph *g) {
             status = refuse(g, "navmesh.bin", reason);
         }
     }
+    if (status == MOTECH_OK)
+        status = keep_reached(g, out, in);
     free(out);
     return status;
 }

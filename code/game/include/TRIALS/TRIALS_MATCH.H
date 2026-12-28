@@ -38,9 +38,6 @@ int TrialsMatch_Launch(TrialsRun *run);
 /** The preset of the room in play. Stage_StartConfiguredMatch takes it in this play mode. */
 Preset *TrialsMatch_Preset(void);
 
-/** Seeds the match from TrialsRun_MatchSeed, after G_MatchReseed. Then it makes the two event draws G_MatchReseed makes. */
-void TrialsMatch_Reseed(void);
-
 /** Tells whether the falls of the player count: a mode 5 match whose preset holds lives. Mode 4 keeps its own rule. */
 bool TrialsMatch_CountsFalls(void);
 

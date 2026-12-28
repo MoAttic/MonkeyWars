@@ -35,8 +35,7 @@ typedef enum Com_RngModule {
 } Com_RngModule;
 
 /**
- * Restarts the Shared record at step 0 and every Local generator from one seed. The original game never seeds its event
- * generator, so every seed starts it alike: past the three draws its boot and its menu screens make.
+ * Restarts the Shared record at step 0, the event generator and every Local generator from one seed.
  * @param seed Seed of the run.
  */
 void Com_RngReseed(uint64_t seed);

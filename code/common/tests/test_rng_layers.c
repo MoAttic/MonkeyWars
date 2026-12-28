@@ -72,11 +72,11 @@ static void check_record(void) {
     static const uint8_t started[COM_RNG_SNAPSHOT_BYTES] = {0xEF, 0xCD, 0xAB, 0x90, 0x78, 0x56, 0x34, 0x12,
                                                             0,    0,    0,    0,    0,    0,    0,    0,
                                                             0x5F, 0x65, 0xA9, 0xB5, 0x17, 0xC5, 0xD9, 0x32,
-                                                            0x3A, 0x87, 0xBE, 0x18};
+                                                            0x0F, 0x7D, 0x9C, 0x87};
     static const uint8_t moved[COM_RNG_SNAPSHOT_BYTES] = {0xEF, 0xCD, 0xAB, 0x90, 0x78, 0x56, 0x34, 0x12,
                                                           3,    0,    0,    0,    0,    0,    0,    0,
                                                           0x89, 0x5D, 0x3E, 0xB4, 0x8A, 0xB8, 0x48, 0x6F,
-                                                          0x3A, 0x87, 0xBE, 0x18};
+                                                          0x0F, 0x7D, 0x9C, 0x87};
     uint8_t bytes[COM_RNG_SNAPSHOT_BYTES];
     Com_RngReseed(SEED);
     snapshot(bytes);
@@ -93,16 +93,21 @@ static void check_record(void) {
     Test_Check(!memcmp(bytes, started, sizeof bytes), "the same seed starts the same record again");
 }
 
-/** Event draws give the original game's sequence for every seed, apart from the authority stream. */
+/** Event draws follow the seed, repeat for the same seed and stay apart from the authority stream. */
 static void check_event(void) {
-    static const uint32_t expected[] = {26500, 19169, 15724, 11478, 29358, 26962, 24464, 5705};
-    for (uint64_t seed = 1; seed < 4; ++seed) {
-        Com_RngReseed(seed);
+    static const uint32_t expected[] = {29110, 30522, 10667, 24078, 24495, 14498, 9656, 600};
+    for (int run = 0; run < 2; ++run) {
+        Com_RngReseed(SEED);
         const uint64_t authority = Com_RngSharedAuthority()->state;
         for (size_t i = 0; i < sizeof expected / sizeof expected[0]; ++i)
-            Test_Check(Com_RngSharedEvent() == expected[i], "every seed draws the original event sequence");
+            Test_Check(Com_RngSharedEvent() == expected[i], "a seed draws its own event sequence");
         Test_Check(Com_RngSharedAuthority()->state == authority, "event draws leave the authority stream alone");
     }
+    Com_RngReseed(SEED + 1);
+    bool differs = false;
+    for (size_t i = 0; i < sizeof expected / sizeof expected[0]; ++i)
+        differs = Com_RngSharedEvent() != expected[i] || differs;
+    Test_Check(differs, "another seed draws another event sequence");
     Com_RngReseed(SEED);
     (void)motech_rng_next_u32(Com_RngSharedAuthority());
     Test_Check(Com_RngSharedEvent() == expected[0], "authority draws leave the event generator alone");

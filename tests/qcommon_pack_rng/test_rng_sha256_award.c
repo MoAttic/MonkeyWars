@@ -39,14 +39,20 @@ static void rng_refusals(void) {
     Test_Check(Test_Stops(call_module_past), "a module outside the enum stops the program");
 }
 
-/* The event generator is the C runtime generator seeded with 1, past its first three draws. */
+/* The seed starts the event generator: one seed repeats its draws and no two of these share them. */
 static void rng_event(void) {
-    static const uint32_t expected[] = {26500, 19169, 15724, 11478};
     static const uint64_t seeds[] = {0, 1, UINT64_MAX};
-    for (size_t s = 0; s < sizeof seeds / sizeof *seeds; ++s) {
+    enum { SEEDS = sizeof seeds / sizeof *seeds, DRAWS = 4 };
+    uint32_t drawn[SEEDS][DRAWS];
+    for (size_t s = 0; s < SEEDS; ++s) {
         Com_RngReseed(seeds[s]);
-        for (size_t i = 0; i < sizeof expected / sizeof *expected; ++i)
-            Test_Check(Com_RngSharedEvent() == expected[i], "every seed starts the events alike");
+        for (size_t i = 0; i < DRAWS; ++i)
+            drawn[s][i] = Com_RngSharedEvent();
+        Com_RngReseed(seeds[s]);
+        for (size_t i = 0; i < DRAWS; ++i)
+            Test_Check(Com_RngSharedEvent() == drawn[s][i], "a seed repeats its events");
+        for (size_t other = 0; other < s; ++other)
+            Test_Check(memcmp(drawn[s], drawn[other], sizeof drawn[s]) != 0, "each seed draws its own events");
     }
 }
 

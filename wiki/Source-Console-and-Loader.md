@@ -52,7 +52,8 @@ game registers its own commands and settings on them.
   and one authority stream for match code. Keyed draws serve predicted code.
 - Shared also holds the event generator, the second generator of the original
   game. It picks the Frag Tag skin, the ammo a death drops, the death reaction
-  and the special pickup. No seed changes it.
+  and the special pickup. The seed of the run starts it, so a pinned seed repeats
+  its draws and an unpinned boot draws new ones.
 - Local has one generator each for Quickmatch, the noise alpha compare,
   particle sprite frames and ribbon frames. A Local draw never moves Shared and
   is not saved.

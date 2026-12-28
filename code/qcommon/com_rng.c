@@ -7,10 +7,10 @@
 #include "motech/shared_random.h"
 #include "motech/status.h"
 
-/** The event generator of the original game: its step, its increment and the state its data section starts with. The
- * original draws once for each level it loads. The boot, the Controller Pak screen and the profile screen load one each,
- * and a reseed starts past those three. */
-enum : uint32_t { EVENT_MULTIPLIER = 0x343FD, EVENT_INCREMENT = 0x269EC3, EVENT_START = 1, EVENT_BOOT_DRAWS = 3 };
+/** The step and increment of the original game's event generator. Its start state comes from the seed of the run. */
+enum : uint32_t { EVENT_MULTIPLIER = 0x343FD, EVENT_INCREMENT = 0x269EC3 };
+
+static const char *const event_label = "monkeywars.event";
 
 static_assert(COM_RNG_SNAPSHOT_BYTES == MOTECH_SHARED_RANDOM_BYTES + sizeof(uint32_t),
               "a snapshot holds the MoTech record and the event state");
@@ -46,9 +46,9 @@ static uint32_t event_next(void) {
 
 void Com_RngReseed(uint64_t seed) {
     motech_shared_random_start(&shared_random, seed);
-    event_state = EVENT_START;
-    for (uint32_t i = 0; i < EVENT_BOOT_DRAWS; ++i)
-        (void)event_next();
+    MoTechRng event_seed;
+    motech_rng_seed(&event_seed, seed, motech_rng_key(event_label));
+    event_state = motech_rng_next_u32(&event_seed);
     for (size_t i = 0; i < COM_RNG_MODULE_COUNT; ++i)
         motech_rng_seed(&local_random[i], seed, motech_rng_key(module_labels[i]));
     seeded = true;

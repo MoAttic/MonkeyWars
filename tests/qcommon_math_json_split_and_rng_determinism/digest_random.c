@@ -89,8 +89,7 @@ uint64_t Scenario_Random(int variant) {
         }
         const Streams next = second_of_draws(seeds[i] ^ 1U, hertz[variant], all_streams);
         for (int s = 0; s < STREAMS; ++s)
-            Test_Check((next.stream[s] == all.stream[s]) == (s == STREAM_EVENT),
-                       "a seed changes every stream but the event generator");
+            Test_Check(next.stream[s] != all.stream[s], "a seed changes every stream");
         snapshot_repeats(&digest);
     }
     return digest.value;

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* One pinned seed gives one Frag Tag skin and one bot seating. The skin comes from the event generator of the original
- * game, so a level load takes no number of the stream that seats and spawns the bots. The real match reseed, demo seating
- * and skin draw run over the real random layers. The engine calls are fakes. */
+/* One pinned seed gives one Frag Tag skin and one bot seating, and another seed gives another. The skin comes from the
+ * event generator, so a level load takes no number of the stream that seats and spawns the bots. The real match reseed,
+ * demo seating and skin draw run over the real random layers. The engine calls are fakes. */
 #include <string.h>
 
 #include "TYPES.H"
@@ -18,8 +18,8 @@
 
 extern void Scene_CollectSecondarySpecialActors(Shared_World *scene);
 
-/* The original game loads five levels before its first match, so the match takes the sixth skin: the small raptor. */
-enum { SEED = 7, NAMES = 51, FIRST_SEAT = 4, SEATS = 4, RAPTOR = 1 };
+/* The skins the first load after a reseed picks for SEED and the seed after it. */
+enum { SEED = 7, NAMES = 51, FIRST_SEAT = 4, SEATS = 4, SEED_SKIN = 1, NEXT_SEED_SKIN = 0 };
 /* 100 shuffles of two draws, the bot count and the split. The costumes and the arena follow. */
 enum { DRAWS_BEFORE_COSTUMES = 202 };
 
@@ -77,7 +77,7 @@ static int load_level(void) {
 }
 
 /** Checks the seats, the arena and the first draw a bot makes after the level load, all from one seed. */
-static void check_match(uint64_t seed) {
+static void check_match(uint64_t seed, int skin) {
     MoTechSharedRandom expected;
     motech_shared_random_start(&expected, seed);
     MoTechRng *stream = motech_shared_random_authority(&expected);
@@ -92,7 +92,7 @@ static void check_match(uint64_t seed) {
             Test_Check(seat->variant == (int)(motech_rng_next_u32(stream) >> 1U) % 3, "the costumes follow the seed");
     }
     (void)motech_rng_next_u32(stream); /* the arena */
-    Test_Check(load_level() == RAPTOR, "a pinned seed loads its first match with the raptor skin");
+    Test_Check(load_level() == skin, "a pinned seed loads its first match with its own skin");
     Test_Check(motech_rng_next_u32(Com_RngSharedAuthority()) == motech_rng_next_u32(stream),
                "the level load leaves the bot stream where the seating left it");
 }
@@ -105,7 +105,7 @@ int main(void) {
 
     boot(SEED, SEED);
     (void)load_level();
-    check_match(SEED);
+    check_match(SEED, SEED_SKIN);
     int seated = 0;
     for (int i = 0; i < SEATS; ++i) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[FIRST_SEAT + i];
@@ -119,17 +119,16 @@ int main(void) {
     /* A match later in the run repeats the first, whatever drew before it. */
     for (int i = 0; i < 100; ++i)
         (void)Com_RngSharedEvent();
-    check_match(SEED);
-    /* The original game never seeds the event generator, so another seed keeps the skin. */
+    check_match(SEED, SEED_SKIN);
     boot(SEED + 1, SEED + 1);
-    check_match(SEED + 1);
+    check_match(SEED + 1, NEXT_SEED_SKIN);
 
-    /* A run with no pinned seed goes on from the title, as the original game does: the reset leaves it alone. */
+    /* A run with no pinned seed goes on from the title: the reset leaves it alone. */
     boot(SEED, 0);
-    Test_Check(load_level() == 1 && load_level() == 2, "the intro and the title draw the fourth and the fifth skin");
+    Test_Check(load_level() == 1 && load_level() == 1, "the intro and the title draw the first two skins of the seed");
     G_MatchReseed();
-    Test_Check(load_level() == RAPTOR && load_level() == 0 && load_level() == 0 && load_level() == 1 && load_level() == 2,
-               "later loads go on through the original sequence");
+    Test_Check(load_level() == 0 && load_level() == 1 && load_level() == 2 && load_level() == 0 && load_level() == 0,
+               "later loads go on through the sequence of the seed");
     puts("frag_tag_skin: ok");
     return 0;
 }

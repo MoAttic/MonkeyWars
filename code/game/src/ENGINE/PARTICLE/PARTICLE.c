@@ -23,9 +23,9 @@
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "renderer/r_shots.h"
 
-/* Updates a particle for one frame: slows the frame step of a particle whose owner is slowed, measures its bounding
- * box, kills it or bounces it off its target when its type's rule says so (the German cartridge has a gentler rule
- * table), advances its spin and size (growing towards a capped target size, or dying when a size goes negative), lets
+/* Updates a particle for one frame: slows the frame step of a particle whose owner is slowed, kills it or bounces it off
+ * its target when its type's rule says so (the German cartridge has a gentler rule table), advances its spin and size
+ * (growing towards a capped target size, or dying when a size goes negative), lets
  * nearby players react to it, and when it moves or falls probes the ground through Collision_ProbeGround_de, orients itself to the
  * surface it hit and runs the collision responses its descriptor allows. */
 
@@ -173,26 +173,302 @@ static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
                              g_currentActorInstance.normal, kind, color);
 }
 
-/* Per-frame step of one live particle: sizes its culling box, resolves target hit and death, grows and spins it,
- * applies influence to nearby players, then runs the move and collision passes. */
-void Particle_Update(Shared_Particle *particle, f32 frameStep) {
-    Box bounds;
-    LevelActor *owner;
-    LevelActor *target;
-    SharedPlayer *player;
-    f32 extent;
-    f32 boxSpan; /* the larger scaled size, then the box height */
-    f32 halfExtent; /* the box half-size, then the shake decay */
-    f32 advance;
-    f32 speed;
+/* Takes a particle out of the world and stops its sound. */
+static void end_particle(Shared_Particle *particle) {
+    Particle_Release(&g_world.batchSlotPool, particle);
+    Particle_StopSound(particle);
+}
+
+/* The frame step of a particle. One of a slowed fighter slows with it. */
+static f32 owner_frame_step(const Shared_Particle *particle, f32 frameStep) {
+    const LevelActor *owner = particle->owner;
+    if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL) {
+        return Player_WeaponFrameStep(owner->behavior.animation, frameStep);
+    }
+    return frameStep;
+}
+
+/* Starts the life of a particle over, so one that sticks somewhere does not age. */
+static void restart_life(Shared_Particle *particle) {
+    particle->time = 0.0f;
+    particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
+}
+
+/* The quiver settles by the cartridge frame. */
+static void settle_quiver(Shared_Particle *particle) {
+    const f32 quiver = (f32)particle->quiver - (Game_AuthoredFrameDue() ? 3.0f : 0.0f);
+    particle->quiver = (__typeof__(particle->quiver))((quiver < 0.0f) ? 0 : (s32)quiver);
+}
+
+/* What becomes of a particle that sticks in a target. */
+typedef enum StuckOutcome {
+    STUCK_STAYS,
+    STUCK_FALLS, /* it drops out of the target */
+    STUCK_ENDS   /* it drops out and lives no longer */
+} StuckOutcome;
+
+static StuckOutcome ends_when(bool condition) {
+    return condition ? STUCK_ENDS : STUCK_STAYS;
+}
+
+/* Whether a live target is in the state in which it carries the particle. */
+static bool is_held_in(const LevelActor *target, s32 state) {
+    return target->behavior.state == state && BITS_HAS(target->flags, 0x100U);
+}
+
+/* A bolt or a nail falls out of a target that is gone or dead. */
+static StuckOutcome bolt_outcome(const Shared_Particle *particle, const LevelActor *target) {
+    bool falls;
+    if (BITS_HAS(particle->flags, 0x4000000U) || !BITS_HAS(target->flags, 0x100U)) {
+        falls = true;
+    } else if (BITS_HAS(target->flags, 0x300000U)) {
+        falls = (f32)target->behavior.health <= 0.0f;
+    } else {
+        falls = BITS_HAS(target->behavior.flags, 0x20U);
+    }
+    return falls ? STUCK_FALLS : STUCK_STAYS;
+}
+
+/* Applies the rule of a particle's type to the target it sticks in. A type with no rule leaves the target. */
+static StuckOutcome stuck_outcome(Shared_Particle *particle, const LevelActor *target) {
+    switch (particle->inst.type) {
+        case 298:
+        case 306:
+            return ends_when(target->behavior.health == 0);
+        case 2:
+        case 15:
+        case 86:
+        case 273:
+        case 294:
+        case 1013:
+            return bolt_outcome(particle, target);
+        case 11:
+            return ends_when(!is_held_in(target, 33));
+        case 4:
+            return ends_when(!is_held_in(target, 32));
+        case 45:
+        case 79:
+            return ends_when(!BITS_HAS(target->flags, 0x100U));
+        case 1054:
+            return STUCK_STAYS;
+        default:
+            BITS_CLEAR(particle->flags, 0x10000U);
+            return STUCK_STAYS;
+    }
+}
+
+/* Lets a particle drop out of the target it stuck in, back along its way when its hit asked for that. */
+static void fall_from_target(Shared_Particle *particle) {
+    particle->time = 0.0f;
+    particle->space = PARTICLE_ALIGN_WORLD;
+    particle->flags = (__typeof__(particle->flags))(((u32)particle->flags & ~0x30000U) | 0x40000U);
+    particle->rot.z = (f32)(Graphu64_NextRandom() % 360) * 0.017453294f;
+    particle->inst.velocity.y = 0.0f;
+    if (BITS_HAS(particle->flags, 0x4000000U)) {
+        particle->inst.velocity.x = -particle->direction.x;
+        particle->inst.velocity.z = -particle->direction.z;
+    } else {
+        particle->inst.velocity.x = 0.0f;
+        particle->inst.velocity.z = 0.0f;
+    }
+    particle->inst.region = 0;
+    BITS_CLEAR(particle->collisionFlags, 0x4000U);
+}
+
+/* Steps a particle that sticks in a target. */
+static void step_in_target(Shared_Particle *particle) {
+    switch (particle->inst.type) {
+        case 11:
+        case 45:
+        case 79:
+        case 1054:
+            break;
+        default:
+            restart_life(particle);
+            break;
+    }
+    const StuckOutcome outcome = stuck_outcome(particle, particle->target);
+    if (outcome == STUCK_STAYS) {
+        return;
+    }
+    fall_from_target(particle);
+    if (outcome == STUCK_ENDS) {
+        particle->life = 1;
+    }
+}
+
+/* Marks a particle that the last move left in water. */
+static void copy_water_flag(Shared_Particle *particle) {
+    if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
+        BITS_SET(particle->flags, 4U);
+    } else {
+        BITS_CLEAR(particle->flags, 4U);
+    }
+}
+
+/* Steps a particle that fell out of a target until it lies on the floor. */
+static void step_falling(Shared_Particle *particle, f32 frameStep) {
+    if (Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep) && g_currentActorInstance.spaceHit != 0) {
+        particle->space = PARTICLE_ALIGN_FLOOR;
+    }
+    copy_water_flag(particle);
+}
+
+/* Grows a particle for one step, and tells whether it still has a size. */
+static bool grow_particle(Shared_Particle *particle, f32 frameStep) {
     f32 growStep;
     f32 goalSize;
-    f32 influenceRange;
-    s32 die;
-    s32 bounce;
-    s32 done;
-    s8 newShake;
-    owner = ((LevelActor *)(particle->owner));
+    if (BITS_HAS(particle->desc->flags, 0x1000U)) {
+        growStep = frameStep * 10.24f;
+        particle->size.x += growStep * particle->growth.x;
+        particle->size.y += growStep * particle->growth.y;
+        particle->size.z += frameStep * particle->growth.z;
+        particle->size.x = (particle->size.x > 4096.0f) ? 4096.0f : particle->size.x;
+        particle->size.y = (particle->size.y > 4096.0f) ? 4096.0f : particle->size.y;
+        particle->size.z = (particle->size.z > 400.0f) ? 400.0f : particle->size.z;
+        return true;
+    }
+    goalSize = RW_MIN(particle->size.x * particle->growth.x, 4096.0f);
+    particle->size.x += (goalSize - particle->size.x) * frameStep;
+    goalSize = RW_MIN(particle->size.y * particle->growth.y, 4096.0f);
+    particle->size.y += (goalSize - particle->size.y) * frameStep;
+    goalSize = RW_MIN(particle->size.z * particle->growth.z, 400.0f);
+    particle->size.z += (goalSize - particle->size.z) * frameStep;
+    return !(particle->size.x < 0.0f || particle->size.y < 0.0f || particle->size.z < 0.0f);
+}
+
+/* Lets the players in reach react to a particle. One of type 1039 reaches the first of them only. */
+static void touch_players(Shared_Particle *particle) {
+    f32 influenceRange = particle->desc->playerContactRadius;
+    if (influenceRange <= 0.0f) {
+        return;
+    }
+    influenceRange *= 10.24f;
+    influenceRange *= influenceRange;
+    for (SharedPlayer *player = (SharedPlayer *)g_transientPlayerList; player != NULL; player = (SharedPlayer *)player->next) {
+        if (Particle_GetPlayerTargetDistanceSquared(particle, player) < influenceRange) {
+            Particle_HandlePlayerContact(particle, player);
+            if (particle->inst.type == 1039) {
+                return;
+            }
+        }
+    }
+}
+
+/* Whether a particle that nothing pulls down stands still. */
+static bool is_at_rest(const Shared_Particle *particle) {
+    return (particle->restGate == 0.0f || (particle->inst.pos.y == 0.0f && particle->restGate < 0.0f)) &&
+           particle->inst.velocity.x * particle->inst.velocity.x + particle->inst.velocity.y * particle->inst.velocity.y +
+                   particle->inst.velocity.z * particle->inst.velocity.z <
+               0.001f;
+}
+
+/* Turns a particle away from what it struck. */
+static void turn_from_hit(Shared_Particle *particle) {
+    CVector3 *struck = NULL;
+    if (g_currentActorInstance.actor != NULL) {
+        struck = &g_currentActorInstance.origin;
+    } else if (g_currentActorInstance.pointHit != 0) {
+        struck = &g_currentActorInstance.pointHitPosition;
+    } else if (g_currentActorInstance.materialHit != 0) {
+        struck = &g_currentActorInstance.materialHitPosition;
+    } else if (g_currentActorInstance.spaceHit != 0) {
+        struck = &g_currentActorInstance.spaceHitPosition;
+        if (particle->space == PARTICLE_ALIGN_WORLD) {
+            particle->space = PARTICLE_ALIGN_FLOOR;
+        }
+    } else if (g_currentActorInstance.typedHit != 0) {
+        struck = &g_currentActorInstance.typedHitPosition;
+    }
+    if (struck != NULL) {
+        Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, struck);
+    }
+    Graphu64_NormalizeVec3(&particle->direction);
+}
+
+/* A descriptor flag asks for a particle that ends at its first hit. */
+static void end_at_first_hit(Shared_Particle *particle) {
+    if (BITS_HAS(particle->desc->flags, 0x800U)) {
+        particle->mode1 = 1;
+    }
+}
+
+/* Answers the wall a live particle struck. */
+static void answer_wall(Shared_Particle *particle) {
+    if (g_currentActorInstance.materialHit == 0) {
+        return;
+    }
+    if (!BITS_HAS(particle->desc->flags, 0x10000000U)) {
+        Particle_HandleInitialMaterialContact(particle);
+    }
+    end_at_first_hit(particle);
+}
+
+/* Answers the actor a live particle struck. */
+static void answer_actor(Shared_Particle *particle) {
+    const LevelActor *struck = g_currentActorInstance.actor;
+    if (struck == NULL) {
+        return;
+    }
+    if (BITS_HAS(particle->collisionFlags, 0x4000U) && struck->kind == 0) {
+        Particle_ApplyImpactResponse(particle);
+    } else {
+        Particle_HitTarget(particle);
+    }
+    end_at_first_hit(particle);
+}
+
+/* Answers the floor or the ceiling a live particle struck. */
+static void answer_surface(Shared_Particle *particle) {
+    if (g_currentActorInstance.surfaceHitKind == 0 || BITS_HAS(particle->desc->flags, 0x20000000U)) {
+        return;
+    }
+    if (g_currentActorInstance.surfaceHitKind == 1) {
+        Particle_HandleSelectedSurfaceContact(particle);
+    } else {
+        Particle_HandleMaterialContact(particle);
+    }
+}
+
+/* Runs the answers to all the last move struck. An answer can end the particle, which clears flag 0x100. */
+static void answer_contacts(Shared_Particle *particle) {
+    Particle_DispatchOwnerContactLinks(particle);
+    if (g_currentActorInstance.typedHit != 0) {
+        Particle_HandleTypedContact(particle);
+    }
+    if (BITS_HAS(particle->flags, 0x100U)) {
+        answer_wall(particle);
+    }
+    if (BITS_HAS(particle->flags, 0x100U)) {
+        answer_actor(particle);
+    }
+    if (BITS_HAS(particle->flags, 0x100U)) {
+        answer_surface(particle);
+    }
+}
+
+/* Moves a free particle and answers what it strikes. Tells whether it is still there: a fallen fighter can stop it. */
+static bool step_free(Shared_Particle *particle, f32 frameStep) {
+    const s32 struck = Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep);
+    if (ends_in_fallen(particle)) {
+        return false;
+    }
+    copy_water_flag(particle);
+    if (particle->inst.type == 104 && g_currentActorInstance.actor != NULL) {
+        particle->target = g_currentActorInstance.actor;
+    }
+    if (struck) {
+        turn_from_hit(particle);
+    }
+    answer_contacts(particle);
+    return true;
+}
+
+/* Per-frame step of one live particle: resolves target hit and death, grows and spins it,
+ * applies influence to nearby players, then runs the move and collision passes. */
+void Particle_Update(Shared_Particle *particle, f32 frameStep) {
+    f32 advance;
+    f32 speed;
     if (particle->time < 0.0f) {
         return;
     }
@@ -201,347 +477,104 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
         Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos,
                            particle->inst.type == BLAST_SMALL ? 1.0f : 1.6f);
     }
-    if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL) {
-        frameStep = Player_WeaponFrameStep(owner->behavior.animation, frameStep);
-    }
-    extent = particle->size.z;
-    boxSpan = particle->size.y * extent;
-    if (!(particle->size.x * extent <= boxSpan)) {
-        boxSpan = particle->size.x * extent;
-    }
-    if (!(boxSpan <= extent)) {
-        extent = boxSpan;
-    }
-    boxSpan = extent * 1.4142135f;
-    halfExtent = boxSpan * 0.5f;
-    bounds.min.x = particle->inst.pos.x - halfExtent;
-    bounds.max.x = particle->inst.pos.x + halfExtent;
-    bounds.min.y = particle->inst.pos.y - halfExtent;
-    bounds.max.y = particle->inst.pos.y + boxSpan;
-    bounds.min.z = particle->inst.pos.z - halfExtent;
-    bounds.max.z = particle->inst.pos.z + halfExtent;
+    frameStep = owner_frame_step(particle, frameStep);
     if (BITS_HAS(particle->flags, 0x20000U)) {
-        particle->time = 0.0f;
-        particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
-        /* The quiver settles by the cartridge frame. */
-        halfExtent = (f32)particle->quiver - (Game_AuthoredFrameDue() ? 3.0f : 0.0f);
-        newShake = (__typeof__(newShake))((halfExtent < 0.0f) ? 0 : (s32)halfExtent);
-        particle->quiver = (__typeof__(particle->quiver))newShake;
+        restart_life(particle);
+        settle_quiver(particle);
     }
     if (BITS_HAS(particle->flags, 0x10000U)) {
-        target = ((LevelActor *)(particle->target));
-#line 161
-        switch (particle->inst.type) {
-            case 11:
-            case 45:
-            case 79:
-            case 1054:
-                break;
-            default:
-                particle->time = 0.0f;
-                particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
-                break;
-        }
-        die = 0;
-        bounce = 0;
-        switch (particle->inst.type) {
-            case 298:
-            case 306:
-                die = 0;
-                if (target->behavior.health == 0) {
-                    bounce = 1;
-                }
-                break;
-            case 2:
-            case 15:
-            case 86:
-            case 273:
-            case 294:
-            case 1013:
-                if (BITS_HAS(particle->flags, 0x4000000U) || !BITS_HAS(target->flags, 0x100U)) {
-                    die = 1;
-                } else if (BITS_HAS(target->flags, 0x300000U)) {
-                    die = (f32)target->behavior.health <= 0.0f;
-                } else {
-                    die = (s32)((u32)target->behavior.flags & 0x20U);
-                }
-                bounce = 0;
-                break;
-            case 11:
-                die = 0;
-                if (target->behavior.state != 33 || !BITS_HAS(target->flags, 0x100U)) {
-                    bounce = 1;
-                }
-                break;
-            case 4:
-                die = 0;
-                if (target->behavior.state != 32 || !BITS_HAS(target->flags, 0x100U)) {
-                    bounce = 1;
-                }
-                break;
-            case 45:
-            case 79:
-                bounce = !BITS_HAS(target->flags, 0x100U);
-                break;
-            case 1054:
-                die = 0;
-                break;
-            default:
-                BITS_CLEAR(particle->flags, 0x10000U);
-                break;
-        }
-        if (die || bounce) {
-            particle->time = 0.0f;
-            particle->space = PARTICLE_ALIGN_WORLD;
-            particle->flags = (__typeof__(particle->flags))(((u32)particle->flags & ~0x30000U) | 0x40000U);
-            particle->rot.z = (f32)(Graphu64_NextRandom() % 360) * 0.017453294f;
-            particle->inst.velocity.y = 0.0f;
-            if (BITS_HAS(particle->flags, 0x4000000U)) {
-                particle->inst.velocity.x = -particle->direction.x;
-                particle->inst.velocity.z = -particle->direction.z;
-            } else {
-                particle->inst.velocity.x = 0.0f;
-                particle->inst.velocity.z = 0.0f;
-            }
-            particle->inst.region = 0;
-            BITS_CLEAR(particle->collisionFlags, 0x4000U);
-            if (bounce) {
-                particle->life = 1;
-            }
-        }
+        step_in_target(particle);
     }
     if (BITS_HAS(particle->flags, 0x40000U)) {
-        if (Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep) && g_currentActorInstance.spaceHit != 0) {
-            particle->space = PARTICLE_ALIGN_FLOOR;
-        }
-        if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
-            BITS_SET(particle->flags, 4U);
-        } else {
-            BITS_CLEAR(particle->flags, 4U);
-        }
+        step_falling(particle, frameStep);
     }
     particle->prevPos = particle->inst.pos;
     /* frames advanced this step at the particle frame rate, scaled by the game speed (15 = normal) */
     advance = frameStep * (f32)particle->lifetime;
     speed = g_particleSimulationTimeScale * 0.06666667f;
     particle->frame += advance * speed;
-    if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x1000U)) {
-#line 283
-        growStep = frameStep * 10.24f;
-        particle->size.x += growStep * particle->growth.x;
-        particle->size.y += growStep * particle->growth.y;
-        particle->size.z += frameStep * particle->growth.z;
-        particle->size.x = (particle->size.x > 4096.0f) ? 4096.0f : particle->size.x;
-        particle->size.y = (particle->size.y > 4096.0f) ? 4096.0f : particle->size.y;
-        particle->size.z = (particle->size.z > 400.0f) ? 400.0f : particle->size.z;
-    } else {
-        goalSize = RW_MIN(particle->size.x * particle->growth.x, 4096.0f);
-        particle->size.x += (goalSize - particle->size.x) * frameStep;
-        goalSize = RW_MIN(particle->size.y * particle->growth.y, 4096.0f);
-        particle->size.y += (goalSize - particle->size.y) * frameStep;
-        goalSize = RW_MIN(particle->size.z * particle->growth.z, 400.0f);
-        particle->size.z += (goalSize - particle->size.z) * frameStep;
-        if (particle->size.x < 0.0f || particle->size.y < 0.0f || particle->size.z < 0.0f) {
-            Particle_DispatchParticleContactEvents(particle);
-            Particle_Release(&g_world.batchSlotPool, particle);
-            Particle_StopSound(particle);
-            return;
-        }
+    if (!grow_particle(particle, frameStep)) {
+        Particle_DispatchParticleContactEvents(particle);
+        end_particle(particle);
+        return;
     }
     particle->rot.x += particle->rotSpeed.x * frameStep;
     particle->rot.y += particle->rotSpeed.y * frameStep;
     particle->rot.z += particle->rotSpeed.z * frameStep;
     g_collisionCurrentActor->direction = particle->inst.velocity;
     Particle_DispatchSpatialContactEvents(particle);
-    influenceRange = ((EffectEntry *)(particle->desc))->playerContactRadius;
-#line 311
-    if (!(influenceRange <= 0.0f)) {
-        influenceRange *= 10.24f;
-        influenceRange *= influenceRange;
-        for (player = ((SharedPlayer *)(g_transientPlayerList)); player != NULL;) {
-            done = 0;
-            if (Particle_GetPlayerTargetDistanceSquared(particle, player) < influenceRange) {
-                Particle_HandlePlayerContact(particle, player);
-                if (particle->inst.type == 1039) {
-                    done = 1;
-                }
-            }
-            if (done) {
-                player = NULL;
-            } else {
-                player = ((SharedPlayer *)(((SharedPlayer *)player)->next));
-#line 326
-            }
-        }
-    }
+    touch_players(particle);
     Particle_UpdateTypedMotion(particle, frameStep);
-    if ((particle->restGate == 0.0f || (particle->inst.pos.y == 0.0f && particle->restGate < 0.0f)) &&
-        particle->inst.velocity.x * particle->inst.velocity.x + particle->inst.velocity.y * particle->inst.velocity.y +
-                particle->inst.velocity.z * particle->inst.velocity.z <
-            0.001f) {
+    if (is_at_rest(particle)) {
         return;
     }
-    if (!BITS_HAS(particle->flags, 0x72000U)) {
-        die = Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep);
-        if (ends_in_fallen(particle)) {
-            return;
-        }
-        if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
-            BITS_SET(particle->flags, 4U);
-        } else {
-            BITS_CLEAR(particle->flags, 4U);
-        }
-        if (particle->inst.type == 104 && ((void *)(g_currentActorInstance.actor))!= NULL) {
-#line 345
-            ((particle->target) = (void *)(((uintptr_t)(g_currentActorInstance.actor))));
-#line 346
-        }
-        if (die) {
-            if (((void *)(g_currentActorInstance.actor))!= NULL) {
-#line 349
-                Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.origin);
-            } else if (g_currentActorInstance.pointHit != 0) {
-                Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.pointHitPosition);
-            } else if (g_currentActorInstance.materialHit != 0) {
-                Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.materialHitPosition);
-            } else if (g_currentActorInstance.spaceHit != 0) {
-                Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.spaceHitPosition);
-                if (particle->space == PARTICLE_ALIGN_WORLD) {
-                    particle->space = PARTICLE_ALIGN_FLOOR;
-                }
-            } else if (g_currentActorInstance.typedHit != 0) {
-                Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.typedHitPosition);
-            }
-            Graphu64_NormalizeVec3(&particle->direction);
-        }
-        Particle_DispatchOwnerContactLinks(particle);
-        if (g_currentActorInstance.typedHit != 0) {
-            Particle_HandleTypedContact(particle);
-        }
-        if (BITS_HAS(particle->flags, 0x100U)) {
-            if (g_currentActorInstance.materialHit != 0) {
-                if (!BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x10000000U)) {
-#line 371
-                    Particle_HandleInitialMaterialContact(particle);
-                }
-                if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x800U)) {
-#line 374
-                    particle->mode1 = 1;
-                }
-            }
-            if (BITS_HAS(particle->flags, 0x100U)) {
-                if (((void *)(g_currentActorInstance.actor))!= NULL) {
-#line 379
-                    if (BITS_HAS(particle->collisionFlags, 0x4000U) &&((LevelActor *)(g_currentActorInstance.actor))->kind == 0) {
-#line 380
-                        Particle_ApplyImpactResponse(particle);
-                    } else {
-                        Particle_HitTarget(particle);
-                    }
-                    if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x800U)) {
-#line 385
-                        particle->mode1 = 1;
-                    }
-                }
-                if (BITS_HAS(particle->flags, 0x100U) && g_currentActorInstance.surfaceHitKind != 0 && !BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x20000000U)) {
-#line 389
-                    if (g_currentActorInstance.surfaceHitKind == 1) {
-                        Particle_HandleSelectedSurfaceContact(particle);
-                    } else {
-                        Particle_HandleMaterialContact(particle);
-                    }
-                }
-            }
-        }
+    if (!BITS_HAS(particle->flags, 0x72000U) && !step_free(particle, frameStep)) {
+        return;
     }
     if (((u32)particle->flags & 0x8100U) == 0x100U) {
         Particle_SpawnInterpolatedTrail(particle);
     }
 }
 
-void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
-    struct IntPair pair;
-    CQuatern rotation;
-    CVector3 position;
-    s32 surfaceIndex;
-    struct Shared_ParticleEvents *events;
-    s32 surfaceKind;
-    s32 effectId;
-    s32 kind;
-    s32 sound;
-    EffectEntry *desc;
-    struct IntPair *eventParameters;
+/* The event slot of a surface kind. Kind 10 shares slot 0. */
+static s32 surface_slot(s32 surfaceKind) {
+    return Particle_EventSlot(surfaceKind == 10 ? 0 : surfaceKind);
+}
 
-    if (BITS_HAS(particle->flags, 0x400U)) {
-        if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x800U)) {
-#line 419
-            goto skip_effects;
-        }
+/* Spawns the effect group of a contact at its place, flying the way the hit points when the descriptor asks for that and
+ * the way the particle flew when it does not. */
+static void spawn_contact_group(Shared_Particle *particle, s32 kind, const CVector3 *place, const s32 *space) {
+    CVector3 direction;
+    CQuatern rotation;
+
+    if (BITS_HAS(particle->desc->flags, 0x10U)) {
+        direction = g_currentActorInstance.direction;
+    } else {
+        direction = particle->inst.velocity;
     }
-    {
-        surfaceKind = Region_GetModelBlendByte59(0);
-        if (surfaceKind == 10) {
-            surfaceKind = 0;
-        }
-        surfaceKind = Particle_EventSlot(surfaceKind);
-        desc =((EffectEntry *)(particle->desc));
-#line 428
-        surfaceIndex = surfaceKind;
-        events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef)));
-#line 430
-        kind = events->particles[surfaceIndex];
-        effectId = events->effects[surfaceIndex];
-        eventParameters = &events->parameters[surfaceKind];
-        pair = *eventParameters;
-        sound = events->sounds[surfaceIndex];
-#line 435
-        if (effectId != 0xFFFF) {
-            Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.materialHitPosition, VALUE_BITS(ContactEffectStyle, pair));
-        }
-        if (kind != 0xFFFF) {
-            if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x10U)) {
-#line 440
-                position = g_currentActorInstance.direction;
-            } else {
-                position = particle->inst.velocity;
-            }
-            rotation = Graphu64_BuildDirectionQuaternion(&position);
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, particle,
-                          ((particle->owner)),
-#line 447
-                          ((s32 *)(particle->ownerId)),
-                          particle->target, kind,
-#line 449
-                          position, *(CQuatern *)&rotation, g_currentActorInstance.materialHitPosition, 0,
-                          g_currentActorInstance.materialHitSpace,
-                          (s32)(((u32)particle->flags & 0x200006U) | 1U));
-        }
-        if (sound != 0xFFFF) {
-            G_SoundAt((s16)sound, g_currentActorInstance.materialHitPosition, -1);
-        }
+    rotation = Graphu64_BuildDirectionQuaternion(&direction);
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, particle, particle->owner, particle->ownerId,
+                              particle->target, kind, direction, rotation, *place, 0, *space,
+                              (s32)(((u32)particle->flags & 0x200006U) | 1U));
+}
+
+/* Runs the effect, the particles and the sound a particle has for a surface, at the place of the contact and in the frame
+ * space names. The effect runs first and may move the contact, so both are read where they are used. */
+static void run_surface_events(Shared_Particle *particle, s32 slot, const CVector3 *place, const s32 *space) {
+    const EffectEntry *desc = particle->desc;
+    const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef);
+    const s32 kind = events->particles[slot];
+    const s32 effectId = events->effects[slot];
+    const struct IntPair parameters = events->parameters[slot];
+    const s32 sound = events->sounds[slot];
+
+    if (effectId != 0xFFFF) {
+        Events_DeliverContactEffect(particle, particle, effectId, -1, *place, VALUE_BITS(ContactEffectStyle, parameters));
     }
-skip_effects:
+    if (kind != 0xFFFF) {
+        spawn_contact_group(particle, kind, place, space);
+    }
+    if (sound != 0xFFFF) {
+        G_SoundAt((s16)sound, *place, -1);
+    }
+}
+
+void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
+    if (!BITS_HAS(particle->flags, 0x400U) || !BITS_HAS(particle->desc->flags, 0x800U)) {
+        run_surface_events(particle, surface_slot(Region_GetModelBlendByte59(0)), &g_currentActorInstance.materialHitPosition,
+                           &g_currentActorInstance.materialHitSpace);
+    }
     Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
                   particle->rotationScale);
     BITS_SET(particle->flags, 0x400U);
     if (particle->mode1 == 1) {
-        Particle_Release(&g_world.batchSlotPool, particle);
-        Particle_StopSound(particle);
+        end_particle(particle);
     }
 }
 
 void Particle_HandleTypedContact(Shared_Particle *particle) {
-    struct IntPair pair;
-    CQuatern rotation;
-    CVector3 position;
-    s32 surfaceIndex;
-    struct Shared_ParticleEvents *events;
+    static const s32 space = PARTICLE_ALIGN_FLAT;
     s32 surfaceKind;
-    s32 effectId;
-    s32 kind;
-    s32 sound;
-    EffectEntry *desc;
-    struct IntPair *eventParameters;
 
     switch (g_currentActorInstance.contactAuxValue) {
     case 1:
@@ -555,175 +588,37 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
         surfaceKind = 8;
         break;
     }
-    desc = ((EffectEntry *)(particle->desc));
-#line 493
-    surfaceIndex = surfaceKind;
-    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef)));
-#line 495
-    kind = events->particles[surfaceIndex];
-    effectId = events->effects[surfaceIndex];
-    eventParameters = &events->parameters[surfaceKind];
-    pair = *eventParameters;
-    sound = events->sounds[surfaceIndex];
-#line 500
-    if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.typedHitPosition, VALUE_BITS(ContactEffectStyle, pair));
-    }
-    if (kind != 0xFFFF) {
-        if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x10U)) {
-#line 505
-            position = g_currentActorInstance.direction;
-        } else {
-            position = particle->inst.velocity;
-        }
-        rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, particle,
-                      ((particle->owner)),
-#line 512
-                      ((s32 *)(particle->ownerId)),
-                      particle->target, kind,
-#line 514
-                      position, *(CQuatern *)&rotation, g_currentActorInstance.typedHitPosition, 0,
-                      -5,
-                      (s32)(((u32)particle->flags & 0x200006U) | 1U));
-    }
-    if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_currentActorInstance.typedHitPosition, -1);
-    }
+    run_surface_events(particle, surfaceKind, &g_currentActorInstance.typedHitPosition, &space);
     BITS_SET(particle->flags, 0x200U);
-    if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x20000U)) {
-#line 523
-        Particle_Release(&g_world.batchSlotPool, particle);
-        Particle_StopSound(particle);
+    if (BITS_HAS(particle->desc->flags, 0x20000U)) {
+        end_particle(particle);
+    }
+}
+
+/* Runs the events of a floor or a ceiling, slows the spin and ends a particle that ends there. */
+static void contact_level_surface(Shared_Particle *particle, s32 surfaceKind, s32 space) {
+    run_surface_events(particle, surface_slot(surfaceKind), &g_currentActorInstance.spaceHitPosition, &space);
+    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
+                  particle->rotationScale);
+    BITS_SET(particle->flags, 0x200U);
+    if (particle->mode2 == 1) {
+        end_particle(particle);
     }
 }
 
 void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
-    struct IntPair pair;
-    CQuatern rotation;
-    CVector3 position;
-    s32 surfaceIndex;
-    struct Shared_ParticleEvents *events;
     s32 surfaceKind;
-    s32 effectId;
-    s32 kind;
-    s32 sound;
-    EffectEntry *desc;
-    struct IntPair *eventParameters;
 
     if (Region_TestPolygonSlopeFlag(0) != 0) {
         surfaceKind = Region_GetModelBlendByte59(0);
     } else {
         surfaceKind = Region_GetModelBlendByte58(0);
     }
-    if (surfaceKind == 10) {
-        surfaceKind = 0;
-    }
-    surfaceKind = Particle_EventSlot(surfaceKind);
-    desc = ((EffectEntry *)(particle->desc));
-#line 550
-    surfaceIndex = surfaceKind;
-    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef)));
-#line 552
-    kind = events->particles[surfaceIndex];
-    effectId = events->effects[surfaceIndex];
-    eventParameters = &events->parameters[surfaceKind];
-    pair = *eventParameters;
-    sound = events->sounds[surfaceIndex];
-#line 557
-    if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.spaceHitPosition, VALUE_BITS(ContactEffectStyle, pair));
-    }
-    if (kind != 0xFFFF) {
-        if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x10U)) {
-#line 562
-            position = g_currentActorInstance.direction;
-        } else {
-            position = particle->inst.velocity;
-        }
-        rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, particle,
-                      ((particle->owner)),
-#line 569
-                      ((s32 *)(particle->ownerId)),
-                      particle->target, kind,
-#line 571
-                      position, *(CQuatern *)&rotation, g_currentActorInstance.spaceHitPosition, 0,
-                      -3,
-                      (s32)(((u32)particle->flags & 0x200006U) | 1U));
-    }
-    if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_currentActorInstance.spaceHitPosition, -1);
-    }
-    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
-                  particle->rotationScale);
-    BITS_SET(particle->flags, 0x200U);
-    if (particle->mode2 == 1) {
-        Particle_Release(&g_world.batchSlotPool, particle);
-        Particle_StopSound(particle);
-    }
+    contact_level_surface(particle, surfaceKind, PARTICLE_ALIGN_FLOOR);
 }
 
 void Particle_HandleMaterialContact(Shared_Particle *particle) {
-    struct IntPair pair;
-    CQuatern rotation;
-    CVector3 position;
-    s32 surfaceIndex;
-    struct Shared_ParticleEvents *events;
-    s32 surfaceKind;
-    s32 effectId;
-    s32 kind;
-    s32 sound;
-    EffectEntry *desc;
-    struct IntPair *eventParameters;
-
-    surfaceKind = Region_GetModelBlendByte59(0);
-    if (surfaceKind == 10) {
-        surfaceKind = 0;
-    }
-    surfaceKind = Particle_EventSlot(surfaceKind);
-    desc = ((EffectEntry *)(particle->desc));
-#line 605
-    surfaceIndex = surfaceKind;
-    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef)));
-#line 607
-    kind = events->particles[surfaceIndex];
-    effectId = events->effects[surfaceIndex];
-    eventParameters = &events->parameters[surfaceKind];
-    pair = *eventParameters;
-    sound = events->sounds[surfaceIndex];
-#line 612
-    if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.spaceHitPosition, VALUE_BITS(ContactEffectStyle, pair));
-    }
-    if (kind != 0xFFFF) {
-        if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x10U)) {
-#line 617
-            position = g_currentActorInstance.direction;
-        } else {
-            position = particle->inst.velocity;
-        }
-        rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, particle,
-                      ((particle->owner)),
-#line 624
-                      ((s32 *)(particle->ownerId)),
-                      particle->target, kind,
-#line 626
-                      position, *(CQuatern *)&rotation, g_currentActorInstance.spaceHitPosition, 0,
-                      -2,
-                      (s32)(((u32)particle->flags & 0x200006U) | 1U));
-    }
-    if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_currentActorInstance.spaceHitPosition, -1);
-    }
-    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
-                  particle->rotationScale);
-    BITS_SET(particle->flags, 0x200U);
-    if (particle->mode2 == 1) {
-        Particle_Release(&g_world.batchSlotPool, particle);
-        Particle_StopSound(particle);
-    }
+    contact_level_surface(particle, Region_GetModelBlendByte59(0), PARTICLE_ALIGN_CEILING);
 }
 
 extern char g_actorParticleScene;
@@ -772,267 +667,338 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     particle->collisionNode=(__typeof__(particle->collisionNode))g_currentActorInstance.matrixIndex;
     if (particle->inst.type==86 && action==2) BITS_SET(particle->flags, 0x4000000U);
 }
+/* Takes the ribbons and the light from a particle that stops at its hit. */
+static void drop_attachments(Shared_Particle *particle) {
+    if (particle->activeSwooshes) {
+        Particle_UpdateMatrix(particle);
+        Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
+    }
+    if (particle->handle) {
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, particle->handle);
+        particle->handle = 0;
+    }
+}
+
+/* Runs the effect of a hit at the place of the contact. The effect table names the particle or the struck actor as the
+ * source. */
+static void deliver_hit_effect(void *particle, void *struck, s32 effect, struct IntPair parameters) {
+    void *source = struck;
+    if (BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
+        source = particle;
+    }
+    Events_DeliverContactEffect(source, particle, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, parameters));
+}
+
+/* Reads the matrix of the struck bone. */
+static void read_struck_bone(const LevelActor *struck, f32 *boneMatrix) {
+    Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(struck->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
+}
+
+/* Whether a shot of type 298 or 306 is the first to stay in an actor of kind 11, which it then counts as a use. */
+static bool takes_first_use(s32 type, LevelActor *struck) {
+    if ((type != 298 && type != 306) || *((s32 *)(struck->definition)) != 11) {
+        return false;
+    }
+    const bool first = ((SharedPlayer *)(struck))->extraUses < 1;
+    if (first) {
+        ((SharedPlayer *)(struck))->extraUses++;
+    }
+    return first;
+}
+
+/* Whether a shot of a type stays in the body it hits. */
+static bool stays_in_body(s32 type) {
+    switch (type) {
+        case 2:
+        case 15:
+        case 86:
+        case 294:
+            return true;
+        case 11:
+            return ((u32)g_currentActorInstance.bounds.attachmentMode & 3U) == 1U;
+        default:
+            return false;
+    }
+}
+
+/* Twists the struck bone and leaves the shot in it, as the flags of the actor allow. Tells whether it read the matrix of
+ * the bone. */
+static bool strike_bone(Shared_Particle *particle, LevelActor *struck, f32 *boneMatrix, s32 action) {
+    if (!BITS_HAS(struck->flags, 0x3000000U)) {
+        return false;
+    }
+    read_struck_bone(struck, boneMatrix);
+    if (BITS_HAS(struck->flags, 0x1000000U)) {
+        Gobjinst_ApplyImpactBoneTwist(struck, &struck->behavior.flags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.matrixIndex);
+    }
+    if (BITS_HAS(struck->flags, 0x2000000U)) {
+        const bool first = takes_first_use(particle->inst.type, struck);
+        if (first || stays_in_body(particle->inst.type)) {
+            attachParticle(particle, boneMatrix, action);
+            drop_attachments(particle);
+        }
+    }
+    return true;
+}
+
+/* The kind of the bone a shot struck. One of type 13 always strikes flesh. */
+static s32 struck_bone_kind(const Shared_Particle *particle) {
+    if (particle->inst.type == 13) {
+        return 4;
+    }
+    return g_currentActorInstance.bounds.effectKind + 0; /* promoted with its sign */
+}
+
+/* The event slot of a hit. A hit of slot 5 is one on flesh in water, and flesh in water has a slot of its own. */
+static s32 hit_slot(Shared_Particle *particle, s32 action) {
+    if (action == 5) {
+        action = 4;
+        BITS_SET(particle->flags, 2U);
+    }
+    if (Particle_HasSurfaceFlag(particle) && action < 6 && action >= 4) {
+        action = 6;
+    }
+    return Particle_EventSlot(action);
+}
+
+/* Tells a struck fighter or creature of the hit. Its answer can turn off what the child effect of the shot starts. */
+static bool report_hit(LevelActor *struck, LiveParticle *actor) {
+    if (struck->behavior.updateStatus != 0) {
+        struck->behavior.updateStatus(struck, &struck->behavior, actor);
+    }
+    return !BITS_HAS(struck->behavior.flags, 2U);
+}
+
+/* Runs the effect a shot has for what it struck. The damage of a charged arrow goes by its charge. */
+static void deliver_struck_effect(LiveParticle *actor, LevelActor *struck, s32 effect, struct IntPair parameters) {
+    if (effect == 0xffff) {
+        return;
+    }
+    if (BITS_HAS(g_effectCallbackFlags[effect].flags, 4U) && actor->particle.inst.type == 86) {
+        parameters = scaleDamageValue(parameters, actor->scale);
+    }
+    deliver_hit_effect(actor, struck, effect, parameters);
+}
+
+/* Whether a hit that missed the flesh still shows the effect of flesh. A match keeps it from actors of kind 11 and from
+ * a shot whose rule for actors is its rule for walls. */
+static bool shows_flesh_effect(const Shared_Particle *particle, const LevelActor *struck, s32 mode) {
+    if (!g_gameSettings.local) {
+        return true;
+    }
+    return *((s32 *)(struck->definition)) != 11 && mode != particle->mode1;
+}
+
+/* Runs the effect a shot has for flesh, when that effect does damage. */
+static void deliver_flesh_effect(LiveParticle *actor, LevelActor *struck, const EffectEntry *definition) {
+    enum { FLESH = 4 };
+    const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, definition->impactRef);
+    const s32 effect = events->effects[FLESH];
+    if (effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 4U)) {
+        deliver_hit_effect(actor, struck, effect, events->parameters[FLESH]);
+    }
+}
+
+/* The burning effect a flare spawned last, when the hit left a bone to carry it, and NULL when there is none. */
+static Shared_Particle *flare_for_bone(const Shared_Particle *particle, const LevelActor *owner, s32 action) {
+    Shared_Particle *spawned = g_world.batchSlotPool.last;
+    /* A hit that struck no bone has no bone matrix to stick the effect to, and may have no owner. */
+    if (g_currentActorInstance.matrixIndex == -1 || owner == NULL || owner->alternateAnimationMatrices == NULL) {
+        return NULL;
+    }
+    if (particle->inst.type != 1007 || action == 9 || spawned == NULL || spawned->inst.type != 1054) {
+        return NULL;
+    }
+    return spawned;
+}
+
+/* Hangs a burning effect on the struck bone of a fighter or of an actor of kind 2. */
+static void hang_flare(Shared_Particle *flare, const LevelActor *owner, f32 *boneMatrix, bool hasMatrix, s32 action) {
+    flare->rot = g_collisionCurrentActor->point;
+    if (!hasMatrix) {
+        read_struck_bone(owner, boneMatrix);
+    }
+    PitchMatrixLocal(boneMatrix, 3.141593f);
+    const LevelActor *hit = g_collisionCurrentActor->actor;
+    if (hit->kind != 1) {
+        return;
+    }
+    const bool upright = *((s32 *)(hit->definition)) == 2;
+    if (upright) {
+        read_struck_bone(owner, boneMatrix);
+    }
+    if (upright || BITS_HAS(hit->flags, 0x300000U)) {
+        attachParticle(flare, boneMatrix, action);
+    }
+}
+
 void Particle_HitTarget(void *particle) {
     LiveParticle *actor = particle;
-    struct IntPair primary, secondary;
+    struct IntPair primary;
     f32 boneMatrix[16];
-    void *handle;
-    s32 mode, enabled, hasMatrix, action, special;
-    s32 model, effect, sound, extraEffect; u16 type;
-    LevelActor *source, *owner, *hit;
-    void *other;
-    struct Shared_ParticleEvents *actions;
-    struct Shared_ParticleEvents *extraActions;
-    EffectEntry *definition;
-    s32 draw;
-    owner=0;
-    source=((LevelActor *)(g_currentActorInstance.actor));
-#line 722
-    enabled=1;
-    special=0;
-    hasMatrix=0;
-    definition=((EffectEntry *)(actor->particle.desc));
-#line 726
-    if (InstHdr_UsesDefaultDefinitionHandling(source)) mode=actor->particle.mode1+0; /* promoted with its sign */
-    else mode=actor->particle.mode0+0;
-    if (!actor->particle.inst.region) actor->particle.inst.region=0;
-    if (g_currentActorInstance.matrixIndex!=-1) {
-        action=Barrel_GetImpactSlot(source);
-        if (action!=9) {
-            action=g_currentActorInstance.bounds.effectKind+0;
-            if (actor->particle.inst.type==13) action=4;
-            owner=((LevelActor *)(g_currentActorInstance.actor));
-#line 735
-            if (BITS_HAS(owner->flags, 0x3000000U)) {
-                Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
-#line 737
-                hasMatrix=1;
-                if (BITS_HAS(owner->flags, 0x1000000U)) {
-                    Gobjinst_ApplyImpactBoneTwist(owner, &owner->behavior.flags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.matrixIndex);
-                }
-                if (BITS_HAS(owner->flags, 0x2000000U)) {
-                    type=actor->particle.inst.type;
-                    if (type==298 || type==306) {
-                        if (*((s32 *)(owner->definition))==11) {
-#line 745
-                            special=((SharedPlayer *)(owner))->extraUses<1;
-                            if (special) ((SharedPlayer *)(owner))->extraUses++;
-                        }
-                    }
-                    if (actor->particle.inst.type==86 || actor->particle.inst.type==2 || actor->particle.inst.type==294 || actor->particle.inst.type==15 ||
-                        special || (actor->particle.inst.type==11 && ((u32)g_currentActorInstance.bounds.attachmentMode&3U)==1U)) {
-                        attachParticle(&actor->particle, boneMatrix, action);
-                        if (actor->particle.activeSwooshes) {
-                            Particle_UpdateMatrix(actor);
-                            Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
-                        }
-                        handle=actor->particle.handle;
-                        if (handle) { Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct CDLight_t *)(handle))); actor->particle.handle=0; }
-#line 758
-                    }
-                }
-            }
-        }
-    } else action=Barrel_GetImpactSlot(source);
-    if (action==5) { action=4; BITS_SET(actor->particle.flags, 2U); }
-    if (Particle_HasSurfaceFlag(actor) && action<6 && action>=4) action=6;
-    action=Particle_EventSlot(action);
-    actions=((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, definition->impactRef)));
-#line 766
-    model=actions->particles[action]; effect=actions->effects[action];
-    primary=actions->parameters[action];
-    sound=actions->sounds[action];
-#line 769
-    if (source->kind==1) {
-        owner=source;
-        if (owner->behavior.updateStatus != 0) owner->behavior.updateStatus(owner, &owner->behavior, actor);
-#line 772
-        if (BITS_HAS(owner->behavior.flags, 2U)) enabled=0;
+    s32 mode, action;
+    s32 model, effect, sound;
+    bool enabled = true;
+    bool hasMatrix = false;
+    LevelActor *owner = NULL;
+    LevelActor *source = g_currentActorInstance.actor;
+    Shared_Particle *flare;
+    const struct Shared_ParticleEvents *actions;
+    const EffectEntry *definition = actor->particle.desc;
+    if (InstHdr_UsesDefaultDefinitionHandling(source)) {
+        mode = actor->particle.mode1 + 0; /* promoted with its sign */
+    } else {
+        mode = actor->particle.mode0 + 0;
     }
-    if (effect!=0xffff) {
-        if (BITS_HAS(g_effectCallbackFlags[effect].flags, 4U)) {
-            if (actor->particle.inst.type==86) primary=scaleDamageValue(primary, actor->scale);
-        }
-        other=source;
-        if (BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) other=actor;
-        Events_DeliverContactEffect(other, actor, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, primary));
+    const bool struckBone = g_currentActorInstance.matrixIndex != -1;
+    action = Barrel_GetImpactSlot(source);
+    if (struckBone && action != 9) {
+        action = struck_bone_kind(&actor->particle);
+        owner = g_currentActorInstance.actor;
+        hasMatrix = strike_bone(&actor->particle, owner, boneMatrix, action);
     }
-    if (action!=4) {
-        draw=1;
-        if (g_gameSettings.local) {
-            draw=*((s32 *)(source->definition))!=11;
-#line 787
-            if (mode==actor->particle.mode1) draw=0;
-        }
-        if (draw) {
-            extraActions=((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, definition->impactRef)));
-#line 791
-            extraEffect=extraActions->effects[4];
-            if (extraEffect!=0xffff) {
-                secondary=extraActions->parameters[4];
-                if (BITS_HAS(g_effectCallbackFlags[extraEffect].flags, 4U)) {
-                    other=source;
-                    if (BITS_HAS(g_effectCallbackFlags[extraEffect].flags, 2U)) other=actor;
-                    Events_DeliverContactEffect(other, actor, extraEffect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, secondary));
-                }
-            }
-        }
+    action = hit_slot(&actor->particle, action);
+    actions = Effect_PackRef(g_world.batchSlotPool.resource, definition->impactRef);
+    model = actions->particles[action];
+    effect = actions->effects[action];
+    primary = actions->parameters[action];
+    sound = actions->sounds[action];
+    if (source->kind == 1) {
+        owner = source;
+        enabled = report_hit(source, actor);
     }
-    if (model!=0xffff) Particle_SpawnChildEffect(actor, model, -8, enabled);
-    if (sound!=0xffff) {
-            G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
-#line 808
+    deliver_struck_effect(actor, source, effect, primary);
+    if (action != 4 && shows_flesh_effect(&actor->particle, source, mode)) {
+        deliver_flesh_effect(actor, source, definition);
     }
-    if (!BITS_HAS(actor->particle.flags, 0x30000U)) {
-        Shared_Particle *linked=g_world.batchSlotPool.last; /* the effect the hit spawned last */
-        /* A hit that struck no bone has no bone matrix to stick the effect to, and may have no owner. */
-        if (actor->particle.inst.type==1007 && linked && g_currentActorInstance.matrixIndex!=-1 && owner != NULL && ((uintptr_t)(owner->alternateAnimationMatrices)) && linked->inst.type==1054 && action!=9) {
-            linked->rot=g_collisionCurrentActor->point;
-            if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
-#line 816
-            PitchMatrixLocal(boneMatrix, 3.141593f);
-            if (((LevelActor *)(g_collisionCurrentActor->actor))->kind==1) {
-#line 818
-                if (*((s32 *)(((LevelActor *)(g_collisionCurrentActor->actor))->definition))==2) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
-#line 819
-                hit=((LevelActor *)(g_collisionCurrentActor->actor));
-#line 820
-                if (hit->kind==1 && (BITS_HAS(hit->flags, 0x300000U) || *((s32 *)(hit->definition))==2)) {
-#line 821
-                    attachParticle(linked, boneMatrix, action);
-                }
-            }
-        }
-        if (mode==1 || (effect!=0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 1U))) {
-            Particle_Release(&g_world.batchSlotPool, actor);
-            Particle_StopSound(actor);
-        }
+    if (model != 0xffff) {
+        Particle_SpawnChildEffect(actor, model, -8, enabled);
+    }
+    if (sound != 0xffff) {
+        G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
+    }
+    if (BITS_HAS(actor->particle.flags, 0x30000U)) {
+        return;
+    }
+    flare = flare_for_bone(&actor->particle, owner, action);
+    if (flare != NULL) {
+        hang_flare(flare, owner, boneMatrix, hasMatrix, action);
+    }
+    if (mode == 1 || (effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 1U))) {
+        end_particle(&actor->particle);
     }
 }
 
 extern void Player_SetPlayerResetPosition(void *, CVector3 *);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
+/* Runs the events a particle in water has under the controlled-impact mode, at the particle. */
+static void run_controlled_events(Shared_Particle *particle) {
+    enum { CONTROLLED = 12 };
+    const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, particle->desc->impactRef);
+    const s32 model = events->particles[CONTROLLED];
+    const s32 effect = events->effects[CONTROLLED];
+    const struct IntPair parameters = events->parameters[CONTROLLED];
+    const s32 sound = events->sounds[CONTROLLED];
+    if (effect != 0xFFFF) {
+        Events_DeliverContactEffect(particle, particle, effect, -1, particle->inst.pos, VALUE_BITS(ContactEffectStyle, parameters));
+    }
+    if (model != 0xFFFF) {
+        Particle_SpawnChildEffect(particle, model, particle->space, 1);
+    }
+    if (sound != 0xFFFF) {
+        G_SoundAt(sound, particle->inst.pos, -1);
+    }
+}
+
+/* Runs the events of a hit slot at the impact point. */
+static void run_impact_events(Shared_Particle *particle, const EffectEntry *desc, LevelActor *target, s32 hit) {
+    const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef);
+    const s32 model = events->particles[hit];
+    const s32 effect = events->effects[hit];
+    const struct IntPair parameters = events->parameters[hit];
+    const s32 sound = events->sounds[hit];
+    if (effect != 0xFFFF) {
+        deliver_hit_effect(particle, target, effect, parameters);
+    }
+    if (model != 0xFFFF) {
+        Particle_SpawnChildEffect(particle, model, -8, 1);
+    }
+    if (sound != 0xFFFF) {
+        G_SoundAt(sound, g_currentActorInstance.origin, (intptr_t)particle);
+    }
+}
+
+/* Leaves a particle stuck at the impact point. */
+static void stop_at_impact(Shared_Particle *particle) {
+    BITS_SET(particle->flags, 0x20000U);
+    particle->inst.pos = g_currentActorInstance.origin;
+    particle->inst.velocity = g_currentActorInstance.direction;
+}
+
+/* Hands a particle that carries its fighter over to the fighter, or ends it when no fighter can take it. */
+static void carry_owner_to_impact(Shared_Particle *particle) {
+    const LevelActor *owner = particle->owner;
+    if (BITS_HAS(g_currentActorInstance.contactValue, 0x1000000U) && owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U)) {
+        stop_at_impact(particle);
+        Player_SetPlayerResetPosition(owner->behavior.animation, &particle->inst.pos);
+    } else {
+        particle->life = 1;
+    }
+}
+
+/* Whether a shot of a type stays in the wall it hits. */
+static bool stays_in_wall(s32 type) {
+    switch (type) {
+        case 15:
+        case 86:
+        case 205:
+        case 294:
+            return true;
+        default:
+            return false;
+    }
+}
+
 /* Reacts to a particle striking the current attachment target. The target picks the impact slot (slot 5 becomes slot 4
- * and sets flag 2). Under the controlled-impact mode (g_gameSettings.local) descriptor slot 12 or 10 fires its event, particle
- * and sound at the particle. Otherwise slots 0, 2 and 3 leave a mark when the descriptor has flag 0x800000; a particle
+ * and sets flag 2). Under the controlled-impact mode (g_gameSettings.local) descriptor slot 12 fires its event, particle
+ * and sound at a particle in water. Otherwise slots 0, 2 and 3 leave a mark when the descriptor has flag 0x800000; a particle
  * whose response byte is 8 is handed to a kind 1 owner (flag 0x20000) or expires; types 0x56, 0x126, 0xCD and 0xF move
  * to the impact point and release their swooshes and light; then the particle is pushed off the surface along the hit
  * normal and the slot's event, particle and sound fire at the impact point (event table flag 2 makes the particle, not
  * the target, the event source). The particle is removed when its response byte is 1 and flags 0x30000 are clear. */
 void Particle_ApplyImpactResponse(Shared_Particle *particle) {
-    EffectEntry *desc, *controlledDesc;
-    struct Shared_ParticleEvents *events;
-    LevelActor *target;
-    void *eventSource;
-    s32 hit;
-    s32 event;
-    s32 particleType, eventType, soundType;
-    s32 model, sound, effect;
-    struct IntPair params;
+    LevelActor *target = g_currentActorInstance.actor;
+    const EffectEntry *desc = particle->desc;
     CVector3 normal;
-    struct IntPair controlledParams;
-    LevelActor *owner;
-
-    target = ((LevelActor *)(g_currentActorInstance.actor));
-#line 858
-    desc = ((EffectEntry *)(particle->desc));
-#line 859
-    hit = Barrel_GetImpactSlot(target);
+    s32 hit = Barrel_GetImpactSlot(target);
     if (hit == 5) {
         hit = 4;
         BITS_SET(particle->flags, 2U);
     }
-    if (g_gameSettings.local &&Particle_HasSurfaceFlag(particle)) {
-        controlledDesc = ((EffectEntry *)(particle->desc));
-#line 866
-        event = Particle_HasSurfaceFlag(particle) ? 12 : 10;
-        events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, controlledDesc->impactRef)));
-        particleType = events->particles[event];
-        eventType = events->effects[event];
-        controlledParams = events->parameters[event];
-        soundType = events->sounds[event];
-#line 871
-        if (eventType != 0xFFFF) {
-            Events_DeliverContactEffect(particle, particle, eventType, -1, particle->inst.pos, VALUE_BITS(ContactEffectStyle, controlledParams));
-        }
-        if (particleType != 0xFFFF) {
-            Particle_SpawnChildEffect(particle, particleType, particle->space, 1);
-        }
-        if (soundType != 0xFFFF) {
-            G_SoundAt(soundType, particle->inst.pos, -1);
-        }
-    } else {
-        switch (hit) {
-        case 0:
-        case 2:
-        case 3:
-            if (BITS_HAS(desc->flags, 0x800000U)) {
-                lay_mark(particle, desc);
-            }
-            break;
-        default:
-            break;
-        }
-        if (particle->mode1 == 8 || particle->mode2 == 8) {
-            owner = ((LevelActor *)(particle->owner));
-            if (BITS_HAS(g_currentActorInstance.contactValue, 0x1000000U) && owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U)) {
-                BITS_SET(particle->flags, 0x20000U);
-                particle->inst.pos = g_currentActorInstance.origin;
-                particle->inst.velocity = g_currentActorInstance.direction;
-                Player_SetPlayerResetPosition(owner->behavior.animation, &particle->inst.pos);
-            } else {
-                particle->life = 1;
-            }
-        }
-        if (particle->inst.type == 86 || particle->inst.type == 294 || particle->inst.type == 205 ||
-            particle->inst.type == 15) {
-            BITS_SET(particle->flags, 0x20000U);
-            particle->inst.pos = g_currentActorInstance.origin;
-            particle->inst.velocity = g_currentActorInstance.direction;
-            if (particle->activeSwooshes) {
-                Particle_UpdateMatrix(particle);
-                Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
-            }
-            if (particle->handle) {
-                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct CDLight_t *)(particle->handle)));
-#line 911
-                particle->handle = 0;
-            }
-        }
-        normal = g_currentActorInstance.normal;
-        Graphu64_NormalizeVec3(&normal.x);
-        Graphu64_ScaleVector(&normal, &normal, 1.024f);
-        Graphu64_AddVec3(&particle->inst.pos, &particle->inst.pos, &normal);
-        events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef)));
-        model = events->particles[hit];
-        effect = events->effects[hit];
-        params = events->parameters[hit];
-        sound = events->sounds[hit];
-#line 922
-        if (effect != 0xFFFF) {
-            eventSource = target;
-            if (BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
-                eventSource = particle;
-            }
-            Events_DeliverContactEffect(eventSource, particle, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, params));
-        }
-        if (model != 0xFFFF) {
-            Particle_SpawnChildEffect(particle, model, -8, 1);
-        }
-        if (sound != 0xFFFF) {
-            G_SoundAt(sound, g_currentActorInstance.origin, (intptr_t)particle);
-#line 934
-        }
-        if (BITS_HAS(particle->flags, 0x30000U)) {
-            return;
-        }
-        if (particle->mode1 != 1) {
-            return;
-        }
+    if (g_gameSettings.local && Particle_HasSurfaceFlag(particle)) {
+        run_controlled_events(particle);
+        end_particle(particle);
+        return;
     }
-    Particle_Release(&g_world.batchSlotPool, particle);
-    Particle_StopSound(particle);
+    if ((hit == 0 || hit == 2 || hit == 3) && BITS_HAS(desc->flags, 0x800000U)) {
+        lay_mark(particle, desc);
+    }
+    if (particle->mode1 == 8 || particle->mode2 == 8) {
+        carry_owner_to_impact(particle);
+    }
+    if (stays_in_wall(particle->inst.type)) {
+        stop_at_impact(particle);
+        drop_attachments(particle);
+    }
+    normal = g_currentActorInstance.normal;
+    Graphu64_NormalizeVec3(&normal.x);
+    Graphu64_ScaleVector(&normal, &normal, 1.024f);
+    Graphu64_AddVec3(&particle->inst.pos, &particle->inst.pos, &normal);
+    run_impact_events(particle, desc, target, hit);
+    if (!BITS_HAS(particle->flags, 0x30000U) && particle->mode1 == 1) {
+        end_particle(particle);
+    }
 }
 #if defined(__has_include)
 #endif

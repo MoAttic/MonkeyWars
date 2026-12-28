@@ -138,190 +138,151 @@ static bool Particle_DrawTracer(const Shared_Particle *particle, const GameplayC
     return true;
 }
 
-void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
-    struct Shared_AnimInfo info;
+/* Fades a particle out while something hides it from the view and in again when nothing does. Only an effect that asks
+ * for it takes part. Tells whether anything of the particle is left to see. */
+static bool fade_by_sight(Shared_Particle *particle, GameplayCamera *view) {
+    const EffectEntry *desc = particle->desc;
+    f32 fade;
+    s32 opacity;
+
+    if (((u32)desc->flags & 0x80000U) == 0U || desc->alphaMode != 1) {
+        return true;
+    }
+    if (particle->inst.type != 96) {
+        particle->time = 0.0f;
+    }
+    if (!Particle_IsSpriteOccluded(particle, view)) {
+        fade = (f32)particle->opacity + g_frameElapsedTime * 128.0f;
+        opacity = (fade > 255.0f) ? 255 : (s32)fade;
+    } else {
+        fade = (f32)particle->opacity - g_frameElapsedTime * 128.0f;
+        opacity = (fade < 0.0f) ? 0 : (s32)fade;
+    }
+    particle->opacity = (__typeof__(particle->opacity))opacity;
+    return opacity != 0;
+}
+
+/* The two colours of a sprite. */
+typedef struct SpriteColors {
     u8 env[3];
     u8 prim[3];
-    CVector3 viewPos;
-    void *model;
-    EffectEntry *desc;
-    struct Shared_ParticleColors *colors;
-    struct Shared_ParticleFade *fadeInfo;
-    PackedMatrixWords *placed;
-    f32 fade;
-    f32 ratio;
-    f32 dist;
-    s32 hit;
-    s32 alpha;
-    s8 duration;
-    s32 mode;
-    s32 frame;
-    s32 time;
-    s32 textured;
-    s32 shiftS;
-    s32 shiftT;
-    s32 gray;
-    u8 *envTo;
-    u8 *primTo;
-    u8 *envFrom;
-    u8 *primFrom;
+} SpriteColors;
 
-    if (particle->time < 0.0f) {
-        return;
-    }
-    mode = Particle_TexturePalette(particle);
-    model = Textload_RequestTextureVariation(&particle->model, -1, mode);
-    if (model == 0) {
-        return;
-    }
-    desc = ((EffectEntry *)(particle->desc));
-#line 127
-    if (((u32)desc->flags & 0x80000U) != 0U && desc->alphaMode == 1) {
-        if (particle->inst.type != 96) {
-            particle->time = 0.0f;
-        }
-        hit = Particle_IsSpriteOccluded(particle, view);
-        if (!hit) {
-            fade = (f32)particle->opacity + g_frameElapsedTime * 128.0f;
-            alpha = (fade > 255.0f) ? 255 : (s32)fade;
-        } else {
-            fade = (f32)particle->opacity - g_frameElapsedTime * 128.0f;
-            alpha = (fade < 0.0f) ? 0 : (s32)fade;
-        }
-        particle->opacity = (__typeof__(particle->opacity))alpha;
-        if (alpha == 0) {
-            Cache_UnlockResource(0, model);
-            return;
-        }
-    }
+/* Blends the colours of a particle toward those its effect ends in, and lifts them by the glow of a shot. A view of one
+ * colour turns them to its own. */
+static SpriteColors sprite_colors(const Shared_Particle *particle, const GameplayCamera *view, f32 glow) {
+    const f32 ratio = Particle_LifeRatio(particle->time, particle->life);
+    const struct Shared_ParticleColors *colors = Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)(particle->desc))->colorRef);
+    SpriteColors out;
 
-    particle->flags = (__typeof__(particle->flags))((u32)particle->flags | (8U << (u32)view->index));
-    particle->alpha = 255.0f;
-    ratio = Particle_LifeRatio(particle->time, particle->life);
-    primFrom = particle->prim;
-    envFrom = particle->env;
-    colors = ((struct Shared_ParticleColors *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->colorRef)));
     if (colors == 0) {
         G_Fatal("a sprite is drawn with no effect data loaded");
     }
-    primTo = colors->prim;
-    envTo = colors->env;
-#line 153
     for (s32 channel = 0; channel < 3; ++channel) {
-        env[channel] = Particle_BlendChannel(envFrom[channel], envTo[channel], ratio);
-        prim[channel] = Particle_BlendChannel(primFrom[channel], primTo[channel], ratio);
+        out.env[channel] = R_ShotLift(Particle_BlendChannel(particle->env[channel], colors->env[channel], ratio), glow);
+        out.prim[channel] = R_ShotLift(Particle_BlendChannel(particle->prim[channel], colors->prim[channel], ratio), glow);
     }
-    /* The flash of a gun is the brightest thing in the picture. */
-    const f32 glow = R_ShotGlow(R_ShotFor(particle->inst.type), particle->life);
-    for (s32 channel = 0; channel < 3; ++channel) {
-        env[channel] = R_ShotLift(env[channel], glow);
-        prim[channel] = R_ShotLift(prim[channel], glow);
-    }
-
     if (view->monochrome != 0) {
-        gray = (env[0] + env[1] + env[2]) / 12;
-        env[0] = (u8)(gray * 2);
-        env[1] = 0;
-        env[2] = 0;
-        gray = (prim[0] + prim[1] + prim[2]) / 12;
-        prim[0] = (u8)(gray * 2);
-        prim[1] = (u8)(gray * 3);
-        prim[2] = 0;
+        s32 gray = (out.env[0] + out.env[1] + out.env[2]) / 12;
+        out.env[0] = (u8)(gray * 2);
+        out.env[1] = 0;
+        out.env[2] = 0;
+        gray = (out.prim[0] + out.prim[1] + out.prim[2]) / 12;
+        out.prim[0] = (u8)(gray * 2);
+        out.prim[1] = (u8)(gray * 3);
+        out.prim[2] = 0;
     }
+    return out;
+}
 
-    Textload_ReadTextureAnimationInfo(model, &info);
-    /* A sprite texture with no frame has nothing to draw. */
-    if (info.count <= 0) {
-        Cache_UnlockResource(0, model);
-        return;
+/* The frame of a sequence that runs forth and back. */
+static s32 ping_pong_frame(s32 frame, s32 count) {
+    const s32 length = count * 2 - 2;
+
+    if (length <= 0) {
+        return 0;
     }
-    frame = (s32)particle->frame;
-    time = (s32)particle->time;
-    switch (desc->alphaMode) {
+    frame %= length;
+    if (frame >= count) {
+        frame = length - frame;
+    }
+    return frame;
+}
+
+/* Picks the frame of a sprite texture by the playback of the effect. One that plays once ends with its last frame. */
+static s32 sprite_frame(Shared_Particle *particle, s32 count) {
+    const s32 frame = (s32)particle->frame;
+
+    switch (((EffectEntry *)(particle->desc))->alphaMode) {
         case 0:
-            if (frame >= info.count - 1) {
-                time = particle->life;
-                frame = info.count - 1;
-                particle->time = (f32)time;
+            if (frame >= count - 1) {
+                particle->time = (f32)particle->life;
+                return count - 1;
             }
-            break;
+            return frame;
         case 1:
-            if (frame >= info.count) {
-                frame = info.count - 1;
-            }
-            break;
+            return frame >= count ? count - 1 : frame;
         case 2:
-            frame %= info.count;
-            break;
+            return frame % count;
         case 3:
-            if (info.count * 2 - 2 > 0) {
-                frame %= info.count * 2 - 2;
-            } else {
-                frame = 0;
-            }
-            if (frame >= info.count) {
-                frame = (info.count * 2 - 2) - frame;
-            }
-            break;
+            return ping_pong_frame(frame, count);
         case 4:
-            frame = Particle_PickSpriteFrame(info.count);
-            break;
+            return Particle_PickSpriteFrame(count);
         case 5:
             if (particle->fixedSpriteFrame == -1) {
-                particle->fixedSpriteFrame = (__typeof__(particle->fixedSpriteFrame))Particle_PickSpriteFrame(info.count);
+                particle->fixedSpriteFrame = (__typeof__(particle->fixedSpriteFrame))Particle_PickSpriteFrame(count);
             }
-            frame = particle->fixedSpriteFrame + 0; /* promoted with its sign */
-            break;
+            return particle->fixedSpriteFrame + 0; /* promoted with its sign */
         default:
-            break;
+            return frame;
     }
+}
 
-    if (((u32)particle->flags & 0x100000U) == 0U) {
-        if (g_gameSession.players->active.count == 1) {
-            GameplayCamera *camera = g_gameSession.players->active.head;
-#line 217
-            CVector3 local;
-            f32 depth;
-            Graphu64_TransformPoint(camera->worldToView, &particle->inst.pos, &local);
-            depth = local.z;
-            if (depth < 0.0f) {
-                depth = -depth;
-            }
-            Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], camera, depth);
-        } else {
-            Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], 0, 0.0f);
-        }
-        particle->spriteFrame = (__typeof__(particle->spriteFrame))frame;
-        particle->flags = (__typeof__(particle->flags))((u32)particle->flags | 0x100000U);
+/* The distance of a point from the plane of a view. */
+static f32 view_distance(GameplayCamera *view, CVector3 *point) {
+    CVector3 local;
+
+    Graphu64_TransformPoint(view->worldToView, point, &local);
+    return local.z < 0.0f ? -local.z : local.z;
+}
+
+/* Builds the matrix of a particle once for the frame. One view alone turns it to its camera. */
+static void build_frame_matrix(Shared_Particle *particle, s32 frame) {
+    if (((u32)particle->flags & 0x100000U) != 0U) {
+        return;
     }
-    Graphu64_TransformPoint(view->worldToView, &particle->inst.pos, &viewPos);
-    dist = viewPos.z;
-    if (dist < 0.0f) {
-        dist = -dist;
-    }
-    Effect_Begin();
-    Effect_SetOwner((uint64_t)(uintptr_t)particle);
     if (g_gameSession.players->active.count == 1) {
-        placed = &particle->mtx[g_lightingBufferIndex];
+        GameplayCamera *camera = g_gameSession.players->active.head;
+        Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], camera, view_distance(camera, &particle->inst.pos));
     } else {
-        placed = Map_ReserveEntries(1);
-        if (placed == 0) {
-            Cache_UnlockResource(0, model);
-            return;
-        }
-        Particle_BuildMatrix(particle, placed, view, dist);
-#line 246
+        Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], 0, 0.0f);
     }
-    Effect_SetModelview(placed);
+    particle->spriteFrame = (__typeof__(particle->spriteFrame))frame;
+    particle->flags = (__typeof__(particle->flags))((u32)particle->flags | 0x100000U);
+}
 
-    textured = (s32)((u32)particle->flags & 0x800000U);
-    shiftS = (s32)(1U << (u32)((((u32)desc->flags & 0x100U) != 0U ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftS));
-#line 250
-    shiftT = (s32)(1U << (u32)((((u32)desc->flags & 0x200U) != 0U ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftT));
-#line 251
+/* The matrix a sprite is drawn with: the one of the frame for a view alone, and one of its own for each of several. It is
+ * NULL when no room is left for one. */
+static PackedMatrixWords *view_matrix(Shared_Particle *particle, GameplayCamera *view, f32 dist) {
+    PackedMatrixWords *placed;
+
+    if (g_gameSession.players->active.count == 1) {
+        return &particle->mtx[g_lightingBufferIndex];
+    }
+    placed = Map_ReserveEntries(1);
+    if (placed != 0) {
+        Particle_BuildMatrix(particle, placed, view, dist);
+    }
+    return placed;
+}
+
+/* Binds the frame of the texture and sets how its texels take the two colours. */
+static void bind_sprite(void *model, const struct Shared_AnimFrame *texture, u32 flags, s32 frame) {
+    const s32 shiftS = (s32)(1U << (u32)(((flags & 0x100U) != 0U ? 7 : 6) + texture->shiftS));
+    const s32 shiftT = (s32)(1U << (u32)(((flags & 0x200U) != 0U ? 7 : 6) + texture->shiftT));
+
     Textload_BindEffectFrame(model, frame, shiftS, shiftT, 1);
-    switch (((struct Shared_AnimFrame *)(info.frame))->kind) {
-#line 257
+    switch (texture->kind) {
         case 0:
         case 1:
             Effect_SetMix(R_MIX_TEXEL);
@@ -332,76 +293,117 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         default:
             abort();
     }
-    fadeInfo = ((struct Shared_ParticleFade *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef)));
-    const bool depthTested = ((u32)desc->flags & 0x400U) != 0U && fadeInfo->modeSelector != 4;
+}
+
+/* Sets how a sprite covers what is behind it. */
+static void blend_sprite(const Shared_Particle *particle, const struct Shared_ParticleFade *fadeInfo, f32 glow) {
+    const u32 flags = (u32)((EffectEntry *)(particle->desc))->flags;
+    const bool solid = ((u32)g_gameSettings.flags & 0x200U) != 0U;
+    const bool textured = ((u32)particle->flags & 0x800000U) != 0U;
+    const bool depthTested = (flags & 0x400U) != 0U && fadeInfo->modeSelector != 4;
+
     if (textured || depthTested) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
-    } else if (((u32)desc->flags & 0x4000U) != 0U) {
-        Effect_SetBlend(((u32)g_gameSettings.flags & 0x200U) != 0U ? R_BLEND_NONE : R_BLEND_ALPHA);
+    } else if ((flags & 0x4000U) != 0U) {
+        Effect_SetBlend(solid ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else {
-        Effect_SetBlend((((u32)g_gameSettings.flags & 0x200U) != 0U && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetBlend((solid && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(false);
     }
     /* It adds its light to what is behind it. A texture with colours of its own takes no lift, and this brightens it too. */
     if (glow > 0.0f) {
         Effect_SetBlend(R_BLEND_ADDITIVE);
     }
+}
 
-    alpha = 0xFF;
-    if (((u32)desc->flags & 1U) != 0U && particle->life > 0) {
+/* The alpha a particle has by its age: it fades over its life, in at the start and out at the end, as its effect asks. */
+static s32 life_alpha(const Shared_Particle *particle, const struct Shared_ParticleFade *fadeInfo, s32 time) {
+    s32 alpha = 0xFF;
+    s32 duration = fadeInfo->fadeIn + 0; /* promoted with its sign */
+
+    if (((u32)((EffectEntry *)(particle->desc))->flags & 1U) != 0U && particle->life > 0) {
         alpha = (s32)((f32)(particle->life - time) * 255.0f / (f32)particle->life);
     }
-    duration = (__typeof__(duration))fadeInfo->fadeIn;
-#line 283
     if (duration != -1 && time < duration) {
         alpha = (s32)((f32)alpha * ((f32)time + 1.0f) / ((f32)duration + 1.0f));
     }
-    duration = (__typeof__(duration))fadeInfo->fadeOut;
-#line 287
+    duration = fadeInfo->fadeOut + 0;
     if (duration != -1) {
         f32 left = (f32)(particle->life - time);
         if ((left < 0.0f ? 0.0f : left) < (f32)duration) {
             alpha = Particle_GetNonnegativeScaledSpriteSize((f32)(alpha * (particle->life - time)), (f32)duration + 1.0f);
         }
     }
-    if (view->farPlane < -0.0001f || view->farPlane > 0.0001f) {
-        f32 range = view->farPlane;
-        f32 half;
-        f32 delta;
-        switch (fadeInfo->rangeMode) {
-#line 298
-            case 2:
-                alpha = (s32)((f32)alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range)));
-                break;
-            case 0:
-                alpha = (s32)((f32)alpha * (((range - dist) * 5.0f / range) > 1.0f ? 1.0f : ((range - dist) * 5.0f / range)));
-                break;
-            case 1:
-                half = range * 0.5f;
-                delta = half - dist;
-                alpha = (s32)((f32)alpha * (delta < 0.0f ? half + delta : half - delta) / half);
-                break;
-            default:
-                break;
-        }
-    }
+    return alpha;
+}
 
-    if (((struct Shared_AnimFrame *)(info.frame))->kind == 3) {
-#line 313
-        switch (mode) {
-            case 0:
-            default:
-                Effect_SetEnv(env[0], env[1], env[2], 255);
-                break;
-            case 2:
-                Effect_SetEnv(env[0], env[0], env[2], 255);
-                break;
-            case 1:
-                Effect_SetEnv(env[1], env[0], env[2], 255);
-                break;
-        }
+/* The alpha left at a distance from a view with a far plane: faded toward the plane, or toward both ends of the range. */
+static s32 range_alpha(const GameplayCamera *view, const struct Shared_ParticleFade *fadeInfo, f32 dist, s32 alpha) {
+    const f32 range = view->farPlane;
+    f32 half;
+    f32 delta;
+
+    if (!(range < -0.0001f || range > 0.0001f)) {
+        return alpha;
+    }
+    switch (fadeInfo->rangeMode) {
+        case 2:
+            return (s32)((f32)alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range)));
+        case 0:
+            return (s32)((f32)alpha * (((range - dist) * 5.0f / range) > 1.0f ? 1.0f : ((range - dist) * 5.0f / range)));
+        case 1:
+            half = range * 0.5f;
+            delta = half - dist;
+            return (s32)((f32)alpha * (delta < 0.0f ? half + delta : half - delta) / half);
+        default:
+            return alpha;
+    }
+}
+
+/* Gives a colour the order of channels a view mode has: green blood swaps red and green, and mode 2 shows red for both. */
+static void order_channels(u8 color[3], s32 mode) {
+    const u8 red = color[0];
+
+    if (mode == 1) {
+        color[0] = color[1];
+        color[1] = red;
+    } else if (mode == 2) {
+        color[1] = red;
+    }
+}
+
+/* Draws the frame of a texture that has one. */
+static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *model, const struct Shared_AnimInfo *info,
+                       SpriteColors *colors, f32 glow) {
+    const EffectEntry *desc = particle->desc;
+    const struct Shared_AnimFrame *texture = info->frame;
+    const s32 mode = Particle_TexturePalette(particle);
+    const s32 started = (s32)particle->time;
+    const s32 frame = sprite_frame(particle, info->count);
+    const s32 time = desc->alphaMode == 0 && frame == info->count - 1 ? particle->life : started;
+    const struct Shared_ParticleFade *fadeInfo;
+    PackedMatrixWords *placed;
+    f32 dist;
+    s32 alpha;
+
+    build_frame_matrix(particle, frame);
+    dist = view_distance(view, &particle->inst.pos);
+    Effect_Begin();
+    Effect_SetOwner((uint64_t)(uintptr_t)particle);
+    placed = view_matrix(particle, view, dist);
+    if (placed == 0) {
+        return;
+    }
+    Effect_SetModelview(placed);
+    bind_sprite(model, texture, (u32)desc->flags, frame);
+    fadeInfo = Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef);
+    blend_sprite(particle, fadeInfo, glow);
+    alpha = range_alpha(view, fadeInfo, dist, life_alpha(particle, fadeInfo, time));
+    if (texture->kind == 3) {
+        order_channels(colors->env, mode);
+        Effect_SetEnv(colors->env[0], colors->env[1], colors->env[2], 255);
     }
     if (alpha > 255)
         alpha = 255;
@@ -409,22 +411,38 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         alpha = 0;
     particle->alpha = (f32)((u32)((s32)R_ShotFade((f32)alpha, glow) * particle->opacity) >> 8U);
     /* A flash that shares the type of a bullet has a glow and stays a sprite. */
-    if (glow <= 0.0f && Particle_DrawTracer(particle, view, placed, prim)) {
-        Cache_UnlockResource(0, model);
+    if (glow <= 0.0f && Particle_DrawTracer(particle, view, placed, colors->prim)) {
         return;
     }
-    switch (mode) {
-        case 0:
-        default:
-            Effect_SetPrim(prim[0], prim[1], prim[2], (u32)particle->alpha);
-            break;
-        case 2:
-            Effect_SetPrim(prim[0], prim[0], prim[2], (u32)particle->alpha);
-            break;
-        case 1:
-            Effect_SetPrim(prim[1], prim[0], prim[2], (u32)particle->alpha);
-            break;
-    }
+    order_channels(colors->prim, mode);
+    Effect_SetPrim(colors->prim[0], colors->prim[1], colors->prim[2], (u32)particle->alpha);
     Effect_Check(Effect_DrawQuad(&g_particleSpriteVertices));
+}
+
+void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
+    struct Shared_AnimInfo info;
+    SpriteColors colors;
+    void *model;
+    f32 glow;
+
+    if (particle->time < 0.0f) {
+        return;
+    }
+    model = Textload_RequestTextureVariation(&particle->model, -1, Particle_TexturePalette(particle));
+    if (model == 0) {
+        return;
+    }
+    if (fade_by_sight(particle, view)) {
+        particle->flags = (__typeof__(particle->flags))((u32)particle->flags | (8U << (u32)view->index));
+        particle->alpha = 255.0f;
+        /* The flash of a gun is the brightest thing in the picture. */
+        glow = R_ShotGlow(R_ShotFor(particle->inst.type), particle->life);
+        colors = sprite_colors(particle, view, glow);
+        Textload_ReadTextureAnimationInfo(model, &info);
+        /* A sprite texture with no frame has nothing to draw. */
+        if (info.count > 0) {
+            draw_frame(particle, view, model, &info, &colors, glow);
+        }
+    }
     Cache_UnlockResource(0, model);
 }

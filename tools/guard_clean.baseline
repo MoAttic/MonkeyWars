@@ -116,8 +116,7 @@ clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDTARGETA
 clean.boolean-chain code/game/src/ENGINE/LIGHTING/LIGHTING.c 5
 clean.boolean-chain code/game/src/ENGINE/LIGHTING/LIT_MODEL.c 2
 clean.boolean-chain code/game/src/ENGINE/LINK/LINK_DISPATCHMATCHINGTRIGGERS.c 1
-clean.boolean-chain code/game/src/ENGINE/PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c 1
-clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE.c 9
+clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE.c 8
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_BUILDMATRIX.c 1
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_RELEASEOWNERLISTONEEFFECTS.c 2
 clean.boolean-chain code/game/src/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c 1
@@ -348,13 +347,7 @@ clean.duplicate-code code/game/src/ENGINE/GREGION/GREGION.c 270
 clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 288
 clean.duplicate-code code/game/src/ENGINE/LIGHTING/LIGHTING.c 212
 clean.duplicate-code code/game/src/ENGINE/LISTS/LISTS.c 256
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c 610
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE.c 808
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_HASKINDZEROENTRY.c 229
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_RELEASEOWNERLISTONEEFFECTS.c 1092
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c 134
 clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 202
-clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATETYPEDMOTION.c 490
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c 278
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c 370
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 216
@@ -462,12 +455,8 @@ clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDT
 clean.function-complexity code/game/src/ENGINE/INSTANCE/INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.c 2
 clean.function-complexity code/game/src/ENGINE/LIGHTING/LIGHTING.c 27
 clean.function-complexity code/game/src/ENGINE/LINK/LINK_DISPATCHMATCHINGTRIGGERS.c 5
-clean.function-complexity code/game/src/ENGINE/PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c 94
-clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE.c 135
 clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_BUILDMATRIX.c 34
-clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_DRAWSPRITE.c 56
 clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 39
-clean.function-complexity code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATETYPEDMOTION.c 19
 clean.function-complexity code/game/src/ENGINE/PPDECOM/PPDECOM_QUICKSORTRECORDS.c 1
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORSTATEBIT.c 2
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 39

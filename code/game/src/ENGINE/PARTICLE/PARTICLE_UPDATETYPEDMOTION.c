@@ -23,6 +23,34 @@
 /* 8027A0F4.CPP */
 static inline void makeImpulse(CVector3 *input,f32 scale,CVector3 *out){Graphu64_ScaleVector(out,input,scale);}
 static inline void addImpulse(CVector3 *v,CVector3 *impulse){Graphu64_AddVec3(v,v,impulse);}
+static inline f32 length_of(const CVector3 *v){return sqrtf((v->x * v->x) + (v->y * v->y) + (v->z * v->z));}
+
+/* Adds the acceleration of the effect along the direction of a particle and holds the speed to the limit of the effect.
+ * One that speeds up is held from above and one that brakes is held from below. */
+static void accelerate(Shared_Particle *particle, f32 frameStep) {
+    const SteeringSettings *motion = Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef);
+    const f32 acceleration = Menu_ExpandFloatHighWord((s32)motion->acceleration) * Game_StepScale(frameStep);
+    CVector3 *velocity = &particle->inst.velocity;
+    CVector3 direction;
+    CVector3 impulse;
+
+    if (acceleration == 0.0f) {
+        return;
+    }
+    direction = particle->direction;
+    makeImpulse(&direction, acceleration, &impulse);
+    addImpulse(velocity, &impulse);
+    const f32 speed = length_of(velocity);
+    const f32 limit = Menu_ExpandFloatHighWord((s32)motion->speed);
+    bool past = speed < limit;
+    if (acceleration > 0.0f) {
+        past = limit < speed;
+    }
+    if (past) {
+        Graphu64_ScaleVector(velocity, &direction, limit);
+    }
+}
+
 void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
     Shared_Particle *steeringParticle = particle;
     CVector3 targetPosition;
@@ -32,29 +60,11 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
     CQuatern wantedDirectionQuaternion;
     CQuatern steeredDirectionQuaternion;
     Matrix steeringMatrix;
-    CVector3 impulseVector;
-    CVector3 accelerationDirection;
-    CVector3 *acceleratedVelocity;
     CVector3 *direction;
-    CVector3 *unusedPointer;
-    f32 initialVelocityZ;
-    f32 acceleratedVelocityZ;
-    f32 acceleratedSpeed;
-    f32 initialVelocityY;
     f32 initialSpeed;
-    f32 scale;
-    f32 acceleratedVelocityY;
-    f32 speedLimit;
-    f32 initialVelocityX;
     f32 attractionDistanceOffset;
-    f32 acceleratedVelocityX;
     f32 amount;
-
-    s32 unusedValue;
-    CVector3 *unusedPointer1;
     LevelActor *target;
-    CVector3 *steeredDirection;
-    SteeringSettings *motion;
 
     if (steeringParticle->flags & 0x10000) {
         Particle_StopSound(steeringParticle);
@@ -65,10 +75,7 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
         if ((target != 0) && (steeringParticle->time > g_particleAttractionDelay)) {
             direction = &steeringParticle->direction;
             currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(direction);
-            initialVelocityX = steeringParticle->inst.velocity.x;
-            initialVelocityY = steeringParticle->inst.velocity.y;
-            initialVelocityZ = steeringParticle->inst.velocity.z;
-            initialSpeed = sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
+            initialSpeed = length_of(&steeringParticle->inst.velocity);
 
             targetPosition = target->behavior.attachmentPosition;
             Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->inst.pos);
@@ -105,31 +112,13 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
             Graphu64_NormalizeQuaternion(&currentDirectionQuaternion.x);
             Graphu64_InterpolateQuaternionWithLinearFallback(&steeredDirectionQuaternion, Game_StepBlend(amount, frameStep), &currentDirectionQuaternion, &wantedDirectionQuaternion);
             MatrixFromQuaternion(&steeredDirectionQuaternion.x, steeringMatrix.m);
-            steeredDirection = &steeringParticle->direction;
             basisPoint.x = 0;
             basisPoint.y = 0;
             basisPoint.z = g_particleAttractionDirectionZ;
-            Graphu64_TransformPoint(&steeringMatrix, &basisPoint, steeredDirection);
-            Graphu64_ScaleVector(&steeringParticle->inst.velocity, steeredDirection, initialSpeed);
-            goto block_21;
+            Graphu64_TransformPoint(&steeringMatrix, &basisPoint, direction);
+            Graphu64_ScaleVector(&steeringParticle->inst.velocity, direction, initialSpeed);
         }
-block_21:
-        motion = (SteeringSettings *)Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)steeringParticle->desc)->physicsRef);
-        scale = Menu_ExpandFloatHighWord((s32)motion->acceleration) * Game_StepScale(frameStep);
-        if (scale != 0.0f) {
-            accelerationDirection = steeringParticle->direction;
-            makeImpulse(&accelerationDirection,scale,&impulseVector);
-            addImpulse(&steeringParticle->inst.velocity,&impulseVector);
-            acceleratedVelocity=&steeringParticle->inst.velocity;
-            acceleratedVelocityX = steeringParticle->inst.velocity.x;
-            acceleratedVelocityY = steeringParticle->inst.velocity.y;
-            acceleratedVelocityZ = steeringParticle->inst.velocity.z;
-            acceleratedSpeed = sqrtf((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY) + (acceleratedVelocityZ * acceleratedVelocityZ));
-            speedLimit = Menu_ExpandFloatHighWord((s32)motion->speed);
-            if (scale > 0.0f) {if (!(speedLimit < acceleratedSpeed)) goto after_clamp;} else {if (!(acceleratedSpeed < speedLimit)) goto after_clamp;}
-            Graphu64_ScaleVector(acceleratedVelocity, &accelerationDirection, speedLimit);
-            after_clamp:;
-        }
+        accelerate(steeringParticle, frameStep);
         Particle_UpdateSineMotion(steeringParticle, 1.0f, frameStep);
     }
 }
@@ -154,19 +143,13 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
     CQuatern q88;
     CQuatern q98;
     Matrix mA8;
-    CVector3 vE8;
-    CVector3 vF8;
     CVector3 *direction;
     void *owner;
     f32 speed;
     f32 distance;
     f32 angle;
     f32 rate;
-    f32 accel;
-    f32 limit;
-    f32 speed2;
     CVector3 *velocity;
-    SteeringSettings *motion;
     q78 = Graphu64_BuildDirectionQuaternion(&homing->direction);
     speed = sqrtf(homing->inst.velocity.x * homing->inst.velocity.x + homing->inst.velocity.y * homing->inst.velocity.y +
                              homing->inst.velocity.z * homing->inst.velocity.z);
@@ -224,23 +207,7 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
         homing->mode1 = 0;
         homing->mode2 = 0;
     }
-    motion = (SteeringSettings *)Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)homing->desc)->physicsRef);
-    accel = Menu_ExpandFloatHighWord((s32)motion->acceleration) * Game_StepScale(frameStep);
-    if (accel != 0.0f) {
-        vF8 = homing->direction;
-        makeImpulse(&vF8, accel, &vE8);
-        addImpulse(velocity, &vE8);
-        speed2 = sqrtf(homing->inst.velocity.x * homing->inst.velocity.x + homing->inst.velocity.y * homing->inst.velocity.y +
-                                  homing->inst.velocity.z * homing->inst.velocity.z);
-        limit = Menu_ExpandFloatHighWord((s32)motion->speed);
-        if (accel > 0.0f) {
-            if (!(limit < speed2)) goto after_clamp;
-        } else {
-            if (!(speed2 < limit)) goto after_clamp;
-        }
-        Graphu64_ScaleVector(velocity, &vF8, limit);
-    after_clamp:;
-    }
+    accelerate(homing, frameStep);
     Particle_UpdateSineMotion(homing, 1.0f, frameStep);
 }
 
@@ -254,16 +221,9 @@ void Particle_SteerToward(Shared_Particle *particle, CVector3 *goal, f32 frameSt
     CQuatern wanted;
     CQuatern turned;
     f32 rotation[16];
-    CVector3 impulse;
-    CVector3 heading;
     f32 distance;
     f32 speed;
     f32 blend;
-    f32 acceleration;
-    f32 newSpeed;
-    f32 limit;
-    CVector3 *vel;
-    AccelSteeringParams *params;
 
     Graphu64_SubtractVectors(&offset, goal, &particle->inst.pos);
     distance = sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
@@ -293,21 +253,7 @@ void Particle_SteerToward(Shared_Particle *particle, CVector3 *goal, f32 frameSt
     forward.z = 1.0f;
     Graphu64_TransformPoint(rotation, &forward, &particle->direction);
     Graphu64_ScaleVector(&particle->inst.velocity, &particle->direction, speed);
-    params = (AccelSteeringParams *)Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef);
-    acceleration = Menu_ExpandFloatHighWord(params->accel) * Game_StepScale(frameStep);
-    vel = &particle->inst.velocity;
-    if (acceleration != 0.0f) {
-        heading = particle->direction;
-        makeImpulse(&heading, acceleration, &impulse);
-        addImpulse(vel, &impulse);
-        newSpeed = sqrtf((particle->inst.velocity.x * particle->inst.velocity.x) + (particle->inst.velocity.y * particle->inst.velocity.y) + (particle->inst.velocity.z * particle->inst.velocity.z));
-        limit = Menu_ExpandFloatHighWord(params->limit);
-        if (acceleration > 0.0f) {
-            if (!(limit < newSpeed)) goto skip;
-        } else if (!(newSpeed < limit)) goto skip;
-        Graphu64_ScaleVector(vel, &heading, limit);
-    skip:;
-    }
+    accelerate(particle, frameStep);
     Particle_UpdateSineMotion(particle, 1.0f, frameStep);
 }
 
@@ -355,324 +301,149 @@ static inline s32 is_group_c(Shared_Particle *actor) {
 }
 
 void Particle_UpdateTargetedAcceleration(Shared_Particle *particle, f32 frameStep) {
-    CVector3 delta, direction;
-    CVector3 *velocity;
-    f32 accel, length, limit;
-    AccelSteeringParams *params;
-
     if (((uintptr_t)(particle->target))!= 0 && particle->time > 1.0f) {
         Particle_SteerToward(particle, &((LevelActor *)(particle->target))->position0, frameStep);
         return;
     }
-    params = (AccelSteeringParams *)Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef);
-    accel = Menu_ExpandFloatHighWord(params->accel) * Game_StepScale(frameStep);
-    if (accel != 0.0f) {
-        do {
-            direction = particle->direction;
-            Graphu64_ScaleVector(&delta, &direction, accel);
-            velocity = &particle->inst.velocity;
-            Graphu64_AddVec3(velocity, velocity, &delta);
-        } while (0);
-        length = sqrtf(particle->inst.velocity.x * particle->inst.velocity.x + particle->inst.velocity.y * particle->inst.velocity.y + particle->inst.velocity.z * particle->inst.velocity.z);
-        limit = Menu_ExpandFloatHighWord(params->limit);
-        if (accel > 0.0f) {
-            if (!(limit < length)) goto done;
-        } else {
-            if (!(length < limit)) goto done;
-        }
-        Graphu64_ScaleVector(velocity, &direction, limit);
-done:;
-    }
+    accelerate(particle, frameStep);
     Particle_UpdateSineMotion(particle, 1.0f, frameStep);
 }
 
-void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep)
-{
-  CVector3 offsetToTarget;
-  CVector3 targetPosition;
-  CVector3 currentDirection;
-  CVector3 directionToTarget;
-  CVector3 basisPoint;
-  CQuatern currentDirectionQuaternion;
-  CQuatern wantedDirectionQuaternion;
-  CQuatern steeredDirectionQuaternion;
-  Matrix steeringMatrix;
-  CVector3 motionVectorStorage;
+/* Pushes a swarm particle away from the players near it, harder the nearer they are, by a random share on each axis. */
+static void avoid_players(Shared_Particle *particle, f32 frameStep) {
+    const f32 scale = g_particleNeighborScale;
+    const f32 randomMaximum = g_particleNeighborRandomMaximum;
+    CVector3 targetPosition;
+    CVector3 offset;
+    f32 influence;
 
-  CVector3 directionCopy;
-  CVector3 *nearby_position;
-  CVector3 *steeringDirection;
-  f32 unusedFloat;
-  f32 acceleratedVelocityY;
-  CVector3 *transformedDirection;
-  f32 acceleratedSpeedLimit;
-  f32 attractionTargetHeight;
-  f32 targetMotionSpeed;
-  f32 specialVelocityY;
-  f32 specialSpeedLimit;
-  f32 targetBaseOffset;
-  f32 steeringVelocityY;
-  f32 steeringAngle;
-  f32 ballisticMotionSpeed;
-  f32 specialVelocityZ;
-  f32 steeringVelocityZ;
-  f32 acceleratedVelocityZ;
-  f32 specialVelocityX;
-  f32 unusedFloat1;
-  f32 steeringVelocityX;
-  f32 steeringAngleLimit;
-  f32 acceleratedVelocityX;
-  f32 neighborInfluence;
-  f32 nearby_height;
-  f32 nearby_scale;
-  f32 nearby_random_max;
-  f32 tracking_min;
-  f32 tracking_max;
-  f32 specialSpeed;
-  f32 steeringSpeed;
-  f32 acceleratedSpeed;
-  f32 steeringBlend;
-  s32 particleType;
-  void *particleDescriptor;
-  LevelActor *attractionTarget;
-  void *motionVector;
-  LevelActor *targetValue;
-  void *unusedPointer2;
-  void *velocity;
-  void *nearbyActorCursor;
-  SharedPlayer *nearbyActor;
-  particleType = particle->inst.type;
-  if (particleType == 295)
-  {
-    goto block_26;
-  }
-  if (particleType < 296)
-  {
-    if (particleType == 46)
-    {
-      goto block_46;
+    for (SharedPlayer *player = (SharedPlayer *)g_transientPlayerList; player != NULL; player = (SharedPlayer *)player->next) {
+        const f32 eyeHeight = player->actor.eyeHeight;
+        targetPosition = player->actor.position0;
+        targetPosition.y += eyeHeight;
+        targetPosition.y += Gobjinst_GetActorHeight(player) * scale;
+        Graphu64_SubtractVectors(&offset, &targetPosition, &particle->inst.pos);
+        influence = length_of(&offset);
+        if (influence < g_particleNeighborInfluenceThreshold) {
+            influence = g_particleNeighborInfluenceBase - (influence * g_particleNeighborInfluenceScale);
+            offset.x *= influence * Graphu64_RandomBetween(scale, randomMaximum);
+            offset.y *= influence * Graphu64_RandomBetween(scale, randomMaximum);
+            offset.z *= influence * Graphu64_RandomBetween(scale, randomMaximum);
+            Graphu64_ScaleVector(&offset, &offset, Game_StepScale(frameStep));
+            Graphu64_SubtractVectors(&particle->inst.velocity, &particle->inst.velocity, &offset);
+        }
     }
-    if (particleType < 47)
-    {
-      if (particleType == 11)
-      {
-        goto block_24;
-      }
-      if (particleType == 14)
-      {
-        goto block_26;
-      }
-      goto block_common;
-    }
-    if (particleType >= 97)
-    {
-      goto block_common;
-    }
-    if (particleType >= 95)
-    {
-      goto block_26;
-    }
-    goto block_common;
-  }
-  if (particleType == 1044)
-  {
-    goto block_540;
-  }
-  if (particleType < 1045)
-  {
-    if (particleType == 297)
-    {
-      goto block_24;
-    }
-    if (particleType == 1004)
-    {
-      goto block_26;
-    }
-    goto block_common;
-  }
-  if (particleType == 1069)
-  {
-    goto block_540;
-  }
-  if (particleType == 1204)
-  {
-    goto block_26;
-  }
-  goto block_common;
-  block_46:
-  nearbyActorCursor = ((void *)(g_transientPlayerList));
-#line 520
+}
 
-  if (nearbyActorCursor != ((void *) 0))
-  {
-    nearby_position = &targetPosition;
-    velocity = (void *) (&particle->inst.velocity.x);
-    do {
-      nearby_scale = g_particleNeighborScale;
-      nearby_random_max = g_particleNeighborRandomMaximum;
-    } while (0);
-    nearbyActor = nearbyActorCursor;
-    do
-    {
-      nearby_height = nearbyActor->actor.eyeHeight;
-      targetPosition = nearbyActor->actor.position0;
-      targetPosition.y += nearby_height;
-      targetPosition.y += Gobjinst_GetActorHeight(nearbyActorCursor) * nearby_scale;
-      Graphu64_SubtractVectors(&offsetToTarget, nearby_position, &particle->inst.pos);
-      neighborInfluence = sqrtf(((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y)) + (offsetToTarget.z * offsetToTarget.z));
-      if (neighborInfluence < g_particleNeighborInfluenceThreshold)
-      {
-        neighborInfluence = g_particleNeighborInfluenceBase - (neighborInfluence * g_particleNeighborInfluenceScale);
-        offsetToTarget.x *= neighborInfluence * Graphu64_RandomBetween(nearby_scale, nearby_random_max);
-        offsetToTarget.y *= neighborInfluence * Graphu64_RandomBetween(nearby_scale, nearby_random_max);
-        offsetToTarget.z *= neighborInfluence * Graphu64_RandomBetween(nearby_scale, nearby_random_max);
-        Graphu64_ScaleVector(&offsetToTarget, &offsetToTarget, Game_StepScale(frameStep));
-        Graphu64_SubtractVectors(velocity, velocity, &offsetToTarget);
-      }
-      nearbyActorCursor = ((void *)(nearbyActor->next));
-#line 547
-      nearbyActor = nearbyActorCursor;
+/* Moves a swarm particle: away from the players, toward its target and no faster than its effect allows. */
+static void update_swarm(Shared_Particle *particle, f32 frameStep) {
+    LevelActor *target;
+    CVector3 targetPosition;
+    CVector3 offset;
+
+    avoid_players(particle, frameStep);
+    target = (LevelActor *)particle->target;
+    if (target != NULL) {
+        const f32 targetHeight = InstHdr_GetActorBaseOffset(target);
+        const f32 minimum = g_particleTrackingMinimum;
+        const f32 maximum = g_particleTrackingMaximum;
+        targetPosition = target->position0;
+        targetPosition.y += targetHeight;
+        Graphu64_SubtractVectors(&offset, &targetPosition, &particle->inst.pos);
+        offset.x *= Graphu64_RandomBetween(minimum, maximum);
+        offset.y *= Graphu64_RandomBetween(minimum, maximum);
+        offset.z *= Graphu64_RandomBetween(minimum, maximum);
+        Graphu64_ScaleVector(&offset, &offset, Game_StepScale(frameStep));
+        Graphu64_AddVec3(&particle->inst.velocity, &particle->inst.velocity, &offset);
     }
-    while (nearbyActorCursor != ((void *) 0));
-  }
-  attractionTarget = ((LevelActor *)(particle->target));
-#line 552
-  motionVector = (void *) (&particle->inst.velocity.x);
-  if (attractionTarget != 0)
-  {
-    attractionTargetHeight = InstHdr_GetActorBaseOffset(attractionTarget);
-    targetPosition = attractionTarget->position0;
-    targetPosition.y += attractionTargetHeight;
-    Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &particle->inst.pos);
-    tracking_min = g_particleTrackingMinimum;
-    tracking_max = g_particleTrackingMaximum;
-    offsetToTarget.x *= Graphu64_RandomBetween(tracking_min, tracking_max);
-    offsetToTarget.y *= Graphu64_RandomBetween(tracking_min, tracking_max);
-    offsetToTarget.z *= Graphu64_RandomBetween(tracking_min, tracking_max);
-    Graphu64_ScaleVector(&offsetToTarget, &offsetToTarget, Game_StepScale(frameStep));
-    Graphu64_AddVec3(motionVector, motionVector, &offsetToTarget);
-  }
-  Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi));
-  return;
-  block_24:
-  Particle_SteerSoundTrackingParticle(particle, frameStep);
+    Graphu64_ClampMotionLength(&particle->inst.velocity, Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi));
+}
 
-  return;
-  block_540:
-  Particle_SteerHoming(particle, frameStep);
+/* Turns a particle toward its target by no more than the angle its effect allows in one step. It keeps its speed. */
+static void turn_to_target(Shared_Particle *particle, LevelActor *target, f32 frameStep) {
+    CVector3 targetPosition;
+    CVector3 currentDirection;
+    CVector3 directionToTarget;
+    CVector3 basisPoint;
+    CQuatern currentDirectionQuaternion;
+    CQuatern wantedDirectionQuaternion;
+    CQuatern steeredDirectionQuaternion;
+    Matrix steeringMatrix;
+    const f32 baseOffset = InstHdr_GetActorBaseOffset(target);
+    f32 speed;
+    f32 angle;
+    f32 angleLimit;
+    f32 blend;
 
-  return;
-  block_26:
-  Playerai_ApplyPlayerForces(&g_gameSession.menu[0], particle, frameStep);
-
-  targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->motionSpeedHi) * Game_StepScale(frameStep);
-  if (targetMotionSpeed != 0.0f)
-  {
-    motionVector = &motionVectorStorage;
-    directionCopy = particle->direction;
-    Graphu64_ScaleVector(motionVector, &directionCopy, targetMotionSpeed);
-    motionVector = (void *) (&particle->inst.velocity.x);
-    Graphu64_AddVec3(motionVector, motionVector, &motionVectorStorage);
-    specialVelocityX = particle->inst.velocity.x;
-    specialVelocityY = particle->inst.velocity.y;
-    specialVelocityZ = particle->inst.velocity.z;
-    specialSpeed = sqrtf(((specialVelocityX * specialVelocityX) + (specialVelocityY * specialVelocityY)) + (specialVelocityZ * specialVelocityZ));
-    specialSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi);
-    if (targetMotionSpeed > 0.0f)
-    {
-      if (!(specialSpeedLimit < specialSpeed))
-      {
-        goto after_special_clamp;
-      }
-    }
-    else
-      if (!(specialSpeed < specialSpeedLimit))
-    {
-      goto after_special_clamp;
-    }
-    Graphu64_ScaleVector(motionVector, &directionCopy, specialSpeedLimit);
-    after_special_clamp:
-    ;
-
-    ;
-  }
-  Particle_UpdateSineMotion(particle, 1.0f, frameStep);
-  return;
-  block_common:
-  targetValue = ((LevelActor *)(particle->target));
-
-  particleDescriptor = ((void *)(particle->desc));
-  if (((targetValue != ((void *) 0)) && (((EffectEntry *)(particle->desc))->flags & 0x40000)) && (((EffectEntry *)(particle->desc))->steeringAngleLimit != 0))
-  {
-    targetBaseOffset = InstHdr_GetActorBaseOffset(targetValue);
-    targetPosition = targetValue->position0;
-    targetPosition.y += targetBaseOffset;
-    targetPosition.y += Gobjinst_GetActorHeight(targetValue) * g_particleTrackingTargetHeightScale;
+    targetPosition = target->position0;
+    targetPosition.y += baseOffset;
+    targetPosition.y += Gobjinst_GetActorHeight(target) * g_particleTrackingTargetHeightScale;
     Graphu64_SubtractVectors(&directionToTarget, &targetPosition, &particle->inst.pos);
     Graphu64_NormalizeVec3(&directionToTarget);
     wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&directionToTarget);
-    steeringDirection = &particle->direction;
-    currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(steeringDirection);
+    currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&particle->direction);
     currentDirection = particle->direction;
     Graphu64_NormalizeVec3(&currentDirection);
-    steeringVelocityX = particle->inst.velocity.x;
-    steeringVelocityY = particle->inst.velocity.y;
-    steeringVelocityZ = particle->inst.velocity.z;
-    steeringSpeed = sqrtf(((steeringVelocityX * steeringVelocityX) + (steeringVelocityY * steeringVelocityY)) + (steeringVelocityZ * steeringVelocityZ));
-    steeringAngle = Graphu64_ArcCos(((currentDirection.x * directionToTarget.x) + (currentDirection.y * directionToTarget.y)) + (currentDirection.z * directionToTarget.z));
-    steeringAngleLimit = ((f32) ((EffectEntry *)(particle->desc))->steeringAngleLimit) * g_particleBallisticParameterScale * Game_StepScale(frameStep);
-    steeringBlend = g_particleBallisticDefaultValue;
-    if (steeringAngleLimit < steeringAngle)
-    {
-      steeringBlend = steeringAngleLimit / steeringAngle;
+    speed = length_of(&particle->inst.velocity);
+    angle = Graphu64_ArcCos(((currentDirection.x * directionToTarget.x) + (currentDirection.y * directionToTarget.y)) + (currentDirection.z * directionToTarget.z));
+    angleLimit = ((f32) ((EffectEntry *)(particle->desc))->steeringAngleLimit) * g_particleBallisticParameterScale * Game_StepScale(frameStep);
+    blend = g_particleBallisticDefaultValue;
+    if (angleLimit < angle) {
+        blend = angleLimit / angle;
     }
-    Graphu64_InterpolateQuaternionWithLinearFallback(&steeredDirectionQuaternion, steeringBlend, &currentDirectionQuaternion, &wantedDirectionQuaternion);
+    Graphu64_InterpolateQuaternionWithLinearFallback(&steeredDirectionQuaternion, blend, &currentDirectionQuaternion, &wantedDirectionQuaternion);
     MatrixFromQuaternion(&steeredDirectionQuaternion, &steeringMatrix);
     basisPoint.x = 0;
     basisPoint.y = 0;
     basisPoint.z = g_particleBallisticBasisZ;
-    transformedDirection = steeringDirection;
-    Graphu64_TransformPoint(&steeringMatrix, &basisPoint, transformedDirection);
-    Graphu64_ScaleVector(&particle->inst.velocity.x, transformedDirection, steeringSpeed);
-  }
-  if (!(particle->flags & 0x70000))
-  {
-    ballisticMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->motionSpeedHi) * Game_StepScale(frameStep);
-    if (ballisticMotionSpeed != 0.0f)
-    {
-      motionVector = &motionVectorStorage;
-    directionCopy = particle->direction;
-      Graphu64_ScaleVector(motionVector, &directionCopy, ballisticMotionSpeed);
-      motionVector = (void *) (&particle->inst.velocity.x);
-      Graphu64_AddVec3(motionVector, motionVector, &motionVectorStorage);
-      acceleratedVelocityX = particle->inst.velocity.x;
-      acceleratedVelocityY = particle->inst.velocity.y;
-      acceleratedVelocityZ = particle->inst.velocity.z;
-      acceleratedSpeed = sqrtf(((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY)) + (acceleratedVelocityZ * acceleratedVelocityZ));
-      acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi);
-      if (ballisticMotionSpeed > 0.0f)
-      {
-        if (!(acceleratedSpeedLimit < acceleratedSpeed))
-        {
-          goto after_normal_clamp;
-        }
-      }
-      else
-        if (!(acceleratedSpeed < acceleratedSpeedLimit))
-      {
-        goto after_normal_clamp;
-      }
-      Graphu64_ScaleVector(motionVector, &directionCopy, acceleratedSpeedLimit);
-      after_normal_clamp:
-      ;
+    Graphu64_TransformPoint(&steeringMatrix, &basisPoint, &particle->direction);
+    Graphu64_ScaleVector(&particle->inst.velocity, &particle->direction, speed);
+}
 
-      ;
+/* Moves a particle whose type has no motion of its own. One that sticks somewhere neither speeds up nor sways. */
+static void update_common_motion(Shared_Particle *particle, f32 frameStep) {
+    LevelActor *target = (LevelActor *)particle->target;
+    const EffectEntry *desc = (const EffectEntry *)particle->desc;
+
+    if (target != NULL && (desc->flags & 0x40000) && desc->steeringAngleLimit != 0) {
+        turn_to_target(particle, target, frameStep);
     }
-  }
-  if (!(particle->flags & 0x30000))
-  {
-    Particle_UpdateSineMotion(particle, 1.0f, frameStep);
-  }
+    if (!(particle->flags & 0x70000)) {
+        accelerate(particle, frameStep);
+    }
+    if (!(particle->flags & 0x30000)) {
+        Particle_UpdateSineMotion(particle, 1.0f, frameStep);
+    }
+}
+
+void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep)
+{
+    switch (particle->inst.type) {
+        case 46:
+            update_swarm(particle, frameStep);
+            break;
+        case 11:
+        case 297:
+            Particle_SteerSoundTrackingParticle(particle, frameStep);
+            break;
+        case 1044:
+        case 1069:
+            Particle_SteerHoming(particle, frameStep);
+            break;
+        case 14:
+        case 95:
+        case 96:
+        case 295:
+        case 1004:
+        case 1204:
+            Playerai_ApplyPlayerForces(&g_gameSession.menu[0], particle, frameStep);
+            accelerate(particle, frameStep);
+            Particle_UpdateSineMotion(particle, 1.0f, frameStep);
+            break;
+        default:
+            update_common_motion(particle, frameStep);
+            break;
+    }
 }
 
 void Particle_DispatchOwnerContactLinks(Shared_Particle *actor) {

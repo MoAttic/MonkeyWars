@@ -287,6 +287,8 @@ static void check_fresh_starts(uint32_t key, uint32_t other) {
     Test_Check(sample_of(draw(&fighter, key, pose)).snapped, "a respawn reaches the models of the fighter");
 }
 
+void Geometry_DrawMaterialGroups(void);
+
 /** A queued model is drawn under the name it was queued with, and the flush leaves the name it found. */
 static void check_queue(uint32_t key) {
     static int fighter, menu;

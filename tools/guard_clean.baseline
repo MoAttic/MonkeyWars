@@ -143,7 +143,6 @@ clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 2
 clean.boolean-chain code/game/src/ENGINE/VISDATA/VISDATA.c 1
 clean.boolean-chain code/game/src/FIGHTER/FIGHTER_GROUND.c 2
 clean.boolean-chain code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 1
-clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 1
 clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c 2
 clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c 1
 clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c 1
@@ -384,7 +383,7 @@ clean.duplicate-code code/sys/sys_gpu_sdl.c 127
 clean.function-complexity cmake/tools/deb_record.c 1
 clean.function-complexity code/assets/anim_clip.c 25
 clean.function-complexity code/assets/model_events.c 9
-clean.function-complexity code/assets/pack_additive.c 11
+clean.function-complexity code/assets/pack_additive.c 10
 clean.function-complexity code/assets/pack_arena.c 5
 clean.function-complexity code/assets/pack_fighter.c 18
 clean.function-complexity code/assets/pack_level.c 10
@@ -440,7 +439,7 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCEST
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c 15
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_RESETPLAYERAFTERDEATH.c 14
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_UPDATEAIMANDLOCKMARKER.c 28
-clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.c 39
+clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.c 38
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c 17
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_DEATH.c 93
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_FLY_AND_STANDING_STATES.c 13
@@ -501,7 +500,7 @@ clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUE
 clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/game/src/ENGINE/VISDATA/VISDATA.c 3
 clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
-clean.function-complexity code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 5
+clean.function-complexity code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 3
 clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 10
 clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 13
@@ -512,13 +511,13 @@ clean.function-complexity code/game/src/ITEMMENU/ITEMMENU.c 22
 clean.function-complexity code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 6
 clean.function-complexity code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 4
 clean.function-complexity code/game/src/MENU/MODELS/MENU_MODELS.c 13
-clean.function-complexity code/game/src/MENU/OPTIONS/OPTIONS.c 19
+clean.function-complexity code/game/src/MENU/OPTIONS/OPTIONS.c 6
 clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c 3
 clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c 15
 clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c 11
 clean.function-complexity code/game/src/MENU/PAK/MENU/pak_menu_entries.c 35
 clean.function-complexity code/game/src/MENU/PLAYER/PLAYER_ACTION.c 5
-clean.function-complexity code/game/src/MENU/ROUTER/ROUTER.c 34
+clean.function-complexity code/game/src/MENU/ROUTER/ROUTER.c 21
 clean.function-complexity code/game/src/MENU/SELECTION/SELECT_ACTION.c 15
 clean.function-complexity code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 7
 clean.function-complexity code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 10
@@ -542,7 +541,7 @@ clean.function-complexity code/level/level_mesh.c 2
 clean.function-complexity code/level/level_nav.c 27
 clean.function-complexity code/level/level_root.c 33
 clean.function-complexity code/level/level_tour.c 1
-clean.function-complexity code/level/level_zone.c 22
+clean.function-complexity code/level/level_zone.c 21
 clean.function-complexity code/net/net_channel.c 3
 clean.function-complexity code/net/net_match.c 4
 clean.function-complexity code/qcommon/com_award.c 4
@@ -560,11 +559,11 @@ clean.function-complexity code/ui/mwui_input.c 24
 clean.function-complexity code/ui/mwui_menu.c 73
 clean.function-complexity code/ui/mwui_theme.c 38
 clean.function-complexity code/ui/screens/expansions_screen.c 1
-clean.function-complexity code/ui/screens/options_rows.c 74
-clean.function-complexity code/ui/screens/pak_model.c 10
-clean.function-complexity code/ui/screens/pak_screens.c 8
+clean.function-complexity code/ui/screens/options_rows.c 61
+clean.function-complexity code/ui/screens/pak_model.c 2
+clean.function-complexity code/ui/screens/pak_screens.c 7
 clean.function-complexity code/ui/screens/players_screens.c 5
-clean.function-complexity code/ui/screens/select_screens.c 8
+clean.function-complexity code/ui/screens/select_screens.c 6
 clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11

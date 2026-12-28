@@ -133,7 +133,11 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         const bool staged = G_DeathStageStep();
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
-            if (!staged && (g_netSeam == NULL || !g_netSeam->command(player))) {
+            bool commanded = staged;
+            if (!staged && g_netSeam != NULL) {
+                commanded = g_netSeam->command(player);
+            }
+            if (!commanded) {
                 ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
                 if (player->computerControlled == 0) {
                     hand_look(player);

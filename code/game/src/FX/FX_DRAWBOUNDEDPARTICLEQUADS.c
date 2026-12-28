@@ -289,7 +289,10 @@ void Fx_UpdateEffectLists(void *owner) {
         Fx_ResetImpactEffects();
     }
     if (g_gameSession.simFrozen == 0) {
-        R_Decals_Advance();
+        /* Marks age by the cartridge frame. */
+        if (Game_AuthoredFrameDue()) {
+            R_Decals_Advance();
+        }
         R_Smoke_Advance(g_frameElapsedTime / (f32)GAME_TIME_UNITS_PER_SECOND);
         Fx_UpdateAttachedEffects(owner);
         Fx_UpdateTimedCallbacks(owner);

@@ -25,6 +25,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "particle/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/FIXED_STEP.H"
 
 /* Particle_UpdateMatrix_ParticleSpawninterpolatedtrail.CPP */
 
@@ -359,7 +360,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect, f32 frameStep)
     CVector3 *velocity;
 
     Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect, frameStep);
-    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
+    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration) * Game_StepScale(frameStep);
 #line 410
     if (acceleration != 0.0f) {
         direction = effect->direction;

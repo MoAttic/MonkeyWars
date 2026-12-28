@@ -104,6 +104,7 @@ s32 Particle_EventSlot(s32 kind) {
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
+#include "COMMON/FIXED_STEP.H"
 #include "ENGINE/PARTICLE.H"
 
 
@@ -229,7 +230,8 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     if (BITS_HAS(particle->flags, 0x20000U)) {
         particle->time = 0.0f;
         particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
-        halfExtent = (f32)particle->quiver - frameStep * 6.0f;
+        /* The quiver settles by the cartridge frame. */
+        halfExtent = (f32)particle->quiver - (Game_AuthoredFrameDue() ? 3.0f : 0.0f);
         newShake = (__typeof__(newShake))((halfExtent < 0.0f) ? 0 : (s32)halfExtent);
         particle->quiver = (__typeof__(particle->quiver))newShake;
     }

@@ -29,6 +29,7 @@
 #include "COMMON/RESIDENTSTATE.H"
 #include "RENDER/RIBBON_DRAW.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/FIXED_STEP.H"
 #include "renderer/r_interp.h"
 
 /* The largest texel shift of an animation frame: the cartridge field holds four bits. */
@@ -273,8 +274,8 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     if (state->flags & 1u) {
         frameStep *= g_roundTimerStep;
     }
-    if (state->flags & 8u) {
-        /* A linked ribbon lets go of its owner after three updates with no new segment. */
+    if ((state->flags & 8u) && Game_AuthoredFrameDue()) {
+        /* A linked ribbon lets go of its owner after three cartridge frames with no new segment. */
         if (state->retries < 3) {
             state->retries++;
         }
@@ -300,10 +301,13 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
             }
             value = node->value;
             if (value <= 0.0f) {
-                updated = value - decay;
-                node->value = updated;
-                if (updated < cutoff) {
-                    Fx_FreeRibbonSegment(owner, state, node);
+                /* A dead segment fades out by the cartridge frame. */
+                if (Game_AuthoredFrameDue()) {
+                    updated = value - decay;
+                    node->value = updated;
+                    if (updated < cutoff) {
+                        Fx_FreeRibbonSegment(owner, state, node);
+                    }
                 }
             } else {
                 updated = value - frameStep;

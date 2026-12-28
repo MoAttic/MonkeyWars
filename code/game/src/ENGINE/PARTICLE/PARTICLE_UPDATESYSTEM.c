@@ -231,12 +231,16 @@ extern s32 g_lightingBufferIndex;
 extern float g_particleRibbonHeightScale;
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
 extern void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view);
+extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
+extern void Graphu64_GetMatrixTranslation(void *matrix, void *out);
 struct RibbonWorld;
 extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
+#include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
 #include "renderer/r_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* The pass says which particles one draw call emits and the lens it builds them with (PORT/PARTICLE_PASS.H). */
 #define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) \
@@ -330,6 +334,25 @@ static void add_particle_light(const Shared_Particle *particle, GameplayCamera *
     }
 }
 
+/**
+ * Publishes where a particle stands in this frame and gives its draw the step it made since the frame before. Another
+ * view of the same frame publishes the same place, which keeps the step.
+ *
+ * @param particle The particle, with its matrix built.
+ * @param held True when it is drawn as held in the hand, which keeps it where the hand is.
+ */
+static void particle_step_begin(const Shared_Particle *particle, bool held) {
+    const uint64_t owner = (uint64_t)(uintptr_t)particle;
+    f32 world[16];
+    CVector3 place;
+    float step[3] = {0.0f, 0.0f, 0.0f};
+    Graphu64_ConvertMatrixToFloat(world, &particle->mtx[g_lightingBufferIndex]);
+    Graphu64_GetMatrixTranslation((char *)world, &place);
+    R_InterpGlobalRecordPlace(owner, (uint64_t)particle->inst.type, (const float[3]){place.x, place.y, place.z});
+    if (!held) (void)R_InterpGlobalStep(owner, step);
+    Geometry_StepSet(step);
+}
+
 void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, ParticlePass pass) {
     Box box;
     CVector3 transformed;
@@ -400,9 +423,12 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                         node->flags |= 0x100000;
                     }
                     /* A flash at the muzzle stays on the weapon in the hand while the view turns. */
-                    R_ModelHeldSet(particle_is_view_weapon_effect(node, view) != 0);
+                    const bool held = particle_is_view_weapon_effect(node, view) != 0;
+                    R_ModelHeldSet(held);
+                    particle_step_begin(node, held);
                     if (((EffectEntry *)(node->desc))->rangeModeFlag != 0) Particle_DrawModel(node, view);
                     else Particle_DrawSprite(node, view);
+                    Geometry_StepSet(NULL);
                     R_ModelHeldSet(false);
                     if (!node->activeSwooshes || built) break;
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;

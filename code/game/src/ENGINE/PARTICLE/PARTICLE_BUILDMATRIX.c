@@ -15,7 +15,6 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "GREGION/GREGION.H"
-#include "renderer/r_interp.h"
 
 extern void BuildDirectionMatrix(void *matrix, CVector3 *direction);
 extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
@@ -427,9 +426,6 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         final = world;
     }
     Graphu64_ConvertMatrixToFixed(final, out);
-    R_InterpGlobalRecord((uint64_t)(uintptr_t)particle, R_INTERP_PARTICLE, (uint32_t)((uintptr_t)camera >> 3),
-                         (uint64_t)(uint32_t)particle->inst.type, (uintptr_t)out, (const float *)final,
-                         R_INTERP_FLAG_NONE);
 }
 void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {
     Particle_BuildMatrixFov(particle, out, camera, depth, camera != 0 ? camera->spriteFovY : 0.0f);

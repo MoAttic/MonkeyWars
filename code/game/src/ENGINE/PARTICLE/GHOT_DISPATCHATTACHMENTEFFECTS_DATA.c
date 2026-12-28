@@ -22,6 +22,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/GAME_FAIL.H"
+#include "renderer/r_interp.h"
 
 /* Spawns the effects that template block 2 of the system lists for a kind: for each template in the kind's range it filters by player mask, existing owner effects, anchor distance, mode, team flags and a percent chance, builds a spawn matrix (source matrix, mirror, translation or rotation), then for a random count allocates effects, fills their timing, spread, colour, render and direction fields from the template's packed floats, links them into their group, aims shots at the held target for kinds 0x2D and 0x4F, and plays their sound. Returns the number spawned. */
 
@@ -403,6 +404,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     break;
                 }
                 count++;
+                /* A slot taken from the pool never glides from the shot that had it before. */
+                R_InterpGlobalCutOwner((uint64_t)(uintptr_t)effect);
                 Textload_LocateTextureResource((u32 *)&effect->model, entry->textureId);
                 GameObject_ResetActorMotion(effect);
                 effect->resource = 0;

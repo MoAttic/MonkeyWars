@@ -8,6 +8,10 @@
  *
  * Each part below sits beside the draw of its things and goes through the same decode, so what is registered is what the
  * draw asks for. The renderer keeps one texture for equal pixels, so a second load of a level makes none again.
+ *
+ * Most of it is the same for every level: the fighters, weapons, pickups, effects and the HUD. The boot registers that part
+ * behind the loading bar, so the load of a match is left with the textures of its level. The load still asks for all of it,
+ * since a change of the mounted packs releases the models.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -23,6 +27,13 @@ typedef enum HudImageUse {
     HUD_IMAGE_TILES,   /* each tile of an image on its own */
     HUD_IMAGE_FLASH    /* the coverage of each tile, in white */
 } HudImageUse;
+
+/**
+ * Registers every texture that a match can show on any level, in the weapon detail of one view and of a split screen. A host
+ * that keeps no texture registers nothing.
+ * @param world The world, its root sections and any level loaded, and the character tables of the HUD built.
+ */
+void Scene_RegisterCommonTextures(struct Shared_World *world);
 
 /**
  * Registers every texture a match on the loaded level can show. A menu level, which has no fighter, and a host that keeps

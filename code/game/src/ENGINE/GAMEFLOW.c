@@ -43,6 +43,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ONSCRN/HUD_DRAW.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "COMMON/FIXED_STEP.H"
 
 enum {
@@ -194,6 +195,7 @@ void Game_Boot(GameSession *session) {
         Ovlgame_InitializeControllerSession();
     }
     Hud_ResetHudCharTables(&session->hud);
+    Scene_RegisterCommonTextures(&g_world);
     Note_AllocateScratchBuffer();
     G_ScreenSwitch(2);
     g_frontendEntryState = 3;

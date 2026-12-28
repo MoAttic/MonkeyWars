@@ -40,6 +40,8 @@ enum {
     CELL_OBJECTS = 1,
     LOW_WEAPON_MODELS = 23, /* the low detail model of a weapon stands this far behind the high one */
     SCOPE_MARKER = 3204,    /* and the next */
+    ONE_VIEW = 1,
+    SPLIT_VIEWS = 2, /* the weapon detail of two views is the one of every split screen */
     CHARACTER_MODELS = sizeof g_characterModelIds / sizeof g_characterModelIds[0]
 };
 
@@ -200,11 +202,11 @@ static void register_fighters(Shared_World *world) {
 }
 
 /**
- * Registers the weapons as the views of this match draw them.
+ * Registers the weapons as a number of views draws them.
  * @param world The world.
+ * @param views The number of views.
  */
-static void register_weapons(Shared_World *world) {
-    const s32 views = g_gameSession.players->active.count;
+static void register_weapons(Shared_World *world, s32 views) {
     const bool high[2] = {use_hd_weapon_models(views) != 0, use_hd_actor_weapon_models(1, views) != 0};
     for (s32 i = 0; i < WEAPON_COUNT; ++i) {
         const s32 model = g_weaponInfoByType[i]->fields.model;
@@ -274,7 +276,6 @@ static void register_effects(Shared_World *world) {
     }
     Fx_RegisterMasks();
     Geometry_RegisterSoftDisc();
-    Sky_RegisterPackClouds();
 }
 
 /**
@@ -297,6 +298,26 @@ static void register_hud(Shared_World *world) {
 }
 
 /**
+ * Registers what every match can show, whatever its level.
+ * @param world The world.
+ */
+static void register_common(Shared_World *world) {
+    register_fighters(world);
+    register_pickups(world);
+    register_effects(world);
+    register_hud(world);
+}
+
+void Scene_RegisterCommonTextures(Shared_World *world) {
+    if (!R_TexturesKept()) {
+        return;
+    }
+    register_common(world);
+    register_weapons(world, ONE_VIEW);
+    register_weapons(world, SPLIT_VIEWS);
+}
+
+/**
  * Registers every texture a match on the loaded level can show. A menu level, which has no fighter,
  * and a host that keeps no texture register nothing.
  * @param world The world, its level loaded.
@@ -306,9 +327,7 @@ void Scene_RegisterMatchTextures(Shared_World *world) {
         return;
     }
     register_level(world);
-    register_fighters(world);
-    register_weapons(world);
-    register_pickups(world);
-    register_effects(world);
-    register_hud(world);
+    Sky_RegisterPackClouds();
+    register_common(world);
+    register_weapons(world, g_gameSession.players->active.count);
 }

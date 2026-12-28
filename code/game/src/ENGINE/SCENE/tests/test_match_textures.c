@@ -3,7 +3,8 @@
  * @module Unit test of the textures a level load registers (SCENE/MATCH_TEXTURES.H). The real walk, effect textures, frame
  * keys, font hand over and HUD decode run over a small world built here. The load must register the models of the level, the
  * fighters, the weapons, the pickups and the effects, the frames of the effects and the pictures of the HUD. The test then
- * draws all of it with the draws of the game and counts what the renderer had to make: nothing. The resource cache, the
+ * draws all of it with the draws of the game and counts what the renderer had to make: nothing. The boot must register all
+ * but the level, so the load that follows makes the textures of the level alone. The resource cache, the
  * pack and the renderer are faked seams, and the fake renderer keeps one texture for equal pixels as the real one does.
  */
 #include <stdarg.h>
@@ -83,7 +84,7 @@ const char s_simpModelsIndexText[18];
 const char s_gridSectionText[13];
 
 static int locks;
-static bool host_keeps = true, high_weapons = true;
+static bool host_keeps = true, high_weapons = true, high_in_split = true;
 static int models_loaded[OBJECTS][FIGHTER_VARIANTS];
 static int images_read, masks, discs, clouds, menu_sets;
 static size_t glyphs_known[2], glyphs_registered[2];
@@ -633,18 +634,17 @@ int LevelDraw_Register(const Level *level) {
 
 /**
  * Tells which weapon models the views draw.
- * @param mode Not read.
+ * @param mode The number of views.
  * @return What the test set.
  */
 int use_hd_weapon_models(int mode) {
-    (void)mode;
-    return high_weapons;
+    return mode > 1 ? high_in_split : high_weapons;
 }
 
 /**
  * Tells which weapon models the views draw in the hands of a bot.
  * @param computer Not read.
- * @param mode Not read.
+ * @param mode The number of views.
  * @return What the test set.
  */
 int use_hd_actor_weapon_models(int computer, int mode) {
@@ -888,14 +888,32 @@ static void test_a_menu_and_a_server_register_nothing(void) {
     Scene_RegisterMatchTextures(&g_world);
     g_gameSession.menu->m_ActiveList.head = fighter;
     host_keeps = false;
+    Scene_RegisterCommonTextures(&g_world);
     Scene_RegisterMatchTextures(&g_world);
     host_keeps = true;
     Test_Check(made_count == 0 && images_read == 0 && glyphs_known[0] == 0, "no fighter or no renderer, no texture");
 }
 
+/** The boot, with no fighter yet, registers all but the level. */
+static void test_the_boot_covers_all_but_the_level(void) {
+    void *const fighter = g_gameSession.menu->m_ActiveList.head;
+    g_gameSession.menu->m_ActiveList.head = nullptr;
+    Scene_RegisterCommonTextures(&g_world);
+    g_gameSession.menu->m_ActiveList.head = fighter;
+    Test_Check(models_loaded[OBJECT_ACTOR][0] == 0 && models_loaded[OBJECT_PROP][0] == 0 && models_loaded[OBJECT_ITEM][0] == 0 &&
+                   clouds == 0,
+               "the boot leaves the level alone");
+    Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG) && loaded_whole(OBJECT_WEAPONS) &&
+                   loaded_whole(OBJECT_PICKUP) && loaded_whole(OBJECT_SCOPE) && loaded_whole(OBJECT_EFFECT),
+               "the boot takes the models of every match");
+    Test_Check(images_read == 3 * FRAMES && glyphs_registered[0] == 26 && locks == 0, "and the effects and the HUD");
+}
+
 /** The load registers what a match can show, reads each image once and gives every handle back. */
 static void test_a_load_covers_the_match(void) {
+    const size_t after_boot = made_count;
     Scene_RegisterMatchTextures(&g_world);
+    Test_Check(made_count == after_boot + 3 * OTHER_VARIANTS, "the load makes the textures of the level and no other");
     Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM), "the level");
     Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG), "the fighters with every weapon in their hands");
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {
@@ -906,10 +924,10 @@ static void test_a_load_covers_the_match(void) {
     Test_Check(loaded_whole(OBJECT_EFFECT), "the model of an effect");
     Test_Check(models_loaded[OBJECT_UNUSED][0] == 0, "a model no match shows is left alone");
     Test_Check(images_read == 3 * FRAMES, "every frame of the sprites and the ribbon, each read once");
-    Test_Check(masks == 1 && discs == 1 && clouds == 1, "the masks, the disc and the clouds");
+    Test_Check(masks == 2 && discs == 2 && clouds == 1, "the masks, the disc and the clouds");
     Test_Check(menu_sets == 0, "a picture of the menus is left alone");
     Test_Check(glyphs_known[0] == 26 && glyphs_known[1] == 26, "the glyphs both match fonts have");
-    Test_Check(glyphs_registered[0] == 26 && glyphs_registered[1] == 26, "each glyph registered");
+    Test_Check(glyphs_registered[0] == 2 * 26 && glyphs_registered[1] == 2 * 26, "each glyph asked for at the boot and here");
     Test_Check(locks == 0, "every handle went back");
 }
 
@@ -967,12 +985,17 @@ static void test_the_next_round_makes_none_again(void) {
                        "no texture is made twice");
 }
 
-/** The load takes the low weapon models when the option asks for them. */
+/** The boot and the load take the low weapon models when the option asks for them, the boot also for a split screen. */
 static void test_low_weapons(void) {
+    high_in_split = false;
+    Scene_RegisterCommonTextures(&g_world);
+    high_in_split = true;
+    const int at_boot = models_loaded[OBJECT_WEAPONS + 1][0];
+    Test_Check(loaded_whole(OBJECT_WEAPONS + 1), "the boot takes the low models of a split screen");
     high_weapons = false;
     Scene_RegisterMatchTextures(&g_world);
     high_weapons = true;
-    Test_Check(loaded_whole(OBJECT_WEAPONS + 1), "the low models when the option asks for them");
+    Test_Check(models_loaded[OBJECT_WEAPONS + 1][0] > at_boot, "the load asks for the low models when the option does");
 }
 
 /** Each image set has the use its draw asks for, and the fonts and the menus have none. */
@@ -993,6 +1016,7 @@ int main(void) {
     build_world();
     test_image_uses();
     test_a_menu_and_a_server_register_nothing();
+    test_the_boot_covers_all_but_the_level();
     test_a_load_covers_the_match();
     test_a_match_makes_no_texture();
     test_the_next_round_makes_none_again();

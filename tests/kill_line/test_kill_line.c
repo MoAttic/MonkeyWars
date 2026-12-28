@@ -6,6 +6,7 @@
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "../test_check.h"
+#include "../source_tree.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -28,7 +29,7 @@ static int near_rel(float a, float b) { return fabsf(a - b) <= 1e-5f * fmaxf(1.0
 
 static char *read_text_file(const char *path)
 {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(Test_SourcePath(path), "rb");
     long sz;
     char *buf;
     if (!f)
@@ -67,7 +68,7 @@ static int source_has(const char *path, const char *needle)
 /* Extracts every character name between "<NEW PLAYER>" and "capture the flag %d time" from the text pool C literal. */
 static void load_rom_character_names(void)
 {
-    char *src = read_text_file(SRC_ROOT "/code/game/src/DATA/FRONTEND/H/CONSTANTS/ITEM_MULTIPLAYER_AND_ACHIEVEMENT_TEXT_POOL.c");
+    char *src = read_text_file("code/game/src/DATA/FRONTEND/H/CONSTANTS/ITEM_MULTIPLAYER_AND_ACHIEVEMENT_TEXT_POOL.c");
     const char *start;
     const char *end;
     const char *p;
@@ -616,26 +617,26 @@ static void check_kill_names_shown_once(void)
 
 static void check_source_wiring(void)
 {
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "Player_KillNameShownNewer") == 1,
                "Player_DrawHeadsUpDisplay shows each ticker name once");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_ComposeKillLine") == 1,
+    Test_Check(source_has("code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_ComposeKillLine") == 1,
                "Player_PostKillMessages composes kill lines with Player_ComposeKillLine");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_KillHistoryNext") == 1,
+    Test_Check(source_has("code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_KillHistoryNext") == 1,
                "PLAYERAI advances killHistoryTail when overwriting active tail");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_DrawHeadsUpDisplay trims top-right kill ticker names");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "Player_KillHistoryCount") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+                   source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                               "Player_KillHistorySlot") == 1,
                "Player_DrawHeadsUpDisplay walks killHistory modulo 8");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c",
+    Test_Check(source_has("code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_StartSourceEffect trims source-effect target names");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "R_HudText") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "Text_DrawTileGridF") == 0,
+    Test_Check(source_has("code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "R_HudText") == 1 &&
+                   source_has("code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "Text_DrawTileGridF") == 0,
                "OnScreen_DrawTextGlyphs draws through R_HudText, whose fractional pen is R_FontLayout");
 }
 

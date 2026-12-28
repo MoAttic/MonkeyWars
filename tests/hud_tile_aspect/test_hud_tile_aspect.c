@@ -4,6 +4,7 @@
  * target height stays W over H. A 4:3 target and the contain frame of the boot screens have the factor 1. */
 #include "COMMON/HUD_FIT.H"
 #include "../test_check.h"
+#include "../source_tree.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +20,7 @@ static const Target targets[] = {{640, 480, 1.0}, {1920, 1080, 0.75}, {2560, 108
 static int near_f(double a, double b) { return fabs(a - b) < 1e-4; }
 
 static int source_has(const char *path, const char *needle) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(Test_SourcePath(path), "rb");
     static char buf[1U << 20U];
     size_t n;
     if (!f) return -1;
@@ -59,13 +60,13 @@ int main(void) {
     Test_Check(near_f(Hud_FitSquareWidth(0.0f, 5.0f), 1.0), "an unusable scale gives one");
 
     /* The call sites apply the factor to the width and to the advance. */
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/TEXT_DRAWTILEGRID.c", "Hud_TextAspectScale") == 1,
+    Test_Check(source_has("code/game/src/ONSCRN/TEXT_DRAWTILEGRID.c", "Hud_TextAspectScale") == 1,
                "tile grids use the square width");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c",
+    Test_Check(source_has("code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c",
                           "Hud_TextAspectScale") == 1, "flare sprites use the square width");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCRN.c", "Hud_TextAspectScale") == 1,
+    Test_Check(source_has("code/game/src/ONSCRN/ONSCRN.c", "Hud_TextAspectScale") == 1,
                "sprite numbers advance by the square width");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/HUD_DRAW.c", "Hud_FitSquareWidth") == 1,
+    Test_Check(source_has("code/game/src/ONSCRN/HUD_DRAW.c", "Hud_FitSquareWidth") == 1,
                "the HUD takes its factor from the fit header");
     puts("hud_tile_aspect: tiles and digits keep square pixels on 4:3, 16:9 and 21:9");
     return 0;

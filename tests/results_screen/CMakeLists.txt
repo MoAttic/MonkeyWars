@@ -19,7 +19,7 @@ function(add_results_screen_program name)
         "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c"
         ${ARGN})
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
-    target_compile_definitions(${name} PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
+    rage_reads_source_tree(${name})
     target_link_libraries(${name} PRIVATE motech_viewport motech_pointer motech_core motech_ui m)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -UNDEBUG)
     if(RAGE_SANITIZERS)

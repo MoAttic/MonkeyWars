@@ -18,6 +18,7 @@
 #include "ui/ui_screen.h"
 #include "ui_stress.h"
 #include "../test_text.h"
+#include "../source_tree.h"
 
 /* The owners ROUTER.c routes, then the pages registered beside them. */
 static const int k_owners[] = {
@@ -473,7 +474,7 @@ int main(void) {
     Sys_EngineBind(engine);
     check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     MoTechVfs *vfs = motech_vfs_create();
-    check(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+    check(motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK &&
               SteelPack_Load(vfs) == MOTECH_OK,
           "the cap pack");
     g_assets = borrowed_assets();

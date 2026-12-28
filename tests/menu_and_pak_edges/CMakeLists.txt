@@ -18,4 +18,4 @@ target_include_directories(test_mwui_and_prompt_edges PRIVATE "${PROJECT_SOURCE_
     "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_mwui_and_prompt_edges PRIVATE motech_core motech_pack motech_ui motech_render motech_input
     "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>" Threads::Threads m)
-target_compile_definitions(test_mwui_and_prompt_edges PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(test_mwui_and_prompt_edges)

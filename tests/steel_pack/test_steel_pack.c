@@ -5,6 +5,7 @@
 #include "motech/pack.h"
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
+#include "../source_tree.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,7 +50,7 @@ static int load(const char *atlas)
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, &lent);
     g_atlas = atlas;
-    int status = vfs ? motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) : MOTECH_ERR_NOMEM;
+    int status = vfs ? motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) : MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK)
         status = SteelPack_Load(vfs);
     motech_vfs_destroy(vfs);
@@ -114,7 +115,7 @@ int main(void)
     const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
-    if (fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data, &size) != MOTECH_OK) {
+    if (fs->read(fs->self, Test_SourcePath("code/assets/ui/data/ui/buttons/atlas.json"), 1u << 20u, &data, &size) != MOTECH_OK) {
         (void)fprintf(stderr, "FAIL: the committed atlas.json does not read\n");
         return EXIT_FAILURE;
     }

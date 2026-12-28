@@ -6,6 +6,7 @@
 #include "COMMON/HUD_REFERENCE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "../test_check.h"
+#include "../source_tree.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +24,7 @@ static const Panel panels[] = {
 static int near_f(float a, float b) { return fabsf(a - b) < 1e-5f; }
 
 static int source_has(const char *path, const char *needle) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(Test_SourcePath(path), "rb");
     static char buf[1U << 20U];
     size_t n;
     if (!f) return -1;
@@ -53,13 +54,13 @@ int main(void) {
     Test_Check(near_f(SplitText_Uniform(1.0f, 0.5f), 0.5f), "2P horizontal takes the short axis");
 
     /* Verify the call sites use the uniform scale helper. */
-    Test_Check(source_has(SRC_ROOT "/code/game/src/CAMERA/CAMERA/CAMERA.c", "SplitText_Uniform") == 1,
+    Test_Check(source_has("code/game/src/CAMERA/CAMERA/CAMERA.c", "SplitText_Uniform") == 1,
                "camera messages use the uniform scale");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "SplitText_Uniform") == 1, "HUD text, names and sprite numbers use the uniform scale");
-    Test_Check(source_has(SRC_ROOT "/code/game/include/PORT/HUD_COUNTER.H", "SplitText_Uniform") == 1,
+    Test_Check(source_has("code/game/include/PORT/HUD_COUNTER.H", "SplitText_Uniform") == 1,
                "ammo numbers use the uniform scale");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c",
+    Test_Check(source_has("code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c",
                           "SplitText_Uniform") == 1, "team select title uses the uniform scale");
     puts("split_text_scale: glyph aspect kept across 2P, 3P and 4P");
     return 0;

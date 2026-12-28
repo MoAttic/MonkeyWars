@@ -22,6 +22,7 @@
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
+#include "../source_tree.h"
 
 #ifdef RESULTS_GAME_SNAPSHOT
 #include "TYPES.H"
@@ -1040,9 +1041,7 @@ static void refusals(void) {
  * @return A heap copy of the file, which the test requires to exist.
  */
 static char *slurp(const char *relative) {
-    char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", RESULTS_SOURCE_ROOT, relative);
-    FILE *file = fopen(path, "rb");
+    FILE *file = fopen(Test_SourcePath(relative), "rb");
     Test_Check(file != nullptr, "the slice source opens");
     Test_Check(fseek(file, 0, SEEK_END) == 0, "the slice source has an end");
     errno = 0;

@@ -12,6 +12,7 @@
 #include "ui/tests/fake_cursors.h"
 #include "ui/ui_cursor.h"
 #include "ui/ui_screen.h"
+#include "../../../tests/source_tree.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -316,7 +317,7 @@ static void test_menu_cursor(void) {
     if (!vfs || !cvars)
         return;
     motech_vfs_set_fs(vfs, motech_fs_host());
-    check(motech_vfs_add_layer(vfs, "base", UI_ASSET_DIR) == MOTECH_OK && UI_CursorLoad(vfs) == MOTECH_OK,
+    check(motech_vfs_add_layer(vfs, "base", Test_SourcePath("code/assets/ui")) == MOTECH_OK && UI_CursorLoad(vfs) == MOTECH_OK,
           "the shipped cursor loads");
     sys_window = (SDL_Window *)(uintptr_t)8; /* never touched: every call that takes it is a fake */
     /* A 1000x720 window over a 1920x1440 target: bars of 20 window pixels left and right, then twice the size. */

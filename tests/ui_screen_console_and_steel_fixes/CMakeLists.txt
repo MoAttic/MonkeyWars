@@ -10,8 +10,7 @@ target_include_directories(test_ui_screen_console_and_steel_fixes PRIVATE "${PRO
                            "${PROJECT_SOURCE_DIR}/tests")
 target_link_libraries(test_ui_screen_console_and_steel_fixes PRIVATE motech_core motech_pack motech_ui motech_render
                       motech_input "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>" Threads::Threads m)
-target_compile_definitions(test_ui_screen_console_and_steel_fixes PRIVATE
-                           UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(test_ui_screen_console_and_steel_fixes)
 rw_warnings(test_ui_screen_console_and_steel_fixes)
 add_test(NAME ui_screen_console_and_steel_fixes COMMAND test_ui_screen_console_and_steel_fixes)
 set_tests_properties(ui_screen_console_and_steel_fixes PROPERTIES LABELS unit TIMEOUT 10)

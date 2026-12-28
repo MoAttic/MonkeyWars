@@ -23,6 +23,7 @@
 #include "ui/ui_fade.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
+#include "../source_tree.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
@@ -310,7 +311,7 @@ static void load_pack(void) {
     MoTechVfs *vfs = motech_vfs_create();
     CHECK(vfs != nullptr);
     motech_vfs_set_fs(vfs, motech_fs_host());
-    CHECK(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK);
+    CHECK(motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK);
     CHECK(SteelPack_Load(vfs) == MOTECH_OK);
     motech_vfs_destroy(vfs);
 }

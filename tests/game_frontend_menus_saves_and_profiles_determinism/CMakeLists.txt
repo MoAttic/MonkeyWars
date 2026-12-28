@@ -11,8 +11,8 @@ foreach(name setup profiles options pak)
     rw_warnings(${target})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests"
         "${input}" "${input}/tests")
-    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _DEFAULT_SOURCE
-        UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _DEFAULT_SOURCE)
+    rage_reads_source_tree(${target})
     # The game headers are older C than the test's own units.
     target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
         -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")

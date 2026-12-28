@@ -7,6 +7,7 @@
 #include "COMMON/HUD_REFERENCE.H"
 #include "PORT/BOOT_MODES.H"
 #include "../test_check.h"
+#include "../source_tree.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,7 +27,7 @@ static const Picture pictures[] = {
 static int near_f(double a, double b) { return fabs(a - b) < 1e-3; }
 
 static int source_has(const char *path, const char *needle) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(Test_SourcePath(path), "rb");
     static char buf[1U << 20U];
     size_t n;
     if (!f) return -1;
@@ -128,29 +129,29 @@ int main(void) {
 
     /* The one generic frame draw serves the boot: it sizes the frame from the picture, the camera maps the 3D pane
      * through the open frame, and no boot screen or constant carries a forced box of its own. */
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "Boot_ModeIsFramed") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "Boot_ModeImage") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "OnScreen_GetImageDimensions") == 1,
+    Test_Check(source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "Boot_ModeIsFramed") == 1 &&
+                   source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "Boot_ModeImage") == 1 &&
+                   source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "OnScreen_GetImageDimensions") == 1,
                "the frame draw sizes the frame from the boot picture");
     /* The fade into the first screen is not baked into the built frame, which would step it at the build rate: the build
      * reports its alpha and the render draws the veil at the render rate over the whole target. */
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "UI_FadeBuilt") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "DrawColorRectangle") == 0,
+    Test_Check(source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "UI_FadeBuilt") == 1 &&
+                   source_has("code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "DrawColorRectangle") == 0,
                "the session fade veil is not drawn into the built frame");
-    Test_Check(source_has(SRC_ROOT "/code/sys/sys_game_entry.c", "UI_FadePhaseSet(phase)") == 1 &&
-                   source_has(SRC_ROOT "/code/ui/ui_boot.c", "UI_FadeEmit") == 1,
+    Test_Check(source_has("code/sys/sys_game_entry.c", "UI_FadePhaseSet(phase)") == 1 &&
+                   source_has("code/ui/ui_boot.c", "UI_FadeEmit") == 1,
                "the render sets the veil phase and draws the veil");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/CAMERA/CAMERA/CAMERA.c", "Hud_TargetX(clamped.left)") == 1,
+    Test_Check(source_has("code/game/src/CAMERA/CAMERA/CAMERA.c", "Hud_TargetX(clamped.left)") == 1,
                "the 3D view pane maps through the open frame");
-    Test_Check(source_has(SRC_ROOT "/code/game/include/COMMON/HUD_FIT.H", "HUD_FIT_ASPECT") == 0 &&
-                   source_has(SRC_ROOT "/code/game/include/COMMON/HUD_FIT.H", "Hud_FitSolve") == 0,
+    Test_Check(source_has("code/game/include/COMMON/HUD_FIT.H", "HUD_FIT_ASPECT") == 0 &&
+                   source_has("code/game/include/COMMON/HUD_FIT.H", "Hud_FitSolve") == 0,
                "no forced 4:3 box is left in the fit header");
     {
         static const char *const screens[] = {
-            SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/DRAWINTROBACKDROP.c",
-            SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/DRAWCENTEREDINTROTEXT.c",
-            SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c",
-            SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/SETUPLOADINGBACKDROPREV1.c",
+            "code/game/src/ENGINE/GAMEFLOW/DRAWINTROBACKDROP.c",
+            "code/game/src/ENGINE/GAMEFLOW/DRAWCENTEREDINTROTEXT.c",
+            "code/game/src/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c",
+            "code/game/src/ENGINE/GAMEFLOW/SETUPLOADINGBACKDROPREV1.c",
         };
         for (size_t i = 0; i < sizeof(screens) / sizeof(screens[0]); ++i) {
             Test_Check(source_has(screens[i], "Hud_Fit") == 0 && source_has(screens[i], "pillar") == 0,

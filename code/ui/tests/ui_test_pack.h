@@ -11,10 +11,7 @@
 #include "motech/pack.h"
 #include "../steel_pack.h"
 #include "../ui_text.h"
-
-#ifndef UI_ASSET_DIR
-#error "UI_ASSET_DIR names code/assets/ui"
-#endif
+#include "../../../tests/source_tree.h"
 
 /**
  * Loads the steel cap pack from the asset directory through a real VFS.
@@ -25,7 +22,7 @@ static inline void ui_test_pack_load(void)
 {
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, motech_fs_host());
-    if (!vfs || motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) != MOTECH_OK) {
+    if (!vfs || motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) != MOTECH_OK) {
         (void)fprintf(stderr, "FAIL: the asset directory does not mount\n");
         exit(EXIT_FAILURE);
     }

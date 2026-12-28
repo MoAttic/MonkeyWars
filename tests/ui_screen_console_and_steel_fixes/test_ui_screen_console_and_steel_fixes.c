@@ -19,6 +19,7 @@
 #include "ui/ui_cursor.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_screen.h"
+#include "../source_tree.h"
 
 #include <float.h>
 #include <math.h>
@@ -150,7 +151,7 @@ static int load_pack(const char *atlas) {
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, &lent);
     g_atlas = atlas;
-    int status = vfs ? motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) : MOTECH_ERR_NOMEM;
+    int status = vfs ? motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) : MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK)
         status = SteelPack_Load(vfs);
     motech_vfs_destroy(vfs);
@@ -163,7 +164,7 @@ static void emit_follows_a_reload(void) {
     const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
-    Test_Check(fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data,
+    Test_Check(fs->read(fs->self, Test_SourcePath("code/assets/ui/data/ui/buttons/atlas.json"), 1u << 20u, &data,
                         &size) == MOTECH_OK,
                "atlas.json reads");
     static const char from[] = "\"kb_enter\": {\"x\":226,\"y\":56,\"w\":28";

@@ -21,6 +21,7 @@
 #include "ui/ui_console.h"
 #include "ui/ui_cursor.h"
 #include "../test_text.h"
+#include "../source_tree.h"
 
 enum { CELL_W = 9, CELL_H = 16, DESIGN_H = 240, TEXT_MAX = 16384, BOXES_MAX = 128 };
 
@@ -304,7 +305,7 @@ static void check_cursor(void)
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(empty && vfs, "two VFS");
     motech_vfs_set_fs(vfs, motech_fs_host());
-    Test_Check(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK, "the asset directory mounts");
+    Test_Check(motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK, "the asset directory mounts");
     check_cursor_unloaded(empty);
 
     MoTechCvarRegistry *bare = motech_cvar_registry_create();

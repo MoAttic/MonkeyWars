@@ -13,6 +13,7 @@
 #include "../portrait_key.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
+#include "../../../tests/source_tree.h"
 
 enum { CELL_W = 4, CELL_H = 8, INSET_W = 67, INSET_H = 73 };
 
@@ -197,7 +198,7 @@ static void check_portraits(const Fixture *fixture)
     UI_Assets *assets = nullptr;
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, motech_fs_host());
-    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK &&
                    UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
                "the icon fixture mounts");
     const MwuiNode scout = {.kind = MWUI_IMAGE, .text_key = "icon/64"};
@@ -244,7 +245,7 @@ static void check_portrait_bound(const Fixture *fixture)
     UI_Assets *assets = nullptr;
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, motech_fs_host());
-    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK &&
                    UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
                "the cast fixture mounts");
     Test_Check(UI_AssetsAddImage(assets, "plan/64", &plan) == MOTECH_OK, "a plan is held beside them");

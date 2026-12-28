@@ -163,6 +163,7 @@ if(RAGE_ANDROID)
 endif()
 
 if(BUILD_TESTING)
+    include(cmake/test_source_tree.cmake)
     include(cmake/test_discovery.cmake)
     include(cmake/sys_tests.cmake)
     include(cmake/tool_tests.cmake)

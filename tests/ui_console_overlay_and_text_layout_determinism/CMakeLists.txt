@@ -14,7 +14,7 @@ function(uco_program name)
     add_executable(uco_test_${name} test_${name}.c ${ARGN})
     target_include_directories(uco_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui"
         "${PROJECT_SOURCE_DIR}/code/ui/tests" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-    target_compile_definitions(uco_test_${name} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    rage_reads_source_tree(uco_test_${name})
     rw_warnings(uco_test_${name})
 endfunction()
 

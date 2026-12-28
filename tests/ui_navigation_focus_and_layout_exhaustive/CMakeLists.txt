@@ -15,7 +15,7 @@ add_executable(test_ui_nav_stress test_ui_nav_stress.c "${PROJECT_SOURCE_DIR}/co
 target_include_directories(test_ui_nav_stress PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
     "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/tests")
 target_link_libraries(test_ui_nav_stress PRIVATE rw_engine)
-target_compile_definitions(test_ui_nav_stress PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(test_ui_nav_stress)
 
 rw_warnings(test_ui_nav_graph)
 rw_warnings(test_ui_nav_stress)

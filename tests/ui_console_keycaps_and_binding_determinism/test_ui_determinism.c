@@ -49,6 +49,7 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 #include "ui_test_pack.h"
+#include "../source_tree.h"
 
 enum { RUNS = 3, CELL_W = 4, CELL_H = 8, IMAGES_SEEN = 512, BOXES = MWUI_HIT_MAX_BOXES };
 
@@ -379,7 +380,7 @@ static MoTechFs g_png_fs = {.kind = png_kind,
  * @return the VFS
  */
 static MoTechVfs *picture_vfs(void) {
-    FILE *file = fopen(UI_ASSET_DIR "/textures/ui/buttons/cap-left.png", "rb");
+    FILE *file = fopen(Test_SourcePath("code/assets/ui/textures/ui/buttons/cap-left.png"), "rb");
     Test_Check(file != nullptr, "the stand in picture opens");
     static uint8_t bytes[4096];
     g_png_size = fread(bytes, 1, sizeof bytes, file);

@@ -10,7 +10,7 @@ target_compile_features(${screens_test} PRIVATE c_std_23)
 target_link_libraries(${screens_test} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>")
 target_include_directories(${screens_test} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
     "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(${screens_test} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(${screens_test})
 # The test sees every screen definition on its way into the real registry.
 target_link_options(${screens_test} PRIVATE -Wl,--wrap=UI_ScreenRegister)
 rw_warnings(${screens_test})

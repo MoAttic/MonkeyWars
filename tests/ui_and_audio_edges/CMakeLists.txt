@@ -13,7 +13,7 @@ function(edges_test name)
 endfunction()
 
 edges_test(ui_helpers_edges)
-target_compile_definitions(test_ui_helpers_edges PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(test_ui_helpers_edges)
 target_link_libraries(test_ui_helpers_edges PRIVATE rw_engine)
 
 edges_test(cues_events_edges "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")

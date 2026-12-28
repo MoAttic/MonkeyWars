@@ -14,7 +14,7 @@ add_executable(${name} ${name}.c
 rw_warnings(${name})
 target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui"
     "${PROJECT_SOURCE_DIR}/code/input" "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(${name} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(${name})
 target_link_libraries(${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>" motech_core motech_pack
     motech_ui motech_render motech_input Threads::Threads m)
 add_test(NAME ui_assets_results_and_trials_fixes COMMAND ${name})

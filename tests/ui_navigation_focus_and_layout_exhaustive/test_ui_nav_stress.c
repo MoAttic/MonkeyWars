@@ -28,6 +28,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_console.h"
+#include "../source_tree.h"
 
 enum { CELL_W = 4, CELL_H = 8, PLAYERS = 4 };
 
@@ -617,7 +618,7 @@ static void stress_pack(void) {
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != nullptr, "a vfs");
     motech_vfs_set_fs(vfs, &lent);
-    Test_Check(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+    Test_Check(motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK &&
                    SteelPack_Load(vfs) == MOTECH_OK,
                "the committed pack loads");
     void *data = nullptr;

@@ -10,7 +10,7 @@ foreach(name console_and_cursor select_and_boot)
     target_compile_features(${target} PRIVATE c_std_23)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui"
                                "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-    target_compile_definitions(${target} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    rage_reads_source_tree(${target})
     target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input
                           "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>" Threads::Threads m)
     rw_warnings(${target})

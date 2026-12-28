@@ -8,8 +8,7 @@ endif()
 add_executable(test_ui_core_widgets_and_theme_edges test_ui_core_widgets_and_theme_edges.c)
 target_include_directories(test_ui_core_widgets_and_theme_edges PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(test_ui_core_widgets_and_theme_edges PRIVATE
-    UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+rage_reads_source_tree(test_ui_core_widgets_and_theme_edges)
 target_link_libraries(test_ui_core_widgets_and_theme_edges PRIVATE rw_engine)
 rw_warnings(test_ui_core_widgets_and_theme_edges)
 add_test(NAME ui_core_widgets_and_theme_edges COMMAND test_ui_core_widgets_and_theme_edges)

@@ -12,7 +12,7 @@ function(ui_stress_test name)
     target_compile_features(${target} PRIVATE c_std_23)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-    target_compile_definitions(${target} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    rage_reads_source_tree(${target})
     target_link_libraries(${target} PRIVATE rw_engine)
     # The test stands in for the game side of the seam and the engine binding, so those win over the ones of the slices.
     target_link_options(${target} PRIVATE -Wl,--allow-multiple-definition)

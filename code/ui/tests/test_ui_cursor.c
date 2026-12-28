@@ -16,6 +16,7 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../ui_cursor.h"
+#include "../../../tests/source_tree.h"
 #include "fake_cursors.h"
 
 enum { ART = UI_CURSOR_ART_SIDE, ART_BYTES = ART * ART * 4, DESIGN_H = 240, SLURP_MAX = 65536 };
@@ -28,7 +29,7 @@ enum { ART = UI_CURSOR_ART_SIDE, ART_BYTES = ART * ART * 4, DESIGN_H = 240, SLUR
 static void mount(MoTechVfs *vfs, const char *mod)
 {
     motech_vfs_clear(vfs);
-    Test_Check(motech_vfs_add_layer(vfs, "base", UI_ASSET_DIR) == MOTECH_OK, "the asset directory mounts");
+    Test_Check(motech_vfs_add_layer(vfs, "base", Test_SourcePath("code/assets/ui")) == MOTECH_OK, "the asset directory mounts");
     if (mod)
         Test_Check(motech_vfs_add_layer(vfs, "mod", mod) == MOTECH_OK, "the mod directory mounts");
 }
@@ -205,7 +206,7 @@ static void check_invalid_pointer(void)
 static void copy_texture(const char *name, const char *file)
 {
     char source[512];
-    const int length = snprintf(source, sizeof source, "%s/textures/ui/%s", UI_ASSET_DIR, name);
+    const int length = snprintf(source, sizeof source, "%s/textures/ui/%s", Test_SourcePath("code/assets/ui"), name);
     Test_Check(length >= 0 && (size_t)length < sizeof source, "the path fits");
     static unsigned char bytes[SLURP_MAX];
     FILE *in = fopen(source, "rb");

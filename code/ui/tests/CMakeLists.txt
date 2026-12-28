@@ -7,7 +7,7 @@ function(ui_unit name)
     target_include_directories(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui"
                                "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
     target_link_libraries(ui_test_${name} PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
-    target_compile_definitions(ui_test_${name} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    rage_reads_source_tree(ui_test_${name})
     rw_warnings(ui_test_${name})
     add_test(NAME ui_test_${name} COMMAND ui_test_${name})
     set_tests_properties(ui_test_${name} PROPERTIES TIMEOUT 10)

@@ -11,7 +11,7 @@ function(ui_det_program name)
         Threads::Threads m)
     target_include_directories(test_ui_det_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
-    target_compile_definitions(test_ui_det_${name} PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
+    rage_reads_source_tree(test_ui_det_${name})
     # Every allocation of the program starts as the fill byte of its run.
     target_link_options(test_ui_det_${name} PRIVATE -Wl,--wrap=malloc)
     rw_warnings(test_ui_det_${name})

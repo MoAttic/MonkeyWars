@@ -25,6 +25,7 @@
 #include "ui/ui_text.h"
 #include "ui_stress.h"
 #include "../test_text.h"
+#include "../source_tree.h"
 
 /* A value the analyzer cannot follow, for an enum argument outside its range. */
 static volatile int g_nothing;
@@ -893,7 +894,7 @@ static int load_pack(const char *atlas, size_t size) {
     motech_vfs_set_fs(vfs, &lent);
     g_atlas = atlas;
     g_atlas_size = size;
-    int status = motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR);
+    int status = motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui"));
     if (status == MOTECH_OK)
         status = SteelPack_Load(vfs);
     motech_vfs_destroy(vfs);
@@ -924,7 +925,7 @@ static void hostile_pack(void) {
     const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
-    check(fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data, &size) ==
+    check(fs->read(fs->self, Test_SourcePath("code/assets/ui/data/ui/buttons/atlas.json"), 1u << 20u, &data, &size) ==
               MOTECH_OK,
           "the atlas reads");
     char *copy = malloc(size + 1);

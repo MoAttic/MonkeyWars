@@ -11,6 +11,7 @@
 
 #include "COMMON/HUD_FIT.H"
 #include "../test_check.h"
+#include "../source_tree.h"
 
 /** The cartridge's own numbers: the slots of the three ammo counters and of the health counter on the match grid. */
 static const HudAmmoMetrics k_metrics = {10.0f, 32.0f, 8.0f, 6.0f, 4.0f};
@@ -32,7 +33,7 @@ static int near_to(float a, float b, float slack) {
 
 static int source_has(const char *path, const char *needle) {
     static char text[1U << 20U];
-    FILE *file = fopen(path, "rb");
+    FILE *file = fopen(Test_SourcePath(path), "rb");
     if (!file) {
         return -1;
     }
@@ -119,11 +120,11 @@ int main(void) {
     check_full_view();
     check_shares();
     check_kill_counter();
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_ScorePlace") == 1,
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_ScorePlace") == 1,
                "the kill counter draws at this layout");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.c", "Hud_AmmoPlace") == 1,
+    Test_Check(source_has("code/game/src/AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.c", "Hud_AmmoPlace") == 1,
                "the ammo counters draw at this layout");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_CounterLeft") == 1,
+    Test_Check(source_has("code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_CounterLeft") == 1,
                "the health counter draws at this layout");
     puts("hud_counter: the counters stand beside the left and the right edge on both grids");
     return 0;

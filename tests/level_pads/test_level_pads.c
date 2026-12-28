@@ -168,7 +168,7 @@ static void test_spring(void) {
                    s_player.boostStrength == 0.0f,
                "its own run ends");
     const f32 up = s_player.actor.position1.y;
-    step_to(220, 5, 722);
+    step_to(220, 0, 720);
     Test_Check(s_player.actor.position1.y == up, "it is thrown once");
     fly(300.0f);
     Test_Check(fabsf(s_player.actor.position0.x - 250.0f) < 2.0f && fabsf(s_player.actor.position0.z - 1250.0f) < 2.0f,

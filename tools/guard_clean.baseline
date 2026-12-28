@@ -596,7 +596,6 @@ clean.no-void-error-discard code/input/tests/test_tune.c 1
 clean.no-void-error-discard code/level/level_build.c 6
 clean.no-void-error-discard code/level/level_nav.c 5
 clean.no-void-error-discard code/level/level_root.c 3
-clean.no-void-error-discard code/level/level_things.c 3
 clean.no-void-error-discard code/level/level_tour.c 3
 clean.no-void-error-discard code/level/level_zone.c 1
 clean.no-void-error-discard code/level/tests/test_level_build.c 1

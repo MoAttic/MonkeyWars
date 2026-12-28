@@ -300,6 +300,12 @@ static f32 navigationReachOf(const AiController *controller, const NavigationPoi
     return g_routeIntermediateNodeReach;
 }
 
+/* The link that the bot is on: the one it came over once it stands at its next point, else the one that leads there. */
+static s32 navigationRouteLink(CNavData *graph, const AiController *controller) {
+    const bool arrived = controller->queue[0] == controller->current;
+    const s32 from = arrived ? controller->previous : controller->current;
+    return Portal_FindLinkIndex(graph, from, controller->queue[0]);
+}
 /* Sets where the bot walks to next on its route, link by link. */
 static void navigationFollowRoute(AiController *controller) {
     CNavData *graph = &g_navigationGraph;
@@ -322,9 +328,6 @@ static void navigationFollowRoute(AiController *controller) {
     s32 riding;
     s32 moving;
 
-    if (G_LevelPadsFlight(controller)) {
-        return;
-    }
     player = ((SharedPlayer *)(controller->player));
 #line 221
     if (controller->mode != -1) {
@@ -339,11 +342,7 @@ static void navigationFollowRoute(AiController *controller) {
 #line 230
                 distance = Graphu64_GetPointDistance(pos, point);
                 controller->airPitchNode = (navigation_attributes(point) & 0x300000U) != 0;
-                if (controller->queue[0] == controller->current) {
-                    link = Portal_FindLinkIndex(graph, controller->previous, controller->queue[0]);
-                } else {
-                    link = Portal_FindLinkIndex(graph, controller->current, controller->queue[0]);
-                }
+                link = navigationRouteLink(graph, controller);
                 if (link != -1) {
                     portal = Portal_GetStridedTableEntry(graph, link);
                     if (G_LevelPadsApproach(controller, portal)) {
@@ -506,10 +505,11 @@ static void navigationFollowRoute(AiController *controller) {
     }
 }
 
-/* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. */
+/* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. A spring that carries
+ * the bot steers it until it lands. */
 void Nav_SteerAlongRoute(AiController *controller) {
     Nav_RejoinGraph(controller);
-    if (Nav_SteerStallEscape(controller) == 0) {
+    if (Nav_SteerStallEscape(controller) == 0 && !G_LevelPadsFlight(controller)) {
         navigationFollowRoute(controller);
     }
     Nav_WatchRouteProgress(controller);

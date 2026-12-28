@@ -182,6 +182,13 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
     return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
 }
 
+/* Says which list of an arena is longer than the tables of the game hold, or gives null when all fit. */
+static const char *over_limit(const Pack_ArenaFile *file) {
+    if (file->lift_count > LEVEL_ROOT_LIFTS) return "more than 30 lifts";
+    const bool many_pads = file->teleporter_count > LEVEL_ROOT_PADS || file->spring_count > LEVEL_ROOT_PADS;
+    return many_pads ? "more than 32 teleporters or springs" : nullptr;
+}
+
 /* The parsed arena of one level, read once for each state of the vfs. An arena that does not read is hidden with its reason
  * and stands as one with no item, no lift and no start, so the numbers of the others stay. */
 static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *why, size_t capacity) {
@@ -215,11 +222,8 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
     if (status == MOTECH_OK) status = Pack_ArenaLoad(vfs, info->directory, &file, why, capacity);
     if (status == MOTECH_OK) {
         arena->lift_count = file.lift_count;
-        if (file.lift_count > LEVEL_ROOT_LIFTS) status = refuse(why, capacity, info->name, "more than 30 lifts");
-        const bool many_pads = file.teleporter_count > LEVEL_ROOT_PADS || file.spring_count > LEVEL_ROOT_PADS;
-        if (status == MOTECH_OK && many_pads) {
-            status = refuse(why, capacity, info->name, "more than 32 teleporters or springs");
-        }
+        const char *reason = over_limit(&file);
+        if (reason) status = refuse(why, capacity, info->name, reason);
         for (uint32_t i = 0; status == MOTECH_OK && i < file.lift_count; i++) {
             if (!lift_values(&file.lifts[i], &arena->lifts[i])) {
                 status = refuse(why, capacity, info->name, "a lift with no way, no speed or no box");

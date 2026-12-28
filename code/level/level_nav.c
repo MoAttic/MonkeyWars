@@ -872,6 +872,17 @@ static bool crosses_pad(const Graph *g, uint32_t a, uint32_t b) {
 }
 
 /**
+ * Tells whether the line between two points is no way of its own: another point stands on it or a pad lies across it.
+ * @param g The graph.
+ * @param a One end.
+ * @param b The other end.
+ * @return True when no straight link may join them.
+ */
+static bool obstructed(const Graph *g, uint32_t a, uint32_t b) {
+    return crowded(g, a, b) || crosses_pad(g, a, b);
+}
+
+/**
  * Orders joins by length, then by their ends.
  * @param left One join.
  * @param right The other.
@@ -904,7 +915,7 @@ static int add_straight(Graph *g) {
             const Point *to = &g->point[b];
             const float length = distance(from->at, to->at);
             if (from->part < 0 || to->part < 0 || from->area != to->area || length > JOIN_REACH ||
-                crowded(g, a, b) || crosses_pad(g, a, b))
+                obstructed(g, a, b))
                 continue;
             const int found = straight(g, &from->place, &to->place);
             if (found < 0)

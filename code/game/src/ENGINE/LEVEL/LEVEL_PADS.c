@@ -26,7 +26,12 @@ extern s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
 extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 extern void Scaled_ClearNodeQueue(AiController *controller);
 
-/** Drops the route of a player's controller, which plans the next one from the point nearest to a place. */
+/**
+ * Drops the route of a player's controller, which plans the next one from the point nearest to a place.
+ * @param player The fighter.
+ * @param place The place in game units.
+ * @param phase The link phase that the controller goes on with.
+ */
 static void route_from(SharedPlayer *player, CVector3 place, s32 phase) {
     AiController *controller = player->aiController;
 
@@ -38,11 +43,21 @@ static void route_from(SharedPlayer *player, CVector3 place, s32 phase) {
     controller->previous = controller->current;
 }
 
+/**
+ * Turns a place of level.json into game units.
+ * @param metres The place, metres.
+ * @return The place in game units.
+ */
 static CVector3 units(const float metres[3]) {
     return (CVector3){metres[0] * LEVEL_UNITS_PER_METRE, metres[1] * LEVEL_UNITS_PER_METRE,
                       metres[2] * LEVEL_UNITS_PER_METRE};
 }
 
+/**
+ * Sends a fighter to the destination of a teleporter. The sound plays where it leaves.
+ * @param player The fighter.
+ * @param pad The teleporter.
+ */
 static void teleport(SharedPlayer *player, const Pack_Teleporter *pad) {
     CVector3 place = units(pad->destination);
 
@@ -53,7 +68,11 @@ static void teleport(SharedPlayer *player, const Pack_Teleporter *pad) {
     route_from(player, place, 0);
 }
 
-/** Throws a fighter. Its own run ends, so that the arc alone decides where it lands. */
+/**
+ * Throws a fighter. Its own run ends, so that the arc alone decides where it lands.
+ * @param player The fighter.
+ * @param pad The spring.
+ */
 static void spring(SharedPlayer *player, const Pack_Spring *pad) {
     LevelActor *body = (LevelActor *)player;
     const float feet[3] = {body->position0.x, body->position0.y, body->position0.z};
@@ -70,6 +89,11 @@ static void spring(SharedPlayer *player, const Pack_Spring *pad) {
     route_from(player, units(pad->landing), PHASE_FLIGHT);
 }
 
+/**
+ * Lets the pads act on a living fighter after its step.
+ * @param player The fighter.
+ * @param before Where the fighter stood before the step.
+ */
 void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
     const uint32_t level = LevelThings_InPlay();
     const CVector3 *at = &player->actor.position0;
@@ -90,6 +114,11 @@ void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
     }
 }
 
+/**
+ * Keeps the hands of a bot still while a spring carries it.
+ * @param controller The bot.
+ * @return True while it flies, and the bot is steered.
+ */
 bool G_LevelPadsFlight(AiController *controller) {
     SharedPlayer *player = controller->player;
     const LevelActor *body = (const LevelActor *)player;
@@ -118,7 +147,12 @@ bool G_LevelPadsFlight(AiController *controller) {
     return true;
 }
 
-/** Finds a point that a walk links to a pad and that is in no teleporter, or gives the pad back when there is none. */
+/**
+ * Finds a point that a walk links to a pad and that is in no teleporter.
+ * @param level The pack level in play.
+ * @param pad The point of the pad.
+ * @return The point found, or the pad when there is none.
+ */
 static s32 way_off(uint32_t level, s32 pad) {
     for (s32 i = 0; i < g_navigationGraph.m_nNavLinks; i++) {
         const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
@@ -136,6 +170,12 @@ static s32 way_off(uint32_t level, s32 pad) {
     return pad;
 }
 
+/**
+ * Leads a bot whose next link starts at a pad onto that pad, and first off a teleporter that it stands in already.
+ * @param controller The bot.
+ * @param link The link it takes.
+ * @return True when the bot is steered, false when the link is no pad link or is behind it.
+ */
 bool G_LevelPadsApproach(AiController *controller, const NavigationPortal *link) {
     const uint32_t level = LevelThings_InPlay();
     const SharedPlayer *player = controller->player;

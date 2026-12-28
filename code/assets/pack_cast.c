@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+#include "assets/pack_unlock.h"
+
 /* How many characters the last number that a record holds can name. */
 enum { ROW_MOST = PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST + 1 };
 
@@ -22,6 +24,17 @@ const Pack_Character *Pack_CastAt(size_t index)
         index -= pack->character_count;
     }
     return nullptr;
+}
+
+bool Pack_CastOpen(size_t index)
+{
+    for (size_t p = 0; index < ROW_MOST && p < Pack_AdditiveCount(); ++p) {
+        const Pack_Additive *pack = Pack_AdditiveAt(p);
+        if (index < pack->character_count)
+            return !pack->characters[index].hidden && Pack_EntryOpen(pack, PACK_LIST_CHARACTERS, pack->characters[index].id);
+        index -= pack->character_count;
+    }
+    return false;
 }
 
 const Pack_Character *Pack_CastByNumber(int number)

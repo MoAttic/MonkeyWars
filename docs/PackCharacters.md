@@ -12,7 +12,10 @@ picture is optional, and so is `preview`, which adjusts the 3D view on character
 top in place, and `right` and `up` move it -0.5 to 0.5 of the view, as in `"preview": {"yaw": -10, "zoom": 1.2}`.
 
 A pack may list weapons and unlock steps. A step names what to count (wins, frags or matches) and the entries of its
-own pack that it opens. A pack without steps is open as a whole.
+own pack that it opens. A pack without steps is open as a whole. With steps,
+**Options -> Cheats** holds **Unlock All Characters** and **Unlock All Weapons** on the tab of the pack, both on until the
+player turns them off. `"earned_only": ["characters"]` beside `unlocks` takes that switch away for a list, so only its steps
+open it.
 
 Beside the model a character has a rig (`motech.rig/1`), clips (`motech.clips/1`) and a ragdoll (`motech.ragdoll/2`).
 Each ragdoll bone gets a box around the skin it carries. [Ragdolls](Ragdolls.md) says how a body falls. The named

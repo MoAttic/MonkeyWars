@@ -257,6 +257,50 @@ static void unlock_question(void)
     Pack_UnlockSources(all_off, done, first);
     Test_Check(Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute"), "a done step opens it");
     Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_Additive earned = info;
+    earned.earned_only[PACK_LIST_CHARACTERS] = true;
+    Test_Check(!Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "brute") && Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "scout"),
+               "Unlock All opens no entry of a list that its pack keeps to its steps");
+    Pack_UnlockSources(nullptr, done, first);
+    Test_Check(Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "brute"), "a done step does");
+    Pack_UnlockSources(nullptr, nullptr, nullptr);
+}
+
+/* A pack with no entry whose pack.json has the given earned_only. */
+static void earned_pack(const char *user, const char *id, const char *earned)
+{
+    char path[1024], error[160] = "", name[128], json[512];
+    put(path, sizeof path, "%s/packs/%s", user, id);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
+    put(path, sizeof path, "%s/packs/%s/%s.modpak", user, id, id);
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    put(json, sizeof json,
+        "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"characters\":[],"
+        "\"arenas\":[],\"weapons\":[],\"earned_only\":%s}",
+        id, earned);
+    put(name, sizeof name, "data/%s/pack.json", id);
+    add(zip, name, json);
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+/** The lists that only their steps open: known names, each once. Anything else refuses the pack. */
+static void check_earned_only(void)
+{
+    static const char *const bad[] = {"[]", "\"weapons\"", "[\"weapon\"]", "[1]", "[\"weapons\",\"weapons\"]", "null"};
+    char user[600], id[8];
+    put(user, sizeof user, "%s/earned", root);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        put(id, sizeof id, "bad%u", (unsigned)i);
+        earned_pack(user, id, bad[i]);
+    }
+    earned_pack(user, "good", "[\"weapons\",\"characters\"]");
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 1, "only the good list is taken");
+    const Pack_Additive *good = Pack_AdditiveAt(0);
+    Test_Check(!strcmp(good->id, "good") && good->earned_only[PACK_LIST_CHARACTERS] && good->earned_only[PACK_LIST_WEAPONS] &&
+                   !good->earned_only[PACK_LIST_ARENAS],
+               "the named lists are kept to their steps");
+    Pack_AdditiveClose();
 }
 
 /* Writes a pack of arenas a0, a1 and on, each with one list of modes. */
@@ -381,6 +425,7 @@ int main(void)
     Pack_Pk3Close(base);
     check_music();
     check_modes();
+    check_earned_only();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;
 }

@@ -58,6 +58,16 @@ int main(void)
     Test_Check(Pack_CastFind("spare:hand0") == 65 && Pack_CastFind("fixture:scout") == 64 &&
                    Pack_CastFind("fixture:hand0") == -1 && Pack_CastFind("scout") == -1 && Pack_CastFind(nullptr) == -1,
                "found by name");
+    static Pack_Opened opened[] = {{PACK_LIST_CHARACTERS, "hand1"}};
+    static const Pack_Unlock steps[] = {{.id = "first", .count = 1, .opens = opened, .open_count = 1}};
+    packs[1].unlocks = steps;
+    packs[1].unlock_count = 1;
+    Test_Check(Pack_CastOpen(0) && Pack_CastOpen(1) && Pack_CastOpen(2) && !Pack_CastOpen(3), "Unlock All opens the whole row");
+    packs[1].earned_only[PACK_LIST_CHARACTERS] = true;
+    Test_Check(Pack_CastOpen(0) && Pack_CastOpen(1) && !Pack_CastOpen(2), "a step closes its character alone");
+    scouts[0].hidden = true;
+    Test_Check(!Pack_CastOpen(0), "a hidden character is not open");
+    scouts[0].hidden = false;
     Pack_CastHide(66, "broken");
     Pack_CastHide(67, "broken");
     Test_Check(hides == 1, "a number that names nobody hides nobody");

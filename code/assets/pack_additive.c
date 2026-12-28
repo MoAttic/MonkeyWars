@@ -487,6 +487,23 @@ static void settle_unlocks(Loaded *pack)
     }
 }
 
+/** Reads the optional names of the lists that only their steps open, each at most once. */
+static int read_earned_only(Pack_Additive *info, const Com_Json *root, const char *path, char *why, size_t capacity)
+{
+    if (!Com_JsonContains(root, "earned_only")) return MOTECH_OK;
+    const Com_Json *names = Com_JsonMember(root, "earned_only");
+    bool good = Com_JsonIsArray(names) && Com_JsonSize(names);
+    for (size_t i = 0; good && i < Com_JsonSize(names); ++i) {
+        size_t length = 0;
+        const char *name = Com_JsonGetString(Com_JsonAt(names, i), &length);
+        size_t l = 0;
+        while (name && l < PACK_LIST_COUNT && strcmp(name, LIST_NAMES[l]) != 0) ++l;
+        good = name && l < PACK_LIST_COUNT && !info->earned_only[l];
+        if (good) info->earned_only[l] = true;
+    }
+    return good ? MOTECH_OK : refuse(why, capacity, "%s: earned_only is no list of characters, arenas and weapons", path);
+}
+
 /** Reads the optional steps. Each list of pack.json keeps at least one entry open from the start. */
 static int read_unlocks(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
 {
@@ -588,11 +605,11 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
 static int read_members(Loaded *pack, const Com_Json *root, const char *kind, const char *path, char *why, size_t capacity)
 {
     static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas", "weapons"};
-    static const char *const may[] = {"unlocks"};
+    static const char *const may[] = {"unlocks", "earned_only"};
     const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
     const Com_Json *weapons = Com_JsonMember(root, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!members(root, keys, 7, may, 1) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
+    if (!members(root, keys, 7, may, 2) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
         !Com_JsonIsArray(characters) || !Com_JsonIsArray(arenas) || !Com_JsonIsArray(weapons))
         return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
@@ -615,7 +632,8 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     read_list(pack, arenas, PACK_LIST_ARENAS);
     read_list(pack, weapons, PACK_LIST_WEAPONS);
     sort_lists(pack);
-    return read_unlocks(pack, root, path, why, capacity);
+    const int status = read_earned_only(info, root, path, why, capacity);
+    return status == MOTECH_OK ? read_unlocks(pack, root, path, why, capacity) : status;
 }
 
 static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capacity)

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Whether an entry of an additive pack may be chosen. A pack is open as a whole unless it brings unlock steps.
- * Unlock All is on unless its source says otherwise, so every entry is open until the options turn it off.
+ * Unlock All is on unless its source says otherwise, so every entry is open until the options turn it off. A list that the
+ * pack marks as earned only never asks Unlock All.
  */
 #ifndef PACK_UNLOCK_H
 #define PACK_UNLOCK_H

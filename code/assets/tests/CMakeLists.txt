@@ -58,9 +58,14 @@ foreach(unit arena scene)
 endforeach()
 
 # The numbers of pack characters, over packs that the test fakes.
-assets_test(assets_test_pack_cast test_pack_cast.c ../pack_cast.c)
+assets_test(assets_test_pack_cast test_pack_cast.c ../pack_cast.c ../pack_unlock.c)
 target_include_directories(assets_test_pack_cast PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_cast PRIVATE motech_pack)
+
+# The Unlock All switches of the packs over the real cvars and the real unlock question, over packs that the test fakes.
+assets_test(assets_test_pack_cheats test_pack_cheats.c ../pack_cheats.c ../pack_unlock.c ../pack_cast.c)
+target_include_directories(assets_test_pack_cheats PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_cheats PRIVATE motech_core motech_pack)
 
 # The reader of one pack character: its model, rig, clips and ragdoll.
 assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_model.c ../../qcommon/com_json.c)

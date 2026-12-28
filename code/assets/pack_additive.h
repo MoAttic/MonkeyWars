@@ -136,6 +136,7 @@ typedef struct Pack_Additive {
     size_t weapon_count;
     const Pack_Unlock *unlocks; /* none for a pack that is open as a whole */
     size_t unlock_count;
+    bool earned_only[PACK_LIST_COUNT]; /* the pack allows no Unlock All for the list: only its steps open the entries */
     const Pack_Hidden *hidden; /* what pack.json names and the lists lack */
     size_t hidden_count;
 } Pack_Additive;

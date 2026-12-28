@@ -507,8 +507,10 @@ static int add_ladders(Graph *g) {
 static int add_pad_point(Graph *g, const float low[3], const float high[3]) {
     const MoTechVec3 middle = motech_vec3((low[0] + high[0]) * 0.5F, low[1], (low[2] + high[2]) * 0.5F);
     MoTechNavPoint place;
-    if (!snap(g, middle, MOTECH_NAV_ANY_AREA, &place) || place.position.x < low[0] || place.position.x > high[0] ||
-        place.position.z < low[2] || place.position.z > high[2]) {
+    const bool found = snap(g, middle, MOTECH_NAV_ANY_AREA, &place);
+    const bool within_x = found && place.position.x >= low[0] && place.position.x <= high[0];
+    const bool within_z = found && place.position.z >= low[2] && place.position.z <= high[2];
+    if (!within_x || !within_z) {
         (void)refuse(g, "level.json", "a pad has no polygon under the middle of its box");
         return -1;
     }
@@ -842,7 +844,8 @@ static bool passes(const float low[3], const float high[3], const float from[3],
         enter = fmaxf(enter, fminf(near / way, far / way));
         leave = fminf(leave, fmaxf(near / way, far / way));
     }
-    return enter <= leave && enter > 0.0F && leave < 1.0F;
+    const bool ends_outside = enter > 0.0F && leave < 1.0F;
+    return enter <= leave && ends_outside;
 }
 
 /**

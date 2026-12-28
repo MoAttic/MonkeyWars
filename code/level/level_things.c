@@ -60,6 +60,12 @@ static Row row(const float position[3], uint16_t object, uint16_t type, uint16_t
     return out;
 }
 
+/* Writes the one line of a refusal and hands the status back. */
+static int refuse(const LevelSource *source, const char *reason, int status, char *why, size_t capacity) {
+    if (snprintf(why, capacity, "%s: %s", source->arena->name, reason) < 0 && capacity) why[0] = '\0';
+    return status;
+}
+
 int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, size_t capacity) {
     LevelSpawns spawns;
     uint32_t first = 0;
@@ -70,15 +76,11 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     }
     if (status != MOTECH_OK) return status;
     if (lifts > LEVEL_ROOT_LIFTS || first + spawns.item_count + lifts > UINT16_MAX) {
-        (void)snprintf(why, capacity, "%s: too many lifts or definitions", source->arena->name);
-        return MOTECH_ERR_INVALID;
+        return refuse(source, "too many lifts or definitions", MOTECH_ERR_INVALID, why, capacity);
     }
     const uint32_t count = 1 + spawns.item_count + lifts;
     Row *rows = calloc(count, sizeof *rows);
-    if (!rows) {
-        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
-        return MOTECH_ERR_NOMEM;
-    }
+    if (!rows) return refuse(source, "no memory", MOTECH_ERR_NOMEM, why, capacity);
     /* Actor 0 is the start: every fighter is built from it. Its heading is radians in 16 bits of a turn. */
     rows[0] = row(spawns.starts[0].position, 174, 1120, 79, 4);
     rows[0].angle = (int16_t)lrintf(remainderf(spawns.starts[0].yaw, 6.2831853f) * 10430.06f);
@@ -91,18 +93,11 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     }
     Level_Leaf(actors, rows, sizeof *rows, count, true);
     free(rows);
-    if (actors->failed) {
-        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
-        return MOTECH_ERR_NOMEM;
-    }
+    if (actors->failed) return refuse(source, "no memory", MOTECH_ERR_NOMEM, why, capacity);
     status = LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
-    if (status != MOTECH_OK) {
-        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
-        return status;
-    }
+    if (status != MOTECH_OK) return refuse(source, "no memory", status, why, capacity);
     status = LevelThings_RegisterPads(source->arena->level, source->file);
-    if (status != MOTECH_OK) (void)snprintf(why, capacity, "%s: too many teleporters or springs", source->arena->name);
-    return status;
+    return status == MOTECH_OK ? status : refuse(source, "too many teleporters or springs", status, why, capacity);
 }
 
 int LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,

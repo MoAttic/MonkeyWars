@@ -33,7 +33,7 @@ s32 set_state(SharedPlayer *player, void *body, s32 state) WRAPS(Player_SetPlaye
 s32 set_state(SharedPlayer *player, void *body, s32 state) {
     (void)body;
     if (s_round_over) return 0;
-    player->actionState = state;
+    player->actionState = (s16)state;
     return 1;
 }
 void place_at(SharedPlayer *player, CVector3 *place, f32 yaw) WRAPS(Player_PlacePlayerAt);

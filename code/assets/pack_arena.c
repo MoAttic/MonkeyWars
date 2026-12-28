@@ -359,9 +359,9 @@ static int read_teleporters(const char *json, const Com_Json *teleporters, Pack_
     for (const size_t count = Com_JsonSize(teleporters); out->teleporter_count < count; ++out->teleporter_count) {
         const Com_Json *entry = Com_JsonAt(teleporters, out->teleporter_count);
         Pack_Teleporter *pad = &out->teleporters[out->teleporter_count];
-        if (!members_within(entry, "low high destination yaw ") ||
-            !read_pad(entry, "destination", pad->low, pad->high, pad->destination) ||
-            !number(Com_JsonMember(entry, "yaw"), &pad->yaw))
+        const bool placed = read_pad(entry, "destination", pad->low, pad->high, pad->destination);
+        const bool turned = number(Com_JsonMember(entry, "yaw"), &pad->yaw);
+        if (!members_within(entry, "low high destination yaw ") || !placed || !turned)
             return refuse(why, capacity, json, "a teleporter is not a box, a destination outside it and a yaw",
                           MOTECH_ERR_FORMAT);
     }
@@ -386,9 +386,9 @@ static int read_springs(const char *json, const Com_Json *springs, Pack_ArenaFil
     for (const size_t count = Com_JsonSize(springs); out->spring_count < count; ++out->spring_count) {
         const Com_Json *entry = Com_JsonAt(springs, out->spring_count);
         Pack_Spring *pad = &out->springs[out->spring_count];
-        if (!members_within(entry, "low high landing rise ") ||
-            !read_pad(entry, "landing", pad->low, pad->high, pad->landing) ||
-            !number(Com_JsonMember(entry, "rise"), &pad->rise) || pad->rise <= 0.0f)
+        const bool placed = read_pad(entry, "landing", pad->low, pad->high, pad->landing);
+        const bool rising = number(Com_JsonMember(entry, "rise"), &pad->rise) && pad->rise > 0.0f;
+        if (!members_within(entry, "low high landing rise ") || !placed || !rising)
             return refuse(why, capacity, json, "a spring is not a box, a landing outside it and a rise above zero",
                           MOTECH_ERR_FORMAT);
     }

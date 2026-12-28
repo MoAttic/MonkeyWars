@@ -122,7 +122,8 @@ bool G_LevelPadsFlight(AiController *controller) {
 static s32 way_off(uint32_t level, s32 pad) {
     for (s32 i = 0; i < g_navigationGraph.m_nNavLinks; i++) {
         const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
-        if (link->kind != LINK_WALK || (link->first != pad && link->second != pad)) {
+        const bool meets = link->first == pad || link->second == pad;
+        if (link->kind != LINK_WALK || !meets) {
             continue;
         }
         const s32 other = link->first == pad ? link->second : link->first;
@@ -141,8 +142,10 @@ bool G_LevelPadsApproach(AiController *controller, const NavigationPortal *link)
     const float feet[3] = {player->actor.position0.x, player->actor.position0.y, player->actor.position0.z};
     s32 target = link->first;
 
-    if (level == 0 || (link->kind != LEVEL_LINK_TELEPORTER && link->kind != LEVEL_LINK_SPRING) ||
-        controller->current == controller->queue[0]) {
+    const bool from_pad = link->kind == LEVEL_LINK_TELEPORTER || link->kind == LEVEL_LINK_SPRING;
+    const bool ahead = controller->current != controller->queue[0];
+
+    if (level == 0 || !from_pad || !ahead) {
         return false;
     }
     if (link->kind == LEVEL_LINK_TELEPORTER && LevelThings_TeleporterAt(level, feet) != nullptr) {

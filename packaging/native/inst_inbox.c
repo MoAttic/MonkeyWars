@@ -491,7 +491,6 @@ typedef struct {
     void *outer_ctx;
     size_t index;
     size_t total;
-    char label[128];
 } InboxProgressBridge;
 
 static void inbox_progress_cb(float frac, const char *stage, void *ctx)
@@ -499,10 +498,7 @@ static void inbox_progress_cb(float frac, const char *stage, void *ctx)
     const InboxProgressBridge *b = (const InboxProgressBridge *)ctx;
     if (!b || !b->outer || b->total == 0) return;
     const float overall = ((float)b->index + frac) / (float)b->total;
-    char text[256];
-    const char *label = b->label[0] ? b->label : "Unpacking";
-    snprintf(text, sizeof text, "%s: %s", label, stage ? stage : "");
-    b->outer(overall, text, b->outer_ctx);
+    b->outer(overall, stage ? stage : "", b->outer_ctx);
 }
 
 int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
@@ -591,6 +587,11 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
             continue;
         }
         if (seen == SEEN_OTHER && !own) continue;
+        if (progress) {
+            char msg[INST_PATH + 32];
+            snprintf(msg, sizeof msg, "Checking %s", filename);
+            progress((float)i / (float)list.count, msg, progress_ctx);
+        }
         matched = nullptr;
         for (size_t k = 0; k < importer_count; ++k) {
             char why[512] = "";
@@ -635,13 +636,13 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
             return -1;
         }
 
+        snprintf(result->working, sizeof result->working, "%s", ed_id);
         InboxProgressBridge bridge = {
             .outer = progress,
             .outer_ctx = progress_ctx,
             .index = i,
             .total = list.count,
         };
-        snprintf(bridge.label, sizeof bridge.label, "%s (%s)", matched->display_name, ed_label[0] ? ed_label : ed_id);
 
         char pk3_path[INST_PATH] = "";
         char err[512] = "";
@@ -675,6 +676,11 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
             snprintf(inst->edition_id, sizeof inst->edition_id, "%s", verified_id[0] ? verified_id : ed_id);
             snprintf(inst->edition_label, sizeof inst->edition_label, "%s", ed_label);
             snprintf(inst->pk3_path, sizeof inst->pk3_path, "%s", pk3_path);
+        }
+        if (progress) {
+            char msg[INST_PATH + 32];
+            snprintf(msg, sizeof msg, "Installed %s", basename_of(pk3_path));
+            progress((float)(i + 1u) / (float)list.count, msg, progress_ctx);
         }
     }
 
@@ -723,7 +729,7 @@ static int ragewars_verify_pk3(const char *pk3_path, char *edition_id, size_t ed
 {
     const InstGame *game = (const InstGame *)ctx;
     const InstDump *dump = nullptr;
-    if (inst_assets_verify_pk3(game, pk3_path, &dump, err, err_cap) != INST_ASSETS_OK) return -1;
+    if (inst_assets_look_pk3(game, pk3_path, &dump, err, err_cap) != INST_ASSETS_OK) return -1;
     if (dump && edition_id && edition_cap) snprintf(edition_id, edition_cap, "%s", dump->id);
     return 0;
 }

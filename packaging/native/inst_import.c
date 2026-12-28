@@ -94,29 +94,33 @@ typedef struct {
     size_t stage_len;
     InstImportProgressFn progress;
     void *progress_ctx;
-    size_t world_files_written;
-    float prog_base;
-    float prog_span;
-    size_t prog_est;
-    const char *prog_stage;
+    size_t files; /* streamed so far */
 } ImportSink;
 
+/* The packs of the supported ROMs hold 23112 to 23315 files. */
+static constexpr float PACK_FILES = 23315.0f;
+/* The part of the import that writes files. Reading the finished pack back takes the rest. */
+static constexpr float WRITE_SPAN = 0.85f;
+
 static ImportSink *g_active_sink;
+
+/* Tells the receiver what the import works on now, at the place its file count has reached. */
+static void sink_report(const ImportSink *sink, const char *verb, const char *what)
+{
+    if (!sink->progress) return;
+    char text[320];
+    snprintf(text, sizeof text, "%s%s", verb, what);
+    const float written = (float)sink->files / PACK_FILES;
+    emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN * (written < 1.0f ? written : 1.0f), text);
+}
 
 static int sink_write_rel(ImportSink *sink, const char *rel, const uint8_t *bytes, size_t size)
 {
     if (sink->zip) {
         if (inst_zip_writer_add(sink->zip, rel, bytes, size) != 0 || inst_catalog_file(sink->catalog, rel, bytes, size))
             return -1;
-        if (sink->progress && sink->prog_est > 0) {
-            ++sink->world_files_written;
-            if ((sink->world_files_written & 63u) == 0u) {
-                float t = (float)sink->world_files_written / (float)sink->prog_est;
-                if (t > 1.0f) t = 1.0f;
-                emit_progress(sink->progress, sink->progress_ctx, sink->prog_base + t * sink->prog_span,
-                              sink->prog_stage);
-            }
-        }
+        ++sink->files;
+        sink_report(sink, "Writing ", rel);
         return 0;
     }
     const int status = motech_fs_write_file(motech_fs_host(), sink->stage_root, rel, bytes, size);
@@ -214,10 +218,6 @@ static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, Imp
             errno = EILSEQ;
             goto done;
         }
-        if (sink->progress && count > 0 && (i & 31u) == 0u) {
-            emit_progress(sink->progress, sink->progress_ctx, 0.05f + 0.20f * ((float)i / (float)count),
-                          "Importing audio...");
-        }
     }
     /* the music instruments: the keymaps, root keys, envelopes and loops of the bank the sequencer plays */
     uint8_t *bank = nullptr;
@@ -268,10 +268,6 @@ static int import_images_into(const InstRom *rom, const InstPackSlice *slice, Im
         snprintf(rel, sizeof rel, INST_IMAGES_UI_DIR "/%04zu.png", counts->images);
         if (sink_store_owned(sink, rel, png, png_size)) goto done;
         counts->images++;
-        if (sink->progress && count > 0 && (i & 15u) == 0u) {
-            emit_progress(sink->progress, sink->progress_ctx, 0.25f + 0.10f * ((float)i / (float)count),
-                          "Importing UI textures...");
-        }
     }
     result = 0;
 done:
@@ -328,7 +324,8 @@ static bool verify_cart_binary(const char *path, const void *bytes, size_t size)
 
 /* ---- .pk3 archive validator ---- */
 
-int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap)
+int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
+                             InstImportCounts *counts, char *err, size_t err_cap)
 {
     char reason[256] = "";
     Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
@@ -337,6 +334,7 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, cha
         errno = EBADMSG;
         return -1;
     }
+    emit_progress(progress, progress_ctx, 0.0f, "Checking every checksum of the pack");
     if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
         Pack_Pk3Close(pk3);
         if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
@@ -353,6 +351,11 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, cha
     const size_t n = Pack_Pk3Count(pk3);
     for (size_t i = 0; i < n; ++i) {
         const char *path = Pack_Pk3Name(pk3, i);
+        if (progress) {
+            char text[320];
+            snprintf(text, sizeof text, "Verifying %s", path);
+            emit_progress(progress, progress_ctx, (float)i / (float)n, text);
+        }
         const MoTechAssetKind kind = (MoTechAssetKind)inst_import_classify_path(path);
         if (kind == MOTECH_ASSET_UNKNOWN) {
             fprintf(stderr, "import: %s refused by the pack validator: unknown asset path\n", path);
@@ -422,29 +425,16 @@ int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t co
     return result;
 }
 
-static InstImportFontFn font_hook;
-static void *font_hook_ctx;
+/* Places the reading of the finished pack behind the writing of it. */
+typedef struct {
+    InstImportProgressFn outer;
+    void *outer_ctx;
+} ReadBack;
 
-void inst_import_set_font_hook(InstImportFontFn fn, void *ctx)
+static void read_back_progress(float fraction, const char *stage, void *ctx)
 {
-    font_hook = fn;
-    font_hook_ctx = ctx;
-}
-
-/* Builds Sprite 2 from the ROM and hands it to the hook. A ROM with no font is refused: the screen has no other. */
-static int announce_menu_font(const uint8_t *world, size_t size, char *err, size_t err_cap)
-{
-    if (!font_hook) return 0;
-    InstFontCapture font;
-    if (inst_images_hud_font_build(world, size, &font)) {
-        const int saved = errno;
-        if (err && err_cap) snprintf(err, err_cap, "the ROM has no menu font: %s", strerror(saved));
-        errno = saved;
-        return -1;
-    }
-    font_hook(font.rgba, font.width, font.height, font.widths, font_hook_ctx);
-    free(font.rgba);
-    return 0;
+    const ReadBack *read = (const ReadBack *)ctx;
+    emit_progress(read->outer, read->outer_ctx, WRITE_SPAN + (1.0f - WRITE_SPAN) * fraction, stage);
 }
 
 int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
@@ -466,7 +456,6 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         errno = EINVAL;
         return -1;
     }
-    if (announce_menu_font(rom->bytes + world->offset, world->size, err, err_cap)) return -1;
 
     /* Tiny empty scratch dir next to pk3_path for mkdir calls inside exporters (zero asset files hit disk). */
     char scratch[INST_PATH];
@@ -502,10 +491,6 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         .stage_len = strlen(scratch),
         .progress = progress,
         .progress_ctx = progress_ctx,
-        .prog_base = 0.40f,
-        .prog_span = 0.45f,
-        .prog_est = 22000u,
-        .prog_stage = "Exporting world textures, models & levels...",
     };
     g_active_sink = &sink;
 
@@ -515,20 +500,20 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
     if (err && err_cap) err[0] = 0;
     if (!catalog) goto fail;
 
-    emit_progress(progress, progress_ctx, 0.05f, "Importing audio...");
+    sink_report(&sink, "Reading ", "the sounds and songs");
     if (import_audio_into(rom, audio, &sink, counts, &cues, &tracks)) goto fail;
-    emit_progress(progress, progress_ctx, 0.25f, "Importing UI textures...");
+    sink_report(&sink, "Reading ", "the menu textures");
     if (import_images_into(rom, graphics, &sink, counts)) goto fail;
     if (!counts->sounds || !counts->songs || !counts->images) {
         errno = EILSEQ;
         goto fail;
     }
-    emit_progress(progress, progress_ctx, 0.35f, "Writing audio cues & boot art...");
+    sink_report(&sink, "Reading ", "the cues, boot art and text");
     if (inst_cues_write(scratch, &cues, &tracks, sink_write_full)) goto fail;
     if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full) ||
         inst_text_export(scratch, facts, cart, rom->size, rom->bytes + graphics->offset, graphics->size, sink_write_full))
         goto fail;
-    emit_progress(progress, progress_ctx, 0.40f, "Exporting world textures, models & levels...");
+    sink_report(&sink, "Reading ", "the world textures");
     if (inst_export_world(scratch, rom->bytes + world->offset, world->size, sink_write_full, &exported) ||
         inst_images_export_sprites(scratch, rom->bytes + world->offset, world->size, sink_write_full, &counts->sprites))
         goto fail;
@@ -539,13 +524,14 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
     /* the catalog walks the cartridge tables on its own and refuses a pack that lacks any entry of them */
     const InstCatalogSource source = {.rom = rom->bytes, .cart = cart, .size = rom->size, .audio = audio,
                                       .graphics = graphics, .world = world, .facts = facts};
+    sink_report(&sink, "Checking ", "every cartridge table");
     if (inst_catalog_cart(catalog, &source, err, err_cap) ||
         inst_catalog_finish(catalog, &catalog_text, &catalog_size, err, err_cap) ||
         inst_zip_writer_add(writer, INST_CATALOG_FILE, catalog_text, catalog_size))
         goto fail;
 
     if (manifest_text && manifest_size) {
-        emit_progress(progress, progress_ctx, 0.86f, "Writing pack.json...");
+        sink_report(&sink, "Writing ", INST_PACK_FILE);
         if (inst_zip_writer_add(writer, INST_PACK_FILE, manifest_text, manifest_size) != 0) goto fail;
     }
 
@@ -556,21 +542,21 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
     free(catalog_text);
     remove_scratch_tree(scratch);
 
-    emit_progress(progress, progress_ctx, 0.88f, "Finalizing .pk3 archive...");
+    emit_progress(progress, progress_ctx, WRITE_SPAN, "Flushing the pack to the disk");
     if (inst_zip_writer_finish(writer, zerr, sizeof zerr) != 0) {
         if (err && err_cap) snprintf(err, err_cap, "cannot finalize pk3: %s", zerr);
         return -1;
     }
     writer = nullptr;
 
-    emit_progress(progress, progress_ctx, 0.92f, "Verifying .pk3 checksums...");
-    if (inst_import_validate_pk3(pk3_path, counts, err, err_cap) != 0) {
+    ReadBack read = {.outer = progress, .outer_ctx = progress_ctx};
+    if (inst_import_validate_pk3(pk3_path, read_back_progress, &read, counts, err, err_cap) != 0) {
         const int saved = errno;
         (void)remove(pk3_path);
         errno = saved;
         return -1;
     }
-    emit_progress(progress, progress_ctx, 1.0f, "Pack verified.");
+    emit_progress(progress, progress_ctx, 1.0f, "Pack verified");
     return 0;
 
 fail: {

@@ -10,13 +10,14 @@
 #include "renderer/r_text_shadow.h"
 #include "sys_progress_bar.h"
 
-/* The one loading screen of the start: a left aligned log with one line for each step that has begun, its percentage
- * while it runs and Done after it, over a single bar from 0 to 100 percent that the whole start fills, with the steps as
- * ranges of it. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to 127 whose glyphs sit left aligned in their
- * cell: Sprite 2, the bold menu font of the ROM, or the built in font of the engine before a ROM has given that one
- * (sys_boot_font.h). Everything here is a plain function of the target size, the log
- * and the font, so the video start and the menu overlay place the same bar and text, at any size, with no device. Rectangles
- * and boxes are in pixels from the top left. */
+/* The one loading screen of the start: a left aligned log with one line for each step that has begun, dots that grow behind
+ * its name while it runs and Complete or Failed in a column of their own after it, over a single bar from 0 to 100 percent
+ * that the whole start fills, with the steps as ranges of it. The whole percent stands behind the bar, and under it the
+ * live text of what is being worked on. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to
+ * 127 whose glyphs sit left aligned in their cell: Sprite 2, the bold menu font of the ROM, or the built in font of the
+ * engine before a pack has given that one (sys_boot_font.h). Everything here is a plain function of the target size, the
+ * log and the font, so the video start and the menu overlay place the same bar and text, at any size, with no device.
+ * Rectangles and boxes are in pixels from the top left. */
 
 enum {
     SYS_BOOT_FONT_COLUMNS = 16,
@@ -27,7 +28,10 @@ enum {
      * atlas pixels. */
     SYS_BOOT_HUD_SPACING = 2,
     SYS_BOOT_HUD_SPACE = 10,
-    SYS_BOOT_TEXT_MAX = 64
+    SYS_BOOT_TEXT_MAX = 64,
+    /* The dots behind the name of a running step: one, two, three and one again, each for this many milliseconds. */
+    SYS_BOOT_DOTS = 3,
+    SYS_BOOT_DOT_MS = 300
 };
 
 /* Takes the colour out of the RGBA pixels of a font: each keeps its brightness as grey and its alpha, so a tint shows as
@@ -241,8 +245,10 @@ typedef enum {
     SYS_BOOT_STAGE_COUNT
 } SysBootStage;
 
-/* The prompt under the log held after a start that unpacked a ROM. */
+/* The prompt under the bar held after a start that unpacked a ROM. */
 #define SYS_BOOT_HOLD_PROMPT "Press any button"
+/* The live text of a start that has nothing left to do. */
+#define SYS_BOOT_READY "Ready"
 
 /* What the stage is doing. The unpack stage is followed by the name of its ROM. */
 static inline const char *sys_boot_stage_label(SysBootStage stage) {
@@ -260,13 +266,14 @@ static inline const char *sys_boot_stage_label(SysBootStage stage) {
 typedef struct SysBootPlan {
     float start[SYS_BOOT_STAGE_COUNT];
     float end[SYS_BOOT_STAGE_COUNT];
+    bool failed[SYS_BOOT_STAGE_COUNT]; /* the stage ended without its result, and the start went on */
 } SysBootPlan;
 
 static inline SysBootPlan sys_boot_plan(bool unpack) {
     static const float with_unpack[SYS_BOOT_STAGE_COUNT + 1] = {0.0f, 0.04f, 0.66f, 0.70f, 1.0f};
     static const float installed[SYS_BOOT_STAGE_COUNT + 1] = {0.0f, 0.10f, 0.10f, 0.20f, 1.0f};
     const float *edges = unpack ? with_unpack : installed;
-    SysBootPlan plan;
+    SysBootPlan plan = {0};
     for (int i = 0; i < SYS_BOOT_STAGE_COUNT; ++i) {
         plan.start[i] = edges[i];
         plan.end[i] = edges[i + 1];
@@ -290,46 +297,84 @@ static inline int sys_boot_percent(float fraction) {
     return percent > 99 ? 99 : percent;
 }
 
+/* Whether work that reports itself faster than a screen shows it draws a frame now: one display frame after the last, and
+ * nine times what the last one cost, so the frames take a tenth of the work's time at most. A slow device still gets four
+ * frames a second. A clock that went back draws. */
+static inline bool sys_boot_frame_due(uint64_t now_ns, uint64_t last_ns, uint64_t cost_ns) {
+    const uint64_t least = 16000000u, most = 250000000u;
+    uint64_t wait = cost_ns > most / 9u ? most : cost_ns * 9u;
+    if (wait < least)
+        wait = least;
+    return last_ns == 0 || now_ns < last_ns || now_ns - last_ns >= wait;
+}
+
 /* The height the capitals of the loading text take on a target, in pixels. */
 static inline float sys_boot_text_height(uint32_t height) {
     return fmaxf((float)height * 0.03f, 6.0f);
 }
 
-/* The most lines the log holds: one for each stage and the prompt. */
-enum { SYS_BOOT_LOG_LINES = SYS_BOOT_STAGE_COUNT + 1 };
+/* The most lines the log holds: one for each stage. */
+enum { SYS_BOOT_LOG_LINES = SYS_BOOT_STAGE_COUNT };
 
 /* Where a step of the log stands. A step that has not begun has no line. */
-typedef enum { SYS_BOOT_STEP_RUNNING = 0, SYS_BOOT_STEP_DONE } SysBootStep;
+typedef enum { SYS_BOOT_STEP_RUNNING = 0, SYS_BOOT_STEP_DONE, SYS_BOOT_STEP_FAILED } SysBootStep;
 
-/* One line of the log: what the step does, and in a column of its own where it stands, "" for a line with no state. */
+/* What the state column says of a step: nothing while it runs. */
+static inline const char *sys_boot_step_state(SysBootStep step) {
+    if (step == SYS_BOOT_STEP_DONE)
+        return "Complete";
+    return step == SYS_BOOT_STEP_FAILED ? "Failed" : "";
+}
+
+/* One line of the log: what the step does and where it stands. */
 typedef struct {
     char name[SYS_BOOT_TEXT_MAX + 1];
-    char state[8];
     SysBootStep step;
 } SysBootLine;
 
-/* What one frame of the loading screen says: the fill of the bar and the lines from the first step down. */
+/* What one frame of the loading screen says: the fill of the bar, the live text and the prompt under it and the lines from
+ * the first step down. */
 typedef struct SysBootLog {
     float fraction;
+    uint32_t dots; /* behind the name of each running step, 1 to SYS_BOOT_DOTS */
+    char activity[SYS_BOOT_TEXT_MAX + 1];
+    const char *prompt; /* nullptr for none */
     uint32_t count;
     SysBootLine line[SYS_BOOT_LOG_LINES];
 } SysBootLog;
 
-/* Adds a line under the log, cut to what a line holds. A full log takes no more. */
-static inline void sys_boot_log_add(SysBootLog *log, const char *name, const char *state, SysBootStep step) {
+/* The dots a running step shows at a time. */
+static inline uint32_t sys_boot_dots(uint64_t milliseconds) {
+    return 1u + (uint32_t)(milliseconds / SYS_BOOT_DOT_MS % SYS_BOOT_DOTS);
+}
+
+/* Sets the live part of a frame: the dots of the time and the text of what is being worked on, nullptr for none. A
+ * character a boot font does not hold shows as a question mark, so no file name takes the screen down. */
+static inline void sys_boot_log_live(SysBootLog *log, const char *activity, uint64_t milliseconds) {
+    log->dots = sys_boot_dots(milliseconds);
+    size_t length = 0;
+    for (; activity && activity[length] && length < SYS_BOOT_TEXT_MAX; ++length) {
+        const unsigned index = (unsigned char)activity[length] - (unsigned)SYS_BOOT_FONT_FIRST;
+        log->activity[length] = index < SYS_BOOT_FONT_COUNT ? activity[length] : '?';
+    }
+    log->activity[length] = '\0';
+}
+
+/* Adds a line under the log, cut to what a line holds with the dots behind it. A full log takes no more. */
+static inline void sys_boot_log_add(SysBootLog *log, const char *name, SysBootStep step) {
     if (log->count >= SYS_BOOT_LOG_LINES)
         return;
     SysBootLine *line = &log->line[log->count++];
     line->step = step;
-    Com_Text(line->name, sizeof line->name, "%.*s", (int)SYS_BOOT_TEXT_MAX, name);
-    Com_Text(line->state, sizeof line->state, "%.7s", state);
+    const int room = SYS_BOOT_TEXT_MAX - (step == SYS_BOOT_STEP_RUNNING ? SYS_BOOT_DOTS : 0);
+    Com_Text(line->name, sizeof line->name, "%.*s", room, name);
 }
 
 /* The log at a fraction of the whole bar: one line for each stage of the plan that holds a part of the bar and that
- * the bar has reached, its own percentage while the bar is in it and Done after it. `rom` names the ROM of this start,
- * nullptr or "" before it is known or when none is extracted. */
+ * the bar has reached, running while the bar is in it, then complete, or failed where the plan says so. `rom` names the
+ * ROM of this start, nullptr or "" before it is known or when none is extracted. */
 static inline void sys_boot_log(const SysBootPlan *plan, float fraction, const char *rom, SysBootLog *out) {
-    *out = (SysBootLog){.fraction = sys_progress_clamp(fraction)};
+    *out = (SysBootLog){.fraction = sys_progress_clamp(fraction), .dots = 1u};
     const bool named = rom && rom[0];
     for (int s = 0; plan && s < SYS_BOOT_STAGE_COUNT; ++s) {
         const float span = plan->end[s] - plan->start[s];
@@ -338,19 +383,16 @@ static inline void sys_boot_log(const SysBootPlan *plan, float fraction, const c
         char name[SYS_BOOT_TEXT_MAX + 1];
         if (s == SYS_BOOT_STAGE_UNPACK)
             Com_Text(name, sizeof name, "%s %.24s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), named ? rom : "ROM");
-        else if (s == SYS_BOOT_STAGE_VERIFY && named)
-            Com_Text(name, sizeof name, "Verifying %.24s", rom);
         else
             Com_Text(name, sizeof name, "%s", sys_boot_stage_label((SysBootStage)s));
-        const bool done = out->fraction >= plan->end[s];
-        char state[8] = "Done";
-        if (!done)
-            Com_Text(state, sizeof state, "%d%%", sys_boot_percent((out->fraction - plan->start[s]) / span));
-        sys_boot_log_add(out, name, state, done ? SYS_BOOT_STEP_DONE : SYS_BOOT_STEP_RUNNING);
+        SysBootStep step = out->fraction >= plan->end[s] ? SYS_BOOT_STEP_DONE : SYS_BOOT_STEP_RUNNING;
+        if (plan->failed[s])
+            step = SYS_BOOT_STEP_FAILED;
+        sys_boot_log_add(out, name, step);
     }
 }
 
-/* The colour of a step's name, or of its state: Done is a muted white, the rest is white. No line of the loading screen
+/* The colour of a step's name, or of its state: Complete is a muted white, the rest is white. No line of the loading screen
  * has a warm colour. */
 static inline void sys_boot_color(SysBootStep step, bool state, uint8_t rgb[3]) {
     static const uint8_t white[3] = {255, 255, 255}, muted[3] = {204, 205, 210};
@@ -369,15 +411,62 @@ typedef struct {
     SysProgressBar bar;
     uint32_t count;
     SysBootRow rows[SYS_BOOT_LOG_LINES];
-    SysBootText percent; /* the whole percent, above the left end of the bar */
-    SysBarRect percent_patch;
+    SysBootText percent;  /* the whole percent, between the right end of the bar and the margin */
+    SysBootText activity; /* the live text, under the bar and set in a little */
+    SysBootText prompt;   /* under the live text, no glyphs without one */
+    SysBarRect live_patch; /* the black under the bar, the percent and the two texts */
 } SysBootScene;
 
-/* Lays out a frame on a target: the log from near the top, left aligned with the bar, its states in a second column, and
- * the bar of sys_progress_boot_track filled to the log's fraction with its whole percent above its left end. Each line keeps
- * its place. The capitals are sys_boot_text_height tall, and in a font of pixel glyphs a whole multiple of their atlas rows
- * so every stroke is scaled alike. A target too low for the log above the percent has no text. False for a target with no
- * track, no font, or a line the font cannot set. */
+/* Lays out the name of a running step with its dots behind it. The line is always sized with every dot and shows the first
+ * `dots` of them, so no letter moves as they grow. */
+static inline bool sys_boot_running_layout(const SysBootFont *font, const char *name, uint32_t dots, float left, float top,
+                                           float capital_h, float max_w, SysBootText *out) {
+    char text[SYS_BOOT_TEXT_MAX + 1];
+    Com_Text(text, sizeof text, "%.*s...", SYS_BOOT_TEXT_MAX - SYS_BOOT_DOTS, name);
+    if (!sys_boot_left_layout(font, text, left, top, capital_h, max_w, out))
+        return false;
+    const unsigned dot = '.' - SYS_BOOT_FONT_FIRST;
+    if (dots >= SYS_BOOT_DOTS || font->widths[dot] == 0 || font->ink_top[dot] >= font->ink_bottom[dot])
+        return true;
+    out->count -= SYS_BOOT_DOTS - dots;
+    out->right = out->glyphs[out->count - 1u].x + out->glyphs[out->count - 1u].w;
+    return true;
+}
+
+/* Lays out the live text with its left edge at `left` and drops the characters past `right`: a text of any length keeps the
+ * size of its letters, so the ones that follow each other quickly do not jump. A text with no ink shows nothing. */
+static inline void sys_boot_activity_layout(const SysBootFont *font, const char *text, float left, float right, float top,
+                                            float capital_h, SysBootText *out) {
+    if (!sys_boot_left_layout(font, text, left, top, capital_h, INFINITY, out)) {
+        *out = (SysBootText){0};
+        return;
+    }
+    while (out->count > 0 && out->glyphs[out->count - 1u].x + out->glyphs[out->count - 1u].w > right)
+        --out->count;
+    out->right = out->count > 0 ? out->glyphs[out->count - 1u].x + out->glyphs[out->count - 1u].w : left;
+}
+
+/* Lays out the whole percent on the middle of the bar, its right edge at `right`. Its letters keep the size a full bar's
+ * "100%" fits the room behind the bar with. */
+static inline bool sys_boot_percent_layout(const SysBootFont *font, float fraction, SysBarRect track, float right,
+                                           float capital_h, SysBootText *out) {
+    const float room = fmaxf(right - (float)track.x - (float)track.width - capital_h * 0.5f, 1.0f);
+    SysBootText full;
+    if (!sys_boot_left_layout(font, "100%", 0.0f, 0.0f, capital_h, INFINITY, &full))
+        return false;
+    const float letters = capital_h * fminf(1.0f, room / full.right);
+    const float top = (float)track.y + ((float)track.height - letters) * 0.5f;
+    char percent[8];
+    Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(fraction));
+    return sys_boot_left_layout(font, percent, 0.0f, top, letters, INFINITY, &full) &&
+           sys_boot_left_layout(font, percent, floorf(right - full.right), top, letters, INFINITY, out);
+}
+
+/* Lays out a frame on a target: the log from near the top, left aligned with the bar, its states in a second column, the
+ * bar of sys_progress_boot_track filled to the log's fraction with its whole percent behind it, and under the bar the live
+ * text and the prompt. Each line keeps its place. The capitals are sys_boot_text_height tall, and in a font of pixel glyphs
+ * a whole multiple of their atlas rows so every stroke is scaled alike. A target too low for the log over the bar or the
+ * texts under it has no text. False for a target with no track, no font, or a line the font cannot set. */
 static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint32_t height, const SysBootLog *log,
                                   SysBootScene *out) {
     if (!font || !log || !out || log->count > SYS_BOOT_LOG_LINES)
@@ -393,19 +482,23 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     const float rows = (float)(capital_bottom - capital_top), text_h = sys_boot_text_height(height);
     const float capital_h = font->smooth ? text_h : rows * fmaxf(1.0f, roundf(text_h / rows));
     const float pitch = capital_h * 2.5f, first = roundf((float)height * 0.12f);
-    const float percent_top = floorf((float)track.y - capital_h * 2.0f);
-    if (first + pitch * (float)SYS_BOOT_LOG_LINES > percent_top)
+    const float foot = (float)track.y + (float)track.height;
+    const float live_top = floorf(foot + capital_h * 0.9f), prompt_top = floorf(live_top + capital_h * 2.3f);
+    if (first + pitch * (float)SYS_BOOT_LOG_LINES > (float)track.y || prompt_top + capital_h > (float)height)
         return true;
-    const float left = (float)track.x, column = roundf((float)width * 0.485f), right = (float)width - left;
+    const float left = (float)track.x, column = roundf((float)width * 0.485f);
+    const float right = fmaxf((float)width - left, left + (float)track.width);
     const float pad = ceilf(fmaxf(capital_h * 0.35f, R_TextShadowOffset((float)height)));
     for (uint32_t i = 0; i < log->count; ++i) {
         const SysBootLine *line = &log->line[i];
         SysBootRow *row = &out->rows[i];
         const float top = first + pitch * (float)i;
-        const float room = (line->state[0] ? column - capital_h : right) - left;
-        if (!sys_boot_left_layout(font, line->name, left, top, capital_h, room, &row->name) ||
-            (line->state[0] &&
-             !sys_boot_left_layout(font, line->state, column, top, capital_h, right - column, &row->state)))
+        const char *state = sys_boot_step_state(line->step);
+        const float room = column - capital_h - left;
+        const bool named = line->step == SYS_BOOT_STEP_RUNNING
+                               ? sys_boot_running_layout(font, line->name, log->dots, left, top, capital_h, room, &row->name)
+                               : sys_boot_left_layout(font, line->name, left, top, capital_h, room, &row->name);
+        if (!named || (state[0] && !sys_boot_left_layout(font, state, column, top, capital_h, right - column, &row->state)))
             return false;
         row->step = line->step;
         row->patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(top - pad),
@@ -413,13 +506,14 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
                                   .height = (uint32_t)ceilf(capital_h + 2.0f * pad)};
         ++out->count;
     }
-    char percent[8];
-    Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(log->fraction));
-    if (!sys_boot_left_layout(font, percent, left, percent_top, capital_h, right - left, &out->percent))
+    if (!sys_boot_percent_layout(font, log->fraction, track, right, capital_h, &out->percent) ||
+        (log->prompt && !sys_boot_left_layout(font, log->prompt, left, prompt_top, capital_h, right - left, &out->prompt)))
         return false;
-    out->percent_patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(percent_top - pad),
-                                      .width = (uint32_t)ceilf(capital_h * 6.0f + 2.0f * pad),
-                                      .height = (uint32_t)ceilf(capital_h + 2.0f * pad)};
+    sys_boot_activity_layout(font, log->activity, left + capital_h, right, live_top, capital_h, &out->activity);
+    const float above = fminf((float)track.y, out->percent.top) - pad;
+    out->live_patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(above),
+                                   .width = (uint32_t)ceilf(right - left + 2.0f * pad),
+                                   .height = (uint32_t)ceilf(prompt_top + capital_h + pad - above)};
     return true;
 }
 

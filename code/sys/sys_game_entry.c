@@ -259,72 +259,7 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
     return 0;
 }
 
-/* The one startup bar: every stage of the start fills a range of it (sys_boot_bar.h), from the first check of the packs to
- * the last shader, under a log of the steps. The throttle keeps it near 30 Hz without slowing extraction. */
-typedef struct {
-    SysBootPlan plan;
-    uint64_t last_ns;
-    float last_frac;
-    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM being extracted, "" before it is known */
-} StartupBarProgress;
-
-/* Draws the log and the bar at a fraction of the whole, in the font that fraction is set in. False when the frame could not
- * be drawn. */
-static bool startup_bar_show(const StartupBarProgress *p, float fraction) {
-    SysBootLog log;
-    sys_boot_log(&p->plan, fraction, p->rom, &log);
-    Sys_VideoSetBootFont(Sys_BootFontAt(log.fraction));
-    return Sys_VideoDrawLoadingBar(&log);
-}
-
-/* Draws the bar at a stage's own progress. False when the frame could not be drawn. */
-static bool startup_bar_draw(const StartupBarProgress *p, SysBootStage stage, float local) {
-    return startup_bar_show(p, sys_boot_fraction(&p->plan, stage, local));
-}
-
-/* The importer names the ROM it works on by its dump label in brackets. */
-static void startup_bar_name_rom(StartupBarProgress *p, const char *text) {
-    for (size_t i = 0; text && i < inst_game.dump_count; ++i) {
-        char tag[128];
-        (void)snprintf(tag, sizeof tag, "(%s)", inst_game.dumps[i].label);
-        if (strstr(text, tag))
-            Sys_RomSerial(&inst_game.dumps[i], p->rom, sizeof p->rom);
-    }
-}
-
-static void startup_bar_progress(float frac, const char *stage, void *ctx) {
-    StartupBarProgress *p = (StartupBarProgress *)ctx;
-    startup_bar_name_rom(p, stage);
-    const uint64_t now = Sys_Nanoseconds();
-    const bool drawn = p->last_ns && (now - p->last_ns) < 33000000ull;
-    const bool moved = frac >= 1.0f || (frac - p->last_frac) >= 0.02f;
-    if (drawn && !moved)
-        return;
-    p->last_ns = now;
-    p->last_frac = frac;
-    /* The whole import, its checksum step included, fills the unpack range, so the bar never runs backwards. */
-    (void)startup_bar_draw(p, SYS_BOOT_STAGE_UNPACK, frac);
-}
-
-/* Receives the menu font of the ROM being imported as the import starts. The bar changes to it halfway. The first one stays
- * for the whole start, as the bar borrows its pixels. */
-static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height,
-                              const uint8_t widths[SYS_BOOT_FONT_COUNT], void *ctx) {
-    (void)ctx;
-    if (!Sys_BootFontGet() && !Sys_BootFontSet(rgba, width, height, widths))
-        (void)fprintf(stderr, "%s: the menu font of the ROM does not fit the loading bar\n", inst_game.game);
-}
-
-/* Makes the built in font for a bar that has no font yet, sized to the target. A run with no window draws no bar. */
-static void startup_font_default(void) {
-    if (Sys_BootFontAt(0.0f) || !Sys_Window())
-        return;
-    uint32_t width = 0, height = 0;
-    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
-        (void)fprintf(stderr, "%s: the built in font of the loading bar could not be made\n", inst_game.game);
-}
-
-/* Takes the menu font from the installed pack that starts, when it holds one. */
+/* Takes the menu font from a pack, when it holds both the font and its widths. */
 static bool startup_font_from_pack(const char *pk3) {
     InstZip *zip = inst_zip_open(pk3, nullptr, 0);
     if (!zip)
@@ -351,6 +286,83 @@ static bool startup_font_from_pack(const char *pk3) {
     return found;
 }
 
+/* The one startup bar: every stage of the start fills a range of it (sys_boot_bar.h), from the first check of the packs to
+ * the last shader, under a log of the steps and with the live text of the work. */
+typedef struct {
+    SysBootPlan plan;
+    const InstInboxResult *inbox; /* what the inbox has done so far, nullptr when it does not run */
+    float local;                  /* the progress of the stage drawn last */
+    uint64_t last_ns, cost_ns;    /* when the last frame ended and what it took */
+    bool font_asked;              /* the first pack of this start was asked for its font */
+    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM being extracted, "" before it is known */
+} StartupBarProgress;
+
+/* Draws the bar at a stage's own progress with the live text of the work, in the font held now. False when the frame could
+ * not be drawn. */
+static bool startup_bar_draw(StartupBarProgress *p, SysBootStage stage, float local, const char *activity) {
+    const uint64_t began = Sys_Nanoseconds();
+    p->local = local;
+    SysBootLog log;
+    sys_boot_log(&p->plan, sys_boot_fraction(&p->plan, stage, local), p->rom, &log);
+    sys_boot_log_live(&log, activity, began / 1000000u);
+    Sys_VideoSetBootFont(Sys_BootFontNow());
+    const bool drawn = Sys_VideoDrawLoadingBar(&log);
+    p->last_ns = Sys_Nanoseconds();
+    p->cost_ns = p->last_ns > began ? p->last_ns - began : 0;
+    return drawn;
+}
+
+/* Names the ROM the inbox works on. True when it is another one than before. */
+static bool startup_bar_name_rom(StartupBarProgress *p) {
+    const InstDump *dump = p->inbox ? inst_dump_by_id(&inst_game, p->inbox->working) : nullptr;
+    if (!dump)
+        return false;
+    char serial[SYS_ROM_SERIAL_MAX];
+    Sys_RomSerial(dump, serial, sizeof serial);
+    if (!strcmp(serial, p->rom))
+        return false;
+    Com_Text(p->rom, sizeof p->rom, "%s", serial);
+    return true;
+}
+
+/* Asks the first pack this start extracts for the menu font, once, as soon as it is installed. True when the bar changes to
+ * it. A pack without the font leaves the default one. */
+static bool startup_bar_take_font(StartupBarProgress *p) {
+    if (p->font_asked || !p->inbox || p->inbox->installed_count == 0)
+        return false;
+    p->font_asked = true;
+    return !Sys_BootFontGet() && startup_font_from_pack(p->inbox->installed[0].pk3_path);
+}
+
+static void startup_bar_progress(float frac, const char *stage, void *ctx) {
+    StartupBarProgress *p = (StartupBarProgress *)ctx;
+    const bool named = startup_bar_name_rom(p), font = startup_bar_take_font(p);
+    if (!named && !font && !sys_boot_frame_due(Sys_Nanoseconds(), p->last_ns, p->cost_ns))
+        return;
+    /* Until the inbox knows its first ROM it verifies files. Every later file is inside the unpack range, so the bar never
+     * runs backwards. */
+    (void)startup_bar_draw(p, p->rom[0] ? SYS_BOOT_STAGE_UNPACK : SYS_BOOT_STAGE_VERIFY, frac, stage);
+}
+
+/* Shows the step the inbox ended in as failed, with the reason in the live text. An extraction that failed keeps its line,
+ * and with no ROM recognized there is none. */
+static void startup_bar_fail(StartupBarProgress *p, const char *reason) {
+    const SysBootStage stage = p->rom[0] ? SYS_BOOT_STAGE_UNPACK : SYS_BOOT_STAGE_VERIFY;
+    if (stage == SYS_BOOT_STAGE_VERIFY)
+        p->plan = sys_boot_plan(false);
+    p->plan.failed[stage] = true;
+    (void)startup_bar_draw(p, stage, p->local, reason);
+}
+
+/* Makes the built in font for a bar that has no font yet, sized to the target. A run with no window draws no bar. */
+static void startup_font_default(void) {
+    if (Sys_BootFontNow() || !Sys_Window())
+        return;
+    uint32_t width = 0, height = 0;
+    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
+        (void)fprintf(stderr, "%s: the built in font of the loading bar could not be made\n", inst_game.game);
+}
+
 typedef struct {
     const SysOptions *options;
     const char *base;
@@ -374,23 +386,23 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
         return false;
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
+    bar.inbox = &res;
     startup_font_default();
-    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f);
-    inst_import_set_font_hook(startup_font_hook, nullptr);
-    const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res);
-    inst_import_set_font_hook(nullptr, nullptr);
-    if (rc != 0) {
+    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f, "Looking through the ROM folder");
+    if (inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
+        startup_bar_fail(&bar, res.error);
         Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
     if (res.installed_count + res.current_count == 0) {
+        startup_bar_fail(&bar, res.rejected_count ? res.rejected[0].reason : "No supported ROM");
         Com_Text(err, err_cap, "%s",
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
     startup->unpacked = true;
     (void)snprintf(startup->rom, sizeof startup->rom, "%s", bar.rom);
-    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
+    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f, "Opening the extracted game pack");
     Sys_VideoSetBootSteps(&bar.plan, bar.rom);
     return true;
 }
@@ -405,24 +417,24 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     bool unpacked = false;
     const char *extra = extra_rom_dir();
     const bool pending = inst_inbox_has_pending(user_dir, extra, &importer, 1);
-    StartupBarProgress bar = {.plan = sys_boot_plan(pending)};
+    StartupBarProgress bar = {.plan = sys_boot_plan(pending), .inbox = &res};
 
     /* The bar has text from its first frame: an installed pack gives the menu font now, and a start with no such pack uses
-     * the built in font until the ROM being unpacked has given its own and the bar is halfway. Packs and ROM both missing
-     * show no bar, the first run screen follows. */
+     * the built in font until its first ROM is extracted. Packs and ROM both missing show no bar, the first run screen
+     * follows. */
     InstAssets assets;
     InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     bool playable = st == INST_ASSETS_OK;
     if (playable || pending) {
         if (!playable || !startup_font_from_pack(assets.cart))
             startup_font_default();
-        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f);
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f,
+                               pending ? "Looking through the ROM folder" : "Checking the installed game packs");
     }
     if (pending) {
-        inst_import_set_font_hook(startup_font_hook, nullptr);
-        const int rc = inst_inbox_process(user_dir, extra, &importer, 1, startup_bar_progress, &bar, &res);
-        inst_import_set_font_hook(nullptr, nullptr);
-        if (rc != 0) {
+        const bool failed = inst_inbox_process(user_dir, extra, &importer, 1, startup_bar_progress, &bar, &res) != 0;
+        if (failed) {
+            startup_bar_fail(&bar, res.error);
             (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
             /* A failed update leaves the installed pack whole, so a pack that plays still starts. */
             if (!playable) {
@@ -433,18 +445,23 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
             }
         }
         unpacked = res.installed_count > 0;
-        s->unpacked = unpacked;
+        s->unpacked = unpacked && !failed;
         Com_Text(s->rom, sizeof s->rom, "%s", bar.rom);
         if (res.last_cpak_path[0])
             Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
-        if (!unpacked)
+        if (!unpacked && !failed) {
             bar.plan = sys_boot_plan(false);
+            bar.plan.failed[SYS_BOOT_STAGE_VERIFY] = res.rejected_count > 0 && res.current_count == 0;
+        }
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
         playable = st == INST_ASSETS_OK;
     }
 
     if (playable) {
-        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f);
+        char opening[SYS_BOOT_TEXT_MAX + 1];
+        const char *slash = strrchr(assets.cart, '/');
+        Com_Text(opening, sizeof opening, "Opening %.48s", slash ? slash + 1 : assets.cart);
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f, opening);
         Sys_VideoSetBootSteps(&bar.plan, bar.rom);
         return SYS_STARTUP_READY;
     }
@@ -1294,25 +1311,22 @@ static void expansions_query(void *ctx, ExpansionsStatus *out) {
 }
 
 typedef struct {
-    uint64_t last_ns;
-    float last_frac;
+    uint64_t last_ns, cost_ns; /* when the last frame ended and what it took */
     char caption[SYS_BOOT_TEXT_MAX + 1];
 } BackdropProgressState;
 
 static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
-    (void)stage;
     BackdropProgressState *st = (BackdropProgressState *)ctx;
     const uint64_t now = Sys_Nanoseconds();
-    const bool drawn = st->last_ns && (now - st->last_ns) < 33000000ull;
-    const bool moved = frac >= 1.0f || (frac - st->last_frac) >= 0.02f;
-    if (drawn && !moved)
+    if (!sys_boot_frame_due(now, st->last_ns, st->cost_ns))
         return;
-    st->last_ns = now;
-    st->last_frac = frac;
     UI_ProgressOverlaySet(true, frac, st->caption);
+    UI_ProgressOverlayLive(stage, now / 1000000u);
     /* Pump one UI frame over the live rock backdrop so extraction animates smoothly over the menu! */
     SDL_PumpEvents();
     (void)motech_engine_advance(engine, 0.0);
+    st->last_ns = Sys_Nanoseconds();
+    st->cost_ns = st->last_ns > now ? st->last_ns - now : 0;
 }
 
 /**

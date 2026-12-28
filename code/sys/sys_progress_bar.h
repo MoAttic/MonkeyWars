@@ -46,15 +46,20 @@ static inline SysProgressBar sys_progress_bar(SysBarRect track, float fraction) 
     return bar;
 }
 
-/* The track of the boot bar on a target, a slider of the Options pages laid across the foot of the screen: a side margin
- * of 5.5 percent of the width on each side, so the bar spans 89 percent, at least 120 pixels and never wider than the
- * target. It is 2.5 percent of the height and at least 10 pixels but never taller than the target, centred, with its foot
- * 5 percent of the height above the bottom. An empty target has no track. */
+/* The track of the boot bar on a target: a side margin of 5.5 percent of the width on each side, and room for the whole
+ * percent between its right end and the right margin, 14 percent of the height and at most a fifth of the width. It is at
+ * least 120 pixels and never wider than the target. It is 2.5 percent of the height and at least 10 pixels but never taller
+ * than the target, with its foot 18 percent of the height above the bottom, where the live text and the prompt stand. An
+ * empty target has no track. */
 static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t target_height) {
     SysBarRect track = {0, 0, 0, 0};
     if (target_width == 0 || target_height == 0)
         return track;
-    uint32_t width = target_width - 2u * (uint32_t)((uint64_t)target_width * 55u / 1000u);
+    const uint32_t side = (uint32_t)((uint64_t)target_width * 55u / 1000u);
+    uint32_t room = (uint32_t)((uint64_t)target_height * 14u / 100u);
+    if (room > target_width / 5u)
+        room = target_width / 5u;
+    uint32_t width = target_width - 2u * side - room;
     if (width < 120u)
         width = 120u;
     if (width > target_width)
@@ -64,10 +69,12 @@ static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t
         height = 10u;
     if (height > target_height)
         height = target_height;
-    const uint32_t foot = (uint32_t)((uint64_t)target_height * 5u / 100u);
+    uint32_t foot = (uint32_t)((uint64_t)target_height * 18u / 100u);
+    if (foot > target_height - height)
+        foot = target_height - height;
     track.width = width;
     track.height = height;
-    track.x = (int32_t)((target_width - width) / 2u);
+    track.x = (int32_t)(side < target_width - width ? side : target_width - width);
     track.y = (int32_t)(target_height - foot - height);
     return track;
 }

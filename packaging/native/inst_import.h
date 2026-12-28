@@ -27,21 +27,12 @@
 extern "C" {
 #endif
 
-/** Progress callback during ROM-to-.pk3 extraction: fraction in [0.0, 1.0], human-readable stage text. */
+/**
+ * Progress callback during ROM-to-.pk3 extraction: fraction in [0.0, 1.0] and the exact work of the moment in words, such as
+ * the pack file being written. It is called for every file, thousands of times a second, so a receiver that draws must
+ * choose its own pace.
+ */
 typedef void (*InstImportProgressFn)(float fraction, const char *stage, void *ctx);
-
-/**
- * Receives Sprite 2, the bold menu font of the ROM being imported, as soon as the import starts, so a loading screen can
- * draw its text before any pack exists: the atlas in RGBA pixels and the inked columns of each character 32 to 127.
- */
-typedef void (*InstImportFontFn)(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t widths[96], void *ctx);
-
-/**
- * Sets, or with nullptr clears, the receiver of the menu font of the next imports.
- * @param fn The receiver.
- * @param ctx Its context.
- */
-void inst_import_set_font_hook(InstImportFontFn fn, void *ctx);
 
 /** What an import wrote. */
 typedef struct {
@@ -69,12 +60,15 @@ int inst_import_classify_path(const char *path);
  * ZIP structure, IEEE CRC-32 checksums, clean path rules, zero rom.z64, valid asset headers,
  * and native converted cartridge data (zero RNC streams left).
  * @param pk3_path Path to the .pk3 file.
+ * @param progress Optional live progress callback, called for every entry with the fraction of the entries read.
+ * @param progress_ctx Opaque callback context.
  * @param counts Optional counts receiving problems count.
  * @param err Optional error buffer.
  * @param err_cap Capacity of err.
  * @return 0 on full verification, -1 on failure (errno set).
  */
-int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap);
+int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
+                             InstImportCounts *counts, char *err, size_t err_cap);
 
 /**
  * Streams all converted cartridge assets plus pack.json directly into a new uncompressed STORE-mode .pk3 file,

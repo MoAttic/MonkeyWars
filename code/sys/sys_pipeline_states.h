@@ -50,6 +50,15 @@ static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
     return true;
 }
 
+/* What the prewarm state at `index` draws, for the live text of the loading screen. nullptr past the end. */
+static inline const char *sys_pipeline_state_name(uint32_t index) {
+    static const char *const names[SYS_PIPELINE_STATES] = {
+        "lit world",      "lit blended world", "world", "blended world", "plain world", "plain blended world",
+        "menu pictures", "menu letters",      "loading bar",
+    };
+    return index < SYS_PIPELINE_STATES ? names[index] : nullptr;
+}
+
 /* The slot of a sampler among the SYS_PIPELINE_SAMPLERS, from the renderer's wrap values (0 to 2) and filter (0 or 1). */
 static inline uint32_t sys_sampler_slot(uint32_t wrap_u, uint32_t wrap_v, uint32_t filter) {
     return (wrap_u * 3u + wrap_v) * 2u + filter;

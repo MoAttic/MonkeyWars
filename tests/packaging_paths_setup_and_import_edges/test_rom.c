@@ -159,7 +159,7 @@ static void expect_invalid(const char *path, const char *reason, size_t problems
     char err[512] = "";
     InstImportCounts counts = {0};
     errno = 0;
-    CHECK(inst_import_validate_pk3(path, &counts, err, sizeof err) == -1);
+    CHECK(inst_import_validate_pk3(path, NULL, NULL, &counts, err, sizeof err) == -1);
     CHECK(errno == EBADMSG && strstr(err, reason) != NULL && counts.problems == problems);
 }
 

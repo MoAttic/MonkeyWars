@@ -58,7 +58,7 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
     Test_Check(pk3 != NULL, err);
     Test_Check(!Pack_Pk3Exists(pk3, "rom.z64"), "zero rom.z64 retained in pk3");
     Pack_Pk3Close(pk3);
-    Test_Check(inst_import_validate_pk3(assets.cart, NULL, err, sizeof err) == 0, err);
+    Test_Check(inst_import_validate_pk3(assets.cart, NULL, NULL, NULL, err, sizeof err) == 0, err);
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs && Pack_MountGame(vfs, user, inst_game.game_id, NULL) == MOTECH_OK, "mount games pk3 stack");

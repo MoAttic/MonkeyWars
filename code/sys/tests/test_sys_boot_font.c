@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The boot fonts (sys/sys_boot_font.h): the colourless atlas copy, the widths and every atlas size that is refused of the menu
- * font, the built in default font, and the change from the default font to the menu font halfway along the bar. */
+ * font, the built in default font, and the change from the default font to the menu font as soon as it is held. */
 #include "sys/sys_boot_font.h"
 #include "test_check.h"
 
@@ -79,9 +79,9 @@ static void default_font_has_every_glyph(void) {
     static const float heights[] = {0.0f, 14.4f, 5000.0f};
     for (size_t i = 0; i < sizeof heights / sizeof *heights; ++i) {
         Sys_BootFontRelease();
-        Test_Check(Sys_BootFontAt(0.0f) == NULL, "no font is held at first");
+        Test_Check(Sys_BootFontNow() == NULL, "no font is held at first");
         Test_Check(Sys_BootFontDefault(heights[i]), "the default font is made with no file");
-        const SysBootFont *font = Sys_BootFontAt(0.0f);
+        const SysBootFont *font = Sys_BootFontNow();
         Test_Check(font && font->smooth && font->letter_spacing == 0, "the default font sets the bar");
         for (unsigned g = 1; g < SYS_BOOT_FONT_COUNT - 1u; ++g) {
             Test_Check(font->widths[g] > 0 && font->ink_top[g] < font->ink_bottom[g], "a printable character has ink");
@@ -95,7 +95,7 @@ static void default_font_has_every_glyph(void) {
     }
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(32.4f), "the default font at 1080 lines");
-    const SysBootFont *font = Sys_BootFontAt(0.0f);
+    const SysBootFont *font = Sys_BootFontNow();
     Test_Check(sys_boot_punctuation_rows(font, '.') == 0.0f && sys_boot_punctuation_rows(font, ',') == 0.0f &&
                    sys_boot_punctuation_rows(font, '-') == 0.0f,
                "the default font places its own punctuation");
@@ -103,52 +103,43 @@ static void default_font_has_every_glyph(void) {
     Test_Check(tall >= 31 && tall <= 34, "a capital is as tall as the text it sets");
 }
 
-/* A start that unpacks its first ROM: the default font sets every frame below half, the prompt font the rest, and no frame
- * is without the whole of its text. */
-static void a_first_unpack_changes_the_font_halfway(void) {
-    Sys_BootFontRelease();
-    Test_Check(Sys_BootFontDefault(32.4f), "the default font");
-    const SysBootFont *before = Sys_BootFontAt(0.0f);
+/* A start that unpacks its first ROM: the default font sets every frame until the menu font is held, wherever the bar is, and
+ * the menu font every frame after. No frame is without the whole of its text. */
+static void the_font_changes_when_it_is_held(void) {
     const SysBootPlan plan = sys_boot_plan(true);
-    int below = 0, above = 0;
-    for (int stage = 0; stage < SYS_BOOT_STAGE_COUNT; ++stage)
-        for (int i = 0; i <= 100; ++i) {
-            /* The import hands the font over at its start, long before the bar is halfway. */
-            if (stage == SYS_BOOT_STAGE_UNPACK && i == 1)
-                Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the ROM");
-            const float fraction = sys_boot_fraction(&plan, (SysBootStage)stage, (float)i / 100.0f);
-            const SysBootFont *font = Sys_BootFontAt(fraction);
-            const bool half = fraction >= SYS_BOOT_FONT_SWAP;
-            Test_Check(font == (half ? Sys_BootFontGet() : before), "each half of the bar has its own font");
+    for (int held_at = 0; held_at <= 100; held_at += 10) {
+        Sys_BootFontRelease();
+        Test_Check(Sys_BootFontDefault(32.4f), "the default font");
+        const SysBootFont *before = Sys_BootFontNow();
+        for (int percent = 0; percent <= 100; ++percent) {
+            if (percent == held_at)
+                Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the first pack");
+            const SysBootFont *font = Sys_BootFontNow();
+            Test_Check(font == (percent >= held_at ? Sys_BootFontGet() : before), "the change is at once");
             SysBootLog log;
-            sys_boot_log(&plan, fraction, "NUS-NRWE-USA", &log);
+            sys_boot_log(&plan, (float)percent / 100.0f, "NUS-NRWE-USA", &log);
             static SysBootScene scene;
             Test_Check(sys_boot_scene(font, 1920, 1080, &log, &scene) && scene.count == log.count && scene.count > 0,
                        "every frame has its text");
             for (uint32_t i = 0; i < log.count; ++i) {
-                uint32_t letters = 0;
+                uint32_t letters = log.line[i].step == SYS_BOOT_STEP_RUNNING ? log.dots : 0;
                 for (const char *c = log.line[i].name; *c; ++c)
                     letters += *c != ' ';
-                Test_Check(scene.rows[i].name.count == letters && scene.rows[i].state.count == strlen(log.line[i].state),
+                Test_Check(scene.rows[i].name.count == letters &&
+                               scene.rows[i].state.count == strlen(sys_boot_step_state(log.line[i].step)),
                            "no character is blank");
             }
-            below += !half;
-            above += half;
         }
-    Test_Check(below > 100 && above > 100, "both halves were drawn");
-    const float swap = (SYS_BOOT_FONT_SWAP - plan.start[SYS_BOOT_STAGE_UNPACK]) /
-                       (plan.end[SYS_BOOT_STAGE_UNPACK] - plan.start[SYS_BOOT_STAGE_UNPACK]);
-    Test_Check(swap > 0.0f && swap < 1.0f, "the change falls while the ROM unpacks");
-    Test_Check(Sys_BootFontAt(0.1f) == Sys_BootFontGet(), "a later frame does not go back to the default font");
+    }
 }
 
 static void one_font_sets_the_whole_bar(void) {
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(20.0f), "the default font");
-    Test_Check(Sys_BootFontAt(1.0f) && Sys_BootFontAt(1.0f)->smooth, "with no menu font the default font stays");
+    Test_Check(Sys_BootFontNow() && Sys_BootFontNow()->smooth, "with no menu font the default font stays");
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of an installed pack");
-    Test_Check(Sys_BootFontAt(0.0f) == Sys_BootFontGet(), "an installed pack sets the bar from its first frame");
+    Test_Check(Sys_BootFontNow() == Sys_BootFontGet(), "an installed pack sets the bar from its first frame");
 }
 
 int main(void) {
@@ -167,7 +158,7 @@ int main(void) {
     default_font_has_every_glyph();
     widths[2] = 5; /* every character the bar shows has ink from here on */
     widths[1] = 5;
-    a_first_unpack_changes_the_font_halfway();
+    the_font_changes_when_it_is_held();
     one_font_sets_the_whole_bar();
     Sys_BootFontRelease();
     puts("sys_boot_font: ok");

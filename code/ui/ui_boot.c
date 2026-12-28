@@ -29,6 +29,8 @@ static struct {
     float fraction;
     /* At most what the boot bar lays out, so a caption never takes the bar down with it. */
     char stage[SYS_BOOT_TEXT_MAX + 1];
+    char activity[SYS_BOOT_TEXT_MAX + 1];
+    uint64_t milliseconds;
 } g_overlay;
 
 /* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
@@ -110,6 +112,14 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage)
         caption_copy(g_overlay.stage, stage);
     else if (!active)
         g_overlay.stage[0] = '\0';
+    if (!active)
+        g_overlay.activity[0] = '\0';
+}
+
+void UI_ProgressOverlayLive(const char *activity, uint64_t milliseconds)
+{
+    Com_Text(g_overlay.activity, sizeof g_overlay.activity, "%.*s", (int)SYS_BOOT_TEXT_MAX, activity ? activity : "");
+    g_overlay.milliseconds = milliseconds;
 }
 
 void UI_BootHoldSet(bool active)
@@ -129,6 +139,7 @@ void UI_Shutdown(void)
     UI_BootNoticeSet(false);
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
+    g_overlay.activity[0] = '\0';
     UI_FadeReset();
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -258,30 +269,30 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     }
     uint8_t white[3];
     sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
-    if (status == MOTECH_OK)
-        status = emit_boot_text(renderer, atlas, &font, &scene.percent, (MoTechColor){white[0], white[1], white[2], 255},
-                                target_h);
+    const SysBootText *const texts[] = {&scene.percent, &scene.activity, &scene.prompt};
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof texts / sizeof texts[0]; ++i)
+        status = emit_boot_text(renderer, atlas, &font, texts[i], (MoTechColor){white[0], white[1], white[2], 255}, target_h);
     return status;
 }
 
-/** The held screen of a start that unpacked a ROM: every step done, then the press prompt. */
+/** The held screen of a start that unpacked a ROM: every step complete, then the press prompt. */
 static int draw_hold(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
 {
     const SysBootPlan plan = sys_boot_plan(true);
     SysBootLog log;
     sys_boot_log(&plan, 1.0f, g_hold_rom, &log);
-    sys_boot_log_add(&log, SYS_BOOT_HOLD_PROMPT, "", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_live(&log, SYS_BOOT_READY, 0);
+    log.prompt = SYS_BOOT_HOLD_PROMPT;
     return draw_progress_overlay(assets, renderer, target_w, target_h, 255, &log);
 }
 
-/** The bar over the menus: one line naming the work, with its percentage. */
+/** The bar over the menus: one line naming the work, and its live text under the bar. */
 static int draw_work(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
 {
     SysBootLog log = {.fraction = g_overlay.fraction};
-    char percent[8];
-    Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(g_overlay.fraction));
+    sys_boot_log_live(&log, g_overlay.activity, g_overlay.milliseconds);
     if (g_overlay.stage[0])
-        sys_boot_log_add(&log, g_overlay.stage, percent, SYS_BOOT_STEP_RUNNING);
+        sys_boot_log_add(&log, g_overlay.stage, SYS_BOOT_STEP_RUNNING);
     return draw_progress_overlay(assets, renderer, target_w, target_h, 153, &log);
 }
 

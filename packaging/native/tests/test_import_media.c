@@ -39,7 +39,7 @@ typedef enum {
     FAIL_CATALOG_FINISH, FAIL_ZIP_FINISH, FAIL_COUNT
 } Fail;
 
-enum { NAMES = 32, NAME = 96 };
+enum { NAMES = 64, NAME = 96 };
 
 static Fail fail_at;
 static char packed[NAMES][NAME], cataloged[NAMES][NAME];
@@ -349,13 +349,7 @@ int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t s
     return marker(FAIL_SPRITES, stage, "textures/sprites/0000.png", write);
 }
 
-/* ---- the seams an import without a font hook or a cartridge binary never reaches ---- */
-
-int inst_images_hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
-{
-    (void)world, (void)size, (void)capture;
-    return -1;
-}
+/* ---- the seams an import without a cartridge binary never reaches ---- */
 
 const char *inst_level_root_name(size_t group)
 {
@@ -406,8 +400,24 @@ const char *inst_cart_error(void)
 
 /* ---- the runs ---- */
 
+/* What the receiver of the live text was told. */
+static char told[NAMES][NAME];
+static size_t told_count;
+static float told_last;
+
+static void tell(float fraction, const char *stage, void *ctx)
+{
+    Test_Check(ctx == told, "the receiver gets its context");
+    Test_Check(fraction >= told_last && fraction <= 1.0f, "the import never runs backwards");
+    Test_Check(told_count < NAMES, "room for a live text");
+    told_last = fraction;
+    snprintf(told[told_count++], NAME, "%s", stage);
+}
+
 static int import(const char *pk3, InstImportCounts *counts)
 {
+    told_count = 0;
+    told_last = 0.0f;
     static uint8_t image[0x400];
     static const InstPackSlice slices[] = {{"audio", 0x100, 0x100}, {"graphics", 0x200, 0x100}, {"world", 0x300, 0x100}};
     static const InstDump dump = {.id = "us-rev1"};
@@ -415,7 +425,7 @@ static int import(const char *pk3, InstImportCounts *counts)
     char err[512] = "";
     packed_count = cataloged_count = 0;
     finished = aborted = false;
-    return inst_import_media_pk3(&rom, image, slices, 3, "{}", 2, pk3, nullptr, nullptr, counts, err, sizeof err);
+    return inst_import_media_pk3(&rom, image, slices, 3, "{}", 2, pk3, tell, told, counts, err, sizeof err);
 }
 
 /** A whole import packs and catalogs every exporter's file, adds the catalog and pack.json and keeps no image. */
@@ -433,7 +443,13 @@ static void import_packs_every_export(const char *pk3, const char *scratch)
     for (size_t i = 0; i < count; ++i) {
         Test_Check(times(packed, packed_count, files[i]) == 1, files[i]);
         Test_Check(times(cataloged, cataloged_count, files[i]) == 1, files[i]);
+        char text[NAME];
+        snprintf(text, sizeof text, "Writing %s", files[i]);
+        Test_Check(times(told, told_count, text) == 1, "every file is told as it is written");
     }
+    Test_Check(times(told, told_count, "Writing pack.json") == 1 && times(told, told_count, "Verifying pack.json") == 1 &&
+                   !strcmp(told[told_count - 1], "Pack verified") && told_last == 1.0f,
+               "the read back is told for every entry and the import ends full");
     Test_Check(times(packed, packed_count, INST_CATALOG_FILE) == 1, "the catalog is packed");
     Test_Check(times(packed, packed_count, INST_PACK_FILE) == 1, "pack.json is packed");
     Test_Check(packed_count == count + 2 && !times(packed, packed_count, "rom.z64"), "nothing else is packed");

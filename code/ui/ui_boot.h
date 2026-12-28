@@ -2,6 +2,8 @@
 #ifndef UI_BOOT_H
 #define UI_BOOT_H
 
+#include <stdint.h>
+
 #include "motech/console.h"
 #include "motech/pack.h"
 #include "motech/render.h"
@@ -32,9 +34,17 @@ int UI_Reload(MoTechVfs *vfs);
  * adding a ROM expansion from the Mods page).
  * @param active True to show the overlay, false to hide it.
  * @param fraction Fill progress in [0.0, 1.0].
- * @param stage Optional short uppercase status caption (e.g. "UNPACKING EU...").
+ * @param stage Optional short name of the work (e.g. "EXTRACTING NUS-NRWE-USA"), drawn in capitals with growing dots.
+ *              nullptr keeps the name set before.
  */
 void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
+
+/**
+ * Sets the live text under the overlay's bar and the time its dots are at.
+ * @param activity What is being worked on, nullptr or "" for none.
+ * @param milliseconds A clock that runs on.
+ */
+void UI_ProgressOverlayLive(const char *activity, uint64_t milliseconds);
 
 /**
  * Controls the held loading bar of a start that unpacked a ROM.

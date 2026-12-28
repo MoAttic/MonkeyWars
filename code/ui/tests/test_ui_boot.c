@@ -16,6 +16,7 @@
 #include "../../../tests/test_text.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../../renderer/r_text_shadow.h"
+#include "../../sys/sys_boot_bar.h"
 #include "../ui_assets.h"
 #include "../ui_boot.h"
 #include "../ui_boot_notice.h"
@@ -170,9 +171,9 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
     UI_ProgressOverlaySet(true, 0.5f, "LOADING");
     static Recorder rec, again;
     Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
-    /* "LOADING", its "50%" and the "50%" above the bar, each with its shadow */
-    enum { NAME = 7, PERCENT = 3 };
-    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (NAME + 2 * PERCENT), "the veil, the track, the fill and the texts draw");
+    /* "LOADING." and the "50%" behind the bar, each with its shadow */
+    enum { NAME = 8, PERCENT = 3 };
+    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (NAME + PERCENT), "the veil, the track, the fill and the texts draw");
     const MoTechQuad *veil = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
     Test_Check(veil->dst.w == w && veil->dst.h == h && veil->color.a == 153, "the veil covers the target");
     Test_Check(track->dst.x >= 0.0f && track->dst.x + track->dst.w <= w && track->dst.y >= 0.0f &&
@@ -185,8 +186,10 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
         Test_Check(rec.quad[i].image == atlas && isfinite(rec.quad[i].dst.x) && rec.quad[i].dst.w > 0.0f &&
                        rec.quad[i].dst.h > 0.0f,
                    "a text quad shows the font of the assets");
-    for (int i = OVERLAY_HEAD; i < rec.quads; ++i)
-        Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the texts stand above the bar");
+    for (int i = OVERLAY_HEAD; i < OVERLAY_HEAD + 2 * NAME; ++i)
+        Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the line stands above the bar");
+    for (int i = OVERLAY_HEAD + 2 * NAME; i < rec.quads; ++i)
+        Test_Check(rec.quad[i].dst.x >= track->dst.x + track->dst.w, "the percent stands behind the bar");
     Test_Check(fabsf(rec.quad[OVERLAY_HEAD + NAME].dst.x - track->dst.x) < 1e-2f, "the line is left aligned with the bar");
     /* A text draws its shadow glyphs and then its faces. */
     const float shadow = R_TextShadowOffset(h);
@@ -215,14 +218,24 @@ static void check_bar_inputs(const UI_Assets *assets)
     const struct {
         const char *caption;
         int glyphs;
-    } captions[] = {{longest, 64}, {"unpacking", 9}, {"caf\xC3\xA9", 5}, {"   ", 0}, {"", 0}, {nullptr, 0}};
+    } captions[] = {{longest, 61 + 1}, {"unpacking", 9 + 1}, {"caf\xC3\xA9", 5 + 1}, {"   ", 0}, {"", 0}, {nullptr, 0}};
     for (size_t i = 0; i < sizeof captions / sizeof captions[0]; ++i) {
         UI_ProgressOverlaySet(false, 0.0f, nullptr);
         UI_ProgressOverlaySet(true, 0.5f, captions[i].caption);
         Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK &&
-                       rec.quads == OVERLAY_HEAD + 2 * (3 + (captions[i].glyphs ? captions[i].glyphs + 3 : 0)),
+                       rec.quads == OVERLAY_HEAD + 2 * (3 + captions[i].glyphs),
                    "the bar draws with any caption");
     }
+
+    /* The live text follows the percent, and the dots follow the clock. */
+    UI_ProgressOverlaySet(true, 0.5f, "AB");
+    UI_ProgressOverlayLive("Writing 1.png", 2u * SYS_BOOT_DOT_MS);
+    Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * (2 + 3 + 3 + 12),
+               "the work shows under the bar and three dots behind its name");
+    UI_ProgressOverlayLive(nullptr, 0);
+    Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * (2 + 1 + 3),
+               "no work leaves the percent");
+    UI_ProgressOverlayLive("x", 0);
 
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
     UI_ProgressOverlaySet(true, NAN, nullptr);
@@ -255,8 +268,8 @@ static int hold_quads(const char *rom)
 {
     char lines[256];
     Test_Text(lines, sizeof lines,
-                   "VERIFYING%sDONE EXTRACTING%sDONE LOADINGGAMEASSETSDONE PREPARINGSHADERSDONE PRESSANYBUTTON 100%%",
-                   strcmp(rom, "ROM") ? rom : "ROMPACKS", rom);
+                   "VERIFYINGROMPACKSCOMPLETE EXTRACTING%sCOMPLETE LOADINGGAMEASSETSCOMPLETE PREPARINGSHADERSCOMPLETE READY PRESSANYBUTTON 100%%",
+                   rom);
     int glyphs = 0;
     for (const char *c = lines; *c; ++c)
         glyphs += *c != ' ';
@@ -273,7 +286,7 @@ static void check_hold(const UI_Assets *assets)
     static Recorder rec;
     UI_BootHoldSet(true);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the held bar draws");
-    Test_Check(rec.quads == hold_quads("ROM"), "the black, the track, the fill, every step done and the prompt draw");
+    Test_Check(rec.quads == hold_quads("ROM"), "the black, the track, the fill, every step complete and the prompt draw");
     const MoTechQuad *under = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
     Test_Check(under->dst.w == 640.0f && under->dst.h == 480.0f && under->color.a == 255, "the black is opaque");
     Test_Check(fabsf(fill->dst.w - (track->dst.w - 2.0f * (fill->dst.x - track->dst.x))) <= 1.0f, "the bar is full");

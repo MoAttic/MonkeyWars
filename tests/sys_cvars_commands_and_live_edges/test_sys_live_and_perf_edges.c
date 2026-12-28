@@ -218,7 +218,7 @@ static void boot_viewports(void) {
     const SysBootFont *font = Sys_BootFontGet();
     static const uint32_t views[][2] = {{1, 1}, {1337, 777}, {419, 1999}};
     SysBootLog log = {.fraction = NAN};
-    sys_boot_log_add(&log, "EXTRACTING NUS-NRWE-USA", "0%", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_add(&log, "EXTRACTING NUS-NRWE-USA", SYS_BOOT_STEP_DONE);
     static SysBootScene scene;
     for (size_t i = 0; i < sizeof views / sizeof *views; ++i) {
         const float w = (float)views[i][0], h = (float)views[i][1];
@@ -233,7 +233,7 @@ static void boot_viewports(void) {
                    "the line is left aligned and on the target");
     }
     SysBootLog bad = {0};
-    sys_boot_log_add(&bad, "bad\x80", "", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_add(&bad, "bad\x80", SYS_BOOT_STEP_RUNNING);
     Test_Check(!sys_boot_scene(font, 0, 777, &log, &scene) && !sys_boot_scene(font, 1337, 0, &log, &scene) &&
                    !sys_boot_scene(font, 1337, 777, &bad, &scene),
                "an empty target or a text the font cannot set");

@@ -953,7 +953,22 @@ static void synthesize_percent_glyph(uint8_t *rgba)
     }
 }
 
-int inst_images_hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
+/** Sprite 2, the bold menu font, built in memory: the atlas and the inked columns of each character 32 to 127. */
+typedef struct InstFontCapture {
+    uint8_t *rgba;      /* width by height RGBA pixels, owned by the caller (free) */
+    uint32_t width, height;
+    uint8_t widths[96];
+} InstFontCapture;
+
+/**
+ * Builds Sprite 2 of the world's sprite group in memory, as inst_images_export_font writes it, with no file made.
+ *
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param capture Receives the atlas and the widths. The caller frees capture->rgba.
+ * @return 0 on success, -1 with errno set. A slice with no font sprite is EILSEQ.
+ */
+static int hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture)
 {
     size_t count = 0;
     if (!world || !capture) {
@@ -1052,7 +1067,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
         return -1;
     }
     InstFontCapture font;
-    if (inst_images_hud_font_build(world, size, &font)) return -1;
+    if (hud_font_build(world, size, &font)) return -1;
     int result = make_dir(dir) || make_dir(data_dir) ||
                          write_rgba(hud_path, font.width, font.height, font.rgba, write) ||
                          write(hud_widths_path, font.widths, sizeof font.widths)

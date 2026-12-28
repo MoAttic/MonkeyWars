@@ -22,9 +22,6 @@ static SysBootFont default_font;
 static uint8_t *default_pixels;
 static bool default_ready;
 
-/* The menu font was shown, so no later frame goes back to the default font. */
-static bool menu_shown;
-
 /** The height of a capital of the default font over its pixel size. */
 #define DEFAULT_CAPITAL 0.7f
 enum { DEFAULT_INK_MIN = 8, DEFAULT_INK_MAX = 64 };
@@ -196,11 +193,9 @@ bool Sys_BootFontDefault(float ink_h) {
     return true;
 }
 
-const SysBootFont *Sys_BootFontAt(float fraction) {
-    if (boot_ready && (menu_shown || !default_ready || fraction >= SYS_BOOT_FONT_SWAP)) {
-        menu_shown = true;
+const SysBootFont *Sys_BootFontNow(void) {
+    if (boot_ready)
         return &boot_font;
-    }
     return default_ready ? &default_font : nullptr;
 }
 
@@ -209,7 +204,6 @@ void Sys_BootFontRelease(void) {
     default_pixels = nullptr;
     default_font = (SysBootFont){0};
     default_ready = false;
-    menu_shown = false;
     free(boot_pixels);
     boot_pixels = nullptr;
     boot_font = (SysBootFont){0};

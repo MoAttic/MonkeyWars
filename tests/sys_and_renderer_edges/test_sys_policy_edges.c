@@ -245,7 +245,7 @@ static void test_boot_track(void) {
         Test_Check(t.y >= 0 && (uint64_t)t.y + t.height <= height, "inside down");
     }
     const SysBarRect wide = sys_progress_boot_track(20000, 10984);
-    Test_Check(wide.x == 1100 && wide.width == 17800 && wide.height == 274 && wide.y == 10161, "the large target");
+    Test_Check(wide.x == 1100 && wide.width == 16263 && wide.height == 274 && wide.y == 8733, "the large target");
     const SysBarRect narrow = sys_progress_boot_track(100, 8);
     Test_Check(narrow.x == 0 && narrow.y == 0 && narrow.width == 100 && narrow.height == 8, "a tiny target is filled");
     Test_Check(sys_progress_boot_track(0, 777).width == 0 && sys_progress_boot_track(1337, 0).height == 0,

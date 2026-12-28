@@ -51,6 +51,10 @@ int main(void) {
     check(has_state(R_COMBINER_GLYPH, false, false, R_BLEND_PREMULTIPLIED, false), "glyphs are built");
     check(has_state(R_COMBINER_MODULATE, false, false, R_BLEND_NONE, false), "the loading bar is built");
 
+    for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i)
+        check(sys_pipeline_state_name(i) && sys_pipeline_state_name(i)[0], "every state has a name to show");
+    check(!sys_pipeline_state_name(SYS_PIPELINE_STATES), "an index past the table has no name");
+
     SysPipelineState state = {.combiner = 9, .cull = 9, .blend = 9};
     check(!sys_pipeline_state(SYS_PIPELINE_STATES, &state) && state.combiner == 9 && state.blend == 9,
           "an index past the table has no state");

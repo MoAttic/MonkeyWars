@@ -192,23 +192,6 @@ int inst_images_font_path(char *out, size_t capacity, unsigned font, unsigned ba
  */
 int inst_images_font_metrics_path(char *out, size_t capacity, unsigned font);
 
-/** Sprite 2, the bold menu font, built in memory: the atlas and the inked columns of each character 32 to 127. */
-typedef struct InstFontCapture {
-    uint8_t *rgba;      /* width by height RGBA pixels, owned by the caller (free) */
-    uint32_t width, height;
-    uint8_t widths[96];
-} InstFontCapture;
-
-/**
- * Builds Sprite 2 of the world's sprite group in memory, as inst_images_export_font writes it, with no file made.
- *
- * @param world The world slice, big endian.
- * @param size Its length.
- * @param capture Receives the atlas and the widths. The caller frees capture->rgba.
- * @return 0 on success, -1 with errno set. A slice with no font sprite is EILSEQ.
- */
-int inst_images_hud_font_build(const uint8_t *world, size_t size, InstFontCapture *capture);
-
 /**
  * Exports one font of the menu resource archive, one atlas for each style bank (inst_images_font_path). Each is a 16 column
  * by 6 row grid of square cells, the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row

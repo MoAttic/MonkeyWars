@@ -77,7 +77,8 @@ void harness_font(SysBootFont *font, unsigned char width);
 /* Draws the loading screen with one line at a fraction of its bar. */
 static inline bool harness_loading(float fraction) {
     SysBootLog log = {.fraction = fraction};
-    sys_boot_log_add(&log, "PREPARING SHADERS", "0%", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_add(&log, "PREPARING SHADERS", SYS_BOOT_STEP_RUNNING);
+    sys_boot_log_live(&log, "SHADER 1", 0);
     return Sys_VideoDrawLoadingBar(&log);
 }
 

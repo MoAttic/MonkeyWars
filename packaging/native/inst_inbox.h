@@ -42,7 +42,7 @@ typedef struct MoTechPackImporter {
                        char *out_pk3_path, size_t out_pk3_cap, char *err, size_t err_cap, void *ctx);
 
     /**
-     * Verifies an existing .pk3 archive at pk3_path.
+     * Looks at the .pk3 that extract_pk3 verified and installed at pk3_path, and names its edition.
      * @return 0 when valid, -1 on failure (err set).
      */
     int (*verify_pk3)(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap, void *ctx);
@@ -71,8 +71,10 @@ typedef struct {
     char reason[512];
 } InstInboxRejected;
 
+/** What an inbox run has done. It is filled as the run goes on, so a progress callback may read it. */
 typedef struct {
     size_t candidates_found;
+    char working[64]; /**< Edition of the ROM being extracted, or extracted last. "" until a ROM is recognized. */
     size_t installed_count;
     InstInboxInstalled installed[INST_INBOX_MAX_ITEMS];
     size_t current_count; /**< ROMs whose installed pack was kept. */
@@ -156,7 +158,8 @@ int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out
  * @param extra_dir Read-only extra ROM folder, or NULL.
  * @param importers Array of registered MoTech pack importers.
  * @param importer_count Number of importers.
- * @param progress Optional live progress callback spanning [0.0, 1.0].
+ * @param progress Optional live progress callback spanning [0.0, 1.0]. It is also called right after each pack is installed
+ *                 and counted in result.
  * @param progress_ctx Opaque callback context.
  * @param result Receives summary of installed, kept and rejected items.
  * @return 0 on completion (even if some files were rejected), -1 on fatal I/O error.

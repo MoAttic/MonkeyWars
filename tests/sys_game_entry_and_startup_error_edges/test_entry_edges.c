@@ -7,6 +7,7 @@
 
 #include "../test_text.h"
 #include "edge_support.h"
+#include "packaging/native/inst_png.h"
 
 #include <signal.h>
 #include <sys/wait.h>
@@ -551,6 +552,67 @@ static void expect_user(SysOptions options, const char *base, const char *want, 
         Test_Check(edge_exists(user, children[i]), children[i]);
 }
 
+/* A pack holding the menu font's widths, and its picture when it is asked for. */
+static void font_pack(char *path, const char *name, bool whole) {
+    static uint8_t rgba[192 * 72 * 4], widths[SYS_BOOT_FONT_COUNT];
+    memset(rgba, 255, sizeof rgba);
+    memset(widths, 5, sizeof widths);
+    char err[256] = "";
+    edge_path(path, EDGE_PATH, edge_root, name);
+    InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
+    Test_Check(writer && !inst_zip_writer_add(writer, "data/ui_hud_font_widths.bin", widths, sizeof widths), "the widths");
+    if (whole) {
+        const InstPng png = {.width = 192, .height = 72, .depth = 8, .type = INST_PNG_RGBA, .stride = 192 * 4, .rows = rgba};
+        uint8_t *bytes = nullptr;
+        size_t size = 0;
+        Test_Check(!inst_png_write(&png, &bytes, &size) &&
+                       !inst_zip_writer_add(writer, "fonts/hud_font.png", bytes, size), "the picture");
+        free(bytes);
+    }
+    Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
+}
+
+/* The startup bar against an inbox that reports: the ROM's name, the font of the first pack and a step that fails. */
+static int bar_step(void *context) {
+    (void)context;
+    static InstInboxResult inbox;
+    StartupBarProgress bar = {.plan = sys_boot_plan(true), .inbox = &inbox};
+    Sys_BootFontRelease();
+    Test_Check(Sys_BootFontDefault(20.0f), "the built in font");
+    const SysBootFont *built_in = Sys_BootFontNow();
+    startup_bar_progress(0.0f, "Checking a.z64", &bar);
+    Test_Check(!bar.rom[0] && !bar.font_asked, "nothing is known at first");
+    Test_Text(inbox.working, sizeof inbox.working, "%s", inst_game.dumps[0].id);
+    startup_bar_progress(0.1f, "Writing a.png", &bar);
+    Test_Check(bar.rom[0] && !bar.font_asked && Sys_BootFontNow() == built_in, "a ROM in work has a name and no font yet");
+
+    /* The first pack has only the widths: the built in font stays, and no later pack is asked. */
+    char half[EDGE_PATH], whole[EDGE_PATH];
+    font_pack(half, "half.pk3", false);
+    font_pack(whole, "whole.pk3", true);
+    inbox.installed_count = 1;
+    Test_Text(inbox.installed[0].pk3_path, sizeof inbox.installed[0].pk3_path, "%s", half);
+    startup_bar_progress(0.2f, "Installed half.pk3", &bar);
+    Test_Check(bar.font_asked && Sys_BootFontNow() == built_in, "a pack with no font picture keeps the built in font");
+
+    /* A whole first pack gives its font in the same call, far below half of the bar. */
+    bar.font_asked = false;
+    Test_Text(inbox.installed[0].pk3_path, sizeof inbox.installed[0].pk3_path, "%s", whole);
+    startup_bar_progress(0.2f, "Installed whole.pk3", &bar);
+    Test_Check(Sys_BootFontNow() != built_in && Sys_BootFontNow() == Sys_BootFontGet(), "the game font takes over at once");
+
+    startup_bar_fail(&bar, "disk full");
+    Test_Check(bar.plan.failed[SYS_BOOT_STAGE_UNPACK] && bar.local == 0.2f, "the extraction failed where it was");
+    StartupBarProgress unknown = {.plan = sys_boot_plan(true)};
+    startup_bar_fail(&unknown, "no ROM");
+    Test_Check(unknown.plan.failed[SYS_BOOT_STAGE_VERIFY] &&
+                   unknown.plan.start[SYS_BOOT_STAGE_UNPACK] == unknown.plan.end[SYS_BOOT_STAGE_UNPACK],
+               "with no ROM recognized the verification failed and nothing was extracted");
+    Sys_VideoSetBootFont(nullptr);
+    Sys_BootFontRelease();
+    return 0;
+}
+
 /* Which user folder wins: --user-dir, RECOMPLAUNCHER_DATA, portable.txt, then XDG_DATA_HOME. */
 static int folders_step(void *context) {
     const Step *step = context;
@@ -744,6 +806,7 @@ int main(int argc, char **argv) {
     } else if (!strcmp(argv[1], "steps")) {
         step(assets_step, "assets");
         step(import_step, "import");
+        step(bar_step, "bar");
         step(live_step, "live");
         step(folders_step, "folders");
     } else if (!strcmp(argv[1], "scripts")) {

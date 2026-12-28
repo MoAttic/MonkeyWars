@@ -442,8 +442,8 @@ static void install_tests(void) {
     scribble_stack();
     rc = inst_inbox_process(user, nullptr, &fake, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
-    CHECK(!rc && result->installed_count == 1 && result->cpak_installed_count == 1 && ticks == 2);
-    CHECK(!strcmp(result->installed[0].edition_id, "syn-verified"));
+    CHECK(!rc && result->installed_count == 1 && result->cpak_installed_count == 1 && ticks == 4);
+    CHECK(!strcmp(result->installed[0].edition_id, "syn-verified") && !strcmp(result->working, "syn"));
     CHECK(exists(under("user/roms/good.z64")) && !exists(under("user/roms/save.n64")));
     CHECK(exists(under("user/saves/save.mpk")) && exists(under("user/games/synthetic/syn.pk3")));
     free(pak);

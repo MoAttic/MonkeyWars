@@ -7,12 +7,9 @@
 #include "sys_boot_bar.h"
 
 /* The two fonts the loading bar sets its text in before the engine mounts any pack. The menu font is Sprite 2, the bold
- * font of the game, and comes from the ROM while an import runs, or from the installed .pk3. The default font is the
+ * font of the game, and comes from a .pk3: the installed one, or the first one the start extracts. The default font is the
  * Metropolis distance field font built into MoTech, which needs no file, so a start that has no pack yet has text from its
- * first frame. Such a start changes to the menu font as the bar passes SYS_BOOT_FONT_SWAP. */
-
-/** The fraction of the whole bar at which the menu font takes over from the default font. */
-#define SYS_BOOT_FONT_SWAP 0.5f
+ * first frame. The menu font takes over on the first frame after it is held. */
 
 /**
  * Takes Sprite 2, the bold menu font of the ROM, as the bar's font: a copy of the atlas without its colour.
@@ -38,14 +35,12 @@ const SysBootFont *Sys_BootFontGet(void);
 bool Sys_BootFontDefault(float ink_h);
 
 /**
- * The font one frame of the bar is set in.
- * @param fraction The fraction of the whole bar, 0 to 1.
- * @return The default font below SYS_BOOT_FONT_SWAP and while no menu font is held. The menu font from there on, from
- *         the first frame when no default font was made, and on every frame after one that showed it. nullptr with no font.
+ * The font the bar is set in now.
+ * @return The menu font once it is held, else the default font, nullptr with neither.
  */
-const SysBootFont *Sys_BootFontAt(float fraction);
+const SysBootFont *Sys_BootFontNow(void);
 
-/** Frees both fonts and forgets which one was shown. */
+/** Frees both fonts. */
 void Sys_BootFontRelease(void);
 
 #endif

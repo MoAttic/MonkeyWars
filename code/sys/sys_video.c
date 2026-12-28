@@ -888,7 +888,7 @@ static void boot_glyph_quad(R_Vertex out[4], const SysBootGlyph *glyph, float dx
  */
 static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, const uint8_t rgb[3], unsigned slot,
                              uint32_t w, uint32_t h) {
-    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX, kSlots = 2 * SYS_BOOT_LOG_LINES + 1 };
+    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX, kSlots = 2 * SYS_BOOT_LOG_LINES + 3 };
     static R_Vertex vertices[kSlots][kGlyphs * 4];
     static uint32_t indices[kGlyphs * 6];
     static R_Batch batches[kSlots];
@@ -928,8 +928,8 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, c
 }
 
 /**
- * Submits one frame of the loading screen over whatever the target holds: each line of the log and the percent over a black
- * patch that covers those of the frame before, then the track and the fill.
+ * Submits one frame of the loading screen over whatever the target holds: each line of the log, and the texts of the bar,
+ * over a black patch that covers those of the frame before, then the track and the fill.
  */
 static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene, uint32_t w, uint32_t h) {
     static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -947,9 +947,11 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
     if (ok && scene->percent.count) {
         uint8_t white[3];
         sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
-        prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->percent_patch, w, h, black, black);
+        prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->live_patch, w, h, black, black);
         ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]) &&
-             boot_submit_text(commands, &scene->percent, white, 2 * SYS_BOOT_LOG_LINES, w, h);
+             boot_submit_text(commands, &scene->percent, white, 2 * SYS_BOOT_LOG_LINES, w, h) &&
+             boot_submit_text(commands, &scene->activity, white, 2 * SYS_BOOT_LOG_LINES + 1, w, h) &&
+             boot_submit_text(commands, &scene->prompt, white, 2 * SYS_BOOT_LOG_LINES + 2, w, h);
     }
     static R_Vertex track_vertices[4], fill_vertices[4];
     prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);
@@ -1043,6 +1045,11 @@ static bool prewarm_pipelines(void) {
         const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
         SysBootLog log;
         sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), boot_rom, &log);
+        char activity[SYS_BOOT_TEXT_MAX + 1] = SYS_BOOT_READY;
+        if (!last)
+            Com_Text(activity, sizeof activity, "Shader %u of %u: %s", (unsigned)drawn + 1u, (unsigned)kStates,
+                     sys_pipeline_state_name(drawn < kStates ? drawn : kStates - 1u));
+        sys_boot_log_live(&log, activity, Sys_Nanoseconds() / 1000000u);
         SysBootScene scene;
         if (!boot_scene(&scene, w, h, &log)) {
             ok = false;

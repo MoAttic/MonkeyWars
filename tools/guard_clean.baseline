@@ -251,7 +251,7 @@ clean.boolean-chain code/sys/sys_frame.c 4
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/sys/sys_gpu_gles3.c 5
 clean.boolean-chain code/sys/sys_gpu_light.h 1
-clean.boolean-chain code/sys/sys_gpu_sdl.c 14
+clean.boolean-chain code/sys/sys_gpu_sdl.c 13
 clean.boolean-chain code/sys/sys_jobs.c 3
 clean.boolean-chain code/sys/sys_live.c 2
 clean.boolean-chain code/sys/sys_live_apply.c 3

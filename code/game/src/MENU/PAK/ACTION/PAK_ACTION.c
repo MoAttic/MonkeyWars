@@ -11,6 +11,7 @@
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -181,19 +182,13 @@ static int pak_press(const MwuiAction *action)
 }
 
 /**
- * Handles one declarative action of the Controller Pak pages.
+ * Answers an action the page listens to.
  * @param owner Screen owner identifier, 19 or 29.
- * @param action Solved menu action from UI_ScreenInput.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another owner or a row no page names, or the error of the card.
+ * @param action The action.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row no page names, or the error of the card.
  */
-int G_MenuPakAction(int owner, const MwuiAction *action)
+static int pak_answer(int owner, const MwuiAction *action)
 {
-    if (!action)
-        return MOTECH_ERR_INVALID;
-    if (owner != PAK_OWNER_PAGES && owner != PAK_OWNER_DIALOG)
-        return MOTECH_ERR_NOT_FOUND;
-    if (!pak_hears(action))
-        return MOTECH_OK;
     switch (action->kind) {
     case MWUI_ACT_NONE:
         return MOTECH_OK;
@@ -212,4 +207,24 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
         return MOTECH_ERR_INVALID;
     }
     return MOTECH_ERR_INVALID;
+}
+
+/**
+ * Handles one declarative action of the Controller Pak pages. Back from the menu of a one player trial opens the players of
+ * the Trial, which led here.
+ * @param owner Screen owner identifier, 19 or 29.
+ * @param action Solved menu action from UI_ScreenInput.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another owner or a row no page names, or the error of the card.
+ */
+int G_MenuPakAction(int owner, const MwuiAction *action)
+{
+    if (!action)
+        return MOTECH_ERR_INVALID;
+    if (owner != PAK_OWNER_PAGES && owner != PAK_OWNER_DIALOG)
+        return MOTECH_ERR_NOT_FOUND;
+    if (!pak_hears(action))
+        return MOTECH_OK;
+    const bool trials = Pak_State()->trials;
+    const int status = pak_answer(owner, action);
+    return trials && Pak_State()->finished && status == MOTECH_OK ? UI_ScreenOpen(TRIALS_OWNER_PLAYERS) : status;
 }

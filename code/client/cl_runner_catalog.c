@@ -110,6 +110,18 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
+/* The Arena from the list of the Trials to its players, turned to two with a bot, on to Character Select and back over every
+ * page to the list. */
+#define TRIALS_TREE                                                                 \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "who plays The Arena"),             \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "who plays The Arena again"),       \
+    PRESS(P1, RUNNER_DR, "two players"), IDLE(10), DOWN,                           \
+    PRESS(P1, RUNNER_DR, "a bot plays Player 2"), IDLE(10), DOWN,                  \
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select with a bot"),  \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the players"),             \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
+
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
 #define START_QUICKMATCH(note)                                                     \
     START_MATCH(note),                                                            \
@@ -232,6 +244,7 @@ static const RunnerStep cheat_steps[] = {
 static const RunnerStep menu_steps[] = {
     TO_MAIN_MENU,
     OPEN(RUNNER_A, RUNNER_OWNER_TRIALS, "Trials"),
+    TRIALS_TREE,
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
@@ -319,7 +332,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
+     "Main Menu, Trials, Trial players, Character Select, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
      "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Mods, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,

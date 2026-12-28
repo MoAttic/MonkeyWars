@@ -32,6 +32,8 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -320,6 +322,11 @@ uint8_t IN_PadPresence(void) {
     return 3;
 }
 
+/** No scenario runs, so the bots drive no seat of a human. */
+int Runner_BotPilot(void) {
+    return 0;
+}
+
 /** The match start notice, screen 25. */
 int G_PauseOpenMatchStart(void) {
     s_starts++;
@@ -353,6 +360,8 @@ static int act(MwuiActionKind kind, int id, int delta) {
     case TRIALS_OWNER_OPTIONS:
     case TRIALS_OWNER_SUBMENU:
     case TRIALS_OWNER_QUIT:
+    case TRIALS_OWNER_NOTICE:
+    case TRIALS_OWNER_PLAYERS:
         return G_MenuTrialsAction(top, &action);
     default:
         return G_MenuMatchAction(top, &action);
@@ -862,13 +871,121 @@ static void check_pack_modes(void) {
     Setup_Release();
 }
 
+/** The places of two Trials in the list with no pack. */
+enum { TRIAL_ARENA = 0, TRIAL_CATACOMBS = 4 };
+
+/** Chooses a Trial from the list and starts it with its players. */
+static void open_trial(int place, int players, bool bot) {
+    TrialsList list;
+    fresh_game();
+    s_select.trial = (UI_SelectTrial){.players = players, .bot = bot};
+    (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
+    Test_Check(G_TrialsList(true, &list) == MOTECH_OK && list.count == 5 &&
+                   act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS,
+               "the list leads to the players of a Trial");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && s_select.trial.players == players,
+               "and they start it");
+}
+
+/** The first player chooses for a bot Player 2, whose seat, rack and side the match start keeps. */
+static void check_trials_bot(void) {
+    open_trial(TRIAL_ARENA, 2, true);
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->second_is_bot && s_select.packs == 1 && s_select.pack_shut(0),
+               "a bot has the second seat, and a pack fighter is shut out of The Arena");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_ERR_INVALID && entry_of(0)->selectionState == 1,
+               "a shut fighter is refused");
+    (void)confirm_character(0, ROW_SECOND);
+    Test_Check(entry_of(0)->selectionState == 3 && act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
+                   entry_of(0)->selectionState == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "back from the choice for the bot is the own choice again");
+    (void)confirm_character(0, ROW_SECOND);
+    (void)confirm_character(1, ROW_SIXTH);
+    Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[0], *bot = &g_gameSettings.playerSettings[1];
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && human->locked == 0 && !human->partner && bot->locked == 1 &&
+                   Seat_IsTrialPartner(bot) && bot->name[0] != '\0' && shown(UI_SELECT_OWNER_EQUIPMENT)->second_is_bot,
+               "the roster holds a human and a named bot, and both have a rack");
+    (void)confirm_loadout(0);
+    Test_Check(!Equip_PlayerIsChoosing(0) && act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_PlayerIsChoosing(0),
+               "back from the rack of the bot is the own rack again");
+    (void)confirm_loadout(0);
+    (void)confirm_loadout(1);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && g_gameSettings.controllerMode == 2,
+               "the loadouts lead to the trial map of two players");
+
+    static Preset preset;
+    preset = (Preset){.opponents = {{4, 1, 1, 0}, {5, 2, 1, 0}}};
+    for (int round = 0; round < 2; round++) {
+        g_currentStagePreset = &preset;
+        Stage_PlaceStageOpponents();
+        int seated = 0;
+        for (int i = 0; i < COM_SEAT_MAX; i++) {
+            seated += g_gameSettings.playerSettings[i].enabled == 1;
+        }
+        Test_Check(seated == 4 && bot->enabled == 1 && bot->locked == 1 && bot->rank == 0 && bot->team == 2,
+                   "each start seats the opponents anew and keeps the bot on the side of the human");
+    }
+    SharedPlayer one = {.record = human}, two = {.record = bot, .computerControlled = 1};
+    SharedPlayer other = {.record = &g_gameSettings.playerSettings[4], .computerControlled = 1};
+    Test_Check(Player_AreTrialPair(&one, &two) && Player_AreTrialPair(&two, &one) && !Player_AreTrialPair(&two, &other) &&
+                   Player_IsTrialSide(&two) && !Player_IsTrialSide(&other),
+               "the two are one side and an opponent is not of it");
+    g_gameSettings.controllerMode = 0;
+    Test_Check(!Seat_IsTrialPartner(bot), "outside a Trial the bot is a bot as any");
+    g_currentStagePreset = nullptr;
+
+    open_trial(TRIAL_ARENA, 2, false);
+    (void)confirm_character(0, ROW_FIRST);
+    (void)confirm_character(1, ROW_FIRST);
+    Test_Check(g_gameSettings.playerSettings[1].locked == 0 && !g_gameSettings.playerSettings[1].partner,
+               "a human takes the seat back");
+    Equip_EndSelection();
+}
+
+/** The Catacombs take any fighter through the character and the loadout page, and the last OK says there is no map yet. */
+static void check_catacombs(void) {
+    for (int players = 1; players <= 2; players++) {
+        open_trial(TRIAL_CATACOMBS, players, true);
+        Test_Check(g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && !Menu_PackShut(0) &&
+                       (entry_of(1)->selectionState == 1) == (players == 2) && entry_of(2)->selectionState == 0,
+                   "The Catacombs seat their players and shut no fighter out");
+        Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK, "a pack fighter enters");
+        if (players == 2) {
+            (void)confirm_character(1, ROW_FIRST);
+        }
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "the confirms lead to the loadouts");
+        (void)confirm_loadout(0);
+        if (players == 2) {
+            (void)confirm_loadout(1);
+        }
+        Test_Check(s_depth == 2 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_NOTICE && s_stack[0] == TRIALS_OWNER_SUBMENU &&
+                       strcmp(G_TrialsNotice().body, "IS NOT IN THIS VERSION YET") == 0 && s_blocks == 0,
+                   "the last loadout says so over the list");
+        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_SUBMENU,
+                   "and leads back to the list");
+    }
+
+    /* The campaign of a pack is played with its own fighters alone. */
+    fresh_game();
+    s_select.trial = (UI_SelectTrial){.campaign = {.pack = "fixture", .roster = TRIALS_ROSTER_PACK, .seats = 2}, .players = 1};
+    g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER &&
+                   !s_select.pack_shut(0),
+               "the page starts on the first fighter of the pack");
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        Test_Check(!s_select.open[row], "no fighter of the cartridge is open");
+    }
+    (void)act(MWUI_ACT_BACK, 0, 0);
+    s_select.trial = (UI_SelectTrial){0};
+}
+
 /** The Trials pages open the character page with its state: the rows turn, confirm and lead on, and the play mode stays. */
 static void check_trials_selection(void) {
     fresh_game();
-    (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
-    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
+    open_trial(TRIAL_ARENA, 2, false);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    g_gameSettings.controllerMode == 2,
-               "Two Player Trials opens the character page");
+               "The Arena with two players opens the character page");
     Test_Check(entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1 && entry_of(2)->selectionState == 0,
                "both players choose and nobody else");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
@@ -1177,10 +1294,10 @@ static void check_pack_character(void) {
 
     open_characters(1);
     g_gameSettings.controllerMode = 1;
-    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->packs == 0 &&
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->packs == 1 && s_select.pack_shut(0) &&
                    act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_ERR_INVALID &&
                    entry_of(0)->kind < MENU_KIND_PACK,
-               "a one player trial offers no pack character");
+               "a one player trial of The Arena shows a pack character and refuses it");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 
     const struct PlayerJoinRequestEntry bot = g_joinRequestEntries[0];
@@ -1305,6 +1422,8 @@ int main(void) {
     check_every_arena();
     check_pack_modes();
     check_trials_selection();
+    check_trials_bot();
+    check_catacombs();
     check_way_back();
     check_fixed_loadout();
     check_no_selection();

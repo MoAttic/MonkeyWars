@@ -23,12 +23,6 @@ enum { OWNERS = sizeof k_owners / sizeof k_owners[0] };
 /** The screens there are at least. Fewer means that the list no longer finds them. */
 enum { OWNERS_LEAST = 53 };
 
-/** Tells whether two names stand for one screen on purpose: the climb list takes the place of the Trials submenu. */
-static bool one_screen(const char *a, const char *b) {
-    static const char list[] = "CLIMB_OWNER_LIST", submenu[] = "TRIALS_OWNER_SUBMENU";
-    return (strcmp(a, list) == 0 && strcmp(b, submenu) == 0) || (strcmp(a, submenu) == 0 && strcmp(b, list) == 0);
-}
-
 /** Tells whether the list holds a name. */
 static bool listed(const char *name) {
     for (size_t i = 0; i < OWNERS; i++) {
@@ -44,7 +38,7 @@ int main(void) {
     int shared = 0;
     for (size_t i = 0; i < OWNERS; i++) {
         for (size_t k = i + 1; k < OWNERS; k++) {
-            if (k_owners[i].number == k_owners[k].number && !one_screen(k_owners[i].name, k_owners[k].name)) {
+            if (k_owners[i].number == k_owners[k].number) {
                 (void)fprintf(stderr, "%d is %s of %s and %s of %s\n", k_owners[i].number, k_owners[i].name, k_owners[i].file,
                               k_owners[k].name, k_owners[k].file);
                 shared++;

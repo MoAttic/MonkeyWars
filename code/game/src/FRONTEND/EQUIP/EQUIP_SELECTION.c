@@ -19,8 +19,11 @@
 #include "PORT/QUICKMATCH.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 
@@ -48,6 +51,8 @@ static int equip_next_page(u8 mode) {
         return 15; /* trial options */
     case 3:
         return 10; /* trial catalog */
+    case PLAY_MODE_TRIALS_GRAPH:
+        return TRIALS_OWNER_SUBMENU; /* under the notice that this build has no map of the campaign */
     default:
         return -1;
     }
@@ -149,6 +154,10 @@ int Equip_ConfirmSelection(s32 player) {
     Equip_ApplySelectedPlayerLoadouts();
     Equip_EndSelection();
     G_ScreenSwitch(next);
+    if (next == TRIALS_OWNER_SUBMENU) {
+        UI_SelectStateGet()->trial.notice = UI_TRIAL_NOTICE_MAP;
+        return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
+    }
     return MOTECH_OK;
 }
 

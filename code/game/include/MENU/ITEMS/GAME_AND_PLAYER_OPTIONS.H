@@ -42,6 +42,7 @@ typedef struct CPlayerOptions {
     u8 watched; /* 0x96 */
     u8 drawnRack; /* 0x97 */
     u16 look; /* 0x98 */
+    u8 partner; /* 0x9A */
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 /* The two views read one record, so their fields stand at the same places. */
@@ -58,6 +59,7 @@ PLAYER_FIELD_AT(isBot, locked);
 PLAYER_FIELD_AT(talsetPosse, active);
 PLAYER_FIELD_AT(drawnRack, drawnRack);
 PLAYER_FIELD_AT(look, look);
+PLAYER_FIELD_AT(partner, partner);
 #undef PLAYER_FIELD_AT
 typedef struct COptions {
     u32 cheatFlags;

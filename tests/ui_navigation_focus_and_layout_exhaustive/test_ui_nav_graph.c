@@ -21,6 +21,7 @@
 #include "../../code/ui/screens/select_state.h"
 #include "../../code/ui/screens/team_select.h"
 #include "../../code/ui/screens/trials_screens.h"
+#include "../fake_trials.h"
 #include "../../code/ui/ui_screen.h"
 #include "in_test_support.h"
 #include "motech/engine.h"

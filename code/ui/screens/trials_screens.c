@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The mission tree, Trials submenu, Trials notice, quit question and Badges screens as UI_Scene trees registered into
- * the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
+ * @module The mission tree, its quit question, the list, the players and the notice of the Trials and the Badges screen as
+ * UI_Scene trees registered into the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
  * pages 10, 15 and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
  * the counts, and the 50 medals with the cursor on one of them.
  */
@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
@@ -89,17 +90,11 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- submenu, notice and quit ------------------------------------------------------------------------------------------- */
-
-static const MwuiNode submenu_children[] = {
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_TWO_PLAYER, .text_key = "trials.two"},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
-};
-static const MwuiNode submenu_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(submenu_children)};
+/* ---- the list, the notice, the quit question and the players, owners 20020, 20021, 20047 and 20045 ------------------ */
 
 static const MwuiNode notice_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.notice.message"},
+    {.kind = MWUI_LABEL, .text_key = "trials.notice.head"},
+    {.kind = MWUI_LABEL, .text_key = "trials.notice.body"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
 static const MwuiNode notice_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(notice_children)};
@@ -113,19 +108,74 @@ static const MwuiNode quit_children[] = {
 static const MwuiNode quit_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quit_children)};
 
 /**
- * Gives the Trials submenu tree and focuses the one player row.
+ * Builds the list of the Trials. A list longer than the page shows the rows around the cursor, so the entry before and after
+ * it is always a row.
  * @param state Unused.
- * @param focus_id Receives the first focused node id.
- * @return The constant root.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root, or nullptr for a list that does not read.
  */
-static const MwuiNode *trials_build_submenu(void *state, int *focus_id) {
+static const MwuiNode *trials_build_list(void *state, int *focus_id) {
+    static char keys[TRIALS_LIST_ROWS][TRIALS_TEXT_SIZE];
+    static MwuiNode rows[TRIALS_LIST_ROWS + 1], root;
+    TrialsList list;
+    int count = 0;
     (void)state;
-    *focus_id = TRIALS_ID_ONE_PLAYER;
-    return &submenu_root;
+    if (G_TrialsList(*focus_id == 0, &list) != MOTECH_OK || list.count < 1) {
+        return nullptr;
+    }
+    if (*focus_id == 0) {
+        *focus_id = TRIALS_ID_LIST_FIRST + list.place;
+    }
+    /* From Go Back the cursor returns to the end of the list. */
+    const int under = *focus_id >= TRIALS_ID_LIST_FIRST ? *focus_id - TRIALS_ID_LIST_FIRST : list.count - 1;
+    const int last = list.count > TRIALS_LIST_ROWS ? list.count - TRIALS_LIST_ROWS : 0;
+    int first = under - TRIALS_LIST_ROWS / 2;
+    first = first < 0 ? 0 : first;
+    first = first > last ? last : first;
+    for (int i = 0; i < TRIALS_LIST_ROWS && first + i < list.count; i++) {
+        const char *title = G_TrialsListTitle(first + i);
+        if (title == nullptr) {
+            return nullptr;
+        }
+        Com_Text(keys[i], sizeof keys[i], "%c%s", MWUI_LITERAL_PREFIX, title);
+        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_LIST_FIRST + first + i, .text_key = keys[i]};
+    }
+    rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"};
+    root = (MwuiNode){.kind = MWUI_PANEL, .children = rows, .child_count = count};
+    return &root;
 }
 
 /**
- * Gives the Trials controller notice tree and focuses its only row.
+ * Builds the page that asks who plays the Trial chosen: its name, how many play and who plays Player 2, which is dim while
+ * there is one player.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root, or nullptr for a list that does not read.
+ */
+static const MwuiNode *trials_build_players(void *state, int *focus_id) {
+    static MwuiNode rows[] = {
+        {.kind = MWUI_LABEL, .text_key = "trials.chosen"},
+        {.kind = MWUI_CHOICE, .id = TRIALS_ID_PLAYERS, .text_key = "trials.players", .value_key = "trials.players.value"},
+        {.kind = MWUI_CHOICE, .id = TRIALS_ID_SECOND, .text_key = "trials.second", .value_key = "trials.second.value"},
+        {.kind = MWUI_BUTTON, .id = TRIALS_ID_START, .text_key = "trials.start"},
+        {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
+    };
+    static const MwuiNode root = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    enum { SECOND_ROW = 2 };
+    TrialsSeats seats;
+    (void)state;
+    if (G_TrialsSeats(&seats) != MOTECH_OK) {
+        return nullptr;
+    }
+    rows[SECOND_ROW].disabled = seats.players < TRIALS_FIGHTERS;
+    if (*focus_id == 0) {
+        *focus_id = TRIALS_ID_PLAYERS;
+    }
+    return &root;
+}
+
+/**
+ * Gives the Trials notice tree and focuses its only row.
  * @param state Unused.
  * @param focus_id Receives the first focused node id.
  * @return The constant root.
@@ -389,13 +439,41 @@ typedef struct TrialsWord {
 static const TrialsWord trials_fixed[] = {
     {"trials.back", ROM_TEXT_GO_BACK},
     {"trials.ok", ROM_TEXT_GO_BACK},
-    {"trials.one", ROM_TEXT_TRIALS_1P},
-    {"trials.two", ROM_TEXT_TRIALS_2P},
-    {"trials.notice.message", ROM_TEXT_NO_CONTROLLER},
     {"trials.quit.ask", ROM_TEXT_QUIT_GAME_ASK},
     {"trials.quit.no", ROM_TEXT_NO},
     {"trials.quit.yes", ROM_TEXT_YES},
+    {"trials.players", ROM_TEXT_PLAYERS},
+    {"trials.second", ROM_TEXT_PLAYER_2},
+    {"trials.start", ROM_TEXT_START_GAME},
 };
+
+/**
+ * Words of one key of the notice or the players that the game decides.
+ * @param key Text key of a node.
+ * @return The words, or nullptr for a key of another page or a list that does not read.
+ */
+static const char *trials_choice_text(const char *key) {
+    TrialsSeats seats;
+    if (strcmp(key, "trials.notice.head") == 0) {
+        return G_TrialsNotice().head;
+    }
+    if (strcmp(key, "trials.notice.body") == 0) {
+        return G_TrialsNotice().body;
+    }
+    if (G_TrialsSeats(&seats) != MOTECH_OK) {
+        return nullptr;
+    }
+    if (strcmp(key, "trials.chosen") == 0) {
+        return seats.title;
+    }
+    if (strcmp(key, "trials.players.value") == 0) {
+        return seats.players == 1 ? "1" : "2";
+    }
+    if (strcmp(key, "trials.second.value") == 0) {
+        return seats.bot ? "BOT" : "HUMAN"; /* port words: the cartridge has none for who plays a seat */
+    }
+    return nullptr;
+}
 
 /**
  * Words of one key of any trials screen.
@@ -425,7 +503,7 @@ static const char *trials_text(void *state, const char *key) {
     if (strncmp(key, "badges.", 7) == 0) {
         return badges_text(key);
     }
-    return nullptr;
+    return trials_choice_text(key);
 }
 
 /** The six screens of this slice, registered in owner order. */
@@ -441,12 +519,15 @@ static const UI_ScreenDef trials_defs[] = {
      .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
      .type = &UI_SCREEN_MENU,
-     .build = trials_build_submenu, .text = trials_text},
+     .build = trials_build_list, .text = trials_text},
     {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
      .name = "Trials input notice",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
     {.owner = TRIALS_OWNER_QUIT, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE, .name = "Trial map quit",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_quit, .text = trials_text},
+    {.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial players",
+     .type = &UI_SCREEN_MENU,
+     .build = trials_build_players, .text = trials_text},
 };
 
 /**

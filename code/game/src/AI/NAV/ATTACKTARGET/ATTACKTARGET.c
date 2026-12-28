@@ -1,6 +1,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/REC.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -31,6 +32,7 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
         if (!other || other == player || other->health < 256) continue; /* health is 24.8 fixed point */
         if (g_gameSettings.counters.teams &&
             other->record->rank == player->record->rank) continue;
+        if (Player_AreTrialPair(player, other)) continue;
         self->candidates[count] = other;
         self->candidateDistances[count] = (s32)Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
         self->candidateAccepted[count] = Nav_EvaluateAttackTarget(self, count);

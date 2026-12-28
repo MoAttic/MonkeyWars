@@ -26,6 +26,7 @@
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/screens/select_state.h"
 #include "../../code/ui/screens/trials_screens.h"
+#include "../fake_trials.h"
 #include "../../code/ui/ui_screen.h"
 #include "motech/engine.h"
 #include "motech/pointer.h"
@@ -42,7 +43,7 @@ static const int k_owners[] = {
     5,  20003, 20013, 20022, 20023, 20024,                       /* players */
     7,  8,  12,                                                  /* select */
     20, 21, 26, 20018, 20027,                                    /* match */
-    10, 15, 20020, 20021,                                        /* trials */
+    10, 15, 20020, 20021, 20045,                                          /* trials */
     17, 18,                                                      /* results */
     19, 29,                                                      /* pak */
 };

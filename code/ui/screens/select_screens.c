@@ -533,6 +533,9 @@ enum {
     RING_UNSEEN_MAX = 2 * SELECT_RING_ROWS + 5 * UI_SELECT_PLAYERS
 };
 
+/** The alpha of the portrait of a character that may not be chosen here. */
+enum { SHUT_ALPHA = 70 };
+
 /** The title under the grid. It widens with the page, so a long title has room. */
 static const MwuiCells k_pack_title = {91, 212, 102, 10};
 /** The row of the costume button, and the rows of a column from the one beside it outward. */
@@ -582,6 +585,11 @@ static SelectSquare cell_square(int cell) {
     return at;
 }
 
+/** Tells whether a character of the cast may not be chosen here. */
+static bool pack_shut(const UI_SelectState *state, int place) {
+    return state->pack_shut && state->pack_shut(place);
+}
+
 /**
  * Finds what may be chosen in a square.
  * @param state The select state.
@@ -597,7 +605,18 @@ static int cell_at(const UI_SelectState *state, SelectSquare at) {
         return owner;
     }
     const int place = SelectSlots_PackAt(&s_slots, at);
-    return place >= 0 ? CELL_PACK + place : -1;
+    return place >= 0 && !pack_shut(state, place) ? CELL_PACK + place : -1;
+}
+
+/**
+ * Finds the pack character a square shows grey, which takes no cursor.
+ * @param state The select state.
+ * @param at The square.
+ * @return Its place in the cast, or -1 for a square with none.
+ */
+static int shut_at(const UI_SelectState *state, SelectSquare at) {
+    const int place = SelectSlots_PackAt(&s_slots, at);
+    return place >= 0 && pack_shut(state, place) ? place : -1;
 }
 
 /**
@@ -674,6 +693,31 @@ static int character_focus(void *state, int seat) {
         return UI_SELECT_ID_NONE;
     }
     return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
+}
+
+/**
+ * Finds whose cursor the input of a player moves. While a bot plays Player 2 the first player chooses for it once the own
+ * choice stands, and a second controller moves nothing.
+ * @param bot Whether a bot plays Player 2.
+ * @param first Whether the first player still chooses.
+ * @param second Whether Player 2 does.
+ * @param seat The player.
+ * @return The seat, or -1 for none.
+ */
+static int driven_seat(bool bot, bool first, bool second, int seat) {
+    if (!bot) {
+        return seat;
+    }
+    if (seat == UI_SELECT_SECOND) {
+        return -1;
+    }
+    return seat == 0 && !first && second ? UI_SELECT_SECOND : seat;
+}
+
+/** Finds whose cursor the input of a player moves on character select. */
+static int character_driven(void *state, int seat) {
+    const UI_SelectState *select = state;
+    return driven_seat(select->second_is_bot, select->seat[0].choosing, select->seat[UI_SELECT_SECOND].choosing, seat);
 }
 
 /**
@@ -757,7 +801,7 @@ static void add_unseen(PageNodes *page, Unseen *unseen, const UI_SelectState *st
 /**
  * Builds the ring: a portrait and a button for each character in the window, a button with no area for each square past it
  * that a cursor needs, the cursor of each seat whose character is in the window and the title of the pack character a cursor
- * moved to last.
+ * moved to last. A character that is shut here is grey, and the line under the grid says why.
  * @param state The select state.
  * @param window The window.
  * @return The page.
@@ -768,12 +812,21 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     static MwuiStep steps[RING_SHOWN_MAX];
     static Unseen unseen;
     static PageNodes page;
+    bool greyed = false;
     page.count = 0;
     unseen.count = 0;
     for (int i = 0; i < window.shown * SELECT_RING_ROWS; i++) {
         const int slot = window.first + i / SELECT_RING_ROWS;
         const SelectSquare square = {SelectRing_Column(window, slot), i % SELECT_RING_ROWS};
         const int cell = cell_at(state, square);
+        const int shut = shut_at(state, square);
+        if (shut >= 0) {
+            UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + shut, keys[i]);
+            MwuiNode grey = grid_picture(keys[i], portrait_cells(slot, square.row));
+            grey.alpha = SHUT_ALPHA;
+            add(&page, grey);
+            greyed = true;
+        }
         if (cell < 0) {
             continue;
         }
@@ -812,8 +865,16 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
             add(&page, grid_picture(cursors[i], square_cells(slot, cell_square(cell).row)));
         }
     }
+    const char *line = nullptr;
     if (state->named >= 0 && state->named < state->packs) {
-        add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.named", .bare = 1, .thin = 1,
+        line = "select.named";
+    } else if (character_driven((void *)state, 0) == UI_SELECT_SECOND) {
+        line = "select.for.bot";
+    } else if (greyed) {
+        line = state->trial.campaign.roster == TRIALS_ROSTER_CARTRIDGE ? "select.shut.arena" : "select.shut";
+    }
+    if (line != nullptr) {
+        add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = line, .bare = 1, .thin = 1,
                               .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_SPAN,
                               .cells = k_pack_title});
     }
@@ -953,7 +1014,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
     SelectSlots_Fill(&s_slots, select->open, select->packs, select->pack_hidden);
     UI_SelectBaysTake(UI_SELECT_OWNER_CHARACTER);
-    *focus_id = character_focus(select, 0);
+    *focus_id = character_focus(select, character_driven(select, 0));
     s_sides = window_sides();
     const SelectWindow window = follow_cursors(select, s_sides);
     pages[0] = (MwuiNode)SELECT_GLASS;
@@ -1121,6 +1182,12 @@ static int equipment_focus(void *state, int seat) {
     return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat, column) : UI_SELECT_ID_NONE;
 }
 
+/** Finds whose rack the input of a player turns. */
+static int equipment_driven(void *state, int seat) {
+    const UI_SelectState *select = state;
+    return driven_seat(select->second_is_bot, select->loadout[0].choosing, select->loadout[UI_SELECT_SECOND].choosing, seat);
+}
+
 /**
  * Builds equipment select. The pointer shares the cursor of the first player.
  * @param state The select state.
@@ -1133,7 +1200,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_EQUIPMENT, select);
     UI_SelectBaysTake(UI_SELECT_OWNER_EQUIPMENT);
-    *focus_id = equipment_focus(select, 0);
+    *focus_id = equipment_focus(select, equipment_driven(select, 0));
     pages[0] = (MwuiNode)SELECT_GLASS;
     build_consoles(bay_motion_width(&s_bays), &pages[1]);
     pages[3] = build_racks(select);
@@ -1271,7 +1338,8 @@ static const SelectWord k_words[] = {
     {"select.back", ROM_TEXT_GO_BACK, nullptr},     {"select.confirm", 0, "CONFIRM"},
     {"select.default", ROM_TEXT_DEFAULT, nullptr},
     {"select.free", ROM_TEXT_FREE_SEAT, nullptr},
-    {"select.skins", ROM_TEXT_SKINS, nullptr},
+    {"select.skins", ROM_TEXT_SKINS, nullptr},      {"select.for.bot", 0, "CHOOSE THE BOT"},
+    {"select.shut", 0, "NO TRIAL"},                 {"select.shut.arena", 0, "NO ARENA TRIAL"},
     {"select.join.choose", 0, "TO CHOOSE"},         {"select.join.character", 0, "A CHARACTER"},
 };
 
@@ -1398,11 +1466,13 @@ int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
  * @param name Screen name.
  * @param build Tree builder.
  * @param seat_focus Finds the cursor of each player, or nullptr for a screen with one cursor.
+ * @param seat_driven Finds whose cursor the input of a player moves, or nullptr as seat_focus.
  * @param type The screen type.
  * @return MOTECH_OK or the registry refusal.
  */
 static int select_register(int owner, int backdrop, const char *name, const MwuiNode *(*build)(void *, int *),
-                           int (*seat_focus)(void *, int), const UI_ScreenType *type) {
+                           int (*seat_focus)(void *, int), int (*seat_driven)(void *, int),
+                           const UI_ScreenType *type) {
     const UI_ScreenDef def = {.owner = owner,
                               .backdrop = backdrop,
                               .layer = UI_LAYER_MENU,
@@ -1411,6 +1481,7 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
                               .text = select_text,
                               .state = &s_state,
                               .seat_focus = seat_focus,
+                              .seat_driven = seat_driven,
                               .type = type};
     char why[96];
     int status = UI_ScreenCheck(&def, why, sizeof(why));
@@ -1428,9 +1499,9 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
 /** Registers character select, equipment select and join options. */
 void UI_ScreensSelect(void) {
     (void)select_register(UI_SELECT_OWNER_CHARACTER, UI_BACKDROP_BLACK, "Character select", select_build_character,
-                          character_focus, &UI_SCREEN_FIGHTERS);
+                          character_focus, character_driven, &UI_SCREEN_FIGHTERS);
     (void)select_register(UI_SELECT_OWNER_EQUIPMENT, UI_BACKDROP_BLACK, "Equipment and weapon select",
-                          select_build_equipment, equipment_focus, &UI_SCREEN_RACKS);
+                          select_build_equipment, equipment_focus, equipment_driven, &UI_SCREEN_RACKS);
     (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr,
-                          &UI_SCREEN_BOTS);
+                          nullptr, &UI_SCREEN_BOTS);
 }

@@ -34,6 +34,9 @@ typedef struct UI_ScreenDef {
     /* A screen where every seat has its own cursor: answers the row the cursor of a zero based seat stands on, 0 for a seat
      * that takes no part. nullptr for a screen whose one cursor every seat moves. */
     int (*seat_focus)(void *state, int seat);
+    /* A screen with seat cursors: answers whose cursor the input of a zero based seat moves, -1 for none. nullptr where every
+     * seat moves its own. */
+    int (*seat_driven)(void *state, int seat);
     /* The screen type: its 9 rect frame, content slots and sound cues. Required. */
     const UI_ScreenType *type;
 } UI_ScreenDef;

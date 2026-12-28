@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "trials/trials_campaign.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/select_ring.h"
 #include "ui/screens/select_slots.h"
@@ -69,6 +70,24 @@ static inline int UI_SelectEquipRow(int player, int row) {
     return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * player + row;
 }
 
+/** Why the Trials notice is up. */
+typedef enum UI_TrialNotice {
+    UI_TRIAL_NOTICE_PADS, /* Player 2 has no controller */
+    UI_TRIAL_NOTICE_PACK, /* the pack of the campaign is not installed */
+    UI_TRIAL_NOTICE_MAP   /* this build has no map of the campaign */
+} UI_TrialNotice;
+
+/** The Trial chosen from the list. All zeros is the campaign of the cartridge, and no players yet stand for one. */
+typedef struct UI_SelectTrial {
+    TrialsCampaign campaign;
+    int players;
+    bool bot; /* a bot plays Player 2, once there are two players */
+    UI_TrialNotice notice;
+} UI_SelectTrial;
+
+/** The seat of Player 2. */
+constexpr int UI_SELECT_SECOND = 1;
+
 /** One player of the character screen. */
 typedef struct UI_SelectSeat {
     bool seated;
@@ -120,11 +139,15 @@ typedef struct UI_SelectState {
     bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
     int packs;                                 /* pack characters of the cast */
     bool (*pack_hidden)(int place);            /* tells whether a pack character is not on show, which takes no square */
+    bool (*pack_shut)(int place);              /* tells whether a pack character is shown grey and may not be chosen, nullptr
+                                                  where none is */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */
     UI_SelectRing ring;
     /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
     bool waiting[UI_SELECT_PLAYERS];
+    bool second_is_bot; /* a bot plays Player 2, so the first player chooses for it after the own choice */
+    UI_SelectTrial trial;
 } UI_SelectState;
 
 /**

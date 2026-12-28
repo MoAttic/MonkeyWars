@@ -29,6 +29,7 @@
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
@@ -559,6 +560,39 @@ static void load_seats_a_player(void)
     TEST_CHECK(!memcmp(g_localPlayerProfiles[0].name, "BETA", 5) && g_localPlayerProfiles[0].owner == 1);
 }
 
+/** Stands in for the page of the players of a Trial, whose words the game gives. */
+static const MwuiNode *players_page(void *page, int *focus_id)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "=BACK"}};
+    static const MwuiNode root = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    (void)page;
+    *focus_id = 1;
+    return &root;
+}
+
+/** Gives that page no words of its own. */
+static const char *players_words(void *page, const char *key)
+{
+    (void)page;
+    return key;
+}
+
+/** Back from the pages of a trial, on the pad or on the row, opens the players of the Trial again. */
+static void trials_go_back(void)
+{
+    const UI_ScreenDef players = {.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                  .name = "Trial players", .build = players_page, .text = players_words,
+                                  .type = &UI_SCREEN_MENU};
+    TEST_CHECK(UI_ScreenRegister(&players) == MOTECH_OK);
+    open_pages(0);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS);
+    open_pages(0);
+    const MwuiAction back = {.kind = MWUI_ACT_BACK};
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS);
+    open_pages(-1);
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1);
+}
+
 /** A trial offers Continue, and a loaded player goes on to the new game page. */
 static void trials_go_on(void)
 {
@@ -1039,6 +1073,7 @@ int main(void)
     tools_open_and_leave();
     export_writes_the_pak();
     load_seats_a_player();
+    trials_go_back();
     trials_go_on();
     trials_change_player();
     name_order_has_59_letters();

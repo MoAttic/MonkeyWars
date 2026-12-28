@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -1170,7 +1171,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->queuedAction = 0;
         actor->lastAction = actor->selectedWeapon;
     } else {
-        if (!Player_IsHumanSeat(actor)) {
+        if (!Player_IsTrialSide(actor)) {
             definition = ((AiCharacterDefinition *)(actor->actor.definition));
 #line 1026
             if (definition != 0 && definition->loadout != 0) {

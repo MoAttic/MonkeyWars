@@ -13,6 +13,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
@@ -63,6 +64,8 @@ static int mode_players(void) {
         return 1;
     case PLAY_MODE_TWO_PLAYER_TRIAL:
         return 2;
+    case PLAY_MODE_TRIALS_GRAPH:
+        return UI_SelectStateGet()->trial.players;
     default:
         return 0;
     }
@@ -113,7 +116,7 @@ int G_MenuOpenCharacterSelect(void) {
     memset(menu, 0, sizeof *menu);
     menu->phase = 3;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const s32 kind = (s32)((u32 *)g_characterSelectionMenuEntries)[(size_t)i * 9u];
+        const s32 kind = Menu_FirstKind(i);
         menu->players[i].kind = kind;
         menu->players[i].selectionState = i < players ? 1 : 0;
         menu->players[i].choice = 0;

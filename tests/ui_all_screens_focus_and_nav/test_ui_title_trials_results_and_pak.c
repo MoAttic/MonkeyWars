@@ -18,6 +18,7 @@
 #include "ui/screens/title_state.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
+#include "../fake_trials.h"
 #include "ui/ui_screen.h"
 
 /* The length of one built frame of the game, thirty a second. */
@@ -297,6 +298,7 @@ static void title_pages(void) {
     Test_Check(focusable_count(open_alone(TITLE_OWNER_BACKDROP)) == 0, "the backdrop has no row");
     walk(TRIALS_OWNER_SUBMENU, false);
     walk(TRIALS_OWNER_NOTICE, false);
+    walk(TRIALS_OWNER_PLAYERS, false);
 }
 
 static int pieces_of(TrialStage stage, int focus, int *rows) {

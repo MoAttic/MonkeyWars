@@ -23,6 +23,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 /** Owner id of the in match screen the stage start opens. */
 constexpr int STAGE_GAME_SCREEN = 2;
@@ -159,8 +160,22 @@ void Stage_StartConfiguredMatch(void) {
     }
 }
 
+/** Puts the partner of a Trial on the side of the human, as hard to beat as the hardest opponent of the preset. */
+static void ready_partner(Shared_PlayerSettingsRecord *partner) {
+    enum { SIDE_OF_HUMANS = 0, TIER_LAST = 2 };
+    partner->rank = SIDE_OF_HUMANS;
+    partner->team = 0;
+    for (int i = 0; i < 7; i++) {
+        const u8 *opponent = g_currentStagePreset->opponents[i];
+        const u8 tier = opponent[1] > TIER_LAST ? TIER_LAST : opponent[1]; /* a tier past the last is a drawn one */
+        if (opponent[0] != 0 && tier > partner->team) {
+            partner->team = tier;
+        }
+    }
+}
+
 /* Places the computer opponents of the stage entry g_currentStagePreset: first frees the player settings
-   records still marked joined and locked, then for each of the entry's seven opponent records with a
+   records still marked joined and locked, less the partner of a Trial, then for each of the entry's seven opponent records with a
    nonzero kind places it through Random_AddStageOpponent and, by kind, sets the returned slot's controlMode
    and the match counters: kind 12 sets 2 with enabled, timer 100 and cooldown -1; 13 sets 1 with
    enabled; 16 sets 2; 14 sets 1 with enabled for the first such opponent and 0 afterwards; 15 sets 1
@@ -186,7 +201,9 @@ void Stage_PlaceStageOpponents(void) {
     match = &g_gameSettings.counters;
     for (i = 0; i < COM_SEAT_MAX; i++) {
         player = &g_gameSettings.playerSettings[i];
-        if (player->enabled == 1 && player->locked == player->enabled) {
+        if (Seat_IsTrialPartner(player)) {
+            ready_partner(player);
+        } else if (player->enabled == 1 && player->locked == player->enabled) {
             player->enabled = 0;
             player->locked = 0;
         }

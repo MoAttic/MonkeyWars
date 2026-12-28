@@ -25,7 +25,8 @@ enum {
     PAGE_PAK = 19,
     PAGE_OPTIONS = 20001,
     PAGE_MULTIPLAYER = 20018,
-    PAGE_TRIALS = 20020
+    PAGE_TRIALS = 20020,
+    PAGE_TRIAL_PLAYERS = 20045
 };
 
 /* The session mode of the title, where the mode 20 fade of the legal page lands. */
@@ -187,13 +188,13 @@ static int title_start_trials(void) {
 
 /**
  * Answers an action on the new game page. CONTINUE plays the loaded player's trials on, NEW GAME starts them over: a player
- * who has finished any is asked first. GO BACK leaves for the Trials menu.
+ * who has finished any is asked first. GO BACK leaves for the players of the Trial.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_new_game(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIALS);
+        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIAL_PLAYERS);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
@@ -204,7 +205,7 @@ static int title_new_game(const MwuiAction *action) {
     case TITLE_ID_NEW_CONTINUE:
         return title_start_trials();
     case TITLE_ID_NEW_BACK:
-        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIALS);
+        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIAL_PLAYERS);
     default:
         return MOTECH_ERR_INVALID;
     }

@@ -1028,6 +1028,52 @@ static void check_unlock_square(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
 }
 
+/** The first six of the cast are shut out. */
+static bool shut_first(int place) {
+    return place < SELECT_RING_ROWS;
+}
+
+/**
+ * A fighter that a Trial shuts out stands grey in its square and takes no cursor, and a line says why. While a bot plays
+ * Player 2 the first player moves its cursor after the own choice, and a second controller moves nothing.
+ * @param assets The assets.
+ */
+static void check_trial_seats(const UI_Assets *assets) {
+    cast_game(13);
+    s_game.pack_shut = shut_first;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with shut fighters");
+    UI_SceneRow row;
+    Test_Check(s_drawn.icon[0].x1 > s_drawn.icon[0].x0 && !row_of(UI_SELECT_ID_PACK_CELL, &row), "a shut fighter is seen and is no row");
+    bool seen[MAX_IDS] = {0};
+    (void)walk_row(UI_SELECT_ID_CHARACTER_CELL + 9, MWUI_IN_RIGHT, seen);
+    Test_Check(!seen[UI_SELECT_ID_PACK_CELL] && seen[UI_SELECT_ID_PACK_CELL + 6], "the cursor steps over it");
+
+    cast_game(0);
+    s_game.second_is_bot = true;
+    s_game.seat[2].seated = s_game.seat[3].seated = false;
+    for (int own = 1; own >= 0; own--) {
+        s_game.seat[0].choosing = own != 0;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        draw_everywhere(assets, "character select with a bot");
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 1, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE,
+                   "a second controller moves nothing");
+        Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.seat == 1 - own,
+                   "the first player chooses, then chooses for the bot");
+        Test_Check(UI_ScreenInput(MWUI_IN_BACK, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_BACK &&
+                       s_action.seat == 1 - own,
+                   "and goes back from the same seat");
+        s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = own != 0, .item = "ITEM"};
+        s_game.loadout[1] = (UI_SelectLoadout){.seated = true, .choosing = true, .item = "ITEM"};
+        open_page(UI_SELECT_OWNER_EQUIPMENT);
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                       s_action.seat == 1 - own && s_action.id == UI_SelectEquipRow(1 - own, 1),
+                   "the racks take the same turns");
+    }
+    memset(&s_game, 0, sizeof s_game);
+}
+
 /**
  * Checks that every seat walks its own rack and no other.
  * @param first The first seat that still chooses.
@@ -1512,6 +1558,7 @@ int main(int argc, char **argv) {
         if (cast) {
             check_cast(assets);
             check_unlock_square(assets);
+            check_trial_seats(assets);
         } else {
             check_loadouts(assets);
             check_wires(assets);

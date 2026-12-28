@@ -5,6 +5,7 @@
  * brings an arena while a test asks for it.
  */
 #include "assets/pack_additive.h"
+#include "assets/pack_pk3.h"
 #include "motech/status.h"
 
 extern bool g_seam_pack;
@@ -19,6 +20,28 @@ const Pack_Additive *Pack_AdditiveAt(size_t index) {
                                     .modes = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM | 1u << PACK_MODE_TAG};
     static const Pack_Additive pack = {.id = "fixture", .arenas = &yard, .arena_count = 1};
     return index < Pack_AdditiveCount() ? &pack : nullptr;
+}
+
+Pack_Pk3 *Pack_AdditiveArchive(size_t index) {
+    (void)index;
+    return nullptr;
+}
+
+int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
+    (void)pk3;
+    (void)rel_dir;
+    (void)fn;
+    (void)user;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
+    (void)pk3;
+    (void)rel_path;
+    (void)max_bytes;
+    (void)data;
+    (void)size;
+    return MOTECH_ERR_NOT_FOUND;
 }
 
 void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {

@@ -159,7 +159,7 @@ void Random_SetupRandomTeams(void) {
 }
 
 /* The seat's name as the cartridge names a joining player of that character and costume (Random_AddStageOpponent). */
-static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
+void Random_NameSeat(Shared_PlayerSettingsRecord *player) {
     u8 *name;
 
     if (player->look) {
@@ -194,7 +194,7 @@ void Random_SetupAttractSeats(const CL_AttractDraw *draw) {
         player->rank = teams ? (u8)(i % 2) : 4;
         player->variant = (u8)draw->costumes[i];
         Fighter_Seat(player, draw->characters[i]);
-        Random_NameRunnerSeat(player);
+        Random_NameSeat(player);
     }
     Random_EnterDemo();
 }
@@ -311,7 +311,7 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
                 player->rank = 0xFF;
             }
         }
-        Random_NameRunnerSeat(player);
+        Random_NameSeat(player);
         seated->characters[i] = Fighter_Number(player);
     }
     Random_PinRunnerWeapons(match);

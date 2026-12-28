@@ -31,9 +31,11 @@ MoTechSubViewportFit g_selectPreviewFit;
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
+extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
@@ -447,6 +449,30 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     return load_portrait(&entry->model, row, player);
 }
 
+/** Play modes of the two trials of the cartridge. */
+static constexpr u8 SELECT_MODE_ONE_PLAYER_TRIAL = 1;
+static constexpr u8 SELECT_MODE_TWO_PLAYER_TRIAL = 2;
+
+bool Menu_InTrial(void) {
+    return g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL ||
+           g_gameSettings.controllerMode == SELECT_MODE_TWO_PLAYER_TRIAL ||
+           g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+}
+
+/**
+ * Finds whose fighters the play mode in force is played with.
+ * @return The roster of the campaign chosen, or every fighter outside the Trials.
+ */
+static TrialsRoster roster_in_force(void) {
+    return Menu_InTrial() ? UI_SelectStateGet()->trial.campaign.roster : TRIALS_ROSTER_ANY;
+}
+
+/** Tells whether the play mode offers the characters a match set up by hand does, beside those of a profile. */
+static bool offers_as_match(void) {
+    return g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == SELECT_MODE_TWO_PLAYER_TRIAL ||
+           g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+}
+
 /**
  * Works out which of the seventeen characters the profiles unlocked for the current trial kind.
  * @param bits Receives one bit per roster row.
@@ -463,7 +489,7 @@ static void character_unlock_bits(u8 bits[4]) {
                 found = found || Player_TestAchievementFlag7(&g_localPlayerProfiles[j], g_frontendKeyEntries[i].characterIndex);
             }
         }
-        if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
+        if (offers_as_match()) {
             if (g_gameSettings.flags & 0x8000000u) {
                 found = 1;
             }
@@ -479,8 +505,11 @@ static void character_unlock_bits(u8 bits[4]) {
         Defs_SetBitValue(bits, 13, 0);
         Defs_SetBitValue(bits, 14, 0);
     }
-    if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
+    if (offers_as_match()) {
         Defs_SetBitValue(bits, SELECT_ROW_ALWAYS_OPEN, 1);
+    }
+    for (i = 0; i < SELECT_ROSTER && roster_in_force() == TRIALS_ROSTER_PACK; i++) {
+        Defs_SetBitValue(bits, i, 0); /* the campaign of a pack is played with its own fighters */
     }
 }
 
@@ -488,8 +517,6 @@ static void character_unlock_bits(u8 bits[4]) {
 enum { SELECT_STATE_CHOOSING = 1, SELECT_STATE_CONFIRMED = 3 };
 /** Page a one player trial opens after the character, the trial catalog. */
 static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
-/** Play mode of a one player trial. */
-static constexpr u8 SELECT_MODE_ONE_PLAYER_TRIAL = 1;
 
 /**
  * Finds the entry of a player who may still change the character.
@@ -524,7 +551,40 @@ void Menu_OpenCharacters(bool open[]) {
 }
 
 int Menu_OfferedPacks(void) {
-    return g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL ? 0 : (int)Pack_CastCount();
+    return (int)Pack_CastCount();
+}
+
+bool Menu_PackShut(int place) {
+    switch (roster_in_force()) {
+    case TRIALS_ROSTER_CARTRIDGE:
+        return true;
+    case TRIALS_ROSTER_PACK:
+        return strcmp(Pack_CastAt((size_t)place)->pack, UI_SelectStateGet()->trial.campaign.pack) != 0;
+    default:
+        return false;
+    }
+}
+
+/** Tells whether a pack character may be chosen: it loaded, and the play mode does not shut it out. */
+static bool pack_open(int place) {
+    return Pack_CastOpen((size_t)place) && !Menu_PackShut(place);
+}
+
+s32 Menu_FirstKind(s32 player) {
+    for (int place = 0; roster_in_force() == TRIALS_ROSTER_PACK && place < Menu_OfferedPacks(); place++) {
+        if (pack_open(place)) {
+            return MENU_KIND_PACK + PACK_CHARACTER_FIRST + place;
+        }
+    }
+    return (s32)((u32 *)g_characterSelectionMenuEntries)[(size_t)player * 9u];
+}
+
+bool Menu_SeatIsBot(s32 player) {
+    const UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    const u8 mode = g_gameSettings.controllerMode;
+    const bool pair = mode == SELECT_MODE_TWO_PLAYER_TRIAL || mode == PLAY_MODE_TRIALS_GRAPH;
+    const bool second = player == UI_SELECT_SECOND && trial->players > UI_SELECT_SECOND;
+    return pair && second && trial->bot;
 }
 
 int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
@@ -542,7 +602,7 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
         }
         kind = g_frontendKeyEntries[row].key;
     } else {
-        if (!Pack_CastOpen((size_t)(row - SELECT_ROSTER))) {
+        if (!pack_open(row - SELECT_ROSTER)) {
             return MOTECH_ERR_INVALID;
         }
         kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST + (row - SELECT_ROSTER);
@@ -613,11 +673,16 @@ static void seat_roster(const SelectionScreenState *menu) {
         }
         const int pack = Menu_PackNumber(menu->players[i].kind);
         const s32 character = pack >= 0 ? pack : Key_GetCharacterPreviewModel(menu->players[i].kind);
-        slot->locked = 0;
+        slot->partner = Menu_SeatIsBot(i);
+        slot->locked = slot->partner;
+        slot->watched = 0;
         slot->enabled = 1;
         slot->slot = (u8)i;
         Fighter_Seat(slot, (int)character);
         slot->variant = (u8)menu->players[i].choice;
+        if (slot->partner) {
+            Random_NameSeat(slot); /* no profile names a bot */
+        }
         if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
             g_profileCharacterSelections[(size_t)i * 400] = (unsigned char)character;
         }
@@ -638,8 +703,8 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     }
     const int pack = Menu_PackNumber(entry->kind);
     if (pack >= 0) {
-        const int place = pack - PACK_CHARACTER_FIRST;
-        if (place >= Menu_OfferedPacks() || !Pack_CastOpen((size_t)place) || !Fighter_Ready(pack)) {
+        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks() || !pack_open(pack - PACK_CHARACTER_FIRST) ||
+            !Fighter_Ready(pack)) {
             return MOTECH_ERR_INVALID;
         }
     } else {
@@ -717,7 +782,7 @@ static bool showable(s32 row, u8 unlocked[4]) {
     if (row < SELECT_ROSTER) {
         return Defs_TestBit(unlocked, row) != 0;
     }
-    return Pack_CastOpen((size_t)(row - SELECT_ROSTER)) && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
+    return pack_open(row - SELECT_ROSTER) && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {

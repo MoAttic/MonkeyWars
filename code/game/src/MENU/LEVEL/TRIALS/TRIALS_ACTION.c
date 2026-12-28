@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Holds the trial map and answers the actions of the trial map, its quit question, Trials submenu, Trials notice
- * and Badges screens. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
+ * @module Holds the trial map and answers the actions of the trial map, its quit question, the list, the players and the notice
+ * of the Trials and the Badges screen. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
  * another slice, whooshes.
  */
 #include <ctype.h>
@@ -21,11 +21,14 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "input/in_pad.h"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/rom_text.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -58,6 +61,8 @@ static char trials_name[TRIALS_NAME_BYTES];
 /** The trial the cursor goes back to when the options over the map close, or TRIALS_NOT_KEPT. */
 constexpr int TRIALS_NOT_KEPT = -1;
 static int trials_kept = TRIALS_NOT_KEPT;
+/** The place of the Trial chosen last in the list. */
+static int trials_place;
 /** The player the Badges screen shows. */
 static int badges_player;
 
@@ -265,36 +270,171 @@ static int trials_catalog(const MwuiAction *action) {
 }
 
 /**
- * Answers the Trials submenu.
- * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus.
+ * Puts the notice over the page that stands.
+ * @param why What it says.
+ * @return MOTECH_OK or the refusal of the page.
  */
-static int trials_submenu(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
-        return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_MAIN);
-    }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_ONE_PLAYER) {
-        g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
-        Pak_BeginTrials(action->seat); /* a player of a card, or its Continue row, leads on to character select */
-        return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_PAK_PROFILE);
-    }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_TWO_PLAYER) {
-        if (trials_pads() < TRIALS_PADS_NEEDED) {
-            return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
-        }
-        g_gameSettings.controllerMode = TRIALS_MODE_TWO_PLAYER;
-        return trials_character(TRIALS_OWNER_SUBMENU);
-    }
-    return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+static int trials_tell(UI_TrialNotice why) {
+    UI_SelectStateGet()->trial.notice = why;
+    return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
 }
 
 /**
- * Answers the Trials controller notice.
+ * Finds the Trial chosen last. A Trial started from the console opens the page of its players before any list was read.
+ * @return The Trial, or nullptr for a list that does not read.
+ */
+static const TrialsCampaign *trials_chosen(void) {
+    if (TrialsCampaign_Count() == 0 && TrialsCampaign_Read() != MOTECH_OK) {
+        return nullptr;
+    }
+    return TrialsCampaign_At(trials_place);
+}
+
+/**
+ * Leads from the players to character select, for one player of the cartridge's campaign through the Controller Pak.
+ * @param seat Seat of the player who asked.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_begin(int seat) {
+    UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    const TrialsCampaign *campaign = trials_chosen();
+    if (campaign == nullptr) {
+        return MOTECH_ERR_NOMEM;
+    }
+    trial->campaign = *campaign;
+    if (trial->players < 1 || trial->players > campaign->seats) {
+        trial->players = 1;
+    }
+    if (trial->players == TRIALS_FIGHTERS && !trial->bot && trials_pads() < TRIALS_PADS_NEEDED) {
+        return trials_tell(UI_TRIAL_NOTICE_PADS);
+    }
+    if (!campaign->map) {
+        g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
+    } else if (trial->players == 1) {
+        g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
+        Pak_BeginTrials(seat); /* a player of a card, or its Continue row, leads on to character select */
+        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_NEXT_PAK_PROFILE);
+    } else {
+        g_gameSettings.controllerMode = TRIALS_MODE_TWO_PLAYER;
+    }
+    return trials_character(TRIALS_OWNER_PLAYERS);
+}
+
+/**
+ * Tells whether an action leaves a page: the back button, or a press on the row that says so.
+ * @param action Solved menu action.
+ * @param row The row.
+ * @return True for either.
+ */
+static bool trials_leaves(const MwuiAction *action, int row) {
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE && action->id == row;
+    return pressed || action->kind == MWUI_ACT_BACK;
+}
+
+/**
+ * Answers the list of the Trials: a Trial leads to the page of its players, and one whose pack is missing says so.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_list(const MwuiAction *action) {
+    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
+    if (trials_leaves(action, TRIALS_ID_BACK)) {
+        return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_MAIN);
+    }
+    if (action->kind == MWUI_ACT_FOCUS) {
+        /* A long list turns with the cursor. */
+        return TrialsCampaign_Count() > TRIALS_LIST_ROWS ? UI_ScreenRefresh(TRIALS_OWNER_SUBMENU) : MOTECH_OK;
+    }
+    if (!accept) {
+        return MOTECH_OK;
+    }
+    const TrialsCampaign *campaign = TrialsCampaign_At(action->id - TRIALS_ID_LIST_FIRST);
+    if (campaign == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    trials_place = action->id - TRIALS_ID_LIST_FIRST;
+    if (!campaign->installed) {
+        UI_SelectStateGet()->trial.campaign = *campaign; /* the notice names it */
+        return trials_tell(UI_TRIAL_NOTICE_PACK);
+    }
+    return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_OWNER_PLAYERS);
+}
+
+/**
+ * Answers the players of a Trial: two rows turn how many play and who plays Player 2, and Start Game leads on.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_players(const MwuiAction *action) {
+    UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
+    if (trials_leaves(action, TRIALS_ID_BACK)) {
+        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_OWNER_SUBMENU);
+    }
+    if (!accept && action->kind != MWUI_ACT_ADJUST) {
+        return MOTECH_OK;
+    }
+    if (action->id == TRIALS_ID_PLAYERS) {
+        trial->players = trial->players == TRIALS_FIGHTERS ? 1 : TRIALS_FIGHTERS;
+        return UI_ScreenRefresh(TRIALS_OWNER_PLAYERS);
+    }
+    if (action->id == TRIALS_ID_SECOND && trial->players == TRIALS_FIGHTERS) {
+        trial->bot = !trial->bot;
+        return UI_ScreenRefresh(TRIALS_OWNER_PLAYERS);
+    }
+    return accept && action->id == TRIALS_ID_START ? trials_begin(action->seat) : MOTECH_ERR_NOT_FOUND;
+}
+
+int G_TrialsList(bool again, TrialsList *list) {
+    if (!list) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int status = again ? TrialsCampaign_Read() : MOTECH_OK;
+    if (trials_place >= TrialsCampaign_Count()) {
+        trials_place = 0; /* its pack is gone */
+    }
+    *list = (TrialsList){.count = TrialsCampaign_Count(), .place = trials_place};
+    return status;
+}
+
+int G_TrialsSeats(TrialsSeats *seats) {
+    if (!seats) {
+        return MOTECH_ERR_INVALID;
+    }
+    const TrialsCampaign *campaign = trials_chosen();
+    if (campaign == nullptr) {
+        return MOTECH_ERR_NOMEM;
+    }
+    const UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    *seats = (TrialsSeats){.title = campaign->title,
+                           .players = trial->players == TRIALS_FIGHTERS ? TRIALS_FIGHTERS : 1, .bot = trial->bot};
+    return MOTECH_OK;
+}
+
+const char *G_TrialsListTitle(int place) {
+    const TrialsCampaign *campaign = TrialsCampaign_At(place);
+    return campaign != nullptr ? campaign->title : nullptr;
+}
+
+TrialsNotice G_TrialsNotice(void) {
+    const UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    switch (trial->notice) {
+    case UI_TRIAL_NOTICE_PACK:
+        return (TrialsNotice){trial->campaign.title, "NEEDS ITS GAME PACK"};
+    case UI_TRIAL_NOTICE_MAP:
+        return (TrialsNotice){trial->campaign.title, "IS NOT IN THIS VERSION YET"};
+    default:
+        return (TrialsNotice){RomText(ROM_TEXT_PLAYER_2), RomText(ROM_TEXT_NO_CONTROLLER)};
+    }
+}
+
+/**
+ * Answers the Trials notice.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int trials_notice(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_OK)) {
+    if (trials_leaves(action, TRIALS_ID_OK)) {
         return trials_dismiss(TRIALS_OWNER_NOTICE);
     }
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
@@ -336,11 +476,13 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     case TRIALS_OWNER_OPTIONS:
         return trials_catalog(action);
     case TRIALS_OWNER_SUBMENU:
-        return trials_submenu(action);
+        return trials_list(action);
     case TRIALS_OWNER_NOTICE:
         return trials_notice(action);
     case TRIALS_OWNER_QUIT:
         return trials_quit(action);
+    case TRIALS_OWNER_PLAYERS:
+        return trials_players(action);
     case BADGES_OWNER:
         return trials_badges(action);
     default:

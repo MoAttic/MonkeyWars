@@ -2,7 +2,7 @@
 /**
  * @module The map of a Trials run: rooms on a grid, the links between them and the provider that gives them page by page.
  *
- * Two providers exist. The authored one reads data/<pack>/trials/<id>.json (motech.trials_graph.v1), the endless one makes
+ * Two providers exist. The authored one reads data/<pack>/trials/<id>.json (TRIALS_GRAPH_SCHEMA), the endless one makes
  * pages from a seed. The map, the match start and the run read TrialsPage alone and never ask which provider made it.
  *
  * Rules of every page. TrialsPage_Check refuses a page that breaks one, so both providers pass through it:
@@ -29,6 +29,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** The schema member of a map that a pack authors, the one place that spells it for the game. */
+#define TRIALS_GRAPH_SCHEMA "motech.trials_graph.v1"
 
 /** The grid of a page and the most a page holds. */
 enum {

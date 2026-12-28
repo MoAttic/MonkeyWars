@@ -22,6 +22,11 @@
 
 enum { NODES = 8, LINKS = 16, TWO_WAY = 1, ONE_WAY = 2 };
 
+/** No scenario runs, so the bots drive no seat of a human. */
+int Runner_BotPilot(void) {
+    return 0;
+}
+
 CNavData g_navigationGraph;
 Shared_World g_world;
 GameSession g_gameSession;

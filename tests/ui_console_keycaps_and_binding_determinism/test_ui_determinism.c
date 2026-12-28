@@ -42,6 +42,7 @@
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
+#include "../fake_trials.h"
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
 #include "ui/ui_assets.h"

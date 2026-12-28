@@ -77,8 +77,8 @@ void Preview_RunSweep(int owner) {
         row = UI_SELECT_ID_CHARACTER_CELL + place;
     } else {
         row = UI_SELECT_ID_PACK_CELL + place - UI_SELECT_ROSTER;
-        if (!Pack_CastOpen((size_t)(place - UI_SELECT_ROSTER))) {
-            return; /* its square is empty, so no pointer moves onto it */
+        if (!Pack_CastOpen((size_t)(place - UI_SELECT_ROSTER)) || Menu_PackShut(place - UI_SELECT_ROSTER)) {
+            return; /* it has no square or a grey one, so no pointer moves onto it */
         }
     }
     const MwuiAction moved = {.kind = MWUI_ACT_FOCUS, .id = row};

@@ -328,7 +328,7 @@ static void test_new_game(void) {
     for (size_t i = 0; i < sizeof outs / sizeof outs[0]; ++i) {
         reset_world();
         assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
-        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 20020);
+        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 20045);
     }
     puts("ok: new game or continue");
 }

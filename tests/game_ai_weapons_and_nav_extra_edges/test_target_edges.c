@@ -4,6 +4,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "test_check.h"
 
 #include <float.h>
@@ -22,6 +23,11 @@ s32 Target_FindNearestFlaggedTarget(AiController *controller);
 
 static CVector3 eye;
 static s32 keepsTarget;
+
+/** No scenario runs, so the bots drive no seat of a human. */
+int Runner_BotPilot(void) {
+    return 0;
+}
 
 CVector3 *Scaled_GetControllerPosition(AiController *controller) {
     (void)controller;

@@ -323,7 +323,11 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
     int (*const seat_focus)(void *, int) = def ? def->seat_focus : nullptr;
     void *const state = def ? def->state : nullptr;
     int focus = 0, events = 0;
-    if (def && seat_focus) {
+    if (def && def->seat_driven)
+        seat = def->seat_driven(state, seat);
+    if (seat < 0) {
+        solved = true; /* its player has nothing to do here */
+    } else if (def && seat_focus) {
         focus = seat_focus(state, seat);
         solved = focus == 0 || UI_SceneSeatInput(input, seat, focus, &action, &events);
     } else if (def) {
@@ -399,6 +403,8 @@ int UI_ScreenPointer(const MoTechPointerEvent *event, float window_w, float wind
     const UI_ScreenDef def = registered ? *registered : (UI_ScreenDef){0};
     MwuiAction action = {.kind = MWUI_ACT_NONE};
     const int status = owner >= 0 ? UI_ScenePointer(event, window_w, window_h, &action) : MOTECH_ERR_NOT_FOUND;
+    if (def.seat_driven)
+        action.seat = def.seat_driven(def.state, action.seat);
     pthread_mutex_unlock(&g_lock);
     if (status != MOTECH_OK)
         return status;

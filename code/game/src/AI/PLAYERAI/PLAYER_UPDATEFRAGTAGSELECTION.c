@@ -1,6 +1,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
@@ -676,7 +677,7 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
 #line 655
                 mode = currentGame()->controllerMode;
                 if (mode != 0) {
-                    if (Player_IsHumanSeat(player)) {
+                    if (Player_IsTrialSide(player)) {
                         gameStatus()->humanWon = 1;
                         return 1;
                     }
@@ -780,7 +781,7 @@ s32 Player_CheckTotalScoreWin(CPlayerPool *root) {
                 if (sum >= state->m_FragTagLimit) {
                     unsigned char trialKind = currentGame()->controllerMode;
                     if (trialKind) {
-                        if (Player_IsHumanSeat(node)) {
+                        if (Player_IsTrialSide(node)) {
                             state->humanWon = 1;
                             return 1;
                         }

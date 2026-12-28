@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The five Trials screens (map 10 and 15, submenu 20020, notice 20021 and quit 20047) are
+/* Trials screens never whoosh. The six Trials screens (map 10 and 15, list 20020, notice 20021, players 20045 and quit 20047) are
  * UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
@@ -24,6 +24,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "assets/pack_pk3.h"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
@@ -31,6 +32,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -211,6 +213,37 @@ s32 Key_FindKeyIndex(s32 key) {
     return 0;
 }
 
+/* The state the Trial chosen goes to, and the installed packs. The first has a fighter and no map, the second two maps and a
+ * file that is none. */
+static UI_SelectState select_state;
+UI_SelectState *UI_SelectStateGet(void) { return &select_state; }
+static const Pack_Character fighters[] = {{.pack = "turok1", .id = "scout"}};
+static const Pack_Additive packs[] = {{.id = "turok1", .characters = fighters, .character_count = 1}, {.id = "yard"}};
+static size_t installed;
+size_t Pack_AdditiveCount(void) { return installed; }
+const Pack_Additive *Pack_AdditiveAt(size_t index) { return index < installed ? &packs[index] : nullptr; }
+Pack_Pk3 *Pack_AdditiveArchive(size_t index) { return (Pack_Pk3 *)&packs[index]; }
+int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
+    static const char *const names[] = {"attic.json", "broken.json", "cellar.json", "notes.txt"};
+    (void)pk3;
+    assert(strcmp(rel_dir, "data/yard/trials") == 0);
+    int status = MOTECH_OK;
+    for (size_t i = 0; i < sizeof names / sizeof names[0] && status == MOTECH_OK; ++i) status = fn(user, names[i]);
+    return status;
+}
+int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
+    static char text[128];
+    const char *name = strrchr(rel_path, '/') + 1;
+    (void)pk3;
+    const int length = snprintf(text, sizeof text, "{\"schema\":\"%s\",\"title\":\"The %.5s\"}",
+                                strcmp(name, "broken.json") == 0 ? "other" : TRIALS_GRAPH_SCHEMA, name);
+    assert(length > 0 && (size_t)length < sizeof text);
+    *size = (size_t)length;
+    assert(*size < max_bytes);
+    *data = strdup(text);
+    return *data ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
 /* A fresh world with exactly one screen up. */
 static void stand_on(int owner, int mode) {
     open_count = 0;
@@ -237,6 +270,7 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
         ++*rows;
         stand_on(def->owner, 1);
+        select_state.trial.players = 2; /* the row of Player 2 answers */
         ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == MOTECH_OK && sounds == 0;
     }
     for (int i = 0; i < node->child_count; ++i) ok = walk(def, &node->children[i], rows) && ok;
@@ -245,12 +279,14 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT};
+                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT, TRIALS_OWNER_PLAYERS};
     char why[96] = "";
     all_unlocks = 1;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 6, "five Trials screens and the Badges screen register, and no profile reset screen");
+    check(def_count == 7, "six Trials screens and the Badges screen register, and no profile reset screen");
+    select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2, .installed = true, .map = true},
+                                          .players = 2};
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -315,31 +351,139 @@ static void moves(void) {
     check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
     check(act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "no Trials action answers the profile reset screen 30");
 
-    stand_on(TRIALS_OWNER_SUBMENU, 0);
-    pak_trials = 0;
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_ONE_PLAYER, 0) == MOTECH_OK && top() == PAK_PROFILE &&
-              g_gameSettings.controllerMode == 1 && pak_trials == 1,
-          "submenu one player opens the Controller Pak profile that leads on to character select");
-    stand_on(TRIALS_OWNER_SUBMENU, 0);
-    selections = 0;
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              g_gameSettings.controllerMode == 2 && selections == 1,
-          "submenu two players opens character select with its state");
-    stand_on(TRIALS_OWNER_SUBMENU, 0);
-    selection_status = MOTECH_ERR_NOT_FOUND;
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_SUBMENU &&
-              open_count == 1,
-          "a refused character select is reported and leaves the submenu up");
-    selection_status = MOTECH_OK;
-    stand_on(TRIALS_OWNER_SUBMENU, 0);
-    pads = 1;
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
-              open_count == 2 && g_gameSettings.controllerMode == 0,
-          "submenu two players with one controller raises the notice");
-    check(act(20021, MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1,
-          "notice ok returns to the submenu");
-    check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "submenu back opens the main menu");
     check(sounds == 0, "no Trials move plays an audio event");
+}
+
+/* The words a page gives for a key. */
+static const char *words(int owner, const char *key) {
+    for (int i = 0; i < def_count; ++i)
+        if (defs[i].owner == owner) return defs[i].text(defs[i].state, key);
+    return nullptr;
+}
+
+/* The titles of the list in one line. */
+static const char *titles(void) {
+    static char line[256];
+    TrialsList list;
+    size_t used = 0;
+    assert(G_TrialsList(true, &list) == MOTECH_OK);
+    line[0] = '\0';
+    for (int i = 0; i < list.count; ++i)
+        used += (size_t)snprintf(line + used, sizeof line - used, "%s%s", i ? "," : "", G_TrialsListTitle(i));
+    return line;
+}
+
+/* The tree of a page as it would open or refresh now. */
+static const MwuiNode *page_of(int owner, int *focus) {
+    for (int i = 0; i < def_count; ++i)
+        if (defs[i].owner == owner) return defs[i].build(defs[i].state, focus);
+    return nullptr;
+}
+
+/* Chooses an entry of the list, which stands alone. */
+static void choose(int place) {
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    assert(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK);
+}
+
+/* The list of the Trials, who plays and where each choice leads. */
+static void choices(void) {
+    const UI_SelectTrial *trial = &select_state.trial;
+    enum { ARENA, LOST_LAND, SEEDS, OBLIVION, CATACOMBS };
+    installed = 0;
+    select_state.trial = (UI_SelectTrial){0};
+    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE CATACOMBS") == 0, "the list names the five Trials");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + 5, 0) == MOTECH_ERR_NOT_FOUND, "the list refuses a row past its end");
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + LOST_LAND, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
+              open_count == 2 && strcmp(words(20021, "trials.notice.head"), "LOST LAND") == 0 &&
+              strcmp(words(20021, "trials.notice.body"), "NEEDS ITS GAME PACK") == 0,
+          "a campaign with no pack says what it needs");
+    check(act(20021, MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1,
+          "notice ok returns to the list");
+
+    /* The list leads to the players, who start the Trial. */
+    choose(ARENA);
+    check(top() == TRIALS_OWNER_PLAYERS && open_count == 1 && strcmp(words(20045, "trials.chosen"), "THE ARENA") == 0 &&
+              strcmp(words(20045, "trials.players.value"), "1") == 0,
+          "a Trial leads to the page of its players, which names it and starts with one");
+    check(act(20045, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1, "and back to the list");
+    choose(ARENA);
+    pak_trials = 0;
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && open_count == 1 &&
+              g_gameSettings.controllerMode == 1 && trial->players == 1 && pak_trials == 1,
+          "The Arena starts with one player, over the Controller Pak profile and on to character select");
+
+    choose(ARENA);
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_SECOND, 0) == MOTECH_ERR_NOT_FOUND && !trial->bot, "one player has no second seat");
+    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_PLAYERS, -1) == MOTECH_OK && trial->players == 2 &&
+              act(20045, MWUI_ACT_ADJUST, TRIALS_ID_PLAYERS, 1) == MOTECH_OK && trial->players == 1 &&
+              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_PLAYERS, 0) == MOTECH_OK && trial->players == 2,
+          "the players turn from one to two and around");
+    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_START, 1) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_PLAYERS,
+          "the start row does not turn");
+    pads = 1;
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
+              g_gameSettings.controllerMode == 0 && strcmp(words(20021, "trials.notice.body"), "NO CONTROLLER") == 0,
+          "a human Player 2 with one controller raises the notice");
+    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS, "and back returns to the players");
+    selections = 0;
+    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_SECOND, 1) == MOTECH_OK && trial->bot &&
+              strcmp(words(20045, "trials.second.value"), "BOT") == 0 &&
+              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+              g_gameSettings.controllerMode == 2 && selections == 1,
+          "a bot Player 2 needs no controller and opens character select with its state");
+    choose(ARENA);
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_SECOND, 0) == MOTECH_OK && !trial->bot &&
+              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+              g_gameSettings.controllerMode == 2,
+          "two controllers play with two humans");
+
+    choose(CATACOMBS);
+    select_state.trial.players = 1;
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+              trial->campaign.roster == TRIALS_ROSTER_ANY && g_gameSettings.controllerMode == 5,
+          "The Catacombs open character select in the play mode of a run, for one player too");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
+
+    installed = 2;
+    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLA,THE CATACOMBS") == 0,
+          "each map of a pack is an entry, and a file that is no map is left out");
+    choose(LOST_LAND);
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+              trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0,
+          "an installed pack opens its campaign with its own fighters");
+    choose(4);
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK &&
+              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE,
+          "a map of a pack with no fighter is played with those of the cartridge");
+
+    /* The page of the players: Player 2 is dim for one player and turns for two. */
+    int focus = 0;
+    const MwuiNode *root = page_of(TRIALS_OWNER_PLAYERS, &focus);
+    check(root && root->child_count == 5 && focus == TRIALS_ID_PLAYERS && root->children[2].id == TRIALS_ID_SECOND &&
+              root->children[2].disabled,
+          "one player has no Player 2 to turn");
+    select_state.trial.players = 2;
+    focus = TRIALS_ID_START;
+    root = page_of(TRIALS_OWNER_PLAYERS, &focus);
+    check(root && !root->children[2].disabled && focus == TRIALS_ID_START, "two players do, and a refresh keeps the cursor");
+
+    /* Seven entries are one more than the page holds, so the rows follow the cursor. */
+    focus = TRIALS_ID_LIST_FIRST;
+    root = page_of(TRIALS_OWNER_SUBMENU, &focus);
+    check(root && root->child_count == TRIALS_LIST_ROWS + 1 && root->children[0].id == TRIALS_ID_LIST_FIRST,
+          "a long list opens at its top and holds its entries and Go Back alone");
+    focus = TRIALS_ID_LIST_FIRST + 6;
+    root = page_of(TRIALS_OWNER_SUBMENU, &focus);
+    check(root && root->children[0].id == TRIALS_ID_LIST_FIRST + 1 && root->children[TRIALS_LIST_ROWS - 1].id == focus &&
+              root->children[TRIALS_LIST_ROWS].id == TRIALS_ID_BACK,
+          "and shows its last entry over Go Back");
+    installed = 0;
+    check(titles()[0] != '\0' && G_TrialsList(false, nullptr) == MOTECH_ERR_INVALID &&
+              G_TrialsSeats(nullptr) == MOTECH_ERR_INVALID, "a missing destination is refused");
+    check(sounds == 0, "no choice plays an audio event");
 }
 
 /* The trials of a map as text, a digit for every open one and a dot for a locked one: the last digit of its number. */
@@ -633,6 +777,7 @@ int main(void) {
     trees();
     backdrops();
     moves();
+    choices();
     mission_tree();
     tree_strap();
     tree_options();

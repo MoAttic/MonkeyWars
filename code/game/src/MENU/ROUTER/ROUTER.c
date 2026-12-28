@@ -106,6 +106,7 @@ static int port_action(int owner, const MwuiAction *action) {
         return G_MenuMatchAction(owner, action);
     case 20020:
     case 20021:
+    case 20045:
     case 20047:
         return G_MenuTrialsAction(owner, action);
     default:

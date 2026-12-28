@@ -28,10 +28,10 @@ Turok: Rage Wars gates medals behind multi human checks in two places:
 
 With 1 to 1 human and AI actors, putting an AI controller in Player 2 makes 2P Team Trials playable solo without special casing trial logic, and qualifying AI opponents or partners under an opt in rule lets solo players earn multiplayer medals fairly against bots.
 
-### Proposed menu UX
+### Menu UX
 
-* In the Trials select screen, Team Trials (2P Co op) stays visible even when only one human controller is connected.
-* Selecting a Team Trial with one human opens a clean Partner selector right inside the pre match setup panel with options: `HUMAN (P2)` when a second controller is active, or `AI PARTNER` with selectable character and bot skill.
+* The first Trials menu chooses the Trial. The second turns the players between 1 and 2 and Player 2 between `HUMAN` and `BOT`. A bot needs no second controller.
+* Player 1 picks the character and the weapon loadout of the bot on the standard pages, after the own ones. The bot is as hard as the hardest opponent of the Trial, keeps its seat over every restart, fights on the side of Player 1 and its goals are wins of Player 1.
 * In single screen solo play, Player 1 uses the full viewport by default (no wasted half screen), with an optional picture in picture or split view toggle if the player wants to watch the AI partner.
 * Standard 2P local co op remains one click whenever two humans join, and online or LAN co op slots into the same second actor controller later.
 
@@ -39,7 +39,7 @@ With 1 to 1 human and AI actors, putting an AI controller in Player 2 makes 2P T
 
 A naive bot partner makes Team Trials either impossible (feeding kills to enemy teams) or trivial (an aimbot carrying an idle player). Balanced design options to tune and playtest:
 
-* **Skill matching**: default the AI partner skill to match the Trial tier (Easy on early nodes, Medium on mid nodes, Hard on late nodes), with an optional manual skill picker (`EASY`, `MEDIUM`, `HARD`) clearly marked on the Trial card.
+* **Skill matching**: an optional manual skill picker (`EASY`, `MEDIUM`, `HARD`) clearly marked on the Trial card.
 * **No free carries**: in Team Frag or Capture trials, weight the AI partner toward supportive behavior (staying near the human, contesting objectives, defending the flag or monkey carrier, sharing aggro) rather than solo wiping the map at 100 percent accuracy.
 * **Fair medal credit**: solo AI partner runs earn the exact same Team Trial completion and medals as 2P co op when played at or above the Trial default skill tier. An optional stats tag records whether a Team Trial was cleared with a human partner or an AI partner without gating unlocks.
 * **Quick teammate commands (future enhancement)**: lightweight radial or hotkey callouts (`FOLLOW`, `HOLD`, `ATTACK`, `DEFEND`) feed directly into the unified AI controller goal weight without touching core actor code.

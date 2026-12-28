@@ -24,6 +24,7 @@
 #include "../screens/select_state.h"
 #include "../screens/title_state.h"
 #include "../screens/trials_screens.h"
+#include "../../../tests/fake_trials.h"
 #include "../ui_scene.h"
 #include "../mwui_flicker.h"
 #include "../ui_screen.h"
@@ -1859,6 +1860,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         {BADGES_OWNER, 0, 0},
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
+        {TRIALS_OWNER_PLAYERS, 0, 0},
         {20035, 0, 0},
         {RESULTS_OWNER_RESULTS, 0, 0},
     };

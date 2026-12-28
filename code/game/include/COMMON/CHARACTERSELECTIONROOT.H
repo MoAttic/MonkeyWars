@@ -88,10 +88,34 @@ bool Menu_BayShows(int seat);
 void Menu_LeaveHiddenCharacters(void);
 
 /**
- * Counts the pack characters the play mode in force offers. A one player trial offers none.
+ * Counts the pack characters the page shows, those that are shut among them.
  * @return The count.
  */
 int Menu_OfferedPacks(void);
+
+/**
+ * Tells whether a pack character may not be chosen: a campaign of the Trials is played with its own fighters alone.
+ * @param place Its place in the cast.
+ * @return True for a fighter the play mode in force shuts out.
+ */
+bool Menu_PackShut(int place);
+
+/**
+ * Finds the character a player starts on.
+ * @param player Player slot 0 to 3.
+ * @return The kind of the player in the entry table, or the first fighter of the pack a campaign is played with.
+ */
+s32 Menu_FirstKind(s32 player);
+
+/** Tells whether the play mode in force is a Trial. */
+bool Menu_InTrial(void);
+
+/**
+ * Tells whether a bot plays a seat of the Trial being set up.
+ * @param player Player slot 0 to 3.
+ * @return True for Player 2 when a bot was chosen for it.
+ */
+bool Menu_SeatIsBot(s32 player);
 
 /**
  * Counts the costumes a player's profile holds for a character.

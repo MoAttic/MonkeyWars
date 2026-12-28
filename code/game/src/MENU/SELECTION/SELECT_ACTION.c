@@ -24,6 +24,7 @@
 #include "qcommon/com_format.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern void *g_characterSelectionMenu;
@@ -35,7 +36,7 @@ extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unus
 extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
 
-/** The main menu, which character select goes back to with no page under it. */
+/** The main menu, which character select of a match goes back to with no page under it. */
 static constexpr int SELECT_NEXT_MAIN_MENU = 3;
 
 /** The tiers a bot of the reward table comes in, as the results name them. */
@@ -73,6 +74,7 @@ static void snapshot_characters(UI_SelectState *state) {
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
     state->pack_hidden = pack_hidden;
+    state->pack_shut = Menu_PackShut;
     if (!menu) {
         state->named = -1;
         return;
@@ -180,6 +182,7 @@ static void snapshot_bots(UI_SelectState *state) {
 }
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
+    state->second_is_bot = Menu_SeatIsBot(UI_SELECT_SECOND);
     switch (owner) {
     case UI_SELECT_OWNER_CHARACTER:
         snapshot_characters(state);
@@ -276,12 +279,19 @@ static int select_character_action(const MwuiAction *action) {
         if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
             return MOTECH_OK;
         }
+        /* From the choice for a bot the way back is the own choice of the first player. */
+        if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
+            return MOTECH_OK;
+        }
         if (g_characterSelectionMenu) {
             (void)Selection_DestroyCharacterSelectionMenu();
         }
-        /* A match or a trial that ended leaves no page under this one. */
+        /* A Trial, and a match that ended, leave no page under this one. */
         const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-        return closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0 ? closed : UI_ScreenOpen(SELECT_NEXT_MAIN_MENU);
+        if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
+            return closed;
+        }
+        return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
     }
     if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;
@@ -350,6 +360,9 @@ static int select_equipment_action(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_BACK) {
         if (Equip_ReopenSelection(player) == MOTECH_OK) {
+            return MOTECH_OK;
+        }
+        if (Menu_SeatIsBot(player) && Equip_ReopenSelection(0) == MOTECH_OK) {
             return MOTECH_OK;
         }
         Equip_EndSelection();

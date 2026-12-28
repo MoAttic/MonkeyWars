@@ -11,6 +11,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "TYPES.H"
 #include "ACHIEVE/achieve_match_setup.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 enum { LEVEL_WEAPON_COUNT = 8, LEVEL_WEAPON_FIRST = 3, LEVEL_WEAPON_BASE = 1219 };
 
@@ -21,7 +22,8 @@ void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player) {
         return;
     }
     const Shared_PlayerSettingsRecord *info = player->record;
-    if (info->locked == 1 || !info->enabled) {
+    const bool opponent = info->locked == 1 && !Seat_IsTrialPartner(info);
+    if (opponent || !info->enabled) {
         return;
     }
     for (int i = 0; i < SETUP_PLAYER_WEAPONS; i++) {

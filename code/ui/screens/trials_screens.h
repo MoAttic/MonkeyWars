@@ -2,8 +2,8 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The mission tree (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller
- * notice (20021) and quit question of the tree (20047) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * The mission tree (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials (20020), the Trials
+ * notice (20021), the quit question of the tree (20047) and the players of a Trial (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -21,7 +21,8 @@ enum {
     TRIALS_OWNER_OPTIONS = 15,
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021,
-    TRIALS_OWNER_QUIT = 20047
+    TRIALS_OWNER_QUIT = 20047,
+    TRIALS_OWNER_PLAYERS = 20045
 };
 
 /** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
@@ -54,8 +55,6 @@ constexpr int TRIALS_BADGES = 5;
 /** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
-    TRIALS_ID_ONE_PLAYER = 2,
-    TRIALS_ID_TWO_PLAYER = 3,
     TRIALS_ID_OK = 4,
     BADGES_ID_PLAYER = 5,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
@@ -63,9 +62,56 @@ enum {
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
+    TRIALS_ID_PLAYERS = 11,   /* turns how many play */
+    TRIALS_ID_SECOND = 12,    /* turns Player 2 between a human and a bot */
+    TRIALS_ID_START = 13,     /* starts the Trial with its players */
     TRIALS_ID_LEVEL_FIRST = 100,
-    BADGES_ID_MEDAL_FIRST = 200
+    BADGES_ID_MEDAL_FIRST = 200,
+    TRIALS_ID_LIST_FIRST = 1000 /* plus the place in the list of the Trials */
 };
+
+/** The entries of the list the page shows at once. A longer list turns with the cursor. */
+constexpr int TRIALS_LIST_ROWS = 6;
+
+/** The list of the Trials. */
+typedef struct TrialsList {
+    int count;
+    int place; /* the entry chosen last, 0 for none yet */
+} TrialsList;
+
+/** Who plays the Trial chosen from the list. */
+typedef struct TrialsSeats {
+    const char *title; /* the Trial in capitals, valid until the list is read again */
+    int players;       /* 1 or 2 */
+    bool bot;          /* a bot plays Player 2 */
+} TrialsSeats;
+
+/** The two lines of the Trials notice. */
+typedef struct TrialsNotice {
+    const char *head, *body;
+} TrialsNotice;
+
+/**
+ * Reads the list of the Trials.
+ * @param again True to look at the installed packs again, as an opening of the page does.
+ * @param list Receives it.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the three below.
+ */
+int G_TrialsList(bool again, TrialsList *list);
+
+/** Names an entry of the list in capitals, nullptr past its end. The words stay until the list is read again. */
+const char *G_TrialsListTitle(int place);
+
+/**
+ * Reads the Trial chosen last and who plays it.
+ * @param seats Receives them.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM.
+ */
+int G_TrialsSeats(TrialsSeats *seats);
+
+/** Reads why the notice is up. */
+TrialsNotice G_TrialsNotice(void);
 
 /** How a stage stands on the mission tree, dimmest first. */
 typedef enum TrialStage {

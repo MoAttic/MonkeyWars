@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 extern CVector3 *Scaled_GetControllerPosition(AiController *controller);
 extern s32 Scaled_MatchesBehaviorStateFilter(AiController *controller);
@@ -19,7 +20,8 @@ static inline LevelActor *setSelectedTarget(AiController *controller, LevelActor
 }
 
 /* Drops the current target when its player is dead, stunned or (in team play) on our team, then picks the
-   preferred candidate, the nearest candidate or keeps the current one, and copies its position. */
+   preferred candidate, the nearest candidate or keeps the current one, and copies its position. The partner of a Trial and
+   its human count as one team in every match. */
 s32 Target_UpdateTargetSelection(void *object) {
     AiController *controller = object;
     CVector3 *position;
@@ -42,6 +44,9 @@ s32 Target_UpdateTargetSelection(void *object) {
         if (linked->fxFlags & 0x20U) {
             ((controller->target) = (void *)(0));
 #line 37
+        }
+        if (Player_AreTrialPair(controller->player, linked)) {
+            controller->target = NULL;
         }
         if (g_gameSettings.counters.teams != 0) {
             if (((SharedPlayer *)(controller->player))->record->rank == linked->record->rank) {

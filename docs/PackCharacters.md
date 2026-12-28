@@ -5,8 +5,10 @@ Their number has no fixed limit. On character select they fill the squares of th
 and top to bottom, then columns of six after the grid. An unlocked base character always has its own square, and the
 pack characters move on to the squares left. A character is read when first shown or played.
 It is a look on base character 1, whose speed, health, hit boxes and weapons it has. Quickmatch, the console, the demo,
-the attract demo, the bot page and matches set up by hand offer it. Trials and the random draw keep to the base
-characters. Quickmatch and the attract demo also draw the pack arenas that [list the mode](ArenaModes.md).
+the attract demo, the bot page, matches set up by hand and The Catacombs offer it. A campaign of the Trials is played with
+its own fighters: The Arena with the base characters, a pack campaign with those of its pack. The others stand grey there.
+The random draw keeps to the base characters. Quickmatch and the attract demo also draw the pack arenas that
+[list the mode](ArenaModes.md).
 
 `pack.json` gives each character a title, its menu place (`order`), a model and the names of its moves. A portrait
 picture is optional, and so is `preview`, which adjusts the 3D view on character select, cropped to head and chest.

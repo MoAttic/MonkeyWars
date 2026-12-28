@@ -3,7 +3,7 @@
 # stands in for the calls they make, so neither links the game library.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(damage_packet_units "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c" "${game}/AI/PLAYER/PLAYERAI_INITIALIZEPLAYERHEALTH.c"
-    "${game}/AI/PLAYER/PLAYERAI_UPDATEDELAYEDDAMAGE.c" "${game}/AI/PLAYER/PLAYER_ADDIMPULSE.c"
+    "${game}/AI/PLAYER/PLAYERAI_UPDATEDELAYEDDAMAGE.c" "${game}/AI/PLAYER/PLAYER_ADDSLOWMOTION.c"
     "${game}/AI/PLAYER/PLAYER_DRAWTINTEDPLAYER_DATA.c" "${game}/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c")
 set(voice_handles_units "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c"
     "${game}/AI/PLAYER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.c" "${game}/DATA/NATIVE/audio.c"

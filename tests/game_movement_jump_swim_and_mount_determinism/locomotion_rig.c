@@ -7,7 +7,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 extern void CCollision_Initialize(void);
-extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
+extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion, f32 frameStep);
 extern float g_frameElapsedTime;
 
 RigWorld g_rigWorld;
@@ -22,7 +22,7 @@ u8 *seamEnabledItem(void *actor) SEAM(InstHdr_GetEnabledItemValue);
 void seamTargetOffset(u8 *platform, CVector3 *offset) SEAM(InstHdr_GetActorTargetOffset);
 f32 seamTargetHeight(u8 *platform) SEAM(InstHdr_GetActorTargetHeight);
 uint32_t seamSoundAt(uint32_t cue, CVector3 position, intptr_t owner) SEAM(G_SoundAt);
-int seamMove(LevelActor *actor, CVector3 destination, CCollisionInfo2_t *collision)
+int seamMove(LevelActor *actor, CVector3 destination, CCollisionInfo2_t *collision, f32 frameStep)
     SEAM(Unicol_MoveActorWithCollision);
 void seamPlace(SharedPlayer *player, s32 model, s32 scale, s32 reset)
     SEAM(Player_PlacePlayerAtSpawnPoint);
@@ -71,8 +71,9 @@ uint32_t seamSoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
     return 0;
 }
 
-int seamMove(LevelActor *actor, CVector3 destination, CCollisionInfo2_t *collision) {
+int seamMove(LevelActor *actor, CVector3 destination, CCollisionInfo2_t *collision, f32 frameStep) {
     (void)collision;
+    (void)frameStep;
     actor->position0 = destination;
     return 0;
 }
@@ -297,7 +298,7 @@ void Rig_Tick(Rig *rig, int hz) {
     p->movementPosition = body->position0;
 
     if (g_playerActionStateHandlers[p->actionState].update != NULL) {
-        g_playerActionStateHandlers[p->actionState].update(p, body);
+        g_playerActionStateHandlers[p->actionState].update(p, body, g_frameElapsedTime);
     }
 
     memset(&motion, 0, sizeof motion);
@@ -306,7 +307,7 @@ void Rig_Tick(Rig *rig, int hz) {
     motion.candidateIndex = 1;
     motion.orientation = body->position1;
     motion.end = p->movementPosition;
-    CCollision_IntegrateGravityAndDrag(&motion);
+    CCollision_IntegrateGravityAndDrag(&motion, g_frameElapsedTime);
     if (motion.end.y <= rig->floorY && motion.orientation.y <= 0.0f) {
         motion.end.y = rig->floorY;
         motion.orientation.y = 0.0f;

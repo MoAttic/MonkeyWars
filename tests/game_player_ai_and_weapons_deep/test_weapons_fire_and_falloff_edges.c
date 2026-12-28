@@ -113,10 +113,12 @@ static void check_rounds_needed(void) {
 static void check_spin_release(void) {
     for (size_t i = 0; i < sizeof rates / sizeof *rates; i++) {
         static LevelActor actor;
+        static SharedPlayer owner;
         struct Dest *state = &actor.behavior;
         f32 rate;
         memcpy(&rate, &g_weaponReleaseSpinApproachRate, sizeof rate);
         memset(&actor, 0, sizeof actor);
+        actor.behavior.animation = &owner;
         s_releases = 0;
         g_frameElapsedTime = frame_units(rates[i]);
         const f32 expected = g_weaponReleaseSpinTarget / rate / g_frameElapsedTime;

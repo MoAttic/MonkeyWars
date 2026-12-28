@@ -10,8 +10,8 @@ typedef struct ViewTuning {
     f32 yawScale, yawRate, pitchRate, pitchScale, downScale, upScale;
 } ViewTuning;
 
-extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning);
-extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *body);
+extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep);
+extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body);
 
 #define DERIVED(do_field)                                                                          \
@@ -74,8 +74,8 @@ static uint64_t run(const Run *input, int poison) {
         view_players[0].zoomed = tick >= 16 && tick < 32;
         for (int i = 0; i < input->players; i++) {
             view_players[i].stateTime += g_frameElapsedTime;
-            Player_UpdateViewAngles(&view_players[i], &bodies[i], &tuning);
-            Player_UpdateWeaponSwayAndBob(&view_players[i], &bodies[i]);
+            Player_UpdateViewAngles(&view_players[i], &bodies[i], &tuning, g_frameElapsedTime);
+            Player_UpdateWeaponSwayAndBob(&view_players[i], &bodies[i], g_frameElapsedTime);
             Player_UpdatePlayerCamera(&view_players[i], &bodies[i]);
         }
         Camera_UpdateViewportLayoutAndBounds(&g_gameSession.players[0]);

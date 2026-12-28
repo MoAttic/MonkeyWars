@@ -396,7 +396,7 @@ views-slice2 code/game/src/AI/PLAYER/PLAYERAI_UPDATEAIMANDLOCKMARKER.c
 views-slice2 code/game/src/AI/PLAYER/PLAYERAI_UPDATEDELAYEDDAMAGE.c
 views-slice2 code/game/src/AI/PLAYER/PLAYERAI_UPDATEOFFSETMARKER.c
 views-slice2 code/game/src/AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.c
-views-slice2 code/game/src/AI/PLAYER/PLAYER_ADDIMPULSE.c
+views-slice2 code/game/src/AI/PLAYER/PLAYER_ADDSLOWMOTION.c
 views-slice2 code/game/src/AI/PLAYER/PLAYER_AIM_MARKER_MATRICES.c
 views-slice2 code/game/src/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c
 views-slice2 code/game/src/AI/PLAYER/PLAYER_DEATH.c

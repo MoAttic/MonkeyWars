@@ -14,8 +14,8 @@
 
 extern f32 g_frameElapsedTime;
 extern f32 g_rootMotionFrameAdvanceScale;
-extern void Gastate_AdvanceRootMotion(Anim *track, CVector3 *moved, f32 *turned, LevelActor *actor);
-extern void Actor_UpdateActorStateAnimation(LevelActor *actor, Dest *state);
+extern void Gastate_AdvanceRootMotion(Anim *track, CVector3 *moved, f32 *turned, LevelActor *actor, f32 frameStep);
+extern f32 Actor_UpdateActorStateAnimation(LevelActor *actor, Dest *state, f32 frameStep);
 
 enum { FRAMES = 4, LAST = FRAMES - 1, NO_LOOP = 0xFFFF };
 
@@ -67,9 +67,8 @@ static void step_by(f32 elapsed)
 {
     CVector3 moved;
     f32 turned;
-    g_frameElapsedTime = elapsed;
-    Actor_UpdateActorStateAnimation(&weapon, &weapon.behavior);
-    Gastate_AdvanceRootMotion(&weapon.currentTrack, &moved, &turned, &weapon);
+    const f32 paced = Actor_UpdateActorStateAnimation(&weapon, &weapon.behavior, elapsed);
+    Gastate_AdvanceRootMotion(&weapon.currentTrack, &moved, &turned, &weapon, paced);
 }
 
 static void step(void) { step_by(1.0f); }

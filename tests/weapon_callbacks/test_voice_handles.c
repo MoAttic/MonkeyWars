@@ -14,8 +14,8 @@
 
 #include <string.h>
 
-extern void Particle_SteerHoming(void *particle);
-extern void Particle_SteerSoundTrackingParticle(void *particle);
+extern void Particle_SteerHoming(void *particle, f32 frameStep);
+extern void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep);
 extern void Particle_PlayAttachedSound(void *particle, s32 cue);
 extern void Barrel_SetLoopingSound(void *actor, void *state, s32 cue);
 extern void Barrel_StopActorLoopingSound(void *actor, void *state);
@@ -66,7 +66,7 @@ void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b) { *out = 
 void Graphu64_AddVec3(CVector3 *out, CVector3 *a, CVector3 *b) { *out = (CVector3){a->x + b->x, a->y + b->y, a->z + b->z}; }
 void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale) { *out = (CVector3){in->x * scale, in->y * scale, in->z * scale}; }
 f32 Gobjinst_GetActorHeight(void *actor) { (void)actor; return 0.0f; }
-void Particle_UpdateSineMotion(void *particle, f32 scale) { (void)particle; (void)scale; }
+void Particle_UpdateSineMotion(void *particle, f32 scale, f32 frameStep) { (void)frameStep; (void)particle; (void)scale; }
 void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) { (void)player; (void)point; }
 
 /* What a released particle lets go of besides its sound. None has any of it here. */
@@ -102,16 +102,16 @@ static void launch(void) {
 }
 
 /** Steers one particle with a loop of its own through the life of its voice. */
-static void check_loop(void (*steer)(void *), uint32_t cue) {
+static void check_loop(void (*steer)(void *, f32), uint32_t cue) {
     launch();
-    steer(&particle);
+    steer(&particle, 1.0f);
     const uint32_t first = next_voice - 1;
     Test_Check(plays == 1 && playing[first] == cue && (uintptr_t)particle.sound == first, "a launched particle starts its loop");
-    steer(&particle);
+    steer(&particle, 1.0f);
     Test_Check(plays == 1 && playing[first] == cue && (uintptr_t)particle.sound == first, "the loop goes on while its voice plays");
 
     playing[first] = 0;
-    steer(&particle);
+    steer(&particle, 1.0f);
     Test_Check(plays == 2 && (uintptr_t)particle.sound == next_voice - 1, "a loop whose voice ended starts again");
 
     /* Another particle's voice of the same cue does not stand in for this one's. */
@@ -120,19 +120,19 @@ static void check_loop(void (*steer)(void *), uint32_t cue) {
     other = (Shared_Particle){};
     Particle_PlayAttachedSound(&other, (s32)cue);
     playing[own] = 0;
-    steer(&particle);
+    steer(&particle, 1.0f);
     Test_Check(plays == 4 && (uintptr_t)particle.sound == next_voice - 1, "each particle keeps a voice of its own");
 
     const uint32_t before = next_voice - 1;
     Particle_PlayAttachedSound(&particle, OTHER_CUE);
     Test_Check(playing[before] == 0 && playing[next_voice - 1] == OTHER_CUE, "another sound replaces the loop");
-    steer(&particle);
+    steer(&particle, 1.0f);
     Test_Check(playing[next_voice - 2] == 0 && playing[next_voice - 1] == cue, "a voice with another sound gives way to the loop");
 
     launch();
     silent = true;
-    steer(&particle);
-    steer(&particle);
+    steer(&particle, 1.0f);
+    steer(&particle, 1.0f);
     Test_Check((uintptr_t)particle.sound == 0, "a loop that did not start leaves no voice");
 }
 
@@ -142,9 +142,9 @@ static void tracker(void) {
     check_loop(Particle_SteerSoundTrackingParticle, TRACKER_CUE);
 
     launch();
-    Particle_SteerSoundTrackingParticle(&particle);
+    Particle_SteerSoundTrackingParticle(&particle, 1.0f);
     particle.flags = RIDING;
-    Particle_SteerSoundTrackingParticle(&particle);
+    Particle_SteerSoundTrackingParticle(&particle, 1.0f);
     Test_Check(playing[next_voice - 1] == 0 && (uintptr_t)particle.sound == 0, "a particle that struck its target falls silent");
 }
 

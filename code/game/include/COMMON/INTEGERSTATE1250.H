@@ -69,7 +69,7 @@ struct PlayerForceMarkerOwnerView;
 struct PlayerForceMarkerOwnerView;
 typedef struct PlayerForceMarkerOwnerView PlayerForceMarkerOwnerView;
 
-extern float g_playerImpulseScale;
+extern float g_playerSlowMotionUnitsPerSecond;
 
 struct PlayerLoopingSoundHandleView;
 

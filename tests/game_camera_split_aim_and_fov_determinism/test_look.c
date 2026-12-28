@@ -10,7 +10,7 @@ typedef struct ViewTuning {
     f32 yawScale, yawRate, pitchRate, pitchScale, downScale, upScale;
 } ViewTuning;
 
-extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning);
+extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep);
 extern f32 Graphu64_GetAngleDistance(f32 target, f32 current);
 
 static const ViewTuning k_tuning = {1.0f, 0.1f, 0.1f, 1.0f, -1.0f, 1.2f};
@@ -37,7 +37,7 @@ static Look look_tick(Stick input) {
     player->stick = input.yaw;
     player->pitchInput = input.pitch;
     player->smoothedZoom = input.zoom;
-    Player_UpdateViewAngles(player, &body, &tuning);
+    Player_UpdateViewAngles(player, &body, &tuning, g_frameElapsedTime);
     return (Look){body.yaw, player->pitch};
 }
 
@@ -89,7 +89,7 @@ static void test_locked_and_cooldown(void) {
         view_players[0].pitchInput = 1.0f;
         view_players[0].locked = which == 0;
         view_players[0].jumpCooldown = which == 1 ? 1.0f : 0.0f;
-        Player_UpdateViewAngles(&view_players[0], &body, &tuning);
+        Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
         EXPECT(body.yaw == 0.0f && view_players[0].pitch == 0.0f, "gate %d let the view move",
                which);
     }
@@ -106,7 +106,7 @@ static Look mouse_tick(bool invert, double dx, double dy, float start_pitch) {
     ViewTuning tuning = k_tuning;
     view_records[0].profileMode = 2;
     player->pitch = start_pitch;
-    Player_UpdateViewAngles(player, &body, &tuning);
+    Player_UpdateViewAngles(player, &body, &tuning, g_frameElapsedTime);
     return (Look){body.yaw, player->pitch};
 }
 

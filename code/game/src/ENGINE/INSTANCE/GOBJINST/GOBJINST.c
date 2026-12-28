@@ -146,7 +146,7 @@ s32 Gobjinst_ProbeActorMovement(ActorInstanceHeader *actorState, CVector3 positi
         *out = set;
     }
     saved = *actorState;
-    collisions = Unicol_MoveActorWithCollision(actorState, position, set);
+    collisions = Unicol_MoveActorWithCollision(actorState, position, set, g_frameElapsedTime);
     *actorState = saved;
     return collisions;
 }
@@ -163,7 +163,7 @@ s32 Gobjinst_HasClearPathToActor(ActorInstanceHeader *from, ActorInstanceHeader 
     ((LevelActor *)from)->position0.y += Gobjinst_GetActorHeight(from) * scale;
     desired = ((LevelActor *)to)->position0;
     desired.y += Gobjinst_GetActorHeight(to) * scale;
-    collisions = Unicol_MoveActorWithCollision(from, desired, &g_particleCollisionProbeResult);
+    collisions = Unicol_MoveActorWithCollision(from, desired, &g_particleCollisionProbeResult, g_frameElapsedTime);
     *from = savedFrom;
 
     return collisions == 0;
@@ -178,7 +178,7 @@ s32 Gobjinst_HasClearInstancePath(ActorInstanceHeader *actorState, CVector3 posi
     collision_info = *collisionSettings;
     collision_info.ground_behavior = 0;
     collision_info.instance_behavior = 1;
-    Unicol_MoveActorWithCollision(actorState, position, &collision_info);
+    Unicol_MoveActorWithCollision(actorState, position, &collision_info, g_frameElapsedTime);
     *actorState = saved;
 
     collisions = g_currentActorInstance.actor || g_currentActorInstance.materialHit;

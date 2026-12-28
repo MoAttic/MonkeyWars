@@ -86,14 +86,15 @@ void Barrel_FillDamagePacket(CDamageInfo *packet, void *damageSource, s32 damage
 }
 
 /* 80213ED4_8.CPP */
-extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *);
-extern void Actor_UpdateActorStateAnimation(LevelActor *, Dest *);
+extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *, f32);
+extern f32 Actor_UpdateActorStateAnimation(LevelActor *, Dest *, f32);
 
-void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
+/** Runs one actor's state and returns the step its animation takes: none while the actor waits, and else the frame step at
+ * the pace of the state. */
+f32 Barrel_UpdateActorController(LevelActor *src, Dest *dst, f32 frameStep) {
     if (dst->pending != 0) {
         dst->pending--;
-        g_frameElapsedTime = 0.0f;
-        return;
+        return 0.0f;
     }
     if ((src->behavior.table != 0) && (src->definition != 0)) {
         if (*((s32 *)(src->definition)) == 2) {
@@ -101,19 +102,20 @@ void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
             dst->initialHeight = src->yaw;
         }
         dst->previousPosition = src->position0;
-        dst->stateTimer += g_frameElapsedTime;
+        dst->stateTimer += frameStep;
         if (((u32)src->flags & 0x10000U) != 0U) {
-            Actor_ApplySupportingPlatformMotion(src, dst);
+            Actor_ApplySupportingPlatformMotion(src, dst, frameStep);
         }
         if (dst->enter != 0) {
             dst->enter(src, dst);
         }
-        Actor_UpdateActorStateAnimation(src, dst);
+        frameStep = Actor_UpdateActorStateAnimation(src, dst, frameStep);
         if (*((s32 *)(src->definition)) != 2) {
             dst->initialPosition = src->position0;
             dst->initialHeight = src->yaw;
         }
     }
+    return frameStep;
 }
 
 /* 80213ED4_9.CPP */

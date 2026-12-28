@@ -494,12 +494,12 @@ static int drawn_seat(void) {
     return seat;
 }
 
-void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
-void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep);
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
     SeamPose *pose = &g_seamPose[drawn_seat()];
-    pose->advanced += g_frameElapsedTime;
+    pose->advanced += frameStep;
     pose->updates++;
-    Seam_MixFloat(g_frameElapsedTime);
+    Seam_MixFloat(frameStep);
     Seam_MixInt(actor->flags);
 }
 

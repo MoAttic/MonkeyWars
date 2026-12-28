@@ -40,7 +40,7 @@ extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
     Gsky_StartEmitter(obj, ax, ay, az, scale, value, *(CVector3 *)&(pos))
 #line 36
 
-void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unusedBodyActor) {
+void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
     CDamageInfo hit;
     GameplayCamera *view;
     SharedPlayer *owner;
@@ -56,7 +56,7 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unused
         Gsky_StartFade(view, 0xFF, 0xFF, 0, 0, (u8) level, 3, 7);
         Gsky_StartEmitter((char *)g_gameSession.players, 0.0f, 204.79999f, 0.0f, 512.0f, 0, view->position);
     }
-    player->actor.behavior.cueTimer -= g_frameElapsedTime;
+    player->actor.behavior.cueTimer -= frameStep;
     if (player->actor.behavior.cueTimer <= 0.0f || player->health == 0) {
         /* The holder may be gone, or be something that is no player. */
         owner = 0;
@@ -89,7 +89,7 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unused
 
 
 
-extern void Player_UpdateViewAngles(void *, void *, void *);
+extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 extern CQuatern Playerai_ComputeAimRotation(void *, void **, Shared_Quad *);
 extern f32 Graphu64_GetPointDistance(f32 *, f32 *);
 extern s32 CCollision_SweepPoint(void *, CVector3, CVector3, void *);
@@ -106,7 +106,7 @@ extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 
 
 
-void Playerai_UpdateTargetFacing(struct SharedPlayer *player, struct LevelActor *body) {
+void Playerai_UpdateTargetFacing(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
     Shared_Quad aimWords;
     CVector3 toTarget;
     void *aimTarget;
@@ -114,7 +114,7 @@ void Playerai_UpdateTargetFacing(struct SharedPlayer *player, struct LevelActor 
     f32 *position;
     f32 comparisonAngle;
 
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     if (((SharedPlayer *)player)->marker != 0) {
         (void)Playerai_ComputeAimRotation(player, &aimTarget, &aimWords);
         if (aimTarget != 0) {
@@ -144,7 +144,7 @@ positive:
                                 ((LevelActor *)body)->yaw + g_playerTargetFacingBodyYawPeriod;
                         }
                     }
-                    Graphu64_EaseValueToward(&((LevelActor *)body)->yaw, targetAngle, g_playerTargetFacingEaseRate);
+                    Graphu64_EaseValueToward(&((LevelActor *)body)->yaw, targetAngle, g_playerTargetFacingEaseRate, frameStep);
                 }
             }
         }

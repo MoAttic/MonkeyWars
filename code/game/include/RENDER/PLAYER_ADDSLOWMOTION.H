@@ -1,0 +1,5 @@
+#ifndef RENDER_PLAYER_ADDSLOWMOTION_H
+#define RENDER_PLAYER_ADDSLOWMOTION_H
+#include "COMMON/RENDERSORTRECORD.H"
+void Player_AddSlowMotion(void *, f32);
+#endif

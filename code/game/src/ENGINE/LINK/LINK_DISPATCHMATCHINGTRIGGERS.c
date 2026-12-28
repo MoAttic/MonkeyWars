@@ -157,7 +157,7 @@ void Link_ClearActorFlagMask(struct LevelActor *object,
 }
 
 void Link_SetActorFlagMask(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
-    Gobjinst_AdvanceActorRootMotion(actor);
+    Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     actor->flags = (s32)((u32)actor->flags | 0x2100U);
 }
 

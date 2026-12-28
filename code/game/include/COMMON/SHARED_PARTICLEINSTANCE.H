@@ -268,7 +268,7 @@ typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;
 _Static_assert(sizeof(SteeringSettings) == 20, "steering settings record");
 _Static_assert(sizeof(AccelSteeringParams) == 20, "accel steering record");
-void Particle_SteerToward(Shared_Particle *, CVector3 *);
+void Particle_SteerToward(Shared_Particle *, CVector3 *, f32);
 #if defined(__has_include)
 #endif
 #endif

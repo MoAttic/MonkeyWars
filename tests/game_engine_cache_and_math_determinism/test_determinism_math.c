@@ -89,12 +89,12 @@ extern void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 amount, CQuater
 extern void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount, CQuatern *a,
                                                              CQuatern *b);
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *input);
-extern void Graphu64_ApproachQuaternion(CQuatern *rotation, CQuatern *target);
+extern void Graphu64_ApproachQuaternion(CQuatern *rotation, CQuatern *target, f32 frameStep);
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
-extern f32 Graphu64_DecayToZero(f32 value, f32 rate);
-extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
+extern f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate, f32 frameStep);
+extern f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep);
+extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f32 frameStep);
 extern s32 Graphu64_IntegrateBoundedInteger(s32 value, s32 velocity, s32 limit);
 extern s32 Graphu64_UpdateCountdown(f32 *countdown);
 extern f32 Graphu64_ArcCos(f32 cosine);
@@ -302,7 +302,7 @@ static void quaternion_round(Digest *digest) {
     TAKE(out);
     out = Graphu64_BuildDirectionQuaternion(&direction);
     TAKE(out);
-    Graphu64_ApproachQuaternion(&a, &b);
+    Graphu64_ApproachQuaternion(&a, &b, g_frameElapsedTime);
     TAKE(a);
 }
 
@@ -318,10 +318,10 @@ static void easing_round(Digest *digest, int hz) {
     s32 whole = 0;
     g_frameElapsedTime = 60.0f / (f32)hz;
     for (int tick = 0; tick < hz; tick++) {
-        Graphu64_EaseValueToward(&eased, target, 0.05f);
-        approached = Graphu64_ApproachValue(approached, target, 0.1f);
-        decayed = Graphu64_DecayToZero(decayed, 0.1f);
-        bounded = Graphu64_IntegrateBoundedValue(bounded, target, 5.0f);
+        Graphu64_EaseValueToward(&eased, target, 0.05f, g_frameElapsedTime);
+        approached = Graphu64_ApproachValue(approached, target, 0.1f, g_frameElapsedTime);
+        decayed = Graphu64_DecayToZero(decayed, 0.1f, g_frameElapsedTime);
+        bounded = Graphu64_IntegrateBoundedValue(bounded, target, 5.0f, g_frameElapsedTime);
         whole = Graphu64_IntegrateBoundedInteger(whole, 1337, 20000);
         digest_int(digest, Graphu64_UpdateCountdown(&countdown));
         digest_float(digest, eased);

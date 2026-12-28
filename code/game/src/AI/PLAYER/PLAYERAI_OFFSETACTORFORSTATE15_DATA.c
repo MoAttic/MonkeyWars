@@ -24,7 +24,7 @@ extern f32 g_playerRoundEndWaitConstants[];
 
 
 
-extern void Player_UpdateViewAngles(void *, void *, void *);
+extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
 
 
@@ -58,7 +58,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedB
     }
 }
 
-void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unusedBodyActor) {
+void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
     f32 wait;
     f32 waitLimit;
     CGameStatus *mode;
@@ -77,7 +77,7 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
         player->animationId = 1;
     }
     waitLimit = g_playerRoundEndWaitConstants[1];
-    wait = ((SharedPlayer *)player)->roundEndWait + g_frameElapsedTime;
+    wait = ((SharedPlayer *)player)->roundEndWait + frameStep;
     ((SharedPlayer *)player)->roundEndWait = wait;
     mode = &g_gameSettings.counters;
     if (wait > waitLimit || (mode->round != 0 && mode->elapsed != 0)) {
@@ -95,19 +95,19 @@ void Playerai_NoopRoundEndWaitFirst_de(struct SharedPlayer *unusedSharedPlayer, 
 void Playerai_NoopRoundEndWaitSecond_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct LevelActor *body) {
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
 }
 
 /** Perform no operation. */
 void Playerai_NoopRoundEndViewAngles_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
+void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
     SharedPlayer *actor = player;
     if (actor->sequenceBusy == 0) {
         if (((u32)actor->stateTimer & 0x8000u) == 0) {
-            Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
+            Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f, frameStep);
         }
         if (actor->stateTime > g_playerShortSequenceWaitLimit) {
             Player_UpdateRunEndPlayer(player);
@@ -120,7 +120,7 @@ void Playerai_NoopShortSequenceWaitFirst_de(struct SharedPlayer *unusedSharedPla
 }
 
 void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *unusedSharedPlayer,
-                                             struct LevelActor *unusedBodyActor) {
+                                             struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }
 
 /** Set bit 0x20 in the word at object offset 0x122C. */
@@ -128,7 +128,7 @@ void Playerai_SetRunEndFlag(struct SharedPlayer *player, struct LevelActor *unus
     player->fxFlags = (s32)((u32)player->fxFlags | 0x20u);
 }
 
-void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct LevelActor *unusedBodyActor)
+void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct LevelActor *unusedBodyActor, f32 unusedFrameStep)
 {
   f32 elapsedTime;
   elapsedTime = ((SharedPlayer *)(runEndPlayer))->stateTime;
@@ -156,7 +156,7 @@ void Playerai_RequestTrackFifty(struct SharedPlayer *requestValue, struct LevelA
     CCinema_RequestTrackWithCallbacks(80, 0, &Playerai_UpdateStoredRunEndPlayer);
 }
 
-void Playerai_UpdateSequenceWait(void *player) {
+void Playerai_UpdateSequenceWait(void *player, f32 frameStep) {
     SharedPlayer *actor = player;
     f32 value;
 
@@ -164,7 +164,7 @@ void Playerai_UpdateSequenceWait(void *player) {
         return;
     }
     if (((u32)actor->stateTimer & 0x8000u) == 0) {
-        Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
+        Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f, frameStep);
     }
     value = actor->stateTime;
     if (g_playerSequenceWaitLimit < value) {

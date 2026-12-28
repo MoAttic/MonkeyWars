@@ -83,8 +83,6 @@ float g_playerAmmoThirdNumberYOffset = 4.0f;
 char s_hudPlayerNameFormat[] = "%s";
 float g_movementHealthRegenerationSpeedThreshold = 0.100000001f;
 float g_movementHealthRegenerationSpeedScale = 256.0f;
-float g_playerMovementTimeScale = 0.25f;
-float g_playerAlternateMovementTimeScale = 1.33333337f;
 f32 g_playerBaseAndEasyMovementFactors[2] = {
     1.0f, 0.833000004f,
 };

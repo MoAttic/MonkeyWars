@@ -17,7 +17,7 @@ extern void Playerai_NoopRoundEndViewAngles_de(struct SharedPlayer *sharedPlayer
 extern void Playerai_SetRunEndFlag(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 
-extern void Player_AimPreviousPositionAtReset(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Player_AimPreviousPositionAtReset(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 extern void Player_EmptyHandlerAfterResetStunAndReleaseHandles_de(void);
 
@@ -61,7 +61,7 @@ extern void Player_ClearGlobalFlagBit(struct SharedPlayer *sharedPlayer, struct 
 
 
 extern void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(struct SharedPlayer *sharedPlayer,
-                                                                  struct LevelActor *bodyActor);
+                                                                  struct LevelActor *bodyActor, f32 frameStep);
 
 
 extern void Playerai_NoopRoundEndWaitSecond_de(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
@@ -73,9 +73,9 @@ extern float g_playerRunEndModelScale;
 
 
 extern void Player_EmptyHandlerAfterResetStunFlags_de(struct SharedPlayer *sharedPlayer,
-                                                      struct LevelActor *bodyActor);
+                                                      struct LevelActor *bodyActor, f32 frameStep);
 
-extern void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 
 
@@ -115,12 +115,12 @@ extern float g_playerFloatReverseAnimationThreshold;
 extern float g_playerJumpInitialSpeedScale;
 
 extern void Player_EmptyHandlerAfterResetObjectVelocity_de(struct SharedPlayer *sharedPlayer,
-                                                           struct LevelActor *bodyActor);
+                                                           struct LevelActor *bodyActor, f32 frameStep);
 
 extern void Playerai_NoopRoundEndWaitFirst_de(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateLeapMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
+extern void Player_UpdateLeapMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 extern void Player_UpdateRunEndPlayer(struct SharedPlayer *);
 extern void Playerai_TryStartPlayerSequence(struct SharedPlayer *a, void *b, int c);

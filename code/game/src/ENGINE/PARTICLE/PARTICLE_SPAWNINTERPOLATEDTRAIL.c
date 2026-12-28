@@ -348,7 +348,7 @@ ret0:
     return 0;
 }
 
-void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
+void Particle_UpdateForcesAndMotion(Shared_Particle *effect, f32 frameStep)
 {
     CVector3 delta;
     CVector3 direction;
@@ -358,7 +358,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
     f32 x, y, z;
     CVector3 *velocity;
 
-    Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect);
+    Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect, frameStep);
     acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
 #line 410
     if (acceleration != 0.0f) {
@@ -381,7 +381,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
 finished:
         ;
     }
-    Particle_UpdateSineMotion(effect, 1.0f);
+    Particle_UpdateSineMotion(effect, 1.0f, frameStep);
 }
 
 /* 8028469C_2.CPP */
@@ -442,7 +442,7 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
 
 
 extern ActorInstanceHeader *Gsky_FindScreenMessage(GameplayCamera *messageId);
-extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *);
+extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *, f32);
 
 s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, GameplayCamera *messageId) {
     ActorInstanceHeader saved;
@@ -453,12 +453,12 @@ s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, GameplayCamera *m
     if (instance != 0 && messageId->bobSuppressed == 0) {
         saved = *instance;
         instance->position = messageId->position;
-        collisions = Unicol_MoveActorWithCollision(instance, particle->position, &g_defaultProbeMotionSettings);
+        collisions = Unicol_MoveActorWithCollision(instance, particle->position, &g_defaultProbeMotionSettings, g_frameElapsedTime);
         *instance = saved;
     } else {
         saved = *particle;
         saved.position = messageId->position;
-        collisions = Unicol_MoveActorWithCollision(&saved, particle->position, &g_defaultProbeMotionSettings);
+        collisions = Unicol_MoveActorWithCollision(&saved, particle->position, &g_defaultProbeMotionSettings, g_frameElapsedTime);
     }
     return collisions == 0;
 }

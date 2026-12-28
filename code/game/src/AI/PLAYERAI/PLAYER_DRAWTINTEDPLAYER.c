@@ -97,7 +97,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *
     }
 }
 
-void Playerai_UpdateDamageTimers(void *actor) {
+void Playerai_UpdateDamageTimers(void *actor, f32 frameStep) {
     CDamageInfo damage;
     f32 scaledTotalDamage;
     f32 damageProgressValue;
@@ -115,7 +115,7 @@ void Playerai_UpdateDamageTimers(void *actor) {
         damageEffect = &((SharedPlayer *)actor)->damageTimers[i];
         remainingFrames = damageEffect->m_FramesRemaining;
         if (remainingFrames > zero) {
-            damageProgressValue = g_frameElapsedTime;
+            damageProgressValue = frameStep;
             frameDamage = damageEffect->m_DamagePerFrame * damageProgressValue;
             damageProgressValue = remainingFrames - damageProgressValue;
             frameDamage *= damageUnitScale;

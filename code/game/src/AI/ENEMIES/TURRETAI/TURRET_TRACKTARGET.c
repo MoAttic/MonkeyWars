@@ -31,7 +31,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth);
 
 void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 
-f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
+f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate, f32 frameStep);
 
 /* Wrapping an infinite or huge angle never ends, so an angle far past any turn is put back to zero. */
 static inline void navResetAngle(f32 *angle) {
@@ -171,7 +171,7 @@ changed:
         Barrel_SetLoopingSound(actor,riderState,3135);
     } else Barrel_StopActorLoopingSound(actor,riderState);
     Barrel_ApplyClampedTurn(actor, riderState, turret->rate, aimError);
-    riderState->pitch = Graphu64_ApproachValue(riderState->pitch, desiredSpeed, turret->rate);
+    riderState->pitch = Graphu64_ApproachValue(riderState->pitch, desiredSpeed, turret->rate, g_frameElapsedTime);
     return inFireCone;
 }
 

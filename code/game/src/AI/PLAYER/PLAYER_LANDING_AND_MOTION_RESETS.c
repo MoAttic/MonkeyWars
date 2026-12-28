@@ -24,9 +24,9 @@ extern void TeamSelect_EmptyWeaponWheelHook(void);
    or 0x14 by the stick at 0x6C0 against g_playerFloatForwardAnimationThreshold and g_playerFloatReverseAnimationThreshold, and switches to state 3 once the
    timer at 0x658 passes g_playerFloatPoseMinimumDuration without input bit 0x20000. */
 
-extern void Player_UpdateViewAngles(void *, void *, void *);
+extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
-extern void Player_UpdateFlyingThrustAndBoost(void *, void *, void *);
+extern void Player_UpdateFlyingThrustAndBoost(void *, void *, void *, f32);
 
 
 
@@ -84,7 +84,7 @@ void Player_DampMotion(struct SharedPlayer *actorState, struct LevelActor *level
     other->position1.y = other->position1.y * (g_playerMotionDamping);
 }
 
-void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor) {
+void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor, f32 frameStep) {
     SharedPlayer *player;
     s32 busy;
     f32 x;
@@ -95,8 +95,8 @@ void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor)
     } else {
         player->actionState = 14;
     }
-    Player_UpdateViewAngles(player, actor, &g_playerFloatViewAngleParameters);
-    Player_UpdateFlyingThrustAndBoost(player, actor, &g_playerFloatMovementParameters);
+    Player_UpdateViewAngles(player, actor, &g_playerFloatViewAngleParameters, frameStep);
+    Player_UpdateFlyingThrustAndBoost(player, actor, &g_playerFloatMovementParameters, frameStep);
     busy = 0;
     if (player->animationId == 4420) {
         busy = player->actor.currentTrack.blending == 0;
@@ -143,7 +143,7 @@ void Player_ResetObjectVelocity(struct SharedPlayer *unused, struct LevelActor *
 
 /** Perform no operation. */
 void Player_EmptyHandlerAfterResetObjectVelocity_de(struct SharedPlayer *unusedSharedPlayer,
-                                                    struct LevelActor *unusedBodyActor) {
+                                                    struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }
 
 /** Perform no operation. */
@@ -151,7 +151,7 @@ void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de(struct SharedPlayer 
                                                             struct LevelActor *unusedBodyActor) {
 }
 
-void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, struct LevelActor *unusedBodyActor) {
+void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
 
@@ -163,7 +163,7 @@ void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, stru
 }
 
 void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(struct SharedPlayer *unusedSharedPlayer,
-                                                           struct LevelActor *unusedBodyActor) {
+                                                           struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }
 
 void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
@@ -191,5 +191,5 @@ void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *u
 
 /** Perform the no-op callback at VRAM 0x8022D278. */
 void Player_EmptyHandlerAfterResetStunFlags_de(struct SharedPlayer *unusedSharedPlayer,
-                                               struct LevelActor *unusedBodyActor) {
+                                               struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }

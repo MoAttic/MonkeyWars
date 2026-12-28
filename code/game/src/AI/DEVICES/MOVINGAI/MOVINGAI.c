@@ -209,7 +209,7 @@ void MovingAI_RequestMotionAnimation(void *a, Dest *b, s32 c) {
     b->busy = 0;
     b->actionTimer = c;
     Gobjinst_RequestAnimationKind(a, c, 1);
-    Gobjinst_AdvanceActorRootMotion(a);
+    Gobjinst_AdvanceActorRootMotion(a, g_frameElapsedTime);
 }
 
 void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {

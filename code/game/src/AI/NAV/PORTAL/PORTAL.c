@@ -214,12 +214,12 @@ s32 InstHdr_GetActorMotionState(SharedPlayer *);
 s32 Insthdr_GetModelCollisionFlag1(SharedPlayer *);
 s32 Insthdr_IsInactiveOrCollisionOption4(SharedPlayer *);
 s32 Insthdr_GetModelCollisionFlag8(SharedPlayer *);
-s32 Unicol_MoveActorWithCollision(SharedPlayer *, CVector3, NavigationCollisionQuery *);
+s32 Unicol_MoveActorWithCollision(SharedPlayer *, CVector3, NavigationCollisionQuery *, f32);
 void Graphu64_SubtractVectors(CVector3 *, void *, CVector3 *);
 
 /* Collisions the actor would meet moving to a point (61.44 above it), without committing the move: the actor's 0x50-byte header is saved and
  * restored around the trial move. */
-static __inline__ s32 navigationBlocked(SharedPlayer *actor, CNavData *graph, s32 index) {
+static __inline__ s32 navigationBlocked(SharedPlayer *actor, CNavData *graph, s32 index, f32 frameStep) {
     CVector3 position;
     NavigationCollisionQuery query;
     u8 saved[80];
@@ -239,7 +239,7 @@ static __inline__ s32 navigationBlocked(SharedPlayer *actor, CNavData *graph, s3
     }
     query.flags = 0x4000;
     __builtin_memcpy(saved, actor, sizeof(saved));
-    result = Unicol_MoveActorWithCollision(actor, position, &query);
+    result = Unicol_MoveActorWithCollision(actor, position, &query, frameStep);
     __builtin_memcpy(actor, saved, sizeof(saved));
     return result;
 }
@@ -266,7 +266,7 @@ static __inline__ s32 navigationNeighbours(CNavData *graph, s32 current, s32 *ta
 }
 /* Picks the controller's next point: follows a queued point when the actor may take it, otherwise the nearest reachable neighbour
  * (special portals and drops first while within the starting height). */
-void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
+void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor, f32 frameStep) {
     s32 targets[64];
     s32 portalIds[64];
     CVector3 delta;
@@ -366,14 +366,14 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
                         found = 1;
                     }
                     if (dist < bestDist || bestDist == -1.0f) {
-                        if (!navigationBlocked(actor, graph, target)) {
+                        if (!navigationBlocked(actor, graph, target, frameStep)) {
                             bestDist = dist;
                             best = target;
                         }
                     }
                 }
             } else if (dist < bestDist) {
-                if (!navigationBlocked(actor, graph, target)) {
+                if (!navigationBlocked(actor, graph, target, frameStep)) {
                     bestDist = dist;
                     best = target;
                 }

@@ -169,9 +169,9 @@ extern void Portal_AssignPlatformEndpoints(CNavData *graph);
 extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 extern void * Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
-extern void Gobjinst_UpdateActorRootDisplacement(void *);
+extern void Gobjinst_UpdateActorRootDisplacement(void *, f32);
 extern void Gobjinst_DispatchActorTypeUpdate(void *);
-extern void Gobjinst_UpdateActorController(void *);
+extern f32 Gobjinst_UpdateActorController(void *, f32);
 extern struct CacheResourceBlockView * Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, void *context);
 extern void Cache_DrainAndCompactResources(s32);
 extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
@@ -812,8 +812,8 @@ block_122:
 
             levelActor = ((void *)((world->actors)))+ finalActorByteOffset;
 #line 720
-            Gobjinst_UpdateActorController(levelActor);
-            Gobjinst_UpdateActorRootDisplacement(levelActor);
+            /* The pace of one actor stays with it. */
+            Gobjinst_UpdateActorRootDisplacement(levelActor, Gobjinst_UpdateActorController(levelActor, g_frameElapsedTime));
             finalActorByteOffset += sizeof(LevelActor);
         } while (k < actorCount);
     }

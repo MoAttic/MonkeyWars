@@ -10,10 +10,9 @@
 #include "TYPES.H"
 #include "COMMON/CHANNEL.H"
 
-extern float g_frameElapsedTime;
 
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 
@@ -40,9 +39,9 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 
 
-extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, LevelActor *);
+extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, LevelActor *, f32);
 
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
@@ -53,7 +52,7 @@ static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     return 0;
 }
 
-void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyActor) {
+void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyActor, f32 frameStep) {
     LevelActor *body = bodyActor;
     CVector3 direction;
     f32 held;
@@ -72,12 +71,12 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
     Graphu64_EaseValueToward(&body->yaw,
                   body->yaw +
                       (f32)((ControllerProfile *)((SharedPlayer *)player)->controller)->previousStickX * g_playerFlyYawInputScale[0],
-                  held);
+                  held, frameStep);
     Graphu64_EaseValueToward(&((SharedPlayer *)(player))->pitch,
                   ((SharedPlayer *)player)->pitch +
                       (f32)-((ControllerProfile *)((SharedPlayer *)player)->controller)->previousStickY * g_playerFlyPitchInputScale[0],
 #line 77
-                  held);
+                  held, frameStep);
 
     value = ((SharedPlayer *)player)->liftInput;
     if (value != 0.0f) {
@@ -90,10 +89,10 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
             limit = value * g_playerFlyForwardSpeedScale;
         }
         ((SharedPlayer *)player)->movementSpeed =
-            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed, step, limit);
+            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed, step, limit, frameStep);
     } else {
         ((SharedPlayer *)player)->movementSpeed =
-            Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed, g_playerFlyForwardSpeedDecay);
+            Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed, g_playerFlyForwardSpeedDecay, frameStep);
     }
 
     value = ((SharedPlayer *)player)->strafe;
@@ -107,22 +106,22 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
             limit = value * g_playerFlyRightSpeedScale;
         }
         ((SharedPlayer *)player)->sideSpeed =
-            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed, step, limit);
+            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed, step, limit, frameStep);
     } else {
         ((SharedPlayer *)player)->sideSpeed =
-            Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed, g_playerFlyStrafeSpeedDecay);
+            Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed, g_playerFlyStrafeSpeedDecay, frameStep);
     }
 
     flags = ((SharedPlayer *)player)->inputFlags;
     if ((u32)flags & 0x10u) {
         body->position1.y =
-            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyRiseAcceleration, 71.68f);
+            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyRiseAcceleration, 71.68f, frameStep);
     } else if ((u32)flags & 0x2020u) {
         body->position1.y =
-            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyFallAcceleration, 71.68f);
+            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyFallAcceleration, 71.68f, frameStep);
     } else {
         body->position1.y =
-            Graphu64_DecayToZero(body->position1.y, g_playerFlyVerticalSpeedDecay);
+            Graphu64_DecayToZero(body->position1.y, g_playerFlyVerticalSpeedDecay, frameStep);
     }
 
     {
@@ -140,7 +139,7 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
     direction.z += ((SharedPlayer *)player)->sideSpeed *
                    cosf(body->yaw - held);
 
-    Graphu64_ScaleVector(&direction, &direction, g_frameElapsedTime);
+    Graphu64_ScaleVector(&direction, &direction, frameStep);
     Graphu64_AddVec3(&((SharedPlayer *)(player))->movementPosition,
                   &((SharedPlayer *)(player))->movementPosition, &direction);
     result = Scene_FindFloorPolygon(&g_world, &body->position0);
@@ -164,18 +163,18 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
    every other player (AI/PLAYER_UPDATEPLAYERCAMERA). */
 extern f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading);
 
-void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body) {
+void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body, f32 frameStep) {
     f32 heading;
     s32 crouching;
     s32 animate;
 
-    Player_UpdateWeaponSwayAndBob(player, body);
+    Player_UpdateWeaponSwayAndBob(player, body, frameStep);
     heading = body->yaw;
     crouching = 5.12f < player->crouch;
     if (crouching) {
-        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters);
+        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters, frameStep);
     } else {
-        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     }
     heading = body->yaw - heading;
     heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {

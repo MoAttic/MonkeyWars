@@ -12,7 +12,7 @@ extern u32 Weapon_UpdateShakeAxis(CShakeAxis *axis);
 extern void Gsky_ResetHeadBob(GameplayCamera *camera);
 extern void Gsky_ResetFadeState(void *camera);
 extern void Camera_BlendEnvironmentColors(GameplayCamera *camera);
-extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *body);
+extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *body, float frameStep);
 extern void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body);
 extern void Playerai_InitializeMovementAndAim(void *player);
 extern s32 g_gameLoopFrameCount;
@@ -82,12 +82,12 @@ static void test_sway_settles(void) {
     player->sway[2] = 0.2f;
     player->bobSpeed = 500.0f;
     player->bobStrength = 50.0f;
-    Player_UpdateWeaponSwayAndBob(player, &body);
+    Player_UpdateWeaponSwayAndBob(player, &body, g_frameElapsedTime);
     EXPECT(player->bobSpeed <= 21.0f && player->bobStrength <= 0.1f, "bob is not capped: %g %g",
            player->bobSpeed, player->bobStrength);
     for (int tick = 0; tick < 400; tick++) {
         player->stateTime += g_frameElapsedTime;
-        Player_UpdateWeaponSwayAndBob(player, &body);
+        Player_UpdateWeaponSwayAndBob(player, &body, g_frameElapsedTime);
     }
     EXPECT(player->sway[0] == 0.0f && player->sway[1] == 0.0f && player->sway[2] == 0.0f,
            "sway stays at %g %g %g", player->sway[0], player->sway[1], player->sway[2]);
@@ -99,7 +99,7 @@ static void test_sway_settles(void) {
     /* A recoil cooldown holds the sway where it is. */
     player->sway[0] = 0.5f;
     player->jumpCooldown = 1.0f;
-    Player_UpdateWeaponSwayAndBob(player, &body);
+    Player_UpdateWeaponSwayAndBob(player, &body, g_frameElapsedTime);
     EXPECT(player->sway[0] == 0.5f, "a cooldown let the sway move to %g", player->sway[0]);
 }
 

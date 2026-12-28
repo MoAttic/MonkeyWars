@@ -43,7 +43,7 @@ const float g_playerAimTargetSpringScale = 1.25f;
 const float g_playerAimTargetHeightScale = 0.75f;
 float g_playerDefaultOwnerHeight = 82.9439926f;
 float g_playerOwnerHeightScale = 0.899999976f;
-float g_playerImpulseScale = 15.0f;
+float g_playerSlowMotionUnitsPerSecond = 15.0f;
 f32 g_playerMotionResetAndProbeScales[2] = {
     1.0f, 0.5f,
 };

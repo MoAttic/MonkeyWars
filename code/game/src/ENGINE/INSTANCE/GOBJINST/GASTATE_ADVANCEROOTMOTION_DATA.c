@@ -31,13 +31,12 @@ extern void Gastate_SwitchRequestedAnimation(void *, uintptr_t, s32, s32, s32 *,
 
 extern s32 Gastate_IsAnimationResourceRetained(void *);
 
-extern void Gastate_AdvanceRootMotion(void *, CVector3 *, f32 *, void *);
+extern void Gastate_AdvanceRootMotion(void *, CVector3 *, f32 *, void *, f32);
 
 extern void *Gastate_GetAnimationPoseSection(void *);
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-extern float g_frameElapsedTime;
 
 extern char g_actorRotationBlendAndResourceTuning;
 
@@ -103,7 +102,7 @@ extern void Graphu64_MultiplyAffineMatrices(f32 *, f32 *, f32 *);
 const float g_actorRootMotionCubicCoefficients[2] = {
     -2.0f, 3.0f,
 };
-void Gobjinst_AdvanceActorRootMotion(void *actor) {
+void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
     CVector3 first;
     CVector3 second;
     CVector3 saved;
@@ -140,7 +139,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor) {
 #line 134
     if (Gastate_IsAnimationResourceRetained(track0) != 0) {
         void *entry;
-        Gastate_AdvanceRootMotion(track0, &first, &first_value, actor);
+        Gastate_AdvanceRootMotion(track0, &first, &first_value, actor, frameStep);
         value = first_value;
         saved = first;
         if (active != 0 && ((Anim *)track1)->current != -1) {
@@ -163,7 +162,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor) {
             if (Gastate_IsAnimationResourceRetained(track1) != 0) {
                 f32 time;
                 f32 end;
-                time = ((LevelActor *)actor)->blendTime + g_frameElapsedTime;
+                time = ((LevelActor *)actor)->blendTime + frameStep;
                 end = (f32)((LevelActor *)actor)->blendFrames;
                 ((LevelActor *)actor)->blendTime = time;
                 if (end < time) {
@@ -171,10 +170,10 @@ void Gobjinst_AdvanceActorRootMotion(void *actor) {
                 } else {
                     f32 a = (f32)((LevelActor *)actor)->state139;
                     f32 b = (f32)((LevelActor *)actor)->state138;
-                    f32 t = time / (end + g_frameElapsedTime);
+                    f32 t = time / (end + frameStep);
                     ((LevelActor *)actor)->blend = (((a + g_actorRootMotionBlendCoefficients[0] + b) * t * t * t) +
                         (((g_actorRootMotionBlendCoefficients[1] - a) - (2.0f * b)) * t * t) + (b * t));
-                    Gastate_AdvanceRootMotion(&((LevelActor *)(actor))->previousTrack, &second, &second_value, actor);
+                    Gastate_AdvanceRootMotion(&((LevelActor *)(actor))->previousTrack, &second, &second_value, actor, frameStep);
                     Graphu64_InterpolateVector(&saved, ((LevelActor *)actor)->blend, &second, &first);
                     value = Graphu64_InterpolateWrappedValue(((LevelActor *)actor)->blend, second_value, first_value);
                 }

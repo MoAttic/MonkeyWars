@@ -19,9 +19,9 @@ int Runner_BotPilot(void) { return 0; }
 
 extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource);
 extern void Playerai_AddReactionReserve(SharedPlayer *actor, f32 amount, void *source);
-extern void Playerai_UpdateDamageTimers(void *actor);
-extern void Playerai_UpdateDelayedDamage(SharedPlayer *player);
-extern void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body);
+extern void Playerai_UpdateDamageTimers(void *actor, f32 frameStep);
+extern void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep);
+extern void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body, f32 frameStep);
 
 enum { PLAYER_KIND = 1, PLAYER_ACTOR = 0x300000, EMPOWERED = 0x200, HEALTH = 50, KILLS_OUTRIGHT = 6400 };
 
@@ -83,16 +83,16 @@ static void cerebral_bore(void) {
     reset();
     victim.held = &shooter;
     victim.actor.behavior.cueTimer = 2.0f;
-    Playerai_UpdateHazardDamage(&victim, &victim.actor);
+    Playerai_UpdateHazardDamage(&victim, &victim.actor, g_frameElapsedTime);
     Test_Check(hits == 0 && victim.held == &shooter, "the bore works while it has time left");
-    Playerai_UpdateHazardDamage(&victim, &victim.actor);
+    Playerai_UpdateHazardDamage(&victim, &victim.actor, g_frameElapsedTime);
     check_packet(17920, 128);
     Test_Check(victim.held == nullptr && state == 2, "the bore lets its victim go");
 
     reset();
     victim.held = &shooter;
     shooter.fxFlags = EMPOWERED;
-    Playerai_UpdateHazardDamage(&victim, &victim.actor);
+    Playerai_UpdateHazardDamage(&victim, &victim.actor, g_frameElapsedTime);
     check_packet(0x30200, 128);
 }
 
@@ -111,13 +111,13 @@ static void timers(void) {
     victim.damageTimers[0].m_FramesRemaining = 5.0f;
     victim.damageTimers[0].m_DamagePerFrame = 1.0f;
     victim.damageTimers[0].m_pDamageSource = &shooter;
-    Playerai_UpdateDamageTimers(&victim);
+    Playerai_UpdateDamageTimers(&victim, g_frameElapsedTime);
     check_packet(256, 0x100080);
 
     reset();
     victim.pendingTime = 0.5f;
     victim.parent = &shooter;
-    Playerai_UpdateDelayedDamage(&victim);
+    Playerai_UpdateDelayedDamage(&victim, g_frameElapsedTime);
     check_packet(HEALTH + KILLS_OUTRIGHT, 0x4000);
 }
 

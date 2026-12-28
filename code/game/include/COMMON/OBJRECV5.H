@@ -55,7 +55,7 @@ struct StateInfo;
 struct TeamInfo;
 
 struct LevelActor;
-extern void Playerai_UpdateMountedMovement(SharedPlayer *player,struct LevelActor *body);
+extern void Playerai_UpdateMountedMovement(SharedPlayer *player,struct LevelActor *body, f32 frameStep);
 
 
 

@@ -20,7 +20,7 @@ s32 CCollision_TestSegmentPolygon(ActorMotion *ray, BoxContactPolygon *polygon, 
 int InstHdr_UsesDefaultDefinitionHandling(LevelActor *actor) { (void)actor; return 0; }
 void Player_ReleaseObjectHandles(struct ItemsHandleOwner *owner) { (void)owner; Test_Check(false, "the projectile did not come back to its owner"); }
 void *Particle_GetEffectResource(void *particle) { (void)particle; Test_Check(false, "the actor is not of the pushed kind"); return NULL; }
-void Player_AddImpulse(void *actor, f32 scale) { (void)actor; (void)scale; Test_Check(false, "the actor is not of the pushed kind"); }
+void Player_AddSlowMotion(void *actor, f32 scale) { (void)actor; (void)scale; Test_Check(false, "the actor is not of the pushed kind"); }
 void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 delay, CVector3 position, ContactEffectStyle style) {
     (void)target; (void)source; (void)position;
     Test_Check(effect == 2 && delay == -1, "the contact delivers effect 2 at once");

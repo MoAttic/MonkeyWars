@@ -6,7 +6,7 @@
 
 #include <inttypes.h>
 
-extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body);
+extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body, float frameStep);
 extern float g_frameElapsedTime;
 
 static const int rates[] = {37, 60, 144, 984};
@@ -61,7 +61,7 @@ static uint64_t run(int fill, int hz, float stick) {
         rig->player.stick = stick;
         rig->player.liftInput = 1.0f;
         rig->player.heldInput = i == 0 ? 8 : 0;
-        Playerai_UpdateMountedMovement(&rig->player, body);
+        Playerai_UpdateMountedMovement(&rig->player, body, g_frameElapsedTime);
         Rig_Mix(rig);
     }
     Test_Check(isfinite(body->position0.x) && isfinite(body->position0.y) &&

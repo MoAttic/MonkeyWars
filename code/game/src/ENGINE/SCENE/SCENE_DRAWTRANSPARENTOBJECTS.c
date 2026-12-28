@@ -80,8 +80,8 @@ void Scene_UpdateAndDrawWorld(void *world) {
     Scene_UnlockActiveSectionResources(state);
     Scene_DrawTransitionColorOverlay(state);
 }
-extern void Gobjinst_UpdateActorController(void *base);
-extern void Gobjinst_UpdateActorRootDisplacement(char *);
+extern f32 Gobjinst_UpdateActorController(void *base, f32 frameStep);
+extern void Gobjinst_UpdateActorRootDisplacement(char *, f32);
 extern void Player_UpdateWorldPlayers(void *world);
 extern s32 Playerai_BeginRoundEnd(void *forcePlayerList);
 void Scene_UpdateActorsAndRoundState(void *world) {
@@ -91,7 +91,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
     void **objects;
     void **objectp;
     void *object;
-    f32 saved_delta;
+    f32 animationStep;
     u32 flags;
     s32 object_type;
     u32 remove_mask;
@@ -114,15 +114,14 @@ void Scene_UpdateActorsAndRoundState(void *world) {
             object = next_object;
             objectp++;
             flags = ((LevelActor *)object)->flags;
-            saved_delta = g_frameElapsedTime;
+            animationStep = g_frameElapsedTime;
             count++;
             if (!(flags & skip_mask)) {
-                Gobjinst_UpdateActorController(object);
+                animationStep = Gobjinst_UpdateActorController(object, g_frameElapsedTime);
             }
             if (((u32)((LevelActor *)object)->flags & remove_mask) == remove_value) {
-                Gobjinst_UpdateActorRootDisplacement(object);
+                Gobjinst_UpdateActorRootDisplacement(object, animationStep);
             }
-            g_frameElapsedTime = saved_delta;
         } while (count < total);
     }
 first_pass_done:
@@ -150,13 +149,11 @@ first_pass_done:
         do {
             object = ((void *)(uintptr_t)(*objectp));
             objectp++;
-            saved_delta = g_frameElapsedTime;
-            Gobjinst_UpdateActorController(object);
+            animationStep = Gobjinst_UpdateActorController(object, g_frameElapsedTime);
             count++;
             if ((u32)((LevelActor *)object)->flags & 0x2000u) {
-                Gobjinst_UpdateActorRootDisplacement(object);
+                Gobjinst_UpdateActorRootDisplacement(object, animationStep);
             }
-            g_frameElapsedTime = saved_delta;
         } while (count < total);
     }
 }

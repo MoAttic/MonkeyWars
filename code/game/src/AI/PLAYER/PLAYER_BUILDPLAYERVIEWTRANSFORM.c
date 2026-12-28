@@ -64,15 +64,14 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 
 /* Updates every player in a world for one frame unless the game state g_gameplayRoundState is 8 or 11: turns
    the world's spin at 0x40 by 5 degrees, then for each player in the list from 0x20 runs its body
-   through ContPad_BuildControllerState (restoring the frame time g_frameElapsedTime it may change), its team logic through
+   through ContPad_BuildControllerState, its team logic through
    Playerai_BuildEyeMarkerTransform when either team rule is set, its controls through Player_UpdateBodyMovementAndActions unless input is
    frozen by g_gameSession.simFrozen, and its camera through Player_UpdatePlayerCamera_PlayerBuildplayerviewtransform; a second pass opens the pause menu
    through Cinema_RequestSequenceFade for a paused player or one whose controller at 0x698 asks while a menu is
    possible, or otherwise starts the in-game menu for a live player with a view not already showing
    one (unless the match forbids it), before the match end check Playerai_UpdateRoundLimits and the world updates
-   Player_UpdateFragTagSelection and Player_ReleaseWaitingPlayer run and the frame time is restored. */
+   Player_UpdateFragTagSelection and Player_ReleaseWaitingPlayer run. */
 
-extern float g_frameElapsedTime;
 extern void Playerai_BuildEyeMarkerTransform(SharedPlayer *);
 extern void Player_UpdateBodyMovementAndActions(SharedPlayer *);
 extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
@@ -105,12 +104,10 @@ static bool spectated_match(const CPlayerPool *world) {
 }
 
 void Player_UpdateWorldPlayers(CPlayerPool *world) {
-    f32 frameTime;
     SharedPlayer *player;
     CGameStatus *rules;
 
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
-        frameTime = g_frameElapsedTime;
         ((CPlayerPool *)world)->m_TriangleSpin += 5;
         if (((CPlayerPool *)world)->m_TriangleSpin >= 360) {
             ((CPlayerPool *)world)->m_TriangleSpin = 0;
@@ -119,7 +116,6 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
             ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
-            g_frameElapsedTime = frameTime;
             if (rules->teams != 0 || rules->m_bCTFOn != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
             }
@@ -153,7 +149,6 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         Playerai_UpdateRoundLimits(world);
         Player_UpdateFragTagSelection(world);
         Player_ReleaseWaitingPlayer(world);
-        g_frameElapsedTime = frameTime;
     }
 }
 

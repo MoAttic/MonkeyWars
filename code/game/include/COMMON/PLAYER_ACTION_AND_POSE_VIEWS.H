@@ -43,7 +43,7 @@ extern float g_playerForceMarkerBasisScale;
 
 
 
-extern void Playerai_UpdateSequence74RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence74RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 
 struct PlayerRangedPitchLimits;
@@ -122,7 +122,7 @@ extern void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot);
 
 extern s32 Playerai_IsStateThreeUpperAnimationGroup(struct SharedPlayer *player);
 
-extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor);
+extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor, f32 frameStep);
 
 extern float g_playerWeaponChargeBlendTarget;
 

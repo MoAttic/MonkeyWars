@@ -3,8 +3,8 @@
  * resets. */
 #include "locomotion_rig.h"
 
-extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body);
-extern void Actor_ApplySupportingPlatformMotion(LevelActor *body, void *unused);
+extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body, f32 frameStep);
+extern void Actor_ApplySupportingPlatformMotion(LevelActor *body, void *unused, f32 frameStep);
 extern void Playerai_RecoverOutOfBoundsActor(SharedPlayer *player, LevelActor *body);
 extern void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player);
 extern void Player_ResetMovementInput(SharedPlayer *player, LevelActor *body);
@@ -41,7 +41,7 @@ static void ride(Rig *rig, int hz, float seconds) {
         p->heldInput = rig->in.dodge;
         p->actionFlags = rig->in.pressed;
         p->movementTimeScale = g_frameElapsedTime;
-        Playerai_UpdateMountedMovement(p, Rig_Body(rig));
+        Playerai_UpdateMountedMovement(p, Rig_Body(rig), g_frameElapsedTime);
         rig->in.pressed = 0;
         rig->in.dodge = 0;
     }
@@ -113,7 +113,7 @@ static void platform(void) {
     g_rigWorld.platformTurn = 0.0f;
     body->position0 = (CVector3){10.0f, 0.0f, 20.0f};
     body->position1 = (CVector3){1.0f, 2.0f, 3.0f};
-    Actor_ApplySupportingPlatformMotion(body, NULL);
+    Actor_ApplySupportingPlatformMotion(body, NULL, g_frameElapsedTime);
     Test_Check(body->position0.x == 14.0f && body->position0.y == 2.0f &&
                    body->position0.z == 14.0f,
                "a platform carries its rider");
@@ -123,14 +123,14 @@ static void platform(void) {
     body->motionState = BODY_WATER;
     g_rigWorld.platformStep.y = -2.0f;
     const CVector3 before = body->position0;
-    Actor_ApplySupportingPlatformMotion(body, NULL);
+    Actor_ApplySupportingPlatformMotion(body, NULL, g_frameElapsedTime);
     Test_Check(body->position0.x == before.x && body->position0.y == before.y,
                "a sinking platform does not drag a swimmer");
 
     g_rigWorld.platformTurn = 0.5f;
     body->motionState = 0;
     body->yaw = 1.0f;
-    Actor_ApplySupportingPlatformMotion(body, NULL);
+    Actor_ApplySupportingPlatformMotion(body, NULL, g_frameElapsedTime);
     Test_Check(body->yaw == 1.5f, "a turning platform turns its rider");
 }
 

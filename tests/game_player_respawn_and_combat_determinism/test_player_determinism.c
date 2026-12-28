@@ -33,13 +33,13 @@ void Player_UpdateFragTagSelection(s8 *world);
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);
 void Playerai_ApplyProjectileStatus(void *player, void *projectile);
 void Playerai_StartDamageTimer(void *player, float target, float rate, void *source, int tag);
-void Playerai_UpdateDamageTimers(void *player);
-void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source);
+void Playerai_UpdateDamageTimers(void *player, f32 frameStep);
+void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep);
 void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind);
-void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body);
-void Playerai_UpdateDelayedDamage(SharedPlayer *player);
+void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body, f32 frameStep);
+void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep);
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount);
-void Player_AddImpulse(void *player, f32 amount);
+void Player_AddSlowMotion(void *player, f32 amount);
 void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount);
 int Player_GetAmmoCapacity(SharedPlayer *player, int slot);
 void *Playerai_FindNearestPlayer(void *world, CVector3 point);
@@ -519,23 +519,23 @@ static void fight(CPlayerPool *pool, const Scenario *scenario) {
             case 4:
                 victim->pendingTime = 1.0F;
                 victim->parent = attacker;
-                Playerai_UpdateDelayedDamage(victim);
+                Playerai_UpdateDelayedDamage(victim, g_frameElapsedTime);
                 break;
             case 5:
                 victim->held = attacker;
                 victim->actor.behavior.cueTimer = g_frameElapsedTime * (float)(1 + (tick % 2));
-                Playerai_UpdateHazardDamage(victim, &victim->actor);
+                Playerai_UpdateHazardDamage(victim, &victim->actor, g_frameElapsedTime);
                 break;
             case 6:
                 victim->surfaced = 299;
-                Playerai_ApplyDamageOverTime(victim, attacker);
-                Player_AddImpulse(victim, 1.0F);
+                Playerai_ApplyDamageOverTime(victim, attacker, g_frameElapsedTime);
+                Player_AddSlowMotion(victim, 1.0F);
                 break;
             default:
                 shoot(victim, attacker, statuses[tick % 7]);
                 break;
             }
-            Playerai_UpdateDamageTimers(victim);
+            Playerai_UpdateDamageTimers(victim, g_frameElapsedTime);
             if (victim->health == 0 && (tick % 4) == 3) {
                 Player_ResetRespawnedPlayer(victim);
                 s_respawns++;
@@ -667,13 +667,13 @@ static void check_damage_rules(void) {
     players[0].actor.flags = (s32)((uint32_t)players[0].actor.flags | 0x800000U);
     players[0].held = &players[1];
     players[0].actor.behavior.cueTimer = 0.0F;
-    Playerai_UpdateHazardDamage(&players[0], &players[0].actor);
+    Playerai_UpdateHazardDamage(&players[0], &players[0].actor, g_frameElapsedTime);
     Test_Check(players[0].held == nullptr && ((uint32_t)players[0].actor.flags & 0x800000U) == 0 &&
                    players[0].health < FULL_HEALTH,
                "a finished hazard releases its holder and hurts");
     players[0].health = 1;
     players[0].held = &players[1];
-    Playerai_UpdateHazardDamage(&players[0], &players[0].actor);
+    Playerai_UpdateHazardDamage(&players[0], &players[0].actor, g_frameElapsedTime);
     Test_Check(players[0].health == 0 &&
                    ((Shared_PlayerSettingsRecord *)players[0].record)->killsNormal[1] == 1 &&
                    ((Shared_PlayerSettingsRecord *)players[1].record)->deathsNormal[0] == 1,

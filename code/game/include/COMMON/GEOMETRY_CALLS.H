@@ -21,6 +21,6 @@ extern void *Portal_GetGraphPoint(void *table, int index);
 extern CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node);
 extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
 extern s32 Region_TestPolygonSlopeFlag(Node75 *polygon);
-extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep);
 extern s32 Visdata_TestBoxAgainstFrustum(f32 (*planes)[4], f32 *boxBounds);
 #endif

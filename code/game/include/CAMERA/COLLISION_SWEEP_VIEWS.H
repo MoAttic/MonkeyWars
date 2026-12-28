@@ -14,7 +14,7 @@ struct UnicolMotionSettings {
 };
 extern s32 CCollision_TraceActorMotion(ActorMotion *object);
 extern void CCollision_SetSweepRange(ActorMotion *range, f32 low, float mid, f32 high, f32 extra);
-extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 position, u32 *flags);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 position, u32 *flags, f32 frameStep);
 extern s32 CCollision_SweepUniformExtent(LevelActor *actor, CVector3 startPosition, CVector3 endPosition, CCollisionInfo2_t *sweepSurfaceSettings, f32 sweepExtent);
 #if defined(__has_include)
 #endif

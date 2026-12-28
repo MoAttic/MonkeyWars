@@ -24,6 +24,7 @@
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 
 /* Runs a charge weapon's fire for its holder at 0x1D8: picks the holder's next weapon at 0x770 through
    Weaponai_FindNextUsableWeapon when the current one cannot be used; while the fire input 0x4000 is held on a weapon
@@ -125,6 +126,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
     s32 action;
     char *model;
     player = ((char *)(actor->behavior.animation));
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)player, g_frameElapsedTime);
 #line 123
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
@@ -151,7 +153,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
             Actor_RequestActorState(actor, fire, action);
         }
     } else {
-        fire->charge += fire->charge * g_frameElapsedTime * 2.0f;
+        fire->charge += fire->charge * frameStep * 2.0f;
         model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 148
         if (model != 0) {
@@ -166,7 +168,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
                 ((ControllerProfile *)(model))->effectPool.baseLevel = 1.0f;
             }
         }
-        fire->pitch = fire->charge * g_frameElapsedTime * 2.0f;
+        fire->pitch = fire->charge * frameStep * 2.0f;
         fire->fireMode = 1;
     }
 }
@@ -220,6 +222,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     char *target;
 
     player = ((char *)(actor->behavior.animation));
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)player, g_frameElapsedTime);
 #line 210
     target = ((char *)(((SharedPlayer *)player)->view));
 #line 211
@@ -233,11 +236,11 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
         G_SoundAt(1940, *position, -1);
-        Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponFirstAlternateChargeScale, 0.4f);
+        Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponFirstAlternateChargeScale, 0.4f, frameStep);
         return;
     }
-    Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponSecondAlternateChargeScale, 0.4f);
-    attack->cueTimer -= g_frameElapsedTime;
+    Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponSecondAlternateChargeScale, 0.4f, frameStep);
+    attack->cueTimer -= frameStep;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
         if (use_hd_actor_weapon_models(!Player_IsHumanSeat((SharedPlayer *)player),g_gameSession.players->active.count)) {

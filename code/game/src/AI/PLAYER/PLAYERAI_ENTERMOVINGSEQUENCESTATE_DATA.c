@@ -23,16 +23,16 @@ extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transf
 
 extern f32 g_playerTravelPositiveYawPeriod, g_playerTravelNegativeYawPeriod, g_playerTravelYawRiseScale, g_playerTravelYawFallScale, g_playerTravelArcHeightScale;
 
-extern void Player_UpdateViewAngles(void *, void *, void *);
+extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
-void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body) {
+void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
     f32 yaw, targetYaw, distance, otherDistance, alternate, duration, t;
     CVector3 pos;
     ModelBlend *travel;
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     travel = (ModelBlend *)player->effectModel;
     if (travel != 0) {
-        player->modelState += g_frameElapsedTime;
+        player->modelState += frameStep;
         yaw = player->actor.yaw;
         targetYaw = player->modelDistance;
         if (targetYaw != yaw) {
@@ -69,13 +69,13 @@ void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body
     Player_SetPlayerState(player, body, 2);
 }
 
-extern void Player_UpdateViewAngles(void *,void *,void *);
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern void Player_UpdateViewAngles(void *,void *,void *, f32);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 extern f32 g_playerRideInitialSpeedHalf;
 extern f32 g_playerRideBumpThreshold;
 extern Triple g_playerRideBaseOffset;
 extern f32 g_playerRideWaveFrequency,g_playerRideWaveInputOffset,g_playerRideWaveInputScale,g_playerRideWaveOutputOffset,g_playerRideWaveOutputScale,g_playerRideYawScale,g_playerRideSteeringScale,g_playerRideDefaultLift,g_playerRideSpeedDamping,g_playerRideReverseShakeScale,g_playerRideForwardShakeScale,g_playerRideShakeMaximum,g_playerRideShakeDuration,g_playerRideReverseLiftThreshold,g_playerRideForwardLiftThreshold,g_playerRideRaisedLift;
-void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
+void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 frameStep) {
     Matrix rotation;
     LevelActor *mount;
     CVector3 *offset;
@@ -87,14 +87,14 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     wave=(((wave+g_playerRideWaveInputOffset)*g_playerRideWaveInputScale+g_playerRideWaveOutputOffset)*g_playerRideWaveOutputScale);
     time=player->rideTime;
     sway=player->stick; sway*=wave;
-    time+=g_frameElapsedTime;player->rideTime=time;
+    time+=frameStep;player->rideTime=time;
     unit=g_playerRideYawScale;
     yaw=body->yaw;
     sway*=unit;force=yaw+sway;
-    Graphu64_EaseValueToward(&body->yaw,force,0.9f);
+    Graphu64_EaseValueToward(&body->yaw,force,0.9f, frameStep);
     yaw=((yaw-body->yaw)+player->stick*g_playerRideSteeringScale)*unit;
-    Graphu64_EaseValueToward(&player->strideRoll,yaw,0.1f);
-    Player_UpdateViewAngles(player,body,&g_playerRideViewAngleParameters);
+    Graphu64_EaseValueToward(&player->strideRoll,yaw,0.1f, frameStep);
+    Player_UpdateViewAngles(player,body,&g_playerRideViewAngleParameters, frameStep);
     offset=0;
     if((u32)player->heldInput&8u) {
         Actor_RequestActorState(mount,&mount->behavior,46);
@@ -128,8 +128,8 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
         if(((uintptr_t)(player->view)))Gsky_StartScaledShake(player->view,0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position0);
 #line 125
     }
-    if(0.0f<player->movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0]);
-    else Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[1]);
+    if(0.0f<player->movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0], frameStep);
+    else Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[1], frameStep);
     forward=player->movementSpeed;
     if(forward<0.0f ? g_playerRideReverseLiftThreshold < -forward : g_playerRideForwardLiftThreshold < forward)player->lift=g_playerRideRaisedLift;
     if(player->mountKind==310) {

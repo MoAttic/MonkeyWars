@@ -45,7 +45,6 @@ typedef struct {
     Vec3 start, end, direction, unit, normal;
 } Edge;
 
-extern float g_frameElapsedTime;
 
 /* Matrices. */
 void CopyMatrix(float *destination, float *source);
@@ -137,10 +136,10 @@ void Graphu64_WrapPeriodicValue(float *value);
 float Graphu64_NegateWrappedValue(float value);
 float Graphu64_GetNegatedWrappedDifference(float first, float second);
 float Graphu64_ArcCos(float cosine);
-float Graphu64_IntegrateBoundedValue(float value, float velocity, float limit);
-float Graphu64_DecayToZero(float value, float rate);
-float Graphu64_ApproachValue(float current, float target, float rate);
-void Graphu64_EaseValueToward(float *value, float target, float rate);
+float Graphu64_IntegrateBoundedValue(float value, float velocity, float limit, float frameStep);
+float Graphu64_DecayToZero(float value, float rate, float frameStep);
+float Graphu64_ApproachValue(float current, float target, float rate, float frameStep);
+void Graphu64_EaseValueToward(float *value, float target, float rate, float frameStep);
 int32_t Graphu64_IntegrateBoundedInteger(int32_t value, int32_t velocity, int32_t limit);
 int32_t Graphu64_UpdateCountdown(float *countdown);
 
@@ -149,7 +148,7 @@ void MultiplyQuaternions(void *product, void *left, void *right);
 void Graphu64_NormalizeQuaternion(float *rotation);
 void MatrixFromQuaternion(float *rotation, float *matrix);
 void Graphu64_InterpolateQuaternionComponents(void *out, float amount, void *from, void *to);
-void Graphu64_ApproachQuaternion(Quat *rotation, Quat *target);
+void Graphu64_ApproachQuaternion(Quat *rotation, Quat *target, float frameStep);
 void Graphu64_InterpolateQuaternionArc(Quat *out, float amount, Quat *from, Quat *to);
 void Graphu64_InterpolateQuaternionWithLinearFallback(Quat *out, float amount, Quat *from,
                                                       Quat *to);

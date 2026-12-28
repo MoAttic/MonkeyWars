@@ -19,8 +19,8 @@ extern s32 Gobjinst_GetModelRenderMode(void *typedActor);
 extern void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *placement, void *mode,
                                            s32 index);
 extern s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag);
-extern void Gobjinst_UpdateActorController(LevelActor *base);
-extern void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
+extern f32 Gobjinst_UpdateActorController(LevelActor *base, f32 frameStep);
+extern void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep);
 extern s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor);
 extern int InstHdr_GetActorMotionIndex(void *record);
 extern int InstHdr_GetActorType(void *prop);

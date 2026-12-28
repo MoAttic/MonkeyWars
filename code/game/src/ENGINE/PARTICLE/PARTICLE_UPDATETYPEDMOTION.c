@@ -22,7 +22,7 @@
 /* 8027A0F4.CPP */
 static inline void makeImpulse(CVector3 *input,f32 scale,CVector3 *out){Graphu64_ScaleVector(out,input,scale);}
 static inline void addImpulse(CVector3 *v,CVector3 *impulse){Graphu64_AddVec3(v,v,impulse);}
-void Particle_SteerSoundTrackingParticle(void *particle) {
+void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
     Shared_Particle *steeringParticle = particle;
     CVector3 targetPosition;
     CVector3 offsetToTarget;
@@ -129,7 +129,7 @@ block_21:
             Graphu64_ScaleVector(acceleratedVelocity, &accelerationDirection, speedLimit);
             after_clamp:;
         }
-        Particle_UpdateSineMotion(steeringParticle, 1.0f);
+        Particle_UpdateSineMotion(steeringParticle, 1.0f, frameStep);
     }
 }
 
@@ -141,7 +141,7 @@ extern void Particle_Release(void *, void *);
  * otherwise turns the direction toward the target by a blend rate chosen from the turn angle and age,
  * resets the velocity along the new direction and applies the descriptor's acceleration (clamped to its
  * top speed). */
-void Particle_SteerHoming(void *particle) {
+void Particle_SteerHoming(void *particle, f32 frameStep) {
     Shared_Particle *homing = particle;
     CVector3 v18;
     CVector3 v28;
@@ -240,13 +240,13 @@ void Particle_SteerHoming(void *particle) {
         Graphu64_ScaleVector(velocity, &vF8, limit);
     after_clamp:;
     }
-    Particle_UpdateSineMotion(homing, 1.0f);
+    Particle_UpdateSineMotion(homing, 1.0f, frameStep);
 }
 
 /* Steers a homing particle toward goal: snaps onto it within 51.2 units, otherwise turns its heading
    toward it (harder as it closes in), keeps its speed along the new heading and applies its acceleration
    up to the speed limit before moving it. */
-void Particle_SteerToward(Shared_Particle *particle, CVector3 *goal) {
+void Particle_SteerToward(Shared_Particle *particle, CVector3 *goal, f32 frameStep) {
     CVector3 offset;
     CVector3 forward;
     CQuatern current;
@@ -307,7 +307,7 @@ void Particle_SteerToward(Shared_Particle *particle, CVector3 *goal) {
         Graphu64_ScaleVector(vel, &heading, limit);
     skip:;
     }
-    Particle_UpdateSineMotion(particle, 1.0f);
+    Particle_UpdateSineMotion(particle, 1.0f, frameStep);
 }
 
 /* 8027A0F4_2.CPP */
@@ -353,14 +353,14 @@ static inline s32 is_group_c(Shared_Particle *actor) {
     return 0;
 }
 
-void Particle_UpdateTargetedAcceleration(Shared_Particle *particle) {
+void Particle_UpdateTargetedAcceleration(Shared_Particle *particle, f32 frameStep) {
     CVector3 delta, direction;
     CVector3 *velocity;
     f32 accel, length, limit;
     AccelSteeringParams *params;
 
     if (((uintptr_t)(particle->target))!= 0 && particle->time > 1.0f) {
-        Particle_SteerToward(particle, &((LevelActor *)(particle->target))->position0);
+        Particle_SteerToward(particle, &((LevelActor *)(particle->target))->position0, frameStep);
         return;
     }
     params = (AccelSteeringParams *)Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef);
@@ -382,10 +382,10 @@ void Particle_UpdateTargetedAcceleration(Shared_Particle *particle) {
         Graphu64_ScaleVector(velocity, &direction, limit);
 done:;
     }
-    Particle_UpdateSineMotion(particle, 1.0f);
+    Particle_UpdateSineMotion(particle, 1.0f, frameStep);
 }
 
-void Particle_UpdateTypedMotion(Shared_Particle *particle)
+void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep)
 {
   CVector3 offsetToTarget;
   CVector3 targetPosition;
@@ -552,15 +552,15 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->speedLimitHi));
   return;
   block_24:
-  Particle_SteerSoundTrackingParticle(particle);
+  Particle_SteerSoundTrackingParticle(particle, frameStep);
 
   return;
   block_540:
-  Particle_SteerHoming(particle);
+  Particle_SteerHoming(particle, frameStep);
 
   return;
   block_26:
-  Playerai_ApplyPlayerForces(&g_gameSession.menu[0], particle);
+  Playerai_ApplyPlayerForces(&g_gameSession.menu[0], particle, frameStep);
 
   targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)particle->desc)->physicsRef)))->motionSpeedHi);
   if (targetMotionSpeed != 0.0f)
@@ -593,7 +593,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 
     ;
   }
-  Particle_UpdateSineMotion(particle, 1.0f);
+  Particle_UpdateSineMotion(particle, 1.0f, frameStep);
   return;
   block_common:
   targetValue = ((LevelActor *)(particle->target));
@@ -668,7 +668,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   }
   if (!(particle->flags & 0x30000))
   {
-    Particle_UpdateSineMotion(particle, 1.0f);
+    Particle_UpdateSineMotion(particle, 1.0f, frameStep);
   }
 }
 

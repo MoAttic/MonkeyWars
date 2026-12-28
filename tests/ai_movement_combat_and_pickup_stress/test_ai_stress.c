@@ -26,13 +26,13 @@
 extern void *Playerai_FindNearestPlayer(void *world, CVector3 point);
 extern void *Playerai_FindNearestLivePlayer(CPlayerPool *pool, CVector3 point, void *excluded);
 extern s32 Playerai_CountLocalActivePlayers(CPlayerPool *pool);
-extern void Playerai_SetAllPlayerTimeScales(char *pool, f32 scale);
+extern void Playerai_SetAllPlayerShields(char *pool, f32 scale);
 extern f32 Playerai_GetSequenceFade(SharedPlayer *player);
 extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *player, s32 unused);
 extern void Playerai_ApplyStun(SharedPlayer *player, f32 amount);
-extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body);
-extern void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body);
-extern void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body);
+extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body, f32 frameStep);
+extern void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameStep);
+extern void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern s32 Barrel_GetImpactSlot(void *actor);
 extern s32 Cbarrel_SelectWeightedAnimation(void *owner, s32 unused, struct IntPair *table,
                                            s32 flags);
@@ -68,17 +68,20 @@ s32 InstHdr_GetActorMotionState(void *actor) {
     (void)actor;
     return s_motion;
 }
-void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, char *tuning) {
+void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, char *tuning, f32 frameStep) {
+    (void)frameStep;
     (void)player;
     (void)body;
     (void)tuning;
 }
-void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *tuning) {
+void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *tuning, f32 frameStep) {
+    (void)frameStep;
     (void)player;
     (void)body;
     (void)tuning;
 }
-void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *tuning) {
+void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *tuning, f32 frameStep) {
+    (void)frameStep;
     (void)player;
     (void)body;
     (void)tuning;
@@ -197,7 +200,7 @@ static void check_pool_walks(void) {
         for (int i = 0; i < crowds[c]; i++)
             want += i % 2 == 0 && i % 4 != 2;
         Test_Check(Playerai_CountLocalActivePlayers(&pool) == want, "local players are counted");
-        Playerai_SetAllPlayerTimeScales((char *)&pool, -5.0f);
+        Playerai_SetAllPlayerShields((char *)&pool, -5.0f);
         for (int i = 0; i < CROWD; i++)
             Test_Check(players[i].shield == (i < crowds[c] ? -5.0f : 0.0f),
                        "only listed players are written");
@@ -269,13 +272,13 @@ static void check_climbing(void) {
     s_motion = 0;
     player->pitch = 1.0f;
     player->turnAccumulator = 1.0f;
-    Player_UpdateSwimmingState(player, &player->actor);
+    Player_UpdateSwimmingState(player, &player->actor, g_frameElapsedTime);
     Test_Check(s_state == 5 && player->pitch == 0.0f && player->turnAccumulator == 0.0f &&
                    player->movementPosition.z != 0.0f,
                "leaving the surface pushes the player off it");
     player = reset();
     s_motion = 1;
-    Player_UpdateSwimmingState(player, &player->actor);
+    Player_UpdateSwimmingState(player, &player->actor, g_frameElapsedTime);
     Test_Check(s_state == 5 && player->movementPosition.z == 0.0f,
                "a moving surface does not push");
 
@@ -284,7 +287,7 @@ static void check_climbing(void) {
         player = reset();
         player->actor.motionState = 0x100;
         player->stick = sticks[i];
-        Player_UpdateSwimmingState(player, &player->actor);
+        Player_UpdateSwimmingState(player, &player->actor, g_frameElapsedTime);
         Test_Check(player->turnAccumulator >= g_playerClimbTurnMinimum &&
                        player->turnAccumulator <= g_playerClimbTurnMaximum,
                    "the turn stays inside its limits");
@@ -301,7 +304,7 @@ static void check_climbing(void) {
         player->strafe = -1.0f;
         for (int step = 0; step < (int)rates[r] * 2; step++) {
             player->stateTime += g_frameElapsedTime;
-            Player_UpdateSwimmingState(player, &player->actor);
+            Player_UpdateSwimmingState(player, &player->actor, g_frameElapsedTime);
         }
         Test_Check(isfinite(player->movementPosition.x) && isfinite(player->movementPosition.y) &&
                        isfinite(player->movementPosition.z),
@@ -320,7 +323,7 @@ static void check_wading(void) {
         g_frameElapsedTime = 30.0f / rates[r];
         const int steps = (int)rates[r] * 3;
         for (int i = 0; i < steps; i++)
-            Player_UpdateWadingState(player, &player->actor);
+            Player_UpdateWadingState(player, &player->actor, g_frameElapsedTime);
         /* Three seconds are 90 frame units, and a step sounds after more than 11.25 of them. */
         const int most = (int)(90.0f / 11.25f);
         const int least = (int)(90.0f / (11.25f + g_frameElapsedTime)) - 1;
@@ -329,14 +332,14 @@ static void check_wading(void) {
     }
 
     SharedPlayer *player = reset();
-    Player_UpdateWadingState(player, &player->actor);
+    Player_UpdateWadingState(player, &player->actor, g_frameElapsedTime);
     Test_Check(s_state == 3 && s_states == 1 && player->actionState == 9, "dry ground ends wading");
 
     player = reset();
     player->actor.motionState = 0x2000;
     player->pitch = -1.5f;
     player->liftInput = 1.0f;
-    Player_UpdateWadingState(player, &player->actor);
+    Player_UpdateWadingState(player, &player->actor, g_frameElapsedTime);
     Test_Check(player->movementPosition.y < 0.0f, "looking down and lifting dives");
 
     static const float speeds[] = {-INFINITY, -1.024f, 0.0f, 1.024f, INFINITY, NAN};
@@ -345,12 +348,12 @@ static void check_wading(void) {
         player = reset();
         player->actor.motionState = 0x2000;
         player->movementSpeed = speeds[i];
-        Player_UpdateWadingState(player, &player->actor);
+        Player_UpdateWadingState(player, &player->actor, g_frameElapsedTime);
         Test_Check(player->animationId == animations[i], "speed picks the wading animation");
         player = reset();
         player->actor.motionState = 0x1000;
         player->movementSpeed = speeds[i];
-        Player_UpdateFloatingState(player, &player->actor);
+        Player_UpdateFloatingState(player, &player->actor, g_frameElapsedTime);
         Test_Check(player->animationId == animations[i], "speed picks the floating animation");
     }
 }
@@ -366,7 +369,7 @@ static void check_floating_exit(void) {
         player->actor.motionState = (s32)cases[i].motion;
         player->stateTime = cases[i].time;
         player->actor.position1.y = 4.0f;
-        Player_UpdateFloatingState(player, &player->actor);
+        Player_UpdateFloatingState(player, &player->actor, g_frameElapsedTime);
         Test_Check(s_state == cases[i].state, "floating ends only out of water after two units");
         Test_Check((player->actor.position1.y == 0.0f) == (cases[i].state != 0),
                    "ending the float stops the fall");

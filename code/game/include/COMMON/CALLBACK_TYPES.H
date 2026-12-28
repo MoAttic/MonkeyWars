@@ -32,6 +32,8 @@ typedef void ActorPoseCallback(float (*matrix)[4], struct Shared_PoseContext *ev
 typedef void ActorTriggerCallback(struct LevelActor *actor, struct Dest *behavior, struct Trigger *trigger);
 typedef void LevelTriggerCallback(struct Trigger *trigger);
 typedef void PlayerStateCallback(struct SharedPlayer *player, struct LevelActor *body);
+/* Runs a player state for one frame. The step is the player's own, slowed, hastened or stunned. */
+typedef void PlayerStateUpdate(struct SharedPlayer *player, struct LevelActor *body, float frameStep);
 typedef void PlayerBehaviorCallback(struct SharedPlayer *player);
 typedef void SessionCallback(struct GameSession *session);
 typedef void CameraModeCallback(struct GameplayCamera *camera);

@@ -50,7 +50,7 @@ extern void Graphu64_MatrixFromEulerXYZ(void *, f32, f32, f32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
 extern void Scene_RequestVisibleGridSections(void *);
 /* The definition takes the target as one record: see GAMEFLOW.c. */
-extern s32 Unicol_MoveActorWithCollision(LevelActor *, CVector3, void *);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *, CVector3, void *, f32);
 #line 55
 extern f32 Graphu64_GetVerticalAngle(CVector3 *);
 /* Follow the keyframe camera and keep the collision result across world cleanup. */
@@ -118,7 +118,7 @@ void Track_UpdateTrackCamera(GameplayCamera *camera) {
             __builtin_memcpy(saved, actor, sizeof saved);
             actor->position0 = target;
             Scene_RequestVisibleGridSections(&g_world);
-            collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings);
+            collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings, g_frameElapsedTime);
 #line 121
             Scene_UnlockActiveSectionResources(&g_world);
             __builtin_memcpy(actor, saved, sizeof saved);

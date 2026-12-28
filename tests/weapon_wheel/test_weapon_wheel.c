@@ -81,8 +81,8 @@ s32 Cinema_IsSequenceActive(void) { return 0; }
 s16 Weapon_PickRandomArmedWeapon(void *player) { (void)player; return 0; }
 s32 Rumble_SetEffectOwnerSlot(s32 a, s32 b) { (void)a; (void)b; return 0; }
 uint32_t G_SoundFlat(uint32_t cue) { (void)cue; return 0; }
-f32 Graphu64_DecayToZero(f32 v, f32 s) { (void)s; return v; }
-f32 Graphu64_ApproachValue(f32 c, f32 t, f32 s) { (void)c; (void)s; return t; }
+f32 Graphu64_DecayToZero(f32 v, f32 s, f32 frameStep) { (void)frameStep; (void)s; return v; }
+f32 Graphu64_ApproachValue(f32 c, f32 t, f32 s, f32 frameStep) { (void)frameStep; (void)c; (void)s; return t; }
 void Graphu64_IdentityMatrix(Matrix *m) { memset(m, 0, sizeof *m); }
 void RollMatrix(Matrix *m, f32 a) { (void)m; (void)a; }
 void Graphu64_TransformPoint(Matrix *m, CVector3 *in, CVector3 *out) { (void)m; *out = *in; }

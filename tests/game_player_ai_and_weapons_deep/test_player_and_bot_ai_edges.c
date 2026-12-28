@@ -30,8 +30,8 @@ extern int Playerai_IsHealthBelowThreshold(SharedPlayer *player, s32 unused);
 extern void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags,
                                      s32 kind);
 extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *source);
-extern void Player_AddImpulse(void *actor, f32 amount);
-extern void Playerai_UpdateDelayedDamage(SharedPlayer *player);
+extern void Player_AddSlowMotion(void *actor, f32 amount);
+extern void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep);
 extern s32 Wheel_GetDirectionSector(f32 angle);
 extern int Wheel_NextDirectionSector(int sector);
 extern int Wheel_PreviousDirectionSector(int sector);
@@ -233,11 +233,11 @@ static void check_reserve_and_impulse(void) {
                "a huge drain stops at the floor and hurts once");
 
     player = reset();
-    Player_AddImpulse(player, 0.0f);
+    Player_AddSlowMotion(player, 0.0f);
     Test_Check(player->timeScaleCountdown == 0.0f && (player->fxFlags & 0x2000U),
                "an empty impulse still marks");
-    Player_AddImpulse(player, 2.0f);
-    Player_AddImpulse(player, -2.0f);
+    Player_AddSlowMotion(player, 2.0f);
+    Player_AddSlowMotion(player, -2.0f);
     Test_Check(player->timeScaleCountdown == 0.0f, "opposite impulses cancel");
 }
 
@@ -248,9 +248,9 @@ static int frames_until_delayed_hit(f32 delay, unsigned hz) {
     player->pendingTime = delay;
     g_frameElapsedTime = (f32)GAME_TIME_UNITS_PER_SECOND / (f32)hz;
     for (int frame = 1; frame <= (int)hz * 2 + 2; frame++) {
-        Playerai_UpdateDelayedDamage(player);
+        Playerai_UpdateDelayedDamage(player, g_frameElapsedTime);
         if (s_packets != 0) {
-            Playerai_UpdateDelayedDamage(player);
+            Playerai_UpdateDelayedDamage(player, g_frameElapsedTime);
             Test_Check(s_packets == 1, "a delayed hit fires only once");
             return frame;
         }

@@ -819,7 +819,7 @@ void PitchMatrix(void *, f32);
 void YawMatrix(void *, f32);
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 f32 Region_GetPolygonHeight(void *, f32, f32);
 
 extern s32 g_lightingBufferIndex;
@@ -1109,11 +1109,11 @@ actor_found:
         } else if (bobRateBlend > 1.0f) {
             bobRateBlend = 1.0f;
         }
-        Graphu64_EaseValueToward(&camera->bobAmplitudeX, 0.1f, 0.5f);
-        Graphu64_EaseValueToward(&camera->bobAmplitudeY, 0.05f, 0.5f);
+        Graphu64_EaseValueToward(&camera->bobAmplitudeX, 0.1f, 0.5f, g_frameElapsedTime);
+        Graphu64_EaseValueToward(&camera->bobAmplitudeY, 0.05f, 0.5f, g_frameElapsedTime);
         inverseBobRateBlend = 1.0f - bobRateBlend;
-        Graphu64_EaseValueToward(&camera->bobRateX, (bobRateBlend * 0.104719765f) + (inverseBobRateBlend * 0.06981318f), 0.16666667f);
-        Graphu64_EaseValueToward(&camera->bobRateY, (bobRateBlend * 0.087266475f) + (inverseBobRateBlend * 0.03490659f), 0.16666667f);
+        Graphu64_EaseValueToward(&camera->bobRateX, (bobRateBlend * 0.104719765f) + (inverseBobRateBlend * 0.06981318f), 0.16666667f, g_frameElapsedTime);
+        Graphu64_EaseValueToward(&camera->bobRateY, (bobRateBlend * 0.087266475f) + (inverseBobRateBlend * 0.03490659f), 0.16666667f, g_frameElapsedTime);
     } else {
         camera->stretchY = 1.0f;
         camera->stretchX = 1.0f;

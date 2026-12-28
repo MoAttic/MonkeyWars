@@ -2,9 +2,9 @@
 /* One scripted fight, run at odd tick rates on players whose unset bytes are poisoned two ways. */
 #include "harness.h"
 
-extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source);
+extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep);
 extern void Playerai_StartDamageTimer(void *player, f32 target, f32 rate, void *source, s32 tag);
-extern void Playerai_UpdateDamageTimers(void *player);
+extern void Playerai_UpdateDamageTimers(void *player, f32 frameStep);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 
 typedef struct Fight {
@@ -67,10 +67,10 @@ static uint64_t run(uint8_t fill, int hz, Fight fight) {
         if (frame == hz) {
             Playerai_StartDamageTimer(&g_players[VICTIM], 40.0f, 2.0f, 0, 0);
         }
-        Playerai_UpdateDamageTimers(&g_players[VICTIM]);
+        Playerai_UpdateDamageTimers(&g_players[VICTIM], g_frameElapsedTime);
         if (frame % (hz / 8) == 0) {
             g_players[VICTIM].surfaced = 300;
-            Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0);
+            Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
         }
         if (g_players[VICTIM].health == 0 && frame % hz == hz - 1) {
             g_players[VICTIM].computerControlled = 1;

@@ -39,11 +39,11 @@ extern f32 Graphu64_GetNegatedWrappedDifference(f32 a, f32 b);
 extern void Graphu64_WrapPeriodicValue(f32 *value);
 extern f32 Graphu64_GetWrappedDifference(f32 a, f32 b);
 extern f32 Graphu64_InterpolateWrappedValue(f32 fraction, f32 first, f32 second);
-extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit);
+extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f32 frameStep);
 extern s32 Graphu64_IntegrateBoundedInteger(s32 value, s32 velocity, s32 limit);
-extern f32 Graphu64_DecayToZero(f32 value, f32 rate);
-extern f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep);
+extern f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate, f32 frameStep);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 extern s32 Graphu64_UpdateCountdown(f32 *countdown);
 extern void Graphu64_NormalizeEdgeHorizontal(GeometryEdge *edge);
 extern void Graphu64_NormalizeEdgeDirection(GeometryEdge *edge);
@@ -279,11 +279,11 @@ static void test_timed_steps_at_every_rate(void) {
               countdown = 1.0f;
         unsigned fired_at = 0;
         for (unsigned frame = 1; frame <= hz + 2; frame++) {
-            up = Graphu64_DecayToZero(up, 1.0f);
-            down = Graphu64_DecayToZero(down, 1.0f);
-            approach = Graphu64_ApproachValue(approach, 2.0f, 2.0f);
-            Graphu64_EaseValueToward(&eased, 3.0f, 4.0f);
-            bounded = Graphu64_IntegrateBoundedValue(bounded, 2.0f, 1.0f);
+            up = Graphu64_DecayToZero(up, 1.0f, g_frameElapsedTime);
+            down = Graphu64_DecayToZero(down, 1.0f, g_frameElapsedTime);
+            approach = Graphu64_ApproachValue(approach, 2.0f, 2.0f, g_frameElapsedTime);
+            Graphu64_EaseValueToward(&eased, 3.0f, 4.0f, g_frameElapsedTime);
+            bounded = Graphu64_IntegrateBoundedValue(bounded, 2.0f, 1.0f, g_frameElapsedTime);
             Test_Check(up <= 0.0f && down >= 0.0f, "decay never crosses zero");
             Test_Check(approach <= 2.0f && eased <= 3.0f && bounded <= 1.0f,
                        "no step passes its target");
@@ -300,17 +300,17 @@ static void test_timed_steps_at_every_rate(void) {
     }
 
     g_frameElapsedTime = 0.0f;
-    Test_Check(Graphu64_DecayToZero(5.0f, 1.0f) == 5.0f, "no time, no decay");
-    Test_Check(Graphu64_ApproachValue(1.0f, 2.0f, 9.0f) == 1.0f, "no time, no approach");
+    Test_Check(Graphu64_DecayToZero(5.0f, 1.0f, g_frameElapsedTime) == 5.0f, "no time, no decay");
+    Test_Check(Graphu64_ApproachValue(1.0f, 2.0f, 9.0f, g_frameElapsedTime) == 1.0f, "no time, no approach");
     g_frameElapsedTime = 1e9f;
-    Test_Check(Graphu64_DecayToZero(-5.0f, 1.0f) == 0.0f, "a huge step stops at zero");
-    Test_Check(Graphu64_ApproachValue(9.0f, -2.0f, 1.0f) == -2.0f,
+    Test_Check(Graphu64_DecayToZero(-5.0f, 1.0f, g_frameElapsedTime) == 0.0f, "a huge step stops at zero");
+    Test_Check(Graphu64_ApproachValue(9.0f, -2.0f, 1.0f, g_frameElapsedTime) == -2.0f,
                "a huge step stops at the target");
     float eased = 10.0f;
-    Graphu64_EaseValueToward(&eased, 1.0f, 2.0f);
+    Graphu64_EaseValueToward(&eased, 1.0f, 2.0f, g_frameElapsedTime);
     Test_Check(eased == 1.0f, "a huge ease step stops at the target");
-    Test_Check(Graphu64_IntegrateBoundedValue(0.0f, -1.0f, 4.0f) == -4.0f, "lower bound");
-    Test_Check(Graphu64_IntegrateBoundedValue(9.0f, 1.0f, 4.0f) == 9.0f, "already past the bound");
+    Test_Check(Graphu64_IntegrateBoundedValue(0.0f, -1.0f, 4.0f, g_frameElapsedTime) == -4.0f, "lower bound");
+    Test_Check(Graphu64_IntegrateBoundedValue(9.0f, 1.0f, 4.0f, g_frameElapsedTime) == 9.0f, "already past the bound");
 
     g_frameElapsedTime = 1.0f;
     Test_Check(Graphu64_IntegrateBoundedInteger(5, 10, 12) == 12, "integer upper bound");

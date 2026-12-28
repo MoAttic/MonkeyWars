@@ -118,7 +118,7 @@ static void Preview_SetView(const float projection[16]) {
 }
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "ui/preview_idle.h"
-s32 Gobjinst_UpdateActorRootDisplacement(void *);
+s32 Gobjinst_UpdateActorRootDisplacement(void *, f32);
 s32 Gobjinst_DrawVisibleCachedActor(void *, void *);
 s32 Gobjinst_RotatePoseMatrixBuffers(void *);
 s32 PitchMatrixLocal(void *, f32);
@@ -172,12 +172,10 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         draw->behavior.previousPosition = local20;
         if (self->updatePose != 0 || draw->currentTrack.blending == 0) {
             /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
-             * give the preview its own step (ui/preview_idle.h) for this one update and put the game's back. */
-            const float savedStep = g_frameElapsedTime;
-            g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, g_gameLoopFrameCount, savedStep);
+             * give the preview its own step (ui/preview_idle.h). */
+            const float idleStep = preview_idle_step(&s_preview_idle, (uintptr_t)self, g_gameLoopFrameCount, g_frameElapsedTime);
             draw->flags = (s32)preview_idle_flags((uint32_t)draw->flags);
-            Gobjinst_UpdateActorRootDisplacement(draw);
-            g_frameElapsedTime = savedStep;
+            Gobjinst_UpdateActorRootDisplacement(draw, idleStep);
             if (self->pitchDegrees != 0) {
                 PitchMatrixLocal(&draw->transform, (f32)self->pitchDegrees * 0.017453294f);
             }

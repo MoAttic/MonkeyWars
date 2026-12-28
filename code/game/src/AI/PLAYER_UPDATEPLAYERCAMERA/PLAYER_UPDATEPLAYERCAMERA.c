@@ -50,6 +50,7 @@
 extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -506,7 +507,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 }
             }
         }
-        if ((((SharedPlayer *)player)->fxFlags != 0 && ((SharedPlayer *)player)->fxFlags < 0x2000) || ((SharedPlayer *)player)->pendingTime > 0.0f) {
+        if ((((SharedPlayer *)player)->fxFlags != 0 && ((SharedPlayer *)player)->fxFlags < PLAYER_FX_SLOWMO) || ((SharedPlayer *)player)->pendingTime > 0.0f) {
             level = ((SharedPlayer *)player)->fxTime;
             if (level != ((SharedPlayer *)player)->hudMovers[14].handle || ((SharedPlayer *)player)->pendingTime > 0.0f) {
                 ((SharedPlayer *)player)->hudMovers[14].state = 2;
@@ -646,9 +647,9 @@ void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body) {
     }
     Playerai_UpdateAimAndLockMarker(player);
 }
-/* Regenerates a player's health at 0x5E4 toward the cap from Player_GetMaxHealth_Player: under flag 4 at 0x122C it adds g_frameElapsedTime times gFastRegen's rate and mirrors the result to 0x174 and 0x45C, otherwise, while the flag byte at g_gameSettings.local is set, the speed at 0x18's 0x24 meets g_movementHealthRegenerationSpeedThreshold's threshold, the health is nonzero and the word 0x60F past that flag byte does not hold it back, it adds the speed scaled by g_movementHealthRegenerationSpeedScale, g_frameElapsedTime and g_movementHealthRegenerationTuning's rate. */
+/* Regenerates a player's health at 0x5E4 toward the cap from Player_GetMaxHealth_Player: under flag 4 at 0x122C it adds frameStep times gFastRegen's rate and mirrors the result to 0x174 and 0x45C, otherwise, while the flag byte at g_gameSettings.local is set, the speed at 0x18's 0x24 meets g_movementHealthRegenerationSpeedThreshold's threshold, the health is nonzero and the word 0x60F past that flag byte does not hold it back, it adds the speed scaled by g_movementHealthRegenerationSpeedScale, frameStep and g_movementHealthRegenerationTuning's rate. */
 extern s32 Player_GetMaxHealth(SharedPlayer *p);
-void Player_UpdateHealthRegeneration(SharedPlayer *p) {
+void Player_UpdateHealthRegeneration(SharedPlayer *p, f32 frameStep) {
     f32 f0;
     f32 f20;
     f32 cur;
@@ -656,7 +657,7 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
     s32 val;
     if ((p->fxFlags & 4) && p->health > 0) {
         cap = Player_GetMaxHealth(p);
-        f20 = p->health + g_frameElapsedTime * g_fastHealthRegenerationTuning.second;
+        f20 = p->health + frameStep * g_fastHealthRegenerationTuning.second;
         f0 = cap;
         if (!(f0 <= f20)) {
             f0 = f20;
@@ -673,7 +674,7 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
     if (cur == 0.0f) return;
     if (((Shared_PlayerSettingsRecord *)(p->record))->fragTagEnabled != 0 && g_gameSettings.counters.m_bFragTagOn != 0) return;
 #line 650
-    f20 = cur + (s32)(f20 * g_movementHealthRegenerationSpeedScale) * (g_frameElapsedTime * g_movementHealthRegenerationTuning.first);
+    f20 = cur + (s32)(f20 * g_movementHealthRegenerationSpeedScale) * (frameStep * g_movementHealthRegenerationTuning.first);
     p->health = RW_MIN_LT(f20, Player_GetMaxHealth(p));
 }
 
@@ -681,26 +682,26 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
 
 
 
-extern void Portal_UpdateActorCurrentNode(void *, void *);
-extern void Actor_ApplySupportingPlatformMotion(void *, void *);
+extern void Portal_UpdateActorCurrentNode(void *, void *, f32);
+extern void Actor_ApplySupportingPlatformMotion(void *, void *, f32);
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
 extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
 extern void Playerai_EmptyWeaponEffectHook(void *, void *);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
-extern void Playerai_UpdateReactionReserve(void *);
-extern void Playerai_UpdateDelayedDamage(void *);
-extern void Playerai_SetInheritedMotionFlags(void *, void *, int);
+extern void Playerai_UpdateReactionReserve(void *, f32);
+extern void Playerai_UpdateDelayedDamage(void *, f32);
+extern void Playerai_SetInheritedMotionFlags(void *, void *, int, f32);
 extern void Playerai_UpdateModelBlend(void *, void *);
 extern s32 Playerai_TryEnterMotionFlagState(void *, void *);
 extern s32 Playerai_TryEnterBodyFlagState(void *, void *);
 struct CCollisionInfo2_t;
 extern s32 Unicol_SweepActorMotion(void *, CVector3, CVector3, struct CCollisionInfo2_t *, f32, f32, f32, f32);
-extern void GameObject_ApplyMaterialCurrents(void *, void *, void *, s32);
+extern void GameObject_ApplyMaterialCurrents(void *, void *, void *, s32, f32);
 extern void Gobjinst_ReadActorMotionIndex(void *);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
-extern void Gobjinst_UpdateActorRootDisplacement(void *);
-extern void Gobjinst_UpdateActorGroundRotation(void *);
+extern void Gobjinst_UpdateActorRootDisplacement(void *, f32);
+extern void Gobjinst_UpdateActorGroundRotation(void *, f32);
 extern s32 Gobjinst_RequestAnimationKind(void *, s32, s32);
 
 extern f32 InstHdr_GetActorReach(void *);
@@ -748,7 +749,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   s32 linkFlags;
   s32 soundFlags;
   s32 human;
-  f32 scale;
   f32 remaining;
   f32 moved;
   f32 rise;
@@ -781,7 +781,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   s32 count;
   s32 drain;
   s32 flags;
-  PlayerStateCallback *update;
+  PlayerStateUpdate *update;
   s32 cur;
   s32 held;
   f32 goal;
@@ -798,21 +798,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   u16 next770u;
   linkFlags = 0;
   soundFlags = 0;
-  scale = g_frameElapsedTime;
-  if (player->fxFlags & 0x2000)
-  {
-    g_frameElapsedTime = scale * g_playerMovementTimeScale;
-  }
-  else
-    if (player->fxFlags & 0x80)
-  {
-    g_frameElapsedTime = scale * g_playerAlternateMovementTimeScale;
-  }
-  else
-    if (player->timeScale > 0.0f)
-  {
-    g_frameElapsedTime = scale * player->timeScale;
-  }
+  /* A stun, a power or a death in the middle of the step takes effect in the next one. */
+  const f32 frameStep = Player_FrameStep(player, g_frameElapsedTime);
   human = ((SharedPlayer *)player)->controlKind == 2;
   actor = player;
   if (Cinema_IsSequenceInWindow() != 0)
@@ -824,7 +811,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     human = 1;
   }
-  Portal_UpdateActorCurrentNode(&g_navigationGraph, player);
+  Portal_UpdateActorCurrentNode(&g_navigationGraph, player, frameStep);
   if (((SharedPlayer *)player)->computerControlled != 0)
   {
     Nav_UpdateComputerPlayerStatus(((SharedPlayer *)player)->aiController);
@@ -870,18 +857,18 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
     }
   }
-  Player_UpdateHealthRegeneration(player);
-  Playerai_UpdateDamageTimers(player);
-  Playerai_UpdateReactionReserve(player);
-  Playerai_UpdateDelayedDamage(player);
+  Player_UpdateHealthRegeneration(player, frameStep);
+  Playerai_UpdateDamageTimers(player, frameStep);
+  Playerai_UpdateReactionReserve(player, frameStep);
+  Playerai_UpdateDelayedDamage(player, frameStep);
   actor->actor.flags &= ~0x20000;
   if (human && (player->jumpCooldown <= 0.0f))
   {
-    Gobjinst_UpdateActorRootDisplacement(actor);
+    Gobjinst_UpdateActorRootDisplacement(actor, frameStep);
   }
   if (((u16) ((SharedPlayer *)player)->actionState) >= 2)
   {
-    Actor_ApplySupportingPlatformMotion(actor, &actor->actor.behavior.flags);
+    Actor_ApplySupportingPlatformMotion(actor, &actor->actor.behavior.flags, frameStep);
   }
   net = &g_gameSettings.counters;
   if (((net->m_bFragTagOn != 0) && (net->m_FragTagFlipTimer == 0)) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled == 1))
@@ -897,7 +884,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   if (player->lift > 0.0f)
   {
-    f32 left = player->lift - g_frameElapsedTime;
+    f32 left = player->lift - frameStep;
     if (left < 0.0f)
     {
       left = 0.0f;
@@ -906,7 +893,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   if (((SharedPlayer *)player)->shield > 0.0f)
   {
-    f32 left = ((SharedPlayer *)player)->shield - g_frameElapsedTime;
+    f32 left = ((SharedPlayer *)player)->shield - frameStep;
     if (left < 0.0f)
     {
       left = 0.0f;
@@ -914,7 +901,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((SharedPlayer *)player)->shield = left;
   }
   saved = (*(Shared_Input *)((SharedPlayer *)player)->tuning);
-  for (remaining = g_frameElapsedTime; remaining > 0.0f;)
+  for (remaining = frameStep; remaining > 0.0f;)
   {
     remaining = 0.0f;
     ((SharedPlayer *)player)->savedActionState = (u16) ((SharedPlayer *)player)->actionState;
@@ -941,13 +928,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       ;
       ;
     }
-    ((SharedPlayer *)player)->movementTimeScale = g_frameElapsedTime * ((SharedPlayer *)player)->movementRate;
+    ((SharedPlayer *)player)->movementTimeScale = frameStep * ((SharedPlayer *)player)->movementRate;
     Playerai_UpdateModelBlend(player, actor);
     ((SharedPlayer *)player)->verticalSpeed = sqrtf((((SharedPlayer *)player)->movementSpeed * ((SharedPlayer *)player)->movementSpeed) + (((SharedPlayer *)player)->sideSpeed * ((SharedPlayer *)player)->sideSpeed));
     ((SharedPlayer *)player)->bobSpeed += ((SharedPlayer *)player)->verticalSpeed * 0.021000001579523087f;
     ((SharedPlayer *)player)->bobStrength += ((SharedPlayer *)player)->verticalSpeed * 0.00010000000474974513f;
     ((SharedPlayer *)player)->movementPosition = actor->actor.position0;
-    ((SharedPlayer *)player)->stateTime += g_frameElapsedTime;
+    ((SharedPlayer *)player)->stateTime += frameStep;
     ground = InstHdr_GetActorMotionState(actor);
     if (((ground != 0) && (((SharedPlayer *)player)->onGround == 0)) && (((SharedPlayer *)player)->lastVerticalSpeed < (-51.19999694824219f)))
     {
@@ -957,7 +944,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((SharedPlayer *)player)->lastVerticalSpeed = ((LevelActor *)actor)->position1.y;
     if (((ground == 0) && (((SharedPlayer *)player)->actionState != 15)) && (!(((LevelActor *)actor)->motionState & 0x2000)))
     {
-      ((SharedPlayer *)player)->jumpDelay += g_frameElapsedTime;
+      ((SharedPlayer *)player)->jumpDelay += frameStep;
     }
     else
     {
@@ -995,7 +982,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
       player->targetZoom = target;
       Playerai_EmptyWeaponEffectHook(&player->effect, player);
-      Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f);
+      Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f, frameStep);
       if ((target == 0.0f) && (player->smoothedZoom < 0.01f))
       {
         player->smoothedZoom = 0.0f;
@@ -1007,13 +994,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 984
       if (update != 0)
       {
-        update(player, actor);
+        update(player, actor, frameStep);
       }
     }
     material = ((void *)(InstHdr_FindActorModelEntry(actor)));
     if (material != 0)
     {
-      GameObject_ApplyMaterialCurrents(actor, material, &((SharedPlayer *)player)->movementPosition, 1);
+      GameObject_ApplyMaterialCurrents(actor, material, &((SharedPlayer *)player)->movementPosition, 1, frameStep);
       if ((material->flags & 0x4000) && (((SharedPlayer *)player)->health > 0))
       {
         Player_SetPlayerState(player, player, 32);
@@ -1022,7 +1009,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
       if (material->flags & 0x80000)
       {
-        player->effectCountdown -= g_frameElapsedTime;
+        player->effectCountdown -= frameStep;
         if (player->effectCountdown <= 0.0f)
         {
           if (((SharedPlayer *)player)->health > 0)
@@ -1054,7 +1041,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       goal = 40.96f;
     }
     depth = ((SharedPlayer *)player)->crouch;
-    Graphu64_EaseValueToward(&depth, goal, 0.25f);
+    Graphu64_EaseValueToward(&depth, goal, 0.25f, frameStep);
     do
     {
       change = depth - ((SharedPlayer *)player)->crouch;
@@ -1094,7 +1081,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         target = 66.56f;
       }
       swim = ((SharedPlayer *)player)->swim;
-      Graphu64_EaseValueToward(&swim, target, 0.25f);
+      Graphu64_EaseValueToward(&swim, target, 0.25f, frameStep);
       step = swim - ((SharedPlayer *)player)->swim;
       if (step < 0.0f)
       {
@@ -1131,10 +1118,10 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
     }
     ((SharedPlayer *)player)->heightDelta += rise;
-    Playerai_SetInheritedMotionFlags(player, actor, material != NULL);
+    Playerai_SetInheritedMotionFlags(player, actor, material != NULL, frameStep);
     if (((SharedPlayer *)player)->powerupCountdown > 0.0f)
     {
-      ((SharedPlayer *)player)->powerupCountdown -= g_frameElapsedTime;
+      ((SharedPlayer *)player)->powerupCountdown -= frameStep;
       if (((SharedPlayer *)player)->powerupCountdown < 0.0f)
       {
         ((SharedPlayer *)player)->powerupCountdown = 0.0f;
@@ -1152,7 +1139,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         ((SharedPlayer *)player)->movementPosition = player->actor.position0;
       }
-      hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (u32 *)collisionInfo);
+      hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (u32 *)collisionInfo, frameStep);
       actor->actor.flags &= ~0x10000;
     }
     else
@@ -1255,27 +1242,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
 
   (*(Shared_Input *)((SharedPlayer *)player)->tuning) = saved;
-  {
-    f32 fade = player->timeScale;
-    g_frameElapsedTime = scale;
-    if (fade != 0.0f)
-    {
-      f32 left = fade - (scale * 0.042857144f);
-      if (left < 0.0f)
-      {
-        left = 0.0f;
-      }
-      if (((SharedPlayer *)player)->powerupCountdown)
-      {
-        fade = left;
-      }
-      else
-      {
-        fade = left;
-      }
-      player->timeScale = fade;
-    }
-  }
+  player->timeScale = Player_DecayStun(player->timeScale, g_frameElapsedTime);
   under = ((void *)(InstHdr_FindActorModelEntry(actor)));
   if ((under != 0) && (under->flags & 0x4000))
   {
@@ -1347,7 +1314,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   if (!human)
   {
-    Gobjinst_UpdateActorGroundRotation(actor);
+    Gobjinst_UpdateActorGroundRotation(actor, g_frameElapsedTime);
   }
   LevelActor *weaponBody = &((SharedPlayer *)player)->weapon;
   LevelActor *playerBody = (LevelActor *)player;
@@ -1420,11 +1387,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   if (player->timeScaleCountdown > 0.0f)
   {
-    player->timeScaleCountdown -= scale;
+    player->timeScaleCountdown -= g_frameElapsedTime;
     if (player->timeScaleCountdown <= 0.0f)
     {
       player->timeScaleCountdown = 0.0f;
-      player->fxFlags &= ~0x2000;
+      player->fxFlags &= ~PLAYER_FX_SLOWMO;
     }
   }
   if (player->glowDuration > 0.0f)
@@ -1467,11 +1434,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       player->fxFlags &= ~0x4000;
     }
   }
-  if (player->fxFlags & 0x2000)
+  if (player->fxFlags & PLAYER_FX_SLOWMO)
   {
     if (player->timeScaleCountdown <= 0.0f)
     {
-      player->fxFlags &= ~0x2000;
+      player->fxFlags &= ~PLAYER_FX_SLOWMO;
     }
   }
   if ((!(player->fxFlags & 0x10020)) && (player->fxFlags != 0))
@@ -1981,7 +1948,7 @@ f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
     return heading;
 }
 
-void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning) {
+void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
     Shared_PlayerSettingsRecord *profile;
@@ -2040,14 +2007,14 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
             yawDelta *= 80.0f;
             yawDelta = yawDelta * tuning->yawScale;
             yawDelta = yawDelta * 0.017453294f;
-            Graphu64_EaseValueToward(&body->yaw, body->yaw + yawDelta, yawRate);
+            Graphu64_EaseValueToward(&body->yaw, body->yaw + yawDelta, yawRate, frameStep);
         }
     }
     input = -player->pitchInput * 80.0f;
     if (input < 0.0f) value = input * -0.71619713f * tuning->downScale;
     else value = input * 0.71619713f * tuning->upScale;
     value = value * 0.017453294f;
-    Graphu64_EaseValueToward(&player->pitch, value, pitchRate);
+    Graphu64_EaseValueToward(&player->pitch, value, pitchRate, frameStep);
 }
 
 /* 8021CD70_11.CPP */
@@ -2056,7 +2023,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
 
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
-void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile) {
+void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile, f32 frameStep) {
     CVector3 motion;
     f32 forwardSpeed;
     f32 updatedForwardSpeed;
@@ -2090,15 +2057,15 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, T
             boostReady = 1;
             if (!(boostCooldown <= 0.0f)) {
                 boostReady = 0;
-                ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
+                ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - frameStep);
             }
             forwardSpeed=((SharedPlayer *)player)->movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
             if (forwardSpeed < 0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f);
+                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f, frameStep);
             } else if(((SharedPlayer *)player)->liftInput != 0.0f && ((SharedPlayer *)player)->zoomed != 2) {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit);
+                ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit, frameStep);
             } else {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay);
+                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay, frameStep);
             }
             forwardMotionX = ((SharedPlayer *)player)->movementSpeed * sinf(body->yaw + 3.1415927f);
             motion.y = 0;
@@ -2106,11 +2073,11 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, T
             motion.z = ((SharedPlayer *)player)->movementSpeed * cosf(body->yaw + 3.1415927f);
             strafeSpeed=((SharedPlayer *)player)->sideSpeed; strafeSpeedLimit=movementProfile->strafeLimitOrBoostDecay;
             if (strafeSpeed < 0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f);
+                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f, frameStep);
             } else if(((SharedPlayer *)player)->strafe != 0.0f) {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->strafeAccelerationOrBoostSpeed,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->strafeLimitOrBoostDecay);
+                ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->strafeAccelerationOrBoostSpeed,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->strafeLimitOrBoostDecay, frameStep);
             } else {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration);
+                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration, frameStep);
             }
             motion.x += ((SharedPlayer *)player)->sideSpeed * sinf(body->yaw - 1.5707964f);
             motion.z += ((SharedPlayer *)player)->sideSpeed * cosf(body->yaw - 1.5707964f);
@@ -2145,7 +2112,7 @@ block_36:
                 }
             } else {
 block_42:
-                forwardBoostSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->forwardBoostSpeed, movementProfile->boostDecayOrLiftImpulse);
+                forwardBoostSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->forwardBoostSpeed, movementProfile->boostDecayOrLiftImpulse, frameStep);
             }
             ((SharedPlayer *)player)->forwardBoostSpeed = forwardBoostSpeed;
             motion.x += ((SharedPlayer *)player)->forwardBoostSpeed * sinf(body->yaw + 3.1415927f);
@@ -2158,7 +2125,7 @@ block_42:
                 ((SharedPlayer *)player)->boostStrength = -movementProfile->boostSpeedOrLiftLimit*0.75f;
                 boostApplied=1;
             } else {
-                ((SharedPlayer *)player)->boostStrength=Graphu64_DecayToZero(((SharedPlayer *)player)->boostStrength,movementProfile->boostDecayOrLiftImpulse*0.75f);
+                ((SharedPlayer *)player)->boostStrength=Graphu64_DecayToZero(((SharedPlayer *)player)->boostStrength,movementProfile->boostDecayOrLiftImpulse*0.75f, frameStep);
             }
             motion.x += ((SharedPlayer *)player)->boostStrength * sinf(body->yaw - 1.5707964f);
             motion.z += ((SharedPlayer *)player)->boostStrength * cosf(body->yaw - 1.5707964f);
@@ -2178,8 +2145,8 @@ block_42:
 
 
 extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *);
-extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_EaseValueToward(f32 *,f32,f32);
-void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile) {
+extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_EaseValueToward(f32 *,f32,f32, f32);
+void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile, f32 frameStep) {
     CVector3 v18,v28,v38,v48,v58;
     MatrixF rotationMatrix;
     CQuatern bodyRotation;
@@ -2211,23 +2178,23 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     boostReady = 1;
     if (!(boostCooldown <= 0.0f)) {
         boostReady = 0;
-        ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
+        ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - frameStep);
     }
     forwardSpeed=((SharedPlayer *)player)->movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
     if (forwardSpeed<0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f);
+        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f, frameStep);
     } else if(((SharedPlayer *)player)->liftInput != 0.0f) {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit);
+        ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit, frameStep);
     } else {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay);
+        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay, frameStep);
     }
     strafeSpeed=((SharedPlayer *)player)->sideSpeed; strafeSpeedLimit=movementProfile->speedLimit;
     if (strafeSpeed<0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay*0.5f);
+        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay*0.5f, frameStep);
     } else if(((SharedPlayer *)player)->strafe != 0.0f) {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->acceleration,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->speedLimit*0.75f);
+        ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->acceleration,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->speedLimit*0.75f, frameStep);
     } else {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay);
+        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay, frameStep);
     }
     if (boostReady != 0) {
         boostButtons = player->actionFlags;
@@ -2242,7 +2209,7 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
         }
     } else {
 block_31:
-        forwardBoostSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->forwardBoostSpeed, movementProfile->strafeLimitOrBoostDecay);
+        forwardBoostSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->forwardBoostSpeed, movementProfile->strafeLimitOrBoostDecay, frameStep);
     }
     ((SharedPlayer *)player)->forwardBoostSpeed = forwardBoostSpeed;
     if (boostReady && (player->heldInput & 1)) {
@@ -2253,7 +2220,7 @@ block_31:
         ((SharedPlayer *)player)->boostStrength=-movementProfile->strafeAccelerationOrBoostSpeed*0.75f;
         boostApplied=1;
     } else {
-        ((SharedPlayer *)player)->boostStrength=Graphu64_DecayToZero(((SharedPlayer *)player)->boostStrength,movementProfile->strafeLimitOrBoostDecay*0.75f);
+        ((SharedPlayer *)player)->boostStrength=Graphu64_DecayToZero(((SharedPlayer *)player)->boostStrength,movementProfile->strafeLimitOrBoostDecay*0.75f, frameStep);
     }
     if ((boostReady != 0) && (player->actionFlags & 0x10)) {
         boostApplied = 1;
@@ -2263,7 +2230,7 @@ block_31:
         verticalSpeed = body->position1.y;
         upwardSpeedLimit = movementProfile->boostSpeedOrLiftLimit;
         if (verticalSpeed < upwardSpeedLimit) {
-            body->position1.y = Graphu64_IntegrateBoundedValue(verticalSpeed, movementProfile->strafeDecayOrLiftAcceleration, upwardSpeedLimit);
+            body->position1.y = Graphu64_IntegrateBoundedValue(verticalSpeed, movementProfile->strafeDecayOrLiftAcceleration, upwardSpeedLimit, frameStep);
         }
     }
     v18.x = 0.0f;
@@ -2283,7 +2250,7 @@ block_31:
         Graphu64_AddVec3(&v58, &v38, &v48);
         body->position1.y = (f32) (body->position1.y - (((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].collisionInfo->GravityAcceleration * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((SharedPlayer *)player)->movementTimeScale));
     }
-    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, ((((SharedPlayer *)player)->sideSpeed * 1.8f) + (player->stick * 16.0f)) * 0.01745329424738884f, 0.04f);
+    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, ((((SharedPlayer *)player)->sideSpeed * 1.8f) + (player->stick * 16.0f)) * 0.01745329424738884f, 0.04f, frameStep);
     if (boostApplied != 0) {
         ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);
         G_SoundAt(movementProfile->strokeSound, body->position0, -1);
@@ -2298,7 +2265,7 @@ block_31:
    weapon height at 0x740 (from the model's height at 0xF4 or a default) and its side and forward
    offsets at 0x73C and 0x744 along the camera's heading. */
 
-void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera) {
+void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera, f32 frameStep) {
     f32 step;
     f32 phase;
     f32 height;
@@ -2306,20 +2273,20 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera) {
     f32 amount;
 
     if (!(player->jumpCooldown > 0.0f)) {
-        Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
-        Graphu64_EaseValueToward(&((SharedPlayer *)player)->kickPitch, 0.0f, 0.5f);
+        Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
+        Graphu64_EaseValueToward(&((SharedPlayer *)player)->kickPitch, 0.0f, 0.5f, frameStep);
         step = 0.08726647496f;
-        ((SharedPlayer *)player)->sway[0] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[0], step);
-        ((SharedPlayer *)player)->sway[1] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[1], step);
-        ((SharedPlayer *)player)->sway[2] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[2], step);
+        ((SharedPlayer *)player)->sway[0] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[0], step, frameStep);
+        ((SharedPlayer *)player)->sway[1] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[1], step, frameStep);
+        ((SharedPlayer *)player)->sway[2] = Graphu64_DecayToZero(((SharedPlayer *)player)->sway[2], step, frameStep);
         if (21.0f < ((SharedPlayer *)player)->bobSpeed) {
             ((SharedPlayer *)player)->bobSpeed = 21.0f;
         }
         if (0.1f < ((SharedPlayer *)player)->bobStrength) {
             ((SharedPlayer *)player)->bobStrength = 0.1f;
         }
-        ((SharedPlayer *)player)->bobSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->bobSpeed, 0.11666667f);
-        ((SharedPlayer *)player)->bobStrength = Graphu64_DecayToZero(((SharedPlayer *)player)->bobStrength, 0.00055555557f);
+        ((SharedPlayer *)player)->bobSpeed = Graphu64_DecayToZero(((SharedPlayer *)player)->bobSpeed, 0.11666667f, frameStep);
+        ((SharedPlayer *)player)->bobStrength = Graphu64_DecayToZero(((SharedPlayer *)player)->bobStrength, 0.00055555557f, frameStep);
         if (((SharedPlayer *)player)->bobStrength < 0.06f) {
             ((SharedPlayer *)player)->bobSpeed = ((SharedPlayer *)player)->bobStrength = 0.0f;
         }
@@ -2332,10 +2299,10 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera) {
             height = 82.94399261f;
         }
         rate = 0.5f;
-        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset.y, height + ((SharedPlayer *)player)->bobStrength * (sinf(phase) * 10.24f), rate);
+        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset.y, height + ((SharedPlayer *)player)->bobStrength * (sinf(phase) * 10.24f), rate, frameStep);
         amount = ((SharedPlayer *)player)->bobStrength * (cosf(phase) * 8.192f);
-        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset, -sinf(camera->yaw + 3.1415927f) * amount, rate);
-        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset.z, -cosf(camera->yaw + 3.1415927f) * amount, rate);
+        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset, -sinf(camera->yaw + 3.1415927f) * amount, rate, frameStep);
+        Graphu64_EaseValueToward(&((SharedPlayer *)player)->weaponOffset.z, -cosf(camera->yaw + 3.1415927f) * amount, rate, frameStep);
     }
 }
 
@@ -2344,7 +2311,7 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera) {
    level taken from the owner at offset 0x18 scaled by g_playerOwnerHeightEffectTuning[0], or g_playerOwnerHeightEffectTuning[1] without an
    owner. */
 
-void Player_EaseOwnerHeightEffect(SharedPlayer *player) {
+void Player_EaseOwnerHeightEffect(SharedPlayer *player, f32 frameStep) {
     f32 level;
 
     if (((uintptr_t)(player->actor.definition))!= 0) {
@@ -2354,7 +2321,7 @@ void Player_EaseOwnerHeightEffect(SharedPlayer *player) {
     } else {
         level = g_playerOwnerHeightEffectTuning[1];
     }
-    Graphu64_EaseValueToward(&player->weaponOffset.y, level, 0.5f);
+    Graphu64_EaseValueToward(&player->weaponOffset.y, level, 0.5f, frameStep);
 }
 
 /* 800C78B4.CPP */

@@ -23,7 +23,7 @@ extern s32 Polytrak2_ExpandAnimationTracks(const void *source, void *buffer, s32
 extern void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector3 *out);
 extern void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuatern *out);
 extern void Gastate_AdvanceRootMotion(struct Anim *anim, CVector3 *translation, f32 *angle,
-                                      LevelActor *actor);
+                                      LevelActor *actor, f32 frameStep);
 extern void Gastate_PrepareAnimationFrames(struct Anim *anim, AnimInfo *frames);
 extern void Polytrak2_InterpolateJointTranslation(void *frames, s32 joint, void *translation);
 extern void Polytrak2_InterpolateJointQuaternion(void *frames, s32 joint, void *rotation);
@@ -327,7 +327,7 @@ static void step_track(Track *track, LevelActor *actor, Pose *pose, Digest *dige
     memset(&frames, poison, sizeof frames);
     memset(&angle, poison, sizeof angle);
     memset(&pose->root, poison, sizeof pose->root);
-    Gastate_AdvanceRootMotion(&track->anim, &pose->root, &angle, actor);
+    Gastate_AdvanceRootMotion(&track->anim, &pose->root, &angle, actor, g_frameElapsedTime);
     pose->turn = angle;
     Test_Check(track->anim.time >= 0.0f && track->anim.time <= (float)(FRAMES - 1),
                "the play head stays in the clip");

@@ -5,7 +5,8 @@
 
 /* One player state: its enter and update handlers, the collision response the player moves with and its timing. */
 struct ActionState {
-    PlayerStateCallback *enter, *update;
+    PlayerStateCallback *enter;
+    PlayerStateUpdate *update;
     CCollisionInfo2_t *collisionInfo;
     int timing[3];
 };

@@ -257,7 +257,7 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     LevelActor *object;
     RibbonSegment *node;
     RibbonSegment *next;
-    f32 saved_step;
+    f32 frameStep;
     f32 decay;
     f32 cutoff;
     f32 value;
@@ -266,12 +266,12 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     if (owner == 0 || state == 0) {
         return 0;
     }
-    saved_step = g_frameElapsedTime;
+    frameStep = g_frameElapsedTime;
     if (state->flags & 2u) {
-        g_frameElapsedTime = saved_step * g_particleSimulationTimeScale;
+        frameStep *= g_particleSimulationTimeScale;
     }
     if (state->flags & 1u) {
-        g_frameElapsedTime *= g_roundTimerStep;
+        frameStep *= g_roundTimerStep;
     }
     if (state->flags & 8u) {
         /* A linked ribbon lets go of its owner after three updates with no new segment. */
@@ -283,9 +283,9 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
         }
     }
     if (state->count_up >= 0.0f) {
-        state->total += g_frameElapsedTime;
+        state->total += frameStep;
     }
-    state->value -= g_frameElapsedTime;
+    state->value -= frameStep;
     if (state->value < 0.0f) {
         state->value = 0.0f;
     }
@@ -306,7 +306,7 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
                     Fx_FreeRibbonSegment(owner, state, node);
                 }
             } else {
-                updated = value - g_frameElapsedTime;
+                updated = value - frameStep;
                 node->value = updated;
                 if (updated < 0.0f) {
                     node->value = 0.0f;
@@ -319,7 +319,6 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     if (object != 0 && (state->flags & 1u) && !((u32)object->flags & 0x200u)) {
         Fx_DetachEffectObject(state);
     }
-    g_frameElapsedTime = saved_step;
     if (state->vertexCount == 0) {
         if (state->value != 0.0f) {
             if (state->object == 0) {

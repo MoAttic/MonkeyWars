@@ -27,7 +27,7 @@ extern void Polytrak2_InitializeOutputPack(void *pack, s32 sections);
 extern char *Polytrak2_AppendOutputPackSection(Pack *pack, const void *source, s32 size);
 extern s32 Bitarray_GetQuantizationBitCount(f32 error);
 extern void Polytrak2_SampleVectorTrack(Anim *anim, s32 index, f32 time, CVector3 *out);
-extern void Gastate_AdvanceRootMotion(Anim *track, CVector3 *moved, f32 *turned, LevelActor *actor);
+extern void Gastate_AdvanceRootMotion(Anim *track, CVector3 *moved, f32 *turned, LevelActor *actor, f32 frameStep);
 extern s32 g_motionTrackDecodeTranslation;
 extern f32 g_frameElapsedTime;
 extern f32 g_rootMotionFrameAdvanceScale;
@@ -213,14 +213,14 @@ static void check_root_motion(void)
             CVector3 moved;
             f32 turned;
             g_frameElapsedTime = steps[j];
-            Gastate_AdvanceRootMotion(&anim, &moved, &turned, &actor);
+            Gastate_AdvanceRootMotion(&anim, &moved, &turned, &actor, g_frameElapsedTime);
             Test_Check(anim.time >= 0.0f && anim.time <= (f32)(KEYS - 1), "the play position stays in the clip");
             Test_Check(isfinite(moved.x) && isfinite(turned), "the root moves by numbers");
         }
     Anim empty = {.time = 3.0f, .resource = (void *)&resident};
     CVector3 moved;
     f32 turned;
-    Gastate_AdvanceRootMotion(&empty, &moved, &turned, &actor);
+    Gastate_AdvanceRootMotion(&empty, &moved, &turned, &actor, g_frameElapsedTime);
     Test_Check(empty.time == 0.0f && moved.x == 0.0f && turned == 0.0f, "a clip of no frames moves nothing");
 }
 

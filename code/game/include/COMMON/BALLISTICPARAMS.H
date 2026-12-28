@@ -37,7 +37,7 @@ extern f32 g_particleTrackingMinimum;
 
 
 
-void Playerai_ApplyPlayerForces(void *, void *);
+void Playerai_ApplyPlayerForces(void *, void *, f32);
 f32 Gobjinst_GetActorHeight(void *);
 f32 InstHdr_GetActorBaseOffset(void *);
 void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *, f32, CQuatern *, CQuatern *);
@@ -45,7 +45,7 @@ void Graphu64_ClampMotionLength(CVector3 *, f32);
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
 
-void Particle_UpdateSineMotion(void *, f32);
+void Particle_UpdateSineMotion(void *, f32, f32);
 CQuatern Graphu64_BuildDirectionQuaternion(f32 *);            /* extern */
 #if defined(__has_include)
 #endif

@@ -109,7 +109,7 @@ void Gastate_SwitchRequestedAnimation(Anim *anim, uintptr_t table, s32 key, s32 
     load(anim, table, key, current);
 }
 
-void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, LevelActor *rootMotionActor) {
+void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, LevelActor *rootMotionActor, f32 frameStep) {
     CVector3 startRootPosition;
     CVector3 endRootPosition;
     f32 startRootAngle;
@@ -149,7 +149,7 @@ void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDelt
     startRootAngle = root_angle(animationChannel, animationChannel->time, g_rootMotionAngleScale);
     previousFramePosition = animationChannel->time;
     advancedFramePosition =
-        previousFramePosition + (g_frameElapsedTime * rootMotionClip->rate * g_rootMotionFrameAdvanceScale);
+        previousFramePosition + (frameStep * rootMotionClip->rate * g_rootMotionFrameAdvanceScale);
     if (isfinite(advancedFramePosition)) {
         animationChannel->time = advancedFramePosition;
     }

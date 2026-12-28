@@ -14,7 +14,7 @@ extern float g_frameElapsedTime;
 extern int g_baseAmmoCapacities[AMMO_CLASS_COUNT];
 extern short g_ammoClassIconIds[8];
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *state);
-extern f32 Graphu64_DecayToZero(f32 value, f32 rate);
+extern f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep);
 extern void Barrel_ApplyClampedTurn(void *actor, void *state, f32 turnLimit, f32 desiredTurn);
 extern int Player_GetAmmoCapacity(SharedPlayer *player, int slot);
 extern s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId);
@@ -113,8 +113,8 @@ static void sample_turn(unsigned char poison, int rate) {
 
         Barrel_ApplyClampedTurn(&actor, NULL, (float)(tick % 7) * 0.5f, desired);
         digest_f32(actor.yaw);
-        decaying = Graphu64_DecayToZero(decaying, 777.0f);
-        rising = Graphu64_DecayToZero(rising, 60.0f);
+        decaying = Graphu64_DecayToZero(decaying, 777.0f, g_frameElapsedTime);
+        rising = Graphu64_DecayToZero(rising, 60.0f, g_frameElapsedTime);
         digest_f32(decaying);
         digest_f32(rising);
     }

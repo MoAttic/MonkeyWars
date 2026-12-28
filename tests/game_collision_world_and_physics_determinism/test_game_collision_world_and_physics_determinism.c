@@ -32,7 +32,7 @@ extern s32 CCollision_SweepUniformExtent(LevelActor *actor, CVector3 start, CVec
 extern s32 Unicol_SweepActorMotion(LevelActor *actor, CVector3 start, CVector3 end,
                                    CCollisionInfo2_t *settings, f32 reach, f32 radius, f32 height,
                                    f32 baseOffset);
-extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 position, u32 *settings);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 position, u32 *settings, f32 frameStep);
 extern void CPolyCollision_TraceCeilingTriangle(ActorMotion *motion);
 extern void CPlatformCollision_ProcessRiderMotion(ActorMotion *motion, LevelActor *rider);
 extern void *Scene_ResolveFloorPolygon(void *polygon, CVector3 *position);
@@ -418,7 +418,7 @@ static void platforms(Run *run) {
         u32 *ground = (u32 *)&g_collisionProfiles[COLLISION_PROFILE_GROUND];
         for (int tick = 0; tick < 48; ++tick) {
             World_ScrubStack(run->poison);
-            Digest_Int(run, Unicol_MoveActorWithCollision(&rider, rider.position0, ground));
+            Digest_Int(run, Unicol_MoveActorWithCollision(&rider, rider.position0, ground, g_frameElapsedTime));
             digest_rider(run, &motion, &rider, floor);
         }
         expect(run, near(rider.position0.y, 20.0f, 1.5f), "a fall ends on the top of a platform");
@@ -434,7 +434,7 @@ static void walk(Run *run, LevelActor *body, float vx, float vz, int ticks) {
         body->position1.x = vx;
         body->position1.z = vz;
         World_ScrubStack(run->poison);
-        const s32 contacts = Unicol_MoveActorWithCollision(body, body->position0, ground);
+        const s32 contacts = Unicol_MoveActorWithCollision(body, body->position0, ground, g_frameElapsedTime);
         Digest_Int(run, contacts);
         Digest_Int(run, body->motionState);
         Digest_Vector(run, body->position0);

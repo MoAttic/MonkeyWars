@@ -4,6 +4,8 @@
 
 #include <float.h>
 
+extern float g_frameElapsedTime;
+
 static void CheckVectors(void) {
     Vec3 a = {3, -4, 12}, b = {-2, 7, 0.5F}, out;
     Graphu64_CrossVectors(&out, &a, &b);
@@ -177,9 +179,9 @@ static int CheckRate(const TestMatrixRate *rate, void *user) {
     float positive = 10.0F, negative = -10.0F, approach = -4.0F;
     int steps = 0;
     while ((positive != 0.0F || negative != 0.0F || approach != 6.0F) && steps <= expected + 2) {
-        const float p = Graphu64_DecayToZero(positive, 5.0F);
-        const float n = Graphu64_DecayToZero(negative, 5.0F);
-        const float a = Graphu64_ApproachValue(approach, 6.0F, 5.0F);
+        const float p = Graphu64_DecayToZero(positive, 5.0F, g_frameElapsedTime);
+        const float n = Graphu64_DecayToZero(negative, 5.0F, g_frameElapsedTime);
+        const float a = Graphu64_ApproachValue(approach, 6.0F, 5.0F, g_frameElapsedTime);
         Test_Check(p >= 0.0F && p <= positive, rate->label);
         Test_Check(n <= 0.0F && n >= negative, rate->label);
         Test_Check(a >= approach && a <= 6.0F, rate->label);
@@ -189,8 +191,8 @@ static int CheckRate(const TestMatrixRate *rate, void *user) {
         ++steps;
     }
     Test_Check(abs(steps - expected) <= 2, rate->label);
-    Math_CheckNear(Graphu64_DecayToZero(0.0F, 5.0F), 0.0F, 0.0F, rate->label);
-    Math_CheckNear(Graphu64_DecayToZero(FLT_MIN, FLT_MAX), 0.0F, 0.0F, rate->label);
+    Math_CheckNear(Graphu64_DecayToZero(0.0F, 5.0F, g_frameElapsedTime), 0.0F, 0.0F, rate->label);
+    Math_CheckNear(Graphu64_DecayToZero(FLT_MIN, FLT_MAX, g_frameElapsedTime), 0.0F, 0.0F, rate->label);
 
     float countdown = 1.0F;
     steps = 1;
@@ -200,13 +202,13 @@ static int CheckRate(const TestMatrixRate *rate, void *user) {
 
     float value = 0.0F, eased = 8.0F;
     for (int i = 0; i < (int)rate->hz * 4; ++i) {
-        value = Graphu64_IntegrateBoundedValue(value, 3.0F, 2.0F);
-        Graphu64_EaseValueToward(&eased, -8.0F, 4.0F);
+        value = Graphu64_IntegrateBoundedValue(value, 3.0F, 2.0F, g_frameElapsedTime);
+        Graphu64_EaseValueToward(&eased, -8.0F, 4.0F, g_frameElapsedTime);
         Test_Check(value <= 2.0F && eased >= -8.0F, rate->label);
     }
     Math_CheckNear(value, 2.0F, 0.0F, rate->label);
     Math_CheckNear(eased, -8.0F, 1e-3F, rate->label);
-    Graphu64_EaseValueToward(&eased, 3.0F, 1.0F);
+    Graphu64_EaseValueToward(&eased, 3.0F, 1.0F, g_frameElapsedTime);
     Math_CheckNear(eased, 3.0F, 0.0F, "unit ease rate snaps");
 
     /* The quaternion approach counts frame time in 60 Hz ticks. */
@@ -214,7 +216,7 @@ static int CheckRate(const TestMatrixRate *rate, void *user) {
     Quat rotation = {0, 0, 0, 1};
     Quat target = Quat_AxisAngle((Vec3){1, 2, 3}, 2.0F);
     for (int i = 0; i < (int)rate->hz * 3; ++i) {
-        Graphu64_ApproachQuaternion(&rotation, &target);
+        Graphu64_ApproachQuaternion(&rotation, &target, g_frameElapsedTime);
         Test_Check(Math_Finite(&rotation.x, 4), rate->label);
     }
     const float dot = rotation.x * target.x + rotation.y * target.y + rotation.z * target.z +

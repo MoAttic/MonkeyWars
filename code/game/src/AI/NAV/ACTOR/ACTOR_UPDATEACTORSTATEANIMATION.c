@@ -14,7 +14,8 @@ extern int Defs_IsAddressInCodeRanges(uintptr_t);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
 
 
-void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
+/** Advances the state of an actor and returns the frame step at the pace of that state, for the animation to take. */
+f32 Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst, f32 frameStep) {
     StateEntry *entry;
 
     f32 factor;
@@ -84,7 +85,7 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
         } else {
             factor = dst->scale * dst->entry_scale;
         }
-        g_frameElapsedTime *= factor;
+        frameStep *= factor;
         Gobjinst_RequestAnimationIndex(src, dst->state_result, (s32)((dst->entry_flags >> 5U) & 1U));
         if ((dst->state_result != -1) && (src->currentTrack.next != dst->state_result)) {
             dst->busy = 0;
@@ -95,6 +96,7 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
             dst->busy++;
         }
     }
+    return frameStep;
 }
 
 #include "COMMON/WORLD.H"

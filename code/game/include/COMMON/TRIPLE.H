@@ -129,8 +129,6 @@ extern float g_playerAmmoThirdNumberXOffset;
 extern float g_playerAmmoThirdNumberYOffset;
 extern const struct Shared_HeightBonuses g_playerDeathHeightOffsets;
 extern float g_audioResamplerAssertText;
-extern float g_playerMovementTimeScale;
-extern float g_playerAlternateMovementTimeScale;
 extern float g_playerThrowHeightOffset;
 extern float g_playerThrowForwardScale;
 extern float g_playerThrowVerticalSpeedScale;

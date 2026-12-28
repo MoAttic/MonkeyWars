@@ -459,7 +459,7 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                     if (recenterStep < 0.0f) {
                         recenterStep = -recenterStep;
                     }
-                    input->pitch = Graphu64_DecayToZero(input->pitch, recenterStep);
+                    input->pitch = Graphu64_DecayToZero(input->pitch, recenterStep, g_frameElapsedTime);
                 }
             }
         }

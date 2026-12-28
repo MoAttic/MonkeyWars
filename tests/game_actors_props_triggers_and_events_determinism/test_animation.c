@@ -11,9 +11,9 @@
 
 #include <math.h>
 
-extern void Actor_UpdateActorStateAnimation(LevelActor *actor, struct Dest *behavior);
+extern f32 Actor_UpdateActorStateAnimation(LevelActor *actor, struct Dest *behavior, f32 frameStep);
 extern void Gastate_AdvanceRootMotion(struct Anim *animation, CVector3 *translation, f32 *angle,
-                                      LevelActor *actor);
+                                      LevelActor *actor, f32 frameStep);
 
 enum {
     FRAMES = 10,
@@ -154,15 +154,16 @@ static uint64_t run_states(int rate, unsigned char poison) {
     const float step = Harness_FrameStep(g_tickRates[rate]);
     for (int frame = 0; frame < 4 * g_tickRates[rate]; frame++) {
         g_frameElapsedTime = step;
-        Actor_UpdateActorStateAnimation(actor, &actor->behavior);
+        const f32 paced = Actor_UpdateActorStateAnimation(actor, &actor->behavior, g_frameElapsedTime);
         const int state = (uint8_t)actor->behavior.state;
         /* The last state keeps the fast state's scale and takes the actor's own again. */
         static const float paces[STATES] = {0.5f, 2.0f, 1.0f};
         const float pace = paces[state];
-        Test_Check(g_frameElapsedTime == step * pace, "a state scales the step of its actor");
+        Test_Check(paced == step * pace, "a state scales the step of its actor");
+        Test_Check(g_frameElapsedTime == step, "and leaves the step of the world alone");
         CVector3 translation;
         f32 angle;
-        Gastate_AdvanceRootMotion(&actor->currentTrack, &translation, &angle, actor);
+        Gastate_AdvanceRootMotion(&actor->currentTrack, &translation, &angle, actor, paced);
         Test_Check(actor->currentTrack.time >= 0.0f && actor->currentTrack.time <= (float)LAST,
                    "the frame stays in the clip");
         Test_Check(isfinite(translation.x) && isfinite(angle), "the root motion is finite");
@@ -205,7 +206,7 @@ static uint64_t run_wrap(int which, unsigned char poison) {
     CVector3 *translation = Harness_Poisoned(sizeof *translation, poison);
     f32 angle = NAN;
     g_frameElapsedTime = cases[which].step;
-    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor);
+    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor, g_frameElapsedTime);
     Test_Check(actor->currentTrack.time == cases[which].to,
                "the frame advances and wraps to the loop start");
     Test_Check(translation->x == cases[which].moved && translation->z == 0.0f,
@@ -222,14 +223,14 @@ static uint64_t run_wrap(int which, unsigned char poison) {
 
     /* A forced end clears its request. */
     actor->flags = FORCE_END;
-    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor);
+    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor, g_frameElapsedTime);
     Test_Check(((uint32_t)actor->flags & (uint32_t)FORCE_END) == 0U, "a forced end is taken once");
 
     /* A clip with no loop to play stops. */
     s_clip.loopStart = LAST;
     actor->currentTrack = (struct Anim){.time = 8.5f, .frames = FRAMES, .active = 1};
     g_frameElapsedTime = 1.0f;
-    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor);
+    Gastate_AdvanceRootMotion(&actor->currentTrack, translation, &angle, actor, g_frameElapsedTime);
     Test_Check(actor->currentTrack.active == 0, "a clip that loops on its last frame stops");
     free(translation);
     free(actor);

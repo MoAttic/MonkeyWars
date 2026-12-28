@@ -16,8 +16,8 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 extern s32 Player_SetPlayerState(void *, void *, s32);
-extern void Player_UpdateGroundThrustAndBoost(void *, void *, void *);
-extern void Player_UpdateViewAngles(void *, void *, void *);
+extern void Player_UpdateGroundThrustAndBoost(void *, void *, void *, f32);
+extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
 
@@ -27,7 +27,7 @@ extern void Player_UpdateViewAngles(void *, void *, void *);
    picks the animation from the stick at 0x6C0 and 0x6C4: 0xA64 at rest, 0xA67 or 0xA66 when the
    second axis dominates and 0xA65 or 0xA68 otherwise, by the sign of the dominant axis. */
 
-extern void Player_EaseOwnerHeightEffect(void *);
+extern void Player_EaseOwnerHeightEffect(void *, f32);
 
 
 
@@ -66,16 +66,16 @@ void Player_EmptyHandlerBeforeUpdateGroundMoveState_de(struct SharedPlayer *unus
                                                        struct LevelActor *unusedBodyActor) {
 }
 
-void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor *bodyActor) {
+void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor *bodyActor, f32 frameStep) {
     f32 x;
     f32 y;
     f32 zero;
 
-    Player_EaseOwnerHeightEffect(player);
+    Player_EaseOwnerHeightEffect(player, frameStep);
     zero = 0.0f;
-    Graphu64_EaseValueToward(&player->strideRoll, zero, 0.25f);
-    Player_UpdateViewAngles(player, bodyActor, &g_playerGroundViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters);
+    Graphu64_EaseValueToward(&player->strideRoll, zero, 0.25f, frameStep);
+    Player_UpdateViewAngles(player, bodyActor, &g_playerGroundViewAngleParameters, frameStep);
+    Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters, frameStep);
     if (!((u32)player->inputFlags & 0x10u)) {
         Player_SetPlayerState(player, bodyActor, 2);
         if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
@@ -132,7 +132,7 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
     }
 }
 
-void Player_UpdateJumpAscent(struct SharedPlayer *player, LevelActor *actor) {
+void Player_UpdateJumpAscent(struct SharedPlayer *player, LevelActor *actor, f32 frameStep) {
     f32 scale;
 
     scale = g_playerJumpAscentSpeedScale;
@@ -166,16 +166,16 @@ scale_value:
         scale * (((Resource_u1 *)(actor->definition)))->value20;
 #line 182
 finish:
-    Player_UpdateJumpAirMotion(player, actor);
+    Player_UpdateJumpAirMotion(player, actor, frameStep);
 }
 
-void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *body) {
+void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
     s32 value;
 
-    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     if (!((u32)((SharedPlayer *)player)->previousTimer & 0x8000u)) {
-        Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
+        Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters, frameStep);
     }
     if (((LevelActor *)body)->position1.y <= 0.0f) {
         if (InstHdr_GetActorMotionState(body) != 0) {
@@ -208,7 +208,7 @@ void Player_BeginLateralLeap(struct SharedPlayer *movementState, LevelActor *act
     actorMotion->position1.y = (f32) g_playerLateralLeapInitialVerticalSpeed;
 }
 
-void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor) {
+void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor, f32 frameStep) {
     f32 currentLateralSpeed;
 
     currentLateralSpeed = ((SharedPlayer *)player)->sideSpeed;
@@ -219,15 +219,15 @@ void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor) {
     } else {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;
     }
-    Player_UpdateLeapMotion(player, actor);
+    Player_UpdateLeapMotion(player, actor, frameStep);
 #line 236
 }
 
-void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *body) {
-    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
+void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
+    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
 #line 240
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost(player, body, &g_playerLeapMovementParameters);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateGroundThrustAndBoost(player, body, &g_playerLeapMovementParameters, frameStep);
     if ((((LevelActor *)(body)))->position1.y <= 0.0f) {
         if (InstHdr_GetActorMotionState(body) != 0) {
             Player_SetPlayerState(player, body, 2);

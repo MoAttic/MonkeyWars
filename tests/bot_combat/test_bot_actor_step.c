@@ -12,8 +12,8 @@
 #include <string.h>
 
 extern f32 g_frameElapsedTime;
-extern void Barrel_UpdateActorController(LevelActor *actor, struct Dest *state);
-extern void Playerai_ApplyPlayerForces(void *players, void *particle);
+extern f32 Barrel_UpdateActorController(LevelActor *actor, struct Dest *state, f32 frameStep);
+extern void Playerai_ApplyPlayerForces(void *players, void *particle, f32 frameStep);
 extern void ContPad_ClearControllerInput(void *input);
 
 static LevelActor actor;
@@ -37,8 +37,25 @@ static int step(void *table, s32 health)
     actor.behavior.entry = &entry;
     actor.behavior.state_result = -1;
     steps = 0;
-    Barrel_UpdateActorController(&actor, &actor.behavior);
+    Barrel_UpdateActorController(&actor, &actor.behavior, g_frameElapsedTime);
     return steps;
+}
+
+/** An actor that waits holds its animation still. The next actor and the world go on. */
+static void test_waiting_actor(void)
+{
+    static s32 table;
+    g_frameElapsedTime = 0.5f;
+    (void)step(&table, 100);
+    actor.behavior.pending = 1;
+    steps = 0;
+    Test_Check(Barrel_UpdateActorController(&actor, &actor.behavior, g_frameElapsedTime) == 0.0f && steps == 0,
+               "a waiting actor takes no step");
+    Test_Check(g_frameElapsedTime == 0.5f, "and the world keeps its own");
+    actor.behavior.scale = actor.behavior.entry_scale = 0.5f;
+    Test_Check(Barrel_UpdateActorController(&actor, &actor.behavior, g_frameElapsedTime) == 0.125f && steps == 1,
+               "an actor animates at the pace of its state");
+    Test_Check(g_frameElapsedTime == 0.5f, "and the world still keeps its own");
 }
 
 static void test_force_marker(void)
@@ -57,7 +74,7 @@ static void test_force_marker(void)
     player.aimPosition = (CVector3){300.0f, 0.0f, 0.0f};
     pool.m_ActiveList.head = &player;
     g_frameElapsedTime = 1.0f;
-    Playerai_ApplyPlayerForces(&pool, &shots[0]);
+    Playerai_ApplyPlayerForces(&pool, &shots[0], g_frameElapsedTime);
     const CVector3 velocity = shots[0].inst.velocity, direction = shots[0].direction;
     const f32 speed = sqrtf(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
     Test_Check(velocity.x > 0.0f, "an attracting marker pulls the shot");
@@ -67,7 +84,7 @@ static void test_force_marker(void)
     Test_Check(memcmp(before, after, sizeof before) == 0, "the next shot in the pool is untouched");
 
     pool.m_ActiveList.head = nullptr;
-    Playerai_ApplyPlayerForces(&pool, &shots[0]);
+    Playerai_ApplyPlayerForces(&pool, &shots[0], g_frameElapsedTime);
     const CVector3 kept = shots[0].inst.velocity;
     Test_Check(kept.x == velocity.x && kept.y == velocity.y && kept.z == velocity.z, "a match with no player bends no shot");
 }
@@ -93,6 +110,7 @@ int main(void)
     Test_Check(step(&table, 0) == 1, "an actor with a table and no health runs");
     Test_Check(step(&table, 100) == 1, "an actor with a table and health runs");
     Test_Check(step(0, 100) == 0, "an actor with no table has nothing to run");
+    test_waiting_actor();
     test_force_marker();
     test_input_reset();
     puts("bot_actor_step: ok");

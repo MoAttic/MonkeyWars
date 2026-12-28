@@ -41,9 +41,9 @@ extern void Gsky_ResetHeadBob(GameplayCamera *camera);
 extern void Gsky_StartScaledShake(GameplayCamera *camera, f32 a, f32 b, f32 c, f32 scale, s32 value,
                                   CVector3 pos);
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *axis);
-extern void Player_EaseOwnerHeightEffect(SharedPlayer *player);
-extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera);
-extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, void *tuning);
+extern void Player_EaseOwnerHeightEffect(SharedPlayer *player, f32 frameStep);
+extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera, f32 frameStep);
+extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, void *tuning, f32 frameStep);
 extern float g_frameElapsedTime;
 extern s32 g_defaultCameraSurfaceType;
 extern s32 g_hudReferenceViewportWidth;
@@ -376,17 +376,17 @@ static void test_player_camera(void) {
         g_frameElapsedTime = 1.0f / (float)k_rates[r];
         memset(&player, 0, sizeof player);
         for (int i = 0; i < 20 * k_rates[r]; i++)
-            Player_EaseOwnerHeightEffect(&player);
+            Player_EaseOwnerHeightEffect(&player, g_frameElapsedTime);
         Test_Check(player.weaponOffset.y > 82.0f && player.weaponOffset.y <= 82.945f,
                    "the eye eases up to its height without passing it");
         player.bobSpeed = INFINITY;
         player.bobStrength = INFINITY;
         body.yaw = 1.0f;
-        Player_UpdateWeaponSwayAndBob(&player, &body);
+        Player_UpdateWeaponSwayAndBob(&player, &body, g_frameElapsedTime);
         Test_Check(player.bobSpeed <= 21.0f && player.bobStrength <= 0.1f,
                    "an endless bob is clamped");
         for (int i = 0; i < 200 * k_rates[r]; i++)
-            Player_UpdateWeaponSwayAndBob(&player, &body);
+            Player_UpdateWeaponSwayAndBob(&player, &body, g_frameElapsedTime);
         Test_Check(player.bobSpeed == 0.0f && player.bobStrength == 0.0f &&
                        isfinite(player.weaponOffset.x) && isfinite(player.weaponOffset.y) &&
                        isfinite(player.weaponOffset.z),
@@ -395,13 +395,13 @@ static void test_player_camera(void) {
     memset(&player, 0, sizeof player);
     player.jumpCooldown = 1.0f;
     player.bobSpeed = 100.0f;
-    Player_UpdateWeaponSwayAndBob(&player, &body);
-    Player_UpdateViewAngles(&player, &body, NULL);
+    Player_UpdateWeaponSwayAndBob(&player, &body, g_frameElapsedTime);
+    Player_UpdateViewAngles(&player, &body, NULL, g_frameElapsedTime);
     Test_Check(player.bobSpeed == 100.0f && player.pitch == 0.0f,
                "a cooling jump leaves the camera alone");
     player.jumpCooldown = 0.0f;
     player.locked = 1;
-    Player_UpdateViewAngles(&player, &body, NULL);
+    Player_UpdateViewAngles(&player, &body, NULL, g_frameElapsedTime);
     Test_Check(player.pitch == 0.0f, "a locked player does not look");
 }
 

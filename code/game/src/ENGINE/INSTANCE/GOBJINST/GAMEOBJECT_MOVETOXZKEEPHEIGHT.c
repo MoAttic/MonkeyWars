@@ -34,7 +34,7 @@ static inline s32 currentEnabled(LevelActor *actor) {
     return 0;
 }
 
-void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent) {
+void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent, f32 frameStep) {
     LevelActor *rider;
     f32 speed;
     CVector3 v10,v20;
@@ -111,10 +111,10 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
                 }
                 targetAngle=currentTargetYaw; oldAngle=blendedYaw;
                 if (oldAngle < targetAngle) {
-                    blendedYaw=oldAngle+((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime*0.017453294f);
+                    blendedYaw=oldAngle+((f32)material->strength*g_materialCurrentStrengthScales[1]*frameStep*0.017453294f);
                     if (targetAngle<blendedYaw) blendedYaw=targetAngle;
                 } else {
-                    blendedYaw=oldAngle-((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime*0.017453294f);
+                    blendedYaw=oldAngle-((f32)material->strength*g_materialCurrentStrengthScales[1]*frameStep*0.017453294f);
                     if (blendedYaw<targetAngle) blendedYaw=targetAngle;
                 }
                 Graphu64_WrapPeriodicValue(&blendedYaw);
@@ -126,7 +126,7 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
         v10.y = 0.0f;
         v10.z = 0.0f;
     }
-    currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * g_frameElapsedTime;
+    currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * frameStep;
     if (currentBlend < 0.0f)
         currentBlend = 0.0f;
     else if (currentBlend > 1.0f)
@@ -173,7 +173,7 @@ void GameObject_ResetActorMotion(void *levelActor) {
 }
 
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
-extern s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, s32 *);
+extern s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, s32 *, f32);
 
 void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z) {
     CVector3 saved;
@@ -188,7 +188,7 @@ void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z)
     position.y = actor->pos.y;
     position.z = z;
     keep = g_portalAlternateCollisionQuery.dwFlags;
-    Unicol_MoveActorWithCollision(actor, position, &g_portalAlternateCollisionQuery);
+    Unicol_MoveActorWithCollision(actor, position, &g_portalAlternateCollisionQuery, g_frameElapsedTime);
     g_portalAlternateCollisionQuery.dwFlags = keep;
     actor->velocity = saved;
     actor->pos.y = Region_GetPolygonHeight(((void *)(actor->region)), actor->pos.x, actor->pos.z) + height;

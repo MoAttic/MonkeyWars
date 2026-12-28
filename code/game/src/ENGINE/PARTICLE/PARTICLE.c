@@ -8,6 +8,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "TYPES.H"
@@ -22,18 +23,16 @@
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "renderer/r_shots.h"
 
-/* Updates a particle for one frame: halves the frame step for particles owned by a slowed object, measures its bounding
+/* Updates a particle for one frame: slows the frame step of a particle whose owner is slowed, measures its bounding
  * box, kills it or bounces it off its target when its type's rule says so (the German cartridge has a gentler rule
  * table), advances its spin and size (growing towards a capped target size, or dying when a size goes negative), lets
  * nearby players react to it, and when it moves or falls probes the ground through Collision_ProbeGround_de, orients itself to the
- * surface it hit and runs the collision responses its descriptor allows. g_frameElapsedTime (the frame step) is restored on
- * every exit after the early time check. */
-extern float g_frameElapsedTime;
+ * surface it hit and runs the collision responses its descriptor allows. */
 
 
 
 
-s32 Unicol_MoveActorWithCollision(Shared_Particle *particle, CVector3 pos, s32 *flags);
+s32 Unicol_MoveActorWithCollision(Shared_Particle *particle, CVector3 pos, s32 *flags, f32 frameStep);
 
 f32 Gobjinst_GetActorHeight(SharedPlayer *player);
 
@@ -44,7 +43,7 @@ f32 Graphu64_GetSquaredDistance(CVector3 *a, CVector3 *b);
 
 s32 Graphu64_NextRandom(void);
 
-void Particle_UpdateTypedMotion(Shared_Particle *particle);
+void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep);
 
 void Particle_DispatchOwnerContactLinks(Shared_Particle *particle);
 
@@ -182,12 +181,11 @@ static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
 
 /* Per-frame step of one live particle: sizes its culling box, resolves target hit and death, grows and spins it,
  * applies influence to nearby players, then runs the move and collision passes. */
-void Particle_Update(Shared_Particle *particle) {
+void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     Box bounds;
     LevelActor *owner;
     LevelActor *target;
     SharedPlayer *player;
-    f32 savedStep;
     f32 extent;
     f32 boxSpan; /* the larger scaled size, then the box height */
     f32 halfExtent; /* the box half-size, then the shake decay */
@@ -201,18 +199,16 @@ void Particle_Update(Shared_Particle *particle) {
     s32 done;
     s8 newShake;
     owner = ((LevelActor *)(particle->owner));
-    savedStep = g_frameElapsedTime;
     if (particle->time < 0.0f) {
         return;
     }
     /* A blast leaves its smoke in the first step of its life. */
-    if (particle->time < savedStep && R_ShotIsBlast(particle->inst.type)) {
+    if (particle->time < frameStep && R_ShotIsBlast(particle->inst.type)) {
         Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos,
                            particle->inst.type == BLAST_SMALL ? 1.0f : 1.6f);
     }
-    if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL &&
-        BITS_HAS(((struct SharedPlayer *)(owner->behavior.animation))->fxFlags, 0x2000U)) {
-        g_frameElapsedTime = savedStep * 0.25f;
+    if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL) {
+        frameStep = Player_WeaponFrameStep(owner->behavior.animation, frameStep);
     }
     extent = particle->size.z;
     boxSpan = particle->size.y * extent;
@@ -233,7 +229,7 @@ void Particle_Update(Shared_Particle *particle) {
     if (BITS_HAS(particle->flags, 0x20000U)) {
         particle->time = 0.0f;
         particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
-        halfExtent = (f32)particle->quiver - g_frameElapsedTime * 6.0f;
+        halfExtent = (f32)particle->quiver - frameStep * 6.0f;
         newShake = (__typeof__(newShake))((halfExtent < 0.0f) ? 0 : (s32)halfExtent);
         particle->quiver = (__typeof__(particle->quiver))newShake;
     }
@@ -320,7 +316,7 @@ void Particle_Update(Shared_Particle *particle) {
         }
     }
     if (BITS_HAS(particle->flags, 0x40000U)) {
-        if (Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags) && g_currentActorInstance.spaceHit != 0) {
+        if (Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep) && g_currentActorInstance.spaceHit != 0) {
             particle->space = PARTICLE_ALIGN_FLOOR;
         }
         if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
@@ -331,36 +327,35 @@ void Particle_Update(Shared_Particle *particle) {
     }
     particle->prevPos = particle->inst.pos;
     /* frames advanced this step at the particle frame rate, scaled by the game speed (15 = normal) */
-    advance = g_frameElapsedTime * (f32)particle->lifetime;
+    advance = frameStep * (f32)particle->lifetime;
     speed = g_particleSimulationTimeScale * 0.06666667f;
     particle->frame += advance * speed;
     if (BITS_HAS(((EffectEntry *)(particle->desc))->flags, 0x1000U)) {
 #line 283
-        growStep = g_frameElapsedTime * 10.24f;
+        growStep = frameStep * 10.24f;
         particle->size.x += growStep * particle->growth.x;
         particle->size.y += growStep * particle->growth.y;
-        particle->size.z += g_frameElapsedTime * particle->growth.z;
+        particle->size.z += frameStep * particle->growth.z;
         particle->size.x = (particle->size.x > 4096.0f) ? 4096.0f : particle->size.x;
         particle->size.y = (particle->size.y > 4096.0f) ? 4096.0f : particle->size.y;
         particle->size.z = (particle->size.z > 400.0f) ? 400.0f : particle->size.z;
     } else {
         goalSize = RW_MIN(particle->size.x * particle->growth.x, 4096.0f);
-        particle->size.x += (goalSize - particle->size.x) * g_frameElapsedTime;
+        particle->size.x += (goalSize - particle->size.x) * frameStep;
         goalSize = RW_MIN(particle->size.y * particle->growth.y, 4096.0f);
-        particle->size.y += (goalSize - particle->size.y) * g_frameElapsedTime;
+        particle->size.y += (goalSize - particle->size.y) * frameStep;
         goalSize = RW_MIN(particle->size.z * particle->growth.z, 400.0f);
-        particle->size.z += (goalSize - particle->size.z) * g_frameElapsedTime;
+        particle->size.z += (goalSize - particle->size.z) * frameStep;
         if (particle->size.x < 0.0f || particle->size.y < 0.0f || particle->size.z < 0.0f) {
             Particle_DispatchParticleContactEvents(particle);
             Particle_Release(&g_world.batchSlotPool, particle);
             Particle_StopSound(particle);
-            g_frameElapsedTime = savedStep;
             return;
         }
     }
-    particle->rot.x += particle->rotSpeed.x * g_frameElapsedTime;
-    particle->rot.y += particle->rotSpeed.y * g_frameElapsedTime;
-    particle->rot.z += particle->rotSpeed.z * g_frameElapsedTime;
+    particle->rot.x += particle->rotSpeed.x * frameStep;
+    particle->rot.y += particle->rotSpeed.y * frameStep;
+    particle->rot.z += particle->rotSpeed.z * frameStep;
     g_collisionCurrentActor->direction = particle->inst.velocity;
     Particle_DispatchSpatialContactEvents(particle);
     influenceRange = ((EffectEntry *)(particle->desc))->playerContactRadius;
@@ -384,18 +379,16 @@ void Particle_Update(Shared_Particle *particle) {
             }
         }
     }
-    Particle_UpdateTypedMotion(particle);
+    Particle_UpdateTypedMotion(particle, frameStep);
     if ((particle->restGate == 0.0f || (particle->inst.pos.y == 0.0f && particle->restGate < 0.0f)) &&
         particle->inst.velocity.x * particle->inst.velocity.x + particle->inst.velocity.y * particle->inst.velocity.y +
                 particle->inst.velocity.z * particle->inst.velocity.z <
             0.001f) {
-        g_frameElapsedTime = savedStep;
         return;
     }
     if (!BITS_HAS(particle->flags, 0x72000U)) {
-        die = Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags);
+        die = Unicol_MoveActorWithCollision(particle, particle->inst.pos, &particle->collisionFlags, frameStep);
         if (ends_in_fallen(particle)) {
-            g_frameElapsedTime = savedStep;
             return;
         }
         if (BITS_HAS(particle->inst.instanceFlags, 0x1000U)) {
@@ -469,7 +462,6 @@ void Particle_Update(Shared_Particle *particle) {
     if (((u32)particle->flags & 0x8100U) == 0x100U) {
         Particle_SpawnInterpolatedTrail(particle);
     }
-    g_frameElapsedTime = savedStep;
 }
 
 void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {

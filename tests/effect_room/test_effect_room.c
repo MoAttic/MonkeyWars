@@ -55,8 +55,9 @@ void GameObject_ResetActorMotion(void *actor) { (void)actor; }
 void RecycleEffectNode(void *pool, void *node) { (void)pool; (void)node; Test_Check(false, "the pool has a free slot"); }
 f32 Gobjinst_GetActorHeight(void *actor) { (void)actor; return 0.0f; }
 void Scene_SampleWorldLighting(void *world, CVector3 *at, void *lights) { (void)world; (void)at; (void)lights; }
-int Unicol_MoveActorWithCollision(SceneEffect *effect, CVector3 position, void *context)
+int Unicol_MoveActorWithCollision(SceneEffect *effect, CVector3 position, void *context, f32 frameStep)
 {
+    (void)frameStep;
     (void)effect; (void)position; (void)context;
     return 0;
 }

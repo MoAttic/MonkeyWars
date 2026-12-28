@@ -21,7 +21,7 @@ extern s32 CCollision_IntersectSegmentRectangle(ActorMotion *ray, CQuatern *rect
 extern void CCollision_ProjectSegmentOntoSurface(ActorMotion *segment, SurfaceHit *query);
 extern s32 CCollision_TraceActorMotion(ActorMotion *object);
 extern s32 CCollision_ApplyMotionResponse(ActorMotion *a);
-extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
+extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion, f32 frameStep);
 extern f32 CCollision_GetSurfaceHeight(SurfaceHit *query, f32 x, f32 z);
 extern s32 Plane_TestPointNearPolygon(SurfaceHit *polygon, CVector3 *point, f32 radius);
 extern f32 CPlane_GetSlopeAngle(SurfaceHit *p, f32 x0, f32 z0, f32 x1, f32 z1);
@@ -189,7 +189,7 @@ static void response_scenario(Digest *digest, const Case *at) {
         motion.horizontalTicks = 3;
         motion.verticalTicks = 2;
         for (int tick = 0; tick < 8; tick++) {
-            CCollision_IntegrateGravityAndDrag(&motion);
+            CCollision_IntegrateGravityAndDrag(&motion, g_frameElapsedTime);
             CCollision_ProjectSegmentOntoSurface(&motion,
                                                  &(SurfaceHit){.normal = {0.0f, 1.0f, 0.0f}});
             motion.collisionState = 1 + (tick + i) % 4;

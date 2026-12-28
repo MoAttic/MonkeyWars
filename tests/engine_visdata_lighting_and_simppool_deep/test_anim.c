@@ -18,7 +18,7 @@ extern void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames)
 extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, uintptr_t table, s32 key, s32 blend,
                                              s32 *switched, struct Anim *previous);
 extern void Gastate_AdvanceRootMotion(struct Anim *channel, CVector3 *delta, f32 *angle,
-                                      LevelActor *actor);
+                                      LevelActor *actor, f32 frameStep);
 
 const char g_animationText[10] = "animation";
 
@@ -384,7 +384,7 @@ static CVector3 advance(struct Anim *anim, float elapsed, f32 *angle) {
     CVector3 delta = {9.0f, 9.0f, 9.0f};
     g_frameElapsedTime = elapsed;
     g_eventCalls = 0;
-    Gastate_AdvanceRootMotion(anim, &delta, angle, &g_actor);
+    Gastate_AdvanceRootMotion(anim, &delta, angle, &g_actor, g_frameElapsedTime);
     return delta;
 }
 

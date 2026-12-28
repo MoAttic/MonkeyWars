@@ -5,21 +5,20 @@
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "TYPES.H"
 
-extern float g_frameElapsedTime;
 
 
 
 
 
 
-void Playerai_UpdateDelayedDamage(SharedPlayer *player) {
+void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep) {
     CDamageInfo damage;
     f32 remainingDelay;
     f32 previousDelay;
 
     previousDelay = player->pendingTime;
     if (previousDelay > 0.0f) {
-        remainingDelay = previousDelay - g_frameElapsedTime;
+        remainingDelay = previousDelay - frameStep;
         player->pendingTime = remainingDelay;
         if ((remainingDelay <= 0.0f) && !((u32)g_gameSettings.flags & 1u)) {
             Barrel_FillDamagePacket(&damage,

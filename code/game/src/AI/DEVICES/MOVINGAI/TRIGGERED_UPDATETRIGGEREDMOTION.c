@@ -37,7 +37,7 @@ void Triggered_StartTriggerAnimation(struct LevelActor *actor, struct Dest *moti
     extern void Rumble_SetActorStateBit(Shared_World *a, void *b, int c);
     MovingAI_RequestMotionAnimation(actor, motionState, trigger->trackArgument);
     ((LevelActor *)actor)->flags = ((LevelActor *)actor)->flags | 0x2100;
-    Gobjinst_AdvanceActorRootMotion(actor);
+    Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
@@ -63,7 +63,7 @@ void Triggered_DeactivateForSequence(LevelActor *actor, struct Dest *behavior, s
     if (Cinema_IsSequenceInWindow() != 0) {
         *sequenceFlags |= 0x200;
     }
-    Gobjinst_AdvanceActorRootMotion(actor);
+    Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 

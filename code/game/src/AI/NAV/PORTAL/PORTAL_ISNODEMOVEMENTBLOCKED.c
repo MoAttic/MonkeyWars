@@ -45,7 +45,7 @@ extern s32 Insthdr_IsInactiveOrCollisionOption4(void *);
 
 extern s32 Insthdr_GetModelCollisionFlag8(void *);
 
-extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, CollisionQuery *);
+extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, CollisionQuery *, f32);
 
 /** Return an indexed record from the table referenced by the input. */
 void *Portal_GetGraphPoint(void *table, int index) {
@@ -224,7 +224,7 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
     }
     collision.w[0] = 0x4000;
     saved = *instance;
-    result = Unicol_MoveActorWithCollision(instance, position, &collision);
+    result = Unicol_MoveActorWithCollision(instance, position, &collision, g_frameElapsedTime);
     *instance = saved;
     return result == 0;
 }

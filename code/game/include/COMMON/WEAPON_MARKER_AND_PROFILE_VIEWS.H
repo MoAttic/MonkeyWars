@@ -26,7 +26,6 @@ extern float g_alternateAmmoFirstMessageDuration;
 extern int g_weaponHandMirrorX;
 
 
-extern float g_weaponMarkerDeltaScale;
 
 
 extern void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *levelActor, struct Dest *behavior);

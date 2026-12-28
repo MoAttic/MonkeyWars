@@ -17,7 +17,7 @@ extern float g_playerWalkFireFA0Duration;
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Playerai_SelectCharacterSound(SharedPlayer *player, s32 baseSoundId);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
-extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 enum { BODY_MODEL = 1120, FIRST_MODEL = 1121, SECOND_MODEL = 1122, FRAG_TAG_MODEL = 1123, VOICE = 5015 };
 
@@ -123,7 +123,7 @@ static s32 walk(u16 model, s32 animation, f32 time)
     player.movementSpeed = 1.0f;
     player.animationId = animation;
     player.actor.currentTrack.time = time;
-    Playerai_UpdateWalkingMovement(&player, &body);
+    Playerai_UpdateWalkingMovement(&player, &body, g_frameElapsedTime);
     return player.animationId;
 }
 

@@ -123,7 +123,7 @@ s32 Playerai_ProbeCollisionAdjustedPosition(LevelActor *actor, CVector3 *positio
     saved = *actor;
     actor->position0.y += Gobjinst_GetActorHeight(actor) * g_playerMotionResetAndProbeScales[1];
     actor->position0.y += actor->eyeHeight;
-    Unicol_MoveActorWithCollision(actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings);
+    Unicol_MoveActorWithCollision(actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings, g_frameElapsedTime);
 
     moved = (position->x != actor->position0.x) ||
             (position->y != actor->position0.y) ||

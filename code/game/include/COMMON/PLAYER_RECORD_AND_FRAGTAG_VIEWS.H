@@ -69,7 +69,7 @@ extern float g_playerHudSprite1FCOffset;
 
 
 struct SharedPlayer;
-extern void Playerai_ApplyDamageOverTime(struct SharedPlayer *player, void *source);
+extern void Playerai_ApplyDamageOverTime(struct SharedPlayer *player, void *source, f32 frameStep);
 
 extern s32 Playerai_IsRoundEndState(void *);
 

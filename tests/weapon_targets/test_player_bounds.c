@@ -17,7 +17,7 @@
 
 #include <string.h>
 
-extern void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body);
+extern void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *body, float frameStep);
 extern void Playerai_ApplyDamagePacket(struct LevelActor *actor, struct Dest *state, struct CDamageInfo_t *damage);
 extern void Player_ResetPlayerWeapons(SharedPlayer *player);
 extern void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount);
@@ -54,7 +54,7 @@ static void release_hold(SharedPlayer *held)
     player.actionState = 5;
     player.held = held;
     player.actor.flags = HELD_FLAG;
-    Playerai_UpdateHazardDamage(&player, NULL);
+    Playerai_UpdateHazardDamage(&player, NULL, g_frameElapsedTime);
     Test_Check(player.held == NULL, "the hold ends");
     Test_Check(((u32)player.actor.flags & (u32)HELD_FLAG) == 0, "the held flag drops");
 }

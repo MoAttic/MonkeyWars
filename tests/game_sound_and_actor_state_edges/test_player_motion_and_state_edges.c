@@ -30,10 +30,10 @@
 
 extern s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor);
 extern s32 Player_TryStartJump(void *player, LevelActor *actor);
-extern void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body);
-extern void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body);
-extern void Player_UpdateFloatPose(struct SharedPlayer *player, LevelActor *actor);
-extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body);
+extern void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, float frameStep);
+extern void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, float frameStep);
+extern void Player_UpdateFloatPose(struct SharedPlayer *player, LevelActor *actor, float frameStep);
+extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body, float frameStep);
 extern void Player_InitializeProfile(void *profile);
 extern void Player_InitializeProfiles(void);
 extern s32 Player_GetLevelProgress(Profile *profile, s32 index);
@@ -146,21 +146,21 @@ static void test_float_pose(float hz) {
     reset(hz);
     player.actionState = SWIM_POSE;
     player.stateTime = 2.0f;
-    Player_UpdateFloatPose(&player, &player.actor);
+    Player_UpdateFloatPose(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == SWIM_POSE, "the pose lasts through its shortest time");
     player.stateTime = 2.001f;
     player.actor.motionState = BUOYANT;
-    Player_UpdateFloatPose(&player, &player.actor);
+    Player_UpdateFloatPose(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == SWIM_POSE, "the pose lasts in the water");
     player.actor.motionState = 0;
-    Player_UpdateFloatPose(&player, &player.actor);
+    Player_UpdateFloatPose(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == MOVING, "out of the water the pose ends");
     check_finite("the float pose stays finite");
 }
 
 /** Counts the ticks until the stroke clock of floating or wading restarts, which is `frames` of
  * game time. */
-static void stroke_period(void (*step)(SharedPlayer *, LevelActor *), s32 water, float frames,
+static void stroke_period(void (*step)(SharedPlayer *, LevelActor *, float), s32 water, float frames,
                           float hz) {
     reset(hz);
     int ticks = 0;
@@ -169,7 +169,7 @@ static void stroke_period(void (*step)(SharedPlayer *, LevelActor *), s32 water,
         before = player.soundTime;
         player.verticalSpeed = 6.0f;
         player.actor.motionState = water;
-        step(&player, &player.actor);
+        step(&player, &player.actor, g_frameElapsedTime);
         ++ticks;
     } while (player.soundTime >= before + g_frameElapsedTime * 0.5f && ticks < 5000);
     const float passed = (float)ticks * g_frameElapsedTime;
@@ -183,28 +183,28 @@ static void test_water(float hz) {
     reset(hz);
     player.actor.motionState = IN_DEEP;
     player.stateTime = 100.0f;
-    Player_UpdateFloatingState(&player, &player.actor);
+    Player_UpdateFloatingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == 11, "a still body floats at rest");
     player.verticalSpeed = -0.5f;
-    Player_UpdateFloatingState(&player, &player.actor);
+    Player_UpdateFloatingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == 12, "a moving body floats in motion");
     player.actor.motionState = 0;
     player.stateTime = 2.0f;
-    Player_UpdateFloatingState(&player, &player.actor);
+    Player_UpdateFloatingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == 12, "floating lasts through two frames");
     player.stateTime = 2.001f;
-    Player_UpdateFloatingState(&player, &player.actor);
+    Player_UpdateFloatingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == 10, "then a dry body wades");
     check_finite("floating stays finite");
 
     reset(hz);
-    Player_UpdateWadingState(&player, &player.actor);
+    Player_UpdateWadingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == MOVING, "wading ends outside the shallows");
     reset(hz);
     player.actor.motionState = IN_SHALLOWS;
     player.pitch = -1.5f;
     player.liftInput = 1.0f;
-    Player_UpdateWadingState(&player, &player.actor);
+    Player_UpdateWadingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == 9 || player.actionState == 10,
                "wading goes on in the shallows");
     check_finite("wading stays finite");
@@ -214,7 +214,7 @@ static void test_water(float hz) {
 
     reset(hz);
     player.pitch = 3.0f;
-    Player_UpdateSwimmingState(&player, &player.actor);
+    Player_UpdateSwimmingState(&player, &player.actor, g_frameElapsedTime);
     Test_Check(player.actionState == JUMP && player.pitch == 0.0f,
                "a swimmer out of the water jumps out");
 
@@ -226,7 +226,7 @@ static void test_water(float hz) {
         player.stick = 1.0e6f;
         player.pitchInput = -1.0e6f;
         player.stateTime += g_frameElapsedTime;
-        Player_UpdateSwimmingState(&player, &player.actor);
+        Player_UpdateSwimmingState(&player, &player.actor, g_frameElapsedTime);
         check_finite("swimming under huge inputs stays finite");
         Test_Check(fabsf(player.turnAccumulator) < 100.0f && fabsf(player.pitch) < 100.0f,
                    "turn and pitch are bounded");

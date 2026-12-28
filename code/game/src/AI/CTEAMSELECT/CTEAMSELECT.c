@@ -82,7 +82,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
    weapon's icon from g_weaponInfoByType (no icon for weapons outside 0 to 21), then passes the list to
    TeamSelect_DrawWeaponIcons. */
 
-extern f32 Graphu64_ApproachValue(f32, f32, f32);
+extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 
 extern void Graphu64_IdentityMatrix(Matrix *);
 
@@ -116,7 +116,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                     target = g_weaponWheelScalePoolPrefix[1];
                 }
                 size = 1.0f;
-                slot->m_Scale = Graphu64_ApproachValue(slot->m_Scale, target, g_weaponWheelScalePoolPrefix[1] * 0.1f);
+                slot->m_Scale = Graphu64_ApproachValue(slot->m_Scale, target, g_weaponWheelScalePoolPrefix[1] * 0.1f, g_frameElapsedTime);
                 Graphu64_IdentityMatrix(&matrix);
                 RollMatrix(&matrix, slot->m_Rot);
                 Graphu64_TransformPoint(&matrix, &offset, &position);

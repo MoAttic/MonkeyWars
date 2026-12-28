@@ -23,12 +23,12 @@
 
 
 
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
-extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, LevelActor *, Tuning *);
+extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, LevelActor *, Tuning *, f32);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
-void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body) {
+void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 frameStep) {
     s32 idle;
 
     if (player->verticalSpeed == 0.0f) {
@@ -36,11 +36,11 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body) {
     } else {
         player->actionState = 12;
     }
-    Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters);
+    Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters, frameStep);
     player->sway[0] = 2.0f * sinf(player->stateTime * 0.06981318f) * 0.017453294f;
     player->sway[1] = 2.0f * sinf(player->stateTime * 0.08726647496f) * 0.017453294f;
     player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;
-    Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
+    Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x1000u) && 2.0f < player->stateTime) {
         TeamSelect_EmptyWeaponWheelHook();
         body->position1.y = 0.0f;
@@ -67,7 +67,7 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body) {
             player->animationId = 20;
         }
     }
-    player->soundTime += g_frameElapsedTime;
+    player->soundTime += frameStep;
     if (5.12f < player->verticalSpeed && 45.0f < player->soundTime) {
         player->soundTime = Graphu64_RandomFloat(15.0f);
         G_SoundAt(g_playerSwimMovementParameters.strokeSound, body->position0, -1);

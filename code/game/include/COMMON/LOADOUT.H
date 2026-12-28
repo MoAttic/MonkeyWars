@@ -45,7 +45,7 @@ extern float g_playerNearestLiveDistanceLimit;
 extern void Playerai_StopActiveEffect(Shared_Effect *effect);
 
 
-extern void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale);
+extern void Playerai_SetAllPlayerShields(char *object, f32 shield);
 
 
 

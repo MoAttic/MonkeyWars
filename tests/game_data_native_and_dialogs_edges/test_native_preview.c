@@ -147,9 +147,9 @@ s32 Gobjinst_RotatePoseMatrixBuffers(void *actor) {
     return (void)actor, 0;
 }
 
-s32 Gobjinst_UpdateActorRootDisplacement(void *actor) {
+s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 frameStep) {
     (void)actor;
-    stepped = g_frameElapsedTime;
+    stepped = frameStep;
     ++updates;
     return 0;
 }

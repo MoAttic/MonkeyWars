@@ -20,7 +20,7 @@
 
 
 
-extern f32 Graphu64_ApproachValue(f32, f32, f32);
+extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
@@ -73,7 +73,7 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
         if (rider->motionPhase == mode) {
             step = -step;
         }
-        rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f);
+        rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
         throttle += rider->charge;
         if (rider->motionPhase == 0) {
             if (throttle > 1.0f) {
@@ -102,7 +102,7 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
             } else if (step < -limit) {
                 step = -limit;
             }
-            rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f);
+            rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
             throttle += rider->charge;
         }
         break;

@@ -9,8 +9,8 @@
 
 extern float g_frameElapsedTime;
 
-extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body);
-extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *player, struct LevelActor *body);
+extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body, float frameStep);
+extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *player, struct LevelActor *body, float frameStep);
 
 static SharedPlayer player;
 static LevelActor body;
@@ -58,7 +58,7 @@ static void swim_scenario(Digest *digest, const Case *at) {
         steer(at, tick);
         player.liftInput = (tick * 3 / at->hz) == 1 ? 0.0f : 0.75f;
         player.stateTime += g_frameElapsedTime;
-        Player_UpdateSwimmingState(&player, &body);
+        Player_UpdateSwimmingState(&player, &body, g_frameElapsedTime);
         body.yaw += player.turnAccumulator * g_frameElapsedTime / 64.0f;
         digest_player(digest);
         digest_float(digest, player.turnAccumulator);
@@ -79,7 +79,7 @@ static void walk_scenario(Digest *digest, const Case *at) {
         player.liftInput = 0.5f;
         player.verticalSpeed = (float)(tick % 5);
         player.crouch = (tick * 2 / at->hz) ? 1.0f : 0.0f;
-        Playerai_UpdateWalkingMovement(&player, &body);
+        Playerai_UpdateWalkingMovement(&player, &body, g_frameElapsedTime);
         digest_player(digest);
         digest_float(digest, player.soundTime);
         digest_float(digest, player.strideRoll);

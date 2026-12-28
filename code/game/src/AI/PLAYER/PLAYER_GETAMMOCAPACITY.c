@@ -234,11 +234,11 @@ void Playerai_ResetPlayerControllers(CPlayerPool *object) {
     }
 }
 
-void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
+void Playerai_SetAllPlayerShields(char *object, f32 shield) {
     SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
     if (record != 0) {
         do {
-            record->shield = timeScale;
+            record->shield = shield;
             record = ((SharedPlayer *)(record->next));
         } while (record != 0);
     }
@@ -269,19 +269,17 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     LevelActor *base;
     s32 old_value;
     s32 new_value;
-    f32 saved_value;
+    f32 animationStep;
 
     base = &((SharedPlayer *)player)->weapon;
     old_value = ((SharedPlayer *)player)->animationId;
-    saved_value = g_frameElapsedTime;
     base->renderFlags = 0x10;
     base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
-    Gobjinst_UpdateActorController(base);
+    animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
     if (((SharedPlayer *)player)->jumpCooldown <= 0.0f) {
-        Gobjinst_UpdateActorRootDisplacement(base);
+        Gobjinst_UpdateActorRootDisplacement(base, animationStep);
     }
     new_value = ((SharedPlayer *)player)->animationId;
-    g_frameElapsedTime = saved_value;
     if (old_value != new_value) {
         ((LevelActor *)player)->currentTrack.blending = 0;
     }

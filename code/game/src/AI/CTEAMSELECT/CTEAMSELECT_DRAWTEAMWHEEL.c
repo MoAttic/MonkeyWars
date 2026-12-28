@@ -9,7 +9,7 @@
 
 
 
-extern f32 Graphu64_ApproachValue(f32, f32, f32);
+extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 extern void Graphu64_IdentityMatrix(Matrix *);
 extern void RollMatrix(Matrix *, f32);
 extern void Cteamselect_DrawTeamIcons(TeamMenu *, TeamMenuIconView *, s32, void *);
@@ -36,7 +36,7 @@ void Cteamselect_DrawTeamWheel(TeamMenu *menu, void *unused1, void *player) {
             } else {
                 target = g_teamWheelScalePoolPrefix[1];
             }
-            slot->scale = Graphu64_ApproachValue(slot->scale, target, g_teamWheelScalePoolPrefix[1] * 0.1f);
+            slot->scale = Graphu64_ApproachValue(slot->scale, target, g_teamWheelScalePoolPrefix[1] * 0.1f, g_frameElapsedTime);
             Graphu64_IdentityMatrix(&matrix);
             RollMatrix(&matrix, slot->angle);
             Graphu64_TransformPoint(&matrix, &offset, &position);

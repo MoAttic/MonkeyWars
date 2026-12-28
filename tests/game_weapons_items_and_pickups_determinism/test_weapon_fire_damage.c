@@ -20,8 +20,8 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *actor, struct Dest *be
                                        struct CDamageInfo_t *damage);
 extern void Playerai_ApplyProjectileStatus(void *player, void *projectile);
 extern void Playerai_StartDamageTimer(void *player, f32 target, f32 rate, void *source, int tag);
-extern void Playerai_UpdateDamageTimers(void *player);
-extern void Player_AddImpulse(void *player, f32 amount);
+extern void Playerai_UpdateDamageTimers(void *player, f32 frameStep);
+extern void Player_AddSlowMotion(void *player, f32 amount);
 extern f32 g_playerDamageTimerConstants[];
 extern f32 g_frameElapsedTime;
 extern s32 g_playerCountedShots[];
@@ -241,7 +241,7 @@ static void check_timed_damage(Det *det, u32 hz) {
     heal(victim);
     Playerai_StartDamageTimer(victim, 80.0f, 2.0f, nullptr, 0);
     for (u32 tick = 0; tick < 3u * hz; tick++) {
-        Playerai_UpdateDamageTimers(victim);
+        Playerai_UpdateDamageTimers(victim, g_frameElapsedTime);
         Det_Int(det, victim->health);
     }
     /* The last step is not cut to what is left of the timer, so it may take up to one step more. */
@@ -286,7 +286,7 @@ static void check_projectile_effects(Det *det) {
     Test_Check(victim->reserve == 1.0f, "a shield stops the effect of a projectile");
     victim->shield = 0.0f;
 
-    Player_AddImpulse(victim, 2.0f);
+    Player_AddSlowMotion(victim, 2.0f);
     Test_Check((victim->fxFlags & 0x2000u) != 0u, "an impulse slows the player");
     Fixture_Digest(det, victim);
 }

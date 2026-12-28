@@ -5,13 +5,13 @@
 
 #include "COMMON/PICKUP_DEFINITIONS.H"
 
-extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source);
+extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep);
 extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
 extern void Playerai_StartDamageTimer(void *player, f32 target, f32 rate, void *source, s32 tag);
-extern void Playerai_UpdateDamageTimers(void *player);
+extern void Playerai_UpdateDamageTimers(void *player, f32 frameStep);
 extern void Player_DrainReserveAndDamage(void *player, f32 amount, void *source);
 extern void Playerai_AddReactionReserve(SharedPlayer *player, f32 amount, void *source);
-extern void Playerai_UpdateDelayedDamage(SharedPlayer *player);
+extern void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep);
 extern s32 Pickup_ApplyHealth(SharedPlayer *player, const PickupHealthRow *row);
 extern s32 Player_GetMaxHealth(void *player);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
@@ -26,16 +26,16 @@ static s32 ground_tick(s32 health) {
     Harness_Reset(0);
     g_players[VICTIM].health = health;
     g_players[VICTIM].surfaced = 300;
-    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0);
+    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
     return health - g_players[VICTIM].health;
 }
 
 static void contaminated_ground(void) {
     Harness_Reset(0);
     g_players[VICTIM].surfaced = 299;
-    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0);
+    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH, "the grace time is not over at 300");
-    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0);
+    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH - 3 * POINT,
                "past 300 a full player loses three points");
     Test_Check(g_players[VICTIM].surfaced == 278 && g_players[VICTIM].collisionState == 1,
@@ -51,7 +51,7 @@ static void contaminated_ground(void) {
     Harness_Reset(0);
     g_players[VICTIM].surfaced = 300;
     g_players[VICTIM].shield = 60.0f;
-    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0);
+    Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH, "a shield holds off contaminated ground");
 }
 
@@ -82,7 +82,7 @@ static s32 burn(int hz, int inflator, s32 health) {
     g_frameElapsedTime = 60.0f / (f32)hz;
     Playerai_StartDamageTimer(&g_players[VICTIM], 80.0f, 2.0f, 0, inflator);
     for (int frame = 0; frame < hz * 2; ++frame) {
-        Playerai_UpdateDamageTimers(&g_players[VICTIM]);
+        Playerai_UpdateDamageTimers(&g_players[VICTIM], g_frameElapsedTime);
     }
     Test_Check(g_players[VICTIM].damageTimers[0].m_FramesRemaining <= 0.0f, "the burn ends");
     return health - g_players[VICTIM].health;
@@ -140,9 +140,9 @@ static void deadly_floor_and_fuse(void) {
 
     Harness_Reset(0);
     g_players[VICTIM].pendingTime = 2.0f;
-    Playerai_UpdateDelayedDamage(&g_players[VICTIM]);
+    Playerai_UpdateDelayedDamage(&g_players[VICTIM], g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH, "a delayed hit waits for its time");
-    Playerai_UpdateDelayedDamage(&g_players[VICTIM]);
+    Playerai_UpdateDelayedDamage(&g_players[VICTIM], g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == 0 && g_log.deaths == 1,
                "a delayed hit kills when its time runs out");
 }

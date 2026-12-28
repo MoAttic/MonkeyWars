@@ -14,7 +14,7 @@ extern s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *un
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 extern void Player_ResetPlayerWeapons(SharedPlayer *player);
 extern void Playerai_StartDamageTimer(void *player, f32 target, f32 rate, void *source, int tag);
-extern void Playerai_UpdateDamageTimers(void *player);
+extern void Playerai_UpdateDamageTimers(void *player, f32 frameStep);
 
 _Static_assert(offsetof(struct EffectSlot, flags) == offsetof(SceneEffect, flags),
                "one record, two views");
@@ -192,7 +192,7 @@ static void check_heal_under_fire(Det *det, u32 hz) {
     player->health = FIX_MAX_HEALTH;
     Playerai_StartDamageTimer(player, 40.0f, 1.0f, nullptr, 0);
     for (u32 tick = 0; tick < hz; tick++) {
-        Playerai_UpdateDamageTimers(player);
+        Playerai_UpdateDamageTimers(player, g_frameElapsedTime);
         if (tick == hz / 2u) {
             Test_Check(touch(det, player, nullptr, g_pickupHealthDefinitions[1].head.id) == 1,
                        "healing under fire");

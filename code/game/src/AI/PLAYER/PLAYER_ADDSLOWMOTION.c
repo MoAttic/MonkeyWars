@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/INTEGERSTATE1250.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
@@ -33,14 +34,16 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     }
 }
 
-/** Adds the argument scaled by g_playerImpulseScale to the object's float at 0x11DC and sets bit 0x2000 in its word at 0x122C. */
+/** Slows a player down for a number of seconds more. */
 
 
 
 
 
 
-void Player_AddImpulse(void *actorView, f32 amount) {
-    ((SharedPlayer *)actorView)->timeScaleCountdown = ((SharedPlayer *)actorView)->timeScaleCountdown + amount * g_playerImpulseScale;
-    ((SharedPlayer *)actorView)->fxFlags = (s32)((u32)((SharedPlayer *)actorView)->fxFlags | 0x2000u);
+void Player_AddSlowMotion(void *slowedPlayer, f32 seconds) {
+    SharedPlayer *player = slowedPlayer;
+
+    player->timeScaleCountdown = player->timeScaleCountdown + seconds * g_playerSlowMotionUnitsPerSecond;
+    player->fxFlags = (u32)player->fxFlags | PLAYER_FX_SLOWMO;
 }

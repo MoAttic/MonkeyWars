@@ -91,10 +91,10 @@ static void build(struct LevelActor *actor, struct Dest *behavior) {
     s_tilted = 0;
 }
 
-s32 Gobjinst_UpdateActorRootDisplacement(void *actor);
-s32 Gobjinst_UpdateActorRootDisplacement(void *actor) {
+s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 frameStep);
+s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 frameStep) {
     LevelActor *model = actor;
-    Test_Check(g_frameElapsedTime > 0.0f, "the pose takes a step of its own while the match stands still");
+    Test_Check(frameStep > 0.0f, "the pose takes a step of its own while the match stands still");
     model->behavior.callback11C(model, (struct Dest *)&model->behavior);
     return 0;
 }

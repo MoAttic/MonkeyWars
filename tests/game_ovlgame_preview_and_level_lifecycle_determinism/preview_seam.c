@@ -148,9 +148,9 @@ void Gobjinst_RotatePoseMatrixBuffers(void *actor) {
     (void)actor;
 }
 
-int32_t Gobjinst_UpdateActorRootDisplacement(void *actor) {
+int32_t Gobjinst_UpdateActorRootDisplacement(void *actor, float frameStep) {
     (void)actor;
-    Test_NotePoseStep(g_frameElapsedTime);
+    Test_NotePoseStep(frameStep);
     return 0;
 }
 

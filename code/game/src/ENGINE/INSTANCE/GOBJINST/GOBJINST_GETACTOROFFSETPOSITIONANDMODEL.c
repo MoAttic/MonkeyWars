@@ -60,7 +60,7 @@ extern CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
 
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
-extern void Barrel_UpdateActorController(void *a, void *b);
+extern f32 Barrel_UpdateActorController(void *a, void *b, f32 frameStep);
 
 extern void **Gobjinst_RequestAnimatedModelVariant(void *actor, s32 variantIndex);
 
@@ -141,9 +141,9 @@ float Gobjinst_GetActorOffsetDefault(void) {
     return g_actorDefaultOffsetValue;
 }
 
-/** Thin wrapper forwarding base and an offset of it to Barrel_UpdateActorController. */
-void Gobjinst_UpdateActorController(LevelActor *base) {
-    Barrel_UpdateActorController(base, &base->behavior.flags);
+/** Runs the state of an actor and returns the step its animation takes. */
+f32 Gobjinst_UpdateActorController(LevelActor *base, f32 frameStep) {
+    return Barrel_UpdateActorController(base, &base->behavior.flags, frameStep);
 }
 
 /** Set or clear status bit two according to the supplied boolean. */

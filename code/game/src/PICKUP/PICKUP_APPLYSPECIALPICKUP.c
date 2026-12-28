@@ -3,6 +3,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "include_asm.h"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/VIEWFLAGS.H"
@@ -60,8 +61,7 @@ enum {
 enum {
     REACTION_COUNT = 13,
     /** Effect bits that a new random power keeps. */
-    REACTION_KEPT_FLAGS = 0x6000,
-    REACTION_SLOW_FLAG = 0x2000,
+    REACTION_KEPT_FLAGS = PLAYER_FX_SLOWMO | 0x4000,
     SPECIAL_PROFILES = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0],
     SPECIAL_PLAYER_WEAPONS = sizeof((SharedPlayer *)0)->slots / sizeof((SharedPlayer *)0)->slots[0],
     HEALTH_BONUS = 1280
@@ -150,7 +150,7 @@ static void apply_slow_opponents(const SharedPlayer *recipient) {
         if (other != recipient &&
             (g_gameSettings.counters.teams == 0 ||
              (other->record != nullptr && recipient->record != nullptr && other->record->rank != recipient->record->rank))) {
-            other->fxFlags = (s32)((u32)other->fxFlags | (u32)REACTION_SLOW_FLAG);
+            other->fxFlags = (s32)((u32)other->fxFlags | PLAYER_FX_SLOWMO);
             other->timeScaleCountdown += 195.0f;
         }
         post_message(other, g_pickupReactionOneText);

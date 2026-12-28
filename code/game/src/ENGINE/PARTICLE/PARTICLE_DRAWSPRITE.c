@@ -32,7 +32,7 @@ extern s32 g_lightingBufferIndex;
 void *Textload_RequestTextureVariation(s32 *, s32);
 extern int g_geometryAntialiasingEnabled;
 Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
-s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
+s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *, f32);
 void *Map_ReserveEntries(s32);
 void Cache_UnlockResource(void *, void *);
 void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
@@ -58,13 +58,13 @@ static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayC
         Shared_ParticleInstance saved;
         saved = *inst;
         inst->pos = view->position;
-        hit = Unicol_MoveActorWithCollision(inst, particle->inst.pos, &g_defaultProbeMotionSettings);
+        hit = Unicol_MoveActorWithCollision(inst, particle->inst.pos, &g_defaultProbeMotionSettings, g_frameElapsedTime);
         *inst = saved;
     } else {
         Shared_ParticleInstance probe;
         probe = particle->inst;
         probe.pos = view->position;
-        hit = Unicol_MoveActorWithCollision(&probe, particle->inst.pos, &g_defaultProbeMotionSettings);
+        hit = Unicol_MoveActorWithCollision(&probe, particle->inst.pos, &g_defaultProbeMotionSettings, g_frameElapsedTime);
     }
     return hit;
 }

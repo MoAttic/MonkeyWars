@@ -27,8 +27,8 @@
 
 
 extern s32 g_globalGameplayFlags[];
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
@@ -41,7 +41,7 @@ static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     return 0;
 }
 
-void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body) {
+void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameStep) {
     s32 idle;
 
     if (player->verticalSpeed == 0.0f) {
@@ -49,9 +49,9 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body) {
     } else {
         player->actionState = 10;
     }
-    Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f);
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters);
+    Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f, frameStep);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x2000u)) {
         TeamSelect_EmptyWeaponWheelHook();
         Player_SetPlayerState(player, body, 3);
@@ -82,7 +82,7 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body) {
                 player->animationId = 20;
             }
         }
-        player->soundTime += g_frameElapsedTime;
+        player->soundTime += frameStep;
         if (5.12f < player->verticalSpeed && 11.25f < player->soundTime) {
             player->soundTime = 0.0f;
             G_SoundAt(g_playerClimbMovementParameters.strokeSound, body->position0, -1);

@@ -3,6 +3,7 @@
  * at odd tick rates. */
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MOTION_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -15,10 +16,10 @@
 #include <string.h>
 
 extern void Com_RngReseed(uint64_t seed);
-extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
-extern void Particle_UpdateForcesAndMotion(Shared_Particle *particle);
+extern void CCollision_IntegrateGravityAndDrag(ActorMotion *motion, f32 frameStep);
+extern void Particle_UpdateForcesAndMotion(Shared_Particle *particle, f32 frameStep);
 extern void Particle_UpdateSystem(EffectSystem *world);
-extern void Particle_Update(Shared_Particle *particle);
+extern void Particle_Update(Shared_Particle *particle, f32 frameStep);
 extern void Batch_InitSlotPool(SlotPool *pool, void *resource);
 extern void List_RemoveIntrusive(void *list, void *node);
 extern void List_PrependIntrusive(void *list, void *node);
@@ -84,7 +85,7 @@ static uint64_t ballistic(int poison, int rate, f32 drag) {
     motion.orientation = (CVector3){12.0f, 25.0f, -7.0f};
     g_frameElapsedTime = 15.0f / (f32)rate; /* one step of this tick rate at normal game speed */
     for (int step = 0; step < rate; ++step) {
-        CCollision_IntegrateGravityAndDrag(&motion);
+        CCollision_IntegrateGravityAndDrag(&motion, g_frameElapsedTime);
         FXDET_FOLD(&digest, motion.end);
         FXDET_FOLD(&digest, motion.orientation);
     }
@@ -125,7 +126,7 @@ static uint64_t powered(int poison, int rate) {
     particle.sineAmplitudeY = 1.0f;
     g_frameElapsedTime = 15.0f / (f32)rate;
     for (int step = 0; step < 32; ++step) {
-        Particle_UpdateForcesAndMotion(&particle);
+        Particle_UpdateForcesAndMotion(&particle, g_frameElapsedTime);
         FXDET_FOLD(&digest, particle.inst.velocity);
         FXDET_FOLD(&digest, particle.sineAngleX);
         FXDET_FOLD(&digest, particle.sineAngleY);
@@ -278,7 +279,7 @@ static uint64_t target_hit(int poison, int which) {
     Shared_Particle *p = spawn(0, cases[which].type, 1000, (CVector3){10, 0, 10});
     p->flags = (s32)((u32)p->flags | 0x10000U);
     p->target = &target;
-    Particle_Update(p);
+    Particle_Update(p, g_frameElapsedTime);
     const int detonates = ((u32)p->flags & 0x40000U) != 0;
     Test_Check(detonates == cases[which].detonates,
                "the target's state decides whether the particle lets go");
@@ -291,6 +292,32 @@ static uint64_t target_hit(int poison, int which) {
     return digest;
 }
 
+/* Two players have a shot in the air. The shot of the slowed one spins and plays at a quarter of the pace, the other one
+ * keeps its own, and both live as long. */
+static void slowed_owner(void) {
+    static SharedPlayer players[2];
+    Shared_Particle *shots[2];
+
+    reset_world(0);
+    g_frameElapsedTime = 0.25f;
+    for (int i = 0; i < 2; ++i) {
+        players[i].actor.kind = 1;
+        players[i].actor.flags = 0x300000;
+        players[i].actor.behavior.animation = &players[i];
+        shots[i] = spawn(0, KIND_PLAIN, 1000, (CVector3){(f32)i * 100.0f, 0, 0});
+        shots[i]->owner = &players[i].actor;
+        shots[i]->rotSpeed.x = 1.0f;
+    }
+    players[0].fxFlags = PLAYER_FX_SLOWMO;
+    players[1].fxFlags = PLAYER_FX_HASTE;
+    Particle_UpdateSystem(&pool);
+    Test_Check(shots[0]->rot.x == 0.0625f, "the shot of a slowed player spins at a quarter of the pace");
+    Test_Check(shots[1]->rot.x == 0.25f, "the shot of the other player keeps its pace");
+    Test_Check(shots[0]->frame * 4.0f == shots[1]->frame && shots[1]->frame > 0.0f, "and so do its pictures");
+    Test_Check(shots[0]->time == 0.25f && shots[1]->time == 0.25f, "both shots age in the time of the world");
+    Test_Check(g_frameElapsedTime == 0.25f, "a slowed shot leaves the step of the world alone");
+}
+
 int main(void) {
     static const int distances[] = {100, 256, 257, 400};
     static const int hits[] = {0, 1, 2, 3, 4, 5};
@@ -301,6 +328,7 @@ int main(void) {
     Fxdet_Matrix(lifetime, k_rates, 4, "lifetime digests");
     Fxdet_Matrix(proximity, distances, 4, "proximity digests");
     Fxdet_Matrix(target_hit, hits, 6, "target hit digests");
+    slowed_owner();
     puts("fxdet_projectiles: ok");
     return 0;
 }

@@ -747,9 +747,9 @@ static inline SharedPlayer *player_at(CPlayerPool *world, u32 index) {
 
 
 
-extern void Gobjinst_UpdateActorController(void *base);
+extern f32 Gobjinst_UpdateActorController(void *base, f32 frameStep);
 
-extern void Gobjinst_UpdateActorRootDisplacement(char *);
+extern void Gobjinst_UpdateActorRootDisplacement(char *, f32);
 
 
 extern void Cache_UnlockResource(void *cache, void *resource);
@@ -940,20 +940,18 @@ void Playerai_StopInactivePlayerSounds(char *game) {
                 LevelActor *base;
                 s32 old_value;
                 s32 new_value;
-                f32 saved_value;
+                f32 animationStep;
 
                 base = &actor->weapon;
                 old_value = actor->animationId;
-                saved_value = g_frameElapsedTime;
                 actor->weapon.flags |= 0x200;
                 base->renderFlags = 16;
                 base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
-                Gobjinst_UpdateActorController(base);
+                animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
                 if (actor->jumpCooldown <= 0.0f) {
-                    Gobjinst_UpdateActorRootDisplacement((char *)base);
+                    Gobjinst_UpdateActorRootDisplacement((char *)base, animationStep);
                 }
                 new_value = actor->animationId;
-                g_frameElapsedTime = saved_value;
                 if (old_value != new_value) {
                     actor->actor.currentTrack.blending = 0;
                 }
@@ -1151,7 +1149,7 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
 
 /* 80225D10_6.CPP */
 static inline s32 playerHasForce(SharedPlayer *player, f32 zero) { s32 value = 0; if (zero < player->zoom) value = 1; return value; }
-void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
+void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject, f32 frameStep) {
     Shared_Particle *body = bodyObject;
     SharedPlayer *player;
     s32 changed;
@@ -1172,7 +1170,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
             changed = 1;
             if (g_playerForceMarkerMaximumDistance < distance) {
                 force = g_playerForceMarkerStrength / distance;
-                if (g_frameElapsedTime < one) force *= g_frameElapsedTime;
+                if (frameStep < one) force *= frameStep;
                 if (player->zoomMode == 0) force = -force;
                 direction = body->inst.velocity;
                 Graphu64_NormalizeVec3(&direction);

@@ -66,7 +66,7 @@ void Particle_MarkCrowdedActor(s32 unused, Shared_Particle *actor, Shared_Partic
 #include "COMMON/SHAREDPLAYER.H"
 typedef struct CDLight_t CDLight_t;
 extern const f32 g_particleLightColorFadeScale,g_particleLightMovementDistanceSquared;
-extern void Particle_Update(void *),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
+extern void Particle_Update(void *, f32),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *,void *);
 extern void Particle_SpawnChildEffect(void *,s32,s32,s32);
 extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
@@ -118,9 +118,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
     u32 particleType;
     u32 eventType;
     u32 soundType;
-    f32 savedStep;
     count = 0;
-    savedStep = g_frameElapsedTime;
     for (idx = 0; idx < 3; idx++) {
         for (node = ((Shared_Particle *)((world->lists + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
 #line 180
@@ -131,8 +129,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
     if (g_gameSession.simFrozen != 0 || g_world.frozen != 0) {
         return;
     }
-    g_frameElapsedTime = savedStep;
-    g_frameElapsedTime = savedStep * g_particleSimulationTimeScale;
+    const f32 frameStep = g_frameElapsedTime * g_particleSimulationTimeScale;
     pairCount = 0;
     for (idx = 0; idx < count; idx++) {
         p = stepped[idx];
@@ -147,7 +144,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
             if ((g_cameraVolumeBounds.max.x > p->inst.pos.x && g_cameraVolumeBounds.max.y > p->inst.pos.y && g_cameraVolumeBounds.max.z > p->inst.pos.z &&
                  g_cameraVolumeBounds.min.x <= p->inst.pos.x && g_cameraVolumeBounds.min.y <= p->inst.pos.y && g_cameraVolumeBounds.min.z <= p->inst.pos.z) ||
                 p->inst.type == 1054) {
-                Particle_Update(p);
+                Particle_Update(p, frameStep);
                 light = ((CDLight_t *)(uintptr_t)(p->handle));
                 if (light) {
                     light->m_bEnabled = 1;
@@ -156,7 +153,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
                     light->z = p->inst.pos.z;
                     light->m_ColorFade = p->alpha * g_particleLightColorFadeScale;
                 }
-                p->time += g_frameElapsedTime;
+                p->time += frameStep;
             } else {
                 if (!(p->flags & 0x100)) {
                     continue;
@@ -223,7 +220,6 @@ void Particle_UpdateSystem(EffectSystem *world) {
             }
         }
     }
-    g_frameElapsedTime = savedStep;
 }
 
 #include "TYPES.H"

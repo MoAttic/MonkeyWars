@@ -12,7 +12,7 @@ extern void Particle_InsertEntryGroup(EffectSystem *, Shared_Particle *);
 extern s32 Particle_IsKind2Or86Or273Or294(Shared_Particle *effect);
 extern s32 Particle_IsKind5To7Or9Or17Or19Or26Or257Or272(Shared_Particle *effect);
 extern s32 Particle_IsKind8Or13Or18(Shared_Particle *effect);
-extern void Particle_UpdateForcesAndMotion(Shared_Particle *effect);
+extern void Particle_UpdateForcesAndMotion(Shared_Particle *effect, f32 frameStep);
 extern void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle);
 extern s32 Particle_HasClearMotionPath(ActorInstanceHeader *, GameplayCamera *);
 extern void Particle_MarkNearbyObjects(s32 unused, Shared_Particle *center, Shared_Particle **objects, s32 count);

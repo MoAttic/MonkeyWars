@@ -4,12 +4,11 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *);
-extern float g_frameElapsedTime;
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
+extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *, f32);
 extern f32 g_playerWalkingCrouchThreshold,g_playerWalkingCrouchReleaseThreshold,g_playerWalkingJumpDelayLimit,g_playerWalkingStepSpeedThreshold,g_playerWalkingStepInterval,g_playerWalkAnimationSwapTime,g_playerWalkFireFA0Duration,g_playerWalkFire1004Duration,g_playerWalkFire5E5BDuration,g_playerWalkFire5E56Duration,g_playerWalkFire5E5CDuration,g_playerWalkFire5E57Duration,g_playerWalkFire5E59Duration,g_playerWalkFire5E54Duration,g_playerWalkFire5E5ADuration,g_playerWalkFire5E55Duration;
 /* State callbacks receive an opaque actor context. */
-void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct LevelActor *bodyContext) {
+void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct LevelActor *bodyContext, f32 frameStep) {
     SharedPlayer *player = playerContext;
     LevelActor *body = bodyContext;
     f32 strafeSpeed;
@@ -29,25 +28,25 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
     u16 kind;
     s32 nextAnimation;
 
-    Player_EaseOwnerHeightEffect(playerContext);
-    Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f);
+    Player_EaseOwnerHeightEffect(playerContext, frameStep);
+    Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f, frameStep);
     crouchingView = 1;
     if (!(player->crouch > g_playerWalkingCrouchThreshold)) {
         crouchingView = 0;
     }
     if (crouchingView != 0) {
-        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters);
+        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters, frameStep);
     } else {
-        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     }
     crouchingMovement = 1;
     if (!(player->crouch > g_playerWalkingCrouchReleaseThreshold)) {
         crouchingMovement = 0;
     }
     if (crouchingMovement != 0) {
-        Player_UpdateGroundThrustAndBoost(player, body, &g_playerGroundMovementParameters);
+        Player_UpdateGroundThrustAndBoost(player, body, &g_playerGroundMovementParameters, frameStep);
     } else {
-        Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
+        Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters, frameStep);
     }
     if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !((u32)body->motionState & 0xC0000u) && ((u32)((struct Model *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
     if (jumpStarted == 0) {
@@ -55,7 +54,7 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
             Player_SetPlayerState(player, body, 2);
         }
         if ((((u32)body->motionState & 0x5000u) == 0x4000u) && (player->onGround != 0)) {
-            elapsedStepTime = player->soundTime + g_frameElapsedTime;
+            elapsedStepTime = player->soundTime + frameStep;
             player->soundTime = elapsedStepTime;
             if ((player->verticalSpeed > g_playerWalkingStepSpeedThreshold) && (g_playerWalkingStepInterval <= elapsedStepTime)) {
                 player->soundTime = (f32) (elapsedStepTime - g_playerWalkingStepInterval);

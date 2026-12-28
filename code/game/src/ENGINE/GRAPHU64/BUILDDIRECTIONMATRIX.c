@@ -727,7 +727,7 @@ void Graphu64_InterpolateQuaternionComponents(void *cQuatern, f32 t, void *a, vo
     out->w = left->w + (t * (right->w - left->w));
 }
 
-void Graphu64_ApproachQuaternion(CQuatern *rotation, CQuatern *target) {
+void Graphu64_ApproachQuaternion(CQuatern *rotation, CQuatern *target, f32 frameStep) {
     CQuatern result;
     f32 angle;
     f32 blend;
@@ -735,7 +735,7 @@ void Graphu64_ApproachQuaternion(CQuatern *rotation, CQuatern *target) {
 
     angle = Graphu64_ArcCos((rotation->x * target->x) + (rotation->y * target->y) + (rotation->z * target->z) + (rotation->w * target->w));
     if (angle != 0.0f) {
-        t = 1.0f - ((angle - (((angle * 0.1388889f) + 1.7453293e-4f) * g_frameElapsedTime)) / angle);
+        t = 1.0f - ((angle - (((angle * 0.1388889f) + 1.7453293e-4f) * frameStep)) / angle);
         if ((1.0f < t) || !(t < 0.0f)) {
             blend = 1.0f;
             if (!(blend < t)) {

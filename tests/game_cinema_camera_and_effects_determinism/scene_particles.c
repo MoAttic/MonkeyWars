@@ -18,7 +18,7 @@
 #include <stdio.h>
 
 extern void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host);
-extern void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale);
+extern void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale, f32 frameStep);
 
 float g_skyRotorSpinScale = 1.0f;
 float g_planeParallelSegmentFraction = -1.0f;
@@ -46,12 +46,12 @@ void Textload_LocateTextureResource(s32 *texture, s32 section) {
     texture[1] = section + 1;
 }
 
-void Particle_Update(void *storage) {
+void Particle_Update(void *storage, f32 frameStep) {
     Shared_Particle *particle = storage;
-    Particle_UpdateSineMotion(particle, 1.0f);
-    particle->inst.pos.x += particle->inst.velocity.x * g_frameElapsedTime;
-    particle->inst.pos.y += particle->inst.velocity.y * g_frameElapsedTime;
-    particle->inst.pos.z += particle->inst.velocity.z * g_frameElapsedTime;
+    Particle_UpdateSineMotion(particle, 1.0f, frameStep);
+    particle->inst.pos.x += particle->inst.velocity.x * frameStep;
+    particle->inst.pos.y += particle->inst.velocity.y * frameStep;
+    particle->inst.pos.z += particle->inst.velocity.z * frameStep;
 }
 
 void Particle_FinishActorEffects(void *particle) {

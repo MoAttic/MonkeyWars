@@ -151,7 +151,7 @@ f32 Graphu64_ArcCos(f32 cosineValue) {
     return g_arcCosEndpoint;
 }
 
-f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit) {
+f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f32 frameStep) {
     if (velocity < 0.0f) {
         if (value <= -limit) {
             return value;
@@ -166,7 +166,7 @@ f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit) {
         (0.0f < value && velocity < 0.0f)) {
         velocity *= g_boundedIntegrationAndEaseConstants[0];
     }
-    value += velocity * g_frameElapsedTime;
+    value += velocity * frameStep;
     if (velocity < 0.0f) {
         if (value < -limit) {
             value = -limit;
@@ -177,17 +177,17 @@ f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit) {
     return value;
 }
 
-f32 Graphu64_DecayToZero(f32 value, f32 rate) {
+f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep) {
     f32 zero;
 
     zero = 0.0f;
     if (zero < value) {
-        value -= rate * g_frameElapsedTime;
+        value -= rate * frameStep;
         if (value < zero) {
             value = zero;
         }
     } else if (value < zero) {
-        value += rate * g_frameElapsedTime;
+        value += rate * frameStep;
         if (zero < value) {
             value = zero;
         }
@@ -195,17 +195,17 @@ f32 Graphu64_DecayToZero(f32 value, f32 rate) {
     return value;
 }
 
-f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate) {
+f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate, f32 frameStep) {
     f32 value;
     value = current;
     if (value < target) {
-        value += rate * g_frameElapsedTime;
+        value += rate * frameStep;
         if (target < value) {
             value = target;
         }
     }
     else if (target < value) {
-        value -= rate * g_frameElapsedTime;
+        value -= rate * frameStep;
         if (value < target) {
             value = target;
         }
@@ -213,12 +213,12 @@ f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate) {
     return value;
 }
 
-void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate) {
+void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep) {
     f32 current;
     f32 next;
 
     current = *value;
-    next = (target - current) * rate * g_frameElapsedTime;
+    next = (target - current) * rate * frameStep;
     if (rate == g_boundedIntegrationAndEaseConstants[1]) {
         *value = target;
     } else if (current < target) {

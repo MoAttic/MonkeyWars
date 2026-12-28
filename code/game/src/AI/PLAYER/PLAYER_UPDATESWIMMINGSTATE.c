@@ -13,9 +13,9 @@
 #include "WEAPONS/G_PLAYERSWIMCONSTANTS.H"
 
 s32 InstHdr_GetActorMotionState(void *);
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 /* Updates swimming turn, pitch, stride motion, sounds, and animation. */
-void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyActor) {
+void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyActor, f32 frameStep) {
     SharedPlayer *body = (SharedPlayer *)bodyActor;
     Shared_Game *game;
     f32 detachDistance;
@@ -69,7 +69,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyAct
     turnLimit = g_playerClimbTurnMaximum;
     if (turnLimit < motionIntermediate) player->turnAccumulator = turnLimit;
     else if (motionIntermediate < g_playerClimbTurnMinimum) player->turnAccumulator=g_playerClimbTurnMinimum;
-    Graphu64_EaseValueToward(&player->kickPitch, player->turnAccumulator * g_playerClimbYawSwayScale, 0.5f);
+    Graphu64_EaseValueToward(&player->kickPitch, player->turnAccumulator * g_playerClimbYawSwayScale, 0.5f, frameStep);
     targetPitch = -player->pitchInput * g_playerClimbPitchInputScale;
     pitchLimit = g_playerClimbPitchMinimum;
     if (targetPitch < pitchLimit) {
@@ -77,7 +77,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyAct
     } else if (g_playerClimbPitchMaximum < targetPitch) {
         targetPitch = g_playerClimbPitchMaximum;
     }
-    Graphu64_EaseValueToward(&player->pitch, targetPitch * g_playerClimbPitchScale, 0.0625f);
+    Graphu64_EaseValueToward(&player->pitch, targetPitch * g_playerClimbPitchScale, 0.0625f, frameStep);
     if ((player->zoomed == 0) && !(player->jumpDelay > g_playerClimbJumpDelayLimit) && !((u32)body->actor.motionState & 0xC0000u) && ((u32)((struct Model *)(body->actor.definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
 #line 76
     if (jumpStarted != 0) {
@@ -112,8 +112,8 @@ block_25:
     strideRoll = player->strideSign * player->movementSpeed * sinf(player->stateTime * g_playerClimbStrideFrequency);
     rollInput = player->liftInput;
     if (rollInput > 0.0f || rollInput < 0.0f)
-        Graphu64_EaseValueToward(&player->strideRoll, strideRoll, 0.25f);
-    else Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.9f);
+        Graphu64_EaseValueToward(&player->strideRoll, strideRoll, 0.25f, frameStep);
+    else Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.9f, frameStep);
     climbInput = player->liftInput;
     ascending = climbInput > 0.0f;
     descending = climbInput < 0.0f;
@@ -125,9 +125,9 @@ block_25:
         } else {
             climbSpeedLimit = climbInput * g_playerClimbForwardSpeedScale;
         }
-        player->movementSpeed = Graphu64_IntegrateBoundedValue(player->movementSpeed, climbAcceleration, climbSpeedLimit);
+        player->movementSpeed = Graphu64_IntegrateBoundedValue(player->movementSpeed, climbAcceleration, climbSpeedLimit, frameStep);
     } else {
-        player->movementSpeed = Graphu64_DecayToZero(previousClimbSpeed, g_playerClimbForwardSpeedDecay);
+        player->movementSpeed = Graphu64_DecayToZero(previousClimbSpeed, g_playerClimbForwardSpeedDecay, frameStep);
     }
     strafeInput = player->strafe;
     if (strafeInput != 0.0f) {
@@ -137,9 +137,9 @@ block_25:
         } else {
             strafeSpeedLimit = strafeInput * g_playerClimbRightSpeedScale;
         }
-        player->sideSpeed = Graphu64_IntegrateBoundedValue(player->sideSpeed, strafeAcceleration, strafeSpeedLimit);
+        player->sideSpeed = Graphu64_IntegrateBoundedValue(player->sideSpeed, strafeAcceleration, strafeSpeedLimit, frameStep);
     } else {
-        player->sideSpeed = Graphu64_DecayToZero(player->sideSpeed, g_playerClimbStrafeSpeedDecay);
+        player->sideSpeed = Graphu64_DecayToZero(player->sideSpeed, g_playerClimbStrafeSpeedDecay, frameStep);
     }
     if ((player->movementSpeed == 0.0f) && (player->sideSpeed == 0.0f)) {
         player->stateTime = 0.0f;
@@ -179,7 +179,7 @@ block_25:
     {
     f32 horizontal = *eyex + motionSine * player->sideSpeed * player->movementTimeScale;
     f32 coefficient = k_playerSwimmingVerticalMotionScale;
-    f32 frameDelta = g_frameElapsedTime;
+    f32 frameDelta = frameStep;
     *eyex = horizontal;
     *eyez += motionIntermediate * player->sideSpeed * player->movementTimeScale;
     motionIntermediate = *eyey + player->movementSpeed * (frameDelta * coefficient);

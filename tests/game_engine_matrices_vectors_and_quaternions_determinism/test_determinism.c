@@ -6,6 +6,8 @@
  */
 #include "engine_math.h"
 
+extern float g_frameElapsedTime;
+
 typedef struct {
     uint64_t hash;
     unsigned char poison;
@@ -222,13 +224,13 @@ static void AnglesAndQuaternions(Run *run, float k) {
     Quat from = Quat_AxisAngle((Vec3){1, 2, 3}, k), to = Quat_AxisAngle((Vec3){-1, 1, k}, 2 * k);
     for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
         g_frameElapsedTime = (float)TestMatrix_FrameSeconds(&test_matrix_rates[i]);
-        SCALAR(Graphu64_DecayToZero(k, 3.0F));
-        SCALAR(Graphu64_ApproachValue(k, -k, 3.0F));
-        SCALAR(Graphu64_IntegrateBoundedValue(k, -3.0F, 8.0F));
+        SCALAR(Graphu64_DecayToZero(k, 3.0F, g_frameElapsedTime));
+        SCALAR(Graphu64_ApproachValue(k, -k, 3.0F, g_frameElapsedTime));
+        SCALAR(Graphu64_IntegrateBoundedValue(k, -3.0F, 8.0F, g_frameElapsedTime));
         OUT(Quat, q);
         *q = from;
         g_frameElapsedTime *= 60.0F;
-        Graphu64_ApproachQuaternion(q, &to);
+        Graphu64_ApproachQuaternion(q, &to, g_frameElapsedTime);
         TAKE(q);
     }
     {

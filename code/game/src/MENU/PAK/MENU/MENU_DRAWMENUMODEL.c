@@ -79,7 +79,7 @@ extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
 extern void Scene_ChangeInstanceModel(struct Shared_World *world, void *drawnActor, s32 modelId, s32 extra);
 extern void Gobjinst_RotatePoseMatrixBuffers(u8 *);
-extern void Gobjinst_UpdateActorRootDisplacement(u8 *);
+extern void Gobjinst_UpdateActorRootDisplacement(u8 *, f32);
 extern void Gobjinst_DrawVisibleCachedActor(void *object, void *camera);
 static inline PreviewWidget *pakLoadModel(MenuBuildEntry *entry, s32 id, s32 variant) {
     MenuCharacterPreviewState *owner = entry->extra;
@@ -182,7 +182,7 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     Gobjinst_RotatePoseMatrixBuffers(draw);
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
-    Gobjinst_UpdateActorRootDisplacement(draw);
+    Gobjinst_UpdateActorRootDisplacement(draw, g_frameElapsedTime);
     draw->yaw = ((MenuModelScreen *)(context->context))->heading + RW_PI_F6 + spin.turn;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;

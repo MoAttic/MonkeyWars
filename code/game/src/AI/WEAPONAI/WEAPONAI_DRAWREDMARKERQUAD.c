@@ -4,6 +4,7 @@
 #include "include_asm.h"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "RENDER/NATIVE_EFFECT.H"
@@ -207,8 +208,6 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
     void *actor;
     s16 index;
     s32 value;
-    f32 old_delta;
-    f32 scaled_delta;
     f32 zero;
     f32 timer;
     StateEntry *callback_owner;
@@ -222,25 +221,19 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
         return;
     }
 
-    old_delta = g_frameElapsedTime;
-    scaled_delta = old_delta * g_weaponMarkerDeltaScale;
-    if (actor != 0 && ((u32)((SharedPlayer *)(actor))->fxFlags & 0x2000u)) {
-        g_frameElapsedTime = scaled_delta;
-    } else {
-        g_frameElapsedTime = old_delta;
-    }
+    const f32 frameStep = Player_WeaponFrameStep(actor, g_frameElapsedTime);
 
     timer = fireState->chargeLevel;
     zero = 0.0f;
     if (zero < timer) {
-        fireState->chargeLevel = timer - g_frameElapsedTime;
+        fireState->chargeLevel = timer - frameStep;
         weapon->team = 0;
     } else {
         weapon->team = 0;
     }
 
     if (zero < fireState->chargeReserve) {
-        fireState->chargeReserve -= g_frameElapsedTime;
+        fireState->chargeReserve -= frameStep;
     }
 
     if (value == 1) {
@@ -264,7 +257,6 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
         callback(actorStorage, stateController);
     }
     Playerai_UpdateHeldWeaponModel(actor);
-    g_frameElapsedTime = old_delta;
 }
 
 

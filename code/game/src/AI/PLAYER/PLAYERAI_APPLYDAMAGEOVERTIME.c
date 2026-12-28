@@ -142,7 +142,7 @@ void Playerai_RefreshCachedModelBounds(void *actorIn) {
     }
 }
 
-void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
+void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled, f32 frameStep) {
     SharedPlayer *object = player;
     LevelActor *argument = source;
     s32 flags;
@@ -159,7 +159,7 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
         if (flag_1000 == 0) {
             object->surfaced = 0;
         } else {
-            Playerai_ApplyDamageOverTime(player, source);
+            Playerai_ApplyDamageOverTime(player, source, frameStep);
         }
         if (flag_8000) {
             Playerai_NoopDamageSourceCallback_de(player, source);
@@ -175,11 +175,11 @@ extern void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s
 /* Damage over time while the source's effect flag 0x1000 is set (Playerai_SetInheritedMotionFlags): advances the player's
  * effect timer by the frame step; past 300 it marks the player and deals max(1, (150 - health / 256) / 15)
  * points (8.8 fixed) of kind 0x1F, then winds the timer back by 22.5 so the next tick follows sooner. */
-void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source) {
+void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep) {
     s32 missing;
     s32 amount;
     f32 elapsed;
-    elapsed = (f32)player->surfaced + g_frameElapsedTime;
+    elapsed = (f32)player->surfaced + frameStep;
     player->surfaced = (s32)elapsed;
     if (300.0f < elapsed) {
         missing = 150 - player->health / 256;

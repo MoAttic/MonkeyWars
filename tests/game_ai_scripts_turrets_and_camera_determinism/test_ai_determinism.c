@@ -31,8 +31,8 @@ extern s32 Turret_TrackTarget(void *actor, struct Dest *rider);
 extern s32 Nav_RefineBallisticAim(AiController *brain);
 extern void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo);
 extern void Playerai_ApplyStun(SharedPlayer *player, f32 amount);
-extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source);
-extern void Playerai_UpdateDelayedDamage(SharedPlayer *player);
+extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep);
+extern void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep);
 
 enum { SIDE = 6, NODES = SIDE * SIDE, LINKS = 2 * SIDE * (SIDE - 1), ROUTE = 8, TICKS = 40 };
 enum { TWO_WAY = 1, BLOCKED_NODE = 0x400, TARGETS = 3, TURRET_KIND = 1036, WEAPONS = 22 };
@@ -348,8 +348,8 @@ static void damage(const DetConfig *config, Digest *digest) {
     for (int tick = 0; tick < 600; ++tick) {
         if (tick % 50 == 0)
             Playerai_ApplyStun(&bot, 0.5f + (float)(config->height % 4));
-        Playerai_ApplyDamageOverTime(&bot, nullptr);
-        Playerai_UpdateDelayedDamage(&bot);
+        Playerai_ApplyDamageOverTime(&bot, nullptr, g_frameElapsedTime);
+        Playerai_UpdateDelayedDamage(&bot, g_frameElapsedTime);
         Digest_F32(digest, bot.jumpCooldown);
         Digest_S32(digest, bot.health);
         Digest_S32(digest, bot.surfaced);

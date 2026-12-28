@@ -15,9 +15,9 @@ extern void Batch_InitSlotPool(SlotPool *pool, void *resource);
 extern void Ovlgame_InitializeDynamicLightPool(struct CGameDynamicLight_t *lights);
 extern void *Gdynlight_AllocateLightNode(void *lists, void *description);
 extern void Particle_UpdateSystem(EffectSystem *world);
-extern void Particle_UpdateTypedMotion(Shared_Particle *particle);
-extern void Particle_UpdateTargetedAcceleration(Shared_Particle *particle);
-extern void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale);
+extern void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep);
+extern void Particle_UpdateTargetedAcceleration(Shared_Particle *particle, f32 frameStep);
+extern void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale, f32 frameStep);
 
 enum { WAVES = 12, SPAWNS = 24, TICKS = 96, NO_EVENT = 0xFFFF, MOTIONS = 2 };
 
@@ -169,11 +169,11 @@ static void motion(const DetRun *run, Digest *digest) {
         p->sineAmplitudeY = kind == 2 ? -1.0f : 4.0f;
         for (int tick = 0; tick < TICKS; ++tick) {
             if (kind == 0) {
-                Particle_UpdateTypedMotion(p);
+                Particle_UpdateTypedMotion(p, g_frameElapsedTime);
             } else if (kind == 1) {
-                Particle_UpdateTargetedAcceleration(p);
+                Particle_UpdateTargetedAcceleration(p, g_frameElapsedTime);
             } else {
-                Particle_UpdateSineMotion(p, 0.5f);
+                Particle_UpdateSineMotion(p, 0.5f, g_frameElapsedTime);
             }
             p->inst.pos.x += p->inst.velocity.x * g_frameElapsedTime;
             p->inst.pos.y += p->inst.velocity.y * g_frameElapsedTime;

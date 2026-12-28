@@ -42,6 +42,7 @@
 #include "WEAPONS/PITCH_TRANSLATION_AND_SPIN_ACTIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 
 extern void Player_ReleaseObjectHandles(void *);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -441,8 +442,9 @@ void Weapon_AdvanceSpinAndTriggerMode(struct LevelActor *actor, struct Dest *att
     Dest *fire = (Dest *)attack;
 
     value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)value, g_frameElapsedTime);
 #line 431
-    fire->pitch += (fire->charge * g_frameElapsedTime) * 2.0f;
+    fire->pitch += (fire->charge * frameStep) * 2.0f;
     spinStep = fire->charge;
     controller = (ControllerProfile *)(value->controller);
 #line 434
@@ -567,7 +569,7 @@ extern void Playerai_BeginHeldAlternateFire(void *actor);
 extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 
 
-extern f32 Graphu64_ApproachValue(f32, f32, f32);
+extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 #line 546
 
 void Weapon_EnterChargeStateWithCues(struct LevelActor *levelActor, struct Dest *fireState) {
@@ -714,11 +716,12 @@ void Weapon_EaseSpinForActionFive(struct LevelActor *actor, struct Dest *fireSta
     Dest *fire = (Dest *)fireState;
 
     value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)value, g_frameElapsedTime);
 #line 680
     if (fire->state == 5) {
-        Graphu64_EaseValueToward(&fire->charge, (f32) g_weaponActionFiveSpinTarget * g_weaponActionFiveSpinTargetScale, 0.4f);
+        Graphu64_EaseValueToward(&fire->charge, (f32) g_weaponActionFiveSpinTarget * g_weaponActionFiveSpinTargetScale, 0.4f, frameStep);
     } else {
-        Graphu64_EaseValueToward(&fire->charge, 0.0f, 0.4f);
+        Graphu64_EaseValueToward(&fire->charge, 0.0f, 0.4f, frameStep);
     }
     spinStep = fire->charge;
     controller = (ControllerProfile *)(value->controller);
@@ -741,6 +744,7 @@ void Weapon_EaseSpinForActionFive(struct LevelActor *actor, struct Dest *fireSta
 }
 
 void Weapon_ApproachSpinPhaseAndRelease(struct LevelActor *actor, struct Dest *fireState) {
+    const f32 frameStep = Player_WeaponFrameStep(actor->behavior.animation, g_frameElapsedTime);
     f32 nextSpinStep;
     f32 target;
 
@@ -749,7 +753,7 @@ void Weapon_ApproachSpinPhaseAndRelease(struct LevelActor *actor, struct Dest *f
         /* the global holds f32 bits: the rate goes to the callee in an XMM register. */
         f32 rate;
         __builtin_memcpy(&rate, &g_weaponReleaseSpinApproachRate, sizeof(rate));
-        nextSpinStep = Graphu64_ApproachValue(fireState->pitch, target, rate);
+        nextSpinStep = Graphu64_ApproachValue(fireState->pitch, target, rate, frameStep);
     }
 #line 707
     fireState->pitch = nextSpinStep;

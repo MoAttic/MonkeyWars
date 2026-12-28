@@ -31,7 +31,7 @@ f32 CCollision_GetContactYaw(f32 *);
 
 f32 InstHdr_GetActorReach(void *);
 
-extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
+extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 
 f32 Graphu64_GetTrianglePlaneHeight(void *, f32, f32);
 
@@ -39,7 +39,7 @@ f32 Region_GetPolygonHeight(void *, f32, f32);
 
 void * Scene_ResolveFloorPolygon(void *, CVector3 *);
 
-s32 CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
+s32 CCollision_IntegrateGravityAndDrag(ActorMotion *motion, f32 frameStep);
 s32 CCollision_ApplyMotionResponse(ActorMotion *motion);
 
 
@@ -54,7 +54,7 @@ extern void CCollision_SetUniformSweepExtent(ActorMotion *actorMotion, f32 exten
 /* Moves an actor through collision queries and updates its contact flags and resolved position. */
 /* Warning: Gap in callee-saved word stack region.
  * Saved: [0x2d0, 0x2d4, 0x2d8, 0x2dc, 0x2e0, 0x2e4, 0x2e8, 0x2f8, 0x2fc, 0x300, 0x304], gap at: 0x2ec. */
-s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings) {
+s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep) {
     ActorMotion frame;
     CCollisionInfo2_t floorProbe;
     SurfaceHit groundQuery;
@@ -118,7 +118,7 @@ s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSe
     frame.heightMargin = frame.height * k_collisionHeightMarginScale_de;
     frame.transitionActive = (s32)((*motionSettings >> 19u) & 1u);
     frame.motionSettings = (CCollisionInfo2_t *)motionSettings;
-    CCollision_IntegrateGravityAndDrag(&frame);
+    CCollision_IntegrateGravityAndDrag(&frame, frameStep);
     if ((frame.grounded != 0) && (frame.flags & 7u) && !(frame.flags & 0x2000u)) {
         frame.previousContactX = actor->floorDirection.x;
         __builtin_memcpy(&frame.previousContactBits, &actor->floorDirection.y, sizeof(frame.previousContactBits));
@@ -313,7 +313,7 @@ block_71:
                     frame.flags |= 0x100u;
                     CCollision_UpdateSurfaceResponseFlags(&frame, (MotionContactResult *)&frame.collisionState);
                     if (actor->kind == 1) {
-                        Graphu64_EaseValueToward(&frame.heading, frame.heading - Graphu64_GetWrappedDifference(frame.heading, CCollision_GetContactYaw((f32 *) &frame.collisionState)), 0.9f);
+                        Graphu64_EaseValueToward(&frame.heading, frame.heading - Graphu64_GetWrappedDifference(frame.heading, CCollision_GetContactYaw((f32 *) &frame.collisionState)), 0.9f, frameStep);
                         actor->yaw = frame.heading;
                     }
                 }

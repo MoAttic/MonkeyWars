@@ -411,7 +411,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
     effect->rotation.y = 0.0f;
     effect->rotation.z = 0.0f;
   }
-  Unicol_MoveActorWithCollision((LevelActor *)effect, effect->position, (u32 *)collisionContext);
+  Unicol_MoveActorWithCollision((LevelActor *)effect, effect->position, (u32 *)collisionContext, g_frameElapsedTime);
   x = effect->position.x;
   radius = g_effectDefaultRadius;
   effect->minX = (f32) (x - radius);

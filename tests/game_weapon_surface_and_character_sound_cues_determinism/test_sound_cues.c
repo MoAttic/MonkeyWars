@@ -51,9 +51,9 @@ extern void Player_AbsorbImpact(struct SharedPlayer *, LevelActor *);
 extern void Player_BeginJump(SharedPlayer *, struct LevelActor *);
 extern void Weapon_UpdateIdleWeaponSelection(struct LevelActor *, struct Dest *);
 extern u32 g_gameFrameCounter;
-extern void Player_UpdateFloatingState(SharedPlayer *, LevelActor *);
-extern void Player_UpdateWadingState(SharedPlayer *, LevelActor *);
-extern void Player_UpdateSwimmingState(SharedPlayer *, struct LevelActor *);
+extern void Player_UpdateFloatingState(SharedPlayer *, LevelActor *, f32);
+extern void Player_UpdateWadingState(SharedPlayer *, LevelActor *, f32);
+extern void Player_UpdateSwimmingState(SharedPlayer *, struct LevelActor *, f32);
 extern s32 Playerai_SelectCharacterSound(struct SharedPlayer *, s32);
 extern void Player_ApplyPlayerDamage(void *, void *, s32, s32, s32);
 extern void Scene_SetSelection(void *, int, int);
@@ -135,9 +135,9 @@ s32 Region_TestPolygonSlopeFlag(s32 unused) {
 void Player_SetPlayerState(void *player, void *body, s32 state) {
     s_requestedState = (uint32_t)state;
 }
-void Player_UpdateViewAngles(void *player, void *body, void *parameters) {}
-void Player_UpdateFlyingThrustAndBoost(void *player, void *body, void *parameters) {}
-void Player_UpdateGroundThrustAndBoost(void *player, void *body, void *parameters) {}
+void Player_UpdateViewAngles(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
+void Player_UpdateFlyingThrustAndBoost(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
+void Player_UpdateGroundThrustAndBoost(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
 void TeamSelect_EmptyWeaponWheelHook(void) {}
 void Gsky_ResetHeadBob(void *camera) {}
 void Gsky_PostTargetedScreenMessage(void) {}
@@ -644,7 +644,7 @@ static void water_exit(void) {
         player->soundTime = 0.0f;
         g_frameElapsedTime = 1.0f;
         clear_log();
-        Player_UpdateFloatingState(player, &player->actor);
+        Player_UpdateFloatingState(player, &player->actor, g_frameElapsedTime);
         Test_Check(s_count == 1 && s_requestedState == (shallow ? 2U : 10U),
                    "leaving the water sounds once");
         expect_at(0, 734, ACTOR_AT, 1.0f, "the splash of leaving the water");
@@ -676,7 +676,7 @@ static SharedPlayer *footstep_player(s32 slot, u32 surface) {
 static uint32_t footstep(s32 slot, u32 surface) {
     SharedPlayer *player = footstep_player(slot, surface);
     clear_log();
-    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor, g_frameElapsedTime);
     Test_Check(s_count == 1, "one footstep per stride");
     expect_at(0, s_log[0].cue, ACTOR_AT, 1.0f, "a footstep sounds at the climber");
     return s_log[0].cue;
@@ -696,12 +696,12 @@ static void footsteps(void) {
     s_rig.record.fragTagEnabled = 1;
     g_gameSettings.counters.m_bFragTagOn = 1;
     clear_log();
-    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor, g_frameElapsedTime);
     expect_none("the tagged player takes silent steps");
     player = footstep_player(3, 0);
     g_gameSettings.local = 0;
     clear_log();
-    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor, g_frameElapsedTime);
     expect_none("single player takes silent steps");
 }
 
@@ -851,11 +851,11 @@ static uint64_t movement_run(int kind, int rate, s32 slot) {
             player->actor.motionState = 0x100;
             player->movementSpeed = 4.0f;
             player->stateTime += g_frameElapsedTime;
-            Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+            Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor, g_frameElapsedTime);
         } else if (kind == 1) {
-            Player_UpdateWadingState(player, &player->actor);
+            Player_UpdateWadingState(player, &player->actor, g_frameElapsedTime);
         } else {
-            Player_UpdateFloatingState(player, &player->actor);
+            Player_UpdateFloatingState(player, &player->actor, g_frameElapsedTime);
         }
     }
     Test_Check((s_count > 0) == (slot != SILENT_STEP_SLOT) && s_count < rate * SECONDS / 4,

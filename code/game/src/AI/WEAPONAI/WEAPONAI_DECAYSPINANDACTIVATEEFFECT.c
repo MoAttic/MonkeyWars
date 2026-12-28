@@ -28,6 +28,7 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "WEAPONS/WEAPONAI_DECAYSPINANDACTIVATEEFFECT.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 
 extern s32 Player_GetProfileAchievementFlag(void *, int);
 extern s32 Player_GetPlayerIndex(void *, void *);
@@ -60,11 +61,12 @@ void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon)
     char *player;
     char *model;
     player = ((char *)(actor->behavior.animation));
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)player, g_frameElapsedTime);
 #line 61
     if (weapon->state != 4) {
-        weapon->charge = Graphu64_DecayToZero(weapon->charge, 0.013613569f);
+        weapon->charge = Graphu64_DecayToZero(weapon->charge, 0.013613569f, frameStep);
     }
-    weapon->pitch += weapon->charge * g_frameElapsedTime * 2.0f;
+    weapon->pitch += weapon->charge * frameStep * 2.0f;
     model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 66
     if (model != 0) {

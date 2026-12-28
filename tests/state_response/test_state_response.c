@@ -13,7 +13,7 @@
 enum { HAS_COLLISION = 0x10000, IS_PLAYER = 0x300000, FIRST_WEIGHTLESS = 11020, LAST_WEIGHTLESS = 11027 };
 enum { LEFT_FLOOR = 128, ENTERED_FLOOR = 64, TOUCHED_ACTOR = 32 };
 
-extern void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination);
+extern void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f32 frameStep);
 
 CCollisionInfo2_t g_defaultActorCollisionInfo = {.dwFlags = 1, .GravityAcceleration = -1.0f};
 CollisionResult g_currentActorInstance;
@@ -31,8 +31,9 @@ static struct {
 static void *next_floor;
 static s32 collides;
 
-s32 Unicol_MoveActorWithCollision(void *actor, CVector3 position, CCollisionInfo2_t *response)
+s32 Unicol_MoveActorWithCollision(void *actor, CVector3 position, CCollisionInfo2_t *response, f32 frameStep)
 {
+    (void)frameStep;
     seen.moves++;
     seen.response = response;
     seen.gravity = response->GravityAcceleration;
@@ -85,7 +86,7 @@ static void move(void *state, s32 *kind, s16 animation, void *from, void *to)
     actor.behavior.entry = state;
     actor.behavior.result = animation;
     next_floor = to;
-    Gobjinst_MoveActorWithContactCallback((char *)&actor, &destination);
+    Gobjinst_MoveActorWithContactCallback((char *)&actor, &destination, 1.0f);
 }
 
 int main(void)
@@ -131,7 +132,7 @@ int main(void)
 
     memset(&seen, 0, sizeof seen);
     actor.behavior.updateStatus = handle_contact;
-    Gobjinst_MoveActorWithContactCallback((char *)&actor, &destination);
+    Gobjinst_MoveActorWithContactCallback((char *)&actor, &destination, 1.0f);
     Test_Check(seen.handled == &response, "the contact handler gets the response of the state");
 
     move(NULL, &other_kind, 0, first_floor, first_floor);

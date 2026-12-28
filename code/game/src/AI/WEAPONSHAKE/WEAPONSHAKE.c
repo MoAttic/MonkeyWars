@@ -20,19 +20,19 @@ u32 Weapon_UpdateShakeAxis(CShakeAxis *state) {
 
     step = g_frameElapsedTime;
     scale = g_weaponShakeAngleRate;
-    state->value = Graphu64_DecayToZero(state->value, step * scale);
-    state->m_LastShake = Graphu64_DecayToZero(state->m_LastShake, g_frameElapsedTime * scale);
+    state->value = Graphu64_DecayToZero(state->value, step * scale, g_frameElapsedTime);
+    state->m_LastShake = Graphu64_DecayToZero(state->m_LastShake, g_frameElapsedTime * scale, g_frameElapsedTime);
 
     switch (state->mode) {
     case 1:
         if (state->m_Amp > 0.0f) {
             state->m_Angle += (state->m_Amp + state->m_Amp) * (g_frameElapsedTime * scale);
-            state->m_Amp = Graphu64_DecayToZero(state->m_Amp, g_weaponShakeActiveDecay);
+            state->m_Amp = Graphu64_DecayToZero(state->m_Amp, g_weaponShakeActiveDecay, g_frameElapsedTime);
         }
         break;
     case 0:
         if (state->m_Amp > 0.0f) {
-            state->m_Amp = Graphu64_DecayToZero(state->m_Amp, g_weaponShakeIdleDecay);
+            state->m_Amp = Graphu64_DecayToZero(state->m_Amp, g_weaponShakeIdleDecay, g_frameElapsedTime);
         }
         break;
     default:

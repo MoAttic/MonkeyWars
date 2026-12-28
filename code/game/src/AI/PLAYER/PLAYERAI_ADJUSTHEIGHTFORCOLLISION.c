@@ -107,7 +107,7 @@ s32 Playerai_IsSpeedAboveThreshold(SharedPlayer *actor) {
     return result;
 }
 
-void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32 unused, s32 *flags) {
+void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32 unused, s32 *flags, f32 frameStep) {
     s32 held;
     s32 crouch;
     f32 target;
@@ -130,7 +130,7 @@ void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32
         target = g_playerCrouchDepthAndMinimumFall[0];
     }
     depth = player->crouch;
-    Graphu64_EaseValueToward(&depth, target, 0.25f);
+    Graphu64_EaseValueToward(&depth, target, 0.25f, frameStep);
     do {
         step = depth - player->crouch;
         if (step < 0.0f) {
@@ -153,7 +153,7 @@ void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32
     }
 }
 
-void Playerai_UpdateActionTransitionBlend(SharedPlayer *actor) {
+void Playerai_UpdateActionTransitionBlend(SharedPlayer *actor, f32 frameStep) {
     f32 easedBlend;
     f32 targetBlend;
     f32 blendStep;
@@ -163,7 +163,7 @@ void Playerai_UpdateActionTransitionBlend(SharedPlayer *actor) {
         targetBlend = g_playerActionBlendTargetAndMinimumStep[0];
     }
     easedBlend = actor->swim;
-    Graphu64_EaseValueToward(&easedBlend, targetBlend, 0.25f);
+    Graphu64_EaseValueToward(&easedBlend, targetBlend, 0.25f, frameStep);
     blendStep = easedBlend - actor->swim;
     if (blendStep < 0.0f) {
         if (-blendStep < g_playerActionBlendTargetAndMinimumStep[1]) {

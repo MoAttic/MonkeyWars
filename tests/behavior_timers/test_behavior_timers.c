@@ -18,6 +18,7 @@ extern void Turret_Move(LevelActor *owner, struct Dest *rider, s32 mode, SharedP
 enum { FLAGS_BEFORE = 0x2140, FLAGS_DROPPED = 0x40, STATE_ON = 1 };
 
 Shared_World g_world;
+float g_frameElapsedTime = 0.5f;
 float k_actionMotionThreshold = 30.0f;
 f32 k_turretInitialSpeeds[2] = {1.0f, 2.0f};
 
@@ -48,8 +49,9 @@ void Graphu64_InterpolateVector(CVector3 *out, f32 weight, CVector3 *from, CVect
 
 /* What a turret that steers or rocks calls, which no case here does. */
 static void unexpected(void) { Test_Check(false, "a turret that holds its place does not steer"); }
-f32 Graphu64_ApproachValue(f32 value, f32 target, f32 rate)
+f32 Graphu64_ApproachValue(f32 value, f32 target, f32 rate, f32 frameStep)
 {
+    (void)frameStep;
     (void)value; (void)target; (void)rate;
     unexpected();
     return 0.0f;

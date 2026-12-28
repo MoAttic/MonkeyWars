@@ -12,7 +12,7 @@
 #include "ANIM/INSTCOL_PROCESSENTITYCONTACTS.H"
 
 /* 8023A284_21.CPP */
-void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
+void CCollision_IntegrateGravityAndDrag(ActorMotion *motion, f32 frameStep) {
     CVector3 acceleration;
     f32 limit;
     f32 drag;
@@ -22,7 +22,7 @@ void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
     CCollisionInfo2_t *surface;
 
     if (motion->orientationActive != 0) {
-        dt = g_frameElapsedTime * g_collisionMotionTimeScale;
+        dt = frameStep * g_collisionMotionTimeScale;
         surface = motion->motionSettings;
         if (dt != 0.0f) {
             drag = surface->AirFriction;

@@ -28,7 +28,6 @@ float g_playerNearestLiveDistanceLimit = 3.40282347e+38f;
 f32 g_playerSourceEffectDuration = 105.0f;
 float g_playerShortSequenceWaitLimit = 7.5f;
 float g_playerStateFifteenPitchOffset = 1.57079649f;
-float g_weaponMarkerDeltaScale = 0.25f;
 float g_actorPartsViewEffectTuning[2] = {
     0.100000001f, 0.5f,
 };

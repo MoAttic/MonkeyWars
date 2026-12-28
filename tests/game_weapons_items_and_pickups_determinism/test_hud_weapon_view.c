@@ -5,7 +5,7 @@
 #include "fixture.h"
 
 extern void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view);
-extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera);
+extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera, f32 frameStep);
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_hudReferenceViewportHeight;
 
@@ -25,7 +25,7 @@ static void draw_view(Det *det, const DetConfig *config, const GameplayCamera *v
             player->ammo[0]--;
         }
         player->stateTime += FIX_UNITS_PER_SECOND / (f32)config->hz;
-        Player_UpdateWeaponSwayAndBob(player, &eye);
+        Player_UpdateWeaponSwayAndBob(player, &eye, g_frameElapsedTime);
         for (int slot = 0; slot < 3; slot++) {
             player->hudMovers[slot].active = 1;
             player->hudMovers[slot].state = 1;

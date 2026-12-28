@@ -33,7 +33,7 @@ extern int Playerai_IsHealthBelowThreshold(SharedPlayer *player, s32 unused);
 extern void Barrel_ApplyClampedTurn(void *actor, void *state, f32 limit, f32 turn);
 extern f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point);
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *state);
-extern void Player_AddImpulse(void *player, f32 amount);
+extern void Player_AddSlowMotion(void *player, f32 amount);
 extern void Fx_SetAnimatorScript(void *animator, f32 *script);
 extern void Fx_ApplyEffectContribution(EffectContribution *contribution);
 extern void Fx_UpdateNodeFractions(void *ribbon);
@@ -265,12 +265,12 @@ static void test_shake_and_impulse(void) {
                "a still axis takes its first angle");
 
     seat(1);
-    Player_AddImpulse(&players[0], 2.0f);
+    Player_AddSlowMotion(&players[0], 2.0f);
     Test_Check(players[0].timeScaleCountdown == 30.0f && (players[0].fxFlags & 0x2000U),
                "an impulse adds time");
-    Player_AddImpulse(&players[0], -2.0f);
+    Player_AddSlowMotion(&players[0], -2.0f);
     Test_Check(players[0].timeScaleCountdown == 0.0f, "a negative impulse takes it back");
-    Player_AddImpulse(&players[0], INFINITY);
+    Player_AddSlowMotion(&players[0], INFINITY);
     Test_Check(isinf(players[0].timeScaleCountdown), "no limit is applied");
 }
 

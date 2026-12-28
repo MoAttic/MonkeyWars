@@ -6,11 +6,11 @@
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "TYPES.H"
 
-f32 Graphu64_ApproachValue(f32, f32, f32);
+f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 
-void Playerai_UpdateReactionReserve(void *player) {
+void Playerai_UpdateReactionReserve(void *player, f32 frameStep) {
     if ((((struct SharedPlayer *) ((s8 *) player))->health) != 0) {
-        (((struct SharedPlayer *) ((s8 *) player))->reserve) = Graphu64_ApproachValue((((struct SharedPlayer *) ((s8 *) player))->reserve), g_playerReactionReserveTarget, g_playerReactionReserveApproachRate);
+        (((struct SharedPlayer *) ((s8 *) player))->reserve) = Graphu64_ApproachValue((((struct SharedPlayer *) ((s8 *) player))->reserve), g_playerReactionReserveTarget, g_playerReactionReserveApproachRate, frameStep);
     }
 }
 

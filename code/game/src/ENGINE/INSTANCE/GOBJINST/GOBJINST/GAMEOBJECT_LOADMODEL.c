@@ -27,7 +27,7 @@ extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Gastate_ResetAnimationReference(void *);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
-extern void Gobjinst_UpdateActorGroundRotation(LevelActor *actor);
+extern void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep);
 
 void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBank, s32 extra) {
     s32 *animationMetadata;
@@ -150,13 +150,13 @@ extern f32 g_actorRotationBlendAndResourceTuning[];
 extern CCollisionInfo2_t g_defaultActorCollisionInfo;
 
 
-extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CCollisionInfo2_t *motionSettings);
+extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CCollisionInfo2_t *motionSettings, f32 frameStep);
 
 extern void Link_DispatchObjectLinks(void *objectId, s32 triggerFlags, void *actor);
 
 extern void Link_DispatchActorLinks(void *actor, s32 triggerFlags, void *eventContext);
 
-void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
     CVector3 before, after;
     u32 flags, mode;
     void **resource;
@@ -166,18 +166,18 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
     if (g_world.mode == 4 && !(flags & 0x2000)) return;
     mode = flags & 0x300000;
     before = actor->position0;
-    Gobjinst_AdvanceActorRootMotion(actor);
+    Gobjinst_AdvanceActorRootMotion(actor, frameStep);
     after = actor->position0;
     actor->position0 = before;
     if (mode == 0 && *((s32 *)(actor->definition)) != 0) {
         Graphu64_SubtractVectors(&after, &after, &before);
         Graphu64_AddVec3(&after, &after, &actor->behavior.previousPosition);
-        Gobjinst_MoveActorWithContactCallback((void *)actor, &after);
+        Gobjinst_MoveActorWithContactCallback((void *)actor, &after, frameStep);
         if (*((s32 *)(actor->definition)) == 1) {
             Scene_UpdateMovementTriggers(&g_world, actor, &before, &actor->position0);
         }
     }
-    Gobjinst_UpdateActorGroundRotation(actor);
+    Gobjinst_UpdateActorGroundRotation(actor, frameStep);
     resource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 0, 0, 0, s_actorModelAllocationTag, 1);
     if (resource != 0) {
         box = GetPackSection(((void *)(*(void **)resource)), 0);
@@ -187,7 +187,7 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
     }
 }
 
-void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
+void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep) {
     CQuatern vec;
     f32 rotationBlend;
     f32 rotationBlendRate;
@@ -206,13 +206,13 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
         }
         if (flags) {
             if ((!(actor->flags & 0x1000) && (rotationDestination = &actor->rotation, (rotationState != 0))) || (rotationDestination = &actor->rotation, (resetRotationFlag != 0))) {
-                Graphu64_ApproachQuaternion(rotationDestination, &vec);
+                Graphu64_ApproachQuaternion(rotationDestination, &vec, frameStep);
             }
         } else {
             if ((rotationState != 0) && !(actor->flags & 0x1000)) {
-                rotationBlend = g_frameElapsedTime; rotationBlendRate = g_actorGroundRotationBlendRates[0];
+                rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[0];
             } else {
-                rotationBlend = g_frameElapsedTime; rotationBlendRate = g_actorGroundRotationBlendRates[1];
+                rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[1];
             }
             rotationBlend = rotationBlend * rotationBlendRate;
             rotation = &actor->rotation;
@@ -226,7 +226,7 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
 
 /* Moves an actor with the collision response of its state and reports the contact. A state whose row names no response
    moves with the default one, as on the cartridge. */
-void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
+void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f32 frameStep) {
     CCollisionInfo2_t *collision;
     u16 *old_contact;
     s32 collided;
@@ -248,7 +248,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             collision->GravityAcceleration = 0.0f;
         }
         old_contact = previous;
-        collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
+        collided = Unicol_MoveActorWithCollision(actor, *destination, collision, frameStep);
         if (previous != view->model) view->behavior.previousModel = previous;
         collision->GravityAcceleration = saved;
         current = view->model;

@@ -12,7 +12,7 @@ extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/OBJB.H"
 #include "TYPES.H"
 #include "CONTACTFX/INSTCOL_PROCESSENTITYCONTACTS.H"
-#include "RENDER/PLAYER_ADDIMPULSE.H"
+#include "RENDER/PLAYER_ADDSLOWMOTION.H"
 #include "include_asm.h"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/TEXTURE_REQUEST.H"
@@ -121,7 +121,7 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
         Events_DeliverContactEffect(actor, projectile, 2, -1, effectPosition, style);
         if (*((s32 *)(actor->definition)) == 11 && projectile->inst.type == 1069) {
             Particle_GetEffectResource(projectile);
-            Player_AddImpulse(actor, 2.0f);
+            Player_AddSlowMotion(actor, 2.0f);
         }
     }
     return found;

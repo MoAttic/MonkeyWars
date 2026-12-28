@@ -25,6 +25,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -83,6 +84,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     GameplayCamera *target;
 
     player = ((SharedPlayer *)(actor->behavior.animation));
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)player, g_frameElapsedTime);
 #line 78
     target = ((GameplayCamera *)(player->view));
 #line 79
@@ -99,8 +101,8 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
 #line 89
         return;
     }
-    Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponChargeSpinTarget * g_weaponChargeSpinScale, 0.4f);
-    attack->cueTimer -= g_frameElapsedTime;
+    Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponChargeSpinTarget * g_weaponChargeSpinScale, 0.4f, frameStep);
+    attack->cueTimer -= frameStep;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
         if (use_hd_actor_weapon_models(!Player_IsHumanSeat(player),g_gameSession.players->active.count)) {
@@ -123,11 +125,12 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
     void *weaponAnimation;
 
     entity = ((SharedPlayer *)(actor->behavior.animation));
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)entity, g_frameElapsedTime);
 #line 113
     if (fireState->state != 4) {
         spin = fireState->charge;
         if (spin > 0.0f) {
-            fireState->charge = Graphu64_DecayToZero(spin, g_weaponThirdTurnSpinDecay);
+            fireState->charge = Graphu64_DecayToZero(spin, g_weaponThirdTurnSpinDecay, frameStep);
         } else {
             f32 value = fireState->pitch;
             f32 period = g_weaponThirdTurnSpinPeriod;
@@ -140,17 +143,17 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
             }
             period = fireState->pitch;
             if (period < g_weaponFirstThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->pitch, 0.0f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 0.0f, 0.125f, frameStep);
             } else if (period < g_weaponSecondThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->pitch, 2.0943952f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 2.0943952f, 0.125f, frameStep);
             } else if (period < g_weaponFinalThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->pitch, 4.1887903f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 4.1887903f, 0.125f, frameStep);
             } else {
-                Graphu64_EaseValueToward(&fireState->pitch, 6.2831855f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 6.2831855f, 0.125f, frameStep);
             }
         }
     }
-    fireState->pitch += (fireState->charge * g_frameElapsedTime) * 2.0f;
+    fireState->pitch += (fireState->charge * frameStep) * 2.0f;
     remainingSpin = fireState->charge;
     weaponAnimation = ((void *)(entity->controller));
 #line 142

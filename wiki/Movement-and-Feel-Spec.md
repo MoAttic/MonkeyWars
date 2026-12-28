@@ -24,7 +24,11 @@ knob.
 - Nothing in the step reads a clock or a display rate, so the same ticks give
   the same simulation on any host.
 - `UPDATEFRAMETIMING.c` sets `g_frameElapsedTime` to
-  `GAME_FRAME_TIME_UNITS` on every frame.
+  `GAME_FRAME_TIME_UNITS` on every frame. Nothing else writes it.
+- Slow motion (0.25), haste (1.33333337) and a stun scale the step of one
+  player. `PLAYER_TIME_SCALE.H` computes that step, and it is passed on as a
+  parameter. Slow motion also holds back the weapon and the shots of its player.
+- Test: `tests/player_time_scale/test_player_time_scale.c`.
 - Test: `tests/test_sim_tick.c`.
 
 ## Render rate rule

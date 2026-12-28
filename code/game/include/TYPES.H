@@ -72,7 +72,7 @@ struct LevelActor;
 
 extern void Player_ZeroBodyVelocity(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_UpdateJumpAirMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Player_UpdateJumpAirMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
 extern void Player_BeginLateralLeap(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
@@ -133,9 +133,9 @@ extern f32 Graphu64_RandomFloat(f32 range);
 
 extern f32 Graphu64_ArcCos(f32 cosineValue);
 
-extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit);
+extern f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f32 frameStep);
 
-extern f32 Graphu64_DecayToZero(f32 value, f32 rate);
+extern f32 Graphu64_DecayToZero(f32 value, f32 rate, f32 frameStep);
 
 extern f32 Graphu64_RandomBetween(f32 shakeMin, f32 shakeMax);
 

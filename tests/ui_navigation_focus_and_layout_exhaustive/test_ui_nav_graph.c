@@ -16,6 +16,7 @@
 #include "../../code/sys/sys_engine.h"
 #include "../../code/sys/sys_public.h"
 #include "../../code/ui/mwui_theme.h"
+#include "../../code/ui/screens/match_ids.h"
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/screens/select_state.h"
 #include "../../code/ui/screens/team_select.h"
@@ -464,6 +465,21 @@ static void check_refusals(void) {
     check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID, "a tick with no seam");
 }
 
+/**
+ * Gives the match setup screens the arena a screen needs: a pack arena with two modes for the mode page, the first
+ * arena of the cartridge for any other.
+ * @param owner the screen
+ */
+static void set_arena(int owner) {
+    static const MatchKind kinds[] = {{0, "mode_blood_lust"}, {1, "mode_frag_tag"}};
+    MatchState *match = Match_StateGet();
+    const bool pack = owner == MATCH_SCREEN_MODES;
+    match->category = pack ? MATCH_CATEGORY_PACK : 0;
+    match->selection = match->packs = pack ? 1 : 0;
+    match->kind_count = pack ? 2 : 0;
+    memcpy(match->kind, kinds, sizeof kinds);
+}
+
 int main(void) {
     MoTechEngine *engine = InTest_Engine();
     Test_Check(engine != nullptr, "engine created");
@@ -476,6 +492,7 @@ int main(void) {
     static const unsigned rates[] = {1, 37, 60, 984};
     for (int s = 0; s < g_screen_count; ++s) {
         const UI_ScreenDef *def = &g_screens[s];
+        set_arena(def->owner);
         for (g_players = 1; g_players <= MAX_PLAYERS; ++g_players) {
             walk_screen(def);
             const uint32_t once = route(def);

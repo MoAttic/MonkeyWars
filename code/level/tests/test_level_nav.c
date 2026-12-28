@@ -381,6 +381,36 @@ static void test_pads(void) {
     drop(&built);
 }
 
+/* A bake lays its polygons above the floor, here by 0.35 metres. A teleporter whose box starts half a metre under the
+ * floor, as the documents ask, still finds the polygon in its box and leads to the other leg. */
+static void test_raised_pad(void) {
+    Floor raised[BENT];
+    for (int i = 0; i < BENT; i++) {
+        raised[i] = BEND[i];
+        raised[i].y += 0.35F;
+    }
+    const Arena bend = {
+        raised, BENT, 0,
+        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[1,0,1]},{\"position\":[4,0,1]}],"
+        "\"items\":[]}",
+        "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[1,0,1]}]}",
+        nullptr};
+    Pack_Teleporter pad = {{0.1F, -0.5F, 3}, {0.5F, 1.5F, 5}, {4, 0, 4}, 0};
+    const Pack_ArenaFile pads = {.teleporters = &pad, .teleporter_count = 1};
+    s_pads = &pads;
+    Built built = build_arena(&bend, sizeof(collision_bytes));
+    s_pads = nullptr;
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    const uint8_t *p = built.out[0].data + 8;
+    const int from = find(p, n, 0.3F, 0.35F, 4), to = find(p, n, 4, 0.35F, 4);
+    CHECK(from >= 0 && to >= 0 && linked(&built.out[1], from, to, LEVEL_LINK_TELEPORTER));
+    drop(&built);
+}
+
 /* The two starts are 3 metres apart with a wall between them, and each middle of the floor is
  * within 8 metres of one of them. The strip at the far end still needs its own point, and the graph
  * must lead around the wall. A bot that turned early at the end of the wall would stand against it. */
@@ -496,6 +526,7 @@ int main(int argc, char **argv) {
         test_ridden_lift();
         test_ladder();
         test_pads();
+        test_raised_pad();
         test_bend();
         test_refusals();
     }

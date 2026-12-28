@@ -499,15 +499,18 @@ static int add_ladders(Graph *g) {
 
 /**
  * Adds the point of a pad: the floor in the middle of its box. No nearer point takes it in, for that one may stand outside.
+ * The floor lies within the height of the box and its polygon may miss it, so the lowest polygon of that span is the one.
  * @param g The graph.
  * @param low The low corner of the box, metres.
  * @param high The high corner.
  * @return The index of the point, the same one when asked again, or -1 after a refusal.
  */
 static int add_pad_point(Graph *g, const float low[3], const float high[3]) {
-    const MoTechVec3 middle = motech_vec3((low[0] + high[0]) * 0.5F, low[1], (low[2] + high[2]) * 0.5F);
+    const MoTechVec3 bottom = motech_vec3((low[0] + high[0]) * 0.5F, low[1] - GROUND_REACH, (low[2] + high[2]) * 0.5F);
+    const MoTechNavReach span = {REACH.side, 0.0F, high[1] - low[1] + 2.0F * GROUND_REACH};
+    const MoTechNavSnap query = {bottom, span, MOTECH_NAV_ANY_AREA};
     MoTechNavPoint place;
-    const bool found = snap(g, middle, MOTECH_NAV_ANY_AREA, &place);
+    const bool found = motech_nav_snap(g->nav, &query, &place) == MOTECH_OK;
     const bool within_x = found && place.position.x >= low[0] && place.position.x <= high[0];
     const bool within_z = found && place.position.z >= low[2] && place.position.z <= high[2];
     if (!within_x || !within_z) {

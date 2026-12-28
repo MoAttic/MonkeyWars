@@ -22,6 +22,9 @@
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 
+#include "client/cl_runner_catalog.h"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include <arpa/inet.h>
 #include <math.h>
 #include <netinet/in.h>
@@ -79,6 +82,7 @@ bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size) {
     return in_play;
 }
 bool Runner_RoundEndWaiting(void) { return s_ending; }
+int UI_ScreenTop(int layer) { return layer == UI_LAYER_MENU ? RUNNER_OWNER_MAIN_MENU : -1; }
 bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_size) {
     s_humans = spec->players;
     s_bots = spec->bots;
@@ -233,7 +237,8 @@ static void run_until(bool (*holds)(void), const char *what) {
 }
 
 static NetService *s_net;
-static double s_until;
+static int s_steps_left;
+static float s_walk_from; /* where a guest began to walk */
 
 static NetStatus status(void) {
     NetStatus out = {0};
@@ -242,10 +247,11 @@ static NetStatus status(void) {
     }
     return out;
 }
-static bool time_passed(void) { return now() >= s_until; }
+static bool steps_passed(void) { return s_steps_left-- <= 0; }
+/* Counts steps and no time, so a machine that stalls still does as much. */
 static void run_for(double seconds) {
-    s_until = now() + seconds;
-    run_until(time_passed, "time passes");
+    s_steps_left = (int)(seconds * STEP_HZ);
+    run_until(steps_passed, "steps pass");
 }
 /* A person is counted when the session seats it and drives the fighter from the next step on. */
 static bool guest_is_back(void) { return s_pool[5].health == 100; }
@@ -276,6 +282,15 @@ static void share_world(void) {
     s_shared->digest = status().digest;
 }
 
+static bool guest_walked(void) {
+    return fabsf(s_pool[5].actor.position0.z - s_walk_from) > 40.0f && s_pool[5].inputFlags == FIRE;
+}
+/* The last commands of a guest may come late, so the host tells its world until the guest stands in it. */
+static bool guest_rests(void) {
+    share_world();
+    return guest_ready();
+}
+
 static void host(uint16_t port) {
     char error[NET_ERROR_BYTES] = "";
     NetHostOptions options = {.seed = 77, .name = "Hosta", .port = port, .local_only = true, .local_seats = PEOPLE,
@@ -288,15 +303,13 @@ static void host(uint16_t port) {
     s_shared->first_draw = s_draw;
     Test_Check(status().local_views == PEOPLE, "the host draws its own seats");
     Test_Check(s_pool[7].computerControlled == 1, "the guests took over the first two bots alone");
-    const float before = s_pool[5].actor.position0.z;
+    s_walk_from = s_pool[5].actor.position0.z;
     atomic_store(&s_shared->stage, STAGE_WALK);
-    run_for(1.0);
-    Test_Check(fabsf(s_pool[5].actor.position0.z - before) > 40.0f && s_pool[5].inputFlags == FIRE,
-               "a guest walks and shoots on the host");
+    run_until(guest_walked, "a guest walks and shoots on the host");
+    run_until(guest_ready, "the guest saw its own fighter walk");
     atomic_store(&s_shared->stage, STAGE_REST);
     run_for(0.5);
-    share_world();
-    run_until(guest_ready, "the guest stands where the host has it");
+    run_until(guest_rests, "the guest stands where the host has it");
     s_pool[5].health = 0;
     s_pool[5].actionState = FALLEN;
     const double fell_at = now();

@@ -255,13 +255,13 @@ static void draw_second(void) {
     static int first_tick;
     const int start = first_tick;
     first_tick += 100;
-    g_gameLoopFrameCount = start;
+    g_gameFrameCounter = start;
     for (int primer = 0; primer < 3; primer++) {
         draw_frame();
     }
     memset(g_seamPose, 0, sizeof g_seamPose);
     for (int frame = 1; frame <= g_seam.rate; frame++) {
-        g_gameLoopFrameCount = start + frame * 60 / g_seam.rate;
+        g_gameFrameCounter = start + frame * 60 / g_seam.rate;
         draw_frame();
     }
 }

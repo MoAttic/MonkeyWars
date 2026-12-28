@@ -26,6 +26,7 @@ GameSession g_gameSession;
 s32 g_geometryFogEffectEnabled = 1;
 float g_frameElapsedTime;
 s32 g_gameLoopFrameCount;
+u32 g_gameFrameCounter;
 
 static const unsigned char k_menu_lights[24] = {64,  70,  82,  0, 64, 70, 82, 0, 182, 174, 162, 0,
                                                 182, 174, 162, 0, 34, 92, 70, 0, 0,   0,   0,   0};
@@ -137,7 +138,7 @@ int main(void) {
     for (s32 paused = 0; paused < 2; paused++) {
         g_gameSession.simFrozen = paused;
         for (int frame = 0; frame < 3; frame++) {
-            ++g_gameLoopFrameCount;
+            ++g_gameFrameCounter;
             memset(fighter.sub190.lighting, 1, sizeof fighter.sub190.lighting); /* what the level around it would leave */
             s_draws = s_built = 0;
             Preview_DrawModelPreview(&fighter);

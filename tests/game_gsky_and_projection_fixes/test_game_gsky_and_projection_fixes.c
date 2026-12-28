@@ -59,6 +59,7 @@ float k_floorSurfaceLowerDistance = 5.0f;
 float k_cameraInputSurfaceDistanceScale = 1.0f;
 float k_cameraInputSurfaceUpperDistance = 11.0f;
 float k_cameraInputSurfaceLowerDistance = 5.0f;
+float g_frameElapsedTime = 0.5f; /* one authored frame */
 float k_floorShakeTargetHorizontal = 0.5f;
 float k_floorShakeTargetVertical = 0.25f;
 __typeof__(k_floorShakeHorizontalBlend) k_floorShakeHorizontalBlend = {0.2f};

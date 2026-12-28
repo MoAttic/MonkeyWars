@@ -30,6 +30,7 @@ typedef struct SeamPose {
 
 /* Game globals that no public header of the units names. */
 extern int32_t g_gameLoopFrameCount;
+extern uint32_t g_gameFrameCounter;
 extern int32_t g_geometryFogEffectEnabled;
 extern int32_t g_hudReferenceViewportWidth;
 extern int32_t g_hudReferenceViewportHeight;

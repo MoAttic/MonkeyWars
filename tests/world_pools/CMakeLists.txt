@@ -30,6 +30,8 @@ endforeach()
 # The first two run the real game library over the real world record.
 target_link_libraries(test_scene_actor_pool PRIVATE rw_engine)
 target_link_libraries(test_linked_effect PRIVATE rw_engine)
+# The authored frame unit reads the frame loop header, which names engine and renderer types.
+target_link_libraries(test_item_menu PRIVATE motech_core motech_render)
 # These two units read the level sections, whose headers come with the pack library.
 target_link_libraries(test_placed_objects PRIVATE motech_pack)
 target_link_libraries(test_scene_geometry PRIVATE motech_pack)

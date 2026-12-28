@@ -15,6 +15,7 @@
 int32_t g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
 int32_t g_geometryFogEffectEnabled, g_gameLoopFrameCount, g_lightingBufferIndex;
 float g_frameElapsedTime;
+uint32_t g_gameFrameCounter;
 int g_defaultCameraSurfaceType = 3;
 float g_menuModelPreviewPitchSpeedScale = 0.5f;
 float g_menuModelPreviewYawSpeedScale = 0.25f;

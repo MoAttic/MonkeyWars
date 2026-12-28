@@ -21,6 +21,7 @@ extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
 extern s32 g_geometryFogEffectEnabled, g_gameLoopFrameCount, g_lightingBufferIndex;
 extern float g_frameElapsedTime;
+extern uint32_t g_gameFrameCounter;
 
 Shared_World g_world;
 GameSession g_gameSession;
@@ -138,7 +139,7 @@ static void forget_idle_clocks(void) {
         memset(&s_scratch[i], 0, sizeof s_scratch[i]);
         s_scratch[i].modelLoaded = 1;
         s_scratch[i].updatePose = 1;
-        g_gameLoopFrameCount = 0;
+        g_gameFrameCounter = 0;
         Preview_DrawModelPreview(&s_scratch[i]);
     }
 }
@@ -179,7 +180,7 @@ static void run_bust(ModelPreview *preview, const Case *input) {
         } else if (frame == REOPEN_FRAME) {
             Preview_SetPreviewTransformUpdate(preview, 1);
         }
-        g_gameLoopFrameCount = first + frame * input->rate / 60;
+        g_gameFrameCounter = first + frame * input->rate / 60;
         Preview_DrawModelPreview(preview);
         if (frame >= CONFIRM_FRAME && frame < REOPEN_FRAME) {
             Test_Check(s_stepCount == before, "a confirmed bust holds its pose");
@@ -274,7 +275,7 @@ static void run_weapon(const Case *input, unsigned char fill) {
         Frontend_SetPreviewRotation(&item, turn);
         for (int frame = 0; frame < FRAMES; frame++) {
             g_lightingBufferIndex = frame % 2;
-            g_gameLoopFrameCount = frame * input->rate / 60;
+            g_gameFrameCounter = frame * input->rate / 60;
             Preview_DrawMenuModelItem(&item);
             digest_bytes(&s_digest, item.matrices + (size_t)g_lightingBufferIndex * 64u, 64);
         }

@@ -37,6 +37,7 @@ s32 g_hudReferenceViewportHeight;
 s32 g_geometryFogEffectEnabled;
 s32 g_lightingBufferIndex;
 s32 g_gameLoopFrameCount;
+u32 g_gameFrameCounter;
 int g_defaultCameraSurfaceType;
 float g_frameElapsedTime;
 float g_menuModelPreviewPitchSpeedScale = 1.0f;
@@ -334,16 +335,16 @@ static void check_tick_rates(void) {
     g_frameElapsedTime = 0.0f;
     for (size_t i = 0; i < sizeof hz / sizeof hz[0]; ++i) {
         g_geometryFogEffectEnabled = 1;
-        g_gameLoopFrameCount += 100000;
+        g_gameFrameCounter += 100000;
         updates = draws = pitches = 0;
         Preview_DrawModelPreview(&preview);
         Test_Check(stepped >= 0.0f && stepped <= 4.0f, "a long gap is capped");
         /* one second of game ticks seen at this draw rate */
         for (s32 frame = 1; frame <= hz[i]; ++frame) {
-            const s32 before = g_gameLoopFrameCount;
-            g_gameLoopFrameCount += 984 / hz[i];
+            const s32 before = g_gameFrameCounter;
+            g_gameFrameCounter += 984 / hz[i];
             Preview_DrawModelPreview(&preview);
-            const s32 ticks = g_gameLoopFrameCount - before;
+            const s32 ticks = g_gameFrameCounter - before;
             Test_Check(stepped == (float)(ticks > 4 ? 4 : ticks),
                        "the step is the ticks passed, at most four");
         }

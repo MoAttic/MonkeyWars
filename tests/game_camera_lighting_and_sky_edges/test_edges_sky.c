@@ -278,6 +278,7 @@ static void test_floor_surface(void) {
 }
 
 static void test_floor_shake(void) {
+    g_frameElapsedTime = 0.5f; /* one authored frame a call */
     GameplayCamera camera = host();
     CVector3 out = {9, 9, 9};
     record_found = NULL;

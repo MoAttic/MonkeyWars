@@ -16,6 +16,7 @@
 #include "include_asm.h"
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
 
 /* 80243A80_8.CPP */
@@ -134,12 +135,19 @@ void Cinema_UpdateSequenceTrack(void *camera) {
     }
 }
 
-/* The view arrives in the first argument and is passed on to the overlay: the cartridge code leaves the argument
-   register untouched between the two calls. */
+extern void CCinema_DrawMessages(void);
+
+/**
+ * Draws what lies over the view of an intro. A camera track brings its colour, its fade and the lines of the match. The tour
+ * of a pack arena is no track, so the lines are drawn for it alone.
+ * @param view The view.
+ */
 void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (record->active != 0) {
         Track_DrawTrackOverlay(view);
+    } else if (G_LevelTourFlies(nullptr)) {
+        CCinema_DrawMessages();
     }
 }
 

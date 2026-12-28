@@ -15,6 +15,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WORLD.H"
 #include "PORT/CINEMA_MESSAGE_FIT.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "test_check.h"
 
 #include <math.h>
@@ -33,6 +34,7 @@ extern void CCinema_ResetSequenceContext(void);
 extern void CCinema_UpdateSequence(void);
 extern void CCinema_DrawMessages(void);
 extern void Cinema_AddMessage(const char *);
+extern void Cinema_DrawSequenceOverlay(GameplayCamera *);
 extern void Cinema_SetViewport(int, int, int, int);
 extern void Cinema_SuspendViewport(void);
 extern void Cinema_ResumeViewport(void);
@@ -73,6 +75,8 @@ static int releases;
 static int cues;
 static int ends;
 static int draws;
+static int overlays;
+static bool tour_flies;
 static int text_setups;
 static s32 draw_y[8];
 static float last_scale_x;
@@ -141,6 +145,12 @@ void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s32 shado
         draw_y[draws] = y;
     }
     ++draws;
+}
+void Track_DrawTrackOverlay(GameplayCamera *view) {
+    (void)view, ++overlays;
+}
+bool G_LevelTourFlies(float *seconds) {
+    return (void)seconds, tour_flies;
 }
 static void count_cue(void) {
     ++cues;
@@ -494,6 +504,36 @@ static void check_messages(void) {
     }
 }
 
+/* A camera track draws its own overlay, lines and all. The tour of a pack arena has no track. */
+static void check_overlay(void) {
+    reset_cinema(320, 240);
+    Cinema_AddMessage("PORT OF ADIA");
+    Cinema_AddMessage("BLOOD LUST");
+
+    draws = overlays = 0;
+    tour_flies = false;
+    Cinema_DrawSequenceOverlay(NULL);
+    Test_Check(draws == 0 && overlays == 0, "a match in play shows no intro line");
+
+    tour_flies = true;
+    Cinema_DrawSequenceOverlay(NULL);
+    Test_Check(draws == 2 && overlays == 0, "the tour of a pack arena shows the arena and the mode");
+
+    draws = 0;
+    cinema.active = 1;
+    Cinema_DrawSequenceOverlay(NULL);
+    Test_Check(draws == 0 && overlays == 1, "a camera track shows its own overlay and no line twice");
+    tour_flies = false;
+    Cinema_DrawSequenceOverlay(NULL);
+    Test_Check(draws == 0 && overlays == 2, "a cartridge level keeps its overlay");
+
+    reset_cinema(320, 240);
+    tour_flies = true;
+    Cinema_DrawSequenceOverlay(NULL);
+    Test_Check(draws == 0, "a tour without lines draws none");
+    tour_flies = false;
+}
+
 int main(void) {
     check_platform_push();
     check_platform_lift();
@@ -502,5 +542,6 @@ int main(void) {
     check_boundary_timers();
     check_viewports();
     check_messages();
+    check_overlay();
     return 0;
 }

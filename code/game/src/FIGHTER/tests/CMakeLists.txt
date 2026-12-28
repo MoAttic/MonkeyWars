@@ -10,7 +10,7 @@ set_source_files_properties(${gib_units} PROPERTIES
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_gib_shadows test_gib_shadows.c ${gib_units})
 target_include_directories(test_gib_shadows PRIVATE "${root}/code" "${root}/tests")
-target_compile_definitions(test_gib_shadows PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_definitions(test_gib_shadows PRIVATE ${RAGE_GAME_DEFINITIONS})
 target_compile_features(test_gib_shadows PRIVATE c_std_23)
 # The game headers are older C than the test's own unit. The functions the test does not call go with their sections.
 target_compile_options(test_gib_shadows PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing

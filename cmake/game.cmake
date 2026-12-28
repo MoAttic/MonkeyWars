@@ -24,7 +24,7 @@ else()
     target_compile_options(rw_game PRIVATE -Werror=unsequenced -Werror=void-pointer-to-int-cast
         -Werror=int-to-void-pointer-cast)
 endif()
-target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_definitions(rw_game PRIVATE ${RAGE_GAME_DEFINITIONS})
 # The units that fill the typed handler tables refuse a handler of another family.
 set_source_files_properties("${game_source_dir}/src/DATA/NATIVE/dialogs.c" "${game_source_dir}/src/DATA/NATIVE/dispatch.c"
     "${game_source_dir}/src/DATA/NATIVE/game_tables.c" "${game_source_dir}/src/DATA/NATIVE/navigation.c"

@@ -143,7 +143,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_net GLOB code/net/*.c LINK motech_netudp)
     # The bridge reads the records of the game. -idirafter makes their older headers system headers.
     target_compile_options(rw_modes PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    target_compile_definitions(rw_modes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+    target_compile_definitions(rw_modes PRIVATE ${RAGE_GAME_DEFINITIONS})
     target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
     if(NOT ANDROID)
         # The Vulkan headers SDL carries: the GPU device reads the size limit SDL_GPU does not report.

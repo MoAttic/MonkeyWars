@@ -11,7 +11,7 @@ set_source_files_properties(${match_units} PROPERTIES
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_match_textures test_match_textures.c ${match_units})
 target_include_directories(test_match_textures PRIVATE "${root}/code" "${root}/tests")
-target_compile_definitions(test_match_textures PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_definitions(test_match_textures PRIVATE ${RAGE_GAME_DEFINITIONS})
 target_compile_features(test_match_textures PRIVATE c_std_23)
 # The game headers are older C than the test's own unit.
 target_compile_options(test_match_textures PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing

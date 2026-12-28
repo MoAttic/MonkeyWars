@@ -356,7 +356,7 @@ static void pause_video_mode(void)
     Test_Check(s_modes == 0, "pause, options and resume never ask for another video mode");
 }
 
-/* ---- a won trial returns to the trial catalog, its results preview holds until it is left */
+/* ---- a won trial returns to the trial catalog, its results hold until they are left */
 
 static void trial_won(int level)
 {
@@ -385,7 +385,7 @@ static void trial_final_win(void)
 static void trial_preview_holds(void)
 {
     trial_won(4);
-    const MwuiAction idle = {.kind = MWUI_ACT_NONE}, focus = {.kind = MWUI_ACT_FOCUS, .id = RESULTS_PREVIEW_ROW_CONTINUE};
+    const MwuiAction idle = {.kind = MWUI_ACT_NONE}, focus = {.kind = MWUI_ACT_FOCUS, .id = RESULTS_ROW_CONTINUE};
     (void)G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &idle);
     (void)G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &focus);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == SCREEN_PREVIEW && !s_releases,
@@ -395,7 +395,7 @@ static void trial_preview_holds(void)
 static void trial_preview_leave(void)
 {
     trial_won(4);
-    const MwuiAction next = activate(RESULTS_PREVIEW_ROW_CONTINUE);
+    const MwuiAction next = activate(RESULTS_ROW_CONTINUE);
     (void)G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &next);
     Test_Check(s_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == SCREEN_TRIAL_CATALOG,
                "leaving the preview ends the match and opens the trial catalog");

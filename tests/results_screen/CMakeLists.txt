@@ -30,7 +30,7 @@ endfunction()
 
 add_results_screen_program(test_results_screen)
 set(results_cases seats_matrix score_table goal_columns action_row save_line arena_page sweep refusals no_countdown
-    split_combos medals uniform_height column_lines level_name plain_glass)
+    split_combos medals uniform_height column_lines level_name plain_glass trial_lines)
 foreach(test_case IN LISTS results_cases)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen "${test_case}")
     set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)
@@ -43,5 +43,7 @@ target_compile_definitions(test_results_screen_game PRIVATE RESULTS_GAME_SNAPSHO
 target_compile_options(test_results_screen_game PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_options(test_results_screen_game PRIVATE -Wl,--gc-sections)
-add_test(NAME results_screen_bots_only COMMAND test_results_screen_game bots_only)
-set_tests_properties(results_screen_bots_only PROPERTIES LABELS unit TIMEOUT 10)
+foreach(test_case IN ITEMS bots_only trial_snapshot)
+    add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen_game "${test_case}")
+    set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

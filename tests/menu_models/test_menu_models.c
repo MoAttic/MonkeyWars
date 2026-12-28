@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "CINEMA/CINEMA.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -35,6 +36,7 @@
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/team_select.h"
 #include "ui/screens/trials_screens.h"
@@ -52,6 +54,15 @@ TrialCatalogue g_trialCatalogue;
 s32 g_selectedLevelId;
 s32 g_hudReferenceViewportWidth = 320;
 s32 g_hudReferenceViewportHeight = 240;
+f32 g_menuModelFillColor[5] = {255.0f, 255.0f, 255.0f, 255.0f, 255.0f};
+s32 g_menuModelFillEnabled;
+
+/** What the finished trial gave, as the recorder says it. */
+static TrialOutcome s_outcome = {.reward = -1};
+
+const TrialOutcome *Achieve_TrialOutcome(void) {
+    return &s_outcome;
+}
 
 static uint32_t s_width, s_height;
 static bool s_wide_page; /* the page box fills the window, else it is the centred 4:3 of it */
@@ -67,6 +78,7 @@ static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
 static int s_mark_loads, s_mark_draws;
+static float s_reward_alpha; /* the fade the reward was drawn with */
 static uint32_t s_mark_key; /* the key the mark is held under, 0 while it is not */
 
 enum { ARENAS = 30 }; /* more arenas than plans are kept */
@@ -189,6 +201,11 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return MOTECH_OK;
 }
 
+/** The picture of the trial reward: the page box of the case, as the heads take theirs. */
+int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(target_w, target_h, out);
+}
+
 /** The picture of the question mark: the page box of the case, as the heads take theirs. */
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
     return UI_MatchHeadPicture(target_w, target_h, out);
@@ -240,6 +257,9 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
     const float w = (float)s_width, h = (float)s_height, slack = 1e-5f * fmaxf(w, h) + 1e-3f;
 
     (void)item;
+    if (s_top == RESULTS_OWNER_PREVIEW) {
+        s_reward_alpha = g_menuModelFillEnabled != 0 ? g_menuModelFillColor[3] : -1.0f;
+    }
     Test_Check(g_selectPreviewState.preview && g_selectPreviewState.overlay, "a model is drawn in front of the page");
     Test_Check(motech_viewport_embed_project(&g_selectPreviewFit, identity, m) == MOTECH_OK, "the fit folds into the projection");
     const float left = (m[12] - m[0] + 1.0f) * 0.5f * w, right = (m[12] + m[0] + 1.0f) * 0.5f * w;
@@ -655,6 +675,29 @@ static void check_window(void) {
     s_match.packs = 0;
 }
 
+/** The trial results turn the reward of the trial, which fades in and holds. A trial that gave nothing draws no model. */
+static void check_reward(void) {
+    s_top = RESULTS_OWNER_PREVIEW;
+    s_draws = 0;
+    s_outcome = (TrialOutcome){.serial = 1, .reward = -1};
+    Menu_DrawModels();
+    Test_Check(s_draws == 0, "no reward, no model");
+    s_outcome = (TrialOutcome){.serial = 2, .reward = 5002};
+    Menu_DrawModels();
+    Test_Check(s_draws == 1 && s_reward_alpha == 10.0f, "a new reward starts faint");
+    Menu_DrawModels();
+    Test_Check(s_reward_alpha == 12.0f, "and fades in by the frame");
+    for (int frame = 0; frame < 100; frame++) {
+        Menu_DrawModels();
+    }
+    Test_Check(s_reward_alpha == 150.0f && g_menuModelFillEnabled == 0 && g_menuModelFillColor[3] == 255.0f,
+               "it holds there, and leaves no fade for other models");
+    s_outcome.serial = 3;
+    Menu_DrawModels();
+    Test_Check(s_reward_alpha == 10.0f, "the next trial fades its reward in again");
+    s_outcome = (TrialOutcome){.reward = -1};
+}
+
 /**
  * Runs the checks over the size matrix, with a page box that fills the window and with a 4:3 one.
  * @return 0 when every check passed
@@ -668,6 +711,7 @@ int main(void) {
             s_width = sizes[i][0];
             s_height = sizes[i][1];
             check_window();
+            check_reward();
         }
     }
     check_plan();

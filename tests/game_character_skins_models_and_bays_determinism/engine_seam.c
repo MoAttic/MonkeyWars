@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -23,6 +24,7 @@
 #include "renderer/r_model.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
@@ -203,6 +205,18 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
 /** The picture of the loadout items: the middle half of the target. */
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     *out = (MwuiRect){target_w * 0.25f, target_h * 0.25f, target_w * 0.75f, target_h * 0.75f};
+    return MOTECH_OK;
+}
+
+/** No trial has finished. */
+const TrialOutcome *Achieve_TrialOutcome(void) {
+    static const TrialOutcome none = {.reward = -1};
+    return &none;
+}
+
+/** The picture of the trial reward, which no case here draws. */
+int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
+    *out = (MwuiRect){0.0f, 0.0f, target_w, target_h};
     return MOTECH_OK;
 }
 

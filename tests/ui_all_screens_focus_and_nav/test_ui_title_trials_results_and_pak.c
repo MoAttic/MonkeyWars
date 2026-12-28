@@ -47,6 +47,14 @@ void G_ResultsSnapshot(ResultsView *view) {
     *view = g_results;
 }
 
+/** The fake trial snapshot screen 18 reads: the first player of the faked match. */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    G_ResultsSnapshot(view);
+    if (view->seats > 1) {
+        view->seats = 1;
+    }
+}
+
 int G_TrialsCatalog(TrialsCatalog *catalog) {
     *catalog = g_catalog;
     return g_catalog_status;
@@ -441,10 +449,10 @@ static void results(void) {
     }
     refused(RESULTS_OWNER_PREVIEW); /* the last broken state left a save line that does not end */
 
-    g_results = (ResultsView){0};
-    walk(RESULTS_OWNER_PREVIEW, false);
+    full_results(1, RESULTS_GOAL_FRAG_TAG);
+    walk(RESULTS_OWNER_PREVIEW, true);
     Test_Text(g_results.save, sizeof g_results.save, "SAVED");
-    Test_Check(focusable_count(open_alone(RESULTS_OWNER_PREVIEW)) == 2, "a save line adds no row");
+    Test_Check(focusable_count(open_alone(RESULTS_OWNER_PREVIEW)) == 3, "a save line adds no row");
 }
 
 static void cartridge_text(void) {

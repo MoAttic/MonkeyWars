@@ -113,7 +113,13 @@ enum {
     ROM_TEXT_EASY = 1008,
     ROM_TEXT_NORMAL = 1009,
     ROM_TEXT_VETERAN = 1010,
-    ROM_TEXT_EXPERT = 1011
+    ROM_TEXT_EXPERT = 1011,
+    /* The lines of the trial results, from the same unnumbered pool. The unlock line ends in the name of the character. */
+    ROM_TEXT_YOU_HAVE_UNLOCKED = 1012,
+    ROM_TEXT_MISSION_FAILED = 1013,
+    ROM_TEXT_ITEM_PREVIOUSLY_ACQUIRED = 1014,
+    ROM_TEXT_COMPLETED_FRAG_FEST = 1015,
+    ROM_TEXT_COMPLETED_TIME_TRIAL = 1016
 };
 
 /**

@@ -13,6 +13,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/STATERECAT91.H"
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
@@ -32,6 +33,9 @@ enum { TRIAL_SEATS = 4, TRIAL_LAST = 35 };
 enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID = 46, BADGE_SYMBIONT = 47, BADGE_TAL_SET = 48 };
 /** Achievement counts that open the second and third unlock group. */
 enum { GROUP_TWO_COUNT = 18, GROUP_THREE_COUNT = 36 };
+
+/** What the last finished trial gave its player. */
+static TrialOutcome s_outcome = {.reward = -1, .badge = -1, .unlocked = -1};
 
 /** How the last save since the match ended went. */
 static const char *s_save_text = "";
@@ -89,9 +93,15 @@ static void record_one_player(int seat) {
 
     Achieve_MarkLevelPlayed(seat);
     /* The reward is given once for each trial and save slot: a trial won before answers with no reward. */
-    (void)Match_ApplyLevelCompletionReward(seat);
+    if (g_currentStagePreset != nullptr && g_currentStagePreset->recorded != 0 && g_selectedLevelId >= 0 &&
+        Defs_TestBit(profile->slotLevels[profile->slot], g_selectedLevelId)) {
+        s_outcome.repeated = 1;
+    } else {
+        s_outcome.reward = Match_ApplyLevelCompletionReward(seat);
+    }
     if (badge != BADGE_NONE && !Defs_TestBit(profile->achievementFlags, badge)) {
         Defs_SetBitValue(profile->achievementFlags, badge, 1);
+        s_outcome.badge = badge;
         Achieve_UpdateUnlockTiers(seat);
     }
     if (profile->count >= GROUP_TWO_COUNT) {
@@ -106,7 +116,7 @@ static void record_one_player(int seat) {
             Defs_SetBitValue(profile->kindFlags, (u8)character, 1);
         }
         memset(profile->levelFlags[0], 0, sizeof profile->levelFlags[0]);
-        (void)Achieve_AwardCharacterCompletionUnlock(seat);
+        s_outcome.unlocked = Achieve_AwardCharacterCompletionUnlock(seat);
     }
 }
 
@@ -195,7 +205,10 @@ int Achieve_SavePlayers(void) {
  */
 int Achieve_RecordTrialResult(void) {
     s_save_text = "";
+    s_outcome = (TrialOutcome){.serial = s_outcome.serial + 1, .player = first_seat(), .reward = -1, .badge = -1,
+                               .unlocked = -1};
     if (g_gameSettings.counters.humanWon != 1) {
+        s_outcome.failed = 1;
         return MOTECH_OK;
     }
     switch (g_gameSettings.controllerMode) {
@@ -210,15 +223,21 @@ int Achieve_RecordTrialResult(void) {
         if (recorded != MOTECH_OK) {
             return recorded;
         }
+        s_outcome.ladder_done = g_selectedLevelId == TRIAL_LAST;
         break;
     }
     case TRIAL_CAMPAIGN:
         Achieve_MarkLevelPlayed(first_seat());
+        s_outcome.campaign_done = g_selectedLevelId == TRIAL_LAST;
         break;
     default:
         return MOTECH_OK;
     }
     return Achieve_SavePlayers();
+}
+
+const TrialOutcome *Achieve_TrialOutcome(void) {
+    return &s_outcome;
 }
 
 const char *Achieve_SaveText(void) {

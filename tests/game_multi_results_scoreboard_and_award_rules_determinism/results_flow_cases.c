@@ -75,17 +75,14 @@ void Case_ResultActions(void) {
     for (size_t i = 0; i < sizeof quiet / sizeof quiet[0]; i++) {
         Test_Check(act(RESULTS_OWNER_RESULTS, quiet[i], RESULTS_ROW_QUIT) == MOTECH_OK,
                    "moving does nothing");
-        Test_Check(act(RESULTS_OWNER_PREVIEW, quiet[i], RESULTS_PREVIEW_ROW_BACK) == MOTECH_OK,
+        Test_Check(act(RESULTS_OWNER_PREVIEW, quiet[i], RESULTS_ROW_QUIT) == MOTECH_OK,
                    "moving does nothing");
     }
     Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_LEVEL, 0) == MOTECH_ERR_INVALID,
                "no slider on the page");
-    Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, RESULTS_PREVIEW_ROW_BACK) ==
-                   MOTECH_ERR_NOT_FOUND,
-               "screen 17 has no row of screen 18");
-    Test_Check(act(RESULTS_OWNER_PREVIEW, MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT) ==
-                   MOTECH_ERR_NOT_FOUND,
-               "screen 18 has no row of screen 17");
+    Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, 0) == MOTECH_ERR_NOT_FOUND &&
+                   act(RESULTS_OWNER_PREVIEW, MWUI_ACT_ACTIVATE, 0) == MOTECH_ERR_NOT_FOUND,
+               "neither page has a row it does not hold");
     Test_Check(act(0, MWUI_ACT_BACK, 0) == MOTECH_ERR_NOT_FOUND, "no other screen");
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, nullptr) == MOTECH_ERR_INVALID,
                "no action");
@@ -93,14 +90,18 @@ void Case_ResultActions(void) {
                "none of them did a thing");
 }
 
-/** Builds screen 18 and answers how many parts it has. */
-static int preview_parts(void) {
+/** Builds screen 18 and answers how many save lines it has. */
+static int preview_save_lines(void) {
     const UI_ScreenDef *def = Fixture_Screen(RESULTS_OWNER_PREVIEW);
     int focus = 0;
     const MwuiNode *root = def->build(def->state, &focus);
-    Test_Check(root != nullptr && focus == RESULTS_PREVIEW_ROW_CONTINUE,
-               "screen 18 starts on CONTINUE");
-    return root->child_count;
+    Test_Check(root != nullptr && focus != 0,
+               "screen 18 starts on an action");
+    int lines = 0;
+    for (int i = 0; i < root->child_count; i++) {
+        lines += root->children[i].text_key != nullptr && strcmp(root->children[i].text_key, "results.save") == 0;
+    }
+    return lines;
 }
 
 /** Screen 18 says how the save of a won trial went, and what follows it depends on the ladder. */
@@ -119,7 +120,7 @@ void Case_TrialPresentation(void) {
         }
         Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == won,
                    "only a won trial writes the card");
-        Test_Check(preview_parts() == 2 + won, "the save line shows after a save alone");
+        Test_Check(preview_save_lines() == won, "the save line shows after a save alone");
     }
 
     static const struct {
@@ -130,9 +131,9 @@ void Case_TrialPresentation(void) {
         {1, LAST_LEVEL, 1, NO_SCREEN, 1},
         {1, LAST_LEVEL, 2, MAIN_SCREEN, 0},
     };
-    static const int rows[] = {RESULTS_PREVIEW_ROW_CONTINUE, RESULTS_PREVIEW_ROW_BACK, 0};
+    static const int rows[] = {RESULTS_ROW_CONTINUE, 0};
     for (size_t i = 0; i < sizeof after / sizeof after[0]; i++) {
-        for (size_t r = 0; r < 3; r++) {
+        for (size_t r = 0; r < 2; r++) {
             Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0xA5);
             g_gameSettings.controllerMode = (u8)after[i].mode;
             g_gameSettings.counters.humanWon = after[i].won;

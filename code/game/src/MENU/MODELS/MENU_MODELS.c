@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The turning models of the Create Match pages, the fighters of the mission tree and the live view of the arena.
+ * @module The turning models of the Create Match pages and of the trial reward, the fighters of the mission tree and the
+ * live view of the arena.
  *
  * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
  * 284 by 222 grid. The fit lays the camera's 4:3 picture over the square cells of the console page, so the models keep their
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -28,6 +30,8 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "RENDER/GEOMETRY_PART_LOOK.H"
+#include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
@@ -36,6 +40,7 @@
 #include "motech/viewport.h"
 #include "qcommon/com_format.h"
 #include "renderer/r_model.h"
+#include "ui/screens/results_screens.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
@@ -103,6 +108,23 @@ static constexpr int ARENA_REST_FRAMES = 20;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static MenuModelItem s_mark;
+
+/**
+ * The turning model of a trial reward, as Achieve_ConfigureResultModelPreview places it: the talismans are large, two of
+ * them stand lower, and every other item is small. It fades in by REWARD_FADE_STEP a built frame and then holds.
+ */
+static constexpr f32 REWARD_LARGE_SCALE = 0.3f;
+static constexpr f32 REWARD_SMALL_SCALE = 0.009f;
+static constexpr f32 REWARD_TURN = 3.0f;
+static constexpr f32 REWARD_Y = -5.0f;
+static constexpr f32 REWARD_LOW_Y = -30.0f;
+static constexpr f32 REWARD_DEPTH = -100.0f;
+static constexpr f32 REWARD_FADE_FIRST = 10.0f;
+static constexpr f32 REWARD_FADE_STEP = 2.0f;
+static constexpr f32 REWARD_FADE_LAST = 150.0f;
+static MenuModelItem s_reward;
+static unsigned s_reward_serial; /* the trial result the model was placed for */
+static f32 s_reward_fade;
 static bool s_view_open;
 static bool s_view_trial;     /* the open view is the one of the mission tree or of its notice, not of the match setup */
 static bool s_view_fresh;     /* the open view was not stepped yet */
@@ -231,6 +253,39 @@ static void draw_mark(void) {
     draw_model_in(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY);
 }
 
+/** Draws the model of the reward the finished trial gave, in the middle of its results page. */
+static void draw_reward(void) {
+    const TrialOutcome *outcome = Achieve_TrialOutcome();
+    uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
+
+    if (outcome->reward < 0) {
+        return;
+    }
+    Hud_TargetSize(&target_w, &target_h);
+    if (UI_ResultsModelPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no model */
+    }
+    if (s_reward_serial != outcome->serial) {
+        const s32 model = outcome->reward;
+        const bool low = model == 5008 || model == 5010;
+        const bool large = low || model == 5001 || model == 5002 || model == 5016 || model == 5023 || model == 5024 ||
+                           model == 5053 || model == 5057;
+        place(&s_reward, model, large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE,
+              (CVector3){0.0f, low ? REWARD_LOW_Y : REWARD_Y, REWARD_DEPTH}, 0.0f);
+        Frontend_SetPreviewRotationSpeed(&s_reward, (CVector3){0.0f, REWARD_TURN, 0.0f});
+        s_reward_serial = outcome->serial;
+        s_reward_fade = REWARD_FADE_FIRST;
+    }
+    const f32 opaque = g_menuModelFillColor[3];
+    g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
+    g_menuModelFillColor[3] = s_reward_fade;
+    draw_model_in(&s_reward, picture, (float)target_w, (float)target_h, 0);
+    g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
+    g_menuModelFillColor[3] = opaque;
+    s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
+}
+
 /** Draws the item under the cursor of every player who still chooses a loadout. */
 static void draw_loadout_items(void) {
     uint32_t target_w = 0, target_h = 0;
@@ -271,6 +326,10 @@ void Menu_DrawModels(void) {
 
     if (top == UI_SELECT_OWNER_EQUIPMENT) {
         draw_loadout_items();
+        return;
+    }
+    if (top == RESULTS_OWNER_PREVIEW) {
+        draw_reward();
         return;
     }
     if (!s_view_open || s_view_trial || top != MATCH_SCREEN_SCENARIO) {

@@ -4,6 +4,25 @@
  * @module The progress a finished trial leaves in the profiles of its players and on their Controller Paks.
  */
 
+/** What the last finished trial gave its player, for the results page of the trial. */
+typedef struct TrialOutcome {
+    unsigned serial;   /* counts the finished trials, so a page can tell a new result from the last one */
+    int player;        /* the seat of the player the page shows */
+    int failed;        /* 1 for a lost trial */
+    int repeated;      /* 1 when the reward of the trial was taken before */
+    int reward;        /* the result of Match_ApplyLevelCompletionReward, which is also its model, or -1 */
+    int badge;         /* the achievement a boss trial gave for the first time, or -1 */
+    int unlocked;      /* the character the last trial of the ladder unlocked, or -1 */
+    int ladder_done;   /* 1 for the won last trial of the timed trials */
+    int campaign_done; /* 1 for the won last trial of the campaign */
+} TrialOutcome;
+
+/**
+ * Tells what the last finished trial gave.
+ * @return The outcome, never null.
+ */
+const TrialOutcome *Achieve_TrialOutcome(void);
+
 /**
  * Records a trial the humans won: the finished trial, the reward of its preset, the boss badge and the unlocks that follow,
  * then saves every player that came from a card. A lost trial and a match that is no trial change nothing.

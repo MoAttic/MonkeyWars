@@ -81,6 +81,14 @@ void G_ResultsSnapshot(ResultsView *view) {
     Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
+/** The fake trial snapshot screen 18 reads: the first player of the faked match. */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    G_ResultsSnapshot(view);
+    if (view->seats > 1) {
+        view->seats = 1;
+    }
+}
+
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
     state->bots = 1;

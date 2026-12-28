@@ -77,7 +77,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {15, "Trial map and options", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {16, "Badges", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {17, "Post match results", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {18, "Results model preview", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
+        {18, "Trial results", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {19, "Controller Pak and profiles", BACKDROP_ROCK, PAUSE_NONE,
          NEEDS_DPAD_STICK | NEEDS_PAK_QUARTERS, CP, 0},
         {20, "Scenario and arena setup", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview) and the sweep before them.
+ * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (trial results) and the sweep before them.
  *
  * Screen 17 is the cartridge results page on the menu grid of the archive: a plain rectangle of glass over the rock with the
  * score table, gold lines between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white
@@ -11,9 +11,12 @@
  * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
  * The image 103 sweep covers the finished match before either screen
  * opens: one node a tick, twelve black pictures and a solid black fill.
- * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
- * No pixel size is written here: every box of screen 17 is in cells of the menu grid, read from a frame of the cartridge
- * in an emulator.
+ *
+ * Screen 18 is the cartridge results page of a trial on the same grid, over the rock: the glass, the headings, the one row
+ * of the player with the badge of a boss among its medals, the line of a lost, unlocking or final trial across the middle,
+ * the words of the reward over the foot, SAVE, CONTINUE and QUIT, and the level name. The game side draws the turning model
+ * of the reward in the middle of the glass, over the box UI_ResultsModelPicture gives.
+ * No pixel size is written here: every box is in cells of the menu grid, read from frames of the cartridge.
  */
 #include <ctype.h>
 #include <math.h>
@@ -37,8 +40,9 @@ enum { CELL_PORTRAIT, CELL_NAME, CELL_TITLE, CELL_FRAGS, CELL_DEATHS, CELL_FIRST
 /** The words of a table row, each in its own buffer. */
 enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SECOND, WORDS_COUNT };
 
-/** Children of the page: the glass, the headings, the players, the lines, the save line, the level name and the actions. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
+/** Children of a page: the glass, the headings, the players, the lines, the two lines of a trial, the save line, the level
+ * name and the actions. */
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 2 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
 
 /** Room of one cell's words, with the literal mark before them, and of a picture's key as UI_PortraitKey writes it. */
 enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 16 };
@@ -58,6 +62,9 @@ static constexpr float TABLE_Y = 36.0f;
 static constexpr float TABLE_H = 144.0f;
 static constexpr float STATUS_Y = 181.0f;
 static constexpr float STATUS_H = 9.0f;
+/** The middle line of a trial result and the line of its reward. */
+static constexpr float NOTICE_Y = 115.0f;
+static constexpr float REWARD_Y = 172.0f;
 static constexpr float ACTION_Y = 187.0f;
 static constexpr float ACTION_H = 15.0f;
 static constexpr float LEVEL_Y = 211.0f;
@@ -75,10 +82,10 @@ static const struct {
     [CELL_DEATHS] = {139, 36},       [CELL_FIRST] = {178, 30}, [CELL_SECOND] = {213, 28}, [CELL_MEDALS] = {244, 34},
 };
 
-/** A gold line down the table. It is clear at both ends and brightest in the middle. */
-#define TABLE_LINE(x)                                                                                                   \
-    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = -1, .cells = {(x), TABLE_Y, 1, TABLE_H / 2}},             \
-    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = 1, .cells = {(x), TABLE_Y + TABLE_H / 2, 1, TABLE_H / 2}}
+/** A gold line down the table, or down the first rows of it. It is clear at both ends and brightest in the middle. */
+#define TABLE_LINE(x, h)                                                                                         \
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = -1, .cells = {(x), TABLE_Y, 1, (h) / 2}},          \
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = 1, .cells = {(x), TABLE_Y + (h) / 2, 1, (h) / 2}}
 
 /** The glass of the page: the rock, the shade over it that clears downward and the scanlines. It has square ends and no glow
  * of a console at its sides, for no console stands beside it. */
@@ -91,12 +98,18 @@ static const MwuiNode k_glass[] = {
 };
 /** The lines right of FRAGS, DEATHS and the two columns of the goal, each in the gap between two columns. The last one parts
  * the medals from the values. */
-static const MwuiNode k_lines[] = {TABLE_LINE(137), TABLE_LINE(176), TABLE_LINE(210), TABLE_LINE(242)};
+static const MwuiNode k_lines[] = {TABLE_LINE(137, TABLE_H), TABLE_LINE(176, TABLE_H), TABLE_LINE(210, TABLE_H),
+                                   TABLE_LINE(242, TABLE_H)};
+/** The same lines on a trial result, down its one row. */
+static constexpr float TRIAL_LINE_H = TABLE_H / (float)TABLE_ROWS;
+static const MwuiNode k_trial_lines[] = {TABLE_LINE(137, TRIAL_LINE_H), TABLE_LINE(176, TRIAL_LINE_H),
+                                         TABLE_LINE(210, TRIAL_LINE_H), TABLE_LINE(242, TRIAL_LINE_H)};
 
 static ResultsView s_view;
 static int s_sweep_active;
 static double s_sweep_elapsed;
 static char s_level_text[RESULTS_LEVEL_CAPACITY];
+static char s_unlock_text[RESULTS_REWARD_CAPACITY];
 static char s_words[RESULTS_MAX_SEATS][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
 static char s_portrait_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
 static char s_badge_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
@@ -149,26 +162,6 @@ int ResultsSweep_Active(void) {
 double ResultsSweep_Seconds(void) {
     return s_sweep_elapsed;
 }
-
-/* Screen 18: the results model preview. A viewport over the save line, a continue row and a back row. */
-static const MwuiNode s_preview_rows[] = {
-    {.kind = MWUI_BUTTON, .id = RESULTS_PREVIEW_ROW_CONTINUE, .text_key = "results.continue"},
-    {.kind = MWUI_BUTTON, .id = RESULTS_PREVIEW_ROW_BACK, .text_key = "results.back"},
-};
-
-static const MwuiNode s_preview_children[] = {
-    {.kind = MWUI_VIEWPORT, .id = RESULTS_PREVIEW_VIEW_MODEL, .weight = 1.0f},
-    {.kind = MWUI_VBOX, MWUI_CHILDREN(s_preview_rows)},
-};
-
-static const MwuiNode s_preview_saved_children[] = {
-    {.kind = MWUI_VIEWPORT, .id = RESULTS_PREVIEW_VIEW_MODEL, .weight = 1.0f},
-    {.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS},
-    {.kind = MWUI_VBOX, MWUI_CHILDREN(s_preview_rows)},
-};
-
-static const MwuiNode s_preview_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_preview_children)};
-static const MwuiNode s_preview_saved_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_preview_saved_children)};
 
 /**
  * Builds the sweep tree: the current frame of the image 103 sweep over the whole target with one uniform scale, in black
@@ -346,8 +339,13 @@ static bool view_valid(void) {
         (void)fprintf(stderr, "results: goal %d\n", (int)s_view.goal);
         return false;
     }
-    if (!memchr(s_view.level, '\0', sizeof s_view.level) || !memchr(s_view.save, '\0', sizeof s_view.save)) {
-        (void)fprintf(stderr, "results: a level or save line does not end\n");
+    if ((unsigned)s_view.notice >= RESULTS_NOTICE_COUNT) {
+        (void)fprintf(stderr, "results: notice %d\n", (int)s_view.notice);
+        return false;
+    }
+    if (!memchr(s_view.level, '\0', sizeof s_view.level) || !memchr(s_view.save, '\0', sizeof s_view.save) ||
+        !memchr(s_view.unlocked, '\0', sizeof s_view.unlocked) || !memchr(s_view.reward, '\0', sizeof s_view.reward)) {
+        (void)fprintf(stderr, "results: a line of the page does not end\n");
         return false;
     }
     for (int i = 0; i < s_view.seats; i++) {
@@ -365,7 +363,8 @@ static bool view_valid(void) {
 static MwuiNode heading_row(void) {
     static MwuiNode cells[CELL_MEDALS - CELL_FRAGS];
     const char *const *goal = k_goal_headings[s_view.goal];
-    const char *const keys[CELL_MEDALS - CELL_FRAGS] = {"results.frags", "results.deaths", goal[0], goal[1]};
+    const char *const keys[CELL_MEDALS - CELL_FRAGS] = {"results.frags", "results.deaths", goal[0],
+                                                        s_view.trial_flags ? "results.flags" : goal[1]};
     for (int i = 0; i < CELL_MEDALS - CELL_FRAGS; i++) {
         cells[i] = small_label(keys[i], UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 0,
                                (MwuiCells){k_columns[CELL_FRAGS + i].x, HEADING_Y, k_columns[CELL_FRAGS + i].w, SMALL_H});
@@ -436,33 +435,18 @@ static MwuiNode action_row(bool can_save) {
 }
 
 /**
- * Builds the results page tree from the game snapshot, or the sweep while it runs.
- * @param state Unused screen state.
+ * Ends a page: the lines down its table, the save line, the level name and the actions, and lays the page out.
+ * @param children The children of the page so far.
+ * @param count How many there are.
+ * @param lines The gold lines of the table.
+ * @param line_count How many nodes they are.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: a page starts on SAVE when a player can
- *        be saved, else on CONTINUE. It is 0 during the sweep.
- * @return The root of the tree, or nullptr for a snapshot the page cannot show.
+ *        be saved, else on CONTINUE.
+ * @return The root of the page.
  */
-static const MwuiNode *results_build(void *state, int *focus_id) {
-    static MwuiNode children[RESULTS_MAX_CHILDREN];
+static const MwuiNode *page_finish(MwuiNode *children, int count, const MwuiNode *lines, int line_count, int *focus_id) {
     static MwuiNode root;
-    int count = 0;
-
-    (void)state;
-    if (!focus_id) {
-        return nullptr;
-    }
-    G_ResultsSnapshot(&s_view);
-    if (!view_valid()) {
-        /* No draw of an open page may read a refused snapshot. */
-        s_view = (ResultsView){0};
-        return nullptr;
-    }
-    children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
-    children[count++] = heading_row();
-    for (int i = 0; i < s_view.seats; i++) {
-        children[count++] = seat_row(i);
-    }
-    children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_lines)};
+    children[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = lines, .child_count = line_count};
     if (s_view.save[0] != '\0') {
         children[count++] = small_label("results.save", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, RESULTS_ALPHA_STATUS,
                                         (MwuiCells){INSET_X, STATUS_Y, INSET_W, STATUS_H});
@@ -481,23 +465,104 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
 }
 
 /**
- * Builds the results model preview tree.
- * @param state Unused screen state.
- * @param focus_id Holds the row under the cursor or 0, and receives the row the focus starts on.
- * @return The constant root of the tree, with the save line when a player of a card took part.
+ * Starts a page from the snapshot: the glass, the headings and the rows of its players.
+ * @param children Receives the children.
+ * @return How many there are, or 0 for a snapshot the page cannot show, which is then forgotten.
  */
-static const MwuiNode *preview_build(void *state, int *focus_id) {
-    (void)state;
-    if (focus_id && *focus_id == 0) {
-        *focus_id = RESULTS_PREVIEW_ROW_CONTINUE;
-    }
-    G_ResultsSnapshot(&s_view);
-    if (!memchr(s_view.save, '\0', sizeof s_view.save)) {
-        (void)fprintf(stderr, "results: the save line does not end\n");
+static int page_start(MwuiNode *children) {
+    int count = 0;
+    if (!view_valid()) {
+        /* No draw of an open page may read a refused snapshot. */
         s_view = (ResultsView){0};
+        return 0;
+    }
+    children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
+    children[count++] = heading_row();
+    for (int i = 0; i < s_view.seats; i++) {
+        children[count++] = seat_row(i);
+    }
+    return count;
+}
+
+/**
+ * Builds the results page tree from the game snapshot.
+ * @param state Unused screen state.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root of the tree, or nullptr for a snapshot the page cannot show.
+ */
+static const MwuiNode *results_build(void *state, int *focus_id) {
+    static MwuiNode children[RESULTS_MAX_CHILDREN];
+
+    (void)state;
+    if (!focus_id) {
         return nullptr;
     }
-    return s_view.save[0] != '\0' ? &s_preview_saved_root : &s_preview_root;
+    G_ResultsSnapshot(&s_view);
+    const int count = page_start(children);
+    return count == 0 ? nullptr
+                      : page_finish(children, count, k_lines, (int)(sizeof k_lines / sizeof k_lines[0]), focus_id);
+}
+
+/**
+ * Builds the trial results page tree from the game snapshot.
+ * @param state Unused screen state.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root of the tree, or nullptr for a snapshot the page cannot show.
+ */
+static const MwuiNode *trial_build(void *state, int *focus_id) {
+    static MwuiNode children[RESULTS_MAX_CHILDREN];
+
+    (void)state;
+    if (!focus_id) {
+        return nullptr;
+    }
+    G_ResultsTrialSnapshot(&s_view);
+    int count = page_start(children);
+    if (count == 0) {
+        return nullptr;
+    }
+    if (s_view.notice != RESULTS_NOTICE_NONE) {
+        children[count++] = small_label("results.notice", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, RESULTS_ALPHA_STATUS,
+                                        (MwuiCells){INSET_X, NOTICE_Y, INSET_W, STATUS_H});
+    }
+    if (s_view.repeated || s_view.reward[0] != '\0') {
+        children[count++] = small_label("results.reward", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, RESULTS_ALPHA_STATUS,
+                                        (MwuiCells){INSET_X, REWARD_Y, INSET_W, STATUS_H});
+    }
+    return page_finish(children, count, k_trial_lines, (int)(sizeof k_trial_lines / sizeof k_trial_lines[0]), focus_id);
+}
+
+/**
+ * Words the middle line of a trial result.
+ * @return The line, or nullptr for no line.
+ */
+static const char *notice_text(void) {
+    switch (s_view.notice) {
+    case RESULTS_NOTICE_FAILED:
+        return RomText(ROM_TEXT_MISSION_FAILED);
+    case RESULTS_NOTICE_FRAG_FEST_DONE:
+        return RomText(ROM_TEXT_COMPLETED_FRAG_FEST);
+    case RESULTS_NOTICE_TIME_TRIAL_DONE:
+        return RomText(ROM_TEXT_COMPLETED_TIME_TRIAL);
+    case RESULTS_NOTICE_UNLOCKED:
+        (void)snprintf(s_unlock_text, sizeof s_unlock_text, "%s %s", RomText(ROM_TEXT_YOU_HAVE_UNLOCKED), s_view.unlocked);
+        return s_unlock_text;
+    case RESULTS_NOTICE_NONE:
+    case RESULTS_NOTICE_COUNT:
+        break;
+    }
+    return nullptr;
+}
+
+int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
+    /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid of 284. */
+    static const MwuiCells picture = {((float)MWUI_PAGE_COLUMNS - MWUI_PAGE_ROWS * 4.0f / 3.0f) / 2.0f, 0,
+                                      MWUI_PAGE_ROWS * 4.0f / 3.0f, MWUI_PAGE_ROWS};
+    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_picture_widen, picture, MWUI_HOLD_CENTRE);
+    return MOTECH_OK;
 }
 
 /**
@@ -512,7 +577,7 @@ static const char *results_text(void *state, const char *key) {
         int word;
     } words[] = {
         {"results.save.players", ROM_TEXT_SAVE}, {"results.continue", ROM_TEXT_CONTINUE},
-        {"results.back", ROM_TEXT_GO_BACK},       {"results.frags", ROM_TEXT_FRAGS},
+        {"results.frags", ROM_TEXT_FRAGS},
         {"results.deaths", ROM_TEXT_DEATHS},      {"results.hit", ROM_TEXT_HIT_PERCENT},
         {"results.tags", ROM_TEXT_TAGS},          {"results.flags", ROM_TEXT_FLAGS},
         {"results.team", ROM_TEXT_TEAM},          {"results.quit", ROM_TEXT_QUIT},
@@ -534,6 +599,12 @@ static const char *results_text(void *state, const char *key) {
         s_level_text[i] = '\0';
         return s_level_text;
     }
+    if (strcmp(key, "results.notice") == 0) {
+        return notice_text();
+    }
+    if (strcmp(key, "results.reward") == 0) {
+        return s_view.repeated ? RomText(ROM_TEXT_ITEM_PREVIOUSLY_ACQUIRED) : s_view.reward;
+    }
     /* A port word: the cartridge says how a save went on its Controller Pak page only. */
     if (strcmp(key, "results.save") == 0) {
         return s_view.save;
@@ -541,7 +612,7 @@ static const char *results_text(void *state, const char *key) {
     return nullptr;
 }
 
-/** Registers the match results, results model preview and results sweep screens. */
+/** Registers the match results, trial results and results sweep screens. */
 void UI_ScreensResults(void) {
     const UI_ScreenDef results = {.owner = RESULTS_OWNER_RESULTS,
                                   .backdrop = UI_BACKDROP_BLACK,
@@ -555,7 +626,7 @@ void UI_ScreensResults(void) {
                                   .layer = UI_LAYER_MENU,
                                   .name = "results_preview",
                                   .type = &UI_SCREEN_MENU,
-                                  .build = preview_build,
+                                  .build = trial_build,
                                   .text = results_text};
     const UI_ScreenDef wipe = {.owner = RESULTS_OWNER_WIPE,
                                .backdrop = UI_BACKDROP_CLEAR,

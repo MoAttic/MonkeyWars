@@ -86,6 +86,14 @@ void G_ResultsSnapshot(ResultsView *view) {
     *view = s_view;
 }
 
+/** The fake trial snapshot screen 18 reads: the first player of the faked match. */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    G_ResultsSnapshot(view);
+    if (view->seats > 1) {
+        view->seats = 1;
+    }
+}
+
 static void check_register_order(void) {
     static const int order[] = {
         -1, -2, -3, -4, -5, -6, -11, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW,
@@ -120,11 +128,11 @@ static void check_focus_kept(void) {
     fill_view(1);
     int focus = 0;
     Test_Check(s_preview.build(nullptr, &focus) != nullptr, "the preview builds");
-    Test_Check(focus == RESULTS_PREVIEW_ROW_CONTINUE, "the preview opens on CONTINUE");
-    focus = RESULTS_PREVIEW_ROW_BACK;
+    Test_Check(focus == RESULTS_ROW_SAVE, "the trial results open on SAVE for a player of a card");
+    focus = RESULTS_ROW_CONTINUE;
     Test_Check(s_preview.build(nullptr, &focus) != nullptr, "the preview rebuilds");
-    Test_Check(focus == RESULTS_PREVIEW_ROW_BACK,
-               "a rebuild of the preview keeps the cursor on BACK");
+    Test_Check(focus == RESULTS_ROW_CONTINUE,
+               "a rebuild of the trial results keeps the cursor on CONTINUE");
 
     focus = RESULTS_ROW_QUIT;
     Test_Check(s_results.build(nullptr, &focus) != nullptr, "the results rebuild");

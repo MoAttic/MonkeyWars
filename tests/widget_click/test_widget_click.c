@@ -84,6 +84,14 @@ void G_ResultsSnapshot(ResultsView *view)
     Test_Text(view->level, sizeof view->level, "LEVEL");
 }
 
+/** The fake trial snapshot screen 18 reads: the first player of the faked match. */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    G_ResultsSnapshot(view);
+    if (view->seats > 1) {
+        view->seats = 1;
+    }
+}
+
 /**
  * Stands in for the match setup: one player who chooses a character and then a loadout.
  * @param owner the screen owner

@@ -17,7 +17,7 @@ enum {
     RUNNER_LEVELS = 36,      /* level ids 0 to 35 */
     RUNNER_PADS = 4,
     RUNNER_CHARACTERS = 19,  /* character ids 0 to 18, as Random_AddStageOpponent seats them (19 is its random pick) */
-    RUNNER_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the results preview */
+    RUNNER_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the trial results */
     RUNNER_LEVEL_WAREHOUSE = 9,      /* trial row 9: the Mantid boss trial */
     RUNNER_LEVEL_AMPHITHEATER = 22,  /* trial row 22: the boss trial */
     RUNNER_LEVEL_STARLIGHT = 35,     /* trial row 35: the Tal Set escort trial */
@@ -54,7 +54,7 @@ enum {
     RUNNER_OWNER_WEAPON_SELECT = 8,
     RUNNER_OWNER_PLAYER_STATS = 16,
     RUNNER_OWNER_RESULTS = 17,
-    RUNNER_OWNER_TRIAL_RESULTS = 18, /* a trial's results open on the results model preview */
+    RUNNER_OWNER_TRIAL_RESULTS = 18, /* the trial results */
     RUNNER_OWNER_SCENARIO_SETUP = 20,
     RUNNER_OWNER_MATCH_OPTIONS = 21,
     RUNNER_OWNER_PRESS_ANY_BUTTON = 24,

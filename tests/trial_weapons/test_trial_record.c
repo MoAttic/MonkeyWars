@@ -28,7 +28,7 @@
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsFrameTick(double seconds);
 
-enum { MAP = 10, CHARACTER_SELECT = 7, SEATS = 4 };
+enum { MAP = 10, CHARACTER_SELECT = 7, MAIN_MENU = 3, SEATS = 4 };
 
 static int s_saves, s_save_slot, s_save_profile, s_save_status, s_releases, s_selects, s_top, s_closed;
 static Profile s_saved;
@@ -136,6 +136,13 @@ int main(void)
     Test_Check(bit(player->slotLevels[player->slot], 6), "its reward is taken");
     Test_Check(s_saves == 1 && s_save_slot == 2 && s_save_profile == 1 && bit(s_saved.levelFlags[0], 6),
                "the player goes back to the slot and profile it came from with the trial finished");
+    const TrialOutcome *gave = Achieve_TrialOutcome();
+    Test_Check(!gave->failed && !gave->repeated && gave->player == 0 && gave->badge == -1 && gave->unlocked == -1,
+               "the results learn what the trial gave");
+    s_preset.recorded = 1;
+    const unsigned first = gave->serial;
+    Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && gave->repeated && gave->reward == -1 && gave->serial != first,
+               "a trial won again says its reward was taken before and gives none");
     Test_Check(strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0, "the results say the player is saved");
 
     s_save_status = MOTECH_ERR_CONTRACT;
@@ -148,6 +155,7 @@ int main(void)
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && !bit(player->levelFlags[0], 6) && s_saves == 0 &&
                    Achieve_SaveText()[0] == '\0',
                "a lost trial records and saves nothing");
+    Test_Check(Achieve_TrialOutcome()->failed && Achieve_TrialOutcome()->reward == -1, "and its results say it failed");
     won(0, 6);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_saves == 0, "a match that is no trial saves nothing by itself");
     Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 1 && s_save_slot == 2 &&
@@ -166,6 +174,7 @@ int main(void)
     won(1, 4);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && bit(player->achievementFlags, 45) && bit(s_saved.achievementFlags, 45),
                "the Bastille trial gives its badge and saves it");
+    Test_Check(Achieve_TrialOutcome()->badge == 45, "the results show the new badge");
 
     won(1, 35);
     g_localPlayerProfiles[0].levelFlags[0][0] = 0xFF;
@@ -185,8 +194,7 @@ int main(void)
     Test_Check(s_saves == 1 && bit(s_saved.levelFlags[1], 9), "only the player of a card is saved");
 
     /* The results open on the recorded trial. Continue and back both end the match and open the map. */
-    static const MwuiAction leave[] = {{.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_PREVIEW_ROW_CONTINUE},
-                                       {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_PREVIEW_ROW_BACK},
+    static const MwuiAction leave[] = {{.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_CONTINUE},
                                        {.kind = MWUI_ACT_BACK}};
     for (size_t i = 0; i < sizeof leave / sizeof leave[0]; ++i) {
         won(1, 6);
@@ -202,5 +210,15 @@ int main(void)
     open_results();
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[0]) == MOTECH_OK && s_top == CHARACTER_SELECT && s_selects == 1,
                "the last trial leads to character select");
+    static const MwuiAction save = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_SAVE};
+    static const MwuiAction quit = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_QUIT};
+    won(1, 6);
+    s_releases = 0;
+    open_results();
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &save) == MOTECH_OK && s_saves == 2 && s_releases == 0 &&
+                   s_top == RESULTS_OWNER_PREVIEW,
+               "SAVE writes the player again and stays on the results");
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &quit) == MOTECH_OK && s_releases == 1 && s_top == MAIN_MENU,
+               "QUIT ends the match and opens the main menu");
     return 0;
 }

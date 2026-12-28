@@ -26,7 +26,10 @@
 
 #ifdef RESULTS_GAME_SNAPSHOT
 #include "TYPES.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "ACHIEVE/MATCH_GETRESULTTEXT.H"
 #include "COMMON/EFFECTRENDER.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -93,6 +96,21 @@ s32 Key_FindKeyIndex(s32 character) {
     return character;
 }
 
+/** What the finished trial gave, as the recorder says it. */
+static TrialOutcome s_outcome = {.reward = -1, .badge = -1, .unlocked = -1};
+
+const TrialOutcome *Achieve_TrialOutcome(void) {
+    return &s_outcome;
+}
+
+char *Match_GetResultText(s32 result) {
+    static char words[] = "ACQUIRED INFLATOR";
+    return result == 5005 ? words : nullptr;
+}
+
+static const char *s_character_name = "Fireseed";
+struct ResultsHeadingCharacter g_resultCharacterHeadings[] = {{.name = (void *)&s_character_name}};
+
 char *Match_UpdateRankText(s32 index) {
     static char rank[] = "NOVICE";
     (void)index;
@@ -128,6 +146,14 @@ void Frontend_AwardResultAchievements(s32 awarded[][2]) {
  */
 void G_ResultsSnapshot(ResultsView *view) {
     *view = s_view;
+}
+
+/** The fake trial snapshot screen 18 reads: the first player of the faked match. */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    G_ResultsSnapshot(view);
+    if (view->seats > 1) {
+        view->seats = 1;
+    }
 }
 #endif
 
@@ -700,6 +726,32 @@ static void action_row(void) {
     Test_Check(kept == RESULTS_ROW_QUIT, "a refresh leaves the cursor on its action");
 }
 
+/** The trial results say how the trial ended and what it gave, in the cartridge's words. */
+static void trial_lines(void) {
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_PREVIEW);
+    int focus = 0;
+    seat(1);
+    const int bare = build(RESULTS_OWNER_PREVIEW, &focus)->child_count;
+    s_view.notice = RESULTS_NOTICE_FAILED;
+    (void)snprintf(s_view.reward, sizeof s_view.reward, "ACQUIRED INFLATOR");
+    Test_Check(build(RESULTS_OWNER_PREVIEW, &focus)->child_count == bare + 2, "a notice and a reward are a line each");
+    Test_Check(strcmp(def->text(def->state, "results.notice"), "MISSION FAILED") == 0 &&
+                   strcmp(def->text(def->state, "results.reward"), "ACQUIRED INFLATOR") == 0,
+               "both are worded");
+    s_view.notice = RESULTS_NOTICE_UNLOCKED;
+    s_view.repeated = 1;
+    (void)snprintf(s_view.unlocked, sizeof s_view.unlocked, "FIRESEED");
+    (void)build(RESULTS_OWNER_PREVIEW, &focus);
+    Test_Check(strcmp(def->text(def->state, "results.notice"), "YOU HAVE UNLOCKED FIRESEED") == 0 &&
+                   strcmp(def->text(def->state, "results.reward"), "ITEM PREVIOUSLY ACQUIRED") == 0,
+               "an unlock and a reward taken before");
+    s_view.notice = RESULTS_NOTICE_COUNT;
+    Test_Check(def->build(def->state, &focus) == nullptr, "an unknown notice refuses the page");
+    seat(1);
+    memset(s_view.reward, 'A', sizeof s_view.reward);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a reward that does not end refuses the page");
+}
+
 /** Both results pages gain one line once a player went back to a card, and none without one. */
 static void save_line(void) {
     static const int pages[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
@@ -990,7 +1042,7 @@ static void hostile_snapshot(void) {
                "no key and a stranger have no words");
     seat(1);
     Test_Check(def->build(def->state, nullptr) == nullptr, "a build with nowhere to put the cursor refuses");
-    Test_Check(preview->build(preview->state, nullptr) != nullptr, "the preview needs no cursor");
+    Test_Check(preview->build(preview->state, nullptr) == nullptr, "a trial page with nowhere to put the cursor refuses");
 
     s_view.seat[0].frags = INT_MIN;
     s_view.seat[0].deaths = INT_MAX;
@@ -1054,6 +1106,42 @@ static char *slurp(const char *relative) {
     return text;
 }
 
+#ifdef RESULTS_GAME_SNAPSHOT
+/** The trial results show the one player of the trial, the boss badge as a medal, the reward and the line of its end. */
+static void trial_snapshot(void) {
+    static ResultsView view;
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_gameSettings.playerSettings[1].enabled = 1;
+    g_gameSettings.playerSettings[1].locked = 1;
+    g_currentResultMode.kind = RESULTS_GOAL_FLAGS;
+    g_resultAchievementBadgeImages[45] = RESULTS_MEDAL_FIRST;
+
+    s_outcome = (TrialOutcome){.reward = 5005, .badge = 45, .unlocked = -1};
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.seats == 1 && view.trial_flags && view.seat[0].team == RESULTS_TEAM_NONE, "one player, counting flags");
+    Test_Check(view.seat[0].medals == 1 && view.seat[0].medal[0] == RESULTS_MEDAL_FIRST, "the new badge is its medal");
+    Test_Check(view.notice == RESULTS_NOTICE_NONE && !view.repeated && strcmp(view.reward, "ACQUIRED INFLATOR") == 0,
+               "the reward is named");
+
+    s_outcome = (TrialOutcome){.failed = 1, .reward = -1, .badge = -1, .unlocked = -1};
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.notice == RESULTS_NOTICE_FAILED && view.reward[0] == '\0' && view.seat[0].medals == 0, "a lost trial");
+
+    s_outcome = (TrialOutcome){.repeated = 1, .reward = -1, .badge = -1, .unlocked = 0};
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.notice == RESULTS_NOTICE_UNLOCKED && strcmp(view.unlocked, "FIRESEED") == 0 && view.repeated,
+               "the unlocked character is named, and a reward taken before is said");
+
+    s_outcome = (TrialOutcome){.reward = -1, .badge = -1, .unlocked = -1, .campaign_done = 1};
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.notice == RESULTS_NOTICE_FRAG_FEST_DONE, "the campaign ends");
+    s_outcome = (TrialOutcome){.reward = -1, .badge = -1, .unlocked = -1, .ladder_done = 1};
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.notice == RESULTS_NOTICE_TIME_TRIAL_DONE, "the timed trials end");
+}
+#endif
+
 /** No countdown symbol or port countdown words remain in any source of the slice. */
 static void no_countdown(void) {
     static const char *const sources[] = {
@@ -1096,8 +1184,10 @@ int main(int argc, char **argv) {
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},
         {"column_lines", column_lines}, {"level_name", level_name},   {"plain_glass", plain_glass},
+        {"trial_lines", trial_lines},
 #ifdef RESULTS_GAME_SNAPSHOT
         {"bots_only", bots_only},
+        {"trial_snapshot", trial_snapshot},
 #endif
     };
     if (argc != 2) {

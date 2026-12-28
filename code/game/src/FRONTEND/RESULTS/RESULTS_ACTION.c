@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side of the declarative match results (17) and results model preview (18) screens: the snapshot of the
- * finished match, the row actions and the sweep over the match that opens either screen.
+ * @module Game side of the declarative match results (17) and trial results (18) screens: the snapshots of the finished
+ * match and trial, the row actions and the sweep over the match that opens either screen.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -14,10 +14,12 @@
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "ACHIEVE/MATCH_GETRESULTTEXT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SETTINGSRECAT24.H"
@@ -38,6 +40,7 @@
 extern char *Match_UpdateRankText(s32 index);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern int g_resultAchievementBadgeImages[];
+extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern s32 g_selectedLevelId;
 extern void ScenarioSetup_SetCupCategory(s32 value);
 
@@ -259,6 +262,18 @@ static bool results_seat(int slot, ResultsSeat *seat) {
 }
 
 /**
+ * Copies what both results pages show beside their players: how the save of the players went and the level name.
+ * @param view Receives them.
+ */
+static void results_lines(ResultsView *view) {
+    view->can_save = Achieve_CanSavePlayers();
+    Com_Text(view->save, sizeof view->save, "%s", Achieve_SaveText());
+    /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
+    memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
+    view->level[RESULTS_LEVEL_BYTES] = '\0';
+}
+
+/**
  * Copies the finished match: every player, humans and bots, best first, the level name and how the save of the players went.
  * A player the table cannot show leaves no seat, and the page refuses a view without seats.
  * @param view Receives the snapshot.
@@ -271,11 +286,7 @@ void G_ResultsSnapshot(ResultsView *view) {
     memset(view, 0, sizeof *view);
     view->goal = results_goal();
     view->quick = Menu_IsQuickmatchMatch();
-    view->can_save = Achieve_CanSavePlayers();
-    Com_Text(view->save, sizeof view->save, "%s", Achieve_SaveText());
-    /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
-    memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
-    view->level[RESULTS_LEVEL_BYTES] = '\0';
+    results_lines(view);
 
     for (int i = 0; i < seats; i++) {
         if (!results_seat(slots[i], &view->seat[i])) {
@@ -283,6 +294,56 @@ void G_ResultsSnapshot(ResultsView *view) {
         }
     }
     view->seats = seats;
+}
+
+/**
+ * Picks the middle line of a trial result and names the character it speaks of.
+ * @param outcome What the trial gave.
+ * @param view Receives the line.
+ */
+static void results_notice(const TrialOutcome *outcome, ResultsView *view) {
+    if (outcome->failed) {
+        view->notice = RESULTS_NOTICE_FAILED;
+    } else if (outcome->unlocked >= 0) {
+        const struct ResultsHeadingCharacter *heading = &g_resultCharacterHeadings[Key_FindKeyIndex(outcome->unlocked)];
+        view->notice = RESULTS_NOTICE_UNLOCKED;
+        Com_Text(view->unlocked, sizeof view->unlocked, "%s", *(const char *const *)heading->name);
+        for (char *at = view->unlocked; *at != '\0'; at++) {
+            *at = (char)toupper((unsigned char)*at);
+        }
+    } else if (outcome->campaign_done) {
+        view->notice = RESULTS_NOTICE_FRAG_FEST_DONE;
+    } else if (outcome->ladder_done) {
+        view->notice = RESULTS_NOTICE_TIME_TRIAL_DONE;
+    }
+}
+
+/**
+ * Copies the player of the finished trial and what the trial gave, as Achieve_CreateResultsScreen fills the page. The badge
+ * of a boss trial stands among the medals.
+ * @param view Receives the snapshot.
+ */
+void G_ResultsTrialSnapshot(ResultsView *view) {
+    const TrialOutcome *outcome = Achieve_TrialOutcome();
+
+    memset(view, 0, sizeof *view);
+    view->goal = RESULTS_GOAL_FRAG_TAG;
+    view->trial_flags = g_currentResultMode.kind == RESULTS_GOAL_FLAGS;
+    results_lines(view);
+    ResultsSeat *seat = &view->seat[0];
+    if (!results_seat(outcome->player, seat)) {
+        return;
+    }
+    view->seats = 1;
+    seat->team = RESULTS_TEAM_NONE;
+    seat->medals = 0;
+    if (outcome->badge >= 0) {
+        seat->medal[seat->medals++] = g_resultAchievementBadgeImages[outcome->badge];
+    }
+    results_notice(outcome, view);
+    view->repeated = outcome->repeated;
+    const char *reward = outcome->reward >= 0 ? Match_GetResultText(outcome->reward) : nullptr;
+    Com_Text(view->reward, sizeof view->reward, "%s", reward != nullptr ? reward : "");
 }
 
 /**
@@ -336,6 +397,17 @@ static int results_continue(void) {
 }
 
 /**
+ * Leaves the trial results for the main menu.
+ * @return MOTECH_OK.
+ */
+static int preview_quit(void) {
+    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
+    G_PauseReleaseMatch();
+    G_ScreenSwitch(PAUSE_EXIT_MAIN_MENU);
+    return MOTECH_OK;
+}
+
+/**
  * Leaves the results for the exit screen of the match mode, and a cup with stages left ends there.
  * @return MOTECH_OK.
  */
@@ -353,12 +425,13 @@ static int results_exit(void) {
 
 /**
  * Writes the players that came from a card back to it. The page then says how the save went.
+ * @param owner The results page to refresh.
  * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
  */
-static int results_save(void) {
+static int results_save(int owner) {
     (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     (void)Achieve_SavePlayers();
-    return UI_ScreenRefresh(RESULTS_OWNER_RESULTS);
+    return UI_ScreenRefresh(owner);
 }
 
 /**
@@ -371,7 +444,7 @@ static int results_activate(int id) {
     case RESULTS_ROW_CONTINUE:
         return results_continue();
     case RESULTS_ROW_SAVE:
-        return results_save();
+        return results_save(RESULTS_OWNER_RESULTS);
     case RESULTS_ROW_QUIT:
         return results_exit();
     default:
@@ -380,7 +453,7 @@ static int results_activate(int id) {
 }
 
 /**
- * Leaves the one player results: ends the match under them and opens the screen that follows, the trial map.
+ * Leaves the trial results: ends the match under them and opens the screen that follows, the trial map.
  * @return MOTECH_OK.
  */
 static int preview_leave(void) {
@@ -391,15 +464,18 @@ static int preview_leave(void) {
 }
 
 /**
- * Handles one activated row of the results model preview.
+ * Handles one activated row of the trial results.
  * @param id Row id from results_screens.h.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the page does not hold.
  */
 static int preview_activate(int id) {
     switch (id) {
-    case RESULTS_PREVIEW_ROW_CONTINUE:
-    case RESULTS_PREVIEW_ROW_BACK:
+    case RESULTS_ROW_CONTINUE:
         return preview_leave();
+    case RESULTS_ROW_SAVE:
+        return results_save(RESULTS_OWNER_PREVIEW);
+    case RESULTS_ROW_QUIT:
+        return preview_quit();
     default:
         return MOTECH_ERR_NOT_FOUND;
     }

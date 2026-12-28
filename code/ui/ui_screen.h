@@ -168,7 +168,7 @@ void UI_ScreensSelect(void);
 void UI_ScreensMatch(void);
 /** Registers trials catalog, map, stats, and reset screens. */
 void UI_ScreensTrials(void);
-/** Registers match results and model preview screens. */
+/** Registers the match results and trial results screens. */
 void UI_ScreensResults(void);
 /** Registers Controller Pak management screens. */
 void UI_ScreensPak(void);

@@ -118,9 +118,9 @@ static void return_large_blocks(void) {
 }
 
 bool Sys_Init(const Sys_Config *config) {
-    return_large_blocks();
     if (initialized || !valid_config(config))
         return false;
+    return_large_blocks();
     char message[512];
     if (!SDL_SetAppMetadata(config->window_title, NULL, config->application_id)) {
         (void)snprintf(message, sizeof(message), "Sys_Init: SDL_SetAppMetadata failed: %s",

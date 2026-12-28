@@ -280,7 +280,7 @@ static void check_totems(const UI_Assets *assets) {
 /**
  * The layout at 1920 by 1080: the four chains stand 64 pixels from the lip of the console at 456, the name of the arena and
  * the heads move with them and four ghost chains carry on at the pitch of the chains. The chain of the pack arenas stands
- * on the right beside the bar, under the question mark, and the ghost chains stop short of it.
+ * one pitch past the fourth chain, under the question mark, and the ghost chains carry on past it.
  */
 static void check_layout(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
@@ -316,40 +316,42 @@ static void check_layout(const UI_Assets *assets) {
 
     match->packs = 3;
     draw_page(assets);
-    const float cell = 1080.0f / 222.0f, wider = 222.0f * 16.0f / 9.0f - 284.0f;
+    const float cell = 1080.0f / 222.0f;
+    const float full = 222.0f * 16.0f / 9.0f; /* the cells of a 16:9 page */
     Test_Check(fabsf(row_box(MATCH_ROW_ENTRY + 11).x0 - 520.0f) <= 1.0f,
                "the four chains stand beside the console with pack arenas too");
-    Test_Check(fabsf(row_box(MATCH_ROW_PACK).x0 - (245.0f + wider) * cell) <= 1.0f && row_box(MATCH_ROW_PACK).x1 <= 1822.0f,
-               "the chain of the pack arenas is the fifth column, on the right and inside the bar");
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3, "the ghost chains stop short of the chain of the pack arenas");
+    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3, "three ghost chains have room past the chain of the pack arenas");
+    for (int i = 0; i < 3; i++)
+        Test_Check(fabsf(s_ghost_centre[i] - centres[i + 1]) <= 3.0f, "the ghost chains start past the chain of the pack arenas");
     for (int width = 1440; width < 1920; width += 7)
         (void)ghosts_at(assets, (float)width, 1080.0f);
     Test_Check(UI_MatchHeadPicture(1920.0f, 1080.0f, &head) == MOTECH_OK && fabsf(head.x0 + 14.0f * cell) <= 1.0f,
                "the heads stay over their chains");
     MwuiRect mark;
-    Test_Check(UI_MatchMarkPicture(1920.0f, 1080.0f, &mark) == MOTECH_OK &&
-                   fabsf((mark.x0 + mark.x1) * 0.5f - (253.0f + wider) * cell) <= 1.0f &&
-                   fabsf((mark.x1 - mark.x0) * 3.0f - (mark.y1 - mark.y0) * 4.0f) <= 4.0f,
-               "the picture of the mark is 4:3 with the middle of the fifth chain in its middle");
     Test_Check(UI_MatchMarkPicture(1920.0f, 0.0f, &mark) == MOTECH_ERR_INVALID &&
                    UI_MatchMarkPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
                "a picture of the mark needs a target and a box");
-    /* A page narrower than 16:9 keeps the fifth chain and its mark 5 cells further right, clear of the fourth head. A 16:9
-     * page and a wider one do not. */
-    const float full = 222.0f * 16.0f / 9.0f; /* the cells of a 16:9 page */
+    /* The fifth chain stands in cell 261, one pitch past the fourth, on a 4:3 page and on a 16:9 one. A wider window leaves
+     * half of its rest free left of the page. */
     const struct {
         float width, column; /* the target width, and the cells of the window left of the chain */
-    } columns[] = {{1440.0f, 245.0f + 12.0f + 5.0f},
-                   {1920.0f, 245.0f + wider},
-                   {2520.0f, 245.0f + wider + (2520.0f / cell - full) * 0.5f}};
+    } columns[] = {{1440.0f, 261.0f}, {1920.0f, 261.0f}, {2520.0f, 261.0f + (2520.0f / cell - full) * 0.5f}};
     for (size_t i = 0; i < sizeof columns / sizeof columns[0]; i++) {
         const float width = columns[i].width;
-        (void)ghosts_at(assets, width, 1080.0f);
-        const float chain = row_box(MATCH_ROW_PACK).x0 * width / 1920.0f; /* row_box answers on a frame 1920 wide */
+        const int chains = ghosts_at(assets, width, 1080.0f);
+        const float to_window = width / 1920.0f; /* row_box answers on a frame 1920 wide */
+        const float chain = row_box(MATCH_ROW_PACK).x0 * to_window;
+        const float chain_end = row_box(MATCH_ROW_PACK).x1 * to_window;
+        /* The box of the last head ends 9 cells before the fifth chain. */
+        const float head_end = row_box(MATCH_ROW_ENTRY + 3 * MATCH_ENTRY_STRIDE).x1 * to_window;
         Test_Check(fabsf(chain - columns[i].column * cell) <= 1.0f, "the chain of the pack arenas stands in its column");
+        Test_Check(fabsf(chain - head_end - 9.0f * cell) <= 1.0f, "the last head ends before the chain of the pack arenas");
+        for (int ghost = 0; ghost < chains; ghost++)
+            Test_Check(s_ghost_centre[ghost] - 8.0f * cell > chain_end, "no ghost chain reaches the chain of the pack arenas");
         Test_Check(UI_MatchMarkPicture(width, 1080.0f, &mark) == MOTECH_OK &&
-                       fabsf((mark.x0 + mark.x1) * 0.5f - (chain + 8.0f * cell)) <= 1.0f,
-                   "the mark stays over its chain");
+                       fabsf((mark.x0 + mark.x1) * 0.5f - (chain + 8.0f * cell)) <= 1.0f &&
+                       fabsf((mark.x1 - mark.x0) * 3.0f - (mark.y1 - mark.y0) * 4.0f) <= 4.0f,
+                   "the picture of the mark is 4:3 with the middle of the fifth chain in its middle");
     }
     *match = (MatchState){.players = 1};
 }

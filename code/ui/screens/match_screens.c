@@ -62,26 +62,15 @@ enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS
 /** The alpha of a chain and of the entry the cursor is on. */
 enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
 /* The chains and their heads stay with the left console, TREE_SHIFT cells left of where the cartridge hangs them, which
- * leaves 64 pixels of 1920 between the console and the first chain. The chain of the pack arenas is the fifth column and
- * stays with the bar on the right. */
+ * leaves 64 pixels of 1920 between the console and the first chain. */
 enum { TREE_SHIFT = -8 };
 /** The cells from one chain to the next, and the link of the first entry of the last chain before the shift. */
 enum { CHAIN_PITCH_X = 34, CHAIN_LAST_X = 133 + CHAIN_PITCH_X * (MATCH_CATEGORY_COUNT - 1) };
 /** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */
 enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
-/** The column of the chain of the pack arenas on a page of 284 cells, the cells it keeps clear before it, and the width of
- * a chain. A spare box already keeps PAGE_SPARE_RIGHT cells clear of the right edge. */
-enum { PACK_CHAIN_X = 245, PACK_CHAIN_GAP = 2, CHAIN_W = 16 };
-/** The cells past its own right side a ghost chain must keep free while the chain of the pack arenas stands there. */
-enum { PACK_CHAIN_ROOM = MWUI_PAGE_COLUMNS - PACK_CHAIN_X + PACK_CHAIN_GAP - PAGE_SPARE_RIGHT };
-/** The cells the chain of the pack arenas and its mark stand further right on a page narrower than 16:9, so the last of the
- * four heads does not reach the mark as it turns. */
-enum { PACK_CHAIN_NUDGE = 5 };
-/** The page of that chain and of its mark. It stops widening twice the nudge short of the other pages and stands in the
- * middle of the window, so on a 16:9 page or a wider one the chain is where the other pages would put it. */
-static const MwuiWiden k_pack_widen = {.from = MWUI_PAGE_COLUMNS,
-                                       .most = MWUI_PAGE_ROWS * 16.0f / 9.0f - 2 * PACK_CHAIN_NUDGE,
-                                       .right = PAGE_SPARE_RIGHT};
+/** The column of the chain of the pack arenas, the fifth column, one pitch past the last of the four, and the width of a
+ * chain. */
+enum { PACK_CHAIN_X = CHAIN_LAST_X + CHAIN_PITCH_X + TREE_SHIFT, CHAIN_W = 16 };
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
@@ -212,16 +201,17 @@ enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_NODES = GHOST_LINKS * 3 - 1 };
 static void ghost_part(MwuiNode *node, float x) {
     node->spare = 1;
     node->pane = 1;
-    node->reach = x + CHAIN_W - node->cells.x - node->cells.w + (match_state.packs > 0 ? (float)PACK_CHAIN_ROOM : 0.0f);
+    node->reach = x + CHAIN_W - node->cells.x - node->cells.w;
 }
 
 /**
- * Gives the column of a ghost chain.
+ * Gives the column of a ghost chain, which stands past the chain of the pack arenas while there is one.
  * @param column The ghost chain, 0 for the one next to the live chains.
  * @return Its left edge in cells.
  */
 static float ghost_x(int column) {
-    return (float)(CHAIN_LAST_X + CHAIN_PITCH_X * (column + 1)) + TREE_SHIFT;
+    const int past = column + 1 + (match_state.packs > 0 ? 1 : 0);
+    return (float)(CHAIN_LAST_X + CHAIN_PITCH_X * past) + TREE_SHIFT;
 }
 
 /**
@@ -278,7 +268,7 @@ static MwuiNode pack_page(int chosen) {
     int count = 0;
 
     for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {
-        const MwuiCells at = {PACK_CHAIN_X + PACK_CHAIN_NUDGE, (float)(58 + 14 * i), 16, 12};
+        const MwuiCells at = {PACK_CHAIN_X, (float)(58 + 14 * i), 16, 12};
         const int row = MATCH_ROW_PACK + first + i;
         const int alpha = chosen == row ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
@@ -290,8 +280,7 @@ static MwuiNode pack_page(int chosen) {
     for (int i = 0; i < count; i++) {
         nodes[i].pane = 1;
     }
-    return (MwuiNode){
-        .kind = MWUI_PAGE, .square = &k_pack_widen, .hold = MWUI_HOLD_RIGHT, .children = nodes, .child_count = count};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -805,29 +794,26 @@ static const char *match_text(void *state, const char *key) {
  * @param target_w Width of the target in pixels.
  * @param target_h Height of the target in pixels.
  * @param x The left of the picture in cells.
- * @param hold The side of the page it stays with.
- * @param widen How the page of the column widens.
  * @param out Receives the box.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null box or a target with no pixels.
  */
-static int column_picture(float target_w, float target_h, float x, MwuiHold hold, const MwuiWiden *widen, MwuiRect *out) {
+static int column_picture(float target_w, float target_h, float x, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid. */
     const MwuiCells picture = {x, 0, PICTURE_W, MWUI_PAGE_ROWS};
-    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, widen, picture, hold);
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, MWUI_HOLD_LEFT);
     return MOTECH_OK;
 }
 
 int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return column_picture(target_w, target_h, -6 + TREE_SHIFT, MWUI_HOLD_LEFT, &k_console_widen, out);
+    return column_picture(target_w, target_h, -6 + TREE_SHIFT, out);
 }
 
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
     /* The middle of the picture is the middle of the chain. */
-    return column_picture(target_w, target_h, PACK_CHAIN_X + PACK_CHAIN_NUDGE + (CHAIN_W - PICTURE_W) / 2, MWUI_HOLD_RIGHT,
-                          &k_pack_widen, out);
+    return column_picture(target_w, target_h, PACK_CHAIN_X + (CHAIN_W - PICTURE_W) / 2, out);
 }
 
 /**

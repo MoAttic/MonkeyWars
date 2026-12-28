@@ -54,13 +54,15 @@ int Options_Save(void) { return MOTECH_OK; }
 static UI_ScreenDef s_defs[SCREENS_MOST];
 static int s_def_count;
 
-int __real_UI_ScreenRegister(const UI_ScreenDef *def);
-int __wrap_UI_ScreenRegister(const UI_ScreenDef *def);
-int __wrap_UI_ScreenRegister(const UI_ScreenDef *def)
+/* The two names the linker's --wrap option gives the registry and its stand in. */
+int registry_register(const UI_ScreenDef *def) __asm__("__real_UI_ScreenRegister");
+int kept_register(const UI_ScreenDef *def) __asm__("__wrap_UI_ScreenRegister");
+
+int kept_register(const UI_ScreenDef *def)
 {
     Test_Check(s_def_count < SCREENS_MOST, "the definitions fit");
     s_defs[s_def_count++] = *def;
-    return __real_UI_ScreenRegister(def);
+    return registry_register(def);
 }
 
 static int viewports(const MwuiNode *node)

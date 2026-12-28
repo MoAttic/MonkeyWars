@@ -39,6 +39,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "WORLD/CONTACT_SHADOW.H"
+#include "assets/pack_doll.h"
 #include "fighter/death_takes.h"
 #include "fighter/doll_hang.h"
 #include "fighter/doll_skeleton.h"
@@ -800,6 +801,26 @@ static void throw_fallen(const Fallen *fallen, const Life *life) {
         check(FighterDoll_Push(fallen->doll, limited(life->velocity, life->most), &life->where), "the push");
 }
 
+/* Stops the game over a ragdoll that the physics refused. It lists each bone as the body stands and names the first whose joint no
+ * body has. A list without one means that the pose of the death was refused. */
+static void refuse_doll(const Fallen *fallen, int status) {
+    const Pack_Fighter *source = fallen->look.source;
+    const uint32_t wrong = Pack_DollCheck(source);
+    for (uint32_t i = 0; i < source->bone_count; ++i) {
+        const Pack_DollBone *bone = &source->bones[i];
+        const MoTechPose at = source->stance[bone->joint];
+        const MoTechVec3 box = bone->box.position, half = bone->half;
+        (void)fprintf(stderr, "Fighter: bone %u joint %u on bone %d rise %u anatomy %u at %.3f %.3f %.3f turned %.3f %.3f %.3f %.3f"
+                              " box %.3f %.3f %.3f half %.3f %.3f %.3f mass %.2f%s\n",
+                      i, bone->joint, bone->parent, bone->rise, bone->anatomy, (double)at.position.x, (double)at.position.y,
+                      (double)at.position.z, (double)at.rotation.x, (double)at.rotation.y, (double)at.rotation.z, (double)at.rotation.w,
+                      (double)box.x, (double)box.y, (double)box.z, (double)half.x, (double)half.y, (double)half.z, (double)bone->mass,
+                      i == wrong ? " REFUSED" : "");
+    }
+    G_Fatal("Fighter: the ragdoll of model %u did not start (%s), the first refused of its %u bones is %u", fallen->key,
+            motech_status_name(status), source->bone_count, wrong);
+}
+
 static void fall(SharedPlayer *player, Life *life) {
     Fallen *fallen = calloc(1, sizeof *fallen);
     if (fallen == NULL)
@@ -810,7 +831,7 @@ static void fall(SharedPlayer *player, Life *life) {
     }
     const int status = start_doll(fallen, player, life);
     if (status != MOTECH_OK)
-        G_Fatal("Fighter: the ragdoll of model %u did not start (%s)", fallen->key, motech_status_name(status));
+        refuse_doll(fallen, status);
     const uint32_t count = fallen->look.source->joint_count;
     fallen->player = player;
     fallen->record = *player->record;

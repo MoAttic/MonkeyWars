@@ -123,6 +123,7 @@ linux-i386 apt mesa-vulkan-drivers:i386 # the software Vulkan device of the inst
 # The slice tests of the 64-bit Linux build: an X server and a software Vulkan device.
 linux-test apt xvfb
 linux-test apt mesa-vulkan-drivers
+linux-test apt libegl-mesa0 # the software OpenGL ES device of tests/smp_parity
 
 # tools/ci/appimagetool.sh and tools/ci/pack-appimage.sh. appimagetool stops without the file command.
 appimage apt curl

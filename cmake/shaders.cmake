@@ -64,18 +64,15 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_flash}"
 file(READ "${shader_flash}" shader_flash_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
-# rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
-# the body.
-function(rage_shader symbol stage body defines)
-    set(joined "${shader_gen}/${symbol}.glsl")
-    set(output "${shader_gen}/${symbol}.h")
+# rage_shader_join(<joined file> <prologue text> <body file> <define lines>): writes one whole shader text.
+function(rage_shader_join joined prologue_text body defines)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_dir}/${body}")
     file(READ "${shader_dir}/${body}" body_text)
     string(REPLACE "/* MOTECH_LIGHT_SURFACE */" "${shader_light_text}" body_text "${body_text}")
     string(REPLACE "/* RW_FOG_DEPTH */" "${shader_fog_text}" body_text "${body_text}")
     string(REPLACE "/* RW_WEAPON_FLASH */" "${shader_flash_text}" body_text "${body_text}")
     # Written only when the text changes: a newer file would compile the shaders and relink every user of the renderer.
-    set(joined_text "${shader_prologue_text}\n${defines}${body_text}")
+    set(joined_text "${prologue_text}\n${defines}${body_text}")
     set(written_text "")
     if(EXISTS "${joined}")
         file(READ "${joined}" written_text)
@@ -83,6 +80,14 @@ function(rage_shader symbol stage body defines)
     if(NOT written_text STREQUAL joined_text)
         file(WRITE "${joined}" "${joined_text}")
     endif()
+endfunction()
+
+# rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
+# the body.
+function(rage_shader symbol stage body defines)
+    set(joined "${shader_gen}/${symbol}.glsl")
+    set(output "${shader_gen}/${symbol}.h")
+    rage_shader_join("${joined}" "${shader_prologue_text}" "${body}" "${defines}")
     set(commands)
     set(tools)
     if(RAGE_ANDROID)
@@ -107,6 +112,29 @@ function(rage_shader symbol stage body defines)
         COMMAND "${RAGE_EMBED_BINARY}" --input "${embedded}" --output "${output}" --symbol "${symbol}" --shader
         DEPENDS "${joined}" "${RAGE_EMBED_BINARY}" ${tools} VERBATIM)
     set(shader_headers ${shader_headers} "${output}" PARENT_SCOPE)
+endfunction()
+
+# rage_shaders_es3(<folder> <headers variable>): the four texts the GLES 3.0 device embeds, for a test that runs that device
+# on a Linux host. The folder goes before generated/ on the include path.
+function(rage_shaders_es3 folder headers)
+    file(MAKE_DIRECTORY "${folder}")
+    set_property(DIRECTORY "${PROJECT_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${shader_dir}/prologue_es3.glsl")
+    file(READ "${shader_dir}/prologue_es3.glsl" prologue_text)
+    set(made)
+    foreach(symbol triangle_vert triangle_frag shadow_vert shadow_frag)
+        string(REPLACE "_" "." body "${symbol}")
+        set(joined "${folder}/${symbol}.glsl")
+        rage_shader_join("${joined}" "${prologue_text}" "${body}" "")
+        add_custom_command(OUTPUT "${folder}/${symbol}.h"
+            COMMAND "${RAGE_EMBED_BINARY}" --input "${joined}" --output "${folder}/${symbol}.h" --symbol "${symbol}" --shader
+            DEPENDS "${joined}" "${RAGE_EMBED_BINARY}" VERBATIM)
+        list(APPEND made "${folder}/${symbol}.h")
+    endforeach()
+    # clang-tidy reads the device's unit after a build of rage_shaders alone.
+    add_custom_target(rage_shaders_es3 DEPENDS ${made})
+    add_dependencies(rage_shaders rage_shaders_es3)
+    set(${headers} "${made}" PARENT_SCOPE)
 endfunction()
 
 foreach(stage vert frag)

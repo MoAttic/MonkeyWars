@@ -64,6 +64,8 @@ rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
 # Every pair of hundreds of graph points.
 rage_test_layer(slice code/level/tests level_test_level_nav_dense)
 rage_test_layer(slice code/renderer/tests r_test_framequeue_stress r_test_plugin_smp)
+# Hundreds of frames on a software GPU device.
+rage_test_layer(slice tests/smp_parity smp_parity_vulkan smp_switch_vulkan smp_parity_gles smp_switch_gles)
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.

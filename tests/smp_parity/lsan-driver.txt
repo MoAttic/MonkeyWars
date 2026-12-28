@@ -1,0 +1,5 @@
+# LeakSanitizer suppressions of tests/smp_parity: 400 bytes that Mesa's software drivers keep for each device they opened.
+# The GLES programs hold the EGL libraries loaded, so memory that an unloaded library still named is no leak and a leak names
+# the library it came from.
+leak:libgallium
+leak:libvulkan_lvp

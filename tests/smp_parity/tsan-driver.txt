@@ -1,0 +1,10 @@
+# ThreadSanitizer suppressions of tests/smp_parity. Mesa's software drivers come without instrumentation, so the order that
+# their own atomics make between the driver's threads is unseen and their thread pool reads as a race with itself. Only the
+# calls made from inside these libraries are left out: every access of the game, SDL and MoTech is still watched. A buffer
+# that a driver reads after the game wrote it again is not seen here. The picture comparison and ASan catch that one.
+called_from_lib:libgallium
+called_from_lib:libvulkan_lvp
+called_from_lib:libLLVM
+called_from_lib:libEGL_mesa
+# D-Bus takes two of its locks in one order inside SDL_Init and in the other inside SDL_Quit, both on the main thread.
+deadlock:libdbus-1

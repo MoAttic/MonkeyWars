@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# r_smp 0 against r_smp 1 on a real GPU device: the renderer plugin over the real platform layer, in SDL's offscreen video
+# driver. smp_parity compares every picture of the scenes, smp_switch turns the render thread on and off between frames.
+# The GLES programs run the Android device on the host's EGL, the one device whose context moves between the threads.
+# cmake/test_layers.cmake moves the tests to the slice layer. A machine without the device fails them.
+function(rage_smp_parity device renderer)
+    set(target test_smp_parity_${device})
+    add_executable(${target} test_smp_parity.c ${ARGN})
+    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+    target_link_libraries(${target} PRIVATE rw_engine ${RAGE_SDL_TARGET})
+    target_compile_definitions(${target} PRIVATE "SMP_TEST_RENDERER=\"${renderer}\"")
+    rw_warnings(${target})
+    set(home "${CMAKE_CURRENT_BINARY_DIR}/${device}")
+    set(environment "SDL_VIDEODRIVER=offscreen" "SDL_AUDIODRIVER=dummy" "XDG_CONFIG_HOME=${home}/config"
+        "XDG_DATA_HOME=${home}/data")
+    if(RAGE_THREAD_SANITIZER)
+        list(APPEND environment "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan-driver.txt")
+    elseif(RAGE_SANITIZERS)
+        list(APPEND environment "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan-driver.txt")
+        if(device STREQUAL "gles")
+            list(APPEND environment "LD_PRELOAD=libEGL.so.1 libEGL_mesa.so.0 libGLESv2.so.2")
+        endif()
+    endif()
+    foreach(mode parity switch)
+        add_test(NAME smp_${mode}_${device} COMMAND ${target} ${mode})
+        set_tests_properties(smp_${mode}_${device} PROPERTIES LABELS "unit;threads" TIMEOUT 600
+            ENVIRONMENT "${environment}")
+    endforeach()
+    set_property(GLOBAL APPEND PROPERTY RAGE_THREAD_TESTS ${target})
+endfunction()
+
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    return() # the test names its threads through /proc
+endif()
+rage_smp_parity(vulkan vulkan)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    find_library(RAGE_GLESV2 GLESv2 REQUIRED)
+    set(es3_dir "${CMAKE_CURRENT_BINARY_DIR}/es3")
+    rage_shaders_es3("${es3_dir}" es3_headers)
+    # This device's Sys_GpuBackend comes before the desktop one of the renderer library, which is then not linked.
+    rage_smp_parity(gles opengl "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c" ${es3_headers})
+    target_include_directories(test_smp_parity_gles BEFORE PRIVATE "${es3_dir}")
+    target_link_libraries(test_smp_parity_gles PRIVATE "${RAGE_GLESV2}")
+endif()
+
+# The programs of the label threads, which a thread sanitizer tree builds and runs.
+get_property(parity_targets GLOBAL PROPERTY RAGE_THREAD_TESTS)
+add_custom_target(thread_tests DEPENDS ${parity_targets} r_test_r_smp r_test_framequeue r_test_framequeue_stress
+    r_test_r_model r_test_plugin sys_test_thread sys_test_jobs sys_test_jobs_stress)
+set_property(TEST r_test_r_smp r_test_framequeue r_test_framequeue_stress r_test_r_model r_test_plugin r_test_plugin_smp
+    DIRECTORY "${PROJECT_SOURCE_DIR}/code/renderer/tests" APPEND PROPERTY LABELS threads)
+set_property(TEST sys_test_thread sys_test_jobs sys_test_jobs_stress
+    DIRECTORY "${PROJECT_SOURCE_DIR}/code/sys/tests" APPEND PROPERTY LABELS threads)

@@ -110,3 +110,17 @@ cmake --preset linux-clang-debug
 cmake --build --preset linux-clang-debug
 ctest --test-dir build/linux-clang-debug -L unit --output-on-failure
 ```
+
+## Thread sanitizer
+
+The render thread (`r_smp`), the frame queue and the worker pool have their own preset. It instruments SDL and MoTech too.
+
+```sh
+cmake --preset linux-clang-tsan
+cmake --build --preset linux-clang-tsan --target thread_tests
+ctest --test-dir build/linux-clang-tsan -L threads --output-on-failure
+```
+
+`tests/smp_parity` draws menus, an attract demo and four split views at `r_smp` 0 and 1 on a real device and compares every
+picture. It runs on SDL_GPU, and on 64-bit Linux also on the Android OpenGL ES device, whose context moves between the
+threads. Its scenes are its own and need no cartridge.

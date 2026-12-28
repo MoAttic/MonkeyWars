@@ -15,3 +15,5 @@ disk tests/assets_models_levels_and_pack_io_determinism/test_pk3.c
 disk tests/sys_files_platform_crash_and_process_determinism/test_harness.c
 disk tests/sys_game_entry_and_startup_error_edges/edge_support.h
 disk tests/sys_jobs_threads_and_process_stress/test_host.c
+# This names the threads of its own process.
+disk tests/smp_parity/test_smp_parity.c

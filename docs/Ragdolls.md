@@ -71,7 +71,8 @@ A body touches the level and other bodies. It stops a projectile, takes its push
 goes off there still hurts the living around it. A body does not stop a living fighter. The level under a body is the level
 as it stood when the body came near, so a door or a lift that moves later does not carry it.
 
-A match holds 128 bodies. A settled one sleeps and costs no time to simulate. Past 128 the oldest settled body goes, also
+A match holds 128 bodies. A settled one sleeps and costs no time to simulate. As a body goes, those around it wake, so one that
+lay on it falls. Past 128 the oldest settled body goes, also
 with `g_corpsefade` -1.
 
 ## Code

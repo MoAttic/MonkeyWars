@@ -32,6 +32,7 @@ constexpr uint64_t CELL_AGAIN = STEPS;
 constexpr float RISE_REACH = 3.0f; /* metres around the root that are searched for the floor */
 constexpr float RISE_MOST = 0.3f;  /* metres. Ground higher than that is a ledge and not the floor */
 constexpr float RISE_OVER = 0.02f; /* how far over the ground the middle of a part starts */
+constexpr float WAKE_REACH = 6.0f; /* metres between the hips of two bodies that may touch, both as large as any */
 constexpr float WAY_LEAST = 0.0001f; /* metres. A shorter way crosses nothing */
 constexpr float GRAVITY = 9.81f;
 constexpr float SPEED_MOST = 50.0f;
@@ -552,11 +553,31 @@ int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll 
     return MOTECH_OK;
 }
 
+/* Wakes the bodies near one that goes. The physics lets them sleep on, and what lay on it would hang in the air for good. */
+static void wake_around(const FighterDoll *gone) {
+    const FighterDolls *dolls = gone->dolls;
+    MoTechBodyState root, other;
+    if (dolls->api->body_state(dolls->world, gone->bodies[0], &root) != MOTECH_OK) {
+        return; /* it never got into the world */
+    }
+    for (size_t i = 0; i < FIGHTER_DOLLS_MOST; i++) {
+        FighterDoll *doll = dolls->slots[i];
+        if (doll == nullptr || dolls->api->body_state(dolls->world, doll->bodies[0], &other) != MOTECH_OK) {
+            continue;
+        }
+        if (motech_vec3_length(motech_vec3_sub(other.position, root.position)) < WAKE_REACH) {
+            /* a body that is set wakes, and its joints wake the rest */
+            doll->rests = dolls->api->body_set_state(dolls->world, doll->bodies[0], &other) != MOTECH_OK && doll->rests;
+        }
+    }
+}
+
 void FighterDoll_End(FighterDoll *doll) {
     if (doll == nullptr) {
         return;
     }
     doll->dolls->slots[doll->slot] = nullptr;
+    wake_around(doll);
     if (doll->ragdoll != 0) {
         (void)doll->dolls->api->ragdoll_destroy(doll->dolls->world, doll->ragdoll);
     }

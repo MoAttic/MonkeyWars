@@ -553,6 +553,32 @@ static void pile(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls_Destroy(dolls);
 }
 
+/* A body that lies on another falls once that one is taken away. */
+static void falls_off_the_pile(const MoTechPhysicsApi *api, const Scout *scout) {
+    enum { PILES = 8, SETTLE = 600 };
+    int lay = 0, hang = 0;
+    for (int i = 0; i < PILES; i++) {
+        FighterDolls *dolls = make_world(api, &FLOOR);
+        FighterDoll *under = drop(dolls, scout, 2.0f, 0.0f);
+        run(dolls, 300);
+        const MoTechVec3 lies = middle(under);
+        FighterDoll *over = drop_at(dolls, scout, motech_vec3(lies.x + 0.1f * (float)(i % 4), 0.4f, lies.z), i < 4 ? 0.5f : -0.5f);
+        for (int t = 0; t < SETTLE && !(t > 60 && FighterDoll_Rests(over)); t++) {
+            run(dolls, 1);
+        }
+        MoTechPose joints[JOINTS];
+        const float held = middle(over).y;
+        FighterDoll_End(under);
+        run(dolls, 180);
+        CHECK(FighterDoll_Joints(over, joints, JOINTS) == MOTECH_OK);
+        lay += held > middle(over).y + 0.02f;
+        hang += middle(over).y > 0.2f;
+        FighterDolls_Destroy(dolls);
+    }
+    (void)printf("piles: %d of %d bodies sank as the one under them went, and %d hang\n", lay, PILES, hang);
+    CHECK(lay > 0 && hang == 0);
+}
+
 /* A shot stops at the body, moves it and wakes it. A blast throws it up and away. */
 static void shot_and_blast(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, &FLOOR);
@@ -638,6 +664,7 @@ int main(void) {
     drive_to_a_pose(api, &scout);
     push_and_wall(api, &scout);
     pile(api, &scout);
+    falls_off_the_pile(api, &scout);
     shot_and_blast(api, &scout);
     blend_ends(api, &scout);
     room(api, &scout);

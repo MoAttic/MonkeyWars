@@ -214,6 +214,15 @@ static bool cold_start(const char *work) {
     return true;
 }
 
+/** True when a captured pixel is the silver of the bar's fill, give or take the rounding of the target. */
+static bool silver(const unsigned char *pixel) {
+    for (int channel = 0; channel < 3; channel++) {
+        if (SDL_fabsf((float)pixel[channel] - sys_progress_silver[channel] * 255.0f) > 2.0f)
+            return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     if (argc != 2 || !cold_start(argv[1])) {
         puts("probe: FAIL, give a folder for the empty home and cache");
@@ -228,7 +237,7 @@ int main(int argc, char **argv) {
     }
     uint64_t t1 = Sys_Nanoseconds();
     printf("probe: init %llu ms\n", (unsigned long long)((t1 - t0) / 1000000u));
-    /* The last frame of the prewarm is a full bar on black: gold in the bar, black above it. */
+    /* The last frame of the prewarm is a full bar on black: silver in the bar, black above it. */
     bool bar_ok = false;
     if (Sys_CaptureFrame("sys_prewarm_bar.ppm")) {
         FILE *file = fopen("sys_prewarm_bar.ppm", "rb");
@@ -241,7 +250,8 @@ int main(int argc, char **argv) {
                 const SysBarRect track = sys_progress_boot_track(w, h);
                 const unsigned char *bar = rgb + ((size_t)(track.y + (int32_t)(track.height / 2u)) * w + w / 2) * 3u;
                 const unsigned char *backdrop = rgb + ((size_t)(h / 4) * w + w / 2) * 3u;
-                bar_ok = bar[0] > 200 && bar[1] > 120 && bar[2] < 120 && !backdrop[0] && !backdrop[1] && !backdrop[2];
+                const bool black = !backdrop[0] && !backdrop[1] && !backdrop[2];
+                bar_ok = silver(bar) && black;
                 printf("probe: bar pixel %u %u %u, backdrop %u %u %u\n", bar[0], bar[1], bar[2], backdrop[0], backdrop[1],
                        backdrop[2]);
             }
@@ -252,7 +262,7 @@ int main(int argc, char **argv) {
         (void)remove("sys_prewarm_bar.ppm");
     }
     if (!bar_ok)
-        puts("probe: FAIL, the prewarm did not leave a full gold bar on black");
+        puts("probe: FAIL, the prewarm did not leave a full silver bar on black");
     const uint8_t pixels[] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
     const R_Texture texture = {.width = 2, .height = 2, .rgba8 = pixels};
     const R_Vertex vertices[] = {

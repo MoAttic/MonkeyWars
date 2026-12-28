@@ -110,8 +110,14 @@ uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
 unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 int Cinema_IsSequenceInWindow(void) { return s_flying; }
-void Gobjinst_UpdateActorController(void *actor) { (void)actor; }
-void Gobjinst_UpdateActorRootDisplacement(char *actor) { (void)actor; }
+f32 Gobjinst_UpdateActorController(void *actor, f32 frameStep) {
+    (void)actor;
+    return frameStep;
+}
+void Gobjinst_UpdateActorRootDisplacement(char *actor, f32 frameStep) {
+    (void)actor;
+    (void)frameStep;
+}
 s32 Graphu64_NextRandom(void) { return 6; }
 s32 Graphu64_NextEventRandom(void) { return 0; }
 void TeamSelect_EmptyWeaponWheelHook(void) {}

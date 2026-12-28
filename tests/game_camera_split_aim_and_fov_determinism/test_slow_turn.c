@@ -24,7 +24,7 @@ typedef struct ViewTuning {
     f32 yawScale, yawRate, pitchRate, pitchScale, downScale, upScale;
 } ViewTuning;
 
-extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning);
+extern void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep);
 extern void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body);
 
 enum { WIDTH = 1920, HEIGHT = 1080, SECONDS = 1 };
@@ -117,7 +117,7 @@ static bool tick(uint32_t *since) {
         return false;
     ViewTuning tuning = k_tuning;
     IN_LookStage(0, IN_ModernInputRead(0).turn);
-    Player_UpdateViewAngles(&view_players[0], &body, &tuning);
+    Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     Player_UpdatePlayerCamera(&view_players[0], &body);
     build_frame();
     IN_LookFrameBuilt();

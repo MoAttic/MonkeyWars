@@ -27,10 +27,10 @@
 #include <string.h>
 
 extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
-extern void Barrel_UpdateActorController(LevelActor *actor, struct Dest *state);
+extern f32 Barrel_UpdateActorController(LevelActor *actor, struct Dest *state, f32 frameStep);
 extern void Control_CommitProfileInput(void *pad);
 extern void Control_UpdateControllerInput(ControllerProfile *pad, s8 x, s8 y, u32 buttons);
-extern void Gobjinst_AdvanceActorRootMotion(void *actor);
+extern void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep);
 extern void Playerai_DispatchWeaponFireEffect(SharedPlayer *player, s32 effect);
 extern ActorStateCallback Weaponai_UpdateCallbacksAndTimers;
 
@@ -256,8 +256,8 @@ static void build_frame(void)
     player.inputFlags = pad.buttons;
     player.actionFlags = (s32)pad.pressedButtons;
     g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
-    Barrel_UpdateActorController(&player.weapon, state);
-    Gobjinst_AdvanceActorRootMotion(&player.weapon);
+    const f32 step = Barrel_UpdateActorController(&player.weapon, state, g_frameElapsedTime);
+    Gobjinst_AdvanceActorRootMotion(&player.weapon, step);
     if (!firing && state->state == STATE_PRIMARY) ++entered;
     ++frame;
 }

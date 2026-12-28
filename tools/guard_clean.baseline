@@ -525,7 +525,7 @@ clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c 11
 clean.function-complexity code/game/src/MENU/PAK/MENU/pak_menu_entries.c 35
 clean.function-complexity code/game/src/MENU/PLAYER/PLAYER_ACTION.c 5
 clean.function-complexity code/game/src/MENU/ROUTER/ROUTER.c 34
-clean.function-complexity code/game/src/MENU/SELECTION/SELECT_ACTION.c 15
+clean.function-complexity code/game/src/MENU/SELECTION/SELECT_ACTION.c 14
 clean.function-complexity code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 7
 clean.function-complexity code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 10
 clean.function-complexity code/game/src/MENU/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c 6
@@ -593,7 +593,7 @@ clean.function-complexity code/ui/screens/options_rows.c 74
 clean.function-complexity code/ui/screens/pak_model.c 10
 clean.function-complexity code/ui/screens/pak_screens.c 8
 clean.function-complexity code/ui/screens/players_screens.c 5
-clean.function-complexity code/ui/screens/select_screens.c 8
+clean.function-complexity code/ui/screens/select_screens.c 6
 clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11
@@ -754,11 +754,11 @@ clean.no-void-error-discard code/sys/tests/test_sys_present_fit.c 5
 clean.no-void-error-discard code/sys/tests/test_sys_profiler.c 3
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
-clean.no-void-error-discard code/ui/screens/match_screens.c 7
+clean.no-void-error-discard code/ui/screens/match_screens.c 6
 clean.no-void-error-discard code/ui/screens/pak_model.c 1
 clean.no-void-error-discard code/ui/screens/pak_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
-clean.no-void-error-discard code/ui/screens/select_screens.c 4
+clean.no-void-error-discard code/ui/screens/select_screens.c 1
 clean.no-void-error-discard code/ui/screens/trials_screens.c 2
 clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
 clean.no-void-error-discard code/ui/tests/test_create_match.c 4

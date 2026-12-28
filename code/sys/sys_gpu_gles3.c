@@ -1187,7 +1187,8 @@ static bool gpu_present(Sys_PresentMode mode) {
     int window_width = 0, window_height = 0;
     Sys_PresentRect fit;
     const int wanted_interval = mode == SYS_PRESENT_VSYNC ? 1 : 0;
-    if (!SDL_GetWindowSizeInPixels(window, &window_width, &window_height) || window_width < 1 || window_height < 1 ||
+    const bool sized = SDL_GetWindowSizeInPixels(window, &window_width, &window_height) && window_width > 0 && window_height > 0;
+    if (!sized ||
         !Sys_PresentFit((uint32_t)full.width, (uint32_t)full.height, (uint32_t)window_width, (uint32_t)window_height, &fit)) {
         (void)Sys_VideoFail("window size");
     } else if (wanted_interval != swap_interval && !SDL_GL_SetSwapInterval(wanted_interval)) {

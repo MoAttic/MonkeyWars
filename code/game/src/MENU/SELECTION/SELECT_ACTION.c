@@ -284,6 +284,23 @@ static int leave_characters(int player) {
 }
 
 /**
+ * Answers the skins strap. A cursor that moves onto it leaves the portraits. A press turns the costume and moves no cursor,
+ * since the options input presses the strap from any square. The question mark offers no costume.
+ * @param player Player slot 0 to 3, who chooses.
+ * @param press True for a press, false for a cursor that moved there.
+ * @return MOTECH_OK, or the refusal of the costume.
+ */
+static int press_strap(int player, bool press) {
+    UI_SelectState *state = UI_SelectStateGet();
+    if (press) {
+        return state->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM ? MOTECH_OK : Menu_StepPlayerCostume(player);
+    }
+    state->cursor[player] = UI_SELECT_ID_CHARACTER_COSTUME;
+    state->named = -1;
+    return MOTECH_OK;
+}
+
+/**
  * Handles one character select action of the player it came from. The cursor chooses the character it stands on and accept
  * confirms it. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns the
  * costume. Back takes the player's own confirm back, and
@@ -345,13 +362,7 @@ static int select_character_action(const MwuiAction *action) {
         return accept ? lock_random(player) : MOTECH_OK;
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
-        if (!accept) {
-            *cursor = id;
-            *named = -1;
-            return MOTECH_OK;
-        }
-        /* The options input presses the strap from any square and leaves the cursor there. The question mark offers no costume. */
-        return *cursor == UI_SELECT_ID_CHARACTER_RANDOM ? MOTECH_OK : Menu_StepPlayerCostume(player);
+        return press_strap(player, accept);
     }
     return action->kind == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }

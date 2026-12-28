@@ -24,6 +24,21 @@ extern "C" {
  * PACK_LEVEL_LAST is the last one the world data can hold: it writes a level number in 16 signed bits. */
 enum { PACK_LEVEL_FIRST = 64, PACK_LEVEL_LAST = INT16_MAX, PACK_ID_BYTES = 65, PACK_NAME_BYTES = 136, PACK_DIR_BYTES = 144 };
 
+/** The modes an arena entry may list. The first four are numbered as the match types of the game. */
+typedef enum Pack_Mode : uint32_t {
+    PACK_MODE_FLAG,   /* "flag", Capture the Flag */
+    PACK_MODE_TAG,    /* "tag", Frag Tag */
+    PACK_MODE_FRAG,   /* "frag", Blood Lust */
+    PACK_MODE_TEAM,   /* "team", Team Blood Lust */
+    PACK_MODE_MONKEY, /* "monkey", Ape Tag */
+    PACK_MODE_BOSS,   /* "boss", the arena of a story boss */
+    PACK_MODE_COUNT
+} Pack_Mode;
+
+/** The modes a menu can start on a pack arena, as bits. Capture the Flag needs a flag and a base, which spawns.json cannot
+ * place, and the game has no Ape Tag and no boss match to choose. */
+constexpr uint32_t PACK_MODES_OFFERED = 1u << PACK_MODE_TAG | 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;
+
 /** One arena of a pack. */
 typedef struct Pack_Arena {
     uint32_t level;                 /* PACK_LEVEL_FIRST to PACK_LEVEL_LAST */
@@ -32,9 +47,21 @@ typedef struct Pack_Arena {
     char title[40];
     char directory[PACK_DIR_BYTES]; /* "levels/<pack>/<id>" */
     char portrait[160];             /* empty when the pack brings none */
+    uint32_t modes;                 /* the modes it lists, bit 1 << Pack_Mode each */
     uint16_t order;                 /* the place in the menu */
     bool hidden;                    /* it did not load. No menu offers it, and it keeps its number */
 } Pack_Arena;
+
+/**
+ * Tells whether a menu may offer a mode on an arena.
+ * @param arena The arena.
+ * @param mode The mode.
+ * @return true for a mode that the arena lists and the game can start on it.
+ */
+static inline bool Pack_ArenaPlays(const Pack_Arena *arena, Pack_Mode mode)
+{
+    return (arena->modes & PACK_MODES_OFFERED & 1u << mode) != 0;
+}
 
 /** One music track that an arena brings. A match on the arena plays one of its tracks, picked at random, in a loop. */
 typedef struct Pack_Track {

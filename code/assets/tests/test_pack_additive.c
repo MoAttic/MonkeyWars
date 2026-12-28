@@ -259,6 +259,64 @@ static void unlock_question(void)
     Pack_UnlockSources(nullptr, nullptr, nullptr);
 }
 
+/* Writes a pack of arenas a0, a1 and on, each with one list of modes. */
+static void moded_pack(const char *user, const char *const *modes, int count)
+{
+    char path[1024], error[160] = "";
+    static char json[4096];
+    put(path, sizeof path, "%s/packs/moded", user);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
+    put(path, sizeof path, "%s/packs/moded/moded.modpak", user);
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    int n = put(json, sizeof json,
+                "{\"schema\":\"motech.pack/2\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"characters\":[],"
+                "\"weapons\":[],\"arenas\":[");
+    for (int i = 0; i < count; ++i) {
+        char level[64];
+        put(level, sizeof level, "levels/moded/a%d/level.json", i);
+        add(zip, level, "{}");
+        n += put(json + n, sizeof json - (size_t)n,
+                 "%s{\"id\":\"a%d\",\"title\":\"A\",\"order\":%d,\"level\":\"%s\",\"modes\":%s}", i ? "," : "", i, i, level,
+                 modes[i]);
+    }
+    put(json + n, sizeof json - (size_t)n, "]}");
+    add(zip, "data/moded/pack.json", json);
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+/** The modes of an arena: every word of the list is known and stands once, or the arena is hidden alone. */
+static void check_modes(void)
+{
+    static const char *const good[] = {"[\"frag\"]", "[\"team\",\"frag\",\"tag\"]",
+                                       "[\"flag\",\"monkey\",\"boss\"]",
+                                       "[\"frag\",\"team\",\"tag\",\"flag\",\"monkey\",\"boss\"]"};
+    static const char *const bad[] = {"[]", "\"frag\"", "[\"frag\",\"frag\"]", "[\"FRAG\"]", "[\"frags\"]", "[\"\"]", "[2]",
+                                      "[\"frag\",null]", "[\"frag\\u0000\"]", "{\"frag\":true}"};
+    enum { GOOD = sizeof good / sizeof good[0], BAD = sizeof bad / sizeof bad[0] };
+    static const uint32_t read[GOOD] = {1u << PACK_MODE_FRAG,
+                                        1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM | 1u << PACK_MODE_TAG,
+                                        1u << PACK_MODE_FLAG | 1u << PACK_MODE_MONKEY | 1u << PACK_MODE_BOSS,
+                                        (1u << PACK_MODE_COUNT) - 1};
+    const char *all[GOOD + BAD];
+    char user[600];
+    put(user, sizeof user, "%s/modes", root);
+    memcpy((void *)all, (const void *)good, sizeof good);
+    memcpy((void *)(all + GOOD), (const void *)bad, sizeof bad);
+    moded_pack(user, all, GOOD + BAD);
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 1, "the pack opens");
+    const Pack_Additive *pack = Pack_AdditiveAt(0);
+    Test_Check(pack->arena_count == GOOD && pack->hidden_count == BAD, "a list that does not fit hides its arena alone");
+    for (size_t i = 0; i < GOOD; ++i)
+        Test_Check(pack->arenas[i].modes == read[i], "every listed mode is kept and no other");
+    Test_Check(Pack_ArenaPlays(&pack->arenas[0], PACK_MODE_FRAG) && !Pack_ArenaPlays(&pack->arenas[0], PACK_MODE_TEAM) &&
+                   Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TEAM) && Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TAG),
+               "an arena plays what it lists");
+    for (uint32_t mode = 0; mode < PACK_MODE_COUNT; ++mode)
+        Test_Check(!Pack_ArenaPlays(&pack->arenas[2], (Pack_Mode)mode), "a mode with no place on a pack arena is not offered");
+    Pack_AdditiveClose();
+}
+
 int main(void)
 {
     put(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -322,6 +380,7 @@ int main(void)
     Pack_AdditiveClose();
     Pack_Pk3Close(base);
     check_music();
+    check_modes();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;
 }

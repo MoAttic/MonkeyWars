@@ -216,17 +216,10 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
 {
     static const char *const keys[] = {"id", "title", "order", "level", "modes"};
     static const char *const may[] = {"portrait", "music"};
-    const Com_Json *modes = Com_JsonMember(item, "modes");
     if (!members(item, keys, 5, may, 2) || !entry_id(item, out->id) ||
         !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
-        !portrait_member(pk3, item, out->portrait, sizeof out->portrait) || !Com_JsonIsArray(modes) ||
-        !Com_JsonSize(modes))
+        !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
-    for (size_t i = 0; i < Com_JsonSize(modes); ++i) {
-        size_t length = 0;
-        const char *mode = Com_JsonGetString(Com_JsonAt(modes, i), &length);
-        if (!mode || length != 4 || memcmp(mode, "frag", 4) != 0) return MOTECH_ERR_FORMAT;
-    }
     memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
     char level[PACK_DIR_BYTES + 16];
     if (!Com_Format(out->name, sizeof out->name, "%s:%s", id, out->id) ||
@@ -234,6 +227,36 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
         return MOTECH_ERR_FORMAT;
     if (!Com_Format(level, sizeof level, "%s/level.json", out->directory)) return MOTECH_ERR_FORMAT;
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/** The words of the modes, in the order of Pack_Mode. */
+static const char *const MODE_WORDS[PACK_MODE_COUNT] = {"flag", "tag", "frag", "team", "monkey", "boss"};
+
+/** Reads the modes of an arena: one or more different words. */
+static bool read_modes(const Com_Json *item, uint32_t *out)
+{
+    const Com_Json *modes = Com_JsonMember(item, "modes");
+    uint32_t read = 0;
+    if (!Com_JsonIsArray(modes) || !Com_JsonSize(modes)) return false;
+    for (size_t i = 0; i < Com_JsonSize(modes); ++i) {
+        size_t length = 0, mode = 0;
+        const char *word = Com_JsonGetString(Com_JsonAt(modes, i), &length);
+        if (!word || strlen(word) != length) return false;
+        while (mode < PACK_MODE_COUNT && strcmp(word, MODE_WORDS[mode]) != 0) ++mode;
+        if (mode == PACK_MODE_COUNT || (read & 1u << mode)) return false;
+        read |= 1u << mode;
+    }
+    *out = read;
+    return true;
+}
+
+/** Tells the author of a pack which listed modes of an arena no menu offers. */
+static void report_modes(const Pack_Arena *arena)
+{
+    for (size_t mode = 0; mode < PACK_MODE_COUNT; ++mode)
+        if ((arena->modes & ~PACK_MODES_OFFERED) & 1u << mode)
+            (void)fprintf(stderr, "pack: %s lists the mode %s, which no menu offers on a pack arena\n", arena->name,
+                          MODE_WORDS[mode]);
 }
 
 /** Reads the optional music of an arena: a list of one or more tracks, all of them or none. */
@@ -546,9 +569,12 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
         else
             status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
         const char *why = status == MOTECH_OK ? clash(info, list, *count) : bad[list];
+        if (!why && list == PACK_LIST_ARENAS && !read_modes(item, &pack->arenas[*count].modes))
+            why = "its modes are no list of frag, team, tag, flag, monkey and boss, each at most once";
         if (!why && list == PACK_LIST_ARENAS && read_music(pack, item, info->arenas[*count].id) != MOTECH_OK)
             why = "its music is malformed or misses a file";
         if (!why) {
+            if (list == PACK_LIST_ARENAS) report_modes(&info->arenas[*count]);
             ++*count;
             continue;
         }

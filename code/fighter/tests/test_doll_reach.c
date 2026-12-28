@@ -24,8 +24,6 @@ constexpr float FRAME = 1.0f / 30.0f;
 constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND}, WORLD_RATE = {240, MOTECH_NS_PER_SECOND};
 constexpr float TURN_SPEED = 15.0f; /* radians in a second, far more than a limb of a body can stop */
 constexpr float SLACK = 0.12f;      /* radians that the solver gives a joint under that force */
-/* A shoulder or a hip that a fall presses against the floor may give more than that for a moment, in frames. A hinge never may. */
-enum { GIVE_FRAMES = 3 };
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
@@ -344,12 +342,10 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 most = past > most.past ? (DollReach){past, b} : most;
                 out[b] = past <= SLACK ? 0 : out[b] + 1;
                 longest = out[b] > longest ? out[b] : longest;
-                const uint32_t anatomy = fighter->bones[b].anatomy;
-                const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
-                if (out[b] == (hinge ? 1 : GIVE_FRAMES + 1)) {
+                if (out[b] == 1) {
                     ++s_wrong;
-                    (void)fprintf(stderr, "%s: throw %zu holds %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
-                                  fighter->joints[fighter->bones[b].joint].name, anatomy, (double)past * 57.2958, f);
+                    (void)fprintf(stderr, "%s: throw %zu bends %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
+                                  fighter->joints[fighter->bones[b].joint].name, fighter->bones[b].anatomy, (double)past * 57.2958, f);
                 }
             }
         }

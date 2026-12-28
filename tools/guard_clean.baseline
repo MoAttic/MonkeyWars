@@ -383,7 +383,7 @@ clean.function-complexity code/assets/anim_clip.c 25
 clean.function-complexity code/assets/model_events.c 9
 clean.function-complexity code/assets/pack_additive.c 10
 clean.function-complexity code/assets/pack_arena.c 5
-clean.function-complexity code/assets/pack_fighter.c 18
+clean.function-complexity code/assets/pack_fighter.c 14
 clean.function-complexity code/assets/pack_level.c 10
 clean.function-complexity code/assets/pack_light.c 44
 clean.function-complexity code/assets/pack_light_profile.c 33

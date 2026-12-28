@@ -519,7 +519,7 @@ static int icon_turn(int slot, int builds) {
         player->hudMovers[other].state = other == slot ? 3 : 1; /* 3 waits, and the icon turns */
     }
     const s32 *shown = slot == 9 ? &player->scoreFrame : slot == 10 ? &player->countFrame : &player->squadFrame;
-    for (int frame = 1; frame <= 200; ++frame) {
+    for (int frame = 1; frame <= 4 * HUD_RESOURCE_ENTRIES; ++frame) {
         for (int build = 0; build < builds; ++build) {
             const s32 before = *shown;
             Game_AuthoredFrameNote(build == 0);
@@ -540,7 +540,7 @@ static int icon_turn(int slot, int builds) {
 static void check_counters(void) {
     for (int slot = 9; slot <= 11; ++slot) {
         const int turn = icon_turn(slot, 1);
-        Test_Check(turn >= 4, "an icon shows each of its pictures");
+        Test_Check(turn == 4 * HUD_RESOURCE_ENTRIES, "an icon shows each of its pictures for four frames");
         for (int builds = 2; builds <= 8; builds *= 2) {
             Test_Check(icon_turn(slot, builds) == turn, "an icon turns for the same time at every build rate");
         }

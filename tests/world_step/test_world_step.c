@@ -126,7 +126,7 @@ static void test_camera_changes_nothing(void) {
     look(NULL, 0.0f);
     const unsigned alone = stepping();
     const uint64_t digest = World_SnapshotDigest();
-    Test_Check(alone == (1u << FAR_ACTOR) - 1u, "a host without a view steps every actor in range and no other");
+    Test_Check(alone == (1u << (unsigned)FAR_ACTOR) - 1u, "a host without a view steps every actor in range and no other");
     for (size_t place = 0; place < sizeof places / sizeof places[0]; place++) {
         for (int turn = 0; turn < 8; turn++) {
             look(&places[place], (float)turn * 0.8f);
@@ -135,10 +135,10 @@ static void test_camera_changes_nothing(void) {
         }
     }
     s_players[1].actor.position0.x = 1.0e6f;
-    Test_Check(stepping() == (1u << ACTORS) - 1u, "a fighter wakes the actors around it");
+    Test_Check(stepping() == (1u << (unsigned)ACTORS) - 1u, "a fighter wakes the actors around it");
     g_gameSession.menu[0].m_ActiveList.head = NULL;
     look(&(CVector3){1800.0f, 0.0f, 0.0f}, 0.0f);
-    Test_Check(stepping() == 1u << 2, "with no fighter the range is that of the camera");
+    Test_Check(stepping() == 1u << 2u, "with no fighter the range is that of the camera");
 }
 
 static void test_draw_takes_no_number(void) {
@@ -202,7 +202,7 @@ static void test_attachments_follow_authored_frames(void) {
     static AttachmentTable nodes;
     struct ModelAttachmentEffect sent[3] = {{.effectMask = 2}, {.effectMask = 0x800000}, {.effectMask = 0x10000000}};
     actor.definition = definition;
-    actor.renderFlags = 2 | 0x800000 | 0x10000000;
+    actor.renderFlags = (s32)(2u | 0x800000u | 0x10000000u);
     for (int steps = 1; steps <= 8; steps *= 2) {
         s_effectsSent = s_contactsSent = 0;
         for (int step = 1; step <= 30 * steps; step++) {

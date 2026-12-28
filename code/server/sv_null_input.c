@@ -253,6 +253,7 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
  * @param buffer Not read.
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offset, int nbytes,
                             uint8_t *buffer) {
     return PFS_ERR_NOPACK;

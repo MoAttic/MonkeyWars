@@ -7,6 +7,7 @@
 #include "test_check.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int unlocked;
@@ -62,8 +63,13 @@ int main(void) {
     (void)motech_console_exec(console, "content");
     Test_Check(!strcmp(last, "content: no packs are mounted"), "content asks the mount");
     Test_Check(strlen(com_sim_abi) == 64 && strspn(com_sim_abi, "0123456789abcdef") == 64, "the build has a sim_abi");
-    int major = 0, minor = 0, patch = 0;
-    Test_Check(sscanf(com_engine_version, "%d.%d.%d", &major, &minor, &patch) == 3, "and a version of three numbers");
+    int numbers = 0;
+    for (const char *at = com_engine_version; *at >= '0' && *at <= '9'; ++numbers) {
+        char *end = nullptr;
+        (void)strtoul(at, &end, 10);
+        at = *end == '.' ? end + 1 : end;
+    }
+    Test_Check(numbers == 3, "and a version of three numbers");
 
     char error[128] = "";
     const char *words[] = {"1", "1", "1", "1", "1"};

@@ -30,9 +30,9 @@ static uint32_t state = 1u;
 static int thinks;
 
 static uint32_t draw(void) {
-    state ^= state << 13;
-    state ^= state >> 17;
-    state ^= state << 5;
+    state ^= state << 13u;
+    state ^= state >> 17u;
+    state ^= state << 5u;
     return state;
 }
 
@@ -57,6 +57,13 @@ static void feed(Input input) {
 static Input fields(void) {
     return (Input){{player.stick, player.pitchInput, player.strafe, player.liftInput},
         (uint32_t)player.inputFlags, (uint32_t)player.actionFlags, (uint32_t)player.heldInput};
+}
+
+static bool same_input(const Input *a, const Input *b) {
+    for (int i = 0; i < 4; ++i)
+        if (a->axes[i] != b->axes[i])
+            return false;
+    return a->held == b->held && a->pressed == b->pressed && a->taps == b->taps;
 }
 
 static void start(void) {
@@ -133,7 +140,7 @@ static void repeat_holds_and_presses_nothing(void) {
 
 static void think(SharedPlayer *bot) {
     ++thinks;
-    bot->inputFlags |= (s32)FIRE;
+    bot->inputFlags = (s32)((uint32_t)bot->inputFlags | FIRE);
     bot->liftInput = 1.0f;
     brain.fireRequested = 1;
 }
@@ -192,7 +199,7 @@ static void replay_gives_the_same_fields(void) {
             "the recording holds every step");
         Player_CommandApply(&player, &command);
         const Input out = fields();
-        Test_Check(memcmp(&out, &seen[i], sizeof out) == 0, "a replayed step gives the same input fields");
+        Test_Check(same_input(&out, &seen[i]), "a replayed step gives the same input fields");
     }
 }
 

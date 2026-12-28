@@ -171,14 +171,14 @@ static size_t copy_text(char *out, size_t capacity, const void *text, size_t siz
 }
 
 static void put_u64(uint8_t *out, uint64_t value) {
-    for (int i = 0; i < 8; ++i)
-        out[i] = (uint8_t)(value >> (8 * i));
+    for (unsigned i = 0; i < 8; ++i)
+        out[i] = (uint8_t)(value >> (8u * i));
 }
 
 static uint64_t get_u64(const uint8_t *in) {
     uint64_t value = 0;
-    for (int i = 0; i < 8; ++i)
-        value |= (uint64_t)in[i] << (8 * i);
+    for (unsigned i = 0; i < 8; ++i)
+        value |= (uint64_t)in[i] << (8u * i);
     return value;
 }
 
@@ -189,11 +189,10 @@ static void send_text(NetMatch *match, MoTechNetPeerId peer, uint8_t kind, const
     body[size++] = kind;
     if (number)
         body[size++] = *number;
-    const size_t whole = strlen(text), room = sizeof body - size;
-    const size_t length = whole < room ? whole : room;
-    memcpy(body + size, text, length);
+    for (const char *at = text; *at != '\0' && size < sizeof body; ++at)
+        body[size++] = (uint8_t)*at;
     /* A machine whose connection just broke gets nothing, and the session reports that it left. */
-    (void)Net_ChannelSend(&match->channel, peer, MOTECH_NET_RELIABLE, body, size + length);
+    (void)Net_ChannelSend(&match->channel, peer, MOTECH_NET_RELIABLE, body, size);
 }
 
 /** Prints a line here and on every other machine. */

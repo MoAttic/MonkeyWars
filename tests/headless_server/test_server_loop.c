@@ -117,7 +117,7 @@ static Machine machine_for(uint64_t ticks) {
 /** A minute of ticks ends where the rate says, with no drift, and an early wake adds none. */
 static void check_steady(void) {
     for (int early = 0; early <= 1; ++early) {
-        const uint64_t minute = 60 * TICKS_A_SECOND;
+        const uint64_t minute = UINT64_C(60) * TICKS_A_SECOND;
         Machine machine = machine_for(minute + 1);
         machine.early_wakes = early != 0;
         const Sv_LoopSeams seams = seams_of(&machine);

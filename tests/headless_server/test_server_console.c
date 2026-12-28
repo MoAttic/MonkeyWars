@@ -4,7 +4,7 @@
  * several may arrive at once, an overlong one is refused whole, the end of the input runs the last
  * line and a silent input never blocks.
  */
-#define _GNU_SOURCE
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -21,9 +21,9 @@ static char ran[2048];
  */
 static void record(void *user, const char *line) {
     (void)user;
-    Test_Check(strlen(ran) + strlen(line) + 2 < sizeof ran, "the record has room");
-    strcat(ran, line);
-    strcat(ran, "|");
+    const size_t used = strlen(ran), room = sizeof ran - used;
+    const int length = snprintf(ran + used, room, "%s|", line);
+    Test_Check(length > 0 && (size_t)length < room, "the record has room");
 }
 
 /**

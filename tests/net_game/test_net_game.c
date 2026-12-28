@@ -140,7 +140,11 @@ static void load_match(void) {
         player->record = record;
         player->aiController = &s_brains[slot];
         player->computerControlled = record->locked;
-        player->controller = record->locked ? (struct ControllerProfile *)g_botControllerProfile : &g_controllerProfiles[slot];
+        player->controller = (struct ControllerProfile *)g_botControllerProfile;
+        if (record->locked == 0) {
+            Test_Check(slot < PEOPLE, "a person sits in one of the first slots");
+            player->controller = &g_controllerProfiles[slot % PEOPLE];
+        }
         player->health = 100;
         player->actionState = STANDING;
         player->actor.position0.x = 300.0f * (float)slot;

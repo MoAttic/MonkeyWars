@@ -49,8 +49,8 @@ static int channel_disconnect(void *self, MoTechNetPeerId peer, uint32_t code) {
         return MOTECH_OK;
     }
     forget(channel, peer);
-    const uint8_t last[END_BYTES] = {END_KIND, (uint8_t)code, (uint8_t)(code >> 8), (uint8_t)(code >> 16),
-                                     (uint8_t)(code >> 24)};
+    const uint8_t last[END_BYTES] = {END_KIND, (uint8_t)code, (uint8_t)(code >> 8u), (uint8_t)(code >> 16u),
+                                     (uint8_t)(code >> 24u)};
     /* A connection that is not up yet takes none, and the transport ends it by itself. */
     for (int i = 0; i < END_COPIES; ++i)
         (void)channel->inner.send(channel->inner.self, peer, MOTECH_NET_UNRELIABLE, last, sizeof last);
@@ -89,7 +89,7 @@ static bool heard_refused(NetChannel *channel, MoTechNetPeerId peer) {
 /** Ends a connection by the last packet of the other side: the session gets the end with its code. */
 static void end_by_packet(NetChannel *channel, MoTechNetEvent *event) {
     const uint8_t *data = event->data;
-    const uint32_t code = (uint32_t)data[1] | (uint32_t)data[2] << 8 | (uint32_t)data[3] << 16 | (uint32_t)data[4] << 24;
+    const uint32_t code = (uint32_t)data[1] | (uint32_t)data[2] << 8u | (uint32_t)data[3] << 16u | (uint32_t)data[4] << 24u;
     forget(channel, event->peer);
     /* The session does not know the connection any more when the event of this call arrives. */
     (void)channel->inner.disconnect(channel->inner.self, event->peer, code);
@@ -224,5 +224,5 @@ bool Net_AddressLocal(const MoTechNetAddress *address) {
     if (address->family != MOTECH_NET_FAMILY_IPV6)
         return false;
     static const uint8_t self[16] = {[15] = 1};
-    return memcmp(b, self, sizeof self) == 0 || (b[0] & 0xFE) == 0xFC || (b[0] == 0xFE && (b[1] & 0xC0) == 0x80);
+    return memcmp(b, self, sizeof self) == 0 || (b[0] & 0xFEu) == 0xFCu || (b[0] == 0xFE && (b[1] & 0xC0u) == 0x80u);
 }

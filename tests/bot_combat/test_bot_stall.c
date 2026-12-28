@@ -127,7 +127,7 @@ static void frame(bool press)
     Nav_UpdatePlayerSteering(&brain);
     if (air > 0) {
         --air;
-    } else if (player.actionFlags & JUMP) {
+    } else if (((u32)player.actionFlags & (u32)JUMP) != 0u) {
         air = HOP_FRAMES - 1;
         ++hops;
     }

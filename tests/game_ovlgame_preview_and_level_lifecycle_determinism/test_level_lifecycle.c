@@ -139,7 +139,7 @@ static void digest_camera(const GameplayCamera *camera) {
     }
     digest_int(&s_digest, camera->lastKey);
     digest_int(&s_digest, camera->fogNear);
-    digest_int(&s_digest, camera->kickStep);
+    digest_float(&s_digest, camera->kickStep);
     digest_float(&s_digest, camera->farPlane);
     digest_float(&s_digest, camera->verticalFieldOfView);
     digest_bytes(&s_digest, camera->viewProjection, sizeof camera->viewProjection);

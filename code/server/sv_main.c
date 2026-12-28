@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#define _GNU_SOURCE
 /**
  * @module The dedicated server: the game on the MoTech engine with a renderer, an input and an
  * audio plugin that do nothing. It mounts the packs of a user folder, steps the simulation at its

@@ -150,10 +150,10 @@ typedef struct NetStatus {
 
 /** One fighter for net_players. */
 typedef struct NetPlayer {
-    MoTechParticipantId fighter;
     uint32_t controller; /* MoTechControllerKind */
     uint32_t peer;       /* MOTECH_PEER_SLOT_NONE for a bot */
     uint32_t seat;
+    MoTechParticipantId fighter;
     bool local;
     char name[NET_NAME_BYTES + 4];
 } NetPlayer;

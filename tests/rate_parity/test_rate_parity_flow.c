@@ -65,6 +65,7 @@ struct SessionCallbacks g_sessionCallbacks[21] = {
 static int s_stills, s_flyover;
 static float s_last_place;
 void watch_frame(int flyover, float seconds, int playing, int drawn) __asm__("__wrap_Capture_FrameBuilt");
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes the game's own signature. */
 void watch_frame(int flyover, float seconds, int playing, int drawn) {
     s_stills++;
     if (flyover) {

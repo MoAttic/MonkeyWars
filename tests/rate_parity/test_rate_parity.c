@@ -97,11 +97,11 @@ static Heard play(int hz, const double (*spans)[2], int count, double end) {
             down |= spans[i][0] <= now && now < spans[i][1] ? BUTTON : 0u;
         Control_UpdateControllerInput(&pad, 0, 0, down);
         Control_CommitProfileInput(&pad);
-        const bool pressed = (pad.pressedButtons & BUTTON) != 0u;
+        const bool pressed = ((u32)pad.pressedButtons & (u32)BUTTON) != 0u;
         heard.presses += pressed;
-        heard.repeats += !pressed && (pad.buttonState & BUTTON) != 0u;
-        heard.shorts += ((u32)pad.history[0] & BUTTON) != 0u;
-        heard.doubles += ((u32)pad.history[1] & BUTTON) != 0u;
+        heard.repeats += !pressed && ((u32)pad.buttonState & (u32)BUTTON) != 0u;
+        heard.shorts += ((u32)pad.history[0] & (u32)BUTTON) != 0u;
+        heard.doubles += ((u32)pad.history[1] & (u32)BUTTON) != 0u;
     }
     return heard;
 }

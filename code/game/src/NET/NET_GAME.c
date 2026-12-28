@@ -68,12 +68,12 @@ typedef struct Place {
 typedef struct Fighter {
     int slot;                /* its player settings slot, which is its place in the player pool */
     int seat;                /* its seat on this machine, below 0 for none */
-    bool person;             /* host: a person drives it */
+    float error[3];          /* client: what the own place lacks to that of the host */
     MoTechMoveCmd command;   /* host: of this step. Client: of the own seat, sent last */
     WorldFighterState shown; /* client: what the host said, at the time shown */
-    bool seen;
     Place places[PLACES];    /* client: of the own seats */
-    float error[3];          /* client: what the own place lacks to that of the host */
+    bool person;             /* host: a person drives it */
+    bool seen;               /* client: shown holds a word of the host */
 } Fighter;
 
 static NetService *s_service;

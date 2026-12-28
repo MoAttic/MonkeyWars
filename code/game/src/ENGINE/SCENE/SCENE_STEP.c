@@ -36,11 +36,14 @@ extern s32 IsModeThirteen(void);
 /* An actor this far from every fighter sleeps. It is past the far plane of every arena, so no view shows one asleep. */
 static constexpr f32 STEP_RANGE = 8192.0f;
 
-enum {
+enum : u32 {
     ACTOR_POSED = 0x200,
     ACTOR_DRAWN = 0x2000,
     ACTOR_MODELLED = 0x40000,
-    PART_GLINTS = 0x8000, /* the flag of a first model part that glints in a monochrome view */
+    PART_GLINTS = 0x8000 /* the flag of a first model part that glints in a monochrome view */
+};
+
+enum {
     EFFECT_GLINT = 148,
     STATIC_PLAIN = 12, /* the definition kind of a static object that shows no model */
     GLINTS_MAX = 24    /* one step takes at most this many of the 128 particle slots */

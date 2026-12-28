@@ -193,7 +193,7 @@ static int world_step(void *self, const MoTechSimInput *input) {
             Player_CommandPass(player);
         }
         move(player);
-        if (player->actionFlags & FIRE) {
+        if (((uint32_t)player->actionFlags & (uint32_t)FIRE) != 0u) {
             player->health = player->health > 1 ? player->health - 1 : HEALTH;
         }
     }

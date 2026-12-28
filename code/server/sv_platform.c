@@ -4,7 +4,6 @@
  * target of a fixed size. It stands in for sys_core.c, sys_video.c and sys_crash.c, which open SDL
  * subsystems.
  */
-#define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>

@@ -48,7 +48,8 @@ function(rage_server_options target)
     rw_warnings(${target})
     # -idirafter makes the older headers of the game system headers.
     target_compile_options(${target} PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+    # The server calls POSIX and Linux by their own names.
+    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _GNU_SOURCE)
 endfunction()
 # A null seam names each parameter for its doc comment and reads few of them.
 set_source_files_properties(${RAGE_SERVER_SEAMS} PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)

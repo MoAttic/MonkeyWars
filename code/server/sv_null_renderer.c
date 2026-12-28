@@ -634,6 +634,7 @@ void R_InterpGlobalCutOwner(uint64_t owner) {
  * @param curr Not read.
  * @param flags Not read.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag, uintptr_t addr,
                           const float curr[16], uint32_t flags) {
 }
@@ -649,6 +650,7 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
  * @param packed_fixed_64b Not read.
  * @param flags Not read.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags) {
 }
@@ -770,6 +772,7 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {
  * @param spec_scale Not read.
  * @param flags Not read.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius, float r, float g,
                       float b, float intensity, float falloff, float wrap, float spec_scale,
                       unsigned flags) {
@@ -1045,6 +1048,7 @@ int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS]) {
  * @param t Not read.
  * @return 0.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 int R_LavaEmit(float x, float y, float z, float t) {
     return 0;
 }

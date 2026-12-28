@@ -423,7 +423,7 @@ static void mix_player(const SharedPlayer *player) {
     mix_float(player->jumpCooldown);
     mix_float(player->pendingTime);
     mix_float(player->reserve);
-    mix_int(player->surfaced);
+    mix_float(player->surfaced);
     mix_float(player->timeScaleCountdown);
     mix_float(player->actor.behavior.cueTimer);
     mix_float(player->actor.position0.x);

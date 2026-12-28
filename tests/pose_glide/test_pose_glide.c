@@ -41,7 +41,7 @@ static R_ModelState s_drawn;
 static uint32_t s_draws;
 
 _Noreturn void G_Fatal(const char *format, ...) {
-    fprintf(stderr, "fatal: %s\n", format);
+    (void)fprintf(stderr, "fatal: %s\n", format);
     exit(EXIT_FAILURE);
 }
 
@@ -96,8 +96,8 @@ static void turned(float x, float y, float z, float yaw_deg, float out[16]) {
 }
 
 static void multiply(const float a[16], const float b[16], float out[16]) {
-    for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j)
+    for (size_t i = 0; i < 4; ++i)
+        for (size_t j = 0; j < 4; ++j)
             out[i * 4 + j] = a[i * 4] * b[j] + a[i * 4 + 1] * b[4 + j] + a[i * 4 + 2] * b[8 + j] + a[i * 4 + 3] * b[12 + j];
 }
 
@@ -180,9 +180,10 @@ static void check_fixed_weapon(uint32_t key) {
         }
         float built[16];
         picture(&sample, 1.0f, built);
-        Test_Check(memcmp(built, pose, sizeof built) == 0, "a picture at phase 1 is the built pose");
+        for (int i = 0; i < 16; ++i)
+            Test_Check(built[i] == pose[i], "a picture at phase 1 is the built pose");
     }
-    fprintf(stderr, "fixed weapon: worst drift %.5f px\n", worst);
+    (void)fprintf(stderr, "fixed weapon: worst drift %.5f px\n", worst);
     Test_Check(worst < 0.01, "a weapon fixed to the eye is still on screen");
 }
 
@@ -222,7 +223,7 @@ static void check_even_bob(uint32_t key) {
             }
         }
         const double mean = sum / (steps - 1);
-        fprintf(stderr, "bob at %d pictures: mean %.4f px, largest %.4f px\n", rates[r], mean, largest);
+        (void)fprintf(stderr, "bob at %d pictures: mean %.4f px, largest %.4f px\n", rates[r], mean, largest);
         Test_Check(mean > 0.5 && largest <= 1.25 * mean, "the weapon moves evenly");
     }
 }

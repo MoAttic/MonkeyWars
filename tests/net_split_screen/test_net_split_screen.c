@@ -234,18 +234,32 @@ typedef struct Status {
     unsigned long long digest, equal, checked;
 } Status;
 
+/* Reads the number that follows a text of a line. */
+static unsigned long long number_after(const char *line, const char *text, int base) {
+    const char *at = strstr(line, text);
+    char *end = NULL;
+    Test_Check(at != NULL, line);
+    at += strlen(text);
+    const unsigned long long value = strtoull(at, &end, base);
+    Test_Check(end != at, line);
+    return value;
+}
+
 static Status status_of(Machine *machine, bool joined) {
     Status status = {0};
     ask(machine, "net_status");
     const char *line = expect(machine, "local seats");
-    Test_Check(sscanf(strstr(line, "local seats"), "local seats %u, local views %u", &status.seats, &status.views) == 2, line);
+    status.seats = (unsigned)number_after(line, "local seats ", 10);
+    status.views = (unsigned)number_after(line, "local views ", 10);
     line = expect(machine, "people");
-    Test_Check(sscanf(line, "players %u of %*u, people %u", &status.players, &status.people) == 2, line);
+    status.players = (unsigned)number_after(line, "players ", 10);
+    status.people = (unsigned)number_after(line, "people ", 10);
     line = expect(machine, "digest ");
-    Test_Check(sscanf(line, "digest %llx at step", &status.digest) == 1, line);
+    status.digest = number_after(line, "digest ", 16);
     if (joined) {
         line = expect(machine, "digests equal to the host");
-        Test_Check(sscanf(line, "digests equal to the host: %llu of %llu", &status.equal, &status.checked) == 2, line);
+        status.equal = number_after(line, "digests equal to the host: ", 10);
+        status.checked = number_after(line, " of ", 10);
     }
     return status;
 }
@@ -315,8 +329,7 @@ static void play(unsigned loss_percent) {
     /* The host sends the machine of one player away, and its place is free again. */
     ask(host, "net_players");
     const char *line = expect(host, "Bert 2");
-    unsigned slot = 0;
-    Test_Check(sscanf(line, "slot %u:", &slot) == 1, line);
+    const unsigned slot = (unsigned)number_after(line, "slot ", 10);
     type(host, "net_kick %u", slot);
     (void)expect(host, "Bert left: the host sent it away");
     (void)expect(two, "the match is over: the host sent it away");

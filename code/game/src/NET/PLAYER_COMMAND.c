@@ -12,9 +12,9 @@
 #include <stdint.h>
 
 #define BUTTON_MASK 0xFFFFFu /* the input bits of the pad record */
-#define BOT_FIRE_BIT (1u << 20)
+#define BOT_FIRE_BIT (1u << 20u)
 #define TAP_MASK 0xFu
-#define TAP_SHIFT 20 /* the double tap toggles follow the press toggles */
+#define TAP_SHIFT 20u /* the double tap toggles follow the press toggles */
 #define AXIS_SCALE 16384.0f
 #define LOOK_BIT 1u /* of title byte 3: yaw and pitch are the view a device asks for */
 #define TURN 6.283185307179586
@@ -113,7 +113,7 @@ void Player_CommandRead(const SharedPlayer *player, MoTechMoveCmd *out) {
         .axes = {axis_of(player->stick), axis_of(player->pitchInput), axis_of(player->strafe), axis_of(player->liftInput)},
         .yaw = turns_of(player->actor.yaw),
         .pitch = turns_of(player->pitch + player->sway[0] - player->viewPitch),
-        .title = {(uint8_t)seat->written, (uint8_t)(seat->written >> 8), (uint8_t)(seat->written >> 16)},
+        .title = {(uint8_t)seat->written, (uint8_t)(seat->written >> 8u), (uint8_t)(seat->written >> 16u)},
     };
     if (player->computerControlled != 0 && player->aiController->fireRequested != 0)
         command.buttons |= BOT_FIRE_BIT;
@@ -124,8 +124,8 @@ void Player_CommandRead(const SharedPlayer *player, MoTechMoveCmd *out) {
 
 void Player_CommandApply(SharedPlayer *player, const MoTechMoveCmd *command) {
     CommandSeat *seat = seat_of(player);
-    const uint32_t toggles = (uint32_t)command->title[0] | ((uint32_t)command->title[1] << 8) |
-                             ((uint32_t)command->title[2] << 16);
+    const uint32_t toggles = (uint32_t)command->title[0] | ((uint32_t)command->title[1] << 8u) |
+                             ((uint32_t)command->title[2] << 16u);
     const uint32_t changed = toggles ^ seat->applied;
     seat->applied = toggles;
     seat->view[0] = command->yaw;

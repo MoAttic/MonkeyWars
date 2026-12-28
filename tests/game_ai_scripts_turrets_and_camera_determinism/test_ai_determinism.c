@@ -352,7 +352,7 @@ static void damage(const DetConfig *config, Digest *digest) {
         Playerai_UpdateDelayedDamage(&bot, g_frameElapsedTime);
         Digest_F32(digest, bot.jumpCooldown);
         Digest_S32(digest, bot.health);
-        Digest_S32(digest, bot.surfaced);
+        Digest_F32(digest, bot.surfaced);
         Digest_F32(digest, bot.pendingTime);
     }
 }

@@ -5,7 +5,6 @@
  * every picture is one pixel. The server must refuse a folder without a pack, come up, count ticks,
  * answer commands, outlive the end of its input and end well on quit, SIGTERM and SIGINT.
  */
-#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>

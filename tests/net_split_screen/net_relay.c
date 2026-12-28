@@ -21,9 +21,9 @@ typedef struct Client {
 static uint32_t s_state = 0x2545F491u;
 
 static bool drops(unsigned loss_percent) {
-    s_state ^= s_state << 13;
-    s_state ^= s_state >> 17;
-    s_state ^= s_state << 5;
+    s_state ^= s_state << 13u;
+    s_state ^= s_state >> 17u;
+    s_state ^= s_state << 5u;
     return s_state % PERCENT < loss_percent;
 }
 
@@ -49,7 +49,7 @@ static Client *client_of(Client *clients, int *count, const struct sockaddr_in *
 }
 
 int Proof_Relay(int input, int listener, uint16_t host_port, unsigned loss_percent) {
-    Client clients[CLIENTS];
+    Client clients[CLIENTS] = {0};
     int count = 0;
     unsigned char datagram[DATAGRAM];
     for (;;) {
@@ -64,8 +64,8 @@ int Proof_Relay(int input, int listener, uint16_t host_port, unsigned loss_perce
         if (waits[0].revents != 0) {
             return 0; /* the test closed the input */
         }
-        if (waits[1].revents & POLLIN) {
-            struct sockaddr_in from;
+        if (((unsigned)waits[1].revents & (unsigned)POLLIN) != 0u) {
+            struct sockaddr_in from = {0};
             socklen_t size = sizeof from;
             const ssize_t length = recvfrom(listener, datagram, sizeof datagram, 0, (struct sockaddr *)&from, &size);
             Client *client = length > 0 ? client_of(clients, &count, &from, host_port) : NULL;

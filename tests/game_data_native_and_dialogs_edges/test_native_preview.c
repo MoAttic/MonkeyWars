@@ -341,10 +341,10 @@ static void check_tick_rates(void) {
         Test_Check(stepped >= 0.0f && stepped <= 4.0f, "a long gap is capped");
         /* one second of game ticks seen at this draw rate */
         for (s32 frame = 1; frame <= hz[i]; ++frame) {
-            const s32 before = g_gameFrameCounter;
+            const u32 before = g_gameFrameCounter;
             g_gameFrameCounter += 984 / hz[i];
             Preview_DrawModelPreview(&preview);
-            const s32 ticks = g_gameFrameCounter - before;
+            const s32 ticks = (s32)(g_gameFrameCounter - before);
             Test_Check(stepped == (float)(ticks > 4 ? 4 : ticks),
                        "the step is the ticks passed, at most four");
         }

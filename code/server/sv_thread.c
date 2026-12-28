@@ -6,7 +6,6 @@
  * drivers into the program. The fences and the timed wait of sys_thread.h are not here because
  * nothing in a server uses them.
  */
-#define _GNU_SOURCE
 #include <pthread.h>
 #include <stdlib.h>
 #include <time.h>

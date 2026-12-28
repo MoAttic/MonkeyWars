@@ -109,6 +109,7 @@ int Capture_FixedStep(void) {
  * @param playing Not read.
  * @param drawn Not read.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
 }
 

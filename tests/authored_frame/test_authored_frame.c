@@ -52,12 +52,14 @@ void Cache_SendCompletionMessage(s32 unused, s32 message) {}
 void Hud_FrameOpen(void) {}
 void Hud_FrameClose(void) {}
 void Hud_FrameDiscard(void) {}
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes the game's own signature. */
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {}
 void Hud_FitBegin(uint32_t width, uint32_t height) {}
 void Hud_FitEnd(void) {}
 int Boot_ModeIsFramed(int mode) { return 0; }
 int Boot_ModeImage(int mode) { return 0; }
 void OnScreen_GetImageDimensions(s32 resource, s32 index, s32 *width, s32 *height) {}
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes the game's own signature. */
 void ClearDepthRect(void *world, s32 a, s32 b, s32 c, s32 d, s32 e) {}
 void UI_FadeBuilt(u8 alpha) {}
 void UI_BootNoticeSet(bool shown) {}
@@ -177,7 +179,7 @@ static void checkHelpers(void) {
     for (int i = 0; i <= 1000; i++) {
         const float share = (float)i / 1000.0f;
         const float same = Game_StepBlend(share, 0.5f);
-        Test_Check(memcmp(&same, &share, sizeof share) == 0, "the authored step keeps the share bit for bit");
+        Test_Check(same == share, "the authored step keeps the share bit for bit");
         const float half = Game_StepBlend(share, 0.25f);
         Test_Check(fabsf(1.0f - (1.0f - half) * (1.0f - half) - share) < 1e-6f, "two blends at 0.25 make one at 0.5");
         const float quarter = 1.0f - Game_StepBlend(share, 0.125f);
@@ -220,7 +222,8 @@ static void checkFades(void) {
         for (u8 phase = 1; phase <= 2; phase++) {
             for (u8 fast = 0; fast <= 1; fast++) {
                 const float authored = fadeTime(fades[i], 0.5f, phase, fast);
-                for (float step = 0.25f; step >= 0.0625f; step *= 0.5f) {
+                for (int part = 2; part <= 8; part *= 2) {
+                    const float step = GAME_AUTHORED_STEP / (float)part;
                     const float lasted = fadeTime(fades[i], step, phase, fast);
                     Test_Check(fabsf(authored - lasted) <= GAME_AUTHORED_STEP, "a fade lasts as long at any step");
                 }

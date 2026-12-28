@@ -99,8 +99,8 @@ static void play(Run *run, int period) {
         g_frameElapsedTime = step;
 
         OnScreen_UpdateMoverScript(&mover);
-        note(run, MOVER, end, ((int64_t)mover.state << 48) ^ ((int64_t)(mover.x * 256.0f) << 24) ^
-                                  (int64_t)(mover.y * 256.0f));
+        const uint64_t at_x = (uint64_t)(int64_t)(mover.x * 256.0f), at_y = (uint64_t)(int64_t)(mover.y * 256.0f);
+        note(run, MOVER, end, (int64_t)(((uint64_t)mover.state << 48u) ^ (at_x << 24u) ^ at_y));
 
         Camera_DrawAndAdvanceMessages(&message_owner, camera);
         note(run, MESSAGE, end, (int64_t)message.kind * 1000 + message.m_nAlpha);

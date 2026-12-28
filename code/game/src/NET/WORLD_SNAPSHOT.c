@@ -19,14 +19,14 @@
 /* A platform or lift is the actor that runs this motion. */
 extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *actor, struct Dest *behavior);
 
-static_assert(sizeof(WorldFighterState) == 15 * 4, "a fighter record holds no padding");
-static_assert(sizeof(WorldProjectileState) == 8 * 4, "a projectile record holds no padding");
-static_assert(sizeof(WorldMoverState) == 5 * 4, "a mover record holds no padding");
+static_assert(sizeof(WorldFighterState) == 15 * sizeof(uint32_t), "a fighter record holds no padding");
+static_assert(sizeof(WorldProjectileState) == 8 * sizeof(uint32_t), "a projectile record holds no padding");
+static_assert(sizeof(WorldMoverState) == 5 * sizeof(uint32_t), "a mover record holds no padding");
 static_assert(sizeof g_world.batchSlotPool.effects / sizeof g_world.batchSlotPool.effects[0] == WORLD_PROJECTILE_IDS,
               "one id for each particle slot");
 
 /* A particle with one of these flags starts its age again each frame: it sticks in a surface or rides an actor. */
-static const uint32_t age_held_flags = PARTICLE_FLAG_STUCK | PARTICLE_FLAG_RIDING;
+static const uint32_t age_held_flags = (uint32_t)PARTICLE_FLAG_STUCK | (uint32_t)PARTICLE_FLAG_RIDING;
 
 /* The effect types that can hurt a fighter, rising: each shot and blast of a weapon, then what a bot fires. */
 static const uint16_t hurting_effects[] = {
@@ -37,7 +37,13 @@ static const uint16_t hurting_effects[] = {
 };
 
 /* The input bits of a player. */
-enum { BUTTON_BITS = 20, BUTTON_MASK = (1 << BUTTON_BITS) - 1 };
+enum { BUTTON_BITS = 20 };
+static constexpr uint32_t BUTTON_MASK = 0xFFFFFu; /* the low BUTTON_BITS */
+
+/* The team of a player, below 0 for none. */
+static int32_t team_of(const SharedPlayer *player) {
+    return player->actor.team;
+}
 
 /* What the last gather saw in an id, to tell a new entity from the one before. */
 typedef struct Slot {
@@ -164,7 +170,7 @@ static size_t record_of(const Entity *entity, void *state) {
         record.health = player->health;
         record.weapon = player->selectedWeapon;
         record.action = player->actionState;
-        record.team = player->actor.team;
+        record.team = team_of(player);
         record.flags = (uint32_t)player->actor.flags;
         record.buttons = (uint32_t)player->inputFlags & BUTTON_MASK;
         record.score = player->record != NULL ? ((const Shared_PlayerSettingsRecord *)player->record)->score : 0;
@@ -305,7 +311,7 @@ static int world_baseline_load(void *self, const void *data, size_t size) {
 #define FIELD(record, member, field_kind, field_bits) \
     {.offset = (uint16_t)offsetof(record, member), .kind = (field_kind), .bits = (field_bits)}
 #define AXIS(record, member, axis) \
-    {.offset = (uint16_t)(offsetof(record, member) + 4 * (axis)), .kind = MOTECH_FIELD_FLOAT, .bits = 32}
+    {.offset = (uint16_t)(offsetof(record, member) + sizeof(float) * (axis)), .kind = MOTECH_FIELD_FLOAT, .bits = 32}
 #define VECTOR(record, member) AXIS(record, member, 0), AXIS(record, member, 1), AXIS(record, member, 2)
 
 static const MoTechFieldDef fighter_fields[] = {

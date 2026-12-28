@@ -348,9 +348,12 @@ static void net_host_command(MoTechConsole *console, void *user, int argc, const
             NET_PEERS_MAX, NET_PLAYERS_MAX);
         return;
     }
-    if (argc > 2 && (options.spec.map = Com_MatchLevelFind(argv[2])) < 0) {
-        say(console, "net_host: no arena is named %s", argv[2]);
-        return;
+    if (argc > 2) {
+        options.spec.map = Com_MatchLevelFind(argv[2]);
+        if (options.spec.map < 0) {
+            say(console, "net_host: no arena is named %s", argv[2]);
+            return;
+        }
     }
     options.port = (uint16_t)port;
     char error[NET_ERROR_BYTES] = "";

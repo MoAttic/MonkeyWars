@@ -158,7 +158,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         if (tutorial->enabled != 0) {
             if (((SharedPlayer *)brain->player)->record->character == 11) {
 #line 149
-                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, tutorial->m_nBastilleShield);
+                OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, tutorial->m_nBastilleShield);
                 if (Boss_BastilleStunTick(tutorial)) {
                     ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
 #line 153
@@ -173,9 +173,9 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
             }
             if (((SharedPlayer *)brain->player)->record->controlMode == 1) {
 #line 163
-                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (s32)meter);
+                OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, (s32)meter);
             } else {
-                OnScreen_SetSecondBarTarget(&g_tutorialStatusBars, (s32)meter);
+                OnScreen_SetSecondBarTarget((char *)&g_gameSession.hud, (s32)meter);
             }
         }
     }

@@ -555,9 +555,14 @@ static const char *notice_text(void) {
 }
 
 int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
-    /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid of 284. */
-    static const MwuiCells picture = {((float)MWUI_PAGE_COLUMNS - MWUI_PAGE_ROWS * 4.0f / 3.0f) / 2.0f, 0,
-                                      MWUI_PAGE_ROWS * 4.0f / 3.0f, MWUI_PAGE_ROWS};
+    /* The camera's picture is 4:3 and as tall as the page. The cartridge draws the reward straight after the match, through
+     * the lens of the match, which shows a model this many times smaller than the lens of the menus. So the picture of the
+     * menu lens is drawn that much smaller, about the same middle. */
+    static constexpr float MATCH_LENS = 1.889f;
+    static constexpr float PICTURE_W = MWUI_PAGE_ROWS * 4.0f / 3.0f / MATCH_LENS;
+    static constexpr float PICTURE_H = MWUI_PAGE_ROWS / MATCH_LENS;
+    static const MwuiCells picture = {((float)MWUI_PAGE_COLUMNS - PICTURE_W) / 2.0f, ((float)MWUI_PAGE_ROWS - PICTURE_H) / 2.0f,
+                                      PICTURE_W, PICTURE_H};
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }

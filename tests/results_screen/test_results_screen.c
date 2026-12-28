@@ -750,6 +750,16 @@ static void trial_lines(void) {
     seat(1);
     memset(s_view.reward, 'A', sizeof s_view.reward);
     Test_Check(def->build(def->state, &focus) == nullptr, "a reward that does not end refuses the page");
+
+    MwuiRect picture;
+    Test_Check(UI_ResultsModelPicture(1920.0f, 1080.0f, &picture) == MOTECH_OK, "the reward has a picture");
+    Test_Check(fabsf((picture.x0 + picture.x1) / 2.0f - 960.0f) <= 1.0f &&
+                   fabsf((picture.y0 + picture.y1) / 2.0f - 540.0f) <= 1.0f &&
+                   fabsf(picture.y1 - picture.y0 - 1080.0f / 1.889f) <= 1.0f,
+               "in the middle of the page, as much smaller as the lens of the match shows it");
+    Test_Check(UI_ResultsModelPicture(0.0f, 1080.0f, &picture) == MOTECH_ERR_INVALID &&
+                   UI_ResultsModelPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
+               "no pixel and no box are refused");
 }
 
 /** Both results pages gain one line once a player went back to a card, and none without one. */

@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The camera spline builder and evaluator on 0, 1 and many points and hostile weights, and the
- * packed curve decoder on empty, short, long and saturating streams. */
+/* The camera spline builder and evaluator on 0, 1 and many points and hostile weights. */
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/VECTOR3.H"
-#include "ENGINE/CURVE.H"
 #include "TYPES.H"
 #include "test_check.h"
 
@@ -15,19 +13,6 @@
 extern void Track_SolveSplineSecondDerivatives(s32 n, f32 *ys, f32 *xs, f32 *out);
 extern void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights, Spline *spline);
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
-extern s32 Curve_DecodePackedChannels(s16 **destinations, void *encoded, s32 channel_count);
-
-/* The game links no decoder caller and defines none of the decoder's globals, so the test holds
- * them. All four predictor pairs are zero: a sample is the head plus the sum of its scaled deltas.
- */
-u32 g_curvePredictorBitWindow;
-u32 g_curveSampleBitWindow;
-s32 g_curvePredictorBitCount;
-s32 g_curveSampleBitCount_de;
-void *g_curvePredictorByteCursor;
-void *g_curveSampleByteCursor;
-s32 g_curvePredictorFirstCoefficients[4];
-s32 g_curvePredictorSecondCoefficients[4];
 
 enum { MAX_BLOCKS = 16 };
 
@@ -205,89 +190,11 @@ static void test_two_node_path(void) {
     free(spline);
 }
 
-/* A stream is the sample count, 6 control bits for each group of 4, then 8 head bits and 3 bits for
- * each sample. The channels share the control bits and read on through one sample stream. The
- * buffer holds two channels and 8 spare bytes for the refill of the two bit windows. */
-static unsigned char *new_stream(unsigned count, size_t *length) {
-    *length = 2 + (count + 3) / 4 * 6 / 8 + (2 * (8 + 3 * (size_t)count) + 7) / 8 + 8;
-    unsigned char *stream = calloc(*length, 1);
-    Test_Check(stream != NULL, "memory");
-    stream[0] = (unsigned char)(count >> 8U);
-    stream[1] = (unsigned char)count;
-    return stream;
-}
-
-static void test_decode_silence(void) {
-    static const unsigned counts[] = {0, 1, 3, 4, 5, 37, 984, 65535};
-    for (size_t c = 0; c < sizeof counts / sizeof *counts; c++) {
-        size_t length;
-        unsigned char *stream = new_stream(counts[c], &length);
-        s16 *first = malloc((counts[c] + 1) * sizeof *first);
-        s16 *second = malloc((counts[c] + 1) * sizeof *second);
-        Test_Check(first && second, "memory");
-        first[counts[c]] = second[counts[c]] = 1234;
-        s16 *channels[2] = {first, second};
-        Test_Check(Curve_DecodePackedChannels(channels, stream, 2) == (s32)counts[c],
-                   "returns the count");
-        for (unsigned i = 0; i < counts[c]; i++) {
-            Test_Check(first[i] == 0, "a zero stream is silent");
-        }
-        Test_Check(first[counts[c]] == 1234, "nothing past the count is written");
-        free(second);
-        free(first);
-        free(stream);
-    }
-}
-
-static void test_decode_extremes(void) {
-    size_t length;
-    unsigned char *stream = new_stream(4, &length);
-    s16 out[4];
-    s16 *channels[1] = {out};
-    Test_Check(Curve_DecodePackedChannels(NULL, stream, 0) == 4,
-               "no channels, no destinations needed");
-
-    /* Coefficient pair 0 with shift 0 and zero deltas holds the head sample. */
-    size_t head = 2 + 6 / 8;
-    unsigned shift = 6; /* the control bits of one group end 6 bits into their byte */
-    static const struct {
-        unsigned char head;
-        s16 value;
-    } heads[] = {{0x7F, 32512}, {0x80, -32768}, {0xFF, -256}, {0x01, 256}};
-    for (size_t h = 0; h < sizeof heads / sizeof *heads; h++) {
-        memset(stream + 2, 0, length - 2);
-        stream[head] = (unsigned char)(heads[h].head << shift);
-        stream[head + 1] = (unsigned char)(heads[h].head >> (8 - shift));
-        Curve_DecodePackedChannels(channels, stream, 1);
-        Test_Check(out[0] == heads[h].value && out[3] == heads[h].value,
-                   "the head sample sets the level");
-    }
-
-    /* A predictor code of shift 8 and four deltas of -4. */
-    memset(stream + 2, 0, length - 2);
-    stream[2] = 8;
-    for (unsigned bit = shift + 8; bit < shift + 8 + 12; bit++) {
-        if ((bit - shift - 8) % 3 == 2) {
-            stream[head + bit / 8] |= (unsigned char)(1u << (bit % 8));
-        }
-    }
-    Curve_DecodePackedChannels(channels, stream, 1);
-    Test_Check(out[0] == -1024 && out[1] == -2048 && out[3] == -4096, "negative deltas integrate");
-
-    /* The same walk from a head of -32768 stays on the 16 bit floor. */
-    stream[head + (shift + 7) / 8] |= (unsigned char)(1u << ((shift + 7) % 8));
-    Curve_DecodePackedChannels(channels, stream, 1);
-    Test_Check(out[0] == -32768 && out[3] == -32768, "the output saturates");
-    free(stream);
-}
-
 int main(void) {
     test_second_derivatives();
     test_empty_and_single();
     test_path_weights();
     test_hostile_weights_and_points();
     test_two_node_path();
-    test_decode_silence();
-    test_decode_extremes();
     return 0;
 }

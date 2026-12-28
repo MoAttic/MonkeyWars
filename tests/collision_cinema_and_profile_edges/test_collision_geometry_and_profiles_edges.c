@@ -30,7 +30,6 @@ extern s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *, void *, void *, 
 extern s32 CCollision_IsPointInsidePolygon(SurfaceHit *, void *);
 extern s32 CCollision_IsPointInsideDisk(void *, void *, f32, void *);
 extern f32 CCollision_GetSurfaceHeight(SurfaceHit *, f32, f32);
-extern f32 CCollision_DistanceToSegment(CVector3 *, CVector3 *, CVector3 *);
 extern void CCollision_ExpandBoxCoordinates(float *, float *);
 extern void CCollision_SetSweepRange(ActorMotion *, f32, f32, f32, f32);
 extern void CPolyCollision_TraceCeilingTriangle(ActorMotion *);
@@ -303,24 +302,9 @@ static void check_offset_polygon(void) {
                "a resting sphere hits nothing");
 }
 
-static void check_distance_and_height(void) {
+static void check_height_and_disk(void) {
     CVector3 a = vec(0.0f, 0.0f, 0.0f);
-    CVector3 b = vec(10.0f, 0.0f, 0.0f);
-    CVector3 p = vec(5.0f, 3.0f, 0.0f);
-
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &p), 3.0f), "the distance to the middle");
-    p = vec(-3.0f, 4.0f, 0.0f);
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &p), 5.0f),
-               "the distance clamps at the start");
-    p = vec(13.0f, 4.0f, 0.0f);
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &p), 5.0f),
-               "the distance clamps at the end");
-    Test_Check(near(CCollision_DistanceToSegment(&a, &a, &p), sqrtf(185.0f)),
-               "coincident ends are one point");
-    Test_Check(CCollision_DistanceToSegment(&a, &a, &a) == 0.0f, "three coincident points");
-    b = vec(HUGE_COORD, 0.0f, 0.0f);
-    p = vec(0.5f * HUGE_COORD, 1e13f, 0.0f);
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &p), 1e13f), "a huge segment");
+    CVector3 b = vec(HUGE_COORD, 0.0f, 0.0f);
 
     SurfaceHit s = square(1.0f);
     s.normal = vec(1.0f, 0.0f, 0.0f);
@@ -493,7 +477,7 @@ int main(void) {
     check_segment_box();
     check_polygons();
     check_offset_polygon();
-    check_distance_and_height();
+    check_height_and_disk();
     check_box_expand_and_sweep_range();
     check_ceiling_triangle();
     check_mesh_triangle();

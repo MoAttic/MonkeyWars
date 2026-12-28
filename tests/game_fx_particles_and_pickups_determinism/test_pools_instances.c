@@ -16,7 +16,6 @@
 
 extern void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *pool);
 extern void *Animpool_AcquireSceneEffect(struct CAnimPool *pool, s32 *referenceCount);
-extern void AnimPool_ReleasePooledEffect(struct CAnimPool *pool, SceneActor *effect);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *pool, void *world);
 extern void Ovlgame_InitializeDynamicLightPool(struct CGameDynamicLight_t *lights);
 extern void *Gdynlight_AllocateLightNode(void *lists, void *description);
@@ -55,8 +54,6 @@ static void scene_effects(const DetRun *run, Digest *digest) {
         if (round % 5 == 4) {
             /* Nothing overlaps an empty view box, so the update returns every effect. */
             Animpool_UpdateSceneEffects(&pool, &g_world);
-        } else if (pool.UsedList.count > 0 && (round % 2 == 0 || pool.UsedList.count > 24)) {
-            AnimPool_ReleasePooledEffect(&pool, pool.UsedList.head);
         }
         for (const SceneActor *effect = pool.UsedList.head; effect != 0; effect = effect->next) {
             Det_Int(digest, effect - pool.DynAnims);

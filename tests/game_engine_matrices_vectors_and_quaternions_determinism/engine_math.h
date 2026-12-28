@@ -115,7 +115,6 @@ void Graphu64_InterpolateAtHeight(Vec3 *out, Vec3 *from, Vec3 *to, float height)
 void *Graphu64_ReflectVector(Vec3 *out, Vec3 *in, Vec3 *normal, float restitution);
 void *Graphu64_ProjectVectorOntoPlane(Vec3 *out, Vec3 *in, Vec3 *normal);
 Vec3 Graphu64_ProjectVectorPreservingLength(Vec3 *in, Vec3 *normal);
-Vec3 *Graphu64_ProjectOntoCrossNormal(Vec3 *out, Vec3 *value, Vec3 *first, Vec3 *second);
 int32_t Graphu64_LimitVectorLength(float *vector, float maximum);
 void Graphu64_ClampMotionLength(Vec3 *motion, float maximum);
 float Graphu64_GetSquaredDistance(float *first, float *second);

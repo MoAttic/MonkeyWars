@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Edge cases of the animation bit streams, the bit arrays, the packed curves and the small DEFS helpers. The real units
+/* Edge cases of the animation bit streams, the bit arrays and the small DEFS helpers. The real units
  * run over streams and arrays built here. */
 #include "COMMON/STREAM.H"
-#include "ENGINE/CURVE.H"
 #include "GAME/SOUNDINFO.H"
 #include "SYSTEM/BITARRAY.H"
 #include "SYSTEM/BITARRAY_SAMPLE_EVALUATION.H"
@@ -32,7 +31,6 @@ extern void Polytrak2_InitializeUnsignedArray(void *array, uint64_t address, Pol
                                               int count);
 extern void Polytrak2_InitializeOutputPack(void *packBuffer, s32 sectionCount);
 extern char *Polytrak2_AppendOutputPackSection(void *pack, const void *source, s32 size);
-extern s32 Curve_DecodePackedChannels(s16 **destinations, void *encoded, s32 channelCount);
 
 extern int Defs_GetBitArrayByteCount(int bitCount);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
@@ -44,16 +42,6 @@ extern void Defs_MoveMemory(u8 *destination, u8 *source, s32 byteCount);
 extern f32 Defs_CosineEase(f32 fraction);
 
 extern s32 g_motionTrackDecodeTranslation;
-
-/* The curve unit keeps its stream state in globals that no linked game unit defines. */
-u32 g_curvePredictorBitWindow;
-u32 g_curveSampleBitWindow;
-int g_curvePredictorBitCount;
-int g_curveSampleBitCount_de;
-void *g_curvePredictorByteCursor;
-void *g_curveSampleByteCursor;
-int g_curvePredictorFirstCoefficients[4] = {0, 65536, 0, 0};
-int g_curvePredictorSecondCoefficients[4];
 
 enum { WORDS = 64 };
 
@@ -358,55 +346,6 @@ static void test_strided_floats(void) {
     Test_Check(records[0][1] == 0.0f && cursor == base + 96U, "one float per record");
 }
 
-/* Appends a field to the curve stream, which starts after the two count bytes. */
-static void put(void *encoded, u32 bit, u32 width, u32 value) {
-    Polytrak2_WriteBitsAtAddress(Polytrak2_ByteAddressToBitAddress(encoded) + 16U + bit, width, value);
-}
-
-static void test_curve_channels(void) {
-    s16 first[4] = {77, 77, 77, 77};
-    s16 second[4] = {0};
-    s16 *channels[2] = {first, second};
-
-    u32 none[WORDS] = {0};
-    Test_Check(Curve_DecodePackedChannels(channels, none, 1) == 0 && first[0] == 77, "no samples write nothing");
-
-    u32 data[WORDS] = {0};
-    u8 *encoded = (u8 *)data;
-    encoded[1] = 4;
-    Test_Check(Curve_DecodePackedChannels(channels, data, 0) == 4 && first[0] == 77, "no channels write nothing");
-
-    /* One predictor code (shift 0, no prediction), then per channel a head byte and four deltas. */
-    put(data, 6U, 8U, 100U);
-    const u32 deltas[4] = {1U, 2U, 3U, 4U}; /* 4 is minus four in three bits */
-    for (u32 i = 0; i < 4U; ++i)
-        put(data, 14U + i * 3U, 3U, deltas[i]);
-    put(data, 26U, 8U, 0x80U);
-    put(data, 34U, 3U, 4U);
-    Test_Check(Curve_DecodePackedChannels(channels, data, 2) == 4, "the sample count is read high byte first");
-    const s16 rising[4] = {25601, 25603, 25606, 25602};
-    Test_Check(memcmp(first, rising, sizeof rising) == 0, "the deltas accumulate on the head");
-    Test_Check(second[0] == INT16_MIN && second[3] == INT16_MIN, "the output clamps at the low limit");
-
-    u32 loud[WORDS] = {0};
-    ((u8 *)loud)[1] = 4;
-    put(loud, 0U, 6U, 13U);
-    const u32 jumps[4] = {3U, 3U, 4U, 0U};
-    for (u32 i = 0; i < 4U; ++i)
-        put(loud, 14U + i * 3U, 3U, jumps[i]);
-    Curve_DecodePackedChannels(channels, loud, 1);
-    Test_Check(first[0] == 24576 && first[1] == INT16_MAX, "the output clamps at the high limit");
-    Test_Check(first[2] == 16384 && first[3] == 16384, "the running sum is not clamped");
-
-    u32 predicted[WORDS] = {0};
-    ((u8 *)predicted)[1] = 4;
-    put(predicted, 0U, 6U, 16U); /* coefficient pair 1 repeats the last delta */
-    put(predicted, 14U, 3U, 1U);
-    Curve_DecodePackedChannels(channels, predicted, 1);
-    const s16 ramp[4] = {1, 2, 3, 4};
-    Test_Check(memcmp(first, ramp, sizeof ramp) == 0, "the predictor carries a delta forward");
-}
-
 int main(void) {
     test_bit_arrays();
     test_sorted_lookup();
@@ -419,6 +358,5 @@ int main(void) {
     test_degenerate_curve();
     test_curve_segments();
     test_strided_floats();
-    test_curve_channels();
     return 0;
 }

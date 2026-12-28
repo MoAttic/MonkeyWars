@@ -7,7 +7,6 @@
 #include "COMMON/RESIDENTSTATE.H"
 
 struct GameSession;
-extern s32 Simppool_CheckSequencePromptRequest(struct GameSession *request);
 
 struct ResidentSlot {
     s32 overridesDisabled;
@@ -58,7 +57,6 @@ struct ArtsendTextureSelection {
     s32 value; /* +0x4 */
     s32 changed; /* +0x8: == g_artsendTextureSelectionChanged */
 };
-extern void Simppool_ResetEffectsAndControllers(void);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

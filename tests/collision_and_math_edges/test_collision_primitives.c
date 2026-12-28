@@ -19,7 +19,6 @@ extern s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 ra
                                       f32 bottom, s32 clip, SurfaceHit *poly, s32 keep);
 extern s32 CCollision_TestSegmentDisk(ActorMotion *ray, SurfaceHit *poly, CVector3 *point,
                                       f32 radius, s32 keep);
-extern f32 CCollision_DistanceToSegment(CVector3 *a, CVector3 *b, CVector3 *p);
 extern f32 CCollision_GetSurfaceHeight(SurfaceHit *query, f32 x, f32 z);
 extern f32 CPlane_GetSlopeAngle(SurfaceHit *p, f32 x0, f32 z0, f32 x1, f32 z1);
 
@@ -223,26 +222,6 @@ static void test_segment_disk(void) {
                "kind 0 is never hit");
 }
 
-static void test_segment_distance(void) {
-    CVector3 a = {0.0f, 0.0f, 0.0f};
-    CVector3 b = {10.0f, 0.0f, 0.0f};
-    CVector3 beside = {5.0f, 3.0f, 4.0f};
-    CVector3 before = {-3.0f, 4.0f, 0.0f};
-    CVector3 after = {13.0f, 0.0f, 4.0f};
-
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &beside), 5.0f), "beside the segment");
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &before), 5.0f), "before the start");
-    Test_Check(near(CCollision_DistanceToSegment(&a, &b, &after), 5.0f), "after the end");
-    Test_Check(CCollision_DistanceToSegment(&a, &b, &b) == 0.0f, "on the end point");
-    Test_Check(near(CCollision_DistanceToSegment(&a, &a, &before), 5.0f),
-               "a zero length segment is a point");
-
-    CVector3 wide = {1.0e15f, 0.0f, 0.0f};
-    CVector3 high = {5.0e14f, 1.0e15f, 0.0f};
-    f32 distance = CCollision_DistanceToSegment(&a, &wide, &high);
-    Test_Check(fabsf(distance / 1.0e15f - 1.0f) < 0.001f, "large finite coordinates stay finite");
-}
-
 static void test_plane(void) {
     /* The ramp y = x through the origin. */
     SurfaceHit ramp = {0};
@@ -276,7 +255,6 @@ int main(void) {
     test_segment_rectangle();
     test_ray_cylinder();
     test_segment_disk();
-    test_segment_distance();
     test_plane();
     puts("collision_primitives: ok");
     return 0;

@@ -4,7 +4,7 @@
 set(engine "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE")
 set(heap_unit "${engine}/CACHE/HEAP/HEAP.c")
 set(sections_unit "${engine}/CACHE/CACHE/CACHE_SECTIONS.c")
-set(pool_units "${engine}/LISTS/LISTS.c" "${engine}/SIMPPOOL/SIMPPOOL.c" "${engine}/RUMBLE/RUMBLE.c"
+set(pool_units "${engine}/LISTS/LISTS.c" "${engine}/RUMBLE/RUMBLE.c"
     "${engine}/CACHE/LIST/LIST.c")
 set_source_files_properties(${heap_unit} ${sections_unit} ${pool_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

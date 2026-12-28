@@ -17,7 +17,6 @@ extern s32 List_AppendIntrusive(IntrusiveList *list, void *node);
 extern void AnimPool_InitializeBitReader(BitReader *reader, void *data);
 extern s32 AnimPool_ReadSignedBits(BitReader *reader, s32 bitCount);
 extern s32 CBitReader_ReadBits(BitReader *reader, s32 bitCount);
-extern void AnimPool_ReleasePooledEffect(struct CAnimPool *pool, SceneActor *effect);
 extern s32 Animpool_ReleaseSceneEffect(SceneActor *effect);
 extern SceneActor *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant,
                                              void *count, void *owner, CVector3 position, f32 scale,
@@ -212,13 +211,13 @@ static void allocation(void) {
     CHECK(ref == POOL);
 
     /* Releases the head, the tail, a middle node, then the rest. */
-    AnimPool_ReleasePooledEffect(g_pool, taken[POOL - 1]);
-    AnimPool_ReleasePooledEffect(g_pool, taken[0]);
+    Animpool_ReleaseSceneEffect(taken[POOL - 1]);
+    Animpool_ReleaseSceneEffect(taken[0]);
     Animpool_ReleaseSceneEffect(taken[POOL / 2]);
     CHECK(ref == POOL - 3 && list_holds(&g_pool->UsedList, POOL - 3) &&
           list_holds(&g_pool->FreeList, 3));
     CHECK(Animpool_AcquireSceneEffect(g_pool, NULL) == taken[POOL - 1]);
-    AnimPool_ReleasePooledEffect(g_pool, taken[POOL - 1]);
+    Animpool_ReleaseSceneEffect(taken[POOL - 1]);
     for (int i = 1; i < POOL - 1; i++) {
         if (i != POOL / 2) {
             taken[i]->actor.behavior.health = 5;

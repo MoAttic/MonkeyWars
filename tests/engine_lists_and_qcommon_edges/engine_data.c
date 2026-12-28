@@ -1,13 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The curve stream decoder, the record sort, the resource unpack step and the mesh material
- * helpers. */
+/* The record sort, the resource unpack step and the mesh material helpers. */
 #include <math.h>
 #include <setjmp.h>
 #include <string.h>
 
 #include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 #include "COMMON/PACKEDMESHMATERIAL.H"
-#include "ENGINE/CURVE.H"
 #include "RENDER/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
 #include "RENDER/RUMBLE_EXPANDMESHMATERIAL.H"
 #include "qcommon/com_rng.h"
@@ -15,17 +13,11 @@
 
 void Test_Data(void);
 f32 Rumble_SamplePackedFloatRange(s32 packedRange);
-s32 Curve_DecodePackedChannels(s16 **destinations, void *encoded, s32 channel_count);
 s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed);
 void Cache_ReplaceResourceBlock(s32 kind, void **handle, void *block);
 void *Cache_AllocResourceBlock(s32 kind, void *handle, s32 size);
 void G_Fatal(const char *format, ...);
 void Textload_LocateTextureResource(s32 *resourceId, s32 sectionIndex);
-
-u32 g_curvePredictorBitWindow, g_curveSampleBitWindow;
-s32 g_curvePredictorBitCount, g_curveSampleBitCount_de;
-void *g_curvePredictorByteCursor, *g_curveSampleByteCursor;
-s32 g_curvePredictorFirstCoefficients[4], g_curvePredictorSecondCoefficients[4];
 
 static jmp_buf fatal;
 static int allocations, replacements, located;
@@ -57,47 +49,6 @@ void Cache_ReplaceResourceBlock(s32 kind, void **handle, void *block) {
 void Textload_LocateTextureResource(s32 *resourceId, s32 sectionIndex) {
     ++located;
     *resourceId = sectionIndex;
-}
-
-/* A stream of count samples over an all zero body, but for the bytes the caller sets. */
-static void decode(const unsigned char *packed, s16 *out, s32 expected) {
-    s16 *channels[1] = {out};
-    Test_Check(Curve_DecodePackedChannels(channels, (void *)packed, 1) == expected,
-               "curve: sample count");
-}
-
-static void test_curve(void) {
-    unsigned char packed[256] = {0};
-    s16 out[66];
-    out[0] = 123;
-    decode(packed, out, 0);
-    Test_Check(out[0] == 123, "curve: an empty stream writes nothing");
-    s16 *none[1] = {NULL};
-    Test_Check(Curve_DecodePackedChannels(none, packed, 0) == 0, "curve: no channel");
-
-    /* Four samples take 6 control bits, so the signed head byte is bits 6 to 13 of the body: here
-     * 0x80. */
-    packed[1] = 4;
-    packed[3] = 0x20;
-    out[4] = 123;
-    decode(packed, out, 4);
-    for (int i = 0; i < 4; ++i)
-        Test_Check(out[i] == -32768, "curve: the head sample alone");
-    Test_Check(out[4] == 123, "curve: stops at the count");
-
-    /* Shift 15 on every group and every delta -4 drives the running sample onto the lower clamp. */
-    memset(packed, 0, sizeof packed);
-    packed[1] = 64;
-    for (unsigned group = 0; group < 16U; ++group)
-        for (unsigned bit = group * 6U; bit < group * 6U + 4U; ++bit)
-            packed[2U + bit / 8U] |= (unsigned char)(1U << (bit % 8U));
-    const unsigned samples = 2U + 16U * 6U / 8U;
-    packed[samples] = 0x7F;
-    for (unsigned bit = 8U + 2U; bit < 8U + 64U * 3U; bit += 3U)
-        packed[samples + bit / 8U] |= (unsigned char)(1U << (bit % 8U));
-    out[64] = 123;
-    decode(packed, out, 64);
-    Test_Check(out[63] == -32768 && out[64] == 123, "curve: clamps low");
 }
 
 typedef struct {
@@ -193,7 +144,6 @@ static void test_material(void) {
 }
 
 void Test_Data(void) {
-    test_curve();
     test_sort();
     test_unpack();
     test_material();

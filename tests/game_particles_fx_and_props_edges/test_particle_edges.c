@@ -24,7 +24,6 @@
 
 extern void Batch_InitSlotPool(SlotPool *pool, void *resource);
 extern void Particle_Release(EffectSystem *system, Shared_Particle *particle);
-extern void Particle_RecycleReleasedEffects(void *system);
 extern void Particle_UpdateSystem(EffectSystem *system);
 extern void Particle_InsertEntryGroup(EffectSystem *system, Shared_Particle *particle);
 extern void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *system, void *owner);
@@ -135,22 +134,8 @@ static void test_release_twice(void) {
     check_all_free("every particle comes back with its owner count");
     for (int i = 0; i < POOL; ++i)
         Particle_Release(pool(), &pool()->effects[i]);
-    Particle_RecycleReleasedEffects(pool());
     check_all_free("a second release changes nothing");
     take_all(3);
-}
-
-static void test_held_particle(void) {
-    reset_pool();
-    Shared_Particle *held = take(3);
-    held->flags = (s32)((u32)held->flags | 0x800u);
-    Particle_Release(pool(), held);
-    Particle_RecycleReleasedEffects(pool());
-    Test_Check(pool()->lists[1].count == 1 && owned == 1, "a held particle is not released");
-    held->flags = (s32)((u32)held->flags & ~0x800u);
-    Particle_RecycleReleasedEffects(pool());
-    Particle_RecycleReleasedEffects(pool());
-    check_all_free("a recycle releases it once");
 }
 
 static void test_owner_release(void) {
@@ -365,7 +350,6 @@ static void test_nearby(void) {
 int main(void) {
     Com_RngReseed(7);
     test_release_twice();
-    test_held_particle();
     test_owner_release();
     test_nearest_foreign();
     test_expiry_at_tick_rates();

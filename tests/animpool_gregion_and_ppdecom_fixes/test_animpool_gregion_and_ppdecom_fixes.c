@@ -16,7 +16,6 @@
 
 extern void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *pool);
 extern s32 Animpool_ReleaseSceneEffect(SceneActor *node);
-extern void AnimPool_ReleasePooledEffect(struct CAnimPool *animationPool, SceneActor *effectNode);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 extern void Gregion_ExpandHorizontalBounds(f32 *bounds, s32 pointCount, CVector3 *points);
 
@@ -115,27 +114,10 @@ static void test_release_after_cull(void) {
     check_pool(SLOTS);
 }
 
-static void test_pooled_release(void) {
-    SceneActor *first, *second;
-
-    reset();
-    first = spawn();
-    second = spawn();
-    AnimPool_ReleasePooledEffect(pool, first);
-    check_pool(1);
-    AnimPool_ReleasePooledEffect(pool, first);
-    check_pool(1);
-    AnimPool_ReleasePooledEffect(pool, second);
-    AnimPool_ReleasePooledEffect(pool, second);
-    check_pool(0);
-}
-
 static void test_null_release(void) {
     reset();
     spawn();
     CHECK(Animpool_ReleaseSceneEffect(NULL) == SLOTS - 1);
-    AnimPool_ReleasePooledEffect(pool, NULL);
-    AnimPool_ReleasePooledEffect(NULL, NULL);
     check_pool(1);
 }
 
@@ -180,7 +162,6 @@ int main(void) {
     test_unpack_request();
     test_release_twice();
     test_release_after_cull();
-    test_pooled_release();
     test_null_release();
     if (failures != 0)
         return 1;

@@ -324,7 +324,6 @@ int main(int argc, char **argv) {
 
 extern CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point);
 extern CQuatern Gobjinst_BuildActorDirectionTilt(LevelActor *input);
-extern void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst);
 extern f32 Gobjinst_GetActorHeight(LevelActor *actor);
 extern void GameObject_BuildQuaternionTranslationMatrix(f32 *m, f32 *q, f32 *t);
 extern s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out);
@@ -401,14 +400,6 @@ int main(int argc, char **argv) {
         Test_Check(is(tilt_to(1.0f, 0.0f, 0.0f), 0, 0, -half, half),
                    "a wall tilts by its whole slope");
     } else if (strcmp(name, "neighbours") == 0) {
-        f32 source[16] = {[0] = NAN,     [1] = INFINITY, [2] = -INFINITY,
-                          [4] = 3.0e20f, [5] = -3.0e20f, [6] = 65536.0f};
-        PackedMatrixWords words;
-        Gobjinst_PackAffineMatrixWords(source, &words);
-        Test_Check(words.upper[0] == 0x7FFFFFFFu && words.upper[2] == 0xFFFF8000u &&
-                       words.upper[3] == 0x00010000u,
-                   "packing saturates non-finite and huge entries");
-
         f32 quaternion[4] = {0, 0, 0, 1}, translation[3] = {1, 2, 3}, matrix[16];
         GameObject_BuildQuaternionTranslationMatrix(matrix, quaternion, translation);
         Test_Check(matrix[0] == 1.0f && matrix[5] == 1.0f && matrix[10] == 1.0f &&

@@ -23,8 +23,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern void CPlatformCollision_MarkBlocked(void *, void *);
-extern void CPlatformCollision_ApplyMovement(void *, void *);
 extern void CPlatformCollision_PushActorFromBox(ActorMotion *, LevelActor *, RayCornerBounds *,
                                                 SurfaceHit *, LevelActor *);
 extern void CPlatformCollision_PushActorFromCylinder(ActorMotion *, LevelActor *, RayCornerBounds *,
@@ -208,24 +206,6 @@ static Push push(int cylinder, RayCornerBounds bounds, CVector3 at, CVector3 vel
     }
     Test_Check(g_collisionCurrentActor == before, "the push restores the collision result");
     return p;
-}
-
-static void check_platform_movement(void) {
-    ActorMotion m;
-    LevelActor a;
-
-    memset(&m, 0, sizeof m);
-    memset(&a, 0, sizeof a);
-    CPlatformCollision_ApplyMovement(&m, &a);
-    Test_Check(m.flags == 8 && a.position1.x == 0.0f && a.position1.y == 0.0f,
-               "a resting platform moves nothing");
-    m.velocity = vec(1e15f, -1e15f, 0.0f);
-    CPlatformCollision_ApplyMovement(&m, &a);
-    CPlatformCollision_ApplyMovement(&m, &a);
-    Test_Check(a.position1.x == 2e15f && a.position1.y == -2e15f && a.position1.z == 0.0f,
-               "huge movement adds up");
-    CPlatformCollision_MarkBlocked(&m, &a);
-    Test_Check(m.flags == 8 && a.motionState == 0x10, "a blocked pair is marked");
 }
 
 static void check_platform_push(void) {
@@ -515,7 +495,6 @@ static void check_messages(void) {
 }
 
 int main(void) {
-    check_platform_movement();
     check_platform_push();
     check_platform_lift();
     check_reset();

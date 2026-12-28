@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Hostile inputs and boundaries of the pure qcommon units and the engine list, stream and math helpers.
+# Hostile inputs and boundaries of the pure qcommon units and the engine list and math helpers.
 if(NOT TARGET motech_core)
     return()
 endif()
@@ -7,10 +7,9 @@ endif()
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(common "${root}/code/qcommon")
 set(engine "${root}/code/game/src/ENGINE")
-set(engine_units "${engine}/LISTS/LISTS.c" "${engine}/CURVE/CURVE.c" "${engine}/MATTABLE/MATTABLE.c"
+set(engine_units "${engine}/LISTS/LISTS.c" "${engine}/MATTABLE/MATTABLE.c"
     "${engine}/PPDECOM/PPDECOM_QUICKSORTRECORDS.c" "${engine}/PPDECOM/PPDECOM_UNPACKRESOURCE.c"
     "${engine}/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c" "${engine}/GRAPHU64/GRAPHU64_GETANGLEDISTANCE.c"
-    "${engine}/GRAPHU64/GRAPHU64_PROJECTONTOCROSSNORMAL.c"
     "${engine}/GRAPHU64/G_VECTORNORMALIZEUNITSCALE.c")
 set_source_files_properties(${engine_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"

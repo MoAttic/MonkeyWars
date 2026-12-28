@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 
-extern f32 CCollision_DistanceToSegment(CVector3 *a, CVector3 *b, CVector3 *p);
 extern void CCollision_ExpandBoxCoordinates(float *s, float *d);
 extern void CCinema_ResetSequenceContext(void);
 extern void *Playerai_FindNearestForceMarker(CPlayerPool *players, void *position);
@@ -36,27 +35,6 @@ static void check(bool condition, const char *description) {
 
 static bool near_to(float value, float expected) {
     return fabsf(value - expected) <= fabsf(expected) * 1e-5f + 1e-5f;
-}
-
-static float distance(float ax, float bx, float px, float py) {
-    CVector3 a = {ax, 0.0f, 0.0f}, b = {bx, 0.0f, 0.0f}, p = {px, py, 0.0f};
-    return CCollision_DistanceToSegment(&a, &b, &p);
-}
-
-static void check_distance(void) {
-    check(near_to(distance(0.0f, 10.0f, 5.0f, 3.0f), 3.0f), "distance to the middle of a segment");
-    check(near_to(distance(0.0f, 10.0f, -3.0f, 4.0f), 5.0f), "distance before the first end");
-    check(near_to(distance(0.0f, 10.0f, 13.0f, 4.0f), 5.0f), "distance past the second end");
-    check(near_to(distance(2.0f, 2.0f, 5.0f, 4.0f), 5.0f), "a segment of no length is a point");
-    check(near_to(distance(0.0f, 1e30f, 5e29f, 1.0f), 1.0f),
-          "distance to the middle of a huge segment");
-    check(near_to(distance(0.0f, 1e30f, 0.0f, 7.0f), 7.0f),
-          "distance to the first end of a huge segment");
-    check(near_to(distance(0.0f, 1.0f, 1e30f, 0.0f), 1e30f), "distance to a huge point");
-    check(near_to(distance(1e30f, 1e30f, 0.0f, 0.0f), 1e30f),
-          "distance to a huge segment of no length");
-    check(!isfinite(distance(0.0f, 1.0f, NAN, 0.0f)),
-          "a point that is not a number has no finite distance");
 }
 
 static void check_expand(void) {
@@ -178,7 +156,6 @@ static void check_weapon_indices(void) {
  * @return 0 when every check holds.
  */
 int main(void) {
-    check_distance();
     check_expand();
     check_cinema_reset();
     check_nearest_marker();

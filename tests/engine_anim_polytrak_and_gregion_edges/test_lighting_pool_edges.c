@@ -25,7 +25,6 @@ extern s32 Lighting_EvaluateLightVolume(SceneLightVolume *volume, CVector3 point
                                         f32 *transform, CVector3 *contribution, f32 *weight);
 extern s32 Lighting_QueryLightVolumes(void *bounds, void *table, void **out, s32 *count,
                                       u8 *wanted);
-extern s32 Simppool_CheckSequencePromptRequest(void *session);
 extern s8 g_lightAnimationOffsetTable[];
 
 static void identity(f32 *m) {
@@ -257,18 +256,11 @@ static void test_query_cap(void) {
                "an empty world");
 }
 
-static void test_sequence_prompt(void) {
-    g_gameSettings.counters.first = 0;
-    Test_Check(Simppool_CheckSequencePromptRequest(NULL) == 0,
-               "no sequence, no prompt, request unread");
-}
-
 int main(void) {
     test_local_volume();
     test_decoded_volume();
     test_animate_model();
     test_light_model();
     test_query_cap();
-    test_sequence_prompt();
     return 0;
 }

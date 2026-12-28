@@ -29,8 +29,6 @@ extern f32 Graphu64_GetNegatedWrappedDifference(f32 a, f32 b);
 extern f32 Graphu64_ArcCos(f32 cosine);
 extern s32 Graphu64_LimitVectorLength(f32 *v, f32 maximum);
 extern CVector3 Graphu64_ProjectVectorPreservingLength(CVector3 *v, CVector3 *normal);
-extern CVector3 *Graphu64_ProjectOntoCrossNormal(CVector3 *out, CVector3 *value, CVector3 *a,
-                                                 CVector3 *b);
 extern void MultiplyQuaternions(void *out, void *left, void *right);
 extern void Graphu64_NormalizeQuaternion(f32 *q);
 extern void MatrixFromQuaternion(f32 *q, f32 *m);
@@ -136,12 +134,6 @@ static void test_vectors(void) {
     Test_Check(vector_is(out, zero), "a vector along the normal projects to zero");
     out = Graphu64_ProjectVectorPreservingLength(&falling, &y);
     Test_Check(vector_is(out, (CVector3){1.4142135f, 0.0f, 0.0f}), "the length is kept");
-
-    CVector3 value = {2.0f, 3.0f, 4.0f};
-    (void)Graphu64_ProjectOntoCrossNormal(&out, &value, &x, &y);
-    Test_Check(vector_is(out, (CVector3){0.0f, 0.0f, 4.0f}), "onto the normal of the xy plane");
-    (void)Graphu64_ProjectOntoCrossNormal(&out, &value, &x, &x);
-    Test_Check(vector_is(out, zero), "parallel edges give no normal");
 }
 
 static void test_angles(void) {

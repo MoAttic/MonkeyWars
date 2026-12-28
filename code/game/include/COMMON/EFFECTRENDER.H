@@ -52,10 +52,6 @@ extern int g_playerHitCounts[];
 extern int g_playerCountedShots[];
 /* Effect render defaults, copied as the complete 0x1C-byte record. */
 extern struct CCollisionInfo2_t g_effectRenderDefaults;
-extern int g_curvePredictorBitCount;
-extern void *g_curvePredictorByteCursor;
-extern int g_curveSampleBitCount_de;
-extern void *g_curveSampleByteCursor;
 extern CVector3 g_spawnReferencePosition;
 extern int g_playerAlternateActionModifierEnabled;
 extern int g_frontendEntryState;

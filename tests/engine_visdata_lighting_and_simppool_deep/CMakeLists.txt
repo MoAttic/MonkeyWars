@@ -60,7 +60,6 @@ target_link_options(test_deep_anim PRIVATE "LINKER:--wrap=abort")
 deep_suite(animpool
     "${engine}/ANIMPOOL/ANIMPOOL.c"
     "${engine}/ANIMPOOL/ANIMPOOL_READSIGNEDBITS.c"
-    "${engine}/ANIMPOOL/ANIMPOOL_RELEASEPOOLEDEFFECT.c"
     "${engine}/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.c"
     "${engine}/ANIMPOOL/ANIMPOOL_SPAWNDESCRIBEDSCENEEFFECT.c"
     "${engine}/ANIMPOOL/G_ANIMOBJECTINDEXTEXT.c"
@@ -84,4 +83,3 @@ deep_suite(visdata
     "${engine}/GAMEFLOW/GAMEFLOW.c"
     ${math_units})
 
-deep_suite(simppool "${engine}/SIMPPOOL/SIMPPOOL.c")

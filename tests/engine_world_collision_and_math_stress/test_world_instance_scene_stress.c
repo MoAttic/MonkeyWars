@@ -26,13 +26,6 @@ extern void Gobjinst_QueueAnimation(void *actor, unsigned int index);
 extern void Gobjinst_RestartAnimation(void *actor);
 extern s32 Gobjinst_RequestAnimationIndex(void *actor, s32 index, s32 allowDuringBlend);
 extern void Gobjinst_RotatePoseMatrixBuffers(void *actor);
-extern void Gobjinst_InterpolatePoseTranslation(void *out, f32 t, void *a, void *b);
-extern void Gobjinst_InterpolatePoseRotation(void *out, f32 t, void *a, void *b);
-extern void Gobjinst_SampleBoneTranslation(void *track, s32 bone, void *out);
-extern void Gobjinst_SampleBoneRotation(void *track, s32 bone, CQuatern *out);
-extern void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *track, s32 bone,
-                                                    CQuatern *out);
-extern void Gobjinst_PackAffineMatrixWords(f32 *source, PackedMatrixWords *destination);
 extern s32 Gobjinst_FindNearestBoneBounds(char *actor, CVector3 point, struct Shield *out);
 extern void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 owner,
                                     char *segments);
@@ -140,111 +133,8 @@ static void test_animation_lifecycle(void) {
     check(actor.alternateAnimationMatrices == NULL, "pose: a second rotation drops both buffers");
 }
 
-static void test_pose_interpolation(void) {
-    CVector3 a = {-419.0f, 0.0f, 20000.0f};
-    CVector3 b = {1337.0f, 1.0f, -10984.0f};
-    CVector3 out;
-    const int rates[] = {1, 37, 984};
-
-    for (unsigned r = 0; r < 3; r++) {
-        for (int tick = 0; tick <= rates[r]; tick++) {
-            f32 t = (f32)tick / (f32)rates[r];
-
-            Gobjinst_InterpolatePoseTranslation(&out, t, &a, &b);
-            check(out.x >= a.x - 0.01f && out.x <= b.x + 0.01f,
-                  "pose: each tick stays between the keys");
-        }
-        check(near(out.x, b.x) && near(out.y, b.y) && near(out.z, b.z),
-              "pose: the last tick is the second key");
-    }
-    Gobjinst_InterpolatePoseTranslation(&out, 2.0f, &a, &b);
-    check(near(out.x, 3093.0f), "pose: a blend past one extrapolates");
-    Gobjinst_InterpolatePoseTranslation(&out, NAN, &a, &b);
-    check(isnan(out.x) && isnan(out.y) && isnan(out.z), "pose: a NaN blend stays NaN");
-    Gobjinst_InterpolatePoseTranslation(&a, 0.5f, &a, &b);
-    check(near(a.x, 459.0f), "pose: the output may alias a key");
-
-    CQuatern left = {0.0f, 0.0f, 0.0f, 1.0f};
-    CQuatern right = {1.0f, 0.0f, 0.0f, 0.0f};
-    CQuatern mixed;
-    Gobjinst_InterpolatePoseRotation(&mixed, 0.5f, &left, &right);
-    check(mixed.x == 0.5f && mixed.w == 0.5f, "pose: rotation lerp");
-}
-
-static void test_bone_sampling(void) {
-    static Pack_AnimBonePair bones[3] = {{-1, -1}, {0, 0}, {9, 9}};
-    static Pack_AnimInitialOrientation initial[3] = {{{1.0f, 2.0f, 3.0f}, {0, 0, 32767, 0}}};
-    static float translation[8] = {0.0f, 0.0f, 0.0f, 0.0f, 10.0f, 20.0f, 30.0f, 0.0f};
-    static float rotation[8] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f};
-    static Pack_AnimChannel translations[1] = {{translation}};
-    static Pack_AnimChannel rotations[1] = {{rotation}};
-    Pack_AnimClip clip = {3, 2, 1, 1, bones, initial, translations, rotations, NULL};
-    AnimInfo track;
-    BoneRotationTrackView view;
-    CVector3 position;
-    CQuatern turn;
-    const s32 missing[] = {-1, 3, INT32_MAX, INT32_MIN};
-
-    memset(&track, 0, sizeof track);
-    memset(&view, 0, sizeof view);
-    for (unsigned i = 0; i < 4; i++) {
-        track.boneIndexPairs = view.boneIndexPairs = &clip;
-        Gobjinst_SampleBoneTranslation(&track, missing[i], &position);
-        Gobjinst_SampleBoneRotation(&track, missing[i], &turn);
-        check(position.x == 0.0f && turn.w == 1.0f, "bone: a joint outside the clip is identity");
-        Gobjinst_SampleInterpolatedBoneRotation(&view, missing[i], &turn);
-        check(turn.w == 1.0f && turn.x == 0.0f, "bone: interpolated identity outside the clip");
-    }
-    track.boneIndexPairs = view.boneIndexPairs = NULL;
-    Gobjinst_SampleBoneTranslation(&track, 0, &position);
-    Gobjinst_SampleInterpolatedBoneRotation(&view, 0, &turn);
-    check(position.x == 0.0f && position.z == 0.0f && turn.w == 1.0f, "bone: no clip");
-
-    track.boneIndexPairs = view.boneIndexPairs = &clip;
-    Gobjinst_SampleBoneTranslation(&track, 0, &position);
-    check(position.x == 1.0f && position.y == 2.0f && position.z == 3.0f, "bone: initial position");
-    Gobjinst_SampleBoneRotation(&track, 0, &turn);
-    check(near(turn.z, 1.0f) && turn.w == 0.0f, "bone: initial rotation");
-    Gobjinst_SampleInterpolatedBoneRotation(&view, 0, &turn);
-    check(near(turn.z, 1.0f), "bone: initial rotation, interpolated sampler");
-
-    track.translationNext = view.rotationNext = track.rotationNext = 1;
-    track.frameBlend = 0.5f;
-    view.frameBlend = 1; /* the view holds the blend as an integer */
-    Gobjinst_SampleBoneTranslation(&track, 1, &position);
-    check(near(position.x, 5.0f) && near(position.z, 15.0f), "bone: blended translation");
-    Gobjinst_SampleBoneRotation(&track, 1, &turn);
-    check(near(turn.x, 0.5f) && near(turn.w, 0.5f), "bone: blended rotation");
-    Gobjinst_SampleInterpolatedBoneRotation(&view, 1, &turn);
-    check(near(turn.x, 1.0f) && near(turn.w, 0.0f), "bone: an arc at one is the next key");
-    view.rotationNext = 0;
-    Gobjinst_SampleInterpolatedBoneRotation(&view, 1, &turn);
-    check(turn.w == 1.0f && turn.x == 0.0f, "bone: an arc between equal keys keeps the key");
-
-    Gobjinst_SampleBoneTranslation(&track, 2, &position);
-    Gobjinst_SampleBoneRotation(&track, 2, &turn);
-    check(position.x == 0.0f && turn.w == 1.0f, "bone: a channel outside the clip is identity");
-    track.translationFirst = track.rotationFirst = -1;
-    Gobjinst_SampleBoneTranslation(&track, 1, &position);
-    Gobjinst_SampleBoneRotation(&track, 1, &turn);
-    check(position.x == 0.0f && turn.w == 1.0f, "bone: a frame outside the clip is identity");
-}
-
 static void test_matrix_words(void) {
-    f32 source[16] = {0};
     PackedMatrixWords words;
-
-    source[0] = 65538.0f;
-    source[1] = 196612.0f;
-    source[4] = NAN;
-    source[5] = INFINITY;
-    source[14] = 1.0f;
-    Gobjinst_PackAffineMatrixWords(source, &words);
-    check(words.upper[0] == 0x00010003u && words.lower[0] == 0x00020004u, "pack: halves are split");
-    check(words.upper[2] == 0x7FFFFFFFu && words.lower[2] == 0xFFFFFFFFu,
-          "pack: NaN and infinity saturate");
-    check(words.upper[7] == 1u && words.lower[7] == 0x00010000u,
-          "pack: the corner word keeps its low bit");
 
     f32 matrix[16] = {1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5f, 0, -419, 10984, 20000, 1};
     f32 back[16];
@@ -517,8 +407,6 @@ static void test_scene_bits(void) {
 
 int main(void) {
     test_animation_lifecycle();
-    test_pose_interpolation();
-    test_bone_sampling();
     test_matrix_words();
     test_actor_transform();
     test_bone_bounds();

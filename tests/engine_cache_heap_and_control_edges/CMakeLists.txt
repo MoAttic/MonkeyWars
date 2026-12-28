@@ -17,7 +17,7 @@ set(heap_units "${cache}/CACHE/CACHE.c" "${cache}/CACHE/CACHE_ACQUIRELOADREQUEST
 set(control_units "${engine}/CONTROL/CONTROL.c" "${engine}/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c"
     "${engine}/CONTPAD/CONTPAD.c" "${engine}/RUMBLE/RUMBLE.c" "${engine}/MAP/MAP.c" "${engine}/MATTABLE/MATTABLE.c"
     "${engine}/LINK/LINK.c" "${engine}/LINK/LINK_DISPATCHMATCHINGTRIGGERS.c"
-    "${engine}/TENGINE/TENGINE_QUERYARTSENDOVERRIDE.c" "${cache}/LIST/LIST.c" "${data}/runtime.c" "${data}/state.c"
+ "${cache}/LIST/LIST.c" "${data}/runtime.c" "${data}/state.c"
     "${data}/constants.c" "${data}/gameplay_constants.c" "${data}/game_values.c"
     "${data}/events.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
 set_source_files_properties(${heap_units} ${control_units} PROPERTIES

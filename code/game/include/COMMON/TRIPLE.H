@@ -436,8 +436,6 @@ extern float k_collisionRetreatStepBase_de;
 extern int g_collisionMovementCount;
 extern int g_collisionPeakMovementCount;
 extern int g_resourceCacheNodeCapacity;
-extern int g_curvePredictorFirstCoefficients[];
-extern int g_curvePredictorSecondCoefficients[];
 extern float g_arcCosLowerSamples[];
 extern float g_arcCosUpperSamples[];
 extern float g_particleInitialMotionValue;

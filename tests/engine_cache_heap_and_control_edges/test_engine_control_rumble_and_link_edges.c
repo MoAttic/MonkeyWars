@@ -76,7 +76,6 @@ extern s32 ContPad_SwapButtonPairs(s32 buttons);
 extern void ContPad_InitControllerInput(void *input, void *controller);
 extern void ContPad_PlaceController(void *input, CVector3 position);
 extern int ContPad_NativeWeaponWheelHeld(const void *player);
-extern intptr_t Tengine_QueryArtsendOverride(s32 selector);
 extern void Control_SetProfileMode(ControllerProfile *profile, s32 mode);
 extern void Control_CycleActorSnapshotMode(void);
 extern void Control_ResetActorSnapshot(void);
@@ -111,7 +110,6 @@ double g_tickSeconds = 1.0 / 60.0;
 s32 g_lightingBufferIndex;
 f32 g_gameplaySoundTable, k_triggerSoundWeight_de;
 s32 g_gameLoopFrameCount;
-int g_textureVariationBypassEnabled;
 
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     (void)player;
@@ -133,14 +131,6 @@ uint64_t Sys_ThreadCurrent(void) {
 int UI_ScreenTop(int layer) {
     (void)layer;
     return -1;
-}
-int TextLoad_GetArtsendPrimaryButtonMask(void) {
-    const FrontendInputSelector *selector = g_artsendTextureViewer.selector;
-    return (int)(1U << selector->primaryButton);
-}
-int TextLoad_GetArtsendSecondaryButtonMask(void) {
-    const FrontendInputSelector *selector = g_artsendTextureViewer.selector;
-    return (int)(1U << selector->secondaryButton);
 }
 void Control_ReadControllerStates(void) {}
 int Cinema_IsSequenceInWindow(void) {
@@ -684,28 +674,6 @@ static void test_links(void) {
     Test_Check(s_range_lookups == 2 && s_level_calls == 2, "an empty range dispatches nothing");
 }
 
-static void test_art_override(void) {
-    FrontendInputSelector selector = {.mode = 0, .primaryButton = 0, .secondaryButton = 30};
-    g_artsendTextureViewer.selector = &selector;
-    g_textureVariationBypassEnabled = 0;
-    Test_Check(Tengine_QueryArtsendOverride(0x103) == 0, "a disabled viewer overrides nothing");
-    g_textureVariationBypassEnabled = 1;
-    Test_Check(Tengine_QueryArtsendOverride(-1) == 0 && Tengine_QueryArtsendOverride(0) == 0 &&
-                   Tengine_QueryArtsendOverride(0x100) == 0 &&
-                   Tengine_QueryArtsendOverride(0x107) == 0 &&
-                   Tengine_QueryArtsendOverride(INT_MAX) == 0,
-               "an unknown selector gives 0");
-    Test_Check(Tengine_QueryArtsendOverride(0x103) == 1 &&
-                   Tengine_QueryArtsendOverride(0x104) == 1073741824,
-               "a button selector gives its mask");
-    static const int masks[] = {8, 4, 32, 4, 16, 4, 0, 0};
-    static const u8 modes[] = {0, 1, 2, 3, 4, 5, 6, 255};
-    for (size_t i = 0; i < sizeof modes; i++) {
-        selector.mode = modes[i];
-        Test_Check(Tengine_QueryArtsendOverride(0x105) == masks[i], "a mode gives its mask");
-    }
-}
-
 int main(void) {
     Com_RngReseed(984);
     test_ports();
@@ -717,6 +685,5 @@ int main(void) {
     test_matrix_pool();
     test_material();
     test_links();
-    test_art_override();
     return 0;
 }

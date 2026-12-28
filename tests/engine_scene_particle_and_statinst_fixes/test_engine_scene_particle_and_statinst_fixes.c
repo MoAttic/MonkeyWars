@@ -27,7 +27,6 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
 void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 owner, char *segments);
 void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 owner,
                                char *segments);
-void Particle_RecycleReleasedEffects(void *recycleSystem);
 s32 Particle_HasKindZeroEntry(LevelActor *obj);
 
 Shared_World g_world;
@@ -36,7 +35,6 @@ int g_staticObjectResourceSerial;
 int g_defaultCameraSurfaceType = 7;
 const char g_statObjectIndexText[] = "stat object index";
 char s_staticPropResourceTag[] = "static prop";
-char g_actorParticleScene;
 f32 g_particlePitchMatrixScratch[16];
 f32 g_particleYawMatrixScratch[16];
 EffectDefinitionBounds g_defaultEffectDefinition;
@@ -119,11 +117,6 @@ f32 Region_GetTriangleEdgeAngle(void *triangle, s32 edge) {
     return 0.0f;
 }
 void Graphu64_MultiplyAffineMatrices(f32 *out, f32 *left, f32 *right) {}
-
-void Particle_FinishActorEffects(void *actor) {}
-void Particle_UpdateMatrix(void *particle) {}
-void Fx_DetachParticleSwooshes(void *world, void *entity) {}
-void Gdynlight_ReleaseLight(IntrusiveList *pool, struct CDLight_t *light) {}
 
 /* A table of `records` attachments whose header claims `claimed`, in a block of exactly its section
  * size. */
@@ -247,23 +240,6 @@ static void testKindZeroWithEmptyRecords(void) {
     Test_Check(Particle_HasKindZeroEntry(&actor) == 1, "id 1063 is always accepted");
 }
 
-static void testRecycleReturnsAnEffectOnce(void) {
-    static EffectSystem system;
-    Shared_Particle *effect = &system.effects[0];
-    s32 references = 1;
-    List_PrependIntrusive(&system.lists[1], effect);
-    effect->list = &system.lists[1];
-    effect->ownerId = &references;
-    effect->flags = 0x100;
-    Particle_RecycleReleasedEffects(&system);
-    Particle_RecycleReleasedEffects(&system);
-    Test_Check(references == 0, "the owner is released once");
-    Test_Check(system.lists[1].head == NULL && system.free.head == (void *)effect,
-               "the effect is back on the free list");
-    Test_Check(effect->next == NULL && !((uint32_t)effect->flags & 0x100u),
-               "the free list holds it once");
-}
-
 int main(void) {
     testHugeFadePeriod();
     testAttachmentCountStaysInItsSection();
@@ -271,6 +247,5 @@ int main(void) {
     testSimpleInstanceInit();
     testParticleWithoutCamera();
     testKindZeroWithEmptyRecords();
-    testRecycleReturnsAnEffectOnce();
     return 0;
 }

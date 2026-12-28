@@ -18,7 +18,7 @@ set(anim_units
     "${engine}/ANIM/POLYTRAK2/POLYTRAK2_INTERPOLATEJOINTQUATERNION.c"
     "${engine}/ANIM/POLYTRAK2/POLYTRAK2_READQUANTIZEDSTREAMVALUE.c"
     "${engine}/ANIM/POLYTRAK2/POLYTRAK2_REBUILDEXPANDEDANIMATIONRESOURCE.c"
-    "${engine}/CURVE/CURVE.c"
+    
     "${engine}/DEFS/DEFS.c")
 set(lighting_units
     "${engine}/CACHE/LIST/LIST.c"

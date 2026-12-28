@@ -32,7 +32,6 @@ extern s32 CCollision_IsPointInsidePolygon(SurfaceHit *poly, void *point);
 extern s32 CCollision_IsPointInsideDisk(void *poly, void *point, f32 radius, void *testPoint);
 extern f32 CCollision_GetSurfaceHeight(SurfaceHit *query, f32 x, f32 z);
 extern f32 CCollision_GetContactYaw(f32 *record);
-extern f32 CCollision_DistanceToSegment(CVector3 *a, CVector3 *b, CVector3 *p);
 extern s32 Plane_TestPointNearPolygon(SurfaceHit *polygon, CVector3 *point, f32 radius);
 extern f32 CPlane_GetSlopeAngle(SurfaceHit *p, f32 x0, f32 z0, f32 x1, f32 z1);
 extern void CPlane_ResetContact(ActorMotion *motion);
@@ -403,22 +402,6 @@ static void test_disk_and_nearer(void) {
 }
 
 static void test_plane_helpers(void) {
-    CVector3 a = {1.0f, 2.0f, 3.0f};
-    CVector3 b = {11.0f, 2.0f, 3.0f};
-    CVector3 p = {6.0f, 5.0f, 7.0f};
-
-    check(near(CCollision_DistanceToSegment(&a, &b, &p), 5.0f), "distance: to the middle");
-    check(near(CCollision_DistanceToSegment(&a, &a, &b), 10.0f), "distance: a zero length segment");
-    p = (CVector3){-2.0f, 6.0f, 3.0f};
-    check(near(CCollision_DistanceToSegment(&a, &b, &p), 5.0f), "distance: before the start");
-    p = (CVector3){14.0f, 2.0f, 7.0f};
-    check(near(CCollision_DistanceToSegment(&a, &b, &p), 5.0f), "distance: past the end");
-    p = (CVector3){NAN, 0.0f, 0.0f};
-    check(isnan(CCollision_DistanceToSegment(&a, &b, &p)), "distance: NaN stays NaN");
-    p = (CVector3){1.0e30f, 0.0f, 0.0f};
-    check(CCollision_DistanceToSegment(&a, &a, &p) == 1.0e30f,
-          "distance: a square past the range of a float does not overflow");
-
     make_wall(0.0f, 1.0f, 1.0f);
     surface.vertices[0] = (CVector3){0.0f, 7.0f, 0.0f};
     check(CCollision_GetSurfaceHeight(&surface, 1.0e9f, -1.0e9f) == 7.0f,

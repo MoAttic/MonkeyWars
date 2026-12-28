@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The counted lists, the lists built over a fixed pool, the weighted table and the rumble node pool
- * with the reset of SIMPPOOL.c: exhaustion, unlinking at the head, the tail and the middle, and the
+ * with its free all call: exhaustion, unlinking at the head, the tail and the middle, and the
  * same order over restarts and over differently poisoned storage. A shadow array model says which
  * order each list must hold. */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LISTHEADER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -22,22 +21,19 @@
 enum { NODES = 16, CHURN_STEPS = 4000, RUMBLE_NODES = 8, RESTARTS = 200 };
 
 extern void Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount);
+extern void Rumble_FreeAllPoolNodes(void *effectPool);
 extern RumbleEffectNode *Rumble_AllocatePoolNode(struct RumbleNodePoolView *pool, Clip *key,
                                                  CVector3 position, f32 value0, f32 value1,
                                                  RumbleEffectNode **owner);
 extern void Lists_PrependNode(void *listHeader, void *listNode);
 extern void Lists_ClearWeightedTable(WeightedTable *object);
 extern void Rumble_RecycleFinishedEffectNodes(void *pool);
-extern void Simppool_ResetEffectsAndControllers(void);
 
 /* The globals the real units read. */
 struct RumbleNodePoolView g_controllerRumblePool;
-GameSession g_gameSession;
 Shared_World g_world;
 
 static uint32_t s_state = 0x89ABCDEFU;
-static int s_playerResets;
-static const void *s_resetArgument;
 static const void *s_finished[RUMBLE_NODES];
 static int s_finishedCount;
 
@@ -50,11 +46,6 @@ static uint32_t next_random(void) {
 
 s32 Graphu64_NextRandom(void) {
     return (s32)(next_random() >> 1U);
-}
-
-void Playerai_ResetPlayerControllers(CPlayerPool *pool) {
-    s_playerResets++;
-    s_resetArgument = pool;
 }
 
 void Control_InitializeCurvePlayer(struct SampledEffectCurveState *record, void *curve) {
@@ -275,7 +266,7 @@ static int rumble_take(RumbleEffectNode *nodes, RumbleEffectNode **owner) {
     return (int)(node - nodes);
 }
 
-/* Restarts the pool many times through the reset of SIMPPOOL.c. Returns a digest of the order nodes
+/* Restarts the pool many times through its free all call. Returns a digest of the order nodes
  * were handed out. */
 static uint64_t rumble_restarts(int fill) {
     RumbleEffectNode nodes[RUMBLE_NODES];
@@ -291,7 +282,6 @@ static uint64_t rumble_restarts(int fill) {
     for (int i = 0; i < RUMBLE_NODES; i++) {
         model_add(&spare, i);
     }
-    s_playerResets = 0;
     s_state = 0x2468ACE1U;
 
     for (int restart = 0; restart < RESTARTS; restart++) {
@@ -311,8 +301,7 @@ static uint64_t rumble_restarts(int fill) {
         expect_pool(&g_controllerRumblePool.active, nodes, &busy);
 
         g_controllerRumblePool.baseLevel = 0.75f;
-        Simppool_ResetEffectsAndControllers();
-        CHECK(s_playerResets == restart + 1 && s_resetArgument == &g_gameSession.menu[0]);
+        Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
         CHECK(g_controllerRumblePool.baseLevel == 0.0f);
         /* The busy nodes join the free list behind the spare ones, in the order they were taken. */
         for (int i = 0; i < busy.count; i++) {

@@ -4,7 +4,6 @@
 
 #include "COMMON/GRAPHICS_MATRIX_AND_VECTOR_MATH.H"
 #include "COMMON/VECTOR4F.H"
-#include "particle/GRAPHU64_PROJECTONTOCROSSNORMAL.H"
 #include "test_check.h"
 
 void Test_Math(void);
@@ -12,8 +11,6 @@ f32 Graphu64_ArcCos(f32 value);
 void Graphu64_InterpolateVector(CVector3 *result, f32 t, void *a, void *b);
 f32 Graphu64_GetHorizontalAngle(CVector3 *direction);
 void Graphu64_NormalizeVec3(f32 *vectorComponents);
-
-float g_vectorVerticalAngleLowerConstants[2] = {1.0f, 0.0f};
 
 f32 Graphu64_ArcCos(f32 value) {
     return acosf(value);
@@ -68,10 +65,6 @@ static void test_vectors(void) {
     Test_Check(out.x == 1.0f && out.y == 1.0f, "plane: full bounce");
     Graphu64_ReflectVector(&out, &fall, &up, 0.0f);
     Test_Check(out.y == 0.0f, "plane: no bounce");
-
-    Graphu64_ProjectOntoCrossNormal(&out, &a, &up, &up);
-    Test_Check(out.x == 0.0f && out.y == 0.0f && out.z == 0.0f,
-               "plane: parallel edges give no normal");
 }
 
 void Test_Math(void) {

@@ -198,11 +198,6 @@ static void Vectors(Run *run, float k) {
         TAKE(v);
     }
     {
-        OUT(Vec3, v);
-        Graphu64_ProjectOntoCrossNormal(v, &a, &b, &n);
-        TAKE(v);
-    }
-    {
         OUT(Edge, edge);
         Graphu64_InitializeEdge(edge, &a, &b);
         Graphu64_NormalizeEdgeDirection(edge);

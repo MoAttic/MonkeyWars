@@ -60,11 +60,6 @@ static void CheckVectors(void) {
     Math_CheckNear(out.y, 0.0F, 0.0F, "projection lies in the plane");
     out = Graphu64_ProjectVectorPreservingLength(&normal, &normal);
     Math_CheckNear(Vec3_Length(out), 0.0F, 0.0F, "vector along the normal projects to zero");
-    Vec3 x = {1, 0, 0}, y = {0, 1, 0};
-    Graphu64_ProjectOntoCrossNormal(&out, &a, &x, &y);
-    Math_CheckArray(&out.x, (const float[]){0, 0, 12}, 3, 0.0F, "cross normal projection");
-    Graphu64_ProjectOntoCrossNormal(&out, &a, &x, &x);
-    Math_CheckArray(&out.x, (const float[]){0, 0, 0}, 3, 0.0F, "parallel cross normal");
 
     Vec3 low = {0, 0, 0}, high = {10, 10, 20};
     Graphu64_InterpolateAtHeight(&out, &low, &high, 2.5F);

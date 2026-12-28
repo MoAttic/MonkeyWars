@@ -15,7 +15,6 @@ extern f32 Graphu64_GetAngleDistance(f32, f32);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 extern void Graphu64_NormalizeVec3(f32 *);
 extern void Graphu64_TransformPoint(void *, void *, void *);
-extern f32 CCollision_DistanceToSegment(CVector3 *, CVector3 *, CVector3 *);
 extern uint64_t Polytrak2_ByteAddressToBitAddress(const void *);
 extern void Polytrak2_WriteBitsAndAdvance(uint64_t *, u32, u32);
 extern u32 Polytrak2_ReadBitsAndAdvance(uint64_t *, u32);
@@ -87,10 +86,8 @@ static void collision_scenario(Det *det, int poison, uint32_t index) {
         det_vector(det, cross);
         Graphu64_NormalizeVec3(&cross.x);
         det_vector(det, cross);
-        const f32 distance = CCollision_DistanceToSegment(&a, &b, &p);
         const f32 turn =
             Graphu64_GetAngleDistance(det_unit(&state) * 7.0f, det_unit(&state) * 7.0f);
-        DET(det, distance);
         DET(det, turn);
         f32 matrix[16];
         memset(matrix, poison, sizeof matrix);

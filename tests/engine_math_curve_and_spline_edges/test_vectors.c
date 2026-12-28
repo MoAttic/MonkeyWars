@@ -27,8 +27,6 @@ extern void Graphu64_NormalizeVec3(f32 *vector);
 extern void Graphu64_InterpolateAtHeight(CVector3 *out, CVector3 *a, CVector3 *b, f32 y);
 extern void *Graphu64_ReflectVector(CVector3 *out, CVector3 *in, CVector3 *normal, f32 restitution);
 extern void *Graphu64_ProjectVectorOntoPlane(CVector3 *out, CVector3 *in, CVector3 *normal);
-extern CVector3 *Graphu64_ProjectOntoCrossNormal(CVector3 *out, CVector3 *value, CVector3 *a,
-                                                 CVector3 *b);
 extern CVector3 Graphu64_ProjectVectorPreservingLength(CVector3 *in, CVector3 *normal);
 extern s32 Graphu64_LimitVectorLength(f32 *vector, f32 limit);
 extern void Graphu64_ClampMotionLength(CVector3 *motion, f32 limit);
@@ -260,13 +258,6 @@ static void test_projection_and_reflection(void) {
     slid = Graphu64_ProjectVectorPreservingLength(&along, &normal);
     Test_Check(near_vector(slid, 0.0f, 0.0f, 0.0f, 0.0f),
                "a vector along the normal projects to zero, not NaN");
-
-    CVector3 x = {2.0f, 0.0f, 0.0f};
-    CVector3 z = {0.0f, 0.0f, 3.0f};
-    Graphu64_ProjectOntoCrossNormal(&out, &in, &x, &z);
-    Test_Check(near_vector(out, 0.0f, -1.0f, 0.0f, 1e-6f), "onto the normal of two edges");
-    Graphu64_ProjectOntoCrossNormal(&out, &in, &x, &x);
-    Test_Check(near_vector(out, 0.0f, 0.0f, 0.0f, 0.0f), "parallel edges give zero, not NaN");
 }
 
 /* Every display rate, as a step of one frame in seconds: the approach never passes its target and

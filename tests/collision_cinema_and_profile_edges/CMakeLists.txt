@@ -11,13 +11,13 @@ set(faces "${unicol}/COLLIDE/CCOLLISION_TESTRAYCYLINDER.c" "${unicol}/COLLIDE/CC
 set(geometry_units ${math} ${faces}
     "${unicol}/COLLIDE/COLLIDE.c" "${unicol}/COLLIDE/COLLISION_PROFILES.c"
     "${unicol}/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.c" "${unicol}/COLLIDE/CCOLLISION_TESTOFFSETPOLYGON.c"
-    "${unicol}/PLANE/CCOLLISION_DISTANCETOSEGMENT.c" "${unicol}/INSTCOL/CCOLLISION_EXPANDBOXCOORDINATES.c"
+ "${unicol}/INSTCOL/CCOLLISION_EXPANDBOXCOORDINATES.c"
     "${unicol}/POLYCOL/CPOLYCOLLISION_TRACECEILINGTRIANGLE.c" "${unicol}/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c"
     "${game}/ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.c"
     "${game}/DATA/NATIVE/canonical_globals.c" "${game}/DATA/NATIVE/effects.c" "${game}/DATA/NATIVE/runtime.c")
 
 set(platform_units ${math} ${faces}
-    "${unicol}/PLTFMCOL/PLTFMCOL.c" "${unicol}/PLTFMCOL/CPLATFORMCOLLISION_APPLYMOVEMENT.c"
+    "${unicol}/PLTFMCOL/PLTFMCOL.c"
     "${unicol}/UNICOL/CCINEMA_RESETSEQUENCECONTEXT.c" "${unicol}/UNICOL/CCINEMA_UPDATESEQUENCE.c"
     "${unicol}/UNICOL/CCINEMA_DRAWMESSAGES.c" "${game}/ENGINE/CINEMA/CINEMA/CINEMA.c")
 set(platform_seams "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")

@@ -24,6 +24,7 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "COMMON/FIXED_STEP.H"
 #include "assets/pack_sky.h"
 #include "assets/pack_texture.h"
@@ -229,6 +230,13 @@ static bool sky_pack_read(const Pack_Arena *arena) {
     s_packSky.generation = generation;
     s_packSky.read = true;
     return s_packSky.present;
+}
+
+void Sky_RegisterPackClouds(void) {
+    const Level *level = Level_InPlay();
+    if (level != NULL) {
+        sky_pack_read(Level_ArenaOf(level));
+    }
 }
 
 /**

@@ -241,6 +241,22 @@ void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int heig
               uint32_t rgba);
 
 /**
+ * Registers decoded texels before the HUD draws them, as Hud_Tile and Hud_Image do on a draw. A refusal is fatal.
+ * @param rgba Width by height texels of four bytes.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ */
+void Hud_PictureRegister(const uint8_t *rgba, int width, int height);
+
+/**
+ * Registers a coverage tile of a screen flash corner, as Hud_FlashTile does on a draw. A refusal is fatal.
+ * @param coverage Four bit coverage, two texels a byte.
+ * @param width Width of the tile in texels.
+ * @param height Height of the tile in texels.
+ */
+void Hud_FlashRegister(const uint8_t *coverage, int width, int height);
+
+/**
  * Draws a coverage tile of a screen flash corner, cropped to the corner's panel.
  * @param coverage Four bit coverage, two texels a byte.
  * @param width Width of the tile in texels.

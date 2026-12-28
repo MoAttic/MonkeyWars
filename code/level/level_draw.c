@@ -57,6 +57,10 @@ static int register_models(const Level *level, const Pack_Scene *scene) {
     return MOTECH_OK;
 }
 
+int LevelDraw_Register(const Level *level) {
+    return register_models(level, &Level_FileOf(level)->scene);
+}
+
 /**
  * Tells whether a box can show in a view: not wholly outside one side of the frustum and not wholly
  * past the fog.

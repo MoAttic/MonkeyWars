@@ -14,7 +14,9 @@
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 #include "ONSCRN/HUD_DRAW.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "renderer/r_font.h"
+#include "renderer/r_hud.h"
 #include "renderer/r_text_shadow.h"
 
 /* 802A8A94_2.CPP */
@@ -54,6 +56,31 @@ static TextStep glyphStep(const u8 *text, s32 language)
     const u8 index = language <= 3 ? g_fontGlyphLookup[ch] : ch;
     const int icon = language == 1 && (index == 37 || index == 43 || index == 61);
     return (TextStep){index, icon, cell};
+}
+
+/* Hands the glyph of one character to the font cache of the renderer, unless it is there. */
+static void rememberGlyph(CacheResourceNode *font, s32 language, u8 character)
+{
+    R_FontGlyph known;
+    if (R_FontLookup(language, character, &known))
+        return;
+    const u8 text[2] = {character, 0};
+    const TextStep step = glyphStep(text, language);
+    if (step.index != 255)
+        Text_RememberGlyphCell(font, step.index, language, character, (int)fonts[language].cell);
+}
+
+void OnScreen_RegisterTextGlyphs(s32 language)
+{
+    CacheResourceNode *font = validFont(language) ? Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1) : NULL;
+    if (!font)
+        return;
+    for (u8 character = '!'; character <= '~'; ++character) {
+        rememberGlyph(font, language, character);
+        if (R_FontLookup(language, character, NULL) && R_HudGlyphRegister(language, character) != MOTECH_OK)
+            G_Fatal("the renderer refused glyph %d of language %d", character, (int)language);
+    }
+    Cache_UnlockResource(0, font);
 }
 
 /* Icons keep their viewport scale when the rest of a line shrinks to fit. */
@@ -100,7 +127,6 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     CacheResourceNode *font;
     if (!validFont(language))
         return;
-    const int cell = (int)fonts[language].cell;
     if (shadow) {
         /* The offset is target pixels, taken back to reference units through the scale of the open frame. */
         const float unitX = Hud_TargetX(1.0f) - Hud_TargetX(0.0f);
@@ -119,16 +145,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     while (text && *text && *text != '\n') {
         const TextStep step = glyphStep(text, language);
         unsigned code = step.index == 255 ? ' ' : *text;
-        R_FontGlyph known;
-        if (code == ' ') {
-            if (!R_FontLookup(language, '0', &known)) {
-                const TextStep digit = glyphStep((const u8 *)"0", language);
-                if (digit.index != 255)
-                    Text_RememberGlyphCell(font, digit.index, language, '0', cell);
-            }
-        } else if (!R_FontLookup(language, code, &known)) {
-            Text_RememberGlyphCell(font, step.index, language, (int)code, cell);
-        }
+        rememberGlyph(font, language, (u8)(code == ' ' ? '0' : code));
         if (length + 3 > sizeof line)
             G_Fatal("a line of game text is longer than %zu bytes", sizeof line - 3);
         if (code < 0x80) {

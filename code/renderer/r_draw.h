@@ -18,6 +18,9 @@ typedef uint32_t R_MaterialHandle;
  * a second call with equal size and bytes returns the first handle, found by a 64 bit content hash and confirmed
  * byte for byte. R_TEXTURE_NONE on a bad size or when memory ran out. Thread safe. */
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8);
+/* Whether this renderer keeps what R_RegisterTexture takes. A host that shows nothing answers false, and a caller then
+ * reads no picture for it ahead of time. */
+bool R_TexturesKept(void);
 /* The registered image. The pointer and its texels stay stable until R_RegistryClear. NULL for a bad handle. */
 const R_Texture *R_TextureFromHandle(R_TextureHandle texture);
 

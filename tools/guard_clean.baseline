@@ -113,7 +113,6 @@ clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 2
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c 2
 clean.boolean-chain code/game/src/ENGINE/GEOMETRY/GEOMETRY_EFFECT.c 2
-clean.boolean-chain code/game/src/ENGINE/GEOMETRY/GEOMETRY_EFFECTMATERIAL.c 1
 clean.boolean-chain code/game/src/ENGINE/GHOT.c 1
 clean.boolean-chain code/game/src/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c 1
 clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_MOVETOXZKEEPHEIGHT.c 1
@@ -266,7 +265,6 @@ clean.boolean-chain code/sys/sys_live_apply.c 3
 clean.boolean-chain code/sys/sys_options.c 1
 clean.boolean-chain code/sys/sys_perf.c 1
 clean.boolean-chain code/sys/sys_prepack.c 9
-clean.boolean-chain code/sys/sys_prewarm_budget.h 1
 clean.boolean-chain code/sys/sys_process.c 1
 clean.boolean-chain code/sys/sys_video.c 21
 clean.boolean-chain code/sys/sys_video_policy.h 3

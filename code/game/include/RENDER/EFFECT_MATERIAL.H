@@ -20,6 +20,13 @@ uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsign
                                 uint32_t *width, uint32_t *height);
 
 /**
+ * Registers one imported world texture before any effect draws it. A missing image stops the game.
+ * @param frame_key Frame key of the texture.
+ * @param palette_key Palette key, 0 for a texture without a palette.
+ */
+void Effect_TextureRegister(uint64_t frame_key, uint64_t palette_key);
+
+/**
  * Registers the material of an intensity texture, one byte per texel copied into every channel, clamped.
  * @param texels Intensity bytes, row 0 on top.
  * @param width Width in texels.

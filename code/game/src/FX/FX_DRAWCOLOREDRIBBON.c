@@ -214,6 +214,10 @@ extern void Textload_LocateTextureResource(void *, s32);
 extern void Particle_EncodeRenderLayer(void *, void *);
 extern void Graphu64_IdentityMatrix(void *);
 
+s32 Fx_RibbonTexture(s32 ribbon) {
+    return Scene_GetLinkedResourceSection(&g_world, ribbon)->attachment;
+}
+
 /* The live ribbon the particles of one type and one owner share. */
 static ItemMenuRenderNode *ribbon_find_shared(RibbonWorld *world, const Shared_Particle *actor) {
     ItemMenuRenderNode *it;

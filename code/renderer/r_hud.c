@@ -476,6 +476,11 @@ static int glyph_texture(int language, unsigned code, R_TextureHandle *texture) 
     return MOTECH_OK;
 }
 
+int R_HudGlyphRegister(int language, unsigned code) {
+    R_TextureHandle texture = R_TEXTURE_NONE;
+    return glyph_texture(language, code, &texture);
+}
+
 /**
  * Emits fractional-kerning UTF-8 HUD text in active view pixels. The pen moves by the exact glyph cell width times the
  * scale, so digits of one number keep one advance at every size. The language is R_FontLanguage.

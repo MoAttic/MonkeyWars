@@ -19,8 +19,16 @@ extern "C" {
 const Pack_ArenaFile *Level_FileOf(const Level *level);
 
 /**
- * Draws the nodes of an arena that one view can see, the opaque parts first. The models register on
- * the first draw of the arena. A lift node stands where LevelThings_LiftGet puts it.
+ * Registers the models of an arena with the renderer, and with them their textures. The arena
+ * registered last stays as it is.
+ * @param level The arena.
+ * @return MOTECH_OK or the negative MoTechStatus of the first model the renderer refused.
+ */
+int LevelDraw_Register(const Level *level);
+
+/**
+ * Draws the nodes of an arena that one view can see, the opaque parts first. An arena that is not
+ * registered yet is registered first. A lift node stands where LevelThings_LiftGet puts it.
  * @param level The arena.
  * @param clip Projection times view of the player, column major, from game units to clip space.
  * @param far The view depth at which the fog ends, in game units. A node wholly past it is not

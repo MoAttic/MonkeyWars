@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Unit test of the textures a level load registers. The real walk, effect textures, frame keys, font hand over and HUD decode
+# run over a faked resource cache, pack and renderer. The functions the test does not reach go with their sections.
+get_filename_component(root "../../../../../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(game "${root}/code/game/src")
+set(match_units "${game}/ENGINE/SCENE/SCENE_REGISTERMATCHTEXTURES.c" "${game}/ENGINE/GEOMETRY/GEOMETRY_EFFECTMATERIAL.c"
+    "${game}/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c" "${game}/ONSCRN/TEXT_DRAWTILEGRID.c"
+    "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c" "${game}/ONSCRN/HUD_DRAW.c" "${game}/PICKUP/PICKUP_TABLES.c")
+set_source_files_properties(${match_units} PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+add_executable(test_match_textures test_match_textures.c ${match_units})
+target_include_directories(test_match_textures PRIVATE "${root}/code" "${root}/tests")
+target_compile_definitions(test_match_textures PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_features(test_match_textures PRIVATE c_std_23)
+# The game headers are older C than the test's own unit.
+target_compile_options(test_match_textures PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
+    -ffunction-sections -fdata-sections -idirafter "${root}/code/game/include")
+target_link_libraries(test_match_textures PRIVATE motech_core motech_render motech_pack shimmy Threads::Threads)
+if(RAGE_SANITIZERS)
+    target_compile_options(test_match_textures PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_match_textures PRIVATE -fsanitize=address,undefined)
+endif()
+if(APPLE)
+    target_link_options(test_match_textures PRIVATE -Wl,-dead_strip)
+else()
+    target_link_options(test_match_textures PRIVATE -Wl,--gc-sections)
+endif()
+if(UNIX)
+    target_link_libraries(test_match_textures PRIVATE m)
+endif()
+add_test(NAME match_textures COMMAND test_match_textures)
+set_tests_properties(match_textures PROPERTIES LABELS unit TIMEOUT 10)

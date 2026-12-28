@@ -9,6 +9,7 @@
 
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "renderer/r_font.h"
 #include "ui/hud.h"
 
@@ -89,6 +90,73 @@ static void assemble(const TextureTileGrid *grid, bool intensity, u8 *picture, s
 }
 
 /**
+ * Decodes a grid into one picture.
+ * @param grid Tile grid.
+ * @param intensity True for four bit intensity tiles.
+ * @param width Width of the picture, from assemble.
+ * @param height Height of the picture, from assemble.
+ * @return Newly allocated texels, released with free.
+ */
+static u8 *picture_of(const TextureTileGrid *grid, bool intensity, size_t width, size_t height) {
+    u8 *picture = calloc(width * height, 4u);
+    if (!picture)
+        G_Fatal("no memory for a %zux%zu HUD picture", width, height);
+    assemble(grid, intensity, picture, &width, &height);
+    return picture;
+}
+
+/** Registers one image of a set as draw_picture asks for it. */
+static void register_picture(const TextureTileGrid *grid, bool intensity) {
+    size_t width = 0, height = 0;
+    assemble(grid, intensity, NULL, &width, &height);
+    if (!width || !height)
+        return;
+    u8 *picture = picture_of(grid, intensity, width, height);
+    Hud_PictureRegister(picture, (int)width, (int)height);
+    free(picture);
+}
+
+/** Registers one intensity tile as Hud_Tile asks for it. */
+static void register_tile(const TextureTileBlock *tile) {
+    const size_t area = (size_t)tile->width * (size_t)tile->height;
+    u8 *texels = malloc(area * 4u);
+    if (!texels)
+        G_Fatal("no memory for a %ux%u HUD tile", (unsigned)tile->width, (unsigned)tile->height);
+    Hud_TileDecode(texels, tile->width, tile->pixels, NULL, (int)tile->width, (int)tile->height);
+    Hud_PictureRegister(texels, (int)tile->width, (int)tile->height);
+    free(texels);
+}
+
+/** Registers every tile of a grid on its own, as the lens flare or the screen flash asks for it. */
+static void register_tiles(const TextureTileGrid *grid, bool intensity, HudImageUse use) {
+    const TextureTileBlock *tile = (const TextureTileBlock *)grid->blocks;
+    const size_t tiles = (size_t)grid->rows * grid->columns;
+    for (size_t i = 0; i < tiles; ++i) {
+        const size_t area = (size_t)tile->width * (size_t)tile->height;
+        if (area && use == HUD_IMAGE_FLASH)
+            Hud_FlashRegister(intensity ? tile->pixels : tile->pixels + area * 2, (int)tile->width, (int)tile->height);
+        else if (area && intensity) /* the flare draws no other */
+            register_tile(tile);
+        tile = next_tile(tile, intensity);
+    }
+}
+
+void Text_RegisterImages(void *handle, HudImageUse use) {
+    const s32 count = ((const OnScreenImageTableView *)*(void **)handle)->count;
+    for (s32 i = 0; i < count; ++i) {
+        void *grid = NULL;
+        u8 intensity = 0;
+        OnScreen_GetImageEntry((OnScreenImageTableView **)handle, i, &grid, &intensity);
+        if (!grid)
+            continue;
+        if (use == HUD_IMAGE_PICTURE)
+            register_picture(grid, intensity != 0);
+        else
+            register_tiles(grid, intensity != 0, use);
+    }
+}
+
+/**
  * Draws a grid as one picture. A texture per tile would clamp the linear filter at every tile edge and show the cuts on
  * a scaled picture.
  */
@@ -100,10 +168,7 @@ static void draw_picture(const TextureTileGrid *grid, bool intensity, const Grid
     /* A picture with no texels, no size at its place or a clear tint draws nothing. */
     if (!width || !height || !(draw->x + w > draw->x) || !(draw->y + h > draw->y) || !(draw->rgba & 255u))
         return;
-    u8 *picture = calloc(width * height, 4u);
-    if (!picture)
-        G_Fatal("no memory for a %zux%zu HUD picture", width, height);
-    assemble(grid, intensity, picture, &width, &height);
+    u8 *picture = picture_of(grid, intensity, width, height);
     Hud_Image(picture, (int)width, (int)height, draw->x, draw->y, draw->x + w, draw->y + h, 0.0f, 0.0f, 1.0f, 1.0f,
               draw->rgba);
     free(picture);

@@ -31,6 +31,8 @@ extern Box g_cameraVolumeBounds;
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "RENDER/EFFECT_MATERIAL.H"
+#include "SCENE/MATCH_TEXTURES.H"
 
 /* The vertices of one frame buffer, and the number of mark records of a scene that holds no effect yet. */
 enum { FX_MARK_RECORDS = 100, FX_RIBBON_VERTICES = 300 };
@@ -252,6 +254,20 @@ static bool DrawPropGlow(void) {
         }
     }
     return count != 0;
+}
+
+void Fx_RegisterMasks(void) {
+    u32 mask;
+    u32 kind;
+
+    Effect_MaterialIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);
+    for (mask = 0; mask < R_DECAL_MASKS; mask++) {
+        Effect_MaterialIntensity(R_Decals_Mask(mask), R_DECAL_MASK_SIZE, R_DECAL_MASK_SIZE);
+    }
+    Effect_MaterialIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    for (kind = 0; kind < R_GLOW_KINDS; kind++) {
+        Effect_MaterialIntensity(R_PropGlow_Mask((R_GlowKind)kind), R_GLOW_MASK_SIZE, R_GLOW_MASK_SIZE);
+    }
 }
 
 /* Draws the marks inside the camera volume, the smoke and the glow of level features. */

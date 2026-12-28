@@ -6,8 +6,10 @@
 #include <math.h>
 #include <stdint.h>
 
+#include "RENDER/EFFECT_MATERIAL.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/NATIVE_EFFECT.H"
+#include "SCENE/MATCH_TEXTURES.H"
 
 /** Texels along one side of the soft disc. */
 enum { DISC_SIDE = 64 };
@@ -26,6 +28,11 @@ static void disc_fill(void) {
             const float left = 1.0f - (x * x + y * y) / (DISC_FADE * DISC_FADE);
             s_disc[row * DISC_SIDE + column] = left > 0.0f ? (uint8_t)lroundf(left * left * 255.0f) : 0;
         }
+}
+
+void Geometry_RegisterSoftDisc(void) {
+    disc_fill();
+    Effect_MaterialIntensity(s_disc, DISC_SIDE, DISC_SIDE);
 }
 
 void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested) {

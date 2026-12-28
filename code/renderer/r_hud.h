@@ -86,6 +86,14 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]);
 
 /**
+ * Registers the texture of one glyph the font cache holds, before any text shows it. It needs no open HUD pass.
+ * @param language The game's text language, which picks its font.
+ * @param code Unicode scalar value of the character.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a glyph the font cache lacks, or MOTECH_ERR_NOMEM.
+ */
+int R_HudGlyphRegister(int language, unsigned code);
+
+/**
  * Emits fractional-kerning UTF-8 HUD text in active view pixels.
  * @param utf8 Null-terminated UTF-8 text string.
  * @param x Left origin in view pixels.

@@ -69,6 +69,7 @@ extern CNavData g_navigationGraph;
 #include "COMMON/OBJRECAT5F14.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/SHOWCASE.H"
+#include "SCENE/MATCH_TEXTURES.H"
 
 /* 80286050_2.CPP */
 /* Collects up to sixteen switch objects (descriptor type 0xD) of a world into its switch list, first syncing each one's flag 4 with the switch table g_currentStagePreset when its kind is 0xD34 to 0xD37: model 0xD2B follows table byte 1, models 0xD2C to 0xD2E follow their own table byte, and any other model clears the flag; the flag is set when the byte is zero. */
@@ -826,6 +827,7 @@ block_122:
     group = g_gameSession.players;
     Pools_InitGroupPools(group);
     Camera_UpdateViewportLayoutAndBounds(group);
+    Scene_RegisterMatchTextures(world);
 }
 
 /* Native resident constant storage; absolute access symbols retain their addresses. */

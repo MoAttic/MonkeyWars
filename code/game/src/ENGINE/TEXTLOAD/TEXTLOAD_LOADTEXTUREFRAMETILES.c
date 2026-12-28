@@ -1,6 +1,8 @@
 #include "TYPES.H"
+#include "RENDER/EFFECT_MATERIAL.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "TEXTURE/TEXTURE_KEY.H"
 #include "PORT/GAME_FAIL.H"
 
@@ -26,6 +28,48 @@ static const uint8_t *section_bytes(void *pack, s32 index, size_t *size) {
     return data;
 }
 
+/** The two keys that name the pack file of a texture frame. */
+typedef struct FrameKeys {
+    uint64_t frame, palette;
+} FrameKeys;
+
+/**
+ * Computes the keys of one frame in one palette of a texture resource.
+ * @param pack The texture resource.
+ * @param frame Frame index.
+ * @param palette Palette index.
+ * @return The keys, with palette 0 for a texture without a palette.
+ */
+static FrameKeys frame_keys(void *pack, u32 frame, u32 palette) {
+    size_t info_size = 0, frames_size = 0, frame_size = 0;
+    const uint8_t *info = section_bytes(pack, 0, &info_size);
+    if (info_size < 4)
+        G_Fatal("Textload: texture info is %zu bytes", info_size);
+    void *frames = (void *)section_bytes(pack, 1, &frames_size);
+    const uint8_t *frame_data = section_bytes(frames, (s32)frame, &frame_size);
+    FrameKeys keys = {.frame = Texture_FrameKey(info, frame_data, frame_size)};
+    if (Texture_FormatPaletted(info[0])) {
+        size_t palettes_size = 0, palette_size = 0;
+        void *palettes = (void *)section_bytes(pack, 2, &palettes_size);
+        const uint8_t *colours = section_bytes(palettes, (s32)palette, &palette_size);
+        keys.palette = Texture_PaletteKey(colours, palette_size);
+    }
+    return keys;
+}
+
+void Textload_RegisterFrames(void *resource) {
+    void *pack = *(void **)resource;
+    if (!pack)
+        G_Fatal("Textload_RegisterFrames: texture resource %p has no pack", resource);
+    if (*(const s32 *)pack == 0)
+        return; /* a texture with no sections has no frame to draw */
+    const s32 count = *(const s32 *)GetPackSection(pack, 1);
+    for (s32 frame = 0; frame < count; ++frame) {
+        const FrameKeys keys = frame_keys(pack, (u32)frame, 0);
+        Effect_TextureRegister(keys.frame, keys.palette);
+    }
+}
+
 /**
  * Binds one frame and palette of a texture resource as the effect texture by the keys of its pack file.
  * @param resource Cache handle of the texture resource.
@@ -41,21 +85,8 @@ void Textload_BindMaterialFrame(void *resource, u32 frame, u32 palette, u32 scal
     void *pack = *(void **)resource;
     if (!pack)
         G_Fatal("Textload_BindMaterialFrame: texture resource %p has no pack", resource);
-    size_t info_size = 0, frames_size = 0, frame_size = 0;
-    const uint8_t *info = section_bytes(pack, 0, &info_size);
-    if (info_size < 4)
-        G_Fatal("Textload_BindMaterialFrame: texture info is %zu bytes", info_size);
-    void *frames = (void *)section_bytes(pack, 1, &frames_size);
-    const uint8_t *frame_data = section_bytes(frames, (s32)frame, &frame_size);
-    const uint64_t frame_key = Texture_FrameKey(info, frame_data, frame_size);
-    uint64_t palette_key = 0;
-    if (Texture_FormatPaletted(info[0])) {
-        size_t palettes_size = 0, palette_size = 0;
-        void *palettes = (void *)section_bytes(pack, 2, &palettes_size);
-        const uint8_t *colours = section_bytes(palettes, (s32)palette, &palette_size);
-        palette_key = Texture_PaletteKey(colours, palette_size);
-    }
-    Effect_SetTextureKeys(frame_key, palette_key, wrapS, wrapT, scaleS, scaleT);
+    const FrameKeys keys = frame_keys(pack, frame, palette);
+    Effect_SetTextureKeys(keys.frame, keys.palette, wrapS, wrapT, scaleS, scaleT);
 }
 
 /**

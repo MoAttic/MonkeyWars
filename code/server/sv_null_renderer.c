@@ -258,6 +258,15 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
 }
 
 /**
+ * Tells that no texture is kept here, so the level load reads no picture for a match.
+ *
+ * @return false.
+ */
+bool R_TexturesKept(void) {
+    return false;
+}
+
+/**
  * Describes a material over a texture.
  *
  * @param texture The texture.
@@ -482,6 +491,17 @@ int R_HudDepthClear(void) {
  * @return MOTECH_OK.
  */
 int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
+    return MOTECH_OK;
+}
+
+/**
+ * Takes a glyph of the HUD text.
+ *
+ * @param language Not read.
+ * @param code Not read.
+ * @return MOTECH_OK.
+ */
+int R_HudGlyphRegister(int language, unsigned code) {
     return MOTECH_OK;
 }
 

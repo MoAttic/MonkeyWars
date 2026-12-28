@@ -406,6 +406,10 @@ static R_TextureHandle texelsRegister(const uint8_t *rgba, int width, int height
     return texture;
 }
 
+void Hud_PictureRegister(const uint8_t *rgba, int width, int height) {
+    texelsRegister(rgba, width, height);
+}
+
 /**
  * Registers texels with the renderer and draws them as one quad of the open view.
  * @param rgba Width by height texels of four bytes.
@@ -475,11 +479,37 @@ void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int heig
     free(data);
 }
 
+/**
+ * Decodes a coverage tile to white texels with the coverage as their alpha.
+ * @param coverage Four bit coverage, two texels a byte.
+ * @param width Width of the tile in texels.
+ * @param height Height of the tile in texels.
+ * @return Newly allocated texels, released with free.
+ */
+static uint8_t *flashDecode(const uint8_t *coverage, int width, int height) {
+    const size_t count = (size_t)width * (size_t)height;
+    uint8_t *data = malloc(count * 4u);
+    if (data == NULL) {
+        G_Fatal("no memory for a %dx%d flash tile", width, height);
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const unsigned pair = coverage[i >> 1u];
+        data[4u * i] = data[4u * i + 1u] = data[4u * i + 2u] = 255;
+        data[4u * i + 3u] = (uint8_t)((i & 1u ? pair & 15u : pair >> 4u) * 17u);
+    }
+    return data;
+}
+
+void Hud_FlashRegister(const uint8_t *coverage, int width, int height) {
+    uint8_t *data = flashDecode(coverage, width, height);
+    texelsRegister(data, width, height);
+    free(data);
+}
+
 void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, float y, float sx, float sy, float left,
                    float top, float right, float bottom, uint32_t tint) {
     uint8_t tintRgba[4];
     uint8_t *data;
-    size_t i;
     float l;
     float t;
     float r;
@@ -501,15 +531,7 @@ void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, floa
     if (r <= l || b <= t || (tint & 255u) == 0) {
         return;
     }
-    data = malloc((size_t)width * (size_t)height * 4u);
-    if (data == NULL) {
-        G_Fatal("no memory for a %dx%d flash tile", width, height);
-    }
-    for (i = 0; i < (size_t)width * (size_t)height; ++i) {
-        const unsigned pair = coverage[i >> 1u];
-        data[4u * i] = data[4u * i + 1u] = data[4u * i + 2u] = 255;
-        data[4u * i + 3u] = (uint8_t)((i & 1u ? pair & 15u : pair >> 4u) * 17u);
-    }
+    data = flashDecode(coverage, width, height);
     quad = (R_Quad){toViewX(l), toViewY(t), toViewX(r), toViewY(b), (l - x) / (sx * (float)width), (t - y) / (sy * (float)height),
                     (r - x) / (sx * (float)width), (b - y) / (sy * (float)height)};
     tintBytes(tint, tintRgba);

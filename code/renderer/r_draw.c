@@ -165,6 +165,8 @@ done:
     return handle;
 }
 
+bool R_TexturesKept(void) { return true; }
+
 const R_Texture *R_TextureFromHandle(R_TextureHandle texture) {
     const R_Texture *found = NULL;
     pthread_mutex_lock(&lock);

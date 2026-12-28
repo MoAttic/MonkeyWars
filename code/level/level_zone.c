@@ -201,6 +201,16 @@ static bool find_cuts(Cuts *cuts, const Zones *wet, const float low[3], const fl
     return ok;
 }
 
+/* Tells whether a piece of water lies over a passed piece of another height or damage. */
+static bool over_other_water(const Span *spans, size_t at) {
+    const float start = spans[at].low[0] + spans[at].low[1] + 1.0f;
+    for (size_t k = 0; k < at; ++k) {
+        const bool meet = spans[k].high[0] + spans[k].high[1] > start;
+        if (meet && spans[k].record != spans[at].record) return true;
+    }
+    return false;
+}
+
 /* The arena less its water, in slabs of x. Beds of one water may lie one over the other, as a shelf over the bed or a
  * fold of a bank does. False when two waters of another height or damage do. Out of memory is left in out->failed. */
 static bool dry_tiles(Zones *out, const Zones *wet, const float low[3], const float high[3], float y) {
@@ -231,11 +241,11 @@ static bool dry_tiles(Zones *out, const Zones *wet, const float low[3], const fl
         float reached[2] = {low[2], low[2]};
         for (size_t i = 0; i < count; ++i) {
             const bool over = spans[i].low[0] < reached[0] - 0.5f || spans[i].low[1] < reached[1] - 0.5f;
-            for (size_t k = 0; over && k < i; ++k) {
-                const bool meet = spans[k].high[0] + spans[k].high[1] > spans[i].low[0] + spans[i].low[1] + 1.0f;
-                apart = apart && !(meet && spans[k].record != spans[i].record);
+            if (over) {
+                apart = apart && !over_other_water(spans, i);
+            } else {
+                dry_piece(out, x, reached, spans[i].low, y);
             }
-            if (!over) dry_piece(out, x, reached, spans[i].low, y);
             for (int side = 0; side < 2; ++side) reached[side] = fmaxf(reached[side], spans[i].high[side]);
         }
         const float edge[2] = {high[2], high[2]};

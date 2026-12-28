@@ -100,6 +100,8 @@ static Flown fly(Shot shot, f32 step)
         motion.orientationActive = 1;
         motion.candidateIndex = 1;
         motion.orientation = (CVector3){12.0f, 25.0f, -7.0f};
+        /* The launch is the fastest of this arc. */
+        flown.top = length_of(motion.orientation);
         for (int i = 0; i < steps; ++i) {
             const CVector3 from = motion.end;
             CCollision_IntegrateGravityAndDrag(&motion, step);
@@ -444,21 +446,31 @@ static void check_rocket(void)
                 glide_rocket(frames[f], rates[r]);
 }
 
+/** Gives how far the pictures of the frame just built move the quad from its start to its end. */
+static float glide_of_frame(void)
+{
+    picture(0.0);
+    const float start = shown_at[0];
+    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK, "a frame is shown again");
+    picture(1.0);
+    return shown_at[0] - start;
+}
+
 static void check_reused_slot(void)
 {
     reset();
     Shared_Particle *old = fire(ROCKET);
+    float glide = 0.0f;
     for (int frame = 0; frame < 3; ++frame) {
         build(old, (f32)frame * FLIGHT, PARTICLE_PASS_WORLD);
-        picture(0.0);
+        glide = glide_of_frame();
     }
-    Test_Check(fabsf(shown_at[0] - FLIGHT) < 0.1f, "a rocket in flight starts a frame where it was");
+    Test_Check(fabsf(glide - FLIGHT) < 0.1f, "a rocket in flight glides the way it flew");
     Particle_Release((EffectSystem *)pool(), old);
     Shared_Particle *next = fire(ROCKET);
     Test_Check(next == old, "the next shot takes the slot of the last");
     build(next, 10.0f * FLIGHT, PARTICLE_PASS_WORLD);
-    picture(0.0);
-    Test_Check(fabsf(shown_at[0] - 10.0f * FLIGHT) < 0.1f, "a slot taken again starts with a zero step");
+    Test_Check(fabsf(glide_of_frame()) < 0.1f, "a slot taken again starts with a zero step");
 }
 
 static void check_flash(void)
@@ -467,8 +479,7 @@ static void check_flash(void)
     Shared_Particle *flash = fire(FLASH);
     for (int frame = 0; frame < 3; ++frame) {
         build(flash, (f32)frame * FLIGHT, PARTICLE_PASS_WEAPON);
-        picture(0.0);
-        Test_Check(shown_held && fabsf(shown_at[0] - (f32)frame * FLIGHT) < 0.1f, "a muzzle flash stays on the weapon");
+        Test_Check(fabsf(glide_of_frame()) < 0.1f && shown_held, "a muzzle flash stays on the weapon");
     }
 }
 

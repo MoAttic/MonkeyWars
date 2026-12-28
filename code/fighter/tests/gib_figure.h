@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "fighter/gib_split.h"
+#include "motech/ragdoll_anatomy.h"
 
 enum { FIGURE_BONES = 11, FIGURE_PIECES = FIGURE_BONES + 1, FIGURE_CORNERS = 8, FIGURE_SIDES = 36 };
 static constexpr float FIGURE_UNITS = 100.0f;
@@ -38,7 +39,30 @@ static const MoTechVec3 FIGURE_TO[FIGURE_BONES] = {
     {0.0f, 1.15f, 0.0f},   {0.0f, 1.5f, 0.03f},  {0.0f, 1.8f, 0.05f},    {-0.3f, 1.2f, -0.15f}, {-0.28f, 1.05f, 0.1f},
     {0.3f, 1.2f, 0.15f},   {0.28f, 1.3f, 0.4f},  {-0.11f, 0.52f, 0.2f},  {-0.12f, 0.08f, 0.12f}, {0.11f, 0.5f, -0.18f},
     {0.12f, 0.2f, -0.5f}};
+/* Which joint of a body ties each bone to its parent. */
+static const uint32_t FIGURE_ANATOMIES[FIGURE_BONES] = {
+    0, MOTECH_ANATOMY_SPINE, MOTECH_ANATOMY_NECK, MOTECH_ANATOMY_SHOULDER, MOTECH_ANATOMY_ELBOW, MOTECH_ANATOMY_SHOULDER,
+    MOTECH_ANATOMY_ELBOW, MOTECH_ANATOMY_HIP, MOTECH_ANATOMY_KNEE, MOTECH_ANATOMY_HIP, MOTECH_ANATOMY_KNEE};
 static const float FIGURE_THICK[FIGURE_BONES] = {0.12f, 0.15f, 0.1f, 0.05f, 0.045f, 0.05f, 0.045f, 0.08f, 0.06f, 0.08f, 0.06f};
+
+/* Stands the figure of a stride straight. Each bone has y along it, so the trunk turns it up and a limb down. */
+static inline void GibFigure_Stance(const MoTechPose *bind, MoTechQuat facing, MoTechPose *out) {
+    const MoTechQuat back = motech_quat_inverse(facing);
+    for (uint32_t b = 0; b < FIGURE_BONES; ++b) {
+        const MoTechQuat own = motech_quat_normalize(motech_quat_mul(back, bind[b].rotation));
+        const MoTechVec3 y = motech_quat_rotate(own, motech_vec3(0.0f, 1.0f, 0.0f));
+        const float up = b < 3 ? 1.0f : -1.0f;
+        /* the shortest turn of the bone onto the line it hangs on */
+        const MoTechQuat turn = motech_quat_normalize(motech_quat(-y.z * up, 0.0f, y.x * up, 1.0f + y.y * up));
+        out[b] = (MoTechPose){{0.0f, 0.0f, 0.0f}, motech_quat_normalize(motech_quat_mul(turn, own))};
+        if (b > 0) {
+            const uint32_t above = (uint32_t)FIGURE_PARENTS[b];
+            const MoTechVec3 way = motech_vec3_sub(bind[b].position, bind[above].position);
+            const MoTechVec3 held = motech_quat_rotate(motech_quat_inverse(bind[above].rotation), way);
+            out[b].position = motech_vec3_add(out[above].position, motech_quat_rotate(out[above].rotation, held));
+        }
+    }
+}
 
 static inline void GibFigure_Block(GibFigure *f, uint32_t piece, uint32_t bone, MoTechVec3 low, MoTechVec3 high) {
     static const uint16_t faces[FIGURE_SIDES] = {0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4,

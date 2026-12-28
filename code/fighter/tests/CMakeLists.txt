@@ -5,7 +5,8 @@ file(GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.c")
 foreach(source IN LISTS sources)
     get_filename_component(name "${source}" NAME_WE)
     string(REGEX REPLACE "^test_" "" name "${name}")
-    add_executable(fighter_unit_${name} "${source}")
+    # A doll binds its joints through the same unit that reads a pack character.
+    add_executable(fighter_unit_${name} "${source}" "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c")
     target_link_libraries(fighter_unit_${name} PRIVATE rw_fighter motech_ozz motech_jolt)
     target_include_directories(fighter_unit_${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(fighter_unit_${name})
@@ -25,5 +26,10 @@ foreach(source IN LISTS sources)
     add_test(NAME fighter_unit_${name} COMMAND fighter_unit_${name})
     set_tests_properties(fighter_unit_${name} PROPERTIES TIMEOUT 60)
 endforeach()
+# It reads real characters too when it is told where they are.
+target_sources(fighter_unit_doll_reach PRIVATE "${PROJECT_SOURCE_DIR}/code/assets/pack_fighter.c"
+    "${PROJECT_SOURCE_DIR}/code/assets/pack_model.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
+target_link_libraries(fighter_unit_doll_reach PRIVATE motech_pack)
+set_tests_properties(fighter_unit_doll_reach PROPERTIES TIMEOUT 120)
 # Falls through the real physics take half a minute of processor time with sanitizers.
 set_tests_properties(fighter_unit_ragdoll_ceiling PROPERTIES TIMEOUT 120)

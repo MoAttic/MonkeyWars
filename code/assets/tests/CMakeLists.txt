@@ -68,8 +68,8 @@ target_include_directories(assets_test_pack_cheats PRIVATE "${PROJECT_SOURCE_DIR
 target_link_libraries(assets_test_pack_cheats PRIVATE motech_core motech_pack)
 
 # The reader of one pack character: its model, rig, clips and ragdoll.
-assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_model.c ../../qcommon/com_json.c)
-target_link_libraries(assets_test_pack_fighter PRIVATE motech_pack motech_animation m)
+assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_doll.c ../pack_model.c ../../qcommon/com_json.c)
+target_link_libraries(assets_test_pack_fighter PRIVATE motech_pack motech_animation motech_physics m)
 
 # The plan of a pack arena, seen from above.
 assets_test(assets_test_pack_plan test_pack_plan.c ../pack_plan.c)

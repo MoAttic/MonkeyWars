@@ -49,8 +49,6 @@ typedef struct FighterFall {
      * (motech_death_stage) it becomes a ragdoll, which the animation lets go over 0.6 seconds */
     const MoTechDeathProfile *marks;
     uint32_t clip;
-    /* the bind of the source is the pose it died in and no rest pose. The joints then turn from the pose it is let go in */
-    bool measured;
 } FighterFall;
 /* MOTECH_ERR_FULL when the world has no room for one more. MOTECH_ERR_INVALID for marks or a rate that MoTech refuses. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);

@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The skeletons of the cartridge that leave a body: which joint of a body each of their joints is, and how they stand.
+ * The cartridge names no joint, so a skeleton is known by which joint hangs on which.
+ */
+#ifndef DOLL_SKELETON_H
+#define DOLL_SKELETON_H
+
+#include <stdint.h>
+
+#include "motech/physics.h"
+#include "motech/ragdoll_anatomy.h"
+
+typedef struct DollSkeleton {
+    const int32_t *parents;    /* the joint above each joint, -1 for joint 0 alone */
+    const uint32_t *anatomies; /* MoTechAnatomy of each joint, 0 for joint 0 */
+    uint32_t count;
+    MoTechQuat standing; /* the turn of every joint as the skeleton stands straight, y up and facing +z */
+} DollSkeleton;
+
+/**
+ * Finds the skeleton that joints make.
+ * @param parents The joint above each joint, -1 for joint 0 alone.
+ * @param count The joints.
+ * @return The skeleton, null for one that this game does not know.
+ */
+const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count);
+/**
+ * Stands a skeleton straight. A joint of the cartridge that is not turned lies along the axes of the whole body, so its limbs
+ * hang straight once no joint is turned.
+ * @param skeleton The skeleton.
+ * @param places The place of each joint in any pose.
+ * @param out Receives the place of each joint as it stands, joint 0 at the origin.
+ */
+void DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, MoTechPose *out);
+
+#endif

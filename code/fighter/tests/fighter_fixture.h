@@ -110,20 +110,16 @@ static inline void FighterFixture_Clips(FighterFixture *f) {
     }
 }
 
-static inline Pack_DollBone FighterFixture_Bone(uint32_t joint, int32_t parent, uint32_t kind,
+static inline Pack_DollBone FighterFixture_Bone(uint32_t joint, int32_t parent, uint32_t anatomy,
                                                 float end, float thick, float mass) {
     return (Pack_DollBone){.joint = joint,
                            .parent = parent,
-                           .kind = kind,
+                           .anatomy = anatomy,
                            .mass = mass,
-                           .swing = 0.6f,
-                           .twist_min = -1.0f,
-                           .twist_max = 1.0f,
                            .strength = 1.0f,
                            .end = {0.0f, end, 0.0f},
                            .box = {{0.0f, end / 2.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}},
-                           .half = {thick, fabsf(end) / 2.0f, thick},
-                           .hinge = {1.0f, 0.0f, 0.0f}};
+                           .half = {thick, fabsf(end) / 2.0f, thick}};
 }
 
 /* A box of 10 cm around each joint, with the inverse bind matrix of the joint. */
@@ -177,14 +173,15 @@ static inline void FighterFixture_Make(FighterFixture *f) {
     f->fighter.tags[PACK_TAG_HEAD] = (Pack_Tag){FIXTURE_HEAD, {0.0f, 0.1f, 0.0f}, rest};
     f->fighter.tags[PACK_TAG_CHEST] = (Pack_Tag){FIXTURE_CHEST, {0.0f, 0.0f, 0.1f}, rest};
     f->fighter.tags[PACK_TAG_FLAG] = (Pack_Tag){FIXTURE_HIPS, {0.0f, 0.0f, -0.15f}, rest};
-    f->bones[0] = FighterFixture_Bone(FIXTURE_HIPS, -1, MOTECH_JOINT_BALL, 0.3f, 0.12f, 10.0f);
-    f->bones[1] = FighterFixture_Bone(FIXTURE_CHEST, 0, MOTECH_JOINT_BALL, 0.3f, 0.12f, 20.0f);
-    f->bones[2] = FighterFixture_Bone(FIXTURE_HEAD, 1, MOTECH_JOINT_BALL, 0.2f, 0.09f, 5.0f);
-    f->bones[3] = FighterFixture_Bone(FIXTURE_LEG_LEFT, 0, MOTECH_JOINT_HINGE, -0.8f, 0.08f, 8.0f);
-    f->bones[4] = FighterFixture_Bone(FIXTURE_LEG_RIGHT, 0, MOTECH_JOINT_BALL, -0.8f, 0.08f, 8.0f);
+    f->bones[0] = FighterFixture_Bone(FIXTURE_HIPS, -1, 0, 0.3f, 0.12f, 10.0f);
+    f->bones[1] = FighterFixture_Bone(FIXTURE_CHEST, 0, MOTECH_ANATOMY_SPINE, 0.3f, 0.12f, 20.0f);
+    f->bones[2] = FighterFixture_Bone(FIXTURE_HEAD, 1, MOTECH_ANATOMY_NECK, 0.2f, 0.09f, 5.0f);
+    f->bones[3] = FighterFixture_Bone(FIXTURE_LEG_LEFT, 0, MOTECH_ANATOMY_HIP, -0.8f, 0.08f, 8.0f);
+    f->bones[4] = FighterFixture_Bone(FIXTURE_LEG_RIGHT, 0, MOTECH_ANATOMY_HIP, -0.8f, 0.08f, 8.0f);
     f->fighter.joints = f->joints;
     f->fighter.joint_count = FIXTURE_JOINTS;
     f->fighter.bind = f->bind;
+    f->fighter.stance = f->bind; /* it rests as it stands */
     f->fighter.upper = f->upper;
     f->fighter.bones = f->bones;
     f->fighter.bone_count = FIXTURE_BONES;

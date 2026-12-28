@@ -3,8 +3,8 @@
  * @file fighter_doll.c
  * @brief The ragdolls of fallen fighters. Each bone of a doll is the box around the skin it carries.
  * A limb that got through the ground is put back over it.
- * The joint frames come from the rest pose, so the limits of ragdoll.json are measured from rest and
- * not from the pose of death. All bones are in one collision group and the level is in another. The
+ * The joints are bound as the fighter stands straight, so no pose of rest or of death gives a limb a reach
+ * that a body does not have. All bones are in one collision group and the level is in another. The
  * level lies in square columns, and each is laid once something comes near it.
  */
 #include "fighter/fighter_doll.h"
@@ -14,9 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_doll.h"
 #include "fighter/doll_touch.h"
 #include "fighter/ragdoll_handoff.h"
 #include "motech/animation.h"
+#include "motech/ragdoll_anatomy.h"
 #include "motech/status.h"
 
 enum { CELLS_MOST = 1024, BODY_LIMIT = 4096 };
@@ -89,7 +91,6 @@ typedef struct Rider {
 /* A body that still plays its death animation. */
 typedef struct Held {
     bool on;
-    bool measured;         /* FighterFall.measured */
     uint32_t frames;       /* built frames it played */
     MoTechVec3 slide;      /* the level speed that pushes gave it */
     MoTechVec3 slid;       /* how far that took it from the animation */
@@ -155,38 +156,10 @@ static MoTechPose relative(MoTechPose a, MoTechPose b) {
                         motech_quat_normalize(motech_quat_mul(back, b.rotation))};
 }
 
-/* The shortest turn from one unit vector to another. side is a unit vector across from, for the
- * half turn. A zero to gives a zero turn, which the ragdoll check refuses. */
-static MoTechQuat turn_between(MoTechVec3 from, MoTechVec3 to, MoTechVec3 side) {
-    if (motech_vec3_dot(from, to) < -0.9999f) {
-        return motech_quat(side.x, side.y, side.z, 0.0f);
-    }
-    if (motech_vec3_length(to) == 0.0f) {
-        return motech_quat(0.0f, 0.0f, 0.0f, 0.0f);
-    }
-    const MoTechVec3 axis = motech_vec3_cross(from, to);
-    return motech_quat_normalize(
-        motech_quat(axis.x, axis.y, axis.z, 1.0f + motech_vec3_dot(from, to)));
-}
-
-/* The joint between a bone and its parent, taken from the pose bind into the space of both bodies.
- */
-static void joint_frames(const Pack_Fighter *source, const MoTechPose *bind, const Pack_DollBone *bone,
-                         MoTechRagdollJoint *out) {
-    const Pack_DollBone *parent = &source->bones[bone->parent];
-    const MoTechPose rest = bind[bone->joint];
-    const MoTechVec3 local = bone->kind == MOTECH_JOINT_HINGE ? bone->hinge : bone->end;
-    const MoTechVec3 axis = motech_vec3_normalize(motech_quat_rotate(rest.rotation, local));
-    const MoTechPose frame = {bind[Pack_FighterPivot(source, bone)].position, turn_between(motech_vec3(1.0f, 0.0f, 0.0f), axis,
-                                                          motech_vec3(0.0f, 1.0f, 0.0f))};
-    out->parent_frame = relative(compose(bind[parent->joint], parent->box), frame);
-    out->child_frame = relative(compose(rest, bone->box), frame);
-}
-
 static bool source_ok(const Pack_Fighter *source) {
     const bool bones = source->bone_count > 0 && source->bone_count <= MOTECH_RAGDOLL_MAX_JOINTS;
     const bool joints = source->joint_count > 0 && source->joint_count <= MOTECH_SKELETON_MAX_JOINTS;
-    if (!bones || !joints) {
+    if (!bones || !joints || source->stance == nullptr) {
         return false;
     }
     for (uint32_t i = 0; i < source->bone_count; i++) {
@@ -240,9 +213,8 @@ static float rise_of(const FighterDolls *dolls, const FighterFall *fall) {
     return rise;
 }
 
-/* The description of the ragdoll with each body at its current place and speed. Its joints turn from the pose bind. */
-static int describe(const FighterDolls *dolls, const FighterFall *fall, const MoTechPose *bind,
-                    MoTechRagdollJoint *joints) {
+/* The description of the ragdoll with each body at its current place and speed. */
+static int describe(const FighterDolls *dolls, const FighterFall *fall, MoTechRagdollJoint *joints) {
     const Pack_Fighter *source = fall->source;
     MoTechPose previous[MOTECH_RAGDOLL_MAX_JOINTS], current[MOTECH_RAGDOLL_MAX_JOINTS];
     const float rise = rise_of(dolls, fall);
@@ -255,10 +227,6 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall, const Mo
         joints[i] = (MoTechRagdollJoint){
             .bone = source->joints[bone->joint].name,
             .parent = bone->parent,
-            .kind = bone->kind,
-            .swing = bone->swing,
-            .twist_min = bone->twist_min,
-            .twist_max = bone->twist_max,
             .friction_torque = JOINT_FRICTION,
             .body = {.shape = MOTECH_SHAPE_BOX,
                      .motion = MOTECH_MOTION_FREE,
@@ -272,8 +240,15 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall, const Mo
                      .mask = (uint16_t)((uint32_t)GROUP_DOLL | GROUP_LEVEL),
                      .fast = 1}, /* a limb at full speed must not skip through the floor */
         };
-        if (bone->parent >= 0) {
-            joint_frames(source, bind, bone, &joints[i]);
+        if (bone->parent < 0) {
+            continue;
+        }
+        int bound = Pack_DollBind(source, i, &joints[i]);
+        if (bound == MOTECH_OK) { /* the roll of a limb in this pose does not snap back */
+            bound = motech_joint_settle(&current[bone->parent], &current[i], &joints[i]);
+        }
+        if (bound != MOTECH_OK) {
+            return bound;
         }
     }
     const MoTechRagdollEntry entry = {previous, current, source->bone_count, fall->rate, SPIN_MOST};
@@ -561,7 +536,6 @@ static void time_release(FighterDoll *doll, const FighterFall *fall) {
     const uint32_t ticks = (uint32_t)lroundf(EASE_SECONDS / doll->frame);
     doll->marks = fall->marks;
     doll->clip = fall->clip;
-    doll->held.measured = fall->measured;
     doll->blending = BLEND;
     doll->blending.death_ticks = ticks > 2 ? ticks : 2;
     doll->blending.death_limb_ticks = doll->blending.death_ticks / 2;
@@ -582,7 +556,7 @@ int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll 
         return MOTECH_ERR_FULL;
     }
     MoTechRagdollJoint joints[MOTECH_RAGDOLL_MAX_JOINTS];
-    int status = describe(dolls, fall, fall->source->bind, joints);
+    int status = describe(dolls, fall, joints);
     if (status != MOTECH_OK) {
         return status;
     }
@@ -866,8 +840,7 @@ static int way_is_free(const FighterDoll *doll, const MoTechPose *next) {
     return 1;
 }
 
-/* Makes the ragdoll anew from the last two places of the animation, so it starts in that pose, with that speed and with
- * joints that allow it. What pushed the body in this frame goes on top. */
+/* Makes the ragdoll anew from the last two places of the animation, so it starts in that pose and with that speed. What pushed the body in this frame goes on top. */
 static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
     Held *held = &doll->held;
     held->on = false;
@@ -878,7 +851,7 @@ static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
         .source = doll->source, .previous = held->before, .current = held->now, .rate = doll->rate};
     const FighterDolls *dolls = doll->dolls;
     MoTechRagdollJoint joints[MOTECH_RAGDOLL_MAX_JOINTS];
-    int status = describe(dolls, &fall, held->measured ? held->now : doll->source->bind, joints);
+    int status = describe(dolls, &fall, joints);
     if (status == MOTECH_OK) {
         status = dolls->api->ragdoll_destroy(dolls->world, doll->ragdoll);
     }

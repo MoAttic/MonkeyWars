@@ -57,7 +57,7 @@ static bool corridor(const float low[3], const float high[3], MoTechLevelMesh *o
 
 typedef struct Runner {
     MoTechSkeletonJoint joints[FIGURE_BONES];
-    MoTechPose bind[FIGURE_BONES];
+    MoTechPose bind[FIGURE_BONES], stance[FIGURE_BONES];
     Pack_DollBone bones[FIGURE_BONES];
     char names[FIGURE_BONES][8];
     Pack_Fighter fighter;
@@ -82,20 +82,18 @@ static void make_runner(Runner *runner, float size, float heading, float askew) 
         const float beside = b == 0 ? 0.0f : askew * size * (b % 2 == 0 ? 1.0f : -1.0f);
         runner->bones[b] = (Pack_DollBone){.joint = b,
                                            .parent = FIGURE_PARENTS[b],
-                                           .kind = MOTECH_JOINT_BALL,
+                                           .anatomy = FIGURE_ANATOMIES[b],
                                            .mass = masses[b] * size * size * size,
-                                           .swing = 1.0f,
-                                           .twist_min = -0.5f,
-                                           .twist_max = 0.5f,
                                            .strength = 1.0f,
                                            .end = {0.0f, length, 0.0f},
                                            .box = {{beside, 0.5f * length, 0.5f * beside}, {0.0f, 0.0f, 0.0f, 1.0f}},
-                                           .half = {thick, 0.5f * length, thick},
-                                           .hinge = {1.0f, 0.0f, 0.0f}};
+                                           .half = {thick, 0.5f * length, thick}};
     }
+    GibFigure_Stance(runner->bind, facing, runner->stance);
     runner->fighter = (Pack_Fighter){.joints = runner->joints,
                                      .joint_count = FIGURE_BONES,
                                      .bind = runner->bind,
+                                     .stance = runner->stance,
                                      .bones = runner->bones,
                                      .bone_count = FIGURE_BONES};
 }
@@ -105,7 +103,7 @@ static float gap_after(const MoTechPhysicsApi *api, const Runner *runner, MoTech
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, corridor, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, &UNMARKED, 0, false};
+    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, &UNMARKED, 0};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     Test_Check(FighterDoll_Push(doll, push, nullptr) == MOTECH_OK, "a blow");
     for (int f = 0; f < FALL_FRAMES; ++f) {

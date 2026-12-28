@@ -19,8 +19,20 @@ They are on Game Options, General, as Ragdolls and Corpse duration. DutyFree2000
 | Pack character | the `ragdoll.json` of the pack | its `death` clip |
 | Base character and boss | made as it dies from the bones of its model and the skin it shows | its own animation of the cartridge |
 
-A gibbed fighter, the fighter with the frag tag and Tal Set leave no body. Tal Set rises again. The joint limits of a base
-character count from the pose it dies in, because its model has no rest pose.
+A gibbed fighter, the fighter with the frag tag and Tal Set leave no body. Tal Set rises again.
+
+## How a joint bends
+
+Each bone names the joint of a body that ties it to its parent: `spine`, `neck`, `clavicle`, `shoulder`, `elbow`, `wrist`, `hip`,
+`knee`, `ankle` or `tail`. The ragdoll anatomy of MoTech holds how far each goes, so an elbow and a knee bend one way alone and
+never past straight. The game has no limit of its own.
+
+The reach counts from the fighter as it stands straight, and never from its idle or its death. A pack character brings that
+stance in `rig.json`. A joint of a cartridge model that is not turned lies along the axes of the whole body, so the game stands
+it straight by turning none. `code/fighter/doll_cast.c` says which joint is which in the two skeletons that leave a body, the one
+of all playable characters and the one of the insect boss. A pack character with a joint that no body has does not load.
+
+The animation may take a limb past its reach. The physics then brings it back as the animation lets go.
 
 The boxes of a base character take the size the model is drawn at, so a grown fighter falls with larger ones. A side is at
 most 4 m long and the middle of a box at most 2 m from its joint. The physics starts no ragdoll much past that.
@@ -41,8 +53,7 @@ begins, or the physics would throw them apart.
 ## From the animation to the ragdoll
 
 Up to its release the body plays its death animation exactly, where the cartridge has the dead player, through the air and
-past the limits of its joints. There it becomes a ragdoll with the pose and the speed of the animation, and the joints of a
-base character count from that pose. The animation still drives it for 0.6 seconds and eases out on a cubic curve, so neither
+past the limits of its joints. There it becomes a ragdoll with the pose and the speed of the animation. The animation still drives it for 0.6 seconds and eases out on a cubic curve, so neither
 the place nor the speed jumps. The limb that was struck goes limp in half the time.
 By the middle of that curve, 0.3 seconds after the release, the hold on the hips is gone. The weight, the turn and the steps
 leave together, and the legs that carried the body give way with them. So nothing keeps a falling body upright. The body
@@ -112,6 +123,8 @@ with `g_corpsefade` -1.
 ## Code
 
 - `code/fighter/fighter_doll.c`: the physics world, over the Physics contract and `motech_character_blend` of MoTech.
+- `code/assets/pack_doll.c`: the joints of a body, over `motech/ragdoll_anatomy.h` of MoTech.
+- `code/fighter/doll_cast.c`: the skeletons of the cartridge and which joint is which.
 - `code/fighter/doll_touch.c`: which bones of one body stop at each other.
 - `code/fighter/ragdoll_handoff.c`: the curve and the velocities from an animation to a ragdoll. It knows MoTech types alone.
 - `code/fighter/fighter_force.c`: the push of each weapon.

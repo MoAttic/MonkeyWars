@@ -41,6 +41,7 @@
 #include "WORLD/CONTACT_SHADOW.H"
 #include "fighter/death_takes.h"
 #include "fighter/doll_hang.h"
+#include "fighter/doll_skeleton.h"
 #include "fighter/fighter_force.h"
 #include "fighter/gib_split.h"
 #include "fighter/gore.h"
@@ -110,10 +111,6 @@ static constexpr float BASE_LEAST = 0.03f; /* metres from the middle to a side *
 /* Metres from the middle to a side, and from the joint to the middle. The physics starts no ragdoll with a longer side or a
  * joint much farther out, and the box of a grown fighter gets there. */
 static constexpr float BASE_MOST = 2.0f;
-/* Radians to every side of the pose of death. At 0.7 a bent limb cannot come straight and props the hips up, and at 1.2 the
- * body folds up on its own heels. */
-static constexpr float BASE_SWING = 1.0f;
-static constexpr float BASE_TWIST = 0.5f;
 static constexpr float BASE_LIGHTEST = 0.5f; /* kilograms */
 static constexpr float BASE_HEIGHT = 1.85f;  /* metres of the fighter that weighs the nominal mass */
 static constexpr float BASE_HEAVIEST = 6.0f; /* times the nominal mass, for a boss */
@@ -125,6 +122,7 @@ typedef struct Base {
     Pack_Fighter source;
     MoTechSkeletonJoint joints[BONES];
     MoTechPose bind[BONES];
+    MoTechPose stance[BONES];
     Pack_DollBone bones[BONES];
     char names[BONES][8];
     float shape[BONES][9];
@@ -483,15 +481,6 @@ static void base_weigh(Base *base, const float *sizes, float whole) {
         base->bones[i].mass = fmaxf(mass * sizes[i] / whole, BASE_LIGHTEST);
 }
 
-/* The way from the joint a bone turns about to the middle of its limb, in the space of its own joint. It twists around that. */
-static MoTechVec3 base_end(const Base *base, const Pack_DollBone *bone) {
-    const MoTechPose *own = &base->bind[bone->joint];
-    const MoTechVec3 pivot = base->bind[Pack_FighterPivot(&base->source, bone)].position;
-    const MoTechVec3 rise = motech_quat_rotate(motech_quat_inverse(own->rotation), motech_vec3_sub(own->position, pivot));
-    const MoTechVec3 end = motech_vec3_add(rise, bone->box.position);
-    return motech_vec3_length(end) > BASE_LEAST ? end : motech_vec3(0.0f, 1.0f, 0.0f);
-}
-
 /* Only what shows gets a body. The first joint of a cartridge model stands between the feet and shows nothing. A body there
  * would be a stiff pole under the hips that nobody sees, and it would hold them up. NULL for a model that shows no skin. */
 static Base *make_base(const BoxContactPartTable *table, const Record *records, const Skin *skin) {
@@ -515,27 +504,26 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
         base_place(records[i], &base->bind[i], base->shape[i]);
         base->joints[i] = (MoTechSkeletonJoint){.name = base->names[i], .parent = parent};
         parents[i] = parent;
-        limbs[i] = (Pack_DollBone){.joint = i,
-                                   .kind = MOTECH_JOINT_BALL,
-                                   .swing = BASE_SWING,
-                                   .twist_min = -BASE_TWIST,
-                                   .twist_max = BASE_TWIST,
-                                   .strength = 1.0f};
+        limbs[i] = (Pack_DollBone){.joint = i, .strength = 1.0f};
         skins[i] = base_box(base, &limbs[i], skin);
     }
+    const DollSkeleton *skeleton = DollSkeleton_Find(parents, count);
+    if (skeleton == NULL)
+        G_Fatal("Fighter: a body of %u bones hangs together as no skeleton this game knows", count);
+    DollSkeleton_Stand(skeleton, base->bind, base->stance);
     const uint32_t bones = DollHang_List(parents, skins, count, hangs);
     if (bones == 0) {
         free(base);
         return NULL;
     }
-    base->source = (Pack_Fighter){.joints = base->joints, .joint_count = count, .bind = base->bind, .bones = base->bones,
-                                  .bone_count = bones};
+    base->source = (Pack_Fighter){.joints = base->joints, .joint_count = count, .bind = base->bind, .stance = base->stance,
+                                  .bones = base->bones, .bone_count = bones};
     for (uint32_t b = 0; b < bones; ++b) {
         Pack_DollBone *bone = &base->bones[b];
         *bone = limbs[hangs[b].joint];
         bone->parent = hangs[b].parent;
         bone->rise = hangs[b].rise;
-        bone->end = base_end(base, bone);
+        bone->anatomy = skeleton->anatomies[bone->joint];
         sizes[b] = skins[bone->joint];
         whole += sizes[b];
     }
@@ -796,8 +784,7 @@ static int start_doll(Fallen *fallen, const SharedPlayer *player, const Life *li
                               .rate = {1, (uint64_t)llround(g_tickSeconds * (double)MOTECH_NS_PER_SECOND)},
                               .struck = life->struck ? &life->where : NULL,
                               .marks = DeathTakes_Marks(),
-                              .clip = clip_of(fallen, player),
-                              .measured = fallen->base != NULL};
+                              .clip = clip_of(fallen, player)};
     int status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
     while (status == MOTECH_ERR_FULL && s_count > 0) {
         end_oldest();

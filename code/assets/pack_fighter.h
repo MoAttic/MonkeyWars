@@ -12,6 +12,7 @@
 #include "assets/pack_model.h"
 #include "motech/animation.h"
 #include "motech/physics.h"
+#include "motech/ragdoll_anatomy.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,12 +34,11 @@ typedef struct Pack_Clip {
 typedef struct Pack_DollBone {
     uint32_t joint; /* index into joints */
     int32_t parent; /* index into bones, -1 for the root */
-    uint32_t kind;  /* MoTechJointKind */
-    float mass, swing, twist_min, twist_max, strength;
+    uint32_t anatomy; /* MoTechAnatomy: which joint of a body ties it to its parent. 0 for the root */
+    float mass, strength;
     MoTechVec3 end;   /* the far end of the bone, in the space of the joint. The near end is the joint itself */
     MoTechPose box;   /* the box around the bone and all the skin it carries, in the space of the joint */
     MoTechVec3 half;  /* half the sides of that box */
-    MoTechVec3 hinge; /* the unit axis a hinge turns around, in the space of the joint */
     uint32_t rise;    /* the joints right above that move with it. It turns about the highest of them, 0 for its own joint */
 } Pack_DollBone;
 /* All of it is in the space of the game, the mirror of the pack in x: the character faces +z and its right is +x. */
@@ -46,6 +46,7 @@ typedef struct Pack_Fighter {
     MoTechSkeletonJoint *joints; /* the rest pose, frame 0 of idle_breath */
     uint32_t joint_count;
     MoTechPose *bind;   /* the place of each joint at rest in the space of the model */
+    MoTechPose *stance; /* the place of each joint as it stands straight, y up and facing +z. The reach of a joint counts from it */
     float *upper;       /* 1 for a joint of the upper body, 0 for the rest */
     Pack_Tag tags[PACK_TAG_COUNT];
     Pack_Clip clips[PACK_CLIP_COUNT];

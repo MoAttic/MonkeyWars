@@ -46,7 +46,7 @@ static bool ground_in(const float low[3], const float high[3], MoTechLevelMesh *
 /* The stride of the gib figure as a fighter with a doll. */
 typedef struct Runner {
     MoTechSkeletonJoint joints[FIGURE_BONES];
-    MoTechPose bind[FIGURE_BONES];
+    MoTechPose bind[FIGURE_BONES], stance[FIGURE_BONES];
     Pack_DollBone bones[FIGURE_BONES];
     char names[FIGURE_BONES][8];
     Pack_Fighter fighter;
@@ -67,20 +67,18 @@ static void make_runner(Runner *runner) {
         runner->bind[b] = (MoTechPose){FIGURE_FROM[b], turn};
         runner->bones[b] = (Pack_DollBone){.joint = b,
                                            .parent = FIGURE_PARENTS[b],
-                                           .kind = MOTECH_JOINT_BALL,
+                                           .anatomy = FIGURE_ANATOMIES[b],
                                            .mass = masses[b],
-                                           .swing = 0.9f,
-                                           .twist_min = -0.6f,
-                                           .twist_max = 0.6f,
                                            .strength = 1.0f,
                                            .end = {0.0f, length, 0.0f},
                                            .box = {{0.0f, 0.5f * length, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}},
-                                           .half = {FIGURE_THICK[b], 0.5f * length, FIGURE_THICK[b]},
-                                           .hinge = {1.0f, 0.0f, 0.0f}};
+                                           .half = {FIGURE_THICK[b], 0.5f * length, FIGURE_THICK[b]}};
     }
+    GibFigure_Stance(runner->bind, motech_quat_identity(), runner->stance);
     runner->fighter = (Pack_Fighter){.joints = runner->joints,
                                      .joint_count = FIGURE_BONES,
                                      .bind = runner->bind,
+                                     .stance = runner->stance,
                                      .bones = runner->bones,
                                      .bone_count = FIGURE_BONES};
 }
@@ -140,7 +138,7 @@ static Lie thrown(const MoTechPhysicsApi *api, const Runner *runner, const Throw
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, ground_in, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr, &UNMARKED, 0, false};
+    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr, &UNMARKED, 0};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     const MoTechVec3 struck = {0.0f, 1.5f, 0.1f};
     Test_Check(FighterDoll_Push(doll, how->push, &struck) == MOTECH_OK, "a push");

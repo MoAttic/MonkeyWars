@@ -11,16 +11,16 @@
 #define TURN "\"rotation\":[0,0,0,1]"
 #define JOINT(name, parent, at) "{\"name\":\"" name "\",\"parent\":" parent ",\"position\":[" at "]," TURN "}"
 #define TAG(tag, joint) "{\"tag\":\"" tag "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
-#define BONE(name, parent, kind)                                                                                    \
-    "{\"bone\":\"" name "\",\"parent\":" parent ",\"kind\":\"" kind "\",\"mass\":1,\"swing\":0.8,\"twist_min\":-0.4,\"twist_max\":0.3,\"strength\":0.5}"
+#define BONE(name, parent, anatomy)                                                                                    \
+    "{\"bone\":\"" name "\",\"parent\":" parent ",\"anatomy\":\"" anatomy "\",\"mass\":1,\"strength\":0.5}"
 
-static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
+static const char RIG[] = "{\"schema\":\"motech.rig/2\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
     "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":["
     "{\"tag\":\"tag_weapon\",\"joint\":\"head\",\"position\":[0.1,0.2,0.3],\"rotation\":[0.5,0.5,0.5,0.5]},"
     TAG("tag_muzzle", "head") "," TAG("tag_head", "head") "," TAG("tag_chest", "spine") "," TAG("tag_flag", "spine")
     "],\"upper\":[\"spine\",\"head\"],\"lower\":[\"hips\"]}";
-static const char DOLL[] = "{\"schema\":\"motech.ragdoll/2\",\"joints\":[" BONE("hips", "-1", "ball") ","
-    BONE("spine", "0", "hinge") "," BONE("head", "1", "hinge") "]}";
+static const char DOLL[] = "{\"schema\":\"motech.ragdoll/3\",\"joints\":[" BONE("hips", "-1", "root") ","
+    BONE("spine", "0", "spine") "," BONE("head", "1", "neck") "]}";
 static const char MODEL[] =
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":312}],"
     "\"bufferViews\":[{\"buffer\":0,\"byteLength\":60},{\"buffer\":0,\"byteOffset\":60,\"byteLength\":40},"
@@ -210,17 +210,16 @@ static void check_good(void)
           NEAR(gun->rotation.w, 0.5f));
     CHECK(NEAR(f.model.vertices[2].position[0], -0.4f) && NEAR(f.model.bind[2][12], 0.5f) && NEAR(f.model.bind[2][0], 1));
     CHECK(f.model.indices[0] == 2 && f.model.indices[1] == 4 && f.model.indices[2] == 3); /* the face keeps its front */
-    CHECK(NEAR(f.bones[0].twist_min, -0.3f) && NEAR(f.bones[0].twist_max, 0.4f));         /* a ball */
-    CHECK(NEAR(f.bones[1].twist_min, -0.4f) && NEAR(f.bones[1].twist_max, 0.3f));         /* a hinge */
+    CHECK(f.bones[0].anatomy == 0 && f.bones[1].anatomy == MOTECH_ANATOMY_SPINE && f.bones[2].anatomy == MOTECH_ANATOMY_NECK);
+    CHECK(NEAR(f.stance[2].position.x, -0.5f) && NEAR(f.stance[2].position.y, 1.5f)); /* the places of the rig, mirrored */
     CHECK(f.upper[0] == 0.0f && f.upper[1] == 1.0f && f.upper[2] == 1.0f);
     CHECK(f.tags[PACK_TAG_WEAPON].joint == 2 && f.tags[PACK_TAG_FLAG].joint == 1);
     CHECK(f.clips[PACK_CLIP_RUN].frames == 3 && f.clips[PACK_CLIP_RUN].loop && !f.clips[PACK_CLIP_DEATH].loop);
     CHECK(NEAR(f.clips[PACK_CLIP_RUN].keys[3][0], 0) && NEAR(f.clips[PACK_CLIP_RUN].keys[6][0], 0));
     CHECK(NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[0][2], 0) && NEAR(f.clips[PACK_CLIP_RUN_BACK].keys[3][2], 0));
     CHECK(NEAR(f.clips[PACK_CLIP_DEATH].keys[3][0], -1)); /* a fall keeps its way */
-    CHECK(f.bone_count == 3 && f.bones[1].parent == 0 && f.bones[1].kind == MOTECH_JOINT_HINGE);
+    CHECK(f.bone_count == 3 && f.bones[1].parent == 0);
     CHECK(NEAR(f.bones[0].end.y, 0.5f) && NEAR(f.bones[1].end.x, -0.5f) && NEAR(f.bones[2].end.y, 0.2f));
-    CHECK(NEAR(f.bones[0].hinge.x, 1) && NEAR(f.bones[1].hinge.z, 1) && NEAR(f.bones[2].hinge.z, -1));
     CHECK(f.model.bone_count == 3 && f.model.vertex_count == 5);
     CHECK(NEAR(f.bones[0].box.position.y, 0.25f) && NEAR(f.bones[0].half.y, 0.25f) && NEAR(f.bones[0].half.x, 0.02f));
     CHECK(NEAR(f.bones[1].box.position.x, -0.25f) && NEAR(f.bones[1].half.y, 0.25f));
@@ -238,7 +237,7 @@ int main(int argc, char **argv)
     if (argc > 1) return check_real(argc - 2, argv + 2, argv[1]);
     fx_tree(root, sizeof root);
     check_good();
-    refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/1");
+    refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/2");
     refused(EDITED("rig", "\"parent\":0", "\"parent\":2"), "comes before its parent");
     refused(EDITED("rig", "tag_muzzle", "tag_weapon"), "tag_weapon stands twice");
     refused(EDITED("clips", "\"death\"", "\"pain\""), "clip pain stands twice");
@@ -258,9 +257,12 @@ int main(int argc, char **argv)
     refused(EDITED("model", "[0,1,2]", "[0,1]  "), "not a readable model");
     refused(EDITED("doll", "\"hips\"", "\"a_bone_name_of_thirty_two_bytes_\""), "bytes or more");
     refused(EDITED("doll", "\"parent\":0", "\"parent\":-1"), "two roots");
-    refused(EDITED("doll", "motech.ragdoll/2", "motech.ragdoll/1"),
-            "ragdoll.json: is motech.ragdoll/1 and the game reads motech.ragdoll/2, install the pack again");
+    refused(EDITED("doll", "motech.ragdoll/3", "motech.ragdoll/2"),
+            "ragdoll.json: is motech.ragdoll/2 and the game reads motech.ragdoll/3, install the pack again");
     refused(EDITED("doll", "\"mass\":1", "\"radius\":0.1,\"mass\":1"), "bone 0 is malformed");
+    refused(EDITED("doll", "\"anatomy\":\"root\"", "\"anatomy\":\"spine\""), "spine is no anatomy of bone hips");
+    refused(EDITED("doll", "\"anatomy\":\"neck\"", "\"anatomy\":\"wing\""), "wing is no anatomy of bone head");
+    refused(EDITED("doll", "\"anatomy\":\"neck\"", "\"anatomy\":\"knee\""), "bone head does not bend as its anatomy does");
 
     MoTechVfs *vfs = fx_mount(root, nullptr);
     char why[256] = "";

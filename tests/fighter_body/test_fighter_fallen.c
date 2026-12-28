@@ -23,6 +23,7 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
+#include "fighter/doll_skeleton.h"
 #include "fighter/gib_split.h"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
@@ -93,6 +94,14 @@ static struct {
     BoxContactPartTable head;
     ModelBoneRecord bones[BONES];
 } s_table;
+
+/* The skeleton of the fake model, whose axes have y up and face +z. */
+const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count) {
+    static const int32_t hangs[BONES] = {-1, ROOT, HIP, HIP};
+    static const uint32_t anatomies[BONES] = {[HIP] = MOTECH_ANATOMY_SPINE, [CHEST] = MOTECH_ANATOMY_SPINE, [LEG] = MOTECH_ANATOMY_HIP};
+    static const DollSkeleton fake = {hangs, anatomies, BONES, {0, 0, 0, 1}};
+    return count == BONES && memcmp(parents, hangs, sizeof hangs) == 0 ? &fake : NULL;
+}
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;

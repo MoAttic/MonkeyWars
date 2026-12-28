@@ -715,8 +715,13 @@ static void falls_off_the_pile(const MoTechPhysicsApi *api, const Scout *scout) 
         MoTechPose joints[JOINTS];
         const float held = middle(over).y;
         FighterDoll_End(under);
-        run(dolls, 180);
+        int settles = 0; /* one that lands on its own stiff leg takes a while to topple off it */
+        for (; settles < SETTLE && !(settles > 60 && FighterDoll_Rests(over)); settles++) {
+            run(dolls, 1);
+        }
         const float lands = middle(over).y;
+        (void)printf("pile %d: held at %.3f m, lands at %.3f m after %.1f s\n", i, (double)held, (double)lands,
+                     (double)((float)settles * TICK));
         FighterDoll_End(drop_at(dolls, scout, motech_vec3(lies.x + 4.0f, 0.0f, lies.z), 0.0f));
         CHECK(!FighterDoll_Rests(over));
         run(dolls, 60);

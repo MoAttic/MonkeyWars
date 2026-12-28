@@ -37,13 +37,17 @@
 
 extern void ContPad_BuildControllerState(void *input, void *player);
 extern void ContPad_InitControllerInput(void *input, void *controller);
+extern void Player_PlacePlayerForRound(SharedPlayer *player);
 extern s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
 extern void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *place);
 
 enum {
     ERROR_BYTES = 256,
     PLACES = 512, /* the steps whose own places are kept, over 2 seconds at the fastest tick rate */
-    LIVING = 2   /* the action states below this one are the death and the return of a fighter */
+    HELD = 16,   /* from this action state on a fighter dies, lies, is stunned or waits, and its input moves nothing */
+    FALLEN = 18, /* the action state of a dead fighter that waits for its return */
+    RETURN_STEPS = 76, /* the wait of the death dialog, after which a fighter returns by itself */
+    PRESS_STEPS = 20   /* about the time that dialog takes to open. A press after it returns the fighter at once */
 };
 
 /* A shadow lets a fighter walk by its own code and pulls it to the host: whole past this distance, else a share an authored frame. */
@@ -169,6 +173,17 @@ static void play_shown(SharedPlayer *player, const Fighter *fighter) {
     player->strafe = walks ? (shown->velocity[2] * sinf(yaw) - shown->velocity[0] * cosf(yaw)) / speed : 0.0f;
 }
 
+/* Returns a dead person of another machine. The death dialog does it for a person here and the bot code for a bot. */
+static void bring_back(SharedPlayer *player) {
+    if (player->view != NULL || player->health != 0 || player->actionState != FALLEN) {
+        return;
+    }
+    player->lapTimer++;
+    if (player->lapTimer >= RETURN_STEPS || (player->lapTimer > PRESS_STEPS && player->actionFlags != 0)) {
+        Player_PlacePlayerForRound(player);
+    }
+}
+
 static bool give_input(SharedPlayer *player) {
     Fighter *fighter = fighter_of(player);
     if (fighter == NULL) {
@@ -189,6 +204,9 @@ static bool give_input(SharedPlayer *player) {
         play_shown(player, fighter);
     } else {
         Player_CommandApply(player, &fighter->command);
+    }
+    if (!s_seam.shadow) {
+        bring_back(player);
     }
     return true;
 }
@@ -265,8 +283,11 @@ static void follow_host(void) {
         }
         const WorldFighterState *shown = &fighter->shown;
         const bool own = fighter->seat >= 0;
-        /* The own walk runs ahead of the host, so only a death and a return are taken over from it. */
-        const bool other_life = (shown->action < LIVING) != (player->actionState < LIVING);
+        if (player->health == 0 && shown->health != 0) {
+            Player_PlacePlayerForRound(player); /* weapons and effects start afresh, and the place follows below */
+        }
+        /* The own walk runs ahead of the host, so only what holds a fighter is taken over from it. */
+        const bool other_life = (shown->action >= HELD || player->actionState >= HELD) && shown->action != player->actionState;
         if (own ? other_life : shown->action != player->actionState) {
             (void)Player_SetPlayerState(player, &player->actor, shown->action);
         }

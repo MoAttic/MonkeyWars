@@ -44,7 +44,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     body->position1.z = 0.0f;
     Player_ReleaseObjectHandles(player);
     if (g_gameSettings.local != 0) {
-        if (Player_IsHumanSeat(player)) {
+        if (Player_IsHumanSeat(player) && player->view != NULL) { /* a person elsewhere has no dialog here */
             switch (player->playerIndex) {
             case 0:
                 Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);

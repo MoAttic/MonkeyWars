@@ -62,7 +62,8 @@ void Scaled_UpdateTargetPitch(AiController *brain) {
 #line 56
         target = ((LevelActor *)brain->target)->behavior.animation;
 #line 57
-        if (target->computerControlled) {
+        /* A person on another machine has no camera here, so its eyes are read as those of a bot. */
+        if (target->computerControlled || target->view == NULL) {
             Player_GetPlayerViewTranslation(target, &delta.x);
             targetHeight = delta.y - target->actor.position0.y;
         } else targetHeight = ((struct GameplayCamera *)(target->view))->position.y - target->actor.position0.y;

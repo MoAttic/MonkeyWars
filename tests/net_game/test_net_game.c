@@ -37,7 +37,7 @@
 #include <unistd.h>
 
 enum { STEP_HZ = 60 };
-enum { SLOTS = 8, PEOPLE = 2, PLAYERS = 5, FIRE = 0x2000, FALLEN = 0, STANDING = 3, WAIT_SECONDS = 10 };
+enum { SLOTS = 8, PEOPLE = 2, PLAYERS = 5, FIRE = 0x2000, FALLEN = 18, STANDING = 3, WAIT_SECONDS = 10 };
 
 /* What the two processes tell each other. */
 typedef struct Shared {
@@ -107,6 +107,17 @@ int Player_SetPlayerState(SharedPlayer *player, void *body, s32 state) {
     (void)body;
     player->actionState = (s16)state;
     return 1;
+}
+
+/* The host returns a fighter to one place and the guest to another, so the place shows whose word stands. */
+static bool s_hosts;
+static int s_returns;
+void Player_PlacePlayerForRound(SharedPlayer *player) {
+    player->health = 100;
+    player->lapTimer = 0;
+    player->actionState = STANDING;
+    player->actor.position0 = (CVector3){s_hosts ? -900.0f : 500.0f, 20.0f, 40.0f};
+    s_returns++;
 }
 
 /* Seats the match as Quickmatch does: people from slot 0 up and bots from slot 7 down. */
@@ -230,6 +241,7 @@ static void run_for(double seconds) {
     run_until(time_passed, "time passes");
 }
 /* A person is counted when the session seats it and drives the fighter from the next step on. */
+static bool guest_is_back(void) { return s_pool[5].health == 100; }
 static bool all_people(void) {
     return s_playing && status().people == 2 * PEOPLE && s_pool[5].computerControlled == 0 && s_pool[6].computerControlled == 0;
 }
@@ -262,6 +274,7 @@ static void host(uint16_t port) {
     NetHostOptions options = {.seed = 77, .name = "Hosta", .port = port, .local_only = true, .local_seats = PEOPLE,
                               .max_peers = 1, .max_players = PLAYERS, .snapshot_rate = 30};
     Com_MatchSpecDefault(&options.spec);
+    s_hosts = true;
     s_net = open_net();
     Test_Check(s_net != NULL && Net_ServiceHost(s_net, &options, error, sizeof error), error);
     run_until(all_people, "both machines are in the match");
@@ -280,9 +293,9 @@ static void host(uint16_t port) {
     s_pool[5].health = 0;
     s_pool[5].actionState = FALLEN;
     next_stage(STAGE_DEATH);
-    s_pool[5].health = 100;
-    s_pool[5].actionState = STANDING;
-    s_pool[5].actor.position0 = (CVector3){-900.0f, 20.0f, 40.0f};
+    /* The guest presses nothing and has no dialog here, so the host returns it when the time is up. */
+    run_until(guest_is_back, "a dead guest returns");
+    Test_Check(s_returns == 1, "the host returns it once");
     next_stage(STAGE_RETURN);
     atomic_store(&s_shared->stage, STAGE_OVER);
     Net_GameClose();
@@ -325,6 +338,7 @@ static void guest(uint16_t port) {
     run_until(fell, "a death arrives");
     atomic_store(&s_shared->done, STAGE_DEATH);
     run_until(returned, "a return arrives with its new place");
+    Test_Check(s_returns == 1, "the guest starts its fighter afresh once");
     atomic_store(&s_shared->done, STAGE_RETURN);
     run_until(left_alone, "the match ends with its host");
     Test_Check(!s_playing && g_netSeam == NULL, "and the game is left");

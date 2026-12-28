@@ -84,6 +84,12 @@ static void test_pitch(void) {
         Test_Check(close_to(g_brain[0]->speed[0], cases[i].degrees, 0.01f) &&
                        g_brain[0]->speed[1] == g_brain[0]->speed[0],
                    "the aim pitch points at the target");
+        /* A person on another machine has no camera on the host. */
+        g_bot[1]->computerControlled = 0;
+        g_bot[1]->view = nullptr;
+        Scaled_UpdateTargetPitch(g_brain[0]);
+        Test_Check(close_to(g_brain[0]->speed[0], cases[i].degrees, 0.01f),
+                   "a bot aims at a person without a camera as at a bot");
     }
     g_brain[0]->target = nullptr;
     Scaled_UpdateTargetPitch(g_brain[0]);

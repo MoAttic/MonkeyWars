@@ -58,6 +58,7 @@ extern void Player_PlacePlayerForRound(void *player);
 extern void Match_ResetMatchControllerState(char *);
 
 /* Advances the actor inactivity timer and reports pending menu state. */
+#include "PORT/NET_SEAM.H"
 s32 Playerai_IsPlayerInactive(void *);
 
  /* extern */
@@ -188,6 +189,11 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
     s32 respawnFrames;
     s32 roundFinished;
     SharedPlayer *player = menu->selectionPlayer;
+    if (Net_SeamShadow()) {
+        /* The host brings the fighter back, and the dialog closes when it has. */
+        state = &g_gameSettings.counters;
+        return player == 0 || player->health != 0 || state->round || state->elapsed || state->state;
+    }
     if (player != 0 && Player_IsHumanSeat(player) && Playerai_IsPlayerInactive(player) != 0) {
         respawnFrames = player->lapTimer + 1;
         player->lapTimer = respawnFrames;

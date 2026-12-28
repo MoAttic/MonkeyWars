@@ -711,7 +711,7 @@ static void draw_body_and_weapon(LevelActor *actor,
             g_menuModelFillColor[1] = 0.0f;
             g_menuModelFillColor[2] = 150.0f;
         }
-        if (!Player_IsHumanSeat(player)) g_menuModelFillColor[3] = 70.0f;
+        if (!Player_IsHumanSeat(player) || player->view == NULL) g_menuModelFillColor[3] = 70.0f;
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;

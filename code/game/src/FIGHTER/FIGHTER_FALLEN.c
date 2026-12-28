@@ -101,7 +101,9 @@ static constexpr float BASE_LEAST = 0.03f; /* metres from the middle to a side *
 /* Metres from the middle to a side, and from the joint to the middle. The physics starts no ragdoll with a longer side or a
  * joint much farther out, and the box of a grown fighter gets there. */
 static constexpr float BASE_MOST = 2.0f;
-static constexpr float BASE_SWING = 0.7f;
+/* Radians to every side of the pose of death. At 0.7 a bent limb cannot come straight and props the hips up, and at 1.2 the
+ * body folds up on its own heels. */
+static constexpr float BASE_SWING = 1.0f;
 static constexpr float BASE_TWIST = 0.5f;
 static constexpr float BASE_LIGHTEST = 0.5f; /* kilograms */
 static constexpr float BASE_HEIGHT = 1.85f;  /* metres of the fighter that weighs the nominal mass */

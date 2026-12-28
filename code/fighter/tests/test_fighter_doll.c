@@ -72,8 +72,8 @@ static void make_scout(Scout *scout) {
     scout->bones[0] = bone(HIPS, -1, MOTECH_JOINT_BALL, 0.3f, 0.12f, 10.0f);
     scout->bones[1] = bone(CHEST, 0, MOTECH_JOINT_BALL, 0.3f, 0.12f, 20.0f);
     scout->bones[2] = bone(HEAD, 1, MOTECH_JOINT_BALL, 0.2f, 0.09f, 5.0f);
-    scout->bones[3] = bone(LEG_LEFT, 0, MOTECH_JOINT_HINGE, -0.8f, 0.08f, 8.0f);
-    scout->bones[4] = bone(LEG_RIGHT, 0, MOTECH_JOINT_BALL, -0.8f, 0.08f, 8.0f);
+    scout->bones[3] = bone(LEG_LEFT, 0, MOTECH_JOINT_HINGE, -0.93f, 0.08f, 8.0f);
+    scout->bones[4] = bone(LEG_RIGHT, 0, MOTECH_JOINT_BALL, -0.93f, 0.08f, 8.0f);
     scout->fighter.joints = scout->joints;
     scout->fighter.joint_count = JOINTS;
     scout->fighter.bind = scout->bind;
@@ -372,7 +372,7 @@ static void plays_then_lets_go(const MoTechPhysicsApi *api, const Scout *scout) 
     CHECK(roughest(&track) < 0.8f); /* a free fall alone gains 0.33 in a frame */
 
     /* it follows an animation that sinks, leans and steps aside */
-    const Death falls = {.sink = 0.6f, .lean = 1.0f, .stride = 0.8f};
+    const Death falls = {.sink = 0.15f, .lean = 1.0f, .stride = 0.8f};
     play(api, scout, &falls, &track);
     const int last = HOLD_FRAMES - 1;
     (void)printf("follows: %.3f m under, %.2f rad behind, %.2f m of %.2f m aside, roughest frame %.2f m/s\n",
@@ -439,10 +439,10 @@ static void never_stays_up(const MoTechPhysicsApi *api, const Scout *scout) {
     CHECK(highest < 0.6f && rests);
 }
 
-/* An animation that draws both legs up leaves the hips in the air with nothing under them. The body reads through the hold
- * and is on the floor soon after it. */
+/* An animation that draws both legs up leaves the hips in the air with nothing under them. Nobody carries that body, so it
+ * falls from the first frame and is on the floor before a hold would have ended. */
 static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
-    enum { DOWN_FRAMES = 26 };
+    enum { DOWN_FRAMES = HOLD_FRAMES };
     MoTechPose joints[JOINTS];
     FighterDolls *dolls = make_world(api, &FLOOR);
     MoTechQuat turns[JOINTS];
@@ -450,23 +450,59 @@ static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
         turns[j] = motech_quat_identity();
     }
     turns[LEG_LEFT] = motech_quat(sinf(0.45f), 0.0f, 0.0f, cosf(0.45f));
-    turns[LEG_RIGHT] = motech_quat(sinf(0.25f), 0.0f, 0.0f, cosf(0.25f));
+    turns[LEG_RIGHT] = motech_quat(sinf(0.35f), 0.0f, 0.0f, cosf(0.35f));
     MoTechPose jumps[JOINTS];
     animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), jumps);
     const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
-    float held = 0.0f;
+    CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+    const float hung = lowest_corner(scout, joints, 0.0f);
     for (int t = 0; t < DOWN_FRAMES; t++) {
         CHECK(FighterDoll_Drive(doll, jumps, JOINTS) == MOTECH_OK);
         run(dolls, 2);
-        held = t == HOLD_FRAMES - 1 ? middle(doll).y : held;
     }
     CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
     const float over = lowest_corner(scout, joints, 0.0f);
-    (void)printf("legs drawn up: the hips are held at %.2f m, and %d frames after the hold it is %.3f m over the floor\n",
-                 (double)held, DOWN_FRAMES - HOLD_FRAMES, (double)over);
-    CHECK(fabsf(held - 1.15f) < 0.05f && over < ON_FLOOR);
+    (void)printf("legs drawn up: it starts %.3f m over the floor, and %d frames later it is %.3f m over it\n", (double)hung,
+                 DOWN_FRAMES, (double)over);
+    CHECK(hung > 0.15f && over < ON_FLOOR);
+    FighterDolls_Destroy(dolls);
+}
+
+/* A shove from behind while the animation stands. Once the weight is back nothing keeps the hips upright, so the body topples
+ * as it sinks. It lies while a drive still runs or just after it. */
+static void topples(const MoTechPhysicsApi *api, const Scout *scout) {
+    enum { FREED_FRAMES = 21, LIES_FRAMES = 45 };
+    static Track track;
+    const Death shove = {.lean = 0.25f, .push = {0.0f, 0.1f, 2.0f}};
+    play(api, scout, &shove, &track);
+    const float held = motech_quat_rotate(track.root[HOLD_FRAMES - 1].rotation, motech_vec3(0.0f, 1.0f, 0.0f)).y;
+    const float free = motech_quat_rotate(track.root[FREED_FRAMES + 9].rotation, motech_vec3(0.0f, 1.0f, 0.0f)).y;
+    (void)printf("topples: the hips stand at %.2f through the hold and at %.2f as the drive ends, and lie at %.3f m after %.1f s\n",
+                 (double)held, (double)free, (double)track.root[LIES_FRAMES].position.y, (double)LIES_FRAMES / 30.0);
+    CHECK(held > 0.95f && free < 0.95f);
+    CHECK(track.root[LIES_FRAMES].position.y < 0.4f);
+}
+
+/* The joint of a limb dips under the floor while the limb itself lies over it. That limb is not through the floor, so nothing
+ * pulls it down into it. */
+static void keeps_what_lies_over(const MoTechPhysicsApi *api, const Scout *scout) {
+    Scout low = *scout;
+    low.fighter.joints = low.joints;
+    low.fighter.bind = low.bind;
+    low.fighter.bones = low.bones;
+    low.bind[LEG_LEFT].position.y = -0.1f;
+    low.bones[3].box.position.y = 0.6f;
+    low.bones[3].half.y = 0.2f;
+    FighterDolls *dolls = make_world(api, &FLOOR);
+    FighterDoll *doll = drop(dolls, &low, 0.0f, 0.0f);
+    MoTechPose joints[JOINTS];
+    run(dolls, 2);
+    CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+    (void)printf("a joint under the floor: its limb went from 0.50 m to %.2f m in a frame\n",
+                 (double)(joints[LEG_LEFT].position.y + 0.6f));
+    CHECK(joints[LEG_LEFT].position.y > -0.15f);
     FighterDolls_Destroy(dolls);
 }
 
@@ -597,6 +633,8 @@ int main(void) {
     takes_the_blow(api, &scout);
     never_stays_up(api, &scout);
     never_hangs(api, &scout);
+    topples(api, &scout);
+    keeps_what_lies_over(api, &scout);
     drive_to_a_pose(api, &scout);
     push_and_wall(api, &scout);
     pile(api, &scout);

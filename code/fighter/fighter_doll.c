@@ -44,6 +44,7 @@ constexpr float FRICTION = 0.8f;
 constexpr float DAMPING = 0.1f;
 constexpr float SPIN_DAMPING = 0.3f;
 constexpr float JOINT_FRICTION = 0.5f;
+constexpr float TOPPLE = 0.5f;       /* metres in a second that the head of a dying body gets, and its feet none */
 constexpr float LIGHT_MOST = 1.5f;   /* how much faster than the nominal fighter a light one flies */
 constexpr float STRUCK_SHARE = 0.5f; /* of a push, on top of it at the bone it struck */
 constexpr float SHOT_MASS = 15.0f;   /* kilograms of the fighter that take a shot at the bone */
@@ -69,11 +70,13 @@ static const RagdollHandoffConfig HANDOFF = {.hold = 0.4f,
                                              .drag = 3.0f, /* it slides like one who braces */
                                              .launch_speed = 1.0f,
                                              .gravity = GRAVITY,
-                                             .lean = 3.0f, /* as on ground that slopes by 17 degrees */
+                                             .lean = 5.0f, /* as on ground that slopes by 27 degrees. It slides at 39 */
                                              .lean_seconds = 4.0f,
                                              .lean_below = 1.0f,
-                                             .lies_below = 0.4f}; /* under the hips of one who kneels */
+                                             .lies_below = 0.2f}; /* an arm over the chest is no higher */
 constexpr float GROUND_BELOW = 0.4f; /* metres under its feet where a held body still finds ground */
+constexpr float STANDING_LEAST = 1.0f; /* metres, for one that died low */
+constexpr float STANDS_WITHIN = 0.1f; /* metres over the ground of its animation where a limb still stands on it */
 
 /* A joint of the skeleton rides on the body of one bone. */
 typedef struct Rider {
@@ -93,10 +96,11 @@ struct FighterDoll {
     RagdollHandoff handoff;
     float frame;    /* seconds of a built frame */
     MoTechVec3 led; /* where the last animation had the root */
-    float standing; /* the height of the root over the ground in the first one */
+    float standing; /* how far the highest limb was over the ground in the first one */
     MoTechVec3 died; /* where the root was then */
     MoTechVec3 outside; /* where the root was last, on the open side of the level */
     bool driven;    /* there was one */
+    bool freed;     /* the animation holds its root no more */
     bool rests;
     Rider riders[]; /* one for each joint */
 };
@@ -453,6 +457,36 @@ static int start_blend(FighterDoll *doll, const FighterFall *fall) {
     return killed < 0 ? killed : MOTECH_OK;
 }
 
+/* The level way a dying body topples: on along its steps, or the way it faces when it stood still. */
+static MoTechVec3 topple_of(const MoTechBodyDesc *root) {
+    const MoTechVec3 front = motech_quat_rotate(root->rotation, motech_vec3(0.0f, 0.0f, 1.0f));
+    const MoTechVec3 side = motech_quat_rotate(root->rotation, motech_vec3(1.0f, 0.0f, 0.0f));
+    const MoTechVec3 ways[] = {root->velocity, front, side}; /* the front and the side are never both upright */
+    MoTechVec3 way = {0.0f, 0.0f, 0.0f};
+    for (size_t i = 0; i < sizeof(ways) / sizeof(ways[0]) && motech_vec3_length(way) < TOPPLE; i++) {
+        way = motech_vec3(ways[i].x, 0.0f, ways[i].z);
+    }
+    return motech_vec3_scale(motech_vec3_normalize(way), TOPPLE);
+}
+
+/* Lets a new ragdoll go with the speed the fighter had and a push that topples it. */
+static int release(FighterDoll *doll, const MoTechRagdollJoint *joints) {
+    MoTechPose places[MOTECH_RAGDOLL_MAX_JOINTS];
+    for (uint32_t i = 0; i < doll->source->bone_count; i++) {
+        places[i] = (MoTechPose){joints[i].body.position, joints[i].body.rotation};
+    }
+    const MoTechCharacterRig rig = {doll->parents, doll->source->bone_count};
+    const MoTechCharacterFrame frame = {.rig = &rig, .config = &BLEND, .blend = &doll->blend, .animation = places};
+    const MoTechCharacterWorld world = FighterDolls_World(doll->dolls);
+    const MoTechCharacterRelease release = {.bones = doll->bodies,
+                                            .count = doll->source->bone_count,
+                                            .velocity = joints[0].body.velocity,
+                                            .topple = topple_of(&joints[0].body),
+                                            .up = {0.0f, 1.0f, 0.0f}};
+    const int released = motech_character_blend_release(&frame, &world, &release);
+    return released < 0 ? released : MOTECH_OK;
+}
+
 /* Puts the ragdoll into the world, finds the body of each bone and lays the level under it. */
 static int make_doll(FighterDoll *doll, const FighterFall *fall, const MoTechRagdollJoint *joints) {
     FighterDolls *dolls = doll->dolls;
@@ -465,6 +499,9 @@ static int make_doll(FighterDoll *doll, const FighterFall *fall, const MoTechRag
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         status = dolls->api->ragdoll_bone(dolls->world, doll->ragdoll, joints[i].bone,
                                           &doll->bodies[i]);
+    }
+    if (status == MOTECH_OK) {
+        status = release(doll, joints);
     }
     return status == MOTECH_OK ? FighterDolls_Near(dolls, joints[0].body.position, CELL_NEAR)
                                : status;
@@ -549,6 +586,37 @@ static void bone_turns(const Pack_Fighter *source, const MoTechPose *animation, 
     }
 }
 
+/* The lowest place of the box of a bone. */
+static float lowest_of(const Pack_DollBone *bone, MoTechPose box) {
+    const MoTechVec3 up = motech_quat_rotate(motech_quat_inverse(box.rotation), motech_vec3(0.0f, 1.0f, 0.0f));
+    return box.position.y - fabsf(up.x) * bone->half.x - fabsf(up.y) * bone->half.y - fabsf(up.z) * bone->half.z;
+}
+
+/* How far the highest limb of an animation is over its ground. */
+static float highest_limb(const Pack_Fighter *source, const MoTechPose *animation) {
+    float highest = STANDING_LEAST;
+    for (uint32_t i = 0; i < source->bone_count; i++) {
+        const Pack_DollBone *bone = &source->bones[i];
+        highest = fmaxf(highest, lowest_of(bone, compose(animation[bone->joint], bone->box)));
+    }
+    return highest;
+}
+
+/* Marks the bones that carry the body in an animation: each that stands on the ground and all from there up to the root.
+ * False when nothing stands, so nothing carries it. */
+static bool find_bearing(const Pack_Fighter *source, const MoTechPose *animation, bool *bears) {
+    bool stands = false;
+    for (uint32_t i = source->bone_count; i-- > 0;) { /* a parent stands before its bones */
+        const Pack_DollBone *bone = &source->bones[i];
+        bears[i] = bears[i] || lowest_of(bone, compose(animation[bone->joint], bone->box)) <= STANDS_WITHIN;
+        if (bears[i] && bone->parent >= 0) {
+            bears[bone->parent] = true;
+        }
+        stands = stands || bears[i];
+    }
+    return stands;
+}
+
 /* Moves and turns the whole body about its root: each bone gets its share of both velocities. */
 static int kick_all(const FighterDoll *doll, MoTechVec3 middle, const RagdollHandoffKick *kick) {
     const MoTechPhysicsApi *api = doll->dolls->api;
@@ -570,8 +638,9 @@ static int kick_all(const FighterDoll *doll, MoTechVec3 middle, const RagdollHan
     return MOTECH_OK;
 }
 
-/* Carries the ragdoll along the root of the animation, over the ground that lies under it now. */
-static int carry(FighterDoll *doll, const MoTechPose *animation, float share) {
+/* Carries the ragdoll along the root of the animation, over the ground that lies under it now. An animation that stands on
+ * nothing carries nobody. */
+static int carry(FighterDoll *doll, const MoTechPose *animation, bool stands, float share) {
     const FighterDolls *dolls = doll->dolls;
     const Pack_DollBone *bone = &doll->source->bones[0];
     const MoTechPose wanted = compose(animation[bone->joint], bone->box);
@@ -589,12 +658,12 @@ static int carry(FighterDoll *doll, const MoTechPose *animation, float share) {
     }
     RagdollHandoffGoal goal = {.rotation = wanted.rotation,
                                .height = ground.point.y + wanted.position.y,
-                               .grounded = found == 1};
+                               .grounded = stands && found == 1};
     if (doll->driven) {
         const MoTechVec3 way = motech_vec3_sub(wanted.position, doll->led);
         goal.lead = motech_vec3_scale(way, 1.0f / doll->frame);
     } else {
-        doll->standing = wanted.position.y;
+        doll->standing = highest_limb(doll->source, animation);
         doll->died = root.position;
     }
     doll->led = wanted.position;
@@ -616,6 +685,7 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joi
     const MoTechCharacterFrame frame = {.rig = &rig, .config = &BLEND, .blend = &doll->blend};
     MoTechQuat targets[MOTECH_RAGDOLL_MAX_JOINTS];
     float strengths[MOTECH_RAGDOLL_MAX_JOINTS];
+    bool bears[MOTECH_RAGDOLL_MAX_JOINTS] = {false};
     int status = motech_character_blend_strengths(&frame, strengths);
     if (status != MOTECH_OK) {
         return status;
@@ -623,12 +693,15 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joi
     for (uint32_t i = 0; i < source->bone_count; i++) {
         strengths[i] = RagdollHandoff_Share(strengths[i], HANDOFF.hold);
     }
-    status = carry(doll, animation, strengths[0]);
+    doll->freed = RagdollHandoff_Grip(strengths[0]) == 0.0f;
+    status = carry(doll, animation, find_bearing(source, animation, bears), strengths[0]);
     if (status != MOTECH_OK) {
         return status;
     }
     for (uint32_t i = 0; i < source->bone_count; i++) {
-        strengths[i] *= source->bones[i].strength;
+        /* legs that stay stiff would hold the body up on their own, so they give way as its weight comes back */
+        const float held = bears[i] ? RagdollHandoff_Grip(strengths[i]) : strengths[i];
+        strengths[i] = held * source->bones[i].strength;
     }
     bone_turns(source, animation, targets);
     const MoTechRagdollDrive drive = {targets,     strengths,           source->bone_count,
@@ -736,6 +809,10 @@ static int way_in(const FighterDolls *dolls, MoTechVec3 from, MoTechVec3 to, MoT
     return found == 1 && motech_vec3_dot(out->normal, way) >= 0.0f ? 0 : found;
 }
 
+static bool over_face(const MoTechRayHit *face, MoTechVec3 place) {
+    return motech_vec3_dot(motech_vec3_sub(place, face->point), face->normal) > 0.0f;
+}
+
 /* Puts the middle of a bone back over the face it went through, and takes its speed into that face. */
 static int put_back(const FighterDoll *doll, uint32_t bone, const MoTechRayHit *face, MoTechVec3 *place) {
     const FighterDolls *dolls = doll->dolls;
@@ -766,6 +843,8 @@ static int keep_outside(FighterDoll *doll, MoTechPose *bodies) {
         if (bone->parent >= 0) {
             const MoTechVec3 joint = compose(bodies[i], doll->riders[bone->joint].offset).position;
             found = way_in(doll->dolls, bodies[bone->parent].position, joint, &face);
+            /* a joint may dip into the ground while its limb lies over it */
+            found = found == 1 && over_face(&face, middle) ? 0 : found;
             from = joint;
         }
         if (found == 0) {
@@ -780,20 +859,37 @@ static int keep_outside(FighterDoll *doll, MoTechPose *bodies) {
     return MOTECH_OK;
 }
 
-/* Tips a limp ragdoll that its animation left on its feet. One in the air falls on its own. */
-static int tip(FighterDoll *doll, const MoTechBodyState *root, float seconds) {
+/* How far the highest limb of a body is over the ground under it. 1 when there is ground under any, 0 for none. */
+static int limbs_over(const FighterDoll *doll, const MoTechPose *bodies, float *out) {
     const FighterDolls *dolls = doll->dolls;
-    if (doll->handoff.lies || !(doll->standing > 0.0f) || !FighterDoll_Limp(doll)) {
+    int any = 0;
+    *out = 0.0f;
+    for (uint32_t i = 0; i < doll->source->bone_count; i++) {
+        const MoTechRay down = {bodies[i].position, {0.0f, -1.0f, 0.0f}, doll->standing + GROUND_BELOW, GROUP_LEVEL};
+        MoTechRayHit ground = {0};
+        const int found = dolls->api->raycast(dolls->world, &down, &ground);
+        if (found < 0) {
+            return found;
+        }
+        if (found == 1) {
+            any = 1;
+            *out = fmaxf(*out, lowest_of(&doll->source->bones[i], bodies[i]) - ground.point.y);
+        }
+    }
+    return any;
+}
+
+/* Tips a ragdoll that its animation left on its feet or its knees. One in the air falls on its own. */
+static int tip(FighterDoll *doll, const MoTechBodyState *root, const MoTechPose *bodies, float seconds) {
+    if (doll->handoff.lies || !doll->freed) {
         return MOTECH_OK;
     }
-    const MoTechRay down = {root->position, {0.0f, -1.0f, 0.0f}, doll->standing + GROUND_BELOW, GROUP_LEVEL};
-    MoTechRayHit ground = {0};
-    const int found = dolls->api->raycast(dolls->world, &down, &ground);
+    float height;
+    const int found = limbs_over(doll, bodies, &height);
     if (found != 1) {
         return found;
     }
-    const RagdollStand stand = {root->position.y - ground.point.y, doll->standing,
-                                motech_vec3_sub(root->position, doll->died)};
+    const RagdollStand stand = {height, doll->standing, motech_vec3_sub(root->position, doll->died)};
     RagdollHandoffKick kick = {0};
     const int status =
         RagdollHandoff_Tip(&doll->handoff, &HANDOFF, &stand, root->velocity, seconds, &kick.velocity);
@@ -814,11 +910,10 @@ static int look_after(FighterDoll *doll, float seconds) {
     if (doll->rests) {
         return MOTECH_OK;
     }
-    status = tip(doll, &root, seconds);
-    if (status != MOTECH_OK) {
-        return status;
-    }
     status = dolls->api->ragdoll_pose(dolls->world, doll->ragdoll, bodies, doll->source->bone_count);
+    if (status == MOTECH_OK) {
+        status = tip(doll, &root, bodies, seconds);
+    }
     bool there = true;
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         /* one that left the level falls on until the game takes it away */

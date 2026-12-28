@@ -30,6 +30,8 @@ static void check_curve(void) {
     Test_Check(RagdollHandoff_Share(0.61f, 0.4f) == 1.0f, "the animation keeps its strength through the hold");
     Test_Check(near(RagdollHandoff_Share(0.3f, 0.4f), 0.5f, 1e-5f), "half of it is left in the middle of the ease");
     Test_Check(RagdollHandoff_Share(2.0f, 0.4f) == 1.0f && RagdollHandoff_Share(-1.0f, 0.4f) == 0.0f, "never past its ends");
+    Test_Check(RagdollHandoff_Grip(1.0f) == 1.0f && near(RagdollHandoff_Grip(0.75f), 0.5f, 1e-6f), "the grip goes sooner");
+    Test_Check(RagdollHandoff_Grip(0.5f) == 0.0f && RagdollHandoff_Grip(0.0f) == 0.0f, "and is gone at half the strength");
     float last = 1.0f, steepest = 0.0f;
     enum { STEPS = 600 };
     for (int i = 1; i <= STEPS; ++i) {
@@ -109,7 +111,7 @@ static void check_weight(void) {
     Test_Check(root.position.y < 0.2f, "it hangs in the air no longer than that");
 }
 
-/* The level speed of the animation is handed over and taken back with its share. The own speed of the body stays. */
+/* The body takes the level speed of the animation and keeps it as that lets go. Its own speed stays too. */
 static void check_velocity(void) {
     RagdollHandoff handoff = {0};
     MoTechBodyState root = body_at(1.0f);
@@ -122,16 +124,38 @@ static void check_velocity(void) {
     Test_Check(near(root.velocity.x, 1.5f, 1e-4f), "it moves as the animation does");
     Test_Check(near(root.velocity.z, 3.6f, 1e-3f), "its own speed is damped by a tenth in a frame");
     Test_Check(near(root.position.y, 1.0f, 0.002f), "the height of the lead is not read");
-    Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 0.5f, FRAME, &kick) == MOTECH_OK, "half way out");
+    Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 0.75f, FRAME, &kick) == MOTECH_OK, "half way out");
     fall_on(&root, &kick);
-    Test_Check(near(root.velocity.x, 0.75f, 1e-4f), "half of the lead is left");
+    Test_Check(near(root.velocity.x, 1.5f, 1e-4f), "it keeps the speed it was led with");
     Test_Check(near(root.velocity.z, 3.6f * 0.95f, 1e-3f), "and it brakes half as much");
+    goal.lead = motech_vec3(0.0f, 0.0f, 0.0f);
+    Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 0.5f, FRAME, &kick) == MOTECH_OK, "let go");
+    fall_on(&root, &kick);
+    Test_Check(near(root.velocity.x, 1.5f, 1e-4f), "an animation that stops then stops nobody");
 
     root.velocity.x = 0.0f; /* the ground ate what the animation gave */
     goal.lead = motech_vec3(0.0f, 0.0f, 0.0f);
     Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 1.0f, FRAME, &kick) == MOTECH_OK, "a stopped frame");
     fall_on(&root, &kick);
     Test_Check(near(root.velocity.x, 0.0f, 1e-4f), "friction never throws it backward");
+}
+
+/* The turn leaves with the weight. A body that has its weight back and is still kept upright would sink along its own axis. */
+static void check_topple(void) {
+    const RagdollHandoffGoal goal = goal_at(1.0f);
+    enum { FRAMES = 30 };
+    for (int i = 0; i <= FRAMES; ++i) {
+        const float share = RagdollHandoff_Share(1.0f - (float)i / FRAMES, CONFIG.hold);
+        RagdollHandoff handoff = {0};
+        MoTechBodyState root = body_at(1.0f);
+        root.rotation = motech_quat(sinf(0.2f), 0.0f, 0.0f, cosf(0.2f));
+        root.spin = motech_vec3(2.0f, 0.0f, 0.0f);
+        root.velocity = motech_vec3(0.0f, -FALL * FRAME, 0.0f);
+        RagdollHandoffKick kick;
+        Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, share, FRAME, &kick) == MOTECH_OK, "a frame");
+        const bool carried = kick.velocity.y > 0.0f, turned = motech_vec3_length(kick.spin) > 0.0f;
+        Test_Check(carried == turned, "nothing turns a body whose weight it does not carry");
+    }
 }
 
 static void check_turn(void) {
@@ -247,6 +271,7 @@ int main(void) {
     check_height();
     check_weight();
     check_velocity();
+    check_topple();
     check_turn();
     check_flight();
     check_tip();

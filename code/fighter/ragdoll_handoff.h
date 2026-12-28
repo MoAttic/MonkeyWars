@@ -22,16 +22,20 @@ typedef struct RagdollHandoffConfig {
     float lean;         /* what tips a dead body that still stands, metres in a second squared along the level */
     float lean_seconds; /* it tips to every side once in that time. One that stands on is propped up and may lie so */
     float lean_below;   /* a body faster than this falls on its own, metres in a second */
-    float lies_below;   /* the share of its standing height under which it lies, 0 to 1 */
+    float lies_below;   /* it lies once no limb is higher than this share of its standing height, 0 to 1 */
 } RagdollHandoffConfig;
 
 /* The strength of the animation for the share of the blend that is left, from 1 to 0. It stays 1 through the hold and then
  * falls to 0 on a cubic that is level at both ends. */
 float RagdollHandoff_Share(float left, float hold);
 
+/* How firmly the animation holds the root for that strength, from 1 to 0. It is gone at half of the strength. The weight, the
+ * turn and the steps leave together, so no body falls while something still keeps it upright. */
+float RagdollHandoff_Grip(float share);
+
 /* What one body remembers from one frame to the next. Zero starts one. */
 typedef struct RagdollHandoff {
-    MoTechVec3 given; /* the velocity that the animation gave the root last */
+    MoTechVec3 given; /* the part of its velocity that came from the animation */
     bool flies;       /* it left its animation. Its place and its tumble are its own from there on */
     float leaned;     /* seconds it was tipped for */
     float side;       /* where that began, radians from x to z */
@@ -43,7 +47,7 @@ typedef struct RagdollHandoffGoal {
     MoTechQuat rotation;
     float height;    /* of the root in the world */
     MoTechVec3 lead; /* the velocity of the root in the animation. Its height is not read */
-    bool grounded;   /* there is ground to stand on. Without it the body flies */
+    bool grounded;   /* the animation stands on ground. Without it the body flies */
 } RagdollHandoffGoal;
 
 /* The change of the velocity and the spin of the whole body, turned about its root. */
@@ -58,7 +62,7 @@ int RagdollHandoff_Step(RagdollHandoff *handoff, const RagdollHandoffConfig *con
 
 /* Where a limp body is over its ground. */
 typedef struct RagdollStand {
-    float height;   /* of its root over the ground now */
+    float height;   /* how far its highest limb is over the ground. One that kneels or sits has its head up */
     float standing; /* the same as it died, above 0 */
     MoTechVec3 way; /* how far it came since. It is tipped along that first, so it falls the way it was thrown */
 } RagdollStand;

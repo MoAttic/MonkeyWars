@@ -16,6 +16,10 @@ float RagdollHandoff_Share(float left, float hold) {
     return s * s * (3.0f - 2.0f * s); /* the cubic Hermite curve from 0 to 1 with level ends */
 }
 
+float RagdollHandoff_Grip(float share) {
+    return fmaxf(2.0f * share - 1.0f, 0.0f);
+}
+
 static bool finite3(MoTechVec3 v) {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
@@ -63,13 +67,13 @@ static MoTechVec3 own_velocity(MoTechVec3 velocity, MoTechVec3 given) {
 }
 
 /* What the animation adds to the speed upward. It holds the height at its whole strength. As it lets go it carries weight
- * alone and brakes no fall, and it carries none from half of its strength on, so nothing hangs in the air on it. */
-static float lifted(const RagdollHandoffConfig *config, float speed, float rise, float share, float seconds) {
+ * alone and brakes no fall, so nothing hangs in the air on it. */
+static float lifted(const RagdollHandoffConfig *config, float speed, float rise, float grip, float seconds) {
     const float whole = rise - speed;
-    if (share >= 1.0f || whole <= 0.0f) {
-        return whole * share;
+    if (grip >= 1.0f || whole <= 0.0f) {
+        return whole * grip;
     }
-    return fminf(whole, config->gravity * seconds) * fmaxf(2.0f * share - 1.0f, 0.0f);
+    return fminf(whole, config->gravity * seconds) * grip;
 }
 
 /* The spin that closes the gap to a rotation at the rate of the config. */
@@ -102,16 +106,21 @@ int RagdollHandoff_Step(RagdollHandoff *handoff, const RagdollHandoffConfig *con
         return MOTECH_OK; /* its velocity and its tumble are those of the throw */
     }
     const MoTechVec3 turn = motech_vec3_sub(spin_to(config, root->rotation, goal->rotation), root->spin);
-    out->spin = motech_vec3_scale(turn, share);
-    const float kept = 1.0f - fminf(config->drag * share * seconds, 1.0f);
-    const MoTechVec3 own = own_velocity(level(root->velocity), level(handoff->given));
+    const float grip = RagdollHandoff_Grip(share);
+    out->spin = motech_vec3_scale(turn, grip);
+    const float kept = 1.0f - fminf(config->drag * grip * seconds, 1.0f);
+    const MoTechVec3 given = level(handoff->given);
+    const MoTechVec3 own = own_velocity(level(root->velocity), given);
     const float gap = (goal->height - root->position.y) * config->follow_rate;
     /* half of what gravity takes in the frame, so the body ends the frame at the height and not under it */
     const float held = 0.5f * config->gravity * seconds;
     const float rise = fminf(fmaxf(gap, -config->climb_most), config->climb_most) + held;
-    handoff->given = motech_vec3_scale(motech_vec3(goal->lead.x, rise, goal->lead.z), share);
+    /* what it gave before and no longer steers stays with the body, so it falls on along its way */
+    const MoTechVec3 steered = motech_vec3_scale(motech_vec3_sub(level(goal->lead), given), grip);
+    handoff->given = motech_vec3_add(given, steered);
     MoTechVec3 wanted = motech_vec3_add(motech_vec3_scale(own, kept), handoff->given);
-    wanted.y = root->velocity.y + lifted(config, root->velocity.y, rise, share, seconds);
+    wanted.y = root->velocity.y + lifted(config, root->velocity.y, rise, grip, seconds);
+    handoff->given.y = rise * grip;
     out->velocity = motech_vec3_sub(wanted, root->velocity);
     return MOTECH_OK;
 }

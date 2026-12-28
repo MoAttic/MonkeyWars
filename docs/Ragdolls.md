@@ -36,10 +36,15 @@ that swings through one is put back on the side of the bone it hangs on.
 The body is a ragdoll from the first frame, and its death animation drives it for one second. For the first 0.4 seconds the
 animation holds it whole: the joints follow the clip, and the root follows its height, its turn and its steps. Then the hold
 eases out on a cubic curve, so neither the place nor the speed jumps. The limb that was struck goes limp in half the time.
-The weight of the body is back by the middle of that curve, so nothing hangs in the air on its animation.
+By the middle of that curve, 0.7 seconds after the kill, the hold on the hips is gone. The weight, the turn and the steps
+leave together, and the legs that carried the body give way with them. So nothing keeps a falling body upright. The body
+keeps the speed its animation gave it. The arms and the head follow the clip to its end.
 
-A dead body has no balance. One that still stands once its animation is gone is tipped, as on a slope that turns once round
-in four seconds, until its hips come down. Without that the physics puts a body that hardly moves to sleep on its feet.
+The animation holds a body only while one of its limbs is within 10 cm of the ground it stands on. A leap or a clip with both
+legs drawn up holds nobody, and the body falls at once.
+
+A dead body has no balance. One that still stands once the hold is gone is tipped, as on a slope that turns once round
+in four seconds, until its highest limb is down. One that kneels or sits is tipped too. Without that the physics puts a body that hardly moves to sleep on its feet.
 
 A shove slides the held body, which brakes. A hit that lifts it faster than one metre in a second throws it clear at once. It
 tumbles freely while its limbs still follow the animation. A fighter that dies in the air falls from the first frame.

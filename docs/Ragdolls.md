@@ -66,7 +66,8 @@ monkeywars +set g_skipIntro 1 +set g_gibs 0 +set g_deathStage 1 +demo 4 1 4 bloo
 
 The first bot holds the view and the next three stand in a row and die together, first with the clip alone and then with the
 ragdoll. `characters 4,1,5,6` in `autoexec.cfg` picks them. Lines on the screen name the clip and its proposed release. The clips and their releases are in
-`code/fighter/death_takes.c`. The row needs 8 m of flat floor. CATHEDRAL (4) has it with nothing in the way. The setting holds for one run and is never saved.
+`code/fighter/death_takes.c`. The row needs 8 m of flat floor, no wall within 1.5 m behind it and an open view. The stage walks
+through the places of the bots until one has that, which takes some seconds. CATHEDRAL (4) has it with nothing in the way. The setting holds for one run and is never saved.
 The stage stops in a frag tag match, because the tag turns a fighter into the monkey, which has no such animations.
 
 ## Parts of a split fighter

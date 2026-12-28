@@ -32,6 +32,7 @@
 extern CNavData g_navigationGraph;
 extern s32 Gobjinst_ChooseAnimationVariant(void *actor, s32 animationKind, s32 excluded);
 extern s32 Cinema_IsSequenceActive(void);
+extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *info);
 extern f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void ContPad_ClearControllerInput(void *input);
@@ -58,6 +59,11 @@ static constexpr float LEVEL_WITHIN = 0.04f; /* metres. Floor that differs more 
 static constexpr float LANE_WITHIN = 0.8f;   /* metres, for the floor under the camera */
 static constexpr float CAMERA_BACK = 5.5f;   /* metres from the row */
 static constexpr float CAMERA_HIGH = 1.3f;
+static constexpr float CHEST = 1.0f;         /* metres over the ground, for the ways that have to be open */
+static constexpr float OPEN_BEHIND = 1.5f;   /* metres from each fighter to the next wall */
+static constexpr float OPEN_BESIDE = 2.2f;   /* the same past each end of the row */
+/** The walls around a place load once the row and the camera are there. A turn on the same place has them. */
+static constexpr double LOAD_SECONDS = 0.5, TURN_SECONDS = 0.1;
 static constexpr float LOOKS_AT = 0.2f;    /* metres over the ground, so the lines stand under the fighters */
 static constexpr float VIEW_DEGREES = 58.0f; /* from the lower to the upper edge */
 static constexpr float VIEWER_BACK = 1.0f; /* the one who holds the view stands that far behind the camera */
@@ -76,6 +82,11 @@ static struct {
     bool on, over;
     uint32_t lead, frame; /* frames before the first take, and since it began */
     Spot spot;
+    bool found;     /* the spot is open, so the takes may begin */
+    int32_t place;  /* the turn of the spot, counted through all places of the level */
+    double waited;  /* seconds the row stands there */
+    double wait;    /* seconds until its walls are there */
+    double looked;  /* seconds spent on all places so far */
     SharedPlayer *victims[VICTIMS];
     int count;
     SharedPlayer *viewer;
@@ -147,28 +158,74 @@ static int room_at(Spot *spot) {
     return ROW_PLACES;
 }
 
+/** Where one of those who die stands. */
+static MoTechVec3 mark_of(const Spot *spot, int number) {
+    return beside(spot->middle, spot->along, ((float)number - 0.5f * (float)(s_stage.count - 1)) * SPACING);
+}
+
+static MoTechVec3 eye_of(const Spot *spot) {
+    return beside(beside(spot->middle, spot->back, CAMERA_BACK), UP, CAMERA_HIGH);
+}
+
+/** Tells whether nothing stands between two places but the fighter itself. A wall stops what meets its front alone, so one who
+ * stands behind it is found on the way back. */
+static bool way_open(SharedPlayer *fighter, MoTechVec3 from, MoTechVec3 to) {
+    return CCollision_SweepPoint(&fighter->actor, units(from), units(to), &g_particleCollisionProbeResult) == 0 &&
+           CCollision_SweepPoint(&fighter->actor, units(to), units(from), &g_particleCollisionProbeResult) == 0;
+}
+
 /**
- * Finds the first place on the ways of the bots that has room, turned to any side.
- * @return The spot. A level without one stops the run.
+ * Tells whether the camera sees every fighter and past both ends of the row, and no wall is near. The floor alone does not tell: it goes on under
+ * walls. The row has to stand on the spot, or its walls are not loaded.
+ * @return True when it is so.
  */
-static Spot find_spot(void) {
-    int most = 0;
-    for (s32 i = 0; i < g_navigationGraph.m_nNavNodes; ++i) {
-        const NavigationPoint *const point = navigationRecord(g_navigationGraph.points, i);
-        const MoTechVec3 at = {point->position.x / UNITS, point->position.y / UNITS, point->position.z / UNITS};
-        for (int turn = 0; turn < TURNS; ++turn) {
-            const float angle = FULL_TURN * (float)turn / TURNS;
-            Spot spot = {.middle = at,
-                         .along = {cosf(angle), 0.0f, sinf(angle)},
-                         .back = {-sinf(angle), 0.0f, cosf(angle)}};
-            const int room = room_at(&spot);
-            if (room == ROW_PLACES)
-                return spot;
-            most = room > most ? room : most;
-        }
+static bool row_open(void) {
+    const Spot *const spot = &s_stage.spot;
+    for (int i = 0; i < s_stage.count; ++i) {
+        const MoTechVec3 chest = beside(mark_of(spot, i), UP, CHEST);
+        if (!way_open(s_stage.victims[i], chest, eye_of(spot)) ||
+            !way_open(s_stage.victims[i], chest, beside(chest, spot->back, -OPEN_BEHIND)))
+            return false;
     }
-    G_Fatal("the death stage finds no flat ground at %d places of this level, the best has %d of %d",
-            (int)g_navigationGraph.m_nNavNodes, most, (int)ROW_PLACES);
+    const int last = s_stage.count - 1;
+    const MoTechVec3 low = beside(mark_of(spot, 0), UP, CHEST), high = beside(mark_of(spot, last), UP, CHEST);
+    const MoTechVec3 lower = beside(low, spot->along, -OPEN_BESIDE), higher = beside(high, spot->along, OPEN_BESIDE);
+    return way_open(s_stage.victims[0], low, lower) && way_open(s_stage.victims[0], lower, eye_of(spot)) &&
+           way_open(s_stage.victims[last], high, higher) && way_open(s_stage.victims[last], higher, eye_of(spot));
+}
+
+/**
+ * Moves on to the next turn of a place on the ways of the bots that has flat floor for the row.
+ * @param after The turn it stands on, or -1 for the first. A level without another stops the run.
+ */
+static void next_spot(int32_t after) {
+    const int32_t turns = (int32_t)g_navigationGraph.m_nNavNodes * TURNS;
+    for (int32_t place = after + 1; place < turns; ++place) {
+        const NavigationPoint *const point = navigationRecord(g_navigationGraph.points, place / TURNS);
+        const float angle = FULL_TURN * (float)(place % TURNS) / TURNS;
+        Spot spot = {.middle = {point->position.x / UNITS, point->position.y / UNITS, point->position.z / UNITS},
+                     .along = {cosf(angle), 0.0f, sinf(angle)},
+                     .back = {-sinf(angle), 0.0f, cosf(angle)}};
+        if (room_at(&spot) < ROW_PLACES)
+            continue;
+        s_stage.spot = spot;
+        s_stage.wait = after >= 0 && after / TURNS == place / TURNS ? TURN_SECONDS : LOAD_SECONDS;
+        s_stage.waited = 0.0;
+        s_stage.place = place;
+        return;
+    }
+    G_Fatal("the death stage finds no open flat ground at %d places of this level", (int)g_navigationGraph.m_nNavNodes);
+}
+
+/** Looks at the spot the row stands on once its walls are there, and moves on when it is not open. */
+static void survey(void) {
+    s_stage.waited += g_tickSeconds;
+    s_stage.looked += g_tickSeconds;
+    if (s_stage.waited < s_stage.wait)
+        return;
+    s_stage.found = row_open();
+    if (!s_stage.found)
+        next_spot(s_stage.place);
 }
 
 /* ---- the players ---- */
@@ -204,8 +261,7 @@ static void play_victim(int number, const DeathTake *take) {
         victim->stateTime = 0.0f; /* the game brings a bot back by it */
         return;
     }
-    const float place = ((float)number - 0.5f * (float)(s_stage.count - 1)) * SPACING;
-    stand(victim, beside(s_stage.spot.middle, s_stage.spot.along, place), s_stage.spot.along);
+    stand(victim, mark_of(&s_stage.spot, number), s_stage.spot.along);
     if (take->kills) {
         victim->health = 0;
         Playerai_HandlePlayerDeath(victim, victim, 0, take->clip->state);
@@ -231,7 +287,7 @@ static void hold_players(const DeathTake *take) {
 
 static void aim_camera(void) {
     const Spot *const spot = &s_stage.spot;
-    const MoTechVec3 eye = beside(beside(spot->middle, spot->back, CAMERA_BACK), UP, CAMERA_HIGH);
+    const MoTechVec3 eye = eye_of(spot);
     CVector3 way = units(motech_vec3_sub(beside(spot->middle, UP, LOOKS_AT), eye));
     const CVector3 at = units(eye);
     const Shared_Quad upright = {.f = {0.0f, 0.0f, 0.0f, 1.0f}};
@@ -276,9 +332,9 @@ static void log_start(void) {
     int64_t now = 0;
     if (!Sys_WallMilliseconds(&now))
         G_Fatal("the death stage could not read the time");
-    char line[64];
-    if (snprintf(line, sizeof line, "deathstage: started at %lld.%03d\n", (long long)(now / 1000), (int)(now % 1000)) >=
-        (int)sizeof line)
+    char line[128];
+    if (snprintf(line, sizeof line, "deathstage: started at %lld.%03d on turn %d of the places after %.2f seconds of looking\n",
+                 (long long)(now / 1000), (int)(now % 1000), (int)s_stage.place, s_stage.looked) >= (int)sizeof line)
         G_Fatal("the time of the death stage does not fit its line");
     log_line(line);
 }
@@ -317,7 +373,9 @@ static void open_stage(void) {
     }
     if (!s_stage.viewer || s_stage.count == 0)
         G_Fatal("the death stage needs a match with a view and one more fighter");
-    s_stage.spot = find_spot();
+    s_stage.found = false;
+    s_stage.looked = 0.0;
+    next_spot(-1);
     s_stage.on = true;
 }
 
@@ -350,11 +408,16 @@ bool G_DeathStageStep(void) {
     Fighter_FallenRehearse(&rehearsal);
     const bool leads = (double)s_stage.lead * g_tickSeconds < LEAD_SECONDS;
     if (leads)
-        take.begins = s_stage.lead++ == 0;
+        take.begins = s_stage.lead == 0;
     hold_players(&take);
     aim_camera();
-    if (leads)
+    if (leads) {
+        if (s_stage.lead == 0 || s_stage.found)
+            ++s_stage.lead;
+        else
+            survey();
         return true;
+    }
     if (s_stage.frame == 0) {
         log_clips();
         log_start();

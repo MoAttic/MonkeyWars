@@ -4,7 +4,7 @@ A character of an [additive pack](Modding.md#additive-packs) is named `<pack>:<c
 Their number has no fixed limit, and character select shows 24 a page. A character is read when first shown or played.
 It is a look on base character 1, whose speed, health, hit boxes and weapons it has. Quickmatch, the console, the demo,
 the attract demo, the bot page and matches set up by hand offer it. Trials and the random draw keep to the base
-characters. Quickmatch and the attract demo also draw every pack arena.
+characters. Quickmatch and the attract demo also draw the pack arenas that [list the mode](ArenaModes.md).
 
 `pack.json` gives each character a title, its menu place (`order`), a model and the names of its moves. A portrait
 picture is optional, and so is `preview`, which adjusts the 3D view on character select, cropped to head and chest.

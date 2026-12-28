@@ -88,14 +88,12 @@ The default set leads with one player on the trouble level HOPELESS.
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
-- `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Arena Select, pack
-  fighters and pack arenas included, measured. Each flicks over all of them, shows each until its picture stands, and does both
-  again. The report lists each of the four steps under `windows`: its frame times, the longest picture on each preview, the
-  textures, pipelines and models made, the texture bytes held, the memory and the longest wait for a picture. The two repeats
-  should make nothing.
-- `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.
-- `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
-  active combat.
+- `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Arena Select,
+  packs included, measured. Each flicks over all of them, shows each until its picture stands, and does both again. The
+  report lists the four steps under `windows`: frame times, longest picture, textures, pipelines and models made, texture
+  bytes, memory and the longest wait. The two repeats should make nothing.
+- `create-match-2p`: two players on Character Select and Weapon Select at once, each with a cursor and confirm.
+- `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random fighters.
 
 `4bot-demo-hopeless` is a runner demo with four bots on HOPELESS, measured.
 
@@ -104,8 +102,8 @@ The default set leads with one player on the trouble level HOPELESS.
 The game starts a demo after 20 seconds without a press on Press Any Button. It seats bots and no human, with one or
 two views. Each demo draws these choices, and none repeats the demo before:
 
-- A match type: Blood Lust, Team Blood Lust, Capture the Flag or Frag Tag (the monkey tag mode).
-- A level the type may play, as in a match set up by hand. Blood Lust also takes every pack arena.
+- A match type: Blood Lust, Team Blood Lust, Capture the Flag or Frag Tag.
+- A level the type may play, as by hand. Every type also takes the pack arenas that [list it](ArenaModes.md).
 - Its fighters from the Quickmatch pool, pack characters included. A team type seats two against two, any other
   type seats 2 to 4 bots.
 - A set of multiplayer weapon switches with at least four on.

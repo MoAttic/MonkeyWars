@@ -50,16 +50,16 @@ name, the file and the reason on stderr, when it holds a path that the game or a
 alone, with its reason on stderr: it is malformed, misses a file, shares its id or order with an earlier one, is not
 answered for by the cue table or does not load. An unlock step skips a hidden entry, and a list whose open entries are
 all hidden opens its first one. Arenas have no fixed limit. An arena is named `<pack>:<arena>`, such as `fixture:yard`.
+[ArenaModes.md](ArenaModes.md) lists the modes it may play.
 
 ### Arena geometry
 
-Each drawn node (one with a mesh) of an arena's `level.glb` must name `extras.variation`: the number of the image its
-materials show, or -1 to run through all. There is no default. A node is placed by `matrix` alone, never by
-`translation`, `rotation` or `scale`, and has at most one parent. A broken node tree hides the arena, and the log line
-says why.
+Each node with a mesh in an arena's `level.glb` must name `extras.variation`: the number of the image its materials
+show, or -1 to run through all. A node is placed by `matrix` alone, never by `translation`, `rotation` or `scale`, and
+has at most one parent. A broken node tree hides the arena.
 
-A metre of an arena is 50 game units. A fighter is 184.32 units tall, 81.92 wide and steps up 30.72, which is 3.69, 1.64
-and 0.61 metres. Build doors, gaps and stairs of an arena for that body.
+A metre is 50 game units. A fighter is 3.69 metres tall, 1.64 wide and steps up 0.61. Build doors, gaps and stairs for
+that body.
 
 ### Ladders
 

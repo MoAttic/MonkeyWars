@@ -116,8 +116,7 @@ static void follow_bone(const MoTechTrunk *trunk, MoTechJointPlace *place) {
 
 /**
  * Moves a joint back along its bone until the body it turns lies ahead of it. The skin of a shoulder may reach a little over its
- * joint. The hand that holds the weapon of a cartridge character lies far before a joint that stands at the weapon, so it turns
- * where that hand begins.
+ * joint. A hand may lie far before a joint that stands at what it holds, so it turns where that hand begins.
  * @param half The half sides of the body.
  * @param place The joint with its bone. Its pivot moves.
  */

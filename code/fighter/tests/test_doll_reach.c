@@ -145,12 +145,13 @@ static void make_figure(Rig *rig, const Layout *layout) {
 
 /* ---- the skeletons of the cartridge, in made places along their own axes ---- */
 
-/* Metres from the joint above, z up. The cast faces -y and the raptor +y. */
+/* Metres from the joint above, z up as in the models. The game draws them mirrored, with z down. The cast faces -y and the raptor
+ * +y. Joint 16 of the cast is where a clip holds the weapon, far to the front of the elbow. */
 static const int32_t CAST[] = {-1, 0, 1, 2, 3, 1, 5, 6, 1, 8, 9, 10, 11, 9, 13, 14, 15, 9, 17, 18, 19, 20};
 static const MoTechVec3 CAST_WAYS[] = {
     {0, 0, 0},           {0, 0.1f, 1},       {-0.1f, 0, -0.05f},  {0, -0.03f, -0.45f}, {0, 0.05f, -0.45f}, {0.1f, 0, -0.05f},
     {0, -0.03f, -0.45f}, {0, 0.05f, -0.45f}, {0, 0, 0.1f},        {0, 0, 0.15f},       {0, 0.05f, 0.25f},  {0, 0, 0.1f},
-    {0, -0.03f, 0.12f},  {-0.15f, 0, 0.2f},  {-0.1f, 0, -0.03f},  {0, 0, -0.3f},       {0, -0.02f, -0.3f}, {0.15f, 0, 0.2f},
+    {0, -0.03f, 0.12f},  {-0.15f, 0, 0.2f},  {-0.1f, 0, -0.03f},  {0, 0, -0.3f},       {0, -0.5f, -0.2f},  {0.15f, 0, 0.2f},
     {0.1f, 0, -0.03f},   {0, 0, -0.3f},      {0, -0.02f, -0.3f},  {0, 0, -0.08f}};
 static const int32_t RAPTOR[] = {-1, 0, 1, 2, 0, 4, 5, 6, 0, 8, 9, 10, 0, 12, 13, 13, 12, 16, 17, 18, 19, 12, 21, 22, 23, 24};
 static const MoTechVec3 RAPTOR_WAYS[] = {
@@ -168,25 +169,30 @@ static void make_cartridge(Rig *rig, const int32_t *parents, const MoTechVec3 *w
     const DollSkeleton *skeleton = DollSkeleton_Find(parents, count);
     Test_Check(skeleton != nullptr, "the game knows the skeleton");
     MoTechPose places[MOST];
+    MoTechVec3 own[MOST];
     for (uint32_t i = 0; i < count; ++i) { /* in a pose where every joint is turned a little */
+        own[i] = motech_vec3(ways[i].x, ways[i].y, -ways[i].z);
         const MoTechPose above = parents[i] < 0 ? (MoTechPose){{0, 0, 0}, motech_quat_identity()} : places[parents[i]];
         const MoTechQuat turn = turn_about((int)(i % 3), 0.3f);
         name_joint(rig, i, parents[i]);
-        places[i] = (MoTechPose){motech_vec3_add(above.position, motech_quat_rotate(above.rotation, ways[i])),
+        places[i] = (MoTechPose){motech_vec3_add(above.position, motech_quat_rotate(above.rotation, own[i])),
                                  motech_quat_normalize(motech_quat_mul(above.rotation, turn))};
     }
-    DollSkeleton_Stand(skeleton, places, rig->stance);
+    Test_Check(DollSkeleton_Stand(skeleton, places, rig->stance), "it stands on its feet");
+    const DollSkeleton inverted = {skeleton->parents, skeleton->anatomies, count, motech_quat_mul(turn_about(2, 2.0f * QUARTER), skeleton->standing)};
+    MoTechPose hung[MOST];
+    Test_Check(!DollSkeleton_Stand(&inverted, places, hung), "and one on its head is refused");
     int32_t bones[MOST];
     uint32_t used = 0;
     for (uint32_t i = first; i < count; ++i) {
-        if (bare != 0 && i == bare) {
+        if ((bare != 0 && i == bare) || (i != first && skeleton->anatomies[i] == 0)) {
             continue;
         }
         uint32_t below = i + 1;
-        while (below < count && parents[below] != (int32_t)i) {
+        while (below < count && (parents[below] != (int32_t)i || skeleton->anatomies[below] == 0)) {
             ++below;
         }
-        const MoTechVec3 end = below < count ? ways[below] : motech_vec3_scale(ways[i], 0.6f);
+        const MoTechVec3 end = below < count ? own[below] : motech_vec3_scale(own[i], 0.6f);
         const uint32_t rise = bare != 0 && parents[i] == (int32_t)bare ? 1 : 0;
         const int32_t above = rise != 0 ? parents[bare] : parents[i];
         Test_Check(i == first || above >= (int32_t)first, "a bone hangs on one before it");
@@ -417,6 +423,7 @@ static void refuses(void) {
     Test_Check(cast != nullptr && DollSkeleton_Anatomy(cast, 15, 0) == MOTECH_ANATOMY_ELBOW, "a forearm turns at the elbow");
     Test_Check(DollSkeleton_Anatomy(cast, 15, 1) == MOTECH_ANATOMY_SHOULDER, "and at the shoulder under a bare upper arm");
     Test_Check(DollSkeleton_Anatomy(cast, 14, 1) == MOTECH_ANATOMY_SHOULDER, "a bare collar bone leaves an arm its shoulder");
+    Test_Check(DollSkeleton_Anatomy(cast, 16, 0) == 0, "the joint at the weapon is no wrist");
     Test_Check(DollSkeleton_Anatomy(cast, 3, 1) == MOTECH_ANATOMY_HIP, "a shin under a bare thigh turns at the hip");
     make_figure(&rig, &LAYOUTS[0]); /* without hands and with the skin of a forearm to its side */
     rig.bones[5].box.position = motech_vec3(0.3f, -0.1f, 0.0f);

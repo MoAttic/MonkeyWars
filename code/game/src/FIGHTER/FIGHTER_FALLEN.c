@@ -511,7 +511,10 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
     const DollSkeleton *skeleton = DollSkeleton_Find(parents, count);
     if (skeleton == NULL)
         G_Fatal("Fighter: a body of %u bones hangs together as no skeleton this game knows", count);
-    DollSkeleton_Stand(skeleton, base->bind, base->stance);
+    if (!DollSkeleton_Stand(skeleton, base->bind, base->stance))
+        G_Fatal("Fighter: a body of %u bones does not stand on its feet", count);
+    for (uint32_t i = 1; i < count; ++i) /* the skin of a joint that no body has rides on the bone above */
+        skins[i] = skeleton->anatomies[i] == 0 ? 0.0f : skins[i];
     const uint32_t bones = DollHang_List(parents, skins, count, hangs);
     if (bones == 0) {
         free(base);

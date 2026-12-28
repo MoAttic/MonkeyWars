@@ -13,7 +13,7 @@
 
 typedef struct DollSkeleton {
     const int32_t *parents;    /* the joint above each joint, -1 for joint 0 alone */
-    const uint32_t *anatomies; /* MoTechAnatomy of each joint, 0 for joint 0 */
+    const uint32_t *anatomies; /* MoTechAnatomy of each joint, 0 for joint 0 and for a joint that no body has */
     uint32_t count;
     MoTechQuat standing; /* the turn of every joint as the skeleton stands straight, y up and facing +z */
 } DollSkeleton;
@@ -36,11 +36,12 @@ const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count);
 uint32_t DollSkeleton_Anatomy(const DollSkeleton *skeleton, uint32_t joint, uint32_t rise);
 /**
  * Stands a skeleton straight. A joint of the cartridge that is not turned lies along the axes of the whole body, so its limbs
- * hang straight once no joint is turned.
+ * hang straight once no joint is turned. A joint that no body has goes straight on from the limb above.
  * @param skeleton The skeleton.
  * @param places The place of each joint in any pose.
  * @param out Receives the place of each joint as it stands, joint 0 at the origin.
+ * @return False for one that does not stand on its feet: a knee has to be under its hip and over its ankle.
  */
-void DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, MoTechPose *out);
+bool DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, MoTechPose *out);
 
 #endif

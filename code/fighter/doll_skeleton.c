@@ -25,12 +25,13 @@ uint32_t DollSkeleton_Anatomy(const DollSkeleton *skeleton, uint32_t joint, uint
 
 /**
  * Stands a skeleton straight. A joint of the cartridge that is not turned lies along the axes of the whole body, so its limbs
- * hang straight once no joint is turned.
+ * hang straight once no joint is turned. A joint that no body has goes straight on from the limb above.
  * @param skeleton The skeleton.
  * @param places The place of each joint in any pose.
  * @param out Receives the place of each joint as it stands, joint 0 at the origin.
+ * @return False for one that does not stand on its feet: a knee has to be under its hip and over its ankle.
  */
-void DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, MoTechPose *out) {
+bool DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, MoTechPose *out) {
     out[0] = (MoTechPose){{0.0f, 0.0f, 0.0f}, skeleton->standing};
     for (uint32_t i = 1; i < skeleton->count; ++i) {
         const int32_t above = skeleton->parents[i];
@@ -38,5 +39,16 @@ void DollSkeleton_Stand(const DollSkeleton *skeleton, const MoTechPose *places, 
         const MoTechVec3 held = motech_quat_rotate(motech_quat_inverse(places[above].rotation), way);
         out[i] = (MoTechPose){motech_vec3_add(out[above].position, motech_quat_rotate(skeleton->standing, held)),
                               skeleton->standing};
+        if (skeleton->anatomies[i] == 0 && skeleton->parents[above] >= 0) {
+            const MoTechVec3 limb = motech_vec3_sub(out[above].position, out[skeleton->parents[above]].position);
+            out[i].position = motech_vec3_add(out[above].position, limb);
+        }
     }
+    bool stands = true;
+    for (uint32_t i = 1; i < skeleton->count; ++i) {
+        const bool knee = skeleton->anatomies[i] == MOTECH_ANATOMY_KNEE;
+        const bool under_knee = skeleton->anatomies[skeleton->parents[i]] == MOTECH_ANATOMY_KNEE;
+        stands = stands && (!(knee || under_knee) || out[i].position.y < out[skeleton->parents[i]].position.y);
+    }
+    return stands;
 }

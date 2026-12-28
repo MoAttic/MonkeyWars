@@ -22,11 +22,11 @@ enum {
 enum { CAST_JOINTS = 22, RAPTOR_JOINTS = 26 };
 
 /* All playable characters: the place between the feet, the pelvis, both legs, the trunk with the head, the arm that holds the
- * weapon and the other arm. */
+ * weapon and the other arm. Joint 16 is where a clip holds the weapon and no wrist, so the hand on it rides on the forearm. */
 static const int32_t CAST_PARENTS[CAST_JOINTS] = {-1, 0, 1, 2, 3, 1, 5, 6, 1, 8, 9, 10, 11, 9, 13, 14, 15, 9, 17, 18, 19, 20};
 static const uint32_t CAST_ANATOMIES[CAST_JOINTS] = {
     0,    SPINE, HIP,  KNEE,     ANKLE,    HIP,   KNEE,  ANKLE,    SPINE,    SPINE, NECK,
-    NECK, NECK,  CLAVICLE, SHOULDER, ELBOW, WRIST, CLAVICLE, SHOULDER, ELBOW, WRIST, WRIST};
+    NECK, NECK,  CLAVICLE, SHOULDER, ELBOW, 0,     CLAVICLE, SHOULDER, ELBOW, WRIST, WRIST};
 /* The raptor, the first of the special players: the pelvis, the tail, both legs, the chest with the neck, the head and its jaw,
  * and two arms with a claw of two joints. */
 static const int32_t RAPTOR_PARENTS[RAPTOR_JOINTS] = {-1, 0,  1,  2,  0,  4,  5,  6,  0,  8,  9,  10, 0,
@@ -35,10 +35,10 @@ static const uint32_t RAPTOR_ANATOMIES[RAPTOR_JOINTS] = {
     0,    TAIL, TAIL, TAIL,     HIP,   KNEE,  ANKLE, ANKLE, HIP,      KNEE,  ANKLE, ANKLE, SPINE,
     NECK, NECK, NECK, SHOULDER, ELBOW, WRIST, WRIST, WRIST, SHOULDER, ELBOW, WRIST, WRIST, WRIST};
 
-/* The axes of both have z up. The cast faces -y and the raptor +y. */
+/* The game draws in the mirror of the space of its models, so the axes of both have z down. The cast faces -y and the raptor +y. */
 static const DollSkeleton SKELETONS[] = {
-    {CAST_PARENTS, CAST_ANATOMIES, CAST_JOINTS, {-0.70710678f, 0.0f, 0.0f, 0.70710678f}},
-    {RAPTOR_PARENTS, RAPTOR_ANATOMIES, RAPTOR_JOINTS, {0.0f, 0.70710678f, 0.70710678f, 0.0f}}};
+    {CAST_PARENTS, CAST_ANATOMIES, CAST_JOINTS, {0.0f, 0.70710678f, -0.70710678f, 0.0f}},
+    {RAPTOR_PARENTS, RAPTOR_ANATOMIES, RAPTOR_JOINTS, {0.70710678f, 0.0f, 0.0f, 0.70710678f}}};
 
 /**
  * Finds the skeleton that joints make.

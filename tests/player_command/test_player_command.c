@@ -60,6 +60,7 @@ static Input fields(void) {
 }
 
 static void start(void) {
+    Com_RngReseed(7); /* a command is stamped with the step */
     Player_CommandReset();
     memset(&player, 0, sizeof player);
     memset(&brain, 0, sizeof brain);
@@ -167,7 +168,6 @@ static void replay_gives_the_same_fields(void) {
     uint64_t first = 0;
 
     start();
-    Com_RngReseed(7);
     for (int i = 0; i < RECORDED; ++i) {
         MoTechMoveCmd command;
 

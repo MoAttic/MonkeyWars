@@ -34,6 +34,9 @@ QUIET(Camera_UpdateViewportLayoutAndBounds)
 QUIET(Capture_FrameBuilt)
 int Capture_StillDue(void);
 int Capture_StillDue(void) { return 0; }
+/* The step a player command is stamped with. No case reads it, and no case seeds the random streams. */
+uint64_t Com_RngSharedStep(void);
+uint64_t Com_RngSharedStep(void) { return 0; }
 size_t R_LevelLightWallsLeft(size_t *all);
 size_t R_LevelLightWallsLeft(size_t *all) { return all ? *all = 0 : 0; }
 void R_ModelWeaponLight(void *out);

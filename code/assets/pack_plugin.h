@@ -7,7 +7,7 @@
  *   2. .pk3 archives in <USER_DIR>/mods/<active_mod>/ (alphabetical ascending; higher overrides lower)
  *   3. Loose files in <USER_DIR>/overrides/<game_id>/
  *   4. Additive packs <USER_DIR>/packs/<pack>/<pack>.rompack or .modpak (assets/pack_additive.h), read at the first
- *      mount and kept through every reload. No two layers of this tier or the next hold one path.
+ *      mount. A reload keeps those and reads the ones added since. No two layers of this tier or the next hold one path.
  *   5. Additive edition .pk3 packs in <USER_DIR>/games/<game_id>/ in deterministic catalog order
  *      (us-rev1 > us > eu > eu-x > de, plus any extra .pk3 deterministically sorted).
  *

@@ -205,6 +205,30 @@ static void test_broken(MoTechVfs *vfs) {
     s_broken = false;
 }
 
+/* The size of a directory is its last offset. */
+static size_t directory_size(const uint8_t *at) { return word(at + 4 + 4 * (size_t)word(at)); }
+
+/* The state the game wrote into a bit set section comes over into the longer one that a second arena needs. */
+static void test_carried(MoTechVfs *vfs) {
+    uint8_t *old = extended(vfs, 6, "section_06");
+    const size_t old_size = directory_size(old);
+    uint8_t *base_level = (uint8_t *)child(child(old, 0), 36);
+    uint8_t *flags = (uint8_t *)child(old, 1);
+    uint8_t *arena_bits = (uint8_t *)child(child(child(old, 0), 64), 0);
+    base_level[0] = 0xAB;
+    flags[0] = 0x55;
+    arena_bits[8] = 0x5A;
+    s_broken = true; /* two arenas */
+    uint8_t *fresh = extended(vfs, 6, "section_06");
+    LevelRoot_CarryBits(6, old, old_size, fresh, directory_size(fresh));
+    CHECK(word(child(fresh, 0)) == 66);
+    CHECK(child(child(fresh, 0), 36)[0] == 0xAB && child(fresh, 1)[0] == 0x55);
+    CHECK(child(child(child(fresh, 0), 64), 0)[8] == 0x5A);
+    s_broken = false;
+    free(old);
+    free(fresh);
+}
+
 static void test_refusals(MoTechVfs *vfs, const char *root) {
     char why[256] = "", text[sizeof k_spawns];
     LevelSpawns spawns;
@@ -236,6 +260,7 @@ int main(void) {
     test_level_tables(vfs);
     test_warps(vfs);
     test_broken(vfs);
+    test_carried(vfs);
     test_refusals(vfs, root);
     motech_vfs_destroy(vfs);
     return failures != 0;

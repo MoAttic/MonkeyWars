@@ -395,8 +395,10 @@ int main(void)
 
     Pack_AdditiveSetCheck(check, nullptr);
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK, "open");
-    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_ERR_EXISTS, "the packs are read once");
-    Test_Check(Pack_AdditiveCount() == 4 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
+    const Pack_Additive *const first = Pack_AdditiveAt(0);
+    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK && Pack_AdditiveAt(0) == first,
+               "a held pack is not read again");
+    Test_Check(Pack_AdditiveCount() == 4&& !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
                    !strcmp(Pack_AdditiveAt(1)->id, "second") && !strcmp(Pack_AdditiveAt(2)->id, "wide") &&
                    !Pack_AdditiveAt(4),
                "only the good packs, by id");
@@ -418,6 +420,20 @@ int main(void)
                    !Pack_ArenaByLevel(101),
                "names");
     check_patchy(Pack_AdditiveAt(3));
+
+    /* A pack added later goes after the held ones, though its id sorts first, and takes the next level number. */
+    pack(root, "packs/added/added.rompack", "added", 1, nullptr);
+    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK && Pack_AdditiveCount() == 5 &&
+                   !strcmp(Pack_AdditiveAt(4)->id, "added") && Pack_AdditiveAt(0) == first,
+               "the added pack follows");
+    Test_Check(Pack_ArenaFind("added:yard") == 101 && Pack_ArenaFind("fixture:yard") == 64 &&
+                   Pack_ArenaFind("wide:yard32") == 99,
+               "the held level numbers stay");
+    Pack_AdditiveDrop(4);
+    Test_Check(Pack_AdditiveCount() == 4 && Pack_ArenaFind("added:yard") == -1 && Pack_AdditiveAt(0) == first,
+               "a drop takes the added pack away");
+    Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK && Pack_ArenaFind("added:yard") == 101,
+               "the dropped pack's numbers are free again");
     Pack_AdditiveClose();
     Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");
     Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");

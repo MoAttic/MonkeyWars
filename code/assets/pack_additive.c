@@ -42,7 +42,6 @@ typedef struct {
 static Loaded **packs;
 static Loaded *judged; /* the pack that the second look has in hand */
 static size_t pack_count, arena_total;
-static bool opened;
 static Pack_AdditiveCheckFn second_look;
 static void *second_user;
 
@@ -872,17 +871,25 @@ static int sorted_names(const char *directory, char ***out, size_t *count)
     return status;
 }
 
+/** Tells whether the pack of an id is accepted already. */
+static bool held(const char *id)
+{
+    for (size_t i = 0; i < pack_count; ++i)
+        if (!strcmp(packs[i]->info.id, id)) return true;
+    return false;
+}
+
 int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, size_t edition_count)
 {
     if (!user_dir || !*user_dir || (edition_count && !editions)) return MOTECH_ERR_INVALID;
-    if (opened) return MOTECH_ERR_EXISTS;
     char folder[PATH_BYTES];
     if (snprintf(folder, sizeof folder, "%s/" PACK_ADDITIVE_DIR, user_dir) >= PATH_BYTES) return MOTECH_ERR_INVALID;
-    opened = true;
+    const size_t before = pack_count;
     char **names = nullptr;
     size_t count = 0;
     int status = sorted_names(folder, &names, &count);
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
+        if (held(names[i])) continue;
         char directory[PATH_BYTES], why[WHY_BYTES] = "";
         status = snprintf(directory, sizeof directory, "%s/%s", folder, names[i]) < PATH_BYTES
                      ? load(directory, names[i], editions, edition_count, why, sizeof why)
@@ -894,17 +901,25 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
     }
     for (size_t i = 0; i < count; ++i) free(names[i]);
     free((void *)names);
-    if (status != MOTECH_OK) Pack_AdditiveClose();
+    if (status != MOTECH_OK) Pack_AdditiveDrop(before);
     return status;
+}
+
+void Pack_AdditiveDrop(size_t keep)
+{
+    while (pack_count > keep) {
+        Loaded *pack = packs[--pack_count];
+        arena_total -= pack->info.arena_count;
+        loaded_free(pack);
+    }
+    if (pack_count) return;
+    free((void *)packs);
+    packs = nullptr;
 }
 
 void Pack_AdditiveClose(void)
 {
-    for (size_t i = 0; i < pack_count; ++i) loaded_free(packs[i]);
-    free((void *)packs);
-    packs = nullptr;
-    pack_count = arena_total = 0;
-    opened = false;
+    Pack_AdditiveDrop(0);
 }
 
 void Pack_AdditiveSetCheck(Pack_AdditiveCheckFn check, void *user)

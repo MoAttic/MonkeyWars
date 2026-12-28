@@ -39,8 +39,7 @@ static size_t s_arena_slots;
 static const MoTechVfs *s_vfs;
 static uint64_t s_generation;
 
-/* One past the last level number of the pack arenas. */
-static uint32_t level_end(void) {
+uint32_t LevelRoot_End(void) {
     uint32_t level = PACK_LEVEL_FIRST;
     while (level <= PACK_LEVEL_LAST && Pack_ArenaByLevel(level)) level++;
     return level;
@@ -249,7 +248,7 @@ static void put_floats(uint8_t *definition, size_t at, const float *values, size
 static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t size, LevelBytes *out, char *why,
                                    size_t capacity) {
     enum { LIMIT = 4096 };
-    const uint32_t end = level_end();
+    const uint32_t end = LevelRoot_End();
     const size_t added = (size_t)(end - PACK_LEVEL_FIRST) * (LEVEL_ROOT_ITEMS + LEVEL_ROOT_LIFTS);
     LevelBytes *children = calloc(LIMIT + added, sizeof *children);
     if (!children) return "no memory";
@@ -320,7 +319,7 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
     LevelBytes top[2] = {0}, grown = {0};
     const uint32_t children = group == 6 ? 2 : 1;
     const uint32_t sets = group == 6 ? 3 : 1;
-    const uint32_t end = level_end();
+    const uint32_t end = LevelRoot_End();
     if (split(data, size, top, 2) != (int)children) return "is damaged";
     LevelBytes *levels = calloc(end, sizeof *levels);
     if (!levels) return "no memory";
@@ -374,7 +373,7 @@ static const char *add_warps(MoTechVfs *vfs, const uint8_t *data, size_t size, L
     if (count != row_count || 8 + 4 * (size_t)count > top[0].size || 8 + (size_t)WARP_BYTES * count > top[1].size) {
         return "is damaged";
     }
-    const uint32_t last = level_end();
+    const uint32_t last = LevelRoot_End();
     const size_t limit = count + (size_t)(last - PACK_LEVEL_FIRST) * LEVEL_ROOT_STARTS;
     int32_t *keys = malloc(limit * sizeof *keys);
     uint8_t *rows = malloc(limit * WARP_BYTES);
@@ -442,8 +441,28 @@ int LevelRoot_FirstDefinition(MoTechVfs *vfs, uint32_t level, uint32_t *out, cha
     return MOTECH_OK;
 }
 
+/* Copies a child over its place in the longer section when the two have one size. */
+static void carry(const LevelBytes *from, const LevelBytes *to) {
+    if (from->size == to->size) memcpy(to->data, from->data, from->size);
+}
+
+void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, size_t size) {
+    const int children = group == 6 ? 2 : 1;
+    const uint32_t end = LevelRoot_End();
+    LevelBytes from[2] = {0}, to[2] = {0};
+    if ((group != 6 && group != 7) || split(old, old_size, from, 2) != children || split(fresh, size, to, 2) != children)
+        return;
+    LevelBytes *levels = calloc(2u * (size_t)end, sizeof *levels);
+    if (!levels) return;
+    const int held = split(from[0].data, from[0].size, levels, end);
+    const int longer = split(to[0].data, to[0].size, levels + end, end);
+    for (int i = 0; i < held && i < longer; i++) carry(&levels[i], &levels[end + (uint32_t)i]);
+    if (children == 2) carry(&from[1], &to[1]);
+    free(levels);
+}
+
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
-    const uint32_t end = level_end();
+    const uint32_t end = LevelRoot_End();
     if (end == PACK_LEVEL_FIRST || (group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
     LevelBytes out = {0};
     char inner[256] = "";

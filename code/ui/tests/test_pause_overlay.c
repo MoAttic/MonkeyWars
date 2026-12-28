@@ -688,75 +688,52 @@ static void check_whoosh_at_every_rate(void)
     TitleWhoosh_Reset();
 }
 
-/** The hooks the expansions page called, and how. */
+/** The names the expansions page lists, and how often it asked for a refresh. */
 static struct {
-    int cycles, last_delta, roms, refreshes;
-    bool hostile;
+    size_t count;
+    int refreshes;
+    char name[200];
 } s_expansions;
 
-/** A status with every string filled to the brim. */
-static void expansions_query(void *ctx, ExpansionsStatus *out)
+static const char *expansions_active(void *ctx, size_t index)
 {
     (void)ctx;
-    if (!s_expansions.hostile)
-        return;
-    memset(out->active_mod, 'A', sizeof out->active_mod);
-    memset(out->active_mod_label, 'B', sizeof out->active_mod_label);
-    memset(out->notice, 'C', sizeof out->notice);
+    return index < s_expansions.count ? s_expansions.name : nullptr;
 }
 
-static int expansions_add_rom(void *ctx)
-{
-    (void)ctx;
-    ++s_expansions.roms;
-    return MOTECH_OK;
-}
-
-static int expansions_cycle(void *ctx, int delta)
-{
-    (void)ctx;
-    ++s_expansions.cycles;
-    s_expansions.last_delta = delta;
-    return MOTECH_OK;
-}
-
-static int expansions_refresh(void *ctx)
+static void expansions_refresh(void *ctx)
 {
     (void)ctx;
     ++s_expansions.refreshes;
-    return MOTECH_OK;
 }
 
 /**
- * The expansions page takes a status at its limits, draws at every size and sends each row to its own hook.
+ * The expansions page lists any number of long names with REFRESH and BACK still in the frame at every size, and only
+ * REFRESH reaches a hook.
  */
 static void check_expansions(void)
 {
-    enum { MOD = 1, ADD_ROM, REFRESH, BACK, ROWS };
-    const ExpansionsHooks hooks = {.query = expansions_query, .add_rom = expansions_add_rom,
-                                   .cycle_mod = expansions_cycle, .refresh = expansions_refresh};
+    enum { REFRESH = 1, BACK, ROWS };
+    const ExpansionsHooks hooks = {.active = expansions_active, .refresh = expansions_refresh};
     UI_ScreensExpansions();
     Expansions_Bind(nullptr);
     check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
     Expansions_Bind(&hooks);
-    s_expansions.hostile = true;
-    check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
-    s_expansions.hostile = false;
+    memset(s_expansions.name, 'w', sizeof s_expansions.name - 1);
+    static const size_t counts[] = {0, 3, 8, 9, 24};
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+        s_expansions.count = counts[i];
+        check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
+    }
 
     Test_Check(Expansions_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
-    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = MOD, .delta = -1};
-    const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = MOD};
-    const MwuiAction rom = {.kind = MWUI_ACT_ACTIVATE, .id = ADD_ROM};
+    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = REFRESH, .delta = -1};
     const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
-    Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_expansions.last_delta == -1, "a turn cycles its way");
-    Test_Check(Expansions_Action(&press) == MOTECH_OK && s_expansions.last_delta == 1 && s_expansions.cycles == 2,
-               "a press cycles forward");
-    Test_Check(Expansions_Action(&rom) == MOTECH_OK && s_expansions.roms == 1, "INSTALL calls the picker");
-    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "RESCAN calls the reload");
-    Test_Check(Expansions_Action(&stranger) == MOTECH_OK && s_expansions.roms == 1 && s_expansions.refreshes == 1,
-               "a stranger row calls nothing");
+    Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_expansions.refreshes == 0, "a turn refreshes nothing");
+    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
+    Test_Check(Expansions_Action(&stranger) == MOTECH_OK && s_expansions.refreshes == 1, "a stranger row calls nothing");
     Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != EXPANSIONS_SCREEN_OWNER,
                "BACK closes the page");
     Expansions_Bind(nullptr);

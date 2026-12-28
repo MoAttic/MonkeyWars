@@ -140,6 +140,14 @@ void Level_SetInPlay(const Level *level) {
 
 void LevelDraw_Release(void) {}
 
+uint32_t LevelRoot_End(void) {
+    return 0;
+}
+
+void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, size_t size) {
+    (void)group, (void)old, (void)old_size, (void)fresh, (void)size;
+}
+
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
     (void)vfs, (void)group, (void)bytes, (void)size, (void)why, (void)capacity;
     return MOTECH_OK;

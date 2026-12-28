@@ -169,7 +169,7 @@ void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char
 size_t Pack_AdditiveCount(void);
 
 /**
- * Gives an accepted pack, in order of id.
+ * Gives an accepted pack. The packs of the start stand in order of id, and those a later open took follow them.
  * @param index Below Pack_AdditiveCount.
  * @return The pack, nullptr past the end.
  */
@@ -209,11 +209,12 @@ typedef struct Pack_Pk3 Pack_Pk3;
 bool Pack_AdditiveFolder(const char *directory, const char *id);
 
 /**
- * Reads every additive pack below <user>/packs in order of id. A bad pack is reported on stderr and left out.
+ * Reads the additive packs below <user>/packs that are not held yet, in order of id, and puts them after those held. A
+ * held pack is not read again, so its pointers, level numbers and place stay. A bad pack is reported on stderr and left out.
  * @param user_dir The user directory.
  * @param editions The game edition archives, whose paths no pack may hold.
  * @param edition_count Their count.
- * @return MOTECH_OK, MOTECH_ERR_EXISTS when the packs are already open, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_IO or MOTECH_ERR_NOMEM. A failure takes none of the new packs.
  */
 int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, size_t edition_count);
 
@@ -223,6 +224,12 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
  * @return The archive, owned by the packs, nullptr past the end.
  */
 Pack_Pk3 *Pack_AdditiveArchive(size_t index);
+
+/**
+ * Drops the packs past the first ones, which undoes an open whose mount failed.
+ * @param keep The number of packs that stay.
+ */
+void Pack_AdditiveDrop(size_t keep);
 
 /**
  * Drops every pack. The check stays set.

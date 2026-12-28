@@ -130,7 +130,6 @@ static MoTechJolt *jolt; /* the physics plugin of their ragdolls */
 static char user_dir[INST_PATH];
 static char config_dir[INST_PATH];
 static char active_fs_game[65];
-static char expansion_notice[128];
 static SysLive live;
 static SysLivePlatform live_platform;
 
@@ -1108,6 +1107,8 @@ static void drop_reads(void) {
     Scene_DropLight();
 }
 
+static int register_pack_cues(void);
+
 /**
  * Remounts the packs and the mod, then refreshes the UI, the audio cues and cache, the models and the mods list in place.
  *
@@ -1127,6 +1128,11 @@ static int hot_reload_vfs(const char *fs_game) {
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
     S_EventsReload();
+    status = register_pack_cues();
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "vfs: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
+        return status;
+    }
     if (audio_open) {
         status = S_CacheFlush();
         if (status != MOTECH_OK) {
@@ -1137,6 +1143,9 @@ static int hot_reload_vfs(const char *fs_game) {
     Geometry_ModelsRelease();
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    /* The Mods page was built before the remount and lists what was mounted then. */
+    if (UI_ScreenTop(UI_LAYER_MENU) == EXPANSIONS_SCREEN_OWNER && UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) != MOTECH_OK)
+        (void)fprintf(stderr, "vfs: the Mods page did not refresh\n");
     (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
@@ -1293,11 +1302,10 @@ static void live_fov(void *user, int player, int degrees) {
         Camera_SetPlayerFov(player, lens);
 }
 
-/** An audio setting could not go live: it is shown on the Mods page as well as on stderr. */
+/** An audio setting could not go live. */
 static void audio_refused(void *user, const char *id, const char *text, int status) {
     (void)user;
     (void)fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
-    Com_Text(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
 }
 
 /** Remounts the packs, overrides and the mod, and flushes the UI, audio and model caches. */
@@ -1317,7 +1325,7 @@ static void live_textures_dirty(void *user) {
 }
 
 /**
- * The reconcile call of the top of the frame. A refusal is shown on the Mods page as well as on stderr.
+ * The reconcile call of the top of the frame. A refusal is written to stderr.
  *
  * @return MOTECH_OK, or MOTECH_ERR_UNSUPPORTED when a rollback was refused too and the live state is unknown.
  */
@@ -1333,8 +1341,8 @@ static int live_reconcile(void *user) {
     if (refused < 0)
         return MOTECH_ERR_UNSUPPORTED;
     if (refused > 0)
-        Com_Text(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s",
-                 SysLive_DomainName(live.refusals[0].domain), live.refusals[0].error);
+        (void)fprintf(stderr, "live: %s refused: %s\n", SysLive_DomainName(live.refusals[0].domain),
+                      live.refusals[0].error);
     /* A refused setting went back to its last value, which can grey other rows of the options page that shows it. */
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (refused > 0 && Options_PageFind(top)) {
@@ -1385,19 +1393,6 @@ static bool live_start(void) {
         SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
     Sys_FrameReconcileSet(live_reconcile, nullptr);
     return true;
-}
-
-static void expansions_query(void *ctx, ExpansionsStatus *out) {
-    (void)ctx;
-    Com_Text(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
-    const char *cur_name = Mods_Name(Mods_Current());
-    const char *label;
-    if (cur_name && cur_name[0])
-        label = cur_name;
-    else
-        label = active_fs_game[0] ? active_fs_game : "VANILLA";
-    Com_Text(out->active_mod_label, sizeof out->active_mod_label, "%s", label);
-    Com_Text(out->notice, sizeof out->notice, "%s", expansion_notice);
 }
 
 typedef struct {
@@ -1460,69 +1455,41 @@ static int pak_settings_save(void) {
     return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
 
-static int expansions_add_rom(void *ctx) {
-    (void)ctx;
-    char picked[INST_PATH] = "";
-    sync_dialog_policy();
-    if (!Sys_PickRomDialog(picked, sizeof picked))
-        return MOTECH_OK;
-    InstRom rom;
-    if (inst_rom_load(&rom, &inst_game, picked) != INST_ROM_SUPPORTED) {
-        Com_Text(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
-        inst_rom_free(&rom);
-        return MOTECH_ERR_FORMAT;
-    }
-    char label[64];
-    Com_Text(label, sizeof label, "%s", rom.dump->label);
-    char serial[SYS_ROM_SERIAL_MAX];
-    Sys_RomSerial(rom.dump, serial, sizeof serial);
-    inst_rom_free(&rom);
-    char err[512] = "";
-    if (inst_inbox_stage_rom(user_dir, picked, nullptr, 0, err, sizeof err) != 0) {
-        Com_Text(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
-        return MOTECH_ERR_IO;
-    }
+/** Builds the packs of the ROMs put into the roms folder since the launch, as the launch does, behind the loading bar. */
+static void import_pending_roms(void) {
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const char *extra = extra_rom_dir();
+    if (!inst_inbox_has_pending(user_dir, extra, &importer, 1))
+        return;
     BackdropProgressState prog = {0};
-    (void)snprintf(prog.caption, sizeof prog.caption, "%s %s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), serial);
+    Com_Text(prog.caption, sizeof prog.caption, "%s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK));
     UI_ProgressOverlaySet(true, 0.0f, prog.caption);
     InstInboxResult res = {0};
-    const int rc = inst_inbox_process(user_dir, nullptr, &importer, 1, backdrop_progress_cb, &prog, &res);
+    if (inst_inbox_process(user_dir, extra, &importer, 1, backdrop_progress_cb, &prog, &res) != 0)
+        (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
+    char unlit[512] = "";
+    if (res.installed_count > 0 &&
+        inst_assets_light(&inst_game, user_dir, backdrop_progress_cb, &prog, unlit, sizeof unlit) != 0)
+        (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
-    if (rc != 0 || res.installed_count + res.current_count == 0) {
-        Com_Text(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
-        return MOTECH_ERR_IO;
-    }
-    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    Com_Text(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
-    return MOTECH_OK;
 }
 
-static int expansions_cycle_mod(void *ctx, int delta) {
+/** Names a row of the Mods page: the additive packs, then the active fs_game mod. */
+static const char *expansions_active(void *ctx, size_t index) {
     (void)ctx;
-    (void)Mods_Open(user_dir, active_fs_game, nullptr);
-    const int count = Mods_Count();
-    if (count <= 1) {
-        Com_Text(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
-        return MOTECH_OK;
-    }
-    int next = (Mods_Current() + delta) % count;
-    if (next < 0)
-        next += count;
-    const char *id = Mods_Id(next);
-    if (!id)
-        id = "";
-    const int rc = motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
-    if (rc == MOTECH_OK) /* the write marks the VfsMods domain, the next frame remounts or rolls the cvar back */
-        Com_Text(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
-    return rc;
+    const size_t packs = Pack_AdditiveCount();
+    if (index < packs)
+        return Pack_AdditiveAt(index)->title;
+    if (index > packs || !active_fs_game[0])
+        return nullptr;
+    const char *name = Mods_Name(Mods_Current());
+    return name && name[0] ? name : active_fs_game;
 }
 
-static int expansions_refresh(void *ctx) {
+static void expansions_refresh(void *ctx) {
     (void)ctx;
-    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
-    Com_Text(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
-    return MOTECH_OK;
+    import_pending_roms();
+    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS); /* the next frame remounts, which takes the new packs */
 }
 
 static void menu_poll_inputs(void);
@@ -1816,9 +1783,7 @@ static int bind_assets(void) {
     }
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     const ExpansionsHooks exp_hooks = {
-        .query = expansions_query,
-        .add_rom = expansions_add_rom,
-        .cycle_mod = expansions_cycle_mod,
+        .active = expansions_active,
         .refresh = expansions_refresh,
         .ctx = nullptr,
     };

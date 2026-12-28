@@ -66,6 +66,13 @@ MoTechVfs *Scene_LevelsVfs(void);
 const CacheSectionSet *Cache_RootSections(void);
 
 /**
+ * Builds the root sections that hold a row for each pack arena again, after a live refresh added arenas. The state the
+ * game wrote into the bit sets is kept. The caller takes the new addresses before the next level loads.
+ * @return True when the sections were built again, false when they are not open or no arena was added.
+ */
+bool Cache_RefreshRootSections(void);
+
+/**
  * Opens one level through Pack_LevelOpen on the Sys_Jobs pool, or a pack arena through Level_Open, and maps its
  * sections. It sets the arena in play: the pack arena, or none for a cartridge level.
  * @param id Level id, the number of its levels/NNNN directory, or that of a pack arena.

@@ -79,6 +79,32 @@ static void checkRootTable(const void *table, s32 size, s32 section) {
 }
 
 /**
+ * Takes the root tables with a row for each pack arena again after a live refresh added arenas. It runs between levels,
+ * with the old level freed, and does nothing when no arena was added.
+ * @param world The scene, loaded by Scene_LoadSceneResources.
+ */
+void Scene_RefreshPackTables(Shared_World *world) {
+    if (!Cache_RefreshRootSections()) {
+        return;
+    }
+    const CacheSectionSet *root = Cache_RootSections();
+    const s32 levelDirectoryKey = Cache_SectionKey(root, ROOT_LEVELS_INDEX);
+    void *directory;
+    world->resourceBank = levelDirectoryKey;
+    Cache_RequestWordCountedResourcePinned(0, &directory, levelDirectoryKey, &g_sceneDirectoryResourceTag);
+    world->resourceDirectory = directory;
+    world->actorDefinitions = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, world, &Scene_ScaleDefinitionFields, &g_sceneGeometryResourceTag)));
+    world->noteCount = Cache_SectionSize(root, ROOT_SECTION_SIX);
+    checkRootTable(root->root_data[ROOT_SECTION_SIX], world->noteCount, ROOT_SECTION_SIX);
+    checkRootTable(root->root_data[ROOT_SECTION_SEVEN], Cache_SectionSize(root, ROOT_SECTION_SEVEN), ROOT_SECTION_SEVEN);
+    world->bitSections = root->root_data[ROOT_SECTION_SIX];
+    world->secondaryLevels = root->root_data[ROOT_SECTION_SEVEN];
+    void **warps = Cache_RequestSection(root, ROOT_WARP_DESTS, world, &CResource_UnpackRequest, &g_warpDests);
+    checkRootTable(*warps, Cache_SectionSize(root, ROOT_WARP_DESTS), ROOT_WARP_DESTS);
+    world->placedObjectTable = ((uintptr_t)(*warps));
+}
+
+/**
  * Loads the root world sections a scene reads for every level.
  * The sections come from data/world in the pack through the section layer, which Scene_LevelsBind wired at startup.
  * @param sceneToLoad The scene whose resource handles and keys are filled.

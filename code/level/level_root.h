@@ -50,4 +50,11 @@ int LevelRoot_FirstDefinition(MoTechVfs *vfs, uint32_t level, uint32_t *out, cha
  * motech_vfs_free. The longer copy is from malloc. Without a pack arena both stay as they are. */
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity);
 
+/** Gives one past the last level number of the pack arenas, PACK_LEVEL_FIRST with none. */
+uint32_t LevelRoot_End(void);
+
+/* Keeps the state the game wrote into root group 6 or 7 when that section is built again with more arenas: each level
+ * and the flags of group 6 are copied from old to fresh where their sizes are the same. Other groups stay as they are. */
+void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, size_t size);
+
 #endif

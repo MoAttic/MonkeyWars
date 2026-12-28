@@ -152,6 +152,18 @@ void LevelDraw_Release(void) {
     s_drawReleases++;
 }
 
+static uint32_t s_arenaEnd = PACK_LEVEL_FIRST + 1;
+static unsigned s_carried;
+
+uint32_t LevelRoot_End(void) {
+    return s_arenaEnd;
+}
+
+void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, size_t size) {
+    CHECK(old != NULL && fresh != NULL && old != fresh && old_size == size);
+    s_carried |= 1u << (unsigned)group;
+}
+
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
     (void)vfs;
     (void)why;
@@ -273,6 +285,19 @@ static void test_root_and_levels(const char *root) {
     CHECK(Cache_SourceRead(set->base[0] + 16, 40, got) == MOTECH_ERR_NOT_FOUND);
     CHECK(Cache_SourceRead(0x20, 4, got) == MOTECH_ERR_NOT_FOUND);
     CHECK(Cache_RootSections() == set);
+
+    /* With no new arena the sections stay. A new one builds those with arena rows again, at new addresses. */
+    CHECK(!Cache_RefreshRootSections() && s_carried == 0);
+    const uint32_t levelsBase = set->base[5];
+    const uint32_t texturesBase = set->base[3];
+    const uint32_t warpsSize = set->size[8];
+    s_arenaEnd++;
+    CHECK(Cache_RefreshRootSections());
+    CHECK(s_carried == ((1u << 1) | (1u << 5) | (1u << 6) | (1u << 7) | (1u << 8)));
+    CHECK(set->base[5] > levelsBase && set->base[3] == texturesBase && set->size[8] == warpsSize);
+    CHECK(Cache_SourceRead(levelsBase, 4, got) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Cache_SourceRead(set->base[5], 4, got) == MOTECH_OK && got[0] == 0x15);
+    CHECK(!Cache_RefreshRootSections());
 
     /* A level opens on the pool, maps its sections and counts one past the highest present. */
     for (int i = 0; i < 13; i++) {

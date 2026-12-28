@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods page: the live mod switch, the picker of a ROM or mod to install and the rescan. */
+/* The Mods page: one row for each active mod or pack, then REFRESH and BACK. */
 #include "ui/screens/expansions_screen.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,31 +14,56 @@
 #include "qcommon/com_format.h"
 
 enum {
-    EXP_ID_MOD = 1,
-    EXP_ID_ADD_ROM = 2,
-    EXP_ID_REFRESH = 3,
-    EXP_ID_BACK = 4,
+    EXP_ID_REFRESH = 1,
+    EXP_ID_BACK = 2,
 };
 
+/* The most rows of one column. A longer list takes more columns, so REFRESH and BACK stay on the screen. */
+enum { EXP_COLUMN_ROWS = 8, EXP_CAPTION_BYTES = 96 };
+
+/* A row's caption as a literal text key: '=', the name in capitals and a colon. */
+typedef struct ExpansionsCaption {
+    char key[EXP_CAPTION_BYTES];
+} ExpansionsCaption;
+
 static ExpansionsHooks s_hooks;
-static ExpansionsStatus s_status;
-static char s_mod_line[128];
-static char s_notice_line[144];
+static ExpansionsCaption *s_captions;
+static MwuiNode *s_rows;
+static size_t s_room;
 
-static void refresh_snapshot(void) {
-    memset(&s_status, 0, sizeof s_status);
-    if (s_hooks.query)
-        s_hooks.query(s_hooks.ctx, &s_status);
-    /* A hook that fills a string to the brim leaves no terminator. */
-    s_status.active_mod[sizeof s_status.active_mod - 1] = '\0';
-    s_status.active_mod_label[sizeof s_status.active_mod_label - 1] = '\0';
-    s_status.notice[sizeof s_status.notice - 1] = '\0';
+/* Grows the row storage, which the page keeps for its next build. */
+static void reserve(size_t count) {
+    if (count <= s_room)
+        return;
+    ExpansionsCaption *captions = realloc(s_captions, count * sizeof *captions);
+    if (captions)
+        s_captions = captions;
+    MwuiNode *rows = realloc(s_rows, count * sizeof *rows);
+    if (rows)
+        s_rows = rows;
+    if (!captions || !rows) {
+        (void)fprintf(stderr, "mods screen: no memory for %zu rows\n", count);
+        abort();
+    }
+    s_room = count;
+}
 
-    /* A line too long for its row is cut and keeps its end. */
-    if (!Com_Format(s_mod_line, sizeof s_mod_line, "%s", s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA"))
-        s_mod_line[sizeof s_mod_line - 1] = '\0';
-    if (!Com_Format(s_notice_line, sizeof s_notice_line, "%s", s_status.notice))
-        s_notice_line[sizeof s_notice_line - 1] = '\0';
+/* Reads the names into the rows and gives their count. A name too long for its row is cut. */
+static size_t read_rows(void) {
+    size_t count = 0;
+    while (s_hooks.active && s_hooks.active(s_hooks.ctx, count))
+        ++count;
+    reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        char *key = s_captions[i].key;
+        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", EXP_CAPTION_BYTES - 3, s_hooks.active(s_hooks.ctx, i)))
+            key[EXP_CAPTION_BYTES - 1] = '\0';
+        for (char *at = key; *at; ++at)
+            *at = (char)toupper((unsigned char)*at);
+        s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .text_key = key, .value_key = "exp.on", .disabled = 1,
+                               .undimmed = 1};
+    }
+    return count;
 }
 
 void Expansions_Bind(const ExpansionsHooks *hooks) {
@@ -46,27 +72,24 @@ void Expansions_Bind(const ExpansionsHooks *hooks) {
 
 static const MwuiNode *expansions_build(void *state, int *focus_id) {
     (void)state;
-    refresh_snapshot();
-
-    static MwuiNode kids[5];
+    static MwuiNode kids[3];
     static MwuiNode panel;
 
+    const size_t count = read_rows();
+    const size_t columns = (count + EXP_COLUMN_ROWS - 1) / EXP_COLUMN_ROWS;
     int n = 0;
-    if (s_notice_line[0])
-        kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.notice"};
-    kids[n++] = (MwuiNode){.kind = MWUI_CHOICE,
-                           .id = EXP_ID_MOD,
-                           .text_key = "exp.mod_cap",
-                           .value_key = "exp.mod_val"};
-    kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_ADD_ROM, .text_key = "exp.add_rom"};
+    if (count)
+        kids[n++] = (MwuiNode){.kind = columns > 1 ? MWUI_GRID : MWUI_VBOX,
+                               .columns = columns > 1 ? (int)columns : 0,
+                               .children = s_rows,
+                               .child_count = (int)count};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_REFRESH, .text_key = "exp.refresh"};
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_BACK, .text_key = "exp.back"};
 
     panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = 300.0f, .children = kids, .child_count = n};
-    /* A rebuild keeps the row under the cursor. An opening (0) or a row the page does not have
-     * starts on INSTALL ROM OR MOD. */
-    if (*focus_id < EXP_ID_MOD || *focus_id > EXP_ID_BACK)
-        *focus_id = EXP_ID_ADD_ROM;
+    /* A rebuild keeps the row under the cursor. An opening (0) or a row the page does not have starts on REFRESH. */
+    if (*focus_id < EXP_ID_REFRESH || *focus_id > EXP_ID_BACK)
+        *focus_id = EXP_ID_REFRESH;
     return ConsoleFrame_Wrap(&panel);
 }
 
@@ -74,17 +97,11 @@ static const char *expansions_text(void *state, const char *key) {
     (void)state;
     if (!key)
         return nullptr;
-    if (strcmp(key, "exp.notice") == 0)
-        return s_notice_line;
-    /* Mods is a port page: the cartridge has no mod or ROM strings, so these three stay literal. */
-    if (strcmp(key, "exp.mod_cap") == 0)
-        return "ACTIVE MOD:";
-    if (strcmp(key, "exp.mod_val") == 0)
-        return s_mod_line;
-    if (strcmp(key, "exp.add_rom") == 0)
-        return "INSTALL ROM OR MOD";
+    /* Mods is a port page: the cartridge has no strings for these two, so they stay literal. */
+    if (strcmp(key, "exp.on") == 0)
+        return "ON";
     if (strcmp(key, "exp.refresh") == 0)
-        return "RESCAN";
+        return "REFRESH";
     if (strcmp(key, "exp.back") == 0)
         return RomText(ROM_TEXT_GO_BACK);
     return nullptr;
@@ -118,29 +135,15 @@ void UI_ScreensExpansions(void) {
 int Expansions_Action(const MwuiAction *action) {
     if (!action)
         return MOTECH_ERR_INVALID;
-    if (action->kind == MWUI_ACT_NONE || action->kind == MWUI_ACT_FOCUS)
-        return MOTECH_OK;
     if (action->kind == MWUI_ACT_BACK)
         return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);
-
-    const bool turned = action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE;
-    if (action->id == EXP_ID_MOD && turned) {
-        const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
-        if (s_hooks.cycle_mod)
-            (void)s_hooks.cycle_mod(s_hooks.ctx, delta);
-        return UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER);
-    }
     if (action->kind != MWUI_ACT_ACTIVATE)
         return MOTECH_OK;
 
     switch (action->id) {
-    case EXP_ID_ADD_ROM:
-        if (s_hooks.add_rom)
-            (void)s_hooks.add_rom(s_hooks.ctx);
-        return UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER);
     case EXP_ID_REFRESH:
         if (s_hooks.refresh)
-            (void)s_hooks.refresh(s_hooks.ctx);
+            s_hooks.refresh(s_hooks.ctx);
         return UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER);
     case EXP_ID_BACK:
         return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);

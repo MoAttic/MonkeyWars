@@ -146,6 +146,7 @@ static void Scene_LoadLevelRig(uint32_t id) {
 /* Unknown data types are explicit unresolved contracts, never guessed s32. */
 
 extern void Nav_ResetPlayerState(s32 *state);
+extern void Scene_RefreshPackTables(Shared_World *world);
 extern void Portal_AssignPlatformEndpoints(CNavData *graph);
 extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 extern void * Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
@@ -345,6 +346,8 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     if ((world->level) != -1) {
         Scene_FreeSceneResources(table);
     }
+    /* A live refresh may have added pack arenas, whose rows the root tables lack until now. */
+    Scene_RefreshPackTables(table);
     (((g_navigationGraph.points)) = (void *)(0));
     (((g_navigationGraph.m_pusNavLinks)) = (void *)(0));
     (((g_navigationGraph.links)) = (void *)(0));

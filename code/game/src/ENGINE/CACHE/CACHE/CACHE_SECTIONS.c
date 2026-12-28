@@ -69,6 +69,7 @@ static Region s_regions[REGION_MAX];
 static uint32_t s_next = REGION_FIRST_ADDRESS;
 static MoTechVfs *s_vfs;
 static CacheSectionSet *s_root;
+static uint32_t s_rootArenaEnd; /* LevelRoot_End when the root sections were extended */
 static CacheSectionSet *s_levels[4];
 
 /**
@@ -203,11 +204,44 @@ static void root_extend(CacheSectionSet *root, int index, void **data, size_t *s
 }
 
 /**
+ * Reads one root section, adds the pack arenas to it and maps it.
+ * @param root The root set, which takes the bytes.
+ * @param index Root section index with a name.
+ */
+static void root_read(CacheSectionSet *root, int index) {
+    char path[96];
+    void *data = NULL;
+    size_t size = 0;
+    (void)snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[index]);
+    const int status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
+    if (status != MOTECH_OK) {
+        G_Fatal("required root world section %d (%s) did not read from %s: status %d", index, k_rootNames[index], path, status);
+    }
+    root->root_extended &= ~(1u << (unsigned)index);
+    root_extend(root, index, &data, &size);
+    root->root_data[index] = data;
+    root->size[index] = (uint32_t)size;
+    root->base[index] = region_add(data, (uint32_t)size, k_rootNames[index]);
+}
+
+/**
+ * Releases the bytes of a root section.
+ * @param data The bytes.
+ * @param extended True when the pack arenas made them longer, which allocated them anew.
+ */
+static void root_free(void *data, bool extended) {
+    if (extended) {
+        free(data);
+    } else {
+        motech_vfs_free(data);
+    }
+}
+
+/**
  * Opens the root world sections the first time and gives the set afterwards.
  * @return The root set. A missing required section stops the run with its name.
  */
 const CacheSectionSet *Cache_RootSections(void) {
-    char path[96];
     if (s_root != NULL) {
         return s_root;
     }
@@ -215,26 +249,41 @@ const CacheSectionSet *Cache_RootSections(void) {
     if (root == NULL) {
         G_Fatal("no memory for the root world section set");
     }
+    s_rootArenaEnd = LevelRoot_End();
     for (int i = 0; i < ROOT_SECTION_COUNT; i++) {
-        void *data = NULL;
-        size_t size = 0;
-        int status;
-        if (k_rootNames[i] == NULL) {
-            continue;
+        if (k_rootNames[i] != NULL) {
+            root_read(root, i);
         }
-        (void)snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[i]);
-        status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
-        if (status != MOTECH_OK) {
-            G_Fatal("required root world section %d (%s) did not read from %s: status %d", i, k_rootNames[i], path, status);
-        }
-        root_extend(root, i, &data, &size);
-        root->root_data[i] = data;
-        root->size[i] = (uint32_t)size;
-        root->base[i] = region_add(data, (uint32_t)size, k_rootNames[i]);
     }
     root->count = ROOT_SECTION_COUNT;
     s_root = root;
     return s_root;
+}
+
+/**
+ * Builds the root sections that hold a row for each pack arena again, after a live refresh added arenas. The state the
+ * game wrote into the bit sets is kept. The caller takes the new addresses before the next level loads.
+ * @return True when the sections were built again, false when they are not open or no arena was added.
+ */
+bool Cache_RefreshRootSections(void) {
+    static const int k_grown[] = {1, 5, 6, 7, 8};
+    if (s_root == NULL || LevelRoot_End() == s_rootArenaEnd) {
+        return false;
+    }
+    Cache_WaitForResourceLoads();
+    s_rootArenaEnd = LevelRoot_End();
+    for (size_t n = 0; n < sizeof k_grown / sizeof k_grown[0]; n++) {
+        const int i = k_grown[n];
+        void *old = s_root->root_data[i];
+        const uint32_t old_size = s_root->size[i];
+        const uint32_t old_base = s_root->base[i];
+        const bool extended = (s_root->root_extended & (1u << (unsigned)i)) != 0;
+        root_read(s_root, i);
+        LevelRoot_CarryBits(i, old, old_size, s_root->root_data[i], s_root->size[i]);
+        region_remove(old_base);
+        root_free(old, extended);
+    }
+    return true;
 }
 
 /**
@@ -374,11 +423,7 @@ void Scene_LevelsUnbind(void) {
         for (int i = 0; i < ROOT_SECTION_COUNT; i++) {
             if (s_root->root_data[i] != NULL) {
                 region_remove(s_root->base[i]);
-                if (s_root->root_extended & (1u << (unsigned)i)) {
-                    free(s_root->root_data[i]);
-                } else {
-                    motech_vfs_free(s_root->root_data[i]);
-                }
+                root_free(s_root->root_data[i], (s_root->root_extended & (1u << (unsigned)i)) != 0);
             }
         }
         free(s_root);

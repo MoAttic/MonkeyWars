@@ -3,6 +3,9 @@
  * @module A transport with a second channel for the title. The MoTech session owns the packets of a match and carries no
  * chat and no player name from a client. This table stands between the session and a transport, passes everything through
  * and keeps the packets of the title for itself. They travel over the same encrypted connection as the match.
+ *
+ * A refusal waits for the first packet of the machine it is for. The last answer of the join can be lost, and a machine
+ * that never got it would take the refusal for silence.
  */
 #ifndef NET_CHANNEL_H
 #define NET_CHANNEL_H
@@ -32,6 +35,14 @@ enum {
  */
 typedef void (*NetChannelTake)(void *user, MoTechNetPeerId peer, const uint8_t *body, size_t size);
 
+/** One live connection. */
+typedef struct NetChannelPeer {
+    MoTechNetPeerId id; /* 0 for a free place */
+    bool heard;         /* a packet of it arrived, so the other side is up and hears an answer */
+    bool refused;       /* it is sent away with the code as soon as it is heard */
+    uint32_t code;
+} NetChannelPeer;
+
 /** One wrapped transport. The caller owns it and keeps it in place while the table is in use. */
 typedef struct NetChannel {
     MoTechNetApi inner;
@@ -39,7 +50,7 @@ typedef struct NetChannel {
     void *user;
     bool host;       /* the open transport takes connections */
     bool local_only; /* a host takes connections from local addresses alone */
-    MoTechNetPeerId peers[MOTECH_SESSION_PEERS_MAX + 1]; /* the live connections, 0 for a free place */
+    NetChannelPeer peers[MOTECH_SESSION_PEERS_MAX + 1];
 } NetChannel;
 
 /**

@@ -9,6 +9,7 @@ enum { PEER_PLACES = sizeof((NetChannel *)nullptr)->peers / sizeof((NetChannel *
 
 static int channel_open(void *self, const MoTechNetConfig *config) {
     NetChannel *channel = self;
+    channel->host = config->role == MOTECH_NET_HOST;
     return channel->inner.open(channel->inner.self, config);
 }
 
@@ -23,14 +24,27 @@ static int channel_connect(void *self, const MoTechNetAddress *address, MoTechNe
     return channel->inner.connect(channel->inner.self, address, out);
 }
 
-static void forget(NetChannel *channel, MoTechNetPeerId peer) {
+static NetChannelPeer *place_of(NetChannel *channel, MoTechNetPeerId peer) {
     for (int i = 0; i < PEER_PLACES; ++i)
-        if (channel->peers[i] == peer)
-            channel->peers[i] = 0;
+        if (channel->peers[i].id == peer)
+            return &channel->peers[i];
+    return nullptr;
+}
+
+static void forget(NetChannel *channel, MoTechNetPeerId peer) {
+    NetChannelPeer *place = place_of(channel, peer);
+    if (place)
+        *place = (NetChannelPeer){0};
 }
 
 static int channel_disconnect(void *self, MoTechNetPeerId peer, uint32_t code) {
     NetChannel *channel = self;
+    NetChannelPeer *place = place_of(channel, peer);
+    if (channel->host && peer != 0 && place && !place->heard) {
+        place->refused = true;
+        place->code = code;
+        return MOTECH_OK;
+    }
     forget(channel, peer);
     return channel->inner.disconnect(channel->inner.self, peer, code);
 }
@@ -45,13 +59,23 @@ static int channel_send_unconnected(void *self, const MoTechNetAddress *to, cons
     return channel->inner.send_unconnected(channel->inner.self, to, data, size);
 }
 
-/** Keeps a new connection. A connection past the table gets no title packet, the session still refuses or serves it. */
+/** Keeps a new connection. One past the table gets no title packet and is refused at once. */
 static void remember(NetChannel *channel, MoTechNetPeerId peer) {
-    for (int i = 0; i < PEER_PLACES; ++i)
-        if (channel->peers[i] == 0) {
-            channel->peers[i] = peer;
-            return;
-        }
+    NetChannelPeer *place = place_of(channel, 0);
+    if (place)
+        *place = (NetChannelPeer){.id = peer};
+}
+
+/** Notes a packet of a connection, and sends the connection away when a refusal waited for it. */
+static bool heard_refused(NetChannel *channel, MoTechNetPeerId peer) {
+    NetChannelPeer *place = place_of(channel, peer);
+    if (!place)
+        return false;
+    place->heard = true;
+    if (!place->refused)
+        return false;
+    (void)channel_disconnect(channel, peer, place->code);
+    return true;
 }
 
 /**
@@ -63,17 +87,18 @@ static void remember(NetChannel *channel, MoTechNetPeerId peer) {
 static bool keeps(NetChannel *channel, const MoTechNetEvent *event) {
     switch (event->kind) {
     case MOTECH_NET_EVENT_CONNECT:
-        if (channel->local_only && !Net_AddressLocal(&event->address)) {
-            (void)channel->inner.disconnect(channel->inner.self, event->peer, MOTECH_SESSION_REASON_CLOSED);
-            return true;
-        }
         remember(channel, event->peer);
-        return false;
+        if (!channel->local_only || Net_AddressLocal(&event->address))
+            return false;
+        (void)channel_disconnect(channel, event->peer, MOTECH_SESSION_REASON_CLOSED);
+        return true;
     case MOTECH_NET_EVENT_DISCONNECT:
         forget(channel, event->peer);
         return false;
     case MOTECH_NET_EVENT_PACKET: {
         const uint8_t *data = event->data;
+        if (heard_refused(channel, event->peer))
+            return true;
         if (!data || event->size < 1 || data[0] != NET_CHANNEL_KIND)
             return false;
         if (event->size > 1 && event->size <= NET_CHANNEL_BODY_MAX + 1)
@@ -143,9 +168,10 @@ int Net_ChannelSend(NetChannel *channel, MoTechNetPeerId peer, uint32_t delivery
     memcpy(packet + 1, body, size);
     int status = MOTECH_OK;
     for (int i = 0; i < PEER_PLACES; ++i) {
-        if (channel->peers[i] == 0 || (peer != 0 && channel->peers[i] != peer))
+        const NetChannelPeer *place = &channel->peers[i];
+        if (place->id == 0 || place->refused || (peer != 0 && place->id != peer))
             continue;
-        const int sent = channel->inner.send(channel->inner.self, channel->peers[i], delivery, packet, size + 1);
+        const int sent = channel->inner.send(channel->inner.self, place->id, delivery, packet, size + 1);
         status = status == MOTECH_OK ? sent : status;
     }
     return status;
@@ -154,13 +180,13 @@ int Net_ChannelSend(NetChannel *channel, MoTechNetPeerId peer, uint32_t delivery
 MoTechNetPeerId Net_ChannelPeerOf(const NetChannel *channel, const MoTechNetPeerStats *stats) {
     for (int i = 0; i < PEER_PLACES; ++i) {
         MoTechNetPeerStats own = {.table = stats->table};
-        if (channel->peers[i] == 0 ||
-            channel->inner.peer_stats(channel->inner.self, channel->peers[i], &own) != MOTECH_OK)
+        if (channel->peers[i].id == 0 ||
+            channel->inner.peer_stats(channel->inner.self, channel->peers[i].id, &own) != MOTECH_OK)
             continue;
         /* The session read the same counters of the same connection a moment ago, and no call since moved them. */
         if (own.bytes_sent == stats->bytes_sent && own.bytes_received == stats->bytes_received &&
             own.last_receive_ns == stats->last_receive_ns)
-            return channel->peers[i];
+            return channel->peers[i].id;
     }
     return 0;
 }

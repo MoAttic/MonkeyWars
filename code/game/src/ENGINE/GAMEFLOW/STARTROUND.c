@@ -14,6 +14,7 @@ extern void Scene_InitPreview(void *, int);
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/FRAGTAG_CALL.H"
 
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
 
@@ -82,7 +83,9 @@ void Session_ResumeSelectedSession(GameSession *unused) {
     f32 f;
 
     g_gameSettings.counters.first = 0;
+    /* The scene registers its resources while the count is 0. */
     g_gameLoopFrameCount = 0;
+    FragTag_CallsReset();
     CommitSessionInputs(unused);
     CCollision_Initialize();
 #if defined(VERSION_US_REV1)
@@ -111,7 +114,9 @@ void Session_StartRound(GameSession *session) {
     CGameStatus *counters;
     Shared_Game *game;
 
+    /* The scene registers its resources while the count is 0. */
     g_gameLoopFrameCount = 0;
+    FragTag_CallsReset();
     CommitSessionInputs(session);
     if (Control_IsSnapshotActive() != 0) {
         session->selector = Control_GetSnapshotActorId();

@@ -3,6 +3,7 @@
  * @module Paces the call of a frag tag monkey for each player.
  */
 #include <stdint.h>
+#include <string.h>
 
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
@@ -25,6 +26,10 @@ typedef struct Last {
 } Last;
 
 static Last s_last[PLAYERS];
+
+void FragTag_CallsReset(void) {
+    memset(s_last, 0, sizeof s_last);
+}
 
 void FragTag_Call(SharedPlayer *player) {
     static const uint32_t cues[] = {6305, 6505, 6405}; /* by frag tag skin */

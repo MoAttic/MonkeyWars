@@ -387,9 +387,18 @@ static void countInitialize(GameSession *session) {
     s_initialized++;
 }
 
+static int s_calls_reset;
+
+void FragTag_CallsReset(void) {
+    s_calls_reset++;
+}
+
 static void checkRoundAndModes(void) {
     s_session->selector = 7;
+    g_gameLoopFrameCount = 900;
     Session_StartRound(s_session);
+    Test_Check(g_gameLoopFrameCount == 0 && s_calls_reset == 1,
+               "a round counts its frames from 0 and forgets the frag tag calls");
     Test_Check(s_round_players == COM_SEAT_MAX &&g_skyRotorSpinScale == 1.0f && g_roundTimerStep == 1.0f,
                "round start");
     SelectSpawnAndStartSession(s_session, 7);

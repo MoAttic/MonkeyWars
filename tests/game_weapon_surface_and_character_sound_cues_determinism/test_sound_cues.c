@@ -50,7 +50,7 @@ extern void Events_PostGameplayMessage(void *, void *, s32, CVector3, ContactEff
 extern void Player_AbsorbImpact(struct SharedPlayer *, LevelActor *);
 extern void Player_BeginJump(SharedPlayer *, struct LevelActor *);
 extern void Weapon_UpdateIdleWeaponSelection(struct LevelActor *, struct Dest *);
-extern u32 g_gameFrameCounter;
+extern u32 g_gameLoopFrameCount;
 extern void Player_UpdateFloatingState(SharedPlayer *, LevelActor *, f32);
 extern void Player_UpdateWadingState(SharedPlayer *, LevelActor *, f32);
 extern void Player_UpdateSwimmingState(SharedPlayer *, struct LevelActor *, f32);
@@ -227,7 +227,7 @@ static SharedPlayer *fresh_player(void) {
     s_random = 1;
     s_requestedState = 0;
     /* Past the gap of any frag tag call an earlier case gave. */
-    g_gameFrameCounter += 10 * FRAGTAG_CALL_GAP_FRAMES;
+    g_gameLoopFrameCount += 10 * FRAGTAG_CALL_GAP_FRAMES;
 
     SharedPlayer *player = &s_rig.player;
     memset(&s_rig.definition, 0, sizeof s_rig.definition);
@@ -613,8 +613,8 @@ static void frag_tag_call_gap(void) {
         player->controller = 0;
         memset(&s_rig.attack, 0, sizeof s_rig.attack);
         clear_log();
-        /* Four seconds of a jump and a press in every built frame. */
-        for (int frame = 0; frame < 2 * FRAGTAG_CALL_GAP_FRAMES; frame++, g_gameFrameCounter++) {
+        /* Four seconds of a jump and a press in every authored frame. */
+        for (int frame = 0; frame < 2 * FRAGTAG_CALL_GAP_FRAMES; frame++, g_gameLoopFrameCount++) {
             Player_BeginJump(player, (struct LevelActor *)&player->actor);
             player->actionFlags = 0x2000;
             Weapon_UpdateIdleWeaponSelection((struct LevelActor *)&player->actor, &s_rig.attack);
@@ -625,12 +625,20 @@ static void frag_tag_call_gap(void) {
         clear_log();
         Weapon_UpdateIdleWeaponSelection((struct LevelActor *)&player->actor, &s_rig.attack);
         Test_Check(s_count == 1, "the weapon button calls once the gap is over");
-        g_gameFrameCounter += FRAGTAG_CALL_GAP_FRAMES - 1;
+        g_gameLoopFrameCount += FRAGTAG_CALL_GAP_FRAMES - 1;
         Player_BeginJump(player, (struct LevelActor *)&player->actor);
         Test_Check(s_count == 1, "a jump within the gap of a press is silent");
         player->playerIndex = 1;
         Player_BeginJump(player, (struct LevelActor *)&player->actor);
         Test_Check(s_count == 2, "each player has a gap of its own");
+
+        /* A round start sets the count back, and the first call of the round comes a moment after the last one's frame. */
+        g_gameLoopFrameCount += 1;
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 2, "the gap still holds");
+        FragTag_CallsReset();
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 3, "a new round holds no call of the round before");
     }
 }
 

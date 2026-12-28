@@ -5,6 +5,7 @@
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/BOSS_STATE.H"
+#include "TRIALS/BOSS_MATCH.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -117,6 +118,11 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
 #line 115
         brain->behaviour->update(brain->player);
 #line 116
+    }
+    if (BossMatch_HoldsInput(brain->player)) {
+        ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
+        brain->fireRequested = 0;
+        brain->actionFlagFrames = 0;
     }
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;

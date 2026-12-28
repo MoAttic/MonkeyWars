@@ -572,12 +572,47 @@ int Com_BossFind(const char *name) {
     return -1;
 }
 
-bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, char *err,
-                        size_t err_size) {
+static int (*boss_level)(const char *name);
+
+void Com_MatchBossesSet(int (*level)(const char *name)) {
+    boss_level = level;
+}
+
+/* Reads "human" or "bot", either with ":<character>". */
+static bool parse_partner(Com_TrialSpec *spec, const char *text) {
+    static const struct {
+        const char *word;
+        Com_Partner partner;
+    } words[] = {{"human", COM_PARTNER_HUMAN}, {"bot", COM_PARTNER_BOT}};
+    spec->partner_character = COM_TRIAL_CHARACTER_AUTO;
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i) {
+        const size_t length = strlen(words[i].word);
+        if (strncmp(text, words[i].word, length) != 0 || (text[length] && text[length] != ':'))
+            continue;
+        spec->partner = words[i].partner;
+        if (text[length])
+            spec->partner_character = Com_MatchCharacterFind(text + length + 1);
+        return !text[length] || spec->partner_character >= 0;
+    }
+    return false;
+}
+
+bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, const char *partner,
+                        char *err, size_t err_size) {
     Com_TrialSpec work = {.character = COM_TRIAL_CHARACTER_AUTO, .boss = boss};
     if (!spec || !target)
         return refuse(err, err_size, "no trial");
-    if (boss) {
+    if (boss && strchr(target, ':')) {
+        work.trial = boss_level ? boss_level(target) : -1;
+        const size_t length = strlen(target);
+        if (work.trial < 0 || length >= sizeof work.pack_boss)
+            return refuse(err, err_size, "no pack has the boss \"%s\"", target);
+        memcpy(work.pack_boss, target, length + 1);
+        if (partner && !parse_partner(&work, partner))
+            return refuse(err, err_size, "no such partner: \"%s\"", partner);
+    } else if (partner) {
+        return refuse(err, err_size, "only a pack boss takes a second player");
+    } else if (boss) {
         work.trial = Com_BossFind(target);
         if (work.trial < 0)
             return refuse(err, err_size, "no such boss: \"%s\"", target);

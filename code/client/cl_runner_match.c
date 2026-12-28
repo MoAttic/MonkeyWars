@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cl_runner_catalog.h"
 
@@ -112,13 +113,25 @@ bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_siz
  */
 bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size)
 {
-    if (!spec || spec->trial < 0 || spec->trial >= COM_MATCH_LEVELS) {
+    if (!spec || spec->trial < 0 || (!spec->pack_boss[0] && spec->trial >= COM_MATCH_LEVELS)) {
         (void)snprintf(err, err_size, "no such trial");
         return false;
     }
     pthread_mutex_lock(&lock);
     pending = (RunnerMatch){.start = RUNNER_TRIAL, .humans = 1, .level = spec->trial, .boss = spec->boss};
     pending.characters[0] = spec->character;
+    if (spec->pack_boss[0]) {
+        pending.start = RUNNER_BOSS;
+        pending.kind = COM_MATCH_TEAMS;
+        pending.humans = spec->partner == COM_PARTNER_HUMAN ? 2 : 1;
+        pending.bots = spec->partner == COM_PARTNER_BOT ? 1 : 0;
+        pending.skill = COM_MATCH_SKILL_MIDDLE;
+        for (int i = 1; i < RUNNER_SEATS; ++i)
+            pending.characters[i] = i == 1 ? spec->partner_character : COM_TRIAL_CHARACTER_AUTO;
+        for (int i = 0; i < RUNNER_SEATS; ++i)
+            pending.loadouts[i] = -1;
+        memcpy(pending.pack_boss, spec->pack_boss, sizeof pending.pack_boss);
+    }
     waiting = true;
     pthread_mutex_unlock(&lock);
     return true;

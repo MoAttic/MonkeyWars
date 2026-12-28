@@ -18,6 +18,7 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "TRIALS/BOSS_MATCH.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -303,6 +304,9 @@ static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 positi
     }
     shield = Gobjinst_FindNearestBoneBounds(self, position, &g_damageBoneBoundsShield) ? &g_damageBoneBoundsShield : 0;
 have:
+    if (BossMatch_NoteHit(self, target, position)) {
+        shield = 0; /* its weak points count, and no part of the base body */
+    }
     *found = shield;
     if (shielded && shield != 0) {
         scale *= shield->factor;

@@ -19,6 +19,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/BOSS_STATE.H"
+#include "TRIALS/BOSS_MATCH.H"
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 
 /* Player state, projectiles, effects and linked-actor transitions. */
@@ -466,6 +467,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (0.0f < ((SharedPlayer *)player)->shield && kind != 32) {
         return;
     }
+    amount = BossMatch_Damage(player, amount, kind);
     wasDead = ((SharedPlayer *)player)->health == 0;
     if ((u32)((SharedPlayer *)player)->fxFlags & 0x100u) {
         health = ((SharedPlayer *)player)->health - amount;

@@ -24,6 +24,7 @@ extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "TRIALS/BOSS_MATCH.H"
 
 /* 8023EEF0_3.CPP */
 s32 CCollision_TestSegmentPolygon(ActorMotion *ray, BoxContactPolygon *poly, s32 keep);
@@ -144,6 +145,34 @@ void Graphu64_TransformPoints(f32 *m, f32 *in, f32 *out, u32 count);
 
 void Cache_UnlockResource(void *cache, CacheResourceNode *resource);
 
+/** Writes the eight corners of a box that lies along the axes. */
+static void box_corners(const Box *own, CVector3 corner[8]) {
+    corner[0].x = own->min.x;
+    corner[0].y = own->min.y;
+    corner[0].z = own->min.z;
+    corner[1].x = own->max.x;
+    corner[1].y = own->min.y;
+    corner[1].z = own->min.z;
+    corner[2].x = own->max.x;
+    corner[2].y = own->min.y;
+    corner[2].z = own->max.z;
+    corner[3].x = own->min.x;
+    corner[3].y = own->min.y;
+    corner[3].z = own->max.z;
+    corner[4].x = own->min.x;
+    corner[4].y = own->max.y;
+    corner[4].z = own->min.z;
+    corner[5].x = own->max.x;
+    corner[5].y = own->max.y;
+    corner[5].z = own->min.z;
+    corner[6].x = own->max.x;
+    corner[6].y = own->max.y;
+    corner[6].z = own->max.z;
+    corner[7].x = own->min.x;
+    corner[7].y = own->max.y;
+    corner[7].z = own->max.z;
+}
+
 void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {
     CVector3 vertices[8];
     CVector3 corners[8];
@@ -155,8 +184,7 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     s32 driven;
     void **resource;
     void **shape;
-    Box *own;
-    CVector3 *corner;
+    Box bossParts[BOSS_MATCH_BOXES];
     BoxContactPartTable *table;
     BoxContactTransform *part;
     f32 *extent;
@@ -166,6 +194,14 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     s32 i;
     PackedMatrixWords *bone;
 
+    count = BossMatch_Boxes(actor, bossParts);
+    for (i = 0; i < count; i++) {
+        box_corners(&bossParts[i], vertices);
+        CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, 0, -1);
+    }
+    if (count != 0) {
+        return;
+    }
     driven = 0;
     if (ray->motionSettings->dwFlags & 0x20000u) {
         if (*((s32 *)(actor->definition)) == 1 || *((s32 *)(actor->definition)) == 4) {
@@ -262,32 +298,7 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
         Graphu64_TransformPoints(actor->transform, corners, vertices, 8);
         Cache_UnlockResource(0, (CacheResourceNode *)shape);
     } else {
-        own = &actor->bounds;
-        corner = vertices;
-        corner[0].x = own->min.x;
-        corner[0].y = own->min.y;
-        corner[0].z = own->min.z;
-        corner[1].x = own->max.x;
-        corner[1].y = own->min.y;
-        corner[1].z = own->min.z;
-        corner[2].x = own->max.x;
-        corner[2].y = own->min.y;
-        corner[2].z = own->max.z;
-        corner[3].x = own->min.x;
-        corner[3].y = own->min.y;
-        corner[3].z = own->max.z;
-        corner[4].x = own->min.x;
-        corner[4].y = own->max.y;
-        corner[4].z = own->min.z;
-        corner[5].x = own->max.x;
-        corner[5].y = own->max.y;
-        corner[5].z = own->min.z;
-        corner[6].x = own->max.x;
-        corner[6].y = own->max.y;
-        corner[6].z = own->max.z;
-        corner[7].x = own->min.x;
-        corner[7].y = own->max.y;
-        corner[7].z = own->max.z;
+        box_corners(&actor->bounds, vertices);
     }
     CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, 0, -1);
 }

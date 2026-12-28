@@ -426,8 +426,8 @@ static void boss_command(MoTechConsole *console, void *user, int argc, const cha
     (void)console;
     Com_MatchConsole *match = user;
     char err[ERR] = "";
-    if (argc < 2 || argc > 3)
-        say(match, "usage: boss <bastille|mantid|symbiont|talset> [character]");
+    if (argc < 2 || argc > 4)
+        say(match, "usage: boss <bastille|mantid|symbiont|talset> [character], or boss <pack>:<boss> [character] [human|bot[:character]]");
     else if (!Com_MatchConsoleTrial(match, true, argc - 1, argv + 1, err, sizeof err))
         say(match, "boss: %s", err[0] ? err : "couldn't start the boss fight");
 }
@@ -437,8 +437,8 @@ static void boss_command(MoTechConsole *console, void *user, int argc, const cha
  *
  * @param match The match console.
  * @param boss True for a boss name, false for a trial number.
- * @param argc Argument count without the command name, 1 or 2.
- * @param argv The target and the optional character.
+ * @param argc Argument count without the command name, 1 to 3.
+ * @param argv The target, the optional character and the optional second player.
  * @param err Receives the reason of a refusal.
  * @param err_size Size of err.
  * @return True when the launch was handed to start_trial.
@@ -446,11 +446,11 @@ static void boss_command(MoTechConsole *console, void *user, int argc, const cha
 bool Com_MatchConsoleTrial(Com_MatchConsole *match, bool boss, int argc, const char *const *argv, char *err,
                            size_t err_size) {
     Com_TrialSpec spec;
-    if (argc < 1 || argc > 2) {
-        (void)snprintf(err, err_size, "takes a target and an optional character");
+    if (argc < 1 || argc > 3) {
+        (void)snprintf(err, err_size, "takes a target, an optional character and an optional second player");
         return false;
     }
-    if (!Com_TrialSpecParse(&spec, boss, argv[0], argc == 2 ? argv[1] : nullptr, err, err_size))
+    if (!Com_TrialSpecParse(&spec, boss, argv[0], argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr, err, err_size))
         return false;
     if (!match->start_trial) {
         (void)snprintf(err, err_size, "no game is running");
@@ -500,7 +500,10 @@ static const struct {
      " bots, cameras 1 to players",
      demo_command},
     {"trial", "trial <0-35> [character] : start a one player trial", trial_command},
-    {"boss", "boss <bastille|mantid|symbiont|talset> [character] : start a boss fight", boss_command},
+    {"boss",
+     "boss <bastille|mantid|symbiont|talset|pack:boss> [character] [human|bot[:character]] : start a boss fight, a pack boss "
+     "also with a second player",
+     boss_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
     {"endmatch", "endmatch : end the match in play as its time limit does", endmatch_command},
 };

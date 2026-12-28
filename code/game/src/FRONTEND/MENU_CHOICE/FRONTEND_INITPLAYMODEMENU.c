@@ -22,6 +22,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "motech/status.h"
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
 extern void TitleWhoosh_Reset(void);
@@ -208,7 +209,7 @@ static int quickmatch_pack_fighters(void) {
 
 static int quickmatch_pack_fighter(int place) {
     const Pack_Character *character = Pack_CastAt((size_t)place);
-    return character && !character->hidden ? PACK_CHARACTER_FIRST + place : -1;
+    return character && Pack_CharacterOffered(character) ? PACK_CHARACTER_FIRST + place : -1;
 }
 
 /* The character data the draw weighs: the character's model lists its weapons by slot, and one whose slots hold melee
@@ -373,7 +374,10 @@ void Frontend_StartQuickmatch(void) {
 }
 
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
+#include "TRIALS/BOSS_MATCH.H"
 static const char runnerRule[] = "runner";
+/* The falls that lose a boss fight from the console, as many as The Catacombs gives lives. */
+enum { CONSOLE_BOSS_FALLS = 3 };
 
 /* The runner's requests (PORT/RUNNER_MATCH.H), each through the path the cartridge or a player takes: the cheat codes
  * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickmatch match
@@ -456,6 +460,12 @@ int Frontend_RunRunnerRequest(int owner) {
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
+    if (seated.start == RUNNER_BOSS) {
+        const BossMatchSetup fight = {.name = seated.pack_boss, .tier = 1, .respawns = CONSOLE_BOSS_FALLS};
+        if (BossMatch_Begin(&fight) != MOTECH_OK) {
+            return 0; /* it said why, and the menu stays */
+        }
+    }
     if (g_netSeam != NULL) {
         /* Nobody stands at the start notice of a network match, so the arena opens at once on every machine. */
         g_netSeam->seat();

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
+#include "TRIALS/BOSS_MATCH.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/VECTOR4F.H"
@@ -849,6 +850,9 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
         if (G_GameModeFrame(world)) {
             return; /* a mode of code/modes decides this match */
+        }
+        if (BossMatch_Frame(world)) {
+            return; /* the players lost to a pack boss */
         }
         rules = gameStatus(); RUNNER_ROUND_CLOCK(rules->timeLimit);
         if (rules->elapsed != 0 || g_gameSettings.local == 0) {

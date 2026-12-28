@@ -60,6 +60,7 @@
 #include "game/include/SCENE/LEVEL_LIGHT.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "game/include/TRIALS/TRIALS_FLOW.H"
+#include "game/include/TRIALS/BOSS_SOURCE.H"
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
 #include "input/in_pak.h"
@@ -104,6 +105,7 @@
 #include "sys_process.h"
 #include "sys_profiler.h"
 #include "sys_public.h"
+#include "trials/boss_catalog.h"
 #include "ui/binding_menu.h"
 #include "ui/menu_cues.h"
 #include "ui/mwui_theme.h"
@@ -892,8 +894,11 @@ static bool console_start_trial(void *context, const Com_TrialSpec *spec, char *
     char line[128], character[16] = "auto";
     if (spec->character != COM_TRIAL_CHARACTER_AUTO)
         Com_Text(character, sizeof character, "%d", spec->character);
-    Com_Text(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial",
-             spec->trial, Com_MatchLevelName(spec->trial), character);
+    if (spec->pack_boss[0])
+        Com_Text(line, sizeof line, "boss fight queued: %s", spec->pack_boss);
+    else
+        Com_Text(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial",
+                 spec->trial, Com_MatchLevelName(spec->trial), character);
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_print(console, line);
     motech_console_print(console, "It starts when the game is on the main menu or Press Any Button.");
@@ -1813,6 +1818,7 @@ static void release_assets(void) {
     PackPicture_Shutdown();
     (void)Pack_CheatsBind(nullptr); /* to let go is never refused */
     Fighter_Shutdown();
+    BossCatalog_Close();
     UI_Shutdown();
     Scene_LevelsUnbind();
     Geometry_ModelsRelease();
@@ -1921,6 +1927,13 @@ static int register_plugins(const char *fs_game) {
                       why[0] ? why : motech_status_name(status));
         return status;
     }
+    status = BossCatalog_Open(vfs);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "plugins: the bosses of the additive packs were not taken: %s\n", motech_status_name(status));
+        return status;
+    }
+    Com_MatchBossesSet(BossCatalog_Level);
+    G_BossSourceBind();
     status = register_pack_cues();
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: the cues of the additive packs were not taken: %s\n", motech_status_name(status));

@@ -2,6 +2,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "TRIALS/BOSS_MATCH.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -133,6 +134,7 @@ void Playerai_RefreshCachedModelBounds(void *actorIn) {
             Cache_UnlockResource(0, animationResource);
         }
     }
+    BossMatch_Bounds(object);
 }
 
 void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled, f32 frameStep) {

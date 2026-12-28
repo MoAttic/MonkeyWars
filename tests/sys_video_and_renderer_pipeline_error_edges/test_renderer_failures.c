@@ -283,6 +283,15 @@ static void render_thread(void) {
     CHECK(own != next);
     CHECK(R_SmpGetStats().failed == failed + 2);
 
+    /* Without another render call, the present of the frame reports its refused draw, once, and shows nothing. */
+    harness_fail.draw = true;
+    own = table->render(&commands);
+    const bool shown = table->present();
+    harness_fail.draw = false;
+    CHECK(own != shown);
+    CHECK(table->render(&commands) && table->present());
+    CHECK(R_SmpGetStats().failed == failed + 3);
+
     /* A packet with no memory is drawn on this thread and answers for itself. */
     (void)R_SmpSys(&sys, false);
     table = R_SmpSys(&sys, true);

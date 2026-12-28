@@ -29,7 +29,7 @@ void R_SmpDrain(void);
 typedef struct {
     uint64_t drawn;  /* packets the render thread drew */
     uint64_t drains; /* platform calls that waited for the render thread */
-    uint64_t failed; /* draws the platform refused, each reported by the next render call */
+    uint64_t failed; /* draws the platform refused, each reported by the next render or present call */
 } R_SmpStats;
 
 R_SmpStats R_SmpGetStats(void);

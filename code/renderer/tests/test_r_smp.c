@@ -78,7 +78,9 @@ static int draw_tick(const TestMatrixRate *rate, const TestMatrixSize *size, voi
             ++refused_seen;
         pass.clear_depth = -1.0f; /* the caller reuses its list at once */
     }
-    Test_Check(sys->present() && atomic_load(&drawn) == submitted, "present waited for every draw before it");
+    if (!sys->present())
+        ++refused_seen;
+    Test_Check(atomic_load(&drawn) == submitted, "present waited for every draw before it");
     return 0;
 }
 

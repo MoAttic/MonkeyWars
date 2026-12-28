@@ -7,10 +7,12 @@
 #include "renderer/r_smp.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_thread.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -64,6 +66,10 @@ static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
     return true;
 }
 
+/** Textures the platform holds, and lists that did not name exactly those with every pass. */
+static size_t uploaded_count;
+static _Atomic uint32_t strange_tables;
+
 /**
  * Fake platform: counts texture uploads.
  *
@@ -72,11 +78,15 @@ static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
  * @return Always true.
  */
 static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
-    (void)resources;
+    uploaded_count = resources->texture_count;
     atomic_store(&last_keep, keep);
     atomic_fetch_add(&uploads, 1);
     return true;
 }
+
+/** While set, the platform refuses every draw and counts it once the refusal is out. */
+static _Atomic bool refuse_draws;
+static _Atomic uint32_t refusals;
 
 /**
  * Fake platform: counts drawn lists.
@@ -85,7 +95,16 @@ static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
  * @return True when the list is valid.
  */
 static bool fake_render(const R_CommandList *commands) {
+    if (atomic_load(&refuse_draws)) {
+        SDL_Delay(5); /* the frame thread is long past its render call when the refusal comes */
+        atomic_fetch_add(&refusals, 1);
+        return false;
+    }
     atomic_fetch_add(&rendered, 1);
+    for (size_t i = 0; i < commands->pass_count; ++i)
+        if (commands->passes[i].has_mesh && (commands->passes[i].mesh.texture_count != uploaded_count ||
+                                             commands->passes[i].mesh.textures != commands->passes[0].mesh.textures))
+            atomic_fetch_add(&strange_tables, 1);
     drawn_w = commands->world_width ? commands->world_width : size_w;
     drawn_h = commands->world_height ? commands->world_height : size_h;
     shown_w = size_w;
@@ -541,6 +560,104 @@ static void live_switch(bool start_smp) {
     textured_frame(api);
     Test_Check(atomic_load(&uploads) == uploaded + 1, "the table is clean again after the upload");
     R_PluginShutdown();
+}
+
+/**
+ * A frame whose draw the platform refuses fails itself, and nothing of it is in flight when it ends. The next is whole.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void refused_frame(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the platform binds");
+    const MoTechRendererApi *api = R_RendererApi();
+    textured_frame(api);
+    const MoTechQuad dot = {{0, 0, 1, 1}, {0, 0, 0, 0}, nullptr, {1, 2, 3, 255}};
+    for (uint32_t round = 1; round <= 3; ++round) {
+        atomic_store(&refusals, 0);
+        atomic_store(&refuse_draws, true);
+        Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK,
+                   "a frame is recorded");
+        Test_Check(api->end_frame(api->self) == MOTECH_ERR_IO, "the frame that was refused is the one that fails");
+        Test_Check(atomic_load(&refusals) == 1, "and its draw is over when it ends");
+        atomic_store(&refuse_draws, false);
+        textured_frame(api);
+    }
+    R_PluginShutdown();
+}
+
+enum { LATE_TEXTURES = 4000 };
+static _Atomic bool textures_done;
+
+/** Registers textures as fast as it can, while the frame thread builds its lists. */
+static int register_textures(void *context) {
+    (void)context;
+    for (uint32_t i = 0; i < LATE_TEXTURES; ++i) {
+        const uint8_t pixel[4] = {(uint8_t)i, (uint8_t)(i >> 8u), 201, 9};
+        Test_Check(R_RegisterTexture(1, 1, pixel) != R_TEXTURE_NONE, "a texture registers from another thread");
+    }
+    atomic_store(&textures_done, true);
+    return 0;
+}
+
+/**
+ * Another thread registers textures while frames of a native pass under 2D draws are built. Every pass of a list names the
+ * one table the platform took.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void growing_registry(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the platform binds");
+    const MoTechRendererApi *api = R_RendererApi();
+    static const uint8_t texels[4] = {7, 7, 7, 255};
+    static const MoTechImage image = {1, 1, texels};
+    const MoTechQuad quad = {{2, 2, 4, 4}, {0, 0, 0, 0}, &image, {255, 255, 255, 255}};
+    const uint32_t corners[3] = {0, 1, 2};
+    const R_Vertex triangle[3] = {{.color = {1, 1, 1, 1}}, {.color = {1, 1, 1, 1}}, {.color = {1, 1, 1, 1}}};
+    const R_Material flat = {.texture_index = R_TEXTURE_NONE};
+    const R_Batch batch = {.index_count = 3};
+    R_RegistryClear();
+    atomic_store(&strange_tables, 0);
+    atomic_store(&textures_done, false);
+    Sys_Thread *worker = Sys_ThreadStart("textures", register_textures, nullptr);
+    Test_Check(worker != nullptr, "the other thread starts");
+    for (bool last = false; !last;) {
+        last = atomic_load(&textures_done);
+        Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK, "a frame begins");
+        R_Pass world;
+        R_PassInit(&world);
+        world.clear_flags = R_CLEAR_ALL;
+        world.has_mesh = true;
+        world.mesh = (R_Mesh){.vertices = triangle,
+                              .vertex_count = 3,
+                              .indices = corners,
+                              .index_count = 3,
+                              .materials = &flat,
+                              .material_count = 1,
+                              .batches = &batch,
+                              .batch_count = 1};
+        Test_Check(R_FrameTextures(&world.mesh.textures, &world.mesh.texture_count) == MOTECH_OK &&
+                       R_FramePass(&world) == MOTECH_OK && api->draw_quad(api->self, &quad) == MOTECH_OK,
+                   "a native pass and a 2D draw are recorded");
+        Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame is drawn");
+    }
+    (void)Sys_ThreadJoin(worker);
+    Test_Check(atomic_load(&strange_tables) == 0, "every pass of a list names the table the platform holds");
+    R_PluginShutdown();
+    R_RegistryClear();
 }
 
 /** SDL's allocator as it was before startup_thread_failure replaced it. */
@@ -1001,12 +1118,16 @@ int main(int argc, char **argv) {
         replay(false);
         replay_parity();
         run(false);
+        refused_frame(false);
         return 0;
     }
     startup_thread_failure();
     picture_settings(true);
     replay(true);
     run(true);
+    refused_frame(true);
+    growing_registry(false);
+    growing_registry(true);
     live_switch(false);
     live_switch(true);
     return 0;

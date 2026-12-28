@@ -8,8 +8,8 @@
 
 /* The frame thread owns the write side of the queue and every call into the platform but Sys_Draw. The render thread
  * owns the read side and Sys_Draw. The fence counts the packets drawn, so a drain is a wait for the fence to reach the
- * last packet published. A draw the platform refused is kept and returned by the next render call, as a frame late as
- * the draw itself was.
+ * last packet published. A draw the platform refused is kept until the next render or present call returns it. A frame
+ * renders once and then presents, so its own present reports it and nothing of the frame is left in flight.
  *
  * The GPU device is current on one thread at a time. The frame thread lets go of it when the render thread starts and
  * after the platform's init (Sys_VideoUnbindThread), the render thread takes it for each draw and gives it back
@@ -154,7 +154,8 @@ static uint64_t smp_lifecycle_epoch(void) {
 }
 static bool smp_present(void) {
     R_SmpDrain();
-    return smp.inner->present();
+    /* As with r_smp 0, a frame whose draw was refused fails here and the picture before it is not shown again. */
+    return !atomic_exchange(&smp.refused, false) && smp.inner->present();
 }
 static bool smp_capture_to_memory(unsigned char **rgb, uint32_t *width, uint32_t *height) {
     R_SmpDrain();

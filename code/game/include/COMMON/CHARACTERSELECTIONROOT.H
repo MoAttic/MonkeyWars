@@ -25,6 +25,12 @@ typedef struct RosterSlot RosterSlot;
 
 struct StateFlags;
 
+/**
+ * Gives a choosing player the next fighter of the question mark in one of its costumes. It walks through every fighter that may be
+ * played, those of the roster and those of the packs, in an order drawn at random, and shows none twice before the lap is over.
+ * Menu_DrawCharacterPreviews calls it again each tenth of a second while the cursor of the player stands on the question mark.
+ * @param player Player slot 0 to 3. A player who does not choose keeps the character.
+ */
 extern void Menu_RandomizeCharacterPreview(s32 player);
 
 struct SelectionScreenPlayer;

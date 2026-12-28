@@ -431,13 +431,52 @@ static void check_character_turns(void) {
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);
     (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0);
     Test_Check(entry_of(0)->choice == 0, "another character starts in the first costume");
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind != KEY_SECOND &&
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind != KEY_SECOND &&
                    entry_of(0)->selectionState == 1,
-               "the question mark draws another character and confirms nothing");
+               "the cursor on the question mark draws another character and confirms nothing");
+    const s32 drawn = entry_of(0)->kind;
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind == drawn,
+               "a pointer that moves over it draws no other");
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 1, "and shows no costumes of a fighter who passes by");
 
     Test_Check(!shown(UI_SELECT_OWNER_CHARACTER)->seat[1].seated, "a free seat shows no player");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_PLAYERS && s_blocks == 0,
                "back leaves the character page and releases it");
+}
+
+/** Accept on the question mark locks the fighter the bay shows, of the roster or of a pack, and puts the cursor on him. */
+static void check_random_locks(void) {
+    bool roster = false, pack = false;
+    for (int round = 0; round < 64; round++) {
+        open_characters(2);
+        s_random = 7 * round;
+        (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0);
+        const s32 kind = entry_of(0)->kind;
+        const int number = Menu_PackNumber(kind);
+        s_poses = 0;
+        Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind == kind &&
+                       entry_of(0)->selectionState == 3 && s_poses == 1 && s_posed == 0,
+                   "accept confirms the fighter on show");
+        const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
+        const int cell = number > 0 ? UI_SELECT_ROSTER : Key_FindCharacterPreviewRow(kind);
+        Test_Check(page->cursor[0] == UI_SELECT_ID_NONE && page->seat[0].cell == cell && page->named == (number > 0 ? 0 : -1),
+                   "the cursor stands on his square and a pack character is named");
+        Test_Check(entry_of(1)->selectionState == 1, "the other player still chooses");
+        roster = roster || number < 0;
+        pack = pack || number > 0;
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(0)->kind == kind,
+                   "back takes the confirm back and keeps the fighter");
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back leaves the page");
+    }
+    Test_Check(roster && pack, "both the roster and the packs are drawn");
+
+    open_characters(1);
+    (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0);
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT &&
+                   (Fighter_Number(&g_gameSettings.playerSettings[0]) != Key_GetCharacterPreviewModel(KEY_SECOND)),
+               "a tap with no hover draws a fighter, and the last confirm opens the loadouts with him");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "both pages close");
 }
 
 /** Every player has an own cursor, confirms in any order and takes back the own confirm alone. */
@@ -1170,6 +1209,7 @@ int main(void) {
                    g_gameSettings.trialOther == 10 && g_gameSettings.multiplayerRuleBytes[0] == 1 && Join_CountUsedSlots() == 0,
                "the game starts with every limit at ten, kill friend on and no bot");
     check_character_turns();
+    check_random_locks();
     check_seats_choose();
     check_bot_default();
     check_match_starts();

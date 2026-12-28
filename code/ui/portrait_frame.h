@@ -38,12 +38,6 @@ typedef struct PortraitFrame {
     float height; /* its width is the height times the shape of the bay */
 } PortraitFrame;
 
-/* The part of the frame of a wide bay a fighter is shown by, in shares of the bay from its top left. The height follows the width,
- * so the part has the shape of the bay. */
-typedef struct PortraitCrop {
-    float left, top, width;
-} PortraitCrop;
-
 /* Measures a bust. The triangles are the indices, three at a time. axis is the line across the picture the cartridge puts the
  * faces of this bay on, and panel the width of its panel there.
  * The head is the highest large part near the axis with what sits on it. A bust with something higher over that part has no head
@@ -53,16 +47,15 @@ typedef struct PortraitCrop {
 [[nodiscard]] int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t *indices, uint32_t index_count,
                                    float axis, float panel, PortraitShape *out);
 
+/* How much larger a fighter stands in a bay than in a bay of the cartridge as tall. The cartridge fills its narrow bays from side
+ * to side. A head grows by the root of what a bay is wider, so it keeps its share of the surface of the bay and the shoulders run
+ * past both sides. aspect is the width of the bay divided by its height, and a bay past twice the width adds nothing. */
+[[nodiscard]] float Portrait_Closer(float aspect);
+
 /* Places a measured bust in a bay. aspect is the width of the bay divided by its height.
  * Answers MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, an aspect that is not finite and positive or a shape with no size.
  * A refusal leaves out unchanged. */
 [[nodiscard]] int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out);
-
-/* Moves a frame in on a part of itself. aspect is the width of the bay divided by its height, and share how much of the way it
- * goes, from 0 for the frame as it is to 1 for the whole part, so a bay that slides open moves in as it opens.
- * Answers MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, an aspect that is not finite and positive, a share outside 0 to 1 or
- * a part with no width or outside the bay. A refusal leaves the frame unchanged. */
-[[nodiscard]] int Portrait_Crop(PortraitFrame *frame, const PortraitCrop *crop, float aspect, float share);
 
 #ifdef __cplusplus
 }

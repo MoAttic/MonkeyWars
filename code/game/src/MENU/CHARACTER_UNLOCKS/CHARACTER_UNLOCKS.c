@@ -1,5 +1,7 @@
 #include "COMMON/OBJRECAT4V7.H"
 extern s32 Graphu64_NextRandom(void);
+#include <math.h>
+
 #include "include_asm.h"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -132,70 +134,72 @@ static void preview_fill(bool flash) {
 static constexpr s32 SELECT_ROSTER = 17;
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
-/** The fighters of the roster a wide bay moves in on, by their row. A bust the cartridge cut for its narrow panel ends beside the
- * head: the shoulders of Turok stop short, Syra has one arm, and the Mantid Mites and the Oblivion Spawn leave a wide bay bare
- * around them. Each has a part of his own that puts these ends past the edge of the bay and keeps the room over his head. The
- * parts were read on a bay 331 by 384 pixels large. Every other fighter fills a wide bay as he is. */
-static constexpr f32 CROP_W = 331.0f, CROP_H = 384.0f;
-static const struct {
-    s32 row;
-    PortraitCrop crop;
-} k_wide_crops[] = {
-    {0, {47.0f / CROP_W, 7.0f / CROP_H, 240.0f / CROP_W}},   /* Turok */
-    {10, {14.0f / CROP_W, 32.0f / CROP_H, 303.0f / CROP_W}}, /* Oblivion Spawn */
-    {12, {48.0f / CROP_W, 20.0f / CROP_H, 265.0f / CROP_W}}, /* Syra */
-    {16, {22.0f / CROP_W, 51.0f / CROP_H, 287.0f / CROP_W}}, /* Mantid Mites */
-};
+/**
+ * Turns a fighter of the cartridge from how it stands.
+ * @param model The preview of the fighter.
+ * @param degrees The angle it faces.
+ */
+static void face(ModelPreview *model, f32 degrees) {
+    model->angleDegrees = degrees;
+    model->sub190.yaw = degrees * 0.017453294f; /* the pose of this frame is built from the yaw of the actor */
+}
 
 /**
- * Moves the frame of a fighter in on the part a wide bay shows of him, by as much as the bay is wide by now.
- * @param row The row of the fighter in the roster, below 0 for a menu whose bays are never wide.
- * @param panel The panel of the cartridge, whose shape a bay that is not wide has.
- * @param aspect The width of the bay divided by its height.
- * @param frame The frame.
- * @return The status of Portrait_Crop, MOTECH_OK for a fighter with no part of his own.
+ * Finds how far the head of a fighter moves across the picture when it turns. A long neck turns about the feet far behind the
+ * head, which would leave the bay.
+ * @param model The preview, measured as it stands.
+ * @param turn The degrees.
+ * @param axis The line across the picture the faces of its bay stand on.
+ * @param panel The width of the panel there.
+ * @return The way in heights of the picture, 0 when the turned head is not found.
  */
-static int crop_wide(s32 row, const MenuScissorRect *panel, f32 aspect, PortraitFrame *frame) {
-    const f32 narrow = (f32)(panel->right - panel->left) / (f32)(panel->bottom - panel->top);
-    const f32 share = fminf(fmaxf(aspect / narrow - 1.0f, 0.0f), 1.0f);
-    for (size_t i = 0; i < sizeof k_wide_crops / sizeof k_wide_crops[0]; i++) {
-        if (k_wide_crops[i].row == row) {
-            return Portrait_Crop(frame, &k_wide_crops[i].crop, aspect, share);
-        }
-    }
-    return MOTECH_OK;
+static f32 head_moves(ModelPreview *model, f32 turn, f32 axis, f32 panel) {
+    const PortraitShape shape = model->shape;
+    const f32 stands = model->angleDegrees;
+    face(model, stands + turn);
+    model->measured = false;
+    const f32 moves = Preview_Measure(model, axis, panel) ? model->shape.middle - shape.middle : 0.0f;
+    model->shape = shape;
+    model->measured = true;
+    face(model, stands);
+    return moves;
 }
 
 /**
  * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
- * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel.
+ * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel, and a wide
+ * bay the upper middle of it, as much closer as a fighter of the cartridge stands there.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
- * @param row The row of a fighter of the cartridge in the roster, below 0 on a menu whose bays are never wide.
  * @param seat The seat.
+ * @param turn The degrees a fighter of the cartridge is turned by. Its head stays where it is in the bay.
  * @param target The target.
  * @param bay The bay, in target pixels.
  * @return True when g_selectPreviewFit holds the fit, false while the model of the fighter is not there or the bay has no pixel.
  */
-static bool fit_bay(ModelPreview *model, int pack, s32 row, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
+static bool fit_bay(ModelPreview *model, int pack, int seat, f32 turn, MoTechViewportSize target, MoTechViewportRect bay) {
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
     if (!(bay.w > 0.0f) || !(bay.h > 0.0f)) {
         return false;
     }
     int status = MOTECH_OK;
     if (pack != 0) {
-        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+        const f32 closer = Portrait_Closer(bay.w / bay.h);
+        const f32 middle = 0.5f * (f32)(panel->left + panel->right), half = 0.5f * (f32)(panel->right - panel->left) / closer;
+        const MwuiRect cells = {middle - half, (f32)panel->top, middle + half,
+                                (f32)panel->top + (f32)(panel->bottom - panel->top) / closer};
         const MoTechSubViewportCamera camera = bay_camera(cells);
         status = motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit);
     } else {
         const f32 cell = BAY_PICTURE / BAY_GRID_COLUMNS;
-        if (!Preview_Measure(model, 0.5f * (f32)(panel->left + panel->right) * cell, (f32)(panel->right - panel->left) * cell)) {
+        const f32 axis = 0.5f * (f32)(panel->left + panel->right) * cell, width = (f32)(panel->right - panel->left) * cell;
+        if (!Preview_Measure(model, axis, width)) {
             return false;
         }
         PortraitFrame frame;
         status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
-        if (status == MOTECH_OK) {
-            status = crop_wide(row, panel, bay.w / bay.h, &frame);
+        if (turn != 0.0f) {
+            frame.x += head_moves(model, turn, axis, width);
         }
         if (status == MOTECH_OK) {
             status = bay_show(target, bay, &frame, &g_selectPreviewFit);
@@ -212,8 +216,45 @@ typedef struct Portrait {
     ModelPreview *model;
     s32 *flash; /* nullptr for a portrait that never flashes */
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
-    s32 row;    /* the row of a fighter of the cartridge in the roster, below 0 on a menu whose bays are never wide */
+    f32 turn;   /* the degrees it is turned by from how it stands in its bay */
 } Portrait;
+
+/** The built frames the question mark shows each fighter for, a tenth of a second, and those of one swing to both sides and back. */
+static constexpr u32 RANDOM_SHOW_FRAMES = 3, RANDOM_SWING_FRAMES = 36;
+/** The degrees a fighter swings to each side. A bust of the cartridge is open at the back, so it never turns all the way round. */
+static constexpr f32 RANDOM_SWING = 40.0f;
+
+/** The walk of the question mark of one player through the fighters: a start and a step that shares no factor with their count
+ * are drawn at random, so one lap shows each of them once. */
+typedef struct RandomWheel {
+    u32 rows;  /* the fighters it was drawn for, 0 for a wheel not drawn yet */
+    u32 at, step;
+    u32 frame; /* the built frames the cursor has stood on the question mark */
+} RandomWheel;
+static RandomWheel s_wheels[UI_SELECT_PLAYERS];
+
+/** Tells whether the cursor of a player who still chooses stands on the question mark of the character page. */
+static bool wheel_turns(s32 player) {
+    return UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && Menu_PlayerIsChoosing(player) &&
+           UI_SelectStateGet()->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM;
+}
+
+/** Shows the next fighter on every question mark whose time is up, and forgets the wheel of a player who left his. */
+static void turn_wheels(void) {
+    for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
+        if (!wheel_turns(player)) {
+            s_wheels[player] = (RandomWheel){0};
+        } else if (++s_wheels[player].frame % RANDOM_SHOW_FRAMES == 0) {
+            Menu_RandomizeCharacterPreview(player);
+        }
+    }
+}
+
+/** The degrees the fighter of a player is turned by, 0 away from the question mark. */
+static f32 wheel_angle(s32 player) {
+    const f32 round = (f32)(s_wheels[player].frame % RANDOM_SWING_FRAMES) / (f32)RANDOM_SWING_FRAMES;
+    return wheel_turns(player) ? RANDOM_SWING * sinf(round * 6.2831853f) : 0.0f;
+}
 
 /** The fighters of the mission tree or of a paused match, in the upper and the lower bay. */
 static BayFighter s_tree_fighters[2];
@@ -235,15 +276,14 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
 
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        out[i] = (Portrait){.row = -1};
+        out[i] = (Portrait){0};
     }
     if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             SelectionScreenPlayer *entry = &menu->players[i];
             if (entry->selectionState == 1 || entry->selectionState == 3) {
                 const int number = Menu_PackNumber(entry->kind);
-                const int row = number > 0 ? -1 : Key_FindCharacterPreviewRow(entry->kind);
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0, row};
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0, wheel_angle(i)};
             }
         }
         return UI_SELECT_ID_CHARACTER_VIEW;
@@ -259,8 +299,8 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
         return UI_SELECT_ID_EQUIP_VIEW;
     }
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
-        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack, .row = -1};
-        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack, .row = -1};
+        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
+        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
         return UI_SELECT_ID_TREE_VIEW;
     }
     return UI_SELECT_ID_NONE;
@@ -334,6 +374,18 @@ static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
 }
 
 /**
+ * Draws a fighter of the cartridge turned from how it stands.
+ * @param model The preview of the fighter.
+ * @param turn The degrees.
+ */
+static void draw_turned(ModelPreview *model, f32 turn) {
+    const f32 stands = model->angleDegrees;
+    face(model, stands + turn);
+    Preview_DrawModelPreview(model);
+    model->angleDegrees = stands;
+}
+
+/**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
  * portrait inside it. A bay keeps its fighter until the next one is ready, and one with none yet keeps the glass of the page.
  * @param fighters True to draw the portraits, false for their black bays alone.
@@ -344,6 +396,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     uint32_t target_w = 0;
     uint32_t target_h = 0;
 
+    turn_wheels();
     const int view = collect_portraits(portraits);
     step_bays(portraits, view);
     if (view == UI_SELECT_ID_NONE) {
@@ -372,7 +425,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (portraits[i].model == NULL) {
             continue;
         }
-        if (!fit_bay(portraits[i].model, portraits[i].pack, portraits[i].row, i, (MoTechViewportSize){target_w, target_h},
+        if (!fit_bay(portraits[i].model, portraits[i].pack, i, portraits[i].turn, (MoTechViewportSize){target_w, target_h},
                      bay_of_box(bays[i]))) {
             continue;
         }
@@ -388,9 +441,9 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
         if (portraits[i].pack != 0) {
-            Fighter_DrawPortrait(portraits[i].pack, i);
+            Fighter_DrawPortrait(portraits[i].pack, i, portraits[i].turn);
         } else {
-            Preview_DrawModelPreview(portraits[i].model);
+            draw_turned(portraits[i].model, portraits[i].turn);
         }
     }
     preview_fill(false);
@@ -676,53 +729,71 @@ int Menu_ReopenPlayerCharacter(s32 player) {
     return MOTECH_OK;
 }
 
+/** Finds the greatest number that divides both of two numbers over zero. */
+static u32 common_factor(u32 a, u32 b) {
+    while (b != 0) {
+        const u32 rest = a % b;
+        a = b;
+        b = rest;
+    }
+    return a;
+}
+
+/**
+ * Draws the walk of a wheel through a count of fighters.
+ * @param rows The count, over 1.
+ * @return The wheel, before its first step.
+ */
+static RandomWheel draw_wheel(u32 rows) {
+    RandomWheel wheel = {.rows = rows, .at = (u32)Graphu64_NextRandom() % rows, .step = 1 + (u32)Graphu64_NextRandom() % (rows - 1)};
+    while (common_factor(wheel.step, rows) != 1) {
+        wheel.step = wheel.step % (rows - 1) + 1;
+    }
+    return wheel;
+}
+
+/**
+ * Tells whether a fighter may be played now. It loads the look of a pack character, which hides one that does not load.
+ * @param row The row of the roster, or SELECT_ROSTER plus the place of a pack character in the cast.
+ * @param unlocked One bit for each row of the roster.
+ * @return True for a fighter that Menu_ConfirmPlayerCharacter takes.
+ */
+static bool playable(s32 row, u8 unlocked[4]) {
+    if (row < SELECT_ROSTER) {
+        return Defs_TestBit(unlocked, row) != 0;
+    }
+    return !Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden && Fighter_Ready(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
+}
+
 void Menu_RandomizeCharacterPreview(s32 player) {
-    s32 tries;
-    s32 done;
-    s32 id;
-    s32 kind;
-    s32 costumes;
+    SelectionScreenPlayer *entry = choosing_entry(player);
+    u8 unlocked[4] = {0};
 
-    u8 unlocked[4];
-
-    if (g_characterSelectionMenu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS) {
+    if (entry == nullptr) {
         return;
     }
-    tries = 0;
-    done = 0;
+    const u32 rows = (u32)(SELECT_ROSTER + Menu_OfferedPacks());
+    RandomWheel *wheel = &s_wheels[player];
+    if (wheel->rows != rows) {
+        const u32 frame = wheel->frame;
+        *wheel = draw_wheel(rows);
+        wheel->frame = frame;
+    }
     character_unlock_bits(unlocked);
-    do {
-        const s32 roster = (s32)((u32)Graphu64_NextRandom() % 17u);
-
-        id = g_frontendKeyEntries[roster].key;
-        if (Defs_TestBit(unlocked, roster) && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
-#line 375
-            done = 1;
-        } else if (++tries > 5000) {
-#if defined(VERSION_DE)
-            id = 144;
-#elif defined(VERSION_EU_X)
-            id = 150;
-#else
-            id = 146;
-#endif
-            done = 1;
+    const s32 before = entry->kind;
+    for (u32 i = 0; i < rows && entry->kind == before; i++) {
+        wheel->at = (wheel->at + wheel->step) % rows;
+        if (!playable((s32)wheel->at, unlocked)) {
+            continue;
         }
-    } while (!done);
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = id;
-    kind = Key_GetCharacterPreviewModel(id);
-    {
-        const int status = Menu_LoadCharacterPreview(&((SelectionScreenState *)(g_characterSelectionMenu))->players[player], player);
+        const int status = Menu_ChoosePlayerCharacter(player, (s32)wheel->at);
         if (status != MOTECH_OK) {
-            G_Fatal("no preview model for the random character %d of player %d: status %d", (int)id, (int)player, status);
+            G_Fatal("no preview for the random fighter %u of player %d: status %d", (unsigned)wheel->at, (int)player, status);
         }
     }
-    costumes = g_profileCharacterUnlockCounts[player][kind];
-    if (costumes <= 0) {
-        costumes = 1;
+    if (entry->kind != before) {
+        entry->choice = (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->kind));
     }
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice =
-        (s32)((u32)Graphu64_NextRandom() % (u32)costumes);
 }
 
 s32 Menu_CountPendingCharacterSelections(void) {

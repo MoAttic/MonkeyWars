@@ -272,7 +272,7 @@ static void check_bays(void) {
         Test_Check(fit(w, h, cells, bay), "the bay has pixels");
         g_selectPreviewState.owner = (uint64_t)seat + 1;
         s_drawn = NULL;
-        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat);
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat, 0.0f);
         Test_Check(s_drawn != NULL && g_geometryFogEffectEnabled == 1, "the bay draws the fighter");
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12];
         float top[3], chest[3], waist[3], x, y, depth, feet_y, feet_depth;
@@ -309,12 +309,13 @@ static void check_preview(void) {
     Test_Check(fit(w, h, cells, bay), "the bay has pixels");
     g_selectPreviewState.owner = 1;
     static const Pack_Preview shown[] = {
-        {.zoom = 1}, {.zoom = 1.5f}, {.zoom = 1, .right = 0.25f, .up = 0.125f}, {.zoom = 1, .yaw = 30}};
-    float nose_x[4], nose_y[4], top_y[4], face[4];
-    for (int i = 0; i < 4; i++) {
+        {.zoom = 1}, {.zoom = 1.5f}, {.zoom = 1, .right = 0.25f, .up = 0.125f}, {.zoom = 1, .yaw = 30}, {.zoom = 1}};
+    static const float turn[5] = {0, 0, 0, 0, -30}; /* the last is turned by its bay as the one before by its pack */
+    float nose_x[5], nose_y[5], top_y[5], face[5];
+    for (int i = 0; i < 5; i++) {
         float x, y, depth, top[3], side[3];
         s_cast[0].preview = shown[i];
-        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0);
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0, turn[i]);
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12], *ahead = &s_drawn[0][8];
         for (int k = 0; k < 3; k++) {
             top[k] = feet[k] + s_drawn[0][4 + k] * 2.0432f + ahead[k] * 0.1f; /* over the nose */
@@ -334,6 +335,7 @@ static void check_preview(void) {
     Test_Check(fabsf(nose_x[2] - nose_x[0] - 0.25f * bay_w) < 1.0f, "a move to the right in shares of the width");
     Test_Check(fabsf(nose_y[0] - nose_y[2] - 0.125f * bay_h) < 1.0f, "and up in shares of the height");
     Test_Check(face[3] > face[0] && fabsf(nose_x[3] - nose_x[0]) < 1.0f, "a turn takes the face to the right, the head stays");
+    Test_Check(fabsf(face[4] - face[3]) < 1.0f && fabsf(nose_x[4] - nose_x[0]) < 1.0f, "and so does a bay that turns him");
 }
 
 static CVector3 on(const float m[16], float x, float y, float z) {

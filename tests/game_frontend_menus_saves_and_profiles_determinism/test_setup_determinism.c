@@ -334,6 +334,7 @@ static void scenario(const DetInput *input, Det *det) {
     }
     act(0, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0);
     record_page();
+    act(0, MWUI_ACT_BACK, 0, 0);
     /* Ready, unready and ready again, the last player first. */
     const int last = players - 1;
     act(last, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][last], 0);

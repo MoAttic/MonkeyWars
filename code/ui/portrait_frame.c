@@ -13,10 +13,15 @@
 static constexpr float SKY = 0.09f, SIDE = 0.03f;
 /* The share of a bust at its lower end that stays under the floor of the bay, since that end is ragged and moves too. */
 static constexpr float RIM = 0.04f;
-/* The most each side of a head may lose, and the share of a bay that may stay empty before it loses anything. */
-static constexpr float TRIM = 0.15f, EMPTY = 1.0f / 3.0f;
-/* The heads a bay is tall, as the cartridge frames a fighter of a common build. */
+/* The most each side of a head may lose, and the share of a bay that may stay empty before it loses anything, in a bay of the
+ * cartridge and in one twice as wide. */
+static constexpr float TRIM = 0.15f, TRIM_WIDE = 0.20f, EMPTY = 1.0f / 3.0f, EMPTY_WIDE = 0.12f;
+/* The heads a bay of the cartridge is tall, as it frames a fighter of a common build. */
 static constexpr float HEADS = 2.4f;
+/* The shape of the wider two of the four bays of the cartridge, 35 by 79 cells, and the widest bay the framing moves in on. */
+static constexpr float CLASSIC = 35.0f / 79.0f, WIDEST = 2.0f;
+/* The least heads a wide bay is tall, however far it moves in on a narrow bust. */
+static constexpr float LEAST_HEADS = 1.25f;
 /* A bust up to this many times as wide as its bay stands in the middle of it. A wider one is cut at the sides anyway, and there
  * the head stands in the middle. */
 static constexpr float FITS = 1.15f;
@@ -268,6 +273,10 @@ int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t
     return MOTECH_OK;
 }
 
+float Portrait_Closer(float aspect) {
+    return sqrtf(fminf(fmaxf(aspect / CLASSIC, 1.0f), WIDEST));
+}
+
 int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out) {
     if (!shape || !out)
         return MOTECH_ERR_INVALID;
@@ -278,12 +287,19 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
     if (!above_zero(aspect) || !has_size(shape))
         return MOTECH_ERR_INVALID;
     const float body = (1.0f - RIM) * (shape->floor - shape->top);
+    const float open = fminf(fmaxf(aspect / CLASSIC, 1.0f), WIDEST) - 1.0f; /* 0 for a bay of the cartridge, 1 for a wide one */
+    const float trim = TRIM + open * (TRIM_WIDE - TRIM), bare = EMPTY + open * (EMPTY_WIDE - EMPTY);
     /* as tall as its heads, or less for a bust that ends sooner */
-    const float tall = fminf(body / (1.0f - SKY), HEADS * (shape->chin - shape->top));
+    const float tall = fminf(body / (1.0f - SKY), HEADS / Portrait_Closer(aspect) * (shape->chin - shape->top));
     /* as wide as the whole head, or less where that would leave too much of the bay empty */
     const float whole = shape->width / (1.0f - 2.0f * SIDE) / aspect;
-    const float least = fmaxf((1.0f - 2.0f * TRIM) * shape->width / aspect, body / (1.0f - EMPTY));
-    const float height = fmaxf(tall, fminf(whole, least));
+    const float least = fmaxf((1.0f - 2.0f * trim) * shape->width / aspect, body / (1.0f - bare));
+    float height = fmaxf(tall, fminf(whole, least));
+    /* a wide bay moves in on a bust that ends before its sides, as far as the whole head stays in it */
+    if (shape->right > shape->left) {
+        const float sides = fmaxf((shape->right - shape->left) / aspect, LEAST_HEADS * (shape->chin - shape->top));
+        height += open * (fminf(height, fmaxf(sides, whole)) - height);
+    }
     /* the floor of the bay is over the end of the bust, never under it */
     const float bottom = shape->top + fminf(body, (1.0f - SKY) * height);
     /* A head so wide that the bay stands emptier than allowed even with its sides cut rises from the floor to the middle as the
@@ -298,22 +314,5 @@ int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out)
         middle += fminf(fmaxf(0.5f * (shape->left + shape->right) - middle, -room), room);
     }
     *out = (PortraitFrame){.x = middle, .y = bottom - 0.5f * height + lift, .height = height};
-    return MOTECH_OK;
-}
-
-int Portrait_Crop(PortraitFrame *frame, const PortraitCrop *crop, float aspect, float share) {
-    if (!frame || !crop)
-        return MOTECH_ERR_INVALID;
-    const bool across = crop->left >= 0.0f && crop->left + crop->width <= 1.0f;
-    const bool down = crop->top >= 0.0f && crop->top + crop->width <= 1.0f;
-    const bool inside = across && down && crop->width > 0.0f;
-    const bool shared = share >= 0.0f && share <= 1.0f;
-    if (!inside || !shared || !above_zero(aspect))
-        return MOTECH_ERR_INVALID;
-    const float width = 1.0f + share * (crop->width - 1.0f);
-    const float left = share * crop->left, top = share * crop->top;
-    frame->x += (left + 0.5f * width - 0.5f) * frame->height * aspect;
-    frame->y += (top + 0.5f * width - 0.5f) * frame->height;
-    frame->height *= width;
     return MOTECH_OK;
 }

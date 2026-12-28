@@ -80,14 +80,16 @@ static void snapshot_characters(UI_SelectState *state) {
     }
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const SelectionScreenPlayer *slot = &menu->players[player];
-        const int costumes = Menu_CountCostumes(player, slot->kind);
+        /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
+        const bool asks = Menu_PlayerIsChoosing(player) && state->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM;
+        const int costumes = asks ? 1 : Menu_CountCostumes(player, slot->kind);
         const int pack = Menu_PackNumber(slot->kind);
         const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
                                    : Key_FindCharacterPreviewRow(slot->kind);
         state->seat[player] = (UI_SelectSeat){.seated = slot->selectionState > 0,
                                               .choosing = Menu_PlayerIsChoosing(player),
                                               .cell = cell,
-                                              .costume = slot->choice,
+                                              .costume = asks ? 0 : slot->choice,
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
         /* The seats whose bay the game draws into: a player who chooses and one who is done. */
         const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
@@ -226,8 +228,26 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
 }
 
 /**
- * Handles one character select action of the player it came from. The cursor chooses the character it stands on, accept
- * confirms it, the question mark draws one and the strap turns the costume. Back takes the player's own confirm back, and
+ * Locks the fighter the question mark of a player shows: he stands as in his bay again, the cursor goes to his square and the
+ * player has confirmed.
+ * @param player Player slot 0 to 3, who chooses.
+ * @return MOTECH_OK, or the refusal of the preview or the confirm.
+ */
+static int lock_random(int player) {
+    UI_SelectState *state = UI_SelectStateGet();
+    SelectionScreenPlayer *entry = &((SelectionScreenState *)g_characterSelectionMenu)->players[player];
+    const int pack = Menu_PackNumber(entry->kind);
+    state->cursor[player] = UI_SELECT_ID_NONE;
+    state->named = pack >= 0 ? pack - PACK_CHARACTER_FIRST : -1;
+    (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
+    const int status = Menu_LoadCharacterPreview(entry, player);
+    return status == MOTECH_OK ? Menu_ConfirmPlayerCharacter(player) : status;
+}
+
+/**
+ * Handles one character select action of the player it came from. The cursor chooses the character it stands on and accept
+ * confirms it. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns the
+ * costume. Back takes the player's own confirm back, and
  * leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, MOTECH_ERR_INVALID for no such player, or the refusal
@@ -288,13 +308,12 @@ static int select_character_action(const MwuiAction *action) {
         return status;
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
-        *cursor = id;
-        *named = -1;
-        if (accept) {
-            (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
+        if (*cursor != id) { /* a tap accepts with no hover before it, so the first fighter is drawn at once */
+            *cursor = id;
             Menu_RandomizeCharacterPreview(player);
         }
-        return MOTECH_OK;
+        *named = -1;
+        return accept ? lock_random(player) : MOTECH_OK;
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
         *cursor = id;

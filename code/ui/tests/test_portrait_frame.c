@@ -100,7 +100,7 @@ static void check_short(void)
     add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.30f);
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
     Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f - RIM * 0.18f), "a short bust stands on the floor, its ragged end under it");
-    Test_Check(wide.height <= narrow.height && near(wide.height, (1.0f - RIM) * 0.18f / (1.0f - SKY)), "a wider bay shows it as large as its height allows");
+    Test_Check(wide.height < narrow.height && near(wide.height, 1.25f * 0.12f), "a wider bay moves in on its sides, as far as its head allows");
     check_always(&shape, narrow, NARROW, "a short bust keeps the rules");
     check_always(&shape, wide, 2.0f * NARROW, "and in a wider bay");
 }
@@ -185,10 +185,10 @@ static void check_lean(void)
 {
     Boxes bust = {0};
     PortraitShape shape;
-    add(&bust, TORSO, -0.03f, 0.24f, 0.30f, 0.70f);
+    add(&bust, TORSO, -0.03f, 0.19f, 0.30f, 0.70f);
     add(&bust, HEAD, 0.0f, 0.06f, 0.18f, 0.30f);
     const PortraitFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
-    Test_Check(near(shape.left, AXIS - 0.15f) && near(shape.right, AXIS + 0.09f), "the sides of the bust are found");
+    Test_Check(near(shape.left, AXIS - 0.125f) && near(shape.right, AXIS + 0.065f), "the sides of the bust are found");
     Test_Check(near(narrow.x, AXIS), "a bay it is far too wide for stands on the head");
     Test_Check(near(wide.x, AXIS - 0.03f), "a bay that holds it stands on the whole");
     check_always(&shape, wide, 2.0f * NARROW, "and the head stays inside");
@@ -206,30 +206,51 @@ static void check_headless(void)
     check_always(&shape, frame, NARROW, "a body with no head keeps the rules");
 }
 
-/** A wide bay moves in on a part of its frame: the whole way when it is open, and as far as it is open before. */
-static void check_crop(void)
+/** A fighter fills a wide bay as he fills the narrow one of the cartridge: his head keeps its share of the surface of the bay, a
+ * bust as wide as shoulders reaches both sides, and little of the bay stays bare over a low one. */
+static void check_wide(void)
 {
-    const float aspect = 2.0f * NARROW;
-    const PortraitCrop crop = {0.1f, 0.05f, 0.8f};
-    const PortraitFrame whole = {0.5f, 0.4f, 0.3f};
-    PortraitFrame frame = whole;
-    Test_Check(Portrait_Crop(&frame, &crop, aspect, 1.0f) == MOTECH_OK && near(frame.height, 0.8f * 0.3f), "the part fills the bay");
-    const float left = whole.x - 0.5f * whole.height * aspect, top = whole.y - 0.5f * whole.height;
-    Test_Check(near(frame.x - 0.5f * frame.height * aspect, left + 0.1f * whole.height * aspect) &&
-                   near(frame.y - 0.5f * frame.height, top + 0.05f * whole.height),
-               "its corner is the corner of the bay");
-    frame = whole;
-    Test_Check(Portrait_Crop(&frame, &crop, aspect, 0.0f) == MOTECH_OK && near(frame.x, whole.x) && near(frame.height, whole.height),
-               "a bay that is not wide keeps its frame");
-    Test_Check(Portrait_Crop(&frame, &crop, aspect, 0.5f) == MOTECH_OK && near(frame.height, 0.9f * 0.3f), "half open is half the way");
-    const PortraitCrop bad[] = {{0.1f, 0.0f, 0.0f}, {-0.1f, 0.0f, 0.5f}, {0.6f, 0.0f, 0.5f}, {0.0f, 0.6f, 0.5f}, {NAN, 0.0f, 0.5f}};
-    frame = whole;
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
-        Test_Check(Portrait_Crop(&frame, &bad[i], aspect, 1.0f) == MOTECH_ERR_INVALID, "a part outside the bay is refused");
-    Test_Check(Portrait_Crop(nullptr, &crop, aspect, 1.0f) == MOTECH_ERR_INVALID && Portrait_Crop(&frame, nullptr, aspect, 1.0f) == MOTECH_ERR_INVALID &&
-                   Portrait_Crop(&frame, &crop, 0.0f, 1.0f) == MOTECH_ERR_INVALID && Portrait_Crop(&frame, &crop, aspect, 1.5f) == MOTECH_ERR_INVALID &&
-                   Portrait_Crop(&frame, &crop, aspect, NAN) == MOTECH_ERR_INVALID && near(frame.height, whole.height),
-               "so is no bay, and a refusal writes nothing");
+    static constexpr float CLASSIC = 35.0f / 79.0f;
+    Test_Check(Portrait_Closer(CELLS) == 1.0f && Portrait_Closer(CLASSIC) == 1.0f, "the four bays of the cartridge are as it framed them");
+    Test_Check(near(Portrait_Closer(2.0f * CLASSIC), sqrtf(2.0f)) && near(Portrait_Closer(9.0f), sqrtf(2.0f)),
+               "twice the width is the root of two closer, and no bay moves in further");
+
+    Boxes bust = {0};
+    PortraitShape shape;
+    add(&bust, TORSO, 0.0f, 0.22f, 0.30f, 0.70f);
+    add(&bust, HEAD, 0.0f, 0.09f, 0.18f, 0.30f);
+    const PortraitFrame narrow = frame_of(&bust, CLASSIC, &shape), wide = frame_of(&bust, 2.0f * CLASSIC, &shape);
+    const float head = shape.width * (shape.chin - shape.top);
+    Test_Check(near(head / (narrow.height * narrow.height * CLASSIC), head / (wide.height * wide.height * 2.0f * CLASSIC)),
+               "the head keeps its share of the bay");
+    const float half = 0.5f * wide.height * 2.0f * CLASSIC;
+    /* As large as the bay is tall he would leave a sixth of it black beside him. */
+    Test_Check(shape.right - shape.left < 2.0f * CLASSIC * narrow.height && shape.left <= wide.x - half + 0.01f &&
+                   shape.right >= wide.x + half - 0.01f,
+               "and the shoulders reach both sides");
+    check_always(&shape, wide, 2.0f * CLASSIC, "a wide bay keeps the rules");
+
+    Boxes slim = {0}; /* a long head on shoulders that would end before the sides of the bay */
+    add(&slim, TORSO, 0.0f, 0.24f, 0.36f, 0.56f);
+    add(&slim, HEAD, 0.0f, 0.09f, 0.18f, 0.36f);
+    const PortraitFrame close = frame_of(&slim, 2.0f * CLASSIC, &shape);
+    Test_Check(near(close.height * 2.0f * CLASSIC, shape.right - shape.left), "a slim bust reaches both sides exactly");
+    check_always(&shape, close, 2.0f * CLASSIC, "and keeps the rules");
+
+    static const struct {
+        PortraitShape shape;
+        float bare; /* the most of the bay over the head */
+        const char *name;
+    } low[] = {{{.top = 0.36f, .chin = 0.67f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, 0.14f, "Oblivion Spawn"},
+               {{.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f}, 0.29f, "Mantid Mites"}};
+    for (size_t i = 0; i < sizeof low / sizeof low[0]; ++i) {
+        PortraitFrame frame = {0};
+        const float aspect = 2.0f * CELLS;
+        Test_Check(Portrait_Place(&low[i].shape, aspect, &frame) == MOTECH_OK, low[i].name);
+        const float over = (low[i].shape.top - (frame.y - 0.5f * frame.height)) / frame.height;
+        Test_Check(over >= SKY - 1e-4f && over <= low[i].bare, "a wide low fighter leaves little of the bay bare");
+        Test_Check(frame.height * aspect >= 0.6f * low[i].shape.width - 1e-4f, "and no side of the head loses more than a fifth");
+    }
 }
 
 /** Says what is refused, and that a refusal writes nothing. */
@@ -281,7 +302,7 @@ int main(void)
     check_weapon();
     check_lean();
     check_headless();
-    check_crop();
+    check_wide();
     check_refusals();
     return 0;
 }

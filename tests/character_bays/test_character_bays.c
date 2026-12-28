@@ -16,6 +16,8 @@
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
+#include "COMMON/PROFILE_FIELDS.H"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -53,6 +55,7 @@ static struct {
     MoTechSubViewportFit fit;
     s32 fill;
     int clears;
+    f32 yaw, angle;
 } s_portrait[UI_SELECT_PLAYERS];
 
 /** The last model the loader asked for. */
@@ -113,8 +116,14 @@ void Hud_DepthClear(void) {
 static f32 s_axis, s_panel;
 static bool s_no_shape;
 
+/** How far the head of a bust moves across the picture for each degree its bay turns it. */
+static f32 s_neck;
+
 bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
-    (void)self;
+    if (!self->measured && s_neck != 0.0f) {
+        self->shape.middle = 0.17f + s_neck * (self->angleDegrees - s_load.angle);
+        self->measured = true;
+    }
     s_axis = axis;
     s_panel = panel;
     return !s_no_shape;
@@ -127,6 +136,8 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     s_portrait[s_portraits].fit = g_selectPreviewFit;
     s_portrait[s_portraits].fill = g_menuModelFillEnabled;
     s_portrait[s_portraits].clears = s_clears;
+    s_portrait[s_portraits].yaw = self->sub190.yaw;
+    s_portrait[s_portraits].angle = self->angleDegrees;
     s_portraits++;
 }
 
@@ -141,6 +152,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
                            .position = facing,
                            .angle = scale,
                            .pitch = pitchDegrees};
+    self->angleDegrees = scale;
     return s_model_missing ? NULL : &self->copy4;
 }
 
@@ -148,6 +160,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
 static struct {
     int count, number, seat;
     R_ModelState state;
+    f32 turn;
+    MoTechSubViewportFit fit;
 } s_looks;
 
 static int s_resting; /* the pack character whose look is not there yet, 0 for none */
@@ -182,11 +196,66 @@ void Fighter_LeavePortrait(int seat) {
     s_left[seat]++;
 }
 
-void Fighter_DrawPortrait(int number, int seat) {
+void Fighter_DrawPortrait(int number, int seat, float turn) {
     s_looks.count++;
     s_looks.number = number;
     s_looks.seat = seat;
     s_looks.state = g_selectPreviewState;
+    s_looks.turn = turn;
+    s_looks.fit = g_selectPreviewFit;
+}
+
+/* The random numbers the question mark draws its walk from, and the fighters the first profile unlocked. */
+static s32 s_random;
+static u32 s_open;
+
+struct Profile g_localPlayerProfiles[UI_SELECT_PLAYERS];
+
+unsigned char *ProfileStorage(void) {
+    return (unsigned char *)&g_localPlayerProfiles;
+}
+
+signed char *ProfilePlayerBytes(void) {
+    return (signed char *)&g_localPlayerProfiles[0].player;
+}
+
+MoTechEngine *Sys_Engine(void) {
+    return NULL;
+}
+
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return NULL;
+}
+
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    Test_Check(strcmp(name, "g_enableAllUnlocks") == 0, "the page asks for the one option that opens every fighter");
+    *value = 0;
+    return MOTECH_OK;
+}
+
+s32 Graphu64_NextRandom(void);
+s32 Graphu64_NextRandom(void) {
+    s_random = (s32)((u32)s_random * 1103515245u + 12345u);
+    return (s32)((u32)s_random >> 16);
+}
+
+s32 Player_TestAchievementFlag7(void *profile, s32 character);
+s32 Player_TestAchievementFlag7(void *profile, s32 character) {
+    (void)profile;
+    return (s32)(s_open >> (u32)Key_FindKeyIndex(character) & 1u);
+}
+
+s32 Defs_TestBit(void *bits, s32 index);
+s32 Defs_TestBit(void *bits, s32 index) {
+    return (s32)(((unsigned)((const u8 *)bits)[index / 8] >> (unsigned)(index % 8)) & 1u);
+}
+
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
+    const unsigned mask = 1u << (unsigned)(index % 8);
+    bits[index / 8] = (u8)(value ? (unsigned)bits[index / 8] | mask : (unsigned)bits[index / 8] & ~mask);
 }
 
 /** Clears what the fakes counted. */
@@ -294,7 +363,7 @@ static void check_draw(void) {
     menu.players[0].selectionState = 1;
     menu.players[2].selectionState = 3;
     menu.players[2].tintFramesLeft = 1;
-    menu.players[0].kind = g_frontendKeyEntries[1].key; /* two fighters who fill a wide bay as they are */
+    menu.players[0].kind = g_frontendKeyEntries[1].key;
     menu.players[2].kind = g_frontendKeyEntries[2].key;
     frame(&menu.players[0].model, 1.0f);
     frame(&menu.players[2].model, 0.5f);
@@ -331,35 +400,12 @@ static void check_draw(void) {
                        fit.offset_y == drawn->offset_y,
                    "a portrait is framed by its own shape for the shape of its bay");
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
+        Test_Check(s_portrait[i].angle == model->angleDegrees, "a fighter who was chosen stands still");
     }
     Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 3 && menu.players[2].tintFramesLeft == 0,
                "a choice just confirmed flashes for its frame");
     Test_Check(!g_selectPreviewState.preview && !g_selectPreviewState.scissor.enabled && g_menuModelFillEnabled == 0,
                "nothing of the preview state is left for the next draw");
-
-    /* A wide bay moves in on the four fighters whose cut arms or bare room it would show, so what is outside stays outside. */
-    static const struct {
-        int row;
-        float left, top, width; /* of a bay 331 by 384 pixels large */
-    } parts[] = {{0, 47, 7, 240},{10, 14, 32, 303}, {12, 48, 20, 265}, {16, 22, 51, 287}};
-    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
-        const MwuiRect bay = bay_of(0);
-        const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0), open = aspect / (34.0f / 79.0f) - 1.0f;
-        menu.players[0].kind = g_frontendKeyEntries[row].key;
-        reset();
-        Menu_DrawCharacterPreviews(true);
-        PortraitFrame want;
-        MoTechSubViewportFit fit;
-        Test_Check(Portrait_Place(&menu.players[0].model.shape, aspect, &want) == MOTECH_OK, "the bust is placed");
-        for (size_t p = 0; p < sizeof parts / sizeof parts[0]; p++) {
-            const PortraitCrop crop = {parts[p].left / 331.0f, parts[p].top / 384.0f, parts[p].width / 331.0f};
-            Test_Check(parts[p].row != row || Portrait_Crop(&want, &crop, aspect, fminf(open, 1.0f)) == MOTECH_OK, "and moved in");
-        }
-        Test_Check(bay_show((MoTechViewportSize){(uint32_t)TARGET_W, (uint32_t)TARGET_H}, bay_of_box(bay), &want, &fit) == MOTECH_OK &&
-                       fabsf(fit.scale_x - s_portrait[0].fit.scale_x) < 1e-3f && fabsf(fit.offset_x - s_portrait[0].fit.offset_x) < 1e-3f &&
-                       fabsf(fit.offset_y - s_portrait[0].fit.offset_y) < 1e-3f,
-                   "every fighter has the part of the wide bay that is his");
-    }
 
     Test_Check(fabsf(s_axis - 35.0f / 284.0f * 4.0f / 3.0f) < 1e-6f && fabsf(s_panel - 34.0f / 284.0f * 4.0f / 3.0f) < 1e-6f,
                "a bust is measured on the middle of its cartridge panel");
@@ -441,28 +487,144 @@ static MoTechSubViewportFit fit_of(int row) {
     return s_portrait[0].fit;
 }
 
-/** Turok stands closer in a wide bay than as he is, about the same line down the bay, with room for his head to rise. */
-static void check_turok(void) {
+/** Every fighter of the roster is framed by the one rule for his own bust, and a pack character moves in as they do. */
+static void check_occupancy(void) {
     const MwuiRect bay = bay_of(0);
+    const MoTechViewportSize target = {(uint32_t)TARGET_W, (uint32_t)TARGET_H};
     const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0);
-    const float share = fminf(aspect / (34.0f / 79.0f) - 1.0f, 1.0f);
-    const MoTechSubViewportFit turok = fit_of(0), plain = fit_of(1);
-    Test_Check(share > 0.9f && share < 1.0f, "the bay under test is nearly wide open");
-    const float closer = 1.0f / (1.0f + share * (240.0f / 331.0f - 1.0f));
-    Test_Check(fabsf(turok.scale_x / plain.scale_x - closer) < 1e-4f && fabsf(turok.scale_y / plain.scale_y - closer) < 1e-4f,
-               "he is larger by his part of the bay, alike across and down");
-
     static ModelPreview bust;
     frame(&bust, 1.0f);
     PortraitFrame whole;
-    Test_Check(Portrait_Place(&bust.shape, aspect, &whole) == MOTECH_OK, "the bust is placed");
-    PortraitFrame part = whole;
-    const PortraitCrop crop = {47.0f / 331.0f, 7.0f / 384.0f, 240.0f / 331.0f};
-    Test_Check(Portrait_Crop(&part, &crop, aspect, 1.0f) == MOTECH_OK, "and moved in");
-    Test_Check(fabsf((part.x - whole.x) / (whole.height * aspect) - (167.0f / 331.0f - 0.5f)) < 1e-5f,
-               "the middle of his part is 167 of 331 across the bay");
+    MoTechSubViewportFit want;
+    Test_Check(Portrait_Place(&bust.shape, aspect, &whole) == MOTECH_OK && bay_show(target, bay_of_box(bay), &whole, &want) == MOTECH_OK,
+               "the bust is placed");
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        const MoTechSubViewportFit fit = fit_of(row);
+        Test_Check(fit.scale_x == want.scale_x && fit.scale_y == want.scale_y && fit.offset_x == want.offset_x && fit.offset_y == want.offset_y,
+                   "no fighter has a framing of his own");
+    }
     /* A breathing head rises by 7 percent of the bay at most. */
-    Test_Check(part.y - 0.5f * part.height < bust.shape.top - 0.07f * whole.height, "his head stays under the top of the bay");
+    Test_Check(whole.y - 0.5f * whole.height < bust.shape.top - 0.07f * whole.height, "the head stays under the top of the bay");
+
+    static SelectionScreenState menu;
+    menu.phase = 3;
+    menu.players[0].selectionState = 1;
+    menu.players[0].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    const float closer = Portrait_Closer(aspect);
+    Test_Check(closer > 1.3f && s_looks.count == 1, "the bay under test is wide and holds a pack character");
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[0];
+    const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+    const MoTechSubViewportCamera camera = bay_camera(cells);
+    MoTechSubViewportFit plain;
+    Test_Check(motech_viewport_embed_fit(target, bay_of_box(bay), &camera, &plain) == MOTECH_OK &&
+                   fabsf(s_looks.fit.scale_x / plain.scale_x - closer) < 1e-3f && fabsf(s_looks.fit.scale_y / plain.scale_y - closer) < 1e-3f,
+               "a pack character is as much larger, alike across and down");
+    g_characterSelectionMenu = NULL;
+}
+
+/** Draws a page of the first player's question mark for some built frames and counts the fighters shown, by roster row and the pack
+ * character after them. */
+static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROSTER + 1], f32 *widest) {
+    int changes = 0;
+    for (int f = 0; f < frames; f++) {
+        const s32 before = menu->players[0].kind;
+        frame(&menu->players[0].model, 1.0f);
+        reset();
+        Menu_DrawCharacterPreviews(true);
+        const s32 kind = menu->players[0].kind;
+        const int pack = Menu_PackNumber(kind);
+        shown[pack > 0 ? UI_SELECT_ROSTER : Key_FindCharacterPreviewRow(kind)] += kind != before;
+        changes += kind != before;
+        const f32 stands = pack > 0 ? 0.0f : menu->players[0].model.angleDegrees;
+        const f32 turn = pack > 0 ? s_looks.turn : s_portrait[0].angle - stands;
+        Test_Check(pack > 0 ? s_looks.count == 1 : fabsf(s_portrait[0].yaw - s_portrait[0].angle * 0.017453294f) < 1e-5f,
+                   "each frame draws the fighter as turned as the frame says");
+        *widest = fmaxf(*widest, fabsf(turn));
+    }
+    return changes;
+}
+
+/** On the question mark the bay runs through every fighter who may be played, one each tenth of a second, and swings him. */
+static void check_random(void) {
+    static SelectionScreenState menu;
+    memset(&menu, 0, sizeof menu);
+    menu.phase = 3;
+    menu.players[0].selectionState = 1;
+    menu.players[0].kind = g_frontendKeyEntries[0].key;
+    menu.players[1].selectionState = 1;
+    menu.players[1].kind = g_frontendKeyEntries[2].key;
+    frame(&menu.players[1].model, 1.0f);
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    s_open = 0x1FFFFu;
+    g_localPlayerProfiles[0].player = 0;
+    enum { FIGHTERS = UI_SELECT_ROSTER + 1, SHOWN_FRAMES = 3 };
+
+    int shown[FIGHTERS] = {0};
+    f32 widest = 0.0f;
+    Test_Check(watch(&menu, 30, shown, &widest) == 0 && widest < 1e-3f, "away from the question mark nothing changes and nobody swings");
+
+    s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
+    for (int round = 0; round < 20; round++) { /* each time a walk of its own */
+        memset(shown, 0, sizeof shown);
+        widest = 0.0f;
+        Menu_RandomizeCharacterPreview(0);
+        const int changes = watch(&menu, (FIGHTERS + 1) * SHOWN_FRAMES, shown, &widest);
+        Test_Check(changes >= FIGHTERS && changes <= FIGHTERS + 1, "a new fighter comes each tenth of a second");
+        for (int i = 0; i < FIGHTERS; i++) {
+            Test_Check(shown[i] >= 1 && shown[i] <= 2, "one lap shows every fighter of the roster and of the packs");
+        }
+        Test_Check(widest > 35.0f && widest < 40.01f, "and he swings to the sides, never round to his open back");
+        s_select.cursor[0] = UI_SELECT_ID_NONE;
+        (void)watch(&menu, 1, shown, &widest);
+        s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
+    }
+    Test_Check(menu.players[1].kind == g_frontendKeyEntries[2].key, "the bay of another player keeps its fighter");
+
+    /* A head on a long neck swings far from the axis it turns about: the bay goes with it, so it stays in the middle. */
+    static const f32 necks[2] = {0.0f, 0.01f};
+    MoTechSubViewportFit fits[2] = {0};
+    s_open = 0;
+    for (int n = 0; n < 2; n++) {
+        s_neck = necks[n];
+        s_select.cursor[0] = UI_SELECT_ID_NONE;
+        (void)watch(&menu, 1, shown, &widest);
+        s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
+        menu.players[0].kind = g_frontendKeyEntries[1].key; /* the row that is always open */
+        Test_Check(Menu_LoadCharacterPreview(&menu.players[0], 0) == MOTECH_OK, "the fighter loads");
+        frame(&menu.players[0].model, 1.0f);
+        menu.players[0].model.measured = true;
+        reset();
+        Menu_DrawCharacterPreviews(true); /* the first frame of a swing */
+        const f32 turn = s_portrait[0].angle - menu.players[0].model.angleDegrees;
+        Test_Check(turn > 1.0f && menu.players[0].model.shape.middle == 0.17f, "he turns, and is measured as he stands");
+        fits[n] = s_portrait[0].fit;
+        if (n == 1) {
+            const f32 picture = (f32)TARGET_H * fits[1].scale_y; /* the height of the whole picture of the camera, in pixels */
+            const f32 moved = 0.5f * (fits[0].offset_x - fits[1].offset_x) * (f32)TARGET_W;
+            Test_Check(fabsf(moved - s_neck * turn * picture) < 1.0f, "the picture moves by as much as his head");
+        }
+    }
+    s_neck = 0.0f;
+
+    s_open = 1u << 0 | 1u << 5; /* and the second row, which is always open */
+    memset(shown, 0, sizeof shown);
+    (void)watch(&menu, 4 * FIGHTERS * SHOWN_FRAMES, shown, &widest);
+    for (int i = 1; i < FIGHTERS; i++) {
+        const bool open = i == 1 || i == 5 || i == UI_SELECT_ROSTER;
+        Test_Check((shown[i] > 0) == open, "a locked fighter never comes up");
+    }
+
+    menu.players[0].selectionState = 3;
+    memset(shown, 0, sizeof shown);
+    Test_Check(watch(&menu, 30, shown, &widest) == 0, "a player who has confirmed keeps his fighter");
+    s_select.cursor[0] = UI_SELECT_ID_NONE;
+    g_characterSelectionMenu = NULL;
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
 }
 
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */
@@ -513,7 +675,8 @@ static void check_names(void) {
  */
 int main(void) {
     check_draw();
-    check_turok();
+    check_occupancy();
+    check_random();
     check_looks();
     check_load();
     check_names();

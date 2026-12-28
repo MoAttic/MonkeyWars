@@ -41,8 +41,9 @@ bool Fighter_Ready(int number);
 bool Fighter_PortraitReady(int number, int seat);
 /* Takes the pose of a bay down once another fighter stands in it, so its look may leave the memory. */
 void Fighter_LeavePortrait(int seat);
-/* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip. The bay is ready for it. */
-void Fighter_DrawPortrait(int number, int seat);
+/* Draws a pack character into the bay that g_selectPreviewState names, with its portrait clip, turned by some degrees about its
+ * head from how it stands there. The bay is ready for it. */
+void Fighter_DrawPortrait(int number, int seat, float turn);
 /* True while a heavy overkill still shows the burst of the cartridge: g_gibs ORIGINAL, or a fighter that never comes apart
  * at a level that splits. FIGHTER_FALLEN.c answers it. */
 bool Fighter_KeepsGibBurst(const struct SharedPlayer *player);

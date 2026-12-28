@@ -133,7 +133,7 @@ static int build(const Bytes *world, uint8_t **glb, size_t *size) {
 
 /* Only a part with flag 0x4 is seen from both sides, whatever else its flag word holds. */
 static void check_sides(void) {
-    static const uint32_t words[] = {0, INST_MODEL_FLAG_TWO_SIDED, 0x48, 0x48 | INST_MODEL_FLAG_TWO_SIDED, 0x02, 0x700};
+    static const uint32_t words[] = {0, INST_MODEL_FLAG_TWO_SIDED, 0x48, 0x48u | INST_MODEL_FLAG_TWO_SIDED, 0x02, 0x700};
     for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i) {
         PartSpec part = {.texture = NO_TEXTURE, .flags = words[i], .commands = simple_commands()};
         const ModelSpec spec = {.records = 3, .parts = &part, .part_count = 1};

@@ -228,7 +228,7 @@ static void check_last_mark_ends(const S_MidiBank *bank)
  */
 static void check_steal(const S_MidiBank *bank)
 {
-    constexpr size_t FRAMES = RATE;
+    constexpr size_t FRAMES = RATE / 2; /* the note is stolen after a quarter of a second, and nothing else happens */
     static float with[2 * FRAMES], without[2 * FRAMES], apart[2 * FRAMES];
     double cut = 0.0, step = 0.0;
     for (uint32_t late = 0; late < 8; late++) { /* one of eight moments finds the cut note far from zero */

@@ -552,6 +552,8 @@ int main(int argc, char **argv) {
         const Suite suite = suite_of(argv[2]);
         const size_t cell = number_below(argv[3], suite.count);
         const size_t fill = number_below(argv[4], 2);
+        if (cell >= RUNS_MAX)
+            return EXIT_FAILURE;
         SeamInput input = suite.inputs[cell];
         input.fill = fills[fill];
         smear_stack(input.fill);

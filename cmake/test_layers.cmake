@@ -95,6 +95,11 @@ rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sy
 rage_test_layer("slice;sanitize" tests/assets_models_levels_and_pack_io_determinism amlp_determinism_processes)
 # Stress runs at 100 ms of CPU on a busy runner.
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_pack)
+# Every new key label copies the whole sheet of caps: 390 MB of fresh pages, over 100 ms of CPU where a page fault is dear.
+rage_test_layer("slice;sanitize" code/ui/tests ui_test_steel_caps)
+rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_caps)
+# 22 weapons tapped at every phase of a game frame: 594 runs of several simulated seconds.
+rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_every_weapon)
 rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism
     uco_ui_overlay_determinism_a5 uco_ui_overlay_determinism_5a)
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.

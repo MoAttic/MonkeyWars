@@ -120,7 +120,7 @@ static bool in_share(int seen, int draws, double percent) {
  * sets of five come up evenly: chi squared has 3002 degrees with a deviation of 77.5, so 3470 is six deviations out. */
 static void racks_are_even(void) {
     enum { ROLLS = 25000, RACKS = ROLLS * QUICK_MATCH_COMBATANTS, SETS = 3003 };
-    static int seen[1u << CL_QUICK_RACK_POOL];
+    static int seen[1u << (unsigned)CL_QUICK_RACK_POOL];
     int held[CL_QUICK_RACK_POOL] = {0}, keyed[CL_QUICK_RACK_WEAPONS][CL_QUICK_RACK_POOL] = {0};
     const QuickMatchChoices choices = {.skill = 2};
     const double expected = (double)RACKS / SETS;

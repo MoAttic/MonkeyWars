@@ -418,7 +418,6 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCEST
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c 15
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_RESETPLAYERAFTERDEATH.c 14
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_UPDATEAIMANDLOCKMARKER.c 28
-clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.c 38
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c 17
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_DEATH.c 93
 clean.function-complexity code/game/src/AI/PLAYER/PLAYER_FLY_AND_STANDING_STATES.c 13

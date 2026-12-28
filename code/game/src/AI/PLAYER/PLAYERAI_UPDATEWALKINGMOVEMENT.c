@@ -15,142 +15,124 @@ static bool walk_ends(const SharedPlayer *player) {
     return still && !Player_FlyoverRunsInPlace(player);
 }
 
+/* Whether a walking player jumps in this step: the button is held on a body that can jump, out of water and not zoomed
+ * in, and the last jump is far enough back. */
+static bool starts_jump(const SharedPlayer *player, const LevelActor *body) {
+    if (player->zoomed != 0 || player->jumpDelay > g_playerWalkingJumpDelayLimit || ((u32)body->motionState & 0xC0000u)) {
+        return false;
+    }
+    return ((u32)((struct Model *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f);
+}
+
+/* Counts the time to the next step sound of a player on the ground and starts it over when the player is fast enough. */
+static void count_step_time(SharedPlayer *player, const LevelActor *body, f32 frameStep) {
+    f32 elapsedStepTime;
+    if ((((u32)body->motionState & 0x5000u) != 0x4000u) || (player->onGround == 0)) {
+        return;
+    }
+    elapsedStepTime = player->soundTime + frameStep;
+    player->soundTime = elapsedStepTime;
+    if ((player->verticalSpeed > g_playerWalkingStepSpeedThreshold) && (g_playerWalkingStepInterval <= elapsedStepTime)) {
+        player->soundTime = (f32) (elapsedStepTime - g_playerWalkingStepInterval);
+    }
+}
+
+/* The walks of one direction. A character with the special table takes over its walk only once a turn into it is done:
+ * one of the count from 24150 lasts turnEnd and the one of 24158 lasts landingEnd. */
+typedef struct WalkSet {
+    s32 plain;
+    s32 special;
+    u32 turns;
+    f32 turnEnd;
+    f32 landingEnd;
+} WalkSet;
+
+/* Picks the walks for the way a player moves most. */
+static WalkSet walk_set(const SharedPlayer *player) {
+    f32 forward = player->movementSpeed;
+    f32 sideways = player->sideSpeed;
+    if (forward < 0.0f) {
+        forward = -forward;
+    }
+    if (sideways < 0.0f) {
+        sideways = -sideways;
+    }
+    if (forward < sideways) {
+        if (player->sideSpeed < 0.0f) {
+            return (WalkSet){2050, 24107, 7U, g_playerWalkFire5E5BDuration, g_playerWalkFire5E56Duration};
+        }
+        return (WalkSet){2060, 24108, 7U, g_playerWalkFire5E5CDuration, g_playerWalkFire5E57Duration};
+    }
+    if (player->movementSpeed >= 0.0f) {
+        return (WalkSet){2010, 24105, 9U, g_playerWalkFire5E59Duration, g_playerWalkFire5E54Duration};
+    }
+    return (WalkSet){2015, 24106, 7U, g_playerWalkFire5E5ADuration, g_playerWalkFire5E55Duration};
+}
+
+/* Starts the walk of the way a player moves. */
+static void start_walk(SharedPlayer *player) {
+    const WalkSet set = walk_set(player);
+    const s32 current = player->animationId;
+    if ((char *)(player->character) != (char *)&g_playerSpecialAnimationTable) {
+        player->animationId = set.plain;
+        return;
+    }
+    if ((u32)(current - 24150) < set.turns) {
+        if (!(player->actor.currentTrack.time >= set.turnEnd)) return;
+    } else if (current == 24158) {
+        if (!(player->actor.currentTrack.time >= set.landingEnd)) return;
+    }
+    player->animationId = set.special;
+}
+
+/* Whether a model of the first special kind still plays one of its two shots. */
+static bool plays_shot(const SharedPlayer *player) {
+    return (player->animationId == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration) ||
+           (player->animationId == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration);
+}
+
+/* Picks the animation of a player that walks, swims or wears a special model. */
+static void animate_walk(SharedPlayer *player, const LevelActor *body) {
+    const u16 kind = player->actor.type;
+    if (kind == g_playerSpecialModelIds[2]) {
+        if (player->animationId == 2010 && player->actor.currentTrack.time >= g_playerWalkAnimationSwapTime) player->animationId = 2011; else player->animationId = 2010;
+        return;
+    }
+    if (kind == g_playerSpecialModelIds[0] && plays_shot(player)) {
+        return;
+    }
+    if ((u32)body->motionState & 0xC0000u) {
+        if (player->movementSpeed >= 0.0f) player->animationId = 2610;
+        else player->animationId = 2615;
+        return;
+    }
+    start_walk(player);
+}
+
 /* State callbacks receive an opaque actor context. */
 void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct LevelActor *bodyContext, f32 frameStep) {
     SharedPlayer *player = playerContext;
     LevelActor *body = bodyContext;
-    f32 strafeSpeed;
-    f32 elapsedStepTime;
-    f32 forwardSpeedMagnitude;
-    s32 currentFireAnimation;
-    s32 leftStrafeAnimation;
-    s32 rightStrafeAnimation;
-    s32 forwardAnimation;
-    s32 backwardAnimation;
-    s32 crouchingView;
-    s32 crouchingMovement;
-    s32 jumpStarted;
-    s32 animationChoice;
-    char *primaryFireMode;
-    char *secondaryFireMode;
-    u16 kind;
-    s32 nextAnimation;
 
     Player_EaseOwnerHeightEffect(playerContext, frameStep);
     Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f, frameStep);
-    crouchingView = 1;
-    if (!(player->crouch > g_playerWalkingCrouchThreshold)) {
-        crouchingView = 0;
-    }
-    if (crouchingView != 0) {
+    if (player->crouch > g_playerWalkingCrouchThreshold) {
         Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters, frameStep);
     } else {
         Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     }
-    crouchingMovement = 1;
-    if (!(player->crouch > g_playerWalkingCrouchReleaseThreshold)) {
-        crouchingMovement = 0;
-    }
-    if (crouchingMovement != 0) {
+    if (player->crouch > g_playerWalkingCrouchReleaseThreshold) {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerGroundMovementParameters, frameStep);
     } else {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters, frameStep);
     }
-    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !((u32)body->motionState & 0xC0000u) && ((u32)((struct Model *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-    if (jumpStarted == 0) {
-        if (walk_ends(player)) {
-            Player_SetPlayerState(player, body, 2);
-        }
-        if ((((u32)body->motionState & 0x5000u) == 0x4000u) && (player->onGround != 0)) {
-            elapsedStepTime = player->soundTime + frameStep;
-            player->soundTime = elapsedStepTime;
-            if ((player->verticalSpeed > g_playerWalkingStepSpeedThreshold) && (g_playerWalkingStepInterval <= elapsedStepTime)) {
-                player->soundTime = (f32) (elapsedStepTime - g_playerWalkingStepInterval);
-            }
-        }
-        kind = player->actor.type;
-        if (kind == g_playerSpecialModelIds[2]) {
-            if (player->animationId == 2010 && player->actor.currentTrack.time >= g_playerWalkAnimationSwapTime) player->animationId = 2011; else player->animationId = 2010;
-            return;
-        }
-        if (kind == g_playerSpecialModelIds[0]) {
-            currentFireAnimation = player->animationId;
-            if (currentFireAnimation == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration) return;
-            if (currentFireAnimation == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration) return;
-        }
-        if ((u32)body->motionState & 0xC0000u) {
-            if (player->movementSpeed >= 0.0f) player->animationId = 2610;
-            else player->animationId = 2615;
-            return;
-        }
-        forwardSpeedMagnitude = player->movementSpeed;
-        if (forwardSpeedMagnitude < 0.0f) forwardSpeedMagnitude = -forwardSpeedMagnitude;
-        strafeSpeed = player->sideSpeed;
-        if (strafeSpeed < 0.0f) {
-            if (forwardSpeedMagnitude < -strafeSpeed) goto sideways;
-            goto forward;
-        }
-        if (forwardSpeedMagnitude < strafeSpeed) {
-sideways:
-            if (player->sideSpeed < 0.0f) {
-                if (((char *)(player->character))!= &g_playerSpecialAnimationTable) { player->animationId = 2050; return; }
-#line 90
-                leftStrafeAnimation = player->animationId;
-                if ((u32)(leftStrafeAnimation - 24150) < 7U) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E5BDuration) player->animationId = 24107;
-                    return;
-                }
-                if (leftStrafeAnimation == 24158) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E56Duration) player->animationId = 24107;
-                    return;
-                }
-                player->animationId = 24107;
-            } else {
-                if (((char *)(player->character))!= &g_playerSpecialAnimationTable) { player->animationId = 2060; return; }
-#line 102
-                rightStrafeAnimation = player->animationId;
-                if ((u32)(rightStrafeAnimation - 24150) < 7U) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E5CDuration) player->animationId = 24108;
-                    return;
-                }
-                if (rightStrafeAnimation == 24158) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E57Duration) player->animationId = 24108;
-                    return;
-                }
-                player->animationId = 24108;
-            }
-        } else {
-forward:
-            if (player->movementSpeed >= 0.0f) {
-                if (((char *)(player->character))!= &g_playerSpecialAnimationTable) { player->animationId = 2010; return; }
-#line 117
-                forwardAnimation = player->animationId;
-                if ((u32)(forwardAnimation - 24150) < 9U) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E59Duration) player->animationId = 24105;
-                    return;
-                }
-                if (forwardAnimation == 24158) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E54Duration) player->animationId = 24105;
-                    return;
-                }
-                player->animationId = 24105;
-            } else {
-                if (((char *)(player->character))!= &g_playerSpecialAnimationTable) { player->animationId = 2015; return; }
-#line 129
-                backwardAnimation = player->animationId;
-                if ((u32)(backwardAnimation - 24150) < 7U) {
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E5ADuration) player->animationId = 24106;
-                    return;
-                }
-                nextAnimation = 24158;
-                if (backwardAnimation != nextAnimation) {
-                    nextAnimation = 24106;
-                    player->animationId = nextAnimation;
-                } else {
-                    nextAnimation = 24106;
-                    if (player->actor.currentTrack.time >= g_playerWalkFire5E55Duration) player->animationId = nextAnimation;
-                }
-            }
-        }
+    if (starts_jump(player, body)) {
+        Player_SetPlayerState(player, body, 5);
+        return;
     }
+    if (walk_ends(player)) {
+        Player_SetPlayerState(player, body, 2);
+    }
+    count_step_time(player, body, frameStep);
+    animate_walk(player, body);
 }

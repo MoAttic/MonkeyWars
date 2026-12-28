@@ -69,10 +69,16 @@ static void check_dialogs(void) {
 }
 
 static void check_dispatch(void) {
-    for (int i = 0; i < 21; ++i) {
-        Test_Check(g_sessionCallbacks[i].initialize && g_sessionCallbacks[i].update &&
-                       g_sessionCallbacks[i].draw,
-                   "every session mode has its three handlers");
+    /* The modes with nothing to do at a step, one bit for each mode. Modes 15, 18 and 19 are not in use. */
+    const unsigned idle = 1U << 15U | 1U << 18U | 1U << 19U;
+    const unsigned no_start = idle | 1U << 2U | 1U << 6U | 1U << 20U;
+    const unsigned no_update = idle | 1U << 8U | 1U << 13U | 1U << 14U;
+    const unsigned no_draw = idle | 1U << 6U | 1U << 20U;
+    for (unsigned i = 0; i < 21; ++i) {
+        const struct SessionCallbacks *mode = &g_sessionCallbacks[i];
+        Test_Check((mode->initialize == nullptr) == ((no_start >> i & 1U) != 0), "the modes that start with work");
+        Test_Check((mode->update == nullptr) == ((no_update >> i & 1U) != 0), "the modes that update");
+        Test_Check((mode->draw == nullptr) == ((no_draw >> i & 1U) != 0), "the modes that draw");
     }
     for (int kind = 0; kind < KINDS; ++kind) {
         const bool filled = kind == 2 || kind == 3 || kind == 4 || kind == 6 || kind == 7 ||

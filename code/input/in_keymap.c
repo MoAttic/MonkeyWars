@@ -4,6 +4,7 @@
  */
 #include "in_keymap.h"
 
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -51,7 +52,22 @@ static char names[NAME_COUNT][KEY_NAME_MAX];
 static bool ready;
 
 /**
- * Builds the scancode table from the MoTech key names.
+ * Gives the SDL number of the mouse button a key name counts. SDL numbers the buttons from left to right, so its right button
+ * is 3. The key names count the right button as mouse2 and the middle one as mouse3.
+ * @param number The number in the key name, 1 for mouse1.
+ * @return The SDL mouse button number.
+ */
+static unsigned named_button(unsigned number)
+{
+    switch (number) {
+    case 2: return SDL_BUTTON_RIGHT;
+    case 3: return SDL_BUTTON_MIDDLE;
+    default: return number;
+    }
+}
+
+/**
+ * Builds the scancode and mouse button tables from the MoTech key names.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when MoTech refuses a key name the plugin needs.
  */
 int IN_KeymapInit(void)
@@ -75,7 +91,7 @@ int IN_KeymapInit(void)
             IN_Log(MOTECH_LOG_ERROR, "MoTech refuses the key name %s", name);
             return MOTECH_ERR_CONTRACT;
         }
-        mouse_code[button] = source.code;
+        mouse_code[named_button(button)] = source.code;
         memcpy(names[next++], name, sizeof name);
     }
     for (unsigned pad = 0; pad < PAD_KEYS; ++pad) {
@@ -104,7 +120,7 @@ uint32_t IN_KeymapKeyCode(int scancode)
 
 /**
  * Looks up the MoTech key code of an SDL mouse button.
- * @param button SDL mouse button number, 1 for the left button.
+ * @param button SDL mouse button number: 1 left, 2 middle, 3 right.
  * @return The MoTech mouse code, or 0 for a button the config cannot name.
  */
 uint32_t IN_KeymapMouseCode(int button)

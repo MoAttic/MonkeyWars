@@ -37,7 +37,7 @@ uint32_t IN_KeymapKeyCode(int scancode);
 
 /**
  * Looks up the MoTech key code of an SDL mouse button.
- * @param button SDL mouse button number, 1 for the left button.
+ * @param button SDL mouse button number: 1 left, 2 middle, 3 right. The right button is the key mouse2, the middle one mouse3.
  * @return The MoTech mouse code, or 0 for a button the config cannot name.
  */
 uint32_t IN_KeymapMouseCode(int button);

@@ -5,6 +5,7 @@
  * three cases this suite does not assert.
  */
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,7 +54,7 @@ static void console_blocks_the_game(void) {
     /* What is pressed while it is open reaches neither the game, the menus nor G_OnInput. */
     const int before = Pipe_Forwarded();
     Pipe_Key(SDL_SCANCODE_A, true);
-    Pipe_Button(2, true);
+    Pipe_Button(SDL_BUTTON_RIGHT, true);
     Pipe_Motion(25.0f, -9.0f);
     Pipe_Pad(MOTECH_INPUT_BUTTON, 2, PAD_START_KEY, 1.0f);
     Pipe_Pad(MOTECH_INPUT_BUTTON, IN_PAD_MENU_SEAT + 2, PAD_DPAD_DOWN_KEY, 1.0f);
@@ -65,7 +66,7 @@ static void console_blocks_the_game(void) {
     TEST_CHECK(!IN_ConsumeAnyButtonPress() && IN_ConsumeMenuEdges(2) == 0u);
 
     Pipe_Key(SDL_SCANCODE_A, false);
-    Pipe_Button(2, false);
+    Pipe_Button(SDL_BUTTON_RIGHT, false);
     Pipe_Pad(MOTECH_INPUT_BUTTON, 2, PAD_START_KEY, 0.0f);
     Pipe_Pad(MOTECH_INPUT_BUTTON, IN_PAD_MENU_SEAT + 2, PAD_DPAD_DOWN_KEY, 0.0f);
     (void)Pipe_Poll();
@@ -109,6 +110,14 @@ static void capture_consumes_the_press(void) {
     TEST_CHECK(idle(0) && !IN_ConsumePointerPress());
     Pipe_Button(1, false);
     (void)Pipe_Poll();
+    forget();
+
+    /* The right button is captured by the name its factory bind has. */
+    TEST_CHECK(IN_CaptureBegin());
+    Pipe_Button(SDL_BUTTON_RIGHT, true);
+    Pipe_Button(SDL_BUTTON_RIGHT, false);
+    (void)Pipe_Poll();
+    TEST_CHECK(IN_CapturePoll(captured) == 1 && !strcmp(captured, "mouse2") && idle(0));
     forget();
 
     /* A pad press names the pad key, and its release leaves nothing held. */
@@ -201,6 +210,35 @@ static void focus_loss_releases_what_is_held(void) {
     TEST_CHECK(Pipe_Poll() == 0);
 }
 
+static int fired_ticks; /* the ticks that read the secondary fire down */
+static int read_ticks;
+
+static void count_secondary_fire(void *user) {
+    (void)user;
+    ++read_ticks;
+    fired_ticks += ((unsigned)Pipe_Read(0).buttons & (unsigned)IN_PAD_B) != 0u;
+}
+
+/**
+ * Taps the right button inside one picture, as a two finger tap of a trackpad does, at a host rate above, at and below the
+ * tick rate. The simulation reads each tap in one tick.
+ */
+static void right_tap_fires_in_one_tick(double picture_hz) {
+    enum { TAPS = 5, PICTURES_APART = 40 };
+    Pipe_Start(60, count_secondary_fire, nullptr);
+    fired_ticks = read_ticks = 0;
+    for (int tap = 0; tap < TAPS; ++tap) {
+        Pipe_Button(SDL_BUTTON_RIGHT, true);
+        Pipe_Button(SDL_BUTTON_RIGHT, false);
+        for (int picture = 0; picture < PICTURES_APART; ++picture) {
+            (void)Pipe_Frame(1.0 / picture_hz);
+        }
+        TEST_CHECK(fired_ticks == tap + 1);
+    }
+    TEST_CHECK(read_ticks > TAPS);
+    Pipe_Stop();
+}
+
 /**
  * Prints what the pipeline does in three cases, next to what a single delivery would give.
  */
@@ -257,6 +295,9 @@ int main(int argc, char **argv) {
     menu_entry_and_match_routing();
     focus_loss_releases_what_is_held();
     Pipe_Stop();
+    right_tap_fires_in_one_tick(240.0);
+    right_tap_fires_in_one_tick(60.0);
+    right_tap_fires_in_one_tick(30.0);
     SDL_Quit();
     return EXIT_SUCCESS;
 }

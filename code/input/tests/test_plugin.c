@@ -4,6 +4,7 @@
  * binds of the config, and the pad read of the game goes through the map.
  */
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 #include <limits.h>
 #include <math.h>
@@ -182,6 +183,61 @@ static void mouse_and_menu_follow_binds(void)
     TEST_CHECK(IN_ConsumeAnyButtonPress());
     InTest_Key(SDL_SCANCODE_RETURN, false);
     (void)InTest_Frame();
+}
+
+/**
+ * Counts the reads of three ticks that see a pad bit of the first player.
+ * @param bit The pad bit.
+ * @return The number of reads with the bit.
+ */
+static int reads_with(unsigned bit)
+{
+    int seen = 0;
+    for (int read = 0; read < 3; ++read) {
+        IN_PadFrame frame;
+        read_player(0, &frame);
+        seen += (frame.buttons & bit) != 0u;
+    }
+    return seen;
+}
+
+/**
+ * The right button is the key mouse2 and fires the secondary fire, held or tapped between two ticks. The middle button is
+ * mouse3, which the factory leaves unbound.
+ */
+static void right_button_is_secondary_fire(void)
+{
+    IN_PadFrame frame;
+    MoTechInputSource right, middle;
+    TEST_CHECK(motech_config_key_parse("mouse2", &right) == MOTECH_OK && motech_config_key_parse("mouse3", &middle) == MOTECH_OK);
+    TEST_CHECK(IN_KeymapMouseCode(SDL_BUTTON_RIGHT) == right.code && IN_KeymapMouseCode(SDL_BUTTON_MIDDLE) == middle.code);
+    IN_ClearMenuInputs();
+    read_player(0, &frame);
+
+    /* Held: down for every tick until it is let go. */
+    mouse_button(SDL_BUTTON_RIGHT, true);
+    (void)InTest_Frame();
+    TEST_CHECK(reads_with(IN_PAD_B) == 3 && IN_ActionDown(0, IN_ACT_B) && IN_MenuDown(0, IN_MENU_BACK));
+    mouse_button(SDL_BUTTON_RIGHT, false);
+    (void)InTest_Frame();
+    TEST_CHECK(reads_with(IN_PAD_B) == 0 && !IN_MenuDown(0, IN_MENU_BACK));
+    IN_ClearMenuInputs();
+
+    /* A trackpad tap: down and up in one poll, with pictures but no tick after it. The next tick fires once. */
+    mouse_button(SDL_BUTTON_RIGHT, true);
+    mouse_button(SDL_BUTTON_RIGHT, false);
+    for (int picture = 0; picture < 3; ++picture)
+        (void)InTest_Frame();
+    TEST_CHECK(!IN_ActionDown(0, IN_ACT_B) && reads_with(IN_PAD_B) == 1);
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == edge_of(IN_MENU_BACK));
+    MoTechPointerEvent pointer[IN_POINTER_QUEUE];
+    TEST_CHECK(IN_DrainPointerEvents(pointer, IN_POINTER_QUEUE) == 1 && pointer[0].kind == MOTECH_POINTER_BACK);
+
+    mouse_button(SDL_BUTTON_MIDDLE, true);
+    mouse_button(SDL_BUTTON_MIDDLE, false);
+    (void)InTest_Frame();
+    TEST_CHECK(reads_with(UINT16_MAX) == 0 && IN_ConsumeMenuEdges(0) == 0u);
+    IN_ClearMenuInputs();
 }
 
 /**
@@ -592,6 +648,7 @@ int main(void)
     keyboard_moves_the_player();
     modifier_keys_bind_and_drive();
     mouse_and_menu_follow_binds();
+    right_button_is_secondary_fire();
     each_pad_has_its_own_menu();
     rebinding_follows_the_config();
     console_takes_the_keyboard();

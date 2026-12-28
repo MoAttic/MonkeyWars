@@ -164,7 +164,7 @@ static bool write_output(const Job *job, const char *tmp_path, const unsigned ch
     return written;
 }
 
-static bool embed(const Job *job, const unsigned char *buf, size_t len) {
+static bool write_unit(const Job *job, const unsigned char *buf, size_t len) {
     if (!accepted(job, buf, len)) {
         return false;
     }
@@ -193,7 +193,7 @@ int main(int argc, char **argv) {
     size_t len = 0;
     bool done = read_bytes(in, job.input, &buf, &len);
     fclose(in);
-    done = done && embed(&job, buf, len);
+    done = done && write_unit(&job, buf, len);
     free(buf);
     return done ? 0 : 1;
 }

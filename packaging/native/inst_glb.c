@@ -330,7 +330,8 @@ typedef struct {
 static Numbers number(const InstGlbModel *m)
 {
     const bool skin = m->bone_count != 0;
-    const uint32_t attributes = skin ? 6u : 4u, bind = skin ? 1u : 0u;
+    const uint32_t attributes = skin ? 6u : 4u;
+    const uint32_t bind = skin ? 1u : 0u;
     return (Numbers){.skin = skin,
                      .attributes = attributes,
                      .bind_accessor = attributes + m->part_count,

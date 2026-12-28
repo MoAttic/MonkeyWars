@@ -107,8 +107,8 @@ static int put_rows(InstJsonText *t, bool cues, const InstCueList *list)
         const InstCue *r = &list->rows[i];
         char gain[48];
         gain_text(gain, r->gain);
-        if (inst_json_put(t, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,", i ? "," : "", r->id, r->path, gain,
-                          r->loop ? "true" : "false"))
+        const char *loop = r->loop ? "true" : "false";
+        if (inst_json_put(t, "%s{\"id\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,", i ? "," : "", r->id, r->path, gain, loop))
             return -1;
         const int bad =
             cues ? inst_json_put(t,

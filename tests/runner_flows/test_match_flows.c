@@ -12,6 +12,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/CHEATS.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/NET_SEAM.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
@@ -185,6 +186,25 @@ static void demo_3bot_stronghold(void)
     Test_Check(seats(0) + seats(1) == 3 && g_selectedLevelId == 33 && s_started == 1, "a three bot demo starts on Stronghold");
 }
 
+static int s_net_seated;
+static void net_seat(void) { ++s_net_seated; }
+
+/* A network match has nobody at the start notice. It opens the arena itself, and any other match waits at the notice. */
+static void match_of_the_net_starts(void)
+{
+    game_up();
+    static const NetSeam seam = {.seed = 7, .seat = net_seat};
+    RunnerMatch match = quickmatch(0, 27, 2);
+    match.bots = 9;
+    request(&match);
+    Test_Check(s_started == 0 && s_opened == NOTICE_SCREEN, "a match of this machine waits at the start notice");
+    s_opened = -1;
+    g_netSeam = &seam;
+    request(&match);
+    g_netSeam = NULL;
+    Test_Check(s_net_seated == 1 && s_started == 1 && s_opened == -1, "a network match is seated and starts at once");
+}
+
 static void match_random_cast(void)
 {
     game_up();
@@ -356,7 +376,7 @@ static const struct {
     FLOW(match_4p_stronghold), FLOW(console_2p_hopeless), FLOW(console_3p_cathedral), FLOW(demo_3bot_stronghold),
     FLOW(match_random_cast), FLOW(match_every_count), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
     FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
-    FLOW(split_views),
+    FLOW(split_views), FLOW(match_of_the_net_starts),
 #undef FLOW
 };
 

@@ -31,7 +31,7 @@ target_compile_options(test_match_flows PRIVATE -w -Werror=incompatible-pointer-
 target_link_libraries(test_match_flows PRIVATE rw_engine m)
 target_link_options(test_match_flows PRIVATE -Wl,--allow-multiple-definition)
 foreach(flow match_1p_hopeless match_2p_hopeless match_3p_hopeless match_4p_hopeless match_4p_stronghold
-        console_2p_hopeless console_3p_cathedral demo_3bot_stronghold match_random_cast match_every_count cheats_all_open levels_1p
+        console_2p_hopeless console_3p_cathedral demo_3bot_stronghold match_of_the_net_starts match_random_cast match_every_count cheats_all_open levels_1p
         levels_2p levels_3p levels_4p select_cursors select_take_back options_back options_links player_options_back
         split_views)
     add_test(NAME flow_${flow} COMMAND test_match_flows ${flow})

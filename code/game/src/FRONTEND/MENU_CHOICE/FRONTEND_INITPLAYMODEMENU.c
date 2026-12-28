@@ -417,7 +417,11 @@ int Frontend_RunRunnerRequest(int owner) {
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
     if (g_netSeam != NULL) {
+        /* Nobody stands at the start notice of a network match, so the arena opens at once on every machine. */
         g_netSeam->seat();
+        Stage_StartConfiguredMatch();
+        Control_SetControllerMode(1);
+        return 1;
     }
     Menu_SetQuickmatchOptionsTransition(1);
     UI_ScreenOpen(25);

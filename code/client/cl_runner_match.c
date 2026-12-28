@@ -34,6 +34,8 @@ void Runner_MatchFromSpec(RunnerMatch *match, const Com_MatchSpec *spec)
         .tag_limit = spec->tag_limit,
         .skill = spec->difficulty,
         .viewports = spec->viewports,
+        .boss = 0,
+        .pack_boss = {0},
     };
     for (int i = 0; i < RUNNER_SEATS; ++i) {
         match->characters[i] = spec->characters[i];
@@ -118,7 +120,7 @@ bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size)
         return false;
     }
     pthread_mutex_lock(&lock);
-    pending = (RunnerMatch){.start = RUNNER_TRIAL, .humans = 1, .level = spec->trial, .boss = spec->boss};
+    pending = (RunnerMatch){.start = RUNNER_TRIAL, .humans = 1, .level = spec->trial, .boss = spec->boss, .pack_boss = {0}};
     pending.characters[0] = spec->character;
     if (spec->pack_boss[0]) {
         pending.start = RUNNER_BOSS;

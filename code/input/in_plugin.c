@@ -22,7 +22,6 @@
 #include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
-#include "ui/name_entry.h"
 
 enum { KEY_BACKSPACE = 8, KEY_ENTER = 13, HELD_RELEASES_MAX = 128 };
 
@@ -139,7 +138,7 @@ static void centre_sticks(void)
 
 /**
  * Starts the frame: edges clear, console transitions release held keys and centre held sticks, text input follows the
- * console and the name entry, and a changed bind table rebuilds the map.
+ * console and a tapped name entry, and a changed bind table rebuilds the map.
  */
 static void frame_begin(void)
 {
@@ -162,7 +161,7 @@ static void frame_begin(void)
             centre_sticks();
         }
     }
-    IN_SdlTextInput(open || name_entry_screen_up() != 0);
+    IN_SdlTextInput(open);
     motech_input_begin_frame(map);
     IN_RigTick();
     const uint64_t now = IN_KeymapSignature(config);

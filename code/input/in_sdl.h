@@ -33,11 +33,12 @@ void IN_SdlEvent(const union SDL_Event *event);
 void IN_SdlMouseCaptured(bool captured);
 
 /**
- * Starts or stops SDL text input, which also raises and lowers the on screen keyboard. The plugin calls it once a frame. Text
- * input goes to the window with the keyboard focus, and to the primary window while no window has it, as on Android.
- * @param wanted True while the console is open or a name is being typed.
+ * Starts or stops SDL text input, which also raises and lowers the on screen keyboard. The plugin calls it once a frame. It is
+ * on while the console is open, and while a name entry is up whose screen the player tapped. Text input goes to the window with
+ * the keyboard focus, and to the primary window while no window has it, as on Android.
+ * @param console_up True while the console is open.
  */
-void IN_SdlTextInput(bool wanted);
+void IN_SdlTextInput(bool console_up);
 
 /**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.

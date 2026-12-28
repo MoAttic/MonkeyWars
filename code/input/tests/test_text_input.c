@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module SDL text input of the Input plugin over a faked window: the console and the name entry start and stop it, and what
- * an on screen or physical keyboard sends then reaches the name once.
+ * @module SDL text input of the Input plugin over a faked window: the console and a tapped name entry start it, and what an
+ * on screen or physical keyboard sends then reaches the name once.
  */
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
@@ -156,6 +156,18 @@ static void text(const char *typed)
 }
 
 /**
+ * Touches the screen with one finger.
+ */
+static void tap(void)
+{
+    SDL_Event event = {0};
+    event.type = SDL_EVENT_FINGER_DOWN;
+    IN_SdlEvent(&event);
+    event.type = SDL_EVENT_FINGER_UP;
+    IN_SdlEvent(&event);
+}
+
+/**
  * Checks the next key queued for the first player.
  * @param kind Its expected kind.
  * @param ch Its expected character.
@@ -176,12 +188,20 @@ static void nothing_taken(void)
 }
 
 /**
- * With no keyboard focus, as under touch on Android, text input goes to the primary window, and with no window at all it
+ * A name entry comes up with the keyboard closed, where a physical keyboard still types, and only a tap on it opens text
+ * input. With no keyboard focus, as under touch on Android, that goes to the primary window, and with no window at all it
  * waits for one.
  */
-static void missing_focus_takes_the_primary_window(void)
+static void name_entry_opens_on_a_tap_alone(void)
 {
+    tap(); /* a screen one cannot type on */
+    (void)InTest_Frame();
     name_page(true);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == 0);
+    key(SDL_SCANCODE_W, SDLK_W);
+    taken(NAME_KEY_CHAR, 'W');
+    tap();
     (void)InTest_Frame();
     TEST_CHECK(starts == 0);
     windows_open = 2;
@@ -192,40 +212,54 @@ static void missing_focus_takes_the_primary_window(void)
     (void)InTest_Frame();
     (void)InTest_Frame();
     TEST_CHECK(stops == 1 && stopped == primary && active == nullptr);
+    tap(); /* a screen one cannot type on */
+    (void)InTest_Frame();
     focus = focused;
     name_page(true);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == 1);
+    tap();
     (void)InTest_Frame();
     TEST_CHECK(starts == 2 && active == focused);
     name_page(false);
     (void)InTest_Frame();
+    TEST_CHECK(stops == 2 && active == nullptr);
 }
 
 /**
- * The console and the name entry share one text input: it stays up until both are gone, and the console takes the text.
+ * The console opens text input at once, also over a name entry, and takes the text. Closing it closes the keyboard unless
+ * the name entry under it was tapped.
  */
 static void console_and_name_entry_overlap(void)
 {
     const int started = starts, ended = stops;
     name_page(true);
-    (void)InTest_Frame();
     console(true);
     (void)InTest_Frame();
-    TEST_CHECK(starts == started + 1 && stops == ended);
+    TEST_CHECK(starts == started + 1 && active == focused);
     text("map");
     key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
     (void)InTest_Frame();
     nothing_taken();
     TEST_CHECK(strcmp(motech_console_input(motech_engine_console(InTest_Engine())), "ma") == 0);
-    console(false);
-    (void)InTest_Frame();
-    TEST_CHECK(starts == started + 1 && stops == ended && active == focused);
-    console(true);
-    name_page(false);
-    (void)InTest_Frame();
-    TEST_CHECK(stops == ended);
+    tap(); /* it raises the keyboard of the console and does not count for the name entry */
     console(false);
     (void)InTest_Frame();
     TEST_CHECK(stops == ended + 1 && active == nullptr);
+    tap();
+    (void)InTest_Frame();
+    console(true);
+    (void)InTest_Frame();
+    console(false);
+    (void)InTest_Frame();
+    TEST_CHECK(stops == ended + 1 && active == focused);
+    console(true);
+    name_page(false);
+    (void)InTest_Frame();
+    TEST_CHECK(stops == ended + 1);
+    console(false);
+    (void)InTest_Frame();
+    TEST_CHECK(stops == ended + 2 && active == nullptr);
 }
 
 /**
@@ -235,6 +269,7 @@ static void console_and_name_entry_overlap(void)
 static void typed_name_arrives_once(void)
 {
     name_page(true);
+    tap();
     IN_ClearMenuInputs();
     (void)InTest_Frame();
     key(SDL_SCANCODE_W, SDLK_W);
@@ -262,9 +297,10 @@ static void typed_name_arrives_once(void)
 }
 
 /**
- * When the player dismisses the on screen keyboard SDL ends text input, and the keys of a physical keyboard type again.
+ * When the player dismisses the on screen keyboard SDL ends text input. The keys of a physical keyboard type again, and the
+ * next tap raises the keyboard.
  */
-static void dismissed_keyboard_leaves_the_keys(void)
+static void dismissed_keyboard_returns_on_a_tap(void)
 {
     const int started = starts;
     active = nullptr;
@@ -272,6 +308,8 @@ static void dismissed_keyboard_leaves_the_keys(void)
     TEST_CHECK(starts == started); /* it is not forced up again */
     key(SDL_SCANCODE_Q, SDLK_Q);
     taken(NAME_KEY_CHAR, 'Q');
+    tap();
+    TEST_CHECK(starts == started + 1 && active == focused);
     name_page(false);
     (void)InTest_Frame();
 }
@@ -286,11 +324,12 @@ int main(void)
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
     IN_TypingSet(take);
-    missing_focus_takes_the_primary_window();
+    name_entry_opens_on_a_tap_alone();
     console_and_name_entry_overlap();
     typed_name_arrives_once();
-    dismissed_keyboard_leaves_the_keys();
+    dismissed_keyboard_returns_on_a_tap();
     name_page(true);
+    tap();
     (void)InTest_Frame();
     const int ended = stops;
     IN_Shutdown();

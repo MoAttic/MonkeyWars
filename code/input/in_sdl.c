@@ -357,8 +357,41 @@ static SDL_Window *text_target(void)
     return window;
 }
 
-void IN_SdlTextInput(bool wanted)
+static bool name_tapped; /* the screen was tapped while this name entry was up */
+
+/**
+ * Starts text input on a window, which raises the on screen keyboard also when the player had dismissed it.
+ * @param window The window.
+ */
+static void text_start(SDL_Window *window)
 {
+    if (!SDL_StartTextInput(window))
+        IN_Log(MOTECH_LOG_ERROR, "SDL refuses text input: %s", SDL_GetError());
+}
+
+/**
+ * Takes a finger that touches a screen one can type on. A name entry gets its keyboard by this tap alone, so a controller
+ * stays the default. A tap on any other screen asks for nothing.
+ * @param event Any event.
+ */
+static void screen_tapped(const SDL_Event *event)
+{
+    if (event->type != SDL_EVENT_FINGER_DOWN)
+        return;
+    const bool name_up = name_entry_screen_up() != 0;
+    const bool over = console_open();
+    if (name_up && !over)
+        name_tapped = true;
+    const bool typing_screen = name_up || over;
+    if (text_window && typing_screen)
+        text_start(text_window);
+}
+
+void IN_SdlTextInput(bool console_up)
+{
+    if (name_entry_screen_up() == 0)
+        name_tapped = false; /* the next name entry starts with the keyboard closed */
+    const bool wanted = console_up || name_tapped;
     SDL_Window *target = wanted ? text_target() : nullptr;
     const bool waiting = wanted && !target; /* with no window yet the next frame asks again */
     const bool kept = target && target == text_window;
@@ -367,8 +400,8 @@ void IN_SdlTextInput(bool wanted)
     if (text_window)
         (void)SDL_StopTextInput(text_window);
     text_window = target;
-    if (target && !SDL_StartTextInput(target))
-        IN_Log(MOTECH_LOG_ERROR, "SDL refuses text input: %s", SDL_GetError());
+    if (target)
+        text_start(target);
 }
 
 /**
@@ -442,7 +475,10 @@ static void wheel_travel(float travel)
  */
 void IN_SdlEvent(const SDL_Event *event)
 {
-    if (!event || IN_TouchEvent(event))
+    if (!event)
+        return;
+    screen_tapped(event);
+    if (IN_TouchEvent(event))
         return;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
@@ -829,6 +865,7 @@ bool IN_SdlMouseRaw(void)
  */
 void IN_SdlShutdown(void)
 {
+    name_tapped = false;
     IN_SdlTextInput(false);
     for (int i = 0; i < IN_PLAYERS; ++i)
         if (pads[i].pad)

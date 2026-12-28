@@ -2,8 +2,11 @@
 /* What the menus sound and how they sweep, in one place.
  *
  * Every sound of a menu comes from the four tables of this file. The first names the cue of an act. The second names what the
- * frame of a page sounds as it comes, lands and goes. The third names what each family of pages sounds for its cursor and its
- * rows. The fourth names the act and the sweep of a change that covers the picture. The scene raises the acts, the screen
+ * frame of a page sounds as it comes, lands and goes. The third names what each family of pages sounds for its cursor, its
+ * rows and its departure. The fourth names the act and the sweep of a change that covers the picture.
+ *
+ * One rule joins them. A page that takes the place of a page in the same frame sounds nothing for the frame, which stands.
+ * Any other change sounds the departure of the old page and then the arrival of the new one. The scene raises the acts, the screen
  * registry plays them once a menu tick, and no other file of the menus or the game picks a sound. The cues are those of the
  * cartridge's own menu code. Pure data: no audio, no clock and no state. */
 #ifndef MENU_CUES_H
@@ -82,7 +85,7 @@ typedef enum {
     MENU_PAGE_SILENT = 0, /* the boot pages, the title and the sweeps */
     MENU_PAGE_LIST,       /* rows of a menu */
     MENU_PAGE_OPTIONS,    /* rows of the options: over a paused match their panels follow the whoosh in silence */
-    MENU_PAGE_NOTICE,     /* the match start notice, which arrives in silence */
+    MENU_PAGE_NOTICE,     /* the match start notice, which departs with the whoosh by every way out of it */
     MENU_PAGE_RESULTS,    /* the results: they come out of the black of a sweep, and the page that follows sounds */
     MENU_PAGE_BOTS,       /* the bot configuration */
     MENU_PAGE_FIGHTERS,   /* character select */
@@ -97,25 +100,25 @@ enum { MENU_HEARS_GLASS_IN = 1, MENU_HEARS_STEEL_IN = 2, MENU_HEARS_OUT = 4, MEN
 
 /* What a page sounds. A row that is pressed has no sound of its own: what it brings about sounds. */
 typedef struct {
-    MenuAct move;   /* its cursor moves */
-    MenuAct turn;   /* a row turns */
-    MenuAct strap;  /* its strap is pressed */
-    MenuAct leaves; /* another page takes its frame, and nothing moves */
-    unsigned hears; /* MENU_HEARS_* bits */
+    MenuAct move;    /* its cursor moves */
+    MenuAct turn;    /* a row turns */
+    MenuAct strap;   /* its strap is pressed */
+    MenuAct departs; /* it goes, in place of what its frame sounds then, also when its frame stands. NONE for the frame's */
+    unsigned hears;  /* MENU_HEARS_* bits */
 } MenuCueSheet;
 
 /* The sounds of a page in a frame. A page that is simply there, as the pause bay and its questions, makes none at all. */
 static inline MenuCueSheet menu_cue_sheet(MenuPage page, MenuFrame frame)
 {
     static const MenuCueSheet sheets[MENU_PAGE_KINDS] = {
-        [MENU_PAGE_LIST] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_TICK, MENU_HEARS_ALL},
-        [MENU_PAGE_OPTIONS] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_TICK,
+        [MENU_PAGE_LIST] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
+        [MENU_PAGE_OPTIONS] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE,
                                (unsigned)MENU_HEARS_GLASS_IN | (unsigned)MENU_HEARS_OUT},
-        [MENU_PAGE_NOTICE] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_TICK, MENU_HEARS_OUT},
+        [MENU_PAGE_NOTICE] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_WHOOSH, MENU_HEARS_ALL},
         [MENU_PAGE_RESULTS] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE, 0},
         [MENU_PAGE_BOTS] = {MENU_ACT_BOT, MENU_ACT_TURN, MENU_ACT_NONE, MENU_ACT_NONE, MENU_HEARS_ALL},
-        [MENU_PAGE_FIGHTERS] = {MENU_ACT_FIGHTER, MENU_ACT_FIGHTER, MENU_ACT_STRAP, MENU_ACT_SLIDE, MENU_HEARS_ALL},
-        [MENU_PAGE_RACKS] = {MENU_ACT_ITEM, MENU_ACT_ITEM, MENU_ACT_STRAP, MENU_ACT_SLIDE, MENU_HEARS_ALL},
+        [MENU_PAGE_FIGHTERS] = {MENU_ACT_FIGHTER, MENU_ACT_FIGHTER, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
+        [MENU_PAGE_RACKS] = {MENU_ACT_ITEM, MENU_ACT_ITEM, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
         [MENU_PAGE_MAP] = {MENU_ACT_PLACE, MENU_ACT_PLACE, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
         [MENU_PAGE_MEDALS] = {MENU_ACT_MEDAL, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
     };

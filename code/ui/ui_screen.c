@@ -132,7 +132,7 @@ int UI_ScreenRegister(const UI_ScreenDef *def)
  * Opens a registered screen: builds its tree, loads its images and sets its scene on its layer, above any screen already
  * open there. A layer that shows a scene closes it, holds, and opens the new one, and a layer that
  * is already closing takes the new one behind its closing. An empty layer plays an opening. A screen already open is
- * brought to the top and rebuilt. A screen of a hushed type silences the cues its arrival would sound.
+ * brought to the top and rebuilt.
  * @param owner the owner
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unregistered owner, MOTECH_ERR_NOMEM for a full layer, or the refusal
  *         of the build or the image load, in which case the layer keeps the screen it showed before
@@ -163,8 +163,6 @@ int UI_ScreenOpen(int owner)
     } else {
         g_stack[layer][g_depth[layer]++] = owner;
     }
-    if (def->type->hushed)
-        UI_SceneHush(layer);
     pthread_mutex_unlock(&g_lock);
     if (!was_open)
         G_MenuOpened(owner);

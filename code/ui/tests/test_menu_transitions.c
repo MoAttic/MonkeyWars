@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_menu_transitions.c
- * @brief The three rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
+ * @brief The rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
  *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
- *        whoosh. Every way into the notice before a match sounds no cue, and Back out of it sounds.
+ *        whoosh. A change within one frame sounds nothing for the frame and a change between frames sounds the old page
+ *        going and the new one coming, for every pair of frames. The notice arrives as its frame does and leaves with the
+ *        whoosh.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -16,6 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "../screens/console_page.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
@@ -39,7 +42,7 @@ GameSession g_gameSession;
 
 enum { MOST_TICKS = 64 };
 
-static int s_notice, s_whooshes, s_cues;
+static int s_notice, s_whooshes;
 
 /** The cues that sounded, in order, and the menu tick each one sounded on. */
 static struct {
@@ -94,7 +97,6 @@ _Noreturn void G_Fatal(const char *format, ...) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
     s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
-    s_cues++;
     if (s_heard.count < MOST_TICKS) {
         s_heard.cue[s_heard.count] = cue;
         s_heard.tick[s_heard.count++] = s_heard.now;
@@ -138,6 +140,39 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
 static const char *no_text(void *state, const char *key) {
     (void)state, (void)key;
     return nullptr;
+}
+
+/* ---- the trial catalogue's console, and one page of every frame for the sound table ------------------------------ */
+
+static const MwuiNode k_setup_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(k_option_rows));
+static const MwuiNode k_racks_root = {.kind = MWUI_PAGE, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(k_option_rows)};
+
+static const MwuiNode *build_page(void *state, int *focus_id) {
+    *focus_id = 1;
+    return state;
+}
+
+/** The frames a page of the table stands in: glass, the two sets of steel consoles and the panel of a pause. */
+typedef enum { FRAME_GLASS = 0, FRAME_SETUP, FRAME_RACKS, FRAME_STILL, FRAME_PAGES } FramePage;
+
+/** Two pages of each frame, so a change within a frame has another page to go to. */
+enum { OWNER_FRAME = 200, FRAME_TWINS = 2 };
+
+static int frame_owner(FramePage frame, int twin) {
+    return OWNER_FRAME + (int)frame * FRAME_TWINS + twin;
+}
+
+static void register_frame_pages(void) {
+    static const MwuiNode *const roots[FRAME_PAGES] = {&k_option_root, &k_setup_root, &k_racks_root, &k_option_root};
+    for (int frame = 0; frame < FRAME_PAGES; frame++) {
+        for (int twin = 0; twin < FRAME_TWINS; twin++) {
+            const UI_ScreenDef def = {.owner = frame_owner((FramePage)frame, twin),
+                                      .backdrop = frame == FRAME_STILL ? UI_BACKDROP_PAUSE : UI_BACKDROP_ROCK,
+                                      .layer = UI_LAYER_MENU, .name = "frame page", .build = build_page,
+                                      .text = no_text, .state = (void *)roots[frame], .type = &UI_SCREEN_MENU};
+            Test_Check(UI_ScreenRegister(&def) == MOTECH_OK, "a page of the table registers");
+        }
+    }
 }
 
 /* ---- the checks -------------------------------------------------------------------------------------------------- */
@@ -199,61 +234,6 @@ static void check_rumble_notice_change(void) {
     }
 }
 
-/** A way into the notice before a match. */
-typedef struct Entry {
-    const char *name;
-    int under;  /* the screen that stays beneath the one a press closes, -1 for none */
-    int from;   /* the screen that stands on top before the press, -1 for an empty menu layer */
-    bool closes; /* the press closes it before the notice opens */
-    int notice; /* PAUSE_NOTICE_* */
-} Entry;
-
-/** Ticks the menus well past the longest change and counts every cue that sounds. */
-static int cues_until_settled(void) {
-    s_cues = 0;
-    for (int tick = 0; tick < MOST_TICKS; tick++) {
-        Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
-    }
-    return s_cues;
-}
-
-static void check_silent_notice_entries(void) {
-    static const Entry entries[] = {
-        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH, true, PAUSE_NOTICE_BOX},
-        {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX},
-        {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX},
-        {"Quickmatch results Continue", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX},
-        {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA},
-        {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET},
-        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_TRIAL},
-        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_TRIAL},
-    };
-    for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
-        const Entry *entry = &entries[i];
-        s_notice = entry->notice;
-        UI_ScreenReset();
-        UI_SceneClearAll();
-        const int stack[] = {entry->under, entry->from};
-        for (size_t page = 0; page < sizeof stack / sizeof stack[0]; page++) {
-            if (stack[page] >= 0) {
-                Test_Check(UI_ScreenOpen(stack[page]) == MOTECH_OK, entry->name);
-                (void)cues_until_settled();
-            }
-        }
-        s_cues = 0;
-        if (entry->closes) {
-            Test_Check(UI_ScreenClose(entry->from) == MOTECH_OK, entry->name);
-        }
-        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0, entry->name);
-        Test_Check(cues_until_settled() == 0 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START &&
-                       UI_SceneSettled(UI_LAYER_MENU),
-                   entry->name);
-
-        const MwuiAction back = {.kind = MWUI_ACT_BACK};
-        Test_Check(G_PauseStartAction(&back) == MOTECH_OK && cues_until_settled() > 0, "Back out of the notice sounds");
-    }
-}
-
 /** Ticks the menus until they have long settled and tells whether exactly these cues sounded, in this order. */
 static bool heard(const uint32_t *cues, int count) {
     for (int tick = 0; tick < MOST_TICKS / 2; tick++) {
@@ -279,11 +259,119 @@ static void listen(void) {
     memset(&s_heard, 0, sizeof s_heard);
 }
 
+/** Opens one screen over what stands and ticks it until nothing is left to sound. */
+static void stand_on(int owner) {
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
+    (void)run_change();
+    (void)UI_SceneTakeActs();
+}
+
 /** Stands a screen up alone, with nothing left to hear. */
 static void stand_quiet(int owner) {
     stand(owner);
     (void)UI_SceneTakeActs();
     listen();
+}
+
+/** A way into the notice before a match, and what the change into it and the Back out of it sound. */
+typedef struct Entry {
+    const char *name;
+    int under;  /* the screen that stays beneath the one a press closes, -1 for none */
+    int from;   /* the screen that stands on top before the press, -1 for an empty menu layer */
+    bool closes; /* the press closes it before the notice opens */
+    int notice; /* PAUSE_NOTICE_* */
+    uint32_t in[3], out[4]; /* the cues in order, ended by 0 when fewer */
+} Entry;
+
+static int cue_count(const uint32_t *cues, int most) {
+    int count = 0;
+    while (count < most && cues[count] != 0) {
+        count++;
+    }
+    return count;
+}
+
+/** The notice arrives as its frame does, and Back leaves it with the whoosh before the page beneath comes. */
+static void check_notice_entries(void) {
+    static const Entry entries[] = {
+        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH, true, PAUSE_NOTICE_BOX,
+         {3702, 3703}, {3715, 3703}},
+        {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
+        {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
+        {"Quickmatch results Continue", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
+        {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA, {0}, {3715}},
+        {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET, {0}, {3715}},
+        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_TRIAL, {0}, {3715}},
+        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_TRIAL, {0}, {3715}},
+        {"a console notice from a pane of glass", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_ARENA, {3702, 3704, 3705},
+         {3715, 3703}},
+    };
+    for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
+        const Entry *entry = &entries[i];
+        s_notice = entry->notice;
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        const int stack[] = {entry->under, entry->from};
+        for (size_t page = 0; page < sizeof stack / sizeof stack[0]; page++) {
+            if (stack[page] >= 0) {
+                stand_on(stack[page]);
+            }
+        }
+        listen();
+        if (entry->closes) {
+            Test_Check(UI_ScreenClose(entry->from) == MOTECH_OK, entry->name);
+        }
+        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_heard.count == 0, entry->name);
+        Test_Check(heard(entry->in, cue_count(entry->in, 3)) && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START &&
+                       UI_SceneSettled(UI_LAYER_MENU),
+                   entry->name);
+
+        const MwuiAction back = {.kind = MWUI_ACT_BACK};
+        listen();
+        Test_Check(G_PauseStartAction(&back) == MOTECH_OK && heard(entry->out, cue_count(entry->out, 4)), entry->name);
+    }
+}
+
+/** The start of a match leaves the notice with the one whoosh of its sweep and nothing from behind the black. */
+static void check_notice_start_whoosh(void) {
+    static const int notices[] = {PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA};
+    for (size_t i = 0; i < sizeof notices / sizeof notices[0]; i++) {
+        s_notice = notices[i];
+        stand_quiet(PAUSE_SCREEN_START);
+        const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+        Test_Check(G_PauseStartAction(&start) == MOTECH_OK, "the start is taken");
+        for (int tick = 0; tick < MOST_TICKS * 2; tick++) {
+            G_PauseStartTick(SWEEP_FRAME);
+            Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
+        }
+        Test_Check(s_heard.count == 1 && s_heard.cue[0] == 3715 && UI_ScreenTop(UI_LAYER_MENU) != PAUSE_SCREEN_START,
+                   "the start whooshes once");
+        g_gameSession.mode = 1; /* the match runs on: the held black is let go */
+        G_PauseStartTick(SWEEP_FRAME);
+        g_gameSession.mode = 0;
+    }
+}
+
+/** What a change from a page of one frame to a page of another sounds, for every pair. */
+static void check_frame_table(void) {
+    static const struct {
+        uint32_t cues[4];
+    } table[FRAME_PAGES][FRAME_PAGES] = {
+        [FRAME_GLASS] = {{{3702, 3703}}, {{3702, 3704, 3705}}, {{3702, 3704, 3705}}, {{3702}}},
+        [FRAME_SETUP] = {{{3704, 3703}}, {{0}}, {{3704, 3704, 3705}}, {{3704}}},
+        [FRAME_RACKS] = {{{3704, 3703}}, {{3704, 3704, 3705}}, {{0}}, {{3704}}},
+        [FRAME_STILL] = {{{3703}}, {{3704, 3705}}, {{3704, 3705}}, {{0}}},
+    };
+    for (int from = 0; from < FRAME_PAGES; from++) {
+        for (int to = 0; to < FRAME_PAGES; to++) {
+            char name[48];
+            (void)snprintf(name, sizeof name, "frame %d to frame %d", from, to);
+            stand_quiet(frame_owner((FramePage)from, 0));
+            Test_Check(UI_ScreenOpen(frame_owner((FramePage)to, 1)) == MOTECH_OK &&
+                           heard(table[from][to].cues, cue_count(table[from][to].cues, 4)),
+                       name);
+        }
+    }
 }
 
 /** The stone thud: the panels of a console slide in with one cue and land with another, and slide away with the first. */
@@ -324,7 +412,7 @@ static void check_rows_sound_apart(void) {
     Test_Check(HEARD(3709), "and the cursor of the map");
     listen();
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && heard(nullptr, 0), "a page in the same console slides nothing");
-    Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && HEARD(3700), "and gives its frame back with a tick");
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && heard(nullptr, 0), "and gives its frame back in silence");
 }
 
 static void check_same_frame(void) {
@@ -485,16 +573,23 @@ int main(void) {
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                   .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_OPTIONS};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
-    /* Stand ins for the pages of other slices the notice opens over, each a console page. */
-    static const int others[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, RESULTS_OWNER_RESULTS};
-    for (size_t i = 0; i < sizeof others / sizeof others[0]; i++) {
-        UI_ScreenDef page = options;
-        page.owner = others[i];
-        page.type = &UI_SCREEN_CONSOLE;
-        Test_Check(UI_ScreenRegister(&page) == MOTECH_OK, "a page the notice opens over registers");
+    /* Stand ins for the pages of other slices the notice opens over: the catalogue's two consoles and the results. */
+    static const int catalogs[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS};
+    for (size_t i = 0; i < sizeof catalogs / sizeof catalogs[0]; i++) {
+        const UI_ScreenDef page = {.owner = catalogs[i], .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                   .name = "catalogue", .build = build_page, .text = no_text,
+                                   .state = (void *)&k_setup_root, .type = &UI_SCREEN_CONSOLE};
+        Test_Check(UI_ScreenRegister(&page) == MOTECH_OK, "a catalogue page registers");
     }
+    UI_ScreenDef results = options;
+    results.owner = RESULTS_OWNER_RESULTS;
+    results.type = &UI_SCREEN_RESULTS;
+    Test_Check(UI_ScreenRegister(&results) == MOTECH_OK, "the results register");
+    register_frame_pages();
     check_rumble_notice_change();
-    check_silent_notice_entries();
+    check_notice_entries();
+    check_notice_start_whoosh();
+    check_frame_table();
     check_steel_lands();
     check_glass_folds();
     check_rows_sound_apart();

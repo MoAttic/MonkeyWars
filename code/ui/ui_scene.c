@@ -321,6 +321,21 @@ static bool covered_locked(const Layer *l)
 }
 
 /**
+ * Names what the page of a layer sounds as it departs: the departure of its own, or that of its frame. A page behind a
+ * sweep is not heard. The lock is held.
+ * @param l the layer
+ * @return the act
+ */
+static MenuAct departure_locked(const Layer *l)
+{
+    const MenuFrame frame = frame_of(l->tr.motion);
+    const MenuCueSheet sheet = menu_cue_sheet(l->scene.page, frame);
+    if ((sheet.hears & (unsigned)MENU_HEARS_OUT) == 0 || covered_locked(l))
+        return MENU_ACT_NONE;
+    return sheet.departs != MENU_ACT_NONE ? sheet.departs : menu_frame_cues(frame).depart;
+}
+
+/**
  * Looks up what the page and the frame of a layer sound for some events. The lock is held.
  * @param l the layer
  * @param events MWUI_EVENT_* bits
@@ -334,8 +349,7 @@ static unsigned acts_locked(const Layer *l, unsigned events)
     const unsigned entry = frame == MENU_FRAME_STEEL ? MENU_HEARS_STEEL_IN : MENU_HEARS_GLASS_IN;
     if ((sheet.hears & entry) == 0)
         cues.arrive = cues.land = MENU_ACT_NONE;
-    if ((sheet.hears & (unsigned)MENU_HEARS_OUT) == 0 || covered_locked(l))
-        cues.depart = MENU_ACT_NONE;
+    cues.depart = departure_locked(l);
     const struct {
         int event;
         MenuAct act;
@@ -663,15 +677,6 @@ bool UI_SceneDismiss(int layer)
     return ok;
 }
 
-void UI_SceneHush(int layer)
-{
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
-        return;
-    pthread_mutex_lock(&g_lock);
-    g_layer[layer].acts = 0;
-    pthread_mutex_unlock(&g_lock);
-}
-
 unsigned UI_SceneTakeActs(void)
 {
     pthread_mutex_lock(&g_lock);
@@ -692,8 +697,9 @@ void UI_SceneRaise(int layer, int events)
 }
 
 /**
- * Puts the next scene where the shown one stands. No frame moves, so the shown page alone sounds what it says of
- * a change in place, and nothing behind a sweep. The lock is held.
+ * Puts the next scene where the shown one stands. No frame moves. A scene of the same frame leaves it standing, so only a
+ * departure the shown page has of its own sounds. A scene of another frame, a pause panel, ends the shown one, which
+ * departs as it would by closing. The lock is held.
  * @param layer the layer
  * @param next a valid scene that changes in place with the shown one
  */
@@ -701,10 +707,12 @@ static void swap_in_place_locked(int layer, const UI_Scene *next)
 {
     Layer *l = &g_layer[layer];
     l->pending |= (unsigned)MWUI_EVENT_CLOSE_SOUND | (unsigned)MWUI_EVENT_OPEN_SOUND;
+    const MenuFrame frame = frame_of(l->tr.motion);
+    const MenuAct departure = departure_locked(l);
     if (l->close_unstepped)
-        l->acts &= ~act_bit(menu_frame_cues(frame_of(l->tr.motion)).depart); /* that closing never moves */
-    if (!covered_locked(l))
-        l->acts |= act_bit(menu_cue_sheet(l->scene.page, frame_of(l->tr.motion)).leaves);
+        l->acts &= ~act_bit(departure); /* that closing never moves */
+    if (frame != frame_of(motion_of(next)) || menu_cue_sheet(l->scene.page, frame).departs != MENU_ACT_NONE)
+        l->acts |= act_bit(departure);
     if (motion_of(&l->scene) != motion_of(next)) {
         /* The lifecycle belongs to the motion: the next scene stands open in its own. */
         (void)!mwui_transition_init(&l->tr, motion_of(next));

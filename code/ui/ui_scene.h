@@ -153,12 +153,6 @@ void UI_ScenePhaseSet(double phase);
 bool UI_SceneDismiss(int layer);
 
 /**
- * Drops every sound a layer has raised since the last tick. The events and the change itself run on. Nothing happens for a layer
- * out of range.
- */
-void UI_SceneHush(int layer);
-
-/**
  * Takes what the menus sound since the last take: the 1 << MenuAct bits that menu_cues.h names for the page and the frame of each
  * layer. A sweep silences what goes behind it.
  * @return the bits, each once however many events raised it
@@ -174,7 +168,7 @@ void UI_SceneRaise(int layer, int events);
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
- * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both cues, also
+ * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both events, also
  *           when the closing of the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene
  *           closes (close sound), the layer holds its backdrop for mwui_transition_hold_ticks, then next installs as a
  *           fresh opening (open sound) that takes its first tick in the tick the hold ends. A layer already closing, queued

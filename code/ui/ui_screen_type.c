@@ -48,7 +48,7 @@ const UI_ScreenType UI_SCREEN_MAP = {.name = "map", UI_CONSOLE_FRAME, .page = ME
 const UI_ScreenType UI_SCREEN_MEDALS = {.name = "medals", UI_CONSOLE_FRAME, .page = MENU_PAGE_MEDALS};
 const UI_ScreenType UI_SCREEN_DIALOG = {.name = "dialog", UI_SLOTS(dialog_slots), .page = MENU_PAGE_LIST};
 const UI_ScreenType UI_SCREEN_NOTICE = {
-    .name = "notice", UI_SLOTS(dialog_slots), .page = MENU_PAGE_NOTICE, .hushed = true};
+    .name = "notice", UI_SLOTS(dialog_slots), .page = MENU_PAGE_NOTICE};
 const UI_ScreenType UI_SCREEN_WIPE = {.name = "wipe", UI_SLOTS(wipe_slots), .page = MENU_PAGE_SILENT};
 
 /**

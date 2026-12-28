@@ -35,7 +35,6 @@ typedef struct UI_ScreenType {
     const UI_ScreenSlot *slots;
     size_t slot_count;
     MenuPage page;
-    bool hushed; /* opening such a screen also silences the closing of what it replaces */
 } UI_ScreenType;
 
 /** The boot probe and the legal page: silent, as the cartridge boots. */
@@ -66,7 +65,7 @@ extern const UI_ScreenType UI_SCREEN_MAP;
 extern const UI_ScreenType UI_SCREEN_MEDALS;
 /** A question or a notice in the middle of the screen. */
 extern const UI_ScreenType UI_SCREEN_DIALOG;
-/** The match start notice: it arrives with no menu sound, and leaving it sounds as a dialog does. */
+/** The match start notice: it arrives as its frame does and departs with the whoosh. */
 extern const UI_ScreenType UI_SCREEN_NOTICE;
 /** A full screen sweep over a page change. */
 extern const UI_ScreenType UI_SCREEN_WIPE;

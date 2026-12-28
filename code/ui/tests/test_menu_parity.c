@@ -137,26 +137,26 @@ static void check_page_tables(void)
                "a still panel makes no sound");
     static const struct {
         MenuPage page;
-        uint32_t move, turn, strap, leaves;
+        uint32_t move, turn, strap, departs;
     } pages[] = {{MENU_PAGE_SILENT, 0, 0, 0, 0},
-                 {MENU_PAGE_LIST, 3700, 3713, 3708, 3700},
-                 {MENU_PAGE_OPTIONS, 3700, 3713, 3708, 3700},
-                 {MENU_PAGE_NOTICE, 3700, 3713, 3708, 3700},
+                 {MENU_PAGE_LIST, 3700, 3713, 3708, 0},
+                 {MENU_PAGE_OPTIONS, 3700, 3713, 3708, 0},
+                 {MENU_PAGE_NOTICE, 3700, 3713, 3708, 3715},
                  {MENU_PAGE_RESULTS, 3700, 3713, 3708, 0},
                  {MENU_PAGE_BOTS, 3712, 3713, 0, 0},
-                 {MENU_PAGE_FIGHTERS, 3711, 3711, 3708, 3704},
-                 {MENU_PAGE_RACKS, 3707, 3707, 3708, 3704},
+                 {MENU_PAGE_FIGHTERS, 3711, 3711, 3708, 0},
+                 {MENU_PAGE_RACKS, 3707, 3707, 3708, 0},
                  {MENU_PAGE_MAP, 3709, 3709, 3708, 0},
                  {MENU_PAGE_MEDALS, 3710, 3713, 3708, 0}};
     Test_Check(sizeof pages / sizeof pages[0] == MENU_PAGE_KINDS, "every page is held");
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
         const MenuCueSheet sheet = menu_cue_sheet(pages[i].page, MENU_FRAME_STEEL);
         Test_Check(menu_cue(sheet.move) == pages[i].move && menu_cue(sheet.turn) == pages[i].turn &&
-                       menu_cue(sheet.strap) == pages[i].strap && menu_cue(sheet.leaves) == pages[i].leaves,
+                       menu_cue(sheet.strap) == pages[i].strap && menu_cue(sheet.departs) == pages[i].departs,
                    "a page answers with the cartridge's own cues");
         const MenuCueSheet paused = menu_cue_sheet(pages[i].page, MENU_FRAME_STILL);
         Test_Check(paused.move == MENU_ACT_NONE && paused.turn == MENU_ACT_NONE && paused.strap == MENU_ACT_NONE &&
-                       paused.leaves == MENU_ACT_NONE && paused.hears == 0,
+                       paused.departs == MENU_ACT_NONE && paused.hears == 0,
                    "a page that is simply there is silent, as the pause bay");
     }
     Test_Check(menu_cue_sheet(MENU_PAGE_SILENT, MENU_FRAME_GLASS).hears == 0 &&

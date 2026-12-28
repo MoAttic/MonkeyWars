@@ -148,6 +148,10 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     (void)milliseconds;
     return 0;
 }
+bool G_LevelTourFlies(float *seconds) {
+    (void)seconds;
+    return false;
+}
 void G_ShowcaseFrame(void) {
     s_showcase_frames++;
 }

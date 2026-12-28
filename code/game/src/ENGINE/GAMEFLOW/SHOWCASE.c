@@ -22,6 +22,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
 
 extern s32 Cinema_IsSequenceActive(void);
@@ -48,9 +49,11 @@ static u8 s_dynamicLine[] = "DYNAMIC LIGHTING";
  * @return The scene.
  */
 static Com_ShowcaseScene scene_now(void) {
+    if (G_LevelTourFlies(nullptr))
+        return COM_SHOWCASE_INTRO;
     if (g_gameSession.mode != MATCH_MODE)
         return COM_SHOWCASE_NONE;
-    /* The level flies its camera in match mode, before the players take over. The camera a pause menu flies is no intro. */
+    /* A cartridge level flies its camera in match mode, before the players take over. The camera a pause menu flies is no intro. */
     const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
     if (!paused && Cinema_IsSequenceInWindow() != 0)
         return COM_SHOWCASE_INTRO;

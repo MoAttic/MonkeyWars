@@ -12,6 +12,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "assets/pack_additive.h"
 #include "game/g_public.h"
 #include "level/level_tour.h"
@@ -21,9 +22,6 @@
 #include <string.h>
 
 extern void UpdateGameMode(void *session);
-extern bool G_LevelTourReset(GameSession *session);
-extern bool G_LevelTourInput(GameSession *session);
-extern void G_LevelTourFrame(void);
 
 enum {
     TOUR_MODE = 12,
@@ -49,7 +47,7 @@ int g_gameModeTransitionFrames;
 
 static GameplayCamera s_view;
 static bool s_track; /* the camera track of a cartridge level flies */
-static int s_fades, s_placed;
+static int s_fades, s_placed, s_refreshed;
 static float s_seconds;
 
 /* ---- the camera track ---- */
@@ -163,7 +161,7 @@ void Scene_LoadPreviewBufferB(void *world) {
     (void)world;
 }
 void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
-    (void)camera;
+    s_refreshed += camera == &s_view;
 }
 f32 Graphu64_GetHorizontalAngle(CVector3 *direction) {
     return direction->x;
@@ -192,7 +190,7 @@ static void start(int mode) {
     g_gameSession.mode = mode;
     g_gameSession.timer = 1.0f;
     s_track = false;
-    s_fades = s_placed = 0;
+    s_fades = s_placed = s_refreshed = 0;
 }
 
 /* The match opens its sequence in the mode before it, and the track flies on into the match. */
@@ -265,6 +263,39 @@ static void a_confirm_fades_the_tour(void) {
                "a second click does not start the fade again");
 }
 
+/* A pad word holds the four ways of the stick beside its buttons. */
+static void a_stick_leaves_the_tour(void) {
+    start_tour();
+    for (int bit = 0; bit < 20; ++bit) {
+        g_combinedControllerProfile.pressedButtons = (s32)(1u << (unsigned)bit);
+        G_SequencePress(true, false);
+        Test_Check(G_LevelTourInput(&g_gameSession) && g_gameSession.phase == 0,
+                   "a stick or a button that confirms nothing leaves the tour alone, as it leaves "
+                   "the track");
+    }
+    G_SequencePress(true, true);
+    Test_Check(G_LevelTourInput(&g_gameSession) && g_gameSession.phase == FADE_OUT,
+               "and a confirm ends it still");
+}
+
+static void the_tour_tells_where_it_is(void) {
+    float seconds = -1.0f;
+    start_tour();
+    g_world.frozen = 1;
+    G_LevelTourFrame();
+    Test_Check(!G_LevelTourFlies(&seconds) && seconds == -1.0f && s_refreshed == 0,
+               "no tour flies while its level loads");
+    g_world.frozen = 0;
+    for (int frame = 0; frame < 30; ++frame)
+        G_LevelTourFrame();
+    Test_Check(s_placed == 31 && s_refreshed == 30,
+               "each frame of a running world shows the camera where it is");
+    Test_Check(G_LevelTourFlies(&seconds) && seconds == 1.0f && G_LevelTourFlies(nullptr),
+               "a second into the tour");
+    g_gameSession.mode = MATCH_MODE;
+    Test_Check(!G_LevelTourFlies(nullptr), "the match is no tour");
+}
+
 static void a_tour_ends_by_itself(void) {
     start_tour();
     for (int frame = 0; frame < TOUR_SECONDS * 30; ++frame)
@@ -282,6 +313,8 @@ int main(void) {
     a_menu_press_is_no_skip();
     any_press_ends_the_demo();
     a_confirm_fades_the_tour();
+    a_stick_leaves_the_tour();
+    the_tour_tells_where_it_is();
     a_tour_ends_by_itself();
     return 0;
 }

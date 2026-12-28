@@ -32,6 +32,7 @@ QUIET(Cache_SendCompletionMessage)
 QUIET(Cache_SetResourceActivityState)
 QUIET(Camera_UpdateViewportLayoutAndBounds)
 QUIET(Capture_FrameBuilt)
+ZERO(G_LevelTourFlies)
 bool G_DeathStageStep(void);
 bool G_DeathStageStep(void) { return false; }
 int Capture_StillDue(void);

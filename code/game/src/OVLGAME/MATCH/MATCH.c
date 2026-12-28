@@ -102,7 +102,7 @@ void Match_ResetGameClockAndSelectSpawn(GameSession *gameSession) {
     gameSession->target = 12;
 }
 
-extern s32 G_LevelIntroMode(s32 key);
+#include "PORT/LEVEL_TOUR.H"
 #include "PORT/NET_SEAM.H"
 
 /* Starts the fade out of the session into the match: keeps key as the session selector when

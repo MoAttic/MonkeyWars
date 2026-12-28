@@ -9,7 +9,7 @@ picture for picture.
 monkeywars +set g_rngSeed 7 +set cl_shotDir /tmp/shots +set cl_flyoverShots 30,60,90 +set cl_matchShots 30,150,300
 ```
 
-- `cl_flyoverShots` lists ticks of the arena flyover. A tick is the position of its camera, thirty a second.
+- `cl_flyoverShots` lists ticks of the arena flyover, of a cartridge level or of a pack arena. A tick is the position of its camera, thirty a second.
 - `cl_matchShots` lists ticks since play began, thirty a second.
 - Both count thirty a second at any `sim_hz`. Compare two runs at the same `sim_hz`: the simulation steps differ at
   another one.

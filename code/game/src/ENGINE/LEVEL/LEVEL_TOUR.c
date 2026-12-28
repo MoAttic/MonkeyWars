@@ -21,6 +21,7 @@
 #include "CONTPAD/CONTPAD.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 
 extern void SetTransitionTarget(GameSession *object, int value);
@@ -67,11 +68,6 @@ static void open_tour(const Pack_Arena *arena) {
         G_Fatal("the arena %s: %s", arena->name, why);
 }
 
-/**
- * Picks the mode a match starts with.
- * @param key The scene key of the level.
- * @return The intro mode, or the match mode for a pack arena without a tour.
- */
 s32 G_LevelIntroMode(s32 key) {
     const Pack_Arena *arena = arena_of(key);
     if (!arena)
@@ -80,12 +76,6 @@ s32 G_LevelIntroMode(s32 key) {
     return s_tour ? INTRO_MODE : MATCH_MODE;
 }
 
-/**
- * Sets up the intro of a pack arena: its level loads by its scene key and the one player only holds the view. The
- * player takes no input, so no button opens a menu and nothing but the tour moves the camera.
- * @param session The session entering the intro.
- * @return False when the session holds no pack arena with a tour, and nothing was done.
- */
 bool G_LevelTourReset(GameSession *session) {
     const Pack_Arena *arena = arena_of(session->selector);
     if (arena)
@@ -109,27 +99,25 @@ bool G_LevelTourReset(GameSession *session) {
     return true;
 }
 
-/**
- * Ends the tour on any button, after one pass, or when a running sequence asks to go on. The session fades to black and
- * starts the match, and the camera flies on until the picture is gone.
- * @param session The session in the intro.
- * @return False when no tour runs, and the cartridge input rules apply.
- */
 bool G_LevelTourInput(GameSession *session) {
     if (!s_tour)
         return false;
     if (session->phase == FADE_OUT)
         return true;
-    const bool sequence = !g_gameSettings.counters.transitionActive && G_SequenceEnterTake();
-    if (sequence || g_combinedControllerProfile.pressedButtons != 0 ||
-        s_ticks >= LevelTour_Seconds(s_tour) * g_gameClockTicksPerSecond) {
-        g_combinedControllerProfile.pressedButtons = 0;
+    const bool confirmed = !g_gameSettings.counters.transitionActive && G_SequenceEnterTake();
+    if (confirmed || s_ticks >= LevelTour_Seconds(s_tour) * g_gameClockTicksPerSecond)
         SetTransitionTarget(session, MATCH_MODE);
-    }
     return true;
 }
 
-/** Moves the view to where the tour is, before the world is drawn. The clock waits while the level loads. */
+bool G_LevelTourFlies(float *seconds) {
+    if (!s_tour || g_gameSession.mode != INTRO_MODE || g_world.frozen == 1)
+        return false;
+    if (seconds)
+        *seconds = s_ticks / g_gameClockTicksPerSecond;
+    return true;
+}
+
 void G_LevelTourFrame(void) {
     if (!s_tour)
         return;
@@ -147,7 +135,7 @@ void G_LevelTourFrame(void) {
     const Shared_Quad upright = {.f = {0.0f, 0.0f, 0.0f, 1.0f}};
     Gsky_SetPlayerViewInputs(view, 1, Graphu64_GetHorizontalAngle(&direction), -Graphu64_GetVerticalAngle(&direction),
                              0.0f, 0.0f, eye[0], eye[1], eye[2], 0.0f, upright, nullptr, 0.0f, 3.0f);
-    /* A running world rebuilds the view with its player. The fade in does not run the world. */
-    if (g_world.frozen == 2)
+    /* The one player of an intro holds no control, so its update leaves the view as it stands. */
+    if (g_world.frozen != 1)
         Camera_UpdateViewProjectionAndEffects(view);
 }

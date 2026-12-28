@@ -24,6 +24,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/CAPTURE.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
 #include "PORT/PAUSE_STATE.H"
 extern u32 g_gameFrameCounter;
@@ -47,13 +48,12 @@ static inline s32 idlePause(GameSession *world) {
 }
 /* Tells whether the frame just built is one the still capture counts, thirty a second at any tick rate. The flyover counts by
  * the place of its camera and not by the authored clock: that clock can stand half a frame off the start of the flyover. */
-static bool captureCounts(int flyover) {
+static bool captureCounts(int flyover, float seconds) {
     static float s_place = -1.0f; /* the thirtieth the flyover camera counted last */
     if (!flyover) {
         s_place = -1.0f;
         return Game_AuthoredFrameDue();
     }
-    const float seconds = ((Shared_MenuContext *)g_cinemaSequenceState)->time;
     const float place = floorf(seconds * (float)GAME_AUTHORED_HZ + 0.001f);
     const bool moved = place != s_place;
     s_place = place;
@@ -62,12 +62,13 @@ static bool captureCounts(int flyover) {
 /* Tells the still capture where the frame just built stands: the flyover camera or the match in play. */
 static void noteBuiltFrame(int drawn) {
     const int playing = Runner_MatchInPlay();
-    const int flyover = playing && g_gameSession.simFrozen == 0 && Cinema_IsSequenceActive() != 0;
-    if (!captureCounts(flyover)) {
+    const int track = playing && g_gameSession.simFrozen == 0 && Cinema_IsSequenceActive() != 0;
+    float seconds = track ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f;
+    const int flyover = G_LevelTourFlies(&seconds) || track;
+    if (!captureCounts(flyover, seconds)) {
         return;
     }
-    Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
-                       playing && !flyover && g_world.frozen == 0, drawn);
+    Capture_FrameBuilt(flyover, seconds, playing && !flyover && g_world.frozen == 0, drawn);
     const GameplayCamera *const view = g_gameSession.players->active.head;
     if (Capture_StillDue() && view != nullptr) {
         /* The first camera in metres, so another program can draw the same view. The row of w is the way it looks. */

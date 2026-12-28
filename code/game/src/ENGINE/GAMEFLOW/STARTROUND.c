@@ -54,9 +54,7 @@ void Session_HandleMode10Input(struct GameSession *session) {
 void Session_DrawMode10Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
 /* The intro: the camera tour of a pack arena, or the camera track of a cartridge level. */
-extern bool G_LevelTourReset(GameSession *session);
-extern bool G_LevelTourInput(GameSession *session);
-extern void G_LevelTourFrame(void);
+#include "PORT/LEVEL_TOUR.H"
 
 void Session_ResetMode12Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();

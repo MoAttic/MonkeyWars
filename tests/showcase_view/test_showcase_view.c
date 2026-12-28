@@ -17,10 +17,11 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
 #include "test_check.h"
 
-enum { MATCH = 13, MENU = 11, BOTS = 4, FIRST_BOT = 4, HUMAN = BOTS, PLAYERS = BOTS + 1, SECOND = GAME_AUTHORED_HZ };
+enum { MATCH = 13, TOUR = 12, MENU = 11, BOTS = 4, FIRST_BOT = 4, HUMAN = BOTS, PLAYERS = BOTS + 1, SECOND = GAME_AUTHORED_HZ };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
@@ -36,6 +37,12 @@ static const GameplayCamera *line_views[sizeof lines / sizeof lines[0]]; /* the 
 static int posted;
 static char last[128];
 
+static bool tour; /* the tour of a pack arena flies */
+
+bool G_LevelTourFlies(float *seconds) {
+    (void)seconds;
+    return tour;
+}
 int Cinema_IsSequenceActive(void) {
     return 0;
 }
@@ -161,6 +168,30 @@ static void check_no_match(void) {
     Test_Check(!G_ShowcaseViewSlot(5, error, sizeof error) && !strcmp(error, "no match is in play"), "no match, no slot");
     G_ShowcaseFrame();
     follows(4, "a refused pass does not wait for the match");
+}
+
+/** The tour of a pack arena is an intro of its own mode: the scene clock runs in it, so the lighting cycle does. */
+static void check_tour(void) {
+    char error[64] = "";
+    MoTechCvarRegistry *const cvars = motech_engine_cvars(engine);
+    const MoTechCvar *const light = motech_cvar_find(cvars, "r_levelDynamicLighting");
+    Test_Check(motech_cvar_set(cvars, "g_lightingCycle", "1") == MOTECH_OK, "a cycle of a second");
+    g_gameSession.mode = TOUR;
+    for (int i = 0; i <= SECOND; ++i)
+        G_ShowcaseFrame();
+    Test_Check(light != NULL && light->integer == 0, "no clock runs while the level of a tour loads");
+    tour = true;
+    for (int i = 0; i <= SECOND; ++i)
+        G_ShowcaseFrame();
+    Test_Check(light != NULL && light->integer == 1, "the tour is an intro, whose light switches");
+    Test_Check(!G_ShowcaseViewStep(1, error, sizeof error) && !strcmp(error, "no match is in play"), "and no match yet");
+    Test_Check(motech_cvar_set(cvars, "g_lightingCycle", "0") == MOTECH_OK &&
+                   motech_cvar_set(cvars, "r_levelDynamicLighting", "0") == MOTECH_OK,
+               "no cycle, and the light as it was");
+    G_ShowcaseFrame();
+    tour = false;
+    seat_match();
+    G_ShowcaseFrame();
 }
 
 /** Steps go both ways around the bots, past the one another camera follows, and wait for the frame. */
@@ -330,6 +361,7 @@ int main(void) {
         Test_Check(motech_cvar_register(motech_engine_cvars(engine), names[i], "0", 0) != NULL, names[i]);
     seat_match();
     check_no_match();
+    check_tour();
     check_steps();
     check_slots();
     check_cycle();

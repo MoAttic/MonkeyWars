@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"

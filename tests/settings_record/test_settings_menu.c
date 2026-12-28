@@ -2,6 +2,7 @@
 /* The real menu, screen, preview and simple object units over the real records: the reset of the
  * options opens every row in g_gameSettings.unlockedLevels, the chosen video mode lands in
  * g_gameSettings.resolution and the pause of the match stops the simple objects. */
+#include "COMMON/ACTORRECAT5E0.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -26,13 +27,15 @@ extern void Simpinst_UpdateModelAndScale(void *object);
 extern int Control_IsSnapshotActive(void);
 extern float g_frameElapsedTime;
 
-enum { EVERY_ROW = 0xFFFF, PREVIEW_TICKS = 21, COUNTDOWN = 20, SCALING = 0x10 };
+static const u32 EVERY_ROW = 0xFFFFU;
+
+enum { PREVIEW_TICKS = 21, COUNTDOWN = 20, SCALING = 0x10 };
 
 /** The reset of the options opens every row of the record. */
 static void check_option_reset(void) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     Items_ResetGameOptions(&g_gameSettings);
-    Test_Check((g_gameSettings.unlockedLevels & EVERY_ROW) == EVERY_ROW,
+    Test_Check(((u32)g_gameSettings.unlockedLevels & EVERY_ROW) == EVERY_ROW,
                "the reset of the options opens every row");
 }
 

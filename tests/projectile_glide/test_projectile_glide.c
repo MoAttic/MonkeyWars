@@ -118,9 +118,11 @@ static Flown fly(Shot shot, f32 step)
     if (shot == SHOT_ROCKET) {
         particle.desc = &powered_effect;
     } else {
-        /* A homing shot that already flies, after a far target off to its side. */
+        /* A homing shot that already flies, after a far target off to its side. It flies away from the world's z axis:
+         * within a few degrees of it the cartridge's table arc cosine reads a heading short, and shorter steps lose more. */
         particle.desc = &still_effect;
-        particle.inst.velocity = (CVector3){0.0f, 0.0f, 120.0f};
+        particle.direction = (CVector3){1.0f, 0.0f, 0.0f};
+        particle.inst.velocity = (CVector3){120.0f, 0.0f, 0.0f};
         target.position0 = (CVector3){6000.0f, 0.0f, 6000.0f};
         particle.target = &target;
         particle.time = 2.0f;

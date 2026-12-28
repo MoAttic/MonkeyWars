@@ -48,7 +48,8 @@ int LevelThings_Bounds(MoTechVfs *vfs, const char *directory, float low[3], floa
     return status;
 }
 
-/* A row of the base form: half scale, no region, no owner. The position comes in metres. */
+/* A row of the base form: half scale, no region, no owner. The position comes in metres. The scale sizes no fighter and no item
+ * on screen: a fighter takes that of its definition, and the item an unseen spawner hands out grows to one size in every level. */
 static Row row(const float position[3], uint16_t object, uint16_t type, uint16_t definition, uint8_t flags) {
     Row out = {.id = UINT32_MAX, .scale = {0.5f, 0.5f, 0.5f}, .object = object, .type = type, .region = UINT16_MAX,
                .definition = definition, .flags = flags, .owner = UINT8_MAX};

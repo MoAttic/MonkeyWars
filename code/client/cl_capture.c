@@ -54,10 +54,6 @@ bool CL_CaptureOpen(const CL_CaptureSetup *setup, char *error, size_t capacity) 
         return false;
     }
     if (flyover.count + match.count > 0) {
-        if (setup->threaded) {
-            (void)snprintf(error, capacity, "capture: a tick list needs r_smp 0");
-            return false;
-        }
         const size_t length = setup->directory ? strlen(setup->directory) : 0;
         if (!length || length >= sizeof capture.directory || !setup->save) {
             (void)snprintf(error, capacity,

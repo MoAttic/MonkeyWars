@@ -350,7 +350,7 @@ clean.no-void-error-discard code/audio/s_out_sdl.c 6
 clean.no-void-error-discard code/audio/s_output.c 1
 clean.no-void-error-discard code/audio/s_pack_cues.c 4
 clean.no-void-error-discard code/audio/tests/test_s_options.c 1
-clean.no-void-error-discard code/client/cl_capture.c 4
+clean.no-void-error-discard code/client/cl_capture.c 3
 clean.no-void-error-discard code/client/cl_framerate.c 4
 clean.no-void-error-discard code/client/cl_quick_match.c 2
 clean.no-void-error-discard code/client/cl_resolution.c 4

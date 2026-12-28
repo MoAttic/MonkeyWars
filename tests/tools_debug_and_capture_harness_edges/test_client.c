@@ -58,10 +58,6 @@ static void capture_refusals(void) {
     setup.directory = "d";
     setup.save = nullptr;
     Test_Check(!CL_CaptureOpen(&setup, error, sizeof error), "no writer");
-    setup.save = save_still;
-    setup.threaded = true;
-    Test_Check(!CL_CaptureOpen(&setup, error, sizeof error) && strstr(error, "r_smp"),
-               "a threaded run");
 
     directory[383] = '\0';
     setup = (CL_CaptureSetup){

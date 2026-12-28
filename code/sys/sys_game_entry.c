@@ -1898,12 +1898,11 @@ static void crash_watch(void) {
 /**
  * Starts the still capture and the badge seed the run line asks for.
  *
- * @param threaded True when pictures are drawn on their own thread.
  * @param error Receives the reason of a refusal.
  * @param capacity Size of the error buffer.
  * @return True when the settings are valid.
  */
-static bool capture_start(bool threaded, char *error, size_t capacity) {
+static bool capture_start(char *error, size_t capacity) {
     const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     int seed = 0;
     if (Sys_CvarInt(cvars, SYS_CVAR_BADGE_SEED, &seed) != MOTECH_OK) {
@@ -1914,7 +1913,6 @@ static bool capture_start(bool threaded, char *error, size_t capacity) {
                                    .match_ticks = Sys_CvarText(cvars, SYS_CVAR_MATCH_SHOTS),
                                    .directory = Sys_CvarText(cvars, SYS_CVAR_SHOT_DIR),
                                    .badge_seed = (uint32_t)seed,
-                                   .threaded = threaded,
                                    .save = Sys_CaptureFrame};
     return CL_CaptureOpen(&setup, error, capacity);
 }
@@ -2001,7 +1999,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     Com_ThreadingSettings threading;
     if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
         goto done;
-    if (!capture_start(threading.smp, error, sizeof error)) {
+    if (!capture_start(error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
         result = EXIT_USAGE;
         goto done;

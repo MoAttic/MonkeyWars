@@ -148,9 +148,6 @@ static void setups(void) {
     Test_Check(!open_capture("5,1", ""), "a malformed list is refused");
     CL_CaptureSetup setup = {.flyover_ticks = "1", .match_ticks = "", .directory = "", .save = fake_save};
     Test_Check(!CL_CaptureOpen(&setup, error, sizeof error) && strstr(error, "cl_shotDir"), "a list needs a folder");
-    setup.directory = "s";
-    setup.threaded = true;
-    Test_Check(!CL_CaptureOpen(&setup, error, sizeof error) && strstr(error, "r_smp"), "a list needs one thread");
     Test_Check(open_capture("", "") && !CL_CaptureLockstep() && Capture_FixedStep() == 0, "no list is a normal run");
     Capture_FrameBuilt(1, 0.0f, 1, 1);
     CL_CapturePicture();

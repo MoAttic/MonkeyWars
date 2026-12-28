@@ -24,7 +24,6 @@ typedef struct CL_CaptureSetup {
     const char *match_ticks;
     const char *directory;
     uint32_t badge_seed;            /* 0 seeds no badges */
-    bool threaded;                  /* pictures are drawn on their own thread, which a tick capture refuses */
     bool (*save)(const char *path); /* writes the last picture drawn as a PPM file */
 } CL_CaptureSetup;
 

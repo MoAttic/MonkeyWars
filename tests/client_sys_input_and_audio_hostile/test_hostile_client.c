@@ -335,9 +335,6 @@ static void capture_refuses_and_reopens(void) {
     setup.save = nullptr;
     CHECK(!CL_CaptureOpen(&setup, error, sizeof error));
     setup.save = refuse_save;
-    setup.threaded = true;
-    CHECK(!CL_CaptureOpen(&setup, error, sizeof error));
-    setup.threaded = false;
     for (int cycle = 0; cycle < 50; ++cycle) {
         setup.flyover_ticks = "0,108000";
         CHECK(CL_CaptureOpen(&setup, error, sizeof error) && CL_CaptureLockstep() &&

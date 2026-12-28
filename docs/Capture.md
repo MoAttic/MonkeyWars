@@ -24,7 +24,7 @@ capture: complete, 6 written, 0 failed, 0 missed
 ```
 
 A still that could not be written or was never reached makes that line `INCOMPLETE` and the exit code 1. The settings are
-read once at the start and are never saved. A list needs `r_smp 0`, the default.
+read once at the start and are never saved. The stills are the same at `r_smp` 0 and 1.
 
 ## Seeded badges
 

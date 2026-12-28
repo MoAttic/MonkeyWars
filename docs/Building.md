@@ -46,7 +46,8 @@ test over 100 ms of wall time only gets a hint.
 `JOBS=8 sh tools/ci/ci.sh` runs the whole CI test job without ThinLTO, so relinks stay fast. It also needs the packages
 of `requirements.sh apt linux-test` and `requirements.sh llvm ci`. `--full` adds the release
 ThinLTO in its own build tree, `build/ci-x86_64-lto`. These environment variables reach the build when they are set:
-`RAGE_DEPS_DIR` and `RAGE_DEPS_OFFLINE` for pinned dependency sources read in place, `RAGE_DECOMP_ROM` for a USA v1.1
+`RAGE_DEPS_DIR` and `RAGE_DEPS_OFFLINE` for pinned dependency sources read in place, with the answers SDL got from the
+compiler kept beside them for the next fresh build tree (`cmake/answers.cmake`), `RAGE_DECOMP_ROM` for a USA v1.1
 ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `RAGE_INSTALL_ROM_DIR` for a folder of
 `baserom.<id>.z64` files. Without the ROMs the real ROM tests skip.
 `RAGE_TEST_SCRATCH` names a folder, best one in memory, for the files the installer and packaging tests write.

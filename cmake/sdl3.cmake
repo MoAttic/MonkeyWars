@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Pinned static SDL3, shared by the engine build and the Fast3D renderer.
+include("${CMAKE_CURRENT_LIST_DIR}/answers.cmake")
 if(ANDROID) # the Java activity loads libSDL3.so
     set(SDL_SHARED ON CACHE BOOL "" FORCE)
     set(SDL_STATIC OFF CACHE BOOL "" FORCE)
@@ -24,7 +25,10 @@ rage_dep(SDL3 https://github.com/libsdl-org/SDL.git 7f3ae3d57459e59943a4ecfefc8f
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 # SDL warns under -Wall: the strict gate (tools/ci/sanitize-gate.sh) turns warnings into errors for this repository's code only.
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+# SDL asks the compiler some 200 questions, most of the time of a fresh configure.
+rage_answers_begin(SDL3 "${CMAKE_CURRENT_LIST_FILE}")
 FetchContent_MakeAvailable(SDL3)
+rage_answers_end()
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 # Third-party SDL3 has ~275 C units; keep them out of ThinLTO bitcode so ccache shares them with non-LTO builds and

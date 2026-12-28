@@ -411,7 +411,8 @@ int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, Fight
                                         .max_kick = KICK_MOST,
                                         .rest_speed = REST_SPEED,
                                         .rest_seconds = REST_SECONDS,
-                                        .state_bytes = STATE_BYTES};
+                                        .state_bytes = STATE_BYTES,
+                                        .collision_steps = (60 + STEPS - 1) / STEPS};
     status = api->world_create(api->self, &config, &dolls->world);
     if (status != MOTECH_OK) {
         free(dolls);

@@ -351,6 +351,7 @@ static int act(MwuiActionKind kind, int id, int delta) {
     case TRIALS_OWNER_CATALOG:
     case TRIALS_OWNER_OPTIONS:
     case TRIALS_OWNER_SUBMENU:
+    case TRIALS_OWNER_QUIT:
         return G_MenuTrialsAction(top, &action);
     default:
         return G_MenuMatchAction(top, &action);
@@ -843,17 +844,17 @@ static void check_trials_selection(void) {
     (void)confirm_loadout(0);
     (void)confirm_loadout(1);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && s_blocks == 0, "the loadouts lead to the trial map of two players");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
-                   entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1,
-               "back from the trial map opens a character page that works");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN && s_blocks == 0,
-               "back releases the page, and with none under it the main menu opens");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_QUIT &&
+                   act(MWUI_ACT_ACTIVATE, TRIALS_ID_NO, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS,
+               "back on the trial map asks, and NO stays on it");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_ACTIVATE, TRIALS_ID_YES, 0) == MOTECH_OK &&
+                   s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN && s_blocks == 0,
+               "YES leaves the trial map for the main menu");
 
     fresh_game();
     g_gameSettings.controllerMode = 1;
-    (void)UI_ScreenOpen(TRIALS_OWNER_CATALOG);
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 0,
-               "back from the trial catalog seats the one player of the trial");
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 0,
+               "a one player trial seats one player on the character page");
     Test_Check(confirm_character(0, ROW_FIRST) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
                "the confirm leads back to the catalog");
     TrialsCatalog catalog;

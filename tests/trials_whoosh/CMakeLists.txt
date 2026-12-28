@@ -11,6 +11,7 @@ add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trials_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_tree.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/mwui_input.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"

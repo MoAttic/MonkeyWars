@@ -16,7 +16,7 @@ An entry of `arenas` in `pack.json`:
 
 | File in `levels/<pack>/<level>/` | Schema | Content |
 |---|---|---|
-| `level.json` | `motech.level/1` | geometry, collision, surfaces, lifts |
+| `level.json` | `motech.level/1` | geometry, collision, surfaces, lifts, [ladders, teleporters and springs](PackArenas.md) |
 | `level.glb` | glTF | the drawn level |
 | `collision.bin` | `MTLM` version 1 | the solid mesh |
 | `navmesh.bin` | the bake of MoTech | where a fighter can walk |
@@ -46,9 +46,10 @@ number means.
 | `solid` | whether it stops a body |
 | `water_y` | optional, the height of the water over it |
 | `damage` | optional, how much it hurts |
+| `climb` | optional, whether a fighter climbs its upright faces |
 
-`motech.level/1` has no surface for a ladder, and a surface with another field is refused. Where the source has a ladder,
-give the place a lift, a ramp or a jump of at most 2 m, so that people and bots both get there.
+A surface with another field is refused. [PackArenas.md](PackArenas.md#ladders) says how a ladder is built and how bots
+take it.
 
 A lift has a root `node` of the geometry named `lift<n>`, its own `MTLM` in `collision`, two `stops`, a `speed`, the two
 times it `rest`s and why it `leaves` each stop. It leaves the first one `timed`, on its own, or `ridden`, once a fighter

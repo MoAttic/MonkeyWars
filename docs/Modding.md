@@ -71,53 +71,10 @@ all hidden opens its first one. Arenas have no fixed limit. An arena is named `<
 
 [ModPackStandard.md](ModPackStandard.md) is the full standard of the characters, weapons and levels of a pack.
 
-### Arena geometry
+### Pack arenas
 
-Each node with a mesh in an arena's `level.glb` must name `extras.variation`: the number of the image its materials
-show, or -1 to run through all. A node is placed by `matrix` alone, never by `translation`, `rotation` or `scale`, and
-has at most one parent. A broken node tree hides the arena.
-
-A metre is 50 game units. A fighter is 3.69 metres tall, 1.64 wide and steps up 0.61. Build doors, gaps and stairs for
-that body.
-
-### Ladders
-
-A surface of `level.json` with `"climb": true` is a wall to climb: a fighter who walks into an upright face of it climbs,
-and steps off over its top. The faces look at the climber, and the floor above ends flush with the top of the ladder.
-`ladders` lists the ones that bots take, each with the floor before its foot and the floor behind its head in metres. Both
-must lie on the navmesh, or the arena is refused.
-
-```json
-"surfaces": [{"solid": true}, {"solid": true, "climb": true}],
-"ladders": [{"foot": [4, 0, 2], "head": [4, 6, -1]}]
-```
-
-### Teleporters and springs
-
-`teleporters` and `springs` of `level.json` list the pads of an arena, at most 32 of each. The feet of a fighter trigger a
-pad inside the box from `low` to `high`, so the box starts a little under the floor. Lengths are in metres and `yaw` is in
-radians, as for a start.
-
-```json
-"teleporters": [{"low": [4, -0.5, 4], "high": [6, 1.5, 6], "destination": [25, 6, 5], "yaw": 1.57}],
-"springs": [{"low": [4, -0.5, 14], "high": [6, 1.5, 16], "landing": [5, 6, 25], "rise": 0.5}]
-```
-
-A teleporter takes a fighter who enters its box to `destination`, looking along `yaw` and at the same speed. A fighter who
-arrives or starts in a box has to leave it first, so two teleporters may lead onto each other. The level cue `portal` is
-its sound, and an arena without that cue has the teleporter sound of the game.
-
-A spring throws a fighter who stands in its box to `landing`. `rise` is how far the top of the flight stands over the
-higher end of it, and is above zero. The game works out the throw from its own gravity, so a fighter who touches nothing on
-the way lands there from any part of the box.
-
-Bots take both. The floor under the middle of each box and the place a pad leads to must lie on the navmesh, and that place
-lies outside the box, or the arena is refused.
-
-### Camera tour
-
-`camera-tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the
-camera of a cartridge level. A stick or any other button does not end it. The log names its start, `showcase: intro started`.
+[PackArenas.md](PackArenas.md) says how an arena is measured and how it names its ladders, teleporters, springs and camera
+tour.
 
 ### Music, characters and pickups
 

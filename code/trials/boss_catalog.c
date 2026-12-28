@@ -114,3 +114,8 @@ bool BossCatalog_IsMini(const char *name) {
     const BossSpec *spec = BossCatalog_Find(name);
     return spec && spec->rank == BOSS_MINI;
 }
+
+int BossCatalog_Body(const char *name) {
+    const BossSpec *spec = BossCatalog_Find(name);
+    return spec ? Pack_CastFind(spec->body) : -1;
+}

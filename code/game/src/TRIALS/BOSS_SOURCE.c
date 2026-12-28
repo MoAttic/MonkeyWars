@@ -22,6 +22,11 @@ static bool source_mini(void *user, const char *id) {
     return BossCatalog_IsMini(id);
 }
 
+static int source_body(void *user, const char *id) {
+    (void)user;
+    return BossCatalog_Body(id);
+}
+
 /** The run counts the falls of its rooms, so the fight counts none. */
 static int source_begin(void *user, const TrialsBossFight *fight) {
     (void)user;
@@ -36,6 +41,7 @@ static void source_end(void *user) {
 
 void G_BossSourceBind(void) {
     const TrialsBossSource source = {
-        .at = source_at, .level = source_level, .mini = source_mini, .begin = source_begin, .end = source_end};
+        .at = source_at, .level = source_level, .mini = source_mini, .body = source_body, .begin = source_begin,
+        .end = source_end};
     TrialsBoss_SetSource(&source);
 }

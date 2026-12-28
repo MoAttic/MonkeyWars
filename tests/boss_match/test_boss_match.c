@@ -60,6 +60,9 @@ const BossSpec *BossCatalog_At(size_t place) {
 bool BossCatalog_IsMini(const char *name) {
     return BossCatalog_Find(name) == s_mini;
 }
+int BossCatalog_Body(const char *name) {
+    return BossCatalog_Find(name) ? PACK_CHARACTER_FIRST : -1;
+}
 int BossCatalog_Level(const char *name) {
     return BossCatalog_Find(name) ? ARENA : -1;
 }
@@ -341,6 +344,9 @@ static void trials_seam(void) {
                    TrialsBoss_At(6) == nullptr, "after the four of the cartridge");
     Test_Check(TrialsBoss_IsMini("fixture:ranger") && !TrialsBoss_IsMini("fixture:warden") && !TrialsBoss_IsMini("bastille"),
                "the maps tell a mini-boss from a boss of a story");
+    Test_Check(TrialsBoss_Body("fixture:ranger") == PACK_CHARACTER_FIRST && TrialsBoss_Body("fixture:nobody") == -1 &&
+                   TrialsBoss_Body("bastille") == TRIALS_BASTILLE && TrialsBoss_Body("nobody") == -1,
+               "a portrait shows the body of the boss");
     Test_Check(TrialsBoss_Begin(&fight) == MOTECH_OK && BossMatch_Tour() == s_spec->tour, "a room begins the fight");
     TrialsBoss_End();
     Test_Check(BossMatch_Tour() == nullptr, "and ends it");

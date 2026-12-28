@@ -15,6 +15,8 @@
 #include "COMMON/PROBE.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 extern s32 Player_SetPlayerState(void *, void *, s32);
 extern void Player_UpdateGroundThrustAndBoost(void *, void *, void *, f32);
 extern void Player_UpdateViewAngles(void *, void *, void *, f32);
@@ -132,6 +134,24 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
     }
 }
 
+/**
+ * Tells whether a step of a player's state ends an authored frame of that state. A rise that is held sets its speed back
+ * once in each, so gravity takes as much between two of them at any tick rate. They count from the start of the state, so
+ * the moment of the press does not matter.
+ * @param player The player, whose state time already holds this step.
+ * @param frameStep Step of the player in game time units.
+ * @return True on every step as long as an authored frame or longer.
+ */
+static bool stateAuthoredFrameDue(const SharedPlayer *player, f32 frameStep) {
+    static const f32 slack = 0.001f; /* a sum of steps can round to just short of a frame */
+    const f32 share = Game_StepScale(g_frameElapsedTime);
+    if (share >= 1.0f) {
+        return true;
+    }
+    const f32 steps = roundf(player->stateTime / frameStep);
+    return floorf(steps * share + slack) > floorf((steps - 1.0f) * share + slack);
+}
+
 void Player_UpdateJumpAscent(struct SharedPlayer *player, LevelActor *actor, f32 frameStep) {
     f32 scale;
 
@@ -162,8 +182,10 @@ transition:
     Player_SetPlayerState(player, actor, 6);
     goto finish;
 scale_value:
-    actor->position1.y =
-        scale * (((Resource_u1 *)(actor->definition)))->value20;
+    if (stateAuthoredFrameDue(player, frameStep)) {
+        actor->position1.y =
+            scale * (((Resource_u1 *)(actor->definition)))->value20;
+    }
 #line 182
 finish:
     Player_UpdateJumpAirMotion(player, actor, frameStep);
@@ -216,7 +238,7 @@ void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor, f3
         (currentLateralSpeed > 0.0f && ((SharedPlayer *)player)->strafe <= 0.0f) ||
         (((SharedPlayer *)player)->stateTime >= g_playerLateralLeapDuration)) {
         Player_SetPlayerState(player, actor, 8);
-    } else {
+    } else if (stateAuthoredFrameDue(player, frameStep)) {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;
     }
     Player_UpdateLeapMotion(player, actor, frameStep);

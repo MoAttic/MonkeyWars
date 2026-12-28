@@ -17,7 +17,7 @@ extern void Control_UpdateControllerInput(ControllerProfile *pad, s8 x, s8 y, u3
 
 static const int rates[] = {30, 60, 120, 240};
 enum { RATES = sizeof rates / sizeof rates[0], BUTTON = 0x2000 };
-static const double JUMP_HEIGHT_LIMIT = 0.01;
+static const double JUMP_HEIGHT_LIMIT = 0.0025;
 
 /** The largest part by which a measure at one rate differs from the measure at 60 steps a second. */
 static double spread(const char *what, const double measured[RATES]) {
@@ -45,11 +45,18 @@ static void check_walk(void) {
     Test_Check(spread("top speed of a walk", speed) < 0.01, "a walk is as fast at any tick rate");
 }
 
-static void check_jump(void) {
+/** Flies a held jump or a side leap at each rate, from the ground to the ground. */
+static void check_rise(bool leap) {
     double apex[RATES], air[RATES];
     for (int i = 0; i < RATES; i++) {
         Rig *rig = Rig_Fresh(0);
-        rig->in.held = rig->in.pressed = PRESS_JUMP;
+        rig->in.held = PRESS_JUMP;
+        if (leap) {
+            rig->in.strafe = rig->player.strafe = 1.0f;
+            Rig_Enter(rig, STATE_LEAP);
+        } else {
+            rig->in.pressed = PRESS_JUMP;
+        }
         apex[i] = 0.0;
         int ticks = 0;
         do {
@@ -60,11 +67,11 @@ static void check_jump(void) {
         Test_Check(ticks < 3 * rates[i], "the player lands");
         air[i] = (double)ticks / rates[i];
     }
-    (void)spread("height of a jump, units", apex);
-    (void)spread("air time of a jump, seconds", air);
+    (void)spread(leap ? "height of a leap, units" : "height of a jump, units", apex);
+    (void)spread(leap ? "air time of a leap, seconds" : "air time of a jump, seconds", air);
     for (int i = 0; i < RATES; i++) {
-        Test_Check(fabs(apex[i] / apex[1] - 1.0) < JUMP_HEIGHT_LIMIT, "a jump is as high at any tick rate");
-        Test_Check(fabs(air[i] - air[1]) < 1.0 / 30.0 + 1e-9, "a jump lasts as long to one cartridge frame");
+        Test_Check(fabs(apex[i] / apex[1] - 1.0) < JUMP_HEIGHT_LIMIT, "a jump or a leap is as high at any tick rate");
+        Test_Check(fabs(air[i] - air[1]) < 1.0 / 30.0 + 1e-9, "a jump or a leap lasts as long to one cartridge frame");
     }
 }
 
@@ -140,7 +147,8 @@ static void check_menu(void) {
 
 int main(void) {
     check_walk();
-    check_jump();
+    check_rise(false);
+    check_rise(true);
     check_buttons();
     check_menu();
     puts("rate_parity: ok at 30, 60, 120 and 240 steps a second");

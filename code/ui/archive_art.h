@@ -31,8 +31,6 @@
 #define UI_ART_PORTRAIT_RANDOM "0053"
 #define UI_ART_CURSORS {"0047", "0045", "0044", "0042"}
 
-/* The round button on the strap of each console. */
-
 /* The costume badges of each seat. */
 #define UI_ART_COSTUMES {{"0160", "0161", "0156"}, {"0157", "0158", "0159"}, {"0166", "0167", "0168"}, {"0163", "0164", "0165"}}
 

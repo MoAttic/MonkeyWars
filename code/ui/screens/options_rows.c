@@ -1080,6 +1080,20 @@ static int audio_set_level(const OptRow *row, float level) {
     return motech_audio_options_set(table, row->cvar, value);
 }
 
+/**
+ * Writes the switch of a mod row.
+ * @param row Mod row.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND while no mod shows or the status of the write.
+ */
+static int mod_value(const OptRow *row, char *out, size_t capacity) {
+    const Pack_Switch now = mod_switch(row);
+    if (now == PACK_SWITCH_NONE)
+        return MOTECH_ERR_NOT_FOUND;
+    return value_text(out, capacity, "%s", now == PACK_SWITCH_OFF ? "OFF" : "ON");
+}
+
 int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
     if (!row || !out || !capacity)
         return MOTECH_ERR_INVALID;
@@ -1097,10 +1111,7 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         return value_text(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
     }
     if (row->kind == OPT_ROW_MOD_UNLOCK) {
-        const Pack_Switch now = mod_switch(row);
-        if (now == PACK_SWITCH_NONE)
-            return MOTECH_ERR_NOT_FOUND;
-        return value_text(out, capacity, "%s", now == PACK_SWITCH_OFF ? "OFF" : "ON");
+        return mod_value(row, out, capacity);
     }
     if (!row->cvar)
         return MOTECH_OK;
@@ -1395,6 +1406,44 @@ static bool is_heard(const OptRow *row) {
     return false;
 }
 
+/**
+ * Gives the node of a row its kind and the key of its value.
+ * @param row Row table entry.
+ * @param value The key of its value.
+ * @param node Receives them. A row the cursor passes over loses its id.
+ */
+static void row_shape(const OptRow *row, const char *value, MwuiNode *node) {
+    switch (row->kind) {
+    case OPT_ROW_LABEL:
+    case OPT_ROW_CREDIT:
+        node->kind = MWUI_LABEL;
+        node->id = 0;
+        break;
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+        node->kind = MWUI_SLIDER;
+        node->say = is_heard(row) ? MWUI_SAY_LEVEL : MWUI_SAY_KIND;
+        node->value_key = value;
+        break;
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_RESOLUTION:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_ANTIALIAS:
+    case OPT_ROW_AUDIO:
+        node->kind = MWUI_CHOICE;
+        node->value_key = value;
+        break;
+    default:
+        node->kind = MWUI_BUTTON;
+        break;
+    }
+}
+
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     if (!page || page->count > OPT_MAX_ROWS)
         return nullptr;
@@ -1438,35 +1487,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
             return nullptr;
         *node = (MwuiNode){.id = i + 1, .text_key = words, .min_h = page->row_h, .letters = page->letters,
                            .disabled = row_disabled(row)};
-        switch (row->kind) {
-        case OPT_ROW_LABEL:
-        case OPT_ROW_CREDIT:
-            node->kind = MWUI_LABEL;
-            node->id = 0;
-            break;
-        case OPT_ROW_RANGE:
-        case OPT_ROW_AUDIO_LEVEL:
-            node->kind = MWUI_SLIDER;
-            node->say = is_heard(row) ? MWUI_SAY_LEVEL : MWUI_SAY_KIND;
-            node->value_key = built->vkey[i];
-            break;
-        case OPT_ROW_TOGGLE:
-        case OPT_ROW_CHOICE:
-        case OPT_ROW_CHEAT:
-        case OPT_ROW_MOD_UNLOCK:
-        case OPT_ROW_RESOLUTION:
-        case OPT_ROW_FRAME_LIMIT:
-        case OPT_ROW_SYNC:
-        case OPT_ROW_MONITOR:
-        case OPT_ROW_ANTIALIAS:
-        case OPT_ROW_AUDIO:
-            node->kind = MWUI_CHOICE;
-            node->value_key = built->vkey[i];
-            break;
-        default:
-            node->kind = MWUI_BUTTON;
-            break;
-        }
+        row_shape(row, built->vkey[i], node);
         if (!node->id || node->disabled)
             continue;
         first = first ? first : node->id;

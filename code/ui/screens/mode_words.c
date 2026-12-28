@@ -40,7 +40,10 @@ static const struct {
 };
 
 const char *ModeGoal(const char *key, int line) {
-    for (size_t i = 0; key && line >= 0 && line < MODE_GOAL_LINES && i < sizeof k_goals / sizeof k_goals[0]; i++) {
+    if (!key || line < 0 || line >= MODE_GOAL_LINES) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < sizeof k_goals / sizeof k_goals[0]; i++) {
         if (strcmp(key, k_goals[i].key) == 0) {
             return k_goals[i].line[line];
         }

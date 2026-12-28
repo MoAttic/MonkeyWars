@@ -541,7 +541,8 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
     if (match->category != MATCH_CATEGORY_PACK || !selection_valid()) {
         return nullptr;
     }
-    if (modes < 1 || modes > MATCH_KIND_ROWS || chosen < 0 || chosen >= modes) {
+    const bool fits = modes >= 1 && modes <= MATCH_KIND_ROWS, listed = chosen >= 0 && chosen < modes;
+    if (!fits || !listed) {
         (void)fprintf(stderr, "match: mode %d of %d on %s\n", chosen, modes, match->arena);
         return nullptr;
     }
@@ -763,8 +764,9 @@ static const char *mode_over_chains(const MatchState *match) {
                                                               "mode_capture_the_flag"};
     static char count[32];
     if (match->category == MATCH_CATEGORY_PACK) {
-        (void)snprintf(count, sizeof count, "%d GAME MODE%s", match->kind_count, match->kind_count == 1 ? "" : "S");
-        return match->kind_count > 0 ? count : nullptr;
+        const int length = snprintf(count, sizeof count, "%d GAME MODE%s", match->kind_count, match->kind_count == 1 ? "" : "S");
+        const bool whole = length > 0 && (size_t)length < sizeof count;
+        return whole && match->kind_count > 0 ? count : nullptr;
     }
     return match->category >= 0 && match->category < MATCH_CATEGORY_COUNT ? ModeWords(columns[match->category]) : nullptr;
 }
@@ -777,10 +779,14 @@ static const char *mode_over_chains(const MatchState *match) {
  */
 static const char *kind_words(const MatchState *match, const char *key) {
     const bool name = strncmp(key, "match.kind.", 11) == 0, goal = strncmp(key, "match.goal.", 11) == 0;
-    if ((!name && !goal) || key[11] < '0' || key[11] > '9' || key[12] != '\0') {
+    if (!name && !goal) {
         return nullptr;
     }
     const int digit = key[11] - '0', place = name ? digit : match->kind_chosen;
+    const bool one_digit = digit >= 0 && digit <= 9;
+    if (!one_digit || key[12] != '\0') {
+        return nullptr;
+    }
     if (place < 0 || place >= match->kind_count) {
         return nullptr;
     }
@@ -869,6 +875,22 @@ static const char *option_value(const MatchOptions *options, const char *key) {
 }
 
 /**
+ * Answers the words of a strap: with the keycap of the input that presses it on Arena Select, or alone.
+ * @param key The text key.
+ * @return The words, or nullptr for another key or a keycap that does not read.
+ */
+static const char *strap_words(const char *key) {
+    if (strcmp(key, "match.strap") == 0) {
+        static char strap[PROMPT_LINE_BYTES];
+        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+    }
+    if (strcmp(key, "match.strap.title") == 0) {
+        return RomText(ROM_TEXT_OPTIONS);
+    }
+    return nullptr;
+}
+
+/**
  * Answers the words of every match setup screen, formatting the live counts into fixed buffers.
  * @param state The MatchState of the screens.
  * @param key Text key of a node.
@@ -881,12 +903,9 @@ static const char *match_text(void *state, const char *key) {
     if (!key) {
         return nullptr;
     }
-    if (strcmp(key, "match.strap") == 0) {
-        static char strap[PROMPT_LINE_BYTES];
-        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
-    }
-    if (strcmp(key, "match.strap.title") == 0) {
-        return RomText(ROM_TEXT_OPTIONS);
+    const char *strap = strap_words(key);
+    if (strap) {
+        return strap;
     }
     if (strcmp(key, "match.players.value") == 0) {
         (void)snprintf(players, sizeof players, "%d", match->players);

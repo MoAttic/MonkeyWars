@@ -1285,6 +1285,31 @@ static const char *ended(const char *text) {
 }
 
 /**
+ * Answers the words of the bot page that name an input.
+ * @param key The text key.
+ * @return The words, or nullptr for another key or an input that does not read.
+ */
+static const char *join_prompt(const char *key) {
+    if (strcmp(key, "select.join.strap") == 0) {
+        static char strap[PROMPT_LINE_BYTES];
+        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+    }
+    if (strcmp(key, "select.join.cap") == 0) {
+        static char cap[PROMPT_LINE_BYTES];
+        return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
+    }
+    if (strcmp(key, "select.join.move") == 0) {
+        static char move[PROMPT_LINE_BYTES];
+        return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;
+    }
+    if (strcmp(key, "select.join.sides") == 0) {
+        static char sides[PROMPT_LINE_BYTES];
+        return prompt_turn(1, sides, sizeof sides) == MOTECH_OK ? sides : nullptr;
+    }
+    return nullptr;
+}
+
+/**
  * Answers the words of a select text key.
  * @param user The select state.
  * @param key Text key a node names.
@@ -1305,21 +1330,9 @@ static const char *select_text(void *user, const char *key) {
         const int seat = key[sizeof item - 1] - '0';
         return seat >= 0 && seat < UI_SELECT_PLAYERS && key[sizeof item] == '\0' ? ended(state->loadout[seat].item) : nullptr;
     }
-    if (strcmp(key, "select.join.strap") == 0) {
-        static char strap[PROMPT_LINE_BYTES];
-        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
-    }
-    if (strcmp(key, "select.join.cap") == 0) {
-        static char cap[PROMPT_LINE_BYTES];
-        return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
-    }
-    if (strcmp(key, "select.join.move") == 0) {
-        static char move[PROMPT_LINE_BYTES];
-        return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;
-    }
-    if (strcmp(key, "select.join.sides") == 0) {
-        static char sides[PROMPT_LINE_BYTES];
-        return prompt_turn(1, sides, sizeof sides) == MOTECH_OK ? sides : nullptr;
+    const char *prompt = join_prompt(key);
+    if (prompt) {
+        return prompt;
     }
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;

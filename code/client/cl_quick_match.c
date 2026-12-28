@@ -32,16 +32,24 @@ const QuickMatchRule QuickMatch_Rules[QUICK_MATCH_RULES] = {
     {"frag tag 10 minutes", QUICK_MATCH_KIND_FRAG_TAG, 10, 0, 0, 1},
 };
 
-/* All 17 playable character ids from g_rewardItemTiers (0..14, 17, 18), ignoring profile unlock state. */
+/* All 17 playable cartridge characters from g_rewardItemTiers (0..14, 17, 18), ignoring profile unlock state. */
 const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18,
 };
 
 static int (*character_melee_only)(int character);
+static int (*pack_fighter_count)(void);
+static int (*pack_fighter_number)(int place);
 
 void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character))
 {
     character_melee_only = melee_only;
+}
+
+void CL_QuickMatch_SetPackFighters(int (*count)(void), int (*number)(int place))
+{
+    pack_fighter_count = count;
+    pack_fighter_number = number;
 }
 
 void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*melee_only)(int character))
@@ -100,12 +108,88 @@ static const QuickMatchRule *pick_weighted_rule(MoTechRng *random)
     return &QuickMatch_Rules[i];
 }
 
+/* The number of the fighter at a place of the pool: the characters of the cartridge, then the pack fighters. -1 for a pack
+ * fighter that did not load. */
+static int fighter_at(int place)
+{
+    return place < QUICK_MATCH_CHARACTERS ? QuickMatch_Characters[place]
+                                          : pack_fighter_number(place - QUICK_MATCH_CHARACTERS);
+}
+
+/* The weight of a place of the pool, 0 when its fighter did not load or already sits in one of the first seats. */
+static uint32_t fighter_weight(int place, const int *weights, const int *characters, int seated)
+{
+    const int number = fighter_at(place);
+    int i;
+    if (number < 0) return 0;
+    for (i = 0; i < seated; ++i)
+        if (characters[i] == number) return 0;
+    return place < QUICK_MATCH_CHARACTERS ? (uint32_t)weights[place] : (uint32_t)QUICK_MATCH_WEIGHT_FULL;
+}
+
+/* A weighted draw without replacement over the whole pool of fighters. */
+static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATANTS])
+{
+    const int places = QUICK_MATCH_CHARACTERS + (pack_fighter_count ? pack_fighter_count() : 0);
+    int weights[QUICK_MATCH_CHARACTERS];
+    int seat, i;
+    QuickMatch_CharacterWeights(weights, character_melee_only);
+    for (seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) {
+        uint32_t total = 0, ticket, weight;
+        int place = 0;
+        for (i = 0; i < places; ++i) total += fighter_weight(i, weights, characters, seat);
+        ticket = draw_below(random, total);
+        /* The ticket is below the total, so it falls on a place of the pool. */
+        weight = fighter_weight(place, weights, characters, seat);
+        while (ticket >= weight) {
+            ticket -= weight;
+            weight = fighter_weight(++place, weights, characters, seat);
+        }
+        characters[seat] = fighter_at(place);
+    }
+}
+
+/* Two different numbers below count, every ordered pair equally likely. */
+static void draw_pair(MoTechRng *random, uint32_t count, int pair[2])
+{
+    pair[0] = (int)draw_below(random, count);
+    pair[1] = (int)draw_below(random, count - 1);
+    if (pair[1] >= pair[0]) ++pair[1];
+}
+
+/* One loadout. Every one a player can build on the loadout page is equally likely. */
+static void draw_rack(MoTechRng *random, int rack[CL_QUICK_RACK_COLUMNS])
+{
+    draw_pair(random, CL_QUICK_RACK_MAIN, &rack[0]);
+    draw_pair(random, CL_QUICK_RACK_SPECIAL, &rack[2]);
+    rack[4] = (int)draw_below(random, CL_QUICK_RACK_HEAVY);
+}
+
+/* Whether two pairs hold the same two numbers in either order. */
+static bool same_pair(const int a[2], const int b[2])
+{
+    return (a[0] == b[0] && a[1] == b[1]) || (a[0] == b[1] && a[1] == b[0]);
+}
+
+/* Whether two loadouts hold the same five weapons, on whichever keys. */
+static bool same_weapons(const int a[CL_QUICK_RACK_COLUMNS], const int b[CL_QUICK_RACK_COLUMNS])
+{
+    return same_pair(&a[0], &b[0]) && same_pair(&a[2], &b[2]) && a[4] == b[4];
+}
+
+/* Whether any seat holds the same five weapons in two setups. */
+static bool any_seat_keeps_weapons(const CL_QuickMatchSetup *a, const CL_QuickMatchSetup *b)
+{
+    int i;
+    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
+        if (same_weapons(a->racks[i], b->racks[i])) return true;
+    return false;
+}
+
 bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
                      int (*arena_count)(int kind), CL_QuickMatchSetup *setup)
 {
     const QuickMatchRule *rule;
-    int pool[QUICK_MATCH_CHARACTERS];
-    int weights[QUICK_MATCH_CHARACTERS];
     int arenas, arena, i;
     if (!random || !last_arena || !choices || !arena_count || !setup) return false;
     if (choices->skill < QUICK_MATCH_SKILL_MIN || choices->skill > QUICK_MATCH_SKILL_MAX) return false;
@@ -127,25 +211,8 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
     setup->tag_limit = rule->tag_limit;
     setup->bots = QUICK_MATCH_BOTS;
     setup->skill = choices->skill;
-    memcpy(pool, QuickMatch_Characters, sizeof pool);
-    QuickMatch_CharacterWeights(weights, character_melee_only);
-    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
-        /* A weighted draw without replacement over the characters not yet seated. */
-        uint32_t total = 0, ticket;
-        int pick, k;
-        for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) total += (uint32_t)weights[k];
-        ticket = draw_below(random, total);
-        for (pick = i; pick < QUICK_MATCH_CHARACTERS - 1 && ticket >= (uint32_t)weights[pick]; ++pick)
-            ticket -= (uint32_t)weights[pick];
-        {
-            const int chosen = pool[pick];
-            const int chosen_weight = weights[pick];
-            pool[pick] = pool[i];
-            weights[pick] = weights[i];
-            weights[i] = chosen_weight;
-            setup->characters[i] = chosen;
-        }
-    }
+    draw_fighters(random, setup->characters);
+    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) draw_rack(random, setup->racks[i]);
     memset(setup->weapons, 1, sizeof setup->weapons);
     /* Every label is a string of the fixed rule table and shorter than the field. */
     (void)snprintf(setup->rule, sizeof setup->rule, "%s", rule->label);
@@ -154,16 +221,15 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
 
 void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup)
 {
-    int on = 0, i;
+    const int *rack;
     if (!setup) return;
-    for (i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) on += setup->weapons[i] != 0;
     if (character < 0) {
-        (void)fprintf(stderr, "quick-match: bots alone, %d of %d weapon switches on, screen 25 next\n", on,
-                      CL_QUICK_WEAPON_BYTES);
+        (void)fputs("quick-match: bots alone, screen 25 next\n", stderr);
         return;
     }
-    (void)fprintf(stderr, "quick-match: player character %d variant %d, %d of %d weapon switches on, screen 25 next\n",
-                  character, variant, on, CL_QUICK_WEAPON_BYTES);
+    rack = setup->racks[0];
+    (void)fprintf(stderr, "quick-match: player character %d variant %d, rack %d %d %d %d %d, screen 25 next\n", character,
+                  variant, rack[0], rack[1], rack[2], rack[3], rack[4]);
 }
 
 /* The arena of the process's last draw, 0 before the first. */
@@ -171,9 +237,14 @@ static int process_last_arena;
 
 int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
 {
+    MoTechRng *random = Com_RngLocal(COM_RNG_QUICKMATCH);
     QuickMatchChoices now;
+    int i;
     QuickMatch_Defaults(&now);
-    if (!QuickMatch_Roll(Com_RngLocal(COM_RNG_QUICKMATCH), &process_last_arena, &now, arena_count, setup)) return 0;
+    if (!QuickMatch_Roll(random, &process_last_arena, &now, arena_count, setup)) return 0;
+    /* Before the first setup the record is zeros, which no draw gives: a pair never repeats a number. */
+    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
+        while (same_weapons(setup->racks[i], active_intro_setup.racks[i])) draw_rack(random, setup->racks[i]);
     active_intro_setup = *setup;
     active_intro_enabled = true;
     (void)fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind,
@@ -253,8 +324,8 @@ int CL_QuickMatch_Humans(void)
     return active_humans;
 }
 
-/* Redraws until the map or mode and the characters both differ from the running match, up to a fixed count of draws. A
- * draw never repeats the last arena, so a map change nearly always lands on the first draw. */
+/* Redraws until the map or mode, the characters and the weapons of every seat differ from the running match, up to a fixed
+ * count of draws. A draw never repeats the last arena or loadout, so the first draw nearly always lands. */
 enum { QUICK_MATCH_SHUFFLE_DRAWS = 16 };
 int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
 {
@@ -267,7 +338,8 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
             return 0;
         }
         if ((setup->kind != running.kind || setup->arena != running.arena) &&
-            memcmp(setup->characters, running.characters, sizeof setup->characters) != 0)
+            memcmp(setup->characters, running.characters, sizeof setup->characters) != 0 &&
+            !any_seat_keeps_weapons(setup, &running))
             break;
     }
     setup->bots = QUICK_MATCH_COMBATANTS - active_humans;

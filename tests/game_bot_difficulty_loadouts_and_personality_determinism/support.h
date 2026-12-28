@@ -69,7 +69,7 @@ void Fixture_Seat(int humans, CL_QuickMatchSetup *setup);
 
 /* Checks every seat of a Quickmatch match: humans first and unlocked, bots from slot 7 down, no
  * other seat taken, four different characters, a bot tier in range with the name of its tier, and
- * the human loadout the model names. */
+ * the human loadout: a full rack, or the weapons of the model for a character with a fixed one. */
 void Fixture_CheckMatch(int humans);
 
 uint64_t Fixture_Hash(uint64_t digest, const void *bytes, size_t size);

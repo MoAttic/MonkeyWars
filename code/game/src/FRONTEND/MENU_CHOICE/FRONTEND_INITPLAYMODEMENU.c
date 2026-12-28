@@ -89,13 +89,69 @@ void G_MenuTitleEnter(void) {
 #include "client/cl_quick_match.h"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "assets/pack_cast.h"
+extern const Pack_Arena *Setup_PackArena(int index);
 extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
-/* The entries of a match type's arena list the player can pick. Entry 0 is the list's own heading. */
+/* The arena lists of the four match types. Together they name every level of the cartridge once. */
+enum { QUICKMATCH_ARENA_LISTS = 4 };
+
+static_assert(sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0] == CL_QUICK_RACK_MAIN &&
+                  sizeof g_loadoutWeaponItems / sizeof g_loadoutWeaponItems[0] == CL_QUICK_RACK_SPECIAL &&
+                  sizeof g_loadoutColumnFourItems / sizeof g_loadoutColumnFourItems[0] == CL_QUICK_RACK_HEAVY &&
+                  (int)EQUIP_ITEM_COLUMNS == (int)CL_QUICK_RACK_COLUMNS,
+              "a drawn rack names the entries of the loadout tables");
+
+/* The entries of an arena list the player can pick. Entry 0 is the list's own heading. */
+static int quickmatch_list_entries(int list) {
+    return ScenarioSetup_GetCategoryEntryCount(list) - 1;
+}
+
+/* The arenas Quickmatch draws from: every level of the cartridge, whichever type lists it, then every pack arena that
+ * loaded. Blood Lust and Frag Tag play on all of them. */
 static int quickmatch_arena_count(int kind) {
-    return ScenarioSetup_GetCategoryEntryCount(kind) - 1;
+    int count = 0;
+    int packs = 0;
+
+    (void)kind;
+    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
+        count += quickmatch_list_entries(list);
+    }
+    while (Setup_PackArena(packs)) {
+        packs++;
+    }
+    return count + packs;
+}
+
+/* The level id of a one based entry of that pool. */
+static s32 quickmatch_arena_level(int arena) {
+    int entry = arena;
+
+    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
+        const int entries = quickmatch_list_entries(list);
+        if (entry <= entries) {
+            return ScenarioSetup_ResolveArenaFromSelection(list, entry);
+        }
+        entry -= entries;
+    }
+    const Pack_Arena *pack = Setup_PackArena(entry - 1);
+    if (!pack) {
+        G_Fatal("quickmatch: no arena is entry %d", arena);
+    }
+    return (s32)pack->level;
+}
+
+/* The pack fighters Quickmatch draws from. One that did not load keeps its place and is never drawn. */
+static int quickmatch_pack_fighters(void) {
+    return (int)Pack_CastCount();
+}
+
+static int quickmatch_pack_fighter(int place) {
+    const Pack_Character *character = Pack_CastAt((size_t)place);
+    return character && !character->hidden ? PACK_CHARACTER_FIRST + place : -1;
 }
 
 /* The character data the draw weighs: the character's model lists its weapons by slot, and one whose slots hold melee
@@ -105,17 +161,24 @@ static int quickmatch_character_is_melee_only(int character) {
     return model != 0 && Weapon_SlotsAreMeleeOnly(model->slots, 8);
 }
 
+/* Hands the draw its readers of the fighters. */
+static void quickmatch_register_fighters(void) {
+    CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    CL_QuickMatch_SetPackFighters(quickmatch_pack_fighters, quickmatch_pack_fighter);
+}
+
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
- * discrete win condition of that type, the arena, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on,
- * and four deduplicated characters drawn from all 17 playable models regardless of profile unlock state. The bots still
- * draw their difficulty tiersfrom Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated
- * roster ids, and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
+ * discrete win condition of that type, the arena, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
+ * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and every level
+ * and fighter of the packs is in the draw, whatever the profile has unlocked. The bots draw their difficulty tiers from
+ * Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
+ * and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
 void Frontend_StartQuickmatchPlayers(int humans) {
     CL_QuickMatchSetup setup;
 
-    CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    quickmatch_register_fighters();
     if (!CL_QuickMatch_Roll(&setup, quickmatch_arena_count)) {
         return;
     }
@@ -138,12 +201,27 @@ int Frontend_ShuffleQuickmatch(void) {
     CL_QuickMatchSetup setup;
     int humans;
 
-    CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    quickmatch_register_fighters();
     if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
     quickmatch_seat_setup(humans, &setup, -1, 0);
     return 1;
+}
+
+/* Gives a seat the weapons its character lists, each at the level of its slot. */
+static void quickmatch_arm_own(Shared_PlayerSettingsRecord *human) {
+    const struct Model *model = Scene_FindActorDefinition(&g_world, 11, human->character);
+
+    memset(human->weapons, 0, sizeof human->weapons);
+    memset(human->loadout, 0, sizeof human->loadout);
+    for (s32 slot = 0; model != 0 && slot < 8; slot++) {
+        const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);
+        if (weapon >= 0) {
+            human->weapons[weapon] = 1;
+            human->loadout[weapon] = (u8)slot;
+        }
+    }
 }
 
 /* The bots past the first table of join requests: each joins the highest free slot with the character of its seat and a
@@ -155,23 +233,30 @@ static void quickmatch_seat_extra_bots(const int *characters, int first, int cou
     for (i = 0; i < count; i++) {
         const s32 row = i % rows;
         const s32 left = count - i;
+        const int number = characters[first + i];
         u8 request[3];
         if (row == 0) {
             Join_ResetJoinRequestEntries();
             Join_RandomizeJoinRequestEntries(left < rows ? left : rows, skill);
         }
-        request[0] = (u8)(characters[first + i] + 1);
+        /* A request names a cartridge character in 8 bits, so a pack fighter joins as its body and then takes its look. */
+        request[0] = (u8)((number < PACK_CHARACTER_FIRST ? number : FIGHTER_BODY_CHARACTER) + 1);
         request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[row].variant);
         request[2] = (u8)g_joinRequestEntries[row].word8;
-        if (Random_AddStageOpponent(request) < 0) {
+        const s32 slot = Random_AddStageOpponent(request);
+        if (slot < 0) {
             G_Fatal("quickmatch: seat %d found no slot", first + (int)i);
+        }
+        if (number >= PACK_CHARACTER_FIRST) {
+            Fighter_Seat(&g_gameSettings.playerSettings[slot], number);
         }
     }
 }
 
-/* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry of
- * its type's list. A runner match also gives its own bot count, the characters of the seats past four and its views. A
- * match of bots alone gives one view to its first bot. */
+/* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry. Each
+ * human takes the loadout drawn for the seat, and a character with a fixed loadout keeps its own. A runner match also gives
+ * its own bot count, the characters of the seats past four and its views, and its humans keep the weapons of their
+ * characters. A match of bots alone gives one view to its first bot. */
 static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner) {
     CL_QuickMatchSetup setup = *setup_in;
     s32 i, joined, watched;
@@ -198,23 +283,10 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
         }
         Fighter_Seat(human, setup.characters[i]);
         human->variant = 0;
-        {
-            s32 w;
-            struct Model *model;
-            for (w = 0; w < WEAPON_COUNT; w++) {
-                human->weapons[w] = 0;
-                human->loadout[w] = 0;
-            }
-            model = Scene_FindActorDefinition(&g_world, 11, human->character);
-            if (model != 0) {
-                for (w = 0; w < 8; w++) {
-                    const s32 weapon = Weapon_IndexOfModelId(model->slots[w]);
-                    if (weapon >= 0) {
-                        human->weapons[weapon] = 1;
-                        human->loadout[weapon] = (u8)w;
-                    }
-                }
-            }
+        if (runner || Equip_IsFixed(human->character)) {
+            quickmatch_arm_own(human);
+        } else {
+            Equip_ArmRecord(human, setup.racks[i]);
         }
     }
     Join_ResetJoinRequestEntries();
@@ -245,14 +317,12 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     }
     TitleWhoosh_Reset();
     ScenarioSetup_SetCupCategory(-1);
-    Random_SetSelectedStage(setup.kind,
-                            level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
+    Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.arena));
     CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,
                             g_gameSettings.playerSettings[0].variant, &setup);
 }
 
-/* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
- * list. The scenario runner gives its own setup and level; a player's Quickmatch passes the draw. */
+/* The match of a drawn setup: level is the level id to play, or -1 for the setup's arena entry. */
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level) {
     quickmatch_seat_setup(humans, setup_in, level, 0);
     Menu_SetQuickmatchOptionsTransition(1);

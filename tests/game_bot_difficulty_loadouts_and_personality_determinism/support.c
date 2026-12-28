@@ -3,7 +3,9 @@
 
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/CAPTURE.H"
+#include "assets/pack_additive.h"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
@@ -82,7 +84,58 @@ void Fixture_Seat(int humans, CL_QuickMatchSetup *setup) {
     Frontend_StartQuickmatchSetup(humans, setup, -1);
 }
 
+/* The table of the loadout page whose items sit at a level of the rack, nullptr for a level without
+ * one. */
+static const EquipEntry *rack_table(int level, size_t *count) {
+    switch (level) {
+    case 1:
+    case 2:
+        *count = 4;
+        return g_loadoutColumnOneItems;
+    case 4:
+        *count = 3;
+        return g_loadoutColumnFourItems;
+    case 5:
+    case 6:
+        *count = 8;
+        return g_loadoutWeaponItems;
+    default:
+        return nullptr;
+    }
+}
+
+/* A drawn rack: the first weapon at level 0 and one item of the right table at each other level. */
+static void check_rack(const Shared_PlayerSettingsRecord *seat) {
+    u32 levels = 0;
+    for (int weapon = 0; weapon < WEAPONS; ++weapon) {
+        if (!seat->weapons[weapon]) {
+            Test_Check(seat->loadout[weapon] == 0, "a weapon that is not owned has no level");
+            continue;
+        }
+        const int level = seat->loadout[weapon];
+        Test_Check(level <= 6 && (levels & (1u << (u32)level)) == 0, "one weapon at a level");
+        levels |= 1u << (u32)level;
+        if (weapon == 0) {
+            Test_Check(level == 0, "the first weapon is at level 0");
+            continue;
+        }
+        size_t count = 0;
+        const EquipEntry *table = rack_table(level, &count);
+        bool listed = false;
+        for (size_t i = 0; table && i < count; ++i) {
+            listed = listed || table[i].kind == weapon;
+        }
+        Test_Check(listed, "the table of the level lists the weapon");
+    }
+    Test_Check(levels == 0x77, "the rack is full");
+}
+
 static void check_human(const Shared_PlayerSettingsRecord *seat) {
+    Test_Check(seat->variant == 0, "a human wears the first costume");
+    if (!Equip_IsFixed(seat->character)) {
+        check_rack(seat);
+        return;
+    }
     u8 owned[WEAPONS] = {0};
     u8 loadout[WEAPONS] = {0};
     for (int slot = 0; slot < 8; ++slot) {
@@ -95,7 +148,6 @@ static void check_human(const Shared_PlayerSettingsRecord *seat) {
     Test_Check(memcmp(seat->weapons, owned, sizeof owned) == 0, "a human owns the model weapons");
     Test_Check(memcmp(seat->loadout, loadout, sizeof loadout) == 0,
                "a human loadout names the model slots");
-    Test_Check(seat->variant == 0, "a human wears the first costume");
 }
 
 static void check_bot(const Shared_PlayerSettingsRecord *seat) {
@@ -202,6 +254,11 @@ int ScenarioSetup_GetCategoryEntryCount(int kind) {
 }
 s32 ScenarioSetup_ResolveArenaFromSelection(s32 kind, s32 arena) {
     return kind * 100 + arena;
+}
+const Pack_Arena *Setup_PackArena(int index);
+const Pack_Arena *Setup_PackArena(int index) {
+    (void)index;
+    return nullptr;
 }
 void Random_SetSelectedStage(s32 kind, s32 level) {
     g_currentResultMode.kind = kind;

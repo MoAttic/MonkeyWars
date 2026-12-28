@@ -1,0 +1,229 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Quickmatch after Quickmatch from an empty profile, through the real draw and seating. Every
+ * level, every fighter and every weapon of the loadout page comes up, from the cartridge and from
+ * two faked packs. An entry that did not load never does. A human never gets the same five weapons
+ * twice in a row, and one fighter turns up with many loadouts. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "COMMON/CONTROL.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "assets/pack_cast.h"
+#include "client/cl_quick_match.h"
+#include "motech/status.h"
+#include "qcommon/com_rng.h"
+
+#include "../test_check.h"
+
+enum {
+    MATCHES = 8000,
+    SEATS = 8,
+    LEVELS = 36,
+    WEAPONS = 22,
+    FIRST_WEAPON_MODEL = 1219,
+    CHARACTERS = 19,
+    PACK_ARENAS = 3,
+    HIDDEN_LEVEL = PACK_LEVEL_FIRST + 1,
+    PACK_CAST = 3,
+    HIDDEN_FIGHTER = PACK_CHARACTER_FIRST,
+    KINDS = 3
+};
+
+extern void Frontend_StartNextQuickmatch(void);
+extern void Frontend_StartQuickmatchPlayers(int humans);
+extern int Frontend_ShuffleQuickmatch(void);
+
+Shared_Game g_gameSettings;
+struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+struct Profile g_localPlayerProfiles[4];
+LevelGoal g_currentResultMode;
+Shared_World g_world;
+struct Cup g_scenarioCupProgress;
+
+static const Pack_Arena s_yard[] = {{.level = PACK_LEVEL_FIRST, .title = "yard"},
+                                    {.level = HIDDEN_LEVEL, .title = "pit", .hidden = true}};
+static const Pack_Arena s_shed[] = {{.level = PACK_LEVEL_FIRST + 2, .title = "shed"}};
+static const Pack_Character s_scouts[] = {{.id = "ghost", .title = "Ghost", .hidden = true},
+                                          {.id = "scout", .title = "Scout"}};
+static const Pack_Character s_brutes[] = {{.id = "brute", .title = "Brute"}};
+static const Pack_Additive s_packs[] = {{.id = "fixture",
+                                         .arenas = s_yard,
+                                         .arena_count = 2,
+                                         .characters = s_scouts,
+                                         .character_count = 2},
+                                        {.id = "spare",
+                                         .arenas = s_shed,
+                                         .arena_count = 1,
+                                         .characters = s_brutes,
+                                         .character_count = 1}};
+static struct Model s_models[CHARACTERS];
+
+/* What the matches of a run brought up. */
+static int s_levels[KINDS][PACK_LEVEL_FIRST + PACK_ARENAS];
+static int s_fighters[PACK_CHARACTER_FIRST + PACK_CAST];
+static int s_weapons[WEAPONS];
+
+/* The weapons of the first seat as one bit each. */
+static uint32_t held_weapons(void) {
+    uint32_t held = 0;
+    for (int weapon = 0; weapon < WEAPONS; ++weapon) {
+        if (g_gameSettings.playerSettings[0].weapons[weapon] == 1) {
+            held |= UINT32_C(1) << weapon;
+        }
+    }
+    return held;
+}
+
+/* Counts the level and the fighters of the seated match. */
+static void count_match(void) {
+    const int level = (int)g_currentResultMode.goal;
+    const int kind = (int)g_currentResultMode.kind;
+    Test_Check(kind == QUICK_MATCH_KIND_FRAG_TAG || kind == QUICK_MATCH_KIND_INDIVIDUAL,
+               "Blood Lust or Frag Tag");
+    Test_Check((level >= 0 && level < LEVELS) ||
+                   (level >= PACK_LEVEL_FIRST && level < PACK_LEVEL_FIRST + PACK_ARENAS),
+               "a level of the cartridge or of a pack");
+    ++s_levels[kind][level];
+    int seated = 0;
+    for (int i = 0; i < SEATS; ++i) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        if (seat->enabled == 1) {
+            const int number = Fighter_Number(seat);
+            Test_Check(number >= 0 && number < PACK_CHARACTER_FIRST + PACK_CAST, "a fighter");
+            ++s_fighters[number];
+            ++seated;
+        }
+    }
+    Test_Check(seated == CL_QUICK_COMBATANTS, "four fighters");
+}
+
+/* The next match after the results and the shuffle of the pause menu, turn about. */
+static void check_rotation(void) {
+    static uint32_t loadouts[MATCHES];
+    int before_level = -1;
+    uint32_t before = 0;
+    int different = 0;
+    CL_QuickMatch_NoteHumans(1);
+    for (int match = 0; match < MATCHES; ++match) {
+        if (match % 2 == 0) {
+            Frontend_StartNextQuickmatch();
+        } else {
+            Test_Check(Frontend_ShuffleQuickmatch() == 1, "a shuffled match");
+        }
+        count_match();
+        Test_Check(g_currentResultMode.goal != before_level, "no level twice in a row");
+        before_level = (int)g_currentResultMode.goal;
+
+        const Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[0];
+        if (Equip_IsFixed(human->character)) {
+            before = 0;
+            continue;
+        }
+        const uint32_t held = held_weapons();
+        Test_Check(held != before, "no loadout twice in a row");
+        before = held;
+        for (int weapon = 0; weapon < WEAPONS; ++weapon) {
+            s_weapons[weapon] += (held >> weapon & 1u) != 0;
+        }
+        if (Fighter_Number(human) == 0) {
+            bool known = false;
+            for (int i = 0; i < different; ++i) {
+                known = known || loadouts[i] == held;
+            }
+            if (!known) {
+                loadouts[different++] = held;
+            }
+        }
+    }
+    Test_Check(different > 100, "one fighter turns up with many loadouts");
+
+    for (int kind = QUICK_MATCH_KIND_FRAG_TAG; kind <= QUICK_MATCH_KIND_INDIVIDUAL; ++kind) {
+        for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
+            const bool there =
+                level < LEVELS || (level >= PACK_LEVEL_FIRST && level != HIDDEN_LEVEL);
+            Test_Check((s_levels[kind][level] > 0) == there, "every level that loads and no other");
+        }
+    }
+    for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
+        Test_Check(s_fighters[QuickMatch_Characters[i]] > 0, "every cartridge fighter");
+    }
+    for (int number = PACK_CHARACTER_FIRST; number < PACK_CHARACTER_FIRST + PACK_CAST; ++number) {
+        Test_Check((s_fighters[number] > 0) == (number != HIDDEN_FIGHTER),
+                   "every pack fighter that loads");
+    }
+    /* 0 to 15 are the war hammer and every item of the loadout page, the rest are pickups and
+     * special weapons of single characters. */
+    for (int weapon = 0; weapon < WEAPONS; ++weapon) {
+        Test_Check((s_weapons[weapon] > 0) == (weapon < 16), "every weapon of the loadout page");
+    }
+}
+
+/* Four bots: the fourth joins through the request path, which also seats a pack fighter. */
+static void check_four_bots(void) {
+    memset(s_fighters, 0, sizeof s_fighters);
+    int last_seat_packs = 0;
+    for (int match = 0; match < MATCHES / 10; ++match) {
+        Frontend_StartQuickmatchPlayers(0);
+        count_match();
+        last_seat_packs +=
+            Fighter_Number(&g_gameSettings.playerSettings[SEATS - 4]) >= PACK_CHARACTER_FIRST;
+    }
+    Test_Check(last_seat_packs > 0, "the fourth bot is a pack fighter at times");
+}
+
+int main(void) {
+    for (int character = 0; character < CHARACTERS; ++character) {
+        s_models[character].slots[0] = FIRST_WEAPON_MODEL;
+        s_models[character].slots[1] = FIRST_WEAPON_MODEL + 4;
+    }
+    for (int i = 0; i < 4; ++i) {
+        g_localPlayerProfiles[i].player = -1;
+    }
+    Com_RngReseed(1999);
+    check_rotation();
+    check_four_bots();
+    return 0;
+}
+
+/* The engine and front end calls of the units. */
+
+size_t Pack_AdditiveCount(void) {
+    return sizeof s_packs / sizeof s_packs[0];
+}
+const Pack_Additive *Pack_AdditiveAt(size_t index) {
+    return index < Pack_AdditiveCount() ? &s_packs[index] : nullptr;
+}
+struct Model *Scene_FindActorDefinition(Shared_World *scene, s32 section, s32 character) {
+    (void)scene;
+    Test_Check(section == 11 && character >= 0 && character < CHARACTERS, "a model is looked up");
+    return &s_models[character];
+}
+void Player_InitializeProfileSlot(s32 slot) {
+    g_localPlayerProfiles[slot].player = (s8)slot;
+}
+void TitleWhoosh_Reset(void) {}
+[[noreturn]] void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "the units stopped the game: %s\n", format);
+    abort();
+}
+void Random_SetSelectedStage(s32 kind, s32 level) {
+    g_currentResultMode.kind = kind;
+    g_currentResultMode.goal = level;
+}
+void Menu_SetQuickmatchOptionsTransition(s32 active) {
+    (void)active;
+}
+int UI_ScreenOpen(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}

@@ -24,6 +24,7 @@ QUIET(CCollision_Initialize)
 QUIET(CL_QuickMatch_LogPlayer)
 QUIET(CL_QuickMatch_NoteHumans)
 QUIET(CL_QuickMatch_SetCharacterData)
+QUIET(CL_QuickMatch_SetPackFighters)
 QUIET(Cache_InitializeResourceCache)
 QUIET(Cache_RunCompactionPasses)
 QUIET(Cache_SelectResourceSlot)
@@ -48,6 +49,7 @@ QUIET(Control_PollControllerPaks)
 QUIET(Control_TrackControllerPakChanges)
 QUIET(Defs_ToggleSavedFlag)
 QUIET(DrawColorRectangle)
+QUIET(Equip_ArmRecord)
 QUIET(Frontend_AccumulatePlayerStatistics)
 QUIET(Frontend_AwardMatchAchievements)
 QUIET(Frontend_UpdateScreenMode)
@@ -121,9 +123,15 @@ ZERO(Player_CheckScoreLimit)
 ZERO(Player_CheckTeamPointWin)
 ZERO(Player_CheckTotalScoreWin)
 ZERO(Player_HasProfileUnlockFlag)
-ZERO(ScenarioSetup_GetCategoryEntryCount)
 ZERO(ScenarioSetup_ResolveArenaFromSelection)
 ZERO(Scene_FindActorDefinition)
+ZERO(Setup_PackArena)
+
+/* Every arena list holds its heading and one arena. */
+int ScenarioSetup_GetCategoryEntryCount(void);
+int ScenarioSetup_GetCategoryEntryCount(void) {
+    return 2;
+}
 
 int Cache_FinishResourceSlot(void);
 int Cache_FinishResourceSlot(void) {

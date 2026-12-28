@@ -48,6 +48,28 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 extern void Equip_ApplySelectedPlayerLoadouts(void);
 
+struct Shared_PlayerSettingsRecord;
+
+/** Item columns of the free rack: two of the first item table, two of the weapon table and one of the fourth. */
+enum { EQUIP_ITEM_COLUMNS = 5 };
+
+/**
+ * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column, and item 0 at
+ * level 0.
+ * @param record Settings of the seat.
+ * @param values Entry of each column in its table. A value that names no entry adds nothing.
+ */
+void Equip_ArmRecord(struct Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]);
+
+/**
+ * Tells whether a character keeps its own weapons and turns no column.
+ * @param character Character number.
+ * @return True for the three characters with a fixed loadout.
+ */
+static inline bool Equip_IsFixed(s32 character) {
+    return character == 14 || character == 17 || character == 18;
+}
+
 /** States of a player's loadout panel. */
 enum { EQUIP_PANEL_EMPTY = 0, EQUIP_PANEL_CHOOSING = 1, EQUIP_PANEL_CONFIRMED = 2 };
 /** Modes of a player's loadout panel: the loadout of the character stands as it is, or every column turns. */

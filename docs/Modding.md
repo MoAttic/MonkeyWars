@@ -79,8 +79,8 @@ hex digits. An arena with malformed music, or without the MIDI file or instrumen
 
 A character is named `<pack>:<character>`, such as `fixture:scout`. Their number has no fixed limit, and character
 select shows 24 a page. A character is read when first shown or played. It is a look on base character 1, whose speed,
-health, hit boxes and weapons it has. Matches set up by hand, by the console, the demo and the bot page offer it.
-Trials, Quickmatch, the random draw and the attract demo keep to the base characters.
+health, hit boxes and weapons it has. Quickmatch, the console, the demo, the bot page and matches set up by hand offer
+it. Trials, the random draw and the attract demo keep to the base characters. Quickmatch also draws every pack arena.
 
 `pack.json` gives each character a title, its menu place (`order`), a model and the names of its moves. A portrait
 picture is optional, and so is `preview`, which adjusts the 3D view on character select, cropped to head and chest.

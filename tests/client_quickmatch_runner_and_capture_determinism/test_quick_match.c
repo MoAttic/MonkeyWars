@@ -48,6 +48,7 @@ static void take_setup(Digest *digest, const CL_QuickMatchSetup *setup, int bots
     Digest_Int(digest, setup->frag_limit);
     Digest_Int(digest, setup->tag_limit);
     Digest_Bytes(digest, setup->characters, sizeof setup->characters);
+    Digest_Bytes(digest, setup->racks, sizeof setup->racks);
     Digest_Bytes(digest, setup->weapons, sizeof setup->weapons);
     Digest_Text(digest, setup->rule);
 }

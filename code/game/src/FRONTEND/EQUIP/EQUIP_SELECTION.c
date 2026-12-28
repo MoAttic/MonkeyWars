@@ -36,15 +36,6 @@ static constexpr s32 EQUIP_COLUMN_OK = 5;
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 
 /**
- * Tells whether a character keeps its own weapons and turns no column.
- * @param character Character number.
- * @return True for the three characters with a fixed loadout.
- */
-static bool equip_is_fixed(s32 character) {
-    return character == 14 || character == 17 || character == 18;
-}
-
-/**
  * Finds the page a play mode opens after the loadouts.
  * @param mode Play mode of the game settings.
  * @return Screen owner, or -1 for a mode that has no loadout page.
@@ -84,7 +75,7 @@ static int equip_seat(s32 player) {
             record->loadout[weapon] = (u8)slot;
         }
     }
-    panel->mode = equip_is_fixed(record->character) ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE;
+    panel->mode = Equip_IsFixed(record->character) ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE;
     panel->state = EQUIP_PANEL_CHOOSING;
     Equip_LoadEquipmentSelections(player);
     Menu_PlaceLoadoutItem((struct MenuModelItem *)g_equipmentAndResultsScreen->badges[player], player);

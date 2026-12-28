@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Quickmatch draw on arena lists of any length, its refusals and its repeatability, the pause menu shuffle, the
- * intro lines, and the NEXT GAME countdown stepped at odd frame rates from an injected clock. */
+/* The Quickmatch draw on arena lists of any length, its refusals and its repeatability, the even spread and the change of
+ * the drawn loadouts, the pack fighters beside those of the cartridge, the pause menu shuffle, the intro lines, and the NEXT GAME countdown stepped at odd frame rates from an injected clock. */
 #include "client/cl_quick_match.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -23,6 +23,7 @@ static bool same_setup(const CL_QuickMatchSetup *a, const CL_QuickMatchSetup *b)
     return a->kind == b->kind && a->arena == b->arena && a->minutes == b->minutes && a->frag_limit == b->frag_limit &&
            a->tag_limit == b->tag_limit && a->bots == b->bots && a->skill == b->skill &&
            memcmp(a->characters, b->characters, sizeof a->characters) == 0 &&
+           memcmp(a->racks, b->racks, sizeof a->racks) == 0 &&
            memcmp(a->weapons, b->weapons, sizeof a->weapons) == 0 && strcmp(a->rule, b->rule) == 0;
 }
 
@@ -93,6 +94,102 @@ static void weights(void) {
                                                                       : QUICK_MATCH_WEIGHT_FULL),
                    "melee only weighs less");
     }
+}
+
+/* The number of a loadout among the ordered ones: 4 * 3 main pairs, 8 * 7 special pairs and 3 heavy weapons. */
+enum { RACKS_MAIN = 12, RACKS_SPECIAL = 56, RACKS = RACKS_MAIN * RACKS_SPECIAL * CL_QUICK_RACK_HEAVY };
+
+static int pair_number(const int *pair, int count) {
+    Test_Check(pair[0] >= 0 && pair[0] < count && pair[1] >= 0 && pair[1] < count && pair[0] != pair[1],
+               "two different entries of the table");
+    return pair[0] * (count - 1) + pair[1] - (pair[1] > pair[0]);
+}
+
+static int rack_number(const int *rack) {
+    Test_Check(rack[4] >= 0 && rack[4] < CL_QUICK_RACK_HEAVY, "a heavy weapon of the table");
+    return (pair_number(&rack[0], CL_QUICK_RACK_MAIN) * RACKS_SPECIAL + pair_number(&rack[2], CL_QUICK_RACK_SPECIAL)) *
+               CL_QUICK_RACK_HEAVY +
+           rack[4];
+}
+
+/* The five weapons of a loadout as one bit each, whichever key holds them. */
+static unsigned rack_weapons(const int *rack) {
+    return 1u << rack[0] | 1u << rack[1] | 1u << (CL_QUICK_RACK_MAIN + rack[2]) | 1u << (CL_QUICK_RACK_MAIN + rack[3]) |
+           1u << (CL_QUICK_RACK_MAIN + CL_QUICK_RACK_SPECIAL + rack[4]);
+}
+
+/* Chi squared over all 2016 loadouts. An even draw gives 2015 with a deviation of 63, so 2400 is six deviations out. */
+static void racks_are_even(void) {
+    enum { ROLLS = 12600 };
+    static int seen[RACKS];
+    const QuickMatchChoices choices = {.skill = 2};
+    const double expected = (double)ROLLS * QUICK_MATCH_COMBATANTS / RACKS;
+    MoTechRng random;
+    int last = 0;
+    double spread = 0;
+    arenas = 36;
+    motech_rng_seed(&random, 5, 5);
+    for (int roll = 0; roll < ROLLS; ++roll) {
+        CL_QuickMatchSetup setup;
+        Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &setup), "a draw");
+        for (int seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) ++seen[rack_number(setup.racks[seat])];
+    }
+    for (int rack = 0; rack < RACKS; ++rack) {
+        Test_Check(seen[rack] > 0, "every loadout is drawn");
+        spread += (seen[rack] - expected) * (seen[rack] - expected) / expected;
+    }
+    Test_Check(spread < 2400, "every loadout is drawn as often as the others");
+}
+
+/* Match after match, no seat keeps its five weapons, by the next match or by the shuffle. */
+static void racks_change(void) {
+    enum { MATCHES = 4000 };
+    CL_QuickMatchSetup before, now;
+    int humans = 0;
+    arenas = 36;
+    Com_RngReseed(37);
+    Test_Check(CL_QuickMatch_Roll(&before, arena_count), "the first match");
+    for (int match = 0; match < MATCHES; ++match) {
+        Test_Check(match % 2 ? CL_QuickMatch_Shuffle(&now, arena_count, &humans) : CL_QuickMatch_Roll(&now, arena_count),
+                   "the next match");
+        for (int seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat)
+            Test_Check(rack_weapons(now.racks[seat]) != rack_weapons(before.racks[seat]), "a seat gets other weapons");
+        before = now;
+    }
+}
+
+enum { PACK_FIGHTERS = 5, PACK_BROKEN = 2, PACK_FIRST = 64 };
+static int pack_fighters(void) { return PACK_FIGHTERS; }
+static int pack_fighter(int place) {
+    Test_Check(place >= 0 && place < PACK_FIGHTERS, "a place of the packs");
+    return place == PACK_BROKEN ? -1 : PACK_FIRST + place;
+}
+
+/* 21 fighters of one weight share 4 seats: each sits in 4 of 21 matches, and the one that did not load in none. */
+static void pack_fighters_join(void) {
+    enum { ROLLS = 8400, EACH = ROLLS * QUICK_MATCH_COMBATANTS / (QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1) };
+    int seen[PACK_FIRST + PACK_FIGHTERS] = {0};
+    const QuickMatchChoices choices = {.skill = 2};
+    MoTechRng random;
+    int last = 0;
+    arenas = 36;
+    motech_rng_seed(&random, 7, 7);
+    CL_QuickMatch_SetPackFighters(pack_fighters, pack_fighter);
+    for (int roll = 0; roll < ROLLS; ++roll) {
+        CL_QuickMatchSetup setup;
+        Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &setup), "a draw");
+        for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
+            Test_Check(setup.characters[i] >= 0 && setup.characters[i] < PACK_FIRST + PACK_FIGHTERS, "a fighter");
+            ++seen[setup.characters[i]];
+            for (int k = 0; k < i; ++k) Test_Check(setup.characters[i] != setup.characters[k], "no fighter twice");
+        }
+    }
+    CL_QuickMatch_SetPackFighters(nullptr, nullptr);
+    Test_Check(seen[PACK_FIRST + PACK_BROKEN] == 0, "a fighter that did not load is never drawn");
+    for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i)
+        Test_Check(abs(seen[QuickMatch_Characters[i]] - EACH) < EACH / 5, "every cartridge fighter in its share");
+    for (int place = 0; place < PACK_FIGHTERS; ++place)
+        Test_Check(place == PACK_BROKEN || abs(seen[PACK_FIRST + place] - EACH) < EACH / 5, "every pack fighter in its share");
 }
 
 static void intro_lines(void) {
@@ -199,6 +296,9 @@ int main(void) {
     any_arena_count();
     refusals();
     weights();
+    racks_are_even();
+    racks_change();
+    pack_fighters_join();
     intro_lines();
     shuffle();
     countdown();

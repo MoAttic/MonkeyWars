@@ -1018,6 +1018,7 @@ ui-match code/game/src/FRONTEND/MATCH/*
 ui-match code/game/src/FRONTEND/RANDOM/*
 ui-match code/client/cl_quick_match*
 ui-match tests/quickmatch_stops/*
+ui-match tests/quickmatch_rotation/*
 
 ui-trials code/ui/screens/trials_*
 ui-trials code/game/src/FRONTEND/STAGE/*

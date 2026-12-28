@@ -28,6 +28,7 @@ static int same_setup(const CL_QuickMatchSetup *a, const CL_QuickMatchSetup *b) 
     return a->kind == b->kind && a->arena == b->arena && a->minutes == b->minutes &&
            a->frag_limit == b->frag_limit && a->tag_limit == b->tag_limit && a->bots == b->bots &&
            a->skill == b->skill && !memcmp(a->characters, b->characters, sizeof a->characters) &&
+           !memcmp(a->racks, b->racks, sizeof a->racks) &&
            !memcmp(a->weapons, b->weapons, sizeof a->weapons) && !strcmp(a->rule, b->rule);
 }
 

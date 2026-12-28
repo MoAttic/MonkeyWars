@@ -155,6 +155,7 @@ static void match_scenario(Digest *d, unsigned run) {
             digest_u64(d, (uint64_t)fields[f]);
         for (int c = 0; c < CL_QUICK_COMBATANTS; ++c)
             digest_u64(d, (uint64_t)setup.characters[c]);
+        digest_bytes(d, setup.racks, sizeof setup.racks);
         digest_bytes(d, setup.weapons, sizeof setup.weapons);
         digest_str(d, setup.rule);
         char mode[40], desc[40], limit[40];

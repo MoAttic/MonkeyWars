@@ -8,8 +8,8 @@
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "TYPES.H"
 
-/** Players the loadout page seats, the item columns of a rack and the weapons a player record holds. */
-enum { LOAD_PLAYERS = 4, LOAD_COLUMNS = 6, LOAD_WEAPONS = 22 };
+/** Players the loadout page seats and the weapons a player record holds. */
+enum { LOAD_PLAYERS = 4, LOAD_WEAPONS = 22 };
 
 /** The panel mode of the three column rack. The free mode has five columns. */
 enum { LOAD_MODE_SHORT = 1 };
@@ -59,7 +59,7 @@ void Equip_LoadEquipmentSelections(s32 player) {
 
 /**
  * Names the table a column of the free rack chooses from and the level its item takes.
- * @param column Column 0 to 5.
+ * @param column Item column of the free rack.
  * @param count Receives the entries of the table.
  * @param level Receives the level.
  * @return The table, or nullptr for a column with no item.
@@ -85,10 +85,30 @@ static const EquipEntry *load_column(s32 column, s32 *count, u8 *level) {
     }
 }
 
-/**
- * Rebuilds the loadout of every seated player whose panel turns freely: only the chosen items are owned, each at the level
- * of its column, and item 0 at level 0. A column value that names no entry of its table adds nothing.
- */
+void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]) {
+    for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {
+        record->weapons[weapon] = 0;
+        record->loadout[weapon] = 0;
+    }
+    for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+        s32 count = 0;
+        u8 level = 0;
+        const EquipEntry *table = load_column(column, &count, &level);
+        const s32 value = values[column];
+        if (table == nullptr || value < 0 || value >= count) {
+            continue;
+        }
+        const s32 kind = table[value].kind;
+        if (kind >= 0 && kind < LOAD_WEAPONS) {
+            record->weapons[kind] = 1;
+            record->loadout[kind] = level;
+        }
+    }
+    record->weapons[0] = 1;
+    record->loadout[0] = 0;
+}
+
+/** Gives every seated player whose panel turns freely the weapons of its rack. */
 void Equip_ApplySelectedPlayerLoadouts(void) {
     if (g_equipmentAndResultsScreen == nullptr) {
         return;
@@ -96,28 +116,8 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
     for (int player = 0; player < LOAD_PLAYERS; player++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
-        if (record->enabled != 1 || panel->mode != EQUIP_MODE_FREE) {
-            continue;
+        if (record->enabled == 1 && panel->mode == EQUIP_MODE_FREE) {
+            Equip_ArmRecord(record, panel->values);
         }
-        for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {
-            record->weapons[weapon] = 0;
-            record->loadout[weapon] = 0;
-        }
-        for (s32 column = 0; column < LOAD_COLUMNS; column++) {
-            s32 count = 0;
-            u8 level = 0;
-            const EquipEntry *table = load_column(column, &count, &level);
-            const s32 value = panel->values[column];
-            if (table == nullptr || value < 0 || value >= count) {
-                continue;
-            }
-            const s32 kind = table[value].kind;
-            if (kind >= 0 && kind < LOAD_WEAPONS) {
-                record->weapons[kind] = 1;
-                record->loadout[kind] = level;
-            }
-        }
-        record->weapons[0] = 1;
-        record->loadout[0] = 0;
     }
 }

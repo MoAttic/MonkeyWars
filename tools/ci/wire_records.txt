@@ -129,8 +129,6 @@ ImageHeader code/game/include/COMMON/ITEMRECAT20V1.H
 ImageTableEntry code/game/include/COMMON/ITEMRECAT20V1.H
 LevelChallenge code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c
 ModelAttachmentEffect code/game/include/ENGINE/GHOT.H
-NameSlotModel code/game/include/MULTI/SETUP_SETUPNAMESPINNER.H
-NameSlotPart code/game/include/MULTI/SETUP_SETUPNAMESPINNER.H
 OnScreenImageTableView code/game/include/GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H
 PakDirectoryEntryKindView code/game/include/MENU/PAK_DIRECTORY_VIEWS.H
 ParamsParticleApplyDirectionalAcceleration code/game/include/COMMON/RUNTIME_DECLARATIONS.H

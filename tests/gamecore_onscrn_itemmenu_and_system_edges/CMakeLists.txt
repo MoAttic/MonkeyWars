@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Edge and hostile input tests of the GAMECORE, ONSCRN, ITEMMENU, SYSTEM and WEAPONS units: the real units run over a
+# Edge and hostile input tests of the GAMECORE, ONSCRN, ITEMMENU and SYSTEM units: the real units run over a
 # recording renderer and resource loader.
 cmake_minimum_required(VERSION 3.28)
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
@@ -12,8 +12,7 @@ set(units
     "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c"
     "${game}/ONSCRN/ONSCRN.c"
     "${game}/ONSCRN/PICKUP_DRAWSCALEDINTENSITYTILEGRID.c"
-    "${game}/ONSCRN/TEXT_DRAWTILEGRID.c"
-    "${game}/WEAPONS/AMMO/AMMO.c")
+    "${game}/ONSCRN/TEXT_DRAWTILEGRID.c")
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

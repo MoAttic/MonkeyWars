@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The aim helpers hold at coincident points, empty lists and any step rate, and the arena, medal,
- * game over and name entry helpers refuse an index outside their tables. The real game library
+ * and game over helpers refuse an index outside their tables. The real game library
  * runs. */
 #include "COMMON/FIELD_VEC_B0.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -15,7 +15,6 @@
 #include "COMMON/WORLD.H"
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 #include "MENU/MENU_BUILD_STATE.H"
-#include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 
@@ -42,9 +41,6 @@ extern s32 Achieve_MatchQualifies(void);
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 extern s32 Multi_CompleteGameOverDelay(void *menu, void *list);
 extern void Multi_DecreaseGameOverTimer(void *entry, void *menu, void *list);
-extern s32 Setup_AppendNameCharacter(MenuBuildEntry *entry, struct MenuRules *rules);
-extern void Setup_SetupNameSpinner(MenuBuildState *menu);
-extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
 
 static const f32 PI = 3.141593f;
 static const f32 RATES[] = {1.0f, 37.0f, 60.0f, 984.0f};
@@ -303,64 +299,6 @@ static void test_game_over_timer(void) {
     g_frameElapsedTime = saved;
 }
 
-static void test_name_entry_seats(void) {
-    /* The pool starts two records in, so a seat before it and one past the four spinners are real
-     * records. */
-    static SharedPlayer records[8];
-    static NameSlotModel model;
-    static const int outside[] = {1, 6, 7};
-    static char letter = 'A';
-    static char *letters = &letter;
-    MenuBuildEntry entry = {0};
-    MenuBuildState menu = {0};
-    struct MenuRules rules = {0};
-
-    memset(&g_gameSession, 0, sizeof g_gameSession);
-    g_gameSession.menu[0].m_Players = &records[2];
-    entry.resource = (intptr_t)&letters;
-    menu.entries = (MenuBuildEntry *)&model;
-    menu.selected = 1;
-
-    Test_Check(Setup_AppendNameCharacter(nullptr, &rules) == 0, "no key appends nothing");
-    Test_Check(Setup_AppendNameCharacter(&entry, nullptr) == 0, "no owner appends nothing");
-    Setup_SetupNameSpinner(nullptr);
-    Test_Check(Setup_UpdateNameCursor(nullptr, nullptr) == 0, "no menu moves no cursor");
-
-    memset(g_multiplayerNameEntryStates, 0, sizeof g_multiplayerNameEntryStates);
-    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
-        struct NameSpinnerEntry before[4];
-        memcpy(before, g_multiplayerNameEntryStates, sizeof before);
-        rules.player = &records[outside[i]];
-        menu.selectionPlayer = &records[outside[i]];
-        (void)Setup_AppendNameCharacter(&entry, &rules);
-        Setup_SetupNameSpinner(&menu);
-        (void)Setup_UpdateNameCursor(nullptr, &menu);
-        for (int seat = 0; seat < 4; ++seat) {
-            const struct NameSpinnerEntry *now = &g_multiplayerNameEntryStates[seat];
-            Test_Check(now->value == before[seat].value && now->count == before[seat].count &&
-                           now->timer == before[seat].timer &&
-                           memcmp(now->text, before[seat].text, sizeof now->text) == 0,
-                       "a seat outside has no spinner");
-        }
-    }
-
-    rules.player = &records[5];
-    for (int i = 0; i < 12; ++i) {
-        (void)Setup_AppendNameCharacter(&entry, &rules);
-    }
-    Test_Check(g_multiplayerNameEntryStates[3].count == 8 &&
-                   g_multiplayerNameEntryStates[3].value == 8 &&
-                   strcmp((const char *)g_multiplayerNameEntryStates[3].text, "AAAAAAAA") == 0,
-               "the last seat takes eight characters and no more");
-    g_multiplayerNameEntryStates[3].count = INT_MAX;
-    g_multiplayerNameEntryStates[3].value = -1;
-    (void)Setup_AppendNameCharacter(&entry, &rules);
-    Test_Check(g_multiplayerNameEntryStates[3].count == INT_MAX &&
-                   g_multiplayerNameEntryStates[3].value == -1,
-               "a damaged spinner is left alone");
-    g_gameSession.menu[0].m_Players = nullptr;
-}
-
 int main(void) {
     Com_RngReseed(7);
     thinker.words[0] = 1;
@@ -375,7 +313,6 @@ int main(void) {
     test_arena_bounds();
     test_match_counts();
     test_game_over_timer();
-    test_name_entry_seats();
     puts("barrel_and_multi_bounds_edges: ok");
     return 0;
 }

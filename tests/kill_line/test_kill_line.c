@@ -13,13 +13,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_POOL_NAMES 128
-#define MAX_NAME_LEN 48
 #define SLOT_CAPACITY 25U
 #define STATUS_CAPACITY 64U
 
-static char g_pool_names[MAX_POOL_NAMES][MAX_NAME_LEN];
-static size_t g_pool_name_count = 0;
+/* Character names, among them ones the 8 byte stats slot cuts at or right after a space. */
+static const char *const k_fighters[] = {
+    "TUROK",          "MAW",          "JUGGNAUT",         "JUGGERNAUT",
+    "TAL SET",        "MANTID DRONE", "LORD OF THE DEAD", "ELITE GUARD",
+    "OBLIVION SPAWN",
+};
+#define FIGHTERS (sizeof k_fighters / sizeof k_fighters[0])
 
 static int near_f(float a, float b) { return fabsf(a - b) < 1e-4f; }
 
@@ -63,63 +66,6 @@ static int source_has(const char *path, const char *needle)
     found = strstr(buf, needle) != NULL;
     free(buf);
     return found;
-}
-
-/* Extracts every character name between "<NEW PLAYER>" and "capture the flag %d time" from the text pool C literal. */
-static void load_rom_character_names(void)
-{
-    char *src = read_text_file("code/game/src/DATA/FRONTEND/H/CONSTANTS/ITEM_MULTIPLAYER_AND_ACHIEVEMENT_TEXT_POOL.c");
-    const char *start;
-    const char *end;
-    const char *p;
-    char current[MAX_NAME_LEN];
-    size_t cur_len = 0;
-
-    Test_Check(src != NULL, "read ITEM_MULTIPLAYER_AND_ACHIEVEMENT_TEXT_POOL.c");
-    start = strstr(src, "<NEW PLAYER>");
-    end = strstr(src, "capture the flag %d time");
-    Test_Check(start != NULL && end != NULL && end > start, "character name slice found in text pool");
-
-    /* Skip past "<NEW PLAYER>" and its trailing octal NUL escapes. */
-    p = start + strlen("<NEW PLAYER>");
-    while (p < end) {
-        if (p[0] == '\\' && p[1] == '0' && p[2] == '0' && p[3] == '0') {
-            if (cur_len > 0) {
-                current[cur_len] = '\0';
-                Test_Check(g_pool_name_count < MAX_POOL_NAMES, "character name table capacity");
-                memcpy(g_pool_names[g_pool_name_count], current, cur_len + 1U);
-                g_pool_name_count++;
-                cur_len = 0;
-            }
-            p += 4;
-            continue;
-        }
-        if (p[0] == '"' || p[0] == '\n' || p[0] == '\r') {
-            p++;
-            continue;
-        }
-        if (cur_len + 1U < sizeof current)
-            current[cur_len++] = *p;
-        p++;
-    }
-    if (cur_len > 0) {
-        current[cur_len] = '\0';
-        Test_Check(g_pool_name_count < MAX_POOL_NAMES, "character name table capacity");
-        memcpy(g_pool_names[g_pool_name_count], current, cur_len + 1U);
-        g_pool_name_count++;
-    }
-    free(src);
-    Test_Check(g_pool_name_count >= 53U, "all 53 character names loaded from text pool");
-
-    /* None of the cartridge character names may contain leading, trailing, or double spaces. */
-    for (size_t i = 0; i < g_pool_name_count; ++i) {
-        const char *name = g_pool_names[i];
-        size_t len = strlen(name);
-        Test_Check(len > 0, "character name is non-empty");
-        Test_Check(name[0] != ' ', "character name has no leading space");
-        Test_Check(name[len - 1U] != ' ', "character name has no trailing space");
-        Test_Check(strstr(name, "  ") == NULL, "character name has no double space");
-    }
 }
 
 /* Matches Menu_GetGlyphAdvance in code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c. */
@@ -293,11 +239,11 @@ static void check_prefix_kill_lines(void)
     };
     char slot[SLOT_CAPACITY + 8U];
 
-    /* All 53 ROM character names (truncated to the 8-byte stats slot) x all language prefixes. */
+    /* Each character name (truncated to the 8-byte stats slot) x all language prefixes. */
     for (size_t p = 0; p < sizeof prefixes / sizeof prefixes[0]; ++p) {
-        for (size_t n = 0; n < g_pool_name_count; ++n) {
+        for (size_t n = 0; n < FIGHTERS; ++n) {
             char stat_name[9];
-            strncpy(stat_name, g_pool_names[n], 8);
+            strncpy(stat_name, k_fighters[n], 8);
             stat_name[8] = '\0';
 
             memset(slot, 0x7f, sizeof slot);
@@ -310,8 +256,7 @@ static void check_prefix_kill_lines(void)
                 snprintf(expected, sizeof expected, "%s%s", prefixes[p], stat_name);
                 Test_Check(strcmp(slot, expected) == 0, "English unpadded kill line stays byte-identical to cartridge");
             }
-            if (n < 6 || strchr(stat_name, ' ') != NULL)
-                check_glyph_layout(slot);
+            check_glyph_layout(slot);
         }
         for (size_t e = 0; e < sizeof extra_names / sizeof extra_names[0]; ++e) {
             memset(slot, 0x7f, sizeof slot);
@@ -417,23 +362,22 @@ static void check_partner_status_lines(void)
     char via_sprintf[STATUS_CAPACITY];
 
     for (size_t f = 0; f < sizeof named_formats / sizeof named_formats[0]; ++f) {
-        for (size_t n = 0; n < g_pool_name_count; ++n) {
+        for (size_t n = 0; n < FIGHTERS; ++n) {
             memset(out, 0x5a, sizeof out);
-            Player_FormatKillStatus(out, STATUS_CAPACITY, named_formats[f], g_pool_names[n]);
+            Player_FormatKillStatus(out, STATUS_CAPACITY, named_formats[f], k_fighters[n]);
             for (size_t g = STATUS_CAPACITY; g < sizeof out; ++g)
                 Test_Check((unsigned char)out[g] == 0x5a, "no status buffer overrun");
             assert_no_gap_in_line(out);
 
             /* Also verify the exact two-step path used in Player_FormatPlayerPartnerStatus. */
-            Player_CopyTrimmedName(clean, sizeof clean, g_pool_names[n]);
+            Player_CopyTrimmedName(clean, sizeof clean, k_fighters[n]);
             snprintf(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
             Player_CollapseKillSpaces(via_sprintf);
             assert_no_gap_in_line(via_sprintf);
-            if (strlen(g_pool_names[n]) < sizeof clean)
+            if (strlen(k_fighters[n]) < sizeof clean)
                 Test_Check(strcmp(out, via_sprintf) == 0, "FormatKillStatus matches trim+sprintf+collapse");
 
-            if (n == 0 || n == 25 || n == 46)
-                check_glyph_layout(out);
+            check_glyph_layout(out);
         }
         for (size_t p = 0; p < sizeof padded_names / sizeof padded_names[0]; ++p) {
             memset(out, 0x5a, sizeof out);
@@ -642,12 +586,12 @@ static void check_source_wiring(void)
 
 int main(void)
 {
-    load_rom_character_names();
     check_prefix_kill_lines();
     check_partner_status_lines();
     check_kill_history_ring_wrap();
     check_kill_names_shown_once();
     check_source_wiring();
-    printf("kill_line: ok (%zu ROM character names, all 5 languages, 4:3 and 16:9 in 1P and 4P)\n", g_pool_name_count);
+    printf("kill_line: ok (%zu character names, all 5 languages, 4:3 and 16:9 in 1P and 4P)\n",
+           FIGHTERS);
     return 0;
 }

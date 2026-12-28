@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The win counter at the end of its range, the name entry with short names and a cursor inside
- * them, and the edges of the trial, result and timer rules around them. */
+/* The win counter at the end of its range, and the edges of the trial, result and timer rules
+ * around it. */
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "ACHIEVE/MATCH_GETRESULTTEXT.H"
 #include "ACHIEVE/achieve_match_setup.H"
@@ -12,7 +12,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
-#include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "motech/status.h"
 #include "test_check.h"
 
@@ -20,27 +19,13 @@
 #include <math.h>
 #include <string.h>
 
-extern s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules);
-extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern char *Match_UpdateRankText(s32 index);
 extern s32 g_playerCountedShots[];
 
 enum { PLAYERS = 4, TRIALS = 36, WIN_CAP = 99999 };
 
-static int s_left, s_right, s_resets;
-
-/** Stands in for the left key. */
-int Control_IsLeftPressed(struct ControllerProfile *object) {
-    (void)object;
-    return s_left;
-}
-
-/** Stands in for the right key. */
-int Control_IsRightPressed(struct ControllerProfile *object) {
-    (void)object;
-    return s_right;
-}
+static int s_resets;
 
 /** Stands in for the reset of the match. */
 void Match_ResetMatchControllerState(void *session) {
@@ -56,21 +41,12 @@ void *Scene_GetBlLevelData(void *table, s32 key) {
 }
 
 static SharedPlayer s_players[PLAYERS];
-static NameSlotModel s_model;
-static MenuBuildState s_menu;
 
 static void reset(void) {
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    memset(g_multiplayerNameEntryStates, 0, sizeof g_multiplayerNameEntryStates);
-    memset(&s_model, 0, sizeof s_model);
-    memset(&s_menu, 0, sizeof s_menu);
     g_gameSession.menu[0].m_Players = s_players;
     g_gameSession.menu[0].count = PLAYERS;
-    s_menu.selectionPlayer = &s_players[0];
-    s_menu.entries = (MenuBuildEntry *)&s_model;
-    s_left = 0;
-    s_right = 0;
     g_selectedLevelId = 0;
 }
 
@@ -114,70 +90,6 @@ static void check_win_counter(void) {
     g_localPlayerProfiles[0].plays[TRIALS - 1] = UINT8_MAX;
     Match_UpdateMatchCounters(0, TRIALS - 1);
     Test_Check(g_localPlayerProfiles[0].plays[TRIALS - 1] == 5, "a play count never passes five");
-}
-
-static void spin(const void *name, size_t size) {
-    reset();
-    memset(g_gameSettings.playerSettings[0].name, 'Z',
-           sizeof g_gameSettings.playerSettings[0].name);
-    memcpy(g_gameSettings.playerSettings[0].name, name, size);
-    Setup_SetupNameSpinner(&s_menu);
-}
-
-static bool spinner_holds(const char *name) {
-    const NameSpinnerEntry *entry = &g_multiplayerNameEntryStates[0];
-    const s32 length = (s32)strlen(name);
-    return entry->count == length && entry->value == length &&
-           memcmp(entry->text, name, strlen(name) + 1) == 0;
-}
-
-static void check_short_names(void) {
-    spin("AB", 3);
-    Test_Check(spinner_holds("AB"), "a name ends at its end mark");
-    spin("AB  ", 5);
-    Test_Check(spinner_holds("AB"), "blanks before the end mark are dropped");
-    spin("", 1);
-    Test_Check(spinner_holds(""), "a name of only an end mark is empty");
-    spin("ABCDEFGH", 8);
-    Test_Check(spinner_holds("ABCDEFGH"), "a name of eight characters needs no end mark");
-}
-
-static void append(char letter) {
-    static u8 text;
-    static void *resource;
-    static MenuBuildEntry entry;
-    static MenuRules rules;
-
-    text = (u8)letter;
-    resource = &text;
-    entry.resource = (intptr_t)&resource;
-    rules.player = &s_players[0];
-    (void)Setup_AppendNameCharacter(&entry, &rules);
-}
-
-static void check_overwrite(void) {
-    NameSpinnerEntry *entry = &g_multiplayerNameEntryStates[0];
-
-    spin("ABC", 4);
-    s_menu.selected = 1;
-    s_left = 1;
-    (void)Setup_UpdateNameCursor(nullptr, &s_menu);
-    (void)Setup_UpdateNameCursor(nullptr, &s_menu);
-    s_left = 0;
-    append('X');
-    Test_Check(entry->value == 2 && entry->count == 3, "a replaced character adds no length");
-    Test_Check(memcmp(entry->text, "AXC", 4) == 0, "the character under the cursor is replaced");
-    s_right = 1;
-    for (int i = 0; i < 8; i++) {
-        (void)Setup_UpdateNameCursor(nullptr, &s_menu);
-    }
-    s_right = 0;
-    Test_Check(entry->value == 3, "the cursor stops after the last character");
-    for (int i = 0; i < 8; i++) {
-        append('Y');
-    }
-    Test_Check(entry->count == 8 && memcmp(entry->text, "AXCYYYYY", 9) == 0,
-               "the name still fills to eight");
 }
 
 /** Whether two records hold the same bytes, padding included: a refused call must write none of
@@ -242,8 +154,6 @@ int main(int argc, char **argv) {
         void (*check)(void);
     } groups[] = {
         {"wins", check_win_counter},
-        {"names", check_short_names},
-        {"overwrite", check_overwrite},
         {"trials", check_trials},
     };
     for (size_t i = 0; i < sizeof groups / sizeof groups[0]; i++) {

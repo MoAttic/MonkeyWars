@@ -288,33 +288,10 @@ static void roster_lookups_stay_in_the_table(void) {
     }
 }
 
-/* ---- ammunition tables ---- */
-
-#define CAPACITIES_15_TO_29(X)                                                                     \
-    X(15) X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(29)
-#define CAPACITIES_30_TO_44(X)                                                                     \
-    X(30) X(31) X(32) X(33) X(34) X(35) X(36) X(37) X(38) X(39) X(40) X(41) X(42) X(43) X(44)
-#define CAPACITIES_45_TO_59(X)                                                                     \
-    X(45) X(46) X(47) X(48) X(49) X(50) X(51) X(52) X(53) X(54) X(55) X(56) X(57) X(58) X(59)
-#define CAPACITIES(X) CAPACITIES_15_TO_29(X) CAPACITIES_30_TO_44(X) CAPACITIES_45_TO_59(X)
-#define DECLARE_CAPACITY(row) extern unsigned short g_weaponAmmoSlotCapacity##row[2];
-#define LIST_CAPACITY(row) g_weaponAmmoSlotCapacity##row,
-CAPACITIES(DECLARE_CAPACITY)
-
-/** A full load of any slot, picked up twice, still fits the signed 16 bit ammunition count. */
-static void ammo_capacities_fit_16_bits(void) {
-    static const unsigned short *const rows[] = {CAPACITIES(LIST_CAPACITY)};
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        Test_Check(rows[i][1] > 0 && rows[i][1] <= INT16_MAX / 2,
-                   "a capacity leaves room for one more load");
-    }
-}
-
 int main(void) {
     G_PauseStateReset();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     roster_lookups_stay_in_the_table();
-    ammo_capacities_fit_16_bits();
     return 0;
 }

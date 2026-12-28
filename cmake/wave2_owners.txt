@@ -788,7 +788,6 @@ views-slice4 code/game/include/MENU/TRACK_UPDATETRACKCAMERA.H
 views-slice4 code/game/include/MENU/pak_menu_entries.H
 views-slice4 code/game/include/MULTI/INITIAL.H
 views-slice4 code/game/include/MULTI/PAK_ENTERPLAYEROPTIONS.H
-views-slice4 code/game/include/MULTI/SETUP_SETUPNAMESPINNER.H
 views-slice4 code/game/include/PORT/GAME_LOOP.H
 views-slice4 code/game/include/PORT/MOUSE_LOOK.H
 views-slice4 code/game/include/RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H
@@ -927,8 +926,6 @@ views-slice4 code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c
 views-slice4 code/game/src/MENU/TRACK_ANGLES/MENU_ISTRACKREQUESTITEM.c
 views-slice4 code/game/src/MENU/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c
 views-slice4 code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c
-views-slice4 code/game/src/MULTI/SETUP/SETUP_APPENDNAMECHARACTER.c
-views-slice4 code/game/src/MULTI/SETUP/SETUP_SETUPNAMESPINNER.c
 views-slice4 code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c
 views-slice4 code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c
 views-slice4 code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c

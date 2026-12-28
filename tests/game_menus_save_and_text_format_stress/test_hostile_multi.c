@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The multiplayer name entry, the debug value text, the game over timer and the track helpers
- * against players without a spinner, counters outside their buffers, odd tick rates, numbers that
- * are no number and odd screen sizes. */
+/* The debug value text, the game over timer and the track helpers against odd tick rates, numbers
+ * that are no number and odd screen sizes. */
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -15,7 +14,6 @@
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
-#include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "test_check.h"
 
 #include <float.h>
@@ -28,9 +26,6 @@
 extern s32 g_hudReferenceViewportWidth;
 extern float g_frameElapsedTime;
 extern char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
-extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
-extern s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules);
-extern s32 Setup_CompareByteSequence(u8 *a, u8 *b, s32 count);
 extern void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *entry, struct MenuBuildState *menu,
                                         struct MessageList *list);
 extern s32 Multi_CompleteGameOverDelay(struct MenuBuildState *menu, struct MessageList *list);
@@ -39,149 +34,6 @@ extern void Track_DrawLetterboxBorder(s32 inset);
 extern int Menu_IsTrackRequestItem(PakDirectoryEntryKindView *rec);
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
-
-enum { SEATS = 8, SPINNERS = 4, NAME = 8, PAD_LEFT = 2, PAD_RIGHT = 1 };
-
-static SharedPlayer s_players[SEATS];
-
-static void seat_players(void) {
-    g_gameSession.menu[0].m_Players = s_players;
-}
-
-/** A name entry appends only into a spinner whose counters lie inside the eight characters. */
-static void check_append(void) {
-    static const s32 bad[] = {INT_MIN, -1, NAME, NAME + 4, INT_MAX};
-    u8 letter = 'Z';
-    void *label = &letter;
-    MenuBuildEntry entry = {0};
-    MenuRules rules = {0};
-    struct NameSpinnerEntry *spinner = &g_multiplayerNameEntryStates[0];
-    struct NameSpinnerEntry before;
-
-    entry.resource = (intptr_t)&label;
-    Test_Check(Setup_AppendNameCharacter(NULL, &rules) == 0 &&
-                   Setup_AppendNameCharacter(&entry, NULL) == 0,
-               "nothing to append to");
-    rules.player = &s_players[0];
-    for (size_t i = 0; i < COUNT_OF(bad); ++i) {
-        for (int which = 0; which < 2; ++which) {
-            memset(spinner, 0, sizeof *spinner);
-            *(which ? &spinner->value : &spinner->count) = bad[i];
-            before = *spinner;
-            Setup_AppendNameCharacter(&entry, &rules);
-            Test_Check(memcmp(spinner->text, before.text, sizeof spinner->text) == 0 &&
-                           spinner->value == before.value && spinner->count == before.count,
-                       "a counter outside the name appends nothing");
-        }
-    }
-    memset(spinner, 0, sizeof *spinner);
-    for (int i = 0; i < 1337; ++i)
-        Setup_AppendNameCharacter(&entry, &rules);
-    Test_Check(spinner->count == NAME && spinner->value == NAME &&
-                   strcmp((char *)spinner->text, "ZZZZZZZZ") == 0,
-               "the name stops at eight characters");
-
-    struct NameSpinnerEntry others[SPINNERS];
-    memcpy(others, g_multiplayerNameEntryStates, sizeof others);
-    for (int seat = SPINNERS; seat < SEATS; ++seat) {
-        rules.player = &s_players[seat];
-        Setup_AppendNameCharacter(&entry, &rules);
-    }
-    for (int i = 0; i < SPINNERS; ++i) {
-        const struct NameSpinnerEntry *now = &g_multiplayerNameEntryStates[i];
-
-        Test_Check(now->value == others[i].value && now->count == others[i].count &&
-                       memcmp(now->text, others[i].text, sizeof now->text) == 0,
-                   "a seat without a spinner");
-    }
-}
-
-/** The spinner takes a stored name of any bytes without a terminator. */
-static void check_spinner_setup(void) {
-    NameSlotModel *model = calloc(1, sizeof *model);
-    MenuBuildState menu = {0};
-
-    Setup_SetupNameSpinner(NULL);
-    Setup_SetupNameSpinner(&menu);
-    menu.entries = (MenuBuildEntry *)model;
-    for (int seat = 0; seat < SEATS; ++seat) {
-        menu.selectionPlayer = &s_players[seat];
-        Setup_SetupNameSpinner(&menu);
-        for (int part = 0; part < SPINNERS; ++part)
-            Test_Check((model->part[part].flags == 0x1800000u) ==
-                           (part == (seat < SPINNERS ? seat : 0)),
-                       "one name slot is lit");
-    }
-    static const struct {
-        const char name[NAME + 1];
-        int length;
-    } cases[] = {{"        ", 0}, {"ABCDEFGH", 8}, {"AB      ", 2},
-                 {"       Z", 8}, {"playing!", 0}, {"\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 8}};
-    menu.selectionPlayer = &s_players[1];
-    for (size_t i = 0; i < COUNT_OF(cases); ++i) {
-        struct NameSpinnerEntry *spinner = &g_multiplayerNameEntryStates[1];
-
-        memcpy(g_gameSettings.playerSettings[1].name, cases[i].name, NAME);
-        memset(spinner, 0xFF, sizeof *spinner);
-        Setup_SetupNameSpinner(&menu);
-        Test_Check(spinner->count == cases[i].length && spinner->value == cases[i].length &&
-                       spinner->text[cases[i].length] == 0 && spinner->timer == 0.0f,
-                   "the spinner holds the trimmed name");
-    }
-    free(model);
-}
-
-/** The cursor stays inside the name and its blink timer runs at odd tick rates. */
-static void check_name_cursor(void) {
-    static const float rates[] = {1.0f, 37.0f, 984.0f};
-    static struct ControllerProfile pad;
-    MenuBuildState menu = {0};
-    struct NameSpinnerEntry *spinner = &g_multiplayerNameEntryStates[2];
-    const float step = g_frameElapsedTime;
-
-    Test_Check(Setup_UpdateNameCursor(NULL, NULL) == 0, "no menu");
-    menu.input = &pad;
-    menu.selectionPlayer = &s_players[2];
-    menu.selected = 1;
-    memset(spinner, 0, sizeof *spinner);
-    spinner->count = spinner->value = 3;
-    pad.buttonState = PAD_RIGHT;
-    Setup_UpdateNameCursor(NULL, &menu);
-    Test_Check(spinner->value == 3, "the cursor stops after the last character");
-    pad.buttonState = PAD_LEFT;
-    for (int i = 0; i < 37; ++i)
-        Setup_UpdateNameCursor(NULL, &menu);
-    Test_Check(spinner->value == 0, "the cursor stops before the first character");
-    spinner->value = INT_MIN;
-    Setup_UpdateNameCursor(NULL, &menu);
-    Test_Check(spinner->value == INT_MIN, "a negative cursor steps no further left");
-    spinner->value = INT_MAX;
-    pad.buttonState = PAD_RIGHT;
-    Setup_UpdateNameCursor(NULL, &menu);
-    Test_Check(spinner->value == INT_MAX, "a cursor past the end steps no further right");
-    pad.buttonState = 0;
-    for (size_t r = 0; r < COUNT_OF(rates); ++r) {
-        spinner->timer = 0.0f;
-        g_frameElapsedTime = 1.0f / rates[r];
-        for (int i = 0; i < 20000; ++i) {
-            Setup_UpdateNameCursor(NULL, &menu);
-            Test_Check(spinner->timer >= 0.0f && spinner->timer < 15.0f, "the blink timer wraps");
-        }
-    }
-    menu.selectionPlayer = &s_players[SPINNERS];
-    Setup_UpdateNameCursor(NULL, &menu);
-    g_frameElapsedTime = step;
-}
-
-/** The byte comparison answers for the last pair it reads. */
-static void check_compare(void) {
-    u8 a[2] = {'a', 0}, b[2] = {'a', 0}, c[2] = {'b', 0}, one[1] = {'a'};
-
-    Test_Check(Setup_CompareByteSequence(one, one, 2) == 1, "a count of two reads one byte");
-    Test_Check(Setup_CompareByteSequence(a, b, INT_MAX) == 1, "equal first bytes");
-    Test_Check(Setup_CompareByteSequence(a, c, 0) == 0, "different first bytes");
-    Test_Check(Setup_CompareByteSequence(a + 1, b + 1, INT_MIN + 1) == 1, "two empty strings");
-}
 
 static union {
     f32 f;
@@ -374,16 +226,10 @@ static void check_borders_and_requests(void) {
 }
 
 int main(void) {
-    seat_players();
-    check_append();
-    check_spinner_setup();
-    check_name_cursor();
-    check_compare();
     check_dynamic_text();
     check_game_over_timer();
     check_spline();
     check_tracks();
     check_borders_and_requests();
-    g_gameSession.menu[0].m_Players = NULL;
     return 0;
 }

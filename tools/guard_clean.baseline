@@ -170,8 +170,6 @@ clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1
 clean.boolean-chain code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 3
 clean.boolean-chain code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 1
-clean.boolean-chain code/game/src/MULTI/SETUP/SETUP_APPENDNAMECHARACTER.c 1
-clean.boolean-chain code/game/src/MULTI/SETUP/SETUP_NAME_CURSOR_CONSTANT_WORDS.c 1
 clean.boolean-chain code/game/src/NET/NET_GAME.c 2
 clean.boolean-chain code/game/src/NET/WORLD_SNAPSHOT.c 2
 clean.boolean-chain code/game/src/ONSCRN/HUD_DRAW.c 5

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The multiplayer timers, name entry and variable text, and the match qualification, achievement counts and screen
- * after the results, at the bounds of their seats, scores, modes and levels. */
+/* The multiplayer timers and variable text, and the match qualification, achievement counts and
+ * screen after the results, at the bounds of their seats, scores, modes and levels. */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -12,7 +12,6 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/SHARED_DEBUGFIELD.H"
 #include "MENU/MENU_BUILD_STATE.H"
-#include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "ACHIEVE/achieve_match_setup.H"
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
@@ -28,12 +27,9 @@
 extern s32 Multi_CompleteGameOverDelay(void *menu, void *list);
 extern void Multi_DecreaseGameOverTimer(void *entry, void *menu, void *list);
 extern char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
-extern s32 Setup_AppendNameCharacter(MenuBuildEntry *entry, MenuRules *rules);
-extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
 extern s32 Achieve_CountEarnedAchievements(s32 index);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
-extern void *g_defaultPlayerNameOne;
 
 enum { SEATS = 4, MATCH_SEATS = 8 };
 
@@ -113,6 +109,10 @@ static void check_variable_text(void)
         s_value = rows[i].value;
         Test_Check(strcmp(Menu_GetDynamicItemText(&widget), rows[i].text) == 0, "each value type formats its value");
     }
+    field.type = 0;
+    field.scale = 2.0f;
+    s_value = &real;
+    Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "-5.00") == 0, "the value is scaled");
     s_value = nullptr;
     Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no value gives no text");
     field.get = nullptr;
@@ -124,69 +124,6 @@ static void check_variable_text(void)
 static bool same_bytes(const void *first, const void *second, size_t size)
 {
     return memcmp(first, second, size) == 0;
-}
-
-static void check_name_entry(void)
-{
-    static SharedPlayer players[SEATS + 2];
-    static u8 letter = 'A';
-    static void *letter_pointer = &letter;
-    static u8 default_name[] = "PLAYER";
-    static NameSlotModel model;
-    static MenuBuildEntry entry;
-    static MenuRules rules;
-    static MenuBuildState menu;
-
-    memset(&entry, 0, sizeof entry);
-    memset(&rules, 0, sizeof rules);
-    memset(&menu, 0, sizeof menu);
-    memset(&model, 0, sizeof model);
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    memset(g_multiplayerNameEntryStates, 0, sizeof g_multiplayerNameEntryStates);
-    g_gameSession.menu[0].m_Players = &players[1];
-    g_defaultPlayerNameOne = default_name;
-    entry.resource = (intptr_t)&letter_pointer;
-
-    rules.player = &players[SEATS];
-    for (int i = 0; i < 10; i++)
-        Setup_AppendNameCharacter(&entry, &rules);
-    Test_Check(g_multiplayerNameEntryStates[3].count == 8 && g_multiplayerNameEntryStates[3].value == 8,
-               "the last seat takes eight characters and no more");
-    Test_Check(strcmp((const char *)g_multiplayerNameEntryStates[3].text, "AAAAAAAA") == 0, "the name is terminated");
-    Test_Check(Setup_AppendNameCharacter(nullptr, &rules) == 0 && Setup_AppendNameCharacter(&entry, nullptr) == 0,
-               "a missing entry or rule is refused");
-
-    struct NameSpinnerEntry before[SEATS];
-    memcpy(before, g_multiplayerNameEntryStates, sizeof before);
-    rules.player = &players[0];
-    Setup_AppendNameCharacter(&entry, &rules);
-    rules.player = &players[SEATS + 1];
-    Setup_AppendNameCharacter(&entry, &rules);
-    Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before),"a seat outside the four is refused");
-
-    menu.entries = (MenuBuildEntry *)&model;
-    menu.selectionPlayer = &players[2];
-    memcpy(g_gameSettings.playerSettings[1].name, "AB C    ", 8);
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 4 && g_multiplayerNameEntryStates[1].value == 4 &&
-                   strcmp((const char *)g_multiplayerNameEntryStates[1].text, "AB C") == 0,
-               "trailing blanks are dropped and inner ones kept");
-    memcpy(g_gameSettings.playerSettings[1].name, "        ", 8);
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 0, "a blank name is empty");
-    memcpy(g_gameSettings.playerSettings[1].name, "ABCDEFGH", 8);
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 8, "a full name is kept");
-    memcpy(g_gameSettings.playerSettings[1].name, "PLAYER 2", 8);
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 0, "the default name starts empty");
-
-    g_multiplayerNameEntryStates[1].timer = 0.0f;
-    g_frameElapsedTime = 0.0f;
-    menu.selected = 0;
-    Setup_UpdateNameCursor(nullptr, &menu);
-    Test_Check(g_multiplayerNameEntryStates[1].timer == 0.0f, "no time passes on a still frame");
-    Test_Check(Setup_UpdateNameCursor(nullptr, nullptr) == 0, "a missing menu is refused");
 }
 
 static void seat(int index, int enabled, int locked, int shots)
@@ -294,7 +231,6 @@ int main(void)
 {
     check_game_over_timer();
     check_variable_text();
-    check_name_entry();
     check_match_qualifies();
     check_match_counters();
     check_achievement_counts();

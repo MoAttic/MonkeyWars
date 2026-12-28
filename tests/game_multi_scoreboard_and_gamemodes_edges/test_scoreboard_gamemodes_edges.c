@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The match medals and counters, the rank and result texts, the screen after the results, the
- * card save, the game over delay, the name spinners and the letterbox, with empty and full seats,
+ * card save, the game over delay and the letterbox, with empty and full seats,
  * tied and extreme scores, odd tick rates, odd screen sizes and indexes past their records. */
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "ACHIEVE/MATCH_GETRESULTTEXT.H"
@@ -17,7 +17,6 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
-#include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/pak_pages.h"
@@ -33,20 +32,10 @@ extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern char *Match_UpdateRankText(s32 index);
 extern void Achieve_SelectPostResultScreen(void);
-extern s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules);
-extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
 extern void Track_DrawLetterboxBorder(s32 inset);
 extern void Track_DrawLetterboxBands(void);
 
-enum {
-    SEATS = 8,
-    PROFILES = 4,
-    PLAY_MEDALS = 36,
-    MEDALS = 45,
-    SPINNERS = 4,
-    COUNTED = 76,
-    HIGHLIGHT = 0x1800000
-};
+enum { SEATS = 8, PROFILES = 4, PLAY_MEDALS = 36, MEDALS = 45, COUNTED = 76 };
 enum {
     SCREEN_RESULTS = 18,
     SCREEN_MAIN = 3,
@@ -531,69 +520,6 @@ static void game_over(void) {
     }
 }
 
-static void name_spinner(void) {
-    static SharedPlayer players[SEATS];
-    static NameSlotModel model;
-    static const s32 broken[] = {INT_MIN, -1, 8, INT_MAX};
-    u8 letter = 'Z';
-    void *resource = &letter;
-    MenuBuildEntry entry = {0};
-    MenuRules rules = {0};
-    MenuBuildState menu = {0};
-
-    entry.resource = (intptr_t)&resource;
-    g_gameSession.menu[0].m_Players = players;
-    g_gameSession.menu[0].count = SEATS;
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    for (int player = 0; player < SEATS; player++) {
-        rules.player = &players[player];
-        menu.selectionPlayer = &players[player];
-        menu.entries = (MenuBuildEntry *)&model;
-        memset(g_multiplayerNameEntryStates, 0, sizeof g_multiplayerNameEntryStates);
-        for (int i = 0; i < 20; i++) {
-            (void)Setup_AppendNameCharacter(&entry, &rules);
-        }
-        for (int i = 0; i < SPINNERS; i++) {
-            const struct NameSpinnerEntry *spinner = &g_multiplayerNameEntryStates[i];
-            const bool own = i == player;
-            Test_Check(spinner->count == (own ? 8 : 0) && spinner->value == (own ? 8 : 0),
-                       "only the own spinner fills");
-            Test_Check(strcmp((const char *)spinner->text, own ? "ZZZZZZZZ" : "") == 0,
-                       "a name holds eight letters");
-        }
-        Setup_SetupNameSpinner(&menu);
-        for (int part = 0; part < SPINNERS; part++) {
-            const bool lit = part == (player < SPINNERS ? player : 0);
-            Test_Check(((model.part[part].flags & (u32)HIGHLIGHT) != 0) == lit,
-                       "one name slot is lit");
-        }
-    }
-    rules.player = &players[2];
-    for (size_t i = 0; i < COUNT_OF(broken); i++) {
-        for (int field = 0; field < 2; field++) {
-            memset(g_multiplayerNameEntryStates, 0, sizeof g_multiplayerNameEntryStates);
-            struct NameSpinnerEntry *spinner = &g_multiplayerNameEntryStates[2];
-            *(field == 0 ? &spinner->count : &spinner->value) = broken[i];
-            (void)Setup_AppendNameCharacter(&entry, &rules);
-            Test_Check(spinner->text[0] == 0, "a broken cursor or length takes no letter");
-        }
-    }
-    /* A card name of thirteen letters with no terminator: the spinner takes eight. */
-    memset(g_gameSettings.playerSettings[1].name, 'Q',
-           sizeof g_gameSettings.playerSettings[1].name);
-    menu.selectionPlayer = &players[1];
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 8 &&
-                   g_multiplayerNameEntryStates[1].text[8] == 0,
-               "a long name is cut to eight letters");
-    memset(g_gameSettings.playerSettings[1].name, ' ',
-           sizeof g_gameSettings.playerSettings[1].name);
-    Setup_SetupNameSpinner(&menu);
-    Test_Check(g_multiplayerNameEntryStates[1].count == 0 &&
-                   g_multiplayerNameEntryStates[1].text[0] == 0,
-               "a blank name is empty");
-}
-
 /** Draws the letterbox of a screen and checks that the bands and the outline stay on it. */
 static void letterbox_of(s32 width, s32 height, f32 aspect, f32 time, s32 want_inset) {
     static Shared_MenuContext cinema;
@@ -663,8 +589,7 @@ int main(int argc, char **argv) {
         {"medal_clock", medal_clock},   {"counters", counters},
         {"rank_titles", rank_titles},   {"result_text", result_text},
         {"post_results", post_results}, {"save_refusals", save_refusals},
-        {"game_over", game_over},       {"name_spinner", name_spinner},
-        {"letterbox", letterbox},
+        {"game_over", game_over},       {"letterbox", letterbox},
     };
     for (size_t i = 0; argc == 2 && i < COUNT_OF(cases); i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {

@@ -3,27 +3,14 @@
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern const float g_multiplayerNameEntryTimingLimits;
 
 
 struct Spinner;
 typedef struct Spinner Spinner;
 
 
-struct NameSpinnerEntry;
-
-
-struct NameSpinnerEntry;
-typedef struct NameSpinnerEntry NameSpinnerEntry;
-
-
-struct PlayerNameTextEntry;
-typedef struct PlayerNameTextEntry PlayerNameTextEntry;
-
 struct Spinner;
 
-
-struct PlayerNameTextEntry;
 
 
 typedef u8 SavedPlayerName[24];

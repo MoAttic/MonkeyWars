@@ -15,7 +15,7 @@ target_link_libraries(test_scoreboard_gamemodes_edges PRIVATE rw_engine)
 # The test stands in for the screens, the card, the fill and the label length, so its own calls win over the game's.
 target_link_options(test_scoreboard_gamemodes_edges PRIVATE -Wl,--allow-multiple-definition)
 set(scoreboard_cases qualifies medal_seats medal_ties medal_thresholds medal_clock counters rank_titles result_text
-    post_results save_refusals game_over name_spinner letterbox)
+    post_results save_refusals game_over letterbox)
 foreach(test_case IN LISTS scoreboard_cases)
     add_test(NAME "scoreboard_edges_${test_case}" COMMAND test_scoreboard_gamemodes_edges "${test_case}")
     set_tests_properties("scoreboard_edges_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)

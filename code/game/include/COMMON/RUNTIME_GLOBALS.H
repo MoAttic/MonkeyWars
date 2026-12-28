@@ -44,12 +44,6 @@ typedef struct EquipEntry {
     const char *label;
 } EquipEntry;
 /* One multiplayer name entry spinner: its value, repeat timer, character count and the entered text. */
-struct NameSpinnerEntry {
-    s32 value;
-    f32 timer;
-    s32 count;
-    u8 text[12];
-};
 /* A player panel clip rectangle in screen pixels. */
 typedef struct MenuScissorRect {
     s32 left;
@@ -165,7 +159,6 @@ extern void *g_matchOptionsCursorLabelThird;
 extern unsigned char g_materialIntensityMaskTexture[256];
 extern f32 g_menuModelFillColor[5];
 extern MenuScissorRect g_menuPlayerScissorRects[4];
-extern struct NameSpinnerEntry g_multiplayerNameEntryStates[4];
 extern struct CNavData_t g_navigationGraph;
 extern const char g_objectsIndex[14];
 extern const char g_pakPakStateNoteName[16];

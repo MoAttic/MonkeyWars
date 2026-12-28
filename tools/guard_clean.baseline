@@ -341,7 +341,6 @@ clean.duplicate-code code/game/src/ENGINE/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.c 1
 clean.duplicate-code code/game/src/ENGINE/CACHE/CACHE/CACHE.c 164
 clean.duplicate-code code/game/src/ENGINE/CACHE/CACHE/CACHE_ALLOCATEHEAPWITHEVICTION.c 122
 clean.duplicate-code code/game/src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.c 286
-clean.duplicate-code code/game/src/ENGINE/CACHE/HEAP/HEAP.c 946
 clean.duplicate-code code/game/src/ENGINE/CINEMA/CINEMA/CINEMA.c 265
 clean.duplicate-code code/game/src/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c 114
 clean.duplicate-code code/game/src/ENGINE/EVENTS/EVENTS_COMPUTEDAMAGESCALE.c 114
@@ -448,7 +447,6 @@ clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.c 2
 clean.function-complexity code/game/src/CAMERA/CAMERA/CAMERA.c 94
 clean.function-complexity code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c 16
 clean.function-complexity code/game/src/CAMERA/SKY/SKY.c 16
-clean.function-complexity code/game/src/ENGINE/CACHE/HEAP/HEAP.c 3
 clean.function-complexity code/game/src/ENGINE/CONTPAD/CONTPAD.c 61
 clean.function-complexity code/game/src/ENGINE/CONTROL/render_controller_input.c 16
 clean.function-complexity code/game/src/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c 44

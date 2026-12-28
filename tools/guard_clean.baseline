@@ -165,7 +165,7 @@ clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPH
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/SESSION/INITIAL_DATA.c 1
 clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
-clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 3
+clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c 1
@@ -269,7 +269,7 @@ clean.boolean-chain code/ui/mwui_theme.c 3
 clean.boolean-chain code/ui/name_entry.c 2
 clean.boolean-chain code/ui/preview_spin.h 1
 clean.boolean-chain code/ui/screens/match_screens.c 1
-clean.boolean-chain code/ui/screens/pak_model.c 5
+clean.boolean-chain code/ui/screens/pak_model.c 3
 clean.boolean-chain code/ui/screens/pak_screens.c 3
 clean.boolean-chain code/ui/screens/select_screens.c 6
 clean.boolean-chain code/ui/screens/team_select.c 3
@@ -279,7 +279,7 @@ clean.boolean-chain code/ui/ui_assets.c 5
 clean.boolean-chain code/ui/ui_console.c 2
 clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
-clean.boolean-chain code/ui/ui_scene.c 20
+clean.boolean-chain code/ui/ui_scene.c 19
 clean.boolean-chain code/ui/ui_text.c 6
 clean.boolean-chain packaging/android/android_build.c 1
 clean.boolean-chain packaging/native/inst_audio.c 5
@@ -478,5 +478,4 @@ clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
 clean.ternary code/audio/s_events.c 1
 clean.ternary code/game/src/MENU/SELECTION/SELECT_ACTION.c 1
 clean.ternary code/ui/screens/pak_model.c 1
-clean.ternary code/ui/screens/pak_screens.c 1
 clean.ternary tools/build_env.c 1

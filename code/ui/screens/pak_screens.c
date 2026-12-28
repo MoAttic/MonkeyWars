@@ -42,7 +42,10 @@ enum { ALPHA_LINES = 97, ALPHA_EMBLEM = 148, ALPHA_ICON = 102 };
 #define FRAME_PX 7.44f
 #define FRAME_TOP 176.0f
 /** The pixels of the two halves: their size, the steel square from the middle to its outer side and the rows of the bar. */
-enum { FRAME_WIDE = 150, FRAME_HIGH = 114, FRAME_HALF = 59, BAR_ROW = 46, BAR_ROWS = 22, GLOW_WIDE = 22, GLOW_HIGH = 111 };
+enum { FRAME_WIDE = 150, FRAME_HIGH = 114, FRAME_HALF = 59, BAR_ROW = 46, BAR_ROWS = 22, GLOW_WIDE = 22 };
+/** The rows of cells the glow takes, in two halves of the picture that begin on a light line as the scanlines do: its first row,
+ * the rows of a half and the picture row the lower half begins at. The steel covers both ends. */
+enum { GLOW_TOP = 38, GLOW_ROWS = 84, GLOW_LOWER = 26 };
 
 /** The cells of a box of the frame, in its own pixels from the middle of the window and its top. */
 #define FRAME_CELLS(x, y, w, h)                                                                                         \
@@ -248,6 +251,46 @@ static void add_steel(const char *key, MwuiCells part, MwuiCells cells, MwuiHold
 }
 
 /**
+ * Appends the scanlines over a box. A box that begins on an even row runs on from the one above it.
+ * @param cells The box.
+ * @param hold Where its sides stay in a wide window.
+ */
+static void add_lines(MwuiCells cells, MwuiHold hold)
+{
+    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = ALPHA_LINES,
+                          .cells = cells, .hold = hold});
+}
+
+/**
+ * Appends the glow at one side of the square. The picture carries scanlines of its own, so one row of it takes one row of cells.
+ * @param key The record.
+ * @param x The left edge in cells.
+ * @param w The width in cells.
+ */
+static void add_glow(const char *key, float x, float w)
+{
+    for (int lower = 0; lower < 2; ++lower)
+        add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = ALPHA_LINES,
+                              .part = {0, (float)(lower * GLOW_LOWER), GLOW_WIDE, GLOW_ROWS},
+                              .cells = {x, (float)(GLOW_TOP + lower * GLOW_ROWS), w, GLOW_ROWS}});
+}
+
+/** Appends the scanlines over the whole window, with the glow in their place at the two sides of the square. */
+static void add_lines_and_glow(void)
+{
+    const float columns = (float)MWUI_PAGE_COLUMNS, under = (float)(GLOW_TOP + 2 * GLOW_ROWS), rows = 2.0f * (float)GLOW_ROWS;
+    const MwuiCells left = FRAME_CELLS(3 - FRAME_HALF, 0, GLOW_WIDE, 0);
+    const float left_end = left.x + left.w, right = columns - left_end, right_end = columns - left.x;
+    add_lines((MwuiCells){0, 0, columns, GLOW_TOP}, MWUI_HOLD_SPAN);
+    add_lines((MwuiCells){0, GLOW_TOP, left.x, rows}, MWUI_HOLD_LEFT_CENTRE);
+    add_lines((MwuiCells){left_end, GLOW_TOP, right - left_end, rows}, MWUI_HOLD_CENTRE);
+    add_lines((MwuiCells){right_end, GLOW_TOP, left.x, rows}, MWUI_HOLD_CENTRE_RIGHT);
+    add_lines((MwuiCells){0, under, columns, (float)MWUI_PAGE_ROWS - under}, MWUI_HOLD_SPAN);
+    add_glow(UI_ART_PAK_GLOW_LEFT, left.x, left.w);
+    add_glow(UI_ART_PAK_GLOW_RIGHT, right, left.w);
+}
+
+/**
  * Appends what every page wears: the rock, which the cartridge shades evenly from its middle row to black at the top and the
  * bottom, the scanlines, the steel with the glow at the two sides of the square, the boxed icon above it, the title over its
  * rule and the player strip. The bar runs on to the edges of a window wider than the pictures.
@@ -259,16 +302,11 @@ static void page_begin(const char *icon, const char *title)
     const float columns = (float)MWUI_PAGE_COLUMNS, half = 0.5f * (float)MWUI_PAGE_ROWS;
     add_steady((MwuiNode){.kind = MWUI_FILL, .alpha = 255, .fade_down = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, 0, columns, half}});
     add_steady((MwuiNode){.kind = MWUI_FILL, .alpha = 255, .fade_down = -1, .hold = MWUI_HOLD_SPAN, .cells = {0, half, columns, half}});
-    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = ALPHA_LINES,
-                          .hold = MWUI_HOLD_SPAN, .cells = {0, 0, columns, 2.0f * half}});
+    add_lines_and_glow();
     const MwuiCells square = FRAME_CELLS(-FRAME_HALF, BAR_ROW, 2 * FRAME_HALF, BAR_ROWS);
     const MwuiCells bar = {1, BAR_ROW, 2, BAR_ROWS};
     add_steel(UI_ART_PAK_FRAME_LEFT, bar, (MwuiCells){0, square.y, square.x, square.h}, MWUI_HOLD_LEFT_CENTRE);
     add_steel(UI_ART_PAK_FRAME_LEFT, bar, (MwuiCells){square.x + square.w, square.y, square.x, square.h}, MWUI_HOLD_CENTRE_RIGHT);
-    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_PAK_GLOW_LEFT, .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,
-                          .cells = FRAME_CELLS(3 - FRAME_HALF, 1.5f, GLOW_WIDE, GLOW_HIGH)});
-    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_PAK_GLOW_RIGHT, .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,
-                          .cells = FRAME_CELLS(FRAME_HALF - 3 - GLOW_WIDE, 1.5f, GLOW_WIDE, GLOW_HIGH)});
     /* Each half goes without the dark column that ends its bar. */
     add_steel(UI_ART_PAK_FRAME_LEFT, (MwuiCells){1, 0, FRAME_WIDE - 1, FRAME_HIGH},
               (MwuiCells)FRAME_CELLS(1 - FRAME_WIDE, 0, FRAME_WIDE - 1, FRAME_HIGH), MWUI_HOLD_CENTRE);
@@ -480,7 +518,8 @@ static void page_name(void)
     add_picture(UI_ART_ARROW_RIGHT, px(787.0f, 629.0f, 804.0f, 671.0f), 0, 0);
     (void)add_line(MWUI_LABEL, 834.0f, 1290.0f, 650.0f, 32.0f, MWUI_ALIGN_LEFT, "- NEXT SLOT");
     add_picture(UI_ART_BUTTON_A, px(760.0f, 694.0f, 808.0f, 742.0f), 0, 0);
-    add_line(MWUI_BUTTON, 834.0f, 1020.0f, 718.0f, 32.0f, MWUI_ALIGN_LEFT, "- DONE")->id = PAK_ID_OK;
+    (void)add_line(MWUI_LABEL, 834.0f, 1020.0f, 718.0f, 32.0f, MWUI_ALIGN_LEFT, "- DONE");
+    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_OK, .bare = 1, .cells = px(760.0f, 690.0f, 1020.0f, 746.0f)});
     add_rule(621.0f, 1299.0f, 768.0f, 3.0f);
     (void)add_title(800.0f, 19.0f, "59 CHARACTERS, THEN A AGAIN");
     (void)add_title(838.0f, 21.0f, "A-Z > SPACE > ! TO / > 0-9 > : TO @ > A");
@@ -812,8 +851,10 @@ static bool state_valid(const PakState *s)
     const bool profile_ok = s->profile >= 0 && s->profile < PAK_PROFILES;
     const bool cursor_ok = s->cursor >= 0 && s->cursor < PAK_NAME_CHARS;
     const bool note_ok = s->note >= 0 && s->note < PAK_NOTES && s->note_top >= 0 && s->note_top <= PAK_NOTES - PAK_NOTE_ROWS;
-    const bool shelf_ok = s->shelf_top >= 0 && s->shelf_top <= s->shelf_count && s->shelf_count <= IN_PAK_SHELF_FILES;
-    const bool kinds_ok = shelf_ok && (unsigned)s->verb <= PAK_VERB_DELETE && (unsigned)s->ask <= PAK_ASK_NEW_PAK &&
+    const bool top_ok = s->shelf_top >= 0 && s->shelf_top <= s->shelf_count;
+    if (!top_ok || s->shelf_count > IN_PAK_SHELF_FILES)
+        return false;
+    const bool kinds_ok = (unsigned)s->verb <= PAK_VERB_DELETE && (unsigned)s->ask <= PAK_ASK_NEW_PAK &&
                           (unsigned)s->notice <= PAK_NOTICE_FULL;
     if (!slot_ok || !profile_ok || !cursor_ok || !note_ok || !kinds_ok)
         return false;

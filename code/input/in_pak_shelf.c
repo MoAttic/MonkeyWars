@@ -76,11 +76,15 @@ static int free_path(int first, char out[IN_PAK_SHELF_PATH])
 
 int IN_PakShelfOpen(MoTechCvarRegistry *registry, const MoTechFs *fs, const char *folder)
 {
-    if (!registry || !fs || !folder || !folder[0] || strlen(folder) >= sizeof shelf)
+    const bool folder_ok = folder && folder[0];
+    if (!registry || !fs || !folder_ok)
+        return MOTECH_ERR_INVALID;
+    const size_t length_of_folder = strlen(folder);
+    if (length_of_folder >= sizeof shelf)
         return MOTECH_ERR_INVALID;
     cvars = registry;
     files = fs;
-    (void)snprintf(shelf, sizeof shelf, "%s", folder);
+    memcpy(shelf, folder, length_of_folder + 1);
     const int made = motech_fs_mkdirs(fs, folder);
     if (made != MOTECH_OK)
         return made;
@@ -163,14 +167,17 @@ int IN_PakShelfPlug(int player, const char *path)
 {
     char before[IN_PAK_SHELF_PATH];
     const bool player_ok = player >= 0 && player < IN_PLAYERS;
-    if (!files || !player_ok || !path || !path[0] || strlen(path) >= sizeof before)
+    const bool path_ok = path && path[0];
+    if (!files || !player_ok || !path_ok)
+        return MOTECH_ERR_INVALID;
+    if (strlen(path) >= sizeof before || strlen(slot_path(player)) >= sizeof before)
         return MOTECH_ERR_INVALID;
     const int holder = IN_PakShelfHolder(path);
     if (holder >= 0 && holder != player)
         return MOTECH_ERR_CONTRACT;
     if (IN_PakFlush(1) != MOTECH_OK)
         return MOTECH_ERR_IO;
-    (void)snprintf(before, sizeof before, "%s", slot_path(player));
+    memcpy(before, slot_path(player), strlen(slot_path(player)) + 1);
     const int status = slot_set(player, path);
     if (status != MOTECH_OK)
         return status;

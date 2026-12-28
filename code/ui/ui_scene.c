@@ -208,8 +208,10 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
             held[depth] = node->hold;
         else
             held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
-        const bool door = shown > 0.0f && !node->pane && (held[depth] == MWUI_HOLD_LEFT || held[depth] == MWUI_HOLD_RIGHT);
-        if (node->kind == MWUI_PAGE || (!door && !node->stays))
+        const bool sided = held[depth] == MWUI_HOLD_LEFT || held[depth] == MWUI_HOLD_RIGHT;
+        const bool door = shown > 0.0f && !node->pane && sided;
+        const bool drawn = door || node->stays;
+        if (node->kind == MWUI_PAGE || !drawn)
             continue;
         side[kept] = node->stays ? MWUI_HOLD_CENTRE : held[depth];
         boxes[kept++] = boxes[i];

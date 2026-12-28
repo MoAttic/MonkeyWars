@@ -310,8 +310,10 @@ int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out
             if (err && err_cap) snprintf(err, err_cap, "Controller Pak destination path too long");
             return -1;
         }
-        held = strcmp(src_path, dst) == 0 || (access(dst, F_OK) == 0 && same_bytes(src_path, dst));
-        placed = held || access(dst, F_OK) != 0;
+        const bool taken = access(dst, F_OK) == 0;
+        const bool copied = taken && same_bytes(src_path, dst);
+        held = copied || strcmp(src_path, dst) == 0;
+        placed = held || !taken;
     }
     if (!placed) {
         if (err && err_cap) snprintf(err, err_cap, "no free name for the Controller Pak");

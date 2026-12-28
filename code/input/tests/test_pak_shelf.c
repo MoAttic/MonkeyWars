@@ -21,7 +21,7 @@
 static const char *path_of_slot(int player)
 {
     char name[16];
-    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
+    TEST_CHECK(snprintf(name, sizeof name, "in_pak%d", player + 1) > 0);
     const MoTechCvar *held = motech_cvar_find(motech_engine_cvars(InTest_Engine()), name);
     TEST_CHECK(held && held->string);
     return held->string;

@@ -835,7 +835,8 @@ static int press_arrow(const char *icon)
         if (boxes[i].node->kind != MWUI_IMAGE || strcmp(boxes[i].node->text_key, icon) != 0)
             continue;
         const MwuiRect r = boxes[i].rect;
-        const MoTechPointerEvent press = {.kind = MOTECH_POINTER_PRESS, .point = {(r.x0 + r.x1) * 0.5f, (r.y0 + r.y1) * 0.5f}};
+        const MoTechPointerEvent press = {
+            .serial = 1, .kind = MOTECH_POINTER_PRESS, .point = {(r.x0 + r.x1) * 0.5f, (r.y0 + r.y1) * 0.5f}};
         MwuiNav nav = {.focus = focus};
         MwuiAction action = {0};
         TEST_CHECK(mwui_nav_pointer(&nav, boxes, count, mwui_theme_shared(), SCALE_1080, &press, &action) == MOTECH_OK);

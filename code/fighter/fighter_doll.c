@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fighter/doll_touch.h"
 #include "fighter/ragdoll_handoff.h"
 #include "motech/animation.h"
 #include "motech/status.h"
@@ -392,7 +393,8 @@ int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, Fight
     if (status != MOTECH_OK) {
         return status;
     }
-    const uint32_t needed = MOTECH_PHYSICS_CAP_POSE_DRIVE | MOTECH_PHYSICS_CAP_LEVEL_MESH;
+    const uint32_t needed =
+        MOTECH_PHYSICS_CAP_POSE_DRIVE | MOTECH_PHYSICS_CAP_LEVEL_MESH | MOTECH_PHYSICS_CAP_OWN_CONTACTS;
     if ((api->capabilities & needed) != needed) {
         return MOTECH_ERR_UNSUPPORTED;
     }
@@ -506,15 +508,22 @@ static int release(FighterDoll *doll, const MoTechRagdollJoint *joints) {
     return released < 0 ? released : MOTECH_OK;
 }
 
-/* Puts the ragdoll into the world and finds the body of each bone. */
+/* Puts the ragdoll into the world, finds the body of each bone and tells the physics which of them stop at each other. */
 static int enter_world(FighterDoll *doll, const MoTechRagdollJoint *joints) {
     const FighterDolls *dolls = doll->dolls;
     const MoTechRagdollDesc desc = {joints, doll->source->bone_count};
+    DollBox boxes[MOTECH_RAGDOLL_MAX_JOINTS];
+    uint64_t touches[MOTECH_RAGDOLL_MAX_JOINTS];
     int status = dolls->api->ragdoll_create(dolls->world, &desc, &doll->ragdoll);
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         status = dolls->api->ragdoll_bone(dolls->world, doll->ragdoll, joints[i].bone, &doll->bodies[i]);
+        boxes[i] = (DollBox){{joints[i].body.position, joints[i].body.rotation}, joints[i].body.size, joints[i].parent};
     }
-    return status;
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    DollTouch_List(boxes, doll->source->bone_count, touches);
+    return dolls->api->ragdoll_contacts(dolls->world, doll->ragdoll, touches, doll->source->bone_count);
 }
 
 /* Starts the ragdoll, lays the level under it and notes the speed of each bone, so a push stands out. */

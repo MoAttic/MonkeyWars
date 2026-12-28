@@ -34,6 +34,10 @@ shows nothing. As a body it was a stiff pole under the hips that held them up. T
 lets a body sink into the floor by up to 2 cm. The level is made of triangles that stop a body from outside alone. A limb
 that swings through one is put back on the side of the bone it hangs on.
 
+The bones of a body stop at each other, so a head does not sink into its own back and a folded body lies on its own legs.
+Two bones on one joint pass through each other there. So do two that are more than 3 cm in each other as the body
+begins, or the physics would throw them apart.
+
 ## From the animation to the ragdoll
 
 Up to its release the body plays its death animation exactly, where the cartridge has the dead player, through the air and
@@ -103,6 +107,7 @@ with `g_corpsefade` -1.
 ## Code
 
 - `code/fighter/fighter_doll.c`: the physics world, over the Physics contract and `motech_character_blend` of MoTech.
+- `code/fighter/doll_touch.c`: which bones of one body stop at each other.
 - `code/fighter/ragdoll_handoff.c`: the curve and the velocities from an animation to a ragdoll. It knows MoTech types alone.
 - `code/fighter/fighter_force.c`: the push of each weapon.
 - `code/fighter/gib_split.c` and `code/fighter/gore.c`: the cut of a fighter into parts and the throw of each.

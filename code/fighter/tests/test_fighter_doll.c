@@ -2,13 +2,14 @@
 /**
  * @file test_fighter_doll.c
  * @brief The ragdolls over the real Jolt table: a fall to rest on a floor, equal runs, the hold of the
- * death animation and the handoff out of it, the drive to a pose, pushes, shots and blasts, a wall, a pile and the refusals. The character is made in code.
+ * death animation and the handoff out of it, the drive to a pose, a body that folds, pushes, shots and blasts, a wall, a pile and the refusals. The character is made in code.
  */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "fighter/doll_touch.h"
 #include "fighter/fighter_doll.h"
 #include "motech/status.h"
 #include "motech_jolt.h"
@@ -673,16 +674,34 @@ static void pile(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls_Destroy(dolls);
 }
 
-/* A body that lies on another falls once that one is taken away. */
+/* A scout that starts flat on its back with its head along z, its hips at a place. */
+static FighterDoll *drop_flat(FighterDolls *dolls, const Scout *scout, MoTechVec3 place) {
+    constexpr float EIGHTH = 0.78539816f; /* half of a quarter turn */
+    const MoTechQuat turn = motech_quat(sinf(EIGHTH), 0.0f, 0.0f, cosf(EIGHTH));
+    MoTechPose flat[JOINTS];
+    for (int j = 0; j < JOINTS; j++) {
+        const MoTechVec3 way = motech_vec3_sub(scout->bind[j].position, PLACES[HIPS]);
+        flat[j] = (MoTechPose){motech_vec3_add(place, motech_quat_rotate(turn, way)), turn};
+    }
+    const FighterFall fall = {&scout->fighter, flat, flat, RATE, nullptr, &UNMARKED, 0, false};
+    FighterDoll *doll = nullptr;
+    CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+    return doll;
+}
+
+/* A body that lies on another falls once that one is taken away. One that comes to lie on its own limb is higher than a
+ * flat one, so a body hangs when it sinks on as another beside it goes, which wakes it. */
 static void falls_off_the_pile(const MoTechPhysicsApi *api, const Scout *scout) {
     enum { PILES = 8, SETTLE = 600 };
     int lay = 0, hang = 0;
+    float highest = 0.0f;
     for (int i = 0; i < PILES; i++) {
         FighterDolls *dolls = make_world(api, &FLOOR);
         FighterDoll *under = drop(dolls, scout, 2.0f, 0.0f);
         run(dolls, 300);
         const MoTechVec3 lies = middle(under);
-        FighterDoll *over = drop_at(dolls, scout, motech_vec3(lies.x + 0.1f * (float)(i % 4), 0.4f, lies.z), i < 4 ? 0.5f : -0.5f);
+        const float aside = 0.05f * (float)(i - PILES / 2);
+        FighterDoll *over = drop_flat(dolls, scout, motech_vec3(lies.x + aside, lies.y + 0.35f, lies.z));
         for (int t = 0; t < SETTLE && !(t > 60 && FighterDoll_Rests(over)); t++) {
             run(dolls, 1);
         }
@@ -690,13 +709,20 @@ static void falls_off_the_pile(const MoTechPhysicsApi *api, const Scout *scout) 
         const float held = middle(over).y;
         FighterDoll_End(under);
         run(dolls, 180);
+        const float lands = middle(over).y;
+        FighterDoll_End(drop_at(dolls, scout, motech_vec3(lies.x + 4.0f, 0.0f, lies.z), 0.0f));
+        CHECK(!FighterDoll_Rests(over));
+        run(dolls, 60);
         CHECK(FighterDoll_Joints(over, joints, JOINTS) == MOTECH_OK);
-        lay += held > middle(over).y + 0.02f;
-        hang += middle(over).y > 0.2f;
+        CHECK(fabsf(lowest_corner(scout, joints, 0.0f)) < 0.03f);
+        lay += held > lands + 0.02f;
+        hang += lands > middle(over).y + 0.02f;
+        highest = fmaxf(highest, lands);
         FighterDolls_Destroy(dolls);
     }
-    (void)printf("piles: %d of %d bodies sank as the one under them went, and %d hang\n", lay, PILES, hang);
-    CHECK(lay > 0 && hang == 0);
+    (void)printf("piles: %d of %d bodies sank as the one under them went, %d hang and the highest lies at %.3f m\n", lay, PILES, hang,
+                 (double)highest);
+    CHECK(lay > 0 && hang == 0 && highest < 0.4f);
 }
 
 /* A shot stops at the body, moves it and wakes it. A blast throws it up and away. */
@@ -741,6 +767,100 @@ static void blend_ends(const MoTechPhysicsApi *api, const Scout *scout) {
     }
     CHECK(calls > 15 && drive(doll, turns) == MOTECH_OK);
     FighterDolls_Destroy(dolls);
+}
+
+/* The boxes of a scout as they lie. */
+static void boxes_of(const Scout *scout, const MoTechPose joints[JOINTS], DollBox out[BONES]) {
+    for (int i = 0; i < BONES; i++) {
+        const Pack_DollBone *part = &scout->bones[i];
+        const MoTechPose *joint = &joints[part->joint];
+        const MoTechVec3 way = motech_quat_rotate(joint->rotation, part->box.position);
+        out[i] = (DollBox){{motech_vec3_add(joint->position, way), motech_quat_mul(joint->rotation, part->box.rotation)},
+                           part->half,
+                           part->parent};
+    }
+}
+
+/* How deep the worst two bones are in each other, of those that share no joint and began apart. */
+static float worst_sunk(const Scout *scout, const MoTechPose joints[JOINTS]) {
+    DollBox began[BONES], lies[BONES];
+    boxes_of(scout, scout->bind, began);
+    boxes_of(scout, joints, lies);
+    float worst = 0.0f;
+    for (int i = 1; i < BONES; i++) {
+        for (int k = 0; k < i; k++) {
+            if (lies[i].parent != k && DollTouch_Depth(&began[i], &began[k]) == 0.0f) {
+                worst = fmaxf(worst, DollTouch_Depth(&lies[i], &lies[k]));
+            }
+        }
+    }
+    return worst;
+}
+
+/* Every bone keeps its length and a turn that neither skews nor scales, and no ball joint leaves its cone. */
+static void keeps_its_shape(const Scout *scout, const MoTechPose joints[JOINTS]) {
+    for (int i = 1; i < BONES; i++) {
+        const Pack_DollBone *part = &scout->bones[i];
+        const uint32_t joint = part->joint, above = scout->bones[part->parent].joint;
+        const float length = between(joints[joint].position, joints[above].position);
+        CHECK(fabsf(length - between(PLACES[joint], PLACES[above])) < 0.02f);
+        CHECK(fabsf(motech_quat_dot(joints[joint].rotation, joints[joint].rotation) - 1.0f) < 0.001f);
+        const MoTechVec3 along = motech_quat_rotate(joints[joint].rotation, motech_vec3(0.0f, 1.0f, 0.0f));
+        const MoTechVec3 rest = motech_quat_rotate(joints[above].rotation, motech_vec3(0.0f, 1.0f, 0.0f));
+        const float swing = acosf(fminf(fmaxf(motech_vec3_dot(along, rest), -1.0f), 1.0f));
+        CHECK(swing < part->swing + 0.1f);
+    }
+}
+
+/* A death that closes the body like a knife. Returns how deep the bones were in each other at the worst since a second after. */
+static float fold(const MoTechPhysicsApi *api, const Scout *scout) {
+    constexpr float HALF_BEND = 1.1f; /* half the turn of the chest and of the legs */
+    FighterDolls *dolls = make_world(api, &FLOOR);
+    MoTechPose joints[JOINTS];
+    memcpy(joints, scout->bind, sizeof(joints));
+    const FighterFall fall = {&scout->fighter, joints, joints, RATE, nullptr, &MARKS, CLIP_AT_ONCE, false};
+    FighterDoll *doll = nullptr;
+    CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+    MoTechQuat turns[JOINTS];
+    for (int j = 0; j < JOINTS; j++) {
+        turns[j] = motech_quat_identity();
+    }
+    turns[CHEST] = motech_quat(sinf(HALF_BEND), 0.0f, 0.0f, cosf(HALF_BEND));
+    turns[LEG_LEFT] = turns[LEG_RIGHT] = motech_quat(sinf(-HALF_BEND), 0.0f, 0.0f, cosf(HALF_BEND));
+    float worst = 0.0f;
+    for (int t = 0; t < REST_TICKS && !FighterDoll_Rests(doll); t++) {
+        CHECK(t % 2 != 0 || drive(doll, turns) == MOTECH_OK);
+        run(dolls, 1);
+        CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+        keeps_its_shape(scout, joints);
+        if (t >= 60) {
+            worst = fmaxf(worst, worst_sunk(scout, joints));
+        }
+    }
+    CHECK(FighterDoll_Rests(doll));
+    FighterDolls_Destroy(dolls);
+    return worst;
+}
+
+static int no_contacts(MoTechPhysicsWorld *world, MoTechRagdollId doll, const uint64_t *touches, size_t count) {
+    CHECK(world != nullptr && doll != 0 && touches != nullptr && count == BONES);
+    return MOTECH_OK;
+}
+
+/* A body that folds comes to lie on its own limbs. It does not sink into them, as it did when no bone stopped another. */
+static void folds_and_keeps_its_shape(const MoTechPhysicsApi *api) {
+    Scout loose;
+    make_scout(&loose);
+    for (int i = 1; i < BONES; i++) {
+        loose.bones[i].kind = MOTECH_JOINT_BALL;
+        loose.bones[i].swing = 2.4f; /* so far that the joints alone do not stop the fold */
+    }
+    MoTechPhysicsApi open = *api;
+    open.ragdoll_contacts = no_contacts;
+    const float sunk = fold(&open, &loose), kept = fold(api, &loose);
+    (void)printf("a fold: bones are %.3f m in each other, %.3f m when none stops another\n", (double)kept, (double)sunk);
+    CHECK(kept < 0.01f);
+    CHECK(sunk > 0.04f);
 }
 
 /* The world has room for a whole match of bodies, refuses one more and takes one again once another left. */
@@ -789,6 +909,7 @@ int main(void) {
     falls_off_the_pile(api, &scout);
     shot_and_blast(api, &scout);
     blend_ends(api, &scout);
+    folds_and_keeps_its_shape(api);
     room(api, &scout);
     motech_jolt_destroy(jolt);
     return 0;

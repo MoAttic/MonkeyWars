@@ -176,6 +176,7 @@ void G_Tick(void *self, double fixed_dt) {
     if ((owner == 3 || owner == 24) && g_gameSettings.counters.transitionActive == 0) {
         (void)Frontend_RunRunnerRequest(owner);
     }
+    Preview_RunSweep(owner);
 }
 
 bool G_TickBuiltFrame(void) {

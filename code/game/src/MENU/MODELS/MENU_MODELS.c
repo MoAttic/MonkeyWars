@@ -646,6 +646,17 @@ static void step_plan(int top) {
     }
 }
 
+bool Menu_ArenaShown(void) {
+    const MatchState *match = Match_StateGet();
+    if (match->category == MATCH_CATEGORY_PACK) {
+        return match->plan[0] != '\0';
+    }
+    if (match->selection == 0) {
+        return true;
+    }
+    return s_view_level == view_level(false, false) && s_arena_bay.phase == MOTECH_BAY_LIVE;
+}
+
 void Menu_StepArenaView(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (s_paused) {

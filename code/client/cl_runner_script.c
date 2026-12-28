@@ -124,6 +124,10 @@ static int parse_step(const char *word, RunnerStep *step)
         step->kind = RUNNER_STEP_COMBAT, step->pads = 0xF;
     } else if (a > 0 && !strcmp(key, "measure")) {
         step->kind = RUNNER_STEP_MEASURE, step->pads = 0xF, step->arg = 1;
+    } else if (a > 0 && !strcmp(key, "flick")) {
+        step->kind = RUNNER_STEP_MEASURE, step->arg = RUNNER_MEASURE_FLICK;
+    } else if (a > 0 && !strcmp(key, "show")) {
+        step->kind = RUNNER_STEP_MEASURE, step->arg = RUNNER_MEASURE_SHOW;
     } else {
         return 0;
     }
@@ -188,6 +192,23 @@ static void observe(RunnerScript *script, const RunnerView *view)
         script->trace[script->traced++] = (RunnerTraceEntry){script->poll, view->owner, view->match, (int)script->step};
     if (view->owner >= 0 && !runner_script_visited(script, view->owner) && script->visited_count < RUNNER_VISITED_MAX)
         script->visited[script->visited_count++] = view->owner;
+}
+
+/* One poll of a sweep. The next preview is asked for once the page took the last one and the cursor rested on it as long as the
+ * sweep wants. Answers 1 after the last one. */
+static int sweep(RunnerScript *script, const RunnerStep *step, const RunnerView *view)
+{
+    if (script->preview_requested || view->previews <= 0) return 0;
+    if (script->preview_next > 0) {
+        const int rests = step->arg == RUNNER_MEASURE_FLICK || view->preview_shown;
+        script->preview_polls += rests;
+        if (script->preview_polls < (step->arg == RUNNER_MEASURE_FLICK ? RUNNER_FLICK_POLLS : RUNNER_SHOW_POLLS)) return 0;
+    }
+    if (script->preview_next >= view->previews) return 1;
+    script->preview_place = script->preview_next++;
+    script->preview_requested = 1;
+    script->preview_polls = 0;
+    return 0;
 }
 
 /* A triangle wave of the given period between -amplitude and amplitude. */
@@ -475,12 +496,14 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
         case RUNNER_STEP_COMBAT:
         case RUNNER_STEP_MEASURE: {
             const int until_owner = step->kind == RUNNER_STEP_COMBAT && step->arg != 0;
+            const int of_previews = step->arg == RUNNER_MEASURE_FLICK || step->arg == RUNNER_MEASURE_SHOW;
+            const int sweeps = step->kind == RUNNER_STEP_MEASURE && of_previews;
             if (until_owner && view->owner == step->arg) {
                 next(script);
                 continue;
             }
             if (script->step_poll >= step->polls) {
-                if (until_owner) {
+                if (until_owner || sweeps) {
                     fail(script, step, view, "timed out");
                     return;
                 }
@@ -488,7 +511,20 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
                 next(script);
                 continue;
             }
-            if (step->kind == RUNNER_STEP_MEASURE) script->measuring = 1;
+            if (step->kind == RUNNER_STEP_MEASURE) {
+                if (script->step_poll == 0) {
+                    ++script->window;
+                    script->preview_next = 0;
+                }
+                script->measuring = 1;
+            }
+            if (sweeps) {
+                ++script->step_poll;
+                if (!sweep(script, step, view)) return;
+                script->measuring = 0;
+                next(script);
+                continue;
+            }
             if (step->kind == RUNNER_STEP_MEASURE && (step->arg == RUNNER_MEASURE_TAP || step->arg == RUNNER_MEASURE_REST)) {
                 /* A press, then a release, so each tap is a new press to the screen. */
                 const int period = step->arg == RUNNER_MEASURE_REST ? RUNNER_REST_POLLS : RUNNER_TAP_POLLS;

@@ -268,6 +268,7 @@ enum { PLACED_KEEP_FRAMES = 90, PLACED_SWEEP_FRAMES = 32 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static Model *models;
+static uint64_t models_made; /* registered so far, released ones too */
 static size_t model_count, model_capacity;
 static View *views;
 static size_t view_count, view_capacity;
@@ -961,8 +962,16 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
         ++model_count;
     }
     models[slot] = built;
+    ++models_made;
     pthread_mutex_unlock(&lock);
     return (R_ModelHandle)(slot + 1u);
+}
+
+uint64_t R_ModelsMade(void) {
+    pthread_mutex_lock(&lock);
+    const uint64_t made = models_made;
+    pthread_mutex_unlock(&lock);
+    return made;
 }
 
 /**

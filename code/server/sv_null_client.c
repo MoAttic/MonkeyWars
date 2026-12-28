@@ -51,6 +51,19 @@ int Runner_TakeCheats(void) {
 }
 
 /**
+ * Tells that no scenario moves a cursor over the previews.
+ *
+ * @param owner Not read.
+ * @param count Not read.
+ * @param shown Not read.
+ * @param place Not written.
+ * @return 0.
+ */
+int Runner_TakePreview(int owner, int count, int shown, int *place) {
+    return 0;
+}
+
+/**
  * Tells the operator which match the game seated.
  *
  * @param seated The match.

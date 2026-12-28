@@ -151,6 +151,39 @@ static const RunnerStep charselect_steps[] = {
     END,
 };
 
+/* The previews of a page, all of them four times: a flick and a show on a fresh page, then both again, which must read, decode
+ * and upload nothing anew. */
+#define SWEEP(arg, polls, note) {RUNNER_STEP_MEASURE, P1, 0, arg, polls, note}
+#define SWEEP_PAGE                                                                  \
+    SWEEP(RUNNER_MEASURE_FLICK, SWEEP_MOST, "flick over every preview"),           \
+    SWEEP(RUNNER_MEASURE_SHOW, SWEEP_MOST, "show every preview"),                  \
+    SWEEP(RUNNER_MEASURE_FLICK, SWEEP_MOST, "flick over every preview again"),     \
+    SWEEP(RUNNER_MEASURE_SHOW, SWEEP_MOST, "show every preview again")
+#define SWEEP_MOST 216000 /* an hour of polls: a slow machine shows fifty arenas twice */
+#define TO_CHARACTER_SELECT                                                         \
+    TO_MAIN_MENU,                                                                  \
+    DOWN,                                                                         \
+    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
+    DOWN,                                                                         \
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),        \
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select")
+static const RunnerStep character_sweep_steps[] = {
+    TO_CHARACTER_SELECT,
+    SWEEP_PAGE,
+    OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
+    END,
+};
+static const RunnerStep arena_sweep_steps[] = {
+    TO_CHARACTER_SELECT,
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
+    /* A slow machine draws less than two pictures a second here, and a press between two of them is lost. */
+    DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40),
+    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"),
+    SWEEP_PAGE,
+    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "still on Arena Select"),
+    END,
+};
+
 /* Create Match for two players, each on the own pad: both cursors move at once, each player confirms the own character and
  * the own weapons, and a back press takes back the confirm of its own player alone. */
 #define P2 0x2
@@ -292,6 +325,12 @@ static const RunnerScenario scenarios[] = {
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},
+    {"character-previews", "Every Fighter Preview", "Every fighter of Character Select, flicked over and shown, twice",
+     RUNNER_SUITE_MENU, 1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), character_sweep_steps,
+     "Multiplayer, Create Match player count, every Character Select preview"},
+    {"arena-previews", "Every Arena Preview", "Every arena of Arena Select, flicked over and shown, twice", RUNNER_SUITE_MENU,
+     1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arena_sweep_steps,
+     "Character Select, Weapon Select, every Arena Select preview"},
     {"create-match-2p", "Create Match with 2 Players", "2 players choosing at once, each with the own cursor", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(2, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_2p_steps,
      "2 player Character Select and Weapon Select, Arena Select"},

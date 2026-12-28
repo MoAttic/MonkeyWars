@@ -38,6 +38,13 @@ void Menu_DrawModels(void);
  */
 void Menu_StepArenaView(void);
 
+/**
+ * Tells whether the arena page shows the entry its cursor stands on: the head of a Gauntlet, the plan of a pack arena, or an
+ * arena in flight.
+ * @return True once its picture stands in the lower bay.
+ */
+bool Menu_ArenaShown(void);
+
 /** Releases the scene of the arena view, before a match loads its own. Does nothing when none is open. */
 void Menu_CloseArenaView(void);
 

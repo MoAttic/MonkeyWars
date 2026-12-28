@@ -23,9 +23,17 @@ typedef struct {
     } frame;
 } RunnerRenderTotals;
 
+/* What was made since the program started, and the bytes of the scene textures the GPU holds now. */
+typedef struct {
+    unsigned long long pictures, textures, pipelines, models;
+    unsigned long long texture_bytes;
+} RunnerRenderWork;
+
 typedef struct {
     /* Fills *out with what the renderer drew last. False before its first task. */
     bool (*last)(RunnerRenderFrame *out);
+    /* Fills *out with what was made so far. False before the first picture. */
+    bool (*work)(RunnerRenderWork *out);
 } RunnerRenderHooks;
 
 /* Before the run. The hooks are copied; NULL removes them. */

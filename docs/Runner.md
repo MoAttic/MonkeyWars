@@ -88,6 +88,11 @@ The default set leads with one player on the trouble level HOPELESS.
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
+- `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Arena Select, pack
+  fighters and pack arenas included, measured. Each flicks over all of them, shows each until its picture stands, and does both
+  again. The report lists each of the four steps under `windows`: its frame times, the longest picture on each preview, the
+  textures, pipelines and models made, the texture bytes held, the memory and the longest wait for a picture. The two repeats
+  should make nothing.
 - `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.

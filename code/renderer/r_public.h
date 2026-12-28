@@ -351,6 +351,9 @@ typedef struct R_RenderStats {
     uint32_t triangle_count;
     uint64_t texture_bytes;
     uint64_t retired_gbi_commands;
+    /* Since the device opened, not of one frame: the frames drawn, the scene textures and the pipelines made, and the bytes
+     * of the scene textures held now with their mip levels. */
+    uint64_t frames_drawn, textures_made, pipelines_made, held_texture_bytes;
 } R_RenderStats;
 typedef struct R_CommandList {
     float clear[4];

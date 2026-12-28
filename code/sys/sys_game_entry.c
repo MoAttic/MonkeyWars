@@ -32,6 +32,7 @@
 #include "client/cl_capture.h"
 #include "client/cl_runner.h"
 #include "client/cl_runner_match.h"
+#include "client/cl_runner_render.h"
 #include "client/cl_runner_rig.h"
 #include "client/cl_update_check.h"
 #include "debug/dbg_public.h"
@@ -1942,6 +1943,24 @@ static bool capture_start(char *error, size_t capacity) {
 }
 
 /**
+ * Tells the scenario runner what the renderer made so far.
+ *
+ * @param out Receives the counts.
+ * @return False before the first picture.
+ */
+static bool runner_work(RunnerRenderWork *out) {
+    R_RenderStats stats;
+    if (!Sys_GetRenderStats(&stats))
+        return false;
+    *out = (RunnerRenderWork){.pictures = stats.frames_drawn,
+                              .textures = stats.textures_made,
+                              .pipelines = stats.pipelines_made,
+                              .models = R_ModelsMade(),
+                              .texture_bytes = stats.held_texture_bytes};
+    return true;
+}
+
+/**
  * Gives each picture to the scenario runner and the still capture.
  *
  * @param interpolated 1 when no simulation tick ran for the picture. Neither reads it.
@@ -2113,6 +2132,8 @@ static int run_engine(const SysOptions *options, const char *base) {
                                               .speed = RageRunner_Speed,
                                               .lockstep = CL_CaptureLockstep};
     Sys_FrameHooksSet(&frame_hooks);
+    static const RunnerRenderHooks render_hooks = {.work = runner_work};
+    runner_render_install(&render_hooks);
     result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);
 done:

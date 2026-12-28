@@ -119,6 +119,12 @@ typedef struct R_ModelState {
 R_ModelHandle R_ModelRegister(const Pack_Model *model);
 
 /**
+ * Counts the models registered since the program started, released ones too.
+ * @return The count.
+ */
+uint64_t R_ModelsMade(void);
+
+/**
  * Releases a registered render model handle.
  * @param model Handle previously returned by R_ModelRegister.
  */

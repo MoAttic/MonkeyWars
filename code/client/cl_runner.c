@@ -36,7 +36,20 @@
 #endif
 
 enum { FRAME_CAPACITY = 262144, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+enum { WINDOWS_MAX = 8, PREVIEWS_MAX = 1024 };
 enum { CONSOLE_QUEUE = 16, SPEED_MAX = 1000, TEXT_CHUNK = 4096, TEXT_MAX = 64 * 1024 * 1024 };
+
+/* One measure step: its pictures among all of the run, and what was made while it ran. */
+typedef struct {
+    size_t first, count;
+    RunnerRenderWork begin, end;
+    double rss_mib;          /* at its last picture */
+    double shown_max_ms;     /* the longest wait from the cursor on a preview to its picture */
+    int shown_worst;         /* and that preview */
+    uint32_t worst_us[PREVIEWS_MAX]; /* the longest picture while the cursor was on each preview */
+    int previews;
+    RunnerStats stats;
+} RunnerWindow;
 
 static struct {
     const RunnerScenario *scenario;
@@ -64,7 +77,16 @@ static struct {
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
     atomic_ullong game_frames; /* the frames that ran the simulation */
     /* crossing threads */
-    atomic_int measuring, ended, reported, status;
+    atomic_int measuring, ended, reported, status; /* measuring holds the number of the window, 0 for none */
+    atomic_int preview; /* the preview the cursor is on */
+    atomic_int previews;
+    /* game thread: the wait for the picture of the preview taken last */
+    int preview_shown, preview_waits;
+    uint64_t preview_taken_ns;
+    RunnerWindow windows[WINDOWS_MAX];
+    /* window thread */
+    int window;
+    unsigned long long pictures_drawn; /* when the last picture counted */
     /* window thread */
     uint64_t last_picture_ns, start_ns;
     RunnerFrames frames;
@@ -103,6 +125,13 @@ static RunnerRenderHooks render_hooks;
 void runner_render_install(const RunnerRenderHooks *hooks)
 {
     render_hooks = hooks ? *hooks : (RunnerRenderHooks){0};
+}
+
+static RunnerRenderWork runner_render_work(void)
+{
+    RunnerRenderWork work = {0};
+    if (!render_hooks.work || !render_hooks.work(&work)) return (RunnerRenderWork){0};
+    return work;
 }
 
 static int runner_render_last(RunnerRenderFrame *out)
@@ -651,6 +680,8 @@ void RageRunner_Poll(void)
             say("runner: match on level %s at poll %ld\n", level_label(view.level), run.script.poll);
         }
         view.boss_kinds = run.boss_kinds;
+        view.previews = atomic_load(&run.previews);
+        view.preview_shown = run.preview_shown;
         if (run.script.status == RUNNER_RUNNING) {
             if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
                 say("runner: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w, view.screen_h,
@@ -676,7 +707,7 @@ void RageRunner_Poll(void)
                 run.cpu_end = process_cpu_ms();
                 run.window_ended = 1;
             }
-            atomic_store(&run.measuring, run.script.measuring);
+            atomic_store(&run.measuring, run.script.measuring ? run.script.window : 0);
             if (run.script.status != RUNNER_RUNNING) atomic_store(&run.ended, 1);
         } else {
             memset(run.pads, 0, sizeof run.pads);
@@ -700,6 +731,33 @@ int Runner_TakeMatch(int owner, RunnerMatch *match)
     if (!ready) return 0;
     run.script.match_requested = 0;
     *match = run.scenario->match;
+    return 1;
+}
+
+int Runner_TakePreview(int owner, int count, int shown, int *place)
+{
+    (void)owner;
+    if (!run.scenario) return 0;
+    atomic_store(&run.previews, count);
+    run.preview_shown = shown;
+    const int window = run.script.window;
+    const int in_window = window > 0 && window <= WINDOWS_MAX;
+    if (shown && run.preview_waits && in_window) {
+        RunnerWindow *w = &run.windows[window - 1];
+        const double waited = (double)(SDL_GetTicksNS() - run.preview_taken_ns) / 1e6;
+        if (waited > w->shown_max_ms) {
+            w->shown_max_ms = waited;
+            w->shown_worst = atomic_load(&run.preview);
+        }
+        run.preview_waits = 0;
+    }
+    if (!run.script.preview_requested) return 0;
+    run.script.preview_requested = 0;
+    *place = run.script.preview_place;
+    atomic_store(&run.preview, *place);
+    run.preview_shown = 0;
+    run.preview_waits = 1;
+    run.preview_taken_ns = SDL_GetTicksNS();
     return 1;
 }
 
@@ -777,6 +835,64 @@ void Runner_NoteCheats(int matched, int flags)
 
 /* ---- the window thread: the frame loop's rig */
 
+/* The memory the process holds now, in MiB, 0 where the system does not say it in /proc. */
+static double rss_mib(void)
+{
+    FILE *f = fopen("/proc/self/status", "r");
+    char line[256];
+    long kib = 0;
+    while (f && !kib && fgets(line, sizeof line, f))
+        if (!strncmp(line, "VmRSS:", 6)) kib = strtol(line + 6, NULL, 10);
+    if (f && fclose(f) != 0) return 0.0;
+    return (double)kib / 1024.0;
+}
+
+/* Ends the window that is open: the memory is read once, after its last picture. */
+static void close_window(void)
+{
+    if (run.window > 0 && run.window <= WINDOWS_MAX) run.windows[run.window - 1].rss_mib = rss_mib();
+    run.window = 0;
+}
+
+/* Works out the frame times of each measure step. Sorts those of a step in place. */
+static void compute_windows(void)
+{
+    for (int i = 0; i < WINDOWS_MAX; ++i) {
+        RunnerWindow *w = &run.windows[i];
+        RunnerFrames frames = {.us = run.frames.us + w->first, .count = w->count, .capacity = w->count};
+        (void)runner_stats_compute(&frames, &w->stats);
+    }
+}
+
+/* What each measure step saw and made. */
+static void write_windows(FILE *f)
+{
+    put(f, ",\n \"windows\": [");
+    for (int i = 0; i < WINDOWS_MAX && run.windows[i].count; ++i) {
+        const RunnerWindow *w = &run.windows[i];
+        const RunnerStep *step = run.scenario->steps;
+        for (int measures = 0; step->kind != RUNNER_STEP_END; ++step)
+            if (step->kind == RUNNER_STEP_MEASURE && measures++ == i) break;
+        put(f, "%s\n  {\"step\": ", i ? "," : "");
+        runner_json_string(f, step->note);
+        put(f, ", \"fps\": ");
+        runner_json_stats(f, &w->stats);
+        put(f,
+            ", \"before\": {\"textures\": %llu, \"pipelines\": %llu, \"models\": %llu}, \"textures_made\": %llu, \"pipelines_made\": %llu, \"models_made\": %llu, \"texture_bytes_held\": %llu, "
+            "\"rss_mib\": %.1f, \"previews\": %d, \"shown_max_ms\": %.1f, \"shown_worst\": %d, \"worst_ms\": [",
+            w->begin.textures, w->begin.pipelines, w->begin.models, w->end.textures - w->begin.textures,
+            w->end.pipelines - w->begin.pipelines, w->end.models - w->begin.models, w->end.texture_bytes, w->rss_mib, w->previews, w->shown_max_ms, w->shown_worst);
+        for (int k = 0; k < w->previews; ++k) put(f, "%s%.2f", k ? ", " : "", (double)w->worst_us[k] / 1000.0);
+        put(f, "]}");
+        say("runner: window %d, %s: %zu pictures, p95 %.2f p99 %.2f max %.2f ms, %llu textures, %llu pipelines and %llu models "
+            "made, %.1f MiB of textures held, RSS %.1f MiB, longest wait for a picture %.0f ms (preview %d)\n",
+            i + 1, step->note, w->stats.frames, w->stats.p95_ms, w->stats.p99_ms, w->stats.max_ms, w->end.textures - w->begin.textures,
+            w->end.pipelines - w->begin.pipelines, w->end.models - w->begin.models,
+            (double)w->end.texture_bytes / 1048576.0, w->rss_mib, w->shown_max_ms, w->shown_worst);
+    }
+    put(f, "]");
+}
+
 static long peak_rss_kib(void)
 {
 #if defined(_WIN32)
@@ -817,6 +933,8 @@ static void write_report(void)
 {
     const RunnerScript *script = &run.script;
     RunnerStats stats;
+    close_window();
+    compute_windows(); /* first: a step finds its frame times by place, and the statistics of the run sort them all */
     (void)runner_stats_compute(&run.frames, &stats);
     int passed = script->status == RUNNER_PASSED;
     char why[512];
@@ -875,6 +993,7 @@ static void write_report(void)
         run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
         run.render_totals.frame.passes, run.render_totals.frame.skipped_unsupported,
         run.render_totals.frame.skipped_missing);
+    write_windows(f);
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
@@ -960,16 +1079,44 @@ void RageRunner_LiveOpen(void)
     run.start_ns = SDL_GetTicksNS();
 }
 
+/* Counts a picture into its window before the frame times take it. */
+static void window_picture(RunnerWindow *w, uint64_t took_ns)
+{
+    const int preview = atomic_load(&run.preview), previews = atomic_load(&run.previews);
+    const uint64_t us = took_ns / 1000u;
+    if (run.frames.count < run.frames.capacity) ++w->count;
+    w->previews = previews < PREVIEWS_MAX ? previews : PREVIEWS_MAX;
+    if (preview < PREVIEWS_MAX && us > w->worst_us[preview]) w->worst_us[preview] = us < UINT32_MAX ? (uint32_t)us : UINT32_MAX;
+    w->end = runner_render_work();
+}
+
 void RageRunner_Picture(void)
 {
     if (!run.scenario) return;
+    /* A turn of the loop for which the window had no free image drew nothing. Its time belongs to the next picture. */
+    if (render_hooks.work) {
+        const unsigned long long drawn = runner_render_work().pictures;
+        if (drawn == run.pictures_drawn) return;
+        run.pictures_drawn = drawn;
+    }
     const uint64_t now = SDL_GetTicksNS();
     /* The renderer's own diagnostics of the picture, summed over the measured window. The renderer times no GPU
      * pass the runner can read, so the GPU series stays zero. */
     const double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
     RunnerRenderFrame drawn = {0};
     const int have_render = runner_render_last(&drawn);
-    if (atomic_load(&run.measuring) && run.last_picture_ns) {
+    const int window = atomic_load(&run.measuring);
+    if (window != run.window) {
+        close_window();
+        run.window = window;
+        if (window > 0 && window <= WINDOWS_MAX) {
+            RunnerWindow *w = &run.windows[window - 1];
+            w->first = run.frames.count;
+            w->begin = runner_render_work();
+        }
+    }
+    if (window && run.last_picture_ns) {
+        if (window <= WINDOWS_MAX) window_picture(&run.windows[window - 1], now - run.last_picture_ns);
         if (have_render) runner_render_add(&run.render_totals, &drawn);
         runner_frames_add(&run.frames, now - run.last_picture_ns);
         runner_series_add(&run.cpu_series, cpu_ms - run.last_cpu_ms);

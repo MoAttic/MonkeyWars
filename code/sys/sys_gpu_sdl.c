@@ -109,8 +109,9 @@ typedef struct {
 static RenderResources resources;
 /* The new textures of the set whose pixels the next frame drawn carries to the GPU. */
 static SysTextureUploads texture_uploads;
-/* Every scene texture made since the device opened. */
-static uint64_t textures_created;
+/* Every scene texture and pipeline made since the device opened, and the bytes of the scene textures it holds. The render
+ * thread makes pipelines while the frame thread reads the counts. */
+static _Atomic uint64_t frames_drawn, textures_created, pipelines_created, texture_bytes_held;
 static SDL_GPUTexture *default_white;
 static SDL_GPUTextureFormat depth_format;
 /* SDL's flags, each read here once. SDL writes them as (1u << 0), whose int shift count bugprone-signed-bitwise
@@ -534,6 +535,10 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
             for (size_t i = 0; i < keep; ++i)
                 old.textures[i] = NULL;
         release_resources(&old);
+        uint64_t held = 0;
+        for (size_t i = 0; i < mesh->texture_count; ++i)
+            held += Sys_TextureBytes(mesh->textures[i].width, mesh->textures[i].height);
+        texture_bytes_held = held;
         upload_report(mesh, keep, Sys_Nanoseconds() - started_ns);
         load_report(mesh, keep, texture_uploads.runs - runs_before);
         ok = true;
@@ -751,14 +756,14 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     Sys_CrashProgress();
     /* A software Vulkan compiles each pipeline on the calling thread, so the first draw of every state is a stall. The
      * count and the time are on the log, so a slow level is told from a slow driver. */
-    static uint32_t pipelines_made;
     static uint64_t pipeline_ns_total;
     const uint64_t took_ns = Sys_Nanoseconds() - created_ns;
     pipeline_ns_total += took_ns;
-    ++pipelines_made;
+    const uint64_t pipelines_made = ++pipelines_created;
     if (took_ns >= (uint64_t)250 * 1000000u) {
         char note[160];
-        if (snprintf(note, sizeof note, "video: pipeline %u took %llu ms (total %llu ms)", pipelines_made,
+        if (snprintf(note, sizeof note, "video: pipeline %llu took %llu ms (total %llu ms)",
+                     (unsigned long long)pipelines_made,
                      (unsigned long long)(took_ns / 1000000u),
                      (unsigned long long)(pipeline_ns_total / 1000000u)) > 0)
             Sys_Log(note);
@@ -1759,6 +1764,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     const uint64_t end_ns = Sys_Nanoseconds();
     last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
     has_stats = true;
+    ++frames_drawn;
     frame_counts.passes = (uint32_t)pass_count;
     frame_counts.triangles = last_stats.triangle_count;
     frame_counts.ring_ns = waited_ns - start_ns;
@@ -2077,6 +2083,10 @@ static bool gpu_stats(R_RenderStats *out) {
     if (!out || !has_stats)
         return false;
     *out = last_stats;
+    out->frames_drawn = frames_drawn;
+    out->textures_made = textures_created;
+    out->pipelines_made = pipelines_created;
+    out->held_texture_bytes = texture_bytes_held;
     return true;
 }
 
@@ -2113,7 +2123,7 @@ static void close_report(void) {
     if (textures_created && snprintf(note, sizeof note, "video: %llu scene textures made, %zu held at the close",
                                      (unsigned long long)textures_created, resources.texture_count) > 0)
         Sys_Log(note);
-    textures_created = 0;
+    frames_drawn = textures_created = pipelines_created = texture_bytes_held = 0;
 }
 
 /**

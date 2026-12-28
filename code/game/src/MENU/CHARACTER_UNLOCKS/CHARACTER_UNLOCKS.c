@@ -270,6 +270,18 @@ bool Menu_BayWaits(int seat) {
     return s_bays[seat].phase == MOTECH_BAY_PENDING;
 }
 
+bool Menu_BayShows(int seat) {
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    if (menu == NULL || s_bays[seat].phase != MOTECH_BAY_LIVE) {
+        return false;
+    }
+    if (UI_SelectStateGet()->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM) {
+        return true; /* another one in each frame */
+    }
+    const int pack = Menu_PackNumber(menu->players[seat].kind);
+    return s_bays[seat].shown.id == (pack > 0 ? (uint64_t)pack : BAY_MODEL);
+}
+
 /**
  * Forgets the fighter of a bay that cannot be drawn any more: the model of a seat on the page before, or a look that a live
  * reload took away.

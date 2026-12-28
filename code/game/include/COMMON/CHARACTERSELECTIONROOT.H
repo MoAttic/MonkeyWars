@@ -74,6 +74,12 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row);
  * @return True while the bay waits.
  */
 bool Menu_BayWaits(int seat);
+/**
+ * Tells whether the bay of a player on the character page shows the fighter the cursor of that player stands on.
+ * @param seat The player, 0 to 3.
+ * @return True once that fighter stands in the bay.
+ */
+bool Menu_BayShows(int seat);
 
 /** Moves each choosing player off a pack character that is hidden, to the character of the cartridge that is always open. */
 void Menu_LeaveHiddenCharacters(void);

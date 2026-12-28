@@ -3,6 +3,7 @@
  * good and cut off reports, and one measured run whose pictures arrive at 984 Hz and 37 Hz. argv[1] is a scratch folder
  * the test may write. No window opens. */
 #include "client/cl_runner.h"
+#include "client/cl_runner_render.h"
 #include "client/cl_runner_rig.h"
 #include "game/include/PORT/RUNNER_MATCH.H"
 #include "input/in_runner.h"
@@ -305,6 +306,57 @@ static void measured_run(const char *folder) {
     Test_Check(strstr(text, "\"available\": 0") && text[strlen(text) - 2] == '}', "a whole report");
 }
 
+/** What the renderer of the test made so far. */
+static RunnerRenderWork made;
+
+/** Tells the runner what was made. */
+static bool work(RunnerRenderWork *out) {
+    *out = made;
+    return true;
+}
+
+/**
+ * A sweep over three previews twice: the first lap makes a texture for each and has a slow picture on the second, the other lap
+ * makes nothing. The report tells the laps apart.
+ *
+ * @param folder The scratch folder.
+ */
+static void sweep_run(const char *folder) {
+    char report[512];
+    const int length = snprintf(report, sizeof report, "%s/sweep.json", folder);
+    Test_Check(length > 0 && (size_t)length < sizeof report, "the path of the report fits");
+    const RunnerRenderHooks hooks = {.work = work};
+    runner_render_install(&hooks);
+    Test_Check(BOOT("--runner", "menus", "--runner-steps", "flick=500 flick=500", "--runner-report", report) == -1, "it starts");
+    int asked = 0;
+    for (int poll = 0; poll < 200; ++poll) {
+        RageRunner_Poll();
+        int place = -1;
+        const int moved = Runner_TakePreview(7, 3, 1, &place);
+        if (moved) Test_Check(place == asked++ % 3, "the page is sent from preview to preview");
+        if (moved && asked <= 3) made.textures += 1, made.texture_bytes += 1024;
+        /* The slow picture takes five turns of the loop, four of which draw nothing. */
+        const int slow = moved && asked == 2;
+        for (int turn = 0; turn < (slow ? 5 : 1); ++turn) {
+            now_ns += slow ? 10000000 : 1000000;
+            made.pictures += turn == (slow ? 4 : 0);
+            RageRunner_Picture();
+        }
+    }
+    Test_Check(asked == 6, "two laps of three");
+    RageRunner_Interval();
+    Test_Check(RageRunner_Exit(5) == 0, "the run passed");
+    runner_render_install(NULL);
+    const char *first = strstr(slurp(folder, "sweep.json"), "\"windows\": [");
+    Test_Check(first != NULL, "the report has the steps");
+    const char *second = strstr(first + 13, "{\"step\": \"scripted step\", ");
+    second = second ? strstr(second + 1, "{\"step\": \"scripted step\", ") : NULL;
+    Test_Check(second != NULL, "one for each lap");
+    const char *slow = strstr(first, "50.00"), *many = strstr(first, "\"textures_made\": 3"), *none = strstr(second, "\"textures_made\": 0");
+    Test_Check(slow && slow < second && !strstr(second, "50.00"), "the slow picture belongs to the first lap");
+    Test_Check(many && many < second && none, "and so do the textures");
+}
+
 /** The bot AI pilots the human's seat only while a scenario with one human runs. */
 static void bot_pilot(void) {
     Test_Check(BOOT("--runner", "4p-splitscreen-hopeless") == -1 && !Runner_BotPilot(), "four humans");
@@ -317,10 +369,15 @@ static void bot_pilot(void) {
  * Runs the runner checks.
  *
  * @param argc Argument count.
- * @param argv The scratch folder is argv[1].
+ * @param argv The scratch folder is argv[1]. The word sweep after it runs the sweep alone.
  * @return 0 when every check passed.
  */
 int main(int argc, char **argv) {
+    if (argc == 3) { /* a process has one run */
+        Test_Check(strcmp(argv[2], "sweep") == 0, "the other run");
+        sweep_run(argv[1]);
+        return 0;
+    }
     Test_Check(argc == 2, "a scratch folder");
     refused_lines();
     Test_Check(!Runner_BotPilot(), "no scenario runs");

@@ -167,6 +167,9 @@ int Runner_TakeMatch(int owner, RunnerMatch *match);
 int Runner_BotPilot(void);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
 int Runner_TakeCheats(void);
+/* Character select and the arena page ask once a tick, each with how many previews the cursor can reach and whether the page
+ * shows the one it stands on. Answers 1 once per request with the place of the preview the cursor goes to, from 0. */
+int Runner_TakePreview(int owner, int count, int shown, int *place);
 /* The game tells the runner what it did: the match it seated (characters as seated, after any random pick), and the
  * cheat word after it entered every code with how many of the codes matched. */
 void Runner_NoteMatch(const RunnerMatch *seated);
@@ -175,6 +178,9 @@ void Runner_NoteCheats(int matched, int flags);
 /* Game side (TSMOS_UPDATEFRONTEND.c): runs a pending runner request at the attract demo's own start point. Answers 1
  * when it started a match, so the caller resets the idle timer as after the cartridge's own demo. */
 int Frontend_RunRunnerRequest(int owner);
+/* Game side (PREVIEW_SWEEP.c): moves the cursor of the first player to the preview a running sweep asks for, as the pointer
+ * does when it crosses the squares. Does nothing on a page with no previews. */
+void Preview_RunSweep(int owner);
 /* Game side (RANDOM_SETUPRANDOMTEAMS.c): the attract demo's own seating with the bot count, characters and level of the
  * request in place of the draws. Fills seated with what it seated. */
 void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated);

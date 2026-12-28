@@ -61,6 +61,9 @@ static GLint bake_light_location, bake_visibility_location, normal_map_location;
 static int max_texture_size = 4096, max_samples = 1;
 static int swap_interval = 1;
 static R_RenderStats last_stats;
+/* The frames drawn and every scene texture made since the device opened, and the bytes of the ones it holds with their mip
+ * levels. */
+static uint64_t frames_drawn, textures_created, texture_bytes_held;
 static bool has_stats;
 /* An armed capture: a pixel pack buffer filled inside the frame, read once its fence has signalled. */
 static GLuint armed_pbo;
@@ -388,6 +391,14 @@ static bool upload_held(const R_Mesh *mesh, size_t keep) {
     textures = next;
     texture_count = mesh->texture_count;
     white_texture = next_white;
+    textures_created += mesh->texture_count - keep;
+    texture_bytes_held = 0;
+    for (size_t i = 0; i < mesh->texture_count; ++i)
+        for (uint32_t w = mesh->textures[i].width, h = mesh->textures[i].height;; w = SDL_max(w / 2, 1u), h = SDL_max(h / 2, 1u)) {
+            texture_bytes_held += (uint64_t)w * h * 4u;
+            if (w <= 1 && h <= 1)
+                break;
+        }
     return true;
 }
 
@@ -1061,6 +1072,7 @@ static bool draw_held(const R_CommandList *commands) {
     glBindFramebuffer(GL_FRAMEBUFFER, full.fbo);
     if (glGetError() != GL_NO_ERROR)
         return gl_fail("draw frame");
+    ++frames_drawn;
     R_ComputeStats(commands, &last_stats);
     const uint64_t end_ns = Sys_Nanoseconds();
     last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
@@ -1181,6 +1193,9 @@ static bool gpu_stats(R_RenderStats *out) {
     if (!out || !has_stats)
         return false;
     *out = last_stats;
+    out->frames_drawn = frames_drawn;
+    out->textures_made = textures_created;
+    out->held_texture_bytes = texture_bytes_held;
     return true;
 }
 
@@ -1394,6 +1409,7 @@ static void gpu_close(void) {
     pass_scratch_capacity = 0;
     memset(samplers, 0, sizeof(samplers));
     last_stats = (R_RenderStats){0};
+    frames_drawn = textures_created = texture_bytes_held = 0;
     has_stats = false;
 }
 

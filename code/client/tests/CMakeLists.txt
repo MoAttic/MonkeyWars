@@ -34,6 +34,8 @@ client_test(runner "${client}/cl_runner.c" "${client}/cl_runner_catalog.c" "${cl
 target_include_directories(client_test_runner PRIVATE
     "$<TARGET_PROPERTY:${RAGE_SDL_TARGET},INTERFACE_INCLUDE_DIRECTORIES>")
 target_link_libraries(client_test_runner PRIVATE Threads::Threads m)
+add_test(NAME client_test_runner_sweep COMMAND client_test_runner "${runner_scratch}" sweep)
+set_tests_properties(client_test_runner_sweep PROPERTIES TIMEOUT 10)
 unset(client_test_args)
 
 client_test(resolution "${client}/cl_resolution.c")

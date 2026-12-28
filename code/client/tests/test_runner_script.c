@@ -39,6 +39,9 @@ static void malformed_words(void) {
         "level=36",
         "match=2",
         "start=1",
+        "flick=0",
+        "show=x",
+        "flick",
         "unknown",
         "a-word-that-is-far-too-long-to-be-any-step-at-all-even-with-a-value=1",
     };
@@ -202,6 +205,48 @@ static void one_player_combat_is_the_bots(void) {
     Test_Check(!runner_match_bot_pilot(NULL), "no match");
 }
 
+/** A flick and a show take every preview of the page in order, a show waits for each picture, and a page that never shows one
+ * fails the run. */
+static void sweeps(void) {
+    enum { PREVIEWS = 7, SLOW = 25 };
+    RunnerStep steps[4];
+    RunnerScenario scenario = {.steps = steps};
+    RunnerPad pads[RUNNER_PADS];
+    Test_Check(runner_steps_parse("flick=1000 show=1000", steps, 4, NULL) == 2, "parsed");
+    runner_script_begin(&script, &scenario);
+    int taken[2][PREVIEWS] = {0}, held = 0, last = -1;
+    int since = 0;
+    for (int poll = 0; poll < 2000 && script.status == RUNNER_RUNNING; ++poll) {
+        const RunnerView view = {.owner = RUNNER_OWNER_NONE, .previews = poll < 5 ? 0 : PREVIEWS, .preview_shown = since > SLOW};
+        const int window = script.window;
+        runner_script_poll(&script, &view, pads);
+        Test_Check(script.status != RUNNER_RUNNING || script.measuring, "the whole sweep is measured");
+        ++since;
+        if (!script.preview_requested || ++held < 3) continue; /* the page takes a request some polls later */
+        held = 0;
+        script.preview_requested = 0;
+        Test_Check(script.window >= 1 && script.window <= 2, "one window for each sweep");
+        Test_Check(script.preview_place == (last + 1) % PREVIEWS, "one preview after another");
+        if (window == 2 && last >= 0 && script.preview_place > 0)
+            Test_Check(since > SLOW + RUNNER_SHOW_POLLS, "a show stays until the picture has stood");
+        last = script.preview_place;
+        ++taken[script.window - 1][last];
+        since = 0;
+    }
+    Test_Check(script.status == RUNNER_PASSED && !script.measuring && script.window == 2, "both sweeps end");
+    for (int i = 0; i < PREVIEWS; ++i)
+        Test_Check(taken[0][i] == 1 && taken[1][i] == 1, "each preview once in each sweep");
+
+    Test_Check(runner_steps_parse("show=300", steps, 4, NULL) == 1, "parsed");
+    runner_script_begin(&script, &scenario);
+    for (int poll = 0; poll < 400 && script.status == RUNNER_RUNNING; ++poll) {
+        const RunnerView view = {.owner = RUNNER_OWNER_NONE, .previews = PREVIEWS};
+        runner_script_poll(&script, &view, pads);
+        script.preview_requested = 0;
+    }
+    Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, "timed out"), "a picture that never comes fails");
+}
+
 /**
  * Runs the script checks.
  *
@@ -216,5 +261,6 @@ int main(void) {
     count_seeds();
     mode_seeds();
     one_player_combat_is_the_bots();
+    sweeps();
     return 0;
 }

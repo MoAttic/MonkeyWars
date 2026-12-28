@@ -26,6 +26,8 @@ typedef struct {
     unsigned boss_kinds;    /* bit (kind - RUNNER_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
     const RunnerArms *arms; /* what each seat's pinned weapon did in the running weapon check, RUNNER_SEATS of them, or NULL */
     int bots;               /* the bots the player settings seat; read only while match is 1 */
+    int previews;           /* the previews the page on top has, 0 for none */
+    int preview_shown;      /* 1 once the page shows the preview the last request asked for */
 } RunnerView;
 
 typedef enum { RUNNER_RUNNING, RUNNER_PASSED, RUNNER_FAILED } RunnerStatus;
@@ -50,6 +52,10 @@ typedef struct {
     const char *console_text;
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
     int measuring;
+    int window;                            /* the measure steps begun, so the one that runs has a number from 1 */
+    int preview_requested, preview_place;  /* raised by a sweep with the preview it wants, cleared by the taker */
+    int preview_next;                      /* the previews the sweep asked for */
+    long preview_polls;                    /* the polls the cursor has rested on the last one */
     int arms_condition;                    /* RUNNER_ARMS_* of the running weapon check, RUNNER_ARMS_NONE for none */
     int arms_restart;                      /* raised to count a weapon check from here, cleared by the taker */
     int arms_repeats;                      /* times the running pass of a weapon check began again */
@@ -70,6 +76,7 @@ void runner_combat_pad(int pad, long poll, RunnerPad *out);
 int runner_script_visited(const RunnerScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--runner-steps). Each word is one step:
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
+ *   flick=N  show=N (a sweep of the previews of the page, at most N polls)
  *   mark  same  seated  bots=N  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask (1 pad 1, F all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */

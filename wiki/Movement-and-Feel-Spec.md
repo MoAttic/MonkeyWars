@@ -55,6 +55,10 @@ knob.
 - The eye of a walking player, the fighters and the lifts glide between two built
   frames, while the mouse turns the view in every picture.
   Test: `tests/game_camera_split_aim_and_fov_determinism/test_walk_look.c`.
+- The feet are set on the ground in one step, and the eye comes after them on a
+  spring (`code/game/include/PORT/PLAYER_EYE.H`), so stairs and the facets of an
+  arena do not shake the view.
+  Test: `tests/motion_smoothness/test_motion_smoothness.c`.
 - The authored 30 Hz cadence is swept over many render rates in
   `tests/framerate/test_cadence.c`.
 

@@ -492,23 +492,41 @@ int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
     return (int)solved[at].id;
 }
 
+/* Tells whether a scale is a finite number above zero. */
+static bool scale_ok(float scale)
+{
+    return isfinite(scale) && scale > 0.0f;
+}
+
+/* Tells whether a box has an area. */
+static bool has_area(MwuiRect r)
+{
+    return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
+/* The square of the distance from a point to a box, 0 on it, or infinity when it is further than reach across or down. */
+static float apart_from(MwuiRect r, float x, float y, float reach)
+{
+    const float dx = fmaxf(fmaxf(r.x0 - x, x - r.x1), 0.0f), dy = fmaxf(fmaxf(r.y0 - y, y - r.y1), 0.0f);
+    return dx <= reach && dy <= reach ? dx * dx + dy * dy : INFINITY;
+}
+
 int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y)
 {
     const int hit = mwui_hit(boxes, count, x, y);
-    if (hit != 0 || !boxes || count > MWUI_HIT_MAX_BOXES || !isfinite(x) || !isfinite(y) || !isfinite(scale) || !(scale > 0.0f))
+    const bool listed = boxes && count <= MWUI_HIT_MAX_BOXES, placed = isfinite(x) && isfinite(y);
+    if (hit != 0 || !listed)
         return hit;
+    if (!placed || !scale_ok(scale))
+        return 0;
     const float reach = MWUI_POINTER_REACH * scale;
     int nearest = 0;
     float best = INFINITY;
     for (int i = 0; i < count; i++) {
         const MwuiBox *b = &boxes[i];
-        if (b->node->id <= 0 || !(b->rect.x1 > b->rect.x0) || !(b->rect.y1 > b->rect.y0))
+        if (b->node->id <= 0 || !has_area(b->rect))
             continue;
-        const float dx = fmaxf(fmaxf(b->rect.x0 - x, x - b->rect.x1), 0.0f);
-        const float dy = fmaxf(fmaxf(b->rect.y0 - y, y - b->rect.y1), 0.0f);
-        if (!(dx <= reach) || !(dy <= reach))
-            continue;
-        const float apart = dx * dx + dy * dy;
+        const float apart = apart_from(b->rect, x, y, reach);
         if (b->node->disabled && !(apart > 0.0f))
             return 0;
         if (b->focusable && apart < best) {
@@ -530,17 +548,32 @@ MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float
     return (MwuiRect){x0, y0, x0 + width, y0 + height};
 }
 
+/* The focusable box of a row, or NULL when there is none. */
+static const MwuiBox *row_box(const MwuiBox *boxes, int count, int id)
+{
+    for (int i = 0; i < count; i++)
+        if (boxes[i].focusable && boxes[i].node->id == id)
+            return &boxes[i];
+    return NULL;
+}
+
+/* The picture that is the left arrow of a row, or NULL when the row shows none. */
+static const MwuiBox *arrow_box(const MwuiBox *boxes, int count, int id)
+{
+    for (int i = 0; i < count; i++)
+        if (boxes[i].node->turns_back == id && has_area(boxes[i].rect))
+            return &boxes[i];
+    return NULL;
+}
+
 bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float *x0, float *x1)
 {
-    const MwuiBox *row = NULL, *arrow = NULL;
-    if (!boxes || !theme || !x0 || !x1 || id <= 0 || !isfinite(scale) || !(scale > 0.0f))
+    const bool given = boxes && theme, answers = x0 && x1;
+    if (!given || !answers)
         return false;
-    for (int i = 0; i < count; i++) {
-        if (boxes[i].focusable && boxes[i].node->id == id)
-            row = &boxes[i];
-        else if (boxes[i].node->turns_back == id && boxes[i].rect.x1 > boxes[i].rect.x0)
-            arrow = &boxes[i];
-    }
+    if (id <= 0 || !scale_ok(scale))
+        return false;
+    const MwuiBox *row = row_box(boxes, count, id), *arrow = arrow_box(boxes, count, id);
     if (!row)
         return false;
     const float reach = MWUI_ARROW_REACH * scale;

@@ -191,11 +191,49 @@ static int turn_of(const MwuiBox *boxes, int count, const MwuiTheme *theme, floa
  */
 static void follow_drag(MwuiNav *nav, const MoTechPointerEvent *event, MoTechPointerGestureKind gesture, int status)
 {
+    const bool let_go = event->kind == MOTECH_POINTER_RELEASE && event->button == MOTECH_POINTER_PRIMARY;
     if (event->kind == MOTECH_POINTER_PRESS)
         nav->dragging = status == MOTECH_OK && gesture == MOTECH_GESTURE_SET_LEVEL;
-    else if (status == MOTECH_ERR_NOT_FOUND ||
-             (event->kind == MOTECH_POINTER_RELEASE && event->button == MOTECH_POINTER_PRIMARY))
+    else if (let_go || status == MOTECH_ERR_NOT_FOUND)
         nav->dragging = false;
+}
+
+/**
+ * Steps the pointer stream with the event on the row that takes it.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param solved the pointer boxes of them
+ * @param solved_count the count of those
+ * @param scale window pixels per design unit
+ * @param event the event
+ * @param gesture receives what the event made
+ * @return the status of motech_pointer_step
+ */
+static int step_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MoTechPointerBox *solved, int solved_count,
+                        float scale, const MoTechPointerEvent *event, MoTechPointerGesture *gesture)
+{
+    MoTechPointerEvent aimed = *event;
+    /* A drag follows its slider wherever the pointer goes. */
+    const bool follows = nav->dragging && event->kind == MOTECH_POINTER_MOVE;
+    if (event->kind != MOTECH_POINTER_BACK && !follows)
+        aim(boxes, count, solved, solved_count, scale, &aimed);
+    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)solved_count, &aimed, gesture);
+    if (status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND)
+        follow_drag(nav, event, gesture->kind, status);
+    return status;
+}
+
+/**
+ * Gives the level a press or drag sets. One past the end was moved onto the track, a hair short of the end it means.
+ * @param slider the pointer box of the slider
+ * @param x the x of the event
+ * @param fraction the fraction of the track the step answered
+ * @return the level, 0 to 1
+ */
+static float level_of(const MoTechPointerBox *slider, float x, float fraction)
+{
+    return slider && x >= slider->track.x + slider->track.w ? 1.0f : fraction;
 }
 
 int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
@@ -209,14 +247,8 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
     if (n < 0)
         return MOTECH_ERR_INVALID;
-    MoTechPointerEvent aimed = *event;
-    /* A drag follows its slider wherever the pointer goes. */
-    if (event->kind != MOTECH_POINTER_BACK && !(nav->dragging && event->kind == MOTECH_POINTER_MOVE))
-        aim(boxes, count, solved, n, scale, &aimed);
     MoTechPointerGesture gesture = {0};
-    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)n, &aimed, &gesture);
-    if (status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND)
-        follow_drag(nav, event, gesture.kind, status);
+    const int status = step_pointer(nav, boxes, count, solved, n, scale, event, &gesture);
     if (status != MOTECH_OK)
         return status;
     const int id = (int)gesture.id;
@@ -231,14 +263,11 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         focus_to(nav, id);
         *out = act(MWUI_ACT_ACTIVATE, id, 0);
         break;
-    case MOTECH_GESTURE_SET_LEVEL: {
-        const MoTechPointerBox *slider = solved_box(solved, n, id);
+    case MOTECH_GESTURE_SET_LEVEL:
         focus_to(nav, id);
         *out = act(MWUI_ACT_LEVEL, id, 0);
-        /* A press past the end was moved onto the track, a hair short of the end it means. */
-        out->level = slider && event->point.x >= slider->track.x + slider->track.w ? 1.0f : gesture.fraction;
+        out->level = level_of(solved_box(solved, n, id), event->point.x, gesture.fraction);
         break;
-    }
     case MOTECH_GESTURE_TURN:
         focus_to(nav, id);
         *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));

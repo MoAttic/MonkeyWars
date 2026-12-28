@@ -2137,6 +2137,21 @@ static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, cons
 }
 
 /**
+ * Keeps the name of a tab selector between its arrows, so it never moves them. Any other row keeps its box.
+ * @param node the row
+ * @param arrow the boxes of the left and the right arrow
+ * @param scale the scale
+ * @param box the box of the words
+ */
+static void stand_between(const MwuiNode *node, const MwuiRect arrow[2], float scale, UI_TextBox *box)
+{
+    if (node->kind != MWUI_TABS)
+        return;
+    box->x0 = arrow[0].x1 + 4.0f * scale;
+    box->x1 = arrow[1].x0 - 4.0f * scale;
+}
+
+/**
  * Draws the words of every row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
  * @param assets the assets
@@ -2183,7 +2198,6 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const float x_left = row ? rc.x0 + pad : rc.x0;
         const float x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
-        const bool tabs = node->kind == MWUI_TABS;
         const MwuiRect arrow[2] = {mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, false),
                                    mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, true)};
         const char *label_line = nullptr;
@@ -2277,10 +2291,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 else
                     lx1 = row ? fmaxf(x_left + scale, mid - gutter) : x_right;
                 box = (UI_TextBox){x_left, y0, lx1, y1};
-                if (tabs) { /* the name stands between the arrows and never moves them */
-                    box.x0 = arrow[0].x1 + 4.0f * scale;
-                    box.x1 = arrow[1].x0 - 4.0f * scale;
-                }
+                stand_between(node, arrow, scale, &box);
                 align = !row && !node->lead &&
                                 (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
@@ -2305,7 +2316,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             int status = fit_box(font, line, &box, &draws);
             if (status == MOTECH_OK && draws)
                 status = emit_line(&held, font, r, line, box, align, style, color);
-            if (status == MOTECH_OK && draws && tabs)
+            if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)
                 status = draw_arrows(assets, r, arrow, color.a);
             if (status != MOTECH_OK)
                 return status;

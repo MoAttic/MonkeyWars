@@ -160,6 +160,7 @@ static void presets(void) {
     const Com_Json *list = Com_JsonMember(document, "configurePresets");
     static const char *const names[] = {
         "linux-x86_64-release",   "linux-i386-release",   "android-arm64-release",
+        "linux-arm64-tiny-release",
         "android-armv7-release",  "android-x86_64-release", "android-x86-release",
         "windows-x86_64-release", "windows-i686-release"};
     bool named[sizeof names / sizeof *names] = {false};

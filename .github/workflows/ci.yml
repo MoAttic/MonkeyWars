@@ -30,7 +30,7 @@ jobs:
         run: |
           set -eu
           tmp=$(mktemp -d)
-          awk '!/^#/ && $2 == "apt" { sub(/:i386$/, "", $3); print $3 }' tools/ci/requirements.txt | sort -u > "$tmp/names"
+          awk '!/^#/ && $2 == "apt" { sub(/:(i386|arm64)$/, "", $3); print $3 }' tools/ci/requirements.txt | sort -u > "$tmp/names"
           test -s "$tmp/names"
           # apt-cache fails on an unknown name; the report below names it.
           # shellcheck disable=SC2046
@@ -67,3 +67,39 @@ jobs:
             export CI_COMMITS
           fi
           JOBS="$(nproc)" sh tools/ci/ci.sh
+
+  build-linux-arm64:
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install ARM Linux build dependencies
+        run: |
+          set -eu
+          dpkg --add-architecture arm64
+          apt-get update
+          packages=$(sh tools/ci/requirements.sh apt build linux linux-arm64)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
+      - name: Build and start the Tiny target
+        run: |
+          set -eu
+          export CI_OUT="$RUNNER_TEMP/ci-out"
+          JOBS="$(nproc)" sh tools/ci/linux-arm64.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: monkeywars-linux-arm64
+          path: ${{ runner.temp }}/ci-out/linux-arm64/monkeywars
+          retention-days: 7
+          if-no-files-found: error

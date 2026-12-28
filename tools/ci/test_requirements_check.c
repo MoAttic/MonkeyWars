@@ -40,6 +40,8 @@ static const File clean[] = {
            "build module gtk+-3.0\n"
            "linux-i386 apt mesa-vulkan-drivers:i386\n"
            "linux-i386 apt xvfb\n"
+           "linux-arm64 apt libgles-dev:arm64\n"
+           "linux-arm64 apt qemu-user\n"
            "smoke apt libc6-dev\n"
            "android toolchain android-ndk=29.0.14206865\n"
            "android toolchain android-platform=android-35\n"
@@ -47,7 +49,8 @@ static const File clean[] = {
            "android apt unzip\n"
            "source dep SDL3=https://example.com/SDL.git@" SDL "\n"
            "source dep MoTech=https://example.com/MoTech.git@" MOTECH "\n"},
-    {CI_WORKFLOW, "jobs:\n  test:\n" BOOT ASK("apt build") TAKE ASK("llvm ci") TAKE},
+    {CI_WORKFLOW, "jobs:\n  test:\n" BOOT ASK("apt build") TAKE ASK("llvm ci") TAKE
+     "  build-linux-arm64:\n" BOOT ASK("apt build linux-arm64") TAKE},
     {RELEASE_WORKFLOW, "jobs:\n"
                        "  build-linux:\n" BOOT ASK("apt build") TAKE
      "  build-linux-i386:\n" BOOT ASK("apt build linux-i386") TAKE
@@ -155,7 +158,7 @@ static void check_schema(void) {
         {"build pip cmake", "unknown kind"},
         {"Build apt cmake", "bad role"},
         {"build apt Cmake", "bad package name"},
-        {"build apt cmake:arm64", "bad package name"},
+        {"build apt cmake:armhf", "bad package name"},
         {"build apt glslang-tools", "listed twice"},
         {"build apt cmake\r", "CR line ending"},
         {"build\tapt cmake", "a tab or a character outside ASCII"},
@@ -221,6 +224,8 @@ static void check_jobs_cruft_and_pins(void) {
             "job test does not install glslang-tools");
     changed(CI_WORKFLOW, "apt build", "apt build linux-i386",
             "job test installs mesa-vulkan-drivers:i386");
+    changed(LIST, "linux-arm64 apt qemu-user\n", "linux-arm64 apt cmake\n",
+            "job build-linux-arm64 does not install qemu-user");
     changed(LIST, "linux-i386 apt xvfb\n", "linux-i386 apt cmake\n",
             "job build-linux-i386 does not install xvfb");
     changed(LIST, nullptr, "build apt gcc\n", "gcc is cruft");

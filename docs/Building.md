@@ -14,6 +14,7 @@ export PATH=/usr/lib/llvm-23/bin:$PATH
 CMake refuses any compiler that is not Clang 23. Other builds name other roles after `apt build`:
 
 - 32-bit Linux: `shaders linux linux-i386`, after `dpkg --add-architecture i386` and `apt update`.
+- 64-bit ARM Linux: `linux linux-arm64`, after `dpkg --add-architecture arm64` and `apt update`.
 - Windows: `shaders windows-x86_64` or `shaders windows-i686`. Clang takes the mingw-w64 headers and libraries from these
   packages, not their compiler.
 - Android: `android`, then `sh tools/ci/android-sdk.sh <sdk folder>`.
@@ -102,6 +103,21 @@ build tree as disabled. After `tools/ci/windows-x64.sh` or `tools/ci/windows-i68
 cmake --preset linux-x86_64-release -DBUILD_TESTING=OFF -DRAGE_INSTALL_TEST=OFF
 cmake --build --preset linux-x86_64-release
 ```
+
+## The Tiny target
+
+Tiny is the build for small ARM boards with a VideoCore IV GPU and 512 MB of memory or less. It is a cross build for 64-bit
+ARM Linux that draws with OpenGL ES 2.0 through Mesa's vc4 driver.
+
+```sh
+cmake --preset linux-arm64-tiny-release
+cmake --build --preset linux-arm64-tiny-release
+```
+
+`RAGE_GPU` chooses the GPU device of any build: `sdl` (Vulkan or Direct3D 12), `gles3` or `gles2`. The OpenGL ES 2.0 device
+draws the baked light of the levels, so it refuses `r_levelDynamicLighting 1` and `r_msaa`. A new Tiny player starts with the
+bilinear texture filter. `r_aaMethod` still smooths edges. On a build machine without the arm64 packages, unpack them and
+`wayland-protocols` in a folder and pass it as `-DRAGE_ARM64_SYSROOT`. `sh tools/ci/linux-arm64.sh` builds the game and starts it under `qemu-aarch64`.
 
 ## Debug
 

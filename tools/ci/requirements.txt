@@ -120,6 +120,33 @@ linux-i386 apt libgbm-dev:i386
 linux-i386 apt xvfb # the X11 dialog test
 linux-i386 apt mesa-vulkan-drivers:i386 # the software Vulkan device of the install tests
 
+# The Tiny target, a cross build for 64-bit ARM Linux: the C and C++ runtime files and the same libraries for arm64.
+linux-arm64 apt libc6-dev:arm64
+linux-arm64 apt libgcc-14-dev:arm64
+linux-arm64 apt libstdc++-14-dev:arm64
+linux-arm64 apt libgl-dev:arm64
+linux-arm64 apt libopengl-dev:arm64
+linux-arm64 apt libegl-dev:arm64
+linux-arm64 apt libgles-dev:arm64
+linux-arm64 apt libx11-dev:arm64
+linux-arm64 apt libxext-dev:arm64
+linux-arm64 apt libxrandr-dev:arm64
+linux-arm64 apt libxcursor-dev:arm64
+linux-arm64 apt libxi-dev:arm64
+linux-arm64 apt libxfixes-dev:arm64
+linux-arm64 apt libxss-dev:arm64
+linux-arm64 apt libwayland-dev:arm64
+linux-arm64 apt libxkbcommon-dev:arm64
+linux-arm64 apt libfreetype-dev:arm64
+linux-arm64 apt libfontconfig-dev:arm64
+linux-arm64 apt libasound2-dev:arm64
+linux-arm64 apt libpulse-dev:arm64
+linux-arm64 apt libdbus-1-dev:arm64
+linux-arm64 apt libudev-dev:arm64
+linux-arm64 apt libdrm-dev:arm64
+linux-arm64 apt libgbm-dev:arm64
+linux-arm64 apt qemu-user # starts the program on the build machine
+
 # The slice tests of the 64-bit Linux build: an X server and a software Vulkan device.
 linux-test apt xvfb
 linux-test apt mesa-vulkan-drivers

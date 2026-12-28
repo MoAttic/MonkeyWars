@@ -41,7 +41,7 @@ LC_ALL=C awk -v kind="$kind" -v wanted="$*" '
         if ($3 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/) bad("bad " $2 " name " $3)
         next
     }
-    $2 == "apt" && $3 !~ /^[a-z0-9][a-z0-9+.-]+(:i386)?$/ { bad("bad package name " $3); next }
+    $2 == "apt" && $3 !~ /^[a-z0-9][a-z0-9+.-]+(:(i386|arm64))?$/ { bad("bad package name " $3); next }
     $2 == "llvm" {
         value = carrier($3)
         if (value == "") { bad("unknown LLVM tool " $3); next }

@@ -11,6 +11,10 @@
 #define CAMERA_MENU_FOVY 45.0f
 /** The shape of the picture a field of view of the cartridge is given for. A camera of another shape keeps its width. */
 #define CAMERA_FOVY_SHAPE 1.2792794f
+/** The distance of the near plane of every view of the world. */
+#define CAMERA_NEAR_PLANE 16.0f
+/** The fog position of a view and of a region runs from 0 to this along the encoded depth. */
+#define CAMERA_FOG_DEPTH_UNITS 1000.0f
 
 /**
  * Tells whether a camera looks through the lens of the menus.

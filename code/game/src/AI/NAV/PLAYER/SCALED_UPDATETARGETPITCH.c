@@ -31,8 +31,6 @@ extern CNavData g_navigationGraph;
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-extern s32 CCollision_SweepPoint(void *actorStorage, CVector3 startPosition, CVector3 desired, void *motionSettings);
-
 /* Revives a player whose down timer at 0x1340 has run past its limit (30 ticks, or 900 in
    control modes 12 and 15 while g_gameSettings.counters.enabled asks): clears the timer and calls Player_PlacePlayerForRound
    unless the session at 0x98 is running and the player's team membership at 0x94 and control
@@ -192,27 +190,6 @@ void Scaled_ClearAuxiliaryBehaviorState(AiController *controller) {
     controller->jumpLinkActive = 0;
     controller->kindFourLinkActive = 0;
     controller->holdMovement = 0;
-}
-
-s32 Scaled_HasLineOfSight(SharedPlayer **fromRef, SharedPlayer *target) {
-    CVector3 first;
-    CVector3 second;
-
-    if (fromRef == 0 || target == 0) {
-        return 0;
-    }
-
-    {
-        SharedPlayer *from = ((SharedPlayer *)(*(void **)fromRef));
-        first = from->actor.position0;
-        second = target->actor.position0;
-        first.y += g_difficultyAimHeightOffset;
-        second.y += g_difficultyAimHeightOffset;
-        if (CCollision_SweepPoint(from, first, second, &g_particleCollisionProbeResult) != 0) {
-            return g_collisionCurrentActor->actor == target;
-        }
-        return 1;
-    }
 }
 
 s32 Scaled_MatchesBehaviorStateFilter(AiController *controller) {

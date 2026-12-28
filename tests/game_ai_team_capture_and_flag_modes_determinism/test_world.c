@@ -429,6 +429,11 @@ s32 Route_GetRouteRelation(void *graph, s32 from, s32 to) {
     (void)to;
     return 1;
 }
+s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target) {
+    (void)bot;
+    (void)target;
+    return 1;
+}
 void Nav_RunBehaviorHandler(void *brain) {
     (void)brain;
 }

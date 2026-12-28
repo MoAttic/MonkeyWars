@@ -22,6 +22,7 @@ set(portal_units
     "${nav}/ROAM/ROAM.c"
     "${nav}/ROAMGOAL/ROAMGOAL.c")
 set(pickup_units
+    "${nav}/MANEUVER/MANEUVER.c"
     "${nav}/PICKUPGOAL/PICKUPGOAL.c"
     "${nav}/PICKUPSELECT/PICKUPSELECT.c"
     "${nav}/PLAYERSTATE/PLAYERSTATE.c"

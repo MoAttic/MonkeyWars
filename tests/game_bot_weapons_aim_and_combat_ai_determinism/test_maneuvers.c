@@ -3,6 +3,7 @@
  * its distance, changes range states, breaks off when hurt, and drops a target that dies, hides,
  * joins its team or gets out of reach. */
 #include "COMMON/ACTORREC.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "GAME/ATTACK_SELECTWEIGHTEDATTACKBEHAVIOR.H"
 #include "fixture.h"
 
@@ -193,6 +194,38 @@ static void test_view(void) {
     Test_Check(look() == -1, "an old hit is forgotten");
 }
 
+/** A bot notices, chases and keeps sight of a target only as far as that target can see. */
+static void test_sight_limit(void) {
+    static GameplayCamera view;
+    Bots_Init(2, 0xA5, 31, MEDIUM);
+    Bots_Place(1, 0, -1200);
+    g_bots.farPlane = 1300.0f;
+    Test_Check(look() == 1, "a target inside the far plane is noticed");
+    g_brain[0]->target = nullptr;
+    g_bots.farPlane = 1100.0f;
+    Test_Check(look() == -1, "one past the far plane is not");
+    g_bots.farPlane = 1300.0f;
+    g_bots.fogRange = 1100.0f;
+    Test_Check(look() == -1, "nor one the fog hides");
+    view.farPlane = 5000.0f;
+    g_bots.fogRange = 0.0f;
+    g_bots.farPlane = 1100.0f;
+    g_bot[1]->view = &view;
+    Test_Check(look() == 1, "the view of a player counts and not its region");
+
+    duel(0xA5, MEDIUM, 1000.0f);
+    g_bots.farPlane = 900.0f;
+    g_brain[0]->frames = 0;
+    Nav_UpdateRangedCombat(g_bot[0]);
+    Test_Check(g_brain[0]->visible == 0 && g_bots.sweeps == 0 && g_bots.steeredAlongRoute == 1,
+               "a bot past the far plane walks closer and does not shoot");
+    Test_Check(g_brain[0]->fireRequested == 0 && g_brain[0]->actionFlagFrames == 0, "its weapon rests");
+    g_bots.farPlane = 1100.0f;
+    g_brain[0]->frames = 0;
+    Nav_UpdateRangedCombat(g_bot[0]);
+    Test_Check(g_brain[0]->visible == 1 && g_bots.sweeps == 1, "it sees the target again inside it");
+}
+
 static void test_target_changes(void) {
     Bots_Init(3, 0x5A, 32, MEDIUM);
     Bots_Place(1, 0, -800);
@@ -229,6 +262,7 @@ int main(void) {
     test_attack_weights();
     test_retreat();
     test_view();
+    test_sight_limit();
     test_target_changes();
     puts("bot_ai_maneuvers: ok");
     return 0;

@@ -13,6 +13,7 @@
 #include "renderer/r_console.h"
 #include "renderer/r_decals.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_fog_range.h"
 #include "renderer/r_font.h"
 #include "renderer/r_framequeue.h"
 #include "renderer/r_hud.h"
@@ -1324,6 +1325,19 @@ void R_Smoke_Corners(const R_SmokePuff *puff, const float right[3], const float 
  */
 const uint8_t *R_Smoke_Mask(void) {
     return smoke_mask;
+}
+
+/**
+ * Gives how far a view shows. The server knows the fog setting of no player, so the far plane alone ends sight.
+ *
+ * @param fog_start Not read.
+ * @param near_clip Not read.
+ * @param far_clip Distance of the far clip plane.
+ * @return far_clip.
+ */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the renderer's own signature. */
+float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
+    return far_clip;
 }
 
 /**

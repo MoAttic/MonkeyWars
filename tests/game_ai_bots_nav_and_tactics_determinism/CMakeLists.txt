@@ -5,7 +5,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()
 endif()
 
-foreach(name targeting navigation tactics)
+foreach(name targeting navigation tactics sight)
     set(target test_bot_det_${name})
     add_executable(${target} test_bot_det_${name}.c bot_world.c)
     rw_warnings(${target})

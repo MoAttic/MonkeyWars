@@ -19,6 +19,7 @@ endforeach()
 # These run one real unit and record the calls it makes. Its other functions are dropped with their sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set_source_files_properties("${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c" "${game}/AI/NAV/COMBAT/COMBAT.c"
+    "${game}/AI/NAV/MANEUVER/MANEUVER.c"
     "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c"
     "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c" PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
@@ -30,7 +31,7 @@ target_sources(test_bot_climb_arena PRIVATE "${game}/ENGINE/LEVEL/LEVEL_TRACE.c"
     "${PROJECT_SOURCE_DIR}/code/level/level_mesh.c")
 target_link_libraries(test_bot_climb_arena PRIVATE motech_core m)
 target_sources(test_bot_child_effect PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")
-target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c")
+target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c" "${game}/AI/NAV/MANEUVER/MANEUVER.c")
 target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c" "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")

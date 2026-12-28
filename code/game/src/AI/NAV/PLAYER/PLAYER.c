@@ -20,6 +20,7 @@
 #include "COMMON/REC.H"
 #include "AI/NAV/NAV_UPDATECOMPUTERPLAYERSTATUS.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "AI/NAV/SIGHT.H"
 #include "AI/NAV/STALL.H"
 
 /* 80208000.CPP */
@@ -574,7 +575,10 @@ void Nav_UpdateTargetSteering(AiController *controller) {
     } else {
         Nav_SteerTowardPoint(controller, &target->position0, 2.0f, 0.0f);
 #line 534
-        Portal_DispatchActorBehavior(controller);
+        /* A bot on its way elsewhere shoots at what it passes, but not from beyond what its target can see. */
+        if (Nav_WithinSight(controller->player, controller->target)) {
+            Portal_DispatchActorBehavior(controller);
+        }
     }
     if (controller->routeComplete == 0) {
         destination = &controller->destination;

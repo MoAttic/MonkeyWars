@@ -99,7 +99,7 @@ void ReselectCloseAttack(void *brain) {
     (void)brain;
     ++reselect_calls;
 }
-s32 Scaled_HasLineOfSight(AiController *brain, void *target) {
+s32 Nav_CanSeeTarget(const AiController *brain, const SharedPlayer *target) {
     (void)brain, (void)target;
     return 0;
 }

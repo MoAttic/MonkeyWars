@@ -1147,7 +1147,7 @@ actor_found:
              * lenses use the same depth terms, so they share perspNorm. */
             float weaponFovy = fovy, weaponAspect = aspect;
             Camera_FitLens(filledAspect, &weaponFovy, &weaponAspect);
-            Camera_Perspective(right, 0, weaponFovy, weaponAspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
+            Camera_Perspective(right, 0, weaponFovy, weaponAspect, CAMERA_NEAR_PLANE, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
             Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
             Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, right);
             Graphu64_MultiplyMatrices(weaponProjection->matrix, composedViewMatrix, horizontalFlipMatrix);
@@ -1178,7 +1178,7 @@ actor_found:
             camera->farPlane = (f32) sequenceFarPlane;
         }
     }
-    Camera_Perspective(right, &camera->perspNorm, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
+    Camera_Perspective(right, &camera->perspNorm, fovy, aspect, CAMERA_NEAR_PLANE, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
     Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
     Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
     viewProjectionMatrix = (s8 *)camera->viewProjection;
@@ -1257,7 +1257,7 @@ actor_found:
     MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->cached.y);
     {
-        Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, Com_SplitAspect((f32) g_hudReferenceViewportWidth, (f32) g_hudReferenceViewportHeight), 16.0f, 7168.0f, 1.0f);
+        Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, Com_SplitAspect((f32) g_hudReferenceViewportWidth, (f32) g_hudReferenceViewportHeight), CAMERA_NEAR_PLANE, 7168.0f, 1.0f);
         Graphu64_IdentityMatrix(worldToViewMatrix);
         Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
         Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
@@ -1428,7 +1428,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
                                       .color = {(f32)Camera_WidenFiveBits(fogRed) / 255.0f,
                                                 (f32)Camera_WidenFiveBits(fogGreen) / 255.0f,
                                                 (f32)Camera_WidenFiveBits(fogBlue) / 255.0f, 1.0f},
-                                      .near_plane = (f32)view->fogNear / 1000.0f,
+                                      .near_plane = (f32)view->fogNear / CAMERA_FOG_DEPTH_UNITS,
                                       .far_plane = 1.0f,
                                       .mix = R_FOG_MIX_COLOR};
         }

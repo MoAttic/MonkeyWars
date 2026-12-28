@@ -773,7 +773,7 @@ static int sightChecks, sector, steered;
 void Nav_RunBehaviorHandler(AiController *bot) {
     (void)bot;
 }
-s32 Scaled_HasLineOfSight(AiController *bot, SharedPlayer *target) {
+s32 Nav_CanSeeTarget(const AiController *bot, const SharedPlayer *target) {
     (void)bot, (void)target;
     ++sightChecks;
     return 1;

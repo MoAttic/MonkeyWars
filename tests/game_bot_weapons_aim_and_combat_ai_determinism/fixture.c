@@ -2,6 +2,10 @@
 #include "fixture.h"
 
 #include "COMMON/ACTORREC.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
+#include "renderer/r_fog_range.h"
 #include "com_rng.h"
 
 extern void Player_AllocPlayerList(PlayerList *list, int count);
@@ -184,6 +188,20 @@ s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *info) {
     ++g_bots.sweeps;
     g_collisionCurrentActor = &wall;
     return g_bots.lineOfSightBlocked;
+}
+
+const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *world, const u16 *index) {
+    static ColorBlendRecord region;
+    (void)world;
+    (void)index;
+    region.a = g_bots.farPlane;
+    return g_bots.farPlane > 0.0f ? (const Shared_Surface *)&region : nullptr;
+}
+
+float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
+    (void)fog_start;
+    (void)near_clip;
+    return g_bots.fogRange > 0.0f ? fminf(g_bots.fogRange, far_clip) : far_clip;
 }
 
 s32 Route_GetRouteRelation(void *graph, s32 from, s32 to) {

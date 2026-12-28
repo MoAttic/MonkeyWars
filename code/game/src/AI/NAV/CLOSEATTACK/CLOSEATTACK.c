@@ -1,36 +1,31 @@
+#include "AI/NAV/SIGHT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "include_asm.h"
-#include "TYPES.H"
 #include "COMMON/SHAREDCALLBACK5.H"
+#include "TYPES.H"
 
-
-
-/* Route-following check for a computer driver's brain: when it has a target at 0x64, it calls UpdateCloseAttack if Nav_CheckTarget_de reports the target reached, and again when its route node at 0xC (unless -1) lies closer than 100 to the position Scaled_GetControllerPosition gives; always returns one. */
-
-
-
-extern s32 Scaled_HasLineOfSight(AiController *, void *);
 extern void UpdateCloseAttack(AiController *brainAddress);
 extern void *Scaled_GetControllerPosition(AiController *controller);
 extern void *Portal_GetGraphPoint(char *, s32);
 extern f32 Graphu64_GetPointDistance(void *, void *);
 
-s32 Nav_CheckCloseAttackRoute(AiController *brain) {
-    void *pos;
+enum { NO_NODE = -1 };
 
-    if (((uintptr_t)(brain->target))== 0) {
-#line 34
+/* How near a bot comes to the node it walks to before it picks an attack again. */
+static const f32 NODE_REACH = 100.0f;
+
+/* Picks an attack for a bot that sees its target, and again as it arrives at the node it walks to. Always returns 1. */
+s32 Nav_CheckCloseAttackRoute(AiController *brain) {
+    if (brain->target == 0) {
         return 1;
     }
-    if (Scaled_HasLineOfSight(brain, ((void *)(brain->target))) != 0) {
-#line 37
+    if (Nav_CanSeeTarget(brain, brain->target)) {
         UpdateCloseAttack(brain);
     }
-    if (brain->mode == -1) {
+    if (brain->mode == NO_NODE) {
         return 1;
     }
-    pos = Scaled_GetControllerPosition(brain);
-    if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(&g_navigationGraph, brain->mode)) < 100.0f) {
+    void *position = Scaled_GetControllerPosition(brain);
+    if (Graphu64_GetPointDistance(position, Portal_GetGraphPoint(&g_navigationGraph, brain->mode)) < NODE_REACH) {
         UpdateCloseAttack(brain);
     }
     return 1;

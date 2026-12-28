@@ -3,9 +3,10 @@
  * the matrix. */
 #include "bot_world.h"
 
+#include "AI/NAV/SIGHT.H"
+
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
 extern s32 Target_UpdateTargetSelection(void *brain);
-extern s32 Scaled_HasLineOfSight(AiController *brain, SharedPlayer *target);
 extern f32 Scaled_GetScaledAttackRange(AiController *brain);
 extern f32 Scaled_GetScaledAggression(AiController *brain);
 extern f32 Scaled_GetDifficultyEngagementAdjustment(AiController *brain);
@@ -140,13 +141,13 @@ static void test_difficulty(int fill) {
 static void test_line_of_sight(int fill) {
     arena(fill, 2);
     Bot_SetPosition(1, 400.0f, 0.0f);
-    Test_Check(Scaled_HasLineOfSight(&bot_brains[0], &bot_players[1]) == 1,
+    Test_Check(Nav_CanSeeTarget(&bot_brains[0], &bot_players[1]) == 1,
                "open ground is in sight");
     bot_wall_x = 200.0f;
-    Test_Check(Scaled_HasLineOfSight(&bot_brains[0], &bot_players[1]) == 0,
+    Test_Check(Nav_CanSeeTarget(&bot_brains[0], &bot_players[1]) == 0,
                "a wall hides the target");
     bot_wall_x = 800.0f;
-    Test_Check(Scaled_HasLineOfSight(&bot_brains[0], &bot_players[1]) == 1,
+    Test_Check(Nav_CanSeeTarget(&bot_brains[0], &bot_players[1]) == 1,
                "a wall behind it does not");
 }
 

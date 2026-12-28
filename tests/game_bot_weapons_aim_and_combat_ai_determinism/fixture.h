@@ -42,6 +42,8 @@ typedef struct BotWorld {
     CVector3 effectCentre;  /* where the player's own effects are */
     int steeredAlongRoute;
     int sweeps;
+    f32 farPlane; /* of every region, 0 in a world without regions */
+    f32 fogRange; /* where the fog hides everything, 0 without fog */
     s32 maxHealth;
     s32 weaponAmmo;
     s32 ammoCapacity;

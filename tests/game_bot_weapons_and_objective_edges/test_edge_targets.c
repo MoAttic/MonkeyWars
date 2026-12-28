@@ -40,6 +40,7 @@ static f32 s_aggression;
 static f32 s_roll;
 static int s_routed;
 static int s_filtered;
+static int s_within_sight;
 static void *s_marker_holder;
 static CVector3 s_here;
 
@@ -71,6 +72,11 @@ s32 Route_GetRouteRelation(void *table, s32 from, s32 to) {
     (void)to;
     return s_routed;
 }
+s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target) {
+    (void)bot;
+    (void)target;
+    return s_within_sight;
+}
 CVector3 *Scaled_GetControllerPosition(AiController *brain) {
     (void)brain;
     return &s_here;
@@ -98,6 +104,7 @@ static void seat(int players) {
     s_roll = 0.0f;
     s_routed = 1;
     s_filtered = 1;
+    s_within_sight = 1;
     s_marker_holder = NULL;
     s_here = (CVector3){0.0f, 0.0f, 0.0f};
     for (int i = 0; i < SEATS; ++i) {
@@ -199,6 +206,23 @@ static void scoring_bands(void) {
     s_brains[0].candidateDistances[0] = 100;
     s_brains[0].attackedTimer = 450;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "an old attack no longer counts");
+}
+
+/** A target beyond what it can see itself is not noticed, not even by whom it hit. Only a trial hunter goes for it. */
+static void sight_limit(void) {
+    seat(2);
+    s_within_sight = 0;
+    s_brains[0].candidates[0] = &s_players[1];
+    s_brains[0].candidateDistances[0] = 100;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "a target out of sight is not noticed");
+    s_brains[0].lastAttacker = &s_players[1];
+    s_brains[0].attackedTimer = 500;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "nor when it hit the bot");
+    g_gameSettings.counters.enabled = 1;
+    s_players[0].record->controlMode = 1;
+    s_players[0].record->character = 12;
+    s_brains[0].candidateDistances[0] = 9000;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 1, "a trial hunter goes for it");
 }
 
 /** Fills one candidate slot of the first brain with a seated player. */
@@ -326,6 +350,7 @@ static void flag_marker(void) {
 int main(void) {
     collection_counts();
     scoring_bands();
+    sight_limit();
     nearest_and_ties();
     selection();
     flag_marker();

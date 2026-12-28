@@ -71,6 +71,8 @@ struct NavigationStage {
     s32 from;
     f32 distance;
 };
+/* The enemies a bot weighs at once, and the effect flag of a player no bot sees. */
+enum { AI_CANDIDATE_SLOTS = 10, PLAYER_FX_CLOAKED = 0x20 };
 typedef struct AiController {
     void *player;
 #line 119
@@ -82,14 +84,14 @@ typedef struct AiController {
     s32 routeGoal; /* 0x28 */
     CVector3 destination; /* 0x2C */
     s32 candidateCount; /* 0x38 */
-    void *candidates[10];
+    void *candidates[AI_CANDIDATE_SLOTS];
 #line 129
     void *target;
 #line 130
     void *routeObject;
 #line 131
-    s32 candidateAccepted[10]; /* 0x6C */
-    s32 candidateDistances[10]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
+    s32 candidateAccepted[AI_CANDIDATE_SLOTS]; /* 0x6C */
+    s32 candidateDistances[AI_CANDIDATE_SLOTS]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
     s32 routeState; /* 0xBC */
     struct NavigationStage stages[10]; /* 0xC0 */
     CVector3 stageDirections[10]; /* 0x138 */

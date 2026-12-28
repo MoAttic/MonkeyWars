@@ -18,7 +18,7 @@ static NavigationPoint point;
 static int state = -1, dispatched;
 
 void Nav_RunBehaviorHandler(void *brain) { (void)brain; }
-s32 Scaled_HasLineOfSight(void *brain, void *target) { (void)brain; (void)target; return 1; }
+s32 Nav_CanSeeTarget(const AiController *brain, const SharedPlayer *target) { (void)brain; (void)target; return 1; }
 void Scaled_SetBehaviourState(void *brain, s32 next) { (void)brain; state = next; }
 f32 Scaled_ScaleCharacterSettingByDifficulty(void *brain) { (void)brain; return 0.0f; }
 f32 Scaled_UpdateDifficultyAimJitter(void *brain) { (void)brain; return 0.0f; }

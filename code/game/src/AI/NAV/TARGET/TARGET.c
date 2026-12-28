@@ -1,146 +1,117 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "AI/NAV/BEHAVIOR_STATE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/REC.H"
-#include "include_asm.h"
-#include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "FX/TARGET.H"
 #include "TYPES.H"
 #include "stddef.h"
-#include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/TRIAL_PARTNER.H"
+
+#include <math.h>
 
 extern CVector3 *Scaled_GetControllerPosition(AiController *controller);
 extern s32 Scaled_MatchesBehaviorStateFilter(AiController *controller);
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
-static inline LevelActor *setSelectedTarget(AiController *controller, LevelActor *target) {
-    ((controller->target) = (target));
-#line 14
-    return target;
+enum {
+    NO_CANDIDATE = -1,
+    ACTOR_OF_PLAYER = 0x300000
+};
+
+/* How far a target may get from a bot that follows it. */
+static const f32 FOLLOW_REACH = 3072.0f;
+
+static SharedPlayer *playerOf(void *actor) {
+    return ((LevelActor *)actor)->behavior.animation;
 }
 
-/**
- * Tells whether a player is on the side of a bot: the partner of its Trial, or a member of its team.
- * @param controller The AI of the bot.
- * @param other The player.
- * @return True for one it does not fight.
- */
-static bool isOnSide(const AiController *controller, SharedPlayer *other) {
-    SharedPlayer *own = controller->player;
-    const bool team = g_gameSettings.counters.teams != 0 && own->record->rank == other->record->rank;
-    return team || Player_AreTrialPair(own, other);
+static f32 distanceTo(CVector3 *position, SharedPlayer *player) {
+    return Graphu64_GetPointDistance(&position->x, &player->actor.position0.x);
 }
 
-/* Drops the current target when its player is dead, stunned or (in team play) on our team, then picks the
-   preferred candidate, the nearest candidate or keeps the current one, and copies its position. The partner of a Trial and
-   its human count as one team in every match. */
+static s32 isPlayerActor(const void *actor) {
+    return ((u32)((const LevelActor *)actor)->flags & (u32)ACTOR_OF_PLAYER) != 0U;
+}
+
+/* Whether a bot may keep fighting a player: it lives, is not cloaked, is not the bot's Trial partner and is on no team with
+ * the bot. */
+static s32 canFight(const AiController *controller, const SharedPlayer *player) {
+    if (player->health == 0 || ((u32)player->fxFlags & (u32)PLAYER_FX_CLOAKED) != 0U) {
+        return 0;
+    }
+    if (Player_AreTrialPair(controller->player, player)) {
+        return 0;
+    }
+    return g_gameSettings.counters.teams == 0 ||
+           ((SharedPlayer *)controller->player)->record->rank != player->record->rank;
+}
+
+/* The target of a bot that has none: the preferred one, else the nearest of those it accepts. */
+static LevelActor *pickTarget(AiController *controller, SharedPlayer *preferred) {
+    if (Target_CountAcceptedTargets(controller) == 0) {
+        return NULL;
+    }
+    if (preferred != NULL && Target_IsPreferredTargetAccepted(controller) != 0) {
+        return &preferred->actor;
+    }
+    const s32 nearest = Target_FindNearestFlaggedTarget(controller);
+    if (nearest == NO_CANDIDATE) {
+        return NULL;
+    }
+    return controller->candidates[nearest];
+}
+
+/* The target of a bot that fights one: another that is nearer, else the same until it gets out of reach. */
+static LevelActor *keepTarget(AiController *controller, SharedPlayer *current, SharedPlayer *preferred) {
+    CVector3 *position = Scaled_GetControllerPosition(controller);
+    const f32 distance = distanceTo(position, current);
+    if (preferred != NULL && distanceTo(position, preferred) <= distance) {
+        return &preferred->actor;
+    }
+    const s32 nearest = Target_FindNearestFlaggedTarget(controller);
+    if (nearest != NO_CANDIDATE && (f32)controller->candidateDistances[nearest] < distance) {
+        return controller->candidates[nearest];
+    }
+    if (controller->state == BEHAVIOR_FOLLOW_TARGET && FOLLOW_REACH < distance) {
+        return NULL;
+    }
+    return controller->target;
+}
+
+/* Decides whom a bot fights and copies where that player is. Always returns 1. */
 s32 Target_UpdateTargetSelection(void *object) {
     AiController *controller = object;
-    CVector3 *position;
-    SharedPlayer *linked;
-    SharedPlayer *alternate;
-    f32 linkedDistance;
-    f32 alternateDistance;
-    s32 index;
-    LevelActor *target;
+    SharedPlayer *current = NULL;
+    SharedPlayer *preferred = NULL;
 
-    position = Scaled_GetControllerPosition(controller);
-    if (((void *)(controller->target))!= NULL) {
-#line 31
-        linked = ((SharedPlayer *)(((LevelActor *)(controller->target))->behavior.animation));
-#line 32
-        if (linked->health == 0) {
-            ((controller->target) = (void *)(0));
-#line 34
-        }
-        if (linked->fxFlags & 0x20U) {
-            ((controller->target) = (void *)(0));
-#line 37
-        }
-        if (isOnSide(controller, linked)) {
-            controller->target = NULL;
-#line 41
-        }
-        if (((void *)(controller->target))!= NULL) {
-#line 44
-            linked = ((SharedPlayer *)(((LevelActor *)(controller->target))->behavior.animation));
-#line 45
-            linkedDistance = Graphu64_GetPointDistance(&position->x, &linked->actor.position0.x);
-        } else {
-            linked = NULL;
-            linkedDistance = 0.0f;
-        }
-    } else {
-        linked = NULL;
-        linkedDistance = 0.0f;
+    if (controller->target != NULL && canFight(controller, playerOf(controller->target))) {
+        current = playerOf(controller->target);
     }
-    if (((void *)(controller->preferred))!= NULL && ((u32)((LevelActor *)(controller->preferred))->flags & 0x300000U)) {
-#line 55
-        alternate = ((SharedPlayer *)(((LevelActor *)(controller->preferred))->behavior.animation));
-#line 56
-        alternateDistance = Graphu64_GetPointDistance(&position->x, &alternate->actor.position0.x);
-    } else {
-        alternate = NULL;
-        alternateDistance = 0.0f;
+    if (controller->preferred != NULL && isPlayerActor(controller->preferred)) {
+        preferred = playerOf(controller->preferred);
     }
-    if (Scaled_MatchesBehaviorStateFilter(controller) == 0 || linked == NULL) {
-        if (Target_CountAcceptedTargets(controller) == 0) {
-            ((controller->target) = (void *)(0));
-#line 64
-            return 1;
-        }
-        if (alternate != NULL && Target_IsPreferredTargetAccepted(controller) != 0) {
-            ((controller->target) = ((LevelActor *)alternate));
-#line 68
-            controller->targetPosition.x = alternate->actor.position0.x;
-            target = (LevelActor *)alternate;
-        } else {
-            index = Target_FindNearestFlaggedTarget(controller);
-            if (index < 0) {
-                controller->target = NULL;
-                return 1;
-            }
-            target = setSelectedTarget(controller, ((LevelActor *)(controller->candidates[index])));
-#line 73
-            controller->targetPosition.x = target->position0.x;
-        }
-    } else if (alternate != NULL && alternateDistance <= linkedDistance) {
-        ((controller->target) = ((LevelActor *)alternate));
-#line 77
-        controller->targetPosition.x = alternate->actor.position0.x;
-        target = (LevelActor *)alternate;
+    LevelActor *target;
+    if (current == NULL || Scaled_MatchesBehaviorStateFilter(controller) == 0) {
+        target = pickTarget(controller, preferred);
     } else {
-        index = Target_FindNearestFlaggedTarget(controller);
-        if (index != -1 && (f32)controller->candidateDistances[index] < linkedDistance) {
-            target = setSelectedTarget(controller, ((LevelActor *)(controller->candidates[index])));
-#line 83
-            controller->targetPosition.x = target->position0.x;
-        } else if (controller->state == 1 && 3072.0f < linkedDistance) {
-            ((controller->target) = (void *)(0));
-#line 86
-            return 1;
-        } else {
-            target = ((LevelActor *)(controller->target));
-#line 89
-            controller->targetPosition.x = target->position0.x;
-        }
+        target = keepTarget(controller, current, preferred);
     }
-    controller->targetPosition.y = target->position0.y;
-    controller->targetPosition.z = target->position0.z;
+    controller->target = target;
+    if (target != NULL) {
+        controller->targetPosition = target->position0;
+    }
     return 1;
 }
 
 /* Returns 1 when the preferred target is one of the accepted candidates. */
 s32 Target_IsPreferredTargetAccepted(AiController *controller) {
-    s32 i;
-
-    if (((void *)(controller->preferred))== NULL) {
-#line 102
+    if (controller->preferred == NULL) {
         return 0;
     }
-    for (i = 0; i < 10; i++) {
-        if (((uintptr_t)(controller->candidates[i]))== ((uintptr_t)(controller->preferred)) && controller->candidateAccepted[i] != 0) {
-#line 106
+    for (s32 i = 0; i < AI_CANDIDATE_SLOTS; i++) {
+        if (controller->candidates[i] == controller->preferred && controller->candidateAccepted[i] != 0) {
             return 1;
         }
     }
@@ -149,52 +120,28 @@ s32 Target_IsPreferredTargetAccepted(AiController *controller) {
 
 /* Counts the candidate slots that hold a target and are accepted. */
 s32 Target_CountAcceptedTargets(AiController *controller) {
-    s32 count;
-    s32 i;
-
-    count = 0;
+    s32 count = 0;
     if (controller->candidateCount == 0) {
         return 0;
     }
-    i = 0;
-    do {
-        if (((void *)(controller->candidates[i]))!= NULL && controller->candidateAccepted[i] != 0) {
-#line 124
+    for (s32 i = 0; i < AI_CANDIDATE_SLOTS; i++) {
+        if (controller->candidates[i] != NULL && controller->candidateAccepted[i] != 0) {
             count += 1;
         }
-        i += 1;
-    } while (i < 10);
+    }
     return count;
 }
 
-/* Returns the index of the nearest accepted candidate whose flags allow targeting, or -1. */
+/* Returns the index of the nearest accepted candidate that is a player, or -1. The first of two as near is taken. */
 s32 Target_FindNearestFlaggedTarget(AiController *controller) {
-    f32 distance;
-    f32 unset;
-    f32 nearest;
-    s32 count;
-    u32 mask;
-    s32 found;
-    s32 i;
-
-    found = -1;
-    nearest = -1.0f;
-    i = 0;
-    if (controller->candidateCount > 0) {
-        mask = 0x300000U;
-        unset = nearest;
-        count = controller->candidateCount;
-        do {
-            if ((u32)((LevelActor *)(controller->candidates[i]))->flags & mask) {
-#line 150
-                distance = (f32)controller->candidateDistances[i];
-                if ((distance < nearest || nearest == unset) && controller->candidateAccepted[i] != 0) {
-                    nearest = distance;
-                    found = i;
-                }
-            }
-            i += 1;
-        } while (i < count);
+    s32 found = NO_CANDIDATE;
+    f32 nearest = INFINITY;
+    for (s32 i = 0; i < controller->candidateCount; i++) {
+        const f32 distance = (f32)controller->candidateDistances[i];
+        if (controller->candidateAccepted[i] != 0 && distance < nearest && isPlayerActor(controller->candidates[i])) {
+            nearest = distance;
+            found = i;
+        }
     }
     return found;
 }

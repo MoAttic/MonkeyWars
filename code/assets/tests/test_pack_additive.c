@@ -398,7 +398,7 @@ int main(void)
     const Pack_Additive *const first = Pack_AdditiveAt(0);
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK && Pack_AdditiveAt(0) == first,
                "a held pack is not read again");
-    Test_Check(Pack_AdditiveCount() == 4&& !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
+    Test_Check(Pack_AdditiveCount() == 4 && !strcmp(Pack_AdditiveAt(0)->id, "fixture") &&
                    !strcmp(Pack_AdditiveAt(1)->id, "second") && !strcmp(Pack_AdditiveAt(2)->id, "wide") &&
                    !Pack_AdditiveAt(4),
                "only the good packs, by id");

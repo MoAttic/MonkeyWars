@@ -31,7 +31,7 @@ int UI_Reload(MoTechVfs *vfs);
 
 /**
  * Controls the in-game loading bar overlay drawn directly over the active rock backdrop (e.g. when
- * adding a ROM expansion from the Mods page).
+ * a refresh of the Mods page builds the pack of an added ROM).
  * @param active True to show the overlay, false to hide it.
  * @param fraction Fill progress in [0.0, 1.0].
  * @param stage Optional short name of the work (e.g. "EXTRACTING NUS-NRWE-USA"), drawn in capitals with growing dots.

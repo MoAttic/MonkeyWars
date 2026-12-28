@@ -12,7 +12,7 @@ Every platform uses the same folders.
 | `games/ragewars/` | the game packs made from your ROM |
 | `roms/` | the inbox for ROMs, with refused files in `roms/rejected/` |
 | `mods/<id>/` | mods that replace files. `fs_game` names the active one |
-| `packs/<id>/<id>.rompack` or `.modpak` | additive packs, all mounted at start |
+| `packs/<id>/<id>.rompack` or `.modpak` | additive packs, mounted at start and on **Refresh** |
 | `overrides/ragewars/` | loose files of your own over the game packs |
 | `downloads/` | reserved for modpaks that a server sends. Nothing in it is mounted by itself |
 | `config/`, `saves/`, `cache/`, `logs/`, `crashes/` | settings, profiles, caches and reports |

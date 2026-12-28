@@ -26,7 +26,7 @@
 
 enum { CELL_W = 9, CELL_H = 16, RECORDS = 201, TEXT_MAX = 4096, ROWS_MAX = 64 };
 /** The rows of the expansions page, as its actions name them. */
-enum { EXP_MOD = 1, EXP_ADD_ROM, EXP_REFRESH, EXP_BACK };
+enum { EXP_REFRESH = 1, EXP_BACK };
 
 typedef struct Drawn {
     int quads;
@@ -39,10 +39,8 @@ static uint8_t s_font[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
 static UI_SelectState s_game;
 static MwuiAction s_action;
 static int s_actions;
-static ExpansionsStatus s_status;
-static struct {
-    int cycles, delta, roms, refreshes;
-} s_hooked;
+static const char *const *s_names; /* the rows of the expansions page, nullptr past the last */
+static int s_refreshes;
 
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
@@ -338,53 +336,36 @@ static void check_join_page(const UI_Assets *assets)
 
 /* ---- the expansions page ----------------------------------------------------------------------------------------- */
 
-static void exp_query(void *ctx, ExpansionsStatus *out)
+static const char *exp_active(void *ctx, size_t index)
 {
     (void)ctx;
-    *out = s_status;
+    return s_names[index];
 }
 
-static int exp_add_rom(void *ctx)
+static void exp_refresh(void *ctx)
 {
     (void)ctx;
-    ++s_hooked.roms;
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-static int exp_cycle(void *ctx, int delta)
-{
-    (void)ctx;
-    ++s_hooked.cycles;
-    s_hooked.delta = delta;
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-static int exp_refresh(void *ctx)
-{
-    (void)ctx;
-    ++s_hooked.refreshes;
-    return MOTECH_ERR_NOT_FOUND;
+    ++s_refreshes;
 }
 
 static void check_expansions_lists(const UI_Assets *assets)
 {
     Expansions_Bind(nullptr);
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("VANILLA") && !spelled("PACKS:") && !spelled("OVERRIDES:"), "no hooks reads as nothing");
+    Test_Check(spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists nothing");
 
-    const ExpansionsHooks hooks = {.query = exp_query};
+    static const char *const none[] = {nullptr};
+    static const char *const two[] = {"Dino Mod", "arcade", nullptr};
+    const ExpansionsHooks hooks = {.active = exp_active};
     Expansions_Bind(&hooks);
-    s_status = (ExpansionsStatus){0};
-    Test_Text(s_status.active_mod, sizeof s_status.active_mod, "unlabelled");
+    s_names = none;
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("ACTIVEMOD:") && spelled("INSTALLROMORMOD") && spelled("RESCAN"), "the page has its rows");
-    Test_Check(spelled("VANILLA"), "a mod with no label reads as vanilla");
+    Test_Check(spelled("REFRESH") && !spelled("VANILLA"), "an empty list has no row of its own");
 
-    s_status = (ExpansionsStatus){0};
-    Test_Text(s_status.active_mod_label, sizeof s_status.active_mod_label, "DINO MOD");
-    Test_Text(s_status.notice, sizeof s_status.notice, "RELOADED");
+    s_names = two;
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("DINOMOD") && spelled("RELOADED") && !spelled("VANILLA"), "the label and the notice show");
+    Test_Check(spelled("DINOMOD:") && spelled("ARCADE:") && spelled("ON"), "each name shows in capitals as on");
+    Test_Check(!spelled("INSTALL") && !spelled("RESCAN") && !spelled("ACTIVEMOD"), "nothing installs or switches");
 }
 
 static void check_expansions_actions(const UI_Assets *assets)
@@ -392,35 +373,28 @@ static void check_expansions_actions(const UI_Assets *assets)
     /* Hooks that are all missing are skipped, and the page stays. */
     Expansions_Bind(&(const ExpansionsHooks){0});
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    for (int id = EXP_MOD; id <= EXP_REFRESH; id++) {
-        const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = id};
-        Test_Check(Expansions_Action(&go) == MOTECH_OK, "a row with no hook is harmless");
-    }
+    const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_REFRESH};
+    Test_Check(Expansions_Action(&go) == MOTECH_OK, "a refresh with no hook is harmless");
 
-    const ExpansionsHooks hooks = {.add_rom = exp_add_rom, .cycle_mod = exp_cycle, .refresh = exp_refresh};
+    static const char *const one[] = {"arcade", nullptr};
+    const ExpansionsHooks hooks = {.active = exp_active, .refresh = exp_refresh};
+    s_names = one;
     Expansions_Bind(&hooks);
-    s_hooked = (typeof(s_hooked)){0};
+    s_refreshes = 0;
     open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_ADD_ROM, "the cursor starts on the ROM picker");
-    Test_Check(press(MWUI_IN_UP, 0) == 1 && s_action.id == EXP_MOD, "up reaches the mod");
-    Test_Check(press(MWUI_IN_UP, 0) == 0, "up from the first row does not wrap");
-    Test_Check(press(MWUI_IN_LEFT, 0) == 1 && s_hooked.cycles == 1 && s_hooked.delta == -1, "left cycles back");
-    /* The other two turns go straight to the page, so they do not lean on where a rebuild leaves the cursor. */
-    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = EXP_MOD, .delta = 1};
-    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_MOD};
-    Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_hooked.cycles == 2 && s_hooked.delta == 1, "a turn cycles on");
-    Test_Check(Expansions_Action(&accept) == MOTECH_OK && s_hooked.cycles == 3 && s_hooked.delta == 1,
-               "accept cycles on");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_REFRESH, "the cursor starts on REFRESH");
+    Test_Check(press(MWUI_IN_UP, 0) == 0, "a listed name takes no cursor");
+    Test_Check(press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_REFRESH && s_refreshes == 1, "accept refreshes");
 
     static const MwuiAction idle[] = {
-        {.kind = MWUI_ACT_NONE, .id = EXP_ADD_ROM},  {.kind = MWUI_ACT_FOCUS, .id = EXP_ADD_ROM},
-        {.kind = MWUI_ACT_LEVEL, .id = EXP_MOD},     {.kind = MWUI_ACT_ADJUST, .id = EXP_ADD_ROM, .delta = 1},
+        {.kind = MWUI_ACT_NONE, .id = EXP_REFRESH},  {.kind = MWUI_ACT_FOCUS, .id = EXP_REFRESH},
+        {.kind = MWUI_ACT_LEVEL, .id = EXP_REFRESH}, {.kind = MWUI_ACT_ADJUST, .id = EXP_REFRESH, .delta = 1},
         {.kind = MWUI_ACT_ACTIVATE, .id = 0},        {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX},
         {.kind = MWUI_ACT_ACTIVATE, .id = INT_MIN},
     };
     for (size_t i = 0; i < sizeof idle / sizeof idle[0]; i++)
         Test_Check(Expansions_Action(&idle[i]) == MOTECH_OK, "an action for no row is ignored");
-    Test_Check(s_hooked.cycles == 3 && s_hooked.roms == 0 && s_hooked.refreshes == 0, "and calls no hook");
+    Test_Check(s_refreshes == 1, "and calls no hook");
 
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_BACK};
     Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1, "back closes the page");

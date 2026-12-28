@@ -402,10 +402,13 @@ static void add_player_turn(void)
     const int slot = Pak_State()->slot;
     const char *loaded = Pak_LoadedName(slot);
     char words[WORD_BYTES];
+    int length = snprintf(words, sizeof words, "PLAYER %d", slot + 1);
     if (loaded)
-        (void)snprintf(words, sizeof words, "PLAYER %d - %s", slot + 1, loaded);
-    else
-        (void)snprintf(words, sizeof words, "PLAYER %d", slot + 1);
+        length = snprintf(words, sizeof words, "PLAYER %d - %s", slot + 1, loaded);
+    if (length < 0 || length >= WORD_BYTES) {
+        (void)fprintf(stderr, "pak page: the line of player %d does not fit\n", slot + 1);
+        abort();
+    }
     add_bare(MWUI_CHOICE, PAK_ID_PLAYER, px(680.0f, HEAD_Y - LINE_HALF, 1240.0f, HEAD_Y + LINE_HALF));
     add_line(MWUI_LABEL, 680.0f, 1240.0f, HEAD_Y, FACE_SMALL, words)->id = PAK_ID_PLAYER;
     const struct {

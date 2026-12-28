@@ -836,7 +836,8 @@ static void menu_turns_to_each_pak(void)
     open_pages(-1);
     TEST_CHECK(click(PAK_ID_SEAT + 1) == MOTECH_OK && state->slot == 1 && state->players == 0);
     TEST_CHECK(Pak_SeatShow(PAK_SLOTS) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
-    TEST_CHECK(shows("PLAYER 2") && !shows("PLAYER 1") && focused() == PAK_ID_PLAYER);
+    /* The player a trial loaded from the second controller is still the one it names. */
+    TEST_CHECK(shows("PLAYER 2 - ALPHA") && focused() == PAK_ID_PLAYER);
     TEST_CHECK(click(PAK_ID_SEAT) == MOTECH_OK && state->slot == 0 && state->players == 2);
     /* One controller reaches all four paks by turning the line, both ways round. */
     for (int turn = 1; turn <= PAK_SLOTS; ++turn)

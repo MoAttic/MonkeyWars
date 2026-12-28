@@ -446,7 +446,7 @@ clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 7
 clean.no-void-error-discard code/ui/screens/pak_model.c 1
-clean.no-void-error-discard code/ui/screens/pak_screens.c 6
+clean.no-void-error-discard code/ui/screens/pak_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
 clean.no-void-error-discard code/ui/screens/select_screens.c 4
 clean.no-void-error-discard code/ui/screens/trials_screens.c 2

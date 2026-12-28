@@ -119,7 +119,8 @@ static void scenario(const DetInput *input, Det *det) {
     Pak_Begin();
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages open");
     record_layout(det, input);
-    click(det, input, PAK_ID_SEAT + SLOT);
+    for (int turn = 0; turn < SLOT; turn++)
+        act(det, input, MWUI_ACT_ADJUST, PAK_ID_PLAYER, 1);
     record_layout(det, input);
     Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the arrow reaches the card");
 

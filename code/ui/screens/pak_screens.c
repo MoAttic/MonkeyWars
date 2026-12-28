@@ -394,8 +394,8 @@ static void pair(int left, int right)
 }
 
 /**
- * Appends the line that tells whose pak the menu shows, with the player that controller has loaded, between the two arrows that
- * turn it to another controller.
+ * Appends the line that tells whose pak the menu shows, with the player that controller has loaded, between two arrows. The line
+ * covers its arrows, so a press on either half turns it that way to another controller.
  */
 static void add_player_turn(void)
 {
@@ -409,21 +409,17 @@ static void add_player_turn(void)
         (void)fprintf(stderr, "pak page: the line of player %d does not fit\n", slot + 1);
         abort();
     }
-    add_bare(MWUI_CHOICE, PAK_ID_PLAYER, px(680.0f, HEAD_Y - LINE_HALF, 1240.0f, HEAD_Y + LINE_HALF));
+    const float left = 650.0f, right = 1270.0f; /* the middles of the arrows */
+    add_bare(MWUI_CHOICE, PAK_ID_PLAYER, px(left - LINE_HALF, HEAD_Y - LINE_HALF, right + LINE_HALF, HEAD_Y + LINE_HALF));
     add_line(MWUI_LABEL, 680.0f, 1240.0f, HEAD_Y, FACE_SMALL, words)->id = PAK_ID_PLAYER;
     const struct {
         const char *icon;
         float x;
-        int turns; /* the controllers it goes on by */
-    } arrows[] = {{UI_ART_ARROW_LEFT, 650.0f, PAK_SLOTS - 1}, {UI_ART_ARROW_RIGHT, 1270.0f, 1}};
+    } arrows[] = {{UI_ART_ARROW_LEFT, left}, {UI_ART_ARROW_RIGHT, right}};
     for (size_t i = 0; i < sizeof arrows / sizeof arrows[0]; ++i) {
-        const float x = arrows[i].x;
-        const int id = PAK_ID_SEAT + (slot + arrows[i].turns) % PAK_SLOTS;
-        MwuiNode *arrow = add_icon(arrows[i].icon, x, HEAD_Y, ARROW_DEEP, ARROW_LONG);
+        MwuiNode *arrow = add_icon(arrows[i].icon, arrows[i].x, HEAD_Y, ARROW_DEEP, ARROW_LONG);
         arrow->id = PAK_ID_PLAYER;
         arrow->alpha = ALPHA_ICON;
-        add_bare(MWUI_BUTTON, id, px(x - LINE_HALF, HEAD_Y - LINE_HALF, x + LINE_HALF, HEAD_Y + LINE_HALF));
-        steps_of(row_of(id))->down = PAK_ID_PLAYER;
     }
 }
 

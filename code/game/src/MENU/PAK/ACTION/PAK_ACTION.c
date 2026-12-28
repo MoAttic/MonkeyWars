@@ -171,10 +171,6 @@ static int pak_turn(int delta)
 static int pak_press(const MwuiAction *action)
 {
     const PakState *state = Pak_State();
-    if (action->id >= PAK_ID_SEAT && action->id < PAK_ID_SEAT + PAK_SLOTS) {
-        Pak_Focus(PAK_ID_PLAYER); /* the arrow goes with its controller, and the line it turned keeps the cursor */
-        return Pak_SeatShow(action->id - PAK_ID_SEAT);
-    }
     if (action->id == PAK_ID_PLAYER)
         return pak_turn(0);
     if (state->page == PAK_PAGE_MENU && action->seat > 0 && action->seat != state->slot) {

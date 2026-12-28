@@ -83,7 +83,6 @@ enum {
     PAK_ID_BACK = 1,
     PAK_ID_CONTINUE = 2,          /* a one player trial: on to character select with no player loaded */
     PAK_ID_PLAYER = 3,            /* menu: whose pak is shown. Left, right and a press turn it to another controller */
-    PAK_ID_SEAT = 4,              /* + slot, 4 ids: the drawn arrow that leads to a controller, for the pointer */
     PAK_ID_DELETE = 33,           /* menu: delete players */
     PAK_ID_COPY = 34,             /* menu: copy players */
     PAK_ID_MANAGE = 35,           /* menu: manage the pak */

@@ -23,6 +23,7 @@
 #include "in_plugin.h"
 #include "in_test_support.h"
 #include "ui/archive_art.h"
+#include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
@@ -465,8 +466,6 @@ static void menu_walks_its_rows(void)
         TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
         TEST_CHECK(mwui_focus_step(boxes, count, order[i + 1], MWUI_DIR_UP) == order[i]);
     }
-    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SEAT + 1, MWUI_DIR_DOWN) == PAK_ID_PLAYER);
-    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SEAT + 3, MWUI_DIR_DOWN) == PAK_ID_PLAYER);
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = 999};
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &stranger) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(G_MenuPakAction(7, &stranger) == MOTECH_ERR_NOT_FOUND);
@@ -823,6 +822,30 @@ static void player_saves_to_its_card(void)
     TEST_CHECK(Pak_ProfileRead(0, nullptr) == MOTECH_ERR_INVALID);
 }
 
+/**
+ * Presses the pointer on one of the arrows beside the first line of the menu and sends the action the page answers with.
+ * @param icon The record of the arrow.
+ * @return The status of G_MenuPakAction.
+ */
+static int press_arrow(const char *icon)
+{
+    int focus = 0;
+    const int count = solve(&focus);
+    for (int i = 0; i < count; ++i) {
+        if (boxes[i].node->kind != MWUI_IMAGE || strcmp(boxes[i].node->text_key, icon) != 0)
+            continue;
+        const MwuiRect r = boxes[i].rect;
+        const MoTechPointerEvent press = {.kind = MOTECH_POINTER_PRESS, .point = {(r.x0 + r.x1) * 0.5f, (r.y0 + r.y1) * 0.5f}};
+        MwuiNav nav = {.focus = focus};
+        MwuiAction action = {0};
+        TEST_CHECK(mwui_nav_pointer(&nav, boxes, count, mwui_theme_shared(), SCALE_1080, &press, &action) == MOTECH_OK);
+        TEST_CHECK(action.kind == MWUI_ACT_ADJUST && action.id == PAK_ID_PLAYER && nav.focus == PAK_ID_PLAYER);
+        return G_MenuPakAction(Pak_PageOwner(Pak_State()->page), &action);
+    }
+    TEST_CHECK(!"the arrow is not on the page");
+    return MOTECH_ERR_NOT_FOUND;
+}
+
 /** The first line of the menu, its arrows and a press of another controller show the pak of that controller. */
 static void menu_turns_to_each_pak(void)
 {
@@ -834,11 +857,11 @@ static void menu_turns_to_each_pak(void)
     set_card(2, "");
     (void)IN_PakReload(2);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_SEAT + 1) == MOTECH_OK && state->slot == 1 && state->players == 0);
+    TEST_CHECK(press_arrow(UI_ART_ARROW_RIGHT) == MOTECH_OK && state->slot == 1 && state->players == 0);
     TEST_CHECK(Pak_SeatShow(PAK_SLOTS) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
     /* The player a trial loaded from the second controller is still the one it names. */
     TEST_CHECK(shows("PLAYER 2 - ALPHA") && focused() == PAK_ID_PLAYER);
-    TEST_CHECK(click(PAK_ID_SEAT) == MOTECH_OK && state->slot == 0 && state->players == 2);
+    TEST_CHECK(press_arrow(UI_ART_ARROW_LEFT) == MOTECH_OK && state->slot == 0 && state->players == 2);
     /* One controller reaches all four paks by turning the line, both ways round. */
     for (int turn = 1; turn <= PAK_SLOTS; ++turn)
         TEST_CHECK(act(MWUI_ACT_ADJUST, PAK_ID_PLAYER, 1, 0) == MOTECH_OK && state->slot == turn % PAK_SLOTS);

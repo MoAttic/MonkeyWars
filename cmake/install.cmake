@@ -290,6 +290,15 @@ elseif(BUILD_TESTING)
 endif()
 rw_warnings(rage_sha256)
 
+# The step of the import that makes the pack ragewars-light from the tracked light files and the imported cartridge.
+add_library(rage_light STATIC packaging/native/inst_light.c packaging/native/inst_light_scene.c packaging/native/inst_light_tiles.c
+    packaging/native/inst_light_walls.c code/qcommon/com_json.c)
+target_link_libraries(rage_light PUBLIC rage_install)
+if(NOT MSVC)
+    target_link_libraries(rage_light PUBLIC m)
+endif()
+rw_warnings(rage_light)
+
 if(RAGE_INSTALL_TEST)
     # Fixture rows: two fake "supported" dumps whose hashes are taken from the generated fixtures. Only the
     # *_test variants carry them; the shipped game links rage_install.

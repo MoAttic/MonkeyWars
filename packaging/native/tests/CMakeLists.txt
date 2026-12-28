@@ -154,6 +154,18 @@ set_tests_properties(pack_export PROPERTIES LABELS unit)
 add_test(NAME pack_export_rom COMMAND test_export "${RAGE_DECOMP_ROM}")
 set_tests_properties(pack_export_rom PROPERTIES LABELS slice SKIP_RETURN_CODE 77)
 
+# The light tiles and the walls of a made room, whose file the private baker wrote.
+if(TARGET rage_light)
+    add_executable(test_light_tiles test_light_tiles.c)
+    target_link_libraries(test_light_tiles PRIVATE rage_light)
+    set_target_properties(test_light_tiles PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(NOT MSVC)
+        target_compile_options(test_light_tiles PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+    add_test(NAME pack_light_tiles COMMAND test_light_tiles)
+    set_tests_properties(pack_light_tiles PROPERTIES LABELS unit)
+endif()
+
 # The importer over mocked exporters, zip writer, catalog and pack reader: only inst_import.c is real.
 if(UNIX)
     add_executable(test_import_media test_import_media.c "${native}/inst_import.c")

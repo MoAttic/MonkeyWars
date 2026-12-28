@@ -252,7 +252,7 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
                   "screen %d row %d input %d answers twice alike", owner, id, in);
             check(row_of(&rows, boxes, nav.focus) >= 0,
                   "screen %d row %d input %d leaves focus on %d", owner, id, in, nav.focus);
-            check((mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND) == (nav.focus != id),
+            check((((unsigned)mwui_nav_take_events(&nav) & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0) == (nav.focus != id),
                   "screen %d row %d input %d sounds exactly when the focus moves", owner, id, in);
             switch ((MwuiInput)in) {
             case MWUI_IN_UP:

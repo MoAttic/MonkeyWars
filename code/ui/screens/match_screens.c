@@ -129,7 +129,7 @@ static MwuiNode words_under_chains(void) {
                                     103 + TREE_SHIFT, 203, 160, 10);
     nodes[0].hold = MWUI_HOLD_LEFT;
     nodes[0].pane = 1;
-    nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .hold = MWUI_HOLD_LEFT,
+    nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .cells = {17, 104, 60, 14}};
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
@@ -521,10 +521,13 @@ static MwuiNode option_rows(const MatchOptions *options) {
     for (int i = 0; i < count; i++) {
         if (rows[i].id == MATCH_ROW_KILL_FRIEND) {
             rows[i].disabled = options->friend_off;
+        } else if (rows[i].id == MATCH_ROW_START && options->one_holds_all) {
+            rows[i].say = MWUI_SAY_REFUSAL;
         }
     }
     if (options->team_row) {
         rows[MATCH_LIMIT_FLAG] = options_team_row;
+        rows[MATCH_LIMIT_FLAG].say = MWUI_SAY_PRESS; /* a press opens the TEAMS page */
     }
     if (options->mode) {
         rows[count] = options_mode_row;
@@ -842,7 +845,7 @@ static void match_register(const UI_ScreenDef *def) {
 
 /** Registers scenario, arena, match options, multiplayer and quickmatch setup screens. */
 void UI_ScreensMatch(void) {
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_CONSOLE,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_MAP,
                                          .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
                                          .name = "Scenario and arena setup", .build = build_scenario, .text = match_text,
                                          .state = &match_state});

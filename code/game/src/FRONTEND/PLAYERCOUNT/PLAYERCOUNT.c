@@ -11,7 +11,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/MENU_SOUND.H"
 #include "PORT/MENU_SEAM.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TYPES.H"
@@ -44,10 +43,6 @@ int PlayerCount_Step(int delta) {
         }
     } else if (match->players > 1) {
         match->players--;
-    }
-    int status = G_MenuSound(MENU_ACT_MOVE, nullptr);
-    if (status != MOTECH_OK) {
-        return status;
     }
     return UI_ScreenRefresh(MATCH_SCREEN_PLAYERS);
 }

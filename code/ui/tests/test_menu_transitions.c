@@ -41,6 +41,13 @@ enum { MOST_TICKS = 64 };
 
 static int s_notice, s_whooshes, s_cues;
 
+/** The cues that sounded, in order, and the menu tick each one sounded on. */
+static struct {
+    uint32_t cue[MOST_TICKS];
+    int tick[MOST_TICKS];
+    int count, now;
+} s_heard;
+
 /* ---- the game behind the screens --------------------------------------------------------------------------------- */
 
 void G_PauseSnapshot(PauseView *view) {
@@ -88,6 +95,10 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
     s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
     s_cues++;
+    if (s_heard.count < MOST_TICKS) {
+        s_heard.cue[s_heard.count] = cue;
+        s_heard.tick[s_heard.count++] = s_heard.now;
+    }
     return MOTECH_OK;
 }
 
@@ -243,6 +254,79 @@ static void check_silent_notice_entries(void) {
     }
 }
 
+/** Ticks the menus until they have long settled and tells whether exactly these cues sounded, in this order. */
+static bool heard(const uint32_t *cues, int count) {
+    for (int tick = 0; tick < MOST_TICKS / 2; tick++) {
+        s_heard.now = tick;
+        Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
+    }
+    bool same = s_heard.count == count;
+    for (int i = 0; i < count && same; i++) {
+        same = s_heard.cue[i] == cues[i];
+    }
+    if (!same) {
+        for (int i = 0; i < s_heard.count; i++) {
+            (void)fprintf(stderr, "heard %u on tick %d\n", s_heard.cue[i], s_heard.tick[i]);
+        }
+    }
+    return same;
+}
+
+#define HEARD(...) heard((const uint32_t[]){__VA_ARGS__}, (int)(sizeof((const uint32_t[]){__VA_ARGS__}) / sizeof(uint32_t)))
+
+/** Forgets what sounded, so the next change is heard alone. */
+static void listen(void) {
+    memset(&s_heard, 0, sizeof s_heard);
+}
+
+/** Stands a screen up alone, with nothing left to hear. */
+static void stand_quiet(int owner) {
+    stand(owner);
+    (void)UI_SceneTakeActs();
+    listen();
+}
+
+/** The stone thud: the panels of a console slide in with one cue and land with another, and slide away with the first. */
+static void check_steel_lands(void) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    listen();
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK && HEARD(3704, 3705), "the arena page slides in and lands");
+    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == MWUI_DOOR_OPEN_TICKS - 1, "it lands on the tick its doors shut");
+    listen();
+    Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3704, 3703), "it slides away and the glass unfolds");
+    listen();
+    Test_Check(UI_ScreenClose(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3702, 3704, 3705), "the glass folds and it slides in again");
+}
+
+/** A page of glass folds with one cue and the next one unfolds with another, and nothing else sounds. */
+static void check_glass_folds(void) {
+    stand_quiet(TITLE_OWNER_MAIN);
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_MULTIPLAYER) == MOTECH_OK && HEARD(3702, 3703), "a page chosen from the main menu");
+    listen();
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_MULTIPLAYER) == MOTECH_OK && HEARD(3702, 3703), "going back sounds the same");
+}
+
+/** The cursor, the values and the strap of a page sound apart. */
+static void check_rows_sound_apart(void) {
+    stand_quiet(MATCH_SCREEN_MULTIPLAYER);
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && HEARD(3700), "the cursor ticks");
+    listen();
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && heard(nullptr, 0), "a press makes no sound of its own");
+    stand_quiet(MATCH_SCREEN_OPTIONS);
+    UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_TURN);
+    Test_Check(HEARD(3713), "a turned value has a sound of its own");
+    stand_quiet(MATCH_SCREEN_SCENARIO);
+    UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_STRAP);
+    Test_Check(HEARD(3708), "so has the strap");
+    listen();
+    UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
+    Test_Check(HEARD(3709), "and the cursor of the map");
+    listen();
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && heard(nullptr, 0), "a page in the same console slides nothing");
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && HEARD(3700), "and gives its frame back with a tick");
+}
+
 static void check_same_frame(void) {
     stand(MATCH_SCREEN_SCENARIO);
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
@@ -289,7 +373,9 @@ static void check_pause_options_whoosh(void) {
     Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneTopLayer() == UI_LAYER_MENU && !UI_SceneChanging(UI_LAYER_MENU) &&
                    !UI_SceneSettled(UI_LAYER_MENU),
                "the sweep lifts at once when the pause bay is gone");
+    listen();
     Test_Check(run_change().opens == 1, "the page takes its first step after the black is gone, so the whole opening is in view");
+    Test_Check(HEARD(3703), "and unfolds with its cue, with no other from behind the black");
 }
 
 /** Leaving Options for the pause bay sounds the same whoosh, and the page closes only behind the black. */
@@ -298,6 +384,7 @@ static void check_pause_return_whoosh(void) {
     stand(PAUSE_SCREEN_ROOT);
     Test_Check(UI_ScreenOpen(PAUSE_PAGE_OPTIONS) == MOTECH_OK, "the Options page opens");
     (void)run_change();
+    (void)UI_SceneTakeActs(); /* its opening has sounded, so only what the way back raises is heard below */
     s_whooshes = 0;
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "leaving Options sounds the menu whoosh");
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep back");
@@ -316,6 +403,8 @@ static void check_pause_return_whoosh(void) {
         G_PauseStartTick(SWEEP_FRAME);
     }
     Test_Check(ticks < MOST_TICKS && UI_SceneTopLayer() == UI_LAYER_MENU && s_whooshes == 1, "and the black lifts on the bay");
+    listen();
+    Test_Check(heard(nullptr, 0), "the page that left behind the black is not heard");
 }
 
 enum { EXIT_WHOOSHES = 1 };
@@ -374,13 +463,19 @@ static void check_quit_whoosh(void) {
     }
 }
 
-/** The pause bay comes up without a sound, and its question still sounds. */
+/** The pause bay and its questions are simply there: they come, move their cursor and go without a sound. */
 static void check_silent_pause(void) {
     UI_ScreenReset();
     UI_SceneClearAll();
     s_whooshes = 0;
-    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_ROOT) == MOTECH_OK && run_change().opens == 0 && s_whooshes == 0, "the pause opens in silence");
-    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK && run_change().opens == 1, "the question over it opens with its cue");
+    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_ROOT) == MOTECH_OK && s_whooshes == 0, "the pause opens");
+    listen();
+    Test_Check(heard(nullptr, 0), "in silence");
+    Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK && heard(nullptr, 0), "and so does the question over it");
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && heard(nullptr, 0), "its cursor moves in silence");
+    Test_Check(UI_ScreenClose(PAUSE_SCREEN_QUIT) == MOTECH_OK && heard(nullptr, 0), "and it goes");
+    listen();
+    Test_Check(UI_ScreenClose(PAUSE_SCREEN_ROOT) == MOTECH_OK && heard(nullptr, 0), "the match goes on in silence");
 }
 
 int main(void) {
@@ -388,7 +483,7 @@ int main(void) {
     UI_ScreensTitle();
     UI_ScreensMatch();
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                  .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_MENU};
+                                  .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_OPTIONS};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
     /* Stand ins for the pages of other slices the notice opens over, each a console page. */
     static const int others[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, RESULTS_OWNER_RESULTS};
@@ -400,6 +495,9 @@ int main(void) {
     }
     check_rumble_notice_change();
     check_silent_notice_entries();
+    check_steel_lands();
+    check_glass_folds();
+    check_rows_sound_apart();
     check_same_frame();
     check_pause_options_whoosh();
     check_pause_return_whoosh();

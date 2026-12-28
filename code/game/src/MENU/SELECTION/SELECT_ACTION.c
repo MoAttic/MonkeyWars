@@ -15,7 +15,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
-#include "PORT/MENU_SOUND.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -223,7 +222,6 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
         /* The first column of the segment comes to the middle of the grid. */
         state->ring.turn = SelectRing_Wrap((id - UI_SELECT_ID_RING_TRACK) * columns / segments - 1, columns);
     }
-    (void)G_MenuSound(MENU_ACT_STEP, nullptr);
     return true;
 }
 
@@ -239,7 +237,6 @@ static int lock_random(int player) {
     const int pack = Menu_PackNumber(entry->kind);
     state->cursor[player] = UI_SELECT_ID_NONE;
     state->named = pack >= 0 ? pack - PACK_CHARACTER_FIRST : -1;
-    (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
     const int status = Menu_LoadCharacterPreview(entry, player);
     return status == MOTECH_OK ? Menu_ConfirmPlayerCharacter(player) : status;
 }
@@ -260,7 +257,6 @@ static int select_character_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     if (action->kind == MWUI_ACT_BACK) {
-        (void)G_MenuSound(MENU_ACT_BACK, nullptr);
         if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
             return MOTECH_OK;
         }
@@ -298,7 +294,6 @@ static int select_character_action(const MwuiAction *action) {
         }
         int status = chosen;
         if (chosen == MOTECH_OK && accept) {
-            (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
             status = Menu_ConfirmPlayerCharacter(player);
         }
         if (status != MOTECH_OK && character && character->hidden) {
@@ -319,7 +314,6 @@ static int select_character_action(const MwuiAction *action) {
         *cursor = id;
         *named = -1;
         if (accept) {
-            (void)G_MenuSound(MENU_ACT_BACK, nullptr);
             return Menu_StepPlayerCostume(player);
         }
         return MOTECH_OK;
@@ -339,7 +333,6 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     if (action->kind == MWUI_ACT_BACK) {
-        (void)G_MenuSound(MENU_ACT_BACK, nullptr);
         if (Equip_ReopenSelection(player) == MOTECH_OK) {
             return MOTECH_OK;
         }
@@ -365,14 +358,12 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_OK;
     }
     if (column < UI_SELECT_EQUIP_COLUMNS) {
-        (void)G_MenuSound(MENU_ACT_STEP, nullptr);
         Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
         return MOTECH_OK;
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
     return Equip_ConfirmSelection(player);
 }
 
@@ -387,14 +378,12 @@ static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
     const bool row = action->id >= UI_SELECT_ID_JOIN_ROW && action->id < UI_SELECT_ID_JOIN_ROW + Join_CountUsedSlots();
 
     if (action->kind == MWUI_ACT_BACK) {
-        (void)G_MenuSound(MENU_ACT_BACK, nullptr);
         return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
     }
     if (action->id == UI_SELECT_ID_JOIN_TEAM) {
         if (action->kind != MWUI_ACT_ACTIVATE) {
             return MOTECH_OK;
         }
-        (void)G_MenuSound(MENU_ACT_STEP, nullptr);
         return Join_CycleJoinRequestRank(0, 0, 0, 0);
     }
     if (!row) {
@@ -403,7 +392,6 @@ static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
     state->bot = action->id - UI_SELECT_ID_JOIN_ROW;
     switch (action->kind) {
     case MWUI_ACT_ACTIVATE:
-        (void)G_MenuSound(MENU_ACT_ACCEPT, nullptr);
         return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
     case MWUI_ACT_ADJUST:
         return action->delta < 0 ? Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0)

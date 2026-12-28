@@ -48,7 +48,7 @@ typedef struct {
 typedef struct {
     int focus; /* the id of the focused button or slider, 0 for none */
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
-    int events;                 /* MWUI_EVENT_MOVE_SOUND once the focus moved to another id, until the owner takes it */
+    int events;                 /* the MWUI_EVENT_* bits of a focus that moved and of what a row counts as, until taken */
 } MwuiNav;
 
 /* Answers the events the input raised since the last call and clears them. */
@@ -65,7 +65,7 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
  * nearest focusable box that way and answer NONE at the edge. A pointer press on nothing answers NONE. A focus that is no
  * longer in the tree is replaced by the first focusable box before the input is read. A focus that moves to another id, by
  * a direction or by the pointer, raises MWUI_EVENT_MOVE_SOUND in nav->events once, and an input that leaves the id as it
- * is raises none. */
+ * is raises none. A press or a turn raises the one bit MwuiSay gives it, or none. */
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is

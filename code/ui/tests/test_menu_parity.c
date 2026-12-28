@@ -120,9 +120,11 @@ static void check_menu_table(void)
     static const struct {
         MenuAct act;
         uint32_t cue;
-    } acts[] = {{MENU_ACT_NONE, 0},       {MENU_ACT_OPEN, 3703},    {MENU_ACT_CLOSE, 3702},  {MENU_ACT_LEAVE, 3700},
-                {MENU_ACT_MOVE, 3713},    {MENU_ACT_STATIC, 3701},  {MENU_ACT_STEP, 3712},   {MENU_ACT_SLIDE, 1120},
-                {MENU_ACT_CONFIRM, 3704}, {MENU_ACT_ACCEPT, 3711},  {MENU_ACT_BACK, 3708},   {MENU_ACT_WHOOSH, 3715}};
+    } acts[] = {{MENU_ACT_NONE, 0},      {MENU_ACT_OPEN, 3703},   {MENU_ACT_CLOSE, 3702},   {MENU_ACT_SLIDE, 3704},
+                {MENU_ACT_LAND, 3705},   {MENU_ACT_TICK, 3700},   {MENU_ACT_TURN, 3713},    {MENU_ACT_LEVEL, 1120},
+                {MENU_ACT_STATIC, 3701}, {MENU_ACT_STRAP, 3708},  {MENU_ACT_REFUSE, 3708},  {MENU_ACT_BOT, 3712},
+                {MENU_ACT_FIGHTER, 3711}, {MENU_ACT_ITEM, 3707},  {MENU_ACT_PLACE, 3709},   {MENU_ACT_MEDAL, 3710},
+                {MENU_ACT_WHOOSH, 3715}};
     Test_Check(sizeof acts / sizeof acts[0] == MENU_ACT_KINDS, "every act is held");
     for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++)
         Test_Check(menu_cue(acts[i].act) == acts[i].cue, "an act sounds the cartridge's own cue");
@@ -131,7 +133,9 @@ static void check_menu_table(void)
         MenuGo go;
         int ticks;
     } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_PAUSE_RETURN, 10}, {MENU_GO_MATCH_QUIT, 11},
-                  {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18}};
+                  {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18},
+                  {MENU_GO_RESULTS, 11},       {MENU_GO_TITLE, 11},        {MENU_GO_DESKTOP, 11},
+                  {MENU_GO_BOOT, 11}};
     for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
         const MenuTransition transition = menu_transition(sweeps[i].go);
         Test_Check(transition.act == MENU_ACT_WHOOSH && lround(menu_sweep_dark_seconds(transition.sweep) * 30.0) == sweeps[i].ticks &&
@@ -141,6 +145,48 @@ static void check_menu_table(void)
     const MenuTransition pause = menu_transition(MENU_GO_PAUSE);
     Test_Check(sizeof sweeps / sizeof sweeps[0] == MENU_GO_KINDS - 1 && pause.act == MENU_ACT_NONE && pause.sweep == MENU_SWEEP_KINDS,
                "the pause alone is silent and covers nothing");
+}
+
+/**
+ * Holds the frames and the pages to what the cartridge's own menu code plays: which cue its panels slide, land and fold with, and
+ * which one each page answers its cursor, its rows and its strap with.
+ */
+static void check_page_tables(void)
+{
+    const MenuFrameCues glass = menu_frame_cues(MENU_FRAME_GLASS), steel = menu_frame_cues(MENU_FRAME_STEEL);
+    const MenuFrameCues still = menu_frame_cues(MENU_FRAME_STILL);
+    Test_Check(menu_cue(glass.arrive) == 3703 && glass.land == MENU_ACT_NONE && menu_cue(glass.depart) == 3702, "glass folds");
+    Test_Check(menu_cue(steel.arrive) == 3704 && menu_cue(steel.land) == 3705 && menu_cue(steel.depart) == 3704,
+               "steel slides, lands with a thud and slides away");
+    Test_Check(still.arrive == MENU_ACT_NONE && still.land == MENU_ACT_NONE && still.depart == MENU_ACT_NONE,
+               "a still panel makes no sound");
+    static const struct {
+        MenuPage page;
+        uint32_t move, turn, strap, leaves;
+    } pages[] = {{MENU_PAGE_SILENT, 0, 0, 0, 0},
+                 {MENU_PAGE_LIST, 3700, 3713, 3708, 3700},
+                 {MENU_PAGE_OPTIONS, 3700, 3713, 3708, 3700},
+                 {MENU_PAGE_NOTICE, 3700, 3713, 3708, 3700},
+                 {MENU_PAGE_RESULTS, 3700, 3713, 3708, 0},
+                 {MENU_PAGE_BOTS, 3712, 3713, 0, 0},
+                 {MENU_PAGE_FIGHTERS, 3711, 3711, 3708, 3704},
+                 {MENU_PAGE_RACKS, 3707, 3707, 3708, 3704},
+                 {MENU_PAGE_MAP, 3709, 3709, 3708, 0},
+                 {MENU_PAGE_MEDALS, 3710, 3713, 3708, 0}};
+    Test_Check(sizeof pages / sizeof pages[0] == MENU_PAGE_KINDS, "every page is held");
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        const MenuCueSheet sheet = menu_cue_sheet(pages[i].page, MENU_FRAME_STEEL);
+        Test_Check(menu_cue(sheet.move) == pages[i].move && menu_cue(sheet.turn) == pages[i].turn &&
+                       menu_cue(sheet.strap) == pages[i].strap && menu_cue(sheet.leaves) == pages[i].leaves,
+                   "a page answers with the cartridge's own cues");
+        const MenuCueSheet paused = menu_cue_sheet(pages[i].page, MENU_FRAME_STILL);
+        Test_Check(paused.move == MENU_ACT_NONE && paused.turn == MENU_ACT_NONE && paused.strap == MENU_ACT_NONE &&
+                       paused.leaves == MENU_ACT_NONE && paused.hears == 0,
+                   "a page that is simply there is silent, as the pause bay");
+    }
+    Test_Check(menu_cue_sheet(MENU_PAGE_SILENT, MENU_FRAME_GLASS).hears == 0 &&
+                   menu_cue_sheet(MENU_PAGE_RESULTS, MENU_FRAME_GLASS).hears == 0,
+               "the boot and the results never sound their frame");
 }
 
 /**
@@ -176,6 +222,7 @@ static void check_screen_change(void)
 int main(void)
 {
     check_menu_table();
+    check_page_tables();
     check_screen_change();
     check_open_speed();
     check_phase_is_continuous();

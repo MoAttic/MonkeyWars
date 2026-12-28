@@ -90,6 +90,17 @@ typedef struct {
     float top, bottom, rows;
 } MwuiSoft;
 
+/* What a row counts as when it is pressed or turned, for the sound of its page. KIND goes by its kind: a choice or a tab
+ * selector turns both ways, a slider is quiet, the button on a strap is the strap and any other row counts as nothing. */
+typedef enum {
+    MWUI_SAY_KIND = 0,
+    MWUI_SAY_PRESS,  /* a choice that leads on when it is pressed, and turns nothing */
+    MWUI_SAY_TURN,   /* a button that turns something */
+    MWUI_SAY_STRAP,  /* a button that counts as the strap */
+    MWUI_SAY_LEVEL,  /* a slider that is heard */
+    MWUI_SAY_REFUSAL /* a button that may not act yet */
+} MwuiSay;
+
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
     const char *text_key; /* the string table key of the text, or NULL */
@@ -140,6 +151,7 @@ struct MwuiNode {
                              and -1 from clear at the top to its alpha at the bottom */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none */
+    MwuiSay say;          /* a row: what a press or a turn of it counts as */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its

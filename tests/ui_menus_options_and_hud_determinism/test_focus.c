@@ -347,7 +347,8 @@ static void rapid_run(Det *det, const void *arg) {
             break;
         }
         case 6:
-            hash_int(&h, UI_SceneSeatInput(MWUI_IN_DOWN, 1, 3, &action));
+            int raised = 0;
+            hash_int(&h, UI_SceneSeatInput(MWUI_IN_DOWN, 1, 3, &action, &raised));
             hash_action(&h, action);
             break;
         default: {

@@ -380,13 +380,10 @@ void G_ResultsRecordMatch(void) {
 
 /**
  * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage or
- * the arena page. The next quickmatch opens the match start notice, which arrives in silence, so that press sounds nothing.
+ * the arena page.
  * @return MOTECH_OK.
  */
 static int results_continue(void) {
-    if (g_gameSettings.controllerMode != 0 || !Menu_IsQuickmatchMatch()) {
-        (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
-    }
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode != 0) {
         Frontend_OpenControllerModeResults();
@@ -401,7 +398,6 @@ static int results_continue(void) {
  * @return MOTECH_OK.
  */
 static int preview_quit(void) {
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     G_PauseReleaseMatch();
     G_ScreenSwitch(PAUSE_EXIT_MAIN_MENU);
     return MOTECH_OK;
@@ -412,7 +408,6 @@ static int preview_quit(void) {
  * @return MOTECH_OK.
  */
 static int results_exit(void) {
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     ScenarioSetup_SetCupCategory(RESULTS_NO_CUP);
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode == 0) {
@@ -429,7 +424,6 @@ static int results_exit(void) {
  * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
  */
 static int results_save(int owner) {
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     (void)Achieve_SavePlayers();
     return UI_ScreenRefresh(owner);
 }
@@ -457,7 +451,6 @@ static int results_activate(int id) {
  * @return MOTECH_OK.
  */
 static int preview_leave(void) {
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     G_PauseReleaseMatch();
     Achieve_SelectPostResultScreen();
     return MOTECH_OK;
@@ -518,7 +511,7 @@ static int s_swept_screen;
  * @param owner RESULTS_OWNER_RESULTS or RESULTS_OWNER_PREVIEW.
  */
 void G_ResultsOpen(int owner) {
-    const int played = G_MenuSound(MENU_ACT_WHOOSH, nullptr);
+    const int played = G_MenuGoSound(MENU_GO_RESULTS, nullptr);
     if (played != MOTECH_OK) {
         G_Fatal("the results whoosh was refused: status %d", played);
     }

@@ -55,7 +55,8 @@ int UI_ScreenRefresh(int owner) { (void)owner; ++s_refreshed; return MOTECH_OK; 
 static int s_audio;
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source; (void)voice;
-    s_cues += cue == menu_cue(MENU_ACT_SLIDE);
+    (void)cue;
+    s_cues++;
     return s_audio;
 }
 int S_MusicFade(float gain, uint32_t milliseconds) { (void)gain; (void)milliseconds; ++s_fades; return s_audio; }
@@ -98,6 +99,21 @@ static const OptRow *row_named(int owner, const char *caption, int *id) {
             return &page->rows[i];
         }
     return nullptr;
+}
+
+/** Tells what a row of a page counts as when it turns. */
+static MwuiSay say_of(int owner, const char *caption) {
+    int id = 0, focus = 0;
+    (void)row_named(owner, caption, &id);
+    const MwuiNode *root = Options_PageBuild(Options_PageFind(owner), &focus);
+    Test_Check(root != nullptr, "the page builds");
+    for (int i = 0; i < root->child_count; i++) {
+        if (root->children[i].id == id) {
+            return root->children[i].say;
+        }
+    }
+    Test_Check(false, "the page shows the row");
+    return MWUI_SAY_KIND;
 }
 
 /**
@@ -1144,8 +1160,10 @@ static void check_menus(bool threaded) {
                "Options over a paused match leaves behind the sweep");
     s_paused = false;
     row_named(20028, "SOUND EFFECTS:", &id);
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 0,
-               "a volume of the effects ticks, as on the cartridge");
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
+               "a volume of the effects turns and leaves its sound to the page");
+    Test_Check(say_of(20028, "SOUND EFFECTS:") == MWUI_SAY_LEVEL && say_of(20028, "MUSIC VOLUME:") == MWUI_SAY_KIND,
+               "the page hears a volume of the effects, as on the cartridge, and not the music's");
     const OptRow *blood_row = row_named(20005, "BLOOD:", &id);
     Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    s_mirrored == blood_row,

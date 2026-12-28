@@ -22,8 +22,6 @@ static UI_ScreenDef g_defs[UI_SCREEN_MAX_DEFS];
 static int g_def_count;
 static int g_stack[UI_LAYER_COUNT][UI_SCREEN_MAX_DEPTH];
 static int g_depth[UI_LAYER_COUNT];
-/** Screens that left the top of their layer since the last tick, each one sounds the focus tick of the cartridge. */
-static int g_left;
 static UI_Assets *g_assets;
 static MoTechVfs *g_vfs;
 
@@ -93,7 +91,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .text = def->text,
                             .level = def->level,
                             .user = def->state,
-                            .mute = UI_ScreenTypeMuted(def->type)};
+                            .page = def->type->page};
     if (how == INSTALL_CUT_OPENING)
         UI_SceneClear(def->layer);
     bool taken;
@@ -132,7 +130,7 @@ int UI_ScreenRegister(const UI_ScreenDef *def)
 
 /**
  * Opens a registered screen: builds its tree, loads its images and sets its scene on its layer, above any screen already
- * open there. A layer that shows a scene closes it (cue 3702), holds, and opens the new one (cue 3703), and a layer that
+ * open there. A layer that shows a scene closes it, holds, and opens the new one, and a layer that
  * is already closing takes the new one behind its closing. An empty layer plays an opening. A screen already open is
  * brought to the top and rebuilt. A screen of a hushed type silences the cues its arrival would sound.
  * @param owner the owner
@@ -165,10 +163,8 @@ int UI_ScreenOpen(int owner)
     } else {
         g_stack[layer][g_depth[layer]++] = owner;
     }
-    if (def->type->hushed) {
+    if (def->type->hushed)
         UI_SceneHush(layer);
-        g_left = 0;
-    }
     pthread_mutex_unlock(&g_lock);
     if (!was_open)
         G_MenuOpened(owner);
@@ -213,7 +209,7 @@ int UI_ScreenCut(int owner, UI_CutHow how)
 }
 
 /**
- * Closes an open screen. The screen leaves the stack at once. When it was the top, the next tick sounds cue 3700, its scene
+ * Closes an open screen. The screen leaves the stack at once. When it was the top, its scene
  * plays the closing, and the screen beneath, if any, opens after the hold as a screen change. A layer with nothing beneath
  * is cleared when the closing ends. When the screen beneath refuses to build, the layer closes all the same, so the closed
  * screen's tree never takes input on behalf of the screen beneath.
@@ -235,17 +231,14 @@ int UI_ScreenClose(int owner)
     if (was_top) {
         const UI_ScreenDef *beneath = g_depth[layer] > 0 ? def_locked(g_stack[layer][g_depth[layer] - 1]) : nullptr;
         const bool shown = UI_SceneHeld(layer);
-        bool leaving = shown;
         if (g_depth[layer] > 0 && !beneath)
             status = MOTECH_ERR_NOT_FOUND;
         else if (beneath)
             status = install_locked(beneath, 0, shown ? INSTALL_QUEUE : INSTALL_SET);
         else
-            leaving = UI_SceneDismiss(layer);
+            (void)UI_SceneDismiss(layer);
         if (status != MOTECH_OK)
-            leaving = UI_SceneDismiss(layer);
-        if (leaving && (def_locked(owner)->type->sounds & UI_SOUNDS(MENU_ACT_LEAVE)) != 0u)
-            ++g_left;
+            (void)UI_SceneDismiss(layer);
     }
     pthread_mutex_unlock(&g_lock);
     G_MenuClosed(owner);
@@ -273,8 +266,7 @@ int UI_ScreenRefresh(int owner)
 }
 
 /**
- * Steps every layer one menu tick and plays the cues of the tick: the focus tick of a screen that left (3700), the close
- * (3702), the open (3703), the list cursor move (3713) and a pane's static (3701), once each however many raised them.
+ * Steps every layer one menu tick and plays the cue of every act the menus raised, once each however many raised it.
  * @param play the seam that plays one cue by id
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no seam, in which case nothing steps, or the first refusal of the seam
  */
@@ -282,26 +274,13 @@ int UI_ScreenTick(int (*play)(uint32_t cue))
 {
     if (!play)
         return MOTECH_ERR_INVALID;
-    int events = 0;
-    UI_SceneTick(&events);
-    const unsigned raised = (unsigned)events;
-    pthread_mutex_lock(&g_lock);
-    const bool left = g_left > 0;
-    g_left = 0;
-    pthread_mutex_unlock(&g_lock);
+    UI_SceneTick(nullptr);
+    const unsigned acts = UI_SceneTakeActs();
     int status = MOTECH_OK;
-    const struct {
-        bool raised;
-        MenuAct act;
-    } acts[] = {{left, MENU_ACT_LEAVE},
-                {(raised & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0, MENU_ACT_CLOSE},
-                {(raised & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0, MENU_ACT_OPEN},
-                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MENU_ACT_MOVE},
-                {(raised & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0, MENU_ACT_STATIC}};
-    for (size_t i = 0; i < sizeof acts / sizeof acts[0]; ++i) {
-        if (!acts[i].raised)
+    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_KINDS; ++act) {
+        if ((acts & (1u << (unsigned)act)) == 0)
             continue;
-        const int played = play(menu_cue(acts[i].act));
+        const int played = play(menu_cue((MenuAct)act));
         if (status == MOTECH_OK)
             status = played;
     }
@@ -343,9 +322,12 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
     const UI_ScreenDef *def = owner >= 0 ? def_locked(owner) : nullptr;
     MwuiAction action = {.kind = MWUI_ACT_NONE};
     bool solved = false;
-    if (def && def->seat_focus) {
-        const int focus = def->seat_focus(def->state, seat);
-        solved = focus == 0 || UI_SceneSeatInput(input, seat, focus, &action);
+    int (*const seat_focus)(void *, int) = def ? def->seat_focus : nullptr;
+    void *const state = def ? def->state : nullptr;
+    int focus = 0, events = 0;
+    if (def && seat_focus) {
+        focus = seat_focus(state, seat);
+        solved = focus == 0 || UI_SceneSeatInput(input, seat, focus, &action, &events);
     } else if (def) {
         solved = UI_SceneInputAt(input, window_x, window_y, &action);
         action.seat = seat;
@@ -357,7 +339,11 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
         return MOTECH_ERR_CONTRACT;
     if (action.kind == MWUI_ACT_NONE)
         return MOTECH_OK;
-    return G_MenuAction(owner, &action);
+    const int status = G_MenuAction(owner, &action);
+    /* The cursor of a player who is done stays where it is, and a cursor that stays is not heard. */
+    if (seat_focus && !(action.kind == MWUI_ACT_FOCUS && seat_focus(state, seat) == focus))
+        UI_SceneRaise(layer, events);
+    return status;
 }
 
 /** Most adjust steps one slider level takes: more than any row of the game has steps. */
@@ -486,7 +472,4 @@ void UI_ScreenReset(void)
         }
         UI_SceneClear(l);
     }
-    pthread_mutex_lock(&g_lock);
-    g_left = 0;
-    pthread_mutex_unlock(&g_lock);
 }

@@ -89,7 +89,6 @@ static int s_seat;
 static int s_random;
 static int s_poses;
 static int s_posed;
-static uint32_t s_cue;
 static int s_audio_status = MOTECH_OK;
 static int s_refreshes;
 static bool s_unlocked[CHARACTERS];
@@ -166,7 +165,7 @@ MatchState *Match_StateGet(void) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source;
     (void)voice;
-    s_cue = cue;
+    (void)cue;
     return s_audio_status;
 }
 
@@ -439,7 +438,7 @@ static void check_character_turns(void) {
     ProfileStorage()[PROFILE_COSTUMES] = 2; /* the first player earned two costumes for the first character */
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 2, "the rack shows the earned costumes");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(0)->choice == 1 &&
-                   entry_of(0)->kind == KEY_FIRST && s_cue == 3708,
+                   entry_of(0)->kind == KEY_FIRST,
                "the strap turns the costume and keeps the character");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(0)->choice == 1,
                "the cursor back on the same character keeps the costume");
@@ -678,7 +677,7 @@ static void check_mode_and_teams(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && options->one_holds_all,
                "the second person joins the first, and the one bot is there too");
     s_starts = 0;
-    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 0 && s_cue == 3708,
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 0,
                "one team that holds everyone does not start");
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_TEAMS, 0) == MOTECH_OK &&
                    act(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 2, 1) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&

@@ -38,6 +38,7 @@ typedef struct Layer {
     int late_left;         /* built frames until the late pictures are in, counted from the frame the doors have shut */
     unsigned age;          /* menu ticks its scene has been up, the clock of the rising band */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
+    unsigned acts;         /* 1 << MenuAct bits raised since the last tick, handed on by the next one */
     MwuiTransition tr;
     Stand before; /* how the layer stood one menu tick ago, which a render blends toward how it stands now */
     bool have;
@@ -72,6 +73,7 @@ static float g_target_w, g_target_h;
 static bool g_world_live;
 static _Atomic bool g_arena_waits;                  /* the arena of the menu has no picture yet */
 static _Atomic int g_arena_glass, g_arena_before; /* the ticks its glass still takes to clear, now and one tick ago */
+static unsigned g_acts; /* the 1 << MenuAct bits of the ticks since the last take */
 static unsigned g_pulse_ticks;
 static double g_phase = 1.0;
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
@@ -287,14 +289,79 @@ static bool leaving_locked(const Layer *l)
 }
 
 /**
- * Drops the sound events the scene of a layer never raises.
+ * Gives the bit of an act in a set of acts.
+ * @param act the act
+ * @return the bit, none for silence
+ */
+static unsigned act_bit(MenuAct act)
+{
+    return act == MENU_ACT_NONE ? 0u : 1u << (unsigned)act;
+}
+
+/**
+ * Names the frame a motion moves.
+ * @param motion the motion
+ * @return the frame
+ */
+static MenuFrame frame_of(MwuiMotion motion)
+{
+    if (motion == MWUI_MOTION_DOORS)
+        return MENU_FRAME_STEEL;
+    return motion == MWUI_MOTION_INSTANT ? MENU_FRAME_STILL : MENU_FRAME_GLASS;
+}
+
+/**
+ * Tells whether a sweep covers a layer. What goes behind the black is not heard: the whoosh is its sound. The lock is held.
+ * @param l the layer
+ * @return true when it does
+ */
+static bool covered_locked(const Layer *l)
+{
+    return l != &g_layer[UI_LAYER_COVER] && g_layer[UI_LAYER_COVER].have;
+}
+
+/**
+ * Looks up what the page and the frame of a layer sound for some events. The lock is held.
  * @param l the layer
  * @param events MWUI_EVENT_* bits
- * @return the bits left
+ * @return the acts as 1 << MenuAct bits
  */
-static unsigned audible(const Layer *l, int events)
+static unsigned acts_locked(const Layer *l, unsigned events)
 {
-    return (unsigned)events & ~l->scene.mute;
+    const MenuFrame frame = frame_of(l->tr.motion);
+    const MenuCueSheet sheet = menu_cue_sheet(l->scene.page, frame);
+    const MenuFrameCues cues = menu_frame_cues(frame);
+    const unsigned entry = frame == MENU_FRAME_STEEL ? MENU_HEARS_STEEL_IN : MENU_HEARS_GLASS_IN;
+    const bool in = (sheet.hears & entry) != 0;
+    const bool out = (sheet.hears & (unsigned)MENU_HEARS_OUT) != 0 && !covered_locked(l);
+    const struct {
+        int event;
+        MenuAct act;
+    } heard[] = {{MWUI_EVENT_OPEN_SOUND, in ? cues.arrive : MENU_ACT_NONE},
+                 {MWUI_EVENT_OPENED, in ? cues.land : MENU_ACT_NONE},
+                 {MWUI_EVENT_CLOSE_SOUND, out ? cues.depart : MENU_ACT_NONE},
+                 {MWUI_EVENT_MOVE_SOUND, sheet.move},
+                 {MWUI_EVENT_TURN, sheet.turn},
+                 {MWUI_EVENT_STRAP, sheet.strap},
+                 {MWUI_EVENT_LEVEL, MENU_ACT_LEVEL},
+                 {MWUI_EVENT_REFUSE, MENU_ACT_REFUSE},
+                 {MWUI_EVENT_STATIC_SOUND, MENU_ACT_STATIC}};
+    unsigned acts = 0;
+    for (size_t i = 0; i < sizeof heard / sizeof heard[0]; ++i)
+        if ((events & (unsigned)heard[i].event) != 0)
+            acts |= act_bit(heard[i].act);
+    return acts;
+}
+
+/**
+ * Raises events on a layer between two ticks, with what they sound. The lock is held.
+ * @param l the layer
+ * @param events MWUI_EVENT_* bits
+ */
+static void raise_locked(Layer *l, int events)
+{
+    l->pending |= (unsigned)events;
+    l->acts |= acts_locked(l, (unsigned)events);
 }
 
 /**
@@ -393,9 +460,11 @@ bool UI_SceneSet(int layer, const UI_Scene *scene)
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const unsigned pending = l->pending;
+    const unsigned pending = l->pending, acts = l->acts;
     install_locked(l, scene);
-    l->pending = pending | audible(l, mwui_transition_open(&l->tr));
+    l->pending = pending;
+    l->acts = acts;
+    raise_locked(l, mwui_transition_open(&l->tr));
     l->before = stand_locked(layer);
     pthread_mutex_unlock(&g_lock);
     return true;
@@ -461,6 +530,7 @@ void UI_SceneClearAll(void)
     pthread_mutex_lock(&g_lock);
     memset(g_layer, 0, sizeof g_layer);
     memset(g_static, 0, sizeof g_static);
+    g_acts = 0;
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -497,7 +567,8 @@ void UI_SceneTick(int *events)
     unsigned raised = 0;
     for (int i = 0; i < UI_LAYER_COUNT; ++i) {
         raised |= g_layer[i].pending;
-        g_layer[i].pending = 0;
+        g_acts |= g_layer[i].acts;
+        g_layer[i].pending = g_layer[i].acts = 0;
     }
     ++g_pulse_ticks;
     g_arena_before = g_arena_glass;
@@ -528,13 +599,16 @@ void UI_SceneTick(int *events)
             l->age = 0;
             (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
             rest_static_locked(i);
-            raised |= audible(l, mwui_transition_open(&l->tr));
+            unsigned opened = (unsigned)mwui_transition_open(&l->tr);
             l->before = stand_locked(i);
-            raised |= (unsigned)mwui_transition_step(&l->tr);
+            opened |= (unsigned)mwui_transition_step(&l->tr);
+            raised |= opened;
+            g_acts |= acts_locked(l, opened);
             continue;
         }
         const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
         raised |= stepped;
+        g_acts |= acts_locked(l, stepped);
         if ((stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS) {
             l->late_left = MWUI_LATE_TICKS;
             l->before.late = 0.0f; /* the late pictures wait from this tick on, there is nothing to fade out of */
@@ -542,8 +616,10 @@ void UI_SceneTick(int *events)
         /* A pane crackles only while it stands open, and it arrives calm. */
         if (l->tr.page.phase != MOTECH_UI_OPEN || !has_glass(l->scene.root))
             rest_static_locked(i);
-        else if (mwui_flicker_step(&g_static[i]))
+        else if (mwui_flicker_step(&g_static[i])) {
             raised |= (unsigned)MWUI_EVENT_STATIC_SOUND;
+            g_acts |= acts_locked(l, (unsigned)MWUI_EVENT_STATIC_SOUND);
+        }
         if ((stepped & (unsigned)MWUI_EVENT_CLOSED) == 0)
             continue;
         if (l->queued) {
@@ -577,7 +653,7 @@ bool UI_SceneDismiss(int layer)
         l->queued = false; /* the screen change is cancelled: the closing in flight is the layer's last */
         ok = true;
     } else if (l->have && l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED) {
-        l->pending |= audible(l, mwui_transition_close(&l->tr));
+        raise_locked(l, mwui_transition_close(&l->tr));
         l->close_unstepped = true;
         ok = true;
     }
@@ -590,20 +666,43 @@ void UI_SceneHush(int layer)
     if (layer < 0 || layer >= UI_LAYER_COUNT)
         return;
     pthread_mutex_lock(&g_lock);
-    g_layer[layer].pending &= ~((unsigned)MWUI_EVENT_OPEN_SOUND | (unsigned)MWUI_EVENT_CLOSE_SOUND | (unsigned)MWUI_EVENT_MOVE_SOUND);
+    g_layer[layer].acts = 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+unsigned UI_SceneTakeActs(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const unsigned acts = g_acts;
+    g_acts = 0;
+    pthread_mutex_unlock(&g_lock);
+    return acts;
+}
+
+void UI_SceneRaise(int layer, int events)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return;
+    pthread_mutex_lock(&g_lock);
+    if (g_layer[layer].have)
+        raise_locked(&g_layer[layer], events);
     pthread_mutex_unlock(&g_lock);
 }
 
 /**
- * Puts the next scene where the shown one stands, with both cues. The lock is held.
+ * Puts the next scene where the shown one stands. No frame moves, so the shown page alone sounds what it says of
+ * a change in place, and nothing behind a sweep. The lock is held.
  * @param layer the layer
  * @param next a valid scene that changes in place with the shown one
  */
 static void swap_in_place_locked(int layer, const UI_Scene *next)
 {
     Layer *l = &g_layer[layer];
-    /* The close cue is the shown scene's to mute and the open cue is the next one's. */
-    l->pending |= audible(l, MWUI_EVENT_CLOSE_SOUND);
+    l->pending |= (unsigned)MWUI_EVENT_CLOSE_SOUND | (unsigned)MWUI_EVENT_OPEN_SOUND;
+    if (l->close_unstepped)
+        l->acts &= ~act_bit(menu_frame_cues(frame_of(l->tr.motion)).depart); /* that closing never moves */
+    if (!covered_locked(l))
+        l->acts |= act_bit(menu_cue_sheet(l->scene.page, frame_of(l->tr.motion)).leaves);
     if (motion_of(&l->scene) != motion_of(next)) {
         /* The lifecycle belongs to the motion: the next scene stands open in its own. */
         (void)!mwui_transition_init(&l->tr, motion_of(next));
@@ -615,7 +714,6 @@ static void swap_in_place_locked(int layer, const UI_Scene *next)
     l->nav.focus = next->focus_id;
     rest_static_locked(layer);
     l->before = stand_locked(layer);
-    l->pending |= audible(l, MWUI_EVENT_OPEN_SOUND);
 }
 
 /**
@@ -639,17 +737,19 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
         const bool leaving = l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT;
         const bool standing = l->close_unstepped || (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED);
         if (standing && changes_in_place(&l->scene, next)) {
-            if (l->close_unstepped) {
+            const bool closing = l->close_unstepped;
+            if (closing)
                 mwui_transition_show(&l->tr);
+            swap_in_place_locked(layer, next);
+            if (closing) {
                 l->close_unstepped = false;
                 l->queued = false;
             }
-            swap_in_place_locked(layer, next);
         } else {
             l->next = *next;
             l->queued = true;
             if (!leaving) {
-                l->pending |= audible(l, mwui_transition_close(&l->tr));
+                raise_locked(l, mwui_transition_close(&l->tr));
                 l->close_unstepped = true;
             }
         }
@@ -777,9 +877,10 @@ static int keep_seat(MwuiBox *boxes, int n, int seat)
     return kept;
 }
 
-bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out)
+bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out, int *events)
 {
     *out = (MwuiAction){.kind = MWUI_ACT_NONE, .seat = seat};
+    *events = 0;
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     int n = 0;
@@ -794,7 +895,7 @@ bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out)
         MwuiNav nav = {.focus = focus};
         *out = mwui_nav_input(&nav, boxes, keep_seat(boxes, n, seat), input, 0.0f, 0.0f);
         out->seat = seat;
-        g_layer[top].pending |= (unsigned)mwui_nav_take_events(&nav);
+        *events = mwui_nav_take_events(&nav);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -827,7 +928,7 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
         if (nav->focus == 0)
             mwui_nav_init(nav, boxes, n);
         const MwuiAction action = mwui_nav_input(nav, boxes, n, input, x, y);
-        g_layer[top].pending |= audible(&g_layer[top], mwui_nav_take_events(nav));
+        raise_locked(&g_layer[top], mwui_nav_take_events(nav));
         if (out)
             *out = action;
     }
@@ -899,7 +1000,7 @@ int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float windo
             if (nav->focus == 0)
                 nav->focus = mwui_focus_first(boxes, n);
             status = mwui_nav_pointer(nav, boxes, n, g_layer[top].scene.theme, scale, &mapped, out);
-            g_layer[top].pending |= audible(&g_layer[top], mwui_nav_take_events(nav));
+            raise_locked(&g_layer[top], mwui_nav_take_events(nav));
         }
     }
     pthread_mutex_unlock(&g_lock);

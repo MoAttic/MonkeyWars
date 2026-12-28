@@ -114,7 +114,7 @@ int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
         return MOTECH_OK;
     }
     const MenuTransition transition = menu_transition(go);
-    const int played = G_MenuSound(transition.act, nullptr);
+    const int played = G_MenuGoSound(go, nullptr);
     if (played != MOTECH_OK) {
         return played;
     }

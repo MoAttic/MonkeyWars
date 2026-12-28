@@ -1424,7 +1424,7 @@ static void menu_poll_inputs(void);
 
 /** Sounds the cue of the sweep over the held loading bar. */
 static int unpack_hold_cue(void) {
-    return menu_cue_play(menu_cue(MENU_ACT_WHOOSH));
+    return menu_cue_play(menu_cue(menu_transition(MENU_GO_BOOT).act));
 }
 
 /**

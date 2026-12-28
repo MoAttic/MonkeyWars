@@ -2,31 +2,11 @@
 /**
  * @module Dispatches every options screen action onto its row table, cvar and config.
  */
-#include <string.h>
-
 #include "PORT/MENU_SEAM.H"
-#include "PORT/MENU_SOUND.H"
-#include "motech/audio.h"
-#include "motech/cvar.h"
 #include "motech/status.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
-
-/**
- * Sounds a turned volume of the effects, as on the cartridge, where a turn of the music is heard in the music itself. The mixer
- * reads the volume cvars, so no row starts, fades or restarts a song.
- * @param row The row that turned.
- * @return MOTECH_OK or the refusal of the cue.
- */
-static int volume_changed(const OptRow *row) {
-    static const char *const effects[] = {MOTECH_CVAR_S_VOLUME, MOTECH_CVAR_S_SFXVOLUME, MOTECH_CVAR_S_VOICEVOLUME};
-    for (size_t i = 0; row->cvar && i < sizeof effects / sizeof effects[0]; i++) {
-        if (strcmp(row->cvar, effects[i]) == 0)
-            return G_MenuSound(MENU_ACT_SLIDE, nullptr);
-    }
-    return MOTECH_OK;
-}
 
 /**
  * Changes the setting of a row and refreshes the page that shows it.
@@ -40,9 +20,6 @@ static int row_turn(int owner, const OptRow *row, int delta) {
     if (status != MOTECH_OK)
         return status;
     status = G_OptionRowMirror(row);
-    if (status != MOTECH_OK)
-        return status;
-    status = volume_changed(row);
     if (status != MOTECH_OK)
         return status;
     return UI_ScreenRefresh(owner);
@@ -65,9 +42,6 @@ int G_MenuOptionsSetLevel(int owner, int id, float level) {
     if (status != MOTECH_OK)
         return status;
     status = G_OptionRowMirror(row);
-    if (status != MOTECH_OK)
-        return status;
-    status = volume_changed(row);
     return status != MOTECH_OK ? status : UI_ScreenRefresh(owner);
 }
 

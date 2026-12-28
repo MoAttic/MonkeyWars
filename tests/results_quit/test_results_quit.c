@@ -39,7 +39,7 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_confirms;
+static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues;
 static MatchState s_match;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -53,7 +53,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)voice;
     Test_Check(cue != 0 && source != nullptr, "a cue names its source");
-    s_confirms += cue == menu_cue(MENU_ACT_CONFIRM);
+    s_cues++;
     return MOTECH_OK;
 }
 
@@ -182,7 +182,7 @@ static void play(int quick) {
     Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
     Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");
     s_top = RESULTS_OWNER_RESULTS;
-    s_confirms = 0;
+    s_cues = 0;
 }
 
 /**
@@ -209,20 +209,20 @@ int main(void) {
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
     Test_Check(s_continues == 1 && s_releases == 1 && Menu_IsQuickmatchMatch() == 1, "CONTINUE goes on with another Quickmatch");
-    Test_Check(s_confirms == 0, "CONTINUE into the next match start notice sounds no confirm");
+    Test_Check(s_cues == 0, "CONTINUE starts no sound: the page that follows has its own");
 
     play(0);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_continues == 1 && s_confirms == 1, "CONTINUE of a match set up by hand sounds its confirm");
+    Test_Check(s_continues == 1 && s_cues == 0, "nor does CONTINUE of a match set up by hand");
 
     play(0);
     g_gameSettings.controllerMode = 1;
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_trials == 1 && s_continues == 0 && s_confirms == 1, "CONTINUE of a trial sounds its confirm");
+    Test_Check(s_trials == 1 && s_continues == 0 && s_cues == 0, "nor of a trial");
 
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
-    Test_Check(s_confirms == 1, "QUIT of a Quickmatch sounds its confirm");
+    Test_Check(s_cues == 0, "nor does QUIT");
 
     play(0);
     act(MWUI_ACT_BACK, 0);

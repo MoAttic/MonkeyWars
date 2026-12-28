@@ -65,7 +65,7 @@ void UI_ScreensOptions(void) {
             .backdrop = UI_BACKDROP_ROCK, /* never the paused match */
             .layer = UI_LAYER_MENU,
             .name = page->name,
-            .type = &UI_SCREEN_MENU,
+            .type = &UI_SCREEN_OPTIONS,
             .build = options_build,
             .text = options_text,
             .level = options_level,

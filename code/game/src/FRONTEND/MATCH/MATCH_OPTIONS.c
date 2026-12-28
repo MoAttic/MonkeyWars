@@ -11,7 +11,6 @@
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/MENU_SOUND.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "TYPES.H"
 #include "modes/modes.h"
@@ -258,8 +257,7 @@ int MatchOptions_Step(int row, int delta) {
         return MOTECH_ERR_NOT_FOUND;
     }
     read_rules(options);
-    const int status = G_MenuSound(MENU_ACT_STEP, nullptr);
-    return status != MOTECH_OK ? status : show_options(UI_ScreenRefresh);
+    return show_options(UI_ScreenRefresh);
 }
 
 void MatchOptions_SeatBots(void) {

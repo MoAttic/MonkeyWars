@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "motech/render.h"
+#include "menu_cues.h"
 #include "mwui_input.h"
 #include "mwui_transition.h"
 #include "ui_assets.h"
@@ -41,8 +42,8 @@ typedef struct UI_Scene {
     /* The level of a slider or bar row, 0 to 1, or nullptr for a scene with no slider and no bar. */
     float (*level)(void *user, int id);
     void *user;
-    /* The MWUI_EVENT_* sound bits this scene never raises, from its screen type. */
-    unsigned mute;
+    /* The family of the page, which names its sounds in menu_cues.h. */
+    MenuPage page;
 } UI_Scene;
 
 /**
@@ -152,10 +153,24 @@ void UI_ScenePhaseSet(double phase);
 bool UI_SceneDismiss(int layer);
 
 /**
- * Drops the sounds of a screen change that a layer has raised and not yet reported: its opening, its closing and a cursor
- * move. The change itself runs on. Nothing happens for a layer out of range.
+ * Drops every sound a layer has raised since the last tick. The events and the change itself run on. Nothing happens for a layer
+ * out of range.
  */
 void UI_SceneHush(int layer);
+
+/**
+ * Takes what the menus sound since the last take: the 1 << MenuAct bits that menu_cues.h names for the page and the frame of each
+ * layer. A sweep silences what goes behind it.
+ * @return the bits, each once however many events raised it
+ */
+unsigned UI_SceneTakeActs(void);
+
+/**
+ * Raises input events on a layer, for a cursor the screen keeps itself.
+ * @param layer the layer, which nothing happens for when it holds no scene
+ * @param events MWUI_EVENT_* bits
+ */
+void UI_SceneRaise(int layer, int events);
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
@@ -218,10 +233,11 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
  * @param seat the zero based seat, which the action carries
  * @param focus the row the cursor of the seat stands on
  * @param out receives the action
+ * @param events receives the MWUI_EVENT_* bits of the input, which the owner of the cursor raises once the cursor took them
  * @return false when no scene is up or its tree does not solve. A scene that closes, holds or waits for a queued change
  *         answers true with no action.
  */
-bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out);
+bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out, int *events);
 
 /**
  * The same input with the pointer as fractions of the window.

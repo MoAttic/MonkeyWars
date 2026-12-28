@@ -867,10 +867,10 @@ static void add_turns(PageNodes *page, SelectWindow window) {
     const float left = (float)(GRID_X + GRID_CELL * window.first);
     const float right = left + (float)(GRID_CELL * window.shown);
     add(page, grid_picture(UI_ART_ARROW_LEFT, (MwuiCells){left - 6, ARROW_Y, 5, 11}));
-    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_PREV, .bare = 1, .wheels = 1,
+    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_PREV, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
                          .cells = {left - 9, ARROW_Y - 3, 10, 17}});
     add(page, grid_picture(UI_ART_ARROW_RIGHT, (MwuiCells){right + 1, ARROW_Y, 5, 11}));
-    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_NEXT, .bare = 1, .wheels = 1,
+    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_NEXT, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
                          .cells = {right - 1, ARROW_Y - 3, 10, 17}});
     const int segments = window.columns < UI_SELECT_TRACK ? window.columns : UI_SELECT_TRACK;
     const float width = (float)(GRID_CELL * SELECT_RING_HOME) / (float)segments;
@@ -883,7 +883,7 @@ static void add_turns(PageNodes *page, SelectWindow window) {
         const float x = (float)GRID_X + width * (float)i;
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = lit ? TRACK_LIT : TRACK_DARK, .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x, 2, width - 0.5f, 3}});
-        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .wheels = 1,
+        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
                              .cells = {x, 0, width, 7}});
     }
 }
@@ -907,7 +907,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};
-    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .hold = MWUI_HOLD_LEFT,
+    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .step = &strap, .cells = {28, 104, 50, 14}});
     if (window.shown < window.columns) {
         add_turns(&page, window);
@@ -1218,7 +1218,7 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                          .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
     add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
-    add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .step = &steps[bot],
+    add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[bot],
                          .cells = {111, y, 144, 34}});
     if (bot == state->bot) {
         add(page, picture(UI_ART_ARROW_LEFT, (MwuiCells){105, y + 12, 4, 10}, 0));
@@ -1392,10 +1392,11 @@ int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
  * @param name Screen name.
  * @param build Tree builder.
  * @param seat_focus Finds the cursor of each player, or nullptr for a screen with one cursor.
+ * @param type The screen type.
  * @return MOTECH_OK or the registry refusal.
  */
 static int select_register(int owner, int backdrop, const char *name, const MwuiNode *(*build)(void *, int *),
-                           int (*seat_focus)(void *, int)) {
+                           int (*seat_focus)(void *, int), const UI_ScreenType *type) {
     const UI_ScreenDef def = {.owner = owner,
                               .backdrop = backdrop,
                               .layer = UI_LAYER_MENU,
@@ -1404,7 +1405,7 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
                               .text = select_text,
                               .state = &s_state,
                               .seat_focus = seat_focus,
-                              .type = &UI_SCREEN_CONSOLE};
+                              .type = type};
     char why[96];
     int status = UI_ScreenCheck(&def, why, sizeof(why));
     if (status != MOTECH_OK) {
@@ -1423,8 +1424,9 @@ void UI_ScreensSelect(void) {
     (void)snprintf(s_skins[0], sizeof s_skins[0], "%s =", RomText(ROM_TEXT_SKINS));
     (void)snprintf(s_skins[1], sizeof s_skins[1], "= %s", RomText(ROM_TEXT_SKINS));
     (void)select_register(UI_SELECT_OWNER_CHARACTER, UI_BACKDROP_BLACK, "Character select", select_build_character,
-                          character_focus);
+                          character_focus, &UI_SCREEN_FIGHTERS);
     (void)select_register(UI_SELECT_OWNER_EQUIPMENT, UI_BACKDROP_BLACK, "Equipment and weapon select",
-                          select_build_equipment, equipment_focus);
-    (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr);
+                          select_build_equipment, equipment_focus, &UI_SCREEN_RACKS);
+    (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr,
+                          &UI_SCREEN_BOTS);
 }

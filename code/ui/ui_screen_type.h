@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The screen types. Each declares its 9 rect frame, its content slots and the acts that sound. Every
+ * @module The screen types. Each declares its 9 rect frame, its content slots and the family that names its sounds. Every
  * screen definition names one. Borders and content sizes are in the units of the 284 by 222 menu surface, so a wider or
  * taller window scales them evenly and never changes a shape.
  */
@@ -17,12 +17,6 @@
 extern "C" {
 #endif
 
-/** The bit of an act in the sounds of a screen type. */
-#define UI_SOUNDS(act) (1u << (unsigned)(act))
-/** The acts of a screen: it opens, closes, leaves its layer and moves its cursor. */
-#define UI_SOUNDS_ALL                                                                                                  \
-    (UI_SOUNDS(MENU_ACT_OPEN) | UI_SOUNDS(MENU_ACT_CLOSE) | UI_SOUNDS(MENU_ACT_LEAVE) | UI_SOUNDS(MENU_ACT_MOVE))
-
 /** One content slot of a screen type: the region that holds it and the policy and natural size of what it holds. */
 typedef struct UI_ScreenSlot {
     const char *name;
@@ -32,16 +26,16 @@ typedef struct UI_ScreenSlot {
 
 /**
  * A screen type.
- * @behavior Holds the frame borders, the slots and the acts that sound.
- * @invariant Constant data. The sounds are bits of UI_SOUNDS_ALL. No slot stretches.
+ * @behavior Holds the frame borders, the slots and the page family of menu_cues.h.
+ * @invariant Constant data. No slot stretches.
  */
 typedef struct UI_ScreenType {
     const char *name;
     MoTechInsets borders;
     const UI_ScreenSlot *slots;
     size_t slot_count;
-    unsigned sounds; /* UI_SOUNDS bits, an act without its bit is silent */
-    bool hushed; /* opening such a screen also silences the closing and leaving of what it replaces */
+    MenuPage page;
+    bool hushed; /* opening such a screen also silences the closing of what it replaces */
 } UI_ScreenType;
 
 /** The boot probe and the legal page: silent, as the cartridge boots. */
@@ -52,10 +46,24 @@ extern const UI_ScreenType UI_SCREEN_BACKDROP;
 extern const UI_ScreenType UI_SCREEN_PROMPT;
 /** A page of rows on the rock. */
 extern const UI_ScreenType UI_SCREEN_MENU;
-/** The pause bay: rows that come up without a sound over the match they stop. */
+/** A page of option rows, on the rock or in the console of a paused match. */
+extern const UI_ScreenType UI_SCREEN_OPTIONS;
+/** The results of a match. */
+extern const UI_ScreenType UI_SCREEN_RESULTS;
+/** The pause bay: rows over the match they stop. Its panel is simply there, so it comes and goes without a sound. */
 extern const UI_ScreenType UI_SCREEN_PAUSE;
 /** A page on the steel console: a bay rail on each side of the glass. */
 extern const UI_ScreenType UI_SCREEN_CONSOLE;
+/** The console of the bot configuration. */
+extern const UI_ScreenType UI_SCREEN_BOTS;
+/** The console of character select. */
+extern const UI_ScreenType UI_SCREEN_FIGHTERS;
+/** The console of equipment select. */
+extern const UI_ScreenType UI_SCREEN_RACKS;
+/** The console of a map of places: the arenas and the trials. */
+extern const UI_ScreenType UI_SCREEN_MAP;
+/** The console of the badges. */
+extern const UI_ScreenType UI_SCREEN_MEDALS;
 /** A question or a notice in the middle of the screen. */
 extern const UI_ScreenType UI_SCREEN_DIALOG;
 /** The match start notice: it arrives with no menu sound, and leaving it sounds as a dialog does. */
@@ -67,8 +75,8 @@ extern const UI_ScreenType UI_SCREEN_WIPE;
  * Tests a declaration.
  * @param type The type.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null type or name, a negative border, a slot with an unknown region, a
- * stretching or unknown policy, a size that is not above zero, counted slots that are missing, or a sound that is no act
- * of a screen.
+ * stretching or unknown policy, a size that is not above zero, counted slots that are missing, or an unknown page
+ * family.
  */
 [[nodiscard]] int UI_ScreenTypeCheck(const UI_ScreenType *type);
 
@@ -83,13 +91,6 @@ extern const UI_ScreenType UI_SCREEN_WIPE;
  */
 [[nodiscard]] int UI_ScreenTypeRegions(const UI_ScreenType *type, float width, float height,
                                        MoTechRect out[MOTECH_UI_REGION_COUNT]);
-
-/**
- * The sound events a type never raises.
- * @param type A checked type.
- * @return The MWUI_EVENT_* sound bits whose cue is silent.
- */
-unsigned UI_ScreenTypeMuted(const UI_ScreenType *type);
 
 #ifdef __cplusplus
 }

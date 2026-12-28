@@ -49,7 +49,7 @@ void Case_ResultActions(void) {
         on_results(mode);
         Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE) == MOTECH_OK,
                    "CONTINUE");
-        Test_Check(g_log.releases == 1 && g_log.cues == 1 && g_log.cup == 99,
+        Test_Check(g_log.releases == 1 && g_log.cues == 0 && g_log.cup == 99,
                    "the match ends once and the cup stays");
         Test_Check(mode == 0 ? g_log.continues == 1 && g_log.top == RESULTS_OWNER_RESULTS
                              : g_log.continues == 0 && g_log.top == TRIALS_SCREEN,
@@ -60,7 +60,7 @@ void Case_ResultActions(void) {
             on_results(mode);
             Test_Check(act(RESULTS_OWNER_RESULTS, leaving[i], RESULTS_ROW_QUIT) == MOTECH_OK,
                        "QUIT and back");
-            Test_Check(g_log.releases == 1 && g_log.cues == 1 && g_log.continues == 0 &&
+            Test_Check(g_log.releases == 1 && g_log.cues == 0 && g_log.continues == 0 &&
                            g_log.cup == NO_CUP,
                        "the match and the cup end at once");
             Test_Check(

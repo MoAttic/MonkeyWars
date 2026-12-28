@@ -39,7 +39,8 @@ int TeamSelect_HoldPage(const TeamSelectView *view) {
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source;
     (void)voice;
-    s_cues += cue == 3712;
+    (void)cue;
+    s_cues++;
     return MOTECH_OK;
 }
 int UI_ScreenOpen(int owner) {
@@ -125,7 +126,7 @@ static void check_people_against_bots(void) {
     press(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 1, -1);
     press(MWUI_ACT_ADJUST, TEAM_SELECT_ID_ROW + 2, 1);
     CHECK_TEAMS(G_Teams(), "the people stand together against the bots", 0, 0, 1, 1);
-    Test_Check(s_cues == 2 && s_refreshed == 2 && s_held == 4, "each change sounds and shows at once, with its pictures");
+    Test_Check(s_cues == 0 && s_refreshed == 2 && s_held == 4, "each change shows at once, with its pictures, and the page sounds it");
 
     TeamSelectView view;
     G_TeamSelectSnapshot(&view);

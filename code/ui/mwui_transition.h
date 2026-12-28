@@ -52,14 +52,19 @@ enum {
  * the rock bare for 2 of its frames: the one the closing ends on and this one. Doors and pause panels hold none. */
 enum { MWUI_SWITCH_HOLD_TICKS = 1 };
 
-/* The bits a step and a request answer. MOVE_SOUND is raised by the input when the focus moves to another id. */
+/* The bits a step and a request answer. The input raises MOVE_SOUND when the focus moves to another id, and one of the row
+ * bits when a row turns, the strap is pressed or a row refuses. menu_cues.h says what each of them sounds on a page. */
 enum {
     MWUI_EVENT_OPEN_SOUND = 1,
     MWUI_EVENT_CLOSE_SOUND = 2,
     MWUI_EVENT_OPENED = 4,
     MWUI_EVENT_CLOSED = 8,
     MWUI_EVENT_MOVE_SOUND = 16,
-    MWUI_EVENT_STATIC_SOUND = 32
+    MWUI_EVENT_STATIC_SOUND = 32,
+    MWUI_EVENT_TURN = 64,
+    MWUI_EVENT_STRAP = 128,
+    MWUI_EVENT_LEVEL = 256,
+    MWUI_EVENT_REFUSE = 512
 };
 
 typedef struct {

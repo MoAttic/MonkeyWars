@@ -618,14 +618,14 @@ void UI_ScreensResults(void) {
                                   .backdrop = UI_BACKDROP_BLACK,
                                   .layer = UI_LAYER_MENU,
                                   .name = "results",
-                                  .type = &UI_SCREEN_MENU,
+                                  .type = &UI_SCREEN_RESULTS,
                                   .build = results_build,
                                   .text = results_text};
     const UI_ScreenDef preview = {.owner = RESULTS_OWNER_PREVIEW,
                                   .backdrop = UI_BACKDROP_ROCK,
                                   .layer = UI_LAYER_MENU,
                                   .name = "results_preview",
-                                  .type = &UI_SCREEN_MENU,
+                                  .type = &UI_SCREEN_RESULTS,
                                   .build = trial_build,
                                   .text = results_text};
     const UI_ScreenDef wipe = {.owner = RESULTS_OWNER_WIPE,

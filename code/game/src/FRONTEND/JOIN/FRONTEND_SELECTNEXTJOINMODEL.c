@@ -1,7 +1,6 @@
 #include <stdio.h>
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "PORT/MENU_SOUND.H"
 #include "qcommon/com_format.h"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -87,7 +86,6 @@ static void join_seat_model(int row, s32 variant, s32 place) {
     g_joinRequestEntries[row].id = join_place_id(variant, place);
     Com_Text(g_joinRequestEntries[row].name, sizeof g_joinRequestEntries[row].name, "%s", name);
     g_joinRequestEntries[row].variantC = variant;
-    (void)G_MenuSound(MENU_ACT_MOVE, nullptr);
 }
 
 /**

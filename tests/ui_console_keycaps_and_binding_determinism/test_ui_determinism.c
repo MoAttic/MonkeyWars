@@ -819,7 +819,8 @@ static void run_scene(void) {
                 fold_int(a.id);
                 fold_int(a.delta);
                 poison_stack();
-                fold_int(UI_SceneSeatInput(inputs[i], (int)(i % 2), a.id, &a));
+                int raised = 0;
+                fold_int(UI_SceneSeatInput(inputs[i], (int)(i % 2), a.id, &a, &raised));
                 fold_int(a.kind);
                 fold_int(a.id);
                 fold_int(a.seat);

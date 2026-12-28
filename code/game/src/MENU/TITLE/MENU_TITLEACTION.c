@@ -71,7 +71,7 @@ static int title_sweep(TitleExit exit) {
     if (!TitleWhoosh_Start(exit)) {
         return MOTECH_OK;
     }
-    status = G_MenuSound(MENU_ACT_WHOOSH, &whoosh_voice);
+    status = G_MenuGoSound(exit == TITLE_EXIT_QUIT ? MENU_GO_DESKTOP : MENU_GO_TITLE, &whoosh_voice);
     if (status != MOTECH_OK) {
         TitleWhoosh_Reset();
         return status;

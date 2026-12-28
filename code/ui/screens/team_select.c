@@ -318,7 +318,7 @@ static void add_row(uint32_t at) {
     add(row_words(id, names[at], 830, middle, 84));
     add(team_picture(arts[at], false, (MwuiCells){PX_X(1290), PX(middle - 30), PX(60), PX(60)}));
     add(row_words(id, teams[at], 1375, middle, 42));
-    add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .step = &steps[at],
+    add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[at],
                    .cells = {PX_X(700), PX(top - 6), PX(920), PX(ROW_PITCH - 6)}});
     if (place == s_view.cursor) {
         add(picture(UI_ART_ARROW_LEFT, (MwuiCells){PX_X(1256), PX(middle - 16), PX(17), PX(32)}));
@@ -337,7 +337,8 @@ static void add_mark(int mark, uint32_t place) {
     const MwuiCells cells = {PX_X(1146), PX(mark == 0 ? 100 : 872), PX(24), PX(12)};
     steps[mark] = steps_of(place);
     add(picture(k_mark_keys[mark], cells));
-    add((MwuiNode){.kind = MWUI_CHOICE, .id = TEAM_SELECT_ID_ROW + (int)place, .bare = 1, .step = &steps[mark], .cells = cells});
+    add((MwuiNode){.kind = MWUI_CHOICE, .id = TEAM_SELECT_ID_ROW + (int)place, .bare = 1, .say = MWUI_SAY_PRESS,
+                   .step = &steps[mark], .cells = cells});
 }
 
 /** The words of the notice, on the page and over START GAME. */

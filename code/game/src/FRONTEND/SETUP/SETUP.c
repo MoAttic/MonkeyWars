@@ -9,7 +9,6 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "assets/pack_additive.h"
-#include "PORT/MENU_SOUND.H"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "ui/ui_screen.h"
@@ -103,7 +102,7 @@ static int setup_load_entries(MatchState *match) {
 }
 
 /**
- * Reads the arena catalogue sizes into the shared state and plays the open cue once per visit.
+ * Reads the arena catalogue sizes into the shared state once per visit.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int Setup_Prepare(void) {
@@ -118,7 +117,6 @@ int Setup_Prepare(void) {
     if (status != MOTECH_OK) {
         return status;
     }
-    (void)G_MenuSound(MENU_ACT_CONFIRM, nullptr);
     return MOTECH_OK;
 }
 

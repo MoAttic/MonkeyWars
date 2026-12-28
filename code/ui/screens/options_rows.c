@@ -1184,6 +1184,20 @@ static float foot_room(const OptPage *page, int tab) {
     return page->back_gap + (float)(longest - shown) * (row_h + spacing->gap);
 }
 
+/**
+ * Tells whether a turn of a slider is heard: a volume of the effects is, a turn of the music is heard in the music itself.
+ * @param row The row.
+ * @return True for a volume of the effects.
+ */
+static bool is_heard(const OptRow *row) {
+    static const char *const effects[] = {MOTECH_CVAR_S_VOLUME, MOTECH_CVAR_S_SFXVOLUME, MOTECH_CVAR_S_VOICEVOLUME};
+    for (size_t i = 0; row->cvar && i < sizeof effects / sizeof effects[0]; i++) {
+        if (strcmp(row->cvar, effects[i]) == 0)
+            return true;
+    }
+    return false;
+}
+
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     if (!page || page->count > OPT_MAX_ROWS)
         return nullptr;
@@ -1233,6 +1247,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_RANGE:
         case OPT_ROW_AUDIO_LEVEL:
             node->kind = MWUI_SLIDER;
+            node->say = is_heard(row) ? MWUI_SAY_LEVEL : MWUI_SAY_KIND;
             node->value_key = built->vkey[i];
             break;
         case OPT_ROW_TOGGLE:

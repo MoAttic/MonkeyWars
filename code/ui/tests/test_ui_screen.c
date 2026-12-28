@@ -152,7 +152,7 @@ static float half(void *state, int id)
     return 0.5f;
 }
 
-static int g_cue_open, g_cue_close, g_cue_move, g_cue_leave, g_cue_refuse;
+static int g_cue_open, g_cue_close, g_cue_move, g_cue_refuse;
 /** The built frame the next tick is, and the frame each cue last sounded in, -1 for never. */
 static int g_frame;
 static int g_cue_open_frame = -1, g_cue_close_frame = -1;
@@ -172,10 +172,8 @@ static int play_stub(uint32_t cue)
         ++g_cue_close;
         g_cue_close_frame = g_frame;
     }
-    if (cue == menu_cue(MENU_ACT_MOVE))
+    if (cue == menu_cue(MENU_ACT_TICK))
         ++g_cue_move;
-    if (cue == menu_cue(MENU_ACT_LEAVE))
-        ++g_cue_leave;
     return g_cue_refuse ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
 
@@ -229,7 +227,7 @@ static int built_frame(void)
  */
 static void forget_cues(void)
 {
-    g_cue_open = g_cue_close = g_cue_move = g_cue_leave = 0;
+    g_cue_open = g_cue_close = g_cue_move = 0;
     g_cue_open_frame = g_cue_close_frame = -1;
     g_frame = 0;
 }
@@ -272,7 +270,7 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
     Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 8 &&
                    g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
                "the close sound comes first and the queued open sound fires seven frames later");
-    Test_Check(g_cue_leave == 0, "the close half of a switch sounds no focus tick");
+    Test_Check(g_cue_move == 0, "a switch sounds no cursor");
     /* the wall time: 13 frames of two steps at 60 a second, 433 ms, to within one host frame */
     const double seconds = (double)frames / (double)rate->hz;
     const double built = (double)span * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
@@ -350,24 +348,24 @@ static void check_leave_cue(void)
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
     forget_cues();
-    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1,
+    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 0 && g_cue_close == 1,
                "closing the top screen sounds 3700 once and 3702 once");
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
-    Test_Check(g_cue_leave == 1 && g_cue_close == 1 && g_cue_open == 1 && UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN &&
+    Test_Check(g_cue_move == 0 && g_cue_close == 1 && g_cue_open == 1 && UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN &&
                    UI_SceneSettled(UI_LAYER_MENU),
                "the screen beneath opens with 3703 and 3700 does not sound again");
     forget_cues();
-    Test_Check(UI_ScreenClose(OWNER_MAIN) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1,
+    Test_Check(UI_ScreenClose(OWNER_MAIN) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 0 && g_cue_close == 1,
                "the last screen of a layer leaves with 3700 and 3702");
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
-    Test_Check(g_cue_leave == 1 && g_cue_open == 0 && !UI_SceneActive(), "the emptied layer opens nothing and sounds nothing");
+    Test_Check(g_cue_close == 1 && g_cue_open == 0 && !UI_SceneActive(), "the emptied layer opens nothing and sounds nothing");
     forget_cues();
     Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "a screen opens on the empty layer");
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
-    Test_Check(g_cue_open == 1 && g_cue_close == 0 && g_cue_leave == 0, "an opening on an empty layer sounds 3703 only");
+    Test_Check(g_cue_open == 1 && g_cue_close == 0 && g_cue_move == 0, "an opening on an empty layer sounds 3703 only");
     UI_ScreenReset();
 }
 
@@ -422,8 +420,7 @@ static void check_cut(void)
             Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (hows[h] == UI_CUT_SETTLED),
                        "SETTLED stands open and OPENING has to open");
             /* 3700 of a screen that left before the cut is that close's own cue */
-            const int leave = b == BEFORE_CLOSING ? 1 : 0;
-            Test_Check(settle() == MOTECH_OK && g_cue_close == 0 && g_cue_move == 0 && g_cue_leave == leave &&
+            Test_Check(settle() == MOTECH_OK && g_cue_close == 0 && g_cue_move == 0 &&
                            g_cue_open == (hows[h] == UI_CUT_OPENING ? 1 : 0),
                        "a cut sounds no close and only OPENING sounds 3703, once");
             Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1,
@@ -515,7 +512,7 @@ static void check_close_over_broken(void)
     forget_cues();
     Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_ERR_CONTRACT && UI_ScreenTop(UI_LAYER_MENU) == OWNER_FLAKY,
                "the close reports the refused build");
-    Test_Check(settle() == MOTECH_OK && !UI_SceneActive() && g_cue_close == 1 && g_cue_leave == 1,
+    Test_Check(settle() == MOTECH_OK && !UI_SceneActive() && g_cue_close == 1 && g_cue_move == 0,
                "the closed screen's tree leaves the layer with its cues");
     const int actions = g_actions;
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_ERR_NOT_FOUND && g_actions == actions,
@@ -549,34 +546,32 @@ static void check_boot_is_silent(void)
                    UI_ScreenClose(OWNER_SILENT_PROMPT) == MOTECH_OK &&
                    UI_ScreenClose(OWNER_SILENT_BACKDROP) == MOTECH_OK && settle() == MOTECH_OK,
                "the press page and its backdrop close for the demo");
-    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0,
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_move == 0,
                "a silent boot sounds no cue");
     UI_ScreenReset();
 }
 
 /**
- * Checks that the pause panel opens in silence, over the match and again when the page it opened closes, and that every other
- * change of it sounds.
+ * Checks that the pause panel comes and goes in silence, and that a page chosen from it sounds.
  */
 static void check_pause_opens_in_silence(void)
 {
     const UI_ScreenDef pause = {.owner = OWNER_PAUSE, .backdrop = UI_BACKDROP_PAUSE, .layer = UI_LAYER_MENU, .name = "pause",
                                 .build = build_main, .text = echo, .type = &UI_SCREEN_PAUSE};
-    Test_Check(UI_ScreenTypeMuted(&UI_SCREEN_PAUSE) == (unsigned)MWUI_EVENT_OPEN_SOUND, "the pause mutes its opening alone");
     Test_Check(UI_ScreenRegister(&pause) == MOTECH_OK, "the pause registers");
     UI_ScreenReset();
     forget_cues();
     Test_Check(UI_ScreenOpen(OWNER_PAUSE) == MOTECH_OK && settle() == MOTECH_OK, "the pause opens");
-    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0, "and nothing sounds");
-    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 1 && g_cue_open == 1,
-               "a page chosen from it sounds its change");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_move == 0, "and nothing sounds");
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 0 && g_cue_open == 1,
+               "a page chosen from it sounds as it opens");
     forget_cues();
     Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_PAUSE &&
-                   g_cue_close == 1 && g_cue_open == 0,
-               "going back sounds the page that closes alone");
+                   g_cue_close == 0 && g_cue_open == 0 && g_cue_move == 1,
+               "going back is a change in place, which ticks");
     forget_cues();
-    Test_Check(UI_ScreenClose(OWNER_PAUSE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 1 && g_cue_open == 0,
-               "the pause sounds as it closes");
+    Test_Check(UI_ScreenClose(OWNER_PAUSE) == MOTECH_OK && settle() == MOTECH_OK && g_cue_close == 0 && g_cue_open == 0,
+               "the pause goes in silence");
     UI_ScreenReset();
 }
 
@@ -596,9 +591,9 @@ static void check_hushed_arrival(void)
     Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenOpen(OWNER_HUSHED) == MOTECH_OK &&
                    settle() == MOTECH_OK,
                "the hushed screen opens over it");
-    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0 && g_cue_move == 0, "and nothing sounds");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_move == 0, "and nothing sounds");
     forget_cues();
-    Test_Check(UI_ScreenClose(OWNER_HUSHED) == MOTECH_OK && settle() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1 &&
+    Test_Check(UI_ScreenClose(OWNER_HUSHED) == MOTECH_OK && settle() == MOTECH_OK && g_cue_move == 0 && g_cue_close == 1 &&
                    g_cue_open == 1,
                "leaving it sounds, and the screen beneath opens with its cue");
 
@@ -607,7 +602,7 @@ static void check_hushed_arrival(void)
     Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && UI_ScreenOpen(OWNER_HUSHED) == MOTECH_OK &&
                    settle() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_HUSHED,
                "a screen closes and the hushed one takes its place");
-    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_leave == 0, "with no cue for either");
+    Test_Check(g_cue_open == 0 && g_cue_close == 0 && g_cue_move == 0, "with no cue for either");
 
     UI_ScreenReset();
     forget_cues();
@@ -625,7 +620,8 @@ static void check_screen_types(void)
 {
     const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,  &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
                                           &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE,
-                                          &UI_SCREEN_NOTICE};
+                                          &UI_SCREEN_NOTICE, &UI_SCREEN_OPTIONS, &UI_SCREEN_RESULTS, &UI_SCREEN_BOTS,
+                                          &UI_SCREEN_FIGHTERS, &UI_SCREEN_RACKS, &UI_SCREEN_MAP,     &UI_SCREEN_MEDALS};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
@@ -635,10 +631,8 @@ static void check_screen_types(void)
                    cells[MOTECH_UI_REGION_LEFT].w == 200.0f && cells[MOTECH_UI_REGION_RIGHT].w == 52.0f,
                "the console rails scale with the surface");
     UI_ScreenType bad = UI_SCREEN_MENU;
-    bad.sounds |= UI_SOUNDS(MENU_ACT_WHOOSH);
-    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a sound that is no act of a screen is refused");
-    Test_Check(UI_ScreenTypeMuted(&UI_SCREEN_MENU) == 0u && UI_ScreenTypeMuted(&UI_SCREEN_PAUSE) == (unsigned)MWUI_EVENT_OPEN_SOUND,
-               "the pause bay is silent as it opens and sounds as every menu after that");
+    bad.page = MENU_PAGE_KINDS;
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "an unknown page family is refused");
     bad = UI_SCREEN_MENU;
     bad.slot_count = 0;
     Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type with no slot is refused");

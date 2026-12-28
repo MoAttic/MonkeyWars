@@ -110,9 +110,10 @@ void G_MenuClosed(int owner) {
 static long g_cues;
 
 static int play(uint32_t cue) {
-    check(cue == menu_cue(MENU_ACT_LEAVE) || cue == menu_cue(MENU_ACT_CLOSE) || cue == menu_cue(MENU_ACT_OPEN) ||
-              cue == menu_cue(MENU_ACT_MOVE) || cue == menu_cue(MENU_ACT_STATIC),
-          "a known cue, got %u", cue);
+    bool known = false;
+    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_WHOOSH; ++act)
+        known = known || cue == menu_cue((MenuAct)act);
+    check(known, "a known cue, got %u", cue);
     ++g_cues;
     return MOTECH_OK;
 }
@@ -213,7 +214,8 @@ static void walk_focus(int owner, int layer) {
     for (int at = 0; at < n; ++at)
         for (int dir = MWUI_IN_UP; dir <= MWUI_IN_RIGHT; ++dir) {
             MwuiAction out;
-            check(UI_SceneSeatInput((MwuiInput)dir, 0, reached[at], &out), "a seat walks screen %d",
+            int raised = 0;
+            check(UI_SceneSeatInput((MwuiInput)dir, 0, reached[at], &out, &raised), "a seat walks screen %d",
                   owner);
             if (out.kind != MWUI_ACT_FOCUS)
                 continue;

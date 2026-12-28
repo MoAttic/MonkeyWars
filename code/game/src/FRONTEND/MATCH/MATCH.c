@@ -4,7 +4,6 @@
  */
 #include "MATCH_INTERNAL.h"
 #include "PORT/MENU_SEAM.H"
-#include "PORT/MENU_SOUND.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "motech/status.h"
@@ -151,7 +150,7 @@ static int match_options(const MwuiAction *action) {
         return MatchOptions_Step(action->id, 1);
     }
     if (options->one_holds_all) {
-        return G_MenuSound(MENU_ACT_BACK, nullptr);
+        return MOTECH_OK; /* the row refuses */
     }
     MatchOptions_SeatBots();
     return G_PauseOpenMatchStart();

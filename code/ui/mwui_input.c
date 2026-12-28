@@ -59,6 +59,55 @@ static MwuiKind kind_of(const MwuiBox *boxes, int count, int id)
     return b ? b->node->kind : MWUI_LABEL;
 }
 
+/**
+ * Names the row bit of an action on a node, as MwuiSay tells.
+ * @param node the row
+ * @param kind the kind of the action
+ * @return one MWUI_EVENT_* bit, or 0 for an action that counts as nothing
+ */
+static int event_of(const MwuiNode *node, MwuiActionKind kind)
+{
+    const bool slider = node->kind == MWUI_SLIDER;
+    if (kind == MWUI_ACT_ADJUST || kind == MWUI_ACT_LEVEL) {
+        if (slider)
+            return node->say == MWUI_SAY_LEVEL ? MWUI_EVENT_LEVEL : 0;
+        return MWUI_EVENT_TURN;
+    }
+    if (kind != MWUI_ACT_ACTIVATE || slider)
+        return 0;
+    switch (node->say) {
+    case MWUI_SAY_REFUSAL:
+        return MWUI_EVENT_REFUSE;
+    case MWUI_SAY_TURN:
+        return MWUI_EVENT_TURN;
+    case MWUI_SAY_STRAP:
+        return MWUI_EVENT_STRAP;
+    case MWUI_SAY_PRESS:
+        return 0;
+    default:
+        break;
+    }
+    if (node->kind == MWUI_CHOICE || node->kind == MWUI_TABS)
+        return MWUI_EVENT_TURN;
+    return node->strap ? MWUI_EVENT_STRAP : 0;
+}
+
+/**
+ * Raises the row bit of the action an input answers.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param action the action
+ * @return the action
+ */
+static MwuiAction told(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiAction action)
+{
+    const MwuiBox *box = find(boxes, count, action.id);
+    if (box)
+        nav->events = (int)((unsigned)nav->events | (unsigned)event_of(box->node, action.kind));
+    return action;
+}
+
 int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
                      const MoTechPointerEvent *event, MwuiAction *out)
 {
@@ -109,13 +158,22 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     case MOTECH_GESTURE_NONE:
         break;
     }
+    *out = told(nav, boxes, count, *out);
     return MOTECH_OK;
 }
 
-MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y)
+/**
+ * Answers one input. The row bit of the answer is not raised yet.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param input the input
+ * @param x the pointer x
+ * @param y the pointer y
+ * @return the action
+ */
+static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y)
 {
-    if (!nav || !boxes || count <= 0)
-        return act(MWUI_ACT_NONE, 0, 0);
     if (!find(boxes, count, nav->focus))
         nav->focus = mwui_focus_first(boxes, count);
     const MwuiBox *focused = find(boxes, count, nav->focus);
@@ -165,4 +223,11 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
         break;
     }
     return act(MWUI_ACT_NONE, 0, 0);
+}
+
+MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y)
+{
+    if (!nav || !boxes || count <= 0)
+        return act(MWUI_ACT_NONE, 0, 0);
+    return told(nav, boxes, count, answer(nav, boxes, count, input, x, y));
 }

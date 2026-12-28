@@ -1,7 +1,8 @@
 #ifndef PORT_MENU_SOUND_H
 #define PORT_MENU_SOUND_H
 /**
- * @module The one way the game side of a menu sounds an act of ui/menu_cues.h.
+ * @module The one sound the game side of a menu starts: the whoosh of a change that covers the picture. ui/menu_cues.h names it,
+ * and the screens sound everything else themselves.
  */
 #include <stdint.h>
 
@@ -10,12 +11,13 @@
 #include "ui/menu_cues.h"
 
 /**
- * Sounds an act of a menu, heard by every player alike.
- * @param act The act.
+ * Sounds a change that covers the picture, heard by every player alike.
+ * @param go The change.
  * @param voice Receives the handle of the voice, 0 when none sounds. nullptr for a caller that needs none.
  * @return MOTECH_OK, also in a run with no audio, or the refusal of the cue.
  */
-static inline int G_MenuSound(MenuAct act, uint32_t *voice) {
+static inline int G_MenuGoSound(MenuGo go, uint32_t *voice) {
+    const MenuAct act = menu_transition(go).act;
     const S_EventSource flat = {
         .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false, .ui = true};
     if (voice != nullptr) {

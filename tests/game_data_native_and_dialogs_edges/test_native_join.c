@@ -218,7 +218,7 @@ static void check_model_ring(void) {
                        g_joinRequestEntries[1].variant == tiers[step],
                    "previous undoes next");
     }
-    Test_Check(cues == 2 * filled - 1, "every step plays one cue");
+    Test_Check(cues == 0, "a step starts no sound: the page has its own");
 
     static const s32 bad_tiers[] = {INT_MIN, -1, 3, INT_MAX};
     for (size_t i = 0; i < sizeof bad_tiers / sizeof bad_tiers[0]; ++i) {

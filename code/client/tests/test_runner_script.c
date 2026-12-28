@@ -132,7 +132,8 @@ static void arms_without_a_check(void) {
 
 /** The game says what a pack weapon needs, and no trial locks its second mode. */
 static void arms_of_a_pack(void) {
-    enum { FED = RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO | RUNNER_ALTERNATE_OPEN };
+    static constexpr unsigned FED = (unsigned)RUNNER_PRIMARY_AMMO | (unsigned)RUNNER_ALTERNATE |
+                                    (unsigned)RUNNER_ALTERNATE_AMMO | (unsigned)RUNNER_ALTERNATE_OPEN;
     static const struct {
         RunnerArms arms;
         int condition;

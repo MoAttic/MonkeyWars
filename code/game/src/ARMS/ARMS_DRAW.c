@@ -31,7 +31,7 @@ static const float k_grip[3] = {-12.0f, 0.0f, 72.0f};
 static Pack_ViewClipId clip_of(const ArmsSeat *seat, const Arm *arm) {
     const Pack_WeaponSpec *spec = arm->spec;
     const SharedPlayer *player = seat->player;
-    const s32 state = player->weapon.behavior.state;
+    const s32 state = (u8)player->weapon.behavior.state;
     if (state == STATE_RAISE)
         return PACK_VIEW_RAISE;
     if (state == STATE_LOWER)

@@ -39,9 +39,9 @@ enum {
     KIND_ACTOR = 1,
     FLAG_PLAYER = 0x300000, /* a body or a weapon actor of a player */
     HIT_DIRECT = 0x80, HIT_BLAST = 0x200, /* of a damage event */
-    SHARES = 1 << 15,
     BLOWS_MOST = 8
 };
+static constexpr u32 SHARES = 0x8000;
 static constexpr float HEALTH_UNITS = 256.0f; /* the game counts health in 256ths of a point */
 static constexpr float BLOW_MOST = 255.0f;    /* points one damage event holds */
 static constexpr float HOMING_COSINE = 0.866f; /* a homing shot takes a target within 30 degrees of its way */
@@ -49,19 +49,19 @@ static constexpr float HOMING_REACH = 60.0f;   /* metres */
 
 /** A projectile in flight. */
 typedef struct Shot {
-    bool live;
     SharedPlayer *owner;
     Arm *arm;
+    const SharedPlayer *target;
     uint32_t mode;
     float power;
-    ArmsFlight flight;
-    const SharedPlayer *target;
-    CVector3 trail[TRAIL_PLACES]; /* the newest first */
     float trail_age;
     uint32_t trail_count;
-    bool placed; /* record and light are of a step */
-    uint32_t record[16];
     Shared_ParticleLighting light;
+    ArmsFlight flight;
+    uint32_t record[16];
+    CVector3 trail[TRAIL_PLACES]; /* the newest first */
+    bool live;
+    bool placed; /* record and light are of a step */
 } Shot;
 
 /** A model or a light that shows for a while. */
@@ -91,7 +91,7 @@ static uint32_t s_next_shot, s_next_effect, s_next_line;
  * @return From 0 to 1, one of the simulation's own random numbers.
  */
 static float share(void) {
-    return (float)(Graphu64_NextRandom() & (SHARES - 1)) / (float)SHARES;
+    return (float)((u32)Graphu64_NextRandom() & (SHARES - 1)) / (float)SHARES;
 }
 
 /**
@@ -135,9 +135,12 @@ static LevelActor *victim_of(LevelActor *hit) {
  * @param flags HIT_DIRECT or HIT_BLAST.
  */
 static void hurt(LevelActor *victim, SharedPlayer *owner, CVector3 place, float points, float radius, s32 flags) {
-    for (int blow = 0; points > 0.0f && blow < BLOWS_MOST; ++blow, points -= BLOW_MOST) {
+    for (int blow = 0; blow < BLOWS_MOST; ++blow) {
+        const float left = points - (float)blow * BLOW_MOST;
+        if (!(left > 0.0f))
+            return;
         const Shared_DamageParameters params = {.radius = (u16)fminf(radius * LEVEL_UNITS_PER_METRE, UINT16_MAX),
-                                                .damage = (u16)(fminf(points, BLOW_MOST) * HEALTH_UNITS)};
+                                                .damage = (u16)(fminf(left, BLOW_MOST) * HEALTH_UNITS)};
         Events_ApplyDamageEvent(victim, &owner->actor, 0, place, params, 0, 0, flags);
     }
 }

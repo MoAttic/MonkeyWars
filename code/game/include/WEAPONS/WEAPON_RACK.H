@@ -17,12 +17,15 @@
 
 /**
  * Finds the pack weapon of a number among those a player holds.
- * @param player The player.
+ * @param player The player, NULL for nobody.
  * @param number The weapon number.
  * @return What the player holds, also after it was used up until its place is given away. NULL for none.
  */
 static inline const WeaponHeld *Weapon_Held(const SharedPlayer *player, s32 number) {
-    for (size_t place = 0; number >= WEAPON_COUNT && place < WEAPON_PLACES; place++) {
+    if (player == NULL || number < WEAPON_COUNT) {
+        return NULL;
+    }
+    for (size_t place = 0; place < WEAPON_PLACES; place++) {
         if (player->packs[place].record != NULL && player->packs[place].number == number) {
             return &player->packs[place];
         }

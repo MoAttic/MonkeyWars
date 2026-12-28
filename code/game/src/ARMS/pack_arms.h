@@ -54,17 +54,17 @@ typedef struct ArmsNode {
 /** The hands of one player. */
 typedef struct ArmsSeat {
     const SharedPlayer *player;
+    float (*joints)[16];     /* of the model, in its own space */
+    uint32_t (*records)[16]; /* the packed matrices of the last draw */
+    ArmsNode view, body; /* before the eye and in the hand */
     int number; /* the weapon the hands were set for, 0 for none */
-    ArmsHands hands;
     Pack_ViewClipId clip;
     float clock;  /* seconds in the clip */
     float kick;   /* metres the model still stands back */
-    float (*joints)[16];     /* of the model, in its own space */
-    uint32_t (*records)[16]; /* the packed matrices of the last draw */
+    uint32_t voice; /* the sound of a wind up or a reload, 0 for none */
+    ArmsHands hands;
     uint32_t held[16];       /* the packed matrix in the hand of the body */
     bool in_hand;            /* held is of a draw */
-    ArmsNode view, body;
-    uint32_t voice; /* the sound of a wind up or a reload, 0 for none */
 } ArmsSeat;
 
 /** Finds a weapon and loads what a match needs of it. @return The weapon, NULL when it does not load. */

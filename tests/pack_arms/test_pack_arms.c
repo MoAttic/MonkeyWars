@@ -32,7 +32,8 @@
 #include "renderer/r_lights.h"
 #include "tests/test_check.h"
 
-enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, WEAPONS = 3, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
+enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN };
+enum { WEAPONS = 3, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
 
 /* ---- the globals of the game ---- */
 
@@ -281,7 +282,8 @@ void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, 
 static void fill_pack(void) {
     static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken"};
     const uint32_t words[3] = {1, 2, 6};
-    memcpy(s_track, "MTCL", 4);
+    static const uint8_t magic[4] = {'M', 'T', 'C', 'L'};
+    memcpy(s_track, magic, sizeof magic);
     memcpy(s_track + 4, words, sizeof words);
     for (size_t k = 0; k < 4; k++) {
         const float still[7] = {0, 0, 0, 0, 0, 0, 1};

@@ -34,9 +34,9 @@ enum {
     TRIGGER = 0x2000,      /* of the input flags: the fire button is held */
     TOGGLE = 0x4000,       /* of the action flags: the mode button was pressed */
     STATE_REQUEST = 1,     /* of a player action: the hands put the weapon away */
-    KEY_POWER = 3, KEY_POWER_SECOND = 7,
-    SHARES = 1 << 15
+    KEY_POWER = 3, KEY_POWER_SECOND = 7
 };
+static constexpr u32 SHARES = 0x8000;
 static constexpr float DEGREES = 3.14159265f / 180.0f;
 static constexpr float STEEPEST = 1.5f; /* radians the view rises to at most */
 
@@ -121,7 +121,7 @@ static void recoil(SharedPlayer *player, ArmsSeat *seat, const Pack_WeaponMode *
     seat->kick = mode->recoil_kick;
     if (player->computerControlled != 0)
         return;
-    const float share = (float)(Graphu64_NextRandom() & (SHARES - 1)) / (float)(SHARES / 2) - 1.0f;
+    const float share = 2.0f * (float)((u32)Graphu64_NextRandom() & (SHARES - 1)) / (float)SHARES - 1.0f;
     player->pitch = fmaxf(player->pitch - mode->recoil_pitch * DEGREES, -STEEPEST);
     player->actor.yaw += mode->recoil_yaw * DEGREES * share;
 }
@@ -157,8 +157,8 @@ static void choose_mode(SharedPlayer *player, const Arm *arm, ArmsSeat *seat, st
  * @param alternate True in the second mode.
  */
 static void play(const SharedPlayer *player, const Arm *arm, ArmsSeat *seat, const ArmsAnswer *answer, bool alternate) {
-    static const struct { uint32_t bit; const char *name; bool lasts; } cues[] = {
-        {ARMS_CUE_RELOAD, "reload", true}, {ARMS_CUE_EMPTY, "empty", false}, {ARMS_CUE_SPIN, "spin_up", true}, {ARMS_CUE_CHARGE, "charge", true}};
+    static const struct { const char *name; uint32_t bit; bool lasts; } cues[] = {
+        {"reload", ARMS_CUE_RELOAD, true}, {"empty", ARMS_CUE_EMPTY, false}, {"spin_up", ARMS_CUE_SPIN, true}, {"charge", ARMS_CUE_CHARGE, true}};
     const CVector3 place = player->actor.position0;
     if (answer->fired) {
         G_SoundStop(seat->voice);
@@ -338,7 +338,7 @@ s32 PackArms_BotChoice(AiController *brain, u32 others) {
     }
     if (total <= 0.0f)
         return -1;
-    float ticket = (float)(Graphu64_NextRandom() & (SHARES - 1)) / (float)SHARES * (total + (float)others);
+    float ticket = (float)((u32)Graphu64_NextRandom() & (SHARES - 1)) / (float)SHARES * (total + (float)others);
     for (size_t i = 0; i < WEAPON_PLACES; ++i) {
         if (ticket < weights[i])
             return player->packs[i].number;

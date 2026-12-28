@@ -66,7 +66,8 @@ const Pack_Weapon *Pack_ArsenalByNumber(int number) {
 int Pack_ArsenalFind(const char *name) {
     const size_t count = name ? Pack_ArsenalCount() : 0;
     for (size_t i = 0; i < count; ++i) {
-        if (strcmp(Pack_ArsenalAt(i)->name, name) == 0)
+        const Pack_Weapon *weapon = Pack_ArsenalAt(i);
+        if (weapon && strcmp(weapon->name, name) == 0)
             return PACK_WEAPON_FIRST + (int)i;
     }
     return -1;

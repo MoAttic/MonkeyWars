@@ -789,6 +789,7 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {
  * @param intensity Not read.
  * @param flags Not read.
  */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_LightsAdd(float x, float y, float z, float radius, float r, float g, float b, float intensity,
                  unsigned flags) {
 }

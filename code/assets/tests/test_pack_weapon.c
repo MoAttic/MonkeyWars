@@ -12,6 +12,7 @@
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "pack_weapon_fixture.h"
+#include "qcommon/com_format.h"
 #include "tests/test_check.h"
 
 enum { TEXT = 8192, KEYS = 4, KEY_BYTES = 28, TRACK_BYTES = 16 + KEYS * KEY_BYTES };
@@ -86,11 +87,7 @@ static void swap(char out[TEXT], const char *old, const char *new) {
     static const char text[] = FX_ARMS;
     const char *at = strstr(text, old);
     Test_Check(at != nullptr, old);
-    const size_t before = (size_t)(at - text);
-    Test_Check(sizeof text + strlen(new) < TEXT, "the document fits");
-    memcpy(out, text, before);
-    memcpy(out + before, new, strlen(new));
-    memcpy(out + before + strlen(new), at + strlen(old), strlen(at + strlen(old)) + 1);
+    Test_Check(Com_Format(out, TEXT, "%.*s%s%s", (int)(at - text), text, new, at + strlen(old)), "the document fits");
 }
 
 /**
@@ -209,7 +206,8 @@ static void fill_track(void) {
     const uint32_t words[3] = {1, 2, 6};
     const float half = sqrtf(0.5f);
     const float keys[KEYS][7] = {{0, 0, 0, 0, 0, 0, 1}, {0, 1, 0, 0, 0, 0, 1}, {2, 0, 0, 0, 0, 0, 1}, {0, 1, 0, 0, 0, half, half}};
-    memcpy(track, "MTCL", 4);
+    static const uint8_t magic[4] = {'M', 'T', 'C', 'L'};
+    memcpy(track, magic, sizeof magic);
     memcpy(track + 4, words, sizeof words); /* the test machines are little endian, as the file is */
     memcpy(track + 16, keys, sizeof keys);
     track_size = TRACK_BYTES;

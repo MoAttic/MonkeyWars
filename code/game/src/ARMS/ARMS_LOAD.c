@@ -253,7 +253,7 @@ static void make_record(Arm *arm) {
     };
     const WeaponRecord *carrier = g_weaponInfoByType[PACK_ARMS_CARRIER];
     arm->record = (WeaponRecord){
-        .name = &arm->title,
+        .name = (void *)&arm->title,
         .fields = {.model = carrier->fields.model, .ammunition = -1, .alternate = -1, .angleIndex = AIM_ICON, .idle = AIM_ICON},
         .flags = carrier->flags,
         .classes = {classes[0], classes[1], NULL, {classes[0], classes[1], NULL}},

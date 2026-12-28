@@ -16,7 +16,7 @@
 typedef enum ArmsPhase { ARMS_READY, ARMS_WINDING, ARMS_RELOADING } ArmsPhase;
 
 /** What a step started, one bit each, for the sounds and the clips. */
-enum { ARMS_CUE_FIRE = 1, ARMS_CUE_RELOAD = 2, ARMS_CUE_EMPTY = 4, ARMS_CUE_SPIN = 8, ARMS_CUE_CHARGE = 16 };
+enum : uint32_t { ARMS_CUE_FIRE = 1, ARMS_CUE_RELOAD = 2, ARMS_CUE_EMPTY = 4, ARMS_CUE_SPIN = 8, ARMS_CUE_CHARGE = 16 };
 
 /** The hands of one player. All zero for a weapon just raised. */
 typedef struct ArmsHands {

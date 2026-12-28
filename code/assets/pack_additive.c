@@ -184,10 +184,7 @@ static bool moves_valid(const Com_Json *moves)
 /** Writes "<pack>:<id>", which fits PACK_NAME_BYTES. */
 static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTES])
 {
-    const size_t prefix = strlen(pack);
-    memcpy(out, pack, prefix);
-    out[prefix] = ':';
-    memcpy(out + prefix + 1, id, strlen(id) + 1);
+    Com_Text(out, PACK_NAME_BYTES, "%s:%s", pack, id);
 }
 
 static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)

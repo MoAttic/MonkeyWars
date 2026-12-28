@@ -20,6 +20,7 @@ void PackPicture_Size(s32 picture, s32 *width, s32 *height) {
     *height = 0;
 }
 
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 s32 PackPicture_Draw(s32 picture, f32 x, f32 y, f32 scaleX, f32 scaleY, u32 rgba) {
     (void)picture;
     (void)x;

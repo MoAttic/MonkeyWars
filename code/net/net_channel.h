@@ -37,6 +37,7 @@ typedef struct NetChannel {
     MoTechNetApi inner;
     NetChannelTake take;
     void *user;
+    bool host;       /* the open transport takes connections */
     bool local_only; /* a host takes connections from local addresses alone */
     MoTechNetPeerId peers[MOTECH_SESSION_PEERS_MAX + 1]; /* the live connections, 0 for a free place */
 } NetChannel;

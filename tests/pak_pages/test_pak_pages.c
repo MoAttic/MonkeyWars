@@ -3,8 +3,9 @@
  * @module The Controller Pak pages on the real Input plugin and a MoTech engine over an in memory file system: the card
  * loads and saves byte for byte, every page wears the steel frame of the cartridge archive with nothing in the corners and
  * draws only the words of its two menu fonts at one scale and the icons of its Controller Pak, the
- * menu loads, creates, copies and deletes players, manages the notes, makes a new pak and takes another from the shelf, a
- * damaged pak is repaired after a question, and the boot probe and the pages say the same of a slot with no usable card.
+ * menu loads and creates players, the pak tools import and export a pak and delete players, the notes of a full pak are
+ * managed, a damaged pak is repaired after a question, and the boot probe and the pages say the same of a slot with no usable
+ * card.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -341,7 +342,7 @@ static void every_page_wears_the_frame(void)
         const float steel = 59.0f * (right->y1 - right->y0) / 114.0f;
         const MwuiRect frame = {960.0f - steel, left->y0, 960.0f + steel, left->y1};
         static const char *const icons[] = {UI_ART_PAK_CARD, UI_ART_PAK_LOAD,   UI_ART_PAK_CREATE,
-                                            UI_ART_PAK_COPY, UI_ART_PAK_DELETE, UI_ART_PAK_MANAGE};
+                                            UI_ART_PAK_DELETE, UI_ART_PAK_MANAGE};
         int emblems = 0;
         for (int i = 0; i < count; ++i) {
             const MwuiNode *node = boxes[i].node;
@@ -365,7 +366,7 @@ static bool is_pak_art(const char *key)
 {
     static const char *const art[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
                                       UI_ART_SCANLINE,       UI_ART_PAK_CARD,        UI_ART_PAK_LOAD,      UI_ART_PAK_CREATE,
-                                      UI_ART_PAK_COPY,       UI_ART_PAK_DELETE,      UI_ART_PAK_MANAGE,    UI_ART_BUTTON_A,
+                                      UI_ART_PAK_DELETE,     UI_ART_PAK_MANAGE,      UI_ART_BUTTON_A,
                                       UI_ART_ARROWS_UPRIGHT, UI_ART_ARROW_LEFT,      UI_ART_ARROW_RIGHT};
     for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
         if (!strcmp(key, art[i]))
@@ -393,12 +394,11 @@ static void every_page_is_plain(void)
 {
     PakState *state = Pak_State();
     for (int page = 0; page < PAK_PAGE_COUNT; ++page) {
-        for (int use = 0; use <= PAK_ASK_NEW_PAK; ++use) {
+        for (int use = 0; use <= PAK_ASK_REPAIR; ++use) {
             int focus = 0;
             state->page = (PakPage)page;
             state->focus = 0;
             state->ask = (PakAsk)use;
-            state->verb = (PakVerb)(use % (PAK_VERB_DELETE + 1));
             state->notice = (PakNotice)(use % (PAK_NOTICE_FULL + 1));
             const int count = solve(&focus);
             for (int i = 1; i < count; ++i)
@@ -447,30 +447,93 @@ static void every_page_fits_odd_windows(void)
     }
 }
 
-/** The menu names the controller over the things a pak is for and Back, opens on Load and walks up and down them. */
-static void menu_walks_its_rows(void)
+/** Opens the pak tools from the menu. */
+static void open_tools(void)
 {
-    seat_card(0, "walk.bin", card);
-    open_pages(-1);
-    static const char *const words[] = {"PLAYER 1", "LOAD PLAYERS",   "CREATE PLAYERS", "COPY PLAYERS", "DELETE PLAYERS",
-                                        "MANAGE",   "CONTROLLER PAK", "CREATE PAK",     "IMPORT PAK",   "BACK"};
-    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
-        TEST_CHECK(shows(words[i]));
-    TEST_CHECK(!shows("CONTINUE") && !shows("RENAME") && !shows("1P") && !shows("PLAYER 2"));
+    TEST_CHECK(click(PAK_ID_TOOLS) == MOTECH_OK && Pak_State()->page == PAK_PAGE_TOOLS);
+}
+
+/** Checks that up and down walk these rows of the page now up in this order. */
+static void walks(const int *order, size_t rows)
+{
     int focus = 0;
     const int count = solve(&focus);
-    static const int order[] = {PAK_ID_PLAYER, PAK_ID_LOAD,    PAK_ID_CREATE, PAK_ID_COPY, PAK_ID_DELETE,
-                                PAK_ID_MANAGE, PAK_ID_NEW_PAK, PAK_ID_IMPORT, PAK_ID_BACK};
-    TEST_CHECK(focus == PAK_ID_LOAD);
-    for (size_t i = 0; i + 1 < sizeof order / sizeof order[0]; ++i) {
+    TEST_CHECK(focus == order[0]);
+    for (size_t i = 0; i + 1 < rows; ++i) {
         TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
         TEST_CHECK(mwui_focus_step(boxes, count, order[i + 1], MWUI_DIR_UP) == order[i]);
     }
+}
+
+/** The menu shows the players of the pak and Create Player over Back and Pak Tools, and nothing of the tools. */
+static void menu_is_player_loading(void)
+{
+    seat_card(0, "walk.bin", card);
+    open_pages(-1);
+    static const char *const words[] = {"LOAD PLAYERS", "ALPHA", "BETA", "CREATE PLAYER", "BACK", "PAK TOOLS"};
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
+        TEST_CHECK(shows(words[i]));
+    static const char *const gone[] = {"<EMPTY>",  "PLAYER 1",   "CONTINUE",   "IMPORT PAK",     "EXPORT PAK",
+                                       "MANAGE",   "CREATE PAK", "COPY PLAYERS", "DELETE PLAYERS"};
+    for (size_t i = 0; i < sizeof gone / sizeof gone[0]; ++i)
+        TEST_CHECK(!shows(gone[i]));
+    static const int order[] = {PAK_ID_ROW, PAK_ID_ROW + 1, PAK_ID_CREATE, PAK_ID_BACK};
+    walks(order, sizeof order / sizeof order[0]);
+    int focus = 0;
+    const int count = solve(&focus);
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_BACK, MWUI_DIR_RIGHT) == PAK_ID_TOOLS);
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_TOOLS, MWUI_DIR_LEFT) == PAK_ID_BACK);
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = 999};
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &stranger) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(G_MenuPakAction(7, &stranger) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, nullptr) == MOTECH_ERR_INVALID);
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && Pak_State()->finished);
+}
+
+/** Pak Tools opens over the menu with import, export and delete, and Back returns to the row it was opened from. */
+static void tools_open_and_leave(void)
+{
+    PakState *state = Pak_State();
+    seat_card(0, "walk.bin", card);
+    open_pages(-1);
+    open_tools();
+    TEST_CHECK(shows("PAK TOOLS") && shows("IMPORT PAK") && shows("EXPORT PAK") && shows("DELETE PLAYERS") && shows("BACK"));
+    TEST_CHECK(!shows("ALPHA") && !Pak_Can(PAK_ID_EXPORT)); /* no program is bound to write a file */
+    static const int order[] = {PAK_ID_IMPORT, PAK_ID_DELETE, PAK_ID_BACK};
+    walks(order, sizeof order / sizeof order[0]);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_MENU && focused() == PAK_ID_TOOLS);
+    open_tools();
+    TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK && state->page == PAK_PAGE_MENU && !state->finished);
+}
+
+static uint8_t exported[IN_CPAK_BYTES];
+static int export_status, exports;
+
+/** Stands in for the save dialog of the program. */
+static int fake_export(const uint8_t *image, size_t bytes)
+{
+    TEST_CHECK(bytes == sizeof exported);
+    memcpy(exported, image, sizeof exported);
+    ++exports;
+    return export_status;
+}
+
+/** Export hands the card of the controller to the program byte for byte, and says when it could not be written. */
+static void export_writes_the_pak(void)
+{
+    PakState *state = Pak_State();
+    seat_card(0, "walk.bin", card);
+    Pak_HostSet(&(PakHost){.export_card = fake_export});
+    open_pages(-1);
+    open_tools();
+    export_status = MOTECH_OK;
+    TEST_CHECK(click(PAK_ID_EXPORT) == MOTECH_OK && exports == 1 && state->page == PAK_PAGE_TOOLS);
+    TEST_CHECK(!memcmp(exported, card, sizeof card));
+    export_status = MOTECH_ERR_IO;
+    TEST_CHECK(click(PAK_ID_EXPORT) == MOTECH_ERR_IO && state->page == PAK_PAGE_RESULT);
+    TEST_CHECK(shows("THE CONTROLLER PAK COULD") && shows("NOT BE EXPORTED"));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_TOOLS);
+    Pak_HostSet(nullptr);
 }
 
 static int selections, selection_status;
@@ -485,20 +548,15 @@ int G_MenuOpenCharacterSelect(void)
     return selection_status;
 }
 
-/** Load seats a player of the list on its controller and the menu names it. */
+/** A press on a player of the menu seats it on its controller and closes the pages. */
 static void load_seats_a_player(void)
 {
-    PakState *state = Pak_State();
     seat_card(0, "walk.bin", card);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && state->page == PAK_PAGE_LIST && shows("LOAD PLAYERS"));
-    TEST_CHECK(shows("ALPHA") && shows("BETA") && shows("<EMPTY>") && shows("DONE") && focused() == PAK_ID_ROW);
-    TEST_CHECK(!Pak_Can(PAK_ID_ROW + 2));
-    TEST_CHECK(click(PAK_ID_ROW + 1) == MOTECH_OK && state->page == PAK_PAGE_MENU && shows("PLAYER 1 - BETA"));
+    TEST_CHECK(!Pak_Can(PAK_ID_ROW + 2) && focused() == PAK_ID_ROW);
+    TEST_CHECK(click(PAK_ID_ROW + 1) == MOTECH_OK && Pak_State()->finished);
     TEST_CHECK(!memcmp(g_localPlayerProfiles[0].name, "BETA", 5) && g_localPlayerProfiles[0].owner == 1);
-    TEST_CHECK(!strcmp(Pak_LoadedName(0), "BETA") && !Pak_LoadedName(1));
-    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK);
 }
 
 /** A trial offers Continue, and a loaded player goes on to the new game page. */
@@ -509,24 +567,23 @@ static void trials_go_on(void)
     selections = 0;
     seat_card(1, "walk.bin", card);
     open_pages(1);
-    TEST_CHECK(shows("CONTINUE") && state->slot == 1);
+    TEST_CHECK(shows("CONTINUE") && !shows("PAK TOOLS") && !Pak_Can(PAK_ID_TOOLS) && state->slot == 1);
     TEST_CHECK(click(PAK_ID_CONTINUE) == MOTECH_ERR_NOT_FOUND && selections == 1 && state->trials);
     selection_status = MOTECH_OK;
     TEST_CHECK(click(PAK_ID_CONTINUE) == MOTECH_OK && selections == 2 && !state->trials);
 
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     open_pages(1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_LIST);
+    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW, 0, 1) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_MENU);
     UI_ScreensTitle();
-    TEST_CHECK(click(PAK_ID_ROW) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME);
+    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW, 0, 1) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME);
     TEST_CHECK(!memcmp(g_localPlayerProfiles[0].name, "ALPHA", 6) && g_localPlayerProfiles[0].player == 1);
 
     /* The card goes away while its players are listed. */
     open_pages(1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK);
     set_card(1, "");
     (void)IN_PakReload(1);
-    TEST_CHECK(click(PAK_ID_ROW) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT);
+    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW, 0, 1) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT);
     TEST_CHECK(shows("THE PLAYER COULD NOT BE") && shows("LOADED"));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->unusable);
 }
@@ -547,11 +604,10 @@ static void trials_change_player(void)
         seat_card(1, "walk.bin", card);
         open_pages(-1);
         TEST_CHECK(Pak_SeatShow(1) == MOTECH_OK && !shows("CONTINUE"));
-        TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK && Pak_State()->page == PAK_PAGE_MENU);
+        TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW, 0, 1) == MOTECH_OK && Pak_State()->finished);
         const struct Profile *seated = &g_localPlayerProfiles[cases[i].seat];
         TEST_CHECK(!memcmp(seated->name, "ALPHA", 6) && seated->player == 1 && seated->owner == 0);
         TEST_CHECK(g_localPlayerProfiles[1 - cases[i].seat].name[0] == 0);
-        TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK);
     }
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
 }
@@ -608,7 +664,7 @@ static void create_types_and_asks(void)
     TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && state->page == PAK_PAGE_NAME && !strcmp(state->name, "AAAAABA"));
     TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_NAME_SLOT, 0, 0) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK);
     TEST_CHECK(state->ask == PAK_ASK_ANOTHER && shows("CREATE ANOTHER PLAYER?") && shows("DONE") && focused() == PAK_ID_NO);
-    TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->players == 1);
+    TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->players == 1 && shows("AAAAABA"));
     TEST_CHECK(!strcmp(state->profile_names[0], "AAAAABA") && Pak_ProfileRead(0, record) == MOTECH_OK);
     memcpy(&player, record, sizeof player);
     TEST_CHECK(player.player == -1 && player.fresh == 0 && player.levelFlags[0][0] == 0);
@@ -626,55 +682,27 @@ static void create_types_and_asks(void)
     TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK && state->page == PAK_PAGE_MENU);
 }
 
-/** A pak with no player offers to make one before Load, Copy or Delete. */
-static void no_player_offers_to_create(void)
+/** A pak with no player shows Create Player alone and has none to delete. Four players grey Create Player. */
+static void create_follows_the_room(void)
 {
     static uint8_t blank[IN_CPAK_BYTES];
     PakState *state = Pak_State();
     IN_CpakFormat(blank);
     seat_card(0, "walk.bin", blank);
     open_pages(-1);
-    static const int rows[] = {PAK_ID_LOAD, PAK_ID_COPY, PAK_ID_DELETE};
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
-        TEST_CHECK(click(rows[i]) == MOTECH_OK && state->ask == PAK_ASK_NONE_FOUND && state->page == PAK_PAGE_ASK);
-        TEST_CHECK(shows("NO RAGE WARS PLAYERS") && shows("CREATE PLAYER?") && focused() == PAK_ID_NO);
-        TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->players_note < 0);
+    TEST_CHECK(focused() == PAK_ID_CREATE && !Pak_Can(PAK_ID_ROW));
+    open_tools();
+    TEST_CHECK(!Pak_Can(PAK_ID_DELETE) && act(MWUI_ACT_ACTIVATE, PAK_ID_DELETE, 0, 0) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK);
+    for (int i = 0; i < PAK_PROFILES; ++i) {
+        TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NAME);
+        TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK);
+        if (i + 1 < PAK_PROFILES)
+            TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK);
     }
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_NAME);
-}
-
-/** Copy takes a player to the pak of another controller, under the card number of that pak. */
-static void copy_goes_to_another_pak(void)
-{
-    static uint8_t blank[IN_CPAK_BYTES], image[IN_CPAK_BYTES];
-    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
-    PakState *state = Pak_State();
-    IN_CpakFormat(blank);
-    seat_card(0, "walk.bin", card);
-    seat_card(1, "slot1.mpk", blank);
-    set_card(2, "");
-    (void)IN_PakReload(2);
-    open_pages(-1);
-    TEST_CHECK(click(PAK_ID_COPY) == MOTECH_OK && state->page == PAK_PAGE_LIST && shows("COPY PLAYERS"));
-    TEST_CHECK(click(PAK_ID_ROW + 1) == MOTECH_OK && state->page == PAK_PAGE_TARGET);
-    TEST_CHECK(shows("COPY PLAYER TO") && shows("WHICH CONTROLLER?"));
-    TEST_CHECK(!Pak_Can(PAK_ID_TARGET) && Pak_Can(PAK_ID_TARGET + 1) && !Pak_Can(PAK_ID_TARGET + 2));
-    TEST_CHECK(shows("CONTROLLER 4") && click(PAK_ID_TARGET + 1) == MOTECH_OK && state->ask == PAK_ASK_COPY);
-    TEST_CHECK(shows("BETA") && shows("TO YOUR CONTROLLER PAK?") && focused() == PAK_ID_NO);
-    TEST_CHECK(click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_MENU);
-    TEST_CHECK(Pak_CardRead(1, image) == MOTECH_OK);
-    const int note = Pak_PlayersFind(image);
-    TEST_CHECK(note >= 0 && Pak_PlayersRead(image, note, packet) == MOTECH_OK && !memcmp(packet, "BETA", 5));
-    TEST_CHECK(!memcmp(packet + 8, packet + IN_PAKFMT_PLAYER_CRC_BYTES, 4));
-
-    /* A pak with four players takes no other. */
-    for (int i = 0; i < 3; ++i) {
-        TEST_CHECK(click(PAK_ID_COPY) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK);
-        TEST_CHECK(click(PAK_ID_TARGET + 1) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK);
-    }
-    TEST_CHECK(click(PAK_ID_COPY) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK && click(PAK_ID_TARGET + 1) == MOTECH_OK);
-    TEST_CHECK(click(PAK_ID_YES) == MOTECH_ERR_IO && state->page == PAK_PAGE_RESULT);
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU);
+    TEST_CHECK(state->page == PAK_PAGE_MENU && state->players == PAK_PROFILES && !Pak_Can(PAK_ID_CREATE));
+    open_tools();
+    TEST_CHECK(Pak_Can(PAK_ID_DELETE));
 }
 
 /** A delete asks first, takes that player alone, and no other controller answers the question. */
@@ -686,7 +714,8 @@ static void delete_asks_first(void)
     seat_card(0, "walk.bin", card);
     TEST_CHECK(Pak_CardRead(0, image) == MOTECH_OK && Pak_PlayersRead(image, 0, before) == MOTECH_OK);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_DELETE) == MOTECH_OK && state->page == PAK_PAGE_LIST);
+    open_tools();
+    TEST_CHECK(click(PAK_ID_DELETE) == MOTECH_OK && state->page == PAK_PAGE_LIST && shows("DELETE PLAYERS"));
     TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW + 1, 0, 2) == MOTECH_OK && state->ask == PAK_ASK_DELETE);
     TEST_CHECK(shows("BETA") && shows("FROM YOUR CONTROLLER PAK?"));
     TEST_CHECK(click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_ASK);
@@ -696,7 +725,18 @@ static void delete_asks_first(void)
     TEST_CHECK(Pak_CardRead(0, image) == MOTECH_OK && Pak_PlayersRead(image, 0, packet) == MOTECH_OK);
     TEST_CHECK(!memcmp(packet, before, PROFILE_BYTES) &&
                !memcmp(packet + (size_t)2 * PROFILE_BYTES, before + (size_t)2 * PROFILE_BYTES, (size_t)2 * PROFILE_BYTES));
-    TEST_CHECK(click(PAK_ID_DONE) == MOTECH_OK && state->page == PAK_PAGE_MENU);
+    TEST_CHECK(click(PAK_ID_DONE) == MOTECH_OK && state->page == PAK_PAGE_TOOLS);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && !shows("BETA"));
+}
+
+/** Takes the way of a full pak to its notes. */
+static void open_notes(void)
+{
+    PakState *state = Pak_State();
+    state->page = PAK_PAGE_NOTICE;
+    state->notice = PAK_NOTICE_FULL;
+    state->focus = 0;
+    TEST_CHECK(click(PAK_ID_OPEN_MANAGE) == MOTECH_OK);
 }
 
 /** Manage lists the notes with their pages, scrolls to the last one in use and deletes the chosen one. */
@@ -706,7 +746,8 @@ static void manage_deletes_a_note(void)
     PakState *state = Pak_State();
     seat_card(0, "walk.bin", card);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_MANAGE) == MOTECH_OK && state->page == PAK_PAGE_MANAGE && focused() == PAK_ID_DONE);
+    open_notes();
+    TEST_CHECK(state->page == PAK_PAGE_MANAGE && focused() == PAK_ID_DONE);
     TEST_CHECK(shows("1.RAGE WARS") && shows("2.A") && shows("3.<EMPTY>"));
     TEST_CHECK(shows("SELECTED") && shows("7") && shows("NEEDED") && shows("FREE") && shows("115"));
     TEST_CHECK(state->note_pages[1] == 1 && state->free_pages == 115);
@@ -721,7 +762,8 @@ static void manage_deletes_a_note(void)
     memset(image + 0x320, 0, 32);
     seat_card(0, "walk.bin", image);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_MANAGE) == MOTECH_OK && !shows("6.A"));
+    open_notes();
+    TEST_CHECK(!shows("6.A"));
     for (int i = 0; i < 3; ++i)
         stand_on(PAK_ID_NOTE_DOWN);
     TEST_CHECK(state->note_top == 3 && state->note == 5 && shows("6.A") && focused() == PAK_ID_NOTE + 2);
@@ -740,7 +782,10 @@ static void damaged_pak_is_repaired(void)
     memset(noise, 0x5A, sizeof noise);
     seat_card(0, "walk.bin", noise);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && state->page == PAK_PAGE_NOTICE && state->notice == PAK_NOTICE_DAMAGED);
+    open_tools();
+    TEST_CHECK(click(PAK_ID_DELETE) == MOTECH_OK && state->page == PAK_PAGE_NOTICE);
+    TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK);
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NOTICE && state->notice == PAK_NOTICE_DAMAGED);
     TEST_CHECK(shows("DAMAGED CONTROLLER PAK") && shows("GAME CANNOT BE SAVED") && shows("CONTINUE WITHOUT SAVING"));
     TEST_CHECK(focused() == PAK_ID_REPAIR && click(PAK_ID_RETRY) == MOTECH_OK && state->page == PAK_PAGE_NOTICE);
     TEST_CHECK(click(PAK_ID_REPAIR) == MOTECH_OK && state->ask == PAK_ASK_REPAIR && focused() == PAK_ID_NO);
@@ -752,7 +797,7 @@ static void damaged_pak_is_repaired(void)
     put_file("walk.bin", noise, sizeof noise - 1); /* a file of the wrong size is no card at all */
     seat_card(0, "walk.bin", nullptr);
     open_pages(-1);
-    TEST_CHECK(click(PAK_ID_MANAGE) == MOTECH_OK && click(PAK_ID_REPAIR) == MOTECH_OK);
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && click(PAK_ID_REPAIR) == MOTECH_OK);
     TEST_CHECK(click(PAK_ID_YES) < 0 && state->page == PAK_PAGE_RESULT);
     size_t size = 0;
     TEST_CHECK(InTest_File("walk.bin", &size) && size == sizeof noise - 1);
@@ -822,54 +867,20 @@ static void player_saves_to_its_card(void)
     TEST_CHECK(Pak_ProfileRead(0, nullptr) == MOTECH_ERR_INVALID);
 }
 
-/**
- * Presses the pointer on one of the arrows beside the first line of the menu and sends the action the page answers with.
- * @param icon The record of the arrow.
- * @return The status of G_MenuPakAction.
- */
-static int press_arrow(const char *icon)
-{
-    int focus = 0;
-    const int count = solve(&focus);
-    for (int i = 0; i < count; ++i) {
-        if (boxes[i].node->kind != MWUI_IMAGE || strcmp(boxes[i].node->text_key, icon) != 0)
-            continue;
-        const MwuiRect r = boxes[i].rect;
-        const MoTechPointerEvent press = {
-            .serial = 1, .kind = MOTECH_POINTER_PRESS, .point = {(r.x0 + r.x1) * 0.5f, (r.y0 + r.y1) * 0.5f}};
-        MwuiNav nav = {.focus = focus};
-        MwuiAction action = {0};
-        TEST_CHECK(mwui_nav_pointer(&nav, boxes, count, mwui_theme_shared(), SCALE_1080, &press, &action) == MOTECH_OK);
-        TEST_CHECK(action.kind == MWUI_ACT_ADJUST && action.id == PAK_ID_PLAYER && nav.focus == PAK_ID_PLAYER);
-        return G_MenuPakAction(Pak_PageOwner(Pak_State()->page), &action);
-    }
-    TEST_CHECK(!"the arrow is not on the page");
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-/** The first line of the menu, its arrows and a press of another controller show the pak of that controller. */
-static void menu_turns_to_each_pak(void)
+/** A press of another controller on the menu shows the pak of that controller, and loads no player of the pak it left. */
+static void menu_follows_the_controller(void)
 {
     PakState *state = Pak_State();
     static uint8_t blank[IN_CPAK_BYTES];
     IN_CpakFormat(blank);
     seat_card(0, "walk.bin", card);
     seat_card(1, "slot1.mpk", blank);
-    set_card(2, "");
-    (void)IN_PakReload(2);
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     open_pages(-1);
-    TEST_CHECK(press_arrow(UI_ART_ARROW_RIGHT) == MOTECH_OK && state->slot == 1 && state->players == 0);
-    TEST_CHECK(Pak_SeatShow(PAK_SLOTS) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
-    /* The player a trial loaded from the second controller is still the one it names. */
-    TEST_CHECK(shows("PLAYER 2 - ALPHA") && focused() == PAK_ID_PLAYER);
-    TEST_CHECK(press_arrow(UI_ART_ARROW_LEFT) == MOTECH_OK && state->slot == 0 && state->players == 2);
-    /* One controller reaches all four paks by turning the line, both ways round. */
-    for (int turn = 1; turn <= PAK_SLOTS; ++turn)
-        TEST_CHECK(act(MWUI_ACT_ADJUST, PAK_ID_PLAYER, 1, 0) == MOTECH_OK && state->slot == turn % PAK_SLOTS);
-    TEST_CHECK(act(MWUI_ACT_ADJUST, PAK_ID_PLAYER, -1, 0) == MOTECH_OK && state->slot == PAK_SLOTS - 1);
-    TEST_CHECK(shows("PLAYER 4") && focused() == PAK_ID_PLAYER);
-    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_PLAYER, 0, 0) == MOTECH_OK && state->slot == 0);
-    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_MANAGE, 0, 1) == MOTECH_OK && state->slot == 1 && state->page == PAK_PAGE_MANAGE);
+    TEST_CHECK(Pak_SeatShow(PAK_SLOTS) == MOTECH_ERR_NOT_FOUND && state->slot == 0);
+    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_ROW, 0, 1) == MOTECH_OK && state->slot == 1 && state->players == 0);
+    TEST_CHECK(!state->finished && g_localPlayerProfiles[1].name[0] == 0 && !shows("ALPHA"));
+    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_TOOLS, 0, 0) == MOTECH_OK && state->slot == 0 && state->page == PAK_PAGE_TOOLS);
 }
 
 static const char *import_path;
@@ -890,10 +901,10 @@ static int fake_plugged(void)
 }
 
 /**
- * Every controller has a pak from the start. Create Pak asks and puts a blank one in, Import Pak lists the shelf with the
- * number of the controller beside the pak it has, and the player loaded from the pak that left is never saved to the one that came.
+ * Every controller has a pak from the start. Import Pak lists the shelf with the number of the controller beside the pak it
+ * has, and the player loaded from the pak that left is never saved to the one that came.
  */
-static void paks_are_made_and_changed(void)
+static void paks_are_changed(void)
 {
     MoTechEngine *engine = InTest_Engine();
     PakState *state = Pak_State();
@@ -904,31 +915,30 @@ static void paks_are_made_and_changed(void)
         TEST_CHECK(IN_PakCheck(slot) == IN_PAK_READY);
     put_file("saves/friend_pak.mpk", card, sizeof card);
     open_pages(-1);
+    open_tools();
     TEST_CHECK(!state->unusable && click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_SHELF);
     TEST_CHECK(state->shelf_count == 5 && shows("CONTROLLER PAK 1") && shows("FRIEND PAK") && !Pak_Can(PAK_ID_FILE));
     TEST_CHECK(shows("1P") && shows("4P"));
     TEST_CHECK(Pak_ShelfHolder(0) == 0 && Pak_ShelfHolder(4) == -1 && Pak_ShelfHolder(5) == -1);
+    TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK && state->page == PAK_PAGE_TOOLS);
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_SHELF);
 
     TEST_CHECK(click(PAK_ID_SHELF + 1) == MOTECH_ERR_CONTRACT && state->page == PAK_PAGE_RESULT && shows("ANOTHER CONTROLLER HAS"));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_SHELF);
     TEST_CHECK(click(PAK_ID_SHELF) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->plugs == 0);
 
+    /* The player loaded from the pak that leaves lets go of it. */
     settings_saves = 0;
     Pak_HostSet(&(PakHost){.import = fake_import, .plugged = fake_plugged});
+    g_localPlayerProfiles[0] = (struct Profile){.player = 0};
+    open_tools();
     TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && click(PAK_ID_SHELF + 4) == MOTECH_OK && state->page == PAK_PAGE_MENU);
-    TEST_CHECK(state->players == 2 && settings_saves == 1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK && g_localPlayerProfiles[0].player == 0);
+    TEST_CHECK(state->players == 2 && settings_saves == 1 && state->plugs == 1 && g_localPlayerProfiles[0].player == -1);
 
-    TEST_CHECK(click(PAK_ID_NEW_PAK) == MOTECH_OK && state->ask == PAK_ASK_NEW_PAK && focused() == PAK_ID_NO);
-    TEST_CHECK(shows("CONTROLLER PAK?") && click(PAK_ID_NO) == MOTECH_OK && state->players == 2);
-    TEST_CHECK(click(PAK_ID_NEW_PAK) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_MENU);
-    TEST_CHECK(state->players == 0 && state->free_pages == 123 && settings_saves == 2);
-    TEST_CHECK(!Pak_LoadedName(0) && g_localPlayerProfiles[0].player == -1);
-    size_t size = 0;
-    TEST_CHECK(InTest_File("saves/controller-pak-5.mpk", &size) && size == IN_CPAK_BYTES);
-
-    /* The shelf scrolls to its sixth pak, and a file from anywhere goes in through the picker. */
+    put_file("saves/later.mpk", card, sizeof card);
+    open_tools();
     TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->shelf_count == 6);
+    /* The shelf scrolls to its sixth pak, and a file from anywhere goes in through the picker. */
     int focus = 0;
     const int count = solve(&focus);
     TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SHELF + PAK_SHELF_ROWS - 1, MWUI_DIR_DOWN) == PAK_ID_SHELF_DOWN);
@@ -938,7 +948,7 @@ static void paks_are_made_and_changed(void)
     TEST_CHECK(state->shelf_top == 0 && focused() == PAK_ID_SHELF);
     import_path = "";
     import_status = MOTECH_OK;
-    TEST_CHECK(click(PAK_ID_FILE) == MOTECH_OK && state->page == PAK_PAGE_SHELF && settings_saves == 2);
+    TEST_CHECK(click(PAK_ID_FILE) == MOTECH_OK && state->page == PAK_PAGE_SHELF && settings_saves == 1);
     import_status = MOTECH_ERR_FORMAT;
     TEST_CHECK(click(PAK_ID_FILE) == MOTECH_ERR_FORMAT && state->page == PAK_PAGE_RESULT && shows("THAT FILE IS NO CONTROLLER"));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK);
@@ -1025,21 +1035,22 @@ int main(void)
     every_page_is_plain();
     every_picture_is_a_record();
     every_page_fits_odd_windows();
-    menu_walks_its_rows();
+    menu_is_player_loading();
+    tools_open_and_leave();
+    export_writes_the_pak();
     load_seats_a_player();
     trials_go_on();
     trials_change_player();
     name_order_has_59_letters();
     create_types_and_asks();
-    no_player_offers_to_create();
-    copy_goes_to_another_pak();
+    create_follows_the_room();
     delete_asks_first();
     manage_deletes_a_note();
     damaged_pak_is_repaired();
     full_pak_says_so();
     player_saves_to_its_card();
-    menu_turns_to_each_pak();
-    paks_are_made_and_changed();
+    menu_follows_the_controller();
+    paks_are_changed();
     bad_paks_are_refused_alike();
     IN_Shutdown();
     InTest_Destroy();

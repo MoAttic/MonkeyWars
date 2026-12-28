@@ -58,13 +58,6 @@ int IN_PakShelfHolder(const char *path);
  */
 int IN_PakShelfPlug(int player, const char *path);
 
-/**
- * Makes a new blank pak on the shelf and puts it in the controller of a player.
- * @param player Zero based player.
- * @return MOTECH_OK, or the errors of IN_PakShelfPlug.
- */
-int IN_PakShelfCreate(int player);
-
 #ifdef __cplusplus
 }
 #endif

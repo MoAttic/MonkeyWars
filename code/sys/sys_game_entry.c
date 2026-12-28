@@ -6,8 +6,10 @@
  * shuts everything down in reverse order.
  */
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_video.h>
@@ -1435,6 +1437,22 @@ static int pak_import(char *path, size_t capacity) {
     return MOTECH_ERR_FORMAT;
 }
 
+static int pak_export(const uint8_t *image, size_t bytes) {
+    char picked[INST_PATH] = "";
+    sync_dialog_policy();
+    if (!Sys_SaveControllerPakDialog(picked, sizeof picked))
+        return MOTECH_OK;
+    /* A pak that is in a controller is saved over by the game, so a copy never goes there. */
+    if (IN_PakShelfHolder(picked) >= 0) {
+        (void)fprintf(stderr, "input: %s is in a controller and takes no export\n", picked);
+        return MOTECH_ERR_CONTRACT;
+    }
+    if (SDL_SaveFile(picked, image, bytes))
+        return MOTECH_OK;
+    (void)fprintf(stderr, "input: %s could not be written: %s\n", picked, SDL_GetError());
+    return MOTECH_ERR_IO;
+}
+
 static int pak_settings_save(void) {
     return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
@@ -1793,7 +1811,7 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
-    Pak_HostSet(&(PakHost){.import = pak_import, .plugged = pak_settings_save});
+    Pak_HostSet(&(PakHost){.import = pak_import, .export_card = pak_export, .plugged = pak_settings_save});
     IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;

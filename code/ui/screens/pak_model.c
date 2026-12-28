@@ -33,14 +33,7 @@ enum {
 
 static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
 
-/** The player a controller has loaded, kept over the visits to the pages. */
-typedef struct PakTick {
-    bool set;
-    char name[PAK_NAME_BYTES];
-} PakTick;
-
 static PakState state;
-static PakTick ticked[PAK_SLOTS];
 static PakHost host;
 static IN_PakShelfFile shelf[IN_PAK_SHELF_FILES];
 
@@ -478,8 +471,7 @@ static int show(PakPage next)
         state.focus = next == PAK_PAGE_MENU ? state.row : 0;
         if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE)
             (void)Pak_Load(state.slot);
-        if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE ||
-            next == PAK_PAGE_SHELF || next == PAK_PAGE_NOTICE)
+        if (next != PAK_PAGE_NAME && next != PAK_PAGE_ASK && next != PAK_PAGE_RESULT)
             state.seat = PAK_ANY_SEAT;
     }
     state.page = next;
@@ -518,27 +510,6 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
     }
     memcpy(record, packet + (size_t)profile * PROFILE_BYTES, PROFILE_BYTES);
     return MOTECH_OK;
-}
-
-/**
- * Marks the player of the card now shown that the game has loaded on its controller.
- * @param profile Zero based profile.
- */
-void Pak_Tick(int profile)
-{
-    PakTick *tick = &ticked[state.slot];
-    tick->set = true;
-    (void)snprintf(tick->name, sizeof tick->name, "%s", state.profile_names[profile]);
-}
-
-/**
- * Gives the name of the player a controller has loaded.
- * @param slot Zero based slot.
- * @return The name, or nullptr for none.
- */
-const char *Pak_LoadedName(int slot)
-{
-    return slot >= 0 && slot < PAK_SLOTS && ticked[slot].set ? ticked[slot].name : nullptr;
 }
 
 /**
@@ -643,42 +614,6 @@ static int record_write(const char *name)
 }
 
 /**
- * Copies the chosen player to the first empty profile of the pak of the target controller.
- * @return Nullptr, or what went wrong in the words of the result page.
- */
-static const char *player_copy(void)
-{
-    static uint8_t image[IN_CPAK_BYTES];
-    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
-    uint8_t player[PROFILE_BYTES];
-    int note = 0;
-    int status = Pak_CardRead(state.slot, image);
-    if (status >= 0)
-        status = Pak_PlayersFind(image);
-    if (status >= 0)
-        status = Pak_PlayersRead(image, status, packet);
-    if (status < 0)
-        return "THE PLAYER COULD NOT BE READ";
-    memcpy(player, packet + (size_t)state.profile * PROFILE_BYTES, PROFILE_BYTES);
-    if (IN_PakCheck(state.target) != IN_PAK_READY || Pak_CardRead(state.target, image) < 0)
-        return "THAT CONTROLLER PAK CANNOT BE USED";
-    if (players_open(image, &note, packet) < 0)
-        return "THAT CONTROLLER PAK IS FULL";
-    for (int i = 0; i < PAK_PROFILES; ++i) {
-        uint8_t *record = packet + (size_t)i * PROFILE_BYTES;
-        if (record[0] != 0)
-            continue;
-        memcpy(record, player, PROFILE_BYTES);
-        memcpy(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES);
-        status = Pak_PlayersWrite(image, note, packet);
-        if (status >= 0)
-            status = Pak_CardWrite(state.target, image);
-        return status < 0 ? "THE PLAYER COULD NOT BE COPIED" : nullptr;
-    }
-    return "THAT CONTROLLER PAK HAS NO EMPTY PLAYER";
-}
-
-/**
  * Deletes the chosen note: frees its pages and its place in the note table and saves the card.
  * @return MOTECH_OK, or the error of the card.
  */
@@ -732,13 +667,12 @@ int Pak_ShelfHolder(int index)
 }
 
 /**
- * Takes note that another pak is in the controller now shown: the player loaded from the one before is not on it.
+ * Takes note that another pak is in the controller now shown.
  * @param next Receives the menu.
  * @return MOTECH_OK, or the error of saving the settings.
  */
 static int pak_plugged(PakPage *next)
 {
-    ticked[state.slot] = (PakTick){0};
     ++state.plugs;
     (void)Pak_Load(state.slot);
     *next = PAK_PAGE_MENU;
@@ -777,16 +711,18 @@ static int empty_profile(void)
  */
 bool Pak_Can(int id)
 {
-    if (id >= PAK_ID_ROW && id < PAK_ID_ROW + PAK_PROFILES) {
-        const bool named = state.profile_names[id - PAK_ID_ROW][0] != 0;
-        return state.verb == PAK_VERB_CREATE ? !named : named;
-    }
-    if (id >= PAK_ID_TARGET && id < PAK_ID_TARGET + PAK_SLOTS) {
-        const int slot = id - PAK_ID_TARGET;
-        return slot != state.slot && IN_PakCheck(slot) == IN_PAK_READY;
-    }
+    if (id >= PAK_ID_ROW && id < PAK_ID_ROW + PAK_PROFILES)
+        return state.profile_names[id - PAK_ID_ROW][0] != 0;
     if (id >= PAK_ID_SHELF && id < PAK_ID_SHELF + PAK_SHELF_ROWS)
         return state.shelf_top + id - PAK_ID_SHELF < state.shelf_count;
+    if (id == PAK_ID_CREATE)
+        return empty_profile() >= 0;
+    if (id == PAK_ID_TOOLS)
+        return !state.trials;
+    if (id == PAK_ID_EXPORT)
+        return host.export_card != nullptr && !state.unusable;
+    if (id == PAK_ID_DELETE)
+        return state.players > 0 || state.unusable; /* a press on a damaged pak leads to its notice */
     if (id == PAK_ID_FILE)
         return host.import != nullptr;
     if (id == PAK_ID_NOTE_DELETE)
@@ -928,7 +864,7 @@ static int shelf_open(PakPage *next)
     state.shelf_count = count > 0 ? count : 0;
     state.shelf_top = 0;
     if (count < 0) {
-        result(PAK_PAGE_MENU, "THE CONTROLLER PAKS COULD NOT BE LISTED");
+        result(PAK_PAGE_TOOLS, "THE CONTROLLER PAKS COULD NOT BE LISTED");
         *next = PAK_PAGE_RESULT;
         return count;
     }
@@ -940,57 +876,71 @@ static int shelf_open(PakPage *next)
 }
 
 /**
- * Takes one row of the menu.
+ * Takes one row of the menu. Loading a player is the action of the game.
  * @param id A PAK_ID value.
  * @param next Receives the page to show.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a row the menu has not.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a row the menu has not now.
  */
 static int menu_act(int id, PakPage *next)
 {
-    static const struct {
-        int id;
-        PakVerb verb;
-    } lists[] = {{PAK_ID_LOAD, PAK_VERB_LOAD}, {PAK_ID_COPY, PAK_VERB_COPY}, {PAK_ID_DELETE, PAK_VERB_DELETE},
-                 {PAK_ID_CREATE, PAK_VERB_CREATE}};
-    if (id == PAK_ID_NEW_PAK) {
+    if (id == PAK_ID_TOOLS && Pak_Can(id)) {
         state.row = id;
-        ask_open(PAK_ASK_NEW_PAK, next);
+        *next = PAK_PAGE_TOOLS;
         return MOTECH_OK;
     }
-    if (id == PAK_ID_IMPORT) {
-        state.row = id;
-        return shelf_open(next);
-    }
-    if (id == PAK_ID_MANAGE) {
-        state.row = id;
-        if (card_usable(next)) {
-            state.note = state.note_top = 0;
-            *next = PAK_PAGE_MANAGE;
-        }
+    if (id != PAK_ID_CREATE || !Pak_Can(id))
+        return MOTECH_ERR_NOT_FOUND;
+    state.row = id;
+    if (!card_usable(next))
         return MOTECH_OK;
-    }
-    for (size_t i = 0; i < sizeof lists / sizeof lists[0]; ++i) {
-        if (lists[i].id != id)
-            continue;
-        state.row = id;
-        state.verb = lists[i].verb;
-        if (!card_usable(next))
-            return MOTECH_OK;
-        if (state.full)
-            notice_open(PAK_NOTICE_FULL, next);
-        else if (state.verb == PAK_VERB_CREATE && empty_profile() >= 0)
-            name_open(empty_profile(), next);
-        else if (state.verb != PAK_VERB_CREATE && state.players == 0)
-            ask_open(PAK_ASK_NONE_FOUND, next);
-        else
-            *next = PAK_PAGE_LIST;
-        return MOTECH_OK;
-    }
-    return MOTECH_ERR_NOT_FOUND;
+    if (state.full)
+        notice_open(PAK_NOTICE_FULL, next);
+    else if (empty_profile() >= 0)
+        name_open(empty_profile(), next);
+    return MOTECH_OK;
 }
 
 /**
- * Takes one row of the player list. Loading a player is the action of the game.
+ * Hands a copy of the pak in the controller to the program, which writes it where the player picks.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK, or the error that was also written to the message.
+ */
+static int pak_export(PakPage *next)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    int status = Pak_CardRead(state.slot, image);
+    if (status >= 0)
+        status = host.export_card(image, sizeof image);
+    if (status < 0) {
+        result(PAK_PAGE_TOOLS, "THE CONTROLLER PAK COULD NOT BE EXPORTED");
+        *next = PAK_PAGE_RESULT;
+    }
+    return status;
+}
+
+/**
+ * Takes one row of the pak tools.
+ * @param id A PAK_ID value.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row the tools have not now, or the error that was also written to the message.
+ */
+static int tools_act(int id, PakPage *next)
+{
+    if (!Pak_Can(id))
+        return MOTECH_ERR_NOT_FOUND;
+    if (id == PAK_ID_IMPORT)
+        return shelf_open(next);
+    if (id == PAK_ID_EXPORT)
+        return pak_export(next);
+    if (id != PAK_ID_DELETE)
+        return MOTECH_ERR_NOT_FOUND;
+    if (card_usable(next))
+        *next = PAK_PAGE_LIST;
+    return MOTECH_OK;
+}
+
+/**
+ * Takes one row of the list of players to delete.
  * @param id A PAK_ID value.
  * @param next Receives the page to show.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a row the list has not now.
@@ -998,26 +948,14 @@ static int menu_act(int id, PakPage *next)
 static int list_act(int id, PakPage *next)
 {
     if (id == PAK_ID_DONE) {
-        *next = PAK_PAGE_MENU;
+        *next = PAK_PAGE_TOOLS;
         return MOTECH_OK;
     }
     if (id < PAK_ID_ROW || id >= PAK_ID_ROW + PAK_PROFILES || !Pak_Can(id))
         return MOTECH_ERR_NOT_FOUND;
     state.profile = id - PAK_ID_ROW;
-    switch (state.verb) {
-    case PAK_VERB_CREATE:
-        name_open(state.profile, next);
-        return MOTECH_OK;
-    case PAK_VERB_COPY:
-        *next = PAK_PAGE_TARGET;
-        return MOTECH_OK;
-    case PAK_VERB_DELETE:
-        ask_open(PAK_ASK_DELETE, next);
-        return MOTECH_OK;
-    case PAK_VERB_LOAD:
-        break;
-    }
-    return MOTECH_ERR_NOT_FOUND;
+    ask_open(PAK_ASK_DELETE, next);
+    return MOTECH_OK;
 }
 
 /**
@@ -1102,7 +1040,7 @@ static int shelf_plug(const char *path, PakPage *next)
 static int shelf_act(int id, PakPage *next)
 {
     if (id == PAK_ID_DONE) {
-        *next = PAK_PAGE_MENU;
+        *next = PAK_PAGE_TOOLS;
         return MOTECH_OK;
     }
     if (!Pak_Can(id))
@@ -1175,22 +1113,14 @@ static int ask_yes(PakPage *next)
             *next = PAK_PAGE_MENU;
         return MOTECH_OK;
     case PAK_ASK_ANOTHER:
-    case PAK_ASK_NONE_FOUND:
-        if (card_usable(next)) {
-            state.verb = PAK_VERB_CREATE;
+        if (card_usable(next))
             name_open(empty_profile() >= 0 ? empty_profile() : 0, next);
-        }
         return MOTECH_OK;
-    case PAK_ASK_COPY:
-        failed = player_copy();
-        status = failed ? MOTECH_ERR_IO : MOTECH_OK;
-        *next = PAK_PAGE_MENU;
-        break;
     case PAK_ASK_DELETE:
         status = record_write(nullptr);
         failed = status < 0 ? "THE PLAYER COULD NOT BE DELETED" : nullptr;
         (void)Pak_Load(state.slot);
-        *next = state.players > 0 ? PAK_PAGE_LIST : PAK_PAGE_MENU;
+        *next = state.players > 0 ? PAK_PAGE_LIST : PAK_PAGE_TOOLS;
         break;
     case PAK_ASK_NOTE:
         status = note_delete();
@@ -1203,12 +1133,6 @@ static int ask_yes(PakPage *next)
         after = PAK_PAGE_NOTICE;
         state.note = state.note_top = 0;
         *next = PAK_PAGE_MANAGE;
-        break;
-    case PAK_ASK_NEW_PAK:
-        status = IN_PakShelfCreate(state.slot);
-        if (status == MOTECH_OK)
-            return pak_plugged(next);
-        failed = "THE CONTROLLER PAK COULD NOT BE CREATED";
         break;
     }
     if (!failed)
@@ -1241,11 +1165,8 @@ int Pak_Act(int id, int delta)
     case PAK_PAGE_NAME:
         status = name_act(id, delta, &next);
         break;
-    case PAK_PAGE_TARGET:
-        if (id < PAK_ID_TARGET || id >= PAK_ID_TARGET + PAK_SLOTS || !Pak_Can(id))
-            return MOTECH_ERR_NOT_FOUND;
-        state.target = id - PAK_ID_TARGET;
-        ask_open(PAK_ASK_COPY, &next);
+    case PAK_PAGE_TOOLS:
+        status = tools_act(id, &next);
         break;
     case PAK_PAGE_MANAGE:
         status = manage_act(id, &next);
@@ -1320,8 +1241,6 @@ static PakPage ask_back(void)
     switch (state.ask) {
     case PAK_ASK_CREATE:
         return PAK_PAGE_NAME;
-    case PAK_ASK_COPY:
-        return PAK_PAGE_TARGET;
     case PAK_ASK_DELETE:
         return PAK_PAGE_LIST;
     case PAK_ASK_NOTE:
@@ -1329,8 +1248,6 @@ static PakPage ask_back(void)
     case PAK_ASK_REPAIR:
         return PAK_PAGE_NOTICE;
     case PAK_ASK_ANOTHER:
-    case PAK_ASK_NONE_FOUND:
-    case PAK_ASK_NEW_PAK:
         break;
     }
     return PAK_PAGE_MENU;
@@ -1349,14 +1266,14 @@ int Pak_Back(void)
         state.finished = true;
         return status;
     }
-    case PAK_PAGE_LIST:
     case PAK_PAGE_NAME:
     case PAK_PAGE_MANAGE:
-    case PAK_PAGE_SHELF:
+    case PAK_PAGE_TOOLS:
     case PAK_PAGE_NOTICE:
         return show(PAK_PAGE_MENU);
-    case PAK_PAGE_TARGET:
-        return show(PAK_PAGE_LIST);
+    case PAK_PAGE_LIST:
+    case PAK_PAGE_SHELF:
+        return show(PAK_PAGE_TOOLS);
     case PAK_PAGE_ASK:
         return show(ask_back());
     case PAK_PAGE_RESULT:

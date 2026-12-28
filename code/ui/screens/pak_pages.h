@@ -4,12 +4,12 @@
  *
  * Every page wears the frame of the cartridge, drawn from the pictures of its menu archive: the rock, a steel bar across the
  * middle of the whole window, a steel square on the bar with the lined rock inside it, the boxed icon of the page above the
- * square and nothing in the corners of the window. Every controller always has a pak in it. Screen 19 carries the menu (load,
- * create, copy and delete players, manage the pak, make a new pak and import one), the player list, the name entry, the copy
- * target, the notes of the pak, the shelf of paks and the notice of a pak that is damaged or full. Screen 29 is the dialog
- * layer over it: every question and the result of a failed action. The first line of the menu tells whose pak is shown and
- * turns to the other controllers. One cursor serves every controller, but only the one that opened a name or a question is
- * heard until it closes. The model under the pages reads and writes the card only through IN_PakRead and IN_PakWrite.
+ * square and nothing in the corners of the window. Every controller always has a pak in it. Screen 19 carries the menu (the
+ * players of the pak, to load one, and Create Player), the name entry, the pak tools (import, export and delete players), the
+ * player list to delete from, the shelf of paks, the notes of a full pak and the notice of a pak that is damaged or full.
+ * Screen 29 is the dialog layer over it: every question and the result of a failed action. A press of another controller on
+ * the menu shows its pak. One cursor serves every controller, but only the one that opened a name or a question is heard
+ * until it closes. The model under the pages reads and writes the card only through IN_PakRead and IN_PakWrite.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
@@ -31,11 +31,11 @@ enum { PAK_OWNER_PAGES = 19, PAK_OWNER_DIALOG = 29 };
 
 /** The pages. The ones from PAK_PAGE_ASK on belong to the dialog screen. */
 typedef enum PakPage {
-    PAK_PAGE_MENU = 0, /* the things a pak is for */
-    PAK_PAGE_LIST,     /* the four players of the pak, to load, create, copy or delete */
+    PAK_PAGE_MENU = 0, /* the players of the pak, to load one or create one */
+    PAK_PAGE_LIST,     /* the four players of the pak, to delete one */
     PAK_PAGE_NAME,     /* the seven letters of a new player */
-    PAK_PAGE_TARGET,   /* the controller a player is copied to */
-    PAK_PAGE_MANAGE,   /* the notes of the pak */
+    PAK_PAGE_MANAGE,   /* the notes of a full pak */
+    PAK_PAGE_TOOLS,    /* import, export and delete players */
     PAK_PAGE_SHELF,    /* the paks that can take the place of the one in the controller */
     PAK_PAGE_NOTICE,   /* a pak that is damaged or full */
     PAK_PAGE_ASK,      /* a question */
@@ -43,19 +43,13 @@ typedef enum PakPage {
     PAK_PAGE_COUNT
 } PakPage;
 
-/** What the player list is for. */
-typedef enum PakVerb { PAK_VERB_LOAD = 0, PAK_VERB_CREATE, PAK_VERB_COPY, PAK_VERB_DELETE } PakVerb;
-
 /** What a question is about. */
 typedef enum PakAsk {
     PAK_ASK_CREATE = 0, /* create the new player of this name */
     PAK_ASK_ANOTHER,    /* create one more */
-    PAK_ASK_NONE_FOUND, /* the pak holds no player: create one */
-    PAK_ASK_COPY,
     PAK_ASK_DELETE,
     PAK_ASK_NOTE,       /* delete a note of the pak */
-    PAK_ASK_REPAIR,
-    PAK_ASK_NEW_PAK     /* put a new blank pak in the controller */
+    PAK_ASK_REPAIR
 } PakAsk;
 
 /** Why the notice is up. */
@@ -82,16 +76,12 @@ enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
     PAK_ID_CONTINUE = 2,          /* a one player trial: on to character select with no player loaded */
-    PAK_ID_PLAYER = 3,            /* menu: whose pak is shown. Left, right and a press turn it to another controller */
-    PAK_ID_DELETE = 33,           /* menu: delete players */
-    PAK_ID_COPY = 34,             /* menu: copy players */
-    PAK_ID_MANAGE = 35,           /* menu: manage the pak */
-    PAK_ID_NEW_PAK = 36,          /* menu: put a new blank pak in the controller */
-    PAK_ID_IMPORT = 37,           /* menu: put another pak in the controller */
-    PAK_ID_LOAD = 31,             /* menu: load players */
-    PAK_ID_ROW = 40,              /* + profile, 4 ids: a row of the player list */
+    PAK_ID_TOOLS = 3,             /* menu: the pak tools */
+    PAK_ID_IMPORT = 4,            /* tools: put another pak in the controller */
+    PAK_ID_EXPORT = 5,            /* tools: save a copy of the pak as a file */
+    PAK_ID_DELETE = 6,            /* tools: delete players */
+    PAK_ID_ROW = 40,              /* + profile, 4 ids: a player of the menu or of the delete list */
     PAK_ID_DONE = 44,
-    PAK_ID_TARGET = 45,           /* + slot, 4 ids: the controller to copy to */
     PAK_ID_NOTE = 50,             /* + visible row, PAK_NOTE_ROWS ids */
     PAK_ID_NOTE_UP = 53,          /* up from the first visible note: the list scrolls */
     PAK_ID_NOTE_DOWN = 54,
@@ -102,7 +92,7 @@ enum {
     PAK_ID_NAME_ARROW_UP = 63,    /* the drawn arrows, for the pointer */
     PAK_ID_NAME_ARROW_DOWN = 64,
     PAK_ID_OK = 92,
-    PAK_ID_CREATE = 93,           /* menu: create players */
+    PAK_ID_CREATE = 93,           /* menu: create a player */
     PAK_ID_NO = 95,               /* no, cancel or done of a question */
     PAK_ID_YES = 96,
     PAK_ID_RETRY = 97,
@@ -119,12 +109,10 @@ enum {
 typedef struct PakState {
     PakPage page;
     PakPage return_page;
-    PakVerb verb;
     PakAsk ask;
     PakNotice notice;
     int slot;                    /* the controller whose pak is shown */
-    int profile;                 /* the player of the pak a name, a question or a copy is about */
-    int target;                  /* the controller a player is copied to */
+    int profile;                 /* the player of the pak a name or a question is about */
     bool unusable;               /* what it holds is no Controller Pak that can be used */
     bool full;                   /* the card has no player note and no room for one */
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
@@ -152,12 +140,15 @@ typedef struct PakState {
 typedef struct PakHost {
     /** Lets the player pick a pak file and copies it onto the shelf. The path is empty when the player picked none. */
     int (*import)(char *path, size_t capacity);
+    /** Lets the player pick where a copy of a pak goes and writes it there. MOTECH_OK too when the player picked nowhere. */
+    int (*export_card)(const uint8_t *image, size_t bytes);
     /** Saves the settings after another pak went into a controller. */
     int (*plugged)(void);
 } PakHost;
 
 /**
- * Binds the program around the pages. The menu refuses IMPORT PAK from a file while no import is bound.
+ * Binds the program around the pages. The shelf refuses a file while no import is bound, and the tools refuse Export while no
+ * export is bound.
  * @param host The calls, which are copied, or nullptr to unbind them.
  */
 void Pak_HostSet(const PakHost *host);
@@ -268,19 +259,6 @@ int Pak_Load(int slot);
 int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
- * Marks the player of the card now shown that the game has loaded on its controller.
- * @param profile Zero based profile.
- */
-void Pak_Tick(int profile);
-
-/**
- * Gives the name of the player a controller has loaded.
- * @param slot Zero based slot.
- * @return The name, or nullptr for none.
- */
-const char *Pak_LoadedName(int slot);
-
-/**
  * Writes a player back to the profile of the card it was loaded from and saves the card file.
  * @param slot Zero based slot of the card.
  * @param profile Zero based profile.
@@ -313,7 +291,8 @@ bool Pak_Can(int id);
 void Pak_Focus(int id);
 
 /**
- * Takes one action of a page and moves to the next page. Loading a player is the action of the game (PAK_ACTION.c).
+ * Takes one action of a page and moves to the next page. Loading a player of the menu is the action of the game
+ * (PAK_ACTION.c).
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.
  * @return MOTECH_OK, or the error that was also written to the message.

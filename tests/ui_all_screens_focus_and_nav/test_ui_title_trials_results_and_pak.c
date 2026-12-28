@@ -473,7 +473,7 @@ static void cartridge_text(void) {
 
 static void pak(void) {
     PakState *state = Pak_State();
-    static const PakPage pages[] = {PAK_PAGE_MENU,  PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TARGET, PAK_PAGE_MANAGE,
+    static const PakPage pages[] = {PAK_PAGE_MENU,  PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TOOLS,  PAK_PAGE_MANAGE,
                                     PAK_PAGE_SHELF, PAK_PAGE_NOTICE, PAK_PAGE_ASK,  PAK_PAGE_RESULT};
     for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p)
         for (int slot = 0; slot < PAK_SLOTS; ++slot)

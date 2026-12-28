@@ -383,14 +383,6 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
 }
 
 /**
- * Takes the player a slot was loaded with.
- *
- * @param profile Not read.
- */
-void Pak_Tick(int profile) {
-}
-
-/**
  * Tells that a slot holds no card to save to.
  *
  * @param slot Not read.

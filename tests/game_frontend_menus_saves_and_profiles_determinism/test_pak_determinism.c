@@ -80,7 +80,7 @@ static void record_layout(Det *det, const DetInput *input) {
 /** Sends one action to the page, runs the menus for a sixteenth of a second of ticks and records
  * what came of it. */
 static void act(Det *det, const DetInput *input, MwuiActionKind kind, int id, int delta) {
-    const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
+    const MwuiAction action = {.kind = kind, .id = id, .delta = delta, .seat = SLOT};
     det_poison_stack(input->fill);
     det_int(det, G_MenuPakAction(Pak_PageOwner(Pak_State()->page), &action));
     for (int tick = 0; tick < input->hz / TICKS_PER_SECOND_DIVISOR; tick++) {
@@ -119,10 +119,9 @@ static void scenario(const DetInput *input, Det *det) {
     Pak_Begin();
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages open");
     record_layout(det, input);
-    for (int turn = 0; turn < SLOT; turn++)
-        act(det, input, MWUI_ACT_ADJUST, PAK_ID_PLAYER, 1);
+    Test_Check(Pak_SeatShow(SLOT) == MOTECH_OK, "the controller of the card shows its pak");
     record_layout(det, input);
-    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the arrow reaches the card");
+    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the controller reaches the card");
 
     /* The seed picks the letters. */
     click(det, input, PAK_ID_CREATE);
@@ -148,7 +147,6 @@ static void scenario(const DetInput *input, Det *det) {
     UI_ScreensTitle();
     Pak_BeginTrials(SLOT);
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages of a trial open");
-    click(det, input, PAK_ID_LOAD);
     click(det, input, PAK_ID_ROW);
     Profile *player = &g_localPlayerProfiles[0];
     Test_Check(player->player == SLOT && player->owner == 0,

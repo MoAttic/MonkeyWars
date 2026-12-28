@@ -187,12 +187,3 @@ int IN_PakShelfPlug(int player, const char *path)
     (void)IN_PakReload(player); /* the health of the old pak shows on the pages */
     return restored != MOTECH_OK ? restored : MOTECH_ERR_FORMAT;
 }
-
-int IN_PakShelfCreate(int player)
-{
-    char path[IN_PAK_SHELF_PATH];
-    if (!files)
-        return MOTECH_ERR_INVALID;
-    const int status = free_path(1, path);
-    return status != MOTECH_OK ? status : IN_PakShelfPlug(player, path);
-}

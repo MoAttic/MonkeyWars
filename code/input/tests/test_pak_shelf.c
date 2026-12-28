@@ -33,7 +33,7 @@ static void closed_shelf_refuses(void)
     IN_PakShelfFile files[1];
     MoTechEngine *engine = InTest_Engine();
     TEST_CHECK(IN_PakShelfList(files, 1) == MOTECH_ERR_INVALID && IN_PakShelfHolder("a.mpk") == -1);
-    TEST_CHECK(IN_PakShelfPlug(0, "a.mpk") == MOTECH_ERR_INVALID && IN_PakShelfCreate(0) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PakShelfPlug(0, "a.mpk") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(nullptr, motech_engine_fs(engine), "saves") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(motech_engine_cvars(engine), nullptr, "saves") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), "") == MOTECH_ERR_INVALID);
@@ -74,7 +74,8 @@ static void refused_pak_leaves_the_old_one(void)
     TEST_CHECK(IN_PakShelfPlug(0, "saves/A.MPK") == MOTECH_ERR_FORMAT && !strcmp(path_of_slot(0), "saves/controller-pak-5.mpk"));
     TEST_CHECK(IN_PakCheck(0) == IN_PAK_READY);
     TEST_CHECK(IN_PakShelfPlug(0, path_of_slot(1)) == MOTECH_ERR_CONTRACT && IN_PakShelfPlug(4, "a.mpk") == MOTECH_ERR_INVALID);
-    TEST_CHECK(IN_PakWrite(0, 1000, block) == MOTECH_OK && IN_PakShelfCreate(0) == MOTECH_OK);
+    TEST_CHECK(IN_PakWrite(0, 1000, block) == MOTECH_OK);
+    TEST_CHECK(IN_PakShelfPlug(0, "saves/controller-pak-2.mpk") == MOTECH_OK); /* a path with no file is a new pak */
     TEST_CHECK(!strcmp(path_of_slot(0), "saves/controller-pak-2.mpk") && IN_PakCheck(0) == IN_PAK_READY);
     const uint8_t *file = InTest_File("saves/controller-pak-5.mpk", &size);
     TEST_CHECK(file && size == IN_CPAK_BYTES && !memcmp(file + (size_t)1000 * IN_PAK_BLOCK_BYTES, block, sizeof block));

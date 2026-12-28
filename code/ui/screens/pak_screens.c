@@ -40,15 +40,13 @@ enum { MAX_NODES = 128, MAX_ROWS = 24, WORD_BYTES = 48, MESSAGE_LINES = 3, MESSA
 /** The pixels from one row to the next and from one line of a sentence to the next, as the cartridge spaces them. */
 #define ROW_PITCH 71.0f
 #define WRAP_PITCH 48.0f
-/** The same for the two lines of a menu row, whose font is taller. */
-#define ROW_WRAP 56.0f
 
 /** The two fonts of the menu archive: the one of its menus and the small one of its headings and hints. */
 typedef enum Face { FACE_MENU = 0, FACE_SMALL } Face;
 
-/** How much the cartridge blends in, out of 255: the scanlines over the rock of these pages, the boxed icon above the square and
- * an icon beside an idle row, which is as strong as the words of one. */
-enum { ALPHA_LINES = 97, ALPHA_EMBLEM = 148, ALPHA_ICON = 102 };
+/** How much the cartridge blends in, out of 255: the scanlines over the rock of these pages and the boxed icon above the
+ * square. */
+enum { ALPHA_LINES = 97, ALPHA_EMBLEM = 148 };
 /** How strong the notes that are not chosen stay while the cursor is on Delete. */
 enum { ALPHA_NOT_CHOSEN = 128 };
 /** The size of the pictures of the archive in its own pixels: a boxed icon, an arrow, which lies on its side for up and down,
@@ -394,99 +392,64 @@ static void pair(int left, int right)
 }
 
 /**
- * Appends the line that tells whose pak the menu shows, with the player that controller has loaded, between two arrows. The line
- * covers its arrows, so a press on either half turns it that way to another controller.
+ * Builds the menu: the players of the pak, to load one, and Create Player, over Back and Pak Tools. A trial has Continue in
+ * the place of Pak Tools.
  */
-static void add_player_turn(void)
-{
-    const int slot = Pak_State()->slot;
-    const char *loaded = Pak_LoadedName(slot);
-    char words[WORD_BYTES];
-    int length = snprintf(words, sizeof words, "PLAYER %d", slot + 1);
-    if (loaded)
-        length = snprintf(words, sizeof words, "PLAYER %d - %s", slot + 1, loaded);
-    if (length < 0 || length >= WORD_BYTES) {
-        (void)fprintf(stderr, "pak page: the line of player %d does not fit\n", slot + 1);
-        abort();
-    }
-    const float left = 650.0f, right = 1270.0f; /* the middles of the arrows */
-    add_bare(MWUI_CHOICE, PAK_ID_PLAYER, px(left - LINE_HALF, HEAD_Y - LINE_HALF, right + LINE_HALF, HEAD_Y + LINE_HALF));
-    add_line(MWUI_LABEL, 680.0f, 1240.0f, HEAD_Y, FACE_SMALL, words)->id = PAK_ID_PLAYER;
-    const struct {
-        const char *icon;
-        float x;
-    } arrows[] = {{UI_ART_ARROW_LEFT, left}, {UI_ART_ARROW_RIGHT, right}};
-    for (size_t i = 0; i < sizeof arrows / sizeof arrows[0]; ++i) {
-        MwuiNode *arrow = add_icon(arrows[i].icon, arrows[i].x, HEAD_Y, ARROW_DEEP, ARROW_LONG);
-        arrow->id = PAK_ID_PLAYER;
-        arrow->alpha = ALPHA_ICON;
-    }
-}
-
-/**
- * Appends a menu row too long for one line of the square, broken over two as the cartridge breaks it.
- * @param id The row id.
- * @param middle The middle of the first line.
- * @param first The first line.
- * @param second The second.
- */
-static void add_broken_row(int id, float middle, const char *first, const char *second)
-{
-    add_bare(MWUI_BUTTON, id, px(WORDS_LEFT, middle - LINE_HALF, WORDS_RIGHT, middle + ROW_WRAP + LINE_HALF));
-    add_text(middle, FACE_MENU, first)->id = id;
-    add_text(middle + ROW_WRAP, FACE_MENU, second)->id = id;
-}
-
-/** Builds the menu: whose pak it is and the things a pak is for, over Back and, for a trial, Continue. */
 static void page_menu(void)
+{
+    const PakState *s = Pak_State();
+    int order[PAK_PROFILES + 2];
+    int count = 0, players = 0;
+    page_begin(UI_ART_PAK_LOAD);
+    add_heading("LOAD PLAYERS");
+    for (int i = 0; i < PAK_PROFILES; ++i) {
+        if (!s->profile_names[i][0])
+            continue;
+        order[count++] = PAK_ID_ROW + i;
+        (void)add_option(PAK_ID_ROW + i, WORDS_LEFT, WORDS_RIGHT, LIST_Y + ROW_PITCH * (float)players++, FACE_MENU,
+                         s->profile_names[i]);
+    }
+    /* One row of air parts the players from the row that makes one. */
+    order[count++] = PAK_ID_CREATE;
+    (void)add_option(PAK_ID_CREATE, WORDS_LEFT, WORDS_RIGHT, LIST_Y + ROW_PITCH * (float)(players + 1), FACE_MENU,
+                     "CREATE PLAYER");
+    order[count++] = PAK_ID_BACK;
+    add_dots(FOOT_Y - WRAP_PITCH);
+    const int beside = s->trials ? PAK_ID_CONTINUE : PAK_ID_TOOLS;
+    (void)add_option(PAK_ID_BACK, 610.0f, 930.0f, FOOT_Y, FACE_MENU, "BACK");
+    (void)add_option(beside, 940.0f, 1280.0f, FOOT_Y, FACE_MENU, s->trials ? "CONTINUE" : "PAK TOOLS");
+    walk(order, count);
+    pair(PAK_ID_BACK, beside);
+}
+
+/** Builds the pak tools: import, export and delete players over Back. */
+static void page_tools(void)
 {
     static const struct {
         int id;
-        const char *words, *more;
-    } rows[] = {{PAK_ID_LOAD, "LOAD PLAYERS", nullptr},     {PAK_ID_CREATE, "CREATE PLAYERS", nullptr},
-                {PAK_ID_COPY, "COPY PLAYERS", nullptr},     {PAK_ID_DELETE, "DELETE PLAYERS", nullptr},
-                {PAK_ID_MANAGE, "MANAGE", "CONTROLLER PAK"}, {PAK_ID_NEW_PAK, "CREATE PAK", nullptr},
-                {PAK_ID_IMPORT, "IMPORT PAK", nullptr}};
+        const char *words;
+    } rows[] = {{PAK_ID_IMPORT, "IMPORT PAK"}, {PAK_ID_EXPORT, "EXPORT PAK"}, {PAK_ID_DELETE, "DELETE PLAYERS"}};
     enum { ROWS = sizeof rows / sizeof rows[0] };
-    int order[ROWS + 2] = {PAK_ID_PLAYER};
+    int order[ROWS + 1];
     page_begin(UI_ART_PAK_CARD);
-    add_player_turn();
-    float middle = 345.0f;
+    add_heading("PAK TOOLS");
     for (int i = 0; i < ROWS; ++i) {
-        order[i + 1] = rows[i].id;
-        if (rows[i].more) {
-            add_broken_row(rows[i].id, middle, rows[i].words, rows[i].more);
-            middle += ROW_WRAP;
-        } else {
-            (void)add_option(rows[i].id, WORDS_LEFT, WORDS_RIGHT, middle, FACE_MENU, rows[i].words);
-        }
-        middle += ROW_PITCH;
+        order[i] = rows[i].id;
+        (void)add_option(rows[i].id, WORDS_LEFT, WORDS_RIGHT, LIST_Y + ROW_PITCH * (float)i, FACE_MENU, rows[i].words);
     }
-    order[ROWS + 1] = PAK_ID_BACK;
-    /* Back stands in the middle, and beside Continue in a trial. */
-    const float back = Pak_State()->trials ? 620.0f : 800.0f;
-    (void)add_option(PAK_ID_BACK, back, back + 320.0f, FOOT_Y, FACE_MENU, "BACK");
-    if (Pak_State()->trials)
-        (void)add_option(PAK_ID_CONTINUE, 980.0f, 1300.0f, FOOT_Y, FACE_MENU, "CONTINUE");
-    walk(order, ROWS + 2);
-    pair(PAK_ID_BACK, PAK_ID_CONTINUE);
+    order[ROWS] = PAK_ID_BACK;
+    add_dots(FOOT_Y - WRAP_PITCH);
+    (void)add_option(PAK_ID_BACK, 800.0f, 1120.0f, FOOT_Y, FACE_MENU, "BACK");
+    walk(order, ROWS + 1);
 }
 
-/** The heading and the icon of each use of the player list. */
-static const struct {
-    const char *icon, *heading;
-} k_verbs[] = {[PAK_VERB_LOAD] = {UI_ART_PAK_LOAD, "LOAD PLAYERS"},
-               [PAK_VERB_CREATE] = {UI_ART_PAK_CREATE, "CREATE PLAYERS"},
-               [PAK_VERB_COPY] = {UI_ART_PAK_COPY, "COPY PLAYERS"},
-               [PAK_VERB_DELETE] = {UI_ART_PAK_DELETE, "DELETE PLAYERS"}};
-
-/** Builds the list of the four players of the pak over Done. */
+/** Builds the list of the four players of the pak to delete one, over Done. */
 static void page_list(void)
 {
     const PakState *s = Pak_State();
     int order[PAK_PROFILES + 1];
-    page_begin(k_verbs[s->verb].icon);
-    add_heading(k_verbs[s->verb].heading);
+    page_begin(UI_ART_PAK_DELETE);
+    add_heading("DELETE PLAYERS");
     for (int i = 0; i < PAK_PROFILES; ++i) {
         order[i] = PAK_ID_ROW + i;
         (void)add_option(order[i], WORDS_LEFT, WORDS_RIGHT, LIST_Y + ROW_PITCH * (float)i, FACE_MENU,
@@ -549,24 +512,6 @@ static void page_name(void)
     static const int beside[] = {PAK_ID_NAME_ARROW_UP, PAK_ID_NAME_ARROW_DOWN, PAK_ID_OK};
     for (size_t i = 0; i < sizeof beside / sizeof beside[0]; ++i)
         steps_of(row_of(beside[i]))->up = PAK_ID_NAME_SLOT;
-}
-
-/** Builds the choice of the controller a player is copied to. */
-static void page_target(void)
-{
-    static const char *const words[PAK_SLOTS] = {"CONTROLLER 1", "CONTROLLER 2", "CONTROLLER 3", "CONTROLLER 4"};
-    int order[PAK_SLOTS + 1];
-    page_begin(UI_ART_PAK_COPY);
-    (void)add_text(HEAD_Y, FACE_SMALL, "COPY PLAYER TO");
-    (void)add_text(HEAD_Y + WRAP_PITCH, FACE_SMALL, "WHICH CONTROLLER?");
-    add_dots(HEAD_Y + 2.0f * WRAP_PITCH);
-    for (int i = 0; i < PAK_SLOTS; ++i) {
-        order[i] = PAK_ID_TARGET + i;
-        (void)add_option(order[i], WORDS_LEFT, WORDS_RIGHT, LIST_Y + ROW_PITCH * (float)i, FACE_MENU, words[i]);
-    }
-    order[PAK_SLOTS] = PAK_ID_BACK;
-    add_foot(PAK_ID_BACK, "BACK");
-    walk(order, PAK_SLOTS + 1);
 }
 
 /**
@@ -715,19 +660,16 @@ static void page_ask(void)
     } asks[] = {
         [PAK_ASK_CREATE] = {UI_ART_PAK_CREATE, {"CREATE NEW PLAYER"}, "YES", "NO"},
         [PAK_ASK_ANOTHER] = {UI_ART_PAK_CREATE, {"CREATE ANOTHER PLAYER?"}, "YES", "DONE"},
-        [PAK_ASK_NONE_FOUND] = {UI_ART_PAK_CREATE, {"NO RAGE WARS PLAYERS", "DETECTED.", " ", "CREATE PLAYER?"}, "YES", "NO"},
-        [PAK_ASK_COPY] = {UI_ART_PAK_COPY, {"COPY", "TO YOUR CONTROLLER PAK?"}, "YES", "NO"},
         [PAK_ASK_DELETE] = {UI_ART_PAK_DELETE, {"DELETE", "FROM YOUR CONTROLLER PAK?"}, "YES", "NO"},
         [PAK_ASK_NOTE] = {UI_ART_PAK_MANAGE, {"DELETE", "GAME SAVE FROM YOUR", "CONTROLLER PAK?"}, "YES", "NO"},
         [PAK_ASK_REPAIR] = {UI_ART_PAK_CARD, {"REPAIR MAY CAUSE PREVIOUS", "SAVED DATA TO BE LOST"}, "ATTEMPT REPAIR", "CANCEL"},
-        [PAK_ASK_NEW_PAK] = {UI_ART_PAK_CARD, {"CREATE A NEW", "CONTROLLER PAK?", " ", "THE PAK IN USE STAYS SAVED"}, "YES", "NO"},
     };
     const PakState *s = Pak_State();
     char note[WORD_BYTES];
     const char *name = nullptr;
     if (s->ask == PAK_ASK_CREATE)
         name = s->name;
-    if (s->ask == PAK_ASK_COPY || s->ask == PAK_ASK_DELETE)
+    if (s->ask == PAK_ASK_DELETE)
         name = s->profile_names[s->profile];
     if (s->ask == PAK_ASK_NOTE) {
         note_words(s->note, note);
@@ -840,8 +782,7 @@ static bool state_valid(const PakState *s)
     const bool top_ok = s->shelf_top >= 0 && s->shelf_top <= s->shelf_count;
     if (!top_ok || s->shelf_count > IN_PAK_SHELF_FILES)
         return false;
-    const bool kinds_ok = (unsigned)s->verb <= PAK_VERB_DELETE && (unsigned)s->ask <= PAK_ASK_NEW_PAK &&
-                          (unsigned)s->notice <= PAK_NOTICE_FULL;
+    const bool kinds_ok = (unsigned)s->ask <= PAK_ASK_REPAIR && (unsigned)s->notice <= PAK_NOTICE_FULL;
     if (!slot_ok || !profile_ok || !cursor_ok || !note_ok || !kinds_ok)
         return false;
     if (!memchr(s->name, '\0', sizeof s->name) || !memchr(s->message, '\0', sizeof s->message))
@@ -873,19 +814,19 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     switch (page) {
     case PAK_PAGE_MENU:
         page_menu();
-        return page_end(PAK_ID_LOAD, focus_id);
+        return page_end(0, focus_id);
     case PAK_PAGE_LIST:
         page_list();
         return page_end(0, focus_id);
     case PAK_PAGE_NAME:
         page_name();
         return page_end(PAK_ID_NAME_SLOT, focus_id);
-    case PAK_PAGE_TARGET:
-        page_target();
-        return page_end(0, focus_id);
     case PAK_PAGE_MANAGE:
         page_manage();
         return page_end(PAK_ID_DONE, focus_id);
+    case PAK_PAGE_TOOLS:
+        page_tools();
+        return page_end(0, focus_id);
     case PAK_PAGE_SHELF:
         page_shelf();
         return page_end(0, focus_id);

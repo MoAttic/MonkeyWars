@@ -103,10 +103,12 @@ void Match_ResetGameClockAndSelectSpawn(GameSession *gameSession) {
 }
 
 extern s32 G_LevelIntroMode(s32 key);
+#include "PORT/NET_SEAM.H"
 
 /* Starts the fade out of the session into the match: keeps key as the session selector when
    Scene_FindPlacedObjectsByKey finds a placed object for it (else 0), restarts the game clock and targets mode 13
-   when the local player has a transition pending, otherwise the intro mode G_LevelIntroMode picks for the key. */
+   when the local player has a transition pending, otherwise the intro mode G_LevelIntroMode picks for the key. A network
+   match plays no intro: a machine that joins late would watch it while the others fight. */
 void Match_StartMatchTransition(GameSession *session, s32 key) {
     Shared_Placed spawn;
     if (Scene_FindPlacedObjectsByKey(&g_world, -1, key, &spawn, 1) == 0) {
@@ -120,7 +122,7 @@ void Match_StartMatchTransition(GameSession *session, s32 key) {
     session->selectionActive = 0;
     session->selector = key;
     session->phase = 2;
-    if (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0) {
+    if (g_netSeam != NULL || (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0)) {
         session->target = 13;
     } else {
         session->target = G_LevelIntroMode(key);

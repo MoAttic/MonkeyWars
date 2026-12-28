@@ -22,6 +22,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+#include "PORT/NET_SEAM.H"
 
 /* The record of code/game/src/OVLGAME/CONFIRMING/CONFIRMING.c, which declares it for itself. */
 typedef struct MatchRules {
@@ -280,6 +281,12 @@ static void test_match_transitions(void) {
             }
         }
     }
+    static const NetSeam network;
+    g_netSeam = &network;
+    g_gameSettings.local = state->transitionActive = 0;
+    Match_StartMatchTransition(&session, 4);
+    g_netSeam = NULL;
+    Test_Check(session.target == 13, "a network match plays no intro");
     Match_ResetGameClockAndSelectSpawn(&session);
     Test_Check(session.selector == -1 && session.target == 12,
                "a reset keeps the minus one key when it is there");

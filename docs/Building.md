@@ -61,16 +61,22 @@ These rules keep a second worktree and a repeated build warm:
 
 - A compile command names no worktree. `tools/build_env.c` runs before each compile. It names a source file through the
   `.src` link in the build folder and writes every path of the build folder relative to it. The `-ffile-prefix-map` values
-  still hold full paths, so a launcher must leave them out of its key, as ccache does. A test that needs a source folder at
-  run time takes it in a definition, and only those units compile once per worktree.
+  still hold full paths, so a launcher must leave them out of its key, as ccache does. A test that reads the source
+  tree at run time calls `Test_SourcePath` (`tests/source_tree.h`) and `rage_reads_source_tree` names its program. Only the
+  one unit that holds the root compiles once per worktree. Never pass a source folder in a definition.
 - A second configure changes nothing. `cmake/deps.cmake` adds the same prefix maps on every configure and
   `cmake/shaders.cmake` writes a shader only when its text changes, so Ninja has nothing to do afterwards. A file that CMake
   writes and a target reads must follow the same rule.
 - A new commit links only the programs that ship. The version text is the library `rage_build_version`, which a program
   takes through `rage_carries_build_version`. Every other program links the fixed text of `rage_test_version`.
 - A unit that several test programs build with the same command compiles once. `cmake/shared_units` finds these units after
-  all tests are declared, so a suite lists its sources and does nothing more. A program that links with
-  `--allow-multiple-definition` compiles its own units, because its link depends on the order of the objects.
+  all tests are declared, so a suite lists its sources and does nothing more.
+- A source that still compiles more than once does so on purpose:
+  - The commands differ. Game units are built with the flags of the program under test: warning lists, include paths,
+    version definitions, sanitizer and profiler switches. Their order counts too, because include order picks headers.
+  - A program that links with `--allow-multiple-definition` compiles its own units, because its link depends on the order
+    of the objects.
+  - A shipped program, a position independent one and a source with properties such as `OBJECT_DEPENDS` keep their own.
 
 ## Release (no tests)
 

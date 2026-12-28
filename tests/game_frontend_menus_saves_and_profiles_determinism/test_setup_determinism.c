@@ -15,7 +15,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/LEVEL_GOAL.H"
-#include "COMMON/OSVISCALE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -37,7 +36,6 @@
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, SEATS = 8, TEAM_ACCEPT = 0x8000 };
 
-extern Modep g_frontendVideoMode;
 extern s32 Cteamselect_TryConfirmTeamChoice(TeamMenu *menu, SharedPlayer *player);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Player_InitializeProfiles(void);
@@ -306,14 +304,6 @@ static void scenario(const DetInput *input, Det *det) {
     s_random = input->seed;
     g_frameElapsedTime = 1.0f / (f32)input->hz;
 
-    Frontend_SetVideoViewport(input->width, input->height, 0, 0, 0, 0);
-    det_int(det, g_frontendVideoMode.comRegs.width);
-    det_int(det, g_frontendVideoMode.comRegs.xScale);
-    det_int(det, g_frontendVideoMode.comRegs.hStart);
-    det_int(det, g_frontendVideoMode.fldRegs[0].yScale);
-    det_int(det, g_frontendVideoMode.fldRegs[0].vStart);
-    det_int(det, g_frontendVideoMode.fldRegs[1].vStart);
-
     memset(g_localPlayerProfiles, input->fill, sizeof g_localPlayerProfiles);
     Player_InitializeProfiles();
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
@@ -403,6 +393,6 @@ static void scenario(const DetInput *input, Det *det) {
  * @return 0 when every check passed
  */
 int main(int argc, char **argv) {
-    det_matrix(argc, argv, "setup", scenario, (DetReads){.size = true, .rate = false});
+    det_matrix(argc, argv, "setup", scenario, (DetReads){.size = false, .rate = false});
     return 0;
 }

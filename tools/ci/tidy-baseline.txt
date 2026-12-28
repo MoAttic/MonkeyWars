@@ -42,7 +42,6 @@ code/game/include/COMMON/LEVEL_ACTOR.H 1
 code/game/include/COMMON/MENU_ITEM_METRICS.H 1
 code/game/include/COMMON/MODEL_BONE_FLAGS.H 1
 code/game/include/COMMON/NAVIGATION_GRAPH.H 3
-code/game/include/COMMON/OSVISCALE.H 2
 code/game/include/COMMON/PICKUP_VIEWS.H 1
 code/game/include/COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H 5
 code/game/include/COMMON/RUNTIME_DECLARATIONS.H 10

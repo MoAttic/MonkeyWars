@@ -39,7 +39,6 @@ extern struct ArenaCatalogueEntry g_scenarioCatalogueWidgetPairs[];
 extern WeaponRecord *g_weaponInfoByType[];
 extern struct JoinName g_joinPlayerNamesDefault[];
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
-void check_video_modes(void);
 
 static void check_dialog(const MenuBuildDefinition *dialog, int count) {
     Test_Check(dialog->count == count && dialog->items != nullptr && dialog->draw != nullptr,
@@ -159,7 +158,6 @@ static void check_catalogues(void) {
 }
 
 static void check_video(void) {
-    check_video_modes();
     for (int region = 0; region < 2; ++region) {
         bool ended = false;
         for (int i = 0; i < 5; ++i) {

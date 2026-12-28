@@ -47,5 +47,5 @@ target_link_libraries(test_native_join PRIVATE rage_options motech_core motech_p
 native_edges_test(native_preview ${preview_units})
 target_link_libraries(test_native_preview PRIVATE rage_options motech_core motech_pack motech_ui motech_render
     motech_input motech_viewport motech_interp m)
-native_edges_test(native_tables video_modes.c)
+native_edges_test(native_tables)
 target_link_libraries(test_native_tables PRIVATE rw_engine rw_crash_deps)

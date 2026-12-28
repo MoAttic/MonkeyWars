@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file determinism.c
- * @brief One whole Create Match from the window size to the black screen, hashed. Two poisoned
+ * @brief One whole Create Match from the screen mode to the black screen, hashed. Two poisoned
  * fresh runs of the same input give the same bits, and another input gives another digest. The
  * units count built frames, so a tick rate is the number of ticks one second drives through the
  * wipe.
@@ -16,10 +16,14 @@
 /* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
 #define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
-extern Modep g_frontendVideoMode;
+extern s32 g_hudReferenceViewportWidth;
+extern s32 g_hudReferenceViewportHeight;
+
+/* The viewport size of each screen mode. */
+static const s32 SCREEN_SIZES[][2] = {{284, 222}, {480, 360}, {480, 240}};
 
 typedef struct Input {
-    s32 width, height, hz;
+    s32 screen, hz;
     uint32_t seed;
     int humans, bots, skill, category, entry, time_limit;
 } Input;
@@ -85,10 +89,12 @@ static uint64_t run(const Input *in, int fill) {
 
     s_digest = 0xCBF29CE484222325u;
     Harness_Fresh(fill, in->seed);
-    Frontend_SetVideoViewport(in->width, in->height, 0, 0, 0, 0);
-    Test_Check(g_frontendVideoMode.comRegs.width == (u32)in->width,
-               "the mode takes the width of the window");
-    mix(&g_frontendVideoMode, sizeof g_frontendVideoMode);
+    Frontend_ApplyScreenModeValue(in->screen);
+    Test_Check(g_hudReferenceViewportWidth == SCREEN_SIZES[in->screen][0] &&
+                   g_hudReferenceViewportHeight == SCREEN_SIZES[in->screen][1],
+               "the screen mode sets its viewport size");
+    mix_int(g_hudReferenceViewportWidth);
+    mix_int(g_hudReferenceViewportHeight);
 
     Harness_SeatHumans(in->humans);
     Test_Check(Equip_BeginSelection() == MOTECH_OK, "the loadout page opens");
@@ -127,10 +133,8 @@ static uint64_t agreed(const Input *in) {
 }
 
 void Determinism_Run(void) {
-    static const s32 sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
     static const s32 rates[] = {37, 60, 144, 984};
-    static const Input base = {.width = 640,
-                               .height = 480,
+    static const Input base = {.screen = 1,
                                .hz = 60,
                                .seed = 41,
                                .humans = 1,
@@ -139,20 +143,19 @@ void Determinism_Run(void) {
                                .category = 0,
                                .entry = 1,
                                .time_limit = 10};
-    enum { SIZES = 4, RATES = 4, CHANGES = 7 };
-    uint64_t digests[SIZES * RATES + CHANGES];
+    enum { SCREENS = 3, RATES = 4, CHANGES = 7 };
+    uint64_t digests[SCREENS * RATES + CHANGES];
     size_t count = 0;
 
-    for (int size = 0; size < SIZES; size++) {
+    for (int screen = 0; screen < SCREENS; screen++) {
         for (int rate = 0; rate < RATES; rate++) {
             Input in = base;
-            in.width = sizes[size][0];
-            in.height = sizes[size][1];
+            in.screen = screen;
             in.hz = rates[rate];
             digests[count++] = agreed(&in);
         }
     }
-    /* Each of these differs from the 640x480 run at 60 ticks in one input. */
+    /* Each of these differs from the second screen mode run at 60 ticks in one input. */
     Input changed[CHANGES] = {base, base, base, base, base, base, base};
     changed[0].seed = 42;
     changed[1].humans = 2;

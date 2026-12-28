@@ -12,7 +12,6 @@
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/LEVEL_GOAL.H"
-#include "COMMON/OSVISCALE.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/STATERECAT91.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
@@ -59,7 +58,6 @@ s32 g_menuModelFillEnabled;
 f32 g_menuModelFillColor[5];
 TrialCatalogue g_trialCatalogue;
 
-extern Modep g_frontendVideoMode;
 /** The width of the first table mode, the one the mode id starts on. */
 enum { TABLE_MODE_WIDTH = 320 };
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
@@ -1053,22 +1051,6 @@ static void check_table_edges(void) {
     Test_Check(strcmp(text, "aa.b.aa") == 0, "each occurrence is replaced once");
 }
 
-/** A viewport of any window size keeps its width, and an empty or oversized one leaves the mode alone. */
-static void check_viewports(void) {
-    static const s32 sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
-    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        Frontend_SetVideoViewport(sizes[i][0], sizes[i][1], 0, 0, 0, 0);
-        Test_Check(g_frontendVideoMode.comRegs.width == (u32)sizes[i][0], "the mode takes the width of the window");
-    }
-    const u32 kept = g_frontendVideoMode.comRegs.width;
-    Frontend_SetVideoViewport(0, 0, 0, 0, 0, 0);
-    Frontend_SetVideoViewport(-4, 3, 0, 0, 0, 0);
-    Frontend_SetVideoViewport(INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN, 0, 0);
-    Test_Check(g_frontendVideoMode.comRegs.width == kept, "a size outside the limits changes nothing");
-    Frontend_SetVideoViewport(1, 1, 0, 0, 0, 0);
-    Test_Check(g_frontendVideoMode.comRegs.width == TABLE_MODE_WIDTH,"a size too small to scale keeps the table mode");
-}
-
 /** Medals are listed for a seated player alone. */
 static void check_medals(void) {
     s32 awarded[2] = {7, 7};
@@ -1237,7 +1219,6 @@ int main(void) {
     check_rack_edges();
     check_full_table();
     check_table_edges();
-    check_viewports();
     check_medals();
     check_pack_character();
     check_ring_turns();

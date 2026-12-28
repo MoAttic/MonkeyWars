@@ -197,7 +197,6 @@ views-slice1 code/game/include/COMMON/OBJRECAT4V6.H
 views-slice1 code/game/include/COMMON/OBJRECAT4V7.H
 views-slice1 code/game/include/COMMON/OBJRECAT5F14.H
 views-slice1 code/game/include/COMMON/OBJRECV5.H
-views-slice1 code/game/include/COMMON/OSVISCALE.H
 views-slice1 code/game/include/COMMON/OWNERRECAT8V1.H
 views-slice1 code/game/include/COMMON/OWNERRECAT8V2.H
 views-slice1 code/game/include/COMMON/PACKED.H

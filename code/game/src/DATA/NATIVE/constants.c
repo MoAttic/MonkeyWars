@@ -153,7 +153,6 @@ float g_distancePitchRestFactor = 1.0f;
 float g_frameElapsedTime = 1.0f;
 s32 g_frontendActiveVideoModeIndex = -1;
 s32 g_frontendCurrentVideoModeIndex = -1;
-s32 g_frontendVideoModeVariantBit = 1;
 int g_geometryAntialiasingEnabled = 1;
 int g_geometryTextureFilterOverride = 1;
 int g_geometryTexturePerspectiveOverride = 1;

@@ -4,7 +4,6 @@
 #include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NODERECAT2A8.H"
-#include "COMMON/OSVISCALE.H"
 #include "MENU/BUILD/DIALOGS.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
@@ -20,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TICKS_PER_SECOND = 1000000000, VIDEO_MODES = 42, FLAG_BITS = 32, BEHAVIOURS = 40 };
+enum { TICKS_PER_SECOND = 1000000000, FLAG_BITS = 32, BEHAVIOURS = 40 };
 
 extern s32 g_barrelPrimaryFlagSoundTable[66];
 extern void *g_playerStatusMessage0;
@@ -231,13 +230,6 @@ static void test_video(void) {
                        "a size fits the screen");
         }
         Test_Check(g_frontendRegionVideoModes[region][4].width == 0, "the last row is empty");
-    }
-    // The game headers declare the table by its first byte.
-    const Modep *const modes = (const Modep *)(const void *)&g_videoModeLabels;
-    for (int i = 0; i < VIDEO_MODES; ++i) {
-        const u32 width = modes[i].comRegs.width;
-        Test_Check(modes[i].type == i, "a mode sits at its own index");
-        Test_Check(width == 320 || width == 640 || width == 1280, "a known line width");
     }
 }
 

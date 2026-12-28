@@ -29,8 +29,6 @@ static bool s_counting;
 static MatchState s_match;
 static UI_SelectState s_select;
 
-extern Modep g_frontendVideoMode;
-
 _Noreturn void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "fatal: %s\n", format);
     abort();
@@ -226,7 +224,6 @@ void Harness_Fresh(int fill, uint32_t seed) {
     memset(&g_scenarioCupProgress, fill, sizeof g_scenarioCupProgress);
     memset(&g_currentResultMode, fill, sizeof g_currentResultMode);
     memset(&g_trialCatalogue, fill, sizeof g_trialCatalogue);
-    memset(&g_frontendVideoMode, fill, sizeof g_frontendVideoMode);
     g_selectedLevelId = 0;
 
     /* The inputs a new game starts from. Everything else stays poisoned until a unit writes it. */

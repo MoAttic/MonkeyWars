@@ -58,7 +58,6 @@ struct OSIoMesg {
 #include "COMMON/OBJRECAT18V1.H"
 #include "COMMON/ALPARAM_S.H"
 #include "COMMON/ALDELAY28.H"
-#include "COMMON/OSVISCALE.H"
 #include "COMMON/CTX.H"
 #include "COMMON/CHEATCODE.H"
 #include "COMMON/ENTRYRECAT0V3.H"
@@ -643,8 +642,6 @@ extern const float g_lookAtNormalizeAndFallbackConstants[2];
 extern char g_pakWriteScratchNoteName[];
 
 
-struct FrontendVideoModeParameters;
-extern struct FrontendVideoModeParameters g_frontendDefaultVideoModes[];
 
 
 extern NodeGeometryGroupModelInstances g_materialGroups[];
@@ -706,7 +703,6 @@ extern CheatCode g_encodedCheatDefinitions[];
 
 extern char g_gameObjectResetAnimInfoText;
 
-extern char g_videoModeLabels;
 
 
 extern s32 g_playerViewRenderingEnabled;

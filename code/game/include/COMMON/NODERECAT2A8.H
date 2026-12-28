@@ -14,18 +14,6 @@ extern int g_frontendViDitherFilterEnabled;
 struct PakCancelActionView;
 typedef struct PakCancelActionView PakCancelActionView;
 
-struct FrontendVideoModeParameters;
-struct FrontendVideoModeParameters {
-    int width;
-    int viewportHeight;
-    int offsetX;
-    int offsetY;
-    int borderX;
-    int borderY;
-    int reservedWord;
-};
-
-
 struct FrontendVideoDimensions;
 struct FrontendVideoDimensions {
     int width;

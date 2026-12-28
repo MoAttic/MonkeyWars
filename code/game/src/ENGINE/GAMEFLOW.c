@@ -34,8 +34,6 @@
 
 #include "COMMON/DISPLAY.H"
 #include "COMMON/MENURECAT24.H"
-#include "COMMON/BOOT_TV_TYPE.H"
-#include "SYSTEM/VIMGR.H"
 #include "COMMON/RECORDRECAT1C.H"
 #include "abi.h"
 #include "COMMON/VIEWFLAGS.H"

@@ -8,7 +8,6 @@
  */
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
-#include "COMMON/OSVISCALE.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -24,7 +23,6 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-extern Modep g_frontendVideoMode;
 extern void Player_InitializeProfiles(void);
 extern void Player_InitializeProfileSlot(s32 slot);
 extern int Achieve_SavePlayers(void);
@@ -145,7 +143,9 @@ static void record_defaults(Det *det, int fill) {
                           options->singleTrainingNoOfLaps,
                           options->multiTrainingLevel,
                           options->multiTrainingNoOfLaps};
-    det_bytes(det, values, sizeof values);
+    for (size_t i = 0; i < sizeof values / sizeof values[0]; i++) {
+        det_int(det, values[i]);
+    }
     det_bytes(det, &options->multiplayerSpeedScaler, sizeof options->multiplayerSpeedScaler);
     det_bytes(det, options->multiWeapon, sizeof options->multiWeapon);
     record_player_options(det, &options->singlePlayerOptions, true);
@@ -226,9 +226,6 @@ static void finish_match(int seed, int match) {
 static void scenario(const DetInput *input, Det *det) {
     s_det = det;
     g_frameElapsedTime = 1.0f / (f32)input->hz;
-    Frontend_SetVideoViewport(input->width, input->height, 0, 0, 0, 0);
-    det_int(det, g_frontendVideoMode.comRegs.width);
-    det_int(det, g_frontendVideoMode.fldRegs[0].vStart);
     record_defaults(det, input->fill);
 
     memset(g_localPlayerProfiles, input->fill, sizeof g_localPlayerProfiles);
@@ -295,6 +292,6 @@ static void scenario(const DetInput *input, Det *det) {
  * @return 0 when every check passed
  */
 int main(int argc, char **argv) {
-    det_matrix(argc, argv, "profiles", scenario, (DetReads){.size = true, .rate = false});
+    det_matrix(argc, argv, "profiles", scenario, (DetReads){.size = false, .rate = false});
     return 0;
 }

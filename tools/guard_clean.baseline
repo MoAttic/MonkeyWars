@@ -130,7 +130,7 @@ clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 2
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 5
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_STEP.c 2
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_UNPACKIMAGESWITHHIGHBOOST.c 1
-clean.boolean-chain code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.c 5
+clean.boolean-chain code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.c 2
 clean.boolean-chain code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_TESTRAYCYLINDER.c 1
 clean.boolean-chain code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 2
 clean.boolean-chain code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 1
@@ -465,7 +465,6 @@ clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENEL
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 56
 clean.function-complexity code/game/src/ENGINE/TENGINE/TENGINE.c 7
 clean.function-complexity code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAME.c 4
-clean.function-complexity code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.c 45
 clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 16
 clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 27
 clean.function-complexity code/game/src/ENGINE/UNICOL/PLANE/PLANE.c 3

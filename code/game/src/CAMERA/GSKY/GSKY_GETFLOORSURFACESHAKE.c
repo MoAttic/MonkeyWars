@@ -30,6 +30,8 @@ extern void *Cache_AllocateResource(int a, int b, int c, void *d);
 
 extern void Cache_DrainAndCompactResources(s32 a);
 
+extern float g_frameElapsedTime;
+
 void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
     GameplayCamera *o = gameplayCamera;
     f32 value;

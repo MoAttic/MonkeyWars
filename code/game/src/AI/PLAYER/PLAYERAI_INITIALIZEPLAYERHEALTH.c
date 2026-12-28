@@ -157,6 +157,7 @@ positive:
 typedef struct { u8 pad0[0x18]; s32 health; u8 pad1C[0xE0]; f32 x, y, z; } ActorTemplate;
 _Static_assert(sizeof(ActorTemplate) == 264, "pack record");
 struct Shared_World;
+#include "TRIALS/BOSS_MATCH.H"
 extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
 
 /* m_bFragTagOn and enabled of g_gameSettings.counters are game option words, read through an option view. */
@@ -168,8 +169,11 @@ static inline ActorTemplate *findModel(s32 kind, s32 id) {
     return Scene_FindActorDefinition(&g_world, kind, id);
 }
 static inline s32 startHealth(SharedPlayer *player) {
-    s32 health;
+    s32 health = BossMatch_MaxHealth(player);
     s8 kind;
+    if (health != 0) {
+        return health;
+    }
     if (optionEnabled((GameOption *)&g_gameSettings.counters.enabled) && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
         kind = ((Shared_PlayerSettingsRecord *)(player->record))->character;
         if (kind == 11 || kind == 12) health = 0x19000;

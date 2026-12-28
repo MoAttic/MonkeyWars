@@ -48,6 +48,12 @@ void BossMatch_IntroCast(GameSession *session);
 /** Holds both bodies on their places in a frame of the intro. */
 void BossMatch_IntroFrame(void);
 
+/** Tells whether the pan of a boss plays, which draws and poses its two bodies. No other intro shows a player. */
+bool BossMatch_ShowsIntro(void);
+
+/** Gives the title of the boss for its bar, or nullptr for anyone else. */
+const char *BossMatch_Title(const SharedPlayer *player);
+
 /** Opens the fight. Called as a round starts, before its players are made. */
 void BossMatch_RoundStart(void);
 

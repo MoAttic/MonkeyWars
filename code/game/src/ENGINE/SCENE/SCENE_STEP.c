@@ -20,6 +20,7 @@
 #include "COMMON/TRIPLE.H"
 #include "PORT/QUICKMATCH.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "TRIALS/BOSS_MATCH.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
@@ -119,7 +120,7 @@ void Scene_StepActorPoses(Shared_World *world) {
     for (s32 i = 0; i < world->registeredCount; i++) {
         pose(world->registered[i]);
     }
-    if (!IsModeThirteen()) {
+    if (!IsModeThirteen() && !BossMatch_ShowsIntro()) {
         return;
     }
     for (SharedPlayer *player = first_player(); player != NULL; player = player->next) {

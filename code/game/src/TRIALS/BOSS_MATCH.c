@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "COMMON/ACTOR_CALLS.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -41,6 +42,8 @@ enum { INTRO_MODE = 12, MATCH_MODE = 13 };
 enum { TEAM_PLAYERS = 0, TEAM_BOSS = 1, TEAM_NONE = 0xFF };
 /** The two kinds of actor that hit: a fighter and a shot. */
 enum { KIND_ACTOR = 1, KIND_SHOT = 2 };
+/** The animation of a body that stands, for one whose own state has none. */
+enum { STANCE_IDLE = 7000 };
 /** The kind of death in a kill box, and the damage flag of a blow that comes from no weapon. */
 enum { DEATH_KILL_BOX = 27, BLOW_FLAGS = 128 };
 /** The fireball of the cartridge. */
@@ -200,6 +203,20 @@ void BossMatch_IntroCast(GameSession *session) {
                  Fighter_Label(&g_gameSettings.playerSettings[0]));
 }
 
+bool BossMatch_ShowsIntro(void) {
+    return g_gameSession.mode == INTRO_MODE && has_intro();
+}
+
+/** Stands a body on its mark and moves its idle animation on. No other code moves a player in an intro. */
+static void stand(SharedPlayer *player, const BossPlace *mark) {
+    LevelActor *body = &player->actor;
+    if (!s_boss.placed && Gobjinst_RequestAnimationKind(body, player->animationId, 0) == 0) {
+        (void)Gobjinst_RequestAnimationKind(body, STANCE_IDLE, 0);
+    }
+    Gobjinst_UpdateActorRootDisplacement(body, g_frameElapsedTime);
+    hold(player, mark, !s_boss.placed);
+}
+
 void BossMatch_IntroFrame(void) {
     if (!has_intro() || g_world.frozen != 0) {
         return;
@@ -207,10 +224,10 @@ void BossMatch_IntroFrame(void) {
     SharedPlayer *hero = player_of(&g_gameSettings.playerSettings[0]);
     SharedPlayer *boss = player_of(boss_record());
     if (hero != nullptr) {
-        hold(hero, &s_boss.spec->hero, !s_boss.placed);
+        stand(hero, &s_boss.spec->hero);
     }
     if (boss != nullptr) {
-        hold(boss, &s_boss.spec->entrance, !s_boss.placed);
+        stand(boss, &s_boss.spec->entrance);
     }
     s_boss.placed = true;
 }
@@ -367,7 +384,9 @@ static_assert(COM_SEAT_MAX <= 32, "each seat has a bit");
 
 bool BossMatch_Frame(CPlayerPool *world) {
     const bool frozen = g_gameSession.simFrozen != 0 || g_world.frozen != 0;
-    if (!fighting() || g_gameSettings.counters.elapsed != 0 || frozen) {
+    /* The end of a round sets elapsed. The results then clear it and set state. */
+    const bool over = g_gameSettings.counters.elapsed != 0 || g_gameSettings.counters.state != 0;
+    if (!fighting() || over || frozen) {
         return false;
     }
     SharedPlayer *boss = player_of(boss_record());
@@ -412,6 +431,10 @@ bool BossMatch_HoldsInput(const SharedPlayer *player) {
 
 s32 BossMatch_MaxHealth(const SharedPlayer *player) {
     return live() && is_boss(player) ? (s32)(s_boss.spec->health * POINT) : 0;
+}
+
+const char *BossMatch_Title(const SharedPlayer *player) {
+    return live() && is_boss(player) ? s_boss.spec->title : nullptr;
 }
 
 int BossMatch_Boxes(const LevelActor *actor, Box out[BOSS_MATCH_BOXES]) {

@@ -9,12 +9,15 @@
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/INTEGERSTATEB0.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "AI/NAV/NAV_UPDATECOMPUTERPLAYERSTATUS.H"
+#include "COMMON/PLAYER_CALLS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "SYSTEM/LIST.H"
 #include "TRIALS/BOSS_MATCH.H"
@@ -122,6 +125,22 @@ void Playerai_EndRound(void *pool) {
     g_gameSettings.counters.elapsed = 1;
 }
 
+/** The body has no health of its own here, so what a player starts with comes from the boss alone. */
+void *Scene_FindActorDefinition(struct Shared_World *world, s32 kind, s32 id) {
+    static _Alignas(16) char body[1024];
+    (void)world, (void)kind, (void)id;
+    return body;
+}
+bool Game_AuthoredFrameDue(void) {
+    return true;
+}
+void Scaled_UpdateTargetPitch(AiController *brain) {
+    (void)brain;
+}
+void Player_CommandPass(SharedPlayer *player) {
+    (void)player;
+}
+
 /* ---- the match ---- */
 
 /** Seats player 1 as a pack character and player 2 beside it, in the arena of the boss. */
@@ -216,6 +235,17 @@ static void hero_swap(void) {
                "the fighter of player 1 stands where the hero stood");
     Test_Check(second->actor.position0.z == -200.0f && fabsf(second->actor.yaw - 3.14159f) < 0.001f, "the boss faces it");
     Test_Check(BossMatch_HoldsInput(first) && BossMatch_HoldsInput(second), "nobody acts in the pan");
+    Test_Check(BossMatch_ShowsIntro(), "the pan draws its two bodies");
+    g_gameSession.mode = 13;
+    Test_Check(!BossMatch_ShowsIntro(), "the match draws them itself");
+}
+
+static AiController s_brain;
+
+/** Gives the brain a behaviour that does nothing. */
+static void AiBehaviourStandIn(void) {
+    static _Alignas(16) char nothing[256];
+    s_brain.behaviour = (void *)nothing;
 }
 
 /** A mini-boss without a pan leaves the arena its own opening, and then fights by the same rules. */
@@ -232,6 +262,7 @@ static void mini_boss(void) {
     Test_Check(g_gameSession.menu[0].m_ActiveList.head == &s_players[0] && s_players[0].next == &s_players[1] &&
                    s_players[0].actor.position0.x == 7.0f,
                "nobody is moved in it");
+    Test_Check(!BossMatch_ShowsIntro(), "and nobody is drawn in it");
     g_gameSession.mode = 13;
     BossMatch_RoundStart();
     fill_pool();
@@ -241,6 +272,12 @@ static void mini_boss(void) {
     Test_Check(!BossMatch_Frame(&g_gameSession.menu[0]) && boss->health == 300 * POINT && boss->actor.position0.z == -200.0f,
                "it has its own health and start");
     Test_Check(!BossMatch_HoldsInput(boss), "its first phase hunts");
+    AiBehaviourStandIn();
+    boss->health = 225 * POINT;
+    boss->computerControlled = 1;
+    s_brain.player = boss;
+    Nav_UpdateComputerPlayerStatus(&s_brain);
+    Test_Check(g_gameSession.hud.bars[0].target == 75, "the bar on the screen shows the health");
     boss->health = 140 * POINT;
     (void)BossMatch_Frame(&g_gameSession.menu[0]);
     Test_Check(BossMatch_HoldsInput(boss), "half its health turns the phase");
@@ -257,6 +294,11 @@ static void round_opens(void) {
                    g_gameSettings.counters.enabled == 1,
                "the players are one team and the boss has the bar of a boss");
     Test_Check(boss->health == 400 * POINT && Player_GetMaxHealth(&s_players[2]) == 400 * POINT, "it has the health of its file");
+    boss->health = 0;
+    Playerai_InitializePlayerHealth(boss);
+    Test_Check(boss->health == 400 * POINT && boss->actor.behavior.health == 400 * POINT, "and starts with all of it");
+    Test_Check(strcmp(BossMatch_Title(boss), "THE WARDEN") == 0 && BossMatch_Title(&s_players[0]) == nullptr,
+               "its bar has its title");
     Test_Check(boss->actor.position0.z == -200.0f && BossMatch_HoldsInput(boss) && !BossMatch_HoldsInput(&s_players[0]),
                "it stands at its start, and only its bot is held");
     Box box[BOSS_MATCH_BOXES];
@@ -333,6 +375,11 @@ static void falls_and_victory(void) {
     }
     boss->health = 0;
     Test_Check(!BossMatch_Frame(pool), "the elimination of the cartridge ends the round for the players");
+
+    (void)open_round(1);
+    g_gameSettings.counters.state = 1; /* as Playerai_BeginRoundEnd leaves it, with elapsed cleared */
+    s_players[0].health = 0;
+    Test_Check(!BossMatch_Frame(pool) && s_ended == 0, "no fall counts behind the results");
 }
 
 /** The Trials reach the same fight through their seam. */

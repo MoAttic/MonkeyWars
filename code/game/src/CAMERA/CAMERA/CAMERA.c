@@ -1501,6 +1501,7 @@ extern void Playerai_DrawPlayerModelsForView(CPlayerPool *, char *);
 extern void Sky_DrawDepthSortedSceneEffects(char *, char *);
 extern void Scene_DrawWorldParticles(char *, char *);
 #include "PORT/PARTICLE_PASS.H"
+#include "TRIALS/BOSS_MATCH.H"
 extern void Scene_DrawWorldParticlesPass(char *, char *, ParticlePass);
 extern void Fx_DrawLinkedGeometry(void *, char *);
 extern void Gsky_DrawObjectFlares(GameplayCamera *view);
@@ -1513,7 +1514,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     if (Cinema_IsSequenceInWindow() == 0) {
         Playerai_UpdateViewModelBounds((void *)g_gameSession.menu, view);
     }
-    if (IsModeThirteen() != 0) {
+    if (IsModeThirteen() != 0 || BossMatch_ShowsIntro()) {
         Playerai_DrawPlayersForView((void *)g_gameSession.menu, view);
     }
     Scene_DrawOpaqueActors(world, view);

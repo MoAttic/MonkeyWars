@@ -20,6 +20,13 @@ void BossMatch_IntroCast(GameSession *session) {
     (void)session;
 }
 void BossMatch_IntroFrame(void) {}
+bool BossMatch_ShowsIntro(void) {
+    return false;
+}
+const char *BossMatch_Title(const SharedPlayer *player) {
+    (void)player;
+    return nullptr;
+}
 void BossMatch_RoundStart(void) {}
 bool BossMatch_Frame(struct CPlayerPool_t *world) {
     (void)world;

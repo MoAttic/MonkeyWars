@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Weapon choice: the loadout a reset gives, next and fall back cycling, the switch an emptied or
  * refilled class causes, the alternate fire toggle, ids outside the table and the weapon wheel at
- * every tick rate. */
+ * every tick rate, and the ammunition a drawn Quickmatch rack spawns with. */
 #include "fixture.h"
+#include "COMMON/PLAYER_CALLS.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 
 extern s32 Weaponai_NextAvailableWeapon(SharedPlayer *player);
 extern s32 Weaponai_FindNextUsableWeapon(void *player);
@@ -41,6 +43,76 @@ static void check_reset(Det *det) {
     Test_Check(player->weaponWheel.m_Mode == 0 && player->weaponWheel.m_Selected == -1,
                "a reset closes the wheel");
     Fixture_Digest(det, player);
+}
+
+/** Arms a seat with a drawn rack and starts a new life, the way the respawn of a Quickmatch match does. */
+static SharedPlayer *spawn_drawn(const s32 items[EQUIP_ITEM_COLUMNS]) {
+    SharedPlayer *player = &g_fixPlayers[0];
+    Equip_ArmDrawn(&g_fixRecords[0], items);
+    fill_classes(player, 7);
+    Player_ResetRespawnedPlayer(player);
+    return player;
+}
+
+static bool ammo_is(const SharedPlayer *player, s32 bullets, s32 energy, s32 explosives) {
+    return player->ammo[0] == bullets && player->ammo[1] == energy && player->ammo[2] == explosives &&
+           player->ammo[3] == 0;
+}
+
+/** Whether every drawn weapon can fire both of its modes. */
+static bool every_drawn_weapon_fires(SharedPlayer *player) {
+    bool fires = true;
+    for (s32 weapon = 1; weapon < 16; weapon++) {
+        if (g_fixRecords[0].weapons[weapon] != 1) {
+            continue;
+        }
+        player->weapon.behavior.fireMode = 1;
+        fires = fires && Player_HasAmmoForMode(player, weapon) != 0;
+        player->weapon.behavior.fireMode = 2;
+        fires = fires && Player_HasAmmoForMode(player, weapon) != 0;
+    }
+    player->weapon.behavior.fireMode = 1;
+    return fires;
+}
+
+/* Places of the loadout page: 0 to 3 the main guns, 4 to 11 the energy weapons, 12 to 14 the explosive ones. */
+static void check_drawn_rack_ammo(Det *det) {
+    static const s32 special[EQUIP_ITEM_COLUMNS] = {4, 5, 12, 13, 14};
+    static const s32 bulletsOnly[EQUIP_ITEM_COLUMNS] = {0, 1, 2, 3, -1};
+    static const s32 mixed[EQUIP_ITEM_COLUMNS] = {3, 11, 4, 0, 6};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0};
+    SharedPlayer *player = spawn_drawn(special);
+
+    Test_Check(ammo_is(player, 0, 100, 5), "energy and explosive weapons bring their own rounds");
+    Test_Check(player->selectedWeapon != 0 && every_drawn_weapon_fires(player),
+               "the weapon in hand and every other drawn one fire at once");
+    Fixture_Digest(det, player);
+    Test_Check(ammo_is(spawn_drawn(bulletsOnly), 50, 0, 0), "main guns alone bring bullets alone");
+    Test_Check(every_drawn_weapon_fires(player), "every main gun fires at once");
+    Test_Check(ammo_is(spawn_drawn(mixed), 50, 100, 0), "each drawn class is supplied and no other");
+    Test_Check(every_drawn_weapon_fires(player), "a mixed rack fires at once");
+
+    struct Character *const character = (struct Character *)player->actor.definition;
+    character->caps[1] = 60;
+    Test_Check(ammo_is(spawn_drawn(special), 0, 60, 5), "the capacity of the character holds");
+    character->caps[1] = FIX_CAPACITY;
+
+    (void)spawn_drawn(special);
+    g_fixRecords[0].drawnRack = 0;
+    Player_ResetRespawnedPlayer(player);
+    Test_Check(ammo_is(player, 50, 0, 0), "an unmarked seat spawns as before");
+    Equip_ArmRecord(&g_fixRecords[0], page);
+    Player_ResetRespawnedPlayer(player);
+    Test_Check(ammo_is(player, 50, 0, 0), "a rack of the loadout page spawns with bullets alone");
+    (void)spawn_drawn(special);
+    player->computerControlled = 1;
+    Player_ResetPlayerWeapons(player);
+    Test_Check(ammo_is(player, 50, 0, 0), "a computer player spawns as before");
+    player->computerControlled = 0;
+    g_gameSettings.controllerMode = 4;
+    Player_ResetPlayerWeapons(player);
+    Test_Check(ammo_is(player, 50, 0, 0), "a trial leaves the mark of an earlier match unread");
+    g_gameSettings.controllerMode = 0;
 }
 
 static void check_cycling(Det *det) {
@@ -195,6 +267,8 @@ static uint64_t run(const DetConfig *config, uint8_t fill) {
     check_refill(&det);
     check_alternate_fire(&det);
     check_invalid_ids(&det);
+    Fixture_Begin(fill, config->hz);
+    check_drawn_rack_ammo(&det);
     Fixture_Begin(fill, config->hz);
     run_wheel(&det, config->hz);
     Det_Int(&det, (int64_t)Stub_Digest());

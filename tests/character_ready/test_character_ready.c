@@ -1005,8 +1005,10 @@ static void check_arm_rack(void) {
                                                  g_loadoutColumnOneItems[3].kind};
     Shared_PlayerSettingsRecord by_page = {0};
     Shared_PlayerSettingsRecord by_draw = {0};
+    by_page.drawnRack = 1;
     Equip_ArmRecord(&by_page, page);
     Equip_ArmDrawn(&by_draw, drawn);
+    Test_Check(by_page.drawnRack == 0 && by_draw.drawnRack == 1, "only a drawn rack is marked as drawn");
     int owned = 0;
     for (size_t i = 0; i < sizeof by_page.weapons; i++) {
         owned += by_page.weapons[i] + by_draw.weapons[i];

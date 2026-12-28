@@ -40,6 +40,7 @@ typedef struct CPlayerOptions {
     u8 isBoss; /* 0x94 */
     u8 talsetPosse;
     u8 watched; /* 0x96 */
+    u8 drawnRack; /* 0x97 */
     u16 look; /* 0x98 */
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
@@ -55,6 +56,7 @@ PLAYER_FIELD_AT(name, name);
 PLAYER_FIELD_AT(statsChanged, counted);
 PLAYER_FIELD_AT(isBot, locked);
 PLAYER_FIELD_AT(talsetPosse, active);
+PLAYER_FIELD_AT(drawnRack, drawnRack);
 PLAYER_FIELD_AT(look, look);
 #undef PLAYER_FIELD_AT
 typedef struct COptions {
@@ -122,6 +124,7 @@ static __inline__ void PlayerOptions_Reset(CPlayerOptions *player, s8 controller
     player->isBoss = 0;
     player->talsetPosse = 0;
     player->watched = 0;
+    player->drawnRack = 0;
     player->look = 0;
     PLAYER_SET_DEFAULT_NAME((u8 *)player);
 }

@@ -47,6 +47,7 @@ struct Shared_PlayerSettingsRecord {
     u8 controlMode; /* +0x94: set by opponent kind when stage opponents are placed */
     u8 active; /* +0x95: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     u8 watched; /* +0x96: a bot with a view of its own */
+    u8 drawnRack; /* +0x97: the weapons are a drawn Quickmatch rack, so a spawn also brings their ammunition */
     u16 look; /* +0x98: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
 
 };

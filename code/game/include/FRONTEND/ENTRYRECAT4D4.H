@@ -66,7 +66,8 @@ void Equip_ArmRecord(struct Shared_PlayerSettingsRecord *record, const s32 value
 
 /**
  * Gives a seat drawn weapons, any item on any key: only the drawn items are owned, each at the level of the column it
- * stands for, and item 0 at level 0. The first one is in hand when the match starts.
+ * stands for, and item 0 at level 0. The first one is in hand when the match starts. The record is marked as holding a
+ * drawn rack, so every spawn brings ammunition for it; any other way of arming a seat clears the mark.
  * @param record Settings of the seat.
  * @param items Places from 0, counted through the first item table, the weapon table and the fourth table in that order. A
  * place outside them adds nothing.

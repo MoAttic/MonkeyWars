@@ -2,6 +2,10 @@
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/GAME_FAIL.H"
+#include "COMMON/LOADOUT.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/WEAPON_RECORD.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
@@ -1048,9 +1052,53 @@ spawn:
         g_playerCountedShots[aimPlayer->playerIndex]++;
 }
 
+/* The rounds one weapon pickup of an ammunition class grants. */
+static s32 pickup_rounds(s32 ammoClass) {
+    for (s32 i = 0; i < PICKUP_WEAPON_COUNT; i++) {
+        if (g_pickupWeaponDefinitions[i].ammoSlot == ammoClass) {
+            return g_pickupWeaponDefinitions[i].ammoCount;
+        }
+    }
+    G_Fatal("no weapon pickup grants ammunition class %d", (int)ammoClass);
+}
+
+/* The bit of the ammunition class one fire mode of a weapon draws on, none for a mode without ammunition. */
+static u32 ammo_class_bit(const void *mode) {
+    return mode != nullptr ? 1U << (u32) * (const s16 *)mode : 0U;
+}
+
+/* A person holding a drawn Quickmatch rack spawns with one weapon pickup of each ammunition class the rack draws on, held to
+ * the capacity of the character, and with none of the others. Quickmatch is a local multiplayer match: a trial and a mission
+ * arm a seat their own way and leave the mark of an earlier match unread. */
+static void supply_drawn_rack(SharedPlayer *actor) {
+    if (g_gameSettings.local != 1 || g_gameSettings.controllerMode != 0 || !Player_IsHumanSeat(actor)) {
+        return;
+    }
+    const Shared_PlayerSettingsRecord *record = actor->record;
+    if (record->drawnRack == 0) {
+        return;
+    }
+    u32 drawn = 0;
+    for (size_t weapon = 0; weapon < sizeof record->weapons; weapon++) {
+        if (record->weapons[weapon] == 1) {
+            const WeaponRecord *info = g_weaponInfoByType[weapon];
+            drawn |= ammo_class_bit(info->classes.weaponClass) | ammo_class_bit(info->classes.alternateClass);
+        }
+    }
+    for (s32 ammoClass = 0; ammoClass < AMMO_CLASS_COUNT; ammoClass++) {
+        s32 rounds = 0;
+        if ((drawn & 1U << (u32)ammoClass) != 0) {
+            const s32 capacity = Player_GetAmmoCapacity(actor, ammoClass);
+            rounds = pickup_rounds(ammoClass);
+            rounds = rounds < capacity ? rounds : capacity;
+        }
+        actor->ammo[ammoClass] = (s16)rounds;
+    }
+}
+
 /* Resets a player record for a new round: clears the ammo and the 22 action slots, marks every action but the first
    unavailable when the match is local and the player has a definition and no bonus, calls the setup for the current mode,
-   sets the starting ammo by whether the player has a definition, and chooses the starting weapon (fixed for states 17 and
+   sets the starting ammo by whether the player has a definition (and by the drawn rack of a Quickmatch seat), and chooses the starting weapon (fixed for states 17 and
    18, none for a bonus profile, the low half of the second loadout word of the definition when the player is a computer, else the first
    action marked 1) before loading the weapon's animation table and count. */
 extern int Weapon_HoldPinned(void *player);
@@ -1103,6 +1151,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->ammo[1] = 0;
         actor->ammo[2] = 0;
         actor->ammo[3] = 0;
+        supply_drawn_rack(actor);
     }
     if (actor->slot == 17) {
         actor->requestedWeapon = 16;

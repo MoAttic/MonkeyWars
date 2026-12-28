@@ -68,6 +68,7 @@ static int equip_seat(s32 player) {
     }
     memset(record->weapons, 0, sizeof record->weapons);
     memset(record->loadout, 0, sizeof record->loadout);
+    record->drawnRack = 0;
     for (s32 slot = 0; slot < EQUIP_CHARACTER_SLOTS; slot++) {
         const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);
         if (weapon >= 0) {

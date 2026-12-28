@@ -248,6 +248,7 @@ static void quickmatch_arm_own(Shared_PlayerSettingsRecord *human) {
 
     memset(human->weapons, 0, sizeof human->weapons);
     memset(human->loadout, 0, sizeof human->loadout);
+    human->drawnRack = 0;
     for (s32 slot = 0; model != 0 && slot < 8; slot++) {
         const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);
         if (weapon >= 0) {

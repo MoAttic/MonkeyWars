@@ -136,6 +136,7 @@ static void check_rotation(void) {
         before_level = (int)g_currentResultMode.goal;
 
         const Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[0];
+        Test_Check(human->drawnRack == !Equip_IsFixed(human->character), "a drawn rack is marked, an own one is not");
         if (Equip_IsFixed(human->character)) {
             before = 0;
             continue;

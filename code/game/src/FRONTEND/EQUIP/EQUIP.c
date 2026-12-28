@@ -91,6 +91,7 @@ static void disarm(Shared_PlayerSettingsRecord *record) {
         record->loadout[weapon] = 0;
     }
     record->weapons[0] = 1;
+    record->drawnRack = 0;
 }
 
 /** Gives a seat the item of a table at the level of a column. An entry outside the table adds nothing. */
@@ -114,6 +115,7 @@ void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP
 
 void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]) {
     disarm(record);
+    record->drawnRack = 1;
     for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
         s32 entry = items[column];
         s32 table = 0;

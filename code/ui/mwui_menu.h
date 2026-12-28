@@ -126,7 +126,7 @@ struct MwuiNode {
     float pad_x;          /* a pane of glass or a container that wears a skin: its pad across in design units, 0 takes the
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
-    float letters;        /* a row of glass: how many times larger its words are than the theme's, 0 for 1 */
+    float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
     MenuGlassKind glass_kind; /* a pane of glass: how its glass comes and goes */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
                              letters sizes its words too, never past the height of its box */

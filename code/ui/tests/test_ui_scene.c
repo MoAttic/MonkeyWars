@@ -22,6 +22,7 @@
 #include "../screens/results_screens.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
+#include "../screens/title_state.h"
 #include "../screens/trials_screens.h"
 #include "../ui_scene.h"
 #include "../mwui_flicker.h"
@@ -1909,6 +1910,42 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 }
 
 /**
+ * Checks the row of the press prompt on the press page at 16:9 and 4:3: grown with its words, in the middle of the picture,
+ * under the logo and inside the page. The row is listed without a draw, since the test assets hold no logo.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_title_prompt(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float sizes[][2] = {{1920, 1080}, {640, 480}};
+    UI_ScreensTitle();
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(TITLE_OWNER_PRESS) == MOTECH_OK, "the press page opens");
+        /* An open sets the target to the design size, so the frame comes after it. The page is not yet visible and draws
+         * nothing, so the missing logo is never asked for. */
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a frame sets the target size");
+        UI_SceneRow row;
+        Test_Check(row_of(UI_LAYER_MENU, TITLE_ID_PRESS, &row), "the press page lists its prompt");
+        const float scale = fminf(w / 426.0f, h / 240.0f), page_h = h / scale;
+        /* The room the weights share: the page less four gaps of 2, the prompt row and the least height of the logo. */
+        const float shared = page_h - 8.0f - TITLE_PROMPT_H - 15.0f;
+        const float logo_bottom = TITLE_LOGO_TOP * shared + 2.0f + 15.0f + TITLE_LOGO_HEIGHT * shared;
+        Test_Check(near((row.x1 - row.x0) * w, TITLE_PROMPT_W * scale, 0.5f) &&
+                       near((row.y1 - row.y0) * h, TITLE_PROMPT_H * scale, 0.5f) &&
+                       near((row.x0 + row.x1) * 0.5f, 0.5f, 0.001f),
+                   "the prompt row is centred and grown with its words");
+        Test_Check(row.y0 * page_h >= logo_bottom + 2.0f && row.y1 < 1.0f,
+                   "the prompt stands clear under the logo and inside the page");
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/**
  * Checks Player Awards at 16:9, 21:9 and 4:3: the 50 sockets keep one place in the middle of the glass and one distance from
  * each other, two, four and no columns of dimmed sockets stand on each side in the art, size and rows of the medal sockets,
  * and the rock shows in the glass alone.
@@ -2433,6 +2470,7 @@ int main(void)
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_registered_screens(assets, &api);
+    check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(assets, &api);
@@ -2451,6 +2489,35 @@ int main(void)
     Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 0 &&
                    drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
                "a plain prompt draws no button box or focus bar");
+    float plain_glyph_h = 0.0f;
+    for (int i = 0; i < rec.count; ++i)
+        plain_glyph_h = rec.log[i].pixels == font_px ? fmaxf(plain_glyph_h, rec.log[i].dst.h) : plain_glyph_h;
+    UI_SceneClearAll();
+
+    static const MwuiNode large_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1,
+                                           .min_h = TITLE_PROMPT_H, .letters = TITLE_PROMPT_LETTERS}};
+    static const MwuiNode large_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(large_rows)};
+    const UI_Scene large_scene = {.root = &large_root, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .focus_id = 5, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &large_scene), "a large plain prompt scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the large plain prompt draws");
+    float large_glyph_h = 0.0f;
+    for (int i = 0; i < rec.count; ++i)
+        large_glyph_h = rec.log[i].pixels == font_px ? fmaxf(large_glyph_h, rec.log[i].dst.h) : large_glyph_h;
+    Test_Check(plain_glyph_h > 0.0f && near(large_glyph_h / plain_glyph_h, TITLE_PROMPT_LETTERS, 0.02f),
+               "a plain prompt with larger letters draws its glyphs that much taller");
+    UI_SceneRow large_row;
+    Test_Check(row_of(UI_LAYER_MENU, 5, &large_row), "the large plain prompt lists its row");
+    for (int i = 0; i < rec.count; ++i) {
+        const Draw *glyph = &rec.log[i];
+        if (glyph->pixels != font_px)
+            continue;
+        Test_Check(glyph->dst.x >= large_row.x0 * 640.0f - 0.5f && glyph->dst.x + glyph->dst.w <= large_row.x1 * 640.0f + 0.5f &&
+                       glyph->dst.y >= large_row.y0 * 480.0f - 0.5f &&
+                       glyph->dst.y + glyph->dst.h <= large_row.y1 * 480.0f + 0.5f,
+                   "no glyph of the large prompt leaves its row");
+    }
     UI_SceneClearAll();
 
     const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,

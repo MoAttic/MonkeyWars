@@ -96,23 +96,15 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
 }
 
 /*
- * Title layout weights of the original title page (logo height ~0.38 with centre 0.435, prompt centre 0.855),
- * compensating for the theme row_h (15) and gap (2) inside VBOX on the 240-row design grid.
+ * The logo stands in the middle of the page and the prompt under it, by the weights of title_state.h.
  * Menu pixels display kTitlePixelAspect times as wide as tall (284x222 frame shown at 4:3).
  */
 #define TITLE_PIXEL_ASPECT ((4.0f * 222.0f) / (3.0f * 284.0f))
-#define TITLE_LOGO_TOP 0.281f
-#define TITLE_LOGO_HEIGHT 0.377f
-#define TITLE_LOGO_TO_PROMPT 0.217f
-#define TITLE_PROMPT_BOTTOM 0.125f
-#define TITLE_BACKDROP_TOP 0.257f
-#define TITLE_BACKDROP_HEIGHT 0.345f
-#define TITLE_BACKDROP_BOTTOM 0.398f
 #define TITLE_LOGO_NODE(w) \
     {.kind = MWUI_IMAGE, .text_key = "logo", .weight = (w), .fit = MWUI_FIT_CONTAIN, .pixel_aspect = TITLE_PIXEL_ASPECT}
 
 /**
- * Builds the title backdrop tree: the logo at the place of the original title. Nothing here takes focus.
+ * Builds the title backdrop tree: the logo where the press page shows it. Nothing here takes focus.
  * @param state Unused.
  * @param focus_id Receives zero.
  * @return The root of the tree.
@@ -130,7 +122,7 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 }
 
 /**
- * Builds the press any button tree: the logo and borderless floating prompt at the place of the original title.
+ * Builds the press any button tree: the logo and the borderless floating prompt under it.
  * @param state Unused.
  * @param focus_id Receives the prompt row.
  * @return The root of the tree.
@@ -138,8 +130,8 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 static const MwuiNode *prompt_lines(void *state, int *focus_id) {
     static const MwuiNode prompt_row[] = {
         TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f, .min_h = 8.5f,
-         .plain = 1},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = TITLE_PROMPT_W,
+         .min_h = TITLE_PROMPT_H, .letters = TITLE_PROMPT_LETTERS, .plain = 1},
         TITLE_SPACER,
     };
     static const MwuiNode rows[] = {

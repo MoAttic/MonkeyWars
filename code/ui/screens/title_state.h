@@ -58,6 +58,20 @@ typedef enum TitleWhooshPhase {
     TITLE_WHOOSH_DONE
 } TitleWhooshPhase;
 
+/* Page weights of the press page, then of the title backdrop. Each set fills the page, and both put the logo in one place. */
+#define TITLE_LOGO_TOP 0.3f
+#define TITLE_LOGO_HEIGHT 0.51f
+#define TITLE_LOGO_TO_PROMPT 0.06f
+#define TITLE_PROMPT_BOTTOM 0.13f
+#define TITLE_BACKDROP_TOP 0.268f
+#define TITLE_BACKDROP_HEIGHT 0.456f
+#define TITLE_BACKDROP_BOTTOM 0.276f
+
+/* The press prompt: how many times larger its words are than a menu row's, and its row in design units, grown to match. */
+#define TITLE_PROMPT_LETTERS 1.3f
+#define TITLE_PROMPT_W (136.0f * TITLE_PROMPT_LETTERS)
+#define TITLE_PROMPT_H (15.0f * TITLE_PROMPT_LETTERS)
+
 /** Game ticks of one breath of the press prompt: 73.1 frames of the original, the mean of 7 periods from frame 2156 to 2668. */
 #define TITLE_PROMPT_PERIOD_TICKS (73.1 / 2.0)
 

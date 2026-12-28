@@ -2045,7 +2045,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const float row_h = rc.y1 - rc.y0;
         const float letters = node->letters > 0.0f ? node->letters : 1.0f;
         const float base_px = glass ? scene->theme->spacing.glass_font_px : scene->theme->spacing.font_px;
-        const float font_px = glass || node->bare ? base_px * letters : base_px;
+        const bool scaled = glass || node->bare || node->plain;
+        const float font_px = scaled ? base_px * letters : base_px;
         const float over = row_h - (float)font->metrics.line_height * font_px * scale;
         const float inset_y = fmaxf(over, node->caption || node->bare || glass ? 0.0f : row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;

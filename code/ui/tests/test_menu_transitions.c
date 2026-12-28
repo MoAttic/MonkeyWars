@@ -329,6 +329,21 @@ static int arrive_outside(void) {
     return UI_ScreenOpen(s_exit);
 }
 
+/* The title picture is half the page high and stands in its middle, and both title trees fill the page. */
+static void check_title_layout(void) {
+    Test_Check(TITLE_LOGO_HEIGHT == 0.51f && TITLE_BACKDROP_HEIGHT == 0.456f, "the title picture stands tall");
+    Test_Check(fabsf(TITLE_LOGO_TOP + TITLE_LOGO_HEIGHT + TITLE_LOGO_TO_PROMPT + TITLE_PROMPT_BOTTOM - 1.0f) < 1e-6f,
+               "the press page weights fill the page");
+    Test_Check(fabsf(TITLE_BACKDROP_TOP + TITLE_BACKDROP_HEIGHT + TITLE_BACKDROP_BOTTOM - 1.0f) < 1e-6f,
+               "the backdrop weights fill the page");
+    /* A page of 240 units. The press page shares 197.5 of them by weight, the backdrop 221, and each logo adds 15. */
+    const float press_h = 15.0f + TITLE_LOGO_HEIGHT * 197.5f, back_h = 15.0f + TITLE_BACKDROP_HEIGHT * 221.0f;
+    const float press_mid = TITLE_LOGO_TOP * 197.5f + 2.0f + press_h * 0.5f;
+    const float back_mid = TITLE_BACKDROP_TOP * 221.0f + 2.0f + back_h * 0.5f;
+    Test_Check(fabsf(press_h - back_h) < 0.5f && fabsf(press_mid - back_mid) < 0.5f, "both pages put the logo in one place");
+    Test_Check(fabsf(press_mid - 120.0f) < 2.0f, "the logo stands in the middle of the page");
+}
+
 /** A quit from the pause sweeps to its exit screen under black, to the Main Menu of a Quickmatch as to any other. */
 static void check_quit_whoosh(void) {
     static const int exits[] = {TITLE_OWNER_MAIN, MATCH_SCREEN_SCENARIO};
@@ -389,6 +404,7 @@ int main(void) {
     check_pause_options_whoosh();
     check_pause_return_whoosh();
     check_quit_whoosh();
+    check_title_layout();
     check_silent_pause();
     UI_ScreenReset();
     UI_SceneClearAll();

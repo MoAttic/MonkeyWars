@@ -14,6 +14,7 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_time.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1616,7 +1617,7 @@ static void menu_poll_inputs(void) {
 }
 
 /**
- * Fills the monitors the options rows name. A run with no window has none.
+ * Fills the monitors the options rows name and the modes of the one with the window. A run with no window has none.
  *
  * @param out Receives the outputs, zeroed by the caller.
  */
@@ -1633,6 +1634,12 @@ static void options_outputs(OptOutputs *out) {
     if (Sys_GetDisplayInfo(&info)) {
         out->display_w = info.desktop_width;
         out->display_h = info.desktop_height;
+        out->current_mhz = (uint32_t)lroundf(info.refresh_hz * (float)MOTECH_MILLIHERTZ_PER_HERTZ);
+        size_t modes = 0;
+        if (Sys_GetDisplayModes(out->mode, OPT_MODE_MAX, &modes))
+            out->mode_count = (int)modes;
+        else
+            (void)fprintf(stderr, "options: the display modes could not be listed\n");
     }
 }
 

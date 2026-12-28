@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/frame_limit.h"
+
 /** Initializer of the MoTechTickRate an engine is created with, before any cvar is read: the default of sim_hz. The game sets
  * the rate of sim_hz when it starts, builds a frame every tick and counts an authored frame every GAME_AUTHORED_SECONDS
  * of tick time. */
@@ -196,6 +198,9 @@ typedef struct {
     bool paused;             /* the window is minimized or lost focus */
 } Sys_DisplayInfo;
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
+/* The fullscreen modes of the display that holds the window, sizes in the units of the window size. False, with nothing
+ * written, with no window, a refused list or more modes than capacity. */
+bool Sys_GetDisplayModes(MoTechDisplayMode *modes, size_t capacity, size_t *count);
 /* The paused field of Sys_DisplayInfo alone. It reads a flag and asks the system nothing, so a loop can read it each frame. */
 bool Sys_VideoPaused(void);
 /* The text of the last Sys video failure, which a caller shows when a call returns false. Empty when none failed since

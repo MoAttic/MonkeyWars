@@ -117,16 +117,8 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_censoredModels", "0"},
     {nullptr, nullptr},
 };
-/* The window sizes RESOLUTION steps through: the automatic size (0 by 0), then the fixed ones, smallest first. */
-static const struct {
-    long width, height;
-} k_sizes[] = {{0, 0}, {640, 480}, {960, 720}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
-enum { SIZE_COUNT = sizeof k_sizes / sizeof k_sizes[0] };
-/* The FRAME RATE LIMIT entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
-static const char *const k_limits[] = {"30 FPS (N64)", "60 FPS", "120 FPS", "UNLIMITED"};
-static const char *const k_limit_caps[] = {"30", "60", "120", "max"};
-enum { LIMIT_COUNT = sizeof k_limits / sizeof k_limits[0], LIMIT_NONE = LIMIT_COUNT - 1 };
-static_assert(sizeof k_limits == sizeof k_limit_caps, "a cap for each frame limit");
+/* The pictures a second the cartridge drew at most. The frame limit choices always hold it. */
+enum { CONSOLE_HZ = 30 };
 /* The VERTICAL SYNC entries: how a picture waits for the display. Each writes both cvars, so no pair the display refuses is
  * ever set. */
 static const struct {
@@ -202,7 +194,7 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE_TEXT(0, "INTERNAL RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE(0, "ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, k_aspect),
     SEC_RANGE(0, "FIELD OF VIEW:", "r_fov", SYS_FOV_MIN, SYS_FOV_MAX, 1, false),
-    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME RATE LIMIT:", SYS_CVAR_FPS_CAP),
+    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT:", SYS_CVAR_FPS_CAP),
     SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC:", SYS_CVAR_VSYNC),
     SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY:", SYS_CVAR_DISPLAY),
     SEC_CHOICE_TEXT(0, "GRAPHICS API:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
@@ -323,6 +315,10 @@ static OptBuilt s_built[sizeof k_pages / sizeof k_pages[0]];
 static int s_tab[sizeof k_pages / sizeof k_pages[0]];
 /* The monitors and playback devices of the machine, read again at every build and turn that shows them. */
 static OptOutputs s_outputs;
+/* The choices of RESOLUTION (first the automatic size, 0 by 0) and of FRAME LIMIT on the display of s_outputs. */
+static MoTechDisplaySize s_sizes[OPT_MODE_MAX + 1];
+static MoTechFrameLimit s_limits[OPT_MODE_MAX + MOTECH_DISPLAY_MODE_LIMITS_EXTRA];
+static int s_size_count, s_limit_count;
 /* The credits roll: the line at the top and the ticks it has stood there. */
 static int s_credits_top, s_credits_ticks;
 
@@ -550,11 +546,34 @@ static bool needs_missing(const OptRow *row) {
     return false;
 }
 
-/** Reads what the machine offers now, so an output plugged in since the last read shows. */
-static void outputs_read(void) {
+/**
+ * Reads what the machine offers now, so an output plugged in since the last read shows, and lists the resolution and frame
+ * limit choices of its display.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a mode count out of range or the refusal of MoTech.
+ */
+static int outputs_read(void) {
     s_outputs = (OptOutputs){0};
+    s_size_count = s_limit_count = 0;
     if (s_bound)
         s_bind.outputs(&s_outputs);
+    if (s_outputs.mode_count < 0 || s_outputs.mode_count > OPT_MODE_MAX)
+        return MOTECH_ERR_INVALID;
+    size_t sizes = 0;
+    size_t limits = 0;
+    s_sizes[0] = (MoTechDisplaySize){0, 0};
+    int status = motech_display_mode_sizes(s_outputs.mode, (size_t)s_outputs.mode_count, s_sizes + 1, OPT_MODE_MAX, &sizes);
+    if (status != MOTECH_OK)
+        return status;
+    const MoTechDisplayMonitor monitor = {.modes = s_outputs.mode,
+                                          .mode_count = (size_t)s_outputs.mode_count,
+                                          .current_mhz = s_outputs.current_mhz,
+                                          .console_hz = CONSOLE_HZ};
+    status = motech_display_mode_frame_limits(&monitor, s_limits, sizeof s_limits / sizeof s_limits[0], &limits);
+    if (status != MOTECH_OK)
+        return status;
+    s_size_count = (int)sizes + 1;
+    s_limit_count = (int)limits;
+    return MOTECH_OK;
 }
 
 /**
@@ -593,9 +612,9 @@ static bool row_disabled(const OptRow *row) {
 static int output_count(const OptRow *row) {
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
-        return SIZE_COUNT;
+        return s_size_count;
     case OPT_ROW_FRAME_LIMIT:
-        return LIMIT_COUNT;
+        return s_limit_count;
     case OPT_ROW_SYNC:
         return SYNC_COUNT;
     case OPT_ROW_ANTIALIAS:
@@ -603,6 +622,28 @@ static int output_count(const OptRow *row) {
     default:
         return s_outputs.monitor_count;
     }
+}
+
+/**
+ * Reads the frame limit in force. With the unlock off the display paces the pictures, which is Auto.
+ * @param text Text of the cap cvar.
+ * @param out Receives the limit.
+ * @return False for a text that is no cap.
+ */
+static bool limit_held(const char *text, MoTechFrameLimit *out) {
+    long number;
+    if (cap_locked() || !strcmp(text, "auto")) {
+        *out = (MoTechFrameLimit){MOTECH_FRAME_LIMIT_AUTO, 0};
+        return true;
+    }
+    if (!strcmp(text, "max") || !strcmp(text, "0")) {
+        *out = (MoTechFrameLimit){MOTECH_FRAME_LIMIT_UNLIMITED, 0};
+        return true;
+    }
+    if (!parse_whole(text, &number) || number < 1 || number > (long)SYS_FPS_CAP_HZ_MAX)
+        return false;
+    *out = (MoTechFrameLimit){MOTECH_FRAME_LIMIT_FIXED, (uint32_t)number};
+    return true;
 }
 
 /**
@@ -617,8 +658,8 @@ static int output_index(const OptRow *row, const char *text) {
     case OPT_ROW_RESOLUTION:
         if (!parse_whole(text, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return -1;
-        for (int i = 0; i < SIZE_COUNT; ++i)
-            if (k_sizes[i].width == number && k_sizes[i].height == height)
+        for (int i = 0; i < s_size_count; ++i)
+            if ((long)s_sizes[i].width == number && (long)s_sizes[i].height == height)
                 return i;
         return -1;
     case OPT_ROW_SYNC: {
@@ -630,14 +671,15 @@ static int output_index(const OptRow *row, const char *text) {
     }
     case OPT_ROW_ANTIALIAS:
         return antialias_index(text);
-    case OPT_ROW_FRAME_LIMIT:
-        /* With the unlock off the display paces the pictures, which is none of the entries. A cap of 0 is no cap. */
-        if (cvar_whole(SYS_CVAR_FPS_UNLOCK, &number) && number == 0)
+    case OPT_ROW_FRAME_LIMIT: {
+        MoTechFrameLimit held;
+        if (!limit_held(text, &held))
             return -1;
-        for (int i = 0; i < LIMIT_COUNT; ++i)
-            if (!strcmp(text, k_limit_caps[i]))
+        for (int i = 0; i < s_limit_count; ++i)
+            if (s_limits[i].kind == held.kind && s_limits[i].hz == held.hz)
                 return i;
-        return strcmp(text, "0") ? -1 : LIMIT_NONE;
+        return -1;
+    }
     default:
         return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
@@ -682,8 +724,8 @@ static int output_store(const OptRow *row, int index) {
     int status;
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
-        status = cvar_store(SYS_CVAR_WINDOW_WIDTH, k_sizes[index].width);
-        return status != MOTECH_OK ? status : cvar_store(SYS_CVAR_WINDOW_HEIGHT, k_sizes[index].height);
+        status = cvar_store(SYS_CVAR_WINDOW_WIDTH, (long)s_sizes[index].width);
+        return status != MOTECH_OK ? status : cvar_store(SYS_CVAR_WINDOW_HEIGHT, (long)s_sizes[index].height);
     case OPT_ROW_SYNC:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_VSYNC, k_syncs[index].vsync);
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_VRR, k_syncs[index].vrr);
@@ -698,7 +740,12 @@ static int output_store(const OptRow *row, int index) {
     }
     case OPT_ROW_FRAME_LIMIT:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
-        return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_limit_caps[index]);
+        if (status != MOTECH_OK)
+            return status;
+        if (s_limits[index].kind == MOTECH_FRAME_LIMIT_FIXED)
+            return cvar_store(SYS_CVAR_FPS_CAP, (long)s_limits[index].hz);
+        return motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP,
+                               s_limits[index].kind == MOTECH_FRAME_LIMIT_AUTO ? "auto" : "max");
     default:
         return cvar_store(SYS_CVAR_DISPLAY, index);
     }
@@ -713,13 +760,40 @@ static int size_next(int delta) {
     long width, height;
     if (!cvar_whole(SYS_CVAR_WINDOW_WIDTH, &width) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
         return -1;
-    const int start = delta > 0 ? 0 : SIZE_COUNT - 1;
-    for (int i = start; i >= 0 && i < SIZE_COUNT; i += delta) {
-        const long apart = k_sizes[i].width != width ? k_sizes[i].width - width : k_sizes[i].height - height;
+    const int start = delta > 0 ? 0 : s_size_count - 1;
+    for (int i = start; i >= 0 && i < s_size_count; i += delta) {
+        const long apart = (long)s_sizes[i].width != width ? (long)s_sizes[i].width - width
+                                                           : (long)s_sizes[i].height - height;
         if (apart * delta > 0)
             return i;
     }
     return start;
+}
+
+/**
+ * Finds the frame limit next to the one in force. A cap set outside the menu can lie between two entries.
+ * @param text Text of the cap cvar.
+ * @param delta Minus one or one.
+ * @param row The frame limit row.
+ * @return The entry, or -1 when the cap cannot be read.
+ */
+static int limit_next(const OptRow *row, const char *text, int delta) {
+    const int at = output_index(row, text);
+    if (at >= 0)
+        return (at + delta + s_limit_count) % s_limit_count;
+    MoTechFrameLimit held;
+    if (!limit_held(text, &held))
+        return -1;
+    if (delta > 0) {
+        for (int i = 0; i < s_limit_count; ++i)
+            if (s_limits[i].kind == MOTECH_FRAME_LIMIT_FIXED && s_limits[i].hz > held.hz)
+                return i;
+        return s_limit_count - 1; /* Unlimited */
+    }
+    for (int i = s_limit_count - 1; i >= 0; --i)
+        if (s_limits[i].kind == MOTECH_FRAME_LIMIT_FIXED && s_limits[i].hz < held.hz)
+            return i;
+    return 0; /* Auto */
 }
 
 /**
@@ -778,7 +852,7 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return MOTECH_ERR_INVALID;
         if (!number && !height)
-            return desktop_label(out, capacity);
+            return value_text(out, capacity, "AUTO");
         return value_text(out, capacity, "%ldX%ld", number, height);
     case OPT_ROW_SYNC:
         if (index < 0)
@@ -788,12 +862,16 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         if (index < 0)
             return MOTECH_ERR_INVALID;
         return value_text(out, capacity, "%s", k_antialias[index].label);
-    case OPT_ROW_FRAME_LIMIT:
-        if (index >= 0)
-            return value_text(out, capacity, "%s", k_limits[index]);
-        if (!strcmp(set, "auto") || cap_locked())
-            return value_text(out, capacity, "DISPLAY RATE"); /* the display paces the pictures */
-        return value_text(out, capacity, "%s FPS", set); /* a cap set outside the menu */
+    case OPT_ROW_FRAME_LIMIT: {
+        MoTechFrameLimit held;
+        char label[MOTECH_FRAME_LIMIT_TEXT_MAX];
+        if (!limit_held(set, &held))
+            return MOTECH_ERR_INVALID;
+        const int status = motech_frame_limit_label(held, label, sizeof label);
+        if (status == MOTECH_OK)
+            output_label(out, capacity, label); /* the shared words in the capitals of the menu */
+        return status;
+    }
     default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
@@ -1041,7 +1119,9 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
     if (is_output(row)) {
-        outputs_read();
+        const int read = outputs_read();
+        if (read != MOTECH_OK)
+            return read;
         if (row_disabled(row))
             return MOTECH_ERR_UNSUPPORTED;
         const int entries = output_count(row);
@@ -1050,6 +1130,8 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         int next;
         if (row->kind == OPT_ROW_RESOLUTION)
             next = size_next(delta);
+        else if (row->kind == OPT_ROW_FRAME_LIMIT)
+            next = limit_next(row, var->string, delta);
         else
             next = at < 0 ? 0 : (at + delta + entries) % entries;
         return next < 0 ? MOTECH_ERR_INVALID : output_store(row, next);
@@ -1107,7 +1189,9 @@ int Options_RowSetLevel(const OptRow *row, float level) {
     if (!row_cvar(row))
         return MOTECH_ERR_NOT_FOUND;
     if (is_output(row)) {
-        outputs_read();
+        const int read = outputs_read();
+        if (read != MOTECH_OK)
+            return read;
         if (row_disabled(row))
             return MOTECH_ERR_UNSUPPORTED;
         return output_store(row, (int)(level * (float)(output_count(row) - 1) + 0.5f));
@@ -1215,7 +1299,8 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     built->page = page;
     for (int i = 0; i < page->count; ++i)
         if (is_output(&page->rows[i])) {
-            outputs_read();
+            if (outputs_read() != MOTECH_OK)
+                return nullptr;
             break;
         }
     if (page->tab_count > 0) {

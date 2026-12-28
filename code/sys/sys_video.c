@@ -1254,6 +1254,27 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
     return true;
 }
 
+bool Sys_GetDisplayModes(MoTechDisplayMode *modes, size_t capacity, size_t *count) {
+    if (!modes || !count || sys_headless || !sys_window)
+        return false;
+    int total = 0;
+    SDL_DisplayMode **listed = SDL_GetFullscreenDisplayModes(SDL_GetDisplayForWindow(sys_window), &total);
+    if (!listed)
+        return Sys_VideoFail("list display modes");
+    const bool fits = total >= 0 && (size_t)total <= capacity;
+    for (int i = 0; fits && i < total; ++i) {
+        const SDL_DisplayMode *mode = listed[i];
+        const float rate = mode->refresh_rate > 0.0f ? mode->refresh_rate : 0.0f;
+        modes[i] = (MoTechDisplayMode){.width = (uint32_t)mode->w,
+                                       .height = (uint32_t)mode->h,
+                                       .refresh_mhz = (uint32_t)lroundf(rate * (float)MOTECH_MILLIHERTZ_PER_HERTZ)};
+    }
+    SDL_free((void *)listed);
+    if (fits)
+        *count = (size_t)total;
+    return fits;
+}
+
 bool Sys_VideoPaused(void) { return !sys_headless && sys_window && SDL_GetAtomicInt(&window_paused) != 0; }
 
 bool Sys_SetMonitor(uint32_t monitor) {

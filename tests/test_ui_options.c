@@ -83,6 +83,14 @@ static bool controls_reset(void) {
 }
 static OptOutputs s_machine;
 static void outputs(OptOutputs *out) { *out = s_machine; }
+/** Gives the machine a display of these modes with this current rate. */
+static void set_modes(const MoTechDisplayMode *modes, int count, uint32_t current_mhz) {
+    Test_Check(count <= OPT_MODE_MAX, "the modes fit");
+    for (int i = 0; i < count && i < OPT_MODE_MAX; ++i)
+        s_machine.mode[i] = modes[i];
+    s_machine.mode_count = count;
+    s_machine.current_mhz = current_mhz;
+}
 /* Twelve lines, so a roll of ten moves up twice. */
 static const char *credits_line(int index) {
     static const char *const lines[] = {"        TEAM", "", "TWO", "THREE", "FOUR", "FIVE", "SIX",
@@ -158,6 +166,16 @@ static void holds(MoTechCvarRegistry *cvars, const char *name, const char *want)
 }
 
 /**
+ * Sets a cvar of the check.
+ * @param cvars Registry.
+ * @param name Cvar name.
+ * @param value New text.
+ */
+static void put(MoTechCvarRegistry *cvars, const char *name, const char *value) {
+    Test_Check(motech_cvar_set(cvars, name, value) == MOTECH_OK, name);
+}
+
+/**
  * Changes a setting through the options action.
  * @param owner Page owner id.
  * @param id Row id.
@@ -169,14 +187,82 @@ static int turn(int owner, int id, int delta) {
 }
 
 /**
- * RESOLUTION, FRAME RATE LIMIT, VERTICAL SYNC and DISPLAY on the Display tab.
+ * Turns the frame limit up through every entry from Auto and checks the text and the cap of each.
+ * @param cvars Registry.
+ * @param limit The frame limit row.
+ * @param id Its row id.
+ * @param caps The cap text of each entry, ended by nullptr.
+ */
+static void walk_limits(MoTechCvarRegistry *cvars, const OptRow *limit, int id, const char *const *caps) {
+    put(cvars, SYS_CVAR_FPS_UNLOCK, "1");
+    put(cvars, SYS_CVAR_FPS_CAP, "auto");
+    for (int i = 0; caps[i]; ++i) {
+        char want[OPT_VALUE_BYTES];
+        if (!strcmp(caps[i], "auto"))
+            Test_Text(want, sizeof want, "AUTO");
+        else if (!strcmp(caps[i], "max"))
+            Test_Text(want, sizeof want, "UNLIMITED");
+        else
+            Test_Text(want, sizeof want, "%s HZ", caps[i]);
+        holds(cvars, SYS_CVAR_FPS_CAP, caps[i]);
+        reads(limit, want);
+        Test_Check(turn(20002, id, 1) == MOTECH_OK, "the frame limit turns");
+    }
+    holds(cvars, SYS_CVAR_FPS_CAP, "auto"); /* past Unlimited it wraps to Auto */
+}
+
+/**
+ * The FRAME LIMIT choices follow the refresh rates of the display.
+ * @param cvars Registry.
+ * @param limit The frame limit row.
+ * @param id Its row id.
+ */
+static void check_frame_limit(MoTechCvarRegistry *cvars, const OptRow *limit, int id) {
+    static const MoTechDisplayMode fast[] = {{1920, 1080, 60000}, {1920, 1080, 143981}, {2560, 1440, 143981}};
+    static const char *const fast_caps[] = {"auto", "30",  "36",  "48",  "60",  "72",
+                                            "144",  "288", "432", "576", "max", nullptr};
+    set_modes(fast, 3, 143981);
+    walk_limits(cvars, limit, id, fast_caps);
+
+    static const MoTechDisplayMode plain[] = {{1920, 1080, 60000}};
+    static const char *const plain_caps[] = {"auto", "15", "20", "30", "60", "120", "180", "240", "max", nullptr};
+    set_modes(plain, 1, 60000);
+    walk_limits(cvars, limit, id, plain_caps);
+
+    /* A display that lists no mode and no rate still offers the console rate. */
+    static const char *const bare_caps[] = {"auto", "30", "max", nullptr};
+    set_modes(plain, 0, 0);
+    walk_limits(cvars, limit, id, bare_caps);
+
+    set_modes(plain, 1, 60000);
+    put(cvars, SYS_CVAR_FPS_CAP, "120");
+    put(cvars, SYS_CVAR_FPS_UNLOCK, "0");
+    reads(limit, "AUTO"); /* with the unlock off the display paces the pictures */
+    Test_Check(turn(20002, id, 1) == MOTECH_OK, "a locked cap turns past Auto");
+    holds(cvars, SYS_CVAR_FPS_CAP, "15");
+    holds(cvars, SYS_CVAR_FPS_UNLOCK, "1");
+    put(cvars, SYS_CVAR_FPS_CAP, "144");
+    reads(limit, "144 HZ");
+    Test_Check(turn(20002, id, 1) == MOTECH_OK, "a cap of no entry turns up to its neighbour");
+    holds(cvars, SYS_CVAR_FPS_CAP, "180");
+    put(cvars, SYS_CVAR_FPS_CAP, "144");
+    Test_Check(turn(20002, id, -1) == MOTECH_OK, "a cap of no entry turns down to its neighbour");
+    holds(cvars, SYS_CVAR_FPS_CAP, "120");
+    put(cvars, SYS_CVAR_FPS_CAP, "0");
+    reads(limit, "UNLIMITED");
+    Test_Check(Options_RowSetLevel(limit, 0.0f) == MOTECH_OK, "a level picks a frame limit");
+    holds(cvars, SYS_CVAR_FPS_CAP, "auto");
+}
+
+/**
+ * RESOLUTION, FRAME LIMIT, VERTICAL SYNC and DISPLAY on the Display tab.
  * @param cvars Registry.
  */
 static void check_display(MoTechCvarRegistry *cvars) {
     char past[OPT_VALUE_BYTES];
     int size_id = 0, limit_id = 0, sync_id = 0, monitor_id = 0, focus = 0;
     const OptRow *size = row_named(20002, "RESOLUTION:", &size_id);
-    const OptRow *limit = row_named(20002, "FRAME RATE LIMIT:", &limit_id);
+    const OptRow *limit = row_named(20002, "FRAME LIMIT:", &limit_id);
     const OptRow *sync = row_named(20002, "VERTICAL SYNC:", &sync_id);
     const OptRow *monitor = row_named(20002, "DISPLAY:", &monitor_id);
     Test_Check(size && limit && sync && monitor && size->section == 0 && limit->section == 0 && sync->section == 0 &&
@@ -220,10 +306,16 @@ static void check_display(MoTechCvarRegistry *cvars) {
 
     /* In a window the resolution steps through its sizes, both cvars at once, and the monitor is greyed. */
     s_machine = (OptOutputs){.monitor_count = 2};
+    /* The modes come in no order, one size at two rates. */
+    static const MoTechDisplayMode window_modes[] = {
+        {3840, 2160, 60000}, {640, 480, 60000},   {960, 720, 60000},   {1280, 720, 60000},
+        {1600, 900, 60000},  {1920, 1080, 60000}, {1920, 1080, 50000}, {2560, 1440, 60000},
+    };
+    set_modes(window_modes, (int)(sizeof window_modes / sizeof window_modes[0]), 60000);
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FULLSCREEN, "0") == MOTECH_OK, "windowed sets");
     Test_Check(!node_of(20002, size_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->disabled,
                "a window frees the resolution and greys the monitor");
-    reads(size, "DESKTOP");
+    reads(size, "AUTO");
     Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "the automatic size steps to the first fixed one");
     reads(size, "640X480");
     Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "the resolution steps up");
@@ -231,13 +323,13 @@ static void check_display(MoTechCvarRegistry *cvars) {
     holds(cvars, SYS_CVAR_WINDOW_WIDTH, "960");
     holds(cvars, SYS_CVAR_WINDOW_HEIGHT, "720");
     Test_Check(turn(20002, size_id, -1) == MOTECH_OK && turn(20002, size_id, -1) == MOTECH_OK, "it steps down");
-    reads(size, "DESKTOP");
+    reads(size, "AUTO");
     holds(cvars, SYS_CVAR_WINDOW_WIDTH, "0");
     holds(cvars, SYS_CVAR_WINDOW_HEIGHT, "0");
     Test_Check(turn(20002, size_id, -1) == MOTECH_OK, "it wraps down");
     reads(size, "3840X2160");
     Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "it wraps up");
-    reads(size, "DESKTOP");
+    reads(size, "AUTO");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "1700") == MOTECH_OK &&
                    motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, "1000") == MOTECH_OK,
                "a size of no entry sets");
@@ -245,30 +337,9 @@ static void check_display(MoTechCvarRegistry *cvars) {
     Test_Check(turn(20002, size_id, -1) == MOTECH_OK, "a size of no entry steps to its neighbour");
     reads(size, "1600X900");
     Test_Check(Options_RowSetLevel(size, 0.0f) == MOTECH_OK, "a level picks a size");
-    reads(size, "DESKTOP");
+    reads(size, "AUTO");
 
-    /* The frame limit names each cap and turns the unlock on, since a cap holds only with it. */
-    static const char *const names[] = {"30 FPS (N64)", "60 FPS", "120 FPS", "UNLIMITED"};
-    static const char *const caps[] = {"30", "60", "120", "max"};
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "60") == MOTECH_OK &&
-                   motech_cvar_set(cvars, SYS_CVAR_FPS_UNLOCK, "0") == MOTECH_OK,
-               "a cap that does not hold sets");
-    reads(limit, "DISPLAY RATE");
-    Test_Check(turn(20002, limit_id, 1) == MOTECH_OK, "a cap that does not hold turns to the first entry");
-    for (int i = 0; i < 4; ++i) {
-        reads(limit, names[i]);
-        holds(cvars, SYS_CVAR_FPS_CAP, caps[i]);
-        holds(cvars, SYS_CVAR_FPS_UNLOCK, "1");
-        Test_Check(turn(20002, limit_id, 1) == MOTECH_OK, "the frame limit turns");
-    }
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "auto") == MOTECH_OK, "the cap of the display sets");
-    reads(limit, "DISPLAY RATE");
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "144") == MOTECH_OK, "a cap of no entry sets");
-    reads(limit, "144 FPS");
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "0") == MOTECH_OK, "a cap of zero sets");
-    reads(limit, "UNLIMITED");
-    Test_Check(turn(20002, limit_id, 1) == MOTECH_OK, "unlimited wraps");
-    reads(limit, "30 FPS (N64)");
+    check_frame_limit(cvars, limit, limit_id);
 
     /* VERTICAL SYNC is one row over the vsync and the variable refresh cvars and never writes a pair the display refuses. */
     static const char *const syncs[][3] = {{"OFF", "0", "0"}, {"ON (VSYNC)", "1", "0"}, {"ADAPTIVE (VRR)", "1", "1"}};
@@ -297,7 +368,7 @@ static void check_display(MoTechCvarRegistry *cvars) {
         char cap[16], want[32];
         const unsigned hz = test_matrix_rates[i].hz;
         Test_Text(cap, sizeof cap, "%u", hz);
-        Test_Text(want, sizeof want, hz == 30 ? "%u FPS (N64)" : "%u FPS", hz);
+        Test_Text(want, sizeof want, "%u HZ", hz);
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, cap) == MOTECH_OK, "a matrix rate sets");
         reads(limit, want);
     }
@@ -332,16 +403,6 @@ enum { PICTURE_CVARS = sizeof k_picture_cvars / sizeof k_picture_cvars[0] };
 static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS][16]) {
     for (int i = 0; i < PICTURE_CVARS; ++i)
         Test_Text(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string);
-}
-
-/**
- * Sets a cvar of the check.
- * @param cvars Registry.
- * @param name Cvar name.
- * @param value New text.
- */
-static void put(MoTechCvarRegistry *cvars, const char *name, const char *value) {
-    Test_Check(motech_cvar_set(cvars, name, value) == MOTECH_OK, name);
 }
 
 /**

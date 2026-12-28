@@ -72,6 +72,19 @@ FAKE(const SDL_DisplayMode *, SDL_GetCurrentDisplayMode, SDL_DisplayID display) 
     return display == DISPLAY ? &desktop_mode : NULL;
 }
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes SDL's own signature. */
+/* The desktop mode, a second rate of it and a smaller size with no known rate. */
+FAKE(SDL_DisplayMode **, SDL_GetFullscreenDisplayModes, SDL_DisplayID display, int *count) {
+    static const SDL_DisplayMode modes[] = {
+        {.w = DESKTOP_W, .h = DESKTOP_H, .refresh_rate = 143.981f},
+        {.w = DESKTOP_W, .h = DESKTOP_H, .refresh_rate = 60.0f},
+        {.w = 1280, .h = 720},
+    };
+    *count = display == DISPLAY ? listed_modes : 0;
+    SDL_DisplayMode **listed = (SDL_DisplayMode **)SDL_calloc(4, sizeof *listed);
+    for (int i = 0; listed && i < *count && i < 3; ++i)
+        listed[i] = (SDL_DisplayMode *)&modes[i];
+    return listed;
+}
 FAKE(bool, SDL_GetClosestFullscreenDisplayMode, SDL_DisplayID display, int w, int h,
      float refresh_rate, bool include_high_density_modes, SDL_DisplayMode *closest) {
     (void)w;
@@ -280,7 +293,22 @@ static void a_borderless_start_is_fullscreen_from_the_first_frame(void) {
     Sys_Shutdown();
 }
 
+static void the_display_lists_its_modes(void) {
+    if (!start(SYS_WINDOW_WINDOWED, 3))
+        return;
+    MoTechDisplayMode modes[3] = {0};
+    size_t count = 0;
+    check(Sys_GetDisplayModes(modes, 3, &count) && count == 3, "each mode is listed");
+    check(modes[0].width == DESKTOP_W && modes[0].height == DESKTOP_H && modes[0].refresh_mhz == 143981,
+          "a rate is in millihertz");
+    check(modes[2].width == 1280 && modes[2].height == 720 && modes[2].refresh_mhz == 0, "an unknown rate is 0");
+    count = 7;
+    check(!Sys_GetDisplayModes(modes, 2, &count) && count == 7, "a list too long writes nothing");
+    Sys_Shutdown();
+}
+
 int main(void) {
+    the_display_lists_its_modes();
     a_start_takes_the_automatic_window();
     fullscreen_fills_the_desktop_mode();
     a_held_start_opens_windowed();

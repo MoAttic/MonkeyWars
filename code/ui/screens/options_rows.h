@@ -14,6 +14,7 @@
 #include "motech/audio_options.h"
 #include "motech/config.h"
 #include "motech/cvar.h"
+#include "motech/frame_limit.h"
 #include "ui/mwui_menu.h"
 
 #ifdef __cplusplus
@@ -38,6 +39,8 @@ extern "C" {
 #define OPT_OUTPUT_MAX 16
 /** Most bytes of a monitor name. */
 #define OPT_OUTPUT_NAME 128
+/** Most display modes of one monitor the rows take. */
+#define OPT_MODE_MAX 1024
 
 /** What a row does. */
 typedef enum OptRowKind {
@@ -119,6 +122,9 @@ typedef struct OptOutputs {
     int monitor_count;                             /**< Monitors named, 0 with no window. */
     char monitor[OPT_OUTPUT_MAX][OPT_OUTPUT_NAME]; /**< Names in the order the display cvar counts. */
     unsigned display_w, display_h;                 /**< Size of the display the window is on, 0 when unknown. */
+    MoTechDisplayMode mode[OPT_MODE_MAX];          /**< Modes of that display, in the units of the window size. */
+    int mode_count;                                /**< Modes listed, 0 with no window. */
+    uint32_t current_mhz;                          /**< Its refresh rate in millihertz, 0 when unknown. */
 } OptOutputs;
 
 /** Hooks and stores the options rows read and write. Every member is required. */

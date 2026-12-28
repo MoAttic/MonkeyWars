@@ -123,12 +123,12 @@ static bool close_to(f32 a, f32 b) {
     return fabsf(a - b) <= 0.01f * fabsf(a);
 }
 
-typedef struct Body {
+typedef struct RateSample {
     f32 bob, strength, fx_time[EFFECTS], level;
     s32 rounds, markers;
-} Body;
+} RateSample;
 
-static void run_bodies(f32 step, Body seen[AUTHORED_FRAMES]) {
+static void run_bodies(f32 step, RateSample seen[AUTHORED_FRAMES]) {
     reset();
     for (int frame = 0; frame < AUTHORED_FRAMES; ++frame) {
         for (int k = 0; k < steps_of(step); ++k) {
@@ -138,7 +138,7 @@ static void run_bodies(f32 step, Body seen[AUTHORED_FRAMES]) {
                 Player_UpdateBodyMovementAndActions(&players[i]);
             }
         }
-        seen[frame] = (Body){.bob = players[SPEND].bobSpeed, .strength = players[SPEND].bobStrength,
+        seen[frame] = (RateSample){.bob = players[SPEND].bobSpeed, .strength = players[SPEND].bobStrength,
                              .level = players[FLASH].fxLevel, .rounds = players[SPEND].ammo[1],
                              .markers = players[SPEND].forceMarkerCounter};
         for (int i = 0; i < EFFECTS; ++i) seen[frame].fx_time[i] = players[i].fxTime;
@@ -146,7 +146,7 @@ static void run_bodies(f32 step, Body seen[AUTHORED_FRAMES]) {
 }
 
 static void test_bodies(void) {
-    static Body slow[AUTHORED_FRAMES], fast[AUTHORED_FRAMES];
+    static RateSample slow[AUTHORED_FRAMES], fast[AUTHORED_FRAMES];
     run_bodies(GAME_AUTHORED_STEP, slow);
     for (int rate = 0; rate < RATES; ++rate) {
     run_bodies(SHORTER[rate], fast);
@@ -160,7 +160,7 @@ static void test_bodies(void) {
         Test_Check(slow[frame].markers == fast[frame].markers, "the marker drains alike");
     }
     }
-    const Body *end = &slow[AUTHORED_FRAMES - 1];
+    const RateSample *end = &slow[AUTHORED_FRAMES - 1];
     Test_Check(end->rounds == 100 - AUTHORED_FRAMES && end->markers == 0, "one round a frame, and the marker is spent");
     Test_Check(end->fx_time[BURST] == 300.0f && end->level == 255.0f - AUTHORED_FRAMES, "the effects ran");
     Test_Check(end->bob > 1.0f, "the bob grew");

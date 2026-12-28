@@ -22,7 +22,8 @@ unsigned char *SettingsStorage(void)
 {
     return (unsigned char *)&g_gameSettings;
 }
-static struct Shared_MenuContext cinema;
+/* No track is asked for before the first level. */
+static struct Shared_MenuContext cinema = {.resourceDC = -1};
 void *g_cinemaSequenceState = &cinema;
 ScreenManager *g_screenManager;
 s32 g_selectedLevelId;

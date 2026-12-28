@@ -3,6 +3,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
+#include "PORT/FLYOVER.H"
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *, f32);
@@ -50,7 +51,9 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
     }
     if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !((u32)body->motionState & 0xC0000u) && ((u32)((struct Model *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
     if (jumpStarted == 0) {
-        if ((player->movementSpeed == 0.0f) && (player->sideSpeed == 0.0f)) {
+        /* The cartridge swaps the walk and the stand on every step of a flyover. Each swap starts the clip again, so at a
+         * higher step rate no one would be seen to run. The walk stays instead. */
+        if ((player->movementSpeed == 0.0f) && (player->sideSpeed == 0.0f) && !Player_FlyoverRunsInPlace(player)) {
             Player_SetPlayerState(player, body, 2);
         }
         if ((((u32)body->motionState & 0x5000u) == 0x4000u) && (player->onGround != 0)) {

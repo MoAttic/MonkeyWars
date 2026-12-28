@@ -10,7 +10,9 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "PORT/DEATH_STAGE.H"
+#include "PORT/FLYOVER.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/LEVEL_TOUR.H"
 #include "ui/hud.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
@@ -748,6 +750,94 @@ const float g_playerBodyMovementConstantsUsRev1[2] = {
 };
 #endif
 extern void ContPad_PlaceController(void *input, CVector3 position);
+extern s32 Cinema_HasSequenceResource(void);
+extern s32 Cinema_GetSequenceRequest(void);
+
+/* The states of a player's own movement are the ones below MOVING_STATES. A flyover ends the walk and the jumps. */
+enum { STATE_STANDS = 2, STATE_WALKS = 3, STATE_JUMPS = 5, STATE_LEAPS = 8, MOVING_STATES = 16 };
+/* The tracks that open the arenas, one for each level. */
+enum { ARENA_TRACK_FIRST = 601, ARENA_TRACKS = 36 };
+
+bool Player_FlyoverFlies(void) {
+    return Cinema_IsSequenceActive() != 0 || G_LevelTourFlies(nullptr);
+}
+
+bool Player_FlyoverHoldsIdle(void) {
+    return (Player_FlyoverFlies() || Cinema_HasSequenceResource() != 0) && !G_OptionToggle("g_flyoverRun");
+}
+
+bool Player_FlyoverRunsInPlace(const SharedPlayer *player) {
+    const bool asks = player->strafe != 0.0f || (player->zoomed != 2 && player->liftInput != 0.0f);
+    return asks && Player_FlyoverFlies() && G_OptionToggle("g_flyoverRun");
+}
+
+/* Stops a player caught on the move by the flyover. A jump ends where it lands. */
+static void settle_for_flyover(SharedPlayer *player, LevelActor *body) {
+    const s32 state = (u16)player->actionState;
+    if (state >= MOVING_STATES) {
+        return;
+    }
+    player->movementSpeed = player->sideSpeed = 0.0f;
+    player->forwardBoostSpeed = player->boostStrength = 0.0f;
+    const bool landed = state >= STATE_JUMPS && state <= STATE_LEAPS && InstHdr_GetActorMotionState(body) != 0;
+    if (state == STATE_WALKS || landed) {
+        Player_SetPlayerState(player, body, STATE_STANDS);
+    }
+}
+
+/* The still pose of a moving or a turning animation. The tag model has one animation in water and one on a wall. */
+static s32 still_animation(const SharedPlayer *player, s32 animation) {
+    const bool tagged = player->actor.type == g_fragTagModelId;
+    switch (animation) {
+    case 2010: /* the walks */
+    case 2011:
+    case 2015:
+    case 2050:
+    case 2060:
+    case 2900: /* the turns */
+    case 2910:
+        return 1;
+    case 2610: /* the walks under a low ceiling */
+    case 2615:
+        return 2600;
+    case 2661: /* the crouched walks */
+    case 2662:
+    case 2663:
+    case 2664:
+        return 2660;
+    case 2210: /* the strokes */
+    case 2215:
+        return tagged ? animation : 20;
+    case 2630: /* the climbs */
+        return tagged ? animation : 2620;
+    case 24104:
+        return 24103;
+    case 24101: /* the turns and walks with the weapon of slot 0 */
+    case 24102:
+    case 24105:
+    case 24106:
+    case 24107:
+    case 24108:
+        return 24100;
+    default:
+        return animation;
+    }
+}
+
+/* Tells whether the state of a player takes its step. The window of a track stops all but the falls and deaths. The option
+ * lets the moving states of an arena intro go on, or no one would be seen to run in place. */
+static bool state_steps(const SharedPlayer *player, bool held) {
+    const u32 state = (u16)player->actionState;
+    if (state < MOVING_STATES && held) {
+        return false;
+    }
+    if (Cinema_IsSequenceInWindow() == 0 || state - 22U < 12U) {
+        return true;
+    }
+    const bool intro = (u32)Cinema_GetSequenceRequest() - ARENA_TRACK_FIRST < ARENA_TRACKS;
+    return state < MOVING_STATES && intro && G_OptionToggle("g_flyoverRun");
+}
+
 void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 {
   CVector3 prev;
@@ -916,6 +1006,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   for (remaining = frameStep; remaining > 0.0f;)
   {
     remaining = 0.0f;
+    const bool held = Player_FlyoverHoldsIdle();
+    if (held)
+    {
+      settle_for_flyover(player, &actor->actor);
+    }
     ((SharedPlayer *)player)->savedActionState = (u16) ((SharedPlayer *)player)->actionState;
     ((SharedPlayer *)player)->savedStateTimer = ((SharedPlayer *)player)->stateTimer;
     model = ((struct Shared_Model *)(actor->actor.model));
@@ -999,7 +1094,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->smoothedZoom = 0.0f;
       }
     }
-    if ((Cinema_IsSequenceInWindow() == 0) || (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 22)) < 12))
+    if (state_steps(player, held))
     {
       update = ((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].update;
 #line 984
@@ -1284,6 +1379,10 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->actor.renderPass = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;
 #line 1275
       }
+    }
+    if (Player_FlyoverHoldsIdle())
+    {
+      player->animationId = still_animation(player, player->animationId);
     }
     Scene_ChangeInstanceModel(&g_world, player, sound, player->animationId);
     if (player->previousAnimationId != player->animationId)
@@ -1575,21 +1674,17 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 
 extern s32 Playerai_IsRoundEndState(void *player);
 
-extern s32 Cinema_IsSequenceActive(void);
-
-/* Reports whether the arena intro flyover (Cinema_IsSequenceActive) holds the players idle. The legacy froze only their
-   movement while the camera flew, so a held stick or a bot's walk still ran the walk animation in place. The option
-   g_flyoverRun brings that back; by default the players stand. */
-s32 Player_FlyoverHoldsIdle(void) {
-    return Cinema_IsSequenceActive() != 0 && !G_OptionToggle("g_flyoverRun");
-}
-
 s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
     PlayerStateCallback *enter;
     s32 parameter;
 
-    if (state == 3 && Player_FlyoverHoldsIdle() != 0) {
-        return 0;
+    /* No one starts to walk under a flyover that holds the players idle. Who leaves the water or a jump stands. */
+    if (state == STATE_WALKS && Player_FlyoverHoldsIdle()) {
+        if (player->actionState == STATE_STANDS) {
+            return 0;
+        }
+        player->movementSpeed = player->sideSpeed = 0.0f;
+        state = STATE_STANDS;
     }
     if (g_gameSettings.local != 0 && Playerai_IsRoundEndState(player) != 0 && state != 21 && state != 19 && state != 20) {
         return 0;
@@ -2063,7 +2158,7 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     s32 boostReady;
     CVector3 *movementOutput;
 
-    if (Cinema_IsSequenceActive() == 0) {
+    if (!Player_FlyoverFlies()) {
         boostApplied = 0;
         if (player->frozen == 0) {
             boostCooldown = ((SharedPlayer *)player)->boostCooldown;
@@ -2186,6 +2281,9 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     s32 boostReady;
     s32 boostApplied;
 
+    if (Player_FlyoverFlies()) {
+        return;
+    }
     boostApplied = 0;
     boostCooldown = ((SharedPlayer *)player)->boostCooldown;
     boostReady = 1;

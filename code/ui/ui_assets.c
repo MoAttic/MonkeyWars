@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/builtin_art.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_texture.h"
 #include "qcommon/com_curves.h"
@@ -640,7 +641,7 @@ static int load_picture(MoTechVfs *vfs, const char *key, const char *path, Pack_
 {
     if (path[0] == '\0')
         return clear_pixel(out);
-    const int status = Pack_ImageLoad(vfs, path, out);
+    const int status = Builtin_ImageLoad(vfs, path, out);
     if (status == MOTECH_OK || status == MOTECH_ERR_NOMEM || !is_portrait(key))
         return status;
     Pack_CastHide((int)strtol(key + 5, nullptr, 10), "its portrait does not decode");

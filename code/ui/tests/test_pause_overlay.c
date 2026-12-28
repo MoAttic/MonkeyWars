@@ -690,8 +690,8 @@ static void check_pak_state_bounds(void)
     PakState *state = Pak_State();
     const PakState good = *state;
     int focus = 0;
-    int *const fields[] = {&state->slot, &state->profile, &state->cursor};
-    static const int limits[] = {PAK_SLOTS, PAK_PROFILES, PAK_NAME_CHARS};
+    int *const fields[] = {&state->slot, &state->profile, &state->cursor, &state->note};
+    static const int limits[] = {PAK_SLOTS, PAK_PROFILES, PAK_NAME_CHARS, PAK_NOTES};
     for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
         const int bad[] = {INT_MIN, -1, limits[i], INT_MAX};
         for (size_t b = 0; b < sizeof bad / sizeof bad[0]; ++b) {
@@ -699,7 +699,6 @@ static void check_pak_state_bounds(void)
             *fields[i] = bad[b];
             state->page = PAK_PAGE_NAME;
             Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "an index out of range refuses the page");
-            Test_Check(Pak_PageText(nullptr, "pak.letter") == nullptr, "and has no words that would read by it");
         }
     }
     *state = good;
@@ -708,14 +707,11 @@ static void check_pak_state_bounds(void)
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a message that does not end refuses the page");
     *state = good;
     memset(state->profile_names[PAK_PROFILES - 1], 'A', sizeof state->profile_names[0]);
-    state->page = PAK_PAGE_CARD;
+    state->page = PAK_PAGE_MENU;
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a name that does not end refuses the page");
     *state = good;
     state->page = PAK_PAGE_COUNT;
     Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a page past the last refuses");
-    Test_Check(Pak_PageText(nullptr, nullptr) == nullptr && Pak_PageText(nullptr, "pak.profile.4") == nullptr &&
-                   Pak_PageText(nullptr, "pak.char.8") == nullptr && Pak_PageText(nullptr, "pak.line.3") == nullptr,
-               "no key and a number past its table have no words");
     *state = good;
 }
 

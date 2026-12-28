@@ -1276,16 +1276,6 @@ static bool live_start(void) {
     return true;
 }
 
-static const char *path_leaf(const char *path) {
-    if (!path || !path[0])
-        return "";
-    const char *leaf = path;
-    for (const char *p = path; *p; ++p)
-        if (*p == '/' || *p == '\\')
-            leaf = p + 1;
-    return leaf;
-}
-
 static void expansions_query(void *ctx, ExpansionsStatus *out) {
     (void)ctx;
     Com_Text(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
@@ -1366,40 +1356,6 @@ static int expansions_add_rom(void *ctx) {
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
     Com_Text(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
     return MOTECH_OK;
-}
-
-int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
-    if (out_label && label_cap)
-        out_label[0] = '\0';
-    if (slot < 0 || slot >= 4 || !engine)
-        return MOTECH_ERR_INVALID;
-    char picked[INST_PATH] = "";
-    sync_dialog_policy();
-    if (!Sys_PickControllerPakDialog(picked, sizeof picked))
-        return MOTECH_OK;
-    char saved[INST_PATH] = "";
-    char err[512] = "";
-    if (inst_inbox_import_cpak(user_dir, picked, saved, sizeof saved, err, sizeof err) != 0)
-        return MOTECH_ERR_FORMAT;
-    char cvar_name[16];
-    if (Com_PakCvarName(slot, cvar_name, sizeof cvar_name) != COM_SEAT_OK)
-        return MOTECH_ERR_INVALID;
-    MoTechCvarRegistry *vars = motech_engine_cvars(engine);
-    const MoTechCvar *held = motech_cvar_find(vars, cvar_name);
-    char before[INST_PATH] = "";
-    if (held && held->string)
-        Com_Text(before, sizeof before, "%s", held->string);
-    (void)motech_cvar_set(vars, cvar_name, saved);
-    int rc = IN_PakReload(slot);
-    if (rc != MOTECH_OK) { /* a file the plugin cannot read as a card leaves the seat on the card it had */
-        (void)motech_cvar_set(vars, cvar_name, before);
-        (void)IN_PakReload(slot);
-        return MOTECH_ERR_FORMAT;
-    }
-    (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
-    if (rc == MOTECH_OK && out_label && label_cap)
-        Com_Text(out_label, label_cap, "%s", path_leaf(saved));
-    return rc;
 }
 
 static int expansions_cycle_mod(void *ctx, int delta) {
@@ -1667,7 +1623,6 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
-    Pak_ImportSet(Sys_PickAndLoadControllerPak);
     IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;

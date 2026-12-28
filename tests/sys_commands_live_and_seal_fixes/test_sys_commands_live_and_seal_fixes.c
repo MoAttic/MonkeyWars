@@ -284,7 +284,7 @@ static void first_run_and_dialogs(void) {
     picked_file = long_path;
     check(!Sys_PickRomDialog(out, sizeof out) && !out[0], "an overlong picked path is refused");
     picked_file = "/roms/a b.z64";
-    check(!Sys_PickControllerPakDialog(out, 4) && !out[0], "a path past the buffer is refused");
+    check(!Sys_PickRomDialog(out, 4) && !out[0], "a path past the buffer is refused");
     check(!Sys_PickRomDialog(nullptr, 8) && !Sys_PickRomDialog(out, 0), "no room for a path");
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(out, sizeof out), "refused dialogs stay closed");

@@ -248,7 +248,6 @@ static void first_run(void) {
     Test_Check(!Sys_PickRomDialog(path, sizeof path) && !path[0],
                "a refused picker clears the path");
     Test_Text(path, sizeof path, "stale");
-    Test_Check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0], "the card picker too");
     Test_Check(!Sys_PickRomDialog(nullptr, 8) && !Sys_PickRomDialog(path, 0), "no room for a path");
     Sys_DialogsRefuse(false);
 }

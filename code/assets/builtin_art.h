@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The art of the port that no cartridge holds, carried in the program: the question mark over the chain of the pack
- * arenas and its picture, from code/assets/ui. A mounted pack or mod that holds the same path takes its place.
+ * arenas with its picture, and the steel and icons of the Controller Pak pages, all from code/assets/ui. A mounted pack or
+ * mod that holds the same path takes its place.
  */
 #ifndef BUILTIN_ART_H
 #define BUILTIN_ART_H

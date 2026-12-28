@@ -103,15 +103,12 @@ static void pickers(void) {
 
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(path, sizeof path) && !path[0] && dialog_calls == 0, "a refused ROM picker opens no dialog");
-    Com_Text(path, sizeof path, "stale");
-    check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0] && dialog_calls == 0,
-          "a refused pak picker opens no dialog");
 
     Sys_DialogsRefuse(false);
     check(Sys_PickRomDialog(path, sizeof path) && !strcmp(path, "/tmp/pick.z64") && dialog_calls == 1,
           "an allowed ROM picker opens the dialog and returns the pick");
     answer = nullptr;
-    check(!Sys_PickControllerPakDialog(path, sizeof path) && dialog_calls == 2, "a cancelled pick is false");
+    check(!Sys_PickRomDialog(path, sizeof path) && dialog_calls == 2, "a cancelled pick is false");
 
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(path, sizeof path) && dialog_calls == 2, "refusing again stops the dialog again");

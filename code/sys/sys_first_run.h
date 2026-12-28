@@ -73,25 +73,6 @@ void Sys_DialogsRefuse(bool refuse);
  */
 bool Sys_PickRomDialog(char *out_path, size_t out_cap);
 
-/**
- * Opens the native OS Controller Pak file picker (SDL_ShowOpenFileDialog) filtering .mpk/.pak/.n64/.dex.
- * @param out_path Receives the selected file path on true.
- * @param out_cap Capacity of out_path.
- * @return true if the user selected a file, false if cancelled or dialog failed.
- */
-bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap);
-
-/**
- * Opens the native OS Controller Pak picker, validates & atomically imports the selected file into
- * <USER_DIR>/saves/, updates in_pak<slot+1>, saves config.cfg, and reloads the slot live with zero restart.
- * The Controller Pak screen calls it through Pak_ImportSet.
- * @param slot Zero-based player slot (0..3).
- * @param out_label Optional buffer receiving the imported filename (basename) on success.
- * @param label_cap Capacity of out_label.
- * @return MOTECH_OK on load or user cancel (out_label empty on cancel), negative MoTechStatus on invalid/error.
- */
-int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap);
-
 #ifdef __cplusplus
 }
 #endif

@@ -584,9 +584,6 @@ static int live_step(void *context) {
                "brightness out of range");
     Test_Check(!live_texture_filter(nullptr, 3, error, sizeof error), "no such texture filter");
     Test_Check(menu_cue_play(3703) == MOTECH_OK, "a cue with no audio output is silent");
-    Test_Check(Sys_PickAndLoadControllerPak(0, error, sizeof error) == MOTECH_ERR_INVALID &&
-                   !error[0],
-               "no Controller Pak pick without an engine");
 
     /* MOTECH_TABLE_HEADER, written out with an unsigned shift count. */
     const MoTechEngineConfig config = {

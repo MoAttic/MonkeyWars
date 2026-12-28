@@ -465,7 +465,8 @@ static void cartridge_text(void) {
 
 static void pak(void) {
     PakState *state = Pak_State();
-    static const PakPage pages[] = {PAK_PAGE_CARD, PAK_PAGE_NAME, PAK_PAGE_RESULT, PAK_PAGE_ASK};
+    static const PakPage pages[] = {PAK_PAGE_MENU,   PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TARGET,
+                                    PAK_PAGE_MANAGE, PAK_PAGE_NOTICE, PAK_PAGE_ASK,  PAK_PAGE_RESULT};
     for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p)
         for (int slot = 0; slot < PAK_SLOTS; ++slot)
             for (int variant = 0; variant < 2; ++variant) {
@@ -476,13 +477,13 @@ static void pak(void) {
                     Test_Text(state->message, sizeof state->message,
                               "A MESSAGE OF MORE THAN ONE LINE");
                 }
-                const int owner = p < PAK_PAGE_RESULT ? PAK_OWNER_PAGES : PAK_OWNER_DIALOG;
+                const int owner = Pak_PageOwner(pages[p]);
                 const int layer = open_alone(owner);
                 Test_Check(on_a_row(layer), "a page with no kept row starts on its first");
                 /* The game records the row the cursor moves to, and the next build stands on it. */
                 for (int i = 0; i < 6; ++i) {
                     press(i % 2 ? MWUI_IN_RIGHT : MWUI_IN_DOWN);
-                    state->focus = UI_SceneFocus(layer);
+                    Pak_Focus(UI_SceneFocus(layer));
                     Test_Check(UI_ScreenRefresh(owner) == MOTECH_OK &&
                                    UI_SceneFocus(layer) == state->focus,
                                "a rebuild keeps the recorded row");

@@ -1185,6 +1185,10 @@ static uint8_t blend_alpha(uint8_t alpha, const MwuiNode *node)
     return (uint8_t)lroundf((float)alpha * (float)node_alpha(node) / 255.0f);
 }
 
+/** How far the drop shadow of a word falls, in design units, and how strong it is out of 255. */
+static const float k_shadow_drop = 0.67f;
+static const uint8_t k_shadow_alpha = 224;
+
 /**
  * Draws a flat color over a rectangle.
  * @return a MoTechStatus
@@ -2040,7 +2044,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
          * up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
         const float letters = node->letters > 0.0f ? node->letters : 1.0f;
-        const float font_px = glass ? scene->theme->spacing.glass_font_px * letters : scene->theme->spacing.font_px;
+        const float base_px = glass ? scene->theme->spacing.glass_font_px : scene->theme->spacing.font_px;
+        const float font_px = glass || node->bare ? base_px * letters : base_px;
         const float over = row_h - (float)font->metrics.line_height * font_px * scale;
         const float inset_y = fmaxf(over, node->caption || node->bare || glass ? 0.0f : row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
@@ -2160,6 +2165,12 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             }
             bool draws = false;
             int status = fit_box(font, line, &box, &draws);
+            if (status == MOTECH_OK && draws && node->shadow) {
+                const float drop = k_shadow_drop * scale;
+                const UI_TextBox under = {box.x0 + drop, box.y0 + drop, box.x1 + drop, box.y1 + drop};
+                const MoTechColor dark = {6, 4, 0, blend_alpha(k_shadow_alpha, node)};
+                status = emit_line(&held, font, r, line, under, align, style, dark);
+            }
             if (status == MOTECH_OK && draws)
                 status = emit_line(&held, font, r, line, box, align, style, color);
             if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)

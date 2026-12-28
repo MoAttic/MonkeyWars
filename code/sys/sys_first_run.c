@@ -123,15 +123,6 @@ bool Sys_PickRomDialog(char *out_path, size_t out_cap)
     return pick_file_dialog(filters, 2, "rom", out_path, out_cap);
 }
 
-bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
-{
-    static const SDL_DialogFileFilter filters[] = {
-        {"N64 Controller Pak", "mpk;pak;n64;dex"},
-        {"All files", "*"},
-    };
-    return pick_file_dialog(filters, 2, "mpk", out_path, out_cap);
-}
-
 void Sys_RomSerial(const InstDump *dump, char *out, size_t cap)
 {
     const char code = dump->cart && strlen(dump->cart) == 4 ? dump->cart[3] : '\0';

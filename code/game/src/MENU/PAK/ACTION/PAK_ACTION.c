@@ -41,35 +41,50 @@ static int pak_leave(int (*next)(void))
 }
 
 /**
- * Tells whether a press loads the player of the slot shown into a one player trial.
+ * Tells whether a press loads a player of the list.
  * @param id Row id.
- * @return True for LOAD, and for the slot itself, while the slot holds a player. Any other row is an action of the page.
+ * @return True for a player of the load list.
  */
 static bool pak_loads_player(int id)
 {
-    const bool names_player = id == PAK_ID_LOAD || id == PAK_ID_SLOT;
-    return Pak_State()->page == PAK_PAGE_CARD && names_player && Pak_Can(PAK_ID_LOAD);
+    const PakState *state = Pak_State();
+    const bool row = id >= PAK_ID_ROW && id < PAK_ID_ROW + PAK_PROFILES;
+    return row && state->page == PAK_PAGE_LIST && state->verb == PAK_VERB_LOAD && Pak_Can(id);
 }
 
 /**
- * Loads a player of the card into the first seat, the one that plays the trial, and asks whether to start a new game or play
- * its trials on.
+ * Loads a player of the pak into the seat of its controller. A one player trial seats it first and asks whether to start a
+ * new game or play its trials on. Else the menu comes back with the name on the strip.
  * @param profile Zero based profile.
  * @return MOTECH_OK, or the first failing status.
  */
 static int pak_load_player(int profile)
 {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
-    Profile *player = &g_localPlayerProfiles[0];
+    const PakState *state = Pak_State();
+    Profile *player = &g_localPlayerProfiles[state->trials ? 0 : state->slot];
     static_assert(sizeof *player == sizeof record, "a card holds the profile record of the game");
     const int read = Pak_ProfileRead(profile, record);
     if (read != MOTECH_OK)
         return read;
     memcpy(player, record, sizeof *player);
     player->owner = (s8)profile;
-    player->player = (s8)Pak_State()->slot;
+    player->player = (s8)state->slot;
     Pak_Tick(profile);
-    return pak_leave(open_new_game);
+    return state->trials ? pak_leave(open_new_game) : Pak_Back();
+}
+
+/**
+ * Tells whether a press leaves the pages of a trial with no player loaded.
+ * @param id Row id.
+ * @return True for Continue on the menu and for Continue Without Saving.
+ */
+static bool pak_goes_on(int id)
+{
+    const PakState *state = Pak_State();
+    const bool from_menu = id == PAK_ID_CONTINUE && state->page == PAK_PAGE_MENU;
+    const bool unsaved = id == PAK_ID_UNSAVED && state->page == PAK_PAGE_NOTICE;
+    return state->trials && (from_menu || unsaved);
 }
 
 /**
@@ -84,7 +99,7 @@ static bool pak_hears(const MwuiAction *action)
 }
 
 /**
- * Does an action of a page, and keeps a name or a question it opens to the controller that opened it.
+ * Does an action of a page, and keeps a name, a copy or a question it opens to the controller that opened it.
  * @param action The action.
  * @param delta Plus or minus one for a turned row, zero for a press.
  * @return The status of the action.
@@ -93,10 +108,33 @@ static int pak_act(const MwuiAction *action, int delta)
 {
     const int status = Pak_Act(action->id, delta);
     PakState *state = Pak_State();
-    const bool one_seat = state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_ASK;
+    const bool one_seat = state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_TARGET || state->page == PAK_PAGE_ASK;
     if (state->seat == PAK_ANY_SEAT && one_seat)
         state->seat = action->seat;
     return status;
+}
+
+/**
+ * Takes a press. On the menu a press of another controller with a pak shows that pak first.
+ * @param action The action.
+ * @return The status of the press.
+ */
+static int pak_press(const MwuiAction *action)
+{
+    const PakState *state = Pak_State();
+    if (action->id >= PAK_ID_SEAT && action->id < PAK_ID_SEAT + PAK_SLOTS)
+        return Pak_SeatShow(action->id - PAK_ID_SEAT);
+    if (state->page == PAK_PAGE_MENU && action->seat > 0 && action->seat != state->slot && Pak_SeatOffered(action->seat)) {
+        const int shown = Pak_SeatShow(action->seat);
+        if (shown != MOTECH_OK)
+            return shown;
+    }
+    if (pak_goes_on(action->id))
+        return pak_leave(G_MenuOpenCharacterSelect);
+    Pak_Focus(action->id); /* a press of the pointer lands on a row the cursor was not on */
+    if (pak_loads_player(action->id))
+        return pak_load_player(action->id - PAK_ID_ROW);
+    return pak_act(action, 0);
 }
 
 /**
@@ -122,12 +160,7 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
         Pak_Focus(action->id);
         return UI_ScreenRefresh(owner); /* the light behind the row follows the cursor */
     case MWUI_ACT_ACTIVATE:
-        if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_CARD)
-            return pak_leave(G_MenuOpenCharacterSelect);
-        Pak_Focus(action->id); /* a press of the pointer lands on a row the cursor was not on */
-        if (pak_loads_player(action->id))
-            return pak_load_player(Pak_State()->profile);
-        return pak_act(action, 0);
+        return pak_press(action);
     case MWUI_ACT_ADJUST:
         return pak_act(action, action->delta);
     case MWUI_ACT_BACK:

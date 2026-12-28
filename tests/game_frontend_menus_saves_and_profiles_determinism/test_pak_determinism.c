@@ -43,7 +43,7 @@ static void record_state(Det *det) {
     det_int(det, state->slot);
     det_int(det, state->profile);
     det_int(det, state->present);
-    det_int(det, state->profile_ok);
+    det_int(det, state->unusable);
     det_int(det, state->players);
     det_int(det, state->players_note);
     det_int(det, state->cursor);
@@ -74,9 +74,7 @@ static void record_layout(Det *det, const DetInput *input) {
         det_int(det, node->id);
         det_int(det, boxes[i].focusable);
         det_bytes(det, &boxes[i].rect, sizeof boxes[i].rect);
-        det_text(det, node->text_key && node->kind != MWUI_IMAGE
-                          ? Pak_PageText(nullptr, node->text_key)
-                          : "");
+        det_text(det, node->text_key && node->kind != MWUI_IMAGE ? node->text_key : "");
     }
 }
 
@@ -122,24 +120,25 @@ static void scenario(const DetInput *input, Det *det) {
     Pak_Begin();
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages open");
     record_layout(det, input);
-    click(det, input, PAK_ID_PLAYER);
+    click(det, input, PAK_ID_SEAT + SLOT);
     record_layout(det, input);
-    Test_Check(Pak_State()->slot == SLOT && Pak_State()->present, "the selector reaches the card");
+    Test_Check(Pak_State()->slot == SLOT && Pak_State()->present, "the strip reaches the card");
 
-    /* The seed picks the slot of the card and the letters. */
-    for (int turn = 0; turn < input->seed; turn++) {
-        act(det, input, MWUI_ACT_ADJUST, PAK_ID_SLOT, 1);
-    }
-    Test_Check(Pak_State()->profile == input->seed, "the slot turns to the one of the seed");
+    /* The seed picks the letters. */
     click(det, input, PAK_ID_CREATE);
-    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "an empty slot makes a player and asks for a name");
+    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "a new player asks for a name");
     record_layout(det, input);
     for (int letter = 0; letter < 3; letter++) {
-        click(det, input, PAK_ID_NAME_KEY + input->seed * 2 + letter);
+        for (int turn = 0; turn <= input->seed + letter; turn++) {
+            act(det, input, MWUI_ACT_FOCUS, PAK_ID_NAME_UP, 0);
+        }
+        act(det, input, MWUI_ACT_ADJUST, PAK_ID_NAME_SLOT, 1);
     }
-    click(det, input, PAK_ID_NAME_ERASE);
-    click(det, input, PAK_ID_NAME_OK);
-    Test_Check(Pak_State()->page == PAK_PAGE_CARD, "the name is saved");
+    click(det, input, PAK_ID_OK);
+    record_layout(det, input);
+    click(det, input, PAK_ID_YES);
+    click(det, input, PAK_ID_NO);
+    Test_Check(Pak_State()->page == PAK_PAGE_MENU, "the player is made");
     record_layout(det, input);
     record_card(det, input->fill);
     click(det, input, PAK_ID_BACK);
@@ -150,8 +149,9 @@ static void scenario(const DetInput *input, Det *det) {
     Pak_BeginTrials(SLOT);
     Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages of a trial open");
     click(det, input, PAK_ID_LOAD);
+    click(det, input, PAK_ID_ROW);
     Profile *player = &g_localPlayerProfiles[0];
-    Test_Check(player->player == SLOT && player->owner == input->seed,
+    Test_Check(player->player == SLOT && player->owner == 0,
                "the trial loads the chosen player");
     det_int(det, s_selections);
 
@@ -160,12 +160,12 @@ static void scenario(const DetInput *input, Det *det) {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
     static_assert(sizeof *player == sizeof record, "a card holds the profile record of the game");
     memcpy(record, player, sizeof record);
-    Test_Check(Pak_PlayerSave(SLOT, input->seed, record) == MOTECH_OK,
+    Test_Check(Pak_PlayerSave(SLOT, 0, record) == MOTECH_OK,
                "the player goes back to its card");
     Test_Check(IN_PakShutdown() == MOTECH_OK, "the cards are dropped from memory");
     uint8_t read[IN_PAKFMT_PROFILE_BYTES];
     memset(read, input->fill, sizeof read);
-    Test_Check(Pak_Load(SLOT) == MOTECH_OK && Pak_ProfileRead(input->seed, read) == MOTECH_OK,
+    Test_Check(Pak_Load(SLOT) == MOTECH_OK && Pak_ProfileRead(0, read) == MOTECH_OK,
                "the card reads back");
     Profile loaded;
     memcpy(&loaded, read, sizeof loaded);

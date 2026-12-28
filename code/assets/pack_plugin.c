@@ -522,6 +522,8 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
     if (!vfs || !user_dir || !*user_dir || !game_id || !*game_id) return MOTECH_ERR_INVALID;
     PackContext *existing = find_context(vfs);
     if (existing) return Pack_Reload(vfs, user_dir, game_id, fs_game);
+    /* The additive packs belong to one mount, whose release frees them. */
+    if (g_contexts) return MOTECH_ERR_EXISTS;
 
     PackStack stack = {0};
     int rc = build_stack(user_dir, game_id, fs_game, &stack);

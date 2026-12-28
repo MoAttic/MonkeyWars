@@ -50,13 +50,17 @@ static void reserve(size_t count) {
 
 /* Reads the names into the rows and gives their count. A name too long for its row is cut. */
 static size_t read_rows(void) {
+    const char *(*const active)(void *, size_t) = s_hooks.active;
+    void *const ctx = s_hooks.ctx;
+    if (!active)
+        return 0;
     size_t count = 0;
-    while (s_hooks.active && s_hooks.active(s_hooks.ctx, count))
+    while (active(ctx, count))
         ++count;
     reserve(count);
     for (size_t i = 0; i < count; ++i) {
         char *key = s_captions[i].key;
-        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", EXP_CAPTION_BYTES - 3, s_hooks.active(s_hooks.ctx, i)))
+        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", EXP_CAPTION_BYTES - 3, active(ctx, i)))
             key[EXP_CAPTION_BYTES - 1] = '\0';
         for (char *at = key; *at; ++at)
             *at = (char)toupper((unsigned char)*at);

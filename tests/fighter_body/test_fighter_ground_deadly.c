@@ -105,9 +105,10 @@ static void check_ground(void) {
     Test_Check(Fighter_Ground(low, high, &ground) && ground.triangle_count == 2,
                "the two deadly volumes, and neither the harmless one nor the deadly flat floor");
     for (uint32_t t = 0; t < ground.triangle_count; ++t) {
-        const MoTechVec3 a = ground.vertices[ground.indices[t * 3]];
-        const MoTechVec3 ab = motech_vec3_sub(ground.vertices[ground.indices[t * 3 + 1]], a);
-        const MoTechVec3 ac = motech_vec3_sub(ground.vertices[ground.indices[t * 3 + 2]], a);
+        const uint32_t *corner = &ground.indices[(size_t)t * 3];
+        const MoTechVec3 a = ground.vertices[corner[0]];
+        const MoTechVec3 ab = motech_vec3_sub(ground.vertices[corner[1]], a);
+        const MoTechVec3 ac = motech_vec3_sub(ground.vertices[corner[2]], a);
         Test_Check(motech_vec3_cross(ab, ac).y > 0.0f, "it faces up");
         Test_Check(fabsf(a.y - TOP) < 0.001f && ab.y == 0.0f && ac.y == 0.0f, "it lies at the top of the volume");
     }

@@ -20,7 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { MACHINES = 4, HEARD_BYTES = 65536, LINE = 512, WAIT_SECONDS = 10, WALK_SECONDS = 2, REST_SECONDS = 1 };
+enum { MACHINES = 4, HEARD_BYTES = 65536, LINE = 512, WAIT_SECONDS = 10, WALK_SECONDS = 4, REST_SECONDS = 1 };
 
 /* A process of the proof and everything it printed. */
 typedef struct Machine {

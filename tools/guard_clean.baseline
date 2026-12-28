@@ -204,7 +204,7 @@ clean.boolean-chain code/level/level_zone.c 2
 clean.boolean-chain code/modes/mode_arrow.c 1
 clean.boolean-chain code/modes/mode_bridge.c 1
 clean.boolean-chain code/modes/mode_host.c 1
-clean.boolean-chain code/net/net_channel.c 4
+clean.boolean-chain code/net/net_channel.c 3
 clean.boolean-chain code/net/net_match.c 8
 clean.boolean-chain code/net/net_service.c 1
 clean.boolean-chain code/qcommon/com_award.c 4

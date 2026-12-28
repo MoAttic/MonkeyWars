@@ -83,6 +83,9 @@ static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_con
 static const MwuiNode arena_glass[] = {PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(arena_left)}};
 static const MwuiNode arena_bar[] = {PAGE_CONSOLE_BAR};
 
+/** The row of the name of the mode, in the black bar over the glass. */
+enum { MODE_NAME_Y = 7 };
+
 /* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
 static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
@@ -111,17 +114,22 @@ static const MwuiNode words_gauntlet[] = {
 static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
                                         {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
 /**
- * Builds the name of the arena, centred under the four chains, and the button on the strap.
+ * Builds the name of the arena, centred under the four chains, the button on the strap, and the mode of the chosen column over
+ * the heads, or how many modes a pack arena plays.
  * @return The page that holds them.
  */
-static MwuiNode words_under_chains(void) {
-    static MwuiNode nodes[2];
+static MwuiNode words_around_chains(void) {
+    static MwuiNode nodes[3];
     nodes[0] = (MwuiNode)PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE,
                                     103 + TREE_SHIFT, 203, 160, 10);
     nodes[0].hold = MWUI_HOLD_LEFT;
     nodes[0].pane = 1;
     nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .cells = {17, 104, 60, 14}};
+    nodes[2] = (MwuiNode)PAGE_WORDS("match.scenario.mode", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 103 + TREE_SHIFT,
+                                    MODE_NAME_Y, 160, 10);
+    nodes[2].hold = MWUI_HOLD_LEFT;
+    nodes[2].pane = 1;
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
 
@@ -491,8 +499,66 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
         pages[count++] = pack_page(chosen);
     }
     pages[count++] = words_pages[is_gauntlet()];
-    pages[count++] = words_under_chains();
+    pages[count++] = words_around_chains();
     root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = count);
+    return &root;
+}
+
+/* ---- the mode page of a pack arena, screen 20048 ------------------------------------------------------------------ */
+
+/** The row of the first mode and the way to the next one. */
+enum { KIND_FIRST_Y = 32, KIND_PITCH_Y = 14 };
+
+/* The words over the rows, the arena under them and the way back. */
+static const MwuiNode modes_words[] = {
+    PAGE_WORDS("=CHOOSE A GAME MODE", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 93, MODE_NAME_Y, 180, 10),
+    PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
+    OPTION_BUTTON(MATCH_ROW_BACK, 182),
+    {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
+     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {93, 182, 180, 12}},
+};
+/* How to win the mode under the cursor, in the upper bay. */
+static const MwuiNode modes_goal[MODE_GOAL_LINES] = {
+    BAY_LINE("match.goal.0", 36), BAY_LINE("match.goal.1", 46), BAY_LINE("match.goal.2", 56), BAY_LINE("match.goal.3", 66)};
+
+/**
+ * Builds the mode page of a pack arena.
+ * @param state The MatchState of the screens.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open starts on the chosen mode.
+ * @return The tree root, or nullptr for a state with no pack arena, no mode or more modes than the page has room for.
+ */
+static const MwuiNode *build_modes(void *state, int *focus_id) {
+    static const char *const names[] = {"match.kind.0", "match.kind.1", "match.kind.2", "match.kind.3", "match.kind.4",
+                                        "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9"};
+    static_assert(sizeof names / sizeof names[0] == MATCH_KIND_ROWS, "each row has a name");
+    static_assert(KIND_FIRST_Y + KIND_PITCH_Y * MATCH_KIND_ROWS <= 182, "the last row stands over GO BACK");
+    static MwuiNode rows[2 * MATCH_KIND_ROWS];
+    static MwuiNode pages[5];
+    static MwuiNode root;
+    const MatchState *match = state;
+    const int modes = match->kind_count, chosen = match->kind_chosen;
+
+    if (match->category != MATCH_CATEGORY_PACK || !selection_valid()) {
+        return nullptr;
+    }
+    if (modes < 1 || modes > MATCH_KIND_ROWS || chosen < 0 || chosen >= modes) {
+        (void)fprintf(stderr, "match: mode %d of %d on %s\n", chosen, modes, match->arena);
+        return nullptr;
+    }
+    for (int i = 0; i < modes; i++) {
+        const float y = (float)(KIND_FIRST_Y + KIND_PITCH_Y * i);
+        rows[2 * i] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_KIND + i, y);
+        rows[2 * i + 1] = (MwuiNode)OPTION_WORDS(MATCH_ROW_KIND + i, names[i], MWUI_ALIGN_CENTRE, 93, y, 180);
+    }
+    if (*focus_id == 0) {
+        *focus_id = MATCH_ROW_KIND + chosen;
+    }
+    pages[0] = console_page;
+    pages[1] = bay_page();
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .children = rows, .child_count = 2 * modes};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(modes_words)};
+    pages[4] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(modes_goal)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
 
@@ -688,6 +754,40 @@ static const char *prompt_words(bool first) {
 }
 
 /**
+ * Answers the mode over the heads of the arena page: that of the chosen column, or how many a pack arena plays.
+ * @param match The state.
+ * @return The words, or nullptr for a category with no mode.
+ */
+static const char *mode_over_chains(const MatchState *match) {
+    static const char *const columns[MATCH_CATEGORY_COUNT] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag",
+                                                              "mode_capture_the_flag"};
+    static char count[32];
+    if (match->category == MATCH_CATEGORY_PACK) {
+        (void)snprintf(count, sizeof count, "%d GAME MODE%s", match->kind_count, match->kind_count == 1 ? "" : "S");
+        return match->kind_count > 0 ? count : nullptr;
+    }
+    return match->category >= 0 && match->category < MATCH_CATEGORY_COUNT ? ModeWords(columns[match->category]) : nullptr;
+}
+
+/**
+ * Answers the words of the mode page: the name of a row, or a line of how to win the chosen mode.
+ * @param match The state.
+ * @param key The text key.
+ * @return The words, or nullptr for a key of another page or a row with no mode.
+ */
+static const char *kind_words(const MatchState *match, const char *key) {
+    const bool name = strncmp(key, "match.kind.", 11) == 0, goal = strncmp(key, "match.goal.", 11) == 0;
+    if ((!name && !goal) || key[11] < '0' || key[11] > '9' || key[12] != '\0') {
+        return nullptr;
+    }
+    const int digit = key[11] - '0', place = name ? digit : match->kind_chosen;
+    if (place < 0 || place >= match->kind_count) {
+        return nullptr;
+    }
+    return name ? ModeWords(match->kind[place].title) : ModeGoal(match->kind[place].title, digit);
+}
+
+/**
  * Reads the slot at the end of a key.
  * @param key The key.
  * @param head What stands before the slot.
@@ -801,6 +901,13 @@ static const char *match_text(void *state, const char *key) {
             return value;
         }
     }
+    if (strcmp(key, "match.scenario.mode") == 0) {
+        return mode_over_chains(match);
+    }
+    const char *kind = kind_words(match, key);
+    if (kind) {
+        return kind;
+    }
     if (strcmp(key, "match.scenario.arena.value") == 0) {
         return memchr(match->arena, '\0', sizeof match->arena) ? match->arena : nullptr;
     }
@@ -852,12 +959,16 @@ static void match_register(const UI_ScreenDef *def) {
     }
 }
 
-/** Registers scenario, arena, match options, multiplayer and quickmatch setup screens. */
+/** Registers scenario, arena, mode, match options, multiplayer and quickmatch setup screens. */
 void UI_ScreensMatch(void) {
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_MAP,
                                          .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
                                          .name = "Scenario and arena setup", .build = build_scenario, .text = match_text,
                                          .state = &match_state});
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MODES, .type = &UI_SCREEN_CONSOLE,
+                                         .backdrop = UI_BACKDROP_BLACK,
+                                         .layer = UI_LAYER_MENU, .name = "Arena modes",
+                                         .build = build_modes, .text = match_text, .state = &match_state});
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .type = &UI_SCREEN_CONSOLE,
                                          .backdrop = UI_BACKDROP_BLACK,
                                          .layer = UI_LAYER_MENU, .name = "Match options",

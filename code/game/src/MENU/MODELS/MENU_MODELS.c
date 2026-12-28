@@ -321,10 +321,11 @@ static void draw_loadout_items(void) {
 /**
  * Tells whether a screen is a page of the match setup.
  * @param owner The screen.
- * @return True for the arena page and the match options.
+ * @return True for the arena page, the mode page, the match options and the TEAMS page.
  */
 static bool setup_page(int owner) {
-    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_OPTIONS || owner == TEAM_SELECT_OWNER;
+    const bool arena = owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_MODES;
+    return arena || owner == MATCH_SCREEN_OPTIONS || owner == TEAM_SELECT_OWNER;
 }
 
 /**

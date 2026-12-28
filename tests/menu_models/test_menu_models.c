@@ -536,6 +536,8 @@ static void check_arena(void) {
     s_match.selection = 2;
     Test_Check(arenas_in(20) == 0 && s_releases == 0 && s_waits, "the bay is glass from the frame the cursor moves on");
     Test_Check(arenas_in(1) == 1 && s_releases == 1 && s_waits, "the arena before goes when the next one is asked for");
+    s_top = MATCH_SCREEN_MODES;
+    Test_Check(arenas_in(1) == 0 && s_releases == 1, "the mode page over the arena page keeps the view");
     s_top = MATCH_SCREEN_OPTIONS;
     s_plays = true;
     Test_Check(arenas_in(3) == 0 && !s_waits, "the arena stands under the options");

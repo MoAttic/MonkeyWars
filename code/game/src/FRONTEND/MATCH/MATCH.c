@@ -120,7 +120,32 @@ static int match_scenario(const MwuiAction *action) {
             return chosen;
         }
     }
+    if (Match_StateGet()->category == MATCH_CATEGORY_PACK) {
+        return UI_ScreenOpen(MATCH_SCREEN_MODES);
+    }
     const int status = Setup_Confirm();
+    return status != MOTECH_OK ? status : MatchOptions_Open();
+}
+
+/**
+ * Handles one action of the mode page of a pack arena. The cursor chooses the mode it stands on, as on the arena page.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_modes(const MwuiAction *action) {
+    if (goes_back(action)) {
+        return UI_ScreenClose(MATCH_SCREEN_MODES);
+    }
+    if (action->kind == MWUI_ACT_FOCUS) {
+        return action->id >= MATCH_ROW_KIND ? Setup_ChooseKind(action->id) : MOTECH_OK;
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    int status = Setup_ChooseKind(action->id);
+    if (status == MOTECH_OK) {
+        status = Setup_Confirm();
+    }
     return status != MOTECH_OK ? status : MatchOptions_Open();
 }
 
@@ -169,7 +194,7 @@ static int match_teams(const MwuiAction *action) {
 }
 
 /**
- * Handles scenario, arena, match options, teams, multiplayer, and quickmatch setup actions.
+ * Handles scenario, arena, mode page, match options, teams, multiplayer, and quickmatch setup actions.
  * @param owner Screen owner identifier of the match setup slice.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a null action, or MOTECH_ERR_NOT_FOUND for an owner or row this slice lacks.
@@ -181,6 +206,8 @@ int G_MenuMatchAction(int owner, const MwuiAction *action) {
     switch (owner) {
     case MATCH_SCREEN_SCENARIO:
         return match_scenario(action);
+    case MATCH_SCREEN_MODES:
+        return match_modes(action);
     case MATCH_SCREEN_OPTIONS:
         return match_options(action);
     case MATCH_SCREEN_PLAYERS:

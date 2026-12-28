@@ -33,6 +33,11 @@ const MoTechGameModes *Modes_All(void);
 /** Gives the mode of a match type, or nullptr for a type of the cartridge and for a number without a mode. */
 const MoTechGameModeDef *Modes_OfKind(int kind);
 
+/** Tells whether a mode needs nothing of an arena but places to start from, which every arena has. */
+static inline bool Modes_PlaysAnywhere(const MoTechGameModeDef *mode) {
+    return (mode->markers & ~(uint32_t)MOTECH_GAME_MARKER_SPAWN_FFA) == 0;
+}
+
 /** Gives the kind of a mode by its id, or -1 when no mode has it. */
 int Modes_KindOf(const char *id);
 

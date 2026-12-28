@@ -25,6 +25,34 @@ static const struct {
     {"mode_rule_start_score", "LIVES:"},
 };
 
+/** How to win each mode. A line has room for about twelve letters. */
+static const struct {
+    const char *key, *line[MODE_GOAL_LINES];
+} k_goals[] = {
+    {"mode_blood_lust", {"KILL YOUR", "RIVALS TO", "REACH THE", "FRAG LIMIT"}},
+    {"mode_team_blood_lust", {"YOUR TEAM", "KILLS TO", "REACH THE", "FRAG LIMIT"}},
+    {"mode_frag_tag", {"KILL THE", "MONKEY TO", "REACH THE", "TAG LIMIT"}},
+    {"mode_capture_the_flag", {"CARRY THE", "FLAG TO A", "BASE FOR", "YOUR TEAM"}},
+    {"mode_golden_arrow", {"HOLD THE", "ARROW FOR", "THE HOLD", "TIME"}},
+    {"mode_last_stand", {"STAY ALIVE", "THE LONGEST", "TO WIN THE", "ROUND"}},
+    {"mode_color_tag", {"KILL RIVALS", "TO TURN", "THEM TO", "YOUR TEAM"}},
+    {"mode_arsenal_of_war", {"EACH DEATH", "COSTS A", "LIFE. STAY", "ABOVE ZERO"}},
+};
+
+const char *ModeGoal(const char *key, int line) {
+    for (size_t i = 0; key && line >= 0 && line < MODE_GOAL_LINES && i < sizeof k_goals / sizeof k_goals[0]; i++) {
+        if (strcmp(key, k_goals[i].key) == 0) {
+            return k_goals[i].line[line];
+        }
+    }
+    return nullptr;
+}
+
+const char *ModeTypeTitle(int type) {
+    static const char *const titles[] = {"mode_capture_the_flag", "mode_frag_tag", "mode_blood_lust", "mode_team_blood_lust"};
+    return type >= 0 && type < (int)(sizeof titles / sizeof titles[0]) ? titles[type] : nullptr;
+}
+
 /**
  * Gives the words of a key.
  * @param key The title of a mode or the label of a rule.

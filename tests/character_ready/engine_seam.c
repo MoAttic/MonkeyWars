@@ -1,19 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file engine_seam.c
- * @brief The engine the option reads go through: no engine runs and every option the character page reads is off. No pack
- * brings an arena.
+ * @brief The engine the option reads go through: no engine runs and every option the character page reads is off. One pack
+ * brings an arena while a test asks for it.
  */
 #include "assets/pack_additive.h"
 #include "motech/status.h"
 
+extern bool g_seam_pack;
+bool g_seam_pack; /* true while the pack is there */
+
 size_t Pack_AdditiveCount(void) {
-    return 0;
+    return g_seam_pack ? 1 : 0;
 }
 
 const Pack_Additive *Pack_AdditiveAt(size_t index) {
-    (void)index;
-    return nullptr;
+    static const Pack_Arena yard = {.level = PACK_LEVEL_FIRST, .title = "Yard",
+                                    .modes = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM | 1u << PACK_MODE_TAG};
+    static const Pack_Additive pack = {.id = "fixture", .arenas = &yard, .arena_count = 1};
+    return index < Pack_AdditiveCount() ? &pack : nullptr;
 }
 
 void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {

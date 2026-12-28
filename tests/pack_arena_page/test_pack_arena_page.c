@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The rows of the pack arenas set the match to them and start them as Blood Lust with no cup. Two packs are faked, so the
- * order runs on from one pack to the next.
+ * The rows of the pack arenas set the match to them, list the modes they play and start the chosen one with no cup. Two packs
+ * are faked, so the order runs on from one pack to the next.
  */
 #include <string.h>
 
@@ -9,6 +9,7 @@
 #include "TYPES.H"
 #include "assets/pack_additive.h"
 #include "audio/s_events.h"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "ui/screens/match_ids.h"
 #include "ui/ui_screen.h"
@@ -17,6 +18,7 @@
 #include "../test_text.h"
 
 extern int Setup_Choose(int row);
+extern int Setup_ChooseKind(int row);
 extern int Setup_Confirm(void);
 extern void Setup_Release(void);
 extern const Pack_Arena *Setup_PackArena(int index);
@@ -26,10 +28,15 @@ static MatchState s_match;
 static size_t s_packs = 2;
 static s32 s_cup, s_stages, s_kind, s_level;
 
-static Pack_Arena s_yard[] = {{.level = 64, .title = "yard"}, {.level = 65, .title = "Back Yard"}};
-static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed"}};
+static constexpr uint32_t FRAG = 1u << PACK_MODE_FRAG, TEAM = 1u << PACK_MODE_TEAM, TAG = 1u << PACK_MODE_TAG;
+static constexpr uint32_t FLAG = 1u << PACK_MODE_FLAG;
+
+static Pack_Arena s_yard[] = {{.level = 64, .title = "yard", .modes = FRAG},
+                              {.level = 65, .title = "Back Yard", .modes = FRAG | TEAM | TAG | FLAG}};
+static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed", .modes = TAG},
+                                     {.level = 67, .title = "lair", .modes = FLAG | 1u << PACK_MODE_BOSS}};
 static const Pack_Additive s_additive[] = {{.id = "fixture", .arenas = s_yard, .arena_count = 2},
-                                           {.id = "spare", .arenas = s_spare, .arena_count = 1}};
+                                           {.id = "spare", .arenas = s_spare, .arena_count = 2}};
 
 size_t Pack_AdditiveCount(void) {
     return s_packs;
@@ -103,13 +110,45 @@ void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacit
     Test_Text(name, (size_t)capacity, "base");
 }
 
+/** Checks the modes of the arena the match is set to: some of the cartridge, then every mode that needs only start points. */
+static void check_kinds(const int *types, int count) {
+    const MoTechGameModes *modes = Modes_All();
+    Test_Check(s_match.kind_count == count + (int)modes->count && s_match.kind_chosen == 0, "the page starts on the first mode");
+    for (int i = 0; i < s_match.kind_count; i++) {
+        Test_Check(s_match.kind[i].type == (i < count ? types[i] : MODES_KIND_FIRST + i - count) && s_match.kind[i].title,
+                   "the listed modes come first, then those of the game, each with its title");
+    }
+}
+
+/** An arena starts in the mode chosen on its page, and only in one that it plays. */
+static void check_modes(void) {
+    static const int one[] = {PACK_MODE_FRAG}, three[] = {PACK_MODE_FRAG, PACK_MODE_TEAM, PACK_MODE_TAG};
+    static const int tag[] = {PACK_MODE_TAG};
+    Test_Check(Setup_Choose(MATCH_ROW_PACK) == MOTECH_OK, "the first arena");
+    check_kinds(one, 1);
+    Test_Check(Setup_Choose(MATCH_ROW_PACK + 2) == MOTECH_OK, "the arena of Frag Tag");
+    check_kinds(tag, 1);
+    Test_Check(Setup_Choose(MATCH_ROW_PACK + 1) == MOTECH_OK, "the arena that lists the most");
+    check_kinds(three, 3);
+    for (int place = 0; place < s_match.kind_count; place++) {
+        Test_Check(Setup_ChooseKind(MATCH_ROW_KIND + place) == MOTECH_OK && s_match.kind_chosen == place &&
+                       Setup_Confirm() == MOTECH_OK && s_kind == s_match.kind[place].type && s_level == 65,
+                   "the match starts in the chosen mode");
+    }
+    const int last = s_match.kind_chosen;
+    Test_Check(Setup_ChooseKind(MATCH_ROW_KIND - 1) == MOTECH_ERR_NOT_FOUND &&
+                   Setup_ChooseKind(MATCH_ROW_KIND + s_match.kind_count) == MOTECH_ERR_NOT_FOUND && s_match.kind_chosen == last,
+               "a row past the modes is refused");
+}
+
 /**
  * Runs the checks of the pack rows.
  * @return 0 when every check passed.
  */
 int main(void) {
     Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 3, "the arenas of all packs are counted");
-    Test_Check(Setup_PackArena(2) == &s_spare[0] && !Setup_PackArena(3) && !Setup_PackArena(-1), "they run on by pack");
+    Test_Check(Setup_PackArena(2) == &s_spare[0] && !Setup_PackArena(3) && !Setup_PackArena(-1),
+               "they run on by pack, without an arena that no menu can start");
 
     Test_Text(s_match.plan, sizeof s_match.plan, "plan/64");
     Test_Check(Setup_Choose(MATCH_ROW_PACK + 1) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK &&
@@ -122,6 +161,9 @@ int main(void) {
                "a row past the last arena is no entry");
     Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 1) == MOTECH_OK && s_match.category == 0 && strcmp(s_match.arena, "BASE") == 0,
                "the chains of the cartridge are as before");
+    Test_Check(s_match.kind_count == 0 && Setup_ChooseKind(MATCH_ROW_KIND) == MOTECH_ERR_NOT_FOUND,
+               "and an arena of the cartridge has no mode page");
+    check_modes();
 
     Setup_Release();
     s_yard[0].hidden = true;

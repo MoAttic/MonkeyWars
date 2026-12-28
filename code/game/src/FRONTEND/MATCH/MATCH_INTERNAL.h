@@ -44,6 +44,13 @@ void Setup_Release(void);
 int Setup_Choose(int row);
 
 /**
+ * Sets the match to a mode of the mode page and refreshes the page.
+ * @param row MATCH_ROW_KIND + the place of the mode.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no mode of the arena, or the refusal of the refresh.
+ */
+int Setup_ChooseKind(int row);
+
+/**
  * Reads the rules and the bots into the shared state, deals the bots a match with one local player must have and opens the
  * match options screen.
  * @return MOTECH_OK or a negative MoTechStatus code.

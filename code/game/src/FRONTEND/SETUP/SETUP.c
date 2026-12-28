@@ -9,8 +9,10 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "assets/pack_additive.h"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "ui/screens/mode_words.h"
 #include "ui/ui_screen.h"
 
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
@@ -26,11 +28,9 @@ extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 
 /** The cup category of a match that plays one arena and no cup. */
 static constexpr s32 SETUP_NO_CUP = -1;
 
-/** The match type a pack arena plays, the list of Blood Lust. */
-static constexpr s32 SETUP_PACK_LIST = 2;
-
 /**
- * Gives a pack arena, in the order of the packs and of the arenas of each. A hidden arena is left out.
+ * Gives a pack arena, in the order of the packs and of the arenas of each. A hidden arena is left out, and so is one that
+ * lists no mode a menu can start.
  * @param index From 0.
  * @return The arena, nullptr outside the list.
  */
@@ -38,12 +38,37 @@ const Pack_Arena *Setup_PackArena(int index) {
     for (size_t i = 0; index >= 0 && i < Pack_AdditiveCount(); i++) {
         const Pack_Additive *pack = Pack_AdditiveAt(i);
         for (size_t a = 0; a < pack->arena_count; a++) {
-            if (!pack->arenas[a].hidden && index-- == 0) {
+            const bool offered = !pack->arenas[a].hidden && (pack->arenas[a].modes & PACK_MODES_OFFERED) != 0;
+            if (offered && index-- == 0) {
                 return &pack->arenas[a];
             }
         }
     }
     return nullptr;
+}
+
+/**
+ * Lists the modes of the pack arena the state names: those of the cartridge that the arena lists, then every mode that needs
+ * nothing but places to start from. An arena of the cartridge has no such list, since its column is its mode.
+ * @param match Shared setup state.
+ */
+static void setup_load_kinds(MatchState *match) {
+    static const Pack_Mode order[] = {PACK_MODE_FRAG, PACK_MODE_TEAM, PACK_MODE_TAG, PACK_MODE_FLAG};
+    const Pack_Arena *arena = match->category == MATCH_CATEGORY_PACK ? Setup_PackArena(match->selection - 1) : nullptr;
+    const MoTechGameModes *modes = Modes_All();
+
+    match->kind_count = 0;
+    match->kind_chosen = 0;
+    for (size_t i = 0; arena && i < sizeof order / sizeof order[0]; i++) {
+        if (Pack_ArenaPlays(arena, order[i])) {
+            match->kind[match->kind_count++] = (MatchKind){(int)order[i], ModeTypeTitle((int)order[i])};
+        }
+    }
+    for (uint32_t i = 0; arena && i < modes->count; i++) {
+        if (Modes_PlaysAnywhere(modes->defs[i])) {
+            match->kind[match->kind_count++] = (MatchKind){MODES_KIND_FIRST + (int)i, modes->defs[i]->title};
+        }
+    }
 }
 
 /**
@@ -81,7 +106,7 @@ static int setup_name_entry(MatchState *match) {
 }
 
 /**
- * Reads the entry count of the category the state names, and the name of its entry.
+ * Reads the entry count of the category the state names, the modes of its entry and the name of it.
  * @param match Shared setup state.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a category with no arenas, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
@@ -92,6 +117,7 @@ static int setup_load_entries(MatchState *match) {
         match->packs++;
     }
     match->plan[0] = '\0';
+    setup_load_kinds(match);
     match->selection_count = match->category == MATCH_CATEGORY_PACK
                                  ? match->packs + 1
                                  : ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(match->category));
@@ -153,6 +179,17 @@ int Setup_Choose(int row) {
     return status != MOTECH_OK ? status : UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
 }
 
+int Setup_ChooseKind(int row) {
+    MatchState *match = Match_StateGet();
+    const int place = row - MATCH_ROW_KIND;
+
+    if (place < 0 || place >= match->kind_count) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    match->kind_chosen = place;
+    return UI_ScreenRefresh(MATCH_SCREEN_MODES);
+}
+
 int Setup_Confirm(void) {
     const MatchState *match = Match_StateGet();
 
@@ -162,12 +199,12 @@ int Setup_Confirm(void) {
     ScenarioSetup_ClearFlagBits();
     if (match->category == MATCH_CATEGORY_PACK) {
         const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
-        if (!arena) {
+        if (!arena || match->kind_chosen >= match->kind_count) {
             return MOTECH_ERR_INVALID;
         }
         ScenarioSetup_SetCupCategory(SETUP_NO_CUP);
         ScenarioSetup_SetCupStageCount(match->selection);
-        Random_SetSelectedStage(SETUP_PACK_LIST, (s32)arena->level);
+        Random_SetSelectedStage(match->kind[match->kind_chosen].type, (s32)arena->level);
         return MOTECH_OK;
     }
     const int list = ScenarioSetup_CategoryToList(match->category);

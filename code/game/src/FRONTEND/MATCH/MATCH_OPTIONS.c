@@ -16,6 +16,7 @@
 #include "modes/modes.h"
 #include "motech/gamemode.h"
 #include "motech/status.h"
+#include "ui/screens/mode_words.h"
 #include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 
@@ -36,20 +37,14 @@ static constexpr int MATCH_SOLO_OPEN_SEATS = 3;
 /** The match type of the arena, which its column on Arena Select sets. */
 static int s_arena_type;
 
-/** The word keys of the four match types of the cartridge. */
-static const char *const k_type_words[] = {"mode_capture_the_flag", "mode_frag_tag", "mode_blood_lust", "mode_team_blood_lust"};
-
-/** The most match types one arena can play: those of the cartridge and every mode. */
-enum { MATCH_TYPES_MAX = 4 + MOTECH_GAME_MODES_MAX };
-
 /**
  * Lists the match types the chosen arena can play. A Gauntlet draws its arenas from one column, so it keeps the type of that.
- * An arena of the cartridge plays both kinds of Blood Lust and its own type, a pack arena its own type. Each also plays every
- * mode that needs nothing but places to start from.
+ * An arena of the cartridge plays both kinds of Blood Lust, its own type and every mode that needs nothing but places to start
+ * from. A pack arena plays the modes of its mode page.
  * @param types Receives the types in the order of the row.
  * @return How many there are.
  */
-static int arena_types(int types[MATCH_TYPES_MAX]) {
+static int arena_types(int types[MATCH_KINDS_MAX]) {
     const MatchState *match = Match_StateGet();
     const MoTechGameModes *modes = Modes_All();
     int count = 0;
@@ -58,15 +53,19 @@ static int arena_types(int types[MATCH_TYPES_MAX]) {
         types[0] = s_arena_type;
         return 1;
     }
-    if (match->category != MATCH_CATEGORY_PACK) {
-        types[count++] = MATCH_TYPE_BLOOD_LUST;
-        types[count++] = MATCH_TYPE_TEAM_BLOOD_LUST;
+    if (match->category == MATCH_CATEGORY_PACK) {
+        for (; count < match->kind_count; count++) {
+            types[count] = match->kind[count].type;
+        }
+        return count;
     }
-    if (count == 0 || s_arena_type == MATCH_TYPE_FRAG_TAG || s_arena_type == MATCH_TYPE_CAPTURE_THE_FLAG) {
+    types[count++] = MATCH_TYPE_BLOOD_LUST;
+    types[count++] = MATCH_TYPE_TEAM_BLOOD_LUST;
+    if (s_arena_type == MATCH_TYPE_FRAG_TAG || s_arena_type == MATCH_TYPE_CAPTURE_THE_FLAG) {
         types[count++] = s_arena_type;
     }
     for (uint32_t i = 0; i < modes->count; i++) {
-        if ((modes->defs[i]->markers & ~(uint32_t)MOTECH_GAME_MARKER_SPAWN_FFA) == 0) {
+        if (Modes_PlaysAnywhere(modes->defs[i])) {
             types[count++] = MODES_KIND_FIRST + (int)i;
         }
     }
@@ -79,7 +78,7 @@ static int arena_types(int types[MATCH_TYPES_MAX]) {
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for an arena with one type.
  */
 static int turn_type(int delta) {
-    int types[MATCH_TYPES_MAX];
+    int types[MATCH_KINDS_MAX];
     const int count = arena_types(types);
     int at = 0;
 
@@ -153,7 +152,7 @@ static int step_wrapped(int value, int delta, int low, int high) {
 static void read_rules(MatchOptions *options) {
     const int type = g_currentResultMode.kind;
     const MoTechGameModeDef *mode = Modes_OfKind(type);
-    int types[MATCH_TYPES_MAX];
+    int types[MATCH_KINDS_MAX];
 
     static_assert(MOTECH_GAME_RULES_MAX <= (int)MATCH_LIMIT_COUNT, "each rule of a mode has a slot");
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
@@ -164,10 +163,7 @@ static void read_rules(MatchOptions *options) {
         options->rule_kind[i] = ruled ? mode->rules[i].kind : 0;
     }
     G_TeamsFollow();
-    if (mode)
-        options->mode = mode->title;
-    else
-        options->mode = type >= 0 && type <= MATCH_TYPE_TEAM_BLOOD_LUST ? k_type_words[type] : nullptr;
+    options->mode = mode ? mode->title : ModeTypeTitle(type);
     options->modes = arena_types(types);
     options->team_row = mode && (mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0;
     options->teams = options->team_row ? G_TeamsCount() : 0;

@@ -22,6 +22,7 @@
 #include "../ui_scene.h"
 #include "../screens/console_page.h"
 #include "../screens/match_heads.h"
+#include "../screens/mode_words.h"
 #include "../screens/team_select.h"
 #include "../ui_screen.h"
 
@@ -44,6 +45,9 @@ static MoTechRect s_totem_boxes[PAGE_TOTEMS];
 static bool s_totem_misplaced;
 /* The sides of the glyphs drawn under the glass, where the name of the arena stands. */
 static float s_name_left, s_name_right;
+/* The sides of the glyphs drawn over the glass, where the name of the mode stands, and how many there are. */
+static float s_mode_left, s_mode_right, s_mode_bottom;
+static int s_mode_glyphs;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -93,6 +97,12 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     if (quad->image && quad->image->rgba == s_font && quad->dst.y >= 975.0f && quad->dst.y < 1040.0f) {
         s_name_left = fminf(s_name_left, quad->dst.x);
         s_name_right = fmaxf(s_name_right, quad->dst.x + quad->dst.w);
+    }
+    if (quad->image && quad->image->rgba == s_font && quad->dst.y < 88.0f) {
+        s_mode_left = fminf(s_mode_left, quad->dst.x);
+        s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
+        s_mode_bottom = fmaxf(s_mode_bottom, quad->dst.y + quad->dst.h);
+        s_mode_glyphs++;
     }
     s_bar_drawn = s_bar_drawn || (quad->image && quad->image->rgba == s_pictures[strtol(UI_ART_CONSOLE_BAR, nullptr, 10)]);
     if (quad->image && quad->image->rgba == s_totem_rgba) {
@@ -356,6 +366,108 @@ static void check_layout(const UI_Assets *assets) {
     *match = (MatchState){.players = 1};
 }
 
+/** Opens a page, draws it once and measures the words over its glass. */
+static void draw_over_glass(const UI_Assets *assets, int owner, float w) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
+    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
+        UI_SceneTick(nullptr);
+    s_mode_left = 1e9f;
+    s_mode_right = s_mode_bottom = -1e9f;
+    s_mode_glyphs = 0;
+    Test_Check(UI_SceneEmit(assets, &k_api, w, 1080.0f) == MOTECH_OK, "the page draws");
+}
+
+/** Counts the letters of a line, which each draw a glyph. */
+static int letters(const char *words) {
+    int count = 0;
+    for (; *words != '\0'; words++)
+        count += *words != ' ';
+    return count;
+}
+
+/** The mode of the chosen column stands over the heads, centred on the chains and clear of the console and the heads. */
+static void check_mode_names(const UI_Assets *assets) {
+    static const char *const names[MATCH_CATEGORY_COUNT] = {"BLOOD LUST", "TEAM BLOOD LUST", "FRAG TAG", "CAPTURE THE FLAG"};
+    MatchState *match = Match_StateGet();
+    static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
+        for (int entry = 0; entry < 2; entry++) {
+            *match = (MatchState){.players = 1, .category = category, .selection = entry, .arena = "HOPELESS"};
+            for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+                draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
+                Test_Check(s_mode_glyphs >= letters(names[category]), "the name of the mode is drawn whole");
+                Test_Check(s_mode_bottom <= 21.0f * 1080.0f / 222.0f + 1.0f, "over the heads");
+            }
+            draw_over_glass(assets, MATCH_SCREEN_SCENARIO, 1920.0f);
+            Test_Check(fabsf((s_mode_left + s_mode_right) * 0.5f - 850.0f) <= 8.0f && s_mode_left > 456.0f,
+                       "centred on the chains and beside the console");
+        }
+    }
+    *match = (MatchState){.players = 1};
+}
+
+/** Gives the match a pack arena with a number of modes. */
+static void set_kinds(int count) {
+    static const char *const titles[] = {"mode_blood_lust",  "mode_team_blood_lust", "mode_frag_tag",      "mode_golden_arrow",
+                                         "mode_last_stand", "mode_color_tag",       "mode_arsenal_of_war", "mode_capture_the_flag"};
+    MatchState *match = Match_StateGet();
+    *match = (MatchState){.players = 1, .category = MATCH_CATEGORY_PACK, .selection = 1, .packs = 1, .arena = "YARD",
+                          .kind_count = count};
+    for (int i = 0; i < count && i < MATCH_KINDS_MAX; i++)
+        match->kind[i] = (MatchKind){.type = i, .title = titles[i % 8]};
+}
+
+/** The mode page: a row for each mode and the way back, the cursor on the chosen one, and a state it cannot show opens none. */
+static void check_mode_page(const UI_Assets *assets) {
+    MatchState *match = Match_StateGet();
+    for (int count = 1; count <= MATCH_KIND_ROWS; count++) {
+        set_kinds(count);
+        draw_over_glass(assets, MATCH_SCREEN_SCENARIO, 1920.0f);
+        Test_Check(s_mode_glyphs > 0, "Arena Select says how many modes the arena plays");
+        for (match->kind_chosen = 0; match->kind_chosen < count; match->kind_chosen++) {
+            draw_over_glass(assets, MATCH_SCREEN_MODES, match->kind_chosen % 2 == 0 ? 1440.0f : 1920.0f);
+            UI_SceneRow rows[MAX_IDS];
+            const int total = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+            int modes = 0, back = 0;
+            for (int i = 0; i < total; i++) {
+                modes += rows[i].focusable && rows[i].id >= MATCH_ROW_KIND && rows[i].id < MATCH_ROW_KIND + count;
+                back += rows[i].focusable && rows[i].id == MATCH_ROW_BACK;
+            }
+            Test_Check(modes == count && back == 1, "each mode is a row over GO BACK");
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_KIND + match->kind_chosen, "the cursor stands on the chosen mode");
+        }
+    }
+    static const struct {
+        int count, chosen;
+    } bad[] = {{0, 0}, {MATCH_KIND_ROWS + 1, 0}, {3, 3}, {3, -1}};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        set_kinds(bad[i].count);
+        match->kind_chosen = bad[i].chosen;
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(MATCH_SCREEN_MODES) != MOTECH_OK, "a state with no such mode opens no page");
+    }
+    *match = (MatchState){.players = 1};
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_MODES) != MOTECH_OK, "an arena of the cartridge has no mode page");
+}
+
+/** Every mode says how to win it, in lines that fit the upper bay. */
+static void check_goals(void) {
+    for (int type = 0; type < 4; type++)
+        Test_Check(ModeTypeTitle(type) && ModeWords(ModeTypeTitle(type)) && ModeGoal(ModeTypeTitle(type), 0), "a type has its words");
+    Test_Check(!ModeTypeTitle(-1) && !ModeTypeTitle(4), "and no other number has");
+    Test_Check(!ModeGoal(nullptr, 0) && !ModeGoal("mode_nothing", 0) && !ModeGoal("mode_frag_tag", -1) &&
+                   !ModeGoal("mode_frag_tag", MODE_GOAL_LINES),
+               "a key or line that is not there has no words");
+    static const char *const modes[] = {"mode_blood_lust",   "mode_team_blood_lust", "mode_frag_tag",  "mode_capture_the_flag",
+                                        "mode_golden_arrow", "mode_last_stand",      "mode_color_tag", "mode_arsenal_of_war"};
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++)
+        for (int line = 0; line < MODE_GOAL_LINES; line++)
+            Test_Check(ModeGoal(modes[i], line) && strlen(ModeGoal(modes[i], line)) <= 12, "a line fits the bay");
+}
+
 /** Walks the states of the arena page. */
 static void check_chain(UI_Assets *assets) {
     MatchState *match = Match_StateGet();
@@ -376,6 +488,7 @@ static void check_chain(UI_Assets *assets) {
     Test_Check(s_link_quads == 46 + 10 * 3, "the chain shows ten links");
 
     match->category = MATCH_CATEGORY_PACK;
+    match->kind_count = 5;
     static const int chosen[][2] = {{0, 0}, {5, 0}, {6, 1}, {20, 15}, {31, 22}};
     for (size_t i = 0; i < sizeof chosen / sizeof chosen[0]; i++) {
         match->selection = chosen[i][0] + 1;
@@ -419,6 +532,9 @@ int main(void) {
     s_totem_rgba = totem->rgba;
     check_totems(assets);
     check_layout(assets);
+    check_mode_names(assets);
+    check_mode_page(assets);
+    check_goals();
     check_chain(assets);
     UI_ScreenReset();
     UI_SceneClearAll();

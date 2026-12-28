@@ -115,6 +115,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20043, "Teams", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20046, "N64 reset confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20047, "Trial map quit", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {20048, "Arena modes", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
     };
 #undef CP
 #undef CT

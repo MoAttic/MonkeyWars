@@ -68,6 +68,7 @@ extern s32 Join_FindJoinModelIndex(s32 row, s32 id);
 extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
+extern bool g_seam_pack; /* engine_seam.c */
 extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Stage_PlaceStageOpponents(void);
@@ -819,6 +820,48 @@ static void check_every_arena(void) {
     Test_Check(arenas == ARENAS, "the four categories hold every arena once");
 }
 
+/** A pack arena leads over its mode page to the match options, which open on the chosen mode and turn through the same ones. */
+static void check_pack_modes(void) {
+    const MatchOptions *options = &s_match.options;
+    fresh_game();
+    g_seam_pack = true;
+    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    Setup_Release();
+    Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 1, "the pack brings an arena");
+    Test_Check(act(MWUI_ACT_FOCUS, MATCH_ROW_PACK, 0) == MOTECH_OK && act(MWUI_ACT_ACTIVATE, MATCH_ROW_PACK, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODES,
+               "its arena opens the mode page");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO &&
+                   act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODES &&
+                   act(MWUI_ACT_ACTIVATE, MATCH_ROW_BACK, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
+               "back and GO BACK return to the arena, and the strap leads on too");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_OK && s_match.kind_count >= 7, "three of its own and four more");
+    for (int place = 0; place < s_match.kind_count; place++) {
+        const int type = s_match.kind[place].type;
+        Test_Check(act(MWUI_ACT_FOCUS, MATCH_ROW_KIND + place, 0) == MOTECH_OK && s_match.kind_chosen == place,
+                   "the cursor chooses the mode");
+        Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_KIND + place, 0) == MOTECH_OK &&
+                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_currentResultMode.kind == type &&
+                       g_selectedLevelId == PACK_LEVEL_FIRST && options->modes == s_match.kind_count,
+                   "accept opens the options on that mode and arena");
+        bool seen[MATCH_KINDS_MAX] = {false};
+        for (int turn = 0; turn < s_match.kind_count; turn++) {
+            Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_MODE, 1) == MOTECH_OK, "GAME MODE turns");
+            for (int i = 0; i < s_match.kind_count; i++) {
+                seen[i] = seen[i] || s_match.kind[i].type == g_currentResultMode.kind;
+            }
+        }
+        Test_Check(g_currentResultMode.kind == type, "and comes round to the first");
+        for (int i = 0; i < s_match.kind_count; i++) {
+            Test_Check(seen[i], "through every mode of the page");
+        }
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODES, "back to the modes");
+    }
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_KIND + s_match.kind_count, 0) == MOTECH_ERR_NOT_FOUND, "no row past the last mode");
+    g_seam_pack = false;
+    Setup_Release();
+}
+
 /** The Trials pages open the character page with its state: the rows turn, confirm and lead on, and the play mode stays. */
 static void check_trials_selection(void) {
     fresh_game();
@@ -1252,6 +1295,7 @@ int main(void) {
     check_bot_default();
     check_match_starts();
     check_every_arena();
+    check_pack_modes();
     check_trials_selection();
     check_way_back();
     check_fixed_loadout();

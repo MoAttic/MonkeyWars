@@ -8,6 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "motech/gamemode.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,7 +20,8 @@ enum {
     MATCH_SCREEN_OPTIONS = 21,
     MATCH_SCREEN_PLAYERS = 26,
     MATCH_SCREEN_MULTIPLAYER = 20018,
-    MATCH_SCREEN_QUICKMATCH = 20027
+    MATCH_SCREEN_QUICKMATCH = 20027,
+    MATCH_SCREEN_MODES = 20048
 };
 
 /** Row identifiers the screens hand to G_MenuMatchAction. Player and humans rows run 1 to 4. FOUR BOTS follows the humans
@@ -46,6 +49,9 @@ enum {
     MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 4,
     MATCH_ROW_TEAMS = MATCH_ROW_KILL_FRIEND + 5
 };
+
+/** The mode page of a pack arena: the row of the mode at place n is MATCH_ROW_KIND + n, and the page has room for so many. */
+enum { MATCH_ROW_KIND = 40, MATCH_KIND_ROWS = 10 };
 
 /**
  * The arenas of the scenario screen hang from four heads. Entry 0 of a category is its Gauntlet, the frame around the head,
@@ -88,6 +94,15 @@ typedef struct MatchOptions {
     bool one_holds_all;               /* one team holds everyone, so the match may not start */
 } MatchOptions;
 
+/** One mode a pack arena can play. */
+typedef struct MatchKind {
+    int type;          /* the match type of the game, or that of a mode of code/modes */
+    const char *title; /* its word key, for ModeWords */
+} MatchKind;
+
+/** The most modes one arena can play: the four of the cartridge and every mode of code/modes. */
+enum { MATCH_KINDS_MAX = 4 + MOTECH_GAME_MODES_MAX };
+
 /** The player count, arena category and arena entry the setup screens show. The game side owns every change. */
 typedef struct MatchState {
     MatchOptions options;
@@ -99,6 +114,9 @@ typedef struct MatchState {
     char arena[MATCH_ARENA_NAME_CAPACITY]; /* the name of the entry, set with it */
     int packs;                             /* pack arenas installed */
     char plan[16];                         /* the picture key of the plan, empty until it is drawn */
+    MatchKind kind[MATCH_KINDS_MAX];       /* the modes of the pack arena, in the order of its mode page */
+    int kind_count;                        /* 0 for an arena of the cartridge, whose column is its mode */
+    int kind_chosen;                       /* the place of the mode the match starts in */
 } MatchState;
 
 /**

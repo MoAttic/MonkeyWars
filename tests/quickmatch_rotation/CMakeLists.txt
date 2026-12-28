@@ -27,6 +27,7 @@ set(units
     "${game}/FRONTEND/SETUP/SETUP.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 if(RAGE_SANITIZERS)
@@ -50,6 +51,6 @@ else()
     # The idle demo reads the seed of the run, which the test tells in place of an engine.
     target_link_options(test_quickmatch_rotation PRIVATE -Wl,--gc-sections "LINKER:--wrap=motech_engine_rng_seed")
 endif()
-target_link_libraries(test_quickmatch_rotation PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
+target_link_libraries(test_quickmatch_rotation PRIVATE rw_modes motech_core motech_pack motech_ui motech_render motech_input m)
 add_test(NAME quickmatch_rotation COMMAND test_quickmatch_rotation)
 set_tests_properties(quickmatch_rotation PROPERTIES LABELS slice TIMEOUT 30)

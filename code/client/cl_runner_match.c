@@ -84,6 +84,26 @@ bool Runner_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
 }
 
 /**
+ * A network match asks for its Quickmatch. Unlike the match of a console command it may hold bots alone, which is no demo:
+ * it neither ends on a press nor on the clock of the title. Any thread.
+ * @param spec The match, whose views are taken as they stand.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err for an invalid spec.
+ */
+bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
+{
+    if (!Com_MatchSpecValidate(spec, err, err_size))
+        return false;
+    pthread_mutex_lock(&lock);
+    Runner_MatchFromSpec(&pending, spec);
+    pending.start = RUNNER_QUICKMATCH;
+    waiting = true;
+    pthread_mutex_unlock(&lock);
+    return true;
+}
+
+/**
  * A console command or a launch cvar asks for a one player trial. It replaces an older request. Any thread.
  * @param spec The launch.
  * @param err Receives the reason of a refusal.

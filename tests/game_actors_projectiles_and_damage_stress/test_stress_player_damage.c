@@ -22,6 +22,7 @@ extern s32 Barrel_GetImpactSlot(void *actor);
 Shared_World g_world;
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
+const struct NetSeam *g_netSeam;
 
 static SharedPlayer victim;
 static Shared_PlayerSettingsRecord record;

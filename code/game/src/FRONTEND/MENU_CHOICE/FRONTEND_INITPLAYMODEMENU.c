@@ -416,6 +416,9 @@ int Frontend_RunRunnerRequest(int owner) {
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
+    if (g_netSeam != NULL) {
+        g_netSeam->seat();
+    }
     Menu_SetQuickmatchOptionsTransition(1);
     UI_ScreenOpen(25);
     return 1;

@@ -11,6 +11,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/WORLD_SNAPSHOT.H"
@@ -18,7 +19,7 @@
 /* A platform or lift is the actor that runs this motion. */
 extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *actor, struct Dest *behavior);
 
-static_assert(sizeof(WorldFighterState) == 13 * 4, "a fighter record holds no padding");
+static_assert(sizeof(WorldFighterState) == 15 * 4, "a fighter record holds no padding");
 static_assert(sizeof(WorldProjectileState) == 8 * 4, "a projectile record holds no padding");
 static_assert(sizeof(WorldMoverState) == 5 * 4, "a mover record holds no padding");
 static_assert(sizeof g_world.batchSlotPool.effects / sizeof g_world.batchSlotPool.effects[0] == WORLD_PROJECTILE_IDS,
@@ -34,6 +35,9 @@ static const uint16_t hurting_effects[] = {
     1073, 1074, 1075, 1079, 1081, 1200, 1201, 1204, 1211, 1212, 1217, 1218, 1220, 1221, 1225, 1226, 1227, 1229,
     1231, 1232, 1233, 1235, 1242, 1245, 1248, 1251,
 };
+
+/* The input bits of a player. */
+enum { BUTTON_BITS = 20, BUTTON_MASK = (1 << BUTTON_BITS) - 1 };
 
 /* What the last gather saw in an id, to tell a new entity from the one before. */
 typedef struct Slot {
@@ -162,6 +166,8 @@ static size_t record_of(const Entity *entity, void *state) {
         record.action = player->actionState;
         record.team = player->actor.team;
         record.flags = (uint32_t)player->actor.flags;
+        record.buttons = (uint32_t)player->inputFlags & BUTTON_MASK;
+        record.score = player->record != NULL ? ((const Shared_PlayerSettingsRecord *)player->record)->score : 0;
         memcpy(state, &record, sizeof record);
         return sizeof record;
     }
@@ -312,6 +318,8 @@ static const MoTechFieldDef fighter_fields[] = {
     FIELD(WorldFighterState, action, MOTECH_FIELD_SINT, 16),
     FIELD(WorldFighterState, team, MOTECH_FIELD_SINT, 8),
     FIELD(WorldFighterState, flags, MOTECH_FIELD_UINT, 32),
+    FIELD(WorldFighterState, buttons, MOTECH_FIELD_UINT, BUTTON_BITS),
+    FIELD(WorldFighterState, score, MOTECH_FIELD_SINT, 16),
 };
 static const MoTechFieldDef projectile_fields[] = {
     FIELD(WorldProjectileState, type, MOTECH_FIELD_UINT, 16),
@@ -350,6 +358,24 @@ const MoTechReplicationOps *World_ReplicationOps(void) {
     return &replication;
 }
 
+void World_MoverPlace(uint32_t id, const WorldMoverState *state) {
+    LevelActor *actors = g_world.actors;
+    uint32_t next = WORLD_MOVER_FIRST;
+    for (s32 i = 0; i < g_world.actorCount && next <= id; i++) {
+        if ((uintptr_t)actors[i].behavior.enter != (uintptr_t)PlayerMatrix_UpdateTriggeredMotion || next++ != id) {
+            continue;
+        }
+        actors[i].position0 = (CVector3){state->position[0], state->position[1], state->position[2]};
+        actors[i].yaw = (float)((double)(int32_t)state->yaw * (6.283185307179586 / 4294967296.0));
+    }
+}
+
+/** Adds the record of one entity to a digest. */
+static uint64_t mix_record(uint64_t hash, uint32_t id, uint32_t entity_class, const void *state, size_t size) {
+    const uint32_t head[2] = {id, entity_class};
+    return motech_state_mix(motech_state_mix(hash, head, sizeof head), state, size);
+}
+
 uint64_t World_SnapshotDigest(void) {
     take_census();
     uint64_t hash = MOTECH_STATE_HASH_START;
@@ -360,9 +386,16 @@ uint64_t World_SnapshotDigest(void) {
         }
         uint8_t state[MOTECH_ENTITY_STATE_MAX_BYTES];
         const size_t size = record_of(entity, state);
-        const uint32_t head[2] = {id, (uint32_t)entity->entity_class};
-        hash = motech_state_mix(hash, head, sizeof head);
-        hash = motech_state_mix(hash, state, size);
+        hash = mix_record(hash, id, (uint32_t)entity->entity_class, state, size);
+    }
+    return hash;
+}
+
+uint64_t World_SnapshotDigestOf(const MoTechEntityView *views, int count) {
+    uint64_t hash = MOTECH_STATE_HASH_START;
+    for (int i = 0; i < count; i++) {
+        const MoTechEntityRef *entity = &views[i].entity;
+        hash = mix_record(hash, entity->id, entity->entity_class, views[i].older, classes[entity->entity_class].state_bytes);
     }
     return hash;
 }

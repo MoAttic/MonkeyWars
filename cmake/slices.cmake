@@ -82,6 +82,7 @@ endfunction()
 #   rw_fighter   code/fighter, the pose and the ragdoll of pack characters
 #   rw_trials    code/trials, the maps of the Trials and the run through one
 #   rw_modes     code/modes, the game modes that play through the match of MoTech
+#   rw_net       code/net, the network match behind the net commands
 include("${CMAKE_CURRENT_LIST_DIR}/identity.cmake")
 function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
@@ -139,6 +140,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics motech_character_blend)
     rage_slice_library(rw_trials GLOB code/trials/*.c)
     rage_slice_library(rw_modes GLOB code/modes/*.c LINK motech_gamemode)
+    rage_slice_library(rw_net GLOB code/net/*.c LINK motech_netudp)
     # The bridge reads the records of the game. -idirafter makes their older headers system headers.
     target_compile_options(rw_modes PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     target_compile_definitions(rw_modes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -156,7 +158,7 @@ function(rage_define_slices sdl_target)
     # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
     add_library(rw_engine INTERFACE)
     target_link_libraries(rw_engine INTERFACE
-        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio,rw_level,rw_fighter,rw_trials,rw_modes>")
+        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio,rw_level,rw_fighter,rw_trials,rw_modes,rw_net>")
     # The plugins that the start of the game creates for pack characters.
     target_link_libraries(rw_engine INTERFACE motech_animation motech_ozz motech_jolt)
     if(UNIX)

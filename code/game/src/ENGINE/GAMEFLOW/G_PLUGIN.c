@@ -37,6 +37,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/NET_GAME.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/WORLD_SNAPSHOT.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -158,7 +159,9 @@ void G_Tick(void *self, double fixed_dt) {
     } else {
         Cache_PumpLoads();
     }
-    Game_Tick(&g_gameSession, fixed_dt);
+    if (!Net_GameTick(fixed_dt)) {
+        Game_Tick(&g_gameSession, fixed_dt);
+    }
     IN_LookFrameBuilt();
     /* The alpha compare noise moves once a built frame, at any render rate. */
     Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));

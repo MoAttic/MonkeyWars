@@ -132,4 +132,37 @@ that hold an effect that can hurt a fighter, and ids 192 and up the platforms an
 fields. A reused id gets a new generation. Fighters have priority 255 and other entities less the farther they are from the
 viewer. The world log is empty. `World_SnapshotDigest` hashes every record in id order.
 
-No message carries these records yet, so `net_protocol` stays 1.
+A fighter record also holds the held buttons and the score, from which a joined machine plays the weapon and the score list.
+
+## A network match
+
+`code/net` runs a match and `docs` calls it a net match. The console opens and joins it, there is no menu:
+
+| Command | Effect |
+|---|---|
+| `net_host [port] [map] [local_seats] [max_peers] [max_players]` | opens a match on the arena and the settings of the match commands |
+| `net_connect <addr[:port]> [local_seats] [passphrase]` | joins the match at a numeric address |
+| `net_disconnect` | leaves it, or closes it on its host |
+| `net_passphrase [text]` | what others type to join the next match hosted here. It stays in memory |
+| `net_status`, `net_players` | the links, the digest and the views, and who drives each fighter |
+| `net_kick <slot or peer>` | sends a machine away, by one of its players or as `peer2` |
+| `say <text>` | talks to everyone |
+
+Three limits stay apart. `net_max_peers` counts the machines that may join (1 to 15). `net_max_players` counts the fighters, people
+and bots (2 to 16, the length of every table of the game). `local_seats` counts the people on one machine (up to 4, its pads).
+A machine claims all its seats in one handshake and sends their commands in one packet a step over one encrypted UDP connection.
+It draws a view for its own seats alone.
+
+Every fighter exists from the start. A person who joins takes one over from a bot, and a bot takes it back when the person
+leaves. The host refuses a machine too many, or more seats than bots, because the match is full.
+
+The host steps the world once an engine tick, `sim_hz` times a second, and refuses a machine with another `sim_hz`. It sends
+each machine up to `net_rate` snapshots a second with the digest of each step. `net_status` on a joined machine tells how many of the received steps have the digest of the host. The joined machine plays
+the arena as a shadow (`PORT/NET_SEAM.H`): its own code draws and sounds the match, and the host alone decides places, health,
+actions, weapons and scores. Its own fighters walk ahead of the host and are pulled to the place the host gives them.
+`net_predict 0` turns that off.
+
+The match digest of the handshake covers `net_protocol` and `sim_abi`. The content header of the host follows, and
+`Com_ContentCompare` names what differs. A message of `code/net` that changes raises `net_protocol` by one.
+
+Pickups are not in a snapshot yet. A joined machine takes them away by its own game code.

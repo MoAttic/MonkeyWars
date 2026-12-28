@@ -1,3 +1,4 @@
+#include "PORT/NET_SEAM.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -449,6 +450,9 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     s32 remaining;
     if (Cinema_IsSequenceActive() != 0 || Playerai_IsRoundEndState(player) != 0 || g_world.frozen != 0) {
         return;
+    }
+    if (Net_SeamShadow()) {
+        return; /* the host alone hurts a fighter */
     }
     if (((u32)g_gameSettings.flags & 1u) && kind != 32) {
         return;

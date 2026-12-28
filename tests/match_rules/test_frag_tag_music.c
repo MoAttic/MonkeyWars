@@ -24,6 +24,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MUSIC_TRACKS.H"
+#include "PORT/NET_SEAM.H"
 #include "PORT/PACK_AUDIO.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "audio/s_cues.h"
@@ -37,6 +38,11 @@
 #include "ui/ui_screen.h"
 
 extern void Stage_StartConfiguredMatch(void);
+
+/* No network match runs, so nobody asks for its seed. */
+void Com_RngReseed(uint64_t seed) {
+    Test_Check(seed == 0, "no match reseeds here");
+}
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Playerai_StopInactivePlayerSounds(char *game);
 
@@ -49,6 +55,7 @@ constexpr uint32_t TRACK_PACK = S_CUE_PACK_FIRST + 3, TRACK_LOST = S_CUE_PACK_FI
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 Shared_World g_world;
+const NetSeam *g_netSeam;
 LevelGoal g_currentResultMode;
 Preset *g_currentStagePreset;
 s32 g_selectedLevelId;

@@ -196,7 +196,25 @@ static void replay_gives_the_same_fields(void) {
     }
 }
 
+/* A command turns bare angles as it turns a player, and one of a stick turns nothing. */
+static void turns_bare_angles(void) {
+    MoTechMoveCmd command;
+    float yaw = 1.0f, pitch = 0.2f;
+
+    start();
+    player.actor.yaw = yaw;
+    player.pitch = pitch;
+    Player_CommandRead(&player, &command);
+    Player_CommandTurn(&command, &yaw, &pitch);
+    Test_Check(yaw == 1.0f && pitch == 0.2f, "a stick leaves the angles alone");
+    Player_CommandLook(&player, -0.75, 0.125);
+    Player_CommandRead(&player, &command);
+    Player_CommandTurn(&command, &yaw, &pitch);
+    Test_Check(fabsf(yaw - 0.25f) < 1e-6f && fabsf(pitch - 0.325f) < 1e-6f, "a look turns them");
+}
+
 int main(void) {
+    turns_bare_angles();
     round_trip();
     rapid_fire();
     repeat_holds_and_presses_nothing();

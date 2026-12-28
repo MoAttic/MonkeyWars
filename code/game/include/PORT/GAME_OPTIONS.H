@@ -9,9 +9,11 @@
 #include "motech/engine.h"
 #include "motech/rng.h"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/NET_SEAM.H"
 
 /**
  * Reads a toggle cvar. A cvar that was never registered stops the game, there is no default.
@@ -44,6 +46,10 @@ static inline uint64_t G_PinnedSeed(void) {
  * An unpinned run is left alone: a reset there would make every next Quickmatch repeat the first.
  */
 static inline void G_MatchReseed(void) {
+    if (g_netSeam != NULL) {
+        Com_RngReseed(g_netSeam->seed);
+        return;
+    }
     if (G_PinnedSeed() == 0) {
         return;
     }

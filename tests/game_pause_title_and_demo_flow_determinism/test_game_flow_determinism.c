@@ -88,6 +88,7 @@ enum { PAGE_RESULTS = 17, PAGE_ARCADE = 20018, PLAYERS = 4, STACK = 16, LAYERS =
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
 Shared_World g_world;
+const struct NetSeam *g_netSeam;
 LevelGoal g_currentResultMode;
 struct ControllerProfile g_controllerProfiles[4], g_combinedControllerProfile;
 struct RumbleNodePoolView g_controllerRumblePool;

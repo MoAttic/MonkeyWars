@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "motech/session.h"
 #include "motech/sim.h"
 #include "motech/state.h"
 
@@ -39,6 +40,8 @@ typedef struct WorldFighterState {
     int32_t action;
     int32_t team;
     uint32_t flags;
+    uint32_t buttons; /* held in the last step, from which a joined machine plays the weapon of the fighter */
+    int32_t score;
 } WorldFighterState;
 
 typedef struct WorldProjectileState {
@@ -71,6 +74,22 @@ const MoTechStateSet *World_StateSet(void);
  * @return The digest, equal for equal worlds.
  */
 [[nodiscard]] uint64_t World_SnapshotDigest(void);
+
+/**
+ * Digests the entity records a joined machine received for one step.
+ * @param views The entities at exactly that step in rising id order, as motech_session_entities gives them. The older state
+ * counts.
+ * @param count The entities.
+ * @return What World_SnapshotDigest gave the host after that step, when every record arrived.
+ */
+[[nodiscard]] uint64_t World_SnapshotDigestOf(const struct MoTechEntityView *views, int count);
+
+/**
+ * Puts a platform or lift of a joined machine where the host has it.
+ * @param id The entity id of the platform.
+ * @param state What the host said. An id with no platform is left alone.
+ */
+void World_MoverPlace(uint32_t id, const WorldMoverState *state);
 
 /**
  * Tells whether a particle of an effect type can hurt a fighter, so it is replicated.

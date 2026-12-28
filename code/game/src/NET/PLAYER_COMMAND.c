@@ -86,6 +86,13 @@ bool Player_CommandTakeLook(const SharedPlayer *player, double *yaw, double *pit
     return true;
 }
 
+void Player_CommandTurn(const MoTechMoveCmd *command, float *yaw, float *pitch) {
+    if ((command->title[3] & LOOK_BIT) == 0)
+        return;
+    *yaw = (float)((double)*yaw + way_between(turns_of(*yaw), command->yaw));
+    *pitch = (float)((double)*pitch + way_between(turns_of(*pitch), command->pitch));
+}
+
 /* Writes the angles a device asks for. The pitch stays short of the far side, where the way back would turn around. */
 static void write_look(CommandSeat *seat, const SharedPlayer *player, MoTechMoveCmd *command) {
     const double half = TURN / 2.0 - 0.01;

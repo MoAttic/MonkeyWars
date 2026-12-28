@@ -40,6 +40,15 @@ void Player_CommandLook(const struct SharedPlayer *player, double yaw, double pi
 bool Player_CommandTakeLook(const struct SharedPlayer *player, double *yaw, double *pitch);
 
 /**
+ * Turns two angles by a command with the look bit. The range of the view is left to the step.
+ *
+ * @param command The command. One without the look bit turns nothing.
+ * @param yaw Radians, turned the short way to the yaw of the command.
+ * @param pitch Radians, turned the short way to the pitch of the command.
+ */
+void Player_CommandTurn(const MoTechMoveCmd *command, float *yaw, float *pitch);
+
+/**
  * Builds the command of a player's input fields. Call it once for each step of input: each call flips the toggle of every
  * press and double tap the fields hold.
  *

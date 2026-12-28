@@ -44,6 +44,15 @@ void Runner_MatchToSpec(Com_MatchSpec *spec, const RunnerMatch *match);
 bool Runner_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size);
 
 /**
+ * Asks for the Quickmatch of a network match, which may hold bots alone. It replaces an older request. Any thread.
+ * @param spec The match, whose views are taken as they stand.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending.
+ */
+bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_size);
+
+/**
  * A console command or a launch cvar asks for a one player trial. It replaces an older request. Any thread.
  * @param spec The launch.
  * @param err Receives the reason of a refusal.

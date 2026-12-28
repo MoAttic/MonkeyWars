@@ -24,6 +24,7 @@ GameSession g_gameSession;
 enum { POOL = 4, ACTORS = 900, PROJECTILE_A = 0, PROJECTILE_B = 5, HARMLESS = 9, ENTITIES = 6 };
 
 static SharedPlayer s_players[POOL];
+static Shared_PlayerSettingsRecord s_records[POOL];
 static LevelActor s_actors[ACTORS];
 static jmp_buf s_fatalJump;
 static bool s_fatalExpected;
@@ -63,6 +64,9 @@ static void fill_fighter(SharedPlayer *player, float x, int health, int team) {
     player->actionState = 3;
     player->actor.team = (s8)team;
     player->actor.flags = 0x2100;
+    player->inputFlags = 0x2000;
+    player->record = &s_records[player - s_players];
+    s_records[player - s_players] = (Shared_PlayerSettingsRecord){.score = 12};
 }
 
 static void fill_projectile(int slot, int type, const SharedPlayer *owner, float x) {
@@ -383,6 +387,7 @@ static void test_session(uint32_t loss_per_10000) {
     for (int i = 0; i < count; i++) {
         check_view(&views[i]);
     }
+    Test_Check(World_SnapshotDigestOf(views, count) == World_SnapshotDigest(), "the received records have the digest of the host");
     for (uint32_t i = 0; i < ENDPOINTS; i++) {
         motech_session_destroy(s_sessions[i]);
     }

@@ -2,6 +2,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
 #include "PORT/MOUSE_LOOK.H"
 #include "input/in_look.h"
@@ -131,10 +132,12 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
         rules = &g_gameSettings.counters;
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
-            ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
-            if (player->computerControlled == 0) {
-                hand_look(player);
-                Player_CommandPass(player); /* a bot passes its own after it thinks */
+            if (g_netSeam == NULL || !g_netSeam->command(player)) {
+                ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
+                if (player->computerControlled == 0) {
+                    hand_look(player);
+                    Player_CommandPass(player); /* a bot passes its own after it thinks */
+                }
             }
             if (rules->teams != 0 || rules->m_bCTFOn != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
@@ -143,6 +146,9 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                 Player_UpdateBodyMovementAndActions(player);
             }
             Player_UpdatePlayerCamera(player, player);
+        }
+        if (g_netSeam != NULL) {
+            g_netSeam->follow();
         }
         const bool spectated = spectated_match(world);
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
@@ -155,7 +161,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (!G_FrontendActive() && !ResultsSweep_Active() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
+                } else if (g_netSeam == NULL && !G_FrontendActive() && !ResultsSweep_Active() /* no one stops a network match */ && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
                            && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     TeamSelect_EmptyWeaponWheelHook();
@@ -165,9 +171,11 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                 }
             }
         }
-        Playerai_UpdateRoundLimits(world);
-        Player_UpdateFragTagSelection(world);
-        Player_ReleaseWaitingPlayer(world);
+        if (!Net_SeamShadow()) { /* the host decides the round */
+            Playerai_UpdateRoundLimits(world);
+            Player_UpdateFragTagSelection(world);
+            Player_ReleaseWaitingPlayer(world);
+        }
     }
 }
 

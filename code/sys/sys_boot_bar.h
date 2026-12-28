@@ -114,9 +114,12 @@ typedef struct {
 } SysBootText;
 
 /* The advance of a glyph in atlas pixels: its width from the archive's metrics plus the font's letter spacing, as the menu
- * text (ui_text.h) lays a line out. */
+ * text (ui_text.h) lays a line out. 0 for a character outside the atlas. */
 static inline float sys_boot_advance(const SysBootFont *font, char c) {
-    return (float)font->widths[(unsigned char)c - SYS_BOOT_FONT_FIRST] + (float)font->letter_spacing;
+    const unsigned index = (unsigned char)c - SYS_BOOT_FONT_FIRST;
+    if (index >= SYS_BOOT_FONT_COUNT)
+        return 0.0f;
+    return (float)font->widths[index] + (float)font->letter_spacing;
 }
 
 /* The atlas rows the ink of a line covers, from *top to one past the last. False for a character outside the atlas or a

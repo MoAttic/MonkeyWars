@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The bodies of the dead: the real glue, the real push table and the real physics over a fake cartridge model of three
- * bones, a hip with a chest over it and one leg under it. World units are hundredths of a metre. */
+/* The bodies of the dead: the real glue, the real push table and the real physics over a fake cartridge model of four
+ * bones, a root between the feet that shows nothing, a hip on it, a chest over that and one leg under it. World units are hundredths of a metre. */
 #include <math.h>
 #include <stdarg.h>
 #include <string.h>
@@ -28,7 +28,7 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
-enum { BONES = 3, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
+enum { ROOT, HIP, CHEST, LEG, BONES, SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
 
 Shared_World g_world;
 GameSession g_gameSession;
@@ -123,13 +123,13 @@ bool Geometry_ModelHeld(uint32_t key) {
 typedef struct Block {
     float bottom, top, thick;
 } Block;
-static const Block BLOCKS[BONES] = {{0, 15, 8}, {0, 30, 9}, {-40, 0, 5}};
+static const Block BLOCKS[BONES] = {[HIP] = {0, 15, 8}, [CHEST] = {0, 30, 9}, [LEG] = {-40, 0, 5}};
 static Block s_blocks[BONES];
 
-/* The model of the three bones: one block on each, so the hip is the torso, the chest the head and the leg a leg. The hip also
+/* The model of the three bones that show: one block on each, so the hip is the torso, the chest the head and the leg a leg. The hip also
  * has a flag that hangs far below it and that no draw of this fighter shows. */
 const Pack_Model *Geometry_ModelPack(uint32_t key) {
-    enum { PIECES = BONES + 1, CORNERS = 8, SIDES = 36 };
+    enum { PIECES = SHOWN + 1, CORNERS = 8, SIDES = 36 };
     static R_Vertex vertices[PIECES * CORNERS];
     static uint16_t indices[PIECES * SIDES];
     static Pack_ModelPart parts[PIECES];
@@ -142,7 +142,7 @@ const Pack_Model *Geometry_ModelPack(uint32_t key) {
     static const Block flag = {-94, -86, 4};
     Test_Check(key == MODEL_KEY, "the parts are cut from the model it died in");
     for (uint32_t b = 0; b < PIECES; b++) {
-        const Block block = b < BONES ? s_blocks[b] : flag;
+        const Block block = b < SHOWN ? s_blocks[HIP + b] : flag;
         for (uint32_t v = 0; v < CORNERS; v++) {
             float *at = vertices[b * CORNERS + v].position;
             at[0] = (v & 1u) ? block.thick : -block.thick;
@@ -151,8 +151,8 @@ const Pack_Model *Geometry_ModelPack(uint32_t key) {
         }
         for (uint32_t i = 0; i < SIDES; i++)
             indices[b * SIDES + i] = (uint16_t)(b * CORNERS + faces[i]);
-        parts[b] = (Pack_ModelPart){.first_index = b * SIDES, .index_count = SIDES, .bone = b % BONES,
-                                    .mode = b < BONES ? 0 : HIDDEN_MODE};
+        parts[b] = (Pack_ModelPart){.first_index = b * SIDES, .index_count = SIDES, .bone = b < SHOWN ? HIP + b : HIP,
+                                    .mode = b < SHOWN ? 0 : HIDDEN_MODE};
     }
     return &model;
 }
@@ -266,10 +266,11 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
     }
     Test_Check(*(const uint32_t *)*resource == MODEL_KEY, "a body is drawn with the model it died in");
     Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - s_size * s_size) < 0.01f, "at the size it had");
-    s_hips[s_drawn++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
+    const float *hip = &m[(size_t)HIP * 16];
+    s_hips[s_drawn++] = motech_vec3(hip[12] / 100, hip[13] / 100, hip[14] / 100);
     const Pack_Model *model = Geometry_ModelPack(MODEL_KEY);
     s_body_lowest = INFINITY;
-    for (uint32_t p = 0; p < BONES; p++) { /* the last part is a flag that does not show */
+    for (uint32_t p = 0; p < SHOWN; p++) { /* the last part is a flag that does not show */
         const float *own = &m[(size_t)model->parts[p].bone * 16];
         for (uint32_t i = 0; i < model->parts[p].index_count; i++) {
             const float *v = model->vertices[model->indices[model->parts[p].first_index + i]].position;
@@ -319,13 +320,14 @@ static void make_bone(int i, int parent, float share) {
 }
 
 static void make_model(float share) {
-    make_bone(0, -1, share);
-    make_bone(1, 0, share);
-    make_bone(2, 0, share);
+    make_bone(ROOT, -1, share);
+    make_bone(HIP, ROOT, share);
+    make_bone(CHEST, HIP, share);
+    make_bone(LEG, HIP, share);
 }
 
 static void stand(int i, float x, float z) {
-    static const float heights[BONES] = {90, 120, 85};
+    static const float heights[BONES] = {0, 90, 120, 85};
     SharedPlayer *player = &s_players[i];
     for (int b = 0; b < BONES; b++) {
         float *m = s_bones[i][b];
@@ -695,7 +697,7 @@ static void check_oversized(void) {
     s_size = 2;
 
     begin();
-    s_blocks[2] = (Block){600, 640, 5};
+    s_blocks[LEG] = (Block){600, 640, 5};
     falls_oversized("a model with skin far from its joint leaves a body");
     make_model(1);
 }

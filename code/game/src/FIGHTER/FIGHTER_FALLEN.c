@@ -413,10 +413,10 @@ static Skin skin_of(const Shared_PlayerSettingsRecord *record, const Pack_Model 
     return skin;
 }
 
-/* The box around the skin of a bone in the space of its place, and how heavy it is before the fighter is weighed. A bone
- * without skin is a small box at its joint. */
-static float base_box(Base *base, uint32_t i, const Skin *skin) {
-    Pack_DollBone *bone = &base->bones[i];
+/* The box around the skin of a bone in the space of its joint, and how heavy it is before the fighter is weighed. 0 for a
+ * joint without skin. */
+static float base_box(Base *base, Pack_DollBone *bone, const Skin *skin) {
+    const uint32_t i = bone->joint;
     const float *s = base->shape[i];
     size_t count = 0;
     for (uint32_t v = 0; v < skin->model->vertex_count; ++v) {
@@ -427,6 +427,8 @@ static float base_box(Base *base, uint32_t i, const Skin *skin) {
                                                      (s[1] * p[0] + s[4] * p[1] + s[7] * p[2]) / UNITS,
                                                      (s[2] * p[0] + s[5] * p[1] + s[8] * p[2]) / UNITS);
     }
+    if (count == 0)
+        return 0.0f;
     const GibBox box = Gib_BoxAround(skin->places, count);
     bone->box = (MoTechPose){limited(box.center, BASE_MOST), box.rotation};
     bone->half = motech_vec3(fminf(fmaxf(box.half.x, BASE_LEAST), BASE_MOST), fminf(fmaxf(box.half.y, BASE_LEAST), BASE_MOST),
@@ -454,7 +456,7 @@ static void base_place(const Record record, MoTechPose *place, float shape[9]) {
 /* Weighs a fighter by its height and shares that among its bones by their size. */
 static void base_weigh(Base *base, const float *sizes, float whole) {
     float low = INFINITY, high = -INFINITY;
-    for (uint32_t i = 0; i < base->source.bone_count; ++i) {
+    for (uint32_t i = 0; i < base->source.joint_count; ++i) {
         low = fminf(low, base->bind[i].position.y);
         high = fmaxf(high, base->bind[i].position.y);
     }
@@ -464,12 +466,26 @@ static void base_weigh(Base *base, const float *sizes, float whole) {
         base->bones[i].mass = fmaxf(mass * sizes[i] / whole, BASE_LIGHTEST);
 }
 
+/* The bone that a new one hangs on: the nearest above it that shows skin, else the first. */
+static int32_t base_parent(const Base *base, uint32_t joint, uint32_t bones) {
+    for (int32_t above = base->joints[joint].parent; above >= 0; above = base->joints[above].parent) {
+        for (uint32_t b = 0; b < bones; ++b) {
+            if (base->bones[b].joint == (uint32_t)above)
+                return (int32_t)b;
+        }
+    }
+    return bones == 0 ? -1 : 0;
+}
+
+/* Only what shows gets a body. The first joint of a cartridge model stands between the feet and shows nothing. A body there
+ * would be a stiff pole under the hips that nobody sees, and it would hold them up. NULL for a model that shows no skin. */
 static Base *make_base(const BoxContactPartTable *table, const Record *records, const Skin *skin) {
     Base *base = calloc(1, sizeof *base);
     if (base == NULL)
         G_Fatal("Fighter: no memory for a body");
     float sizes[BONES], whole = 0.0f;
     const uint32_t count = (uint32_t)table->count;
+    uint32_t bones = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const s8 above = ((const ModelBoneRecord *)part_of(table, i))->parent;
         /* The game poses a bone whose parent does not come before it from the root, so it hangs on the first bone here. */
@@ -481,18 +497,23 @@ static Base *make_base(const BoxContactPartTable *table, const Record *records, 
             G_Fatal("Fighter: bone %u has no room for its name", i);
         base_place(records[i], &base->bind[i], base->shape[i]);
         base->joints[i] = (MoTechSkeletonJoint){.name = base->names[i], .parent = parent};
-        base->bones[i] = (Pack_DollBone){.joint = i,
-                                         .parent = parent,
-                                         .kind = MOTECH_JOINT_BALL,
-                                         .swing = BASE_SWING,
-                                         .twist_min = -BASE_TWIST,
-                                         .twist_max = BASE_TWIST,
-                                         .strength = 1.0f};
-        sizes[i] = base_box(base, i, skin);
-        whole += sizes[i];
+        base->bones[bones] = (Pack_DollBone){.joint = i,
+                                             .parent = base_parent(base, i, bones),
+                                             .kind = MOTECH_JOINT_BALL,
+                                             .swing = BASE_SWING,
+                                             .twist_min = -BASE_TWIST,
+                                             .twist_max = BASE_TWIST,
+                                             .strength = 1.0f};
+        sizes[bones] = base_box(base, &base->bones[bones], skin);
+        whole += sizes[bones];
+        bones += sizes[bones] > 0.0f;
+    }
+    if (bones == 0) {
+        free(base);
+        return NULL;
     }
     base->source = (Pack_Fighter){.joints = base->joints, .joint_count = count, .bind = base->bind, .bones = base->bones,
-                                  .bone_count = count};
+                                  .bone_count = bones};
     base_weigh(base, sizes, whole);
     return base;
 }
@@ -726,6 +747,8 @@ static bool dress_fallen(Fallen *fallen, SharedPlayer *player, CVector3 before) 
     fallen->base = make_base(table, records, &skin);
     free(skin.owners);
     free(skin.places);
+    if (fallen->base == NULL)
+        return false;
     const MoTechVec3 moved = motech_vec3_sub(metres(player->actor.position0), metres(before));
     for (int32_t i = 0; i < table->count; ++i)
         previous[i] = (MoTechPose){motech_vec3_sub(fallen->base->bind[i].position, moved), fallen->base->bind[i].rotation};

@@ -27,7 +27,9 @@ most 4 m long and the middle of a box at most 2 m from its joint. The physics st
 
 ## On the ground
 
-Each bone falls as the smallest box around the skin it is drawn with, so a limb lies on the floor with its skin. The physics
+Each bone falls as the smallest box around the skin it is drawn with, so a limb lies on the floor with its skin. A joint
+without skin gets no box and rides on the bone it hangs on. The first joint of a cartridge model stands between the feet and
+shows nothing. As a body it was a stiff pole under the hips that held them up. The physics
 lets a body sink into the floor by up to 2 cm. The level is made of triangles that stop a body from outside alone. A limb
 that swings through one is put back on the side of the bone it hangs on.
 

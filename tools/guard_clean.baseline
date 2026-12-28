@@ -97,7 +97,6 @@ clean.boolean-chain code/game/src/ENGINE/ANIM/POLYTRAK2/POLYTRAK2_REBUILDEXPANDE
 clean.boolean-chain code/game/src/ENGINE/ANIM/POLYTRAK2/POLYTRAK2_SAMPLEROTATIONTRACK.c 1
 clean.boolean-chain code/game/src/ENGINE/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.c 1
 clean.boolean-chain code/game/src/ENGINE/CACHE/CACHE/CACHE_SECTIONS.c 1
-clean.boolean-chain code/game/src/ENGINE/CINEMA/CINEMA/CINEMA.c 1
 clean.boolean-chain code/game/src/ENGINE/CONTPAD/CONTPAD.c 6
 clean.boolean-chain code/game/src/ENGINE/CONTROL/CONTROL.c 1
 clean.boolean-chain code/game/src/ENGINE/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c 1
@@ -105,7 +104,6 @@ clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c 6
 clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_COMPUTEDAMAGESCALE.c 2
 clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/CONFIGUREVIDEOANDENTERMODEUS.c 6
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 3
@@ -169,8 +167,6 @@ clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
-clean.boolean-chain code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c 1
-clean.boolean-chain code/game/src/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
 clean.boolean-chain code/game/src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c 1
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1

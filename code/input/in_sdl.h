@@ -33,6 +33,13 @@ void IN_SdlEvent(const union SDL_Event *event);
 void IN_SdlMouseCaptured(bool captured);
 
 /**
+ * Starts or stops SDL text input, which also raises and lowers the on screen keyboard. The plugin calls it once a frame. Text
+ * input goes to the window with the keyboard focus, and to the primary window while no window has it, as on Android.
+ * @param wanted True while the console is open or a name is being typed.
+ */
+void IN_SdlTextInput(bool wanted);
+
+/**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.
  * @param event The event to queue.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no event or a value or delta that is not finite, or MOTECH_ERR_FULL when the

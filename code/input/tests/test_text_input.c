@@ -1,0 +1,301 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module SDL text input of the Input plugin over a faked window: the console and the name entry start and stop it, and what
+ * an on screen or physical keyboard sends then reaches the name once.
+ */
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "in_life.h"
+#include "in_plugin.h"
+#include "in_sdl.h"
+#include "in_test_support.h"
+#include "ui/name_entry.h"
+
+static SDL_Window *const newest = (SDL_Window *)(uintptr_t)16; /* never touched: every call that takes a window is a fake */
+static SDL_Window *const primary = (SDL_Window *)(uintptr_t)8;
+static SDL_Window *const focused = (SDL_Window *)(uintptr_t)24;
+static SDL_Window *focus;
+static SDL_Window *active;
+static SDL_Window *stopped;
+static int windows_open, starts, stops;
+
+SDL_Window *__wrap_SDL_GetKeyboardFocus(void);
+SDL_Window **__wrap_SDL_GetWindows(int *count);
+bool __wrap_SDL_StartTextInput(SDL_Window *window);
+bool __wrap_SDL_StopTextInput(SDL_Window *window);
+bool __wrap_SDL_TextInputActive(SDL_Window *window);
+
+/**
+ * Stands in for the focus of SDL.
+ * @return The focused window of the test.
+ */
+SDL_Window *__wrap_SDL_GetKeyboardFocus(void)
+{
+    return focus;
+}
+
+/**
+ * Stands in for the window list of SDL, newest first.
+ * @param count Receives the number of windows.
+ * @return The list, which the caller frees with SDL_free.
+ */
+SDL_Window **__wrap_SDL_GetWindows(int *count)
+{
+    SDL_Window **list = SDL_calloc(3, sizeof(SDL_Window *));
+    TEST_CHECK(list != nullptr);
+    if (windows_open == 2) {
+        list[0] = newest;
+        list[1] = primary;
+    }
+    *count = windows_open;
+    return list;
+}
+
+/**
+ * Stands in for the start of text input.
+ * @param window The window.
+ * @return True.
+ */
+bool __wrap_SDL_StartTextInput(SDL_Window *window)
+{
+    TEST_CHECK(window != nullptr);
+    active = window;
+    ++starts;
+    return true;
+}
+
+/**
+ * Stands in for the end of text input.
+ * @param window The window.
+ * @return True.
+ */
+bool __wrap_SDL_StopTextInput(SDL_Window *window)
+{
+    TEST_CHECK(window != nullptr);
+    stopped = window;
+    active = nullptr;
+    ++stops;
+    return true;
+}
+
+/**
+ * Stands in for the text input state of a window.
+ * @param window The window.
+ * @return True while text input is on for it.
+ */
+bool __wrap_SDL_TextInputActive(SDL_Window *window)
+{
+    return window != nullptr && window == active;
+}
+
+/**
+ * Takes typed keys into the real name entry, as the program does.
+ * @param key What the key types.
+ * @param ch Its character.
+ * @return True when the entry took it.
+ */
+static bool take(IN_TypedKey key, int ch)
+{
+    static const int kinds[] = {[IN_TYPED_CHAR] = NAME_KEY_CHAR,
+                                [IN_TYPED_BACKSPACE] = UI_NAME_KEY_BACKSPACE,
+                                [IN_TYPED_CONFIRM] = NAME_KEY_CONFIRM,
+                                [IN_TYPED_CANCEL] = UI_NAME_KEY_CANCEL};
+    return name_entry_offer(kinds[key], ch) != 0;
+}
+
+/**
+ * Puts the name page of the first player up or takes it down.
+ * @param up True to put it up.
+ */
+static void name_page(bool up)
+{
+    name_entry_set_active(up ? 1u : 0u);
+    name_entry_tick(up ? 0 : -1);
+}
+
+/**
+ * Opens or closes the console.
+ * @param open True to open it.
+ */
+static void console(bool open)
+{
+    motech_console_set_open(motech_engine_console(InTest_Engine()), open);
+}
+
+/**
+ * Presses and lets go of a key.
+ * @param scancode The key.
+ * @param code What it types in the player's layout.
+ */
+static void key(int scancode, SDL_Keycode code)
+{
+    SDL_Event event = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = (SDL_Scancode)scancode, .key = code, .down = true}};
+    IN_SdlEvent(&event);
+    event.key.type = SDL_EVENT_KEY_UP;
+    event.key.down = false;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * Sends text as SDL delivers it.
+ * @param typed The text in UTF-8.
+ */
+static void text(const char *typed)
+{
+    SDL_Event event = {0};
+    event.type = SDL_EVENT_TEXT_INPUT;
+    event.text.text = typed;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * Checks the next key queued for the first player.
+ * @param kind Its expected kind.
+ * @param ch Its expected character.
+ */
+static void taken(int kind, int ch)
+{
+    NameKey got;
+    TEST_CHECK(name_entry_take(0, &got) == 1 && got.kind == kind && got.ch == ch);
+}
+
+/**
+ * Checks that no key is queued for the first player.
+ */
+static void nothing_taken(void)
+{
+    NameKey got;
+    TEST_CHECK(name_entry_take(0, &got) == 0);
+}
+
+/**
+ * With no keyboard focus, as under touch on Android, text input goes to the primary window, and with no window at all it
+ * waits for one.
+ */
+static void missing_focus_takes_the_primary_window(void)
+{
+    name_page(true);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == 0);
+    windows_open = 2;
+    (void)InTest_Frame();
+    (void)InTest_Frame();
+    TEST_CHECK(starts == 1 && active == primary);
+    name_page(false);
+    (void)InTest_Frame();
+    (void)InTest_Frame();
+    TEST_CHECK(stops == 1 && stopped == primary && active == nullptr);
+    focus = focused;
+    name_page(true);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == 2 && active == focused);
+    name_page(false);
+    (void)InTest_Frame();
+}
+
+/**
+ * The console and the name entry share one text input: it stays up until both are gone, and the console takes the text.
+ */
+static void console_and_name_entry_overlap(void)
+{
+    const int started = starts, ended = stops;
+    name_page(true);
+    (void)InTest_Frame();
+    console(true);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == started + 1 && stops == ended);
+    text("map");
+    key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
+    (void)InTest_Frame();
+    nothing_taken();
+    TEST_CHECK(strcmp(motech_console_input(motech_engine_console(InTest_Engine())), "ma") == 0);
+    console(false);
+    (void)InTest_Frame();
+    TEST_CHECK(starts == started + 1 && stops == ended && active == focused);
+    console(true);
+    name_page(false);
+    (void)InTest_Frame();
+    TEST_CHECK(stops == ended);
+    console(false);
+    (void)InTest_Frame();
+    TEST_CHECK(stops == ended + 1 && active == nullptr);
+}
+
+/**
+ * A character arrives as a key press and as text, and the name takes it once. A burst of an on screen keyboard arrives
+ * whole, and Backspace, Return, Done on the keypad, Escape and Back edit and leave the name.
+ */
+static void typed_name_arrives_once(void)
+{
+    name_page(true);
+    IN_ClearMenuInputs();
+    (void)InTest_Frame();
+    key(SDL_SCANCODE_W, SDLK_W);
+    nothing_taken();
+    text("w");
+    taken(NAME_KEY_CHAR, 'W');
+    nothing_taken();
+    text("ab 7!\xC3\xA9z\n");
+    static const char burst[] = "AB 7Z";
+    for (size_t i = 0; burst[i] != '\0'; ++i)
+        taken(NAME_KEY_CHAR, burst[i]);
+    nothing_taken();
+    key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
+    taken(UI_NAME_KEY_BACKSPACE, 0);
+    key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    taken(NAME_KEY_CONFIRM, 0);
+    key(SDL_SCANCODE_KP_ENTER, SDLK_KP_ENTER);
+    taken(NAME_KEY_CONFIRM, 0);
+    key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+    taken(UI_NAME_KEY_CANCEL, 0);
+    key(SDL_SCANCODE_AC_BACK, SDLK_AC_BACK);
+    taken(UI_NAME_KEY_CANCEL, 0);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u);
+}
+
+/**
+ * When the player dismisses the on screen keyboard SDL ends text input, and the keys of a physical keyboard type again.
+ */
+static void dismissed_keyboard_leaves_the_keys(void)
+{
+    const int started = starts;
+    active = nullptr;
+    (void)InTest_Frame();
+    TEST_CHECK(starts == started); /* it is not forced up again */
+    key(SDL_SCANCODE_Q, SDLK_Q);
+    taken(NAME_KEY_CHAR, 'Q');
+    name_page(false);
+    (void)InTest_Frame();
+}
+
+/**
+ * Runs the tests.
+ * @return 0 when all pass.
+ */
+int main(void)
+{
+    TEST_CHECK(InTest_Engine() != nullptr);
+    const MoTechPluginInfo info = IN_Plugin();
+    TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
+    IN_TypingSet(take);
+    missing_focus_takes_the_primary_window();
+    console_and_name_entry_overlap();
+    typed_name_arrives_once();
+    dismissed_keyboard_leaves_the_keys();
+    name_page(true);
+    (void)InTest_Frame();
+    const int ended = stops;
+    IN_Shutdown();
+    TEST_CHECK(stops == ended + 1);
+    InTest_Destroy();
+    name_entry_reset();
+    return 0;
+}

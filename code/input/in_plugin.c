@@ -4,7 +4,6 @@
  */
 #include "in_plugin.h"
 
-#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <stdio.h>
 
@@ -23,6 +22,7 @@
 #include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
+#include "ui/name_entry.h"
 
 enum { KEY_BACKSPACE = 8, KEY_ENTER = 13, HELD_RELEASES_MAX = 128 };
 
@@ -138,8 +138,8 @@ static void centre_sticks(void)
 }
 
 /**
- * Starts the frame: edges clear, console transitions release held keys and centre held sticks, and a changed bind table
- * rebuilds the map.
+ * Starts the frame: edges clear, console transitions release held keys and centre held sticks, text input follows the
+ * console and the name entry, and a changed bind table rebuilds the map.
  */
 static void frame_begin(void)
 {
@@ -150,13 +150,6 @@ static void frame_begin(void)
     const bool open = motech_console_is_open(console);
     if (open != console_was_open) {
         console_was_open = open;
-        SDL_Window *window = SDL_GetKeyboardFocus();
-        if (window) {
-            if (open)
-                (void)SDL_StartTextInput(window);
-            else
-                (void)SDL_StopTextInput(window);
-        }
         if (open) {
             IN_ClearMenuInputs();
             IN_PadClearPending();
@@ -169,6 +162,7 @@ static void frame_begin(void)
             centre_sticks();
         }
     }
+    IN_SdlTextInput(open || name_entry_screen_up() != 0);
     motech_input_begin_frame(map);
     IN_RigTick();
     const uint64_t now = IN_KeymapSignature(config);

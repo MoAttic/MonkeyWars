@@ -129,7 +129,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
-        LINK ${sdl_target})
+        LINK ${sdl_target} rw_ui)
     rage_slice_library(rw_audio
         GLOB code/audio/*.c code/sys/sys_audio.c
         LINK ${sdl_target} Threads::Threads)

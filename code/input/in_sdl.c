@@ -25,6 +25,7 @@
 #include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
+#include "ui/name_entry.h"
 
 enum { RING_SIZE = 1024, HELD_MAX = 128, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16 };
 
@@ -336,8 +337,41 @@ void IN_TypingSet(IN_TypingFn take)
     typing = take;
 }
 
+static SDL_Window *text_window; /* the window text input was started on, nullptr while it is not wanted */
+
 /**
- * Offers a key press to the text entry. The console comes first: while it is open no entry is typed into.
+ * Finds the window that text input belongs to. Touch gives Android no keyboard focus, so the primary window stands in.
+ * @return The window with the keyboard focus, else the oldest window, else nullptr before there is one.
+ */
+static SDL_Window *text_target(void)
+{
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    if (window)
+        return window;
+    int count = 0;
+    SDL_Window **windows = SDL_GetWindows(&count);
+    if (!windows)
+        return nullptr;
+    window = count > 0 ? windows[count - 1] : nullptr; /* SDL lists the newest window first */
+    SDL_free(windows);
+    return window;
+}
+
+void IN_SdlTextInput(bool wanted)
+{
+    SDL_Window *target = wanted ? text_target() : nullptr;
+    if (wanted && (!target || target == text_window))
+        return; /* with no window yet the next frame asks again */
+    if (text_window)
+        (void)SDL_StopTextInput(text_window);
+    text_window = target;
+    if (target && !SDL_StartTextInput(target))
+        IN_Log(MOTECH_LOG_ERROR, "SDL refuses text input: %s", SDL_GetError());
+}
+
+/**
+ * Offers a key press to the text entry. The console comes first: while it is open no entry is typed into. While SDL text
+ * input is active the characters arrive as text, so the press of a character the name takes is only kept from the binds.
  * @param event A key press.
  * @return True when the entry took the key.
  */
@@ -352,10 +386,34 @@ static bool typed(const SDL_KeyboardEvent *event)
     case SDL_SCANCODE_BACKSPACE:
         return typing(IN_TYPED_BACKSPACE, 0);
     case SDL_SCANCODE_ESCAPE:
+    case SDL_SCANCODE_AC_BACK: /* the Back button of Android */
         return typing(IN_TYPED_CANCEL, 0);
     default:
-        return event->key > 0 && event->key < 128 && typing(IN_TYPED_CHAR, (int)event->key);
+        if (event->key == 0 || event->key >= 128)
+            return false;
+        if (text_window && SDL_TextInputActive(text_window))
+            return name_entry_screen_up() && name_entry_char((int)event->key) != 0;
+        return typing(IN_TYPED_CHAR, (int)event->key);
     }
+}
+
+/**
+ * Gives typed text to the open console, else to the text entry one character at a time. An on screen keyboard may send
+ * several characters at once. A name holds ASCII alone, so the bytes of any other character are passed over.
+ * @param text The text as SDL delivered it, in UTF-8.
+ */
+static void text_typed(const char *text)
+{
+    if (!text)
+        return;
+    MoTechConsole *c = console();
+    if (c && motech_console_is_open(c)) {
+        motech_console_input_text(c, text);
+        return;
+    }
+    for (const char *at = text; typing && *at != '\0'; ++at)
+        if ((unsigned char)*at < 128)
+            (void)typing(IN_TYPED_CHAR, (int)*at);
 }
 
 /**
@@ -425,12 +483,9 @@ void IN_SdlEvent(const SDL_Event *event)
         if (isfinite(event->wheel.y))
             wheel_travel(event->wheel.y);
         return;
-    case SDL_EVENT_TEXT_INPUT: {
-        MoTechConsole *c = console();
-        if (c && motech_console_is_open(c))
-            motech_console_input_text(c, event->text.text);
+    case SDL_EVENT_TEXT_INPUT:
+        text_typed(event->text.text);
         return;
-    }
     case SDL_EVENT_GAMEPAD_ADDED:
         (void)open_pad(event->gdevice.which);
         return;
@@ -772,6 +827,7 @@ bool IN_SdlMouseRaw(void)
  */
 void IN_SdlShutdown(void)
 {
+    IN_SdlTextInput(false);
     for (int i = 0; i < IN_PLAYERS; ++i)
         if (pads[i].pad)
             close_pad(i);

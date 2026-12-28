@@ -118,7 +118,7 @@ struct Shared_PlayerSettingsRecord;
 
 /**
  * Opens the pause bay over the running match.
- * @behavior Stops the match audio, saves the controller setup, pauses the match clock and opens screen 1.
+ * @behavior Saves the controller setup, raises the menu reason of the game's pause and opens screen 1.
  * @param record The settings of the player who paused.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */

@@ -208,6 +208,7 @@ static void play_step(int step, unsigned char poison, uint32_t *last) {
     source.pitch = 1.0f + (float)(step % 4) * 0.125f;
     source.player = step % 5 - 1;
     source.spatial = step % 6 != 0;
+    source.ui = false;
     digest_u32((uint32_t)S_EventAnim(cue, 0.5f, &source, &voice));
     if (*last != 0) {
         digest_u32((uint32_t)S_EventSet(*last, &source));

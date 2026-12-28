@@ -787,7 +787,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     }
     model = GetPackSection(((void *)(*(void **)mem)), 0);
 #line 647
-    if (g_gameSession.clockPaused != 0) {
+    if (g_gameSession.simFrozen != 0) {
         object->behavior.callback11C(object, &object->behavior);
         Graphu64_TransformBoundingBox((f32 (*)[4])object->transform, model, (ModelBoundingBox *)&object->bounds);
 #line 650

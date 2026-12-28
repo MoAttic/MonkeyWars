@@ -1,3 +1,4 @@
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -123,7 +124,7 @@ void InitFrameRing(GameSession *state) {
     count = g_renderFrameBufferCount;
     state->transitionBlocked = 0;
     state->enabled = 1;
-    state->clockPaused = 0;
+    G_PauseStateReset();
     counters = &g_gameSettings.counters;
     counters->first = 0;
     counters->m_bCreditsSeenOnce = 0;

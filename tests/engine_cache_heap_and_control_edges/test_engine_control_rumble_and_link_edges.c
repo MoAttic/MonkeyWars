@@ -472,11 +472,11 @@ static void test_rumble(void) {
     Test_Check(s_milliseconds == 0, "an unknown level does not run the motor");
     pool->baseLevel = 0.0f;
 
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Control_UpdateControllerRumble(pad);
     Test_Check(s_milliseconds == 0 && pool->active.count == 0 && pool->free.count == NODES,
                "a pause frees every node");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     const int calls = s_rumbles;
     pad->pakActive = 0;
     Control_UpdateControllerRumble(pad);

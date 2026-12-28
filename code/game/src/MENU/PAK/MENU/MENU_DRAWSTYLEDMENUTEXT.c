@@ -189,7 +189,7 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo
         right = (f32)box->left;
         right += width;
         bottom += height;
-        active = &g_gameSession.clockPaused;
+        active = &g_gameSession.simFrozen;
         if (*active != 0) {
             if (g_gameSettings.local == 0) {
                 boxAlpha = 128;

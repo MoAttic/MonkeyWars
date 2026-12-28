@@ -37,7 +37,6 @@ extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera 
 
 extern float g_playerJumpInputDelayLimit;
 
-extern int Player_IsClockPaused(void);
 
 extern float g_playerModelBlendRate;
 

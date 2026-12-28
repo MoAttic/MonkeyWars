@@ -45,7 +45,7 @@ static void count_call(void *timer) {
 
 static void reset(const DetRun *run) {
     memset(&world, run->poison, sizeof world);
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_frameElapsedTime = Det_Step(run);
     g_particleSimulationTimeScale = 1.0f;
     g_roundTimerStep = 1.0f;

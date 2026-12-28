@@ -126,7 +126,7 @@ static CGameStatus *seat_match(int players) {
     s_pool.m_ActiveList.count = players;
     s_pool.count = players;
     g_gameSettings.local = 1;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     return &g_gameSettings.counters;
 }
 
@@ -240,9 +240,9 @@ static void check_clock_stops(Digest *digest) {
                "a match of no player holds its clock");
     rules = seat_match(SEATS);
     rules->timeLimit = 1.0f;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Test_Check(run_ticks(100) == 100 && rules->timeLimit == 1.0f, "a paused match holds its clock");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_gameSettings.local = 0;
     Test_Check(run_ticks(100) == 100 && rules->timeLimit == 1.0f,
                "a match that is not local holds its clock");

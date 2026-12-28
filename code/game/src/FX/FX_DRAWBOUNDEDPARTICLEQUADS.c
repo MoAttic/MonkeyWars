@@ -288,7 +288,7 @@ void Fx_UpdateEffectLists(void *owner) {
     if (scene != 0 && scene->recordList.count == FX_MARK_RECORDS) {
         Fx_ResetImpactEffects();
     }
-    if (g_gameSession.clockPaused == 0) {
+    if (g_gameSession.simFrozen == 0) {
         R_Decals_Advance();
         R_Smoke_Advance(g_frameElapsedTime / (f32)GAME_TIME_UNITS_PER_SECOND);
         Fx_UpdateAttachedEffects(owner);

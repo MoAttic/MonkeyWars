@@ -152,7 +152,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     f32 across;
     HudScorePlace place;
     const HudCounterView area = Hud_ViewOf(view);
-    if (g_gameSession.clockPaused != 0 && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
+    if ((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
         return;
     }
     /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
@@ -171,7 +171,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
         if (((GameplayCamera *)view)->bobSuppressed == 0) {
             Playerai_DrawAnimatedSprite(&((SharedPlayer *)player)->effect, view);
         }
-        if (!(g_gameSession.clockPaused != 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
+        if (!((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
         TeamSelect_DrawWeaponWheelSprites(&((SharedPlayer *)player)->weaponWheel, view, player);
         TeamSelect_DrawTeamWheelSprites(&((SharedPlayer *)player)->teamWheel, view, player);
         }

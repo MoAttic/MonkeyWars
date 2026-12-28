@@ -63,7 +63,7 @@ static void reset(const DetRun *run) {
            sizeof g_world.resources.dynamicLightPool);
     memset(ownerCounts, 0, sizeof ownerCounts);
     memset(&g_cameraVolumeBounds, 0, sizeof g_cameraVolumeBounds);
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_world.frozen = 0;
     g_world.kind1Count = 0;
     g_transientPlayerList = 0;

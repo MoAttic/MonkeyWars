@@ -118,7 +118,7 @@ static void Prepare(int poison, int hz) {
     memset(&g_gameSettings.counters, 0, sizeof g_gameSettings.counters);
     g_gameSettings.local = 1;
     g_gameSettings.controllerMode = 0;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_frameElapsedTime = 1.0f / (float)hz;
     g_cinema = g_cinemaWindow = g_menuNodes = g_fragTagToggle = 0;
     g_activePlayers = 1;
@@ -306,7 +306,7 @@ static void RunClock(int poison, int hz) {
         g_cinema = hold == 0;
         g_cinemaWindow = hold == 1;
         g_menuNodes = hold == 2;
-        g_gameSession.clockPaused = hold == 3;
+        g_gameSession.simFrozen = hold == 3;
         g_activePlayers = hold != 4;
         g_gameSettings.local = hold != 5;
         Playerai_UpdateRoundLimits(Pool());
@@ -335,7 +335,7 @@ static void RunScoreEnds(int poison, int hz) {
         Prepare(poison, hz);
         g_records[0].score = LIMIT;
         g_menuNodes = hold == 0;
-        g_gameSession.clockPaused = hold == 1;
+        g_gameSession.simFrozen = hold == 1;
         g_gameSettings.counters.m_bFragTagOn = hold == 2;
         g_cinema = hold == 3;
         Playerai_UpdateRoundLimits(Pool());

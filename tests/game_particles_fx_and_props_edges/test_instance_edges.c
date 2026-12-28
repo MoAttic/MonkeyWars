@@ -98,13 +98,13 @@ static void test_model_and_frame(void) {
     Test_Check(isnan(object.frameDelta), "a speed with no number gives no number");
 
     geometry.speed = 2.0f;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     object.frameDelta = 7.0f;
     object.scene = 0;
     g_defaultCameraSurfaceType = 41;
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(object.frameDelta == 7.0f && object.scene == 0, "a paused clock moves nothing");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(object.frameDelta == 2.0f && object.scene == 41 && object.model == 0,
                "an instance in no room takes the default scene");

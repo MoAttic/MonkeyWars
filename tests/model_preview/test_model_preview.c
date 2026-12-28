@@ -111,7 +111,7 @@ s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera);
 s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
     LevelActor *model = actor;
     (void)camera;
-    if (g_gameSession.clockPaused != 0) {
+    if (g_gameSession.simFrozen != 0) {
         model->behavior.callback11C(model, (struct Dest *)&model->behavior);
     }
     Test_Check(s_tilted == 1, "the fighter keeps its tilt");
@@ -135,7 +135,7 @@ int main(void) {
     fighter.pitchDegrees = TILT;
     fighter.sub190.behavior.callback11C = build;
     for (s32 paused = 0; paused < 2; paused++) {
-        g_gameSession.clockPaused = paused;
+        g_gameSession.simFrozen = paused;
         for (int frame = 0; frame < 3; frame++) {
             ++g_gameLoopFrameCount;
             memset(fighter.sub190.lighting, 1, sizeof fighter.sub190.lighting); /* what the level around it would leave */
@@ -143,7 +143,7 @@ int main(void) {
             Preview_DrawModelPreview(&fighter);
             Test_Check(s_draws == 1 && s_built == 1, "one draw, and its transform is built once");
             Test_Check(s_owner == NULL, "the owner ends with the draw");
-            Test_Check(g_gameSession.clockPaused == paused && g_frameElapsedTime == 0.0f, "the clock of the match is left alone");
+            Test_Check(g_gameSession.simFrozen == paused && g_frameElapsedTime == 0.0f, "the clock of the match is left alone");
             Test_Check(fighter.sub190.behavior.callback11C == build && g_geometryFogEffectEnabled == 1, "the actor gets its builder back");
         }
     }

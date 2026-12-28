@@ -192,21 +192,21 @@ static void check_pause(void)
     g_world.modelIds = models;
     g_frameElapsedTime = 1.0f;
 
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(object.model == 3 && object.material == 4, "a paused object keeps its model");
     Test_Check(object.scaleTime == 0.0f && object.scale == 0.0f && object.scene == 77, "a paused object does not grow");
 
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(object.scaleTime > 0.0f && object.scale > 0.0f && object.scene == g_defaultCameraSurfaceType,
                "the object grows once the match runs");
     const f32 grown = object.scaleTime;
 
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Simpinst_UpdateModelAndScale(&object);
     Test_Check(fabsf(object.scaleTime - grown) == 0.0f, "the next pause holds the object where it was");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
 }
 
 int main(void)

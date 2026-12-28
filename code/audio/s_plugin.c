@@ -268,6 +268,17 @@ int S_VoiceStop(int voice)
 }
 
 /**
+ * Holds or releases the effects and voice lines. Music and menu cues play on.
+ *
+ * @param held True to hold.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_GameplayHold(bool held)
+{
+    return state.mixer ? S_MixerGameplayHold(state.mixer, held) : MOTECH_ERR_CONTRACT;
+}
+
+/**
  * Sets the share of the sound effects that goes to the effect bus.
  *
  * @param mix 0 for none to 1 for all.
@@ -276,17 +287,6 @@ int S_VoiceStop(int voice)
 int S_EffectMix(float mix)
 {
     return state.mixer ? S_MixerSetEffect(state.mixer, mix) : MOTECH_ERR_CONTRACT;
-}
-
-/**
- * Holds every live effect and voice line at its place, or lets them go on.
- *
- * @param held True to hold.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-int S_SoundHold(bool held)
-{
-    return state.mixer ? S_MixerGameplayHold(state.mixer, held) : MOTECH_ERR_CONTRACT;
 }
 
 /**

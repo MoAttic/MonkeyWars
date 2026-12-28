@@ -212,11 +212,11 @@ static void check_music(void) {
 
 /** A pause holds the sounds of the match, while its menu cues and the music play. */
 static void check_hold(void) {
-    CHECK(S_SoundHold(true) == MOTECH_ERR_CONTRACT && S_SoundHold(false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_GameplayHold(true) == MOTECH_ERR_CONTRACT && S_GameplayHold(false) == MOTECH_ERR_CONTRACT);
     open_plugin();
     const int loop = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
     CHECK(loop > 0 && audible(2));
-    CHECK(S_SoundHold(true) == MOTECH_OK);
+    CHECK(S_GameplayHold(true) == MOTECH_OK);
     mix(BLOCK);
     CHECK(!audible(100) && S_VoiceActive(loop));
     const int cue = S_PlayFile("audio/a.wav", MOTECH_AUDIO_UI, 1.0f, 0.0f, false);
@@ -228,12 +228,12 @@ static void check_hold(void) {
     CHECK(S_MusicStop() == MOTECH_OK);
     mix(BLOCK);
     CHECK(!audible(4));
-    CHECK(S_SoundHold(false) == MOTECH_OK);
+    CHECK(S_GameplayHold(false) == MOTECH_OK);
     CHECK(audible(2) && S_VoiceActive(loop));
     CHECK(S_VoiceStop(loop) == MOTECH_OK);
     mix(BLOCK);
     CHECK(!S_VoiceActive(loop) && !audible(4));
-    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && S_SoundHold(true) == MOTECH_OK);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && S_GameplayHold(true) == MOTECH_OK);
     close_plugin(); /* a held voice goes with the plugin */
 }
 
@@ -311,7 +311,27 @@ static void check_commands(void) {
     run_failure("stopmusic", "stopmusic", MOTECH_ERR_CONTRACT);
 }
 
+/** A menu cue sounds while the gameplay sounds are held, and the same cue of the game does not. */
+static void check_menu_cue_over_a_hold(void) {
+    static const char table[] =
+        "{\"cues\":[{\"id\":7,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,"
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}],\"tracks\":[]}";
+    open_plugin();
+    edge_put("data/audio/cues.json", table, sizeof table - 1);
+    const S_EventSource game = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
+    const S_EventSource menu = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .ui = true};
+    CHECK(S_GameplayHold(true) == MOTECH_OK);
+    CHECK(S_EventPlay(7, &game, nullptr) == MOTECH_OK);
+    CHECK(!audible(4));
+    CHECK(S_EventPlay(7, &menu, nullptr) == MOTECH_OK);
+    CHECK(audible(4));
+    CHECK(S_GameplayHold(false) == MOTECH_OK);
+    close_plugin();
+    CHECK(S_GameplayHold(true) == MOTECH_ERR_CONTRACT);
+}
+
 int main(void) {
+    check_menu_cue_over_a_hold();
     check_values();
     check_slots_and_ring();
     check_music();

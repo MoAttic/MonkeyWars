@@ -297,10 +297,10 @@ static void check_flyover_loops(void) {
         s_players[i].startupSoundNode = 2;
     }
     s_flying = 1;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Playerai_StopInactivePlayerSounds((char *)&s_pool);
     Test_Check(s_players[0].firstHandle == 1 && s_players[0].startupSoundNode == 2, "a paused match keeps the loops of its weapons");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Playerai_StopInactivePlayerSounds((char *)&s_pool);
     Test_Check(s_players[0].firstHandle == 0 && s_players[0].startupSoundNode == 0, "an intro stops them");
     s_flying = 0;

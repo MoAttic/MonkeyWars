@@ -28,6 +28,7 @@ add_executable(test_game_flow_determinism
     "${flow_src}/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c"
     "${flow_src}/FRONTEND/MATCH_REASON/MATCH_REASON.c"
     "${flow_src}/FRONTEND/PAUSE/PAUSE_ACTION.c"
+    "${flow_src}/FRONTEND/PAUSE/PAUSE_STATE.c"
     "${flow_src}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
     "${flow_src}/FRONTEND/RESULTS/RESULTS_ACTION.c"
     "${flow_src}/MENU/TITLE/MENU_TITLEACTION.c"
@@ -45,7 +46,7 @@ if(RAGE_SANITIZERS)
     target_link_options(test_game_flow_determinism PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(test_game_flow_determinism PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_game_flow_determinism PRIVATE motech_core m)
+target_link_libraries(test_game_flow_determinism PRIVATE motech_core motech_pause m)
 # One entry per scenario, read from the table of the source so none can be left out.
 set(source "${CMAKE_CURRENT_SOURCE_DIR}/test_game_flow_determinism.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")

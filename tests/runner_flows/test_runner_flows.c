@@ -20,6 +20,7 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/STAGE_PLACESTAGEOPPONENTS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
@@ -105,7 +106,7 @@ int S_EventPlay(uint32_t cue, const void *source, uint32_t *voice)
     (void)cue, (void)source, (void)voice;
     return MOTECH_OK;
 }
-int S_SoundHold(bool held)
+int S_GameplayHold(bool held)
 {
     (void)held;
     return MOTECH_OK;
@@ -160,6 +161,7 @@ static void reset(void)
     s_depth = s_releases = s_starts = s_modes = s_refreshes = s_setup_releases = s_records = s_wipe = s_sweeping = 0;
     s_dealt_bots = s_cover = -1;
     s_dealt_slots = 0;
+    G_PauseStateReset();
 }
 
 static MwuiAction activate(int id)

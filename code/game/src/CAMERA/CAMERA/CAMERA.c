@@ -1137,7 +1137,7 @@ actor_found:
     if (Cinema_IsSequenceInWindow() != 0) {
         fovy = Cinema_GetSequenceResponse();
     } else {
-        if (Camera_TakesMenuLens(G_FrontendActive(), G_FrontendModeOne() == 1, g_gameSession.clockPaused != 0,
+        if (Camera_TakesMenuLens(G_FrontendActive(), G_FrontendModeOne() == 1, g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0,
                                  camera == &g_gameSession.players->rendering)) {
             fovy = CAMERA_MENU_FOVY;
         } else if (zoomBlend != 0.0f) {
@@ -1171,7 +1171,7 @@ actor_found:
        use the original angle, and a cinematic owns its lens for the whole sequence. */
     f32 custom_fovy;
     const int custom_fov = cameraOwner != 0 &&
-                           (!G_FrontendActive() || g_gameSession.clockPaused != 0) &&
+                           (!G_FrontendActive() || g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) &&
                            Cinema_IsSequenceInWindow() == 0 && Cinema_IsSequenceActive() == 0 &&
                            Camera_GameplayFovy(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
     const float filledAspect = Camera_FilledAspect(camera);
@@ -1739,7 +1739,7 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     view = ((GameplayCamera *)(state->active.head));
 #line 1522
     if (view != 0) {
-        if ((g_gameSession.clockPaused != 0) || (Cinema_GetPlaybackPauseState() != 0)) {
+        if ((g_gameSession.simFrozen != 0) || (Cinema_GetPlaybackPauseState() != 0)) {
             Camera_UpdateViewProjectionAndEffects(view);
         }
         if ((Cinema_IsSequenceInWindow() != 0) || (Cinema_IsSequenceActive() != 0)) {
@@ -1756,7 +1756,7 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
             bounds = &g_cameraVolumeBounds;
             flags = &g_cameraRenderFlagState;
             do {
-                if ((g_gameSession.clockPaused != 0) || (Cinema_GetPlaybackPauseState() != 0)) {
+                if ((g_gameSession.simFrozen != 0) || (Cinema_GetPlaybackPauseState() != 0)) {
                     Camera_UpdateViewProjectionAndEffects(view);
                 }
                 clipMinX = view->clipBounds[0].x;
@@ -1858,7 +1858,7 @@ extern float g_frameElapsedTime;
 extern void Gsky_DrawViewportEffectNoOp(void);
 extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);
-/* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_gameSession.clockPaused is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
+/* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_gameSession.simFrozen is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
 void Camera_DrawActiveViews(void *owner, void *world)
 {
     struct ScreenMessageOwner *cameras = owner;
@@ -1870,7 +1870,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     if (cameras->allocation != 0) {
         Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
-    if (g_gameSession.clockPaused != 0 || Camera_ViewsLeaveGap(Camera_SharedViews(cameras))) {
+    if (g_gameSession.simFrozen != 0 || Camera_ViewsLeaveGap(Camera_SharedViews(cameras))) {
         g_cameraFramingTransitionTimer = 30.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {

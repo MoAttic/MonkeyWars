@@ -346,7 +346,7 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
     memset(g_playerCountedShots, 0, 8 * sizeof g_playerCountedShots[0]);
     g_world.frozen = 0;
     g_world.level = 1;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_frameElapsedTime = 60.0F / (float)scenario->rate;
     s_digest = UINT64_C(14695981039346656037);
     s_random = (uint32_t)((scenario->players * 1000) + scenario->rate);

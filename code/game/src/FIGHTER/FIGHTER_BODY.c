@@ -425,7 +425,7 @@ static float seconds_since(uint32_t frame) {
 }
 
 static bool match_paused(void) {
-    return g_world.frozen != 0 || g_gameSession.clockPaused != 0;
+    return g_world.frozen != 0 || g_gameSession.simFrozen != 0;
 }
 
 /* Joint places of the model, moved to where the player stands, in metres. */

@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * @module The one pause of the game. See PORT/PAUSE_STATE.H.
+ */
+#include <stdint.h>
+
+#include "COMMON/GAME_SESSION.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/MENU_SEAM.H"
+#include "PORT/PAUSE_STATE.H"
+#include "audio/s_events.h"
+#include "input/in_plugin.h"
+#include "motech/status.h"
+
+/** The controller ports of the game. */
+enum { PAUSE_PORTS = 4 };
+
+static MoTechPause s_pause;
+static bool s_world_hold;
+static bool s_audio_held;
+static uint64_t s_rumble_cuts_seen;
+
+/** Holds or releases the gameplay sounds. A run with no audio device has nothing to hold. */
+static void pause_hold_audio(bool held) {
+    const int status = S_GameplayHold(held);
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
+        G_Fatal("pause: the gameplay audio hold %d failed with status %d", (int)held, status);
+    }
+    s_audio_held = held;
+}
+
+/** Stops every motor. A port with no pad or no motor has none to stop. */
+static void pause_stop_motors(void) {
+    for (int port = 0; port < PAUSE_PORTS; ++port) {
+        const int status = IN_Rumble(port, 0.0f, 0u);
+        if (status != MOTECH_OK && status != MOTECH_ERR_UNSUPPORTED &&
+            status != MOTECH_ERR_NOT_FOUND) {
+            G_Fatal("pause: stopping the motor of port %d failed with status %d", port, status);
+        }
+    }
+}
+
+/** Gives every part of the game what the pause now asks of it. */
+static void pause_apply(void) {
+    const MoTechPauseOutputs outputs = motech_pause_outputs(&s_pause);
+    g_gameSession.simFrozen = s_world_hold || outputs.sim_frozen;
+    g_gameSession.matchPaused = (s_pause.reasons & (uint32_t)MOTECH_PAUSE_MENU) != 0u;
+    g_gameSession.rumbleHeld = !outputs.rumble_allowed;
+    if (outputs.gameplay_audio_hold != s_audio_held) {
+        pause_hold_audio(outputs.gameplay_audio_hold);
+    }
+    if (motech_pause_take_rumble_cut(&s_pause, &s_rumble_cuts_seen)) {
+        pause_stop_motors();
+    }
+}
+
+void G_PauseStateReset(void) {
+    const int status = motech_pause_init(&s_pause, MOTECH_PAUSE_SOLO);
+    if (status != MOTECH_OK) {
+        G_Fatal("pause: motech_pause_init failed with status %d", status);
+    }
+    s_world_hold = false;
+    s_rumble_cuts_seen = 0u;
+    pause_apply();
+}
+
+void G_PauseReason(MoTechPauseReason reason, bool active) {
+    const int status = motech_pause_set(&s_pause, reason, active);
+    if (status != MOTECH_OK) {
+        G_Fatal("pause: reason %d was refused with status %d", (int)reason, status);
+    }
+    pause_apply();
+}
+
+void G_PauseSession(MoTechPauseSession session) {
+    const int status = motech_pause_set_session(&s_pause, session);
+    if (status != MOTECH_OK) {
+        G_Fatal("pause: session %d was refused with status %d", (int)session, status);
+    }
+    pause_apply();
+}
+
+void G_PauseWorldHold(bool held) {
+    s_world_hold = held;
+    pause_apply();
+}
+
+bool G_MatchPaused(void) {
+    return g_gameSession.matchPaused != 0;
+}

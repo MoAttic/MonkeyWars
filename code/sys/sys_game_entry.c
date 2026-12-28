@@ -42,6 +42,7 @@
 #include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
+#include "game/include/PORT/PAUSE_STATE.H"
 #include "game/include/PORT/SHOWCASE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
@@ -52,6 +53,7 @@
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
+#include "input/in_runner.h"
 #include "input/in_script.h"
 #include "motech/config.h"
 #include "motech/engine.h"
@@ -995,7 +997,8 @@ static void game_render(void *self, double alpha) {
 static int menu_cue_play(uint32_t cue) {
     if (!audio_open)
         return MOTECH_OK;
-    const S_EventSource flat = {.position = {0.0f, 0.0f, 0.0f}, .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+    const S_EventSource flat = {.position = {0.0f, 0.0f, 0.0f}, .gain = 1.0f, .pitch = 1.0f, .player = -1,
+                                .spatial = false, .ui = true};
     return S_EventPlay(cue, &flat, nullptr);
 }
 
@@ -1405,6 +1408,13 @@ static void unpack_hold_tick(double fixed_dt) {
         (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
 }
 
+/** Tells the pause of the game about the console and the window. A scripted run has no player to wait for a focus. */
+static void note_pause_reasons(void) {
+    const MoTechConsole *con = motech_engine_console(engine);
+    G_PauseReason(MOTECH_PAUSE_CONSOLE, con != nullptr && motech_console_is_open(con));
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, !IN_RunnerActive() && Sys_VideoPaused());
+}
+
 /**
  * Runs the scenario script of the tick, which does nothing without a scenario, and the menu inputs, then the game's
  * tick, then, on a tick that built a cartridge frame, steps the menus one frame and plays their open and close sounds.
@@ -1418,6 +1428,7 @@ static void game_tick(void *self, double fixed_dt) {
         unpack_hold_tick(fixed_dt);
         return; /* the boot sequence waits for the dismiss press */
     }
+    note_pause_reasons();
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
     /* the cartridge steps its menu panels once a built frame, at most thirty times a second */

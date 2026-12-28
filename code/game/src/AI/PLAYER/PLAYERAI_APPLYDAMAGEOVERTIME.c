@@ -58,9 +58,6 @@ int Playerai_HasActiveView(void *object) {
 }
 
 /** Report whether the global state word is nonzero. */
-int Player_IsClockPaused(void) {
-    return g_gameSession.clockPaused != 0;
-}
 
 void Playerai_LoadActorModel(void *actor) {
     s32 modelKind;

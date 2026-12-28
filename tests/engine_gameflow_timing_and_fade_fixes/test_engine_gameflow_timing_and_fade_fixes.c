@@ -13,6 +13,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/BOOT_SEQUENCE.H"
+#include "PORT/PAUSE_STATE.H"
 #include "TYPES.H"
 #include "test_check.h"
 #include "ui/ui_scene.h"
@@ -129,6 +130,18 @@ void G_Fatal(const char *format, ...) {
 }
 s32 Cache_FinishResourceSlot(void) {
     return s_slot_ready;
+}
+int S_GameplayHold(bool held);
+int S_GameplayHold(bool held) {
+    (void)held;
+    return 0;
+}
+int IN_Rumble(int player, float strength, uint32_t milliseconds);
+int IN_Rumble(int player, float strength, uint32_t milliseconds) {
+    (void)player;
+    (void)strength;
+    (void)milliseconds;
+    return 0;
 }
 void G_ShowcaseFrame(void) {
     s_showcase_frames++;
@@ -432,6 +445,7 @@ static void checkMenuModels(void) {
 
 int main(void) {
     g_gameSession.ring.current = &s_frame;
+    G_PauseStateReset();
     checkMenuModels();
     checkSessionFade();
     checkFadeSteps();

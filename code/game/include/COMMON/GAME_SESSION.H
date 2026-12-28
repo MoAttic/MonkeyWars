@@ -28,7 +28,9 @@ struct GameSession {
     f32 timer;
     s32 enabled;
     s32 transitionBlocked;
-    s32 clockPaused;
+    s32 simFrozen;   /* the match clock stands. Only the pause writes these three */
+    s32 matchPaused; /* the pause bay stands behind the menu */
+    s32 rumbleHeld;  /* no motor may run */
     s32 selector;
     s32 selectionActive;
     GameSessionState match; /* match.messages is the in-game menu list */

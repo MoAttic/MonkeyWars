@@ -135,7 +135,7 @@ void AdvanceGameClock(GameSession *world) {
     f32 t2;
     f32 t3;
 
-    if (world->clockPaused == 0) {
+    if (world->simFrozen == 0) {
         t1 = g_gameSettings.counters.m_GameTimeFifteenth + g_frameElapsedTime;
         g_gameSettings.counters.m_GameTimeFifteenth = t1;
         if (g_gameClockTicksPerSecond <= t1) {

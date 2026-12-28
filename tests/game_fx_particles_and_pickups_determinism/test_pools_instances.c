@@ -139,7 +139,7 @@ static void instances(const DetRun *run, Digest *digest) {
     memcpy(&modelIds[4], variants, sizeof variants);
     g_world.modelIds = modelIds;
     g_world.elapsed = 0.0f;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_frameElapsedTime = Det_Step(run);
     g_lightingBufferIndex = 0;
     for (int kind = 8; kind <= 12; kind += 2) {

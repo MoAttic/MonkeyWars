@@ -41,7 +41,7 @@ enum { CONTROL_RUMBLE_MILLISECONDS = 100 };
 
 void Control_UpdateControllerRumble(ControllerProfile *profile) {
     if (!profile->pakActive) return;
-    if (!profile->mode || g_gameSession.clockPaused || g_world.frozen || g_gameSession.target != 13) {
+    if (!profile->mode || g_gameSession.simFrozen || g_gameSession.rumbleHeld || g_world.frozen || g_gameSession.target != 13) {
         profile->pakAmount = 0.0f;
         Rumble_FreeAllPoolNodes(&profile->effectPool);
     } else {

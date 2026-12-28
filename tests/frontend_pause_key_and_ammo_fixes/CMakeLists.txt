@@ -31,6 +31,7 @@ set_source_files_properties(test_frontend_pause_key_and_ammo_fixes.c PROPERTIES 
 add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c
     "${dispatch}"
     "${game}/FRONTEND/PAUSE/PAUSE_ACTION.c"
+    "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
     "${game}/FRONTEND/KEY/KEY.c"
     "${game}/WEAPONS/AMMO/AMMO.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c")
@@ -43,7 +44,7 @@ if(RAGE_SANITIZERS)
         -fno-omit-frame-pointer)
     target_link_options(${target} PRIVATE -fsanitize=address,undefined)
 endif()
-target_link_libraries(${target} PRIVATE motech_core)
+target_link_libraries(${target} PRIVATE motech_core motech_pause)
 rw_warnings(${target})
 add_test(NAME frontend_pause_key_and_ammo_fixes COMMAND ${target})
 set_tests_properties(frontend_pause_key_and_ammo_fixes PROPERTIES LABELS unit TIMEOUT 10)

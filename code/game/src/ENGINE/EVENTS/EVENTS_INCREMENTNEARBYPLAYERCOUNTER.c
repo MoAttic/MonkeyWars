@@ -17,7 +17,7 @@ void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVect
     u8 * object = objectArg;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
-    if (g_gameSession.clockPaused == 0 && object != 0 && object[0] == 1) {
+    if (g_gameSession.simFrozen == 0 && object != 0 && object[0] == 1) {
         do {
             Barrel_SetLoopingSound(object, &((LevelActor *)object)->behavior.flags, params.first);
         } while (0);

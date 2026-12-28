@@ -2,7 +2,7 @@
  * @module The game side of the pause bay and its two confirmations, and the router entry of the whole pause slice.
  *
  * G_MenuPauseAction receives each solved action of screens 1, 14, 23, 25, 31 and 32 and acts on the game: it
- * pauses and resumes the match clock, opens the pages, and releases the match under the pause screens when the player
+ * pauses and resumes the match through the one pause of the game, opens the pages, and releases the match under the pause screens when the player
  * confirms a quit or a skip.
  */
 #include <stddef.h>
@@ -24,8 +24,8 @@
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/GAME_FAIL.H"
-#include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pause_ids.h"
@@ -50,36 +50,11 @@ enum { PAUSE_MATCH_LEVEL_RESOURCE = 36 };
 enum { PAUSE_MATCH_TORN_DOWN = 8 };
 
 /**
- * Stops the game when the audio layer refuses a call of the pause. A run whose audio device did not open is no refusal.
- * @param call What was asked.
- * @param status What it answered.
- */
-static void pause_audio_check(const char *call, int status) {
-    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
-        G_Fatal("pause: %s failed with status %d", call, status);
-    }
-}
-
-/**
- * Silences the match under the pause, or lets it sound again. The cartridge stops every effect and voice line when it builds
- * the pause menu. What ends a loop is an update of the match, which stands still, so a loop left alone would repeat until the
- * resume. The held sounds go on from their place, and the menu cues over them sound.
- * @param silent True to silence the match.
- */
-static void pause_silence(bool silent) {
-    pause_audio_check("S_SoundHold", S_SoundHold(silent));
-    pause_audio_check("S_MusicFade", S_MusicFade(silent ? 0.0f : 1.0f, 0u));
-}
-
-bool G_MatchPaused(void) {
-    return g_gameSession.clockPaused != 0;
-}
-
-/**
- * Runs the match clock again. The options pages take the pause's console off with it, and its bay lets the fighter go.
+ * Takes the pause reason of the bay back. The options pages take the pause's console off with it, and its bay lets the fighter go.
  */
 static void pause_end(void) {
-    g_gameSession.clockPaused = 0;
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    G_PauseWorldHold(false);
     ConsoleFrame_Set(nullptr);
     Menu_ShowPauseFighter(nullptr);
 }
@@ -92,9 +67,8 @@ static void pause_end(void) {
  */
 int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
     ConsoleFrame frame = {.up = true};
-    pause_silence(true);
     Control_SaveControllerSetup();
-    g_gameSession.clockPaused = 1;
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
     frame.badges = UI_Options_GetPauseLoadout(record, frame.badge, CONSOLE_FRAME_BADGES);
     ConsoleFrame_Set(&frame);
     Menu_ShowPauseFighter(record);
@@ -126,7 +100,6 @@ void G_PauseReleaseMatch(void) {
     Frontend_RequestScreenMode(0);
     pause_end();
     g_gameSession.mode = PAUSE_MATCH_TORN_DOWN;
-    pause_silence(false);
 }
 
 /**
@@ -135,7 +108,6 @@ void G_PauseReleaseMatch(void) {
  */
 static int pause_resume(void) {
     pause_end();
-    pause_silence(false);
     G_FrontendSetModeOne(2);
     Control_RestoreControllerSetup();
     return UI_ScreenClose(PAUSE_SCREEN_ROOT);
@@ -221,7 +193,6 @@ static int pause_arrive_next(void) {
     G_PauseHoldBlack();
     pause_end();
     pause_release_level();
-    pause_silence(false);
     const int closed = pause_close_all();
     if (closed == MOTECH_OK) {
         Stage_StartConfiguredMatch();

@@ -50,3 +50,5 @@ foreach(name engine_cache_heap_and_hash_edges engine_control_rumble_and_link_edg
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+# The control unit commits the pads through the tick input of the engine.
+target_link_libraries(test_engine_control_rumble_and_link_edges PRIVATE motech_input)

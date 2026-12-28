@@ -33,6 +33,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/GAME_LOOP.H"
 #include "PORT/MENU_SEAM.H"
@@ -314,14 +315,15 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
-int S_SoundHold(bool held) {
-    note("hold%d ", held);
+int S_GameplayHold(bool held) {
+    note("hold%d ", (int)held);
     return MOTECH_OK;
 }
 
-int S_MusicFade(float gain, uint32_t milliseconds) {
+int IN_Rumble(int player, float strength, uint32_t milliseconds) {
+    (void)player;
+    (void)strength;
     (void)milliseconds;
-    note("gain%d ", (int)gain);
     return MOTECH_OK;
 }
 
@@ -478,7 +480,7 @@ void Scene_LoadLevelResources(void *world, s32 level, s32 flags) {
 }
 
 static void match_begin(GameSession *session) {
-    session->clockPaused = 0;
+    G_PauseStateReset();
     CGameStatus *status = &g_gameSettings.counters;
     status->m_GameTimeFifteenth = 0;
     status->m_GameTimeSeconds = 0;
@@ -494,7 +496,7 @@ static void tick(void) {
     mix_value(&s_flow_hash, g_gameSession.mode);
     mix_value(&s_flow_hash, g_gameSession.target);
     mix_value(&s_flow_hash, g_gameSession.phase);
-    mix_value(&s_flow_hash, g_gameSession.clockPaused);
+    mix_value(&s_flow_hash, g_gameSession.simFrozen);
     s_flow_hash = mix(s_flow_hash, &g_gameSession.timer, sizeof g_gameSession.timer);
     s_flow_hash = mix(s_flow_hash, &g_gameSession.transitionTime, sizeof(f32));
     mix_value(&s_flow_hash, g_gameSettings.counters.transitionActive);
@@ -681,7 +683,7 @@ static int count_of(const char *entry) {
 static void boot_reaches_the_title(void) {
     boot(0xA5);
     Test_Check(g_gameSession.mode == MODE_SWITCH && g_gameSession.target == 0 &&
-                   g_gameSession.clockPaused == 0,
+                   g_gameSession.simFrozen == 0,
                "the boot starts in the mode switch toward the pak probe with the clock free");
     boot_presses();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS, "the title shows the press page");
@@ -792,7 +794,7 @@ static void check_clean_title(void) {
     settle(MODE_TITLE);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS,
                "the demo returns to the press page");
-    Test_Check(g_gameSettings.counters.transitionActive == 0 && g_gameSession.clockPaused == 0 &&
+    Test_Check(g_gameSettings.counters.transitionActive == 0 && g_gameSession.simFrozen == 0 &&
                    TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE,
                "no demo state is left over");
     press_to_main();
@@ -852,7 +854,7 @@ static void every_player_pauses(void) {
         s_log[0] = '\0';
         press_start(1u << (unsigned)player);
         Test_Check(G_MatchPaused() && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
-                       count_of("o1 ") == 1 && count_of("hold1 ") == 1 && count_of("gain0 ") == 1,
+                       count_of("o1 ") == 1 && count_of("hold1 ") == 1,
                    "any player's Start opens the one pause bay");
         Test_Check(g_gameSettings.gameplayMenuOpen == 1 && s_players[player].selection == -1,
                    "the pausing player's menu state is reset");
@@ -966,7 +968,7 @@ static void confirm_pause(int screen_row, int screen) {
     Test_Check(pick(PAUSE_SCREEN_ROOT, screen_row) == MOTECH_OK &&
                    pick(screen, PAUSE_ROW_YES) == MOTECH_OK,
                "the confirmation is taken");
-    Test_Check(!G_MatchPaused() && !ConsoleFrame_Get()->up && count_of("hold0 ") == 1 && count_of("gain1 ") == 1,
+    Test_Check(!G_MatchPaused() && !ConsoleFrame_Get()->up && count_of("hold0 ") == 1,
                "the pause is over");
 }
 
@@ -1065,7 +1067,7 @@ static void full_loop(void) {
                    "the results leave for the setup screen over a torn down match");
         steps(10);
         back_to_title_and_main();
-        Test_Check(s_depth[UI_LAYER_MENU] == 1 && g_gameSession.clockPaused == 0 &&
+        Test_Check(s_depth[UI_LAYER_MENU] == 1 && g_gameSession.simFrozen == 0 &&
                        g_gameSettings.counters.transitionActive == 0 &&
                        TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE && !ConsoleFrame_Get()->up,
                    "each loop ends in the same clean main menu");

@@ -560,7 +560,7 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
 
     scale = k_clipEventDefaultScale;
     selected = -1;
-    if (g_gameSession.clockPaused != 0) {
+    if (g_gameSession.simFrozen != 0) {
         return;
     }
 

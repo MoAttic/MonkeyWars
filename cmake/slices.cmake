@@ -23,6 +23,7 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_rollback
     motech_session
     motech_nav
+    motech_pause
 )
 
 function(rage_configure_slice_target target_name)

@@ -189,7 +189,7 @@ static void reset_world(int poison) {
     Com_RngReseed(984); /* a detonating particle draws its roll */
     g_collisionCurrentActor = &g_currentActorInstance;
     memset(&g_currentActorInstance, 0, sizeof g_currentActorInstance);
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_world.frozen = 0;
     g_cameraVolumeBounds.min = (CVector3){-1000, -1000, -1000};
     g_cameraVolumeBounds.max = (CVector3){1000, 1000, 1000};

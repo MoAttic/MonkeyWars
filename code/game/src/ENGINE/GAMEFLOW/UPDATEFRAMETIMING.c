@@ -24,6 +24,7 @@
 #include "PORT/CAPTURE.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/SHOWCASE.H"
+#include "PORT/PAUSE_STATE.H"
 extern u32 g_gameFrameCounter;
 #line 15
 
@@ -31,7 +32,7 @@ extern u32 g_gameFrameCounter;
 static inline s32 idlePause(GameSession *world) {
  if(Menu_CountLiveNodes(&g_gameSession.match.messages)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
  if(g_gameSettings.counters.first==0) {
- if(world->clockPaused==0) { g_gameSettings.counters.first=1;Track_RequestCameraRefresh(); }
+ if(world->simFrozen==0) { g_gameSettings.counters.first=1;Track_RequestCameraRefresh(); }
  goto checkFlag;
  }
  goto active;
@@ -46,7 +47,7 @@ static inline s32 idlePause(GameSession *world) {
 /* Tells the still capture where the frame just built stands: the flyover camera or the match in play. */
 static void noteBuiltFrame(int drawn) {
     const int playing = Runner_MatchInPlay();
-    const int flyover = playing && g_gameSession.clockPaused == 0 && Cinema_IsSequenceActive() != 0;
+    const int flyover = playing && g_gameSession.simFrozen == 0 && Cinema_IsSequenceActive() != 0;
     Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
                        playing && !flyover && g_world.frozen == 0, drawn);
     const GameplayCamera *const view = g_gameSession.players->active.head;
@@ -75,15 +76,14 @@ void UpdateFrameTiming(GameSession *world) {
     const u32 framesBuilt = g_gameFrameCounter;
     s32 idle;
 
+    const bool starting = g_initialMatchStartPending != 0 && world->mode == 11;
     if (!G_FrontendActive()) {
-        if (IsModeThirteen() == 0) {
-            world->clockPaused = 0;
-        } else {
-            world->clockPaused = Menu_CountLiveNodes((void *)&world->players->rendering.messageList.list.head);
-        }
-    }
-    if (g_initialMatchStartPending != 0 && world->mode == 11) {
-        world->clockPaused = 1;
+        /* No screen is up, so no pause bay stands. */
+        G_PauseReason(MOTECH_PAUSE_MENU, false);
+        G_PauseWorldHold(starting || (IsModeThirteen() != 0 &&
+                                      Menu_CountLiveNodes((void *)&world->players->rendering.messageList.list.head) != 0));
+    } else if (starting) {
+        G_PauseWorldHold(true);
     }
     /* Every frame passes the same game time, cinema sequences included: the step never reads the host clock. */
     g_frameElapsedTime = GAME_FRAME_TIME_UNITS;

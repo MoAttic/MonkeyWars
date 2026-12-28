@@ -44,7 +44,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
     ((StaticObject *)(o))->material = (((PropGeometry *)((((StaticObject *)(o))->type))))->material;
 #line 45
 
-    if (g_gameSession.clockPaused == 0) {
+    if (g_gameSession.simFrozen == 0) {
         char *state = ((char *)(((StaticObject *)(o))->type));
 #line 48
         if (*(s32 *)state == 12) {

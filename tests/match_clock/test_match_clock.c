@@ -225,7 +225,7 @@ int main(void) {
     s_cinema_window = 1;
     Test_Check(!draw_clock(296.5f), "a cinema window hides the clock");
     s_cinema_window = 0;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Test_Check(draw_clock(296.5f), "a paused match with no page up keeps its clock");
     s_top = 20001; /* a page that is not part of the pause bay */
     Test_Check(!draw_clock(296.5f), "a paused match under another page hides the clock");

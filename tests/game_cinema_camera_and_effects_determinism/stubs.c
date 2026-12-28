@@ -59,7 +59,7 @@ void stubs_reset(uint8_t poison) {
     /* The settings are a zeroed static in the game. */
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     g_world.frozen = 0;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_seamDigest = nullptr;
     g_seamCalls = 0;
     g_hudReferenceViewportWidth = 640;

@@ -294,7 +294,7 @@ static void reset(int poison, int width, int height) {
     camera()->viewHeight = (float)height;
     g_hudReferenceViewportWidth = width;
     g_hudReferenceViewportHeight = height;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_gameSettings.local = 1;
     g_gameSettings.flags = 0;
     g_gameSettings.language = 0;
@@ -402,11 +402,11 @@ static void run_cues(int hook) {
     const int heard = cue_count;
     actors[1].behavior.handle = (s32)(1U << 3U);
     Events_PlayTeamClip(NULL, &actors[1], 0, at, payload(&clip));
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Events_PlayTeamClip(NULL, &particle, 0, at, payload(&clip));
     Events_PlayTeamClip(NULL, NULL, 0, at, payload(&clip));
     Test_Check(cue_count == heard, "another team, a paused clock and no target are silent");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
 }
 
 /* Ticks the view until its queue is empty and returns the ticks taken. */

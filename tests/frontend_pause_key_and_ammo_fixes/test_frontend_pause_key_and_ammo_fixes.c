@@ -15,6 +15,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "include_asm.h"
@@ -73,16 +74,16 @@ int G_PauseSweepTo(int page) {
     return UI_ScreenOpen(page);
 }
 
-int S_SoundHold(bool held) {
+int S_GameplayHold(bool held) {
     (void)held;
     s_calls++;
     return MOTECH_OK;
 }
 
-int S_MusicFade(float gain, uint32_t milliseconds) {
-    (void)gain;
+int IN_Rumble(int player, float strength, uint32_t milliseconds) {
+    (void)player;
+    (void)strength;
     (void)milliseconds;
-    s_calls++;
     return MOTECH_OK;
 }
 
@@ -201,9 +202,9 @@ int G_PauseStartAction(const MwuiAction *action) {
  */
 static int act(int owner, MwuiActionKind kind, int id) {
     const MwuiAction action = {.kind = kind, .id = id};
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
     s_calls = 0;
     s_opened = -1;
-    g_gameSession.clockPaused = 1;
     return G_MenuPauseAction(owner, &action);
 }
 
@@ -353,6 +354,7 @@ static void ammo_capacities_fit_16_bits(void) {
 }
 
 int main(void) {
+    G_PauseStateReset();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     roster_lookups_stay_in_the_table();

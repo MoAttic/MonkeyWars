@@ -16,7 +16,8 @@
  * @return MOTECH_OK, also in a run with no audio, or the refusal of the cue.
  */
 static inline int G_MenuSound(MenuAct act, uint32_t *voice) {
-    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+    const S_EventSource flat = {
+        .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false, .ui = true};
     if (voice != nullptr) {
         *voice = 0;
     }

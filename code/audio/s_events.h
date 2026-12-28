@@ -34,6 +34,7 @@ typedef struct S_EventSource {
     float pitch;
     int player; /* the listener of a spatial sound, 0 to S_EVENT_PLAYERS - 1 or S_EVENT_NEAREST */
     bool spatial;
+    bool ui; /* a menu cue: MOTECH_AUDIO_UI, heard while the gameplay sounds are held */
 } S_EventSource;
 
 /**
@@ -138,12 +139,11 @@ void S_EventsTrackLost(void);
 int S_EffectMix(float mix);
 
 /**
- * Holds every effect and voice line that sounds now, as a paused match needs it, or lets them go on from the same place. A
- * cue started while they are held sounds. Music is not touched.
+ * Holds or releases the effects and voice lines. Music and menu cues play on.
  * @param held True to hold.
- * @return MOTECH_OK, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT with no audio device, or a negative MoTechStatus.
  */
-int S_SoundHold(bool held);
+int S_GameplayHold(bool held);
 
 /**
  * Ramps the active music track gain over a duration in milliseconds.

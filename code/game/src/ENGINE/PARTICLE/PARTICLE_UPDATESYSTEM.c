@@ -128,7 +128,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
             stepped[count++] = node;
         }
     }
-    if (g_gameSession.clockPaused != 0 || g_world.frozen != 0) {
+    if (g_gameSession.simFrozen != 0 || g_world.frozen != 0) {
         return;
     }
     g_frameElapsedTime = savedStep;

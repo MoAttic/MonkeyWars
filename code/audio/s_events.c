@@ -516,7 +516,9 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     if (!record)
         return MOTECH_ERR_FULL;
     const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
-    const uint32_t class = S_CuesVoice(cue) ? MOTECH_AUDIO_VOICE : MOTECH_AUDIO_SFX;
+    const uint32_t class = source->ui         ? MOTECH_AUDIO_UI
+                           : S_CuesVoice(cue) ? MOTECH_AUDIO_VOICE
+                                              : MOTECH_AUDIO_SFX;
     const int id = row->loop ? S_PlayFileLoop(row->path, class, gain, pan, row->loop_start, row->loop_end)
                              : S_PlayFile(row->path, class, gain, pan, false);
     if (id < 0) {

@@ -118,7 +118,7 @@ void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
     intptr_t owner = -1;
     u8 kind;
     (void)unused;
-    if (g_gameSession.clockPaused == 0 && actorArg != 0 && sourceArg != 0 &&
+    if (g_gameSession.simFrozen == 0 && actorArg != 0 && sourceArg != 0 &&
         InstHdr_GetActorMotionIndex(actorArg) == params.team) {
         kind = *(const u8 *)sourceArg;
         switch (kind) {

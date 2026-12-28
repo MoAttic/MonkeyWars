@@ -217,7 +217,7 @@ static SharedPlayer *fresh_player(void) {
     g_gameSettings.flags = 0;
     g_gameSettings.local = 0;
     g_gameSettings.controllerMode = 1;
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     g_gameSession.menu[0].m_ActiveList.head = NULL;
     g_world.frozen = 0;
     g_world.selectionValues[0] = 0;
@@ -423,9 +423,9 @@ static void attached_cues_and_round_reset(void) {
     g_world.frozen = 1;
     Playerai_StartPrimaryAttachedSound(player, 904);
     g_world.frozen = 0;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Playerai_StartSecondaryAttachedSound(player, 905);
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Test_Check(s_count == 4, "a frozen world and a paused clock start nothing");
 
     clear_log();
@@ -537,10 +537,10 @@ static void explosions_and_alerts(void) {
 
     fresh_player();
     clear_log();
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Events_PlayClipEvent(NULL, NULL, 0, ACTOR_AT, clipBits);
     expect_none("a paused clock holds the explosion back");
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Events_PlayClipEvent(NULL, NULL, 0, ACTOR_AT, clipBits);
     Test_Check(s_count == 1, "an explosion with no actor still sounds");
 

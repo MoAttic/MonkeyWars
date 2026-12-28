@@ -42,7 +42,7 @@ void Menu_ProcessTrackItemEvents(void) {
     time = context->time;
     late = 0;
     /* A camera that flies over a paused match releases nothing of the match. */
-    if (Cinema_IsSequenceActive() == 0 || g_gameSession.clockPaused != 0) {
+    if (Cinema_IsSequenceActive() == 0 || g_gameSession.simFrozen != 0) {
         return;
     }
     if (context->sequenceAdvanceRequested == 0) {

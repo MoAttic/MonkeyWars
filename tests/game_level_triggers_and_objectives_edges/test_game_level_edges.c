@@ -249,9 +249,9 @@ static void check_match_clock(void) {
     reset_match();
     g_gameSettings.counters.timeLimit = 15.0f;
     g_frameElapsedTime = 100.0f;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Playerai_UpdateRoundLimits(&pool);
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     players[0].controlKind = 0;
     Playerai_UpdateRoundLimits(&pool);
     pool.m_ActiveList.head = nullptr;

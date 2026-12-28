@@ -132,7 +132,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     s32 kind;
 
     /* The players run before the turrets, so a pause can open between them. The loop it holds stays, and no new one starts. */
-    if (g_gameSession.clockPaused != 0) {
+    if (g_gameSession.simFrozen != 0) {
         return;
     }
     /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */

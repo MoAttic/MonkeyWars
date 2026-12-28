@@ -852,7 +852,7 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
         if (rules->elapsed != 0 || g_gameSettings.local == 0) {
             return;
         }
-        if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.clockPaused == 0) {
+        if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
             if (Playerai_CountActivePlayers(world) != 0) {
                 rules->timeLimit -= g_frameElapsedTime;
             }
@@ -866,14 +866,14 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
         }
         game = &g_gameSession.match;
         /* Boss trials have no score limit. Their win is an elimination. */
-        if (rules->mode == 0 && rules->elapsed == 0 && g_gameSession.clockPaused == 0 &&
+        if (rules->mode == 0 && rules->elapsed == 0 && g_gameSession.simFrozen == 0 &&
             Menu_CountLiveNodes(&game->messages.list.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
             rules->humanWon = 1;
             Playerai_EndRound(world);
             return;
         }
         if (Menu_CountLiveNodes(&game->messages.list.head) == 0 && Player_CheckScoreLimit(world) != 0) {
-            if (rules->elapsed == 0 && g_gameSession.clockPaused == 0 && rules->mode > 0 && rules->m_bFragTagOn == 0) {
+            if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 && rules->mode > 0 && rules->m_bFragTagOn == 0) {
                 Playerai_EndRound(world);
             }
         }
@@ -918,14 +918,15 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 #line 889
     while (actor != 0) {
         /* The camera that flies over a paused match is no intro: the loops the pause holds go on with the match. */
-        if ((Cinema_IsSequenceInWindow() != 0 && g_gameSession.clockPaused == 0) || actor->runType == 0) {
+        const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
+        if ((Cinema_IsSequenceInWindow() != 0 && !paused) || actor->runType == 0) {
             G_SoundStop(actor->firstHandle);
 #line 895
             actor->firstHandle = 0;
             G_SoundStop(actor->startupSoundNode);
 #line 898
             actor->startupSoundNode = 0;
-        } else if (g_gameSession.clockPaused == 0) {
+        } else if (g_gameSession.simFrozen == 0) {
             void *owner = ((void *)(actor->view));
 #line 901
             s32 blocked;
@@ -1078,7 +1079,7 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     if (g_matchRoundCounters.timeLimit <= 0.0f) {
         return;
     }
-    if (g_gameSession.clockPaused != 0 && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
+    if ((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
         return;
     }
 

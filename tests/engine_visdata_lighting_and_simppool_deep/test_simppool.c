@@ -66,7 +66,7 @@ int main(void) {
                             g_request = sequences[q];
                             g_paused = pauses[p];
                             g_gameSettings.counters.first = shown;
-                            request.clockPaused = clock;
+                            request.simFrozen = clock;
                             g_refreshes = 0;
                             const int asks = messages[m] == 0 && w != 0 && sequences[q] == 120;
                             const int opens = asks && !shown && !clock;

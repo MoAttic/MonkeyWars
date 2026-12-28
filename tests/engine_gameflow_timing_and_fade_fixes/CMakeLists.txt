@@ -10,7 +10,8 @@ set(flow_units "${flow}/BOOT_SEQUENCE.c" "${flow}/BUILDANDSUBMITSESSIONFRAME.c" 
     "${flow}/CONFIGUREVIDEOANDENTERMODEUS.c" "${flow}/DRAWCOLORRECTANGLE.c" "${flow}/DRAWFULLSCREENBACKDROP.c"
     "${flow}/DRAWINTROBACKDROP.c" "${flow}/DRAWMODE15.c" "${flow}/DRAWMODE4BACKDROP.c" "${flow}/ONWORLDVIEWDRAW.c"
     "${flow}/SETFRAMEDIRECTION.c" "${flow}/STARTROUND.c" "${flow}/STARTSESSIONTHREADS.c" "${flow}/UPDATEFADETRANSITION.c"
-    "${flow}/UPDATEFRAMETIMING.c" "${game}/ENGINE/GRAPHU64/GRAPHU64_GETANGLEDISTANCE.c")
+    "${flow}/UPDATEFRAMETIMING.c" "${game}/ENGINE/GRAPHU64/GRAPHU64_GETANGLEDISTANCE.c"
+    "${game}/FRONTEND/PAUSE/PAUSE_STATE.c")
 set_source_files_properties(${flow_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
@@ -27,6 +28,6 @@ if(RAGE_SANITIZERS)
     target_link_options(test_engine_gameflow_timing_and_fade_fixes PRIVATE ${flow_sanitizers})
 endif()
 target_link_options(test_engine_gameflow_timing_and_fade_fixes PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_engine_gameflow_timing_and_fade_fixes PRIVATE motech_core motech_render m)
+target_link_libraries(test_engine_gameflow_timing_and_fade_fixes PRIVATE motech_core motech_render motech_pause m)
 add_test(NAME engine_gameflow_timing_and_fade_fixes COMMAND test_engine_gameflow_timing_and_fade_fixes)
 set_tests_properties(engine_gameflow_timing_and_fade_fixes PROPERTIES LABELS unit TIMEOUT 10)

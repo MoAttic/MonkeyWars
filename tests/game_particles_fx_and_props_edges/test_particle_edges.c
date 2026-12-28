@@ -218,7 +218,7 @@ static void test_expiry_at_tick_rates(void) {
         reset_pool();
         const f32 step = 1.0f / (f32)rates[r];
         g_frameElapsedTime = step;
-        g_gameSession.clockPaused = 0;
+        g_gameSession.simFrozen = 0;
         take(3)->life = 0;
         take(3)->life = INT_MIN;
         take(3)->life = 1;
@@ -232,10 +232,10 @@ static void test_expiry_at_tick_rates(void) {
         old->life = 100;
         old->time = INFINITY;
 
-        g_gameSession.clockPaused = 1;
+        g_gameSession.simFrozen = 1;
         Particle_UpdateSystem(pool());
         Test_Check(pool()->lists[1].count == 6, "a paused step frees nothing");
-        g_gameSession.clockPaused = 0;
+        g_gameSession.simFrozen = 0;
         g_world.frozen = 1;
         Particle_UpdateSystem(pool());
         Test_Check(pool()->lists[1].count == 6, "a frozen world frees nothing");

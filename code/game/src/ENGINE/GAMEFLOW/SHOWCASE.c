@@ -50,7 +50,7 @@ static Com_ShowcaseScene scene_now(void) {
     if (g_gameSession.mode != MATCH_MODE)
         return COM_SHOWCASE_NONE;
     /* The level flies its camera in match mode, before the players take over. The camera a pause menu flies is no intro. */
-    const bool paused = g_gameSession.clockPaused != 0;
+    const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
     if (!paused && Cinema_IsSequenceInWindow() != 0)
         return COM_SHOWCASE_INTRO;
     const bool played = paused || Cinema_IsSequenceActive() == 0;

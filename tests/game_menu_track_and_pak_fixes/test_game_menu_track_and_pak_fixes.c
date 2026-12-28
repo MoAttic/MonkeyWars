@@ -159,10 +159,10 @@ static void test_item_references(void) {
     s_context.end = 2.0f;
     s_context.sequenceAdvanceRequested = 1;
     s_triggered = 0;
-    g_gameSession.clockPaused = 1;
+    g_gameSession.simFrozen = 1;
     Menu_ProcessTrackItemEvents();
     CHECK(s_triggered == 0 && records[0].flags == 0); /* a camera over a paused match opens nothing in it */
-    g_gameSession.clockPaused = 0;
+    g_gameSession.simFrozen = 0;
     Menu_ProcessTrackItemEvents();
     CHECK(s_triggered == 1);
     CHECK(records[1].flags == 0);

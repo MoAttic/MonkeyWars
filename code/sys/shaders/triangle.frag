@@ -97,7 +97,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 share[17];   /* for each level light the visibility channel of a wall, or the share that reaches a body */
     vec4 air[6];      /* rgb the weak light around a body from +x, -x, +y, -y, +z, -z */
     vec4 room;        /* x the number of lamps after the level lights whose light the baked walls hold already, y what a body
-                         takes of the light of the level, z and w the size of the image, for a draw that reads single texels */
+                         takes of the light of the level, z and w the size of the image on OpenGL ES 2.0 */
     vec4 own_ambient;   /* rgb the even light of the draw, w the material has a normal map */
     vec4 own_diffuse;   /* rgb the light of the draw from one side, w the colour takes relief or a shadow under these two */
     vec4 own_direction; /* xyz the way to that light, w the row, from 1, whose tile holds it off a preview, or 0 */
@@ -127,7 +127,7 @@ RW_FRAG_OUT
 /* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
 vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(color_texture, coord - off / size); }
 vec4 filter3point(vec2 coord) {
-    vec2 size = material.room.zw;
+    vec2 size = RW_IMAGE_SIZE;
     vec2 offset = fract(coord * size - vec2(0.5));
     offset -= step(1.0, offset.x + offset.y);
     vec4 c0 = three_point_tap(coord, offset, size);
@@ -160,7 +160,7 @@ float glyph_alpha_smooth(vec2 uv, vec2 size) {
 uniform vec2 texels_a_pixel;
 #endif
 vec4 glyph_color() {
-    vec2 size = material.room.zw;
+    vec2 size = RW_IMAGE_SIZE;
     vec2 uv = clamp(vertex_uv, 0.0, 1.0);
     vec2 p = uv * size - vec2(0.5);
     vec2 i0 = floor(p);
@@ -202,7 +202,7 @@ vec4 glyph_color() {
 float fxaa_light(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 vec3 fxaa_tap(vec2 uv) { return RW_SAMPLE_BASE(color_texture, uv).rgb; }
 vec4 fxaa_color() {
-    vec2 size = material.room.zw;
+    vec2 size = RW_IMAGE_SIZE;
     vec2 texel = 1.0 / size;
     vec2 uv = material.combiner.y > 0.5 ? (floor(vertex_uv * size) + vec2(0.5)) * texel : vertex_uv;
     vec4 middle = RW_SAMPLE_BASE(color_texture, uv);

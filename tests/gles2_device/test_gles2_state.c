@@ -145,6 +145,8 @@ static void blocks(void) {
     float block[SYS_MATERIAL_FLOATS];
     Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Test_Check(near(block[SYS_MATERIAL_IMAGE], 0), "a change of image alone changes no block of the other devices");
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_NEAREST && near(block[9], 1), "the three point filter samples by point");
     Test_Check(near(block[11], 0.5f) && near(block[13], 7) && near(block[19], 1) && near(block[12], 0), "the picture and the blend");
     Test_Check(near(block[26], 0.5f) && near(block[27], 2), "the tile shifts");
@@ -152,11 +154,13 @@ static void blocks(void) {
     picture.texture_filter = SYS_TEXTURE_FILTER_HARDWARE;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_LINEAR && near(block[SYS_MATERIAL_IMAGE], 0), "a hardware filter needs no size");
     state.combiner_mode = R_COMBINER_FXAA;
     pass.composite = true;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 40) && near(block[SYS_MATERIAL_IMAGE + 1], 30) && near(block[11], 1),
                "the composite reads the world picture and keeps its brightness");
     float camera[SYS_CAMERA_FLOATS];

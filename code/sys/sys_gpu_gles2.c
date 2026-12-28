@@ -445,6 +445,7 @@ static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t fro
         const R_Material *material = &pass->mesh.materials[batch->material_index];
         const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
         Sys_GpuMaterialUniforms(block, pass, material, &plan, NULL, picture);
+        Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, pass, material, &plan, picture);
         const SysGles2State state = Sys_Gles2StateOf(block);
         Program *program = use_program(&state);
         if (!program)

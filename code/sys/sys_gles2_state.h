@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "renderer/r_public.h"
+#include "sys_gpu_material.h"
 
 /* The bodies of triangle.frag (RW_VARIANT). */
 enum { SYS_GLES2_PLAIN = 1, SYS_GLES2_GLYPH = 2, SYS_GLES2_PROGRAM = 4, SYS_GLES2_FXAA = 5 };
@@ -58,6 +59,30 @@ static inline SysGles2State Sys_Gles2StateOf(const float *block) {
     for (size_t slot = 0; slot < slots; ++slot)
         state.combine[slot] = (uint8_t)block[36 + slot];
     return state;
+}
+
+/**
+ * Writes the size of the image of a batch, which a shader of OpenGL ES 2.0 cannot ask for. Only a draw whose shader places its
+ * own taps between the texels gets it: the three point filter, a glyph and the edge smoothing.
+ * @param out The two floats of the size.
+ * @param pass The pass.
+ * @param material Material of the batch.
+ * @param plan Plan of the batch.
+ * @param picture The picture.
+ */
+static inline void Sys_Gles2ImageSize(float *out, const R_Pass *pass, const R_Material *material,
+                                      const Sys_GpuBatchPlan *plan, const Sys_GpuPicture *picture) {
+    const uint32_t combiner = plan->state.combiner_mode;
+    if (plan->three_point < 0.5f && combiner != R_COMBINER_GLYPH && combiner != R_COMBINER_FXAA)
+        return;
+    out[0] = out[1] = 1.0f; /* the white image of a draw without one */
+    if (pass->composite) {
+        out[0] = (float)picture->world_width;
+        out[1] = (float)picture->world_height;
+    } else if (material->texture_index != R_TEXTURE_NONE) {
+        out[0] = (float)pass->mesh.textures[material->texture_index].width;
+        out[1] = (float)pass->mesh.textures[material->texture_index].height;
+    }
 }
 
 /**

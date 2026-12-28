@@ -15,6 +15,7 @@ precision highp sampler2D;
 #define RW_VERTEX_IN(slot) attribute
 #define RW_VARYING_OUT(slot) varying
 #define RW_VARYING_IN(slot) varying
+#define RW_IMAGE_SIZE material.room.zw /* no shader function gives it */
 #define RW_UNIFORM_BLOCK(set_index, bind_index) uniform struct
 #define RW_SAMPLER(set_index, bind_index) uniform
 #define RW_CLIP(clip) vec4((clip).xy, 2.0 * (clip).z - (clip).w, (clip).w)

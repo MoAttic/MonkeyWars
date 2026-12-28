@@ -21,6 +21,7 @@ precision highp sampler2D;
 #define RW_WRITE(color) output_color = (color)
 #define RW_SAMPLE(image, at) texture(image, at)
 #define RW_SAMPLE_BASE(image, at) textureLod(image, at, 0.0) /* the first level alone */
+#define RW_IMAGE_SIZE vec2(textureSize(color_texture, 0))
 #define RW_UNIFORM_BLOCK(set_index, bind_index) layout(std140) uniform
 #define RW_SAMPLER(set_index, bind_index) uniform
 #define RW_CLIP(clip) vec4((clip).xy, 2.0 * (clip).z - (clip).w, (clip).w)

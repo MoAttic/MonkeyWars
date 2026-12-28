@@ -13,7 +13,7 @@
 #include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
- * (room.zw) and the light of the draw (own_ambient) start. */
+ * (room.zw, OpenGL ES 2.0 alone) and the light of the draw (own_ambient) start. */
 enum { SYS_MATERIAL_FLOATS = 196, SYS_MATERIAL_RIG = 56, SYS_MATERIAL_IMAGE = 182, SYS_MATERIAL_OWN = 184 };
 
 static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);

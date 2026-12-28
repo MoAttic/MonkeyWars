@@ -68,30 +68,6 @@ static inline void Sys_GpuCameraUniforms(float *out, const R_Pass *pass, const R
 }
 
 /**
- * Writes the size of the image of a batch, for a draw whose shader places its own taps between the texels: the three point
- * filter, a glyph and the edge smoothing. Any other draw leaves it zero, so a change of image alone changes no block.
- * @param out The two floats of the size.
- * @param pass The pass.
- * @param material Material of the batch.
- * @param plan Plan of the batch.
- * @param picture The picture.
- */
-static inline void Sys_GpuImageSize(float *out, const R_Pass *pass, const R_Material *material, const Sys_GpuBatchPlan *plan,
-                                    const Sys_GpuPicture *picture) {
-    const uint32_t combiner = plan->state.combiner_mode;
-    if (plan->three_point < 0.5f && combiner != R_COMBINER_GLYPH && combiner != R_COMBINER_FXAA)
-        return;
-    out[0] = out[1] = 1.0f; /* the white image of a draw without one */
-    if (pass->composite) {
-        out[0] = (float)picture->world_width;
-        out[1] = (float)picture->world_height;
-    } else if (material->texture_index != R_TEXTURE_NONE) {
-        out[0] = (float)pass->mesh.textures[material->texture_index].width;
-        out[1] = (float)pass->mesh.textures[material->texture_index].height;
-    }
-}
-
-/**
  * Fills the material block of a batch.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass The pass.
@@ -134,7 +110,6 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
         out[36 + k] = (float)state->combine[k];
     memcpy(out + 52, state->tint_color, sizeof state->tint_color);
     out[55] = state->tint_amount;
-    Sys_GpuImageSize(out + SYS_MATERIAL_IMAGE, pass, material, plan, picture);
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);

@@ -56,7 +56,7 @@ static MoTechVec3 across(MoTechVec3 way, MoTechVec3 along) {
 }
 
 /**
- * Lets a joint of the trunk be straight the way its skeleton stands. The spine of a man goes up and that of an insect goes to
+ * Lets a joint of the trunk be straight the way its skeleton stands. The spine of a man goes up and that of a raptor goes to
  * the front, and neither is bent there.
  * @param trunk The axes of the stance.
  * @param place The joint with its directions, which this turns onto the bone.

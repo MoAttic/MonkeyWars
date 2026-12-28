@@ -134,15 +134,15 @@ static void make_figure(Rig *rig, const Layout *layout) {
 
 /* ---- the skeletons of the cartridge, in made places along their own axes ---- */
 
-/* Metres from the joint above, z up. The cast faces -y and the insect +y. */
+/* Metres from the joint above, z up. The cast faces -y and the raptor +y. */
 static const int32_t CAST[] = {-1, 0, 1, 2, 3, 1, 5, 6, 1, 8, 9, 10, 11, 9, 13, 14, 15, 9, 17, 18, 19, 20};
 static const MoTechVec3 CAST_WAYS[] = {
     {0, 0, 0},           {0, 0.1f, 1},       {-0.1f, 0, -0.05f},  {0, -0.03f, -0.45f}, {0, 0.05f, -0.45f}, {0.1f, 0, -0.05f},
     {0, -0.03f, -0.45f}, {0, 0.05f, -0.45f}, {0, 0, 0.1f},        {0, 0, 0.15f},       {0, 0.05f, 0.25f},  {0, 0, 0.1f},
     {0, -0.03f, 0.12f},  {-0.15f, 0, 0.2f},  {-0.1f, 0, -0.03f},  {0, 0, -0.3f},       {0, -0.02f, -0.3f}, {0.15f, 0, 0.2f},
     {0.1f, 0, -0.03f},   {0, 0, -0.3f},      {0, -0.02f, -0.3f},  {0, 0, -0.08f}};
-static const int32_t INSECT[] = {-1, 0, 1, 2, 0, 4, 5, 6, 0, 8, 9, 10, 0, 12, 13, 13, 12, 16, 17, 18, 19, 12, 21, 22, 23, 24};
-static const MoTechVec3 INSECT_WAYS[] = {
+static const int32_t RAPTOR[] = {-1, 0, 1, 2, 0, 4, 5, 6, 0, 8, 9, 10, 0, 12, 13, 13, 12, 16, 17, 18, 19, 12, 21, 22, 23, 24};
+static const MoTechVec3 RAPTOR_WAYS[] = {
     {0, 0, 1},           {0, -0.25f, 0.05f},   {0, -0.3f, 0.2f},     {0, -0.4f, 0.1f},     {0.15f, 0, -0.1f},
     {0.15f, 0.2f, -0.4f}, {0.05f, -0.3f, -0.25f}, {0.05f, 0.1f, -0.25f}, {-0.15f, 0, -0.1f},  {-0.15f, 0.2f, -0.4f},
     {-0.05f, -0.3f, -0.25f}, {-0.05f, 0.1f, -0.25f}, {0, 0.35f, 0.08f}, {0, 0.33f, 0.12f},  {0.05f, 0.35f, -0.25f},
@@ -391,9 +391,9 @@ int main(int argc, char **argv) {
     make_cartridge(&rig, CAST, CAST_WAYS, sizeof CAST / sizeof CAST[0], 1, 0);
     forced(api, "cast", &rig.fighter);
     thrown(api, "cast", &rig.fighter, rig.stance);
-    make_cartridge(&rig, INSECT, INSECT_WAYS, sizeof INSECT / sizeof INSECT[0], 0, 0);
-    forced(api, "insect", &rig.fighter);
-    thrown(api, "insect", &rig.fighter, rig.stance);
+    make_cartridge(&rig, RAPTOR, RAPTOR_WAYS, sizeof RAPTOR / sizeof RAPTOR[0], 0, 0);
+    forced(api, "raptor", &rig.fighter);
+    thrown(api, "raptor", &rig.fighter, rig.stance);
     motech_jolt_destroy(jolt);
     return 0;
 }

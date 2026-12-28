@@ -30,7 +30,7 @@ never past straight. The game has no limit of its own.
 The reach counts from the fighter as it stands straight, and never from its idle or its death. A pack character brings that
 stance in `rig.json`. A joint of a cartridge model that is not turned lies along the axes of the whole body, so the game stands
 it straight by turning none. `code/fighter/doll_cast.c` says which joint is which in the two skeletons that leave a body, the one
-of all playable characters and the one of the insect boss. A pack character with a joint that no body has does not load.
+of all playable characters and the one of the raptor. A pack character with a joint that no body has does not load.
 
 The animation may take a limb past its reach. The physics then brings it back as the animation lets go.
 

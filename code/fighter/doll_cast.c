@@ -19,7 +19,7 @@ enum {
     ANKLE = MOTECH_ANATOMY_ANKLE,
     TAIL = MOTECH_ANATOMY_TAIL
 };
-enum { CAST_JOINTS = 22, INSECT_JOINTS = 26 };
+enum { CAST_JOINTS = 22, RAPTOR_JOINTS = 26 };
 
 /* All playable characters: the place between the feet, the pelvis, both legs, the trunk with the head, the arm that holds the
  * weapon and the other arm. */
@@ -27,18 +27,18 @@ static const int32_t CAST_PARENTS[CAST_JOINTS] = {-1, 0, 1, 2, 3, 1, 5, 6, 1, 8,
 static const uint32_t CAST_ANATOMIES[CAST_JOINTS] = {
     0,    SPINE, HIP,  KNEE,     ANKLE,    HIP,   KNEE,  ANKLE,    SPINE,    SPINE, NECK,
     NECK, NECK,  CLAVICLE, SHOULDER, ELBOW, WRIST, CLAVICLE, SHOULDER, ELBOW, WRIST, WRIST};
-/* The insect that a Trial seats as a boss: the pelvis, the tail, both legs, the thorax with the head and its jaws, and two arms
- * with a claw of two joints. */
-static const int32_t INSECT_PARENTS[INSECT_JOINTS] = {-1, 0,  1,  2,  0,  4,  5,  6,  0,  8,  9,  10, 0,
+/* The raptor, the first of the special players: the pelvis, the tail, both legs, the chest with the neck, the head and its jaw,
+ * and two arms with a claw of two joints. */
+static const int32_t RAPTOR_PARENTS[RAPTOR_JOINTS] = {-1, 0,  1,  2,  0,  4,  5,  6,  0,  8,  9,  10, 0,
                                                       12, 13, 13, 12, 16, 17, 18, 19, 12, 21, 22, 23, 24};
-static const uint32_t INSECT_ANATOMIES[INSECT_JOINTS] = {
+static const uint32_t RAPTOR_ANATOMIES[RAPTOR_JOINTS] = {
     0,    TAIL, TAIL, TAIL,     HIP,   KNEE,  ANKLE, ANKLE, HIP,      KNEE,  ANKLE, ANKLE, SPINE,
     NECK, NECK, NECK, SHOULDER, ELBOW, WRIST, WRIST, WRIST, SHOULDER, ELBOW, WRIST, WRIST, WRIST};
 
-/* The axes of both have z up. The cast faces -y and the insect +y. */
+/* The axes of both have z up. The cast faces -y and the raptor +y. */
 static const DollSkeleton SKELETONS[] = {
     {CAST_PARENTS, CAST_ANATOMIES, CAST_JOINTS, {-0.70710678f, 0.0f, 0.0f, 0.70710678f}},
-    {INSECT_PARENTS, INSECT_ANATOMIES, INSECT_JOINTS, {0.0f, 0.70710678f, 0.70710678f, 0.0f}}};
+    {RAPTOR_PARENTS, RAPTOR_ANATOMIES, RAPTOR_JOINTS, {0.0f, 0.70710678f, 0.70710678f, 0.0f}}};
 
 /**
  * Finds the skeleton that joints make.

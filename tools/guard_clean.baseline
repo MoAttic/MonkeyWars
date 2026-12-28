@@ -35,7 +35,7 @@ clean.boolean-chain code/audio/s_pack_cues.c 4
 clean.boolean-chain code/audio/s_plugin.c 6
 clean.boolean-chain code/audio/s_thread.c 1
 clean.boolean-chain code/client/cl_framerate.c 5
-clean.boolean-chain code/client/cl_quick_match.c 4
+clean.boolean-chain code/client/cl_quick_match.c 5
 clean.boolean-chain code/client/cl_resolution.c 1
 clean.boolean-chain code/client/cl_runner.c 2
 clean.boolean-chain code/client/cl_runner_script.c 7
@@ -45,6 +45,7 @@ clean.boolean-chain code/client/cl_update_http.c 2
 clean.boolean-chain code/fighter/ragdoll_handoff.c 3
 clean.boolean-chain code/game/src/ACHIEVE/ACHIEVE/ACHIEVE.c 4
 clean.boolean-chain code/game/src/ACHIEVE/MATCH/MATCH_GETRESULTTEXT.c 1
+clean.boolean-chain code/game/src/ACHIEVE/RESULTS/ACHIEVE_RECORDTRIAL.c 1
 clean.boolean-chain code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.boolean-chain code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 1
 clean.boolean-chain code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 1
@@ -152,6 +153,7 @@ clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c 
 clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c 2
 clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c 1
 clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c 1
+clean.boolean-chain code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 1
 clean.boolean-chain code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.boolean-chain code/game/src/FRONTEND/SCREEN.c 1
 clean.boolean-chain code/game/src/FRONTEND/STAGE/STAGE.c 1
@@ -165,6 +167,7 @@ clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPH
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/SESSION/INITIAL_DATA.c 1
 clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
+clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c 1
@@ -270,7 +273,8 @@ clean.boolean-chain code/ui/name_entry.c 2
 clean.boolean-chain code/ui/preview_spin.h 1
 clean.boolean-chain code/ui/screens/match_screens.c 1
 clean.boolean-chain code/ui/screens/pak_model.c 3
-clean.boolean-chain code/ui/screens/pak_screens.c 3
+clean.boolean-chain code/ui/screens/pak_screens.c 4
+clean.boolean-chain code/ui/screens/results_screens.c 1
 clean.boolean-chain code/ui/screens/select_screens.c 6
 clean.boolean-chain code/ui/screens/team_select.c 3
 clean.boolean-chain code/ui/steel_caps.c 4
@@ -385,7 +389,7 @@ clean.no-void-error-discard code/game/src/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDI
 clean.no-void-error-discard code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c 1
 clean.no-void-error-discard code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c 1
 clean.no-void-error-discard code/game/src/FRONTEND/STAGE/STAGE.c 1
-clean.no-void-error-discard code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 4
+clean.no-void-error-discard code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 1
 clean.no-void-error-discard code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c 3
 clean.no-void-error-discard code/game/src/WEAPONS/TESTS/test_minigun_uv_golden.c 4
 clean.no-void-error-discard code/input/in_log.c 1
@@ -440,7 +444,7 @@ clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 7
 clean.no-void-error-discard code/ui/screens/pak_model.c 1
 clean.no-void-error-discard code/ui/screens/pak_screens.c 7
-clean.no-void-error-discard code/ui/screens/results_screens.c 2
+clean.no-void-error-discard code/ui/screens/results_screens.c 3
 clean.no-void-error-discard code/ui/screens/select_screens.c 4
 clean.no-void-error-discard code/ui/screens/trials_screens.c 2
 clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
@@ -464,7 +468,7 @@ clean.no-void-error-discard tests/match_clock/test_match_clock.c 1
 clean.no-void-error-discard tests/menu_stack_preview/test_menu_stack_preview.c 1
 clean.no-void-error-discard tests/pak_pages/test_pak_pages.c 3
 clean.no-void-error-discard tests/pak_pfs_state_fixes/test_pak_pfs_state_fixes.c 1
-clean.no-void-error-discard tests/results_screen/test_results_screen.c 9
+clean.no-void-error-discard tests/results_screen/test_results_screen.c 11
 clean.no-void-error-discard tests/results_snapshot/test_results_snapshot.c 2
 clean.no-void-error-discard tests/split_hud/test_split_dialog.c 1
 clean.no-void-error-discard tests/split_hud/test_split_hud.c 1
@@ -476,6 +480,7 @@ clean.no-void-error-discard tests/test_menu_fire.c 2
 clean.no-void-error-discard tests/test_sim_tick.c 4
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
 clean.ternary code/audio/s_events.c 1
+clean.ternary code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.ternary code/game/src/MENU/SELECTION/SELECT_ACTION.c 1
 clean.ternary code/ui/screens/pak_model.c 1
 clean.ternary tools/build_env.c 1

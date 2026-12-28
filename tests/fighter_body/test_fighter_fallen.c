@@ -704,12 +704,18 @@ static void check_oversized(void) {
 static void check_many(void) {
     begin();
     s_fade = -1;
-    for (int i = 0; i < FIGHTER_DOLLS_MOST + 5; i++) {
-        const int column = i % 12, row = i / 12;
-        stand(0, (float)column * 250 - 1500, (float)row * 250 - 1500);
-        Fighter_FallenLeave(&s_players[0]);
+    enum { DEATHS = FIGHTER_DOLLS_MOST + 7 };
+    _Static_assert(DEATHS % PLAYERS == 0, "all players die in every round");
+    for (int i = 0; i < DEATHS; i += PLAYERS) {
+        for (int p = 0; p < PLAYERS; p++) {
+            const int column = (i + p) % 12, row = (i + p) / 12;
+            stand(p, (float)column * 250 - 1500, (float)row * 250 - 1500);
+            Fighter_FallenLeave(&s_players[p]);
+        }
         step(1);
-        kill(0, NULL);
+        for (int p = 0; p < PLAYERS; p++)
+            s_players[p].health = 0;
+        step(1);
     }
     Test_Check(draw() == FIGHTER_DOLLS_MOST, "the world is full of bodies");
 }

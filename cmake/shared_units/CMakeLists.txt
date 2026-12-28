@@ -2,11 +2,11 @@
 # One compile for each unit that several test programs build the same way. A suite lists the units of each program and need
 # not know which others build them: this pass runs after every program is declared, finds the units whose whole compile
 # command is equal (same source, options, definitions, include paths, language level and linked usage requirements), and
-# moves them into OBJECT libraries. A program still links exactly the objects it listed, as objects and never through an
+# moves them into OBJECT libraries. Programs that link different libraries still share a unit when those libraries add the
+# same to the compile. A program still links exactly the objects it listed, as objects and never through an
 # archive, so --gc-sections and --wrap work on them as before. A unit that a program builds with an option of its own keeps
 # its own compile. So does every unit of a program that links with --allow-multiple-definition: there the first object wins,
-# and CMake puts the objects of a library before those of the program, so a stub would lose to the unit it stands for.
-# The options of a source follow every option of its target, and a source keeps that place here: it reads them from the
+# and CMake puts the objects of a library before those of the program, so a stub would lose to the unit it stands for.# The options of a source follow every option of its target, and a source keeps that place here: it reads them from the
 # library that builds it, since one source may stand in several libraries with options of its own in each.
 
 # The target properties that reach a compile command. Each is part of the comparison and is copied to the library.
@@ -17,6 +17,56 @@ set(compile_properties COMPILE_OPTIONS COMPILE_DEFINITIONS COMPILE_FEATURES COMP
 # A source with one of these stays where it is: its command or its order depends on the directory that declares it.
 set(private_source_properties GENERATED HEADER_FILE_ONLY OBJECT_DEPENDS COMPILE_FLAGS)
 set(moved_source_properties COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
+
+# What a link list adds to a compile command, in the order it is found: equal text means equal flags, definitions and
+# include paths. A library that asks nothing of the compile, a system library or a link flag leaves no text. A name this
+# directory cannot resolve stays as written, so such programs never share by mistake.
+set(usage_properties INTERFACE_COMPILE_OPTIONS INTERFACE_COMPILE_DEFINITIONS INTERFACE_COMPILE_FEATURES
+    INTERFACE_INCLUDE_DIRECTORIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES)
+function(usage_requirements out)
+    set(usage "")
+    set(seen)
+    foreach(property IN LISTS usage_properties)
+        set(all_${property})
+    endforeach()
+    set(pending "${ARGN}")
+    while(NOT "${pending}" STREQUAL "")
+        list(POP_FRONT pending item)
+        if(item MATCHES "^\\$<LINK_ONLY:")
+            continue()
+        elseif(item MATCHES "^\\$<LINK_GROUP:[^,]+,([^$]*)>$")
+            string(REPLACE "," ";" members "${CMAKE_MATCH_1}")
+            list(PREPEND pending ${members})
+        elseif(item MATCHES "^\\$<BUILD_INTERFACE:([^$]*)>$")
+            list(PREPEND pending "${CMAKE_MATCH_1}")
+        elseif(item MATCHES "\\$<")
+            string(APPEND usage "${item}\n")
+        elseif(TARGET "${item}")
+            if(item IN_LIST seen)
+                continue()
+            endif()
+            list(APPEND seen "${item}")
+            get_property(system TARGET ${item} PROPERTY SYSTEM)
+            get_property(imported TARGET ${item} PROPERTY IMPORTED)
+            foreach(property IN LISTS usage_properties)
+                get_property(value TARGET ${item} PROPERTY ${property})
+                foreach(entry IN LISTS value)
+                    list(APPEND all_${property} "${entry} system=${system} imported=${imported}")
+                endforeach()
+            endforeach()
+            get_property(below TARGET ${item} PROPERTY INTERFACE_LINK_LIBRARIES)
+            list(PREPEND pending ${below})
+        elseif(item MATCHES "::")
+            string(APPEND usage "${item}\n")
+        endif()
+    endwhile()
+    # CMake writes a repeated entry once, at its first place.
+    foreach(property IN LISTS usage_properties)
+        list(REMOVE_DUPLICATES all_${property})
+        string(APPEND usage "${property}=${all_${property}}\n")
+    endforeach()
+    set(${out} "${usage}" PARENT_SCOPE)
+endfunction()
 
 # test_programs(<out> <dir>): every executable declared in dir and below it, without the dependencies, the programs that
 # ship and the programs whose link depends on the order of their objects.
@@ -70,6 +120,9 @@ foreach(program IN LISTS programs)
     set(shape "")
     foreach(property IN LISTS compile_properties)
         get_property(value TARGET ${program} PROPERTY ${property})
+        if(property STREQUAL "LINK_LIBRARIES")
+            usage_requirements(value ${value})
+        endif()
         string(APPEND shape "${property}=${value}\n")
     endforeach()
     foreach(source path IN ZIP_LISTS sources_${program} paths_${program})

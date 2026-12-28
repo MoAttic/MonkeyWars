@@ -141,7 +141,8 @@ static void deadly_top(const Node75 *polygon, const float low[3], const float hi
     /* The walk mesh winds either way, and a body lands on it from above. */
     const float up = (corner[1][2] - corner[0][2]) * (corner[2][0] - corner[0][0]) -
                      (corner[1][0] - corner[0][0]) * (corner[2][2] - corner[0][2]);
-    add_triangle(corner[0], corner[up > 0.0f ? 1 : 2], corner[up > 0.0f ? 2 : 1]);
+    const int second = up > 0.0f ? 1 : 2;
+    add_triangle(corner[0], corner[second], corner[3 - second]);
 }
 
 /* The floor polygons of the level are one table for all of it, loaded or not loaded sectors alike. */

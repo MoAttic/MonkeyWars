@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* What the eye of a walking player does from picture to picture. The frame loop, the MoTech engine, the walking state, the
  * mouse look and the collision with the mesh of a pack arena are the real ones. The display, the clock and the mouse are
- * faked, so each run is the same. The loop wakes up on time in every picture, so all that is uneven here comes from the walk
- * and the ground. The place of the feet is measured beside the eye, and it proves that the arena of the test does shake a
+ * faked, so each run is the same. The loop wakes up a little early or late for every picture, which must move nothing.  The place of the feet is measured beside the eye, and it proves that the arena of the test does shake a
  * view that is fixed to the feet. */
 #include "locomotion_rig.h"
 
@@ -29,6 +28,7 @@ enum { VERTS = (CELLS_X + 1) * (CELLS_Z + 1) * 2, TRIS = CELLS_X * CELLS_Z * 4 }
 
 /* Metres and seconds. The game goes 50 units in a metre. */
 static constexpr float UNITS = 50.0f;
+static constexpr double WAKE_ERROR = 0.002; /* the most a wake up is early or late */
 static constexpr double MOUSE_PER_SECOND = 240.0; /* 6 degrees a second, so the walk stays on the strip */
 static constexpr float BODY_RADIUS = 25.6f, BODY_HEIGHT = 91.0f;
 
@@ -128,7 +128,8 @@ static void next_picture(void) {
     const double period = 1.0 / s.hz;
     const double length = s.vrr ? period * (1.0 + 0.4 * noise()) : period;
     s.shown_at += length;
-    s.now_ns = (uint64_t)llround((10.0 + s.shown_at) * 1e9);
+    const double wake = s.shown_at + (s.vrr ? 0.0 : WAKE_ERROR * noise());
+    s.now_ns = (uint64_t)llround((10.0 + wake) * 1e9);
     s.mouse += MOUSE_PER_SECOND * length;
     IN_LookWaiting(0, (NativeMouseLook){.x = s.mouse});
 }
@@ -400,11 +401,8 @@ int main(void) {
         for (size_t i = 0; i < sizeof shows / sizeof *shows; ++i) {
             run(shows[i].hz, shows[i].vrr);
             const Uneven now = measure();
-            /* The engine rounds a variable frame near a whole or half tick, which moves it by up to a twentieth, and the climb
-             * of a slope, near 2 units a picture, with it. */
-            const double rounded = shows[i].vrr ? 0.06 : 0.0;
-            const bool even = now.along < along_limits[ground] + rounded && now.turn < 1e-3;
-            const bool level = now.height < height_limits[ground] + 2.0 * rounded && s.airborne == 0u;
+            const bool even = now.along < along_limits[ground] && now.turn < 1e-3;
+            const bool level = now.height < height_limits[ground] && s.airborne == 0u;
             failed += !(even && level);
             printf("%s %-7s %-9s along %.4f turn %.4f, height of the feet %.3f and of the eye %.3f, lag %.2f, %u steps in the air\n",
                    even && level ? "ok  " : "FAIL", ground_names[ground], shows[i].name, now.along, now.turn, now.feet,

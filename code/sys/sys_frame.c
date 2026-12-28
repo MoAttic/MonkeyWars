@@ -28,6 +28,8 @@ static bool window_open;
 static bool window_offscreen;
 static SysPresentation present_now;
 static int aspect_now;
+static float refresh_now;           /* the display rate, 0 when unknown */
+static atomic_bool refresh_changed; /* the window went to another display or its mode changed */
 static SysFrameHooks hooks;
 static SysFrameReconcileFn reconcile_fn;
 static void *reconcile_user;
@@ -42,7 +44,7 @@ void Sys_FrameHooksSet(const SysFrameHooks *set) {
 }
 
 /**
- * The SDL event watch that turns a window close or an application quit into a quit request.
+ * The SDL event watch that turns a window close or an application quit into a quit request and notes a new display rate.
  *
  * @param user Unused.
  * @param event The event SDL raised, on any thread.
@@ -52,6 +54,8 @@ static bool SDLCALL quit_watch(void *user, SDL_Event *event) {
     (void)user;
     if (event->type == SDL_EVENT_QUIT || event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
         Sys_FrameRequestQuit();
+    else if (event->type == SDL_EVENT_WINDOW_DISPLAY_CHANGED || event->type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED)
+        atomic_store(&refresh_changed, true);
     return true;
 }
 
@@ -98,6 +102,15 @@ bool Sys_FrameCaps(SysFrameCaps *caps) {
  */
 SysPresentation Sys_FramePresentation(void) {
     return present_now;
+}
+
+/**
+ * Asks the display for its rate. The question can wait for the compositor, so the loop asks only after a change.
+ */
+static void refresh_read(void) {
+    Sys_DisplayInfo info;
+    atomic_store(&refresh_changed, false);
+    refresh_now = Sys_GetDisplayInfo(&info) && info.refresh_hz > 0.0f ? info.refresh_hz : 0.0f;
 }
 
 /**
@@ -168,6 +181,7 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
     if (!display_move(requested, error, capacity))
         return false;
     aspect_now = requested->aspect_ratio;
+    refresh_read();
     display_realized(effective);
     char step[128];
     static const char *const modes[] = {"windowed", "borderless", "fullscreen"};
@@ -337,6 +351,7 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     }
     window_open = true;
     window_offscreen = offscreen;
+    refresh_read();
     atomic_store(&quit_requested, false);
     char error[256];
     if (!SDL_AddEventWatch(quit_watch, nullptr)) {
@@ -387,10 +402,20 @@ static unsigned cap_hz(void) {
         return present_now.cap_hz;
     if ((present_now.unlock && present_now.cap_policy == SYS_CAP_MAX) || present_now.vsync)
         return 0;
-    SysFrameCaps caps;
-    if (!Sys_FrameCaps(&caps) || !(caps.refresh_hz > 0.0f))
-        return 0;
-    return (unsigned)lroundf(caps.refresh_hz);
+    return (unsigned)lroundf(refresh_now);
+}
+
+/**
+ * Gives the time between two pictures as they reach the screen: the slots of the pacing wait, or the refreshes a vsync swap
+ * waits for when they are the slower of the two.
+ *
+ * @return Nanoseconds, or 0 when the pictures come at no fixed rate.
+ */
+static double picture_period_ns(void) {
+    const double paced = (double)cap_hz();
+    const double shown = present_now.vsync && !present_now.vrr ? (double)refresh_now : 0.0;
+    const double hz = paced > 0.0 && shown > 0.0 ? fmin(paced, shown) : fmax(paced, shown);
+    return hz > 0.0 ? 1e9 / hz : 0.0;
 }
 
 /**
@@ -431,6 +456,8 @@ static int frame_reconcile(void) {
  * @param engine Booted engine.
  */
 static void frame_input(MoTechEngine *engine) {
+    if (atomic_load(&refresh_changed))
+        refresh_read();
     if (hooks.interval)
         hooks.interval();
     Sys_Input polled;
@@ -449,8 +476,10 @@ static void frame_input(MoTechEngine *engine) {
  * @return Ticks run, or a negative MoTechStatus.
  */
 static int frame_ticks(MoTechEngine *engine, unsigned speed, bool lockstep) {
-    if (speed == 1u && !lockstep)
-        return motech_engine_frame(engine);
+    if (speed == 1u && !lockstep) {
+        const int named = motech_engine_set_picture_period(engine, picture_period_ns());
+        return named == MOTECH_OK ? motech_engine_frame(engine) : named;
+    }
     const double fixed_dt = motech_engine_fixed_dt(engine);
     int ticks = 0;
     for (unsigned step = 0; step < (speed ? speed : 1u) && ticks >= 0; ++step) {

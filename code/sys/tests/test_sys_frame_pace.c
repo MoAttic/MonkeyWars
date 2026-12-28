@@ -116,6 +116,11 @@ static int fake_frame(void) {
         Sys_FrameRequestQuit();
     return 1;
 }
+FAKE(int, motech_engine_set_picture_period, MoTechEngine *engine, double period_ns) {
+    (void)engine;
+    Test_Check(period_ns >= 0.0, "the loop names a period");
+    return MOTECH_OK;
+}
 FAKE(int, motech_engine_frame, MoTechEngine *engine) {
     (void)engine;
     return fake_frame();

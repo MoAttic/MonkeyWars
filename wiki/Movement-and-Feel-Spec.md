@@ -55,6 +55,10 @@ knob.
 - The eye of a walking player, the fighters and the lifts glide between two built
   frames, while the mouse turns the view in every picture.
   Test: `tests/game_camera_split_aim_and_fov_determinism/test_walk_look.c`.
+- The loop names the time between two pictures to the engine, which steps by whole
+  ones, so an early or late wake up moves nothing on the screen
+  (`motech/picture_clock.h`). A variable refresh display and an uncapped picture
+  pass the measured time.
 - The feet are set on the ground in one step, and the eye comes after them on a
   spring (`code/game/include/PORT/PLAYER_EYE.H`), so stairs and the facets of an
   arena do not shake the view.

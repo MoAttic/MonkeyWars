@@ -96,7 +96,7 @@ endforeach()
 foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_GetTopology Sys_PollInput
         Sys_VideoPaused Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics Sys_CrashFrame SysLive_ReadDisplay
         SysLive_ReadPresentation Sys_CvarInt motech_engine_cvars motech_engine_fixed_dt motech_engine_alpha
-        motech_engine_pump_input motech_engine_frame motech_engine_advance)
+        motech_engine_pump_input motech_engine_set_picture_period motech_engine_frame motech_engine_advance)
     target_link_options(sys_test_frame_pace PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()
 

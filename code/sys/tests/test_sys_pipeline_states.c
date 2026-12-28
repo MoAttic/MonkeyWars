@@ -13,11 +13,11 @@ static void check(int ok, const char *what) {
     }
 }
 
-static bool has_state(uint32_t combiner, bool test, bool write, uint32_t blend, bool lit) {
+static bool has_state(uint32_t combiner, bool test, bool write, uint32_t cull, uint32_t blend, bool lit) {
     for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i) {
         SysPipelineState s;
         if (sys_pipeline_state(i, &s) && s.combiner == combiner && s.depth_test == test && s.depth_write == write &&
-            s.cull == R_CULL_NONE && s.blend == blend && s.lit == lit)
+            s.cull == cull && s.blend == blend && s.lit == lit)
             return true;
     }
     return false;
@@ -42,14 +42,16 @@ int main(void) {
         }
     }
     for (int lit = 0; lit <= 1; ++lit) {
-        check(has_state(R_COMBINER_GUEST, true, true, R_BLEND_NONE, lit), "opaque combiner program world draws are built");
-        check(has_state(R_COMBINER_GUEST, true, false, R_BLEND_ALPHA, lit), "blended combiner program world draws are built");
+        check(has_state(R_COMBINER_GUEST, true, true, R_CULL_NONE, R_BLEND_NONE, lit), "opaque combiner program world draws are built");
+        check(has_state(R_COMBINER_GUEST, true, false, R_CULL_NONE, R_BLEND_ALPHA, lit), "blended combiner program world draws are built");
     }
-    check(has_state(R_COMBINER_MODULATE, true, true, R_BLEND_NONE, false), "opaque modulate draws are built");
-    check(has_state(R_COMBINER_MODULATE, true, false, R_BLEND_ALPHA, false), "blended modulate draws are built");
-    check(has_state(R_COMBINER_MODULATE, false, false, R_BLEND_ALPHA, false), "HUD images are built");
-    check(has_state(R_COMBINER_GLYPH, false, false, R_BLEND_PREMULTIPLIED, false), "glyphs are built");
-    check(has_state(R_COMBINER_MODULATE, false, false, R_BLEND_NONE, false), "the loading bar is built");
+    check(has_state(R_COMBINER_MODULATE, true, true, R_CULL_NONE, R_BLEND_NONE, false), "opaque modulate draws are built");
+    check(has_state(R_COMBINER_MODULATE, true, false, R_CULL_NONE, R_BLEND_ALPHA, false), "blended modulate draws are built");
+    check(has_state(R_COMBINER_MODULATE, false, false, R_CULL_NONE, R_BLEND_ALPHA, false), "HUD images are built");
+    check(has_state(R_COMBINER_GLYPH, false, false, R_CULL_NONE, R_BLEND_PREMULTIPLIED, false), "glyphs are built");
+    check(has_state(R_COMBINER_MODULATE, false, false, R_CULL_NONE, R_BLEND_NONE, false), "the loading bar is built");
+    check(has_state(R_COMBINER_MODULATE, true, true, R_CULL_BACK, R_BLEND_NONE, true), "the lit level is built");
+    check(has_state(R_COMBINER_GUEST, true, false, R_CULL_NONE, R_BLEND_ADDITIVE, false), "the additive effects are built");
 
     for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i)
         check(sys_pipeline_state_name(i) && sys_pipeline_state_name(i)[0], "every state has a name to show");

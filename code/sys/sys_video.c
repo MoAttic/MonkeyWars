@@ -8,6 +8,7 @@
  * sys_gpu_gles3.c on Android), which Sys_GpuBackend gives. No platform is named here.
  */
 #include "qcommon/com_format.h"
+#include "renderer/r_lights.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "renderer/r_text_shadow.h"
@@ -994,9 +995,9 @@ static bool prewarm_pipelines(void) {
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}};
     static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
-    /* A lit state needs normals and a light set. The set has no light in it. */
+    /* A lit state needs normals and a light set. The set has no light in it. Its shadow tier picks the lit body. */
     static const float normals[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
-    static const R_LightSet no_lights = {0};
+    static const R_LightSet no_lights = {.shadow_quality = R_SHADOW_HIGH};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
     static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
     const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,

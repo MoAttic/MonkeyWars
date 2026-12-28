@@ -4,6 +4,7 @@
  * every run, so a warm cache never hides a slow first start. The init prepares
  * its pipeline states, so the first draw of each of them afterwards must be fast. It prints the stage times. It skips when
  * no device opens. */
+#include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
 #include "sys/sys_progress_bar.h"
@@ -54,7 +55,7 @@ static bool ppm_number(FILE *file, unsigned *out) {
 static bool draw_states(const R_Mesh *mesh, Round *round) {
     static const float black[] = {0, 0, 0, 1};
     static const float normals[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}; /* one for each corner of the quad */
-    static const R_LightSet no_lights = {0};
+    static const R_LightSet no_lights = {.shadow_quality = R_SHADOW_HIGH};
     bool ok = true;
     *round = (Round){0};
     for (unsigned index = 0; ok && index < SYS_PIPELINE_STATES; ++index) {

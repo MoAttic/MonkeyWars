@@ -10,14 +10,15 @@
  * A pipeline differs by fragment body (which the combiner mode and the lights of the pass pick), depth test, depth write, cull
  * mode and blend mode. A software Vulkan holds megabytes for each one, so the prewarm builds only the states the renderer
  * produces: the HUD and the loading bar, the glyphs, and the opaque and alpha blended world draws in the plain body, the
- * combiner program body and, with lights, the whole body.
+ * combiner program body and, with lights, the whole body and the lit body of the High shadow tier, which is the default. A
+ * player on another tier builds that body with the first picture of a match.
  * Every other state is built when a draw first asks for it. */
 
 enum {
     SYS_PIPELINE_CULL_MODES = 3,  /* none, front, back */
     SYS_PIPELINE_BLEND_MODES = 7, /* none, alpha, additive, premultiplied, multiply, modulate 2x, screen */
     SYS_PIPELINE_SAMPLERS = 18,   /* 3 wraps across by 3 wraps down by 2 filters */
-    SYS_PIPELINE_STATES = 9       /* the states the prewarm builds */
+    SYS_PIPELINE_STATES = 11      /* the states the prewarm builds */
 };
 
 /* The values are the renderer's enums (R_COMBINER_*, R_CULL_*, R_BLEND_*), and a test holds them equal. */
@@ -36,8 +37,10 @@ static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
     static const SysPipelineState states[SYS_PIPELINE_STATES] = {
         {5, true, true, true, 0, 0},    /* opaque world with lights, combiner program */
         {5, true, false, true, 0, 1},   /* alpha blended world with lights, combiner program */
+        {0, true, true, true, 2, 0},    /* opaque level with lights, modulate, seen from the front alone */
         {5, true, true, false, 0, 0},   /* opaque world, combiner program */
         {5, true, false, false, 0, 1},  /* alpha blended world, combiner program */
+        {5, true, false, false, 0, 2},  /* additive effects, combiner program */
         {0, true, true, false, 0, 0},   /* opaque world, modulate */
         {0, true, false, false, 0, 1},  /* alpha blended world, modulate */
         {0, false, false, false, 0, 1}, /* HUD images and fills */
@@ -53,8 +56,8 @@ static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
 /* What the prewarm state at `index` draws, for the live text of the loading screen. nullptr past the end. */
 static inline const char *sys_pipeline_state_name(uint32_t index) {
     static const char *const names[SYS_PIPELINE_STATES] = {
-        "lit world",      "lit blended world", "world", "blended world", "plain world", "plain blended world",
-        "menu pictures", "menu letters",      "loading bar",
+        "lit world",   "lit blended world",   "lit level",     "world",        "blended world", "glowing effects",
+        "plain world", "plain blended world", "menu pictures", "menu letters", "loading bar",
     };
     return index < SYS_PIPELINE_STATES ? names[index] : nullptr;
 }

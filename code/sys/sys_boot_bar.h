@@ -204,7 +204,7 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     float pen = 0.0f;
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
-        if (sys_boot_inked(font, text[i])) {
+        if (index < SYS_BOOT_FONT_COUNT && sys_boot_inked(font, text[i])) {
             const unsigned column = index % SYS_BOOT_FONT_COLUMNS, row = index / SYS_BOOT_FONT_COLUMNS;
             const float cell_x = (float)(column * font->cell_w);
             const float cell_y = (float)(row * font->cell_h);

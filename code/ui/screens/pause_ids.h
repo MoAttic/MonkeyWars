@@ -22,7 +22,7 @@ enum {
     PAUSE_SCREEN_RULES = 23,   /* the rule toggles */
     PAUSE_SCREEN_START = 25,   /* the match start notice */
     PAUSE_SCREEN_QUIT = 31,    /* the quit confirmation */
-    PAUSE_SCREEN_SKIP = 32     /* the skip map or shuffle confirmation */
+    PAUSE_SCREEN_SKIP = 32     /* the skip map confirmation */
 };
 
 /** The screens this slice opens or leaves for that other slices own. */
@@ -62,7 +62,7 @@ enum {
 };
 
 /** What the skip row of the pause root is. */
-enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP, PAUSE_SKIP_SHUFFLE };
+enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP };
 
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };

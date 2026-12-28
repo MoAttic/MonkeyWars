@@ -237,7 +237,7 @@ static void vanishing_rows(void) {
 
 static void refused_state(void) {
     static const PauseView bad[] = {{.skip_row = -1},
-                                    {.skip_row = PAUSE_SKIP_SHUFFLE + 1},
+                                    {.skip_row = PAUSE_SKIP_MAP + 1},
                                     {.notice = PAUSE_NOTICE_BOX - 1},
                                     {.notice = PAUSE_NOTICE_GAUNTLET + 1}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {

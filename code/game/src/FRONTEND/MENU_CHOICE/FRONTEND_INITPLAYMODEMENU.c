@@ -130,9 +130,9 @@ void Frontend_StartNextQuickmatch(void) {
 
 static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner);
 
-/* Next Match on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
+/* Skip Map on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
  * Quickmatch start draws them) is seated for the same number of humans. The caller then ends the running match through
- * the pause menu's own transition, as Skip Map does, and the next match starts from the seated setup. Returns 1 when it
+ * the pause menu's own transition, and the next match starts from the seated setup. Returns 1 when it
  * is seated. */
 int Frontend_ShuffleQuickmatch(void) {
     CL_QuickMatchSetup setup;

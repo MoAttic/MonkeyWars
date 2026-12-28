@@ -77,15 +77,15 @@ static int pause_clamp(int value, int low, int high) {
 }
 
 /**
- * The skip row the pause root shows. Skip Map stays in every Arcade match, with or without a cup, and a Quickmatch match
- * keeps the row, shown as NEXT MATCH. A match of any other mode has no row.
+ * The skip row the pause root shows. Skip Map stays in every Arcade match, with or without a cup, and in every Quickmatch
+ * match. A match of any other mode has no row.
  * @return A PAUSE_SKIP_* value.
  */
 static int pause_skip_row(void) {
     if (g_gameSettings.controllerMode != 0 && !Menu_IsQuickmatchMatch()) {
         return PAUSE_SKIP_HIDDEN;
     }
-    return Menu_IsQuickmatchMatch() ? PAUSE_SKIP_SHUFFLE : PAUSE_SKIP_MAP;
+    return PAUSE_SKIP_MAP;
 }
 
 /** Reads the match menu's own values from the join state once per menu. */

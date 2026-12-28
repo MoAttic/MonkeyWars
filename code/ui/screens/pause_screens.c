@@ -61,7 +61,6 @@ static const PauseWord k_words[] = {
      * port words. */
     {"pause.resume", 0, "RESUME"},
     {"pause.options", 0, "OPTIONS"},
-    {"pause.next", 0, "NEXT MATCH"},
     {"pause.skip", ROM_TEXT_SKIP_MAP, nullptr},
     {"pause.quit", 0, "QUIT"},
     {"confirm.quit", ROM_TEXT_QUIT_GAME_ASK, nullptr},
@@ -167,7 +166,7 @@ static const MwuiNode *pause_centred(PauseTree *tree, int count) {
 static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
-    const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_SHUFFLE;
+    const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_MAP;
     const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_GAUNTLET;
     if (!skip_known || !notice_known) {
         (void)fprintf(stderr, "pause: snapshot skip %d notice %d\n", view.skip_row, view.notice);
@@ -209,8 +208,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_RESUME, "pause.resume", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_OPTIONS, "pause.options", nullptr);
     if (tree->view.skip_row != PAUSE_SKIP_HIDDEN) {
-        const char *words = tree->view.skip_row == PAUSE_SKIP_SHUFFLE ? "pause.next" : "pause.skip";
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP, words, nullptr);
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP, "pause.skip", nullptr);
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
@@ -247,7 +245,7 @@ static const MwuiNode *pause_build_quit(void *state, int *focus_id) {
 }
 
 /**
- * Builds the skip map or shuffle confirmation, screen 32.
+ * Builds the skip map confirmation, screen 32.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the focus row.
  * @return The root.

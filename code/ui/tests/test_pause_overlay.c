@@ -526,7 +526,7 @@ static void check_snapshot_bounds(void)
         int *field;
         int bad;
     } cases[] = {
-        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_SHUFFLE + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
+        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_MAP + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
     };
     static const int owners[] = {PAUSE_SCREEN_ROOT,  PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
                                  PAUSE_SCREEN_START, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP};
@@ -845,7 +845,7 @@ int main(void)
     UI_SceneSetWorld(true);
 
     /* (d) the four row pause bay is the box of a native frame at 1920 by 1080: 540 by 345 pixels in the middle of the picture. */
-    s_skip_row = PAUSE_SKIP_SHUFFLE;
+    s_skip_row = PAUSE_SKIP_MAP;
     (void)draw_alone(PAUSE_SCREEN_ROOT);
     Test_Check(fabsf(rec.backing.w - 540.0f) <= 2.0f && fabsf(rec.backing.h - 345.0f) <= 2.0f, "the pause box has the native size");
     Test_Check(fabsf(rec.backing.x + rec.backing.w * 0.5f - 960.0f) <= 1.0f &&

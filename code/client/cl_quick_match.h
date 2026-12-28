@@ -40,7 +40,7 @@ void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character));
 void CL_QuickMatch_NoteHumans(int humans);
 /* The humans of the running Quickmatch match as last recorded, 1 before the first record. */
 int CL_QuickMatch_Humans(void);
-/* Next Match on the pause menu: draws a whole new setup (map, mode, characters, bots and loadouts), redrawing up to 16
+/* Skip Map on the pause menu: draws a whole new setup (map, mode, characters, bots and loadouts), redrawing up to 16
  * times for one that differs from the running Quickmatch match in its map or mode and in its characters, keeps the human
  * count it was told, and gives the other seats to bots. Returns 1 with the setup and the human count, 0 when no Quickmatch
  * match runs or a draw is refused; the running match then stays the one recorded. */

@@ -307,7 +307,7 @@ static void panel_centred(void) {
     }
 }
 
-/** The skip row is dropped, or shown as SKIP MAP for an Arcade match and NEXT MATCH for a Quickmatch match. */
+/** The skip row is dropped, or shown as SKIP MAP. */
 static void root_skip(void) {
     int focus = 0;
     registered();
@@ -321,12 +321,10 @@ static void root_skip(void) {
     s_view.skip_row = PAUSE_SKIP_MAP;
     root = build(1, &focus);
     Test_Check(find(root, PAUSE_ROW_SKIP) && strcmp(find(root, PAUSE_ROW_SKIP)->text_key, "pause.skip") == 0,
-               "an Arcade match shows Skip Map");
-    s_view.skip_row = PAUSE_SKIP_SHUFFLE;
-    root = build(1, &focus);
+               "a match with the row shows Skip Map");
     const UI_ScreenDef *def = def_of(1);
-    Test_Check(strcmp(def->text(def->state, find(root, PAUSE_ROW_SKIP)->text_key), "NEXT MATCH") == 0,
-               "a Quickmatch match shows NEXT MATCH");
+    Test_Check(strcmp(def->text(def->state, find(root, PAUSE_ROW_SKIP)->text_key), "SKIP MAP") == 0,
+               "the row reads SKIP MAP");
 }
 
 /** Both confirmations list NO above YES and start on No: a stray accept keeps the match, down then accept is YES. */
@@ -344,14 +342,11 @@ static void confirm_focus(void) {
         Test_Check(count > 0 && mwui_focus_step(boxes, count, focus, MWUI_DIR_DOWN) == PAUSE_ROW_YES,
                    "down from the start of a confirmation is YES");
     }
-    s_view.skip_row = PAUSE_SKIP_SHUFFLE;
-    const MwuiNode *skip = build(32, &focus);
-    Test_Check(focus == PAUSE_ROW_NO && find(skip, PAUSE_ROW_YES), "shuffle starts on No");
-    Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0,
-               "the shuffle question is the cartridge's SKIP MAP?");
     s_view.skip_row = PAUSE_SKIP_MAP;
-    skip = build(32, &focus);
-    Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
+    const MwuiNode *skip = build(32, &focus);
+    Test_Check(focus == PAUSE_ROW_NO && find(skip, PAUSE_ROW_YES), "the skip confirmation starts on No");
+    Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0,
+               "the skip question is the cartridge's SKIP MAP?");
 }
 
 /** The match menu greys the numeric rows the match kind does not use and keeps their place. */
@@ -444,7 +439,7 @@ static void rumble_notice(void) {
 static void cartridge_words(void) {
     static const char *const gone[] = {"match.rule", "match.rank", "match.seat", "match.other", "match.score", "match.laps",
                                        "rules.cheat0", "rules.cheat1", "rules.cheat2", "rules.cheat3", "rules.code",
-                                       "pause.shuffle", "confirm.shuffle", "tab.sound", "tab.page.video", "start.back",
+                                       "pause.shuffle", "pause.next", "confirm.shuffle", "tab.sound", "tab.page.video", "start.back",
                                        "compact.blood", "compact.gamma"};
     registered();
     memset(&s_view, 0, sizeof s_view);
@@ -453,7 +448,7 @@ static void cartridge_words(void) {
         Test_Check(def->text(def->state, gone[i]) == nullptr, "an invented key resolves to no word");
     }
     static const char *const keys[] = {"match.flag", "match.players", "match.frag", "match.tag", "match.count", "match.start",
-                                       "match.back", "pause.resume", "pause.options", "pause.next", "pause.skip", "pause.quit",
+                                       "match.back", "pause.resume", "pause.options", "pause.skip", "pause.quit",
                                        "confirm.quit", "confirm.skip", "confirm.yes", "confirm.no", "rules.weapons",
                                        "rules.ammo", "rules.characters", "rules.modes"};
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
@@ -465,7 +460,7 @@ static void cartridge_words(void) {
     }
     Test_Check(strcmp(def->text(def->state, "match.start"), "START GAME") == 0, "start is the cartridge's START GAME");
     static const char *const root_words[][2] = {{"pause.resume", "RESUME"}, {"pause.options", "OPTIONS"},
-                                                {"pause.next", "NEXT MATCH"}, {"pause.skip", "SKIP MAP"},
+                                                {"pause.skip", "SKIP MAP"},
                                                 {"pause.quit", "QUIT"}};
     for (size_t i = 0; i < sizeof root_words / sizeof root_words[0]; i++) {
         Test_Check(strcmp(def->text(def->state, root_words[i][0]), root_words[i][1]) == 0, "a pause root row shows its word");
@@ -499,7 +494,7 @@ static void rom_ids_audit(void) {
 static void words_and_ids(void) {
     static const int owners[] = {1, 14, 23, 25, 31, 32};
     registered();
-    for (int skip = PAUSE_SKIP_HIDDEN; skip <= PAUSE_SKIP_SHUFFLE; skip++) {
+    for (int skip = PAUSE_SKIP_HIDDEN; skip <= PAUSE_SKIP_MAP; skip++) {
         memset(&s_view, 0, sizeof s_view);
         s_view.skip_row = skip;
         for (size_t i = 0; i < sizeof owners / sizeof owners[0]; i++) {

@@ -21,6 +21,7 @@
 #include "motech_netudp.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
@@ -155,6 +156,7 @@ enum {
     BLOODLUST_WEAPON_GROUP = 23,
     BLOODLUST_WEAPON_ENTRIES = 44,
     PARTICLE_WORDS = 28,
+    PARTICLE_PICTURES_WORD = 13,
     PARTICLE_RANGE_MODE_WORD = 17
 };
 
@@ -285,8 +287,8 @@ static int write_zero_section(const char *folder, const char *name)
 
 /**
  * Writes the particle effects section: the three section directory the sound repair reads, an empty
- * component pool, one zero key and one zeroed template whose range mode is -1, so the game boot
- * clears it without loading a model.
+ * component pool, one zero key and one zeroed template whose texture, ribbon and range mode are -1,
+ * so the game boot clears it without loading a picture or a model.
  * @param folder Folder of the file.
  * @param name Section name without the extension.
  * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
@@ -296,6 +298,7 @@ static int write_particle_effects(const char *folder, const char *name) {
      * byte 24 (stride, count, key) and the template section at byte 40 (stride, count, one 60 byte
      * template). */
     uint32_t words[PARTICLE_WORDS] = {3, 24, 24, 40, 112, 0, 4, 1, 0, 0, 60, 1};
+    words[PARTICLE_PICTURES_WORD] = 0x00FFFFFFu; /* a 16 bit texture and an 8 bit ribbon of -1, light 0 */
     words[PARTICLE_RANGE_MODE_WORD] = UINT32_MAX;
     char path[1200];
     (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
@@ -490,6 +493,7 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return 1;
     }
+    Geometry_ModelsBind(vfs);
     status = Scene_LevelsBind(vfs);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: Scene_LevelsBind failed with status %d\n", status);

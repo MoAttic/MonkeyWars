@@ -773,9 +773,9 @@ static bool dress_fallen(Fallen *fallen, SharedPlayer *player, CVector3 before) 
     return true;
 }
 
-/* A base character has a release for each of its deaths. The clip of a pack character has the usual one. */
-static float release_of(const Fallen *fallen, const SharedPlayer *player) {
-    return fallen->base != NULL ? DeathTakes_Release(player->actionState, FIGHTER_RELEASE_SECONDS) : FIGHTER_RELEASE_SECONDS;
+/* A base character has a release mark for each of its deaths. The clip of a pack character has none. */
+static uint32_t clip_of(const Fallen *fallen, const SharedPlayer *player) {
+    return fallen->base != NULL ? DeathTakes_Clip(player->actionState) : DEATH_CLIP_UNMARKED;
 }
 
 static int start_doll(Fallen *fallen, const SharedPlayer *player, const Life *life) {
@@ -784,7 +784,8 @@ static int start_doll(Fallen *fallen, const SharedPlayer *player, const Life *li
                               .current = fallen->look.current,
                               .rate = {1, (uint64_t)llround(g_tickSeconds * (double)MOTECH_NS_PER_SECOND)},
                               .struck = life->struck ? &life->where : NULL,
-                              .release = release_of(fallen, player),
+                              .marks = DeathTakes_Marks(),
+                              .clip = clip_of(fallen, player),
                               .measured = fallen->base != NULL};
     int status = FighterDoll_Start(Fighter_FallenWorld(), &fall, &fallen->doll);
     while (status == MOTECH_ERR_FULL && s_count > 0) {

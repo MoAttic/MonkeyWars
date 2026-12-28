@@ -14,6 +14,8 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
+static const MoTechDeathProfile UNMARKED = {nullptr, 0}; /* a game without any mark */
+
 static constexpr float FRAME = 1.0f / 30.0f;
 static constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND};
 static constexpr float LENGTH = 60.0f, SIDE = 1.6f; /* metres from the middle of the corridor to its ends and its walls */
@@ -103,7 +105,7 @@ static float gap_after(const MoTechPhysicsApi *api, const Runner *runner, MoTech
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, corridor, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
+    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, &UNMARKED, 0, false};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     Test_Check(FighterDoll_Push(doll, push, nullptr) == MOTECH_OK, "a blow");
     for (int f = 0; f < FALL_FRAMES; ++f) {

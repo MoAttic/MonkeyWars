@@ -53,8 +53,10 @@ in four seconds, until its highest limb is down. One that kneels or sits is tipp
 A shove slides a body along in its animation, and it brakes. A hit that lifts it faster than one metre in a second, a wall or a
 ceiling that its trunk runs into and an edge it slides over let go of it before its release. A limb may graze a wall.
 
-Each fall names its release, the time the animation holds the body whole (`FighterFall.release`). Each death
-of a base character has its own, in `code/fighter/death_takes.c`. The `death` clip of a pack character has 0.4 seconds.
+Each fall names its clip and the release marks of the game (`FighterFall.clip` and `FighterFall.marks`), and the
+`motech_death_stage` of MoTech says in each frame whether the animation still holds the body whole. Each death of a base
+character has its own mark, in `code/fighter/death_takes.c`. The `death` clip of a pack character has no mark and gets the
+usual 0.4 seconds of MoTech.
 
 ## Watching a death animation
 

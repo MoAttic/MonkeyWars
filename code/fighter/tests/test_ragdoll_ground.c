@@ -16,6 +16,8 @@
 #include "motech_jolt.h"
 #include "test_check.h"
 
+static const MoTechDeathProfile UNMARKED = {nullptr, 0}; /* a game without any mark */
+
 static constexpr float TICK = 1.0f / 60.0f;
 static constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND};
 static constexpr float SLOPE_RISE = 0.4f;
@@ -138,7 +140,7 @@ static Lie thrown(const MoTechPhysicsApi *api, const Runner *runner, const Throw
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, ground_in, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
+    const FighterFall fall = {&runner->fighter, stands, stands, RATE, nullptr, &UNMARKED, 0, false};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     const MoTechVec3 struck = {0.0f, 1.5f, 0.1f};
     Test_Check(FighterDoll_Push(doll, how->push, &struck) == MOTECH_OK, "a push");

@@ -407,7 +407,7 @@ static void name_take(const DeathTake *take) {
     if (length >= 0 && length < (int)sizeof s_title && take->alone)
         length = snprintf((char *)s_way, sizeof s_way, "CLIP ALONE");
     else if (length >= 0 && length < (int)sizeof s_title)
-        length = snprintf((char *)s_way, sizeof s_way, "RAGDOLL FROM %.1f SECONDS", (double)clip->release);
+        length = snprintf((char *)s_way, sizeof s_way, "RAGDOLL FROM %.1f SECONDS", take->release_seconds);
     if (length < 0 || length >= (int)sizeof s_way)
         G_Fatal("the name of a death take does not fit its line");
     post(s_title, TITLE_SECONDS);

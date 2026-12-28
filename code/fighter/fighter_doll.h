@@ -11,15 +11,13 @@
 
 #include "assets/pack_fighter.h"
 #include "motech/character_blend.h"
+#include "motech/death_handoff.h"
 #include "motech/physics.h"
 
 /* The ragdolls a world holds. A settled one sleeps and costs a step nothing. */
 enum { FIGHTER_DOLLS_MOST = 128 };
 /* The mass a push is meant for, in kilograms. A heavier fighter flies less far. */
 #define FIGHTER_NOMINAL_MASS 70.0f
-/* The release of a death animation that has no mark of its own, and the latest one, in seconds. */
-#define FIGHTER_RELEASE_SECONDS 0.4f
-#define FIGHTER_RELEASE_MOST 5.0f
 
 typedef struct FighterDolls FighterDolls;
 typedef struct FighterDoll FighterDoll;
@@ -47,12 +45,14 @@ typedef struct FighterFall {
     MoTechTickRate rate; /* of the built frames */
     /* where the killing hit struck, or null. The limb there goes limp first */
     const MoTechVec3 *struck;
-    /* seconds the body plays its death animation. There it becomes a ragdoll, which the animation lets go over 0.6 seconds */
-    float release;
+    /* the death animation the body plays and the release marks of the game, which outlive the ragdoll. At the mark
+     * (motech_death_stage) it becomes a ragdoll, which the animation lets go over 0.6 seconds */
+    const MoTechDeathProfile *marks;
+    uint32_t clip;
     /* the bind of the source is the pose it died in and no rest pose. The joints then turn from the pose it is let go in */
     bool measured;
 } FighterFall;
-/* MOTECH_ERR_FULL when the world has no room for one more. MOTECH_ERR_INVALID for a release under 0 or over the most. */
+/* MOTECH_ERR_FULL when the world has no room for one more. MOTECH_ERR_INVALID for marks or a rate that MoTech refuses. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);
 void FighterDoll_End(FighterDoll *doll);
 /* Moves the body in its death animation: the place of each joint now, turned as in the world and counted from the feet,

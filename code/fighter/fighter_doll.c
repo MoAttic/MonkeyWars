@@ -89,7 +89,7 @@ typedef struct Rider {
 typedef struct Held {
     bool on;
     bool measured;         /* FighterFall.measured */
-    uint32_t frames, most; /* built frames it played, and those until its release */
+    uint32_t frames;       /* built frames it played */
     MoTechVec3 slide;      /* the level speed that pushes gave it */
     MoTechVec3 slid;       /* how far that took it from the animation */
     MoTechVec3 given[MOTECH_RAGDOLL_MAX_JOINTS]; /* the speed each bone was placed with */
@@ -109,6 +109,8 @@ struct FighterDoll {
     RagdollHandoff handoff;
     Held held;
     MoTechTickRate rate;
+    const MoTechDeathProfile *marks; /* FighterFall.marks */
+    uint32_t clip;                   /* FighterFall.clip */
     float frame;    /* seconds of a built frame */
     MoTechVec3 led; /* where the last animation had the root */
     float standing; /* how far the highest limb was over the ground in the first one */
@@ -539,15 +541,17 @@ static bool fall_ok(const FighterFall *fall) {
     if (fall->source == nullptr || fall->previous == nullptr || fall->current == nullptr) {
         return false;
     }
-    const bool release_ok = fall->release >= 0.0f && fall->release <= FIGHTER_RELEASE_MOST;
-    return release_ok && source_ok(fall->source);
+    uint32_t release = 0;
+    return motech_death_release_ticks(fall->marks, fall->clip, fall->rate, &release) == MOTECH_OK &&
+           source_ok(fall->source);
 }
 
-/* Sets how long a fall plays its animation and how the ragdoll leaves it then. The limb that was struck leaves it after
+/* Notes which clip a fall plays and how the ragdoll leaves it after its release. The limb that was struck leaves it after
  * half of that time. */
 static void time_release(FighterDoll *doll, const FighterFall *fall) {
     const uint32_t ticks = (uint32_t)lroundf(EASE_SECONDS / doll->frame);
-    doll->held.most = (uint32_t)lroundf(fall->release / doll->frame);
+    doll->marks = fall->marks;
+    doll->clip = fall->clip;
     doll->held.measured = fall->measured;
     doll->blending = BLEND;
     doll->blending.death_ticks = ticks > 2 ? ticks : 2;
@@ -607,7 +611,7 @@ static void wake_around(const FighterDoll *gone) {
             continue;
         }
         if (motech_vec3_length(motech_vec3_sub(other.position, root.position)) < WAKE_REACH) {
-            /* a body that is set wakes, and its joints wake the rest */
+            other.resting = 0; /* a body that is set awake wakes the rest through its joints */
             doll->rests = dolls->api->body_set_state(dolls->world, doll->bodies[0], &other) != MOTECH_OK && doll->rests;
         }
     }
@@ -692,6 +696,7 @@ static int kick_all(const FighterDoll *doll, MoTechVec3 middle, const RagdollHan
         const MoTechVec3 swung = motech_vec3_cross(kick->spin, arm);
         state.velocity = motech_vec3_add(state.velocity, motech_vec3_add(kick->velocity, swung));
         state.spin = motech_vec3_add(state.spin, kick->spin);
+        state.resting = 0; /* a body that is moved is awake */
         status = api->body_set_state(doll->dolls->world, doll->bodies[i], &state);
         if (status != MOTECH_OK) {
             return status;
@@ -767,6 +772,7 @@ static int place_bodies(FighterDoll *doll) {
         state.velocity = motech_vec3_scale(motech_vec3_sub(now.position, before.position), 1.0f / doll->frame);
         state.velocity = shortened(state.velocity, SPEED_MOST);
         state.spin = motech_vec3(0.0f, 0.0f, 0.0f);
+        state.resting = 0;
         held->given[i] = state.velocity;
         status = dolls->api->body_set_state(dolls->world, doll->bodies[i], &state);
         if (status != MOTECH_OK) {
@@ -876,6 +882,7 @@ static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
         status = dolls->api->body_state(dolls->world, doll->bodies[i], &state);
         if (status == MOTECH_OK) {
             state.velocity = shortened(motech_vec3_add(state.velocity, shoves[i]), SPEED_MOST);
+            state.resting = 0;
             status = dolls->api->body_set_state(dolls->world, doll->bodies[i], &state);
         }
     }
@@ -893,7 +900,12 @@ static int follow(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 fee
     if (status != MOTECH_OK) {
         return status;
     }
-    if (held->frames >= held->most || whole.y > HANDOFF.launch_speed) {
+    MoTechDeathStage stage;
+    status = motech_death_stage(doll->marks, doll->clip, doll->rate, held->frames, &stage);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    if (stage != MOTECH_DEATH_CLIP || whole.y > HANDOFF.launch_speed) {
         return let_go(doll, shoves);
     }
     const float kept = 1.0f - fminf(HANDOFF.drag * doll->frame, 1.0f);
@@ -923,13 +935,13 @@ static int follow(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 fee
     return place_bodies(doll);
 }
 
-/* Notes how a body begins: where its root is, how high it stands and that it plays its animation, when that has a release. */
+/* Notes how a body begins: where its root is, how high it stands and that it plays its animation. */
 static int begin(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet) {
     const Pack_DollBone *bone = &doll->source->bones[0];
     doll->standing = highest_limb(doll->source, animation);
     doll->led = motech_vec3_add(compose(animation[bone->joint], bone->box).position, feet);
     doll->driven = true;
-    doll->held.on = doll->held.most > 0;
+    doll->held.on = true; /* a mark of 0 lets go in the first frame */
     for (uint32_t j = 0; j < doll->source->joint_count; j++) {
         doll->held.now[j] = (MoTechPose){motech_vec3_add(animation[j].position, feet), animation[j].rotation};
     }
@@ -1084,6 +1096,7 @@ static int put_back(const FighterDoll *doll, uint32_t bone, const MoTechRayHit *
     state.position = motech_vec3_add(state.position, motech_vec3_scale(face->normal, under + RISE_OVER));
     state.velocity = motech_vec3_sub(state.velocity, motech_vec3_scale(face->normal, into));
     *place = state.position;
+    state.resting = 0;
     return dolls->api->body_set_state(dolls->world, doll->bodies[bone], &state);
 }
 

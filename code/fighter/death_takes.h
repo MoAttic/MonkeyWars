@@ -10,23 +10,28 @@
 
 #include <stdint.h>
 
+#include "motech/death_handoff.h"
+
 typedef struct DeathClip {
     int state;         /* the player state of the death */
     int clip;          /* the animation that state plays */
     const char *cause; /* what kills that way, for the screen */
-    float release;     /* FighterFall.release */
 } DeathClip;
 
 typedef struct DeathTake {
     const DeathClip *clip;
-    bool alone;    /* the clip to its end, without a ragdoll */
-    bool begins;   /* the fighters stand up again */
-    bool kills;    /* they die in this frame */
-    bool releases; /* the clip lets go in this frame. Never in a clip alone */
+    bool alone;             /* the clip to its end, without a ragdoll */
+    bool begins;            /* the fighters stand up again */
+    bool kills;             /* they die in this frame */
+    bool releases;          /* the clip lets go in this frame. Never in a clip alone */
+    double release_seconds; /* the release mark of the clip */
 } DeathTake;
 
 /** The death animations, counted from 1. */
 enum { DEATH_CLIPS = 10 };
+
+/** A clip that has no release mark, so motech_death_stage gives it the usual one. */
+enum { DEATH_CLIP_UNMARKED = 0 };
 
 /**
  * Gives the take that runs in the showing of one clip: first the clip alone, then with its release.
@@ -39,11 +44,16 @@ enum { DEATH_CLIPS = 10 };
 bool DeathTakes_At(int number, uint32_t frame, uint32_t frames_per_second, DeathTake *out);
 
 /**
- * Gives how long a body plays the death animation of a player state.
- * @param state The player state.
- * @param usual What a state without an animation here gets.
- * @return The seconds, FighterFall.release.
+ * Gives the release marks of the death animations, for motech_death_stage.
+ * @return The profile, which lives as long as the program.
  */
-float DeathTakes_Release(int state, float usual);
+const MoTechDeathProfile *DeathTakes_Marks(void);
+
+/**
+ * Gives the animation a player state of a death plays.
+ * @param state The player state.
+ * @return The clip, or DEATH_CLIP_UNMARKED for a state that is no death.
+ */
+uint32_t DeathTakes_Clip(int state);
 
 #endif

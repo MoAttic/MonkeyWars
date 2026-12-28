@@ -62,6 +62,7 @@ static void finish(void) {
     }
 }
 
+/** Waits for the light being read and lets it go. */
 void Scene_DropLight(void) {
     finish();
     R_LevelLightFree(s_reading.light);
@@ -86,6 +87,11 @@ static void begin(uint32_t level) {
     Sys_JobsSubmitOrRun(jobs, read_light, &s_reading, &s_reading.fence);
 }
 
+/**
+ * Asks for the light of a level and never waits. While another light is read the level has to be asked for again.
+ * @param level The level.
+ * @return True once Scene_ShowLight has nothing to read, also for a level without a light.
+ */
 bool Scene_LightReady(uint32_t level) {
     if (R_LevelLightHeld(level)) {
         return true;
@@ -99,6 +105,10 @@ bool Scene_LightReady(uint32_t level) {
     return Sys_JobFenceDone(&s_reading.fence);
 }
 
+/**
+ * Puts the light of a level on screen, or none for a level without one. It waits for a light that is not ready.
+ * @param level The level.
+ */
 void Scene_ShowLight(uint32_t level) {
     R_LevelLightClear();
     if (R_LevelLightShowKept(level)) {

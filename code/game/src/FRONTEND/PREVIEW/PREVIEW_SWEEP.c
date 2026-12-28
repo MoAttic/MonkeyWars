@@ -16,7 +16,11 @@
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern int ScenarioSetup_CategoryToList(int category);
 
-/** The entries of one category of the arena page, its Gauntlet first. */
+/**
+ * Counts the entries of one category of the arena page, its Gauntlet first.
+ * @param category The category, from 0.
+ * @return The number of entries.
+ */
 static int category_entries(int category) {
     return ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category));
 }
@@ -37,7 +41,10 @@ static int arena_row(int place) {
     return MATCH_ROW_PACK + place;
 }
 
-/** The previews of the arena page. */
+/**
+ * Counts the previews of the arena page.
+ * @return The entries of every category and the pack arenas.
+ */
 static int arena_count(void) {
     int count = Match_StateGet()->packs;
     for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
@@ -46,6 +53,10 @@ static int arena_count(void) {
     return count;
 }
 
+/**
+ * Moves the cursor of the first player to the preview a running sweep asks for. Does nothing on a page with no previews.
+ * @param owner The page on screen.
+ */
 void Preview_RunSweep(int owner) {
     const bool fighters = owner == UI_SELECT_OWNER_CHARACTER && Menu_PlayerIsChoosing(0);
     int place = 0;

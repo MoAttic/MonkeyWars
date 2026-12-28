@@ -20,7 +20,6 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
-#include "RENDER/GETPACKSECTION.H"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
@@ -39,7 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SKY_FAN_MAX_TRIANGLES = 4, SKY_TEXTURE_SLOTS = 32 };
+enum { SKY_FAN_MAX_TRIANGLES = 4 };
 
 /* The five points of a fan, the centre first, with its fade, texture scroll and colours. */
 typedef struct SkyFanInput {
@@ -57,16 +56,6 @@ typedef struct SkyFanInput {
     uint32_t texture_width;
     uint32_t texture_height;
 } SkyFanInput;
-
-/* One decoded sky frame kept as a registered texture so a fan frame decodes once. */
-typedef struct SkyTextureSlot {
-    uint64_t frame_key;
-    uint64_t palette_key;
-    R_TextureHandle handle;
-} SkyTextureSlot;
-
-static SkyTextureSlot s_skyTextures[SKY_TEXTURE_SLOTS];
-static unsigned s_skyTextureCount;
 
 /**
  * Builds the visible triangles of a sky fan as render vertices with final float texture coordinates.
@@ -134,42 +123,6 @@ static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_
         }
     }
     return vertices;
-}
-
-/**
- * Gives the registered texture of one frame of a sky texture, loading it from the pack on first use.
- * The frame key is the texture id in the high word and the frame index in the low word. A palette key of the
- * texture id in the high word marks a paletted frame and zero a direct colour one, as the pack index names them.
- * @param texture Texture id of the sky layer.
- * @param frame Animation frame shown.
- * @param paletted True when the texture carries a palette.
- * @return The texture handle. A frame the pack lacks stops the run.
- */
-static R_TextureHandle sky_texture(uint32_t texture, uint32_t frame, bool paletted) {
-    const uint64_t frame_key = ((uint64_t)texture << 32U) | frame;
-    const uint64_t palette_key = paletted ? ((uint64_t)texture << 32U) : 0;
-    Pack_Image image;
-    R_TextureHandle handle;
-    int status;
-    for (unsigned i = 0; i < s_skyTextureCount; i++) {
-        if (s_skyTextures[i].frame_key == frame_key && s_skyTextures[i].palette_key == palette_key) {
-            return s_skyTextures[i].handle;
-        }
-    }
-    if (s_skyTextureCount == SKY_TEXTURE_SLOTS) {
-        G_Fatal("sky texture table is full at %d frames", SKY_TEXTURE_SLOTS);
-    }
-    status = Pack_TextureLoad(Scene_LevelsVfs(), frame_key, palette_key, &image);
-    if (status != MOTECH_OK) {
-        G_Fatal("sky texture %u frame %u is not in the pack, status %d", texture, frame, status);
-    }
-    handle = R_RegisterTexture(image.width, image.height, image.rgba);
-    Pack_ImageFree(&image);
-    if (handle == R_TEXTURE_NONE) {
-        G_Fatal("sky texture %u frame %u did not register", texture, frame);
-    }
-    s_skyTextures[s_skyTextureCount++] = (SkyTextureSlot){frame_key, palette_key, handle};
-    return handle;
 }
 
 /* The cloud layers of a pack arena are a disc around the camera: rings whose alpha follows the fall of the opacity. */
@@ -402,8 +355,6 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
                 R_Vertex built[3 * SKY_FAN_MAX_TRIANGLES];
                 size_t built_vertices;
                 const u32 texture = (u32)(u16)descriptor->texture;
-                void *pack = ((void *)(*(void * *)resource));
-                void *entries = GetPackSection(pack, 2);
                 const int player = Camera_PlayerOf(view);
                 const CameraViewState *viewState = Camera_ViewState(player);
                 for (i = 0; i < 5; i++) {
@@ -446,7 +397,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
                     state.zbuffer = true;
                     state.owner = (uint64_t)(uintptr_t)object;
                     status = R_SkyDraw(built, (uint32_t)built_vertices,
-                                       sky_texture(texture, (uint32_t)frameIndex, *(s32 *)entries != 0), &state);
+                                       Textload_FrameTexture(resource, (uint32_t)frameIndex), &state);
                     if (status != MOTECH_OK) {
                         G_Fatal("R_SkyDraw of texture %u frame %d failed with status %d", texture, frameIndex, status);
                     }

@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The sky layers of a view are drawn through the camera record: its height sorts them, its far corners span the fan, its
- * third clip plane cuts the fan and its monochrome flag hides them. The real sky, plane and sort units run, the textures
- * and the draws are recorded here. */
+ * third clip plane cuts the fan and its monochrome flag hides them. A cartridge sky frame is read from the pack under the
+ * content keys the importer files it by. The real sky, plane, sort, frame key and texture cache units run over a texture
+ * pack built here, the pack files and the draws are recorded here. */
 #include "ANIM/ANIMATION_FRAME.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "CAMERA/CAMERA_VIEW.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "TEXTURE/TEXTURE_KEY.H"
 #include "assets/pack_sky.h"
 #include "assets/pack_texture.h"
 #include "level/level_build.h"
@@ -16,10 +19,12 @@
 #include "renderer/r_model.h"
 #include "test_check.h"
 #include "test_matrix.h"
+#include <string.h>
 
 extern void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view);
 
 enum { SEAT = 2, LAYERS = 2, FAN_VERTICES = 12, SKY_TEXTURE = 9, HANDLE = 7 };
+enum { SKY_FRAMES = 2, TEXEL_BYTES = 64, PALETTE_BYTES = 32, PACK_BYTES = 512 };
 
 float g_planeParallelSegmentFraction = -1.0f;
 
@@ -34,13 +39,74 @@ static CROMSkyLayer descriptor = {.texture = SKY_TEXTURE, .textureScale = 1.0f, 
 static struct SkyLayerRuntimeView low, high;
 static Scene scene;
 static u8 frame[4] = {2, 1, 4, 4};
-static s32 pack_entries;
-static void *loaded = &pack_entries;
+static void *loaded;
 static uint8_t pixels[4];
 
 static const struct SkyLayerRuntimeView *drawn[LAYERS];
+static R_TextureHandle drawn_textures[LAYERS];
 static R_Vertex fans[LAYERS][FAN_VERTICES];
-static int draws, locks;
+static int draws, locks, pictures_read;
+
+/* A pack in memory: a count, an offset for each section and the sections. */
+typedef struct TestPack {
+    _Alignas(16) u8 bytes[PACK_BYTES];
+    size_t used;
+} TestPack;
+
+/* A cartridge sky texture of two frames and the keys the importer files each frame under. */
+typedef struct TestTexture {
+    TestPack pack;
+    uint64_t frame_keys[SKY_FRAMES];
+    uint64_t palette_key;
+} TestTexture;
+
+static TestTexture direct, paletted;
+static const TestTexture *shown;
+
+static void pack_begin(TestPack *pack, s32 sections)
+{
+    *pack = (TestPack){.used = ((size_t)sections + 1u) * sizeof(s32)};
+    memcpy(pack->bytes, &sections, sizeof sections);
+}
+
+static void *pack_section(TestPack *pack, s32 index, size_t size)
+{
+    pack->used = (pack->used + 15u) & ~(size_t)15u;
+    Test_Check(pack->used + size <= PACK_BYTES, "the pack of the test has room");
+    const s32 offset = (s32)pack->used;
+    memcpy(pack->bytes + ((size_t)index + 1u) * sizeof(s32), &offset, sizeof offset);
+    pack->used += size;
+    return pack->bytes + offset;
+}
+
+/* Builds the sections a texture resource has: its info, its frames and its palettes. */
+static void build_texture(TestTexture *texture, u8 format, u8 fill)
+{
+    const u8 info[4] = {format, 1, 2, 2};
+    const size_t frame_bytes = Texture_FrameBytes(info);
+    TestPack frames, palettes;
+    Test_Check(frame_bytes <= TEXEL_BYTES, "a frame of the test fits");
+    pack_begin(&texture->pack, 3);
+    memcpy(pack_section(&texture->pack, 0, sizeof info), info, sizeof info);
+    pack_begin(&frames, SKY_FRAMES);
+    for (s32 f = 0; f < SKY_FRAMES; ++f) {
+        u8 *texels = pack_section(&frames, f, TEXEL_BYTES);
+        memset(texels, fill + f, TEXEL_BYTES);
+        texture->frame_keys[f] = Texture_FrameKey(info, texels, frame_bytes);
+    }
+    memcpy(pack_section(&texture->pack, 1, frames.used), frames.bytes, frames.used);
+    pack_begin(&palettes, 1);
+    u8 *colours = pack_section(&palettes, 0, PALETTE_BYTES);
+    memset(colours, fill + SKY_FRAMES, PALETTE_BYTES);
+    texture->palette_key = Texture_FormatPaletted(format) ? Texture_PaletteKey(colours, PALETTE_BYTES) : 0;
+    memcpy(pack_section(&texture->pack, 2, palettes.used), palettes.bytes, palettes.used);
+}
+
+static void show(TestTexture *texture)
+{
+    shown = texture;
+    loaded = texture->pack.bytes;
+}
 
 s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation)
 {
@@ -52,7 +118,7 @@ s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation)
 void Textload_ReadTextureAnimationInfo(void *resource, Shared_AnimInfo *info)
 {
     Test_Check(resource == (void *)&loaded, "the frames read are those of the requested texture");
-    *info = (Shared_AnimInfo){.count = 1, .frame = frame};
+    *info = (Shared_AnimInfo){.count = SKY_FRAMES, .frame = frame};
 }
 
 void Cache_UnlockResource(void *heap, struct CacheResourceNode *resource)
@@ -64,8 +130,16 @@ void Cache_UnlockResource(void *heap, struct CacheResourceNode *resource)
 
 void *GetPackSection(void *table, s32 index)
 {
-    (void)index;
-    return table;
+    const s32 *words = table;
+    Test_Check(index >= 0 && index < words[0], "a section of the pack");
+    return (u8 *)table + words[1 + index];
+}
+
+void *GetSizedPackSection(void *table, s32 index, s32 *size)
+{
+    const s32 *words = table;
+    *size = index + 1 < words[0] ? words[2 + index] - words[1 + index] : 0;
+    return GetPackSection(table, index);
 }
 
 int Camera_PlayerOf(const void *camera)
@@ -85,12 +159,29 @@ MoTechVfs *Scene_LevelsVfs(void)
     return nullptr;
 }
 
+MoTechVfs *Geometry_ModelsVfs(void)
+{
+    return nullptr;
+}
+
+/* The pack holds the frames under their content keys only, so a name made of the texture number finds no file. */
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out)
 {
-    (void)vfs; (void)palette_key;
-    Test_Check(frame_key == SKY_TEXTURE * UINT64_C(0x100000000), "the first frame of the layer texture is loaded");
-    *out = (Pack_Image){1, 1, pixels};
-    return MOTECH_OK;
+    (void)vfs;
+    for (int f = 0; f < SKY_FRAMES; ++f) {
+        if (frame_key == shown->frame_keys[f] && palette_key == shown->palette_key) {
+            pixels[0] = (uint8_t)f;
+            ++pictures_read;
+            *out = (Pack_Image){1, 1, pixels};
+            return MOTECH_OK;
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+uint64_t R_RegistryEpoch(void)
+{
+    return 1;
 }
 
 void Pack_ImageFree(Pack_Image *image)
@@ -100,17 +191,17 @@ void Pack_ImageFree(Pack_Image *image)
 
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8)
 {
-    (void)width; (void)height; (void)rgba8;
-    return HANDLE;
+    (void)width; (void)height;
+    return HANDLE + rgba8[0]; /* one handle for each frame of the pack */
 }
 
 int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, const R_ModelState *state)
 {
     Test_Check(draws < LAYERS && count == FAN_VERTICES, "each layer draws its four triangles once");
-    Test_Check(texture == HANDLE && state->scissor.enabled && state->scissor.x == solved.scissor.x &&
-                   state->scissor.y == solved.scissor.y && state->scissor.width == solved.scissor.width &&
-                   state->scissor.height == solved.scissor.height,
-               "a layer draws its texture with the solved view");
+    Test_Check(state->scissor.enabled && state->scissor.x == solved.scissor.x && state->scissor.y == solved.scissor.y &&
+                   state->scissor.width == solved.scissor.width && state->scissor.height == solved.scissor.height,
+               "a layer draws with the solved view");
+    drawn_textures[draws] = texture;
     drawn[draws] = (const struct SkyLayerRuntimeView *)(uintptr_t)state->owner;
     for (int i = 0; i < FAN_VERTICES; i++) fans[draws][i] = fan[i];
     ++draws;
@@ -197,8 +288,23 @@ int main(void)
     high = low;
     high.next = nullptr;
     high.depth = 80.0f;
+    high.phase = 1.0f; /* the upper layer shows the second frame */
     scene.active.head = &low;
     scene.active.count = LAYERS;
+    build_texture(&direct, 2, 10);
+    build_texture(&paletted, 0, 40);
+
+    TestTexture *const textures[] = {&direct, &paletted};
+    for (size_t t = 0; t < sizeof textures / sizeof textures[0]; ++t) {
+        show(textures[t]);
+        const int before = pictures_read;
+        draw();
+        Test_Check(draws == LAYERS && drawn_textures[0] == HANDLE + 1 && drawn_textures[1] == HANDLE,
+                   "each layer draws the frame it shows, found under its content keys");
+        draw();
+        Test_Check(pictures_read == before + SKY_FRAMES, "a frame is read from the pack once");
+    }
+    show(&direct);
 
     /* The five other planes would cut the fan at 10, were one of them read. */
     for (int i = 0; i < 6; i++) view.clipPlanes[i] = (CQuatern){1.0f, 0.0f, 0.0f, 10.0f};

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The sky layers a camera draws. The real sky, plane and sort units run over recorded textures and draws. The functions the
-# test does not reach are dropped with their sections.
+# The sky layers a camera draws. The real sky, plane, sort, frame key and texture cache units run over a faked pack and
+# recorded draws. The functions the test does not reach are dropped with their sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(units "${game}/CAMERA/SKY/SKY.c" "${game}/ENGINE/VISDATA/VISDATA.c"
-    "${game}/ENGINE/PPDECOM/PPDECOM_QUICKSORTRECORDS.c")
+    "${game}/ENGINE/PPDECOM/PPDECOM_QUICKSORTRECORDS.c" "${game}/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c"
+    "${game}/ENGINE/GEOMETRY/GEOMETRY_EFFECTMATERIAL.c")
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

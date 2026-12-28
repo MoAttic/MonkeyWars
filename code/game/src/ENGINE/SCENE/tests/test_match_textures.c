@@ -2,9 +2,9 @@
 /**
  * @module Unit test of the textures a level load registers (SCENE/MATCH_TEXTURES.H). The real walk, effect textures, frame
  * keys, font hand over and HUD decode run over a small world built here. The load must register the models of the level, the
- * fighters, the weapons, the pickups and the effects, the frames of the effects and the pictures of the HUD. The test then
+ * fighters, the weapons, the pickups and the effects, the frames of the effects and sky layers and the HUD pictures. Then it
  * draws all of it with the draws of the game and counts what the renderer had to make: nothing. The boot must register all
- * but the level, so the load that follows makes the textures of the level alone. The resource cache, the
+ * but the level, so the load that follows makes the textures of the level and its sky alone. The resource cache, the
  * pack and the renderer are faked seams, and the fake renderer keeps one texture for equal pixels as the real one does.
  */
 #include <stdarg.h>
@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -62,7 +63,8 @@ enum { OBJECTS = OBJECT_WEAPONS + 2 * WEAPON_COUNT };
 enum { FIGHTER_VARIANTS = 24, OTHER_VARIANTS = 2, LOW_MODEL = 23, FIGHTER_ID = 1120, FRAG_TAG_ID = 1123, PICKUP_ID = 3033 };
 /* What the fake cache answers by: the key spaces of the test. */
 enum { KEY_OBJECT = 0x1000, KEY_MODELS = 0x2000, KEY_VARIANT = 0x3000, KEY_CELL = 0x4000, KEY_TEXTURE = 0x5000 };
-enum { TEXTURES = 6, FRAMES = 3, EFFECTS = 4, TEXTURE_SPRITE = 1, TEXTURE_RIBBON = 4, TEXTURE_UNUSED = 5, SPRITE_SIDE = 8 };
+enum { TEXTURES = 6, FRAMES = 3, EFFECTS = 4, SPRITE_SIDE = 8, SKY_LAYERS = 2 };
+enum { TEXTURE_SPRITE = 1, TEXTURE_SKY = 3, TEXTURE_RIBBON = 4, TEXTURE_UNUSED = 5 };
 enum { CELLS = 2, SETS = 8, IMAGES = 3, TILE_W = 8, TILE_H = 4, SET_BYTES = 4096, PACK_BYTES = 4096, MADE = 4096 };
 
 static const u16 set_ids[SETS] = {2, 4, 520, 601, 730, 902, 3001, 3101};
@@ -835,6 +837,9 @@ static void build_world(void) {
     static LevelActor actors[1] = {{.modelIndex = OBJECT_ACTOR}};
     static _Alignas(8) u8 table[8 + sizeof set_ids];
     static SharedPlayer fighter;
+    static CROMSkyLayer sky[SKY_LAYERS] = {{.texture = TEXTURE_SKY}, {.texture = 0}};
+    g_world.resources.skyLayerEntries = sky;
+    g_world.resources.skyLayerCount = SKY_LAYERS;
     for (size_t i = 0; i < 19; ++i)
         g_characterModelIds[i] = FIGHTER_ID;
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {
@@ -913,7 +918,8 @@ static void test_the_boot_covers_all_but_the_level(void) {
 static void test_a_load_covers_the_match(void) {
     const size_t after_boot = made_count;
     Scene_RegisterMatchTextures(&g_world);
-    Test_Check(made_count == after_boot + (size_t)3 * OTHER_VARIANTS, "the load makes the textures of the level and no other");
+    Test_Check(made_count == after_boot + (size_t)3 * OTHER_VARIANTS + FRAMES,
+               "the load makes the textures of the level and its sky and no other");
     Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM), "the level");
     Test_Check(loaded_whole(OBJECT_FIGHTER) && loaded_whole(OBJECT_FRAG_TAG), "the fighters with every weapon in their hands");
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {
@@ -923,7 +929,8 @@ static void test_a_load_covers_the_match(void) {
     Test_Check(loaded_whole(OBJECT_PICKUP) && loaded_whole(OBJECT_SCOPE), "a pickup that lies in no cell and the scope");
     Test_Check(loaded_whole(OBJECT_EFFECT), "the model of an effect");
     Test_Check(models_loaded[OBJECT_UNUSED][0] == 0, "a model no match shows is left alone");
-    Test_Check(images_read == 3 * FRAMES, "every frame of the sprites and the ribbon, each read once");
+    Test_Check(images_read == 4 * FRAMES,
+               "every frame of the sprites, the ribbon and the sky layer, each read once");
     Test_Check(masks == 2 && discs == 2 && clouds == 1, "the masks, the disc and the clouds");
     Test_Check(menu_sets == 0, "a picture of the menus is left alone");
     Test_Check(glyphs_known[0] == 26 && glyphs_known[1] == 26, "the glyphs both match fonts have");
@@ -944,6 +951,9 @@ static void draw_the_match(void) {
             for (u32 wrap = 0; wrap < 3; ++wrap)
                 Textload_BindMaterialFrame((void *)&pack, frame, 0, 65535, 65535, wrap, wrap);
     }
+    void *sky = textures[TEXTURE_SKY].bytes;
+    for (u32 frame = 0; frame < FRAMES; ++frame)
+        (void)Textload_FrameTexture((void *)&sky, frame);
     for (size_t set = 0; set < SETS; ++set) {
         void *table = sets[set];
         const HudImageUse use = Scene_MatchImageUse(set_ids[set]);

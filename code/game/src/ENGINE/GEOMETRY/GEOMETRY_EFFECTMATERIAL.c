@@ -72,8 +72,8 @@ static const EffectKept *texture_of(uint64_t frame_key, uint64_t palette_key) {
     return &s_kept[s_kept_count++];
 }
 
-void Effect_TextureRegister(uint64_t frame_key, uint64_t palette_key) {
-    texture_of(frame_key, palette_key);
+uint32_t Effect_TextureRegister(uint64_t frame_key, uint64_t palette_key) {
+    return texture_of(frame_key, palette_key)->texture;
 }
 
 /**

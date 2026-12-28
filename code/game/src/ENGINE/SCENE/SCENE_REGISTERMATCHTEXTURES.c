@@ -7,6 +7,7 @@
 #include "SCENE/MATCH_TEXTURES.H"
 
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -279,6 +280,20 @@ static void register_effects(Shared_World *world) {
 }
 
 /**
+ * Registers the sky layers of the level and the clouds of a pack arena.
+ * @param world The world.
+ */
+static void register_sky(Shared_World *world) {
+    const CROMSkyLayer *layers = world->resources.skyLayerEntries;
+    for (s32 i = 0; i < world->resources.skyLayerCount; ++i) {
+        if (layers[i].texture != 0) {
+            register_texture(world, layers[i].texture);
+        }
+    }
+    Sky_RegisterPackClouds();
+}
+
+/**
  * Registers the pictures and the glyphs of the HUD.
  * @param world The world.
  */
@@ -327,7 +342,7 @@ void Scene_RegisterMatchTextures(Shared_World *world) {
         return;
     }
     register_level(world);
-    Sky_RegisterPackClouds();
+    register_sky(world);
     register_common(world);
     register_weapons(world, g_gameSession.players->active.count);
 }

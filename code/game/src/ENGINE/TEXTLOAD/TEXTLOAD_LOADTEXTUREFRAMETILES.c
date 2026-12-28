@@ -57,6 +57,14 @@ static FrameKeys frame_keys(void *pack, u32 frame, u32 palette) {
     return keys;
 }
 
+uint32_t Textload_FrameTexture(void *resource, uint32_t frame) {
+    void *pack = *(void **)resource;
+    if (!pack)
+        G_Fatal("Textload_FrameTexture: texture resource %p has no pack", resource);
+    const FrameKeys keys = frame_keys(pack, frame, 0);
+    return Effect_TextureRegister(keys.frame, keys.palette);
+}
+
 void Textload_RegisterFrames(void *resource) {
     void *pack = *(void **)resource;
     if (!pack)
@@ -64,10 +72,8 @@ void Textload_RegisterFrames(void *resource) {
     if (*(const s32 *)pack == 0)
         return; /* a texture with no sections has no frame to draw */
     const s32 count = *(const s32 *)GetPackSection(pack, 1);
-    for (s32 frame = 0; frame < count; ++frame) {
-        const FrameKeys keys = frame_keys(pack, (u32)frame, 0);
-        Effect_TextureRegister(keys.frame, keys.palette);
-    }
+    for (s32 frame = 0; frame < count; ++frame)
+        (void)Textload_FrameTexture(resource, (uint32_t)frame);
 }
 
 /**

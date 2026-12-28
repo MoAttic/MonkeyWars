@@ -63,10 +63,21 @@ void Text_RegisterImages(void *handle, HudImageUse use);
 void OnScreen_RegisterTextGlyphs(s32 language);
 
 /**
- * Registers every frame of a texture resource in its first palette, the one the effects draw.
+ * Registers every frame of a texture resource in its first palette, the one the effects and the sky
+ * layers draw.
  * @param resource Cache handle of the texture resource.
  */
 void Textload_RegisterFrames(void *resource);
+
+/**
+ * Gives the registered texture of one frame of a texture resource in its first palette. The frame
+ * is named by the content keys the importer files it under, and a frame the pack lacks stops the
+ * game.
+ * @param resource Cache handle of the texture resource.
+ * @param frame Frame index.
+ * @return The texture handle.
+ */
+uint32_t Textload_FrameTexture(void *resource, uint32_t frame);
 
 /**
  * Names the texture a ribbon of the effects shows.

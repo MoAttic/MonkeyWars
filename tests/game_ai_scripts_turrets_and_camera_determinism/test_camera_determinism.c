@@ -13,7 +13,6 @@
 #include "COMMON/STATERECAT10.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
-#include "assets/pack_texture.h"
 #include "determinism.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
@@ -48,7 +47,6 @@ static CROMSkyLayer descriptors[LAYERS];
 static u8 frame[4] = {2, 1, 4, 4};
 static s32 pack_entries;
 static void *loaded = &pack_entries;
-static uint8_t pixels[4];
 static Digest *recording;
 static int draws;
 
@@ -79,10 +77,6 @@ void Cache_UnlockResource(void *heap, struct CacheResourceNode *resource) {
     (void)heap;
     (void)resource;
 }
-void *GetPackSection(void *table, s32 index) {
-    (void)index;
-    return table;
-}
 int Camera_PlayerOf(const void *camera) {
     (void)camera;
     return 0;
@@ -94,20 +88,9 @@ const CameraViewState *Camera_ViewState(int player) {
 MoTechVfs *Scene_LevelsVfs(void) {
     return nullptr;
 }
-int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out) {
-    (void)vfs;
-    (void)frame_key;
-    (void)palette_key;
-    *out = (Pack_Image){1, 1, pixels};
-    return MOTECH_OK;
-}
-void Pack_ImageFree(Pack_Image *image) {
-    (void)image;
-}
-R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
-    (void)width;
-    (void)height;
-    (void)rgba8;
+uint32_t Textload_FrameTexture(void *resource, uint32_t index) {
+    (void)resource;
+    (void)index;
     return HANDLE;
 }
 int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture,

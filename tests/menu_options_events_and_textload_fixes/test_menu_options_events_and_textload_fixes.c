@@ -366,7 +366,7 @@ static void check_notice(void) {
     s_match.selection = INT_MAX;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "any other selection is an arena");
     g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a one player match is a trial, which has its arena");
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial, which has its own notice");
     g_gameSettings.controllerMode = 0;
 
     Menu_SetQuickmatchOptionsTransition(INT_MIN);

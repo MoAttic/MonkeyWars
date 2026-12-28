@@ -10,6 +10,7 @@
 
 #include "ui/menu_cues.h"
 #include "ui/mwui_input.h"
+#include "ui/screens/console_frame.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -68,11 +69,15 @@ enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP };
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
 /** What the match start notice stands in: a box on the rock for a Quickmatch, which has no setup page, or the steel console of
- * the setup pages with the arena of the match or the trial, or the glass of a Gauntlet, in its lower bay. */
-enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET };
+ * the setup pages with the arena of the match or the trial, or the glass of a Gauntlet, in its lower bay. A trial keeps the
+ * upper bay of its mission tree, with the fighter turning beside the rack of its loadout. */
+enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
 
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
+
+/** The node id of the fighter view of the match start notice of a trial. */
+enum { PAUSE_VIEW_NOTICE_FIGHTER = 182 };
 
 /**
  * Tells whether the HUD of a paused match shows under a menu. It stands beside the pause bay and its confirmations, as on the
@@ -99,6 +104,8 @@ typedef struct PauseView {
     int cheat_need[PAUSE_CHEAT_COUNT];
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
+    int badge[CONSOLE_FRAME_BADGES];     /* the archive pictures of the loadout of a trial's notice */
+    int badges;                          /* how many of them there are */
 } PauseView;
 
 /**
@@ -125,7 +132,7 @@ int G_PauseOpenMatchStart(void);
 
 /**
  * Tells what the match start notice stands in for the match it is about to start.
- * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA or PAUSE_NOTICE_GAUNTLET.
+ * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
  */
 int G_PauseNoticeKind(void);
 

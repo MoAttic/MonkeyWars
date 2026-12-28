@@ -167,7 +167,7 @@ static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
     const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_MAP;
-    const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_GAUNTLET;
+    const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_TRIAL;
     if (!skip_known || !notice_known) {
         (void)fprintf(stderr, "pause: snapshot skip %d notice %d\n", view.skip_row, view.notice);
         return false;
@@ -337,8 +337,32 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
+static const MwuiNode notice_trial_left[] = {PAGE_SETUP_STEEL("rumble.strap")};
+static const MwuiNode notice_trial_console[] = {PAGE_SETUP_CONSOLE(notice_trial_left)};
 static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_arena_pages));
 static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
+
+/**
+ * Builds the notice of a trial: the upper bay of the mission tree, a window on the turning fighter with the rack of its loadout,
+ * and the arena of the trial in the lower one.
+ * @param view The snapshot, which gives the loadout.
+ * @return The root.
+ */
+static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
+    static MwuiNode bays[1 + CONSOLE_RACK_NODES + PAGE_ARENA_BAY_NODES], pages[3], root;
+    static_assert(sizeof notice_arena / sizeof notice_arena[0] == PAGE_ARENA_BAY_NODES);
+    int count = 0;
+    bays[count++] =
+        (MwuiNode){.kind = MWUI_VIEWPORT, .id = PAUSE_VIEW_NOTICE_FIGHTER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
+    count = ConsoleFrame_Rack(bays, count, false, view->badge, view->badges);
+    memcpy(&bays[count], notice_arena, sizeof notice_arena);
+    count += PAGE_ARENA_BAY_NODES;
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(notice_trial_console)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
+    return &root;
+}
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
@@ -361,6 +385,8 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         return &notice_arena_root;
     case PAUSE_NOTICE_GAUNTLET:
         return &notice_gauntlet_root;
+    case PAUSE_NOTICE_TRIAL:
+        return pause_build_trial_notice(&tree->view);
     default:
         break;
     }

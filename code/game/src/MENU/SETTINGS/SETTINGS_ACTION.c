@@ -21,6 +21,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/GAME_SESSION.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "PORT/CHEATS.H"
 #include "motech/status.h"
 #include "ui/screens/options_rows.h"
@@ -129,6 +130,19 @@ static void pause_match_rows_off(int off[4]) {
 }
 
 /**
+ * Reads the loadout of the first seated player, whose fighter the notice of a trial shows.
+ * @param view Receives the badges, none with no seated player.
+ */
+static void pause_trial_loadout(PauseView *view) {
+    for (int seat = 0; seat < 4; seat++) {
+        if (g_gameSettings.playerSettings[seat].enabled == 1) {
+            view->badges = Menu_TrialLoadout(seat, view->badge, CONSOLE_FRAME_BADGES);
+            return;
+        }
+    }
+}
+
+/**
  * Copies the game state the pause trees show.
  * @param view Receives the snapshot.
  */
@@ -150,6 +164,10 @@ void G_PauseSnapshot(PauseView *view) {
         view->cheat_need[i] = Cheat_Need(i);
     }
     view->notice = G_PauseNoticeKind();
+    view->badges = 0;
+    if (view->notice == PAUSE_NOTICE_TRIAL) {
+        pause_trial_loadout(view);
+    }
 }
 
 /**

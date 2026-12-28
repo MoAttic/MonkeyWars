@@ -58,6 +58,7 @@ static struct {
         uint32_t rgb;
     } fill[MAX_FILLS]; /* the solid quads, in draw order */
     int fills;
+    MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
@@ -111,7 +112,8 @@ static int r_clear(void *self, MoTechColor color) {
     return MOTECH_OK;
 }
 static int r_viewport(void *self, MoTechViewport viewport) {
-    (void)self, (void)viewport;
+    (void)self;
+    s_drawn.viewport = viewport;
     return MOTECH_OK;
 }
 static int r_camera(void *self, const MoTechCamera *camera) {
@@ -139,8 +141,12 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_drawn.quads++;
     if (!quad->image) {
         if (s_drawn.fills < MAX_FILLS) {
-            s_drawn.fill[s_drawn.fills].at =
-                (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+            MwuiRect at = {quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+            const MoTechViewport clip = s_drawn.viewport;
+            if (clip.width > 0 && clip.height > 0)
+                at = (MwuiRect){fmaxf(at.x0, (float)clip.x), fmaxf(at.y0, (float)clip.y),
+                                fminf(at.x1, (float)(clip.x + clip.width)), fminf(at.y1, (float)(clip.y + clip.height))};
+            s_drawn.fill[s_drawn.fills].at = at;
             s_drawn.fill[s_drawn.fills++].rgb =
                 (uint32_t)quad->color.r << 16U | (uint32_t)quad->color.g << 8U | (uint32_t)quad->color.b;
         }
@@ -1235,6 +1241,36 @@ void G_PauseSnapshot(PauseView *view) {
     view->notice = s_notice;
 }
 
+/** Tells whether any fill of the last frame lies over a point. */
+static bool filled_at(float x, float y) {
+    for (int i = 0; i < s_drawn.fills; i++) {
+        const MwuiRect at = s_drawn.fill[i].at;
+        if (x >= at.x0 && x < at.x1 && y >= at.y0 && y < at.y1)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * The fighter of the mission tree stays on the notice of its trial: the window of the upper bay is the box the game draws him
+ * in, with no glass over it, beside the rack of his loadout. Any other notice keeps its glass there.
+ */
+static void check_notice_fighter(void) {
+    MwuiRect drawn;
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, 1920.0f, 1080.0f, &drawn) == MOTECH_OK, "the tree has its bay");
+    const float x = 0.5f * (drawn.x0 + drawn.x1), y = 0.5f * (drawn.y0 + drawn.y1);
+    if (s_notice != PAUSE_NOTICE_TRIAL) {
+        Test_Check(filled_at(x, y) && !shows(UI_ART_RACK_LEFT_UPPER), "the upper bay of any other notice is glass");
+        return;
+    }
+    UI_SceneRow view;
+    Test_Check(row_of(PAUSE_VIEW_NOTICE_FIGHTER, &view) && view.kind == MWUI_VIEWPORT &&
+                   fabsf(view.x0 * 1920.0f - drawn.x0) < 0.5f && fabsf(view.y0 * 1080.0f - drawn.y0) < 0.5f &&
+                   fabsf(view.x1 * 1920.0f - drawn.x1) < 0.5f && fabsf(view.y1 * 1080.0f - drawn.y1) < 0.5f,
+               "the fighter of a trial stands in the upper bay, where the tree draws him");
+    Test_Check(!filled_at(x, y) && shows(UI_ART_RACK_LEFT_UPPER), "with no glass over him, beside his rack");
+}
+
 /** The match start notice over the options: the steel console, the arena in its bay and the lines, with no page showing through. */
 static void check_notice(const UI_Assets *assets) {
     UI_SceneRow rows[MAX_IDS];
@@ -1260,12 +1296,13 @@ static void check_notice(const UI_Assets *assets) {
     UI_SceneTick(nullptr);
     draw_everywhere(assets, "the notice with its arena again");
     Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "then no glass is left");
-    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
         for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
             UI_SceneTick(nullptr);
         draw_everywhere(assets, "the match start notice");
+        check_notice_fighter();
         const bool arena = s_notice != PAUSE_NOTICE_GAUNTLET;
         Test_Check(s_drawn.rock.x0 > 0.0f && s_drawn.rock.y0 > 0.0f, "black stands round the console and the rock behind its glass");
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),

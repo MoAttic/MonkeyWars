@@ -126,9 +126,12 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
 
 /** The left side of the match setup pages, for a page held left: the upper bay, the console, the words of its strap and the
  * button. */
-#define PAGE_SETUP_LEFT(strap_key)                                                                                      \
-    PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT,                                                                  \
-        PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9), PAGE_STRAP_BUTTON
+#define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_SETUP_STEEL(strap_key)
+
+/** PAGE_SETUP_LEFT without the glass of its upper bay, for a page with a window there. */
+#define PAGE_SETUP_STEEL(strap_key)                                                                                     \
+    PAGE_CONSOLE_LEFT, PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),               \
+        PAGE_STRAP_BUTTON
 
 /** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
 #define PAGE_SETUP_GLASS                                                                                                \

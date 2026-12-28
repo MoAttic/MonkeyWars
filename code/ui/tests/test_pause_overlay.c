@@ -526,7 +526,7 @@ static void check_snapshot_bounds(void)
         int *field;
         int bad;
     } cases[] = {
-        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_MAP + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
+        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_MAP + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_TRIAL + 1},
     };
     static const int owners[] = {PAUSE_SCREEN_ROOT,  PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
                                  PAUSE_SCREEN_START, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP};

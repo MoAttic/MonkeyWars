@@ -179,7 +179,7 @@ static void check_rumble_notice_change(void) {
                "the menu panel closes, holds and the Rumble Pak panel opens");
 
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
-    static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET};
+    static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL};
     for (size_t i = 0; i < sizeof consoles / sizeof consoles[0]; i++) {
         s_notice = consoles[i];
         stand(MATCH_SCREEN_OPTIONS);
@@ -214,8 +214,8 @@ static void check_silent_notice_entries(void) {
         {"Quickmatch results Continue", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX},
         {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA},
         {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET},
-        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_ARENA},
-        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_ARENA},
+        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_TRIAL},
+        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_TRIAL},
     };
     for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
         const Entry *entry = &entries[i];

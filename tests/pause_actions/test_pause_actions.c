@@ -121,8 +121,17 @@ int Frontend_ShuffleQuickmatch(void) {
     return s_shuffle_answer;
 }
 
+/** The notice the game is asked to show. */
+static int s_notice_kind = PAUSE_NOTICE_BOX;
+
 int G_PauseNoticeKind(void) {
-    return PAUSE_NOTICE_BOX;
+    return s_notice_kind;
+}
+
+int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
+    Test_Check(player == 0 && max_weapons == CONSOLE_FRAME_BADGES, "the notice reads the loadout of the seated player");
+    weapons_out[0] = BADGE;
+    return 1;
 }
 
 int G_PauseSweepTo(int page) {
@@ -534,7 +543,22 @@ static void strangers_are_refused(void) {
                "a refusal calls nothing");
 }
 
+/** The notice of a trial carries the loadout of the first seated player, any other notice carries none. */
+static void the_trial_notice_holds_the_loadout(void) {
+    PauseView view = {0};
+    g_gameSettings.playerSettings[0].enabled = 1;
+    s_notice_kind = PAUSE_NOTICE_TRIAL;
+    G_PauseSnapshot(&view);
+    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.badges == 1 && view.badge[0] == BADGE, "a trial has its rack");
+    s_notice_kind = PAUSE_NOTICE_ARENA;
+    G_PauseSnapshot(&view);
+    Test_Check(view.badges == 0, "a match set up by hand has none");
+    s_notice_kind = PAUSE_NOTICE_BOX;
+    g_gameSettings.playerSettings[0].enabled = 0;
+}
+
 int main(void) {
+    the_trial_notice_holds_the_loadout();
     strangers_are_refused();
     options_keeps_the_clock_stopped();
     the_console_stands_with_the_pause();

@@ -9,7 +9,7 @@
  * Options change with no sweep. A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
- * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
+ * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
  * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, its pictures held
  * as long as the original takes (menu_motion.h). The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
  * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
@@ -85,9 +85,11 @@ int G_PauseNoticeKind(void) {
     if (s_quickmatch_start) {
         return PAUSE_NOTICE_BOX;
     }
-    /* A trial has its arena, whatever Create Match chose last. */
-    const bool gauntlet = g_gameSettings.controllerMode == 0 && Match_StateGet()->selection == 0;
-    return gauntlet ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
+    /* A trial has its arena and its fighter, whatever Create Match chose last. */
+    if (g_gameSettings.controllerMode != 0) {
+        return PAUSE_NOTICE_TRIAL;
+    }
+    return Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
 }
 
 /**

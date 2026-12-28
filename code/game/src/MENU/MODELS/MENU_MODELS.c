@@ -445,8 +445,7 @@ static void step_pause(int top) {
 /**
  * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
  * in the lower.
- * @param notice True under the notice of the trial. Its upper bay is glass, which hides the fighter until the tree is back,
- *               and its lower one shows the arena.
+ * @param notice True under the notice of the trial. Its upper bay keeps the first fighter and its lower one shows the arena.
  */
 static void show_fighters(bool notice) {
     const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;

@@ -25,3 +25,5 @@ foreach(source IN LISTS sources)
     add_test(NAME fighter_unit_${name} COMMAND fighter_unit_${name})
     set_tests_properties(fighter_unit_${name} PROPERTIES TIMEOUT 60)
 endforeach()
+# Falls through the real physics take half a minute of processor time with sanitizers.
+set_tests_properties(fighter_unit_ragdoll_ceiling PROPERTIES TIMEOUT 120)

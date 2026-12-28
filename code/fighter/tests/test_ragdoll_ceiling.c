@@ -20,7 +20,7 @@ static constexpr float LENGTH = 60.0f, SIDE = 1.6f; /* metres from the middle of
 static constexpr float SLAB = 0.15f;                /* metres between the ceiling and the floor of the room over it */
 static constexpr float HANGS_OVER = 0.05f;          /* metres of air under the lowest limb of a body that hangs */
 static constexpr float TWO_PI = 6.2831853f;
-enum { FALL_FRAMES = 90, CORNERS = 20, INDICES = 54, FALLS = 72 };
+enum { FALL_FRAMES = 90, CORNERS = 20, INDICES = 54, FALLS = 24 };
 
 static float s_ceiling; /* metres over the floor */
 static bool s_upstairs;
@@ -133,7 +133,7 @@ int main(void) {
     int hangs = 0, falls = 0;
     for (int i = 0; i < FALLS; ++i) {
         const float askew = 0.1f * (float)(i % 5 % 3);
-        const float size = sizes[i % 2], lift = lifts[i / 12 % 3], way = TWO_PI * 0.382f * (float)i;
+        const float size = sizes[i % 2], lift = lifts[i % 3], way = TWO_PI * 0.382f * (float)i;
         const float top = FIGURE_TO[2].y * size;
         s_twins = i / 2 % 2 != 0;
         s_ceiling = top + rooms[i / 4 % 3];

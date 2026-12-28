@@ -2,6 +2,10 @@
 #ifndef SYS_MENU_FIRE_H
 #define SYS_MENU_FIRE_H
 #include <stdbool.h>
+#include <stdint.h>
+
+#include "input/in_actions.h"
+#include "motech/pointer.h"
 
 /* The fire latch of one menu action. A render frame can run several fixed ticks, and the press edge of an action stays
  * true through all of them, so a tap that was down and up again inside the frame (down false, edge true) reaches every
@@ -27,6 +31,16 @@ static inline bool sys_menu_fire(bool *fired, bool down, bool edge) {
  * is released and pressed again. The latch clears on a tick that sees the action neither down nor pressed. */
 static inline void sys_menu_hold(bool *fired, bool down, bool edge) {
     *fired = down || edge;
+}
+
+/* Gives the menu action a pointer event already sent, as one bit of IN_MenuTarget, or 0. A left click confirms and a right
+ * click goes back, and both buttons are bound to that action as well, so the bind of the same click must not send it again. */
+static inline uint32_t sys_menu_clicked(MoTechPointerEventKind kind) {
+    switch (kind) {
+    case MOTECH_POINTER_PRESS: return 1u << (unsigned)IN_MENU_CONFIRM;
+    case MOTECH_POINTER_BACK: return 1u << (unsigned)IN_MENU_BACK;
+    default: return 0;
+    }
 }
 
 #endif

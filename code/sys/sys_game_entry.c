@@ -1619,48 +1619,46 @@ static void menu_inputs_drop(void) {
 /**
  * Hands every pointer event of the tick to the one pointer grammar of the menus, each serial once.
  *
- * @return True when one of them was a press.
+ * @return One bit for each menu action a click of the tick sent.
  */
-static bool menu_poll_pointers(void) {
+static uint32_t menu_poll_pointers(void) {
     MoTechPointerEvent pointer_events[IN_POINTER_QUEUE];
     const size_t pointer_count = IN_DrainPointerEvents(pointer_events, IN_POINTER_QUEUE);
     if (pointer_count == 0)
-        return false;
+        return 0u;
     SDL_Window *window = Sys_Window();
     int ww = 0, wh = 0;
     const bool sized = window && SDL_GetWindowSize(window, &ww, &wh);
     if (!sized || SDL_min(ww, wh) <= 0) {
         (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
-        return false;
+        return 0u;
     }
-    bool pressed = false;
+    uint32_t clicked = 0u;
     for (size_t i = 0; i < pointer_count; ++i) {
         const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
         if (status != MOTECH_OK)
             (void)fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
                     (unsigned long long)pointer_events[i].serial, motech_status_name(status));
-        if (pointer_events[i].kind == MOTECH_POINTER_PRESS)
-            pressed = true;
+        clicked |= sys_menu_clicked(pointer_events[i].kind);
     }
-    return pressed;
+    return clicked;
 }
 
 /**
  * Sends the menu actions of every seat.
  *
- * @param clicked True when a click of this tick already confirmed. Left click also binds +menu_confirm of the first seat, so
- *        that action does not fire twice on the same click outside Press Any Button.
+ * @param clicked One bit for each menu action a click of this tick sent. The mouse buttons are bound to menu actions of the
+ *        first seat too, so one click sends its action once.
  * @return True when an action confirmed.
  */
-static bool menu_poll_actions(bool clicked) {
+static bool menu_poll_actions(uint32_t clicked) {
     bool accepted = false;
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const uint32_t edges = IN_ConsumeMenuEdges(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i) {
             if (!sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & (1u << (unsigned)i)) != 0u))
                 continue;
-            const bool confirms = seat == 0 && i == IN_MENU_CONFIRM;
-            if (clicked && confirms)
+            if (seat == 0 && (clicked & (1u << (unsigned)i)) != 0u)
                 continue;
             menu_send(menu_inputs[i], seat);
             accepted = accepted || i == IN_MENU_CONFIRM;
@@ -1694,11 +1692,12 @@ static void menu_poll_inputs(void) {
         return;
     }
 
-    const bool pointer_sent = menu_poll_pointers();
+    uint32_t clicked = menu_poll_pointers();
     const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
-    const bool clicked = pointer_sent && !on_press_any;
+    if (on_press_any)
+        clicked &= ~(1u << (unsigned)IN_MENU_CONFIRM); /* a click confirms this prompt by its bind */
     const bool acted = menu_poll_actions(clicked);
-    const bool accept_sent = clicked || acted;
+    const bool accept_sent = (clicked & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u || acted;
 
     /* On Press Any Button (owner 24), any keyboard, mouse click anywhere, or gamepad button press advances the prompt. */
     if (any_button && !accept_sent && on_press_any)

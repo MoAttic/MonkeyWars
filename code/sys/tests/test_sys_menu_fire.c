@@ -70,11 +70,21 @@ static void menu_closed_while_held(void) {
     check(tick(&fired, true, true, true), "the next press fires");
 }
 
+/* A right click is a pointer back and the bound menu back at once: the page goes back once, not twice. */
+static void click_sends_its_action_once(void) {
+    check(sys_menu_clicked(MOTECH_POINTER_BACK) == 1u << (unsigned)IN_MENU_BACK, "a right click went back");
+    check(sys_menu_clicked(MOTECH_POINTER_PRESS) == 1u << (unsigned)IN_MENU_CONFIRM, "a left click confirmed");
+    check(sys_menu_clicked(MOTECH_POINTER_MOVE) == 0u && sys_menu_clicked(MOTECH_POINTER_RELEASE) == 0u &&
+              sys_menu_clicked(MOTECH_POINTER_WHEEL) == 0u,
+          "no other pointer event sends a menu action");
+}
+
 int main(void) {
     escape_held_through_the_opening();
     tap_inside_one_frame();
     held_button_closed_ticks();
     menu_closed_while_held();
+    click_sends_its_action_once();
     if (failures)
         return 1;
     puts("sys_menu_fire ok");

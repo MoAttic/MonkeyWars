@@ -176,6 +176,8 @@ static void load_match(void) {
 void Game_Tick(GameSession *session, double fixed_dt) {
     (void)session;
     g_tickSeconds = fixed_dt;
+    Game_AuthoredClockAdvance(fixed_dt);
+    Game_AuthoredFrameNote(Game_AuthoredClockTake());
     const float scale = Game_StepScale(Game_StepUnits(fixed_dt)); /* the walk is told in authored frames */
     if (s_pending) {
         load_match();
@@ -292,10 +294,12 @@ static void host(uint16_t port) {
     run_until(guest_ready, "the guest stands where the host has it");
     s_pool[5].health = 0;
     s_pool[5].actionState = FALLEN;
+    const double fell_at = now();
     next_stage(STAGE_DEATH);
     /* The guest presses nothing and has no dialog here, so the host returns it when the time is up. */
     run_until(guest_is_back, "a dead guest returns");
     Test_Check(s_returns == 1, "the host returns it once");
+    Test_Check(now() - fell_at > 2.3, "after the two and a half seconds of the death dialog, whatever the tick rate");
     next_stage(STAGE_RETURN);
     atomic_store(&s_shared->stage, STAGE_OVER);
     Net_GameClose();

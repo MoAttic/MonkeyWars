@@ -166,7 +166,7 @@ The match digest of the handshake covers `net_protocol` and `sim_abi`. The conte
 `Com_ContentCompare` names what differs. A message of `code/net` that changes raises `net_protocol` by one.
 
 A network match starts without the start notice and skips every camera track, on the host and on a machine that joins late. A dead
-person of another machine returns after 76 steps, or on a press once 20 steps have passed. `monkeywars_server` hosts a match with
+person of another machine returns after 76 authored frames, thirty a second, or on a press once 20 have passed. `monkeywars_server` hosts a match with
 `net_host [port] [map] 0` from its standard input and draws nothing.
 
 Pickups are not in a snapshot yet. A joined machine takes them away by its own game code.

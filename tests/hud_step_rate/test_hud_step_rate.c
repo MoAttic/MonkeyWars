@@ -10,6 +10,8 @@
 #include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/PLAYER_WHEELS.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
+#include "MENU/BUILD/NATIVE.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "SYSTEM/LIST.H"
 
 extern void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -17,6 +19,15 @@ extern s32 OnScreen_StartMoverScript(void *widget, s32 *script);
 extern void OnScreen_DrawStatusBar(Hud *hud, s32 which);
 extern void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
+
+extern s32 Menu_UpdateMenuEntries(MenuBuildState *menu, struct MessageList *list);
+extern s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, struct MessageList *list);
+
+static int s_returned;
+void Player_PlacePlayerForRound(SharedPlayer *player) {
+    (void)player;
+    s_returned++;
+}
 
 /* The draws are not looked at. */
 void Onscrn_DrawTextF(void *, f32, f32, s32, s32, s32, f32, f32) {}
@@ -171,9 +182,53 @@ static void test_press_between_authored_frames(void) {
     EXPECT(menu.m_LastItemPos != before, "the press moves the selection from %d", (int)before);
 }
 
+/* The authored frames a dialog takes to open and a dead player waits for its return, at a number of ticks for each. */
+static void dialog_times(int ticks, int *opens, int *returns) {
+    static struct ControllerProfile pad;
+    static SharedPlayer dead;
+    static MenuBuildItem item;
+    static MenuBuildDefinition definition;
+    static MenuBuildEntry entry;
+    static MenuBuildState menu;
+    static Shared_PlayerSettingsRecord record;
+    memset(&menu, 0, sizeof menu);
+    memset(&dead, 0, sizeof dead);
+    dead.record = &record;
+    entry.definition = &item;
+    entry.flags = 8; /* it takes no button */
+    menu.definition = &definition;
+    menu.entries = &entry;
+    menu.count = 1;
+    menu.input = &pad;
+    menu.selectionPlayer = &dead;
+    s_returned = *opens = *returns = 0;
+    for (int tick = 0; tick < 100 * ticks && s_returned == 0; tick++) {
+        Game_AuthoredFrameNote(tick % ticks == ticks - 1);
+        (void)Menu_UpdateMenuEntries(&menu, nullptr);
+        *opens += menu.state != 2 && tick % ticks == ticks - 1;
+        (void)Player_UpdatePlayerRespawnDelay(&menu, nullptr);
+        *returns = tick / ticks + 1;
+    }
+    EXPECT(s_returned == 1 && menu.state == 2, "the dialog stands in state %d and %d players returned", menu.state, s_returned);
+    Game_AuthoredFrameNote(true);
+}
+
+static void test_dialog(void) {
+    int opens = 0, returns = 0;
+    dialog_times(1, &opens, &returns);
+    EXPECT(returns == 76, "a dead player returns after %d authored frames", returns);
+    for (int ticks = 2; ticks <= 8; ticks *= 2) {
+        int same_opens = 0, same_returns = 0;
+        dialog_times(ticks, &same_opens, &same_returns);
+        EXPECT(same_opens == opens && same_returns == returns, "at %d ticks a frame a dialog opens in %d and returns in %d",
+               ticks, same_opens, same_returns);
+    }
+}
+
 int main(void) {
     view_boot();
     test_same_time();
     test_press_between_authored_frames();
+    test_dialog();
     return view_finish("hud step rate");
 }

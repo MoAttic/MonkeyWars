@@ -3,6 +3,7 @@ extern int Control_IsNavDown(void *);
 extern int Control_IsNavUp(void *);
 extern void Menu_StepSpriteFrame(void *);
 #include <math.h>
+#include "COMMON/FIXED_STEP.H"
 #include <stddef.h>
 #include <stdint.h>
 #include "include_asm.h"
@@ -113,6 +114,10 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, MessageList *list) {
     u32 buttons;
     s32 state;
     MenuEntryConfirmCallback *confirm;
+    /* The motion of a dialog and of its sliders steps once an authored frame. Its buttons are read on every tick. */
+    const bool due = Game_AuthoredFrameDue();
+    const f32 advance = due ? literals_Scene_GetPlatformRoutePoint : 0.0f;
+    const s32 slide = due ? 2 : 0;
     if (menu->definition->hold != NULL) {
         closeRequested = menu->definition->hold(menu, list);
     }
@@ -128,33 +133,35 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, MessageList *list) {
         return 0;
     }
     entry = ((MenuBuildEntry *)(menu->entries)) + menu->selected;
-    menu->fade += literals_Scene_GetPlatformRoutePoint;
+    menu->fade += advance;
     selectionFlags = entry->flags & 0x400000u;
-    Menu_StepSpriteFrame(menu);
+    if (due) {
+        Menu_StepSpriteFrame(menu);
+    }
     switch (menu->state) {
     case 0:
-        menu->openA += literals_Scene_GetPlatformRoutePoint;
+        menu->openA += advance;
         if (menu->openA >= g_pakMenuAnimationLimits[0]) {
             menu->openA = g_pakMenuAnimationLimits[0];
             menu->state = 1;
         }
         break;
     case 1:
-        menu->openB += literals_Scene_GetPlatformRoutePoint * g_menuPanelOpenRate;
+        menu->openB += advance * g_menuPanelOpenRate;
         if (menu->openB >= g_menuPanelOpenLimit) {
             menu->openB = g_menuPanelOpenLimit;
             menu->state = 2;
         }
         break;
     case 3:
-        menu->openB -= literals_Scene_GetPlatformRoutePoint * g_menuPanelCloseRate;
+        menu->openB -= advance * g_menuPanelCloseRate;
         if (menu->openB <= 0.0f) {
             menu->openB = 0.0f;
             menu->state = 4;
         }
         break;
     case 4:
-        menu->openA -= literals_Scene_GetPlatformRoutePoint;
+        menu->openA -= advance;
         if (menu->openA <= 0.0f) {
             menu->openA = 0.0f;
             return 1;
@@ -181,12 +188,12 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, MessageList *list) {
         buttons = (u32)input->buttons;
         if ((buttons & 0x20202u) != 0) {
             allowRepeat = 0;
-            entry->selection -= 2;
+            entry->selection -= slide;
             if (entry->selection < 0) {
                 entry->selection = 0;
             }
         } else if ((buttons & 0x40101u) != 0) {
-            entry->selection += 2;
+            entry->selection += slide;
             allowRepeat = 0;
             if (entry->selection >= 256) {
                 entry->selection = 0xFF;

@@ -46,8 +46,8 @@ enum {
     PLACES = 512, /* the steps whose own places are kept, over 2 seconds at the fastest tick rate */
     HELD = 16,   /* from this action state on a fighter dies, lies, is stunned or waits, and its input moves nothing */
     FALLEN = 18, /* the action state of a dead fighter that waits for its return */
-    RETURN_STEPS = 76, /* the wait of the death dialog, after which a fighter returns by itself */
-    PRESS_STEPS = 20   /* about the time that dialog takes to open. A press after it returns the fighter at once */
+    RETURN_FRAMES = 76, /* the wait of the death dialog in authored frames, after which a fighter returns by itself */
+    PRESS_FRAMES = 20   /* about the time that dialog takes to open. A press after it returns the fighter at once */
 };
 
 /* A shadow lets a fighter walk by its own code and pulls it to the host: whole past this distance, else a share an authored frame. */
@@ -178,8 +178,11 @@ static void bring_back(SharedPlayer *player) {
     if (player->view != NULL || player->health != 0 || player->actionState != FALLEN) {
         return;
     }
-    player->lapTimer++;
-    if (player->lapTimer >= RETURN_STEPS || (player->lapTimer > PRESS_STEPS && player->actionFlags != 0)) {
+    if (Game_AuthoredFrameDue()) {
+        player->lapTimer++;
+    }
+    const bool pressed = player->lapTimer > PRESS_FRAMES && player->actionFlags != 0;
+    if (player->lapTimer >= RETURN_FRAMES || pressed) {
         Player_PlacePlayerForRound(player);
     }
 }

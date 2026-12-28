@@ -59,6 +59,7 @@ extern void Match_ResetMatchControllerState(char *);
 
 /* Advances the actor inactivity timer and reports pending menu state. */
 #include "PORT/NET_SEAM.H"
+#include "COMMON/FIXED_STEP.H"
 s32 Playerai_IsPlayerInactive(void *);
 
  /* extern */
@@ -195,7 +196,8 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
         return player == 0 || player->health != 0 || state->round || state->elapsed || state->state;
     }
     if (player != 0 && Player_IsHumanSeat(player) && Playerai_IsPlayerInactive(player) != 0) {
-        respawnFrames = player->lapTimer + 1;
+        /* The dialog runs on every tick, and the wait is told in authored frames. */
+        respawnFrames = player->lapTimer + (Game_AuthoredFrameDue() ? 1 : 0);
         player->lapTimer = respawnFrames;
         if (respawnFrames >= 76) {
             Player_PlacePlayerForRound(player);

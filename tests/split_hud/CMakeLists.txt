@@ -39,7 +39,8 @@ set(dialog_units "${game}/MENU/PAK/MENU/pak_menu_entries.c" "${game}/MENU/PAK/ME
 set_source_files_properties(${dialog_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w")
-add_executable(test_split_dialog test_split_dialog.c ${dialog_units} ${split_units})
+add_executable(test_split_dialog test_split_dialog.c ${dialog_units} ${split_units}
+    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
 target_include_directories(test_split_dialog PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_split_dialog PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
 target_compile_options(test_split_dialog PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
@@ -63,7 +64,8 @@ set_source_files_properties(${handler_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_dialog_handlers test_dialog_handlers.c ${handler_units} "${game}/MENU/PAK/MENU/pak_menu_entries.c"
-    "${game}/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c" "${game}/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c")
+    "${game}/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c" "${game}/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c"
+    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
 target_include_directories(test_dialog_handlers PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_dialog_handlers PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_dialog_handlers PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

@@ -333,6 +333,48 @@ static void finish_tee(void) {
 }
 
 /**
+ * Gives a program that was started with no stderr the log in its place.
+ *
+ * @param path Log file path.
+ * @return True when there was none, so nothing has to be copied.
+ */
+static bool stderr_reopened(const char *path) {
+    if (fcntl(STDERR_FILENO, F_GETFD) >= 0 || errno != EBADF)
+        return false;
+    if (freopen(path, "w", stderr))
+        (void)setvbuf(stderr, nullptr, _IONBF, 0);
+    return true;
+}
+
+/**
+ * Closes a descriptor that is open.
+ *
+ * @param fd Descriptor, or a negative number for none.
+ */
+static void close_open(int fd) {
+    if (fd >= 0)
+        close(fd);
+}
+
+/**
+ * Runs the forked child until the program ends. It does not return.
+ *
+ * @param stream Pipe that carries stderr.
+ * @param control Socket pair of the quit message.
+ * @param log Log file.
+ */
+[[noreturn]] static void tee_child_run(const int stream[2], const int control[2], int log) {
+    close(stream[1]);
+    close(control[0]);
+    (void)signal(SIGINT, SIG_IGN);
+    (void)signal(SIGTERM, SIG_IGN);
+    (void)signal(SIGHUP, SIG_IGN);
+    (void)signal(SIGPIPE, SIG_IGN);
+    tee_run(stream[0], control[1], log);
+    _exit(0);
+}
+
+/**
  * Forks a child that copies stderr into the log and to the original stderr, so nothing is lost when the process dies.
  *
  * @param path Log file path.
@@ -340,11 +382,8 @@ static void finish_tee(void) {
 void Sys_TeeStderr(const char *path) {
     if (tee_child || !path || !*path)
         return;
-    if (fcntl(STDERR_FILENO, F_GETFD) < 0 && errno == EBADF) {
-        if (freopen(path, "w", stderr))
-            (void)setvbuf(stderr, nullptr, _IONBF, 0);
+    if (stderr_reopened(path))
         return;
-    }
     int stream[2] = {-1, -1}, control[2] = {-1, -1};
     const int log = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     original_stderr = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
@@ -355,16 +394,8 @@ void Sys_TeeStderr(const char *path) {
         (void)fflush(stderr);
         pid = fork();
     }
-    if (!pid) {
-        close(stream[1]);
-        close(control[0]);
-        (void)signal(SIGINT, SIG_IGN);
-        (void)signal(SIGTERM, SIG_IGN);
-        (void)signal(SIGHUP, SIG_IGN);
-        (void)signal(SIGPIPE, SIG_IGN);
-        tee_run(stream[0], control[1], log);
-        _exit(0);
-    }
+    if (!pid)
+        tee_child_run(stream, control, log);
     if (pid > 0) {
         tee_child = pid;
         tee_owner = getpid();
@@ -373,16 +404,12 @@ void Sys_TeeStderr(const char *path) {
             (void)setvbuf(stderr, nullptr, _IONBF, 0);
     } else {
         (void)fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
-        if (original_stderr >= 0)
-            close(original_stderr);
-        if (control[0] >= 0)
-            close(control[0]);
+        close_open(original_stderr);
+        close_open(control[0]);
     }
     const int spent[] = {log, stream[0], stream[1], control[1]};
-    for (size_t i = 0; i < sizeof spent / sizeof *spent; ++i) {
-        if (spent[i] >= 0)
-            close(spent[i]);
-    }
+    for (size_t i = 0; i < sizeof spent / sizeof *spent; ++i)
+        close_open(spent[i]);
 }
 
 /**

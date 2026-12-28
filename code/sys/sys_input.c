@@ -186,6 +186,37 @@ bool Sys_DiscoverControllers(Sys_ControllerDevices *devices)
 }
 
 /**
+ * Adds one event to the totals of the frame.
+ * @param input The totals.
+ * @param event The event.
+ */
+static void note_event(Sys_Input *input, const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_EVENT_QUIT:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        input->quit = true;
+        break;
+    case SDL_EVENT_MOUSE_MOTION:
+        input->mouse_x += event->motion.xrel;
+        input->mouse_y += event->motion.yrel;
+        break;
+    case SDL_EVENT_MOUSE_WHEEL:
+        input->wheel += event->wheel.y;
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        (void)set_relative(false);
+        break;
+    case SDL_EVENT_WINDOW_MOUSE_ENTER:
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        cursor_stale = true;
+        break;
+    default:
+        break;
+    }
+}
+
+/**
  * Pumps SDL: every event goes to the hook and to the Input plugin, then the frame totals are filled.
  * @param input Receives the quit request, the mouse motion and wheel sums, and the keyboard and mouse state.
  * @return True. A headless run pumps nothing.
@@ -203,28 +234,7 @@ bool Sys_PollInput(Sys_Input *input)
             event_hook(event_hook_context, &event);
         IN_SdlEvent(&event);
         note_pointing_device(&event);
-        switch (event.type) {
-        case SDL_EVENT_QUIT:
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-            input->quit = true;
-            break;
-        case SDL_EVENT_MOUSE_MOTION:
-            input->mouse_x += event.motion.xrel;
-            input->mouse_y += event.motion.yrel;
-            break;
-        case SDL_EVENT_MOUSE_WHEEL:
-            input->wheel += event.wheel.y;
-            break;
-        case SDL_EVENT_WINDOW_FOCUS_LOST:
-            (void)set_relative(false);
-            break;
-        case SDL_EVENT_WINDOW_MOUSE_ENTER:
-        case SDL_EVENT_WINDOW_FOCUS_GAINED:
-            cursor_stale = true;
-            break;
-        default:
-            break;
-        }
+        note_event(input, &event);
     }
     if (SDL_GetKeyboardFocus() == sys_window) {
         const bool *keyboard = SDL_GetKeyboardState(nullptr);

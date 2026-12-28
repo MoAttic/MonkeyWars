@@ -219,81 +219,92 @@ static bool measure_span(const char *text, size_t from, size_t to, float size, c
     return motech_font_measure(scratch, size, width) == MOTECH_OK;
 }
 
+/** A text while it is broken into lines. */
+typedef struct Wrap {
+    const char *text;
+    float size, maxw;
+    char *scratch; /* room for the whole text and its end */
+    Lines *out;
+    char *err;
+    size_t err_cap;
+} Wrap;
+
+static size_t skip_spaces(const char *text, size_t at, size_t end) {
+    while (at < end && text[at] == ' ')
+        ++at;
+    return at;
+}
+
+static size_t word_end(const char *text, size_t at, size_t end) {
+    while (at < end && text[at] != ' ')
+        ++at;
+    return at;
+}
+
+/** Counts the characters of a word wider than a line that fit on one, at least 1. */
+static size_t chars_fitting(const Wrap *w, size_t from, size_t end) {
+    size_t count = 1;
+    while (from + count < end) {
+        float width = 0.0f;
+        if (!measure_span(w->text, from, from + count + 1u, w->size, w->scratch, &width) || width > w->maxw)
+            break;
+        ++count;
+    }
+    return count;
+}
+
+/** Takes the line that begins at *at, a word of the paragraph that ends at end, and moves *at past it. */
+static bool wrap_line(const Wrap *w, size_t *at, size_t end) {
+    const size_t start = *at;
+    size_t fit = start, next = start;
+    while (next < end) {
+        const size_t word = word_end(w->text, next, end);
+        float width = 0.0f;
+        if (!measure_span(w->text, start, word, w->size, w->scratch, &width)) {
+            (void)snprintf(w->err, w->err_cap, "font measure refused a line");
+            return false;
+        }
+        if (!(width <= w->maxw)) {
+            if (fit == start)
+                fit = start + chars_fitting(w, start, word);
+            *at = fit;
+            return lines_push(w->out, w->text + start, fit - start);
+        }
+        fit = word;
+        next = skip_spaces(w->text, word, end);
+    }
+    *at = end;
+    return lines_push(w->out, w->text + start, fit - start);
+}
+
 /**
  * Breaks a string into lines no wider than maxw. A newline ends a paragraph and a blank paragraph leaves an empty
  * line. A word wider than a line breaks between characters.
  */
 static bool wrap_text(const char *text, float size, float maxw, Lines *out, char *err, size_t err_cap) {
     const size_t n = strlen(text);
-    char *scratch = malloc(n + 1u);
-    if (!scratch) {
+    const Wrap w = {.text = text, .size = size, .maxw = maxw, .scratch = malloc(n + 1u), .out = out, .err = err,
+                    .err_cap = err_cap};
+    if (!w.scratch) {
         (void)snprintf(err, err_cap, "out of memory wrapping text");
         return false;
     }
     bool ok = true;
-    size_t pos = 0;
-    for (;;) {
-        size_t pe = pos;
-        while (pe < n && text[pe] != '\n')
-            ++pe;
-        size_t p = pos;
-        bool any = false;
-        while (ok && p < pe) {
-            while (p < pe && text[p] == ' ')
-                ++p;
-            if (p >= pe)
-                break;
-            any = true;
-            const size_t ls = p;
-            size_t fit = ls, q = ls;
-            bool emitted = false;
-            while (!emitted) {
-                size_t we = q;
-                while (we < pe && text[we] != ' ')
-                    ++we;
-                float width = 0.0f;
-                if (!measure_span(text, ls, we, size, scratch, &width)) {
-                    (void)snprintf(err, err_cap, "font measure refused a line");
-                    ok = false;
-                    break;
-                }
-                if (width <= maxw) {
-                    fit = we;
-                    q = we;
-                    while (q < pe && text[q] == ' ')
-                        ++q;
-                    if (q >= pe) {
-                        ok = lines_push(out, text + ls, fit - ls);
-                        p = pe;
-                        emitted = true;
-                    }
-                } else if (fit == ls) {
-                    size_t k = 1;
-                    while (ls + k < we) {
-                        float wk = 0.0f;
-                        if (!measure_span(text, ls, ls + k + 1u, size, scratch, &wk) || wk > maxw)
-                            break;
-                        ++k;
-                    }
-                    ok = lines_push(out, text + ls, k);
-                    p = ls + k;
-                    emitted = true;
-                } else {
-                    ok = lines_push(out, text + ls, fit - ls);
-                    p = fit;
-                    emitted = true;
-                }
-            }
-            if (!ok && err[0] == '\0')
-                (void)snprintf(err, err_cap, "out of memory wrapping text");
-        }
-        if (ok && !any)
+    for (size_t pos = 0; ok; ++pos) {
+        const char *newline = memchr(text + pos, '\n', n - pos);
+        const size_t end = newline ? (size_t)(newline - text) : n;
+        size_t at = skip_spaces(text, pos, end);
+        if (at >= end)
             ok = lines_push(out, text + pos, 0);
-        if (!ok || pe >= n)
+        for (; ok && at < end; at = skip_spaces(text, at, end))
+            ok = wrap_line(&w, &at, end);
+        pos = end;
+        if (end >= n)
             break;
-        pos = pe + 1u;
     }
-    free(scratch);
+    if (!ok && err[0] == '\0')
+        (void)snprintf(err, err_cap, "out of memory wrapping text");
+    free(w.scratch);
     return ok;
 }
 
@@ -364,14 +375,20 @@ static bool draw_lines(uint8_t *rgba, uint32_t w, uint32_t h, const Lines *lines
     return true;
 }
 
+/** Measures a button label. */
+static bool label_width(const char *label, float size, float *width, char *err, size_t err_cap) {
+    if (motech_font_measure(label, size, width) == MOTECH_OK)
+        return true;
+    (void)snprintf(err, err_cap, "font measure refused a button label");
+    return false;
+}
+
 /** Draws a button label in the middle of its button. */
 static bool draw_label(uint8_t *rgba, uint32_t w, uint32_t h, const char *label, float size, SysPrepackRect r, Rgb color,
                        SysPrepackFrame *frame, char *err, size_t err_cap) {
     float lw = 0.0f;
-    if (motech_font_measure(label, size, &lw) != MOTECH_OK) {
-        (void)snprintf(err, err_cap, "font measure refused a button label");
+    if (!label_width(label, size, &lw, err, err_cap))
         return false;
-    }
     const float base = (float)r.y + ((float)r.h - motech_font_line_height(size)) * 0.5f + motech_font_ascent(size);
     const long drawn = draw_text(rgba, w, h, label, size, (float)r.x + ((float)r.w - lw) * 0.5f, base, color, 1.0f, err,
                                  err_cap);
@@ -459,10 +476,8 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
     const Column col = column_of(width, height);
     const float s = col.s, x = col.x, text = INSTALL_TEXT * s;
     float label_w = 0.0f;
-    if (motech_font_measure(screen->primary, text, &label_w) != MOTECH_OK) {
-        (void)snprintf(err, err_cap, "font measure refused a button label");
+    if (!label_width(screen->primary, text, &label_w, err, err_cap))
         return false;
-    }
     for (size_t i = 0; i < (size_t)width * height; ++i) {
         uint8_t *p = rgba + i * 4u;
         p[0] = 20;
@@ -496,6 +511,201 @@ static bool all_drawn(const SysPrepackFrame *frame, char *err, size_t err_cap) {
     return false;
 }
 
+/** One frame of a screen with a heading, texts and buttons, while it is laid out and drawn. */
+typedef struct Page {
+    uint8_t *rgba;
+    uint32_t width, height;
+    const SysPrepackScreen *screen;
+    const SysPrepackInput *input;
+    SysPrepackFrame *frame;
+    char *err;
+    size_t err_cap;
+    Column col;
+    Block blocks[4];    /* the title, the body, the detail and the notice */
+    float button_w[2];  /* each wide enough for its label */
+    size_t button_count;
+    float y;            /* where the next part goes */
+} Page;
+
+/** Heights and gaps of a page, for the scale 1 of a 1080p layout. */
+static constexpr float RULE_GAP = 28.0f, BUTTON_H = 64.0f, BUTTON_GAP = 32.0f, BUTTONS_GAP = 56.0f, LABEL_SIZE = 30.0f,
+                       HINT_SIZE = 22.0f, HINT_GAP = 28.0f;
+
+static float rule_height(float s) { return 2.0f * s > 1.0f ? 2.0f * s : 1.0f; }
+
+static bool has_text(const char *text) { return text && text[0]; }
+
+/** Counts the glyphs a page has to draw. */
+static bool page_count(const Page *page) {
+    const SysPrepackScreen *screen = page->screen;
+    const char *strings[] = {screen->title,   screen->body,      screen->detail, screen->notice,
+                             screen->primary, screen->secondary, screen->hint};
+    static const char *const names[] = {"title", "body", "detail", "notice", "primary", "secondary", "hint"};
+    for (size_t i = 0; i < sizeof strings / sizeof strings[0]; ++i)
+        if (!count_ink(strings[i], &page->frame->glyphs_expected, names[i], page->err, page->err_cap))
+            return false;
+    return true;
+}
+
+/** Breaks the texts of a page into lines. */
+static bool page_wrap(Page *page) {
+    const float s = page->col.s;
+    const char *texts[4] = {page->screen->title, page->screen->body, page->screen->detail, page->screen->notice};
+    page->blocks[0] = (Block){.size = 60.0f * s, .color = k_text, .gap_before = 0.0f};
+    page->blocks[1] = (Block){.size = 30.0f * s, .color = k_text, .gap_before = 44.0f * s};
+    page->blocks[2] = (Block){.size = 26.0f * s, .color = k_detail, .gap_before = 24.0f * s};
+    page->blocks[3] = (Block){.size = 26.0f * s, .color = k_notice, .gap_before = 24.0f * s};
+    for (size_t i = 0; i < 4; ++i)
+        if (has_text(texts[i]) && !wrap_text(texts[i], page->blocks[i].size, page->col.w, &page->blocks[i].lines,
+                                             page->err, page->err_cap))
+            return false;
+    return true;
+}
+
+/** Finds the widths of the buttons, which come from their labels. */
+static bool page_buttons_measure(Page *page) {
+    const float s = page->col.s;
+    const char *labels[2] = {page->screen->primary, page->screen->secondary};
+    page->button_count = page->screen->secondary ? 2u : 1u;
+    for (size_t i = 0; i < page->button_count; ++i) {
+        float lw = 0.0f;
+        if (!label_width(labels[i], LABEL_SIZE * s, &lw, page->err, page->err_cap))
+            return false;
+        page->button_w[i] = lw + 96.0f * s;
+        if (page->button_w[i] < 240.0f * s)
+            page->button_w[i] = 240.0f * s;
+    }
+    return true;
+}
+
+static float page_height(const Page *page) {
+    const float s = page->col.s;
+    float total = 0.0f;
+    for (size_t i = 0; i < 4; ++i)
+        if (page->blocks[i].lines.n)
+            total += (i ? page->blocks[i].gap_before : 0.0f) + block_height(&page->blocks[i]);
+    total += RULE_GAP * s + rule_height(s);
+    total += BUTTONS_GAP * s + BUTTON_H * s;
+    if (has_text(page->screen->hint))
+        total += HINT_GAP * s + motech_font_line_height(HINT_SIZE * s);
+    return total;
+}
+
+/** Draws brackets in thin gold in the corners. */
+static void page_brackets(const Page *page) {
+    const float s = page->col.s, rule_h = rule_height(s);
+    const int m = (int)(40.0f * s), len = (int)(56.0f * s), th = rule_h > 1.0f ? (int)(rule_h + 0.5f) : 1;
+    const int right = (int)page->width - m, bottom = (int)page->height - m;
+    const SysPrepackRect bars[] = {{m, m, len, th},
+                                   {m, m, th, len},
+                                   {right - len, m, len, th},
+                                   {right - th, m, th, len},
+                                   {m, bottom - th, len, th},
+                                   {m, bottom - len, th, len},
+                                   {right - len, bottom - th, len, th},
+                                   {right - th, bottom - len, th, len}};
+    for (size_t i = 0; i < sizeof bars / sizeof bars[0]; ++i)
+        fill_rect(page->rgba, page->width, page->height, bars[i].x, bars[i].y, bars[i].w, bars[i].h, k_gold, 0.55f);
+}
+
+/** Draws the rule under the heading, fading to its end, and moves past it. */
+static void page_rule(Page *page) {
+    const float s = page->col.s, rule_h = rule_height(s);
+    const Rgb color = page->screen->error ? k_ember : k_gold;
+    page->y += RULE_GAP * s * 0.5f;
+    float rw = 520.0f * s;
+    if (rw > page->col.w)
+        rw = page->col.w;
+    const int rx = (int)page->col.x, rwi = (int)rw, rh = (int)(rule_h + 0.5f);
+    for (int dx = 0; dx < rwi; ++dx) {
+        const float u = rwi > 1 ? (float)dx / (float)(rwi - 1) : 0.0f;
+        const float fade = 1.0f - u * u * u;
+        for (int dy = 0; dy < (rh > 0 ? rh : 1); ++dy)
+            blend(page->rgba, page->width, page->height, rx + dx, (int)page->y + dy, color, fade);
+    }
+    page->y += rule_h + RULE_GAP * s * 0.5f;
+}
+
+/** Draws the texts from page->y down, with the rule under the first. */
+static bool page_texts(Page *page) {
+    for (size_t i = 0; i < 4; ++i) {
+        const Block *b = &page->blocks[i];
+        if (!b->lines.n)
+            continue;
+        if (i)
+            page->y += b->gap_before;
+        if (!draw_lines(page->rgba, page->width, page->height, &b->lines, b->size, page->col.x, &page->y, b->color,
+                        page->frame, page->err, page->err_cap))
+            return false;
+        if (i == 0)
+            page_rule(page);
+    }
+    return true;
+}
+
+/** Draws the buttons in a row and tells the frame where they are. */
+static bool page_buttons(Page *page) {
+    const float s = page->col.s;
+    const char *labels[2] = {page->screen->primary, page->screen->secondary};
+    page->y += BUTTONS_GAP * s;
+    float bx = page->col.x;
+    page->frame->button_count = page->button_count;
+    for (size_t i = 0; i < page->button_count; ++i) {
+        const SysPrepackRect r = {(int)(bx + 0.5f), (int)(page->y + 0.5f), (int)(page->button_w[i] + 0.5f),
+                                  (int)(BUTTON_H * s + 0.5f)};
+        page->frame->button[i] = r;
+        const bool focused = page->input->focus == (int)i, hover = page->input->hover == (int)i;
+        draw_button(page->rgba, page->width, page->height, r, s, focused, hover);
+        if (!draw_label(page->rgba, page->width, page->height, labels[i], LABEL_SIZE * s, r,
+                        focused ? k_button_ink : k_text, page->frame, page->err, page->err_cap))
+            return false;
+        bx += page->button_w[i] + BUTTON_GAP * s;
+    }
+    page->y += BUTTON_H * s;
+    return true;
+}
+
+/** Draws the hint under the buttons. */
+static bool page_hint(Page *page) {
+    if (!has_text(page->screen->hint))
+        return true;
+    const float size = HINT_SIZE * page->col.s;
+    page->y += HINT_GAP * page->col.s;
+    const long drawn = draw_text(page->rgba, page->width, page->height, page->screen->hint, size, page->col.x,
+                                 page->y + motech_font_ascent(size), k_detail, 0.85f, page->err, page->err_cap);
+    if (drawn < 0)
+        return false;
+    page->frame->glyphs_drawn += (size_t)drawn;
+    return true;
+}
+
+/** Lays a page out and draws it, a little above the middle. */
+static bool page_draw(Page *page) {
+    if (!page_wrap(page) || !page_buttons_measure(page))
+        return false;
+    const float total = page_height(page);
+    draw_backdrop(page->rgba, page->width, page->height);
+    page_brackets(page);
+    page->y = ((float)page->height - total) * 0.42f;
+    if (page->y < page->col.x * 0.5f)
+        page->y = page->col.x * 0.5f;
+    return page_texts(page) && page_buttons(page) && page_hint(page);
+}
+
+/** Tells whether a frame of this size can be drawn. */
+static bool frame_size_ok(uint32_t width, uint32_t height) {
+    if (width < 64u || height < 64u)
+        return false;
+    return width <= PREPACK_MAX_SIDE && height <= PREPACK_MAX_SIDE;
+}
+
+/** Tells whether a screen has the texts it needs. The install screen may go without a title. */
+static bool screen_ok(const SysPrepackScreen *screen) {
+    if (!screen || !screen->primary)
+        return false;
+    return screen->install || screen->title;
+}
+
 bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
                        const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
     char fallback[8];
@@ -504,146 +714,23 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         err_cap = sizeof fallback;
     }
     err[0] = '\0';
-    if (!rgba || !screen || !screen->primary || (!screen->install && !screen->title) || !input || !frame ||
-        width < 64u || height < 64u || width > PREPACK_MAX_SIDE || height > PREPACK_MAX_SIDE) {
+    const bool state = input && frame;
+    if (!rgba || !screen_ok(screen) || !state || !frame_size_ok(width, height)) {
         (void)snprintf(err, err_cap,
                        "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
                        (unsigned)PREPACK_MAX_SIDE, (unsigned)PREPACK_MAX_SIDE);
         return false;
     }
     memset(frame, 0, sizeof *frame);
-    if (screen->install) {
-        if (!render_install(rgba, width, height, screen, input, frame, err, err_cap))
-            return false;
-        return all_drawn(frame, err, err_cap);
-    }
-    const char *strings[] = {screen->title, screen->body, screen->detail, screen->notice,
-                             screen->primary, screen->secondary, screen->hint};
-    static const char *const names[] = {"title", "body", "detail", "notice", "primary", "secondary", "hint"};
-    for (size_t i = 0; i < 7; ++i)
-        if (!count_ink(strings[i], &frame->glyphs_expected, names[i], err, err_cap))
-            return false;
-
-    const float fh = (float)height;
-    const Column col = column_of(width, height);
-    const float s = col.s, margin = col.x, colw = col.w, left = col.x;
-
-    const Rgb rule_color = screen->error ? k_ember : k_gold;
-    Block blocks[4] = {
-        {.size = 60.0f * s, .color = k_text, .gap_before = 0.0f},
-        {.size = 30.0f * s, .color = k_text, .gap_before = 44.0f * s},
-        {.size = 26.0f * s, .color = k_detail, .gap_before = 24.0f * s},
-        {.size = 26.0f * s, .color = k_notice, .gap_before = 24.0f * s},
-    };
-    const char *block_text[4] = {screen->title, screen->body, screen->detail, screen->notice};
-    bool ok = true;
-    for (size_t i = 0; ok && i < 4; ++i)
-        if (block_text[i] && block_text[i][0])
-            ok = wrap_text(block_text[i], blocks[i].size, colw, &blocks[i].lines, err, err_cap);
-
-    const float rule_gap = 28.0f * s, rule_h = 2.0f * s > 1.0f ? 2.0f * s : 1.0f;
-    const float button_h = 64.0f * s, button_gap = 32.0f * s, buttons_gap = 56.0f * s;
-    const float hint_size = 22.0f * s, hint_gap = 28.0f * s;
-
-    /* Button widths come from the labels. */
-    float bw[2] = {0.0f, 0.0f};
-    const char *labels[2] = {screen->primary, screen->secondary};
-    const size_t nb = screen->secondary ? 2u : 1u;
-    for (size_t i = 0; ok && i < nb; ++i) {
-        float lw = 0.0f;
-        if (motech_font_measure(labels[i], 30.0f * s, &lw) != MOTECH_OK) {
-            (void)snprintf(err, err_cap, "font measure refused a button label");
-            ok = false;
-            break;
-        }
-        bw[i] = lw + 96.0f * s;
-        if (bw[i] < 240.0f * s)
-            bw[i] = 240.0f * s;
-    }
-
-    if (ok) {
-        float total = 0.0f;
-        for (size_t i = 0; i < 4; ++i)
-            if (blocks[i].lines.n)
-                total += (i ? blocks[i].gap_before : 0.0f) + block_height(&blocks[i]);
-        total += rule_gap + rule_h;
-        total += buttons_gap + button_h;
-        if (screen->hint && screen->hint[0])
-            total += hint_gap + motech_font_line_height(hint_size);
-
-        draw_backdrop(rgba, width, height);
-
-        /* Corner brackets in thin gold. */
-        const int m = (int)(40.0f * s), len = (int)(56.0f * s), th = rule_h > 1.0f ? (int)(rule_h + 0.5f) : 1;
-        const int right = (int)width - m, bottom = (int)height - m;
-        fill_rect(rgba, width, height, m, m, len, th, k_gold, 0.55f);
-        fill_rect(rgba, width, height, m, m, th, len, k_gold, 0.55f);
-        fill_rect(rgba, width, height, right - len, m, len, th, k_gold, 0.55f);
-        fill_rect(rgba, width, height, right - th, m, th, len, k_gold, 0.55f);
-        fill_rect(rgba, width, height, m, bottom - th, len, th, k_gold, 0.55f);
-        fill_rect(rgba, width, height, m, bottom - len, th, len, k_gold, 0.55f);
-        fill_rect(rgba, width, height, right - len, bottom - th, len, th, k_gold, 0.55f);
-        fill_rect(rgba, width, height, right - th, bottom - len, th, len, k_gold, 0.55f);
-
-        float y = (fh - total) * 0.42f;
-        if (y < margin * 0.5f)
-            y = margin * 0.5f;
-        for (size_t i = 0; ok && i < 4; ++i) {
-            const Block *b = &blocks[i];
-            if (!b->lines.n)
-                continue;
-            if (i)
-                y += b->gap_before;
-            ok = draw_lines(rgba, width, height, &b->lines, b->size, left, &y, b->color, frame, err, err_cap);
-            if (ok && i == 0) {
-                /* Gold rule under the heading, fading to its end. */
-                y += rule_gap * 0.5f;
-                float rw = 520.0f * s;
-                if (rw > colw)
-                    rw = colw;
-                const int rx = (int)left, rwi = (int)rw, rh = (int)(rule_h + 0.5f);
-                for (int dx = 0; dx < rwi; ++dx) {
-                    const float u = rwi > 1 ? (float)dx / (float)(rwi - 1) : 0.0f;
-                    const float fade = 1.0f - u * u * u;
-                    for (int dy = 0; dy < (rh > 0 ? rh : 1); ++dy)
-                        blend(rgba, width, height, rx + dx, (int)y + dy, rule_color, fade);
-                }
-                y += rule_h + rule_gap * 0.5f;
-            }
-        }
-
-        if (ok) {
-            y += buttons_gap;
-            float bx = left;
-            frame->button_count = nb;
-            for (size_t i = 0; i < nb; ++i) {
-                const SysPrepackRect r = {(int)(bx + 0.5f), (int)(y + 0.5f), (int)(bw[i] + 0.5f), (int)(button_h + 0.5f)};
-                frame->button[i] = r;
-                const bool focused = input->focus == (int)i, hover = input->hover == (int)i;
-                draw_button(rgba, width, height, r, s, focused, hover);
-                if (!draw_label(rgba, width, height, labels[i], 30.0f * s, r, focused ? k_button_ink : k_text, frame, err,
-                                err_cap)) {
-                    ok = false;
-                    break;
-                }
-                bx += bw[i] + button_gap;
-            }
-            y += button_h;
-        }
-
-        if (ok && screen->hint && screen->hint[0]) {
-            y += hint_gap;
-            const long drawn = draw_text(rgba, width, height, screen->hint, hint_size, left,
-                                         y + motech_font_ascent(hint_size), k_detail, 0.85f, err, err_cap);
-            if (drawn < 0)
-                ok = false;
-            else
-                frame->glyphs_drawn += (size_t)drawn;
-        }
-    }
-
+    if (screen->install)
+        return render_install(rgba, width, height, screen, input, frame, err, err_cap) && all_drawn(frame, err, err_cap);
+    Page page = {.rgba = rgba, .width = width, .height = height, .screen = screen, .input = input, .frame = frame,
+                 .err = err, .err_cap = err_cap, .col = column_of(width, height)};
+    if (!page_count(&page))
+        return false;
+    const bool ok = page_draw(&page);
     for (size_t i = 0; i < 4; ++i)
-        free(blocks[i].lines.v);
+        free(page.blocks[i].lines.v);
     return ok && all_drawn(frame, err, err_cap);
 }
 
@@ -667,6 +754,74 @@ static SysPrepackAction move_focus(const SysPrepackFrame *frame, SysPrepackInput
     return SYS_PREPACK_REDRAW;
 }
 
+static SysPrepackAction key_event(const SDL_KeyboardEvent *key, const SysPrepackFrame *frame, SysPrepackInput *input) {
+    if (key->repeat)
+        return SYS_PREPACK_NONE;
+    switch (key->key) {
+    case SDLK_ESCAPE:
+    case SDLK_AC_BACK:
+        return SYS_PREPACK_CANCEL;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+    case SDLK_SPACE:
+        return activate(input->focus);
+    case SDLK_TAB:
+    case SDLK_LEFT:
+    case SDLK_RIGHT:
+    case SDLK_UP:
+    case SDLK_DOWN:
+        return move_focus(frame, input);
+    default:
+        return SYS_PREPACK_NONE;
+    }
+}
+
+static SysPrepackAction pad_event(const SDL_GamepadButtonEvent *pad, const SysPrepackFrame *frame,
+                                  SysPrepackInput *input) {
+    switch (pad->button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH:
+    case SDL_GAMEPAD_BUTTON_START:
+        return activate(input->focus);
+    case SDL_GAMEPAD_BUTTON_EAST:
+    case SDL_GAMEPAD_BUTTON_BACK:
+        return SYS_PREPACK_CANCEL;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+    case SDL_GAMEPAD_BUTTON_DPAD_UP:
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+        return move_focus(frame, input);
+    default:
+        return SYS_PREPACK_NONE;
+    }
+}
+
+/** Moves the focus once for each push of a stick. */
+static SysPrepackAction stick_event(const SDL_GamepadAxisEvent *axis, const SysPrepackFrame *frame,
+                                    SysPrepackInput *input) {
+    if (axis->axis != SDL_GAMEPAD_AXIS_LEFTX && axis->axis != SDL_GAMEPAD_AXIS_LEFTY)
+        return SYS_PREPACK_NONE;
+    const int push = abs(axis->value);
+    if (push > 16000) {
+        if (input->axis_latched)
+            return SYS_PREPACK_NONE;
+        input->axis_latched = true;
+        return move_focus(frame, input);
+    }
+    if (push < 8000)
+        input->axis_latched = false;
+    return SYS_PREPACK_NONE;
+}
+
+/** Moves the hover, and the focus with it, to the button under the mouse. */
+static SysPrepackAction hover_event(int hit, SysPrepackInput *input) {
+    if (hit == input->hover)
+        return SYS_PREPACK_NONE;
+    input->hover = hit;
+    if (hit >= 0)
+        input->focus = hit;
+    return SYS_PREPACK_REDRAW;
+}
+
 SysPrepackAction Sys_PrepackEvent(const SDL_Event *ev, const SysPrepackFrame *frame, SysPrepackInput *input,
                                   float pixel_scale_x, float pixel_scale_y) {
     if (!ev || !frame || !input)
@@ -676,34 +831,9 @@ SysPrepackAction Sys_PrepackEvent(const SDL_Event *ev, const SysPrepackFrame *fr
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         return SYS_PREPACK_CANCEL;
     case SDL_EVENT_KEY_DOWN:
-        if (ev->key.repeat)
-            return SYS_PREPACK_NONE;
-        switch (ev->key.key) {
-        case SDLK_ESCAPE:
-        case SDLK_AC_BACK:
-            return SYS_PREPACK_CANCEL;
-        case SDLK_RETURN:
-        case SDLK_KP_ENTER:
-        case SDLK_SPACE:
-            return activate(input->focus);
-        case SDLK_TAB:
-        case SDLK_LEFT:
-        case SDLK_RIGHT:
-        case SDLK_UP:
-        case SDLK_DOWN:
-            return move_focus(frame, input);
-        default:
-            return SYS_PREPACK_NONE;
-        }
-    case SDL_EVENT_MOUSE_MOTION: {
-        const int hit = Sys_PrepackHit(frame, ev->motion.x * pixel_scale_x, ev->motion.y * pixel_scale_y);
-        if (hit == input->hover)
-            return SYS_PREPACK_NONE;
-        input->hover = hit;
-        if (hit >= 0)
-            input->focus = hit;
-        return SYS_PREPACK_REDRAW;
-    }
+        return key_event(&ev->key, frame, input);
+    case SDL_EVENT_MOUSE_MOTION:
+        return hover_event(Sys_PrepackHit(frame, ev->motion.x * pixel_scale_x, ev->motion.y * pixel_scale_y), input);
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         if (ev->button.button != SDL_BUTTON_LEFT)
             return SYS_PREPACK_NONE;
@@ -711,33 +841,9 @@ SysPrepackAction Sys_PrepackEvent(const SDL_Event *ev, const SysPrepackFrame *fr
         return hit >= 0 ? activate(hit) : SYS_PREPACK_NONE;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        switch (ev->gbutton.button) {
-        case SDL_GAMEPAD_BUTTON_SOUTH:
-        case SDL_GAMEPAD_BUTTON_START:
-            return activate(input->focus);
-        case SDL_GAMEPAD_BUTTON_EAST:
-        case SDL_GAMEPAD_BUTTON_BACK:
-            return SYS_PREPACK_CANCEL;
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
-        case SDL_GAMEPAD_BUTTON_DPAD_UP:
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-            return move_focus(frame, input);
-        default:
-            return SYS_PREPACK_NONE;
-        }
+        return pad_event(&ev->gbutton, frame, input);
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        if (ev->gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && ev->gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY)
-            return SYS_PREPACK_NONE;
-        if (ev->gaxis.value > 16000 || ev->gaxis.value < -16000) {
-            if (input->axis_latched)
-                return SYS_PREPACK_NONE;
-            input->axis_latched = true;
-            return move_focus(frame, input);
-        }
-        if (ev->gaxis.value < 8000 && ev->gaxis.value > -8000)
-            input->axis_latched = false;
-        return SYS_PREPACK_NONE;
+        return stick_event(&ev->gaxis, frame, input);
     default:
         return SYS_PREPACK_NONE;
     }
@@ -865,102 +971,130 @@ static void pad_remove(SDL_Gamepad *pads[PAD_MAX], size_t *count, SDL_JoystickID
         }
 }
 
-SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
+/** One screen while it is up. */
+typedef struct Showing {
+    const SysPrepackScreen *screen;
     Presenter pres;
-    if (!screen || !presenter_open(&pres))
-        return SYS_PREPACK_NONE;
+    SDL_Gamepad *pads[PAD_MAX];
+    size_t pad_count;
+    bool own_gamepad;
+    SysPrepackInput input;
+    SysPrepackFrame frame;
+    uint8_t *rgba;
+    uint32_t width, height; /* of rgba */
+    bool drawable;          /* the window is not below the smallest frame, so its buttons show */
+    bool dirty;
+} Showing;
 
-    bool own_gamepad = false;
+/** Opens the pads that are connected. */
+static void showing_open_pads(Showing *show) {
     if (!SDL_WasInit(SDL_INIT_GAMEPAD))
-        own_gamepad = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
-    SDL_Gamepad *pads[PAD_MAX] = {nullptr};
-    size_t pad_count = 0;
+        show->own_gamepad = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     int ids_n = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&ids_n);
     for (int i = 0; ids && i < ids_n; ++i)
-        pad_add(pads, &pad_count, ids[i]);
+        pad_add(show->pads, &show->pad_count, ids[i]);
     SDL_free(ids);
+}
+
+/** Gives the frame the size of the window. False when memory ran out. */
+static bool showing_resize(Showing *show, uint32_t w, uint32_t h) {
+    if (show->rgba && w == show->width && h == show->height)
+        return true;
+    uint8_t *grown = realloc(show->rgba, (size_t)w * h * 4u);
+    if (!grown) {
+        (void)fprintf(stderr, "prepack: out of memory for a %ux%u frame\n", w, h);
+        return false;
+    }
+    show->rgba = grown;
+    show->width = w;
+    show->height = h;
+    show->dirty = true;
+    return true;
+}
+
+/** Draws the frame when it changed and shows it. False when that failed, with the reason on stderr. */
+static bool showing_present(Showing *show, uint32_t w, uint32_t h) {
+    /* A window dragged below the smallest frame draws nothing and waits to grow again. */
+    show->drawable = w >= 64u && h >= 64u;
+    if (!show->drawable)
+        return true;
+    if (!showing_resize(show, w, h))
+        return false;
+    if (show->dirty) {
+        char err[256];
+        if (!Sys_PrepackRender(show->rgba, w, h, show->screen, &show->input, &show->frame, err, sizeof err)) {
+            (void)fprintf(stderr, "prepack: %s\n", err);
+            return false;
+        }
+        show->dirty = false;
+    }
+    if (!presenter_present(&show->pres, show->rgba, w, h)) {
+        (void)fprintf(stderr, "prepack: cannot present the frame: %s\n", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+/** Opens a pad that was plugged in and closes one that was pulled. */
+static void showing_pads(Showing *show, const SDL_Event *ev) {
+    if (ev->type == SDL_EVENT_GAMEPAD_ADDED)
+        pad_add(show->pads, &show->pad_count, ev->gdevice.which);
+    else if (ev->type == SDL_EVENT_GAMEPAD_REMOVED)
+        pad_remove(show->pads, &show->pad_count, ev->gdevice.which);
+}
+
+/** Waits a tenth of a second for events and acts on them. A frame of w by h pixels is up. Gives the choice of the player, or
+ * SYS_PREPACK_NONE. */
+static SysPrepackAction showing_events(Showing *show, uint32_t w, uint32_t h) {
+    float sx = 1.0f, sy = 1.0f;
+    int ww = 0, wh = 0;
+    if (show->pres.window && SDL_GetWindowSize(show->pres.window, &ww, &wh) && ww > 0 && wh > 0) {
+        sx = (float)w / (float)ww;
+        sy = (float)h / (float)wh;
+    }
+    SDL_Event ev;
+    for (bool got = SDL_WaitEventTimeout(&ev, 100); got; got = SDL_PollEvent(&ev)) {
+        showing_pads(show, &ev);
+        /* The game turns off SDL's mouse events for touches, so a tap is handed on as a click. */
+        if (ev.type == SDL_EVENT_FINGER_DOWN && !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, true)) {
+            const float tx = ev.tfinger.x * (float)ww, ty = ev.tfinger.y * (float)wh;
+            ev = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT,
+                                        .x = tx, .y = ty}};
+        }
+        const SysPrepackAction act = Sys_PrepackEvent(&ev, &show->frame, &show->input, sx, sy);
+        if (act == SYS_PREPACK_REDRAW)
+            show->dirty = true;
+        else if (act == SYS_PREPACK_CANCEL || (act != SYS_PREPACK_NONE && show->drawable))
+            return act; /* with nothing on the screen no button is chosen unseen */
+    }
+    return SYS_PREPACK_NONE;
+}
+
+SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
+    Showing show = {.screen = screen, .input = {.focus = 0, .hover = -1}, .dirty = true};
+    if (!screen || !presenter_open(&show.pres))
+        return SYS_PREPACK_NONE;
+    showing_open_pads(&show);
 
     SysPrepackAction result = SYS_PREPACK_NONE;
-    SysPrepackInput input = {.focus = 0, .hover = -1};
-    SysPrepackFrame frame = {0};
-    uint8_t *rgba = nullptr;
-    uint32_t cur_w = 0, cur_h = 0;
-    bool dirty = true;
-    char err[256];
-
-    for (;;) {
+    while (result == SYS_PREPACK_NONE) {
         uint32_t w = 0, h = 0;
-        if (!presenter_size(&pres, &w, &h)) {
+        if (!presenter_size(&show.pres, &w, &h)) {
             (void)fprintf(stderr, "prepack: the window has no drawable size\n");
             break;
         }
-        /* A window dragged below the smallest frame draws nothing and waits to grow again. */
-        const bool drawable = w >= 64u && h >= 64u;
-        if (drawable && (w != cur_w || h != cur_h || !rgba)) {
-            uint8_t *grown = realloc(rgba, (size_t)w * h * 4u);
-            if (!grown) {
-                (void)fprintf(stderr, "prepack: out of memory for a %ux%u frame\n", w, h);
-                break;
-            }
-            rgba = grown;
-            cur_w = w;
-            cur_h = h;
-            dirty = true;
-        }
-        if (drawable && dirty) {
-            if (!Sys_PrepackRender(rgba, w, h, screen, &input, &frame, err, sizeof err)) {
-                (void)fprintf(stderr, "prepack: %s\n", err);
-                break;
-            }
-            dirty = false;
-        }
-        if (drawable && !presenter_present(&pres, rgba, w, h)) {
-            (void)fprintf(stderr, "prepack: cannot present the frame: %s\n", SDL_GetError());
+        if (!showing_present(&show, w, h))
             break;
-        }
-
-        float sx = 1.0f, sy = 1.0f;
-        int ww = 0, wh = 0;
-        if (pres.window && SDL_GetWindowSize(pres.window, &ww, &wh) && ww > 0 && wh > 0) {
-            sx = (float)w / (float)ww;
-            sy = (float)h / (float)wh;
-        }
-        SDL_Event ev;
-        bool got = SDL_WaitEventTimeout(&ev, 100);
-        bool done = false;
-        while (got) {
-            if (ev.type == SDL_EVENT_GAMEPAD_ADDED)
-                pad_add(pads, &pad_count, ev.gdevice.which);
-            else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED)
-                pad_remove(pads, &pad_count, ev.gdevice.which);
-            /* The game turns off SDL's mouse events for touches, so a tap is handed on as a click. */
-            if (ev.type == SDL_EVENT_FINGER_DOWN && !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, true)) {
-                const float tx = ev.tfinger.x * (float)ww, ty = ev.tfinger.y * (float)wh;
-                ev = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT,
-                                            .x = tx, .y = ty}};
-            }
-            const SysPrepackAction act = Sys_PrepackEvent(&ev, &frame, &input, sx, sy);
-            if (act == SYS_PREPACK_REDRAW) {
-                dirty = true;
-            } else if (act != SYS_PREPACK_NONE && (drawable || act == SYS_PREPACK_CANCEL)) {
-                /* With nothing on the screen no button is chosen unseen. */
-                result = act;
-                done = true;
-                break;
-            }
-            got = SDL_PollEvent(&ev);
-        }
-        if (done)
-            break;
+        result = showing_events(&show, w, h);
     }
 
-    for (size_t i = 0; i < pad_count; ++i)
-        SDL_CloseGamepad(pads[i]);
-    if (own_gamepad)
+    for (size_t i = 0; i < show.pad_count; ++i)
+        SDL_CloseGamepad(show.pads[i]);
+    if (show.own_gamepad)
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
-    free(rgba);
-    presenter_close(&pres);
+    free(show.rgba);
+    presenter_close(&show.pres);
     return result;
 }
 

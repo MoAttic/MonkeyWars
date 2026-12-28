@@ -81,14 +81,19 @@ static SDL_AssertState assertion_handler(const SDL_AssertData *data, void *conte
                     data->filename, data->linenum);
     return SDL_ASSERTION_ABORT;
 }
+/* A character that a folder name may hold on every platform. */
+static bool id_char(unsigned char ch) {
+    const bool letter = ('a' <= ch && ch <= 'z') || ('A' <= ch && ch <= 'Z');
+    const bool digit = '0' <= ch && ch <= '9';
+    return letter || digit || strchr("-_.", ch) != nullptr;
+}
+
 static bool valid_application_id(const char *id) {
     if (!id || !*id || (id[0] == '.' && (!id[1] || (id[1] == '.' && !id[2]))))
         return false;
     size_t length = 0;
     for (const unsigned char *ch = (const unsigned char *)id; *ch; ++ch) {
-        if (++length > 127 ||
-            !(('a' <= *ch && *ch <= 'z') || ('A' <= *ch && *ch <= 'Z') ||
-              ('0' <= *ch && *ch <= '9') || *ch == '-' || *ch == '_' || *ch == '.'))
+        if (++length > 127 || !id_char(*ch))
             return false;
     }
     return true;

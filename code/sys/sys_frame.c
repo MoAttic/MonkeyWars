@@ -117,6 +117,29 @@ static void display_realized(SysDisplay *out) {
 }
 
 /**
+ * Moves the window to a mode and size when it is not there already.
+ *
+ * @param requested Wanted display.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the window took the change.
+ */
+static bool display_move(const SysDisplay *requested, char *error, size_t capacity) {
+    SysDisplay current;
+    display_realized(&current);
+    uint32_t width = requested->width, height = requested->height;
+    if (requested->mode == SYS_FRAME_WINDOWED && !width && !height && !Sys_WindowAutoSize(&width, &height)) {
+        (void)snprintf(error, capacity, "settings: the display gives no size for the automatic window");
+        return false;
+    }
+    const bool resize = requested->mode == SYS_FRAME_WINDOWED && (width != current.width || height != current.height);
+    if (requested->mode == current.mode && !resize)
+        return true;
+    const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode, .width = width, .height = height};
+    return Sys_ApplyDisplay(&change, error, capacity);
+}
+
+/**
  * Applies a window mode and size.
  *
  * @param requested Wanted display.
@@ -142,19 +165,8 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
         (void)snprintf(error, capacity, "settings: invalid display mode");
         return false;
     }
-    SysDisplay current;
-    display_realized(&current);
-    uint32_t width = requested->width, height = requested->height;
-    if (requested->mode == SYS_FRAME_WINDOWED && !width && !height && !Sys_WindowAutoSize(&width, &height)) {
-        (void)snprintf(error, capacity, "settings: the display gives no size for the automatic window");
+    if (!display_move(requested, error, capacity))
         return false;
-    }
-    const bool resize = requested->mode == SYS_FRAME_WINDOWED && (width != current.width || height != current.height);
-    if (requested->mode != current.mode || resize) {
-        const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode, .width = width, .height = height};
-        if (!Sys_ApplyDisplay(&change, error, capacity))
-            return false;
-    }
     aspect_now = requested->aspect_ratio;
     display_realized(effective);
     char step[128];
@@ -192,6 +204,21 @@ static int set_swap(int mode) {
 }
 
 /**
+ * Tells whether a presentation names a cap and a swap mode that exist.
+ *
+ * @param requested Wanted presentation.
+ * @return True for a policy of the list, a fixed cap in range and a variable refresh that waits for the display.
+ */
+static bool presentation_ok(const SysPresentation *requested) {
+    if (requested->cap_policy < SYS_CAP_AUTO || requested->cap_policy > SYS_CAP_FIXED)
+        return false;
+    if (requested->vrr && !requested->vsync)
+        return false;
+    return requested->cap_policy != SYS_CAP_FIXED ||
+           (requested->cap_hz >= SYS_FPS_CAP_HZ_MIN && requested->cap_hz <= SYS_FPS_CAP_HZ_MAX);
+}
+
+/**
  * Applies the swap mode and the frame cap.
  *
  * @param requested Wanted presentation.
@@ -210,10 +237,7 @@ bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentatio
         (void)snprintf(error, capacity, "settings: no presentation to apply");
         return false;
     }
-    if (requested->cap_policy < SYS_CAP_AUTO || requested->cap_policy > SYS_CAP_FIXED ||
-        (requested->cap_policy == SYS_CAP_FIXED &&
-         (requested->cap_hz < SYS_FPS_CAP_HZ_MIN || requested->cap_hz > SYS_FPS_CAP_HZ_MAX)) ||
-        (requested->vrr && !requested->vsync)) {
+    if (!presentation_ok(requested)) {
         (void)snprintf(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
                  requested->cap_hz, requested->vsync, requested->vrr);
         return false;
@@ -389,6 +413,108 @@ static uint64_t pace(uint64_t deadline, unsigned hz) {
 }
 
 /**
+ * Applies every setting written since the last frame. It is the one seam, before any input, simulation or draw.
+ *
+ * @return MOTECH_OK, or the status of settings in an unknown state.
+ */
+static int frame_reconcile(void) {
+    const int reconciled = reconcile_fn ? reconcile_fn(reconcile_user) : MOTECH_OK;
+    if (reconciled >= 0)
+        return MOTECH_OK;
+    (void)fprintf(stderr, "frame: the live settings are in an unknown state: %s\n", motech_status_name(reconciled));
+    return reconciled;
+}
+
+/**
+ * Reads the input of a frame and hands it to the engine.
+ *
+ * @param engine Booted engine.
+ */
+static void frame_input(MoTechEngine *engine) {
+    if (hooks.interval)
+        hooks.interval();
+    Sys_Input polled;
+    if (Sys_PollInput(&polled) && polled.quit)
+        Sys_FrameRequestQuit();
+    (void)motech_engine_pump_input(engine);
+}
+
+/**
+ * Simulates and draws one frame. A rig that sets the pace gives the engine exact steps: one tick a frame, or speed ticks a
+ * frame.
+ *
+ * @param engine Booted engine.
+ * @param speed Ticks a frame of the rig, 1 for the pace of the clock.
+ * @param lockstep True when a capture takes one tick a frame.
+ * @return Ticks run, or a negative MoTechStatus.
+ */
+static int frame_ticks(MoTechEngine *engine, unsigned speed, bool lockstep) {
+    if (speed == 1u && !lockstep)
+        return motech_engine_frame(engine);
+    const double fixed_dt = motech_engine_fixed_dt(engine);
+    int ticks = 0;
+    for (unsigned step = 0; step < (speed ? speed : 1u) && ticks >= 0; ++step) {
+        const int ran = motech_engine_advance(engine, fixed_dt);
+        ticks = ran < 0 ? ran : ticks + ran;
+    }
+    return ticks;
+}
+
+/**
+ * Tells the hooks what a frame ran.
+ *
+ * @param ticks Ticks of the frame.
+ */
+static void frame_report(int ticks) {
+    if (hooks.picture)
+        hooks.picture(ticks == 0);
+    if (!hooks.simulated)
+        return;
+    for (int tick = 0; tick < ticks; ++tick)
+        hooks.simulated(1);
+    if (ticks == 0)
+        hooks.simulated(0);
+}
+
+/**
+ * Runs frames until a quit.
+ *
+ * @param engine Booted engine.
+ * @param lockstep True when a capture takes one tick a frame.
+ * @return MOTECH_OK after a quit, or a negative MoTechStatus when a frame failed.
+ */
+static int frame_loop(MoTechEngine *engine, bool lockstep) {
+    const double fixed_hz = 1.0 / motech_engine_fixed_dt(engine);
+    uint64_t deadline = 0;
+    while (!Sys_FrameQuitRequested()) {
+        const int reconciled = frame_reconcile();
+        if (reconciled != MOTECH_OK)
+            return reconciled;
+        frame_input(engine);
+        if (Sys_VideoPaused()) {
+            Sys_CrashFrame();
+            Sys_SleepUntil(Sys_Nanoseconds() + SYS_PAUSED_POLL_NS);
+            deadline = 0;
+            continue;
+        }
+        const unsigned speed = hooks.speed ? hooks.speed() : 1u;
+        const int ticks = frame_ticks(engine, speed, lockstep);
+        if (ticks < 0) {
+            (void)fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
+            return ticks;
+        }
+        frame_report(ticks);
+        Sys_CrashFrame();
+        if (speed == 0u)
+            deadline = 0;
+        else
+            deadline = pace(deadline, lockstep ? (unsigned)lround(fixed_hz) : cap_hz());
+        Sys_PerfFrame(Sys_Nanoseconds());
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Runs the frame loop on the calling thread.
  *
  * @param engine Booted engine.
@@ -397,10 +523,6 @@ static uint64_t pace(uint64_t deadline, unsigned hz) {
 int Sys_FrameRun(MoTechEngine *engine) {
     if (!engine)
         return MOTECH_ERR_CONTRACT;
-    const double fixed_dt = motech_engine_fixed_dt(engine);
-    const double fixed_hz = 1.0 / fixed_dt;
-    uint64_t deadline = 0;
-    int result = MOTECH_OK;
     Sys_CrashSetActivity("running");
     int perf_log = 0;
     if (Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_PERF_LOG, &perf_log) != MOTECH_OK)
@@ -409,59 +531,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
     if (hooks.live_open)
         hooks.live_open();
     const bool lockstep = hooks.lockstep && hooks.lockstep();
-    while (!Sys_FrameQuitRequested()) {
-        /* The one seam: every setting written since the last frame is applied before any input, simulation or draw. */
-        if (reconcile_fn) {
-            const int reconciled = reconcile_fn(reconcile_user);
-            if (reconciled < 0) {
-                (void)fprintf(stderr, "frame: the live settings are in an unknown state: %s\n", motech_status_name(reconciled));
-                result = reconciled;
-                break;
-            }
-        }
-        if (hooks.interval)
-            hooks.interval();
-        Sys_Input polled;
-        if (Sys_PollInput(&polled) && polled.quit)
-            Sys_FrameRequestQuit();
-        (void)motech_engine_pump_input(engine);
-        if (Sys_VideoPaused()) {
-            Sys_CrashFrame();
-            Sys_SleepUntil(Sys_Nanoseconds() + SYS_PAUSED_POLL_NS);
-            deadline = 0;
-            continue;
-        }
-        const unsigned speed = hooks.speed ? hooks.speed() : 1u;
-        int ticks = 0;
-        if (speed == 1u && !lockstep) {
-            ticks = motech_engine_frame(engine);
-        } else {
-            /* A rig that sets the pace gives the engine exact steps: one tick a frame, or speed ticks a frame. */
-            for (unsigned step = 0; step < (speed ? speed : 1u) && ticks >= 0; ++step) {
-                const int ran = motech_engine_advance(engine, fixed_dt);
-                ticks = ran < 0 ? ran : ticks + ran;
-            }
-        }
-        if (ticks < 0) {
-            (void)fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
-            result = ticks;
-            break;
-        }
-        if (hooks.picture)
-            hooks.picture(ticks == 0);
-        if (hooks.simulated) {
-            for (int tick = 0; tick < ticks; ++tick)
-                hooks.simulated(1);
-            if (ticks == 0)
-                hooks.simulated(0);
-        }
-        Sys_CrashFrame();
-        if (speed == 0u)
-            deadline = 0;
-        else
-            deadline = pace(deadline, lockstep ? (unsigned)lround(fixed_hz) : cap_hz());
-        Sys_PerfFrame(Sys_Nanoseconds());
-    }
+    const int result = frame_loop(engine, lockstep);
     Sys_PerfSet(false);
     if (hooks.live_close)
         hooks.live_close();

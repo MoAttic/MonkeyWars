@@ -27,6 +27,18 @@ static bool init_from_root(const char *root) {
     return made;
 }
 
+#if !defined(__linux__)
+/* Makes the folders under the one SDL names for the program. */
+static bool init_from_pref(const char *application_id) {
+    char *path = SDL_GetPrefPath("", application_id);
+    if (!path)
+        return false;
+    bool ok = init_from_root(path);
+    SDL_free(path);
+    return ok;
+}
+#endif
+
 bool Sys_PathsInit(const char *application_id) {
     Sys_PathsShutdown();
     if (!application_id || !application_id[0])
@@ -54,19 +66,9 @@ bool Sys_PathsInit(const char *application_id) {
         int length = snprintf(root, sizeof root, "%s\\%s", local_app_data, application_id);
         return length > 0 && length < (int)sizeof root && init_from_root(root);
     }
-    char *path = SDL_GetPrefPath("", application_id);
-    if (!path)
-        return false;
-    bool ok = init_from_root(path);
-    SDL_free(path);
-    return ok;
+    return init_from_pref(application_id);
 #else
-    char *path = SDL_GetPrefPath("", application_id);
-    if (!path)
-        return false;
-    bool ok = init_from_root(path);
-    SDL_free(path);
-    return ok;
+    return init_from_pref(application_id);
 #endif
 }
 void Sys_PathsShutdown(void) {

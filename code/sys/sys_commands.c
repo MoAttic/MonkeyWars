@@ -201,6 +201,32 @@ static void apply(MoTechConsole *console, int index, int want) {
 }
 
 /**
+ * Switches one cheat or all of them on, off or over.
+ *
+ * @param console Console that ran the command.
+ * @param verb on, off or toggle.
+ * @param argc Argument count with the command name.
+ * @param argv Arguments with the command name first.
+ */
+static void cheat_switch(MoTechConsole *console, const char *verb, int argc, const char *const *argv) {
+    const int want = verb[0] == 'o' ? verb[1] == 'n' : -1;
+    int which = -1;
+    if (argc != 3 || (strcmp(argv[2], "all") != 0 && !Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which))) {
+        say(console, "usage: cheat %s <0-%d|all>", verb, cheat_ops.count - 1);
+        return;
+    }
+    if (which >= 0) {
+        apply(console, which, want);
+        return;
+    }
+    for (int i = 0; i < cheat_ops.count; ++i)
+        if (!cheat_ops.locked(i))
+            apply(console, i, want);
+        else if (want == 0 && cheat_ops.is_on(i))
+            apply(console, i, 0); /* reports the lock: the game keeps a locked cheat as it is */
+}
+
+/**
  * The cheat command: list, on, off, toggle and unlock over the cartridge cheats.
  *
  * @param console Console that ran it.
@@ -211,7 +237,6 @@ static void apply(MoTechConsole *console, int index, int want) {
 static void cheat_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)user;
     const char *verb = argc > 1 ? argv[1] : "list";
-    int which = -1;
     if (argc > 2 && (!strcmp(verb, "list") || !strcmp(verb, "unlock"))) {
         say(console, "usage: cheat %s", verb);
         return;
@@ -228,20 +253,7 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
         return;
     }
     if (!strcmp(verb, "on") || !strcmp(verb, "off") || !strcmp(verb, "toggle")) {
-        const int want = verb[0] == 'o' ? verb[1] == 'n' : -1;
-        if (argc != 3 || (strcmp(argv[2], "all") != 0 &&!Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which))) {
-            say(console, "usage: cheat %s <0-%d|all>", verb, cheat_ops.count - 1);
-            return;
-        }
-        if (which >= 0) {
-            apply(console, which, want);
-            return;
-        }
-        for (int i = 0; i < cheat_ops.count; ++i)
-            if (!cheat_ops.locked(i))
-                apply(console, i, want);
-            else if (want == 0 && cheat_ops.is_on(i))
-                apply(console, i, 0); /* reports the lock: the game keeps a locked cheat as it is */
+        cheat_switch(console, verb, argc, argv);
         return;
     }
     say(console, "usage: cheat <list|on|off|toggle|unlock> [n|all]");
@@ -683,6 +695,20 @@ static bool register_own(MoTechConsole *console) {
 }
 
 /**
+ * Tells whether the game lends every call the cheat command makes.
+ *
+ * @param cheats The calls, or nullptr.
+ * @return True when none is missing and there is a cheat.
+ */
+static bool cheats_ok(const SysCheatOps *cheats) {
+    if (!cheats || cheats->count <= 0)
+        return false;
+    if (!cheats->is_on || !cheats->set || !cheats->need)
+        return false;
+    return cheats->total && cheats->locked && cheats->unlock_all;
+}
+
+/**
  * Registers the engine commands.
  *
  * @param engine Engine whose console takes the commands.
@@ -693,13 +719,11 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     if (!engine)
         return MOTECH_ERR_CONTRACT;
     MoTechConsole *console = motech_engine_console(engine);
-    const SysCheatOps *cheats = hooks ? hooks->cheats : nullptr;
-    if (commands_live || !hooks || !hooks->awards || !cheats || cheats->count <= 0 || !cheats->is_on || !cheats->set ||
-        !cheats->need || !cheats->total || !cheats->locked || !cheats->unlock_all)
+    if (commands_live || !hooks || !hooks->awards || !cheats_ok(hooks->cheats))
         return MOTECH_ERR_CONTRACT;
     if (!register_own(console))
         return MOTECH_ERR_EXISTS;
-    cheat_ops = *cheats;
+    cheat_ops = *hooks->cheats;
     engine_cvars = motech_engine_cvars(engine);
     step_view = hooks->step_view;
     show_slot = hooks->show_slot;

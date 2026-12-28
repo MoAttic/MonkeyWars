@@ -44,6 +44,102 @@ static bool refuse(char *error, size_t capacity, const char *program, const char
     return false;
 }
 
+/** The command line while it is read. */
+typedef struct ArgReader {
+    int argc;
+    char **argv;
+    int at; /* the argument being read */
+    const char *program;
+    char *error;
+    size_t capacity;
+} ArgReader;
+
+/**
+ * Reads +set NAME VALUE or +exec FILE.
+ *
+ * @param r The command line. It moves to the last word of the item.
+ * @param options Receives the item.
+ * @return False with the refusal line written.
+ */
+static bool take_run_item(ArgReader *r, SysOptions *options) {
+    const char *arg = r->argv[r->at];
+    const bool exec = arg[1] == 'e';
+    const int needed = exec ? 1 : 2;
+    if (r->at + needed >= r->argc)
+        return refuse(r->error, r->capacity, r->program, "%s needs its arguments", arg);
+    if (options->item_count == SYS_RUN_ITEMS)
+        return refuse(r->error, r->capacity, r->program, "too many + items at %s", arg);
+    options->items[options->item_count++] =
+        (SysRunItem){.exec = exec, .name = r->argv[r->at + 1], .value = exec ? nullptr : r->argv[r->at + 2]};
+    r->at += needed;
+    return true;
+}
+
+/**
+ * Reads +demo and the words after it.
+ *
+ * @param r The command line. It moves to the last word of the demo.
+ * @param options Receives the words.
+ * @return False with the refusal line written.
+ */
+static bool take_demo(ArgReader *r, SysOptions *options) {
+    if (options->demo)
+        return refuse(r->error, r->capacity, r->program, "+demo is given once");
+    options->demo = true;
+    while (r->at + 1 < r->argc && r->argv[r->at + 1][0] != '+' && r->argv[r->at + 1][0] != '-') {
+        if (options->demo_count == SYS_DEMO_ARGS)
+            return refuse(r->error, r->capacity, r->program, "+demo takes at most %d words", SYS_DEMO_ARGS);
+        options->demo_args[options->demo_count++] = r->argv[++r->at];
+    }
+    return true;
+}
+
+/**
+ * Reads an option that is one word.
+ *
+ * @param arg The word.
+ * @param options Receives it.
+ * @return False for any other word.
+ */
+static bool take_flag(const char *arg, SysOptions *options) {
+    if (!strcmp(arg, "+quit"))
+        options->quit = true;
+    else if (!strcmp(arg, "--portable"))
+        options->portable = true;
+    else if (!strcmp(arg, "--version"))
+        options->version = true;
+    else if (!strcmp(arg, "--help") || !strcmp(arg, "-h"))
+        options->help = true;
+    else
+        return false;
+    return true;
+}
+
+/**
+ * Reads an option with a path, as two words or as --name=path.
+ *
+ * @param r The command line. It moves to the path when that is a word of its own.
+ * @param name Name of the option.
+ * @param out Receives the path.
+ * @return False for another option or one with no path.
+ */
+static bool take_path(ArgReader *r, const char *name, const char **out) {
+    const char *arg = r->argv[r->at];
+    const size_t length = strlen(name);
+    if (strncmp(arg, name, length) != 0)
+        return false;
+    if (arg[length] == '=' && arg[length + 1]) {
+        *out = arg + length + 1;
+        return true;
+    }
+    const char *value = r->at + 1 < r->argc ? r->argv[r->at + 1] : nullptr;
+    if (arg[length] || !value || !value[0])
+        return false;
+    *out = value;
+    ++r->at;
+    return true;
+}
+
 /**
  * Parses the command line into options.
  *
@@ -57,51 +153,21 @@ static bool refuse(char *error, size_t capacity, const char *program, const char
 bool Sys_OptionsParse(int argc, char **argv, SysOptions *options, char *error, size_t capacity) {
     *options = (SysOptions){0};
     const char *program = argc > 0 ? argv[0] : "monkeywars";
-    for (int i = 1; i < argc; ++i) {
-        const char *arg = argv[i];
-        const char *value = i + 1 < argc ? argv[i + 1] : nullptr;
+    ArgReader r = {.argc = argc, .argv = argv, .program = program, .error = error, .capacity = capacity};
+    for (r.at = 1; r.at < argc; ++r.at) {
+        const char *arg = argv[r.at];
         if (!arg)
-            return refuse(error, capacity, program, "argument %d is missing", i);
+            return refuse(error, capacity, program, "argument %d is missing", r.at);
         if (!strcmp(arg, "+set") || !strcmp(arg, "+exec")) {
-            const bool exec = arg[1] == 'e';
-            const int needed = exec ? 1 : 2;
-            if (i + needed >= argc)
-                return refuse(error, capacity, program, "%s needs its arguments", arg);
-            if (options->item_count == SYS_RUN_ITEMS)
-                return refuse(error, capacity, program, "too many + items at %s", arg);
-            options->items[options->item_count++] =
-                (SysRunItem){.exec = exec, .name = argv[i + 1], .value = exec ? nullptr : argv[i + 2]};
-            i += needed;
+            if (!take_run_item(&r, options))
+                return false;
         } else if (!strcmp(arg, "+demo")) {
-            if (options->demo)
-                return refuse(error, capacity, program, "+demo is given once");
-            options->demo = true;
-            while (i + 1 < argc && argv[i + 1][0] != '+' && argv[i + 1][0] != '-') {
-                if (options->demo_count == SYS_DEMO_ARGS)
-                    return refuse(error, capacity, program, "+demo takes at most %d words", SYS_DEMO_ARGS);
-                options->demo_args[options->demo_count++] = argv[++i];
-            }
-        } else if (!strcmp(arg, "+quit")) {
-            options->quit = true;
-        } else if (!strcmp(arg, "--portable")) {
-            options->portable = true;
-        } else if (!strcmp(arg, "--version")) {
-            options->version = true;
-        } else if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
-            options->help = true;
-        } else if (!strcmp(arg, "--rom") && value && value[0]) {
-            options->rom = value;
-            ++i;
-        } else if (!strncmp(arg, "--rom=", 6) && arg[6]) {
-            options->rom = arg + 6;
-        } else if (!strcmp(arg, "--user-dir") && value && value[0]) {
-            options->user_dir = value;
-            ++i;
-        } else if (!strncmp(arg, "--user-dir=", 11) && arg[11]) {
-            options->user_dir = arg + 11;
-        } else if (arg[0] != '-') {
-            return refuse(error, capacity, program, "the ROM is passed with --rom PATH, got %s", arg);
-        } else {
+            if (!take_demo(&r, options))
+                return false;
+        } else if (!take_flag(arg, options) && !take_path(&r, "--rom", &options->rom) &&
+                   !take_path(&r, "--user-dir", &options->user_dir)) {
+            if (arg[0] != '-')
+                return refuse(error, capacity, program, "the ROM is passed with --rom PATH, got %s", arg);
             return refuse(error, capacity, program, "unknown or incomplete option %s (see --help)", arg);
         }
     }

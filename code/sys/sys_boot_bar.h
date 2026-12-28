@@ -57,6 +57,23 @@ typedef struct SysBootFont {
     uint8_t ink_bottom[SYS_BOOT_FONT_COUNT];
 } SysBootFont;
 
+/* Finds the first row of a glyph that has ink and the row after its last one. A glyph with none has them the wrong way
+ * round. */
+static inline void sys_boot_glyph_ink(SysBootFont *font, unsigned glyph) {
+    const uint32_t x0 = (glyph % SYS_BOOT_FONT_COLUMNS) * font->cell_w, y0 = (glyph / SYS_BOOT_FONT_COLUMNS) * font->cell_h;
+    uint32_t top = font->cell_h, bottom = 0;
+    for (uint32_t y = 0; y < font->cell_h; ++y)
+        for (uint32_t x = 0; x < font->widths[glyph]; ++x)
+            if (font->rgba[((size_t)(y0 + y) * font->width + x0 + x) * 4u + 3u] != 0) {
+                if (y < top)
+                    top = y;
+                if (y + 1u > bottom)
+                    bottom = y + 1u;
+            }
+    font->ink_top[glyph] = (uint8_t)top;
+    font->ink_bottom[glyph] = (uint8_t)bottom;
+}
+
 /* Binds a font to an atlas and its widths. False for an atlas that is not a whole number of 16 by 6 cells, no pixels, or a
  * width past the cell. The pixels stay borrowed. */
 static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, uint32_t width, uint32_t height,
@@ -78,20 +95,8 @@ static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, ui
     font->letter_spacing = letter_spacing;
     font->smooth = false;
     memcpy(font->widths, widths, SYS_BOOT_FONT_COUNT);
-    for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i) {
-        const uint32_t x0 = (i % SYS_BOOT_FONT_COLUMNS) * cell_w, y0 = (i / SYS_BOOT_FONT_COLUMNS) * cell_h;
-        uint32_t top = cell_h, bottom = 0;
-        for (uint32_t y = 0; y < cell_h; ++y)
-            for (uint32_t x = 0; x < widths[i]; ++x)
-                if (rgba[((size_t)(y0 + y) * width + x0 + x) * 4u + 3u] != 0) {
-                    if (y < top)
-                        top = y;
-                    if (y + 1u > bottom)
-                        bottom = y + 1u;
-                }
-        font->ink_top[i] = (uint8_t)top;
-        font->ink_bottom[i] = (uint8_t)bottom;
-    }
+    for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i)
+        sys_boot_glyph_ink(font, i);
     return true;
 }
 
@@ -148,6 +153,27 @@ static inline float sys_boot_punctuation_rows(const SysBootFont *font, char c) {
     return fmaxf(rows, 0.0f);
 }
 
+/* True for a character of the atlas that draws something. */
+static inline bool sys_boot_inked(const SysBootFont *font, char c) {
+    const unsigned index = (unsigned char)c - SYS_BOOT_FONT_FIRST;
+    return c != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index];
+}
+
+/* Measures a line at the size of the atlas up to the right end of its ink. 0 for a character outside the atlas or a line
+ * with no ink. */
+static inline float sys_boot_ink_right(const SysBootFont *font, const char *text) {
+    float pen = 0.0f, ink_right = 0.0f;
+    for (; *text; ++text) {
+        const unsigned index = (unsigned char)*text - SYS_BOOT_FONT_FIRST;
+        if (index >= SYS_BOOT_FONT_COUNT)
+            return 0.0f;
+        if (sys_boot_inked(font, *text))
+            ink_right = pen + (float)font->widths[index];
+        pen += sys_boot_advance(font, *text);
+    }
+    return ink_right;
+}
+
 /* Lays a line out so the box its ink covers is centred on (cx, cy), `ink_h` target pixels tall and no wider than `max_w`
  * (the glyphs shrink together when the line is wider). The ink box is whole pixels at its top and left, so it centres to
  * within half a pixel on each axis. False for an empty line, a character outside the atlas, a line past SYS_BOOT_TEXT_MAX,
@@ -161,15 +187,7 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     uint32_t top = 0, bottom = 0;
     if (length == 0 || length > SYS_BOOT_TEXT_MAX || !sys_boot_ink_rows(font, text, &top, &bottom))
         return false;
-    float pen = 0.0f, ink_right = 0.0f;
-    for (size_t i = 0; i < length; ++i) {
-        const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
-        if (index >= SYS_BOOT_FONT_COUNT)
-            return false;
-        if (text[i] != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index])
-            ink_right = pen + (float)font->widths[index];
-        pen += sys_boot_advance(font, text[i]);
-    }
+    const float ink_right = sys_boot_ink_right(font, text);
     if (!(ink_right > 0.0f))
         return false;
     const float ink_rows = (float)(bottom - top);
@@ -178,10 +196,10 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
         scale = max_w / ink_right;
     const float ink_w = ink_right * scale, height = ink_rows * scale;
     const float left = roundf(cx - ink_w * 0.5f), top_y = roundf(cy - height * 0.5f);
-    pen = 0.0f;
+    float pen = 0.0f;
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
-        if (text[i] != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index]) {
+        if (sys_boot_inked(font, text[i])) {
             const unsigned column = index % SYS_BOOT_FONT_COLUMNS, row = index / SYS_BOOT_FONT_COLUMNS;
             const float cell_x = (float)(column * font->cell_w);
             const float cell_y = (float)(row * font->cell_h);
@@ -462,6 +480,39 @@ static inline bool sys_boot_percent_layout(const SysBootFont *font, float fracti
            sys_boot_left_layout(font, percent, floorf(right - full.right), top, letters, INFINITY, out);
 }
 
+/* Where the log of a frame stands. */
+typedef struct {
+    float left, column, right; /* left edge of the names, of the states, and the right margin */
+    float capital_h, pad;      /* height of the capitals and the black around a line */
+} SysBootColumns;
+
+/* Lays out one line of the log with its top at `top`: its name, its state and the black that covers every state of it. */
+static inline bool sys_boot_row_layout(const SysBootFont *font, const SysBootLine *line, uint32_t dots,
+                                       const SysBootColumns *at, float top, SysBootRow *row) {
+    const char *state = sys_boot_step_state(line->step);
+    const float room = at->column - at->capital_h - at->left;
+    const bool named = line->step == SYS_BOOT_STEP_RUNNING
+                           ? sys_boot_running_layout(font, line->name, dots, at->left, top, at->capital_h, room, &row->name)
+                           : sys_boot_left_layout(font, line->name, at->left, top, at->capital_h, room, &row->name);
+    if (!named)
+        return false;
+    if (state[0] &&
+        !sys_boot_left_layout(font, state, at->column, top, at->capital_h, at->right - at->column, &row->state))
+        return false;
+    row->step = line->step;
+    row->patch = (SysBarRect){.x = (int32_t)floorf(at->left - at->pad), .y = (int32_t)floorf(top - at->pad),
+                              .width = (uint32_t)ceilf(at->right - at->left + 2.0f * at->pad),
+                              .height = (uint32_t)ceilf(at->capital_h + 2.0f * at->pad)};
+    return true;
+}
+
+/* The height of the capitals on a target. A font of pixel glyphs takes a whole multiple of its rows, so every stroke is
+ * scaled alike. */
+static inline float sys_boot_capital_height(const SysBootFont *font, float rows, uint32_t height) {
+    const float text_h = sys_boot_text_height(height);
+    return font->smooth ? text_h : rows * fmaxf(1.0f, roundf(text_h / rows));
+}
+
 /* Lays out a frame on a target: the log from near the top, left aligned with the bar, its states in a second column, the
  * bar of sys_progress_boot_track filled to the log's fraction with its whole percent behind it, and under the bar the live
  * text and the prompt. Each line keeps its place. The capitals are sys_boot_text_height tall, and in a font of pixel glyphs
@@ -479,8 +530,7 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     uint32_t capital_top = 0, capital_bottom = 0;
     if (!sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom))
         return false;
-    const float rows = (float)(capital_bottom - capital_top), text_h = sys_boot_text_height(height);
-    const float capital_h = font->smooth ? text_h : rows * fmaxf(1.0f, roundf(text_h / rows));
+    const float capital_h = sys_boot_capital_height(font, (float)(capital_bottom - capital_top), height);
     const float pitch = capital_h * 2.5f, first = roundf((float)height * 0.12f);
     const float foot = (float)track.y + (float)track.height;
     const float live_top = floorf(foot + capital_h * 0.9f), prompt_top = floorf(live_top + capital_h * 2.3f);
@@ -489,23 +539,10 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     const float left = (float)track.x, column = roundf((float)width * 0.485f);
     const float right = fmaxf((float)width - left, left + (float)track.width);
     const float pad = ceilf(fmaxf(capital_h * 0.35f, R_TextShadowOffset((float)height)));
+    const SysBootColumns at = {.left = left, .column = column, .right = right, .capital_h = capital_h, .pad = pad};
     for (uint32_t i = 0; i < log->count; ++i) {
-        const SysBootLine *line = &log->line[i];
-        SysBootRow *row = &out->rows[i];
-        const float top = first + pitch * (float)i;
-        const char *state = sys_boot_step_state(line->step);
-        const float room = column - capital_h - left;
-        const bool named = line->step == SYS_BOOT_STEP_RUNNING
-                               ? sys_boot_running_layout(font, line->name, log->dots, left, top, capital_h, room, &row->name)
-                               : sys_boot_left_layout(font, line->name, left, top, capital_h, room, &row->name);
-        if (!named)
+        if (!sys_boot_row_layout(font, &log->line[i], log->dots, &at, first + pitch * (float)i, &out->rows[i]))
             return false;
-        if (state[0] && !sys_boot_left_layout(font, state, column, top, capital_h, right - column, &row->state))
-            return false;
-        row->step = line->step;
-        row->patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(top - pad),
-                                  .width = (uint32_t)ceilf(right - left + 2.0f * pad),
-                                  .height = (uint32_t)ceilf(capital_h + 2.0f * pad)};
         ++out->count;
     }
     if (!sys_boot_percent_layout(font, log->fraction, track, right, capital_h, &out->percent))

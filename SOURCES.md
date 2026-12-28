@@ -67,7 +67,9 @@ MoTech engine through the plugins in `code/sys`, `code/renderer`, `code/input`,
 `code/audio` and `code/assets`. The compiler provides its own runtime and
 variadic support comes from the target compiler's `<stdarg.h>`.
 
-The executable embeds no data image. Game resource packs, audio samples, songs, dialogue and
+The executable embeds no data image of the cartridge. It carries the baked light of the 36 levels (`code/assets/light`), which our
+own baker made: the colour of the light on each wall, which holds the room colours of the cartridge, the light in the air and our own
+lamps. It holds no picture and no wall outline. Game resource packs, audio samples, songs, dialogue and
 selected startup data come from the user's verified US rev 1 ROM, including
 the intensity texture, selected text pools, numeric, Huffman and lighting
 falloff tables, the menu catalogues and the paged collision setup table, and

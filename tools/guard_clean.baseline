@@ -449,7 +449,7 @@ clean.no-void-error-discard code/sys/sys_process.c 5
 clean.no-void-error-discard code/sys/sys_video.c 32
 clean.no-void-error-discard code/sys/tests/probe_sys_frames.c 3
 clean.no-void-error-discard code/sys/tests/test_config_io.c 3
-clean.no-void-error-discard code/sys/tests/test_sys_commands.c 2
+clean.no-void-error-discard code/sys/tests/test_sys_commands.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_fake_display.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_perf.c 1
 clean.no-void-error-discard code/sys/tests/test_sys_present_fit.c 5

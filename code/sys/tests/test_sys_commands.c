@@ -66,7 +66,7 @@ int main(void) {
     int numbers = 0;
     for (const char *at = com_engine_version; *at >= '0' && *at <= '9'; ++numbers) {
         char *end = nullptr;
-        (void)strtoul(at, &end, 10);
+        Test_Check(strtoul(at, &end, 10) < 1000, "each number of the version is small");
         at = *end == '.' ? end + 1 : end;
     }
     Test_Check(numbers == 3, "and a version of three numbers");

@@ -18,8 +18,9 @@ enum {
     EXP_ID_BACK = 2,
 };
 
-/* The most rows of one column. A longer list takes more columns, so REFRESH and BACK stay on the screen. */
-enum { EXP_COLUMN_ROWS = 8, EXP_CAPTION_BYTES = 96 };
+/* The most rows of one column. A longer list takes more columns, so REFRESH and BACK stay on the screen. The columns
+ * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
+enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS + 3 };
 
 /* A row's caption as a literal text key: '=', the name in capitals and a colon. */
 typedef struct ExpansionsCaption {
@@ -48,7 +49,13 @@ static void reserve(size_t count) {
     s_room = count;
 }
 
-/* Reads the names into the rows and gives their count. A name too long for its row is cut. */
+/* Gives the columns that a list of rows takes. */
+static size_t column_count(size_t rows) {
+    return (rows + EXP_COLUMN_ROWS - 1) / EXP_COLUMN_ROWS;
+}
+
+/* Reads the names into the rows and gives their count. A name too long for its row is cut, and a character that the
+ * font does not hold reads as '?'. */
 static size_t read_rows(void) {
     const char *(*const active)(void *, size_t) = s_hooks.active;
     void *const ctx = s_hooks.ctx;
@@ -58,12 +65,17 @@ static size_t read_rows(void) {
     while (active(ctx, count))
         ++count;
     reserve(count);
+    size_t chars = count ? EXP_LINE_CHARS / column_count(count) : EXP_LINE_CHARS;
+    if (chars < EXP_NAME_CHARS_MIN)
+        chars = EXP_NAME_CHARS_MIN;
     for (size_t i = 0; i < count; ++i) {
         char *key = s_captions[i].key;
-        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", EXP_CAPTION_BYTES - 3, active(ctx, i)))
+        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", (int)chars, active(ctx, i)))
             key[EXP_CAPTION_BYTES - 1] = '\0';
-        for (char *at = key; *at; ++at)
-            *at = (char)toupper((unsigned char)*at);
+        for (char *at = key; *at; ++at) {
+            const unsigned char c = (unsigned char)*at;
+            *at = (char)(c >= ' ' && c <= '~' ? toupper(c) : '?');
+        }
         s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .text_key = key, .value_key = "exp.on", .disabled = 1,
                                .undimmed = 1};
     }
@@ -80,7 +92,7 @@ static const MwuiNode *expansions_build(void *state, int *focus_id) {
     static MwuiNode panel;
 
     const size_t count = read_rows();
-    const size_t columns = (count + EXP_COLUMN_ROWS - 1) / EXP_COLUMN_ROWS;
+    const size_t columns = column_count(count);
     int n = 0;
     if (count)
         kids[n++] = (MwuiNode){.kind = columns > 1 ? MWUI_GRID : MWUI_VBOX,

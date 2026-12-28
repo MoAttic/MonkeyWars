@@ -720,6 +720,7 @@ static void check_expansions(void)
     check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
     Expansions_Bind(&hooks);
     memset(s_expansions.name, 'w', sizeof s_expansions.name - 1);
+    memcpy(s_expansions.name, "\xc3\xa9\002", 3); /* a title may hold what the font does not */
     static const size_t counts[] = {0, 3, 8, 9, 24};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         s_expansions.count = counts[i];

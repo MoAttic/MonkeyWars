@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Enabling and disabling every Controller Pak writes ports 3 through 0 in that order. This reads
- * CONTROL.c and runs nothing of it. */
+/* Enabling and disabling every Controller Pak writes the ports from the last pad down to 0. This
+ * reads CONTROL.c and runs nothing of it. */
 #include "qcommon/com_format.h"
 #include "test_check.h"
 
@@ -58,11 +58,11 @@ static bool writes_in_order(const char *source, const char *action, const char *
         if (length == 0 || isdigit((unsigned char)i[0]) || at[length] != ';')
             continue;
         char loop[LINE_BYTES];
-        Test_Check(
-            Com_Format(loop, sizeof loop,
-                       " for (%s = 3; %s >= 0; --%s) { g_controllerPakEnabledBytes[%s] = %s; } }",
-                       i, i, i, i, value),
-            "the text fits its buffer");
+        Test_Check(Com_Format(loop, sizeof loop,
+                              " for (%s = IN_PLAYERS - 1; %s >= 0; --%s)"
+                              " { g_controllerPakEnabledBytes[%s] = %s; } }",
+                              i, i, i, i, value),
+                   "the text fits its buffer");
         if (take(at + length + 1, loop) != nullptr)
             return true;
     }
@@ -73,9 +73,9 @@ int main(int argc, char **argv) {
     Test_Check(argc == 2, "the path of CONTROL.c is given");
     char *source = squeezed(argv[1]);
     Test_Check(writes_in_order(source, "Enable", "1"),
-               "Enable writes 1 to ports 3 through 0 in descending order");
+               "Enable writes 1 to every port from the last pad down to 0");
     Test_Check(writes_in_order(source, "Disable", "0"),
-               "Disable writes 0 to ports 3 through 0 in descending order");
+               "Disable writes 0 to every port from the last pad down to 0");
     free(source);
     return EXIT_SUCCESS;
 }

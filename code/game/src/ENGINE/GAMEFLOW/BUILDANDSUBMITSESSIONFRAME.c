@@ -23,7 +23,7 @@
 #include "COMMON/TRIPLE.H"
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
-#include "RENDER/GAMEFLOW.H"
+#include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/GAME_LOOP.H"
 #include "COMMON/FIXED_STEP.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
@@ -92,7 +92,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     Cache_SelectResourceSlot(0, g_lightingBufferIndex);
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
-    BeginFrameDisplayList(world);
+    Hud_FrameOpen();
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);

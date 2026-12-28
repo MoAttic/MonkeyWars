@@ -23,8 +23,6 @@ extern void BuildAndSubmitSessionFrame(GameSession *session);
 GameSession g_gameSession;
 struct SessionCallbacks g_sessionCallbacks[21];
 Frame *g_currentTaskFrame;
-void *g_displayListCursor;
-_Alignas(16) unsigned char g_fullScreenViewports[256];
 s32 g_hudReferenceViewportWidth = 320, g_hudReferenceViewportHeight = 240;
 s32 g_lightingBufferIndex, g_selectionMessageStage, g_gameModeTransitionFrames;
 double g_tickSeconds;

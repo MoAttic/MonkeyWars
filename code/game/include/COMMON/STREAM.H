@@ -13,7 +13,6 @@ typedef void TrackSampleDecoder(uint64_t *stream, f32 *samples, s32 count);
 extern void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, int count);
 
 
-
 struct Stream;
 typedef struct Stream Stream;
 
@@ -21,12 +20,7 @@ struct PackedCurveSegment;
 typedef struct PackedCurveSegment PackedCurveSegment;
 
 
-
-extern float g_motionQuantizedRateFallbackScale;
-
 extern float g_packedFloatQuantizationRoundBias;
-
-
 
 
 struct PackedCurveSegment;
@@ -52,10 +46,8 @@ typedef struct Curve Curve;
 
 extern double g_sampleTrackUnsignedConversionBias;
 
-extern float g_motionQuantizedRatePeriodThreshold;
 
 extern double g_trackSectionUnsignedConversionBias;
-
 
 
 struct ScalarSampleDecodeState;
@@ -67,7 +59,6 @@ struct Poly;
 typedef struct Poly Poly;
 
 struct Curve;
-
 
 
 /* Frame counts of the loaded motion, read by the stream decoder. */

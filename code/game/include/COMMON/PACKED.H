@@ -42,10 +42,6 @@ extern float g_wrappedAngleUpperConstants[2];
 
 extern float g_regionWallSlopeThreshold;
 
-extern void Graphu64_ReturnWithoutWork(void);
-
-
-
 
 extern void Region_ScaleWordsToFloats(void *wordStorage);
 

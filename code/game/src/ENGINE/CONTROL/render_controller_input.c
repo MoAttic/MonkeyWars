@@ -21,7 +21,6 @@
  * bytes, and rescales the combined sticks by g_controllerInputScale. States 1 and 3 restart or query the
  * controllers, state 2 does nothing. */
 extern u8 g_controllerPakFrontendState;
-extern OSMesgQueue g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
@@ -163,9 +162,6 @@ void Control_PollControllerPaks(void) {
 /* Updates the state of the four controller ports: a port whose device is gone clears all three flags; a port whose device responds is marked ready, turning a pending reconnection into a reconnect event; a ready port that stops responding is marked pending. */
 
 
-
-
-
 void Control_TrackControllerPakChanges(void)
 {
     s32 i;
@@ -190,8 +186,6 @@ void Control_TrackControllerPakChanges(void)
 }
 
 extern s32 Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount);
-
-
 
 
 void Control_RefreshControllerConnection(ControllerProfile *profile) {

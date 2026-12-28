@@ -7,7 +7,6 @@ struct CollisionSweepWork;
 typedef struct CollisionSweepWork CollisionSweepWork;
 
 
-
 extern void Cinema_ClearPlaybackFlag(void);
 
 extern void Cinema_RequestSequenceFade(void);
@@ -18,34 +17,17 @@ extern void Cinema_ClearPlaybackPauseState(void);
 extern int Cinema_HasSequenceResource(void);
 
 
-
-
-
-
-
 extern int g_collisionSweepCount;
 
 extern float g_cinemaSequenceTimeScale;
 
 
-
-
-
-
-
-
-
 struct CollisionSweepWork;
-
-
-
-
 
 
 struct CCollisionInfo2_t;
 
 extern s32 Cinema_HasSequenceEnded(void);
-
 
 
 struct GameState;
@@ -61,10 +43,7 @@ struct GameState;
 typedef struct GameState GameState;
 
 
-extern int Cinema_IsFadeAllowed(void);
-
 extern void Cinema_EndSequence(void);
-
 
 
 extern int g_cinemaLastUpdatedFrame;

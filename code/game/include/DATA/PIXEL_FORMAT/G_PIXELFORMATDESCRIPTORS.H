@@ -1,4 +1,0 @@
-#ifndef DATA_PIXEL_FORMAT_G_PIXELFORMATDESCRIPTORS_H
-#define DATA_PIXEL_FORMAT_G_PIXELFORMATDESCRIPTORS_H
-extern char g_pixelFormatPointerWordsCodeTarget[];
-#endif

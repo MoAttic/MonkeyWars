@@ -6,13 +6,11 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-extern float g_matrixFixedToFloatScale;
 
 struct ALDelay28;
 typedef struct ALDelay28 ALDelay28;
 
 struct CallbackStateC;
-
 
 
 struct ALResampler_s28;
@@ -59,7 +57,6 @@ struct ALResampler_s {
 };
 
 
-
 struct ALResampler_s28;
 typedef struct ALResampler_s28 ALResampler_s28;
 
@@ -91,18 +88,6 @@ struct ALFx;
 typedef struct ALFx ALFx;
 
 
-
-
-
-extern float g_audioResamplerInverseFixedPointUnit;
-
-extern float g_matrixIdentityUnitValue;
-
-
-extern float g_matrixFloatIdentityUnitValue;
-
-extern float g_matrixFloatToFixedScale;
-
 struct AudioReverbParameterStateView;
 
 
@@ -124,7 +109,6 @@ struct ALFx {
 #line 110
 };
 
-extern float g_audioResamplerMaximumRatio;
 
 typedef struct ALFilter_u1 {
     void *source;
@@ -137,8 +121,6 @@ typedef struct ALFilter_u1 {
     s16 outp;
     s32 type;
 } ALFilter_u1;
-extern char g_audioSaveAssertConditionText[];
-extern char g_audioSaveText[];
 #if defined(__has_include)
 #endif
 #endif

@@ -4,13 +4,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 
 
-
-extern void Menu_InitializeOptionsScene(void);
-
-
-extern void Menu_ConfigureOptionsCamera(void);
-
-
 struct LevelActor;
 #if defined(__has_include)
 #endif

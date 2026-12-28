@@ -6,15 +6,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 
 
-
-extern void Node_SkipResourceOperation(void);
-
 struct ArchiveTextureEntry;
 typedef struct ArchiveTextureEntry ArchiveTextureEntry;
-
-
-
-
 
 
 struct TimerFrontendUpdateImageReleaseTimers;
@@ -33,23 +26,6 @@ struct ArchiveImageReleasePool {
 #line 77
 };
 
-extern int g_frontendResourceFirstScreen;
-
-
-
-
-
-extern s32 Node_GetFirstResourceScreen(void);
-
-
-
-
-
-
-
-
-extern s16 Node_GetTextureEntryHeight(s32 index);
-
 
 struct Style;
 struct Style {
@@ -58,7 +34,6 @@ struct Style {
     s32 v[5];
 };
 
-extern s16 Node_GetResourceScreenCount(void);
 
 struct FileHeader;
 typedef struct FileHeader FileHeader;
@@ -83,19 +58,11 @@ struct FileHeader {
 #line 175
 };
 
-extern void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes);
 #line 179
-
-
-
-extern s16 Node_GetTextureEntryWidth(s32 index);
-
-
 
 
 struct Style;
 typedef struct Style Style;
-
 
 
 struct ArchiveImageReleasePool;
@@ -104,10 +71,6 @@ typedef struct ArchiveImageReleasePool ArchiveImageReleasePool;
 struct ArchiveTextureDataEntryView;
 struct FrontendTextureTimerEntry;
 
-
-
-
-extern s32 Node_GetTextureChromaKey(s32 index);
 
 struct ArchiveTextureDataEntryView;
 struct FrontendTextureTimerEntry;

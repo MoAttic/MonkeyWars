@@ -122,13 +122,10 @@ struct SharedPlayer;
 /* The canonical declaration of every global another unit reads. Each is typed as its definition: no use site
    retypes one. */
 extern const char g_animationText[10];
-extern unsigned int g_arenaCompatibilityTable[192];
 extern void *g_artsendSelectedTextureResource;
-extern unsigned char g_audioDmaCacheEntries[];
 extern const float g_barrelFlaggedEffectRandomRanges[4];
 extern const char g_binariesIndexText[15];
 extern const char g_bloodlustWeaponData[22];
-extern const char g_cartridgeIndex[16];
 extern const char g_cinemasIndexText[14];
 extern CollisionResult *g_collisionCurrentActor;
 extern struct ControllerProfile g_combinedControllerProfile;
@@ -171,7 +168,6 @@ extern MenuScissorRect g_menuPlayerScissorRects[4];
 extern struct NameSpinnerEntry g_multiplayerNameEntryStates[4];
 extern struct CNavData_t g_navigationGraph;
 extern const char g_objectsIndex[14];
-extern const char g_pakFormatInt06[5];
 extern const char g_pakPakStateNoteName[16];
 extern struct CCollisionInfo2_t g_particleCollisionProbeResult;
 extern const char g_particleEffects[17];
@@ -207,10 +203,8 @@ extern const char s_animModelsIndexText[18];
 extern const char s_animObjectIndexText[18];
 extern const char s_animObjectInfoText[17];
 extern const char s_flyModeOffText[13];
-extern const unsigned char s_headerText[7];
 extern const char s_simpModelsIndexText[18];
 extern const char s_simpModelText[11];
 extern const char s_simpObjectIndexText[18];
 extern const char s_simpPartModelText[16];
-extern unsigned int s_smackFormat[4];
 #endif

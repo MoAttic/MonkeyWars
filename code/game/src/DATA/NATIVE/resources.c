@@ -2,4 +2,3 @@
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 
 struct Manager g_resourceRequestManager;
-ResourceLoadWorker g_resourceCacheWorker;

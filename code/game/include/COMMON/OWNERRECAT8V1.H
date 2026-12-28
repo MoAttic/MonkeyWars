@@ -57,12 +57,6 @@ struct MenuOverlayOwnerView {
 };
 
 
-
-extern void SmpButton_WrapButtonWidget(s32 widgetId);
-
-
-extern void SmpButton_RegisterButtonClass(void);
-
 struct NodeMenuShowSlotById;
 typedef struct NodeMenuShowSlotById NodeMenuShowSlotById;
 
@@ -116,16 +110,11 @@ struct RecordSmpButtonWrapButtonWidget {
 struct RecordSmpButtonWrapButtonWidget;
 typedef struct RecordSmpButtonWrapButtonWidget RecordSmpButtonWrapButtonWidget;
 
-extern void SmpOverlay_RegisterOverlayClass(void);
-
-
-extern void SmpOverlay_ShowSlotNodeById(sm_dlmultiuser *context, s32 index, s32 id);
 
 struct RecordSmpButtonEnsureButtonWrapper;
 typedef struct RecordSmpButtonEnsureButtonWrapper RecordSmpButtonEnsureButtonWrapper;
 
 struct Key;
-
 
 
 #if defined(__has_include)

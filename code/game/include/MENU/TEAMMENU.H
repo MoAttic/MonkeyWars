@@ -10,7 +10,6 @@
 
 extern float g_weaponWheelPositiveAnglePeriod;
 
-extern float g_teamMenuFloatConstantDe;
 
 extern float g_weaponWheelNegativeAnglePeriod;
 
@@ -64,11 +63,6 @@ struct TeamInfo;
 extern float g_barrelApproachClearance;
 
 extern float g_teamWheelPlayerShieldDuration;
-
-
-
-
-
 
 
 extern char s_selectTeamText[];

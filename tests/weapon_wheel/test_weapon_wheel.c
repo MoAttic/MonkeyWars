@@ -44,7 +44,6 @@ f32 g_weaponWheelScalePoolPrefix[2] = {1.0f, 1.0f};
 Shared_Game g_gameSettings;
 ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
 WeaponRecord *g_weaponInfoByType[22];
-void *g_displayListCursor;
 int UI_ScreenTop(int layer) { (void)layer; return -1; }
 
 static WeaponWheelInput fake_weapon_input;

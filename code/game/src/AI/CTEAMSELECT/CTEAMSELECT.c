@@ -401,10 +401,6 @@ void TeamSelect_DrawWeaponWheelSprites(CBarrel *menu, void *unusedView, SharedPl
 #line 420
 }
 
-/** Preserve the empty hook at VRAM 0x80218464. */
-void TeamSelect_EmptyWeaponWheelHook(void) {
-}
-
 s32 TeamSelect_TryCloseWeaponWheel(void *resetTimerStorage, void *resetOwnerStorage) {
     f32 closeDelay;
 

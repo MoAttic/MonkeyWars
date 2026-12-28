@@ -79,17 +79,9 @@ struct SlotSelectionLayout {
 typedef struct SlotSelectionLayout SlotSelectionLayout;
 
 
-
 /* The 528-byte menu block at g_profileStatisticsScreen that Frontend_CreateSlotSelectionMenu allocates: its owner names each
    slot it writes, and the neighbouring menu units keep their own view structs over the same block,
    so consumers reach it through casts from this canonical spelling. */
-
-
-
-
-
-
-
 
 
 extern void *g_characterSelectionMenu;
@@ -98,13 +90,9 @@ extern SlotSelectionLayout g_characterSelectionMenuEntries[];
 
 /* Focus_AdvanceActiveSlot_Menu advances the cursor word it is handed, the menu block's slot at +0x10C. */
 extern void *g_profileStatisticsScreen;
-extern void Focus_AdvanceActiveSlot(int *cursor);
 extern void *Cache_AllocateMemory(s32 size);
-extern NodeMenuCreateOverlayNode *SmpOverlay_CreateOverlayNode(MenuOverlayOwnerView *, s32);
-extern void SmpOverlay_ShowSlotById(MenuMultiUserOwnerView *, s32, s32);
 extern void Random_SetSelectedStage(s32, s32);
 extern s32 Key_FindCharacterPreviewRow(s32);
-extern void Menu_ShowPlayerCharacterSelection(s32);
 #if defined(__has_include)
 #endif
 #endif

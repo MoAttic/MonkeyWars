@@ -110,7 +110,6 @@ static void test_bounds(void) {
     Test_Check(flat_box[0] == FLT_MAX && flat_box[1] == 0.0f && flat_box[2] == FLT_MAX, "one point flat box");
     Region_ComputeHorizontalBounds(flat_box, 2, points);
     Test_Check(flat_box[0] == -FLT_MAX && flat_box[2] == FLT_MAX, "two points span the flat box");
-    Gregion_NoOperation();
 }
 
 static void test_colors(void) {

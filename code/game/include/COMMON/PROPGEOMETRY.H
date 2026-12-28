@@ -11,21 +11,14 @@
 struct StaticObject;
 
 
-
-
-
 extern float g_simpleObjectScaleTransitionTiming[2];
 
 
 extern float g_simpleObjectAlternateScaleTransitionTarget;
 
 
-
-
-
 struct PropGeometry;
 typedef struct PropGeometry PropGeometry;
-
 
 
 struct PackedPlacedPropDefinition;
@@ -129,15 +122,6 @@ struct StaticModelAnimationDescriptor;
 struct OwnerStaticInstanceDrawDistanceFadedModel;
 
 
-
-
-
-
-
-
-
-
-
 struct StaticObject;
 
 struct ModelOwner;
@@ -146,14 +130,11 @@ struct ModelOwner;
 struct StaticObject;
 typedef struct StaticObject StaticObject;
 
-extern f32 g_staticObjectSharedAngle;
 
 struct PlacedPropRecord;
 typedef struct PlacedPropRecord PlacedPropRecord;
 
 extern float g_simpleObjectAlternateScaleTransitionFactor;
-
-
 
 
 struct PackedPlacedPropDefinition;
@@ -166,9 +147,6 @@ struct OwnerStaticInstanceDrawDistanceFadedModel;
 typedef struct OwnerStaticInstanceDrawDistanceFadedModel OwnerStaticInstanceDrawDistanceFadedModel;
 
 
-
-
-
 extern char g_simpObjectIndexText[];
 extern char s_litVerticesText;
 
@@ -178,7 +156,6 @@ extern char s_statModelsIndexText[];
 extern char s_statModelText[];
 extern void Geometry_ExpandBasicModel(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
-extern char s_staticObjectResourceTag[];
 
 extern s32 Geometry_GetViewEffect(void);
 #if defined(__has_include)

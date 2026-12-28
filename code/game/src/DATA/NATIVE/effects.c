@@ -25,7 +25,6 @@
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "RENDER/RESIDENT_TEXTURE_MENU_VIEWS.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
-#include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 
 struct LevelActor *g_fragTagObjectiveActor;
@@ -58,14 +57,12 @@ void *g_opaqueMaterialGroupList;
 s32 g_materialInstanceCount;
 s32 g_materialGroupCount;
 void *g_translucentMaterialGroupTree;
-s32 g_modelInstanceQueueCount;
 void *g_translucentMaterialGroupList;
 GeometryModelInstanceEntry g_materialInstances[1000];
 NodeGeometryGroupModelInstances g_materialGroups[120];
 s32 g_modelBatchResourceCount;
 void * g_modelBatchResources[256];
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
-struct QueuedModelInstance g_modelInstanceQueue[32];
 CVector3 g_cachedSurfaceNormal;
 f32 g_particleYawMatrixScratch[16];
 float g_loadingViewMatricesUsRev1[172];

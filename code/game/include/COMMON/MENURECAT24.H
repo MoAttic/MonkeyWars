@@ -6,53 +6,27 @@
 #include "COMMON/SHAREDPLAYER.H"
 extern s32 g_pakScanActive;
 
-extern char g_pakNoteDeleteSucceededDialogResource[];
-
-extern int g_pakScoreAtLeast9999Title;
-
 
 extern s32 g_pakProfileLoadActive;
-
 
 
 extern s32 g_pakMenuPromptAccepted;
 
 extern s32 g_pakSaveMenuActiveDe;
 
-extern int g_pakScoreBelow150Title;
 
 extern s32 g_pakRequestLatched;
 
-extern int g_pakScoreBelow300Title;
 
 extern void *g_pakSnapshotGameNameFixed;
 
-extern int g_pakScoreBelow500Title;
-
-extern int g_pakScoreBelow50Title;
-
-extern int g_pakScoreBelow800Title;
-
-extern int g_pakScoreBelow1300Title;
-
-extern int g_pakScoreBelow3000Title;
 
 extern s32 g_pakProfileLoadMode_de;
-
-extern int g_pakAlternatePromptEnabled;
-
-extern int g_pakScoreBelow6500Title;
 
 
 extern s32 g_pakUsable;
 
 extern s32 g_pakNoteSelectProbesNote;
-
-extern int g_controllerPakOverwriteNoteIndex;
-
-extern char g_pakNoteDeleteFailedDialogResource[];
-
-extern int g_pakScoreBelow2000Title;
 
 
 extern s32 g_introSelectedItem;
@@ -67,16 +41,10 @@ struct PlayerPakTimerView;
 extern s32 g_pakNoteTitleSelector;
 
 
-
-extern int g_pakScoreBelow9999Title;
-
 extern void *g_pakProfileGameNameFixed;
 
-extern int g_pakScoreBelow4500Title;
 
 extern s32 g_pakProbeRequested;
-
-
 
 
 #if defined(__has_include)

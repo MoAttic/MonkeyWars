@@ -5,7 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern float g_transitionAlphaUnsignedConversionBase;
 
 
 struct ColorEntry;
@@ -20,9 +19,6 @@ struct ColorEntry {
 _Static_assert(sizeof(struct ColorEntry) == 8, "color entry record");
 
 
-
-
-
 struct StridedTable;
 
 struct SceneActorMatchDescriptor;
@@ -35,42 +31,24 @@ _Static_assert(sizeof(struct SceneActorMatchDescriptor) == 16, "pack record");
 struct SceneActorMatchDescriptor;
 
 
-
 struct OwnerSceneUnlockActiveSectionResources;
 typedef struct OwnerSceneUnlockActiveSectionResources OwnerSceneUnlockActiveSectionResources;
-
-
-
-
-
 
 
 struct ColorEntry;
 typedef struct ColorEntry ColorEntry;
 
 
-
-
 struct ScenePackSectionTableView;
-
-
-
-
-
-
 
 
 struct ScenePackSectionTableView;
 typedef struct ScenePackSectionTableView ScenePackSectionTableView;
 
 
-
 extern float g_nearestRouteFrameAbsentIndex;
 
 struct OwnerSceneUnlockActiveSectionResources;
-
-
-
 
 
 /* Clip section 1 has a stride/count header and 0x38-byte pose records.

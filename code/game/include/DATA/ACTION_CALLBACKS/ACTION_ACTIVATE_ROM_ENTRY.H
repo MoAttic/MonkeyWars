@@ -1,4 +1,0 @@
-#ifndef DATA_ACTION_CALLBACKS_ACTION_ACTIVATE_ROM_ENTRY_H
-#define DATA_ACTION_CALLBACKS_ACTION_ACTIVATE_ROM_ENTRY_H
-extern char Action_ActivateActorAndClearMotion[];
-#endif

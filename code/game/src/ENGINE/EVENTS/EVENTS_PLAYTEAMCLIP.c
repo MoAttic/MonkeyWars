@@ -32,25 +32,7 @@ extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 /* Plays an effect at a position through SoundElement_PlayPositionedSoundWithScale unless g_gameSession.simFrozen is set, selecting the target from the given object's type and team masks and choosing the scale from the global option flags. Adapted from Events_PlayClipEvent with the null object test and case 2 removed, a team test for case 0, a mask test for case 1, and the scale constants changed. */
 
 
-
-
-
-
-
-
-
-
-
-
-
 /* Effect callback that fires only near an object's height: when the event's height lies within k_eventUpperHeightRange below or k_eventLowerHeightRange above the object's y at 0xC, it forwards the event to Events_ApplyDamageEvent with mode 1 and flags 0x200. */
-
-
-
-
-
-
-
 
 
 static inline void fire(char *sourceActor, void *target, s32 kind, CVector3 position, struct IntPair params)
@@ -84,11 +66,6 @@ void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 
 
     CScene_StartEventClips(&g_world, resource, emitterParams.value, emitterPosition,
                   (f32)emitterParams.angle * k_eventEmitterAngleConstants[1], (f32)emitterParams.scale * k_eventEmitterAndClipScaleConstants[0]);
-}
-
-/* The handler of an event that does nothing. */
-void Events_IgnoreEvent(int unusedSource, int unusedTarget, int unusedKind, int unusedPosition, ...)
-{
 }
 
 _Static_assert(sizeof(EventCounterParameters) == sizeof(ContactEffectStyle), "Events_PlayTeamClip payload has the size of the handler payload");

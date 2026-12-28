@@ -22,8 +22,6 @@ extern ActorStateCallback Turret_Setup;
 extern ActorStateCallback Weapon_AdvanceSpinAndTriggerMode;
 extern ActorStateCallback Weapon_ApproachSpinPhaseAndRelease;
 extern ActorStateCallback Weapon_EaseSpinForActionFive;
-extern ActorStateCallback Weapon_EmptyAlternateFireHook;
-extern ActorStateCallback Weapon_EmptyChargeStateHook;
 extern ActorStateCallback Weapon_EnterChargeStateWithCues;
 extern ActorStateCallback Weapon_InitializeChargeAndStartupCues;
 extern ActorStateCallback Weapon_InitializeChargeForWeaponEight;
@@ -113,12 +111,6 @@ extern PlayerStateCallback Player_BeginJump;
 extern PlayerStateCallback Player_BeginLateralLeap;
 extern PlayerStateCallback Player_ClearGlobalFlagBit;
 extern PlayerStateCallback Player_DampMotion;
-extern PlayerStateUpdate Player_EmptyHandlerAfterAimPreviousPositionAtReset_de;
-extern PlayerStateUpdate Player_EmptyHandlerAfterResetObjectVelocity_de;
-extern PlayerStateUpdate Player_EmptyHandlerAfterResetStunFlags_de;
-extern PlayerStateCallback Player_EmptyHandlerAfterStartMovingOnStickInput_de;
-extern PlayerStateCallback Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de;
-extern PlayerStateCallback Player_EmptyHandlerBeforeUpdateGroundMoveState_de;
 extern PlayerStateCallback Player_ResetMovementInput;
 extern PlayerStateCallback Player_ResetObjectVelocity;
 extern PlayerStateCallback Player_ResetStunAndReleaseHandles;
@@ -141,10 +133,6 @@ extern PlayerStateCallback Playerai_ClearPlayerWeaponLock;
 extern PlayerStateUpdate Playerai_EnterMovingSequenceState;
 extern PlayerStateUpdate Playerai_EnterStoppedSequenceState;
 extern PlayerStateCallback Playerai_InitializeActorModelEffect;
-extern PlayerStateCallback Playerai_NoopRoundEndWaitFirst_de;
-extern PlayerStateCallback Playerai_NoopRoundEndWaitSecond_de;
-extern PlayerStateCallback Playerai_NoopShortSequenceWaitFirst_de;
-extern PlayerStateUpdate Playerai_NoopShortSequenceWaitSecond_de;
 extern PlayerStateCallback Playerai_OffsetActorForState15;
 extern PlayerStateCallback Playerai_RequestTrackFifty;
 extern PlayerStateCallback Playerai_ResetPlayerAfterDeath;
@@ -200,19 +188,14 @@ extern SessionCallback Session_DrawIntroBackdrop;
 extern SessionCallback Session_DrawMode10Session;
 extern SessionCallback Session_DrawMode11Session;
 extern SessionCallback Session_DrawMode12Session;
-extern SessionCallback Session_DrawMode15Revision1;
 extern SessionCallback Session_DrawMode16Credits;
 extern SessionCallback Session_DrawMode17Credits;
-extern SessionCallback Session_DrawMode18;
-extern SessionCallback Session_DrawMode19;
 extern SessionCallback Session_DrawMode4Backdrop;
 extern SessionCallback Session_DrawMode5Session;
-extern SessionCallback Session_DrawMode6;
 extern SessionCallback Session_DrawMode8Session;
 extern SessionCallback Session_DrawMode9Session;
 extern SessionCallback Session_DrawRoundTimeoutSession;
 extern SessionCallback Session_DrawSessionWithRoundTimeout;
-extern SessionCallback Session_DrawTransitionMode;
 extern SessionCallback Session_EnterPendingSessionMode;
 extern SessionCallback Session_HandleMode10Input;
 extern SessionCallback Session_HandleMode11Input;
@@ -223,15 +206,9 @@ extern SessionCallback Session_HandleMode5Input;
 extern SessionCallback Session_HandleMode7Transition;
 extern SessionCallback Session_HandleMode9Input;
 extern SessionCallback Session_InitializeFrontendScreenState;
-extern SessionCallback Session_InitializeMode15Revision1;
 extern SessionCallback Session_InitializeMode16Credits;
 extern SessionCallback Session_InitializeMode17Credits;
-extern SessionCallback Session_InitializeMode18;
-extern SessionCallback Session_InitializeMode19;
-extern SessionCallback Session_InitializeMode2;
-extern SessionCallback Session_InitializeMode6;
 extern SessionCallback Session_InitializeMode8Scene;
-extern SessionCallback Session_InitializeTransitionMode;
 extern SessionCallback Session_ResetMode10Items;
 extern SessionCallback Session_ResetMode11Items;
 extern SessionCallback Session_ResetMode12Items;
@@ -243,39 +220,33 @@ extern SessionCallback Session_ResumeSelectedSession;
 extern SessionCallback Session_SetMode7AudioState;
 extern SessionCallback Session_SetupLoadingBackdropRev1;
 extern SessionCallback Session_StartRound;
-extern SessionCallback Session_UpdateActiveSession;
 extern SessionCallback Session_UpdateBootPakProbe;
-extern SessionCallback Session_UpdateMode15Revision1;
-extern SessionCallback Session_UpdateMode18;
-extern SessionCallback Session_UpdateMode19;
 extern SessionCallback Session_UpdateMode6;
-extern SessionCallback Session_UpdateMode8;
-extern CameraModeCallback Gsky_FloorSurfaceNoOp;
 
 
 #include "COMMON/SESSION_CALLBACKS.H"
 struct SessionCallbacks g_sessionCallbacks[] = {
     {Session_InitializeFrontendScreenState, Session_UpdateBootPakProbe, Session_DrawRoundTimeoutSession},
     {Session_ResetSceneForIntro, Session_AdvanceIntroForMemorySize, Session_DrawIntroBackdrop},
-    {Session_InitializeMode2, Session_AdvanceToModeFive, Session_DrawCenteredIntroText},
+    {NULL, Session_AdvanceToModeFive, Session_DrawCenteredIntroText},
     {Session_ClearSessionPlayerPools, Session_AdvanceToModeFour, Session_SetupLoadingBackdropRev1},
     {Session_ResetMode4Effects, Session_AdvanceToModeEight, Session_DrawMode4Backdrop},
     {Session_ResetMode5Items, Session_HandleMode5Input, Session_DrawMode5Session},
-    {Session_InitializeMode6, Session_UpdateMode6, Session_DrawMode6},
+    {NULL, Session_UpdateMode6, NULL},
     {Session_SetMode7AudioState, Session_HandleMode7Transition, Session_DrawFullscreenBackdrop},
-    {Session_InitializeMode8Scene, Session_UpdateMode8, Session_DrawMode8Session},
+    {Session_InitializeMode8Scene, NULL, Session_DrawMode8Session},
     {Session_ResetMode9Items, Session_HandleMode9Input, Session_DrawMode9Session},
     {Session_ResetMode10Items, Session_HandleMode10Input, Session_DrawMode10Session},
     {Session_ResetMode11Items, Session_HandleMode11Input, Session_DrawMode11Session},
     {Session_ResetMode12Items, Session_HandleMode12Input, Session_DrawMode12Session},
-    {Session_StartRound, Session_UpdateActiveSession, Session_DrawSessionWithRoundTimeout},
-    {Session_ResumeSelectedSession, Session_UpdateActiveSession, Session_DrawSessionWithRoundTimeout},
-    {Session_InitializeMode15Revision1, Session_UpdateMode15Revision1, Session_DrawMode15Revision1},
+    {Session_StartRound, NULL, Session_DrawSessionWithRoundTimeout},
+    {Session_ResumeSelectedSession, NULL, Session_DrawSessionWithRoundTimeout},
+    {NULL, NULL, NULL},
     {Session_InitializeMode16Credits, Session_HandleMode16CreditsInput, Session_DrawMode16Credits},
     {Session_InitializeMode17Credits, Session_HandleMode17CreditsInput, Session_DrawMode17Credits},
-    {Session_InitializeMode18, Session_UpdateMode18, Session_DrawMode18},
-    {Session_InitializeMode19, Session_UpdateMode19, Session_DrawMode19},
-    {Session_InitializeTransitionMode, Session_EnterPendingSessionMode, Session_DrawTransitionMode},
+    {NULL, NULL, NULL},
+    {NULL, NULL, NULL},
+    {NULL, Session_EnterPendingSessionMode, NULL},
 };
 
 struct ActorKindOperations g_actorDefinitionTable = {Weapon_InitializeFireStateCallbacks, NULL};
@@ -305,10 +276,10 @@ struct ActorKindOperations *g_actorTypeOperations[] = {
 };
 
 CameraModeCallback *g_cameraGameplayModeCallbacks[][2] = {
-    {NULL, Gsky_FloorSurfaceNoOp},
+    {NULL, NULL},
 };
 
-CameraModeCallback *g_cameraModeCallbacks[] = {Gsky_FloorSurfaceNoOp};
+CameraModeCallback *g_cameraModeCallbacks[] = {NULL};
 static struct ActorTriggerOperations emptyTrigger;
 static struct ActorTriggerOperations triggers2[] = {
     {NULL, NULL}, {PlayerMatrix_RequestOpen, NULL},
@@ -379,8 +350,8 @@ struct ActionState g_playerActionStateHandlers[] = {
     {Player_ZeroBodyVelocity, Player_UpdateFlyMode, &g_collisionProfiles[COLLISION_PROFILE_FLY], {0, 1, 131072}},
     {NULL, Player_UpdateFlyMode, &g_collisionProfiles[COLLISION_PROFILE_FLY], {0, 1, 131072}},
     {Player_StartMovingOnStickInput, Player_UpdateStandingState, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 1, 131072}},
-    {Player_EmptyHandlerAfterStartMovingOnStickInput_de, Playerai_UpdateWalkingMovement, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 2010, 196608}},
-    {Player_EmptyHandlerBeforeUpdateGroundMoveState_de, Player_UpdateGroundMoveState, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 2660, 196608}},
+    {NULL, Playerai_UpdateWalkingMovement, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 2010, 196608}},
+    {NULL, Player_UpdateGroundMoveState, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 2660, 196608}},
     {Player_BeginJump, Player_UpdateJumpAscent, &g_collisionProfiles[COLLISION_PROFILE_JUMP], {2048, 2030, 131072}},
     {NULL, Player_UpdateJumpAirMotion, &g_collisionProfiles[COLLISION_PROFILE_JUMP], {2048, 2030, 131072}},
     {Player_BeginLateralLeap, Player_UpdateLateralLeap, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 2030, 131072}},
@@ -392,11 +363,11 @@ struct ActionState g_playerActionStateHandlers[] = {
     {Player_DampMotion, Player_UpdateFloatPose, &g_collisionProfiles[COLLISION_PROFILE_FLOAT_POSE], {0, 2010, 131072}},
     {Player_DampMotion, Player_UpdateFloatPose, &g_collisionProfiles[COLLISION_PROFILE_FLOAT_POSE], {0, 2010, 131072}},
     {Player_ResetMovementInput, Player_UpdateSwimmingState, &g_collisionProfiles[COLLISION_PROFILE_SWIM], {256, 2620, 131072}},
-    {Player_ResetObjectVelocity, Player_EmptyHandlerAfterResetObjectVelocity_de, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {524288, 1, 131072}},
-    {Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de, Player_AimPreviousPositionAtReset, &g_collisionProfiles[COLLISION_PROFILE_FLY], {1048576, 1, 131072}},
-    {Playerai_ResetPlayerAfterDeath, Player_EmptyHandlerAfterAimPreviousPositionAtReset_de, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 0, 65536}},
+    {Player_ResetObjectVelocity, NULL, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {524288, 1, 131072}},
+    {NULL, Player_AimPreviousPositionAtReset, &g_collisionProfiles[COLLISION_PROFILE_FLY], {1048576, 1, 131072}},
+    {Playerai_ResetPlayerAfterDeath, NULL, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 0, 65536}},
     {Player_ResetStunAndReleaseHandles, NULL, &g_defaultActorCollisionInfo, {0, 0, 65536}},
-    {Player_ResetStunFlags, Player_EmptyHandlerAfterResetStunFlags_de, &g_defaultActorCollisionInfo, {0, 0, 65536}},
+    {Player_ResetStunFlags, NULL, &g_defaultActorCollisionInfo, {0, 0, 65536}},
     {Playerai_BeginRoundEndWait, Playerai_UpdateRoundEndWait, &g_defaultActorCollisionInfo, {0, 0, 65536}},
     {Playerai_StartSequenceTen, Playerai_UpdateSequence50Wait, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7000, 65536}},
     {Playerai_StartSequence30, Playerai_UpdateSequence40Wait, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7100, 65536}},
@@ -415,13 +386,13 @@ struct ActionState g_playerActionStateHandlers[] = {
     {Playerai_ClearPlayerWeaponLock, Playerai_EnterMovingSequenceState, &g_collisionProfiles[COLLISION_PROFILE_WEAPON_LOCKED], {32768, 2010, 131072}},
     {Playerai_ResetPlayerWeaponLock, Playerai_EnterStoppedSequenceState, &g_collisionProfiles[COLLISION_PROFILE_WEAPON_LOCKED], {32768, 2010, 196608}},
     {Playerai_OffsetActorForState15, Playerai_UpdateHazardDamage, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 9200, 131072}},
-    {Playerai_NoopRoundEndWaitFirst_de, Playerai_UpdateTargetFacing, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 1, 131072}},
-    {Playerai_NoopRoundEndWaitSecond_de, Playerai_UpdateRoundEndViewAngles, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 1, 131072}},
+    {NULL, Playerai_UpdateTargetFacing, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 1, 131072}},
+    {NULL, Playerai_UpdateRoundEndViewAngles, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 1, 131072}},
     {Playerai_StartPlayerSequence71, Playerai_UpdateSequence71RunEndPose, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7043, 65536}},
     {Playerai_StartPlayerSequence72, Playerai_UpdateSequence72RunEndPose, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7044, 65536}},
     {Playerai_StartPlayerSequence73, Playerai_UpdateSequence73RunEndPose, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7045, 65536}},
     {Playerai_StartPlayerSequence74, Playerai_UpdateSequence74RunEndPose, &g_collisionProfiles[COLLISION_PROFILE_SEQUENCE], {0, 7046, 65536}},
-    {Playerai_NoopShortSequenceWaitFirst_de, Playerai_NoopShortSequenceWaitSecond_de, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 23300, 131072}},
+    {NULL, NULL, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 23300, 131072}},
     {Playerai_SetRunEndFlag, Playerai_UpdateRunEndTransition, &g_collisionProfiles[COLLISION_PROFILE_GROUND], {0, 23301, 131072}},
 };
 
@@ -676,7 +647,7 @@ static uintptr_t weaponStates[] = {
     0, 0, 0x2, 0, (uintptr_t)Weaponai_TryEnterAmmoCostState,
     0, 0x4e84, 0x3f800000, 0, 0,
     0x3, 0, (uintptr_t)Weaponai_TryEnterAmmoCostState, 0, 0x4e84,
-    0x3f800000, 0, 0, 0xb, (uintptr_t)Weapon_EmptyAlternateFireHook,
+    0x3f800000, 0, 0, 0xb, 0,
     (uintptr_t)Weapon_UpdateHeldAlternateFire, 0, 0x4ee8, 0x3f800000, 0,
     0, 0xffffffff, 0, 0, 0,
     0, 0, 0, 0, (uintptr_t)&weaponStates[0],
@@ -735,7 +706,7 @@ static WeaponRecord weapons[] = {
     {&weaponNames[0], {1219, 3000, 0, -1, -1, -1, -1, 0}, 3, 0.0f, 0,
      {NULL, NULL, NULL, NULL, NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[442], NULL, Weapon_EaseSpinForActionFive},
     {&weaponNames[1], {1220, 3001, 0, -1, -1, 760, 761, 0}, 3, 0.0f, 0.87266469f,
-     {&ammo[0], &ammo[1], NULL, &ammo[0], &ammo[1], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[242], NULL, Weapon_EmptyChargeStateHook},
+     {&ammo[0], &ammo[1], NULL, &ammo[0], &ammo[1], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[242], NULL, NULL},
     {&weaponNames[2], {1221, 3002, 3203, -1, -1, 730, 730, 0}, 35, 0.0f, 0,
      {&ammo[2], &ammo[3], NULL, &ammo[31], &ammo[32], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[0], NULL, NULL},
     {&weaponNames[3], {1222, 3003, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 1.0471977f,

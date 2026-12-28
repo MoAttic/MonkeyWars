@@ -1,7 +1,6 @@
 #include <ctype.h>
 #include <string.h>
 #include "COMMON/ENTRYRECAT0V3.H"
-#include "COMMON/LONE/CONTROLLER_SI_MESSAGE_QUEUE.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"

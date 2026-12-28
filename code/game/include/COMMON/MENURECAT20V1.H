@@ -6,24 +6,15 @@
 extern const float g_multiplayerNameEntryTimingLimits;
 
 
-
-
 struct Spinner;
 typedef struct Spinner Spinner;
 
 
-
 struct NameSpinnerEntry;
-
-
-
-
 
 
 struct NameSpinnerEntry;
 typedef struct NameSpinnerEntry NameSpinnerEntry;
-
-extern float g_multiplayerNameCursorWidthScale;
 
 
 struct PlayerNameTextEntry;
@@ -35,9 +26,7 @@ struct Spinner;
 struct PlayerNameTextEntry;
 
 
-
 typedef u8 SavedPlayerName[24];
-extern u8 g_multiplayerSavedPlayerNames[];
 
 extern void Control_SaveControllerSetup(void);
 #if defined(__has_include)

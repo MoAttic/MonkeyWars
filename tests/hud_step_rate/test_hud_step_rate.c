@@ -33,7 +33,6 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
 void Onscrn_DrawTextF(void *, f32, f32, s32, s32, s32, f32, f32) {}
 void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32) {}
 void OnScreen_FillRectangle(s32, s32, s32, s32, u8, u8, u8, u8) {}
-void OnScreen_SetupFillMode(void) {}
 void Hud_AnchorBegin(int, int) {}
 void Hud_AnchorEnd(void) {}
 s32 IsModeThirteen(void) {

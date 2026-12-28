@@ -49,10 +49,6 @@ u32 Graphu64_NextRandom(void) {
     return s_random++;
 }
 
-u32 Defs_GetMemorySize(void) {
-    return 0x800000;
-}
-
 void Defs_MoveMemory(u8 *destination, u8 *source, s32 bytes) {
     memmove(destination, source, (size_t)bytes);
 }

@@ -7,7 +7,6 @@
 
 /* Draw the inset viewport border with black bands and a one-pixel outline. */
 void Geometry_InvalidateMaterialKeys(void);
-extern void * g_displayListCursor;
 
 /* Fills a black rectangle of the menu grid. */
 static void fill_black(s32 left, s32 top, s32 right, s32 bottom) {

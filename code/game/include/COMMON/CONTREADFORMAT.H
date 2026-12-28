@@ -33,7 +33,6 @@ struct ALSndPlayeralSndpNew {
 struct ALGlobalsalSndpNew;
 typedef struct ALGlobalsalSndpNew ALGlobalsalSndpNew;
 
-extern int g_controllerInitialized;
 
 struct ALSndpConfig;
 struct ALSndpConfig {

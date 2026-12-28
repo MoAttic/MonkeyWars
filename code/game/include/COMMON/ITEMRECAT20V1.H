@@ -22,8 +22,6 @@ _Static_assert(sizeof(ImageTableEntry) == 8, "image table entry record");
 #include "COMMON/VECTOR4F.H"
 
 
-
-
 /* The number of free nodes in the resource node pool. */
 extern s32 g_resourceFreeNodeCount;
 
@@ -234,9 +232,6 @@ struct AttachmentEventTableView;
 typedef struct AttachmentEventTableView AttachmentEventTableView;
 
 
-
-
-
 struct MatrixF;
 struct MatrixF {
     f32 m[4][4];
@@ -271,7 +266,6 @@ struct AudioSynthVoiceAllocatorView;
 typedef struct AudioSynthVoiceAllocatorView AudioSynthVoiceAllocatorView;
 
 
-
 typedef signed int ( *WidgetEventHandler)(void *, signed int, signed int, signed int, signed int);
 
 
@@ -289,7 +283,6 @@ struct Field_s32_2E0;
 
 struct MapBlockAllocatorView;
 typedef struct MapBlockAllocatorView MapBlockAllocatorView;
-
 
 
 struct UnitMtx;
@@ -335,7 +328,6 @@ struct ALHeap;
 typedef struct ALHeap ALHeap;
 
 
-
 struct ResourceSmpFlickerCreateFlickerWidget;
 typedef struct ResourceSmpFlickerCreateFlickerWidget ResourceSmpFlickerCreateFlickerWidget;
 
@@ -346,9 +338,6 @@ struct IntPair {
 };
 /* Two 4 byte words = 8 bytes. */
 _Static_assert(sizeof(struct IntPair) == 8, "int pair record");
-
-
-
 
 
 struct DialogPlayerState;
@@ -396,8 +385,6 @@ struct ControllerInitStatusBytes;
 typedef struct ControllerInitStatusBytes ControllerInitStatusBytes;
 
 
-
-
 struct Block24;
 typedef struct Block24 Block24;
 
@@ -418,16 +405,10 @@ struct Extra {
 };
 
 
-
-
 struct Vec3Words;
 struct Vec3Words {
     s32 w[3];
 };
-
-
-
-
 
 
 struct StateFlags;
@@ -445,9 +426,6 @@ struct OSMesgQueue;
 struct PlayerOptions;
 
 
-
-
-
 struct RecGobjinstSampleBoneTranslation;
 typedef struct RecGobjinstSampleBoneTranslation RecGobjinstSampleBoneTranslation;
 
@@ -459,7 +437,6 @@ struct RecGobjinstSampleBoneTranslation {
     s32 pad0;
     s32 pad1;
 };
-
 
 
 struct ParamsRecAt8V1;
@@ -479,8 +456,6 @@ struct Node75 {
 struct Field_s32_2E0;
 typedef struct Field_s32_2E0 Field_s32_2E0;
 
-extern int g_difficulty;
-
 
 struct InventorySlot;
 struct InventorySlot {
@@ -492,18 +467,11 @@ struct InventorySlot;
 typedef struct InventorySlot InventorySlot;
 
 
-
 struct ObjRecAt40V1;
 typedef struct ObjRecAt40V1 ObjRecAt40V1;
 
 
-
-
-
 extern float g_motionTrackDecodeRangeStart;
-
-
-
 
 
 struct Body;
@@ -527,16 +495,7 @@ struct ALHeap {
 };
 
 
-
 struct TextBoundsText;
-
-
-
-
-
-
-
-
 
 
 struct ALMIDIEvent;
@@ -580,9 +539,6 @@ struct MenuTextOwnerView;
 typedef struct MenuTextOwnerView MenuTextOwnerView;
 
 
-
-
-
 struct BoneRotationTrackView;
 typedef struct BoneRotationTrackView BoneRotationTrackView;
 
@@ -593,10 +549,6 @@ struct FrontendTextureTimerEntry {
     s16 retained;
     s16 unused;
 };
-
-
-
-
 
 
 union func_8022E280_S1_U744;
@@ -616,7 +568,6 @@ struct ChoiceMenuState {
     s32 transitionTimer;
     s32 nextScreen;
 };
-
 
 
 struct BufferPool;
@@ -668,8 +619,6 @@ struct InstanceHdr {
 };
 
 
-extern int g_audioContextInitialized;
-
 struct BarrelTrackActorView;
 typedef struct BarrelTrackActorView BarrelTrackActorView;
 
@@ -677,15 +626,11 @@ struct GlyphBuffer;
 typedef struct GlyphBuffer GlyphBuffer;
 
 
-
-
 struct TextEntry;
 struct TextEntry {
     s32 id;
     void *text;
 };
-
-
 
 
 struct Shape;
@@ -699,7 +644,6 @@ typedef struct Shape Shape;
 
 struct UnitVtx;
 typedef struct UnitVtx UnitVtx;
-
 
 
 struct Shield {
@@ -721,10 +665,6 @@ struct Key;
 typedef struct Key Key;
 
 
-
-
-
-
 struct TripleEventsFireWithinHeightRange;
 typedef struct TripleEventsFireWithinHeightRange TripleEventsFireWithinHeightRange;
 
@@ -736,9 +676,6 @@ struct ALEventListItem;
 typedef struct ALEventListItem ALEventListItem;
 
 
-
-
-
 struct PackedMatrixWords;
 struct PackedMatrixWords {
     u32 upper[8];
@@ -746,18 +683,8 @@ struct PackedMatrixWords {
 };
 
 
-
-struct OSPifRam;
-struct OSPifRam {
-    u32 ramarray[15];
-    u32 pifstatus;
-};
-
 struct EffectColorContribution;
 typedef struct EffectColorContribution EffectColorContribution;
-
-
-
 
 
 struct ReadWord;
@@ -765,8 +692,6 @@ struct ReadWord {
     s32 word;
     u8 byte;
 };
-
-
 
 
 struct ActorAnimationEventTable;
@@ -795,7 +720,6 @@ struct ALPlayer_s {
 };
 
 
-
 struct HashNode;
 struct HashNode {
     s32 key;
@@ -808,14 +732,12 @@ struct InstanceHdr;
 typedef struct InstanceHdr InstanceHdr;
 
 
-
 struct VoiceMatchingKeyView;
 typedef struct VoiceMatchingKeyView VoiceMatchingKeyView;
 
 
 struct Params;
 typedef struct Params Params;
-
 
 
 struct OSMesgQueue;
@@ -833,9 +755,6 @@ struct MenuRules {
 
 struct TextEntry;
 typedef struct TextEntry TextEntry;
-
-
-
 
 
 struct QuadENGDrawNumericWidgetChildren;
@@ -883,11 +802,6 @@ struct UnitVtx {
 extern int g_staticObjectResourceSerial;
 
 
-
-
-
-extern unsigned char g_unreadByte;
-
 struct ActorInstanceHeader;
 struct ActorInstanceHeader {
     s32 w[2];
@@ -896,19 +810,10 @@ struct ActorInstanceHeader {
 };
 
 
-
-
-
 extern int g_resourceLoadBusyPriority;
 
 
-
 struct TripleEventsFireWithinHeightRange;
-
-
-
-
-
 
 
 struct MatrixF;
@@ -916,7 +821,6 @@ typedef struct MatrixF MatrixF;
 
 
 struct MapBlockAllocatorView;
-
 
 
 struct Header;
@@ -927,11 +831,6 @@ struct Header {
 
 struct Vec3Words;
 typedef struct Vec3Words Vec3Words;
-
-
-
-
-
 
 
 struct SmpControlItemView;
@@ -947,11 +846,9 @@ typedef void ( *VoidCallback)(void);
 struct ReadWord;
 typedef struct ReadWord ReadWord;
 
-extern int g_debugLinkRetryLimit;
 
 struct Buf16;
 typedef struct Buf16 Buf16;
-
 
 
 struct Buf16;
@@ -980,7 +877,6 @@ struct Request {
 };
 
 
-
 struct AudioVoiceChannelFilterView;
 struct AudioVoiceChannelFilterView {
     void *source;
@@ -990,7 +886,6 @@ struct AudioVoiceChannelFilterView {
 
 
 struct AudioVoiceChannelFilterView;
-
 
 
 struct Header44;
@@ -1018,14 +913,11 @@ struct ImageHeader;
 extern float k_eventEmitterAngleConstants[2];
 
 
-
 struct SoundSlotHandleView;
 
 
 struct ListPreviousLinkView;
 typedef struct ListPreviousLinkView ListPreviousLinkView;
-
-
 
 
 struct TrackRequestIds;
@@ -1035,14 +927,12 @@ struct PackedMatrixWords;
 typedef struct PackedMatrixWords PackedMatrixWords;
 
 
-
 struct MenuTextOwnerView;
 struct MenuTextOwnerView {
     char pad0[0x8];
     s32 flags;
 };
 _Static_assert(sizeof(struct MenuTextOwnerView) == 12, "pack record");
-
 
 
 struct Header;
@@ -1059,9 +949,6 @@ struct MenuOptionLabelView {
 };
 
 
-
-extern int g_modelEditorApplyToAllRecords;
-
 struct VoiceMatchingKeyView;
 
 struct Args;
@@ -1072,18 +959,13 @@ struct Args {
 struct OSThread_s;
 
 
-
-
 extern int g_controllerPakChannelStates[];
 
 struct HashNode;
 typedef struct HashNode HashNode;
 
 
-
-
 extern float g_creditsScrollPosition;
-
 
 
 struct BufferPool;
@@ -1146,11 +1028,6 @@ struct ALEventListItem {
 };
 
 
-
-
-
-
-
 struct MenuOptionLabelView;
 typedef struct MenuOptionLabelView MenuOptionLabelView;
 
@@ -1170,21 +1047,12 @@ struct BoneRotationTrackView {
 };
 
 
-
 struct Link;
 struct Link {
     unsigned short from;
     unsigned short to;
     unsigned char type;
 };
-
-struct OSPifRam;
-typedef struct OSPifRam OSPifRam;
-
-
-
-
-
 
 
 struct ScalarPair;
@@ -1201,11 +1069,6 @@ struct ObjRecAt40V1 {
 };
 
 
-
-
-
-
-
 struct Block24;
 struct Block24 {
     s32 words[6];
@@ -1217,12 +1080,6 @@ struct ALVoiceConfig_s {
     s16 fxBus;
     u8 unityPitch;
 };
-
-
-
-
-
-
 
 
 /* Per-button tap, age, repeat and hold counters consumed by the input update. */
@@ -1265,9 +1122,6 @@ struct Args;
 typedef struct Args Args;
 
 
-
-
-
 struct BreakableDamageScaleView;
 typedef struct BreakableDamageScaleView BreakableDamageScaleView;
 
@@ -1276,9 +1130,6 @@ extern int g_geometryTranslucentRenderMode;
 
 struct Link;
 typedef struct Link Link;
-
-
-
 
 
 struct ALEvent;
@@ -1295,8 +1146,6 @@ struct TrackRequestIds {
 _Static_assert(sizeof(struct TrackRequestIds) == 12, "track request ids record");
 
 
-
-
 struct CacheResourceNode;
 struct CacheResourceNode {
     void *data;
@@ -1306,15 +1155,10 @@ struct CacheResourceNode {
 };
 
 
-
-
-
-
 struct Table;
 typedef struct Table Table;
 
 extern int g_controllerPakChannelStatuses[];
-
 
 
 struct ResourceManagerState;
@@ -1327,12 +1171,8 @@ struct ScalarPair;
 typedef struct ScalarPair ScalarPair;
 
 
-
 struct ControllerProfile;
 typedef struct ControllerProfile ControllerProfile;
-
-
-
 
 
 struct Query;
@@ -1356,17 +1196,12 @@ struct SmpControlItemView;
 struct EffectColorContribution;
 
 
-
-
 struct SoundSlotHandleView;
 typedef struct SoundSlotHandleView SoundSlotHandleView;
 
 
-
 struct AudioVoiceChannelFilterView;
 typedef struct AudioVoiceChannelFilterView AudioVoiceChannelFilterView;
-
-
 
 
 struct BarrelTrackActorView;
@@ -1375,7 +1210,6 @@ struct BarrelTrackActorView {
     s32 reservedWordB;
     Triple vec;
 };
-
 
 
 struct ChoiceMenuState;
@@ -1388,7 +1222,6 @@ struct Model;
 typedef struct Model Model;
 
 
-
 struct ArchiveTextureDataEntryView;
 struct ArchiveTextureDataEntryView {
     s32 unused;
@@ -1397,10 +1230,7 @@ struct ArchiveTextureDataEntryView {
 };
 
 
-
 extern int g_controllerPakState[];
-
-
 
 
 extern int g_geometryOpaqueRenderMode;
@@ -1408,14 +1238,6 @@ extern int g_geometryOpaqueRenderMode;
 
 struct CROMEventEntry_t;
 typedef struct CROMEventEntry_t CROMEventEntry;
-
-
-
-
-
-
-
-
 
 
 struct RumbleEffectNode;
@@ -1431,8 +1253,6 @@ struct AttachmentEventTableView {
 _Static_assert(sizeof(struct AttachmentEventTableView) == 12, "attachment event table record");
 _Static_assert(__builtin_offsetof(struct AttachmentEventTableView, entryCount) == 4, "attachment event table record");
 _Static_assert(__builtin_offsetof(struct AttachmentEventTableView, entries) == 8, "attachment event table record");
-
-
 
 
 struct ParamsRecAt8V1;

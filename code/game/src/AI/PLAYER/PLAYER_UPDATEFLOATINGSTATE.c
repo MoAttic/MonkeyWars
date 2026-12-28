@@ -17,16 +17,9 @@
    the sound timer at 0x11C4 passes 45, restarting it at a random value below 15. */
 
 
-
-
-
-
-
-
 extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
 extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, LevelActor *, Tuning *, f32);
-extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 frameStep) {
     s32 idle;
@@ -42,7 +35,6 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 fram
     player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x1000u) && 2.0f < player->stateTime) {
-        TeamSelect_EmptyWeaponWheelHook();
         body->position1.y = 0.0f;
         G_SoundAt(734, body->position0, -1);
         player->surfaced = 0;

@@ -28,7 +28,6 @@ extern void *g_resourceAllocationCandidate;
 
 #include "COMMON/ENTRYRECAT18V3.H"
 #include "COMMON/RESOURCE_CACHE.H"
-extern u32 Defs_GetMemorySize(void);
 extern void HashTable_InitializeResourceTable(s32);
 extern int g_resourceCacheNodeCapacity;
 extern Manager g_resourceRequestManager;
@@ -44,10 +43,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
 
     (void)unused;
     (void)count;
-    g_resourceCacheNodeCapacity = 1024;
-    if (Defs_GetMemorySize() > 0x400000) {
-        g_resourceCacheNodeCapacity *= 2;
-    }
+    g_resourceCacheNodeCapacity = 2048;
     g_resourceCacheManager.nodes = (struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(struct CMemEntry)));
     g_resourceFreeNodeStack = Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(void *)));
     g_resourceCacheManager.links = (struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest)));
@@ -85,8 +81,6 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
  * node could be reclaimed). */
 
 
-
-
 extern void Cache_DetachResourceRequest(void *, CMemEntry *);
 
 static inline CMemEntry *find_stale(CMemEntry **recent) {
@@ -117,10 +111,6 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
  * 0 when nothing could be freed. Adapted by inlining Cache_AcquirePendingResourceEntry as a static helper. */
 
 
-
-
-
-
 static inline void *pool_alloc(s32 byteCount) {
     struct CMemEntry *cacheEntry;
 
@@ -146,14 +136,6 @@ extern void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount);
 
 
 /* Looks up a key in the hash table under the queue lock and, if found, bumps the object's reference count, flags it, stamps it and passes it to List_MoveIntrusiveToHead, returning the object. Adapted from Cache_TouchResourceByKey, with the count/flag updates added and the object returned. */
-
-
-
-
-
-
-
-
 
 
 extern void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request);

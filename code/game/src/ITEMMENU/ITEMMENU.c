@@ -337,9 +337,6 @@ s32 ItemMenu_RestoreBootMemory(void) {
     return 0;
 }
 
-void ItemMenu_RestoreBootMemoryNoOp(void) {
-}
-
 s32 ItemMenu_IsRestorableAddress(u32 address) {
     address |= 0x80000000;
     if (((address) >= ((uintptr_t)(&(g_systemBootMarker))) && (address) < ((uintptr_t)(&(g_systemBootMarker))) + (16)) || address == ((uintptr_t)(&g_systemBootMarkerComparison))) {
@@ -366,9 +363,6 @@ s32 ItemMenu_IsRestorableAddress(u32 address) {
         return 0;
     }
     return 1;
-}
-
-void ItemMenu_IsRestorableAddressNoOp(void) {
 }
 
 /* 800CB0A0.CPP */

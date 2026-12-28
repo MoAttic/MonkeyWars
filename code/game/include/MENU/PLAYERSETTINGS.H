@@ -16,17 +16,6 @@ struct StateInfo;
 struct TeamInfo;
 
 
-
-
-
-
-
-
-
-extern float g_profileGameSpeedWrapLimit;
-
-
-
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -252,9 +252,6 @@ int MovingAI_GetDeviceHealth(struct LevelActor *unused0, Dest *deviceState) {
     return deviceState->actionTimer;
 }
 
-void MovingAI_DeviceHealthNoOp(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
-}
-
 /* 800C6BC4.CPP */
 
 /* 80204E78_7_DATA3.CPP */

@@ -3,10 +3,6 @@
 #include "TYPES.H"
 #include "COMMON/OSTHREAD_S.H"
 
-extern char g_serialDmaAssertionCondition[];
-
-
-
 
 struct OSMesgQueue;
 

@@ -66,13 +66,6 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
     out->z = Graphu64_ShakeBetween(value, o->shakeHorizontal * scale);
 }
 
-/** Preserve the empty hook at VRAM 0x80239FBC. */
-void Gsky_FloorSurfaceNoOp(struct GameplayCamera *unusedCamera) {
-}
-
-void Gsky_DrawViewportEffectNoOp(void) {
-}
-
 void Gsky_UpdateFloorSurface(void *gameplayCamera) {
     Node75 *object;
     GameplayCamera *camera = gameplayCamera;

@@ -92,11 +92,6 @@ s32 Menu_TryCreateMenu(void *first, void *second, void *third) {
     return Menu_CreateMenuFromParameters(third, second) != 0;
 }
 
-/* Returns zero. */
-s32 Menu_ReturnZeroTemplateHook(void) {
-    return 0;
-}
-
 /* Returns the word at offset 0x1C of the object that offset 0x14 of a record points to. */
 
 s32 Menu_GetInnerMenuLock(MenuBuildState *outer) {

@@ -43,7 +43,7 @@
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/RESULTS.H"
-#include "RENDER/ONWORLDVIEWDRAW.H"
+#include "COMMON/RESULTS.H"
 #include "CAMERA/CAMERA.H"
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
@@ -88,8 +88,6 @@
 
 /* 80233920.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-
-
 
 
 void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVector3 *out) {
@@ -152,9 +150,6 @@ extern float g_frameElapsedTime;
  * override colour g_playerSequenceSavedViewBytes when g_playerSequenceCompletionPending is set, darkened when option 0x4000 is set); it then
  * notifies the player list through Playerai_UpdateViewPlayerProjection when Cinema_IsSequenceInWindow is clear and IsModeThirteen is set,
  * and finishes the entity through Cinema_DrawSequenceOverlay. */
-
-
-
 
 
 extern u8 g_playerSequenceSavedViewBytes[4];
@@ -335,9 +330,6 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     }
     Cinema_DrawSequenceOverlay(entity);
 }
-
-
-
 
 
 /* 80233920_2.CPP */
@@ -695,17 +687,9 @@ const float k_CameraEncodedWordsBlock7[2] = {
  * radius (half again as tall) is stored at 0x368. */
 
 
-
-
-
 extern void Graphu64_TransformPoints(void *, CVector3 *, CVector3 *, s32);
 extern void Visdata_BuildFrustumPlanes(void *, CVector3 *, CVector3 *, CVector3 *, CVector3 *, CVector3 *);
 extern void Region_ComputePointBounds(void *, s32, CVector3 *);
-
-
-
-
-
 
 
 static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov) {
@@ -987,11 +971,6 @@ extern float g_frameElapsedTime;
 extern s32 g_hudReferenceViewportWidth;
 typedef struct CameraRuntimeMode CameraRuntimeModeView;
 typedef struct Lights CameraFrameLights;
-
-
-
-
-
 
 
 extern CameraModeCallback *g_cameraModeCallbacks[];
@@ -1506,12 +1485,11 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
 }
 
 /* 80233920_7.CPP */
-/* Draws one view of the game world: after the per-frame setup (OnWorldViewDraw) it runs the world, player,
+/* Draws one view of the game world: it runs the world, player,
  * effect, particle, object and translucent passes for the view in order, skipping the player and effect
  * passes in the alternate HUD mode (Cinema_IsSequenceInWindow) and running the extra passes only when IsModeThirteen
  * allows; when debug flag 0x200 is set it then clears the view's rectangle at 0x29C..0x2A8 to the far
  * depth with a fill-rectangle command. */
-
 
 
 extern s32 Cinema_IsSequenceInWindow(void);
@@ -1531,14 +1509,8 @@ extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 extern void Playerai_DrawViewPlayer(void *, char *);
 
 
-
-
-
-
-
 void Camera_DrawWorldViewLayers(char *view, char *world) {
 
-    OnWorldViewDraw();
     Scene_DrawVisibleInstances(world, view);
     if (Cinema_IsSequenceInWindow() == 0) {
         Playerai_UpdateViewModelBounds((void *)g_gameSession.menu, view);
@@ -1612,10 +1584,6 @@ const unsigned char k_CameraEncodedBytes[13] = "Camera Texts";
 #endif
 
 
-
-
-
-
 /* 800C83DC.CPP */
 #if !(defined(VERSION_US_REV1))
 const float k_CameraEncodedWordsBlock4[1] = {
@@ -1658,8 +1626,6 @@ static inline f32 Camera_ApproachValue(f32 value, f32 target, f32 step) {
     }
     return value;
 }
-
-
 
 
 void Camera_EaseViewportRectangle(GameplayCamera *camera, f32 a, f32 b, f32 c, f32 d) {
@@ -1851,7 +1817,6 @@ const float k_CameraHalfWords[1] = {
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
-extern void Gsky_DrawViewportEffectNoOp(void);
 extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);
 /* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_gameSession.simFrozen is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
@@ -1890,9 +1855,6 @@ void Camera_DrawActiveViews(void *owner, void *world)
         HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
 #line 1829
-        if (racer->monochrome != 0) {
-            Gsky_DrawViewportEffectNoOp();
-        }
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
         HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(&racer->messageList); /* menus outside the panel */
@@ -1958,21 +1920,7 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
  * screen at unit size. Returns the last message node. */
 
 
-
-
-
 extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-
-
-
-
-
-
-
-
-
-
-
 
 
 static inline CCameraText *recycle(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
@@ -2147,7 +2095,6 @@ extern float g_cameraMessageDropScale;
 extern float g_cameraMessageVerticalOffsetScale;
 extern float g_cameraMessageLargeTextScale;
 extern float g_cameraMessageSmallTextScale;
-extern float g_cameraMessageVerticalScale;
 extern float g_cameraMessageDefaultScale;
 extern float g_cameraMessageFadeInAngleScale;
 extern float g_cameraMessageFullAlpha;

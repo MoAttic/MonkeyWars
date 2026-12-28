@@ -3,14 +3,12 @@
 #include "TYPES.H"
 
 
-
 struct TransferScratch;
 typedef struct TransferScratch TransferScratch;
 
 
 struct WriteWord;
 typedef struct WriteWord WriteWord;
-
 
 
 struct WordAndByteResult;
@@ -39,7 +37,6 @@ struct WordAndByteResult {
 };
 
 
-
 struct ReadHalfword;
 typedef struct ReadHalfword ReadHalfword;
 
@@ -52,22 +49,6 @@ struct ReadHalfword {
 };
 
 
-
-
-extern unsigned char g_debugLinkReceivedDataByte;
-
-
-extern int g_debugLinkImageByteCount;
-
-
-extern int g_debugLinkImagePending;
-
-
-
-
-
-
-extern int g_debugLinkImageLoadAddress;
 #if defined(__has_include)
 #endif
 #endif

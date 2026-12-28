@@ -4,10 +4,8 @@
 #define COMMON_DISPLAY_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/SCHEDULER_TASK.H"
 /**
- * One frame of the display ring. It keeps the cache slot until the frame is captured. The byte span between the
- * direction and the surface is reserved so the session layout around the ring stays fixed.
+ * One frame of the display ring. It keeps the cache slot until the frame is captured.
  */
 typedef struct Frame Frame;
 struct Frame {
@@ -15,9 +13,6 @@ struct Frame {
     f32 fourthScalar; /* 0x00C */
     f32 secondScalar; /* 0x010 */
     CVector3 direction; /* 0x014: SetFrameDirection */
-    OSScTask_s reservedTask; /* 0x020 */
-    OSScMsg reservedDone; /* 0x0F0 */
-    void * colorImage; /* 0x110 */
     u32 resourceSlot; /* 0x114 */
     Frame * previous; /* 0x12C */
     Frame * next; /* 0x130 */

@@ -12,8 +12,6 @@ void ClearFrameDirection(void *frame) {
     view->direction.y = 0.0f;
 }
 
-void OnFrameComplete(void *schedule) {}
-
 
 void SetFrameDirection(void *frame, void *directionStorage) {
     Frame *view = frame;

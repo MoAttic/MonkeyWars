@@ -138,7 +138,6 @@ void Player_SetPlayerState(void *player, void *body, s32 state) {
 void Player_UpdateViewAngles(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
 void Player_UpdateFlyingThrustAndBoost(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
 void Player_UpdateGroundThrustAndBoost(void *player, void *body, void *parameters, f32 frameStep) { (void)frameStep; }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 void Gsky_ResetHeadBob(void *camera) {}
 void Gsky_PostTargetedScreenMessage(void) {}
 CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *pool,

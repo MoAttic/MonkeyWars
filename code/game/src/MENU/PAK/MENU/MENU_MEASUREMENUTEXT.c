@@ -12,7 +12,6 @@
 #include "MENU/MENU_BUILD_STATE.H"
 #include "ONSCRN/HUD_DRAW.H"
 
-u32 Defs_GetMemorySize(void);
 int IsModeThirteen(void);
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *);
 f32 Menu_MeasureLine(u8 *, f32, f32);
@@ -113,8 +112,7 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
         metrics->height = to_pixels(font->height * (f32)g_hudReferenceViewportHeight * g_menuTextAlternateFontHeightScale);
         break;
     case 1:
-        if ((IsModeThirteen() != 0 && (text->flags & 0x40000000u) != 0) ||
-            (g_gameSettings.local != 0 && (s32)text->flags < 0 && Defs_GetMemorySize() == 0x400000)) {
+        if (IsModeThirteen() != 0 && (text->flags & 0x40000000u) != 0) {
             metrics->width = 284;
             metrics->height = 222;
         } else {

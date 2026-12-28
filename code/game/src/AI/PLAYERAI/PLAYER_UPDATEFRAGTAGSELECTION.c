@@ -53,9 +53,6 @@ s32 Player_CheckTeamPointWin(CPlayerPool *);
 /* Updates round state, player health and round-start presentation. */
 
 
-
-void TeamSelect_EmptyWeaponWheelHook(void);
-
 void Playerai_InitializePlayerHealth(void *);
 
 void * Playerai_GetPlayerByIndex(void *, u32);
@@ -255,7 +252,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 234
                                     break;
                                 }
-                                TeamSelect_EmptyWeaponWheelHook();
                                 player->locked = 0;
                                 Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 1);
                                 Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
@@ -328,7 +324,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 308
                         break;
                     }
-                    TeamSelect_EmptyWeaponWheelHook();
                     rotatingPlayer->locked = 0;
                     Actor_RequestActorState(&rotatingPlayer->weapon, &rotatingPlayer->weapon.behavior, 1);
                     Player_PlacePlayerAtSpawnPoint(rotatingPlayer, rotatingPlayer->currentItem, 0, 1);
@@ -409,7 +404,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 389
                         break;
                     }
-                    TeamSelect_EmptyWeaponWheelHook();
                     chosenPlayer->locked = 0;
                     Actor_RequestActorState(&chosenPlayer->weapon, &chosenPlayer->weapon.behavior, 1);
                     Player_PlacePlayerAtSpawnPoint(chosenPlayer, chosenPlayer->currentItem, 0, 1);
@@ -490,7 +484,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 472
                                     break;
                                 }
-                                TeamSelect_EmptyWeaponWheelHook();
                                 flippedPlayer->locked = 0;
                                 Actor_RequestActorState(&flippedPlayer->weapon, &flippedPlayer->weapon.behavior, 1);
                                 Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
@@ -743,8 +736,6 @@ static inline SharedPlayer *player_at(CPlayerPool *world, u32 index) {
     }
     return player;
 }
-
-
 
 
 extern f32 Gobjinst_UpdateActorController(void *base, f32 frameStep);

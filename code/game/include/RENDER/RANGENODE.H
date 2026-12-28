@@ -19,8 +19,6 @@ extern float k_teamClipFlagFortyScale;
 struct Limit;
 typedef struct Limit Limit;
 
-extern void Events_IgnoreEvent(int unusedActor, int unusedEvent, int unusedValue, int unusedContext, ...);
-
 struct EventCounterParameters;
 typedef struct EventCounterParameters EventCounterParameters;
 
@@ -39,7 +37,6 @@ extern float k_eventUpperHeightRange;
 extern float k_eventLowerHeightRange;
 
 extern float k_teamClipFlagTwentyScale;
-
 
 
 struct EventCounterParameters;
@@ -64,7 +61,6 @@ extern float g_dynamicLightFalloffUnit;
 
 struct ParamsEventsStartActorEmitter;
 typedef struct ParamsEventsStartActorEmitter ParamsEventsStartActorEmitter;
-
 
 
 extern float g_dynamicLightDirectionScale;

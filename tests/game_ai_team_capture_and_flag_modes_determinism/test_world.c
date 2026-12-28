@@ -453,7 +453,6 @@ s32 Cteamselect_GetFourWayStickSlot(void *player) {
 void TeamSelect_CloseTeamWheel(void *menu) {
     ((TeamMenu *)menu)->state = 3;
 }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 float Hud_TextAspectScale(void) {
     return 1.0f;
 }

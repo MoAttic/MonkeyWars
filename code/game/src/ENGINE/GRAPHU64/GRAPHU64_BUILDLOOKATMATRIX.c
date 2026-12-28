@@ -16,23 +16,12 @@
 extern f32 g_boundedIntegrationAndEaseConstants[2];
 
 
-
-
-
-
-
 /* Builds a look-at view matrix (ultralib R_LookAtF) from an eye, a target and an up vector,
    substituting a fallback x component when the up vector is parallel to the view direction.
    Adapted from ultralib gu/lookat.c with single-precision const extern constants, the degenerate check and the 1.0 held in a temporary. */
 
 
-
-
 /* Returns the normalised cross product of a path node's two edge vectors, cached in g_cachedSurfaceNormal for the last node seen, with a default up vector for a null node. Adapted from Region_GetCachedCeilingNormal, which it inlines to compute the raw cross product, with the result normalised through Graphu64_NormalizeVector_de and cached by a second last-node word; the inlined copy records its last node before copying its result. */
-
-
-
-
 
 
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
@@ -98,10 +87,6 @@ f32 Graphu64_ReduceAngle(f32 angle) {
         return fmodf(angle, 6.2831855f);
     }
     return angle;
-}
-
-/** Perform the no-op callback at VRAM 0x8027451C. */
-void Graphu64_ReturnWithoutWork(void) {
 }
 
 /** Draws a number from 0 to 0x7FFFFFFF from the Shared authority stream. */

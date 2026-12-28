@@ -84,10 +84,6 @@ int Cache_QueryResourceEntryCount(void) {
     return g_resourceRecencyList.count;
 }
 
-int Cache_ReturnZero(void) {
-    return 0;
-}
-
 extern void Cache_ReleaseResourceCompletely(void *, void *);
 
 /* Frees a block from Cache_AllocateMemory: releases the heap node stored 16 bytes before it under the heap lock. A null

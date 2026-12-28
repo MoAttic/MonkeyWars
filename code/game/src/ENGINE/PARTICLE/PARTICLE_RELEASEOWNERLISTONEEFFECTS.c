@@ -31,15 +31,7 @@ extern void Particle_FinishActorEffects(void *actor);
 extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
 
 
-
-
-
-
-
-
 extern void Particle_Release(void *a, void *b);
-
-
 
 
 /* Apply resource indices and dispatch the optional object effect. */
@@ -64,8 +56,6 @@ void Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 /* Transform the measured attachment position and direction into the target frame. */
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *out, void *in);
-
-
 
 
 extern void Graphu64_TransformDirection(void *matrix, void *input, void *output);
@@ -550,10 +540,6 @@ void Particle_DispatchParticleContactEvents(void *particle) {
 
 int Particle_HasSurfaceFlag(void *particle) {
     return ((u32)((Shared_Particle *)particle)->flags >> 2) & 1;
-}
-
-int Particle_ReturnZero(void) {
-    return 0;
 }
 
 /* Size scale for a particle seen through a camera: the out-of-line copy of the inline particleCameraScale

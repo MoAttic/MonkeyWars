@@ -7,8 +7,6 @@
 extern void SetFrameDirection(void *frame, void *direction);
 
 
-extern void OnFrameComplete(void *schedule);
-
 extern void ClearFrameDirection(void *frame);
 
 

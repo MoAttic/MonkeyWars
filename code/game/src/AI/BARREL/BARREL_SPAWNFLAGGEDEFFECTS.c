@@ -123,9 +123,6 @@ f32 Barrel_GetFlatDistanceSquared(LevelActor *actor, CVector3 point)
     return dx * dx + dz * dz;
 }
 
-void Barrel_IgnoreEffectCallback(void *unused0, void *unused1, BarrelWordPair unused2) {
-}
-
 
 void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     intptr_t fallback;

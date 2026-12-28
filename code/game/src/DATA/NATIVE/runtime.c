@@ -17,7 +17,6 @@
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "RENDER/RESIDENT_TEXTURE_MENU_VIEWS.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
-#include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "PORT/NET_SEAM.H"
 #include "qcommon/com_seat.h"
@@ -32,12 +31,6 @@ const NetSeam *g_netSeam;
 Box g_cameraClipBounds;
 ViewFlags g_cameraRenderFlagState;
 f32 g_cameraFramingTransitionTimer;
-struct PagerState g_resourcePager;
-SlotVirtualReleaseVirtualRegion g_pagerPageMappings[24];
-union PagerSlotLookupStorage g_pagerSlotLookupStorage;
-void *g_pagerLruTail;
-ControllerInitStatusBytes g_pagerTlbSlots[6];
-u16 g_pagerPageCounters[44];
 CollisionResult *g_collisionCurrentActor;
 struct ResMgr g_resourceCacheManager;
 void *g_resourceFreeNodeStack;
@@ -54,7 +47,6 @@ ResourceManagerState g_resourceActivityState;
 u32 g_resourceHashEvenIndexMask;
 void *g_resourceHashBuckets;
 s32 g_resourceHashIndexMask;
-void *g_audioHeap;
 struct RumbleEffectNode g_controllerRumbleNodes[8];
 struct ControllerProfile g_botControllerProfile;
 s32 g_controllerPakProbePending[4];
@@ -64,7 +56,6 @@ s32 g_controllerPakReinitializePending[6];
 Snapshot g_controllerActorSnapshot;
 s32 g_pointLightBufferOffset;
 float g_geometryInitialScaleMatrix[16];
-void *g_displayListCursor;
 f32 g_turretAimSine;
 CVector3 g_cachedCeilingCrossProduct;
 CVector3 g_regionCachedEdgeCross;
@@ -86,7 +77,6 @@ IntrusiveList g_cameraShakeEffectList;
 
 int g_frontendEntryState;
 Vtx g_particleQuadVertices[4];
-UnitVp g_fullScreenViewports[2];
 float g_skyEffectProjectionMatrix[16];
 s32 g_pakRequestLatched;
 int g_gameModeTransitionFrames;
@@ -105,20 +95,8 @@ int g_dispatchingScreenOwner;
 int g_menuElementLoadPeak;
 s32 g_menuElementLoadCount;
 void *g_controllerEventState;
-s32 g_frameHeapBufferIndex;
-s32 g_frameHeapBufferBytes;
-uintptr_t g_frameHeapLowMarks[16];
-s32 g_frameHeapMarkDepth;
-uintptr_t g_frameHeapHighCursor;
-uintptr_t g_frameHeapLowCursor;
 u8 g_onScreenFontTextureStorage[144];
 s32 g_creditsTextDrawingEnabled;
-u64 g_systemClockFrequency;
-void *g_audioContextHeapBuffer;
-struct RenderBufferResources g_renderResourceRecord;
-void *g_depthImageBuffer;
-int g_audioContextHeapBytes;
-void * g_colorImageBuffers[3];
 struct t_resource g_frontendResourceState;
 void *g_frontendResourceScreenFlags;
 /* No bot waits for a seat: an entry with an id of 0 or more is one. */
@@ -126,4 +104,3 @@ struct PlayerJoinRequestEntry g_joinRequestEntries[3] = {{.id = -1}, {.id = -1},
 struct Cup g_scenarioCupProgress;
 LevelGoal g_currentResultMode;
 s32 g_initialMatchStartPending;
-u8 g_pagerPageStorage[24 * 4096];

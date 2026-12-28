@@ -19,15 +19,9 @@
    own assembly in the style of Nav_AddPickupCategoryCosts. */
 
 
-
 extern CNavData g_navigationGraph; /* the navigation graph header (NAVIGATION_GRAPH.H) */
 extern void *Portal_GetGraphPoint(void *, s32);
 extern void Nav_AddGoalNode(CNavData *, int);
-
-
-
-
-
 
 
 s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
@@ -83,7 +77,6 @@ extern void Route_SearchPathByKey(void *graph, s32 key);
 extern void *Portal_FindSearchNode(void *, s32);
 
 extern void Route_ReconstructSearchPath(void *, s32 *, s32);
-
 
 
 extern short Playerai_GetWeaponClassId(SharedPlayer *, s32);
@@ -234,11 +227,6 @@ s32 Nav_IsPickupObjectInSixEntryCategory(s32 objectId) {
             return 1;
         }
     }
-    return 0;
-}
-
-/** Return the empty result used by callers at VRAM 0x8020F59C. */
-int Nav_PickupGoalReturnZero(void) {
     return 0;
 }
 

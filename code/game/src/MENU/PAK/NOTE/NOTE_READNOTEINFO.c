@@ -2,7 +2,7 @@ extern void Cache_ReleaseResource(void *, void *);
 #include <string.h>
 #include "MENU/PAK/pak_note_search.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "RESMGR/resmgr_string_memory.H"
+#include "COMMON/MESSAGESEMAPHORE.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "include_asm.h"
 #include "stddef.h"
@@ -21,9 +21,6 @@ extern void Cache_ReleaseResource(void *, void *);
    returns 0 or -1. */
 
 
-
-
-
 extern void *g_controllerPakNoteLists;
 
 extern u8 g_controllerPakFrontendState;
@@ -33,7 +30,6 @@ extern unsigned char g_controllerPakFilenameAlphabet[68];
 extern void Control_ReadControllerStates(void);
 
 extern void Control_ReleasePakLock(void);
-
 
 
 /* Ports of the console, notes of a card, the codes of a name and the bytes of the card's 123 user pages. */
@@ -86,7 +82,6 @@ static inline void Pak_DecodeNoteName(const u8 *src, u8 *dst, s32 count) {
    company code, reads it back into a temporary buffer through an inlined note read, and stops when
    the bytes compare equal or deletes the note through Note_DeleteNote and retries, returning the
    write result. */
-
 
 
 extern void **Cache_AllocateResource(s32, s32, s32, char *);

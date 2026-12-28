@@ -1,5 +1,0 @@
-#ifndef DATA_ACTION_CALLBACKS_BREAKABLE_HIT_CALLBACK_ADDRESSES_H
-#define DATA_ACTION_CALLBACKS_BREAKABLE_HIT_CALLBACK_ADDRESSES_H
-extern char Action_ResolveBreakableHit[];
-extern char Action_DeactivateBreakable[];
-#endif

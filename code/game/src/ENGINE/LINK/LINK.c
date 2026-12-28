@@ -1,5 +1,8 @@
 #include "include_asm.h"
-#include "GAMECORE/EXTERNS.H"
+#include "TYPES.H"
+#include "COMMON/VECTOR4F.H"
+#include "COMMON/RESIDENT_EVENT_HANDLER.H"
+#include "COMMON/OSPIHANDLE_S.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
@@ -13,7 +16,6 @@
 #include "RENDER/GETPACKSECTION.H"
 
 extern s32 g_gameLoopFrameCount;
-
 
 
 f32 Link_GetLightAnimationOffset(void *link)
@@ -32,16 +34,7 @@ f32 Link_GetLightAnimationOffset(void *link)
    Adapted from alEvtqNew with the loop over the global entry table and the accumulated return changed. */
 
 
-
-
-
-
 /* Adds packed per-axis byte offsets to each entry of a vertex list. */
-
-
-
-
-
 
 
 s32 Link_SumWorldSectionCounts(void) {

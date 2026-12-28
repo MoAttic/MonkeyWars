@@ -63,7 +63,6 @@ QUIET(G_FrontendSetModeOne)
 QUIET(G_MusicPlay)
 QUIET(G_SoundStopExcept)
 QUIET(Geometry_InitializeModelRenderState)
-QUIET(Gsky_DrawPlayerListNoOp)
 QUIET(Heap_InitializeArena)
 QUIET(Hud_Fill)
 QUIET(Hud_FitEnd)
@@ -80,9 +79,7 @@ QUIET(Match_InitParticleQuad)
 QUIET(Match_UpdateMatchCounters)
 QUIET(Menu_DrawCharacterPreviews)
 QUIET(Menu_DrawModels)
-QUIET(Note_AllocateRenderBuffers)
 QUIET(Note_AllocateScratchBuffer)
-QUIET(Note_ClearRenderRecord)
 QUIET(OnScreen_DrawStatusBars)
 QUIET(Ovlgame_InitializeControllerSession)
 QUIET(Ovlgame_InitializeRenderDirection)
@@ -104,7 +101,6 @@ QUIET(ResetSessionPlayerPools)
 QUIET(Rumble_FreeAllPoolNodes)
 QUIET(ScenarioSetup_SetCupCategory)
 QUIET(Scene_LoadSceneResources)
-QUIET(TeamSelect_EmptyWeaponWheelHook)
 QUIET(Tengine_UpdateArtsendTexturePreview)
 QUIET(TextLoad_ResetTextureCache)
 QUIET(Textload_SetTextureEffect)
@@ -159,12 +155,6 @@ int Results_GetWeaponIconValue(int id) {
     return 200 + id;
 }
 
-/* The console asks for the 8 MB machine, so the boot runs its memory notice step. */
-uint32_t Defs_GetMemorySize(void);
-uint32_t Defs_GetMemorySize(void) {
-    return 0x800000u;
-}
-
 float g_attractTimeoutBegin = 30.0f;
 float g_attractTimeoutFinish = 675.0f;
 float g_roundTimeoutBegin = 30.0f;
@@ -195,5 +185,3 @@ void *g_characterPreviewTextReferenceShared1[1];
 void *g_slotSelectionTextReferenceShared3[1];
 ZERO(Random_ChooseRandomCharacter)
 
-/* Cleared and filled by stand ins alone, so its layout is nobody's concern here. */
-unsigned char g_renderResourceRecord[4096];

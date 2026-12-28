@@ -20,23 +20,16 @@ typedef struct ResidentEventHandlerEntry {
  * handler is null. The original walks a table through three parallel scalars (the first row's event, kind and
  * handler); declared as one array, every row the dispatch reads lies inside the declared object. */
 extern ResidentEventHandlerEntry g_alternatePlayerSettingsEventTable[];
-extern ResidentEventHandlerEntry g_buttonWidgetEventTable[];
 extern ResidentEventHandlerEntry g_characterSelectionEventTable[];
 extern ResidentEventHandlerEntry g_compactOptionsEventTable[];
 extern ResidentEventHandlerEntry g_confirmationMenuEventTable[];
 extern ResidentEventHandlerEntry g_equipmentEventTable[];
 extern ResidentEventHandlerEntry g_extraOptionsEventTable[];
-extern ResidentEventHandlerEntry g_flickerWidgetEventTable[];
-extern ResidentEventHandlerEntry g_frameAnimationEventTable[];
-extern ResidentEventHandlerEntry g_germanMatchMenuEventTable[];
 extern ResidentEventHandlerEntry g_gameOptionsEventTable[];
-extern ResidentEventHandlerEntry g_listButtonEventTable[];
 extern ResidentEventHandlerEntry g_matchMenuEventTable[];
 extern ResidentEventHandlerEntry g_matchOptionsEventTable[];
 extern ResidentEventHandlerEntry g_nodePairMenuEventTable[];
-extern ResidentEventHandlerEntry g_numericWidgetEventTable[];
 extern ResidentEventHandlerEntry g_optionsTransitionEventTable[];
-extern ResidentEventHandlerEntry g_overlaySlotEventTable[];
 extern ResidentEventHandlerEntry g_pakDialogEventTable[];
 extern ResidentEventHandlerEntry g_pakProfileHandlersTable[];
 extern ResidentEventHandlerEntry g_pauseMenuEventTable[];
@@ -49,19 +42,14 @@ extern ResidentEventHandlerEntry g_resultsActorEventTable[];
 extern ResidentEventHandlerEntry g_resultsEventTable[];
 extern ResidentEventHandlerEntry g_scenarioCatalogueEventTable[];
 extern ResidentEventHandlerEntry g_scrollingChoiceEventTable[];
-extern ResidentEventHandlerEntry g_settingsColumnEventTable[];
 extern ResidentEventHandlerEntry g_selectionMenuHandlersTable[];
 extern ResidentEventHandlerEntry g_sixChoiceMenuEventTable[];
-extern ResidentEventHandlerEntry g_sliderTransitionEventTable[];
-extern ResidentEventHandlerEntry g_sliderWidgetEventTable[];
 extern ResidentEventHandlerEntry g_soundOptionsEventTable[];
 extern ResidentEventHandlerEntry g_soundSliderEventTable[];
 extern ResidentEventHandlerEntry g_tabOptionsEventTable[];
 extern ResidentEventHandlerEntry g_titleButtonEventTable[];
-extern ResidentEventHandlerEntry g_titleButtonColumnEventTable[];
 extern ResidentEventHandlerEntry g_trialCatalogueEventTable[];
 extern ResidentEventHandlerEntry g_trialOptionsEventTable[];
-extern ResidentEventHandlerEntry g_typedWidgetEventTable[];
 #if defined(__has_include)
 #endif
 #endif

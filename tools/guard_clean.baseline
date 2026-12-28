@@ -165,7 +165,6 @@ clean.boolean-chain code/game/src/ITEMMENU/ITEMMENU.c 3
 clean.boolean-chain code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 5
 clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPHICSETTYPE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
-clean.boolean-chain code/game/src/MENU/ITEMS/SESSION/INITIAL_DATA.c 1
 clean.boolean-chain code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
@@ -191,7 +190,6 @@ clean.boolean-chain code/game/src/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c 1
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 2
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 2
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 2
-clean.boolean-chain code/game/src/PICKUP/PICKUP/PICKUP.c 1
 clean.boolean-chain code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 4
 clean.boolean-chain code/game/src/PICKUP/PICKUP_CANCOLLECT.c 1
 clean.boolean-chain code/input/in_capture.c 1

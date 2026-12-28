@@ -34,7 +34,6 @@ extern void Session_StartRound(GameSession *session);
 extern void SelectSpawnAndStartSession(GameSession *session, s32 target);
 extern void Session_EnterPendingSessionMode(GameSession *session);
 extern void StartSessionThreads(void);
-extern void OnWorldViewDraw(void);
 
 /* The state the units read, with the values the game ships. */
 GameSession g_gameSession;
@@ -158,7 +157,7 @@ void Game_FrameBuilt(void *ring, void *frame) {
     g_gameFrameCounter++;
 }
 void Game_FrameSkipped(void) {}
-void BeginFrameDisplayList(void *session) {}
+void Hud_FrameOpen(void) {}
 void CCinema_UpdateSequence(void) {}
 void Camera_UpdateViewportLayoutAndBounds(void *players) {}
 void Control_TrackControllerPakChanges(void) {}
@@ -428,7 +427,6 @@ static void checkRoundAndModes(void) {
     Session_EnterPendingSessionMode(s_session);
     Test_Check(s_session->mode == 13 && s_session->transitionTime == 0.0f && s_initialized == 1,
                "the pending mode");
-    OnWorldViewDraw();
 }
 
 static void checkDirection(void) {

@@ -5,7 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/ACTIVE.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern void ScenarioSetup_HideResultCatalogueWidgets(void);
 
 struct StateFrontendUpdatePlayerCountScreen;
 struct StateFrontendUpdatePlayerCountScreen {
@@ -33,15 +32,10 @@ struct ResourceBank {
 extern void Frontend_AwardResultAchievements(s32 awarded[][2]);
 
 
-
 extern void Frontend_OpenControllerModeResults(void);
 
 
-extern void Frontend_HideResultBadgeGroup(s32 rootWidgetId);
-
-
 extern s32 Frontend_GetMatchEndReason(void);
-
 
 
 extern void Frontend_InitMatchResultsMenu(void);

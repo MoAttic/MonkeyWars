@@ -517,10 +517,6 @@ void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState)
     }
 }
 
-/** Perform no operation. */
-void Triggered_PathMotionNoOp(void) {
-}
-
 /* Picks the motion sound from the behavior record's platform phase and, at rest, its action state. */
 s32 Triggered_SelectMotionSound(struct LevelActor *context, Dest *option) {
     s32 result;

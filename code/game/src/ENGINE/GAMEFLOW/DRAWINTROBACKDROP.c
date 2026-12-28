@@ -25,29 +25,17 @@
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 
-
 #include "COMMON/SHARED_GAMESLOT.H"
 
-
-extern u32 Defs_GetMemorySize(void);
 
 /* Emits a set-color-image display list command for the current frame buffer, then draws image 0x388
  * scaled to fill the screen dimensions over the image's returned width and height, when both are nonzero. */
 
 
-
-
-
-
 #include "COMMON/DISPLAY.H"
 
 
-
 /* Clears g_expansionMemoryIntroEnabled when CheckTimedSessionTransition accepts its argument with 4.0 and two fours. */
-
-/** Perform no work for callers at VRAM 0x80293DDC. */
-void OnMode5DrawComplete(void *session) {
-}
 
 /* Looks at one Controller Pak slot. The cartridge's own probe fills its records of the port, and the card store says what the
  * slot holds: a pad with a rumble motor and no usable pak is not a ready pak. The probe leaves the pak enabled: the slots stay
@@ -110,8 +98,7 @@ void Session_ResetSceneForIntro(struct GameSession *owner) {
 }
 
 void Session_AdvanceIntroForMemorySize(GameSession *session) {
-    const bool notice = Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled != 0;
-    const s32 next = Boot_ModeAfter(BOOT_MODE_FIRST_LOGO, notice);
+    const s32 next = Boot_ModeAfter(BOOT_MODE_FIRST_LOGO, g_expansionMemoryIntroEnabled != 0);
 
     CheckTimedSessionTransition(session, 12.0f, next, next);
 }
@@ -137,10 +124,6 @@ void Session_AdvanceToModeFour(struct GameSession *value) {
     if (CheckTimedSessionTransition(value, 4.0f, 4, 4) != 0) {
         g_expansionMemoryIntroEnabled = 0;
     }
-}
-
-/** Preserve the empty hook at VRAM 0x80294120. */
-void Session_InitializeMode2(struct GameSession *unusedGameSession) {
 }
 
 void Session_AdvanceToModeFive(struct GameSession *session)

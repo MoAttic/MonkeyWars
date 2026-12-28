@@ -1,5 +1,0 @@
-#ifndef DATA_ACTION_CALLBACKS_BREAKABLE_PROXIMITY_AND_HEALTH_CALLBACK_ADDRESSES_H
-#define DATA_ACTION_CALLBACKS_BREAKABLE_PROXIMITY_AND_HEALTH_CALLBACK_ADDRESSES_H
-extern char Action_UpdateBreakableProximity[];
-extern char Actionai_UpdateHealthFlag[];
-#endif

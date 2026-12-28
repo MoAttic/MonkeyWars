@@ -7,35 +7,21 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 
-struct BlockVirtualFreeVirtualRegion;
-typedef struct BlockVirtualFreeVirtualRegion BlockVirtualFreeVirtualRegion;
-
 struct VirtualRegionOwnerState;
 
 struct VirtualRegionOwnerState;
 typedef struct VirtualRegionOwnerState VirtualRegionOwnerState;
 
-extern void Virtual_ReleaseVirtualRegion(VirtualRegionOwnerState *allocation);
 
 struct Channels;
 typedef struct Channels Channels;
 
 
-
 struct DialogPlayerState;
-
-
-
-
 
 
 struct Block10;
 typedef struct Block10 Block10;
-
-union PagerSlotLookupStorage;
-union PagerSlotLookupStorage {
-    u8 marks[4096];
-};
 
 struct ResourcePageMapping;
 struct ResourcePageMapping {
@@ -70,22 +56,10 @@ struct RegionDesc;
 struct RegionDesc;
 typedef struct RegionDesc RegionDesc;
 
-extern void Virtual_AssignVirtualRegion(RegionDesc *desc);
-
 
 struct ResourcePageMapping;
 typedef struct ResourcePageMapping ResourcePageMapping;
 
-struct BlockVirtualFreeVirtualRegion;
-
-struct PagerState;
-
-
-union PagerSlotLookupStorage;
-typedef union PagerSlotLookupStorage PagerSlotLookupStorage;
-
-/* g_pagerPageMappings: the page mappings of the resource pager */
-typedef struct ResourcePageMapping SlotVirtualReleaseVirtualRegion;
 
 struct NodeVirtualFindRegionForPage;
 typedef struct NodeVirtualFindRegionForPage NodeVirtualFindRegionForPage;
@@ -101,14 +75,8 @@ struct NodeVirtualFindRegionForPage {
 struct Region;
 typedef struct Region Region;
 
-struct PagerState;
-typedef struct PagerState PagerState;
-
 
 struct Block10;
-
-
-
 
 
 #if defined(__has_include)

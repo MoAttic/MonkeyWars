@@ -9,7 +9,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "PORT/QUICKMATCH.H"
 #include "COMMON/VIEWFLAGS.H"
-#include "GFX/TEXT/PLAYERAI_APPLYDAMAGEOVERTIME_DATA.H"
+#include "TYPES.H"
 
 /* Drains a player's ammunition over time: unless Cinema_IsSequenceActive reports a pause, Playerai_IsRoundEndState blocks
    the player, g_worldFrozenFlag is set, bit 1 of g_gameSettings is set or the player's state is below 2, it
@@ -19,7 +19,6 @@
    returns and a clamp-at-zero decrement. */
 
 
-
 int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     short index = actor->selectedWeapon;
@@ -27,10 +26,6 @@ int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
         return 0;
     }
     return g_weaponInfoByType[index]->fields.capacity > 0;
-}
-
-/** Perform the no-op callback at VRAM 0x8022BEEC. */
-void Playerai_NoopDamageSourceCallback_de(void *unused0, void *unused1) {
 }
 
 void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {

@@ -10,25 +10,16 @@ struct SequenceTicksPerQuarterView;
 typedef struct SequenceTicksPerQuarterView SequenceTicksPerQuarterView;
 
 
-extern double g_sequenceTicksToSecondsUnsignedBias;
-
 struct ALEndEvent;
 
 struct ALTempoEvent;
 
 
-
 struct ALEvent;
-
-
 
 
 struct ALSeq_s;
 typedef struct ALSeq_s ALSeq_s;
-
-
-extern float g_sequenceQuarterNoteUnit;
-
 
 
 struct ALSeqMarker;
@@ -59,10 +50,6 @@ struct ALSeq_s {
 struct ALSeqMarker;
 typedef struct ALSeqMarker ALSeqMarker;
 
-
-
-extern s16 read16(ALSeq_s *sequenceObject);
-extern s32 read32(ALSeq_s *sequenceObject);
 
 #if defined(__has_include)
 #endif

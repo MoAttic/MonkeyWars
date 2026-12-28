@@ -9,6 +9,4 @@
    Returns zero. */
 
 extern void *g_extraOptionsScreen;
-extern void MarkMenuEventHandled(void);
-extern short Menu_GetFocusedElementId(void);
 #endif

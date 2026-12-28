@@ -23,7 +23,6 @@ struct MenuListScreen;
 typedef struct MenuListScreen MenuListScreen;
 
 
-
 struct MenuListScreen;
 struct MenuListScreen {
     void *panels[2];
@@ -54,13 +53,8 @@ struct StateMenuSelectAlternatePlayerSettingsEntry {
 };
 
 
-
-
-
 extern void Random_SetMenuChoiceResult(s32);
 
-extern FieldRow g_scrollingChoiceEventIds[];
-extern FieldRow g_scrollingChoiceEventKinds[];
 #if defined(__has_include)
 #endif
 #endif

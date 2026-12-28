@@ -41,10 +41,6 @@ void Gregion_ExpandHorizontalBounds(f32 *bounds, s32 pointCount, CVector3 *point
         } while (i < pointCount);
     }
 }
-/** Empty adjacent entry point included in Gregion_ExpandHorizontalBounds's Splat span. */
-void Gregion_NoOperation(void)
-{
-}
 
 #if defined(VERSION_US)
 unsigned char g_GregionExpandhorizontalboundsTrailingBytes[4] = { 0x00, 0x06, 0x00, 0x00 };

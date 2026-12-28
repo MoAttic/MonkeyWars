@@ -34,8 +34,6 @@ struct EffectBoneNode;
 struct ParticleActorListView;
 typedef struct ParticleActorListView ParticleActorListView;
 
-extern void Fx_RibbonNoop(void);
-
 extern void Fx_ResetEffectContribution(EffectContribution *contribution, s32 effectId);
 
 struct Particle;
@@ -121,7 +119,6 @@ struct Blend;
 struct Key;
 struct Morph;
 
-extern float g_particleQuadMatrixAxisScale;
 
 extern float g_particleRibbonSpecialActorScale;
 
@@ -137,7 +134,6 @@ struct ParticleActorListView;
 
 struct TexturedRibbonResourceView;
 typedef struct TexturedRibbonResourceView TexturedRibbonResourceView;
-
 
 
 extern f32 g_detachedRibbonActorScale;

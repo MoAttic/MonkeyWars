@@ -7,7 +7,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
-#include "RENDER/GAMEFLOW.H"
+#include "COMMON/SESSIONHANDLERROW.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/FIXED_STEP.H"
@@ -17,14 +17,6 @@ extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
 
 
 #include "COMMON/GAME_SESSION.H"
-
-
-
-
-
-
-
-
 
 
 void DrawSessionFade(struct GameSession *session) {

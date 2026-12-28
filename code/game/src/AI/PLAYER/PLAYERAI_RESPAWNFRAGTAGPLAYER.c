@@ -19,7 +19,7 @@
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/OBJRECAT4V6.H"
-#include "COMMON/SOUNDINFO.H"
+#include "TYPES.H"
 #include "TYPES.H"
 #include "WORLD/PLAYERAI_RESPAWNFRAGTAGPLAYER.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
@@ -35,21 +35,12 @@ extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 extern s32 InstHdr_GetActorMotionState(void *levelActor);
 
 
-
-
 extern void *g_playerSequenceActor;
 
 extern void Player_UpdateRunEndPlayer(void *);
 
 
-
 extern void Cache_DrainAndCompactResources(s32 a);
-
-
-
-
-extern void TeamSelect_EmptyWeaponWheelHook(void);
-
 
 
 extern void Playerai_InitializePlayerHealth(void *player);
@@ -127,10 +118,6 @@ void Playerai_UpdateSurfaceHeightEffect(void *surface, CVector3 *position) {
     G_EffectMix(0.0f);
 }
 
-/** Perform no work for callers at VRAM 0x8022EAF4. */
-void Playerai_EmptySurfaceHeightEffectHook(void) {
-}
-
 /** Test whether an actor satisfies the condition selected by an entry type. */
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     const SharedPlayer *owner = player;
@@ -166,10 +153,6 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     }
 }
 
-int Playerai_ReturnZero(void) {
-    return 0;
-}
-
 s32 Playerai_TryEnterLandedState(void *player, LevelActor *actor) {
     if (actor->position1.y <= 0.0f && InstHdr_GetActorMotionState(actor) != 0) {
         Player_SetPlayerState(player, actor, 2);
@@ -179,11 +162,6 @@ s32 Playerai_TryEnterLandedState(void *player, LevelActor *actor) {
 }
 
 /** Update the object's state code from identity, mode, and height bounds. */
-
-
-
-
-
 
 
 void Playerai_SelectMovementAnimation(SharedPlayer *object) {
@@ -209,10 +187,6 @@ void Playerai_SelectMovementAnimation(SharedPlayer *object) {
         }
         object->animationId = 20;
     }
-}
-
-/** Empty adjacent entry point included in Playerai_SelectMovementAnimation's Splat span. */
-void Playerai_EmptyMovementAnimationHook(void) {
 }
 
 void Playerai_AdvanceCurrentRunEndState(void) {
@@ -264,10 +238,6 @@ void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState) {
     }
 }
 
-/** Preserve the empty hook at VRAM 0x8022EDE4. */
-void Playerai_EmptyPlayerResourceHook(void) {
-}
-
 void Playerai_RespawnFragTagPlayer(void *player) {
     s32 mode;
 
@@ -290,7 +260,6 @@ void Playerai_RespawnFragTagPlayer(void *player) {
     default:
         break;
     }
-    TeamSelect_EmptyWeaponWheelHook();
     ((SharedPlayer *)player)->locked = 0;
     Actor_RequestActorState(&((SharedPlayer *)player)->weapon, &((SharedPlayer *)player)->weapon.behavior.flags, 1);
     Player_PlacePlayerAtSpawnPoint(player, ((SharedPlayer *)player)->currentItem, 0, 1);

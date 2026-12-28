@@ -5,9 +5,6 @@
 struct ALParam_s;
 typedef struct ALParam_s ALParam_s;
 
-extern float g_audioEnvelopeRateScale;
-
-extern float g_resamplerInitialRatio;
 
 struct ALFilter_s;
 typedef struct ALFilter_s ALFilter_s;
@@ -124,8 +121,5 @@ struct LogTab {
     f64 v[8];
 };
 
-extern f64 frexp(f64 inputValue, s32 *exponentOut);
-
-extern float g_audioEnvelopeFallbackRate;
 
 #endif

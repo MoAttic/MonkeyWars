@@ -13,33 +13,16 @@
 #include "COMMON/RENDER_DIRECTION.H"
 
 
-
-
-
-
-
-
-
-
 #include "COMMON/DISPLAY.H"
 
 
-
-
-
-extern int g_gameThreadPriority;
-
 extern int g_sessionUpdateCount;
-
-
 
 
 #include "COMMON/RENDERCOUNTERS.H"
 
 
-extern void * g_displayListCursor;
 extern u32 g_renderFrameBufferCount;
-extern void *g_colorImageBuffers[];
 struct COptions;
 extern void Items_ResetGameOptions(struct COptions *);
 
@@ -52,7 +35,6 @@ typedef struct FrameCallback {
  void *auxiliary1;
 #line 75
 } FrameCallback;
-extern FrameCallback g_sessionDrawHandlers[];
 extern s32 Cinema_GetSequenceRequest(void);
 extern u32 Cinema_GetPlaybackPauseState(void);
 extern s32 Menu_CountLiveNodes(void *head);
@@ -60,13 +42,11 @@ struct GameSession;
 extern void AdvanceGameClock(struct GameSession *);
 extern void Track_RequestCameraRefresh(void);
 
-extern u32 g_maximumDisplayListBytes;
 extern f32 rwFrameBuildSeconds;
 extern f32 g_sessionFrameFadeMaximum;
 extern void Cache_SelectResourceSlot(s32,s32);
 extern void CommitSessionInputs(void *);
 
-extern unsigned int native_fpu_get_control(void);
 extern char g_buildVersionTextBuffer[32];
 extern char g_buildVersionFormat[];
 extern char g_buildDateTimeTextRev1[];

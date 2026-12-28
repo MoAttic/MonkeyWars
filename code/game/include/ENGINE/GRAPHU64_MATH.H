@@ -12,6 +12,5 @@ extern void Graphu64_InvertAffineMatrix(f32 *out, f32 *m);
 extern f32 g_turretAimSine;
 extern s32 Graphu64_NextRandom(void);
 extern s32 Graphu64_NextEventRandom(void);
-extern const float g_fullFixedMatrixElement0ConversionConstants[32];
 
 #endif

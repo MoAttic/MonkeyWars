@@ -36,11 +36,7 @@ static const unsigned NODE_RETAINED = 0x100U;
 static alignas(16) char s_heap[HEAP_BYTES];
 static int s_decodes;
 
-/* The seams outside the cache: the memory size, the clip cache and the fatal stop. */
-u32 Defs_GetMemorySize(void) {
-    return 0x800000;
-}
-
+/* The seams outside the cache: the clip cache and the fatal stop. */
 void Anim_ClipDropNode(const void *node) {
     (void)node;
 }

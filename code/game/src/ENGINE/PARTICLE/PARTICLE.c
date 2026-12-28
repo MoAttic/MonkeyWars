@@ -30,8 +30,6 @@
  * surface it hit and runs the collision responses its descriptor allows. */
 
 
-
-
 s32 Unicol_MoveActorWithCollision(Shared_Particle *particle, CVector3 pos, s32 *flags, f32 frameStep);
 
 f32 Gobjinst_GetActorHeight(SharedPlayer *player);
@@ -111,11 +109,6 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Particle_Release(void *, void *);
 /* Picks an animation slot from a global mode, then plays the slot's effect, spawns its object at the owner or a fixed position, plays its sound, and flags the owner. Adapted from Particle_HandleMaterialContact, with the slot chosen by a switch on the material of the contact (the extra case below 7 that shares the default body is needed for the decision tree; its value is not recoverable), the constant triple, one argument, the dropped Graphu64_ScaleVector call, and the final test changed. */
-
-
-
-
-
 
 
 extern s32 Region_TestPolygonSlopeFlag(struct Node75 *polygon);
@@ -753,7 +746,6 @@ void Graphu64_ConvertMatrixToFloat(f32 *, void *);
 extern void Gobjinst_ApplyImpactBoneTwist(void *, void *, void *, CVector3, CVector3, s32);
 void Graphu64_InvertAffineMatrix(f32 *, f32 *);
 void Graphu64_TransformDirection(f32 *, CVector3 *, CVector3 *);
-s32 InstHdr_ReturnUnusedActorStatus(void);
 void PitchMatrixLocal(f32 *, f32);
 static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform, s32 action) {
     f32 localTransform[16];
@@ -855,7 +847,6 @@ void Particle_HitTarget(void *particle) {
         owner=source;
         if (owner->behavior.updateStatus != 0) owner->behavior.updateStatus(owner, &owner->behavior, actor);
 #line 772
-        if (InstHdr_ReturnUnusedActorStatus()) enabled=0;
         if (BITS_HAS(owner->behavior.flags, 2U)) enabled=0;
     }
     if (effect!=0xffff) {

@@ -48,16 +48,11 @@ void Cinema_EndSequence(void) {
 
 void Cinema_RequestSequenceFade(void) {
     /* A looped level flyover stays until g_introLoop is 0, whatever is pressed. */
-    if (!G_ShowcaseIntroLoop() && Cinema_IsSequenceActive() != 0 &&Cinema_IsFadeAllowed() != 0 && ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested == 0) {
+    if (!G_ShowcaseIntroLoop() && Cinema_IsSequenceActive() != 0 && ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested == 0) {
         f32 requestedFade = k_cinemaFadeRequestValue_de;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 1;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = requestedFade;
     }
-}
-
-/** Return the constant success result used by callers at VRAM 0x80245754. */
-int Cinema_IsFadeAllowed(void) {
-    return 1;
 }
 
 int Cinema_HasSequenceResource(void) {
@@ -338,9 +333,6 @@ s32 Cinema_GetSequenceRequest(void) {
 
 /* Returns the word at offset 0xE0 of the object g_cinemaSequenceState points to. The interval also holds an
    empty function with no symbol of its own, compiled here as the file-local stub after it. */
-
-static void Cinema_NoOperation(void) {
-}
 
 void Cinema_ReleaseSequenceContext(void) {
     void *owner = ((Shared_MenuContext *)(g_cinemaSequenceState))->owner;

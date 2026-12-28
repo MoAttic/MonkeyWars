@@ -35,16 +35,8 @@ struct OSPiHandle_s {
 };
 
 
-
-
-
-
-
-
-
 struct OSPiHandle_s;
 
-extern OSPiHandle_s g_diskPiHandle;
 #if defined(__has_include)
 #endif
 #endif

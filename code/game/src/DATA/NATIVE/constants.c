@@ -138,8 +138,6 @@ float g_arcCosUpperSamples[1023] = {
     0.165629521f, 0.159591526f, 0.153318033f, 0.146778837f, 0.139936686f, 0.132744744f, 0.125142723f, 0.117050737f,
     0.108359076f, 0.0989097804f, 0.0884603783f, 0.0766026825f, 0.0625407323f, 0.0442193709f, 0.0f,
 };
-int g_audioContextInitialized = 0;
-unsigned short g_audioDecodedBlockCounter = 0;
 s32 g_controllerAudioThreadId = -1;
 ScalarFloatView g_controllerEffectRandomRangeScale = {0.00392156886f};
 ScalarFloatView g_controllerEffectTimeAdvanceScale = {1.0f};
@@ -182,7 +180,7 @@ f32 g_musicVolumeAndFadeScale[2] = {
     32767.0f, 0.00999999978f,
 };
 int g_peakActiveVoiceCount = 0;
-u32 g_renderFrameBufferCount = 2;
+u32 g_renderFrameBufferCount = 3;
 int g_resourceLoadBusyPriority = 14;
 s32 g_resourceLoadIdlePriority = 11;
 s32 g_resourceLoadPriorityBoost = 0;

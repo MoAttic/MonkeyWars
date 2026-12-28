@@ -19,8 +19,6 @@ extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *direction);
 
-extern void TeamSelect_EmptyWeaponWheelHook(void);
-
 extern void Playerai_UpdateMountedMovement(void *, void *, f32);
 
 
@@ -134,7 +132,6 @@ void Playerai_InitializeActorModelEffect(struct SharedPlayer *effectPlayerState,
 
 void Playerai_ClearPlayerWeaponLock(struct SharedPlayer *lockedPlayerState, struct LevelActor *unusedBodyActor) {
     SharedPlayer *player = lockedPlayerState;
-    TeamSelect_EmptyWeaponWheelHook();
     player->locked = 0;
 }
 
@@ -150,7 +147,6 @@ void Playerai_EnterMovingSequenceState(struct SharedPlayer *player, struct Level
 
 void Playerai_ResetPlayerWeaponLock(struct SharedPlayer *lockedPlayerState, struct LevelActor *unusedBodyActor) {
     SharedPlayer *player = lockedPlayerState;
-    TeamSelect_EmptyWeaponWheelHook();
     player->locked = 0;
 }
 

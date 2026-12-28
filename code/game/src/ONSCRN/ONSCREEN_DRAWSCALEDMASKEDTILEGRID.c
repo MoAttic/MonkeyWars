@@ -126,7 +126,6 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
     }
 }
 
-extern void * g_displayListCursor;
 
 extern void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
@@ -157,10 +156,6 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
       Cache_UnlockResource(0, ((void *)(resourceHandle)));
     }
   }
-}
-
-/** Hud_ArtFill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
-void OnScreen_SetupFillMode(void) {
 }
 
 void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {

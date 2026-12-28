@@ -28,12 +28,6 @@ struct ALKeyMap {
 struct ALVoiceState;
 
 
-
-
-
-
-
-
 struct ALInstrument;
 typedef struct ALInstrument ALInstrument;
 
@@ -107,11 +101,7 @@ struct ALSeqPlayer;
 typedef struct ALSeqPlayer ALSeqPlayer;
 
 
-
-
-
 struct ALSeqPlayer;
-
 
 
 struct ALSeqPlayer;
@@ -138,14 +128,7 @@ struct ALSeqPlayer;
 typedef signed int ( *Lane_ALOscUpdate)(void *, float *);
 
 
-
-
-
-extern float g_sequenceInitialPitchBend;
-
 struct ALVoice_s;
-
-
 
 
 struct ALVoiceState;
@@ -172,7 +155,6 @@ struct ALOscEvent;
 struct ALVoiceState;
 
 
-
 struct SeqplayerVoiceEvent;
 struct SeqplayerVoiceEvent {
     s16 type;
@@ -186,11 +168,9 @@ struct SeqplayerVoiceEvent {
 struct ALVoiceState;
 
 
-
 struct ALVoiceState;
 
 typedef signed int ( *Lane_ALOscInit)(void * *, float *, unsigned char, unsigned char, unsigned char, unsigned char);
-
 
 
 struct SeqplayerVoiceEvent;
@@ -198,9 +178,6 @@ typedef struct SeqplayerVoiceEvent SeqplayerVoiceEvent;
 
 
 typedef void ( *Lane_ALOscStop)(void *);
-
-
-
 
 
 struct ALSeqPlayer;
@@ -221,8 +198,6 @@ struct ALSound {
 };
 struct ALSound;
 struct ALVoiceState;
-
-
 
 
 typedef int ALMicroTime;
@@ -277,23 +252,6 @@ struct ALSeqPlayer {
     void *stopOsc;
 #line 283
 };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-extern float g_sequenceChannelInitialOscillatorValue;
 
 
 #if defined(__has_include)

@@ -816,7 +816,6 @@ int g_combineCachedStateWord = 0;
 void *g_combineLoadedPalette;
 s32 g_combineRectangleColor = 0;
 s32 g_combineTexturedRectangleState = 0;
-s32 g_combinePipelineSyncPending = 0;
 int g_imageSwizzleEnabled = 1;
 void *g_profileStatisticsScreen;
 void *g_characterSelectionMenu;

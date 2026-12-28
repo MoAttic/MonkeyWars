@@ -14,14 +14,10 @@ extern f32 Playerai_EvaluateCubicComplement(f32 curveInput);
 extern s32 Playerai_IsSpeedAboveThreshold(struct SharedPlayer *actor);
 
 
-
-
 extern void Playerai_ApplyRangedPitchToMatrix(float (*boneMatrix)[4], struct Shared_PoseContext *poseEvent);
 
 
-
 struct LevelActor;
-
 
 
 extern int Playerai_IsStateFifteen(struct SharedPlayer *player);
@@ -31,16 +27,11 @@ extern float Playerai_SumActivePlayerDistances(void * roundContext, float * poin
 
 extern float g_playerStateFifteenPitchOffset;
 
-extern void Playerai_EmptyHandlerAfterInitializeStateBlendToZero_de(void);
-
 
 extern float g_playerWeaponChargeBlendCutoff;
 
-extern u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 actorType);
-
 
 extern float g_playerForceMarkerBasisScale;
-
 
 
 extern void Playerai_UpdateSequence74RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
@@ -50,10 +41,6 @@ struct PlayerRangedPitchLimits;
 typedef struct PlayerRangedPitchLimits PlayerRangedPitchLimits;
 
 extern void Playerai_ResetPlayerWeaponLock(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
-
-extern float g_playerOffsetMarkerScale;
-
-
 
 
 extern void Playerai_InitializeStateBlendToZero(struct SharedPlayer *player);
@@ -72,14 +59,6 @@ _Static_assert(sizeof(struct PlayerRangedPitchLimits) == 27, "ranged pitch limit
 extern float g_playerForceMarkerTilt;
 
 
-
-
-
-
-
-
-extern void Playerai_EmptyImpactSoundHook(void);
-
 extern float g_playerCrouchClearanceBounds[2];
 
 extern void Playerai_ClearPlayerWeaponLock(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
@@ -87,15 +66,7 @@ extern void Playerai_ClearPlayerWeaponLock(struct SharedPlayer *sharedPlayer, st
 extern void Playerai_InitializeStateBlendTarget(struct SharedPlayer *player);
 
 
-
-
-
-
-
 extern float g_playerActionBlendMinimumRise;
-
-
-
 
 
 extern float k_playerState15EffectValue;
@@ -108,16 +79,9 @@ extern void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *levelActor, 
 extern void Playerai_OffsetActorForState15(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 
-
-
 extern s32 Playerai_HasLinkedWorldFlagSix(struct LevelActor *object);
 
 extern float g_playerStateBlendTarget;
-
-
-
-extern void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot);
-
 
 
 extern s32 Playerai_IsStateThreeUpperAnimationGroup(struct SharedPlayer *player);
@@ -125,7 +89,6 @@ extern s32 Playerai_IsStateThreeUpperAnimationGroup(struct SharedPlayer *player)
 extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor, f32 frameStep);
 
 extern float g_playerWeaponChargeBlendTarget;
-
 
 
 #endif

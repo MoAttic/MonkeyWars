@@ -65,9 +65,6 @@ void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *un
     SwapMatrixUpForward(transform);
 }
 
-void Gobjinst_NoOperation(void) {
-}
-
 void Gobjinst_QueueAnimation(void *actorStorage, unsigned int animationIndex)
 {
   ((struct LevelActor *)(actorStorage))->currentTrack.next = (s16)animationIndex;

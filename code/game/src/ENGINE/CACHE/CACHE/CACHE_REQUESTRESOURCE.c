@@ -10,7 +10,6 @@
 #include "SYSTEM/LIST.H"
 
 extern Manager g_resourceRequestManager;
-extern OSMesgQueue g_resourceHeapLockQueue;
 extern void *g_resourceHashBuckets;
 extern void *Cache_AcquireLoadRequestWithEviction(s32, s32);
 extern void *Cache_AcquireResourceNodeWithEviction(s32, s32);

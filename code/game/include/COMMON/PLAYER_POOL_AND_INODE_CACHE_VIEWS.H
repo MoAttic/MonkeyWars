@@ -30,7 +30,6 @@ struct Shared_Model;
 struct StateInfo;
 struct TeamInfo;
 
-extern u16 Pfs_SumBytes(u8 *bytes, s32 count);
 
 struct Body;
 struct Character;
@@ -42,7 +41,6 @@ struct StateInfo;
 struct TeamInfo;
 
 
-
 struct CPlayerPool_t;
 
 
@@ -51,15 +49,12 @@ struct IntPair;
 struct PlayerSpawnActivationActor;
 
 
-
-
 struct MenuPlayerPoolRecord;
 
 extern short g_playerStateDialogGroups[];
 
 s32 Control_IsSnapshotActive(void);
 
-extern s32 Pfs_ComputeIdChecksums(u16 *ptr, u16 *csum, u16 *icsum);
 #if defined(__has_include)
 #endif
 #endif

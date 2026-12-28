@@ -3,7 +3,6 @@
 #include "COMMON/GROUP.H"
 extern void Cinema_EndSequence(void);
 extern void Cinema_RequestSequenceFade(void);
-extern int Cinema_IsFadeAllowed(void);
 extern int Cinema_HasSequenceResource(void);
 extern s32 Cinema_HasSequenceEnded(void);
 extern void Cinema_UpdateSequenceTrack(void *camera);

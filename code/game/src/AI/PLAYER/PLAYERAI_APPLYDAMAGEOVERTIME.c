@@ -25,7 +25,7 @@
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
-#include "GFX/TEXT/PLAYERAI_APPLYDAMAGEOVERTIME_DATA.H"
+#include "TYPES.H"
 
 
 extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
@@ -33,14 +33,6 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
-
-
-
-
-
-
-
-
 
 
 extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
@@ -147,22 +139,17 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled, f
     LevelActor *argument = source;
     s32 flags;
     s32 flag_1000;
-    s32 flag_8000;
     s32 flag_10000;
 
     G_LevelThingsKill(object);
     if (enabled != 0) {
         flags = argument->motionState;
         flag_1000 = (s32)((u32)flags & 0x1000u);
-        flag_8000 = (s32)((u32)flags & 0x8000u);
         flag_10000 = (s32)((u32)flags & 0x10000u);
         if (flag_1000 == 0) {
             object->surfaced = 0;
         } else {
             Playerai_ApplyDamageOverTime(player, source, frameStep);
-        }
-        if (flag_8000) {
-            Playerai_NoopDamageSourceCallback_de(player, source);
         }
         if (flag_10000) {
             Playerai_ApplyPeriodicHazardDamage(player, source);

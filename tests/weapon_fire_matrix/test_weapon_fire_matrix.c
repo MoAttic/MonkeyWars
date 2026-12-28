@@ -33,7 +33,7 @@ extern ActorStateCallback Weaponai_UpdateAlternateFire, Weaponai_UpdateAnimatedF
     Weaponai_ToggleFiringModeWithAmmoCheck, Weaponai_TryEnterAlternateAmmoMode, Weaponai_UpdateSpinAndAlternateFire,
     Weaponai_TryEnterChargedAlternateMode, Weaponai_TryEnterAmmoCostState, Weaponai_TryEnterAlternateStateEight,
     Weapon_UpdateNormalFireAction, Weaponai_UpdateForceMarkerTrigger, Weapon_UpdateSpecialFireAndAmmo,
-    Weapon_EaseSpinForActionFive, Weapon_EmptyChargeStateHook, Weaponai_DecaySpinAndActivateEffect,
+    Weapon_EaseSpinForActionFive, Weaponai_DecaySpinAndActivateEffect,
     Weaponai_SettleSpinToThirdTurn;
 extern ActorPoseCallback Weapon_ApplyScaledSideYaw, Weapon_ApplySideDependentYaw, Weapon_TranslateEventSixByPitch;
 
@@ -75,7 +75,7 @@ typedef struct {
 #define NO_ROUNDS {FREE, 0, 0}
 static const Weapon weapons[WEAPONS] = {
     {"Warhammer", NO_ROUNDS, NO_ROUNDS, PUMPED, 3, Weaponai_TryEnterAlternateAmmoMode, NULL, Weapon_EaseSpinForActionFive},
-    {"Boomerang", {1, 10, 10}, {1, 20, 20}, TOGGLED, 3, Weaponai_UpdateAnimatedFiringMode, NULL, Weapon_EmptyChargeStateHook},
+    {"Boomerang", {1, 10, 10}, {1, 20, 20}, TOGGLED, 3, Weaponai_UpdateAnimatedFiringMode, NULL, NULL},
     {"Tek Crossbow", {1, 10, 10}, {1, 25, 25}, TOGGLED, 35, Weaponai_UpdateAlternateFire, NULL, NULL},
     {"Mag 60", {0, 1, 3}, {0, 25, 25}, HELD, 3, Weaponai_TryEnterAmmoCostState, NULL, NULL},
     {"Shotgun", {0, 1, 5}, {0, 12, 48}, PUMPED, 7, Weaponai_TryEnterAlternateAmmoMode, NULL, NULL},

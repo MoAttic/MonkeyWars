@@ -32,7 +32,6 @@
 #include "COMMON/ALPARAM_S.H"
 #include "COMMON/ALDELAY28.H"
 #include "COMMON/OSPIHANDLE_S.H"
-#include "COMMON/OSTASK_T.H"
 #include "COMMON/OSVISCALE.H"
 #include "COMMON/CTX.H"
 #include "COMMON/CHEATCODE.H"
@@ -59,50 +58,13 @@
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 
 
-
-
 extern float g_pickupCategoryNodeCost;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 extern float g_navigationNodeTickCostScale;
 
 
-
-
-
-
-
 extern float g_linkedActorNodeDefaultCost;
-
-
-
 
 
 extern s32 Weapon_PickRandomArmedWeapon(void *player);

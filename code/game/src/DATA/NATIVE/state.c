@@ -53,6 +53,4 @@ u8 g_controllerPakEnabledBytes[4];
 s8 g_controllerPakFrontendState;
 IN_ContStatus g_controllerQueryStatus[IN_PLAYERS];
 atomic_bool g_controllerReadLock;
-OSMesgQueue g_controllerSiMessageQueue;
-OSMesg g_controllerSiMessageBuffer[2];
 struct RumbleNodePoolView g_controllerRumblePool;

@@ -332,7 +332,6 @@ void Menu_DrawMenuEntries(MenuBuildState *menu, MessageList *list) {
                 placed.left = placed.right - metrics.width;
             }
             if (menu->selected == i && entry->type != 3 && (entry->flags & 8u) == 0) {
-                OnScreen_SetupFillMode();
                 alpha = menu->openA * menu->openB *
                     ((sinf((f32)(g_gameLoopFrameCount * 10u) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
                 OnScreen_DrawBevelBox(placed.left - 4, placed.m_Top, placed.right + 4, placed.m_Bottom, 0, 0, 255, 0, 10,
@@ -403,6 +402,5 @@ void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative
     panel.m_Top = top;
     panel.m_Bottom = to_pixels((f32)top + height);
     panel.height = panel.m_Bottom - panel.m_Top;
-    OnScreen_SetupFillMode();
     OnScreen_DrawBevelBox(panel.left, panel.m_Top, panel.right, panel.m_Bottom, 1, 0, 0, 0, 0, to_byte(menu->openA * 192.0f));
 }

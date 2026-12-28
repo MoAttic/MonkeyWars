@@ -4,8 +4,5 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-extern f32 g_attachmentParticleEmissionThresholdDe;
-extern f32 g_attachmentParticleLifetimeBaseDe;
-extern f32 g_attachmentParticleLifetimeScaleDe;
 extern f32 Gobjinst_GetModelParticleScale(void *);
 #endif

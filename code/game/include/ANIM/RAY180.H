@@ -23,15 +23,9 @@ struct Hit8 {
     f32 t;
 };
 
-extern float g_frontPlaneIntersectionFallbackFraction;
-
-
-
 
 struct ContextB0;
 typedef struct ContextB0 ContextB0;
-
-
 
 
 struct EntryC;
@@ -53,7 +47,6 @@ struct CollisionShapeDefinition {
     f32 halfDepth;
     CVector3 center;
 };
-
 
 
 extern float g_frontPlaneIntersectionInitialFraction;
@@ -79,11 +72,6 @@ _Static_assert(sizeof(struct RayEntryBlock) == 32, "pack record");
 _Static_assert(offsetof(struct RayEntryBlock, kind) == 0x18, "pack record");
 _Static_assert(offsetof(struct RayEntryBlock, value) == 0x1C, "pack record");
 typedef struct RayEntryBlock RayEntryBlock;
-
-
-
-
-
 
 
 struct IntPair;
@@ -120,7 +108,6 @@ extern float g_platformCollisionHeightClearance;
 
 struct PlatformHeightView;
 typedef struct PlatformHeightView PlatformHeightView;
-
 
 
 struct RayCornerBounds;

@@ -8,7 +8,7 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
-#include "GFX/TEXT/PLAYER_CAMERA_CALLBACK.H"
+#include "TYPES.H"
 
 
 s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
@@ -86,11 +86,6 @@ s32 Player_TryStartJump(void *player, LevelActor *actor) {
             }
         }
     }
-    return 0;
-}
-
-/** Return zero. */
-int Player_ReturnZeroStub(void *unused0, void *unused1, s32 *unused2) {
     return 0;
 }
 

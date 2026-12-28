@@ -9,15 +9,10 @@ struct SwizzledImageView;
 typedef struct SwizzledImageView SwizzledImageView;
 
 
-
-
-extern void XMath_ShutdownMath(void);
-
 struct SwizzledImageView;
 
 
 extern int g_primitiveRenderFlagSelect30000;
-
 
 
 extern int g_combineTexturingEnabled;
@@ -25,20 +20,11 @@ extern int g_combineTexturingEnabled;
 extern float g_fullImageTextureCoordinate;
 
 
-
-
-
-
-
-
-
-
 extern s32 g_combineBoundImageWidth;
 extern s32 g_combineBoundImageHeight;
 extern s32 g_combineImageRequiresChunks;
 extern s32 g_combineImageChunkState;
 extern s32 g_combineBoundImageMaskComponent;
-extern s32 Frontend_HasImageFormatMaskComponent(u8 *);
 
 extern const u8 g_printfLowercaseHexDigits[];
 extern const u8 g_formatUppercaseHexDigits[];

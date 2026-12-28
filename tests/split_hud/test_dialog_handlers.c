@@ -75,7 +75,6 @@ static struct {
 
 float Hud_TextAspectScale(void) { return 1.0f; }
 int IsModeThirteen(void) { return 0; }
-u32 Defs_GetMemorySize(void) { return 0x800000; }
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *) { return NULL; }
 f32 Menu_MeasureLine(u8 *text, f32 scale, f32) { return (f32)strlen((const char *)text) * scale; }
 
@@ -84,7 +83,6 @@ void OnScreen_GetImageDimensions(s32, s32, s32 *width, s32 *height) {
     *height = 32;
 }
 
-void OnScreen_SetupFillMode(void) {}
 void OnScreen_SetupTextRendering(void) {}
 void OnScreen_LoadTextTileModeOne(void) {}
 void OnScreen_LoadTextTileModeTwo(void) {}

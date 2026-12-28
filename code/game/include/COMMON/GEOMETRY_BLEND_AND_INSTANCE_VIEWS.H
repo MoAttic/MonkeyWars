@@ -53,10 +53,8 @@ extern u32 g_geometryPreviousModePreset;
 extern float g_geometryLightDirectionScale;
 
 
-
 struct MeshMaterial;
 extern struct MeshMaterial g_geometryOverrideMaterial;
-
 
 
 struct NodeGeometryGroupModelInstances;
@@ -68,8 +66,6 @@ extern void *g_opaqueMaterialGroupTree;
 extern void *g_opaqueMaterialGroupList;
 extern void *g_translucentMaterialGroupTree;
 extern void *g_translucentMaterialGroupList;
-
-extern void Geometry_NoOperation(void);
 
 extern void Geometry_InitializeModelRenderState(void);
 

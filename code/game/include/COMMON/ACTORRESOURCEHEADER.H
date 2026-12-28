@@ -33,22 +33,13 @@ _Static_assert(offsetof(ModelBoneRecord, eventMask) == 0x6C, "model section 5 bo
 /* The impact-twist solver builds its ancestor chain at +0x14. */
 
 
-
-
-
 struct LevelActor;
-
-extern float g_affinePackUnsignedThresholdsTranslationZ[2];
-
 
 
 struct Node75;
 
 extern float g_maskedModelViewEffectScale;
 
-
-
-extern float g_affinePackUnsignedThresholdsTranslationXY[2];
 
 struct Scratch;
 struct Scratch {
@@ -68,19 +59,9 @@ typedef struct Scratch Scratch;
 
 extern float g_actorDefaultOffsetValue;
 
-extern float g_affinePackUnsignedThresholdsRowZero[2];
-
-
-extern float g_affinePackUnsignedThresholdsRowThree[2];
 
 struct AnimInfo;
 typedef struct AnimInfo AnimInfo;
-
-
-
-
-
-
 
 
 struct RecGobjinstSampleBoneTranslation;
@@ -109,17 +90,9 @@ struct AnimInfo {
 };
 
 
-extern float g_affinePackUnsignedThresholdsRowTwo[2];
-
 struct LevelActor;
 
-extern float g_affinePackUnsignedThresholdsRowOne[2];
 
-
-extern void Gobjinst_EuropeNoOperation(void);
-extern void Gobjinst_EuropeAlternateNoOperation(void);
-extern void Gobjinst_EuropeExtendedNoOperation(void);
-extern void Gobjinst_EuropeExtendedAlternateNoOperation(void);
 /* Section five of an actor frame resource describes its rendering mode. */
 struct ActorFrameMetadata {
     u8 reserved0[0x6E];

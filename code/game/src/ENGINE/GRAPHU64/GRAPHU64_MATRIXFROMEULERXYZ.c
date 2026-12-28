@@ -62,9 +62,6 @@ s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength) {
     return 0;
 }
 
-void Graphu64_NoOperation(void) {
-}
-
 f32 Graphu64_GetVerticalAngle(f32 *delta) {
     f32 y;
     f32 zero;

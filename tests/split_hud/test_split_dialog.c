@@ -57,10 +57,8 @@ static CItemInfo s_caption, s_prompt;
 
 float Hud_TextAspectScale(void) { return s_square; }
 int IsModeThirteen(void) { return 0; }
-u32 Defs_GetMemorySize(void) { return 0x800000; }
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *entry) { (void)entry; return NULL; }
 void *Menu_GetListContext(s8 *member) { return member - offsetof(GameplayCamera, messageList); }
-void OnScreen_SetupFillMode(void) {}
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) { (void)player; (void)weapon; return 1; }
 
 /** Every glyph is one cell wide, so the width of a line is known without the font. */

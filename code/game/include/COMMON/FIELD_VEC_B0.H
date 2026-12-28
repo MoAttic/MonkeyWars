@@ -8,19 +8,11 @@
 #include "COMMON/ITEMRECAT20V1.H"
 
 
-
-
-
-
 struct s_CTargetInfo;
 typedef struct s_CTargetInfo CTargetInfo;
 
 
-
-
 extern float k_barrelPrimarySoundRandomMaximum;
-
-
 
 
 struct s_CTargetInfo;
@@ -38,11 +30,6 @@ struct s_CTargetInfo {
 };
 
 
-
-
-
-
-
 struct CAIMovementInfo;
 struct CAIMovementInfo {
     CVector3 first;
@@ -58,7 +45,6 @@ struct BarrelWordPair;
 typedef struct BarrelWordPair BarrelWordPair;
 
 
-
 struct CTeamSelectTeam_t;
 struct CTeamSelectTeam_t {
     s32 reservedWord0;
@@ -69,18 +55,13 @@ struct CTeamSelectTeam_t {
 };
 
 
-
 extern float g_barrelClearAimClearance;
-
-
 
 
 struct BarrelWordPair;
 struct BarrelWordPair {
     int words[2];
 };
-
-
 
 
 struct Location;
@@ -90,16 +71,6 @@ struct Location {
     f32 heading; /* 0x10 */
     u16 flags; /* 0x14 */
 };
-
-
-
-
-
-extern void Barrel_IgnoreEffectCallback(void *unused0, void *unused1, BarrelWordPair unused2);
-
-
-extern float g_barrelFlaggedAimProbeScale;
-
 
 
 struct BarrelSequenceCursor;
@@ -116,7 +87,6 @@ struct BarrelSequenceCursor {
 extern s16 Barrel_ReadLoopingSequenceValue(BarrelSequenceCursor *cursor);
 
 
-
 extern float k_barrelSecondarySoundRandomMaximum;
 
 struct Location;
@@ -125,17 +95,12 @@ typedef struct Location Location;
 struct LevelActor;
 
 
-
-
 struct CTeamSelectTeam_t;
 typedef struct CTeamSelectTeam_t CTeamSelectTeam;
 
 
-
-
 struct CAIMovementInfo;
 typedef struct CAIMovementInfo CAIMovementInfo;
-
 
 
 #if defined(__has_include)

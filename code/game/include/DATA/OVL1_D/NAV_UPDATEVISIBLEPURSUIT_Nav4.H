@@ -1,4 +1,0 @@
-#ifndef DATA_OVL1_D_NAV_UPDATEVISIBLEPURSUIT_NAV4_H
-#define DATA_OVL1_D_NAV_UPDATEVISIBLEPURSUIT_NAV4_H
-extern char Nav_UpdateVisiblePursuit[];
-#endif

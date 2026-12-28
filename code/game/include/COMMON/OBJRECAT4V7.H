@@ -8,41 +8,22 @@
 struct AttachmentEffectBinding;
 typedef struct AttachmentEffectBinding AttachmentEffectBinding;
 
-extern float g_fullFixedMatrixElement13ConversionConstants[2];
 
 extern float g_randomDirectionZRangeConstants[2];
 
 extern float g_matrixUnpackHomogeneousScale;
 
-extern float g_fullFixedMatrixElement4ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement2ConversionConstants[2];
 
 extern void Geometry_SetPrimitiveColorOverride(unsigned char first, unsigned char second, unsigned char third, unsigned char fourth);
 
-extern float g_fullFixedMatrixElement8ConversionConstants[2];
 
 extern float g_quaternionMatrixUnitScale;
 
-
-extern float g_affineFixedMatrixElement14ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement9ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement5ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement9ConversionConstants[2];
 
 extern float g_quaternionInterpolationThresholdConstants[2];
 
 extern float g_matrixAndSlerpUnitConstants[2];
 
-
-extern float g_fullFixedMatrixElement3ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement2ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement6ConversionConstants[2];
 
 struct AttachmentEffectBinding;
 
@@ -52,7 +33,6 @@ extern float g_quaternionNormalizeConstants[2];
 
 extern unsigned char g_primitiveColorOverrideEnabled;
 
-extern float g_affineFixedMatrixElement4ConversionConstants[2];
 
 struct ModelBoundingBox;
 typedef struct ModelBoundingBox ModelBoundingBox;
@@ -61,40 +41,20 @@ struct TreeNode;
 
 extern unsigned char g_primitiveColorOverrideGreen;
 
-extern float g_fullFixedMatrixElement10ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement13ConversionConstants[2];
 
 extern float g_randomDirectionRotationNormalizeConstants[2];
 
-extern void Geometry_ClearMaterialGroups(void);
 
 extern float g_randomDirectionPairNormalizeConstants[2];
 
-extern float g_affineFixedMatrixElement6ConversionConstants[2];
 
 struct TreeNode;
 typedef struct TreeNode TreeNode;
 
 extern float g_randomDirectionYRangeConstants[2];
 
-extern float g_fullFixedMatrixElement5ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement8ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement7ConversionConstants[2];
 
 struct ModelAttachmentEffect;
-
-extern float g_fullFixedMatrixElement12ConversionConstants[2];
-
-extern void Geometry_ResetDisplayListState(int *state);
-
-extern float g_fullFixedMatrixElement15ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement1ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement1ConversionConstants[2];
 
 
 struct ModelAttachmentEffect;
@@ -104,7 +64,6 @@ extern float g_quaternionSlerpUnitScale;
 
 extern float g_randomDirectionNormalizeScale;
 
-extern void Geometry_RefreshMaterialResources(void **modelResource);
 
 struct ModelBoundingBox;
 struct ModelBoundingBox {
@@ -115,16 +74,11 @@ struct ModelBoundingBox {
 extern unsigned char g_primitiveColorOverrideRed;
 
 
-extern float g_affineFixedMatrixElement0ConversionConstants[2];
-
 extern float g_quaternionIdentityW;
 
 
 extern float g_inputDirectionNormalizeScale[2];
 
-extern float g_fullFixedMatrixElement14ConversionConstants[2];
-
-extern float g_fullFixedMatrixElement11ConversionConstants[2];
 
 struct AttachmentTable;
 typedef struct AttachmentTable AttachmentTable;
@@ -132,10 +86,6 @@ typedef struct AttachmentTable AttachmentTable;
 extern float g_quaternionInterpolationUnitScale;
 
 struct AttachmentTable;
-
-extern float g_affineFixedMatrixElement10ConversionConstants[2];
-
-extern float g_affineFixedMatrixElement12ConversionConstants[2];
 
 
 /* Reference stored in section zero of a resource entry. */

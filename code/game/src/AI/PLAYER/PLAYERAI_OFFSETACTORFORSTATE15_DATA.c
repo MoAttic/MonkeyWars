@@ -18,22 +18,15 @@ extern void Player_ReleaseObjectHandles(SharedPlayer *object);
 /* Resets an actor's motion state, advances its wait timer, and fires action 0x13 or 0x14 once the timer passes its limit or the game mode allows it. */
 
 
-
-
 extern f32 g_playerRoundEndWaitConstants[];
-
 
 
 extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
 
-
-
 extern void ContPad_ClearControllerInput(void *object);
 
 s32 CCinema_RequestTrackWithCallbacks(s32, void *, s32 *);
-
-
 
 
 void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
@@ -89,18 +82,8 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
     }
 }
 
-void Playerai_NoopRoundEndWaitFirst_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
-}
-
-void Playerai_NoopRoundEndWaitSecond_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
-}
-
 void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
-}
-
-/** Perform no operation. */
-void Playerai_NoopRoundEndViewAngles_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
 void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
@@ -113,14 +96,6 @@ void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelA
             Player_UpdateRunEndPlayer(player);
         }
     }
-}
-
-void Playerai_NoopShortSequenceWaitFirst_de(struct SharedPlayer *unusedSharedPlayer,
-                                            struct LevelActor *unusedBodyActor) {
-}
-
-void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *unusedSharedPlayer,
-                                             struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }
 
 /** Set bit 0x20 in the word at object offset 0x122C. */

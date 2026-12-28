@@ -18,8 +18,6 @@ extern s32 g_screenImageResourcesEnabled;
 void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 void ItemMenu_DrawEntries(ToggleMenu *menu, SharedPlayer *player);
 s32 ItemMenu_IsRestorableAddress(u32 address);
-void ItemMenu_RestoreBootMemoryNoOp(void);
-void ItemMenu_IsRestorableAddressNoOp(void);
 
 char g_systemBootMarker;
 s32 g_systemBootMarkerComparison;
@@ -252,8 +250,6 @@ static void boot_memory(void) {
         const s32 restorable = ItemMenu_IsRestorableAddress(addresses[i]);
         Test_Check(restorable == 0 || restorable == 1, "any address answers yes or no");
     }
-    ItemMenu_RestoreBootMemoryNoOp();
-    ItemMenu_IsRestorableAddressNoOp();
 }
 
 void Test_ItemMenu(void) {

@@ -18,19 +18,9 @@
    an inline function and the g_globalGameplayFlags flags read as an array. */
 
 
-
-
-
-
-
-
-
-
 extern s32 g_globalGameplayFlags[];
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
-
-extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
@@ -53,7 +43,6 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameS
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x2000u)) {
-        TeamSelect_EmptyWeaponWheelHook();
         Player_SetPlayerState(player, body, 3);
         return;
     }

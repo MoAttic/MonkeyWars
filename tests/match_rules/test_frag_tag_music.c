@@ -127,7 +127,6 @@ void Gobjinst_UpdateActorRootDisplacement(char *actor, f32 frameStep) {
 }
 s32 Graphu64_NextRandom(void) { return 6; }
 s32 Graphu64_NextEventRandom(void) { return 0; }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Playerai_InitializePlayerHealth(void *player) { (void)player; }
 s32 Actor_RequestActorState(void *actor, void *controller, s32 action) {

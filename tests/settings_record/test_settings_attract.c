@@ -122,7 +122,6 @@ void Frontend_RequestScreenMode(s32 value) { (void)value; }
 void Scene_StepWorld(void *world) { (void)world; }
 void Scene_DrawWorld(void *world) { (void)world; }
 void Scene_FinishWorld(void *world) { (void)world; }
-void Gsky_DrawPlayerListNoOp(void) {}
 void OnScreen_DrawStatusBars(void *hud) { (void)hud; }
 void Tengine_UpdateArtsendTexturePreview(void) {}
 void DrawSessionFade(GameSession *session) { (void)session; }

@@ -82,7 +82,6 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     }
     x = (s32) bar->mover.x;
     y = (s32) (bar->mover.y + (f32) offset * scale);
-    OnScreen_SetupFillMode();
     OnScreen_UpdateMoverScript(&bar->mover);
     if (bar->mover.state == 1 && Game_AuthoredFrameDue()) {
         value = bar->mover.handle;

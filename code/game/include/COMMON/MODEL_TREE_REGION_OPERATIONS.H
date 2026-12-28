@@ -9,8 +9,6 @@ struct ModelTreeNode;
 #include "COMMON/SHAREDPLAYER.H"
 extern void Region_UnmarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16 nodeId);
 
-extern void Gregion_NoOperation(void);
-
 extern void Region_ClearNodeGroupFlag(void *modelTreeNode);
 
 
@@ -46,7 +44,6 @@ extern float g_lightVolumeNegativeBound;
 extern void Region_ExpandPointBounds(f32 *bounds, s32 pointCount, CVector3 *points);
 
 extern float g_lightVolumeConeDistanceLookup[];
-
 
 
 extern void Region_MarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16 nodeId);

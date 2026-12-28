@@ -19,7 +19,6 @@
 /* Requests a switch of the session into mode 0x14: when the pending 0x1000 flag is set outside modes 0xB and 0xC and a target is given it records that target with phase 2 and clears the flags; otherwise, once Cinema_IsSequenceIdle accepts the flags, it saves the current mode, enters mode 0x14 with the given argument at phase 1, and sets the timer when Control_IsSnapshotActive_Camera allows. */
 
 
-
 extern s32 Cinema_IsSequenceIdle(void);
 
 extern void BeginModeTransition(GameSession *session, s32 targetMode);
@@ -63,10 +62,7 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
 /* Calls cleanup functions on a game state and optionally transitions control state when conditions change. */
 
 
-
-
 extern void BeginModeTransition(GameSession *session, s32 targetMode);
-extern void Gsky_DrawPlayerListNoOp(void);
 extern void DrawSessionFade(struct GameSession *session);
 extern void Frontend_EndAttractDemo(void);
 
@@ -77,7 +73,6 @@ static void ReturnFromAttract(GameSession *session) {
     BeginModeTransition(session, 8);
     session->transitionTime = 0;
 }
-
 
 
 #line 62
@@ -117,7 +112,6 @@ void DrawSessionWithAttractTimeout(void *session) {
     Scene_StepWorld(&g_world);
     Scene_DrawWorld(&g_world);
     Scene_FinishWorld(&g_world);
-    Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&state->hud);
     /* Only us-rev1 makes this call: us, eu, eu-x and de go straight on to DrawSessionFade, two
        instructions shorter, as each cartridge's own bytes show. */
@@ -128,12 +122,6 @@ void DrawSessionWithAttractTimeout(void *session) {
 }
 
 #include "COMMON/SESSIONHANDLERROW.H"
-
-
-
-
-
-
 
 
 void AdvanceGameClock(GameSession *world) {
@@ -163,7 +151,6 @@ void AdvanceGameClock(GameSession *world) {
 
 #include "COMMON/SESSIONHANDLERROW.H"
 extern f32 g_roundTimeoutBegin, g_roundTimeoutFinish;
-extern void Gsky_DrawPlayerListNoOp(void);
 extern void BeginModeTransition(GameSession *, s32);
 extern void DrawSessionFade(GameSession *);
 
@@ -200,7 +187,6 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
     Scene_StepWorld(&g_world);
     Scene_DrawWorld(&g_world);
     Scene_FinishWorld(&g_world);
-    Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&session->hud);
 #ifdef VERSION_US_REV1
     Tengine_UpdateArtsendTexturePreview();

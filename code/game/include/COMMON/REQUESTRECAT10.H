@@ -8,7 +8,6 @@
 extern s32 Join_CountOpenPlayerSlots(void);
 
 
-
 extern s32 Key_FindKeyIndex(s32 key);
 
 extern void Join_SeatJoinRequests(void);
@@ -28,7 +27,6 @@ struct PlayerJoinRequestEntry {
 extern struct PlayerJoinRequestEntry g_joinRequestEntries[3];
 
 
-
 extern s32 Join_CountUsedSlots(void);
 
 typedef struct RequestDrawPair { s32 first, second; } RequestDrawPair;
@@ -45,8 +43,6 @@ struct CourseOptionsScreen {
     s32 timer;           /* +0x18 */
     s32 step;            /* +0x1C */
 };
-extern s32 Menu_GetPreviousScreenOwner(s32);
-extern void Join_UpdateJoinRequestDisplay(s32);
 #if defined(__has_include)
 #endif
 #endif

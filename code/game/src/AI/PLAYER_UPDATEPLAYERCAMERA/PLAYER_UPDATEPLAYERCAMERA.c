@@ -34,7 +34,7 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
-#include "GFX/TEXT/PLAYER_CAMERA_CALLBACK.H"
+#include "TYPES.H"
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H"
@@ -695,12 +695,10 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p, f32 frameStep) {
 /* 8021CD70_8.CPP */
 
 
-
 extern void Portal_UpdateActorCurrentNode(void *, void *, f32);
 extern void Actor_ApplySupportingPlatformMotion(void *, void *, f32);
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
 extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
-extern void Playerai_EmptyWeaponEffectHook(void *, void *);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
 extern void Playerai_UpdateReactionReserve(void *, f32);
@@ -995,7 +993,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((SharedPlayer *)player)->zoomed = 1;
       }
       player->targetZoom = target;
-      Playerai_EmptyWeaponEffectHook(&player->effect, player);
       Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f, frameStep);
       if ((target == 0.0f) && (player->smoothedZoom < 0.01f))
       {
@@ -1184,7 +1181,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         Link_DispatchObjectLinks(((StateFlags *)(g_currentActorInstance.materialHit)), linkFlags | 4, actor);
       }
       Player_TryThrowSelectedActor(player, actor, (s32 *)collisionInfo);
-      Player_ReturnZeroStub(player, actor, (s32 *)collisionInfo);
       if ((g_currentActorInstance.kind == 2) && (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 5)) < 2))
       {
         if (((LevelActor *)actor)->position1.y > 0.0f)

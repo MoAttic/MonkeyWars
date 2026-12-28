@@ -18,20 +18,6 @@ struct StateFrontendHandlePlayModeShortcut {
 };
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct CompactOptionsCommitContext;
 struct CompactOptionsCommitContext {
     void *gammaSlider;
@@ -43,14 +29,6 @@ struct CompactOptionsCommitContext {
 };
 
 
-
-
-
-
-
-
-extern void Menu_ReleaseOptionsScene_Optiontransition();
-
 extern s32 ScenarioSetup_IsCupSelected(void);
 enum MatchEnd {
     MATCH_END_TIME_UP,
@@ -60,7 +38,6 @@ enum MatchEnd {
 };
 extern f32 g_resultBadgeDrawParameters[];
 extern f32 g_resultBadgeDefaultAlpha;
-extern void Frontend_DrawResultSelectionPreview(void);
 
 extern void Menu_SetOptionsSceneSelection(s32);
 

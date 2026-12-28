@@ -291,7 +291,6 @@ void TeamSelect_ResetWeaponWheel(void *wheel) {
 void TeamSelect_ResetTeamWheel(void *wheel) {
     (void)wheel;
 }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 int Weapon_HoldPinned(void *player) {
     (void)player;
     return 0;

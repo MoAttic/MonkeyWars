@@ -21,11 +21,6 @@ extern void *g_resourceAllocationCandidate;
 /* Finishes a load request: moves it from g_resourceCompletionRequests to the head of g_resourcePendingRequests and, when its node is set, looks its key up in the request hash table; an existing request with lower priority is removed from the table and finished, releasing its node's data and node when nothing else holds them, while an existing request with at least the same priority wins and this request's node is released and the request finished, returning the existing one; otherwise, or after replacing, the request is inserted, owns its node and optionally drops the node's pending reference. The hash lookup and node release are the inline forms of Cache_RetainResourceByKey's lookup and Cache_ReleasePendingResourceEntry. */
 
 
-
-
-
-
-
 extern struct { void *value; } g_resourceFreeNodeStack;
 #line 30
 
@@ -51,8 +46,6 @@ static inline void find(s32 key, ResourceLoadRequest **out) {
 #line 50
     }
 }
-
-
 
 
 static inline void release(void *node) {
@@ -138,7 +131,6 @@ static void Cache_DrawBar(s32 left, s32 top, s32 right, s32 bottom, u8 r, u8 g, 
 }
 
 /* The main heap (its other users declare g_runtimeHeap as a plain byte); its block list is read through this view. */
-extern OSMesgQueue g_resourceHeapLockQueue;
 static inline struct Heap *mainHeap(void) {
     return &g_runtimeHeap;
 }

@@ -86,7 +86,6 @@ extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
 extern s32 Control_IsStartPressed(struct ControllerProfile *);
 
 extern s32 Menu_CountLiveNodes(void *head);
-extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 extern void Playerai_UpdateRoundLimits(CPlayerPool *);
 extern void Player_UpdateFragTagSelection(CPlayerPool *);
@@ -168,7 +167,6 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                 } else if (g_netSeam == NULL && !G_FrontendActive() && !ResultsSweep_Active() /* no one stops a network match */ && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
                            && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
-                    TeamSelect_EmptyWeaponWheelHook();
                     player->selection = -1;
                     player->choice = -1;
                     Frontend_OpenGameplayFrontend(player->record);

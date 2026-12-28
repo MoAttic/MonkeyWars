@@ -5,8 +5,6 @@
 struct GameSession;
 extern void Session_DrawRoundTimeoutSession(struct GameSession *gameSession);
 extern void Session_AdvanceToModeFour(struct GameSession *gameSession);
-extern void Session_InitializeMode2(struct GameSession *gameSession);
-extern void OnMode5DrawComplete(void *session);
 extern void Session_AdvanceToModeFive(struct GameSession *gameSession);
 extern void Session_DrawIntroBackdrop(struct GameSession *gameSession);
 extern s32 CheckTimedSessionTransition(struct GameSession *session, f32 limit, s32 eight, s32 transitionCode);

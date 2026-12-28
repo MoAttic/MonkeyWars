@@ -16,7 +16,6 @@
 
 /* 8040B45C_21.CPP */
 /* Selects the video mode and applies framebuffer and display configuration; the mode-to-word-array cast preserves configuration-store and mode-load scheduling. */
-u32 Defs_GetMemorySize(void); /* extern */
                                  /* extern */
 void Frontend_SetVideoModeAndViewports(unsigned, int, int, int, int, int);
 extern s32 g_frontendVideoModeVariantBit;
@@ -46,13 +45,13 @@ static inline void set_mode(const struct FrontendVideoModeParameters *mode) {
                                       mode->borderY);
 }
 
-/** Puts the screen mode the index names on screen, and picks the index by memory size when none is chosen yet. */
+/** Puts the screen mode the index names on screen, and picks the high resolution one when none is chosen yet. */
 void Frontend_ApplyVideoMode(void) {
     const struct FrontendVideoModeParameters *videoMode;
 
     g_gameSession.players->word38 = 2;
     if (g_frontendCurrentVideoModeIndex == -1) {
-        g_frontendCurrentVideoModeIndex = Defs_GetMemorySize() != 0x400000 ? 1 : 0;
+        g_frontendCurrentVideoModeIndex = 1;
         g_gameSettings.resolution = (u8)g_frontendCurrentVideoModeIndex;
     }
     if (g_frontendCurrentVideoModeIndex < 0 || g_frontendCurrentVideoModeIndex >= SCREEN_MODE_COUNT) {
@@ -154,11 +153,7 @@ void Frontend_StartScreenModeFade(void) {
                                   /* extern */
 void Frontend_UpdateScreenMode(void) {
     if (g_frontendCurrentVideoModeIndex == -1) {
-        if (Defs_GetMemorySize() != 0x400000) {
-            g_frontendCurrentVideoModeIndex = 1;
-        } else {
-            g_frontendCurrentVideoModeIndex = 0;
-        }
+        g_frontendCurrentVideoModeIndex = 1;
         g_gameSettings.resolution = (u8)g_frontendCurrentVideoModeIndex;
     }
     if ((g_selectionMessageStage < 5) && (g_frontendActiveVideoModeIndex != g_frontendCurrentVideoModeIndex)) {

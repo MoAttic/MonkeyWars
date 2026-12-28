@@ -12,7 +12,6 @@ struct QueuedModelInstance {
 #line 22
     s32 segmented;
 };
-extern struct QueuedModelInstance g_modelInstanceQueue[32];
 /* The fill/tint override the material and menu drawers apply: g_menuModelFillEnabled is its mode (0 = off, 1..6 colour/fade
  * modes) and g_menuModelFillColor its colour, RGBA 0..255 plus the fade target alpha [4]. The ROM reaches the two through
  * separate addresses (a shared struct base breaks 18 exact fns), so they are two objects. */

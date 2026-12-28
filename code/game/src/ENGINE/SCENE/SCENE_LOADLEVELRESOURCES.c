@@ -195,7 +195,7 @@ enum {
     LEVEL_SECTION_NAV_VISION = 11,
     LEVEL_SECTION_VISIBILITY = 12
 };
-extern s32 Cache_WaitForResourceLoads(void *);
+extern void Cache_WaitForResourceLoads(void);
 extern void Scene_ShowResultsGoal(void);
 extern s32 Scene_GetModelIdAtIndex(void *world, int modelIndex);
 extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
@@ -229,8 +229,6 @@ extern void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLo
 extern void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern void Scene_ResolveFrameItemReferences(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
-extern unsigned char g_resourceCacheWorker[];
-extern unsigned char g_spatialSoundPoolNodes[];
 
 
 extern unsigned char s_matricesText[];                          /* unable to generate initializer: unknown type; const */
@@ -360,7 +358,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     }
     Scene_UnlockActiveSectionResources(table);
     (world->mode) = 0;
-    Cache_WaitForResourceLoads(&g_resourceCacheWorker);
+    Cache_WaitForResourceLoads();
     Fighter_LevelLeft();
     Scene_ReleaseCachedLevelData(table);
     Cache_DrainAndCompactResources(0);
@@ -1074,7 +1072,6 @@ extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 extern s32 InstHdr_HasEnabledMotionHooks(void *actor);
 extern void Gobjinst_RotatePoseMatrixBuffers(void *actor);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
-
 
 
 /* Whether the actor's bounding box overlaps the box. */

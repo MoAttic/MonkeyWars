@@ -32,11 +32,6 @@ extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 extern void Player_EaseOwnerHeightEffect(void *, f32);
 
 
-
-
-
-
-
 extern u8 *InstHdr_GetEnabledItemValue(void *item);
 
 extern void InstHdr_GetActorTargetOffset(u8 *player, CVector3 *vector);
@@ -44,12 +39,9 @@ extern void InstHdr_GetActorTargetOffset(u8 *player, CVector3 *vector);
 /* Phase1 source candidate; contract holds and immutable inputs in per-function JSON. */
 
 
-
 extern s32 InstHdr_GetActorMotionState(void *levelActor);
 
 extern f32 InstHdr_GetShadowGroundHeight(void *object, s32 mode);
-
-
 
 
 extern int g_globalGameplayFlags;
@@ -58,14 +50,6 @@ void Player_StartMovingOnStickInput(struct SharedPlayer *player, struct LevelAct
     if ((player->movementSpeed != 0.0f) || (player->sideSpeed != 0.0f)) {
         Player_SetPlayerState(player, bodyActor, 3);
     }
-}
-
-void Player_EmptyHandlerAfterStartMovingOnStickInput_de(struct SharedPlayer *unusedSharedPlayer,
-                                                        struct LevelActor *unusedBodyActor) {
-}
-
-void Player_EmptyHandlerBeforeUpdateGroundMoveState_de(struct SharedPlayer *unusedSharedPlayer,
-                                                       struct LevelActor *unusedBodyActor) {
 }
 
 void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor *bodyActor, f32 frameStep) {

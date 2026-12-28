@@ -15,10 +15,7 @@
 #include "PORT/GAME_FAIL.H"
 
 
-
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
-
-
 
 
 f32 Gobjinst_GetRootMeanSquareScale(void *target) {
@@ -78,22 +75,4 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
     return 0;
 }
 
-#if defined(VERSION_EU_X)
-void Gobjinst_EuropeExtendedNoOperation(void) {
-}
-#endif
 
-#if defined(VERSION_EU_X)
-void Gobjinst_EuropeExtendedAlternateNoOperation(void) {
-}
-#endif
-
-#if defined(VERSION_EU)
-void Gobjinst_EuropeNoOperation(void) {
-}
-#endif
-
-#if defined(VERSION_EU)
-void Gobjinst_EuropeAlternateNoOperation(void) {
-}
-#endif

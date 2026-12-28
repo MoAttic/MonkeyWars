@@ -73,12 +73,8 @@ extern void Session_InitializeMode8Scene(GameSession *session);
 extern void Session_DrawMode8Session(GameSession *session);
 extern void Session_HandleMode9Input(GameSession *session);
 extern void Session_DrawMode9Session(GameSession *session);
-extern void Session_InitializeMode6(GameSession *session);
 extern void Session_UpdateMode6(GameSession *session);
-extern void Session_DrawMode6(GameSession *session);
-extern void Session_InitializeTransitionMode(GameSession *session);
 extern void Session_EnterPendingSessionMode(GameSession *session);
-extern void Session_DrawTransitionMode(GameSession *session);
 extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
 
 enum { MODE_NOTICE = 6, MODE_TITLE = 8, MODE_MATCH = 13, MODE_SWITCH = 20 };
@@ -98,10 +94,9 @@ struct Heap g_runtimeHeap;
 struct Profile g_localPlayerProfiles[4];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[32];
 JoinNameEntry g_joinPlayerNamesDefault[128];
-UnitVp g_fullScreenViewports[2];
 ScreenManager *g_screenManager;
 Frame *g_currentTaskFrame;
-void *g_displayListCursor, *g_cinemaSequenceState, *g_colorImageBuffers[3];
+void *g_cinemaSequenceState;
 u32 g_renderFrameBufferCount = 2, g_gameFrameCounter, g_gameLoopFrameCount;
 u8 g_controllerPresenceBits[4] = {1, 1, 1, 1};
 s32 g_hudReferenceViewportWidth = 4, g_hudReferenceViewportHeight = 4;
@@ -119,17 +114,14 @@ f32 rwFrameBuildSeconds;
 static void match_begin(GameSession *session);
 
 struct SessionCallbacks g_sessionCallbacks[21] = {
-    [MODE_NOTICE] = {(SessionCallback *)Session_InitializeMode6, (SessionCallback *)Session_UpdateMode6,
-                     (SessionCallback *)Session_DrawMode6},
+    [MODE_NOTICE] = {nullptr, (SessionCallback *)Session_UpdateMode6, nullptr},
     [MODE_TITLE] = {(SessionCallback *)Session_InitializeMode8Scene, nullptr,
                     (SessionCallback *)Session_DrawMode8Session},
     [9] = {nullptr, (SessionCallback *)Session_HandleMode9Input,
            (SessionCallback *)Session_DrawMode9Session},
     [MODE_MATCH] = {(SessionCallback *)match_begin, nullptr,
                     (SessionCallback *)Session_DrawSessionWithRoundTimeout},
-    [MODE_SWITCH] = {(SessionCallback *)Session_InitializeTransitionMode,
-                     (SessionCallback *)Session_EnterPendingSessionMode,
-                     (SessionCallback *)Session_DrawTransitionMode},
+    [MODE_SWITCH] = {nullptr, (SessionCallback *)Session_EnterPendingSessionMode, nullptr},
 };
 
 /* What the stand ins saw and what a case asks of them. */
@@ -598,13 +590,6 @@ static void boot(int poison) {
     s_screens.current = 0;
     g_screenManager = &s_screens;
     s_flow_hash = s_draw_hash = UINT64_C(14695981039346656037);
-    for (u32 i = 0; i < g_renderFrameBufferCount; i++) {
-        const size_t bytes =
-            (size_t)g_hudReferenceViewportWidth * (size_t)g_hudReferenceViewportHeight * 2u;
-        g_colorImageBuffers[i] = malloc(bytes);
-        Test_Check(g_colorImageBuffers[i] != nullptr, "a color buffer");
-        memset(g_colorImageBuffers[i], poison, bytes);
-    }
     g_sessionFrameMinimumFadeStep = 0.0f; /* as resident.c ships it */
     G_SequenceBegin();
     Game_ClockBind(host_clock, nullptr);

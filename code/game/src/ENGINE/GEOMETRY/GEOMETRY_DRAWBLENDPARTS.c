@@ -3,7 +3,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "TYPES.H"
-#include "RENDER/GEOMETRY_ALTERNATENOOPERATION.H"
+#include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/INTEGERSTATEB0.H"
@@ -65,17 +65,6 @@ void Geometry_ExpandExtendedModel(uintptr_t unused, struct ResourceLoadRequest *
     Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 1, 0);
 }
 
-/**
- * An empty function.
- */
-void Geometry_AlternateNoOperation(void) {
-}
-
-/**
- * An empty function.
- */
-void Geometry_NoOperation(void) {
-}
 extern void Graphu64_BuildScaleMatrix(void *, float, float, float);
 extern void GraphU64_PackFixedMatrix(void *, void *);
 

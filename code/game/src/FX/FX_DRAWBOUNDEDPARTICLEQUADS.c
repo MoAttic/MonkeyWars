@@ -370,9 +370,6 @@ void Fx_FreeRibbonSegment(RibbonWorld *ribbonWorld, ItemMenuRenderNode *ribbon, 
     Lists_Append(&ribbonWorld->actorList, segment);
 }
 
-void Fx_RibbonNoop(void) {
-}
-
 /* Grows every live ribbon of an actor from the bone its record names. */
 void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneMatrices) {
     f32 quadMatrix[16];

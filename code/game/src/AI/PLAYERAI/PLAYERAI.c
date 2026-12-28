@@ -146,9 +146,6 @@ void Playerai_InitializeCompactAnimationState(ActorDefinitionHeader *record) {
     record->send = -1;
 }
 
-void Playerai_EmptyWeaponEffectHook(void *effect, void *player) {
-}
-
 extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly,
                           s32 lry, s32 interlaced);
 extern void TranslateMatrix(void *, f32, f32, f32);

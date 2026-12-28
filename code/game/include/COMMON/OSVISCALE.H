@@ -8,51 +8,11 @@
 struct OSThread_s;
 struct OSPiHandle_s;
 
-typedef struct OSDevMgr OSDevMgr;
-struct OSDevMgr {
-    s32 active;
-    void *thread;
-#line 13
-    void *cmdQueue;
-#line 14
-    void *evtQueue;
-#line 15
-    void *acsQueue;
-#line 16
-    void *dma;
-#line 17
-    void *edma;
-#line 18
-};
-
-
-extern float g_videoScaleSignedConversionLimit;
-
-struct ViModeContextView;
-typedef struct ViModeContextView ViModeContextView;
 
 struct OSMesgQueue;
 
-struct VideoDeviceManager;
 struct OSMesgQueue;
 struct OSThread;
-struct VideoDeviceManager {
-    u32 active;
-    void *thread;
-#line 41
-    void *cmdQueue;
-#line 42
-    void *evtQueue;
-#line 43
-    void *acsQueue;
-#line 44
-    void *dma;
-#line 45
-    void *edma;
-#line 46
-};
-
-
 
 
 struct OSViCommonRegs;
@@ -68,31 +28,12 @@ struct OSViCommonRegs {
     u32 vCurrent;
 };
 
-struct VideoContextEventView;
-typedef struct VideoContextEventView VideoContextEventView;
-
-extern double g_videoScaleUnsignedBias;
-
 
 struct OSViFieldRegs;
 typedef struct OSViFieldRegs OSViFieldRegs;
 
-struct VideoContextEventView;
-
-
 
 struct OSViMode;
-struct ViModeContextView;
-struct ViModeContextView {
-    u16 state;
-    u16 retraceCount;
-    void *framep;
-#line 89
-    void *modep;
-#line 90
-    u32 control;
-};
-
 
 
 struct OSViCommonRegs;
@@ -114,27 +55,11 @@ struct OSViMode {
 };
 
 
-
 typedef struct OSViMode Modep;
 
 struct OSViMode;
 typedef struct OSViMode OSViMode;
 
-struct StateosViSetSpecialFeatures;
-typedef struct StateosViSetSpecialFeatures StateosViSetSpecialFeatures;
-
-struct StateosViSetSpecialFeatures;
-struct StateosViSetSpecialFeatures {
-    u16 status;
-    u16 pad2;
-    u32 word4;
-    void *inner;
-#line 147
-    u32 flags;
-};
-
-struct VideoDeviceManager;
-typedef struct VideoDeviceManager VideoDeviceManager;
 #if defined(__has_include)
 #endif
 #endif

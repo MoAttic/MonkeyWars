@@ -5,16 +5,6 @@
 #include "COMMON/AIPROFILE.H"
 
 
-
-
-
-
-
-
-
-extern f32 g_playerItemAlphaScale[2];
-extern f32 g_playerItemDisabledAlphaScale;
-
 extern char g_debugVariableValueFormat[];
 extern char g_debugVariableNamedFormat[];
 extern char g_debugVariableUnnamedFormat[];

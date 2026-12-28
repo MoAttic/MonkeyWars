@@ -75,11 +75,6 @@ ScalarFloatView k_floorShakeHorizontalBlend = {0.200000003f};
 ScalarFloatView k_floorShakeHorizontalScale = {0.0174532942f};
 ScalarFloatView k_floorShakeVerticalBlend = {0.100000001f};
 ScalarFloatView k_floorShakeVerticalScale = {10.2399998f};
-char s_virtualRegionText[] = "Virtual Region";
-float k_pagerRequestStatisticScale = 9.99999997e-07f;
-float k_pagerRequestStatisticLimit = 2.0f;
-float k_pagerMissStatisticScale = 9.99999997e-07f;
-float k_pagerMissStatisticLimit = 2.0f;
 float g_collisionMotionTimeScale = 0.0666666701f;
 float g_collisionMotionDragScale = 15.0f;
 float g_collisionMotionMaximumDrag = 1.0f;
@@ -280,9 +275,6 @@ const f64 k_xmathCeilRoundUpUnit = 1.0;
 const f64 k_xmathFractionIntegralLimit = 4503599627370496.0;
 const f64 k_xmathFractionSignBoundary = 0.0;
 const f64 k_xmathFractionIntegralBias = 1.0;
-f32 g_frameHeapHighAllocationStatLowerLimit[2] = {
-    -100000000.0f, 100000000.0f,
-};
 char s_frontendResourceArchiveNameEuX[] = "..\\DATA\\TScredData.exp";
 f32 g_ribbonNodeTransformDecayConstants[2] = {
     2.14748365e+09f, 1.0f,
@@ -346,7 +338,6 @@ float g_cameraViewportBottomInset = 3.0f;
 float g_cameraViewportTopInset = 0.0f;
 f32 g_cameraViewportLeftInset = 0.0f;
 float g_cameraViewportRightInset = 0.0f;
-int g_pagerLastMappedSlot = -2054;
 f32 k_collisionSurfaceOffsetScales[2] = {
     0.0199999996f, 0.0199999996f,
 };
@@ -361,15 +352,6 @@ int g_actorRootMotionSampleCount = 0;
 int g_resourceCacheNodeCapacity = 1024;
 s32 g_resourceHashBucketCount = 0;
 u32 g_resourceHashSlotCount = 0;
-u32 g_audioFxConfigParams[50] = {
-    0x00000006, 0x000012c0, 0x000000a0, 0x000003b0, 0x00002666, 0xffffd99a, 0x00000aff, 0x00000000,
-    0x00000000, 0x00003fff, 0x000001a0, 0x00000300, 0x00003333, 0xffffcccd, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000310, 0x00000390, 0x00004ccc, 0xffffb334, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000680, 0x00000b30, 0x00003333, 0xffffcccd, 0x00000a9f, 0x00000000,
-    0x00000000, 0x00003fff, 0x000007c0, 0x000009c0, 0x0000371b, 0xffffc8e5, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000040, 0x000011f0, 0x00004bb8, 0x00000000, 0x00004fff, 0x00000000,
-    0x00000000, 0x000054ff,
-};
 u8 g_controllerPresenceBits[4] = {
     0, 0, 0, 0,
 };
@@ -388,15 +370,6 @@ u8 g_sceneLightDirection[8] = {
     214, 30, 220, 0, 0, 0, 0, 0,
 };
 extern unsigned char g_playerModelLighting[];
-uintptr_t g_cameraViewDisplayListFirst[12] = {
-    0xd9000000, 0x00000000, 0xd9ffffff, 0x00000001, 0xdb020000, 0x00000018, 0xdc08060a, (uintptr_t)(g_playerModelLighting + 8),
-    0xdc08090a, (uintptr_t)g_playerModelLighting, 0xdf000000, 0x00000000,
-};
-uintptr_t g_cameraViewDisplayListSecond_de[24] = {
-    0xe3000a01, 0x00000000, 0xe3000800, 0x00000000, 0xe3000f00, 0x00000000, 0xe3001001, 0x00000000,
-    0xe3000d01, 0x00000000, 0xe3000c00, 0x00080000, 0xe3001201, 0x00002000, 0xe3001402, 0x00000c00,
-    0xe3001700, 0x00000000, 0xe2001e01, 0x00000000, 0xe7000000, 0x00000000, 0xdf000000, 0x00000000,
-};
 u32 g_geometryPreviousModePreset = 4294967295;
 int g_geometryPreviousCombineMode = -1;
 s32 g_geometryFogEffectEnabled = 1;
@@ -417,7 +390,6 @@ float g_skyRotorSpinScale = 1.0f;
 f32 rwFrameBuildSeconds = 0.0f;
 s32 g_screenImageResourcesEnabled = 0;
 s32 g_expansionMemoryIntroEnabled = 1;
-u32 g_maximumDisplayListBytes = 0;
 s32 g_textureVariationBypassEnabled = 0;
 int g_textureCacheResource = 0;
 unsigned int g_texturePaletteOverrideEnabled = 1;
@@ -428,19 +400,6 @@ int g_stdioResourceReadyCookie = 305419896;
 int g_stdioFormattedLength = 0;
 int (*g_stdioWriteCallback)(void);
 MemoryStreamBuffer g_stdioResourceStream;
-s32 g_frameHeapsAllocated = 0;
-uintptr_t g_frameHeapBuffers[2] = {
-    0, 0,
-};
-f32 g_frameHeapFreeByteStats[3] = {
-    0.0f, 100000000.0f, -100000000.0f,
-};
-f32 g_frameHeapLowUsageStats[3] = {
-    0.0f, 100000000.0f, -100000000.0f,
-};
-f32 g_frameHeapHighUsageStats[3] = {
-    0.0f, 100000000.0f, -100000000.0f,
-};
 int g_frontendModeOneState = 1;
 struct StatePair g_frontendTimerState = {0.0f, 1};
 u32 g_particleQuadDisplayListState[2] = {
@@ -608,8 +567,6 @@ f32 g_trackCameraScaleAndYawOffset[2] = {
 };
 char s_displayBufferText[] = "Display Buffer";
 char s_colorFramesAndZBufferText[] = "color frame buffers + z buffer";
-char s_displayListsText[] = "display lists";
-char s_audioHeapText[] = "audio heap";
 char s_frontendResourceOpenMode[] = "rb";
 f64 g_formatNegativeThreshold = 0.0;
 double g_formatDefaultPrecisionScale = 1000000.0;
@@ -654,11 +611,6 @@ s32 g_cinemaPlaybackFlag = 1;
 s32 g_controllerPakProbeActive = 0;
 void *g_controllerPakNoteLists;
 void *g_controllerPakProbeResource;
-u32 g_displayListCapacityUsRev1 = 11264;
-int g_secondaryDisplayListCapacity = 512;
-int g_frontendVideoModeCounts[2] = {
-    3, 3,
-};
 s32 g_frontendViewportWidth = 1;
 s32 g_frontendViewportHeight = 1;
 s32 g_frontendWidgetStateChanged = 0;

@@ -17,23 +17,10 @@ struct CTurretIntelligence_t;
 typedef struct CTurretIntelligence_t CTurretIntelligence;
 
 
-
-
 extern float k_turretIdentityQuaternionW;
 
 
-
-
-
-
-
-
 extern float k_turretVerticalAimUpperLimit;
-
-
-
-
-
 
 
 struct CTurretIntelligence_t;
@@ -98,10 +85,6 @@ extern f32 g_turretAimSine;
 
 extern float k_turretTurnAngleScale;
 
-
-extern void Libsn_InstallDebuggerExceptionHooks();
-extern int Libgultra_TrwGetSr();
-extern void Libgultra_TrwSetSr(int sampleRate);
 
 typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; TrackerAimActorView actor; LevelActor owner; } NavActor;
 typedef struct NavVec { CVector3 v; f32 fourth; } NavVec;

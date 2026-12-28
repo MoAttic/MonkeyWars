@@ -2,18 +2,17 @@
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "include_asm.h"
 #include "COMMON/OBJRECAT26DD8.H"
-#include "RENDER/INITIALIZETRANSITIONMODE.H"
+#include "COMMON/CALLBACK_TYPES.H"
+#include "COMMON/OBJRECAT26DD8.H"
 #include "TYPES.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/GROUP.H"
 #include "RENDER/ENTERPENDINGSESSIONMODE.H"
-#include "RENDER/CONFIGUREVIDEOANDENTERMODEUS.H"
+#include "COMMON/CALLBACK_TYPES.H"
+#include "COMMON/OBJRECAT26DD8.H"
 
 /* 802944E8_5.CPP */
-/** Perform the no-op callback at VRAM 0x80294ABC. */
-void Session_InitializeTransitionMode(struct GameSession *unusedGameSession) {
-}
 
 #if defined(VERSION_US)
 extern s32 g_frontendCurrentVideoModeIndex;
@@ -66,36 +65,4 @@ void Session_EnterPendingSessionMode(struct GameSession *gameSession) {
 }
 #endif
 
-/* 802944E8_9.CPP */
-void Session_DrawTransitionMode(struct GameSession *unusedGameSession) {
-}
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_InitializeMode18(struct GameSession *unusedGameSession) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_UpdateMode18(struct GameSession *unusedGameSession) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_DrawMode18(struct GameSession *unusedGameSession) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_InitializeMode19(struct GameSession *unusedGameSession) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_UpdateMode19(struct GameSession *unusedGameSession) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_DrawMode19(struct GameSession *unusedGameSession) {
-}
-#endif
 
-#if defined(VERSION_US)
-/** Perform no operation. */
-void EmptyVideoModeHookUs(void) {
-}
-#endif

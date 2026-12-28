@@ -25,13 +25,8 @@ struct Callback {
 struct ScreenEventTreeNode;
 typedef struct ScreenEventTreeNode ScreenEventTreeNode;
 
-extern float g_streamFloatPairInitialValue;
-
-
-
 
 struct StreamBuffer;
-
 
 
 struct ScreenEventTreeNode;
@@ -46,12 +41,6 @@ struct ScreenEventTreeNode {
     u16 alphaAndPadding;
     u16 flags;
 };
-
-
-
-
-
-
 
 
 /* Sequential read/write buffer, allocated by StreamBufferAllocate and freed by

@@ -27,7 +27,6 @@ extern void Scene_NativePropLights(f32 x, f32 y, f32 z);
 #line 14
 
 
-
 /* Update the active view lights and advance its eight slots. */
 
 extern s32 g_pointLightBufferOffset;
@@ -38,17 +37,6 @@ extern UnitLight g_pointLightBuffer[];
 extern void *Gdynlight_GetFirstLight(void *intrusiveList);
 
 extern void *Gdynlight_GetNextLight(void *unused0, void *rangeNode);
-
-/** Total memory the game sees, the expanded size every native run has. */
-enum { DEFS_MEMORY_BYTES = 0x800000 };
-
-/**
- * Reports the memory size of the run.
- * @return The memory size in bytes.
- */
-u32 Defs_GetMemorySize(void) {
-    return DEFS_MEMORY_BYTES;
-}
 
 void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
     u8 *destinationCursor;
@@ -228,9 +216,6 @@ f32 Defs_CosineEase(f32 fraction)
     clampedFraction = g_cosineEaseUpperBound;
   }
   return (g_cosineEaseOutputConstants[0] - cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
-}
-
-void Defs_NoOperation(void) {
 }
 
 /** Most bytes one formatted menu value takes, terminator included. */

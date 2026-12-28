@@ -61,7 +61,6 @@ int Cinema_IsSequenceInWindow(void) { return 0; }
 s32 Graphu64_NextRandom(void) { return s_draw; }
 bool G_FrontendActive(void) { return false; }
 void G_MusicPlay(uint32_t track) { (void)track; }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Playerai_InitializePlayerHealth(void *player) { (void)player; }
 void Player_ResetPlayerWeapons(void *player) { (void)player; }

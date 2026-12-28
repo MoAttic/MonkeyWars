@@ -608,16 +608,9 @@ void Weapon_EnterChargeStateWithCues(struct LevelActor *levelActor, struct Dest 
     }
 }
 
-void Weapon_EmptyChargeStateHook(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
-}
-
 void Weapon_SetDelayAndRequestStateEight(LevelActor *actor, struct Dest *fireState) {
     fireState->chargeLevel = g_weaponStateEightDelay;
     Actor_RequestActorState(actor, fireState, 8);
-}
-
-/** Perform the no-op callback at VRAM 0x80233334. */
-void Weapon_EmptyAlternateFireHook(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
 }
 
 void Weapon_UpdateHeldAlternateFire(struct LevelActor *weaponActor, struct Dest *attack) {

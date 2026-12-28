@@ -185,9 +185,6 @@ void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIn
     writeStateBit(table, bitIndex, enabled);
 }
 
-void Scene_EmptyHandlerAfterSetSecondaryLevelBit(void) {
-}
-
 void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex, s32 enabled) {
     Scene_SetSecondaryLevelBit(world, world->level, bitIndex, enabled);
 }

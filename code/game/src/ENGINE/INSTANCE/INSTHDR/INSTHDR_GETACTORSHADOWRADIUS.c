@@ -369,20 +369,6 @@ int InstHdr_GetActorMotionIndex(void *record) {
 }
 
 /* 8024E130.CPP */
-/** Return the zero status used by callers at VRAM 0x8024E130. */
-int InstHdr_ReturnUnusedActorStatus(void) {
-    return 0;
-}
-
-/** Return zero. */
-int InstHdr_ReturnUnusedActorStatusAlternate(void) {
-    return 0;
-}
-
-/** Return the empty result used by callers at VRAM 0x8024E140. */
-int InstHdr_ReturnUnusedActorQuery(void) {
-    return 0;
-}
 
 s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (*(u8 *)actor != 1) {

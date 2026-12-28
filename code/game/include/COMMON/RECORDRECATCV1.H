@@ -6,11 +6,8 @@
 #include "COMMON/TEXTLAYERMETRICS.H"
 
 
-
-
 struct PakPreview;
 typedef struct PakPreview PakPreview;
-
 
 
 struct PakPreview;
@@ -27,11 +24,7 @@ extern void Note_ProbeStatus(s32);
 void Note_ProbeStatus(s32);
 s32 Note_GetStatus(s32);
 
-extern char g_pakFormatInt2_TimerFormatpreviewvalue[];
 
-extern const char g_pakFormatDottedTriple[14];
-
-extern char g_pakFormatInt04[];
 #if defined(__has_include)
 #endif
 #endif

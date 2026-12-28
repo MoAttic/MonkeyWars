@@ -5,7 +5,6 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 void Player_ConfigureAndProbeControllerPak(MenuBuildState *menu);
 void Player_ConfigureControllerPakMenu(MenuBuildState *menu);
-void Player_MenuFlagsNoOp(void);
 MenuListCallback Player_ConfigurePlayerMenuFlags;
 MenuEntryConfirmCallback Player_RespawnItemPlayer;
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu);

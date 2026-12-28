@@ -15,8 +15,6 @@
 
 extern const f32 g_playerImpactMinimumVerticalSpeed;
 
-extern void TeamSelect_EmptyWeaponWheelHook(void);
-
 
 /* Runs a player's landing state: sets state 0xD when the value at 0x6C8 is zero or 0xE otherwise,
    applies the movement tables g_playerFloatViewAngleParameters and g_playerFloatMovementParameters, picks animation 0x8A2 for the model
@@ -27,8 +25,6 @@ extern void TeamSelect_EmptyWeaponWheelHook(void);
 extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
 extern void Player_UpdateFlyingThrustAndBoost(void *, void *, void *, f32);
-
-
 
 
 extern f32 g_playerRoundEndWaitConstants;
@@ -58,7 +54,6 @@ void Player_AbsorbImpact(struct SharedPlayer *player, LevelActor *actor) {
     ((SharedPlayer *)player)->collisionState = 0;
     Gsky_ResetHeadBob(((struct GameplayCamera *)(((SharedPlayer *)player)->view)));
 #line 60
-    TeamSelect_EmptyWeaponWheelHook();
 
     if ((u32)actor->motionState & 0x8000u) {
         G_SoundAt(730, actor->position0, -1);
@@ -68,12 +63,6 @@ void Player_AbsorbImpact(struct SharedPlayer *player, LevelActor *actor) {
 }
 
 /** Scales the floats at 0x6C0 and 0x6C4 of the first object and the float at 0x20 of the second by g_playerMotionDamping. */
-
-
-
-
-
-
 
 
 void Player_DampMotion(struct SharedPlayer *actorState, struct LevelActor *levelActor) {
@@ -141,16 +130,6 @@ void Player_ResetObjectVelocity(struct SharedPlayer *unused, struct LevelActor *
     actor->position1.z = 0.0f;
 }
 
-/** Perform no operation. */
-void Player_EmptyHandlerAfterResetObjectVelocity_de(struct SharedPlayer *unusedSharedPlayer,
-                                                    struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
-}
-
-/** Perform no operation. */
-void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de(struct SharedPlayer *unusedSharedPlayer,
-                                                            struct LevelActor *unusedBodyActor) {
-}
-
 void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
@@ -160,10 +139,6 @@ void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, stru
     Graphu64_NormalizeVec3(&vector);
     Graphu64_ScaleVector(&vector, &vector, 30.0f);
     Graphu64_AddVec3(&((SharedPlayer *)aimPlayerState)->movementPosition, weaponAimPositionPtr, &vector);
-}
-
-void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(struct SharedPlayer *unusedSharedPlayer,
-                                                           struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
 }
 
 void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
@@ -177,9 +152,6 @@ void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct Level
 #line 173
 }
 
-void Player_EmptyHandlerAfterResetStunAndReleaseHandles_de(void) {
-}
-
 /** Reset two object fields and replace the control word's mode bit. */
 void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *unusedBodyActor) {
     SharedPlayer *actor = actorState;
@@ -189,7 +161,3 @@ void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *u
     actor->actor.flags = (s32)((u32)actor->actor.flags | 0x01000000u);
 }
 
-/** Perform the no-op callback at VRAM 0x8022D278. */
-void Player_EmptyHandlerAfterResetStunFlags_de(struct SharedPlayer *unusedSharedPlayer,
-                                               struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
-}

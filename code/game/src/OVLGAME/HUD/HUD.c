@@ -2,7 +2,6 @@
 #include "include_asm.h"
 #include "TYPES.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
-extern void Hud_EmptyCallback(void);
 
 extern void Lists_InitFromPool(void *lists, void *pool, s32 stride, s32 count);
 extern void Lists_ClearHeader(void *list);
@@ -25,7 +24,6 @@ typedef struct HudTables {
     Hud panel;
     s32 words[4];                              /* follows the two panel bars */
 } HudTables;
-
 
 
 /* Initialises the actor world: builds the two list pools (0x20 shapes of 0x54 bytes, 3 tails of 0x1C), links the
@@ -53,7 +51,7 @@ void Hud_InitializeWorldActorPools(RibbonWorld *world) {
 #line 74
 }
 
-/* Resets the hud: clears the four words at 0x90, runs Hud_EmptyCallback and OnScreen_LoadFontTexture, then fills the two
+/* Resets the hud: clears the four words at 0x90, runs OnScreen_LoadFontTexture, then fills the two
  * 0x100-byte tables used by the text renderer from the pair lists g_hudPrimaryByteLookupSource and g_hudSecondaryByteLookupSource (0x75 pairs each, 0x5C in de). */
 void Hud_ResetHudCharTables(HudTables *hud) {
     s32 pairs = 117;
@@ -61,15 +59,12 @@ void Hud_ResetHudCharTables(HudTables *hud) {
     hud->words[1] = 0;
     hud->words[2] = 0;
     hud->words[3] = 0;
-    Hud_EmptyCallback();
     OnScreen_LoadFontTexture();
     Pickup_BuildByteLookup(0, g_hudPrimaryByteLookupSource, pairs, g_fontGlyphLookup);
     Pickup_BuildByteLookup(0, g_hudSecondaryByteLookupSource, pairs, g_fontAlternateGlyphLookup);
 #line 92
 }
 
-void Hud_EmptyCallback(void) {
-}
 /* Starts the panel's two movers: each is reset to (0, -0x28) and (0, -0x14) with its target word cleared, and
  * given its frame table (g_hudFirstPanelMoverScript, g_hudSecondPanelMoverScript) through OnScreen_StartMoverScript. */
 void Hud_StartPanelMovers(void *storage) {

@@ -13,35 +13,17 @@
 #include "ONSCRN/HUD_DRAW.H"
 
 /* Chooses a text style, updates its colours and scale, then draws the text. */
-/* The values Menu_DrawStyledMenuText loads by address:
- * 0x800E2490 = 1.25 (float, k_menuTextSelectedColorScale in this cartridge's tables)
- * 0x800E2494 = 0.9 (float, unnamed in this cartridge's tables)
- * 0x800E2498 = 0.25 (float, k_menuTextDimColorScale in this cartridge's tables)
- * 0x800E28D0 = 4.48e-43 (float, g_hudReferenceViewportWidth in this cartridge's tables; not a literal: a variable, its value in the image, since g_hudReferenceViewportWidth: `sw` at %lo(g_hudReferenceViewportWidth) in Frontend_ApplyVideoMode.s)
- * 0x800E28D4 = 3.36e-43 (float, g_hudReferenceViewportHeight in this cartridge's tables)
- * 0x800E249C = 0.0035211267 (float, k_menuTextViewportWidthScale in this cartridge's tables)
- * 0x800E24A0 = 0.0045045046 (float, k_menuTextViewportHeightScale in this cartridge's tables)
- * 0x800E24A4 = 255.0 (float, k_menuTextAlphaMax in this cartridge's tables)
- * 0x800E24A8 = 1.0 (float, k_menuTextDrawScale in this cartridge's tables)
- */
-u32 Defs_GetMemorySize(void);
 
 int IsModeThirteen(void);
 
 void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative);
 
 
-
                           /* unable to generate initializer: unknown type */
-
-
-
 
 
 extern TextBoundsFont g_menuFontStyles[];
 
-
-void OnScreen_SetupFillMode(void);
 
 /* unable to generate initializer: unknown type */
 
@@ -65,16 +47,7 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
 
     (void)unusedBounds;
     drawShadow = 1;
-    if ((IsModeThirteen() == 0) || (option->flags & 0x40000000u) == 0) {
-        if (g_gameSettings.local != 0) {
-            if ((s32)option->flags < 0) {
-                if (Defs_GetMemorySize() == 0x400000) {
-                    goto block_5;
-                }
-            }
-        }
-    } else {
-block_5:
+    if ((IsModeThirteen() != 0) && (option->flags & 0x40000000u) != 0) {
         menu->shadowEnabled = 0;
     }
     if ((option->flags & 0x08000000u) != 0) {
@@ -177,12 +150,11 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo
     s32 *active;
 
     (void)unusedBounds;
-    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000u) != 0) ||((g_gameSettings.local != 0) && ((s32)option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
+    if ((IsModeThirteen() != 0) && (option->flags & 0x40000000u) != 0) {
         fadeState->shadowClearRequest = 1;
         if (g_multiplayerItemRenderState != 3) {
             g_multiplayerItemRenderState = 3;
         }
-        OnScreen_SetupFillMode();
         width = (f32)box->width * box->m_ScaleX;
         height = (f32)box->height * box->m_ScaleY;
         bottom = (f32)box->m_Top;

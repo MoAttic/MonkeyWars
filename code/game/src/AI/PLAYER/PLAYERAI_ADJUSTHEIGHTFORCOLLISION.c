@@ -24,12 +24,7 @@
    g_playerCrouchMinimumRiseAndBaseClearance[1] less the depth lies within g_playerCrouchClearanceBounds to (&g_playerCrouchClearanceBounds)[1], cleared otherwise. */
 
 
-
-
-
-
 extern f32 InstHdr_GetActorReach(void *object);
-
 
 
 struct CCollisionInfo2_t;
@@ -40,28 +35,17 @@ extern s32 Unicol_SweepActorMotion(void *actor, CVector3 startPosition, CVector3
 /* Updates a player's charge effect: cancels the charge and moves its effect to state 3 when the
    current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or g_gameSettings.counters.m_bFragTagOn is set with
    the player's controller flag at 0x8F; while the button at 0x5E4 is held and charging it targets
-   g_playerWeaponChargeBlendTarget, then runs the effect through Playerai_EmptyWeaponEffectHook, eases the level toward the target by half
+   g_playerWeaponChargeBlendTarget, then eases the level toward the target by half
    through Graphu64_EaseValueToward and clears a level below g_playerWeaponChargeBlendCutoff once the target is zero. */
-
-
-
-extern void Playerai_EmptyWeaponEffectHook(void *, void *);
 
 
 /* Returns whether the entry Scene_GetModelRecordByIndexPointer finds in g_world_AchieveUpdateresultsscreen for an object's key at 0x14 exists
    and has bit 6 of its flags at 0x52 set. */
 
 
-
-
-
 #line 58
 
 /* Returns the constant after g_playerForceMarkerBasisScale less the cube of its difference from the argument. */
-
-
-
-
 
 
 f32 Playerai_EvaluateCubicComplement(f32 curveInput) {
@@ -84,17 +68,7 @@ void Playerai_InitializeStateBlendToZero(SharedPlayer *player) {
     player->state70C = initialBlendValue;
 }
 
-/** Perform the no-op hook at VRAM 0x8022DC04. */
-void Playerai_EmptyHandlerAfterInitializeStateBlendToZero_de(void) {
-}
-
 /* Reports whether the object's float at 0x718 is above the constant after g_playerStateBlendTarget. */
-
-
-
-
-
-
 
 
 s32 Playerai_IsSpeedAboveThreshold(SharedPlayer *actor) {

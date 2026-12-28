@@ -25,8 +25,6 @@ struct FrontendVideoModeParameters {
     int reservedWord;
 };
 
-extern int g_frontendVideoModeCounts[];
-
 
 struct FrontendVideoDimensions;
 struct FrontendVideoDimensions {
@@ -45,7 +43,6 @@ struct PakCancelActionView {
     s32 controller;
     s32 dialogList;
 };
-
 
 
 struct FrontendVideoDimensions;

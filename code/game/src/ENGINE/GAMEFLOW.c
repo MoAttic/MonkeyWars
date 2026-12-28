@@ -18,7 +18,7 @@
 #include "COMMON/LEVEL.H"
 #include "CAMERA/CCINEMA_RESETSEQUENCECONTEXT.H"
 #include "OVLGAME/MATCH_INITPARTICLEQUAD.H"
-#include "RENDER/GAMEFLOW.H"
+#include "COMMON/SESSIONHANDLERROW.H"
 #include "RENDER/ADVANCEDISPLAYFRAME.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
@@ -26,7 +26,6 @@
 #include "UTIL/HEAP.H"
 #include "TYPES.H"
 #include "RESMGR/X_PLUS.H"
-#include "OVLGAME/NOTE_RELEASERENDERBUFFERS.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
 #include "COMMON/PAKQUEUESTATE.H"
@@ -74,7 +73,6 @@ static void bootHeapAndCache(void) {
     Cache_InitializeResourceCache(0, 0);
 }
 
-extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
 extern void Pools_ResetPlayers(void *players);
 extern void Player_ResetMenuPool(void *menu);
 extern void CCollision_Initialize(void);
@@ -87,7 +85,6 @@ extern void BeginModeTransition(GameSession *session, s32 targetMode);
 extern void UpdateGameMode(void *session);
 extern void UpdateFrameTiming(void *session);
 extern void Cache_SendCompletionMessage(s32 unusedCache, s32 message);
-extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
 
@@ -110,7 +107,6 @@ void InitFrameRing(GameSession *state) {
     Frame *view;
     state->previousMode = -1;
     BeginSessionFadeIn(state);
-    ((g_displayListCursor) = (0));
     {
         float *sky = g_skyEffectProjectionMatrix;
         memset(sky, 0, sizeof g_skyEffectProjectionMatrix);
@@ -137,8 +133,6 @@ void InitFrameRing(GameSession *state) {
         previous = (i + previous) % count;
         next = count + 1;
         next = (i + next) % count;
-        view->colorImage = ((void *)(g_colorImageBuffers[i]));
-
         view->previous = &state->ring.frames[previous];
         view->next = &state->ring.frames[next];
         ClearFrameDirection(view++);
@@ -186,11 +180,6 @@ static inline CGameStatus *gameStatus(void) {
 void Game_Boot(GameSession *session) {
     Game_FormatVersion();
     bootHeapAndCache();
-    Note_ClearRenderRecord(&g_renderResourceRecord);
-    /* The frame buffers come zeroed, and their size is their own: it does not follow the viewport. */
-    if (!Note_AllocateRenderBuffers(&g_renderResourceRecord)) {
-        G_Fatal("no memory for the frame buffers");
-    }
     g_gameModeTransitionFrames = 2;
     s_switchSeconds = 0.0;
     Game_AuthoredClockReset();
@@ -262,27 +251,6 @@ void Game_Tick(GameSession *session, double fixed_dt) {
         s_switchSeconds = 0.0;
         UpdateFrameTiming(session);
     }
-}
-
-/**
- * Opens the recording of one frame and its full screen HUD pass, and sets the full screen view.
- * @param world The session timing record.
- */
-void BeginFrameDisplayList(void *world) {
-    UnitVp *viewport;
-    Frame *root = ((Frame *)(g_gameSession.ring.current));
-    (void)world;
-    ((g_displayListCursor) = (root));
-    Hud_FrameOpen();
-    viewport = &g_fullScreenViewports[g_lightingBufferIndex];
-    viewport->vscale[0] = SCREEN_WD * 2;
-    viewport->vscale[1] = SCREEN_HT * 2;
-    viewport->vscale[2] = 1023;
-    viewport->vscale[3] = 0;
-    viewport->vtrans[0] = SCREEN_WD * 2;
-    viewport->vtrans[1] = SCREEN_HT * 2;
-    viewport->vtrans[2] = 0;
-    viewport->vtrans[3] = 0;
 }
 
 /**

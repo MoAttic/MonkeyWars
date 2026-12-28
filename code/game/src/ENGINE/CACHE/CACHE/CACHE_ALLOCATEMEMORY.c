@@ -10,7 +10,6 @@
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "TYPES.H"
 
-extern s32 s_allocText;
 
 extern struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32, s32, u32);
 extern void Cache_WaitForResourceSlotRelease(void);

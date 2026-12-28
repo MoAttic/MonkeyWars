@@ -5,20 +5,10 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern void Menu_ApplyExtraOptionFlags(void);
 
-
-extern float k_menuFadeInConstants[2];
 
 extern void Menu_ReleaseOptionsScene(void);
 
-
-extern void Menu_ShowExtraOptionsPanel(void);
-
-
-
-
-extern void Menu_OpenOptionsKeypad(void);
 
 struct Meter;
 struct ResourceSmpFlickerCreateFlickerWidget;
@@ -31,12 +21,6 @@ struct Meter {
 };
 
 struct Meter;
-
-
-extern float k_menuFadeOutConstants[2];
-
-
-
 
 
 struct Triple;

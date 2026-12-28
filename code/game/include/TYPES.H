@@ -42,7 +42,6 @@ struct IntrusiveList {
 
 struct IntrusiveList;
 
-extern s32 Libsn_ReadPortWord(s32 portAddress);
 
 extern void Scaled_ResetBehaviorState(void *object);
 
@@ -107,9 +106,6 @@ extern void List_DropIntrusiveHead(IntrusiveList *list);
 struct RecordD90;
 
 
-
-
-
 #include "PORT/MUSIC_TRACKS.H"
 
 
@@ -160,7 +156,6 @@ extern void *Scene_GetModelSectionTwoRecord(void *world, s32 modelIndex);
 struct OSSched;
 
 
-
 extern int CompareByteStrings(u8 *a, u8 *b);
 
 struct GameSession;
@@ -171,26 +166,6 @@ extern void ResetPlayerItems(void *sessionAddress, s32 selectionKey);
 
 extern void Session_InitializeFrontendScreenState(struct GameSession *gameSession);
 
-extern s32 DispatchElementEvent(s32 id, s32 event, s32, s32, s32);
-
-extern s32 SmSmngr_DispatchPrimaryScreenEvent(s32 event, s32, s32, s32);
-
-extern f32 XMath_EvaluateSine(f32 angle);
-
-extern void XMath_EvaluateSineCosine(f32 angle, f32 *sinOut, f32 *cosOut);
-
-
-extern void XMath_MultiplyMatrices(s32 matrix, s32 leftMatrix, s32 rightMatrix);
-
-
-extern void XMath_EvaluateCosine(f32 angle);
-
-extern f32 XMath_EvaluateArcSine(f32 x);
-
-
-extern void ENG_GetScreenSize(int *widthOut, int *heightOut);
-
-extern void Tsmos_SetModeOneFlag(s32 enabled);
 
 extern void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 shadow, s32 alpha, s32 language);
 
@@ -200,24 +175,7 @@ extern void OnScreen_SetTextColors(int red, int green, int blue, int shadowRed, 
 
 extern void OnScreen_SetTextScale(float scaleX, float scaleY);
 
-extern void osUnmapTLB(int tlbIndex);
 
-extern f32 alCents2Ratio(s32 cents);
-
-extern void rw_audio_csp_set_bank(void *player, void *bank);
-
-
-extern void rw_audio_csp_set_vol(void *player, s16 volume);
-
-extern void alCopy(unsigned char *source, unsigned char *destination, int count);
-
-
-
-
-
-extern unsigned int Control_StopMotorEu(void *motorContext);
-
-extern void Boot_DisplaySwap(void *framebuffer);
 #ifndef NATIVE_GUEST_OS_MESG_DEFINED
 #define NATIVE_GUEST_OS_MESG_DEFINED
 typedef uintptr_t OSMesg;
@@ -246,15 +204,9 @@ struct Block40 {
 
 struct Block40;
 
-extern unsigned int Control_StartMotorEu(void *motorContext);
 
 struct Triple;
 
-extern u32 IN_MotorStop(struct Triple *);
-
-extern u32 Control_StopMotorDe(struct Triple *);
-
-extern u32 IN_MotorStop(struct Triple *);
 
 #if defined(__has_include)
 #endif

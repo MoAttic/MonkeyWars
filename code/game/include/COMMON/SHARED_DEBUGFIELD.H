@@ -18,10 +18,6 @@ struct Shared_DebugField {
 };
 
 
-
-
-
-extern void *g_profileSelectionResources[];
 #if defined(__has_include)
 #endif
 #endif

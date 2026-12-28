@@ -1,5 +1,0 @@
-#ifndef DATA_ACTION_CALLBACKS_ACTOR_STATE_CALLBACK_LABELS_H
-#define DATA_ACTION_CALLBACKS_ACTOR_STATE_CALLBACK_LABELS_H
-extern char SpawnAI_DispatchSpawnChoice[];
-extern char MovingAI_RequestInactiveOnEvent[];
-#endif

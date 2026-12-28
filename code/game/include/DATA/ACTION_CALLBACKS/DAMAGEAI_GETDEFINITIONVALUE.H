@@ -1,6 +1,0 @@
-#ifndef DATA_ACTION_CALLBACKS_DAMAGEAI_GETDEFINITIONVALUE_H
-#define DATA_ACTION_CALLBACKS_DAMAGEAI_GETDEFINITIONVALUE_H
-extern char DamageAI_GetDefinitionValue[];
-extern char Device_RespondToActivation[];
-extern char Device_ClearCollisionFlagsOnHit[];
-#endif

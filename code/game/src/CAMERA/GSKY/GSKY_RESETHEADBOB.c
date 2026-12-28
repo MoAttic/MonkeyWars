@@ -8,10 +8,6 @@
 extern f32 k_cameraInitialBobRateY[2];
 
 
-
-
-
-
 void Gsky_ResetHeadBob(GameplayCamera *camera) {
     if (camera != 0) {
         f32 f0 = k_cameraInitialBobAmplitudeX;
@@ -28,8 +24,3 @@ void Gsky_ResetHeadBob(GameplayCamera *camera) {
     }
 }
 
-void Gsky_HeadBobInitializeNoOp(void) {
-}
-
-void Gsky_HeadBobUpdateNoOp(void) {
-}

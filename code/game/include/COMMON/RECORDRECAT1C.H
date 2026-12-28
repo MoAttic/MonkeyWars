@@ -12,15 +12,6 @@ struct StateInfo;
 struct TeamInfo;
 
 struct DialogPlayerState;
-struct RenderBufferResources;
-
-
-
-
-struct RenderBufferResources;
-
-struct RenderBufferResources;
-
 
 
 struct DialogPlayerState;
@@ -37,7 +28,6 @@ struct PakRecord {
 struct PakRecord;
 typedef struct PakRecord PakRecord;
 
-extern int Note_AllocateRenderBuffers(struct RenderBufferResources * record);
 #if defined(__has_include)
 #endif
 #endif

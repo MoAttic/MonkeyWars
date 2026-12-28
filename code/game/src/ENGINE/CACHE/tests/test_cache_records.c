@@ -57,14 +57,6 @@ static const unsigned NODE_SLOT_1 = 0x400U;
 static alignas(16) char s_heap[HEAP_BYTES];
 
 /**
- * Seam: the memory size of the run.
- * @return The size of a machine with the larger node pool.
- */
-u32 Defs_GetMemorySize(void) {
-    return 0x800000;
-}
-
-/**
  * Seam: the block move of the heap compaction.
  * @param destination New place of the block.
  * @param source Old place of the block.

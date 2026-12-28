@@ -10,19 +10,7 @@
 typedef struct WorldSortEntry { void *item; f32 distance; } WorldSortEntry;
 
 
-
-
-
-
 struct Shared_World;
-
-
-
-
-
-
-
-
 
 
 struct LevelActor;
@@ -30,31 +18,7 @@ struct LevelActor;
 extern float g_sceneImageVectorTolerance;
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct IntPair;
-
-
-
-
-
-
-struct OSScTask_s;
 
 
 struct ImageSet;
@@ -67,12 +31,6 @@ struct ImageSet {
 
 struct ImageSet;
 typedef struct ImageSet ImageSet;
-
-
-
-
-
-
 
 
 #if defined(__has_include)

@@ -81,7 +81,6 @@ bool G_FrontendActive(void) {
 void G_MusicPlay(uint32_t track) {
     (void)track;
 }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 void Playerai_InitializePlayerHealth(void *player) {
     (void)player;
 }

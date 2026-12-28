@@ -26,14 +26,9 @@
  * and height, when both are nonzero. */
 
 
-
-
-
-
 #include "COMMON/DISPLAY.H"
 
 extern s32 g_hudReferenceViewportWidth;
-
 
 
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
@@ -41,7 +36,6 @@ extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget,
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 extern void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition);
-
 
 
 /* Cinema_SetResponse_GameFlowDrawmode4backdrop: types.abi.declared: reuse existing C; propagated semantic conflicts remain named */
@@ -87,20 +81,11 @@ void Session_HandleMode5Input(struct GameSession *session) {
 void Session_DrawMode5Session(struct GameSession *session) {
     DrawSessionWithAttractTimeout(((void *)(session)));
 #line 83
-    OnMode5DrawComplete(session);
-}
-
-/** Perform no operation. */
-void Session_InitializeMode6(struct GameSession *unusedGameSession) {
 }
 
 /** Holds the port notice as long as the first logo and leaves for it. */
 void Session_UpdateMode6(struct GameSession *session) {
     CheckTimedSessionTransition(session, 12.0f, BOOT_MODE_FIRST_LOGO, BOOT_MODE_FIRST_LOGO);
-}
-
-/** The port notice is drawn by the UI under the fade veil, so the built frame stays empty. */
-void Session_DrawMode6(struct GameSession *unusedGameSession) {
 }
 
 /** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
@@ -116,10 +101,9 @@ void Session_HandleMode7Transition(struct GameSession *session) {
 #include "PORT/BOOT_MODES.H"
 
 void AdvanceBootOnPress(GameSession *session) {
-    extern u32 Defs_GetMemorySize(void);
     extern void SetTransitionTarget(GameSession *, s32);
     const s32 mode = session->mode;
-    const s32 next = Boot_ModeAfter(mode, Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled);
+    const s32 next = Boot_ModeAfter(mode, g_expansionMemoryIntroEnabled != 0);
     if (next < 0) {
         (void)G_BootTake(-1);
         return;
@@ -157,9 +141,6 @@ void Session_InitializeMode8Scene(struct GameSession *owner) {
         if (status != MOTECH_OK) G_Fatal("the skipped intro could not open the main menu: status %d", status);
     }
     G_MusicPlay(MUSIC_TRACK_MENU);
-}
-
-void Session_UpdateMode8(struct GameSession *unusedGameSession) {
 }
 
 /** Thin wrapper around Session_DrawSessionWithRoundTimeout. */

@@ -86,7 +86,6 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     (void)body;
     (void)tuning;
 }
-void TeamSelect_EmptyWeaponWheelHook(void) {}
 f32 Graphu64_RandomFloat(f32 range) {
     (void)range;
     return 0.0f;

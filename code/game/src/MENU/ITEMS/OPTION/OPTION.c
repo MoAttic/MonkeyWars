@@ -1,6 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
-#include "COMMON/RG.H"
+#include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "OVLGAME/SHAREDRECAT224.H"
 #include "PORT/GAME_OPTIONS.H"

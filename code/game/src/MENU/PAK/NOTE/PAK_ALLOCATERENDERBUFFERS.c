@@ -1,9 +1,7 @@
 #include <ctype.h>
-#include <stdlib.h>
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RECORDRECAT1C.H"
-#include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "OVLGAME/NOTE_ENCODENOTETEXT.H"
@@ -199,82 +197,4 @@ u32 Note_Crc32(u8 *data, u32 byteCount, u32 initialCrc) {
 /* Returns the word held in g_controllerPakProbeActive. */
 s32 Note_HasScratchBuffer(void) {
     return g_controllerPakProbeActive;
-}
-
-#include "stddef.h"
-#include "COMMON/EFFECTRENDER.H"
-#include "COMMON/CACHE_ALLOCATERESOURCE.H"
-#include "COMMON/SESSIONHANDLERROW.H"
-#include "COMMON/TRIPLE.H"
-#include "COMMON/DISPLAY.H"
-#include "COMMON/SHAREDPLAYER.H"
-typedef struct CacheResourceBlockView Handle;
-extern void Cache_ReleaseResource(void *heap, Handle *handle);
-extern u32 Defs_GetMemorySize(void);
-/** Host blocks that hold the colour frames and the depth image, released on the next rebuild. */
-static void *s_colorFrameBlock;
-static void *s_depthFrameBlock;
-extern Handle *Cache_AllocateResourceAt(void *heap, void *address, u32 size, char *name);
-extern char s_bufferText[9];  /* "Z-Buffer" */
-extern char s_displayBufferText[15];    /* "Display Buffer" */
-extern char s_colorFramesAndZBufferText[31];    /* "color frame buffers + z buffer" */
-extern char s_displayListsText[14];    /* "display lists" */
-extern char s_fifoText[5];     /* "fifo" */
-extern char s_audioHeapText[11];    /* "audio heap" */
-/* Rebuilds the render buffers held by the record: releases every handle it holds and clears it, then
-   claims the frame buffers at the top of RDRAM (three 0x54600-byte buffers below the 1 MB z-buffer when
-   the expansion pak gives 6 MB or more; otherwise the count in g_renderFrameBufferCount plus one 0x1ECC0-byte buffer,
-   the extra one holding the z-buffer, below 4 MB), clears them, publishes their addresses in the render
-   globals and marks the record ready. The audio runtime owns its own memory, so no audio heap is claimed here. */
-int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
-    u32 megabyte = 0x100000;
-    u32 bufferBytes;
-    u32 memoryEnd;
-    u8 *colors;
-    u32 i;
-    s32 j;
-    s32 k;
-
-    if (((void *)(record->zBuffer))!= NULL) {
-        Cache_ReleaseResource(NULL, ((Handle *)(record->zBuffer)));
-    }
-    if (((void *)(record->audioHeap))!= NULL) {
-        Cache_ReleaseResource(NULL, ((Handle *)(record->audioHeap)));
-    }
-    for (j = 0; j < 3; j++) {
-        if (((void *)(record->frameBuffers[j]))!= NULL) {
-            Cache_ReleaseResource(NULL, ((Handle *)(record->frameBuffers[j])));
-        }
-    }
-    record->ready = 0;
-    ((record->displayLists) = (void *)(0));
-    ((record->fifo) = (void *)(0));
-    ((record->zBuffer) = (void *)(0));
-    ((record->audioHeap) = (void *)(0));
-    for (k = 2; k >= 0; k--) {
-        ((record->frameBuffers[k]) = (void *)(0));
-    }
-
-    /* The colour frames and the depth image are zeroed host blocks. No cache handle owns them. */
-    memoryEnd = Defs_GetMemorySize();
-    if (memoryEnd >= 6 * megabyte) {
-        g_renderFrameBufferCount = 3;
-        bufferBytes = 345600;
-    } else {
-        g_renderFrameBufferCount = 2;
-        bufferBytes = 126144;
-    }
-    free(s_colorFrameBlock);
-    free(s_depthFrameBlock);
-    s_colorFrameBlock = calloc(g_renderFrameBufferCount, bufferBytes);
-    s_depthFrameBlock = calloc(1, bufferBytes);
-    colors = s_colorFrameBlock;
-    g_depthImageBuffer = s_depthFrameBlock;
-    if (!colors || !g_depthImageBuffer) return 0;
-    for (i = 0; i < g_renderFrameBufferCount; ++i) {
-        g_colorImageBuffers[i] = colors + (size_t)i * bufferBytes;
-    }
-
-    record->ready = 1;
-    return 1;
 }

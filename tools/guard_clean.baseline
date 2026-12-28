@@ -18,9 +18,6 @@ clean.boolean-chain code/assets/ui/gen/skin_gen.c 3
 clean.boolean-chain code/assets/ui/gen/skin_pixels.c 7
 clean.boolean-chain code/audio/s_cues.c 2
 clean.boolean-chain code/audio/s_events.c 7
-clean.boolean-chain code/audio/s_midi.c 13
-clean.boolean-chain code/audio/s_mixer.c 8
-clean.boolean-chain code/audio/s_out_sdl.c 5
 clean.boolean-chain code/audio/s_output.c 2
 clean.boolean-chain code/audio/s_pack_cues.c 4
 clean.boolean-chain code/audio/s_plugin.c 6
@@ -413,9 +410,6 @@ clean.function-complexity code/assets/particle_sounds.c 19
 clean.function-complexity code/assets/ui/gen/skin_pixels.c 20
 clean.function-complexity code/audio/s_cues.c 6
 clean.function-complexity code/audio/s_events.c 9
-clean.function-complexity code/audio/s_midi.c 55
-clean.function-complexity code/audio/s_mixer.c 26
-clean.function-complexity code/audio/s_out_sdl.c 20
 clean.function-complexity code/audio/s_pack_cues.c 8
 clean.function-complexity code/audio/s_plugin.c 3
 clean.function-complexity code/client/cl_framerate.c 6
@@ -670,7 +664,6 @@ clean.no-void-error-discard code/assets/tests/test_pk3_bounds.c 1
 clean.no-void-error-discard code/assets/tests/test_pk3_vfs_inbox.c 32
 clean.no-void-error-discard code/audio/s_cues.c 4
 clean.no-void-error-discard code/audio/s_events.c 8
-clean.no-void-error-discard code/audio/s_out_sdl.c 6
 clean.no-void-error-discard code/audio/s_output.c 1
 clean.no-void-error-discard code/audio/s_pack_cues.c 4
 clean.no-void-error-discard code/audio/tests/test_s_options.c 1

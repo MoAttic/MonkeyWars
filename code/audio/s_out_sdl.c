@@ -2,6 +2,7 @@
 #include "audio/s_out_sdl.h"
 
 #include <SDL3/SDL.h>
+#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,13 +30,27 @@ struct S_OutSdl {
 static char last_error[256];
 
 /**
+ * Records a text for S_OutSdlError. A long one is cut.
+ *
+ * @param format A printf format.
+ */
+[[gnu::format(printf, 1, 2)]] static void note_text(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    if (vsnprintf(last_error, sizeof last_error, format, args) < 0)
+        last_error[0] = '\0';
+    va_end(args);
+}
+
+/**
  * Records the SDL error text for S_OutSdlError.
  *
  * @param what The step that failed.
  */
 static void note_error(const char *what)
 {
-    (void)snprintf(last_error, sizeof last_error, "%s: %s", what, SDL_GetError());
+    note_text("%s: %s", what, SDL_GetError());
 }
 
 /**
@@ -140,17 +155,31 @@ static SDL_AudioDeviceID find_device(const char *name)
     return found;
 }
 
+/**
+ * Tells whether a device name can stand in the settings.
+ *
+ * @param name The name, or null.
+ * @return True for a name that fits and holds no quote.
+ */
+static bool name_usable(const char *name)
+{
+    if (!name || !name[0])
+        return false;
+    return strlen(name) < S_OUT_DEVICE_NAME && !strchr(name, '"');
+}
+
 int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
 {
     int count = 0, written = 0;
     SDL_AudioDeviceID *devices = SDL_WasInit(SDL_INIT_AUDIO) ? SDL_GetAudioPlaybackDevices(&count) : nullptr;
-    for (int i = 0; names && devices && i < count && written < capacity; ++i) {
+    const int listed = names && devices ? count : 0;
+    for (int i = 0; i < listed && written < capacity; ++i) {
         const char *name = SDL_GetAudioDeviceName(devices[i]);
-        bool skip = !name || !name[0] || strlen(name) >= S_OUT_DEVICE_NAME || strchr(name, '"');
+        bool skip = !name_usable(name);
         for (int seen = 0; seen < written && !skip; ++seen)
             skip = !strcmp(names[seen], name);
         if (!skip)
-            (void)snprintf(names[written++], S_OUT_DEVICE_NAME, "%s", name);
+            memcpy(names[written++], name, strlen(name) + 1);
     }
     SDL_free(devices);
     return written;
@@ -164,7 +193,123 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
  */
 static bool known_layout(int channels)
 {
-    return channels == 0 || channels == 1 || channels == 2 || channels == 6 || channels == (int)MAX_CHANNELS;
+    const bool plain = channels == 0 || channels == 1 || channels == 2;
+    return plain || channels == 6 || channels == (int)MAX_CHANNELS;
+}
+
+/**
+ * Tells whether a config can be opened.
+ *
+ * @param config The config, or null.
+ * @return True for a named device, a layout a caller may ask for and a buffer that is not negative.
+ */
+static bool config_valid(const S_OutSdlConfig *config)
+{
+    if (!config || !config->device)
+        return false;
+    return known_layout(config->channels) && config->frames >= 0;
+}
+
+/**
+ * Opens the stream of a device with a layout and a buffer.
+ *
+ * @param device Receives the stream and the channels of the device.
+ * @param sample_rate The stream rate in Hz.
+ * @param config The device, layout and buffer.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED or MOTECH_ERR_IO, with the reason noted.
+ */
+static int open_stream(S_OutSdl *device, uint32_t sample_rate, const S_OutSdlConfig *config)
+{
+    const SDL_AudioDeviceID wanted = find_device(config->device);
+    if (!wanted) {
+        note_text("no playback device is named %s", config->device);
+        return MOTECH_ERR_IO;
+    }
+    SDL_AudioSpec native;
+    if (!SDL_GetAudioDeviceFormat(wanted, &native, nullptr)) {
+        note_error("SDL_GetAudioDeviceFormat");
+        return MOTECH_ERR_IO;
+    }
+    device->native_channels = native.channels;
+    char frames[16] = "";
+    if (config->frames && snprintf(frames, sizeof frames, "%d", config->frames) < 0)
+        frames[0] = '\0';
+    if (!SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, config->frames ? frames : nullptr)) {
+        note_error("SDL_SetHint(sample frames)");
+        return MOTECH_ERR_IO;
+    }
+    const SDL_AudioSpec layout = {.format = SDL_AUDIO_S16, .channels = config->channels, .freq = (int)sample_rate};
+    device->stream = SDL_OpenAudioDeviceStream(wanted, config->channels ? &layout : nullptr, nullptr, nullptr);
+    if (!device->stream) {
+        note_error("SDL_OpenAudioDeviceStream");
+        return MOTECH_ERR_IO;
+    }
+    const SDL_AudioDeviceID id = SDL_GetAudioStreamDevice(device->stream);
+    SDL_AudioSpec actual;
+    if (!SDL_GetAudioDeviceFormat(id, &actual, nullptr)) {
+        note_error("SDL_GetAudioDeviceFormat");
+        return MOTECH_ERR_IO;
+    }
+    device->device_channels = actual.channels;
+    if (actual.channels < config->channels) {
+        note_text("the device opened with %d channels, not the %d asked for", actual.channels, config->channels);
+        return MOTECH_ERR_UNSUPPORTED;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Makes the output stage of spatial audio.
+ *
+ * @param device The device, its stream open. Receives the stage.
+ * @param sample_rate The stream rate in Hz.
+ * @param channels The layout asked for, 0 for that of the device.
+ * @return MOTECH_OK or a negative MoTechStatus, with the reason noted.
+ */
+static int open_stage(S_OutSdl *device, uint32_t sample_rate, int channels)
+{
+    /* SDL never opens a device with fewer channels than its own, so a smaller layout plays on a wider device's first
+     * speakers and the layout asked for decides what spatial audio does. */
+    const int layout_in_force = channels ? channels : device->device_channels;
+    uint32_t speakers;
+    switch (layout_in_force) {
+    case 2: speakers = MOTECH_SPEAKERS_HEADPHONES; break;
+    case 6: speakers = MOTECH_SPEAKERS_SURROUND51; break;
+    case 8: speakers = MOTECH_SPEAKERS_SURROUND71; break;
+    default:
+        note_text("spatial audio needs a stereo, 5.1 or 7.1 layout, this one has %d channels", layout_in_force);
+        return MOTECH_ERR_UNSUPPORTED;
+    }
+    const int staged = motech_spatial_output_create(speakers, sample_rate, &device->stage);
+    if (staged != MOTECH_OK)
+        note_text("motech_spatial_output_create: %s", motech_status_name(staged));
+    return staged;
+}
+
+/**
+ * Starts to feed an open stream.
+ *
+ * @param device The device, its stream open and its output stage made.
+ * @param sample_rate The stream rate in Hz.
+ * @return MOTECH_OK or MOTECH_ERR_IO, with the reason noted.
+ */
+static int start_stream(S_OutSdl *device, uint32_t sample_rate)
+{
+    device->src_channels = device->stage ? (int)motech_spatial_output_channels(device->stage) : 2;
+    const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
+    if (!SDL_SetAudioStreamFormat(device->stream, &source, nullptr)) {
+        note_error("SDL_SetAudioStreamFormat");
+        return MOTECH_ERR_IO;
+    }
+    if (!SDL_SetAudioStreamGetCallback(device->stream, pull_audio, device)) {
+        note_error("SDL_SetAudioStreamGetCallback");
+        return MOTECH_ERR_IO;
+    }
+    if (!SDL_ResumeAudioStreamDevice(device->stream)) {
+        note_error("SDL_ResumeAudioStreamDevice");
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
 }
 
 /**
@@ -184,8 +329,8 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     last_error[0] = '\0';
-    if (!pull || sample_rate == 0 || sample_rate > (uint32_t)INT32_MAX || !config || !config->device ||
-        !known_layout(config->channels) || config->frames < 0)
+    const bool rated = sample_rate > 0 && sample_rate <= (uint32_t)INT32_MAX;
+    if (!pull || !rated || !config_valid(config))
         return MOTECH_ERR_INVALID;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         note_error("SDL_InitSubSystem(audio)");
@@ -199,89 +344,21 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     device->pull = pull;
     device->context = context;
     atomic_init(&device->status, MOTECH_OK);
-    int refusal = MOTECH_ERR_IO;
-    const SDL_AudioDeviceID wanted = find_device(config->device);
-    if (!wanted) {
-        (void)snprintf(last_error, sizeof last_error, "no playback device is named %s", config->device);
-        goto failed;
+    int status = open_stream(device, sample_rate, config);
+    if (status == MOTECH_OK && config->spatial)
+        status = open_stage(device, sample_rate, config->channels);
+    if (status == MOTECH_OK)
+        status = start_stream(device, sample_rate);
+    if (status == MOTECH_OK) {
+        *out = device;
+        return MOTECH_OK;
     }
-    SDL_AudioSpec native;
-    if (!SDL_GetAudioDeviceFormat(wanted, &native, nullptr)) {
-        note_error("SDL_GetAudioDeviceFormat");
-        goto failed;
-    }
-    device->native_channels = native.channels;
-    char frames[16] = "";
-    if (config->frames)
-        (void)snprintf(frames, sizeof frames, "%d", config->frames);
-    if (!SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, config->frames ? frames : nullptr)) {
-        note_error("SDL_SetHint(sample frames)");
-        goto failed;
-    }
-    const SDL_AudioSpec layout = {.format = SDL_AUDIO_S16, .channels = config->channels, .freq = (int)sample_rate};
-    device->stream = SDL_OpenAudioDeviceStream(wanted, config->channels ? &layout : nullptr, nullptr, nullptr);
-    if (!device->stream) {
-        note_error("SDL_OpenAudioDeviceStream");
-        goto failed;
-    }
-    const SDL_AudioDeviceID id = SDL_GetAudioStreamDevice(device->stream);
-    SDL_AudioSpec actual;
-    if (!SDL_GetAudioDeviceFormat(id, &actual, nullptr)) {
-        note_error("SDL_GetAudioDeviceFormat");
-        goto failed;
-    }
-    device->device_channels = actual.channels;
-    if (actual.channels < config->channels) {
-        (void)snprintf(last_error, sizeof last_error, "the device opened with %d channels, not the %d asked for",
-                       actual.channels, config->channels);
-        refusal = MOTECH_ERR_UNSUPPORTED;
-        goto failed;
-    }
-    /* SDL never opens a device with fewer channels than its own, so a smaller layout plays on a wider device's first
-     * speakers and the layout asked for decides what spatial audio does. */
-    const int layout_in_force = config->channels ? config->channels : actual.channels;
-    if (config->spatial && layout_in_force != 2 && layout_in_force != 6 && layout_in_force != 8) {
-        (void)snprintf(last_error, sizeof last_error,
-                       "spatial audio needs a stereo, 5.1 or 7.1 layout, this one has %d channels", layout_in_force);
-        refusal = MOTECH_ERR_UNSUPPORTED;
-        goto failed;
-    }
-    if (config->spatial) {
-        uint32_t speakers = MOTECH_SPEAKERS_HEADPHONES;
-        if (layout_in_force != 2)
-            speakers = layout_in_force == 6 ? MOTECH_SPEAKERS_SURROUND51 : MOTECH_SPEAKERS_SURROUND71;
-        const int staged = motech_spatial_output_create(speakers, sample_rate, &device->stage);
-        if (staged != MOTECH_OK) {
-            if (snprintf(last_error, sizeof last_error, "motech_spatial_output_create: %s",
-                         motech_status_name(staged)) < 0)
-                last_error[0] = '\0';
-            refusal = staged;
-            goto failed;
-        }
-    }
-    device->src_channels = device->stage ? (int)motech_spatial_output_channels(device->stage) : 2;
-    const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
-    if (!SDL_SetAudioStreamFormat(device->stream, &source, nullptr)) {
-        note_error("SDL_SetAudioStreamFormat");
-        goto failed;
-    }
-    if (!SDL_SetAudioStreamGetCallback(device->stream, pull_audio, device)) {
-        note_error("SDL_SetAudioStreamGetCallback");
-        goto failed;
-    }
-    if (!SDL_ResumeAudioStreamDevice(device->stream)) {
-        note_error("SDL_ResumeAudioStreamDevice");
-        goto failed;
-    }
-    *out = device;
-    return MOTECH_OK;
-failed:
     if (device->stream)
         SDL_DestroyAudioStream(device->stream);
     motech_spatial_output_destroy(device->stage);
     free(device);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    return refusal;
+    return status;
 }
 
 int S_OutSdlNativeChannels(const S_OutSdl *device)

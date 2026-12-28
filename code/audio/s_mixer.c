@@ -280,8 +280,10 @@ static int find_slot(const S_Mixer *m, int id)
  */
 S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
 {
-    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE || !volumes || !volumes->master || !volumes->sfx ||
-        !volumes->music || !volumes->voice)
+    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE || !volumes)
+        return nullptr;
+    const bool effects = volumes->sfx && volumes->voice;
+    if (!volumes->master || !volumes->music || !effects)
         return nullptr;
     S_Mixer *m = calloc(1, sizeof *m);
     if (!m)
@@ -343,6 +345,36 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *d)
 }
 
 /**
+ * Tells whether the mixer can play a sound.
+ *
+ * @param pcm The sound, or null.
+ * @return True for one or two channels of samples at a rate in range.
+ */
+static bool pcm_valid(const MoTechPcm *pcm)
+{
+    if (!pcm || !pcm->samples)
+        return false;
+    const bool held = pcm->frames > 0 && pcm->frames < MAX_FRAMES;
+    const bool rated = pcm->sample_rate > 0 && pcm->sample_rate <= 4 * MAX_RATE;
+    const bool placed = pcm->channels == 1 || pcm->channels == 2;
+    return held && rated && placed;
+}
+
+/**
+ * Finds a free voice slot.
+ *
+ * @param mixer The mixer.
+ * @return The slot, or -1 when every voice is in use.
+ */
+static int free_slot(const S_Mixer *mixer)
+{
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        if (atomic_load_explicit(&mixer->slot_id[i], memory_order_acquire) == 0)
+            return (int)i;
+    return -1;
+}
+
+/**
  * Starts a voice that repeats a part of its sound.
  *
  * @param mixer The mixer.
@@ -353,21 +385,15 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *d)
  */
 int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *d, uint32_t loop_start, uint32_t loop_end)
 {
-    if (!mixer || !d || !d->pcm || !d->pcm->samples || d->pcm->frames == 0 || d->pcm->frames >= MAX_FRAMES ||
-        (d->pcm->channels != 1 && d->pcm->channels != 2) || d->pcm->sample_rate == 0 ||
-        d->pcm->sample_rate > 4 * MAX_RATE || d->audio_class > MOTECH_AUDIO_UI || !isfinite(d->gain) ||
-        !isfinite(d->pan) || (d->loop && (loop_start >= loop_end || loop_end > d->pcm->frames)))
+    if (!mixer || !d || !pcm_valid(d->pcm))
+        return MOTECH_ERR_INVALID;
+    if (d->audio_class > MOTECH_AUDIO_UI || !isfinite(d->gain) || !isfinite(d->pan))
+        return MOTECH_ERR_INVALID;
+    const bool loops = loop_start < loop_end && loop_end <= d->pcm->frames;
+    if (d->loop && !loops)
         return MOTECH_ERR_INVALID;
     const int last = atomic_load_explicit(&mixer->next_id, memory_order_relaxed);
-    if (last == INT_MAX)
-        return MOTECH_ERR_FULL;
-    int slot = -1;
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
-        if (atomic_load_explicit(&mixer->slot_id[i], memory_order_acquire) == 0) {
-            slot = (int)i;
-            break;
-        }
-    }
+    const int slot = last == INT_MAX ? -1 : free_slot(mixer);
     if (slot < 0)
         return MOTECH_ERR_FULL;
     const int id = last + 1;
@@ -439,7 +465,8 @@ int S_MixerRelease(S_Mixer *mixer, int voice)
  */
 int S_MixerSetEffect(S_Mixer *mixer, float mix)
 {
-    if (!mixer || !(mix >= 0.0f && mix <= 1.0f))
+    const bool within = mix >= 0.0f && mix <= 1.0f;
+    if (!mixer || !within)
         return MOTECH_ERR_INVALID;
     const CmdVoice set = {.value = mix};
     return post(mixer, CMD_EFFECT, &set, sizeof set);
@@ -539,7 +566,8 @@ bool S_MixerVoiceActive(const S_Mixer *mixer, int voice)
  */
 int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds)
 {
-    if (!mixer || !isfinite(gain) || gain < 0.0f || gain > 1.0f)
+    const bool within = gain >= 0.0f && gain <= 1.0f;
+    if (!mixer || !within)
         return MOTECH_ERR_INVALID;
     const CmdFade fade = {.target = gain, .milliseconds = milliseconds};
     return post(mixer, CMD_MUSIC_FADE, &fade, sizeof fade);
@@ -751,6 +779,106 @@ static void hold_voices(S_Mixer *m, bool held)
 }
 
 /**
+ * Starts a voice on the audio side.
+ *
+ * @param m The mixer.
+ * @param play The voice.
+ */
+static void apply_play(S_Mixer *m, const CmdPlay *play)
+{
+    /* A one shot that starts during a hold is over at once, so a release plays no burst of old sounds. */
+    const bool held = m->gameplay_held && gameplay_class(play->audio_class);
+    const bool over = !play->loop && held;
+    const bool repeats = !play->loop && !over && restart_refused(m, play->pcm);
+    if (over || repeats) {
+        int expected = play->id;
+        atomic_compare_exchange_strong_explicit(&m->slot_id[play->slot], &expected, 0, memory_order_acq_rel,
+                                                memory_order_acquire);
+        return;
+    }
+    Voice *v = &m->voices[play->slot];
+    *v = (Voice){.id = play->id,
+                 .pcm = play->pcm,
+                 .audio_class = play->audio_class,
+                 .gain = unit(play->gain),
+                 .loop = play->loop != 0,
+                 .loop_start = play->loop_start,
+                 .loop_end = play->loop_end,
+                 .held = held,
+                 .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
+                 .base_step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate,
+                 .step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate};
+    set_pan(v, play->pan);
+}
+
+/**
+ * Sets the pitch of a voice.
+ *
+ * @param v The voice.
+ * @param value The pitch, 1 for the rate of the sound.
+ */
+static void set_pitch(Voice *v, float value)
+{
+    /* held before the conversion: a product past the range of the step has no defined value */
+    const double pitch = (double)value > MIN_PITCH ? (double)value : MIN_PITCH;
+    const double step = (double)v->base_step * pitch;
+    v->step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
+}
+
+/**
+ * Applies a command to the voice it names. A voice that has ended since takes none.
+ *
+ * @param m The mixer.
+ * @param kind The command.
+ * @param set The voice and the value.
+ */
+static void apply_voice(S_Mixer *m, uint32_t kind, const CmdVoice *set)
+{
+    Voice *v = &m->voices[set->slot];
+    if (v->id != set->id)
+        return;
+    switch (kind) {
+    case CMD_RELEASE:
+        if (v->release == 0)
+            v->release = m->rate / RELEASE_PER_SECOND;
+        break;
+    case CMD_STOP:
+        v->id = 0;
+        break;
+    case CMD_GAIN:
+        v->gain = unit(set->value);
+        break;
+    case CMD_PAN:
+        set_pan(v, set->value);
+        break;
+    case CMD_PITCH:
+        set_pitch(v, set->value);
+        break;
+    default:
+        break;
+    }
+}
+
+/**
+ * Starts a song, or lets it wait for the fade of the one that sounds.
+ *
+ * @param m The mixer.
+ * @param music The song, taken.
+ */
+static void apply_music(S_Mixer *m, const CmdMusic *music)
+{
+    const bool fading = m->music.next.song != nullptr;
+    retire_next(m);
+    if (music->fade_ms == 0 || m->music.level <= 0.0f || !S_MidiPlayerActive(m->player)) {
+        start_song(m, music);
+        return;
+    }
+    m->music.next = *music;
+    if (!fading)
+        fade_song(m, 0.0f, music->fade_ms);
+}
+
+/**
  * Applies one command on the audio side.
  *
  * @param m The mixer.
@@ -762,37 +890,7 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_PLAY: {
         CmdPlay play;
         memcpy(&play, command->payload, sizeof play);
-        Voice *v = &m->voices[play.slot];
-        /* A one shot that starts during a hold is over at once, so a release plays no burst of old sounds. */
-        const bool held = m->gameplay_held && gameplay_class(play.audio_class);
-        const bool over = !play.loop && held;
-        const bool repeats = !play.loop && !over && restart_refused(m, play.pcm);
-        if (over || repeats) {
-            int expected = play.id;
-            atomic_compare_exchange_strong_explicit(&m->slot_id[play.slot], &expected, 0, memory_order_acq_rel,
-                                                    memory_order_acquire);
-            break;
-        }
-        *v = (Voice){.id = play.id,
-                     .pcm = play.pcm,
-                     .audio_class = play.audio_class,
-                     .gain = unit(play.gain),
-                     .loop = play.loop != 0,
-                     .loop_start = play.loop_start,
-                     .loop_end = play.loop_end,
-                     .held = held,
-                     .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
-                     .base_step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate,
-                     .step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate};
-        set_pan(v, play.pan);
-        break;
-    }
-    case CMD_RELEASE: {
-        CmdVoice release;
-        memcpy(&release, command->payload, sizeof release);
-        Voice *v = &m->voices[release.slot];
-        if (v->id == release.id && v->release == 0)
-            v->release = m->rate / RELEASE_PER_SECOND;
+        apply_play(m, &play);
         break;
     }
     case CMD_EFFECT: {
@@ -804,36 +902,14 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_GAMEPLAY_HOLD:
         hold_voices(m, command->payload[0] != 0);
         break;
-    case CMD_STOP: {
-        CmdVoice stop;
-        memcpy(&stop, command->payload, sizeof stop);
-        if (m->voices[stop.slot].id == stop.id)
-            m->voices[stop.slot].id = 0;
-        break;
-    }
-    case CMD_GAIN: {
-        CmdVoice set;
-        memcpy(&set, command->payload, sizeof set);
-        if (m->voices[set.slot].id == set.id)
-            m->voices[set.slot].gain = unit(set.value);
-        break;
-    }
-    case CMD_PAN: {
-        CmdVoice set;
-        memcpy(&set, command->payload, sizeof set);
-        if (m->voices[set.slot].id == set.id)
-            set_pan(&m->voices[set.slot], set.value);
-        break;
-    }
+    case CMD_RELEASE:
+    case CMD_STOP:
+    case CMD_GAIN:
+    case CMD_PAN:
     case CMD_PITCH: {
         CmdVoice set;
         memcpy(&set, command->payload, sizeof set);
-        if (m->voices[set.slot].id == set.id) {
-            /* held before the conversion: a product past the range of the step has no defined value */
-            const double pitch = (double)set.value > MIN_PITCH ? (double)set.value : MIN_PITCH;
-            const double step = (double)m->voices[set.slot].base_step * pitch;
-            m->voices[set.slot].step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
-        }
+        apply_voice(m, command->kind, &set);
         break;
     }
     case CMD_MUSIC_FADE: {
@@ -849,15 +925,7 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_MUSIC_PLAY: {
         CmdMusic music;
         memcpy(&music, command->payload, sizeof music);
-        const bool fading = m->music.next.song != nullptr;
-        retire_next(m);
-        if (music.fade_ms == 0 || m->music.level <= 0.0f || !S_MidiPlayerActive(m->player)) {
-            start_song(m, &music);
-            break;
-        }
-        m->music.next = music;
-        if (!fading)
-            fade_song(m, 0.0f, music.fade_ms);
+        apply_music(m, &music);
         break;
     }
     case CMD_MUSIC_STOP:
@@ -867,6 +935,19 @@ static void apply(S_Mixer *m, const S_Command *command)
     default:
         break;
     }
+}
+
+/**
+ * Gives the weight a glide starts from.
+ *
+ * @param started True for a voice already heard.
+ * @param now Its weight.
+ * @param aim The weight it glides to.
+ * @return The weight now, or the aim for a new voice and for silence.
+ */
+static float glide_start(bool started, float now, float aim)
+{
+    return !started || aim == 0.0f ? aim : now;
 }
 
 /**
@@ -888,16 +969,13 @@ static void aim(const S_Mixer *m, Voice *v)
     const float dry = music ? 1.0f : m->effect_dry;
     const float wet = music ? 0.0f : m->effect_wet;
     const Weights w = {g * v->pan_l * dry, g * v->pan_r * dry, g * (v->pan_l + v->pan_r) * HALF_POWER * wet};
-    if (v->started && w.left == v->target.left && w.right == v->target.right && w.send == v->target.send)
+    const bool aimed = w.left == v->target.left && w.right == v->target.right && w.send == v->target.send;
+    if (v->started && aimed)
         return;
     v->target = w;
     v->ramp = v->started ? GAIN_RAMP_FRAMES : 0;
-    if (!v->started || w.left == 0.0f)
-        v->now.left = w.left;
-    if (!v->started || w.right == 0.0f)
-        v->now.right = w.right;
-    if (!v->started || w.send == 0.0f)
-        v->now.send = w.send;
+    v->now = (Weights){glide_start(v->started, v->now.left, w.left), glide_start(v->started, v->now.right, w.right),
+                       glide_start(v->started, v->now.send, w.send)};
     v->started = true;
     v->step_w = (Weights){(w.left - v->now.left) / (float)GAIN_RAMP_FRAMES,
                           (w.right - v->now.right) / (float)GAIN_RAMP_FRAMES,
@@ -949,6 +1027,51 @@ static float hold_share(Voice *v)
 }
 
 /**
+ * Mixes one chunk of one voice into the direct mix and the effect send. A voice that a pause silences in the chunk stands
+ * from there on.
+ *
+ * @param v The voice.
+ * @param release_frames The frames of a whole release.
+ * @param mix Interleaved stereo frames, added to.
+ * @param send One effect send sample a frame, added to.
+ * @param frames The frame count.
+ * @return True when the voice is over.
+ */
+static bool mix_voice(Voice *v, float release_frames, float *mix, float *send, size_t frames)
+{
+    const MoTechPcm *p = v->pcm;
+    const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
+    const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
+    for (size_t f = 0; f < frames && !stands(v); f++) {
+        if (v->pos >= end) {
+            if (!v->loop)
+                return true;
+            v->pos -= ((v->pos - end) / back + 1) * back;
+        }
+        const int64_t idx = (int64_t)(v->pos >> 32u);
+        const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
+        const float share = hold_share(v);
+        float l = (float)spline(v, idx, frac, 0) * share;
+        float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1) * share;
+        bool released = false;
+        if (v->release) {
+            const float left = (float)v->release / release_frames;
+            l *= left;
+            r *= left;
+            released = --v->release == 0;
+        }
+        mix[f * 2u] += l * v->now.left;
+        mix[f * 2u + 1u] += r * v->now.right;
+        send[f] += (l + r) * 0.5f * v->now.send;
+        glide(v);
+        v->pos += v->step;
+        if (released)
+            return true;
+    }
+    return !v->loop && v->pos >= end;
+}
+
+/**
  * Mixes one chunk of every voice into the direct mix and the effect send.
  *
  * @param m The mixer.
@@ -970,36 +1093,7 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             continue;
         }
         aim(m, v);
-        const MoTechPcm *p = v->pcm;
-        const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
-        const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
-        bool ended = false;
-        for (size_t f = 0; f < frames && !ended && !stands(v); f++) {
-            if (v->pos >= end) {
-                if (!v->loop) {
-                    ended = true;
-                    break;
-                }
-                v->pos -= ((v->pos - end) / back + 1) * back;
-            }
-            const int64_t idx = (int64_t)(v->pos >> 32u);
-            const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
-            const float share = hold_share(v);
-            float l = (float)spline(v, idx, frac, 0) * share;
-            float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1) * share;
-            if (v->release) {
-                const float left = (float)v->release / release_frames;
-                l *= left;
-                r *= left;
-                ended = --v->release == 0;
-            }
-            mix[f * 2u] += l * v->now.left;
-            mix[f * 2u + 1u] += r * v->now.right;
-            send[f] += (l + r) * 0.5f * v->now.send;
-            glide(v);
-            v->pos += v->step;
-        }
-        if (ended || (!v->loop && v->pos >= end))
+        if (mix_voice(v, release_frames, mix, send, frames))
             end_voice(m, vi);
     }
 }
@@ -1048,7 +1142,9 @@ static void mix_song(S_Mixer *m, float *mix, float *send, size_t frames)
 static void advance_song(S_Mixer *m)
 {
     MusicSlot *slot = &m->music;
-    if (slot->next.song && ((slot->level <= 0.0f && slot->ramp == 0) || !S_MidiPlayerActive(m->player))) {
+    const bool faded = slot->level <= 0.0f && slot->ramp == 0;
+    const bool over = faded || !S_MidiPlayerActive(m->player);
+    if (slot->next.song && over) {
         const CmdMusic next = slot->next;
         slot->next = (CmdMusic){0};
         start_song(m, &next);
@@ -1073,7 +1169,8 @@ static void advance_song(S_Mixer *m)
  */
 int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
 {
-    if (!mixer || frames > (size_t)INT_MAX || (frames > 0 && !out))
+    const bool lost = frames > 0 && !out;
+    if (!mixer || frames > (size_t)INT_MAX || lost)
         return MOTECH_ERR_INVALID;
     S_Command command;
     while (S_CommandRingPop(&mixer->ring, &command) == MOTECH_OK)

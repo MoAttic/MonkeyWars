@@ -211,6 +211,47 @@ static uint32_t le32(const uint8_t *p)
 }
 
 /**
+ * Tells whether a file starts as a WAV file does.
+ *
+ * @param b The file bytes.
+ * @param size The byte count.
+ * @return True for the head of a WAV file.
+ */
+static bool wav_headed(const uint8_t *b, size_t size)
+{
+    return size >= 12 && memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WAVE", 4) == 0;
+}
+
+/**
+ * Reads a fmt chunk.
+ *
+ * @param chunk Its first 16 bytes.
+ * @param rate Receives the sample rate.
+ * @return True for mono 16 bit PCM of a rate the bank plays.
+ */
+static bool wav_format(const uint8_t *chunk, uint32_t *rate)
+{
+    *rate = le32(chunk + 4);
+    const bool mono16 = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16;
+    return mono16 && *rate >= BANK_MIN_RATE && *rate <= BANK_MAX_RATE;
+}
+
+/**
+ * Copies the samples of a data chunk.
+ *
+ * @param chunk Its bytes.
+ * @param count The sample count.
+ * @return A malloc'd buffer, or null without memory.
+ */
+static int16_t *wav_samples(const uint8_t *chunk, size_t count)
+{
+    int16_t *out = malloc(count * sizeof *out);
+    for (size_t i = 0; out && i < count; i++)
+        out[i] = (int16_t)le16(chunk + 2 * i);
+    return out;
+}
+
+/**
  * Decodes a mono 16 bit PCM WAV file.
  *
  * @param wav The file bytes.
@@ -222,45 +263,37 @@ static uint32_t le32(const uint8_t *p)
  */
 int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames, uint32_t *rate)
 {
-    if (!wav || !pcm || !frames || !rate)
+    const bool asked = pcm && frames && rate;
+    if (!wav || !asked)
         return MOTECH_ERR_INVALID;
     *pcm = nullptr;
     *frames = 0;
     *rate = 0;
     const uint8_t *b = wav;
-    if (size < 12 || memcmp(b, "RIFF", 4) != 0 || memcmp(b + 8, "WAVE", 4) != 0)
+    if (!wav_headed(b, size))
         return MOTECH_ERR_FORMAT;
     bool fmt_ok = false;
     uint32_t fmt_rate = 0;
-    for (size_t at = 12; size - at >= 8;) {
+    for (size_t at = 12; at <= size && size - at >= 8;) {
         const uint8_t *chunk = b + at + 8;
-        const size_t room = size - at - 8;
-        size_t len = le32(b + at + 4);
-        if (len > room)
+        const size_t len = le32(b + at + 4);
+        if (len > size - at - 8)
             return MOTECH_ERR_FORMAT;
         if (memcmp(b + at, "fmt ", 4) == 0) {
             if (len < 16)
                 return MOTECH_ERR_FORMAT;
-            fmt_rate = le32(chunk + 4);
-            fmt_ok = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16 && fmt_rate >= BANK_MIN_RATE &&
-                     fmt_rate <= BANK_MAX_RATE;
+            fmt_ok = wav_format(chunk, &fmt_rate);
         } else if (memcmp(b + at, "data", 4) == 0) {
             if (!fmt_ok || len < 2)
                 return MOTECH_ERR_FORMAT;
-            const size_t count = len / 2;
-            int16_t *out = malloc(count * sizeof *out);
-            if (!out)
+            *pcm = wav_samples(chunk, len / 2);
+            if (!*pcm)
                 return MOTECH_ERR_NOMEM;
-            for (size_t i = 0; i < count; i++)
-                out[i] = (int16_t)le16(chunk + 2 * i);
-            *pcm = out;
-            *frames = count;
+            *frames = len / 2;
             *rate = fmt_rate;
             return MOTECH_OK;
         }
         at += 8 + len + (len & 1u);
-        if (at > size)
-            break;
     }
     return MOTECH_ERR_FORMAT;
 }
@@ -305,7 +338,8 @@ static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, ui
     int rc = load(user, id, &pcm, &frames, &rate);
     if (rc != MOTECH_OK)
         return rc;
-    if (!pcm || frames == 0 || frames > INT32_MAX || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) {
+    const bool filled = pcm && frames > 0 && frames <= INT32_MAX;
+    if (!filled || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) {
         free(pcm);
         return MOTECH_ERR_FORMAT;
     }
@@ -351,6 +385,58 @@ static BankSound read_sound(const uint8_t *r)
 }
 
 /**
+ * Checks one sound record.
+ *
+ * @param s The sound.
+ * @param instruments The instruments of the bank.
+ * @return True when its instrument is one of them or the percussion set and every control is inside its range.
+ */
+static bool sound_valid(const BankSound *s, uint32_t instruments)
+{
+    if (s->instrument >= instruments && s->instrument != BANK_PERCUSSION)
+        return false;
+    if (s->key_min > s->key_max || s->vel_min > s->vel_max)
+        return false;
+    const uint8_t controls[] = {s->key_base, s->attack_vol,        s->decay_vol,     s->volume,
+                                s->pan,      s->instrument_volume, s->instrument_pan};
+    for (size_t i = 0; i < sizeof controls; i++)
+        if (controls[i] > 127)
+            return false;
+    return true;
+}
+
+/**
+ * Reads the sounds of a bank and the samples they play.
+ *
+ * @param bank The bank under construction, with room for the sounds.
+ * @param records The sound records.
+ * @param instruments The instruments of the bank.
+ * @param sounds The sound count.
+ * @param load Reads each sample.
+ * @param user The loader context.
+ * @return MOTECH_OK or the first failure.
+ */
+static int load_sounds(S_MidiBank *bank, const uint8_t *records, uint32_t instruments, uint32_t sounds,
+                       S_MidiSampleLoader load, void *user)
+{
+    for (uint32_t i = 0; i < sounds; i++) {
+        const uint8_t *r = records + (size_t)i * BANK_SOUND_BYTES;
+        BankSound *s = &bank->sounds[i];
+        *s = read_sound(r);
+        if (!sound_valid(s, instruments))
+            return MOTECH_ERR_FORMAT;
+        bank->percussion = bank->percussion || s->instrument == BANK_PERCUSSION;
+        const int rc = bank_sample(bank, load, user, le32(r + 4), &s->sample);
+        if (rc != MOTECH_OK)
+            return rc;
+        const bool looped = s->loop_start < s->loop_end && s->loop_end <= bank->samples[s->sample].frames;
+        if (s->loop_count && !looped)
+            return MOTECH_ERR_FORMAT;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Loads the music bank.
  *
  * @param def The bank file bytes.
@@ -376,27 +462,8 @@ int S_MidiBankLoad(const void *def, size_t size, S_MidiSampleLoader load, void *
     if (!bank)
         return MOTECH_ERR_NOMEM;
     bank->sounds = calloc(sounds, sizeof *bank->sounds);
-    if (!bank->sounds) {
-        S_MidiBankFree(bank);
-        return MOTECH_ERR_NOMEM;
-    }
-    int rc = MOTECH_OK;
-    for (uint32_t i = 0; i < sounds && rc == MOTECH_OK; i++) {
-        const uint8_t *r = b + BANK_HEAD_BYTES + (size_t)i * BANK_SOUND_BYTES;
-        BankSound *s = &bank->sounds[i];
-        *s = read_sound(r);
-        if ((s->instrument >= instruments && s->instrument != BANK_PERCUSSION) || s->key_min > s->key_max ||
-            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127 ||
-            s->pan > 127 || s->instrument_volume > 127 || s->instrument_pan > 127) {
-            rc = MOTECH_ERR_FORMAT;
-            break;
-        }
-        bank->percussion = bank->percussion || s->instrument == BANK_PERCUSSION;
-        rc = bank_sample(bank, load, user, le32(r + 4), &s->sample);
-        if (rc == MOTECH_OK && s->loop_count &&
-            (s->loop_start >= s->loop_end || s->loop_end > bank->samples[s->sample].frames))
-            rc = MOTECH_ERR_FORMAT;
-    }
+    const int rc =
+        bank->sounds ? load_sounds(bank, b + BANK_HEAD_BYTES, instruments, sounds, load, user) : MOTECH_ERR_NOMEM;
     if (rc != MOTECH_OK) {
         S_MidiBankFree(bank);
         return rc;
@@ -479,6 +546,21 @@ static int push_event(S_MidiSong *song, Track *track, Event ev)
     return MOTECH_OK;
 }
 
+/* What the header of a file says. */
+typedef struct Head {
+    size_t end; /* the first byte past the header */
+    uint32_t tracks, division;
+} Head;
+
+/* Where the reader of one track stands. */
+typedef struct TrackReader {
+    const uint8_t *b;
+    size_t pos, end;
+    uint64_t tick;
+    uint8_t running; /* the status byte a message without one takes, 0 for none */
+    bool ended;
+} TrackReader;
+
 /* The notes of a track that wait for their note off. Each key keeps a queue linked through the events' value fields,
  * so an off ends the oldest note of its key. Links are event indexes plus one, 0 for none. */
 typedef struct OpenNotes {
@@ -556,6 +638,24 @@ static void drop_stray_loops(Track *track, uint32_t target)
 }
 
 /**
+ * Finds the event a loop mark goes back to.
+ *
+ * @param track The track.
+ * @param target The tick of the event.
+ * @param nth Its place among the events of that tick.
+ * @param at Receives the event.
+ * @return True when the track has it.
+ */
+static bool loop_target(const Track *track, uint32_t target, uint8_t nth, size_t *at)
+{
+    size_t i = 0;
+    while (i < track->count && track->events[i].tick < target)
+        i++;
+    *at = i + nth;
+    return *at < track->count && track->events[*at].tick == target;
+}
+
+/**
  * Reads one of the importer's marks.
  *
  * @param song The song.
@@ -576,13 +676,12 @@ static int parse_mark(S_MidiSong *song, Track *track, const uint8_t *body, uint3
     if (len != MARK_LOOP_BYTES)
         return MOTECH_ERR_FORMAT;
     /* the format documents zero for a loop without end and the cartridge's songs write 255 in both count bytes */
-    const bool forever = (body[5] == 0 && body[6] == 0) || body[6] == 255;
-    const uint32_t target = be32(body + 7);
-    size_t at = 0;
-    while (at < track->count && track->events[at].tick < target)
-        at++;
-    at += body[11];
-    if (at >= track->count || track->events[at].tick != target || (forever && loop_start(track, at) == tick))
+    const bool uncounted = body[5] == 0 && body[6] == 0;
+    const bool forever = uncounted || body[6] == 255;
+    size_t at;
+    if (!loop_target(track, be32(body + 7), body[11], &at))
+        return MOTECH_ERR_FORMAT;
+    if (forever && loop_start(track, at) == tick)
         return MOTECH_ERR_FORMAT;
     Event ev = {.tick = tick, .value = (uint32_t)at, .type = EV_LOOP, .b = forever ? 255 : body[6]};
     if (!forever) {
@@ -645,6 +744,139 @@ static int parse_channel(S_MidiSong *song, Track *track, OpenNotes *open, uint8_
 }
 
 /**
+ * Reads the length of a block of bytes that must lie inside the track.
+ *
+ * @param r The reader, moved to the block.
+ * @param len Receives the length.
+ * @return True when the whole block is there.
+ */
+static bool read_block(TrackReader *r, uint32_t *len)
+{
+    return read_vlq(r->b, &r->pos, r->end, len) && *len <= r->end - r->pos;
+}
+
+/**
+ * Reads a change of tempo.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param body The bytes of the event.
+ * @param len Their count.
+ * @param tick The tick of the event.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_tempo(S_MidiSong *song, Track *track, const uint8_t *body, uint32_t len, uint32_t tick)
+{
+    if (len != 3)
+        return MOTECH_ERR_FORMAT;
+    const uint32_t us = ((uint32_t)body[0] << 16u) | ((uint32_t)body[1] << 8u) | body[2];
+    /* under a microsecond a tick, one output frame would have to run thousands of ticks */
+    if (us < song->division)
+        return MOTECH_ERR_FORMAT;
+    return push_event(song, track, (Event){.tick = tick, .value = us, .type = EV_TEMPO});
+}
+
+/**
+ * Reads a meta event.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param r The reader, at the status byte.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_meta(S_MidiSong *song, Track *track, TrackReader *r)
+{
+    r->pos++;
+    if (r->pos >= r->end)
+        return MOTECH_ERR_FORMAT;
+    const uint8_t type = r->b[r->pos++];
+    uint32_t len;
+    if (!read_block(r, &len))
+        return MOTECH_ERR_FORMAT;
+    const uint8_t *body = r->b + r->pos;
+    int rc = MOTECH_OK;
+    if (type == 0x2f)
+        r->ended = true;
+    else if (type == 0x51)
+        rc = parse_tempo(song, track, body, len, (uint32_t)r->tick);
+    else if (type == 0x7f)
+        rc = parse_mark(song, track, body, len, (uint32_t)r->tick);
+    r->pos += len;
+    r->running = 0;
+    return rc;
+}
+
+/**
+ * Skips a system exclusive event.
+ *
+ * @param r The reader, at the status byte.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
+static int skip_exclusive(TrackReader *r)
+{
+    r->pos++;
+    uint32_t len;
+    if (!read_block(r, &len))
+        return MOTECH_ERR_FORMAT;
+    r->pos += len;
+    r->running = 0;
+    return MOTECH_OK;
+}
+
+/**
+ * Reads a channel message, whose status byte may be left out when it is that of the message before.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param open The open notes of the track.
+ * @param r The reader, at the status byte or the first data byte.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_message(S_MidiSong *song, Track *track, OpenNotes *open, TrackReader *r)
+{
+    if (r->b[r->pos] & 0x80u)
+        r->running = r->b[r->pos++];
+    const uint8_t status = r->running;
+    if (!status)
+        return MOTECH_ERR_FORMAT;
+    const uint8_t kind = status & 0xf0u;
+    const size_t need = (kind == 0xc0 || kind == 0xd0) ? 1 : 2;
+    if (r->end - r->pos < need)
+        return MOTECH_ERR_FORMAT;
+    const uint8_t d1 = r->b[r->pos];
+    const uint8_t d2 = need == 2 ? r->b[r->pos + 1] : 0;
+    r->pos += need;
+    if ((d1 & 0x80u) || (d2 & 0x80u))
+        return MOTECH_ERR_FORMAT;
+    return parse_channel(song, track, open, status, d1, d2, (uint32_t)r->tick);
+}
+
+/**
+ * Reads one event of any kind and the time before it.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param open The open notes of the track.
+ * @param r The reader.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_event(S_MidiSong *song, Track *track, OpenNotes *open, TrackReader *r)
+{
+    uint32_t delta;
+    if (!read_vlq(r->b, &r->pos, r->end, &delta))
+        return MOTECH_ERR_FORMAT;
+    r->tick += delta;
+    if (r->tick > UINT32_MAX || r->pos >= r->end)
+        return MOTECH_ERR_FORMAT;
+    const uint8_t status = r->b[r->pos];
+    if (status == 0xff)
+        return parse_meta(song, track, r);
+    if (status == 0xf0 || status == 0xf7)
+        return skip_exclusive(r);
+    return status >= 0xf1 ? MOTECH_ERR_FORMAT : parse_message(song, track, open, r);
+}
+
+/**
  * Parses one track chunk.
  *
  * @param song The song under construction.
@@ -657,87 +889,75 @@ static int parse_channel(S_MidiSong *song, Track *track, OpenNotes *open, uint8_
  */
 static int parse_track(S_MidiSong *song, Track *track, OpenNotes *open, const uint8_t *b, size_t pos, size_t end)
 {
-    uint64_t tick = 0;
-    uint8_t running = 0;
-    bool ended = false;
-    while (pos < end && !ended) {
-        uint32_t delta;
-        if (!read_vlq(b, &pos, end, &delta))
-            return MOTECH_ERR_FORMAT;
-        tick += delta;
-        if (tick > UINT32_MAX || pos >= end)
-            return MOTECH_ERR_FORMAT;
-        uint8_t status = b[pos];
-        if (status == 0xff) {
-            pos++;
-            if (pos >= end)
-                return MOTECH_ERR_FORMAT;
-            const uint8_t type = b[pos++];
-            uint32_t len;
-            if (!read_vlq(b, &pos, end, &len) || len > end - pos)
-                return MOTECH_ERR_FORMAT;
-            int rc = MOTECH_OK;
-            if (type == 0x2f) {
-                ended = true;
-            } else if (type == 0x51) {
-                if (len != 3)
-                    return MOTECH_ERR_FORMAT;
-                const uint32_t us = ((uint32_t)b[pos] << 16u) | ((uint32_t)b[pos + 1] << 8u) | b[pos + 2];
-                /* under a microsecond a tick, one output frame would have to run thousands of ticks */
-                if (us < song->division)
-                    return MOTECH_ERR_FORMAT;
-                rc = push_event(song, track, (Event){.tick = (uint32_t)tick, .value = us, .type = EV_TEMPO});
-            } else if (type == 0x7f) {
-                rc = parse_mark(song, track, b + pos, len, (uint32_t)tick);
-            }
-            if (rc != MOTECH_OK)
-                return rc;
-            pos += len;
-            running = 0;
-            continue;
-        }
-        if (status == 0xf0 || status == 0xf7) {
-            pos++;
-            uint32_t len;
-            if (!read_vlq(b, &pos, end, &len) || len > end - pos)
-                return MOTECH_ERR_FORMAT;
-            pos += len;
-            running = 0;
-            continue;
-        }
-        if (status >= 0xf1)
-            return MOTECH_ERR_FORMAT;
-        if (status & 0x80u) {
-            running = status;
-            pos++;
-        } else if (running) {
-            status = running;
-        } else {
-            return MOTECH_ERR_FORMAT;
-        }
-        const uint8_t kind = status & 0xf0u;
-        const size_t need = (kind == 0xc0 || kind == 0xd0) ? 1 : 2;
-        if (end - pos < need)
-            return MOTECH_ERR_FORMAT;
-        const uint8_t d1 = b[pos];
-        const uint8_t d2 = need == 2 ? b[pos + 1] : 0;
-        pos += need;
-        if ((d1 & 0x80u) || (d2 & 0x80u))
-            return MOTECH_ERR_FORMAT;
-        const int rc = parse_channel(song, track, open, status, d1, d2, (uint32_t)tick);
+    TrackReader r = {.b = b, .pos = pos, .end = end};
+    while (r.pos < end && !r.ended) {
+        const int rc = parse_event(song, track, open, &r);
         if (rc != MOTECH_OK)
             return rc;
     }
-    if (!ended)
+    if (!r.ended)
         return MOTECH_ERR_FORMAT;
     /* a note the file never ends lasts to the end of its track */
     for (uint8_t channel = 0; channel < 16; channel++)
         for (uint8_t key = 0; key < 128; key++)
             while (open->first[channel][key])
-                note_closed(open, track, channel, key, (uint32_t)tick);
-    if (tick > song->length)
-        song->length = (uint32_t)tick;
+                note_closed(open, track, channel, key, (uint32_t)r.tick);
+    if (r.tick > song->length)
+        song->length = (uint32_t)r.tick;
     return MOTECH_OK;
+}
+
+/**
+ * Reads the header of a standard MIDI file.
+ *
+ * @param b The file bytes.
+ * @param size The byte count.
+ * @param head Receives it.
+ * @return True for a header the player supports.
+ */
+static bool read_head(const uint8_t *b, size_t size, Head *head)
+{
+    if (size < 14 || memcmp(b, "MThd", 4) != 0)
+        return false;
+    const uint32_t head_len = be32(b + 4);
+    if (head_len < 6 || head_len > size - 8)
+        return false;
+    head->end = 8 + (size_t)head_len;
+    head->tracks = be16(b + 10);
+    head->division = be16(b + 12);
+    const bool counted = head->tracks > 0 && head->tracks <= MAX_TRACKS;
+    const bool ticked = head->division > 0 && (head->division & 0x8000u) == 0;
+    return be16(b + 8) <= 1 && counted && ticked;
+}
+
+/**
+ * Parses the track chunks of a file. Chunks of another kind between them are skipped.
+ *
+ * @param song The song, with room for the tracks.
+ * @param open Room for the open notes.
+ * @param b The file bytes.
+ * @param size The byte count.
+ * @param head The header.
+ * @return MOTECH_OK or the first failure.
+ */
+static int parse_tracks(S_MidiSong *song, OpenNotes *open, const uint8_t *b, size_t size, const Head *head)
+{
+    size_t pos = head->end;
+    while (song->track_count < head->tracks) {
+        if (size - pos < 8)
+            return MOTECH_ERR_FORMAT;
+        const uint32_t len = be32(b + pos + 4);
+        if (len > size - pos - 8)
+            return MOTECH_ERR_FORMAT;
+        if (memcmp(b + pos, "MTrk", 4) == 0) {
+            memset(open, 0, sizeof *open);
+            const int rc = parse_track(song, &song->tracks[song->track_count++], open, b, pos + 8, pos + 8 + (size_t)len);
+            if (rc != MOTECH_OK)
+                return rc;
+        }
+        pos += 8 + (size_t)len;
+    }
+    return song->length ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
 /**
@@ -753,48 +973,21 @@ int S_MidiParse(const void *data, size_t size, S_MidiSong **out)
     if (!data || !out)
         return MOTECH_ERR_INVALID;
     *out = nullptr;
-    const uint8_t *b = data;
-    if (size < 14 || memcmp(b, "MThd", 4) != 0)
-        return MOTECH_ERR_FORMAT;
-    const uint32_t head_len = be32(b + 4);
-    if (head_len < 6 || head_len > size - 8)
-        return MOTECH_ERR_FORMAT;
-    const uint32_t format = be16(b + 8);
-    const uint32_t tracks = be16(b + 10);
-    const uint32_t division = be16(b + 12);
-    if (format > 1 || tracks == 0 || tracks > MAX_TRACKS || division == 0 || (division & 0x8000u))
+    Head head;
+    if (!read_head(data, size, &head))
         return MOTECH_ERR_FORMAT;
     S_MidiSong *song = calloc(1, sizeof *song);
     OpenNotes *open = malloc(sizeof *open);
     if (song)
-        song->tracks = calloc(tracks, sizeof *song->tracks);
+        song->tracks = calloc(head.tracks, sizeof *song->tracks);
     if (!song || !open || !song->tracks) {
         free(open);
         S_MidiFree(song);
         return MOTECH_ERR_NOMEM;
     }
-    song->division = division;
-    size_t pos = 8 + (size_t)head_len;
-    int rc = MOTECH_OK;
-    while (rc == MOTECH_OK && song->track_count < tracks) {
-        if (size - pos < 8) {
-            rc = MOTECH_ERR_FORMAT;
-            break;
-        }
-        const uint32_t len = be32(b + pos + 4);
-        if (len > size - pos - 8) {
-            rc = MOTECH_ERR_FORMAT;
-            break;
-        }
-        if (memcmp(b + pos, "MTrk", 4) == 0) {
-            memset(open, 0, sizeof *open);
-            rc = parse_track(song, &song->tracks[song->track_count++], open, b, pos + 8, pos + 8 + (size_t)len);
-        }
-        pos += 8 + (size_t)len;
-    }
+    song->division = head.division;
+    const int rc = parse_tracks(song, open, data, size, &head);
     free(open);
-    if (rc == MOTECH_OK && song->length == 0)
-        rc = MOTECH_ERR_FORMAT;
     if (rc != MOTECH_OK) {
         S_MidiFree(song);
         return rc;
@@ -957,7 +1150,9 @@ static int32_t add_pan(int32_t a, int32_t b)
  */
 uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cents)
 {
-    if (sample_rate < BANK_MIN_RATE || sample_rate > BANK_MAX_RATE || output_rate < MIN_RATE || output_rate > MAX_RATE)
+    const bool sample_known = sample_rate >= BANK_MIN_RATE && sample_rate <= BANK_MAX_RATE;
+    const bool output_known = output_rate >= MIN_RATE && output_rate <= MAX_RATE;
+    if (!sample_known || !output_known)
         return 0;
     int32_t semis = cents / 100;
     int32_t frac = cents % 100;
@@ -1119,11 +1314,50 @@ static const BankSound *find_sound(const S_MidiBank *bank, uint32_t instrument, 
 {
     for (size_t i = 0; i < bank->sound_count; i++) {
         const BankSound *s = &bank->sounds[i];
-        if (s->instrument == instrument && note >= s->key_min && note <= s->key_max && velocity >= s->vel_min &&
-            velocity <= s->vel_max)
+        const bool keyed = note >= s->key_min && note <= s->key_max;
+        const bool struck = velocity >= s->vel_min && velocity <= s->vel_max;
+        if (s->instrument == instrument && keyed && struck)
             return s;
     }
     return nullptr;
+}
+
+/**
+ * Tells whether a voice is a better one to take for a new note: a free voice first, else the quietest voice that is already
+ * dying, else the quietest of all.
+ *
+ * @param v The voice.
+ * @param pick The best one so far.
+ * @return True when the voice goes before it.
+ */
+static bool better_pick(const Voice *v, const Voice *pick)
+{
+    if (!v->on)
+        return true;
+    const bool dying = v->stage == STAGE_RELEASE;
+    if (dying != (pick->stage == STAGE_RELEASE))
+        return dying;
+    return v->gain < pick->gain;
+}
+
+/**
+ * Releases the sounding notes of a key and picks the voice for its new note.
+ *
+ * @param p The player.
+ * @param ev The note event.
+ * @return The voice.
+ */
+static Voice *pick_voice(S_MidiPlayer *p, const Event *ev)
+{
+    Voice *pick = &p->voices[0];
+    for (size_t i = 0; i < S_MIDI_VOICES; i++) {
+        Voice *v = &p->voices[i];
+        if (v->on && v->channel == ev->channel && v->note == ev->a)
+            release_voice(p, v);
+        if (pick->on && better_pick(v, pick))
+            pick = v;
+    }
+    return pick;
 }
 
 /**
@@ -1139,19 +1373,7 @@ static void note_on(S_MidiPlayer *p, const Event *ev)
     /* channel 10 plays the percussion set of a bank that has one and its own program in a bank that has none */
     const uint32_t instrument =
         ev->channel == DRUM_CHANNEL && bank->percussion ? BANK_PERCUSSION : p->channels[ev->channel].program;
-    /* a free voice first, else the quietest voice that is already dying, else the quietest of all */
-    Voice *pick = nullptr;
-    for (size_t i = 0; i < S_MIDI_VOICES; i++) {
-        Voice *v = &p->voices[i];
-        if (v->on && v->channel == ev->channel && v->note == ev->a)
-            release_voice(p, v);
-        if (pick && !pick->on)
-            continue;
-        const bool better = !pick || !v->on || (v->stage == STAGE_RELEASE && pick->stage != STAGE_RELEASE) ||
-                            ((v->stage == STAGE_RELEASE) == (pick->stage == STAGE_RELEASE) && v->gain < pick->gain);
-        if (better)
-            pick = v;
-    }
+    Voice *pick = pick_voice(p, ev);
     const BankSound *sound = find_sound(bank, instrument, ev->a, ev->b);
     if (!sound)
         return;
@@ -1179,7 +1401,8 @@ static void pressure(S_MidiPlayer *p, const Event *ev)
 {
     for (size_t i = 0; i < S_MIDI_VOICES; i++) {
         Voice *v = &p->voices[i];
-        if (v->on && v->channel == ev->channel && (ev->type == EV_CHANNEL_PRESSURE || v->note == ev->a))
+        const bool pressed = ev->type == EV_CHANNEL_PRESSURE || v->note == ev->a;
+        if (v->on && v->channel == ev->channel && pressed)
             v->velocity = ev->type == EV_CHANNEL_PRESSURE ? ev->a : ev->b;
     }
     update_channel(p, ev->channel);
@@ -1474,7 +1697,10 @@ static float voice_sample(const S_MidiPlayer *p, Voice *v)
  */
 void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain)
 {
-    if (!player || !mix || !send || !isfinite(gain) || (!S_MidiPlayerActive(player) && player->tail_frames == 0))
+    if (!player || !mix || !send)
+        return;
+    const bool silent = !S_MidiPlayerActive(player) && player->tail_frames == 0;
+    if (silent || !isfinite(gain))
         return;
     for (size_t f = 0; f < frames; f++) {
         if (player->playing)

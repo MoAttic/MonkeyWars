@@ -700,7 +700,7 @@ static void falls_off_the_pile(const MoTechPhysicsApi *api, const Scout *scout) 
         FighterDoll *under = drop(dolls, scout, 2.0f, 0.0f);
         run(dolls, 300);
         const MoTechVec3 lies = middle(under);
-        const float aside = 0.05f * (float)(i - PILES / 2);
+        const float aside = 0.05f * ((float)i - 0.5f * (float)PILES);
         FighterDoll *over = drop_flat(dolls, scout, motech_vec3(lies.x + aside, lies.y + 0.35f, lies.z));
         for (int t = 0; t < SETTLE && !(t > 60 && FighterDoll_Rests(over)); t++) {
             run(dolls, 1);

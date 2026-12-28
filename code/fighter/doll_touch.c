@@ -36,6 +36,12 @@ static float reach(const MoTechVec3 axes[SIDES], MoTechVec3 half, MoTechVec3 way
            fabsf(motech_vec3_dot(axes[2], way)) * half.z;
 }
 
+/**
+ * Tells how deep two boxes are in each other.
+ * @param a One box.
+ * @param b The other.
+ * @return Metres of the shortest way apart, 0 for two that do not meet.
+ */
 float DollTouch_Depth(const DollBox *a, const DollBox *b) {
     MoTechVec3 of_a[SIDES], of_b[SIDES], ways[2 * SIDES + SIDES * SIDES];
     uint32_t count = 0;
@@ -60,6 +66,12 @@ float DollTouch_Depth(const DollBox *a, const DollBox *b) {
     return fmaxf(least, 0.0f);
 }
 
+/**
+ * Lists the pairs that share no joint and begin at most BEGIN_DEEPEST in each other.
+ * @param boxes The bones as the ragdoll begins.
+ * @param count The bones, 1 to MOTECH_RAGDOLL_MAX_JOINTS.
+ * @param out Receives for each bone the bits of the lower bones it touches.
+ */
 void DollTouch_List(const DollBox *boxes, uint32_t count, uint64_t *out) {
     for (uint32_t i = 0; i < count; ++i) {
         out[i] = 0;

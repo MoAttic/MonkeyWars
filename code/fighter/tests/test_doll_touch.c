@@ -55,8 +55,8 @@ static void lists_what_begins_apart(void) {
     Test_Check(touches[1] == 0, "the chest hangs on the hips");
     Test_Check(touches[2] == 1, "the head stops at the hips and not at the chest");
     Test_Check(touches[3] == 4, "the hand in the hips stops at the head alone");
-    Test_Check((touches[4] & 1) == 1, "2 cm deep is parted and touches");
-    Test_Check((touches[4] & 8) == 0, "the other hand is in it");
+    Test_Check((touches[4] & UINT64_C(1)) != 0, "2 cm deep is parted and touches");
+    Test_Check((touches[4] & UINT64_C(8)) == 0, "the other hand is in it");
 }
 
 /** The last of the most bones a ragdoll may have still names the first. */

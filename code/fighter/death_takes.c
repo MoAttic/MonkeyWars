@@ -15,11 +15,12 @@ static const DeathClip CLIPS[DEATH_CLIPS] = {
     {41, 7043, "DELAYED BURST"},      {42, 7044, "DELAYED BURST IN WATER"},
 };
 /* The release of each clip, rising by clip. A release stands where the clip has shown what it is
- * about: the knees buckle, the burst is out, the arch is done. The base characters have no clip
+ * about: the knees buckle, the burst is out, the arch is done. 7500 strikes the floor at 0.5 seconds,
+ * and a body let go before that rolls over its head once more. The base characters have no clip
  * 7004, 7005 and 7010 and keep their stance there. */
 static const MoTechDeathMark MARKS[DEATH_CLIPS] = {
     {7000, 0.6}, {7004, 0.0}, {7005, 0.2}, {7010, 0.0}, {7020, 0.8},
-    {7043, 1.2}, {7044, 0.8}, {7200, 0.8}, {7500, 0.4}, {7505, 0.8},
+    {7043, 1.2}, {7044, 0.8}, {7200, 0.8}, {7500, 0.6}, {7505, 0.8},
 };
 static const MoTechDeathProfile PROFILE = {.marks = MARKS, .mark_count = DEATH_CLIPS};
 enum { TAKES = 2 };

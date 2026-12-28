@@ -52,7 +52,7 @@ static void marks_hold_every_clip(void) {
     static const struct {
         int state;
         double seconds;
-    } deaths[DEATH_CLIPS] = {{22, 0.6}, {28, 0.2}, {25, 0.8}, {29, 0.4}, {30, 0.8},
+    } deaths[DEATH_CLIPS] = {{22, 0.6}, {28, 0.2}, {25, 0.8}, {29, 0.6}, {30, 0.8},
                              {33, 0.0}, {31, 0.8}, {32, 0.0}, {41, 1.2}, {42, 0.8}};
     const MoTechDeathProfile *const marks = DeathTakes_Marks();
     Test_Check(motech_death_profile_check(marks) == MOTECH_OK && marks->mark_count == DEATH_CLIPS, "a mark for each clip");

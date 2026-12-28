@@ -322,7 +322,7 @@ static int read_rows(Reader *r, const Com_Json *list, size_t size, size_t offset
 {
     Row first = {0};
     for (size_t i = 0; i < Com_JsonSize(list); ++i) {
-        Row row;
+        Row row = {0};
         const int status = read_row(r, Com_JsonAt(list, i), i, size, &row);
         if (status != MOTECH_OK) return status;
         if (i == 0) first = row;

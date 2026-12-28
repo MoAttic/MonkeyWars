@@ -58,7 +58,8 @@ static Box section_volume(const GameplayCamera *viewers) {
     return box;
 }
 
-/* Loads the cells of the level grid in that box. A world without a view loads them too, because rays and lights read them. */
+/* Loads the cells of the level grid in that box. A match without a view loads them too, because rays and lights read them.
+ * The level behind the menus has neither a view nor a fighter and loads none. */
 void Scene_RequestVisibleGridSections(Shared_World *world)
 {
     s32 xCount, firstX, count;
@@ -73,7 +74,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     s32 zCount, lastX, firstZ, lastZ;
     s32 x, z, row, loaded, size, slot;
     viewers = g_gameSession.players->active.head;
-    if (world->gridBoundsAndSections) {
+    if (world->gridBoundsAndSections && (viewers != NULL || g_gameSession.menu[0].m_ActiveList.head != NULL)) {
         volume = section_volume(viewers);
         firstX = count = 0;
         table = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);

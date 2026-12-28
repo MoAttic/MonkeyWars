@@ -30,6 +30,7 @@ typedef struct QueuedDraw {
     bool level;       /* a placed level prop */
     uint64_t caster;  /* the body the model belongs to, or 0 */
     uint32_t bake;    /* its piece of the baked light, or 0 */
+    float step[3];    /* how far it moved since the frame before */
 } QueuedDraw;
 
 static QueuedDraw *s_queue;
@@ -66,7 +67,10 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
         s_queue = moved;
         s_queue_capacity = grown;
     }
-    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation, level, caster, bake};
+    QueuedDraw *const queued = &s_queue[s_queue_count++];
+    *queued = (QueuedDraw){.key = key, .matrix = matrix, .bones = segment, .lights = lights, .lit = lit,
+                           .variation = (int8_t)variation, .level = level, .caster = caster, .bake = bake};
+    Geometry_StepGet(queued->step);
 }
 
 /**
@@ -80,9 +84,11 @@ void Geometry_DrawMaterialGroups(void) {
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
                                  .variation = q->variation, .level = q->level, .caster = q->caster, .bake = q->bake};
             Geometry_BlendCurrent(&draw);
+            Geometry_StepSet(q->step);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
     }
+    Geometry_StepSet(NULL);
     s_queue_count = 0;
 }
 

@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/AIPROFILE.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LOADOUT.H"
@@ -414,8 +415,10 @@ static void shade_player(SharedPlayer *player) {
     LevelActor *const actor = (LevelActor *)player;
     if ((actor->flags & 0x42000) != 0x42000 || Fighter_HasFallen(player))
         return;
+    Gobjinst_StepBegin(actor);
     ContactShadow_Add(actor->position0, actor->model, InstHdr_GetActorMotionState(actor) != 0,
                       InstHdr_GetActorShadowRadius(actor));
+    Geometry_StepSet(NULL);
 }
 
 void Playerai_DrawPlayersForView(void *world, void *view) {

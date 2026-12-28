@@ -2513,6 +2513,56 @@ static void test_picture_phase(void) {
 }
 
 /**
+ * A picture between two built frames stands its eye on the way: the world by the step of the view, a thing that moves by the
+ * step of the view less its own, and the weapon in the hand and the sky not at all. The next view starts with no step.
+ */
+static void test_picture_eye(void) {
+    static const float walk[3] = {6.0f, 0.0f, -8.0f};
+    static const float phases[] = {0.0f, 0.25f, 1.0f};
+    const R_Vertex corners[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}},
+                                 {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    const R_MaterialSpec spec = R_MaterialDefault(R_TEXTURE_NONE);
+    const R_MaterialHandle plain = R_RegisterMaterial(&spec);
+    const R_ModelState still = plain_state(0);
+    R_ModelState along = still, slower = still, broken = still;
+    memcpy(along.step, walk, sizeof along.step);
+    slower.step[0] = 2.0f;
+    broken.step[1] = NAN;
+    for (size_t i = 0; i < sizeof phases / sizeof *phases; ++i) {
+        const float rest = 1.0f - phases[i];
+        R_FramePacket packet = {0};
+        frame_open();
+        view_with(0, 0.25f, 0.0f);
+        Test_Check(R_ViewStepSet(0, walk) == MOTECH_OK, "a view has a step");
+        Test_Check(R_RibbonDraw(corners, 3, plain, &still) == MOTECH_OK && R_RibbonDraw(corners, 3, plain, &along) == MOTECH_OK &&
+                       R_RibbonDraw(corners, 3, plain, &slower) == MOTECH_OK,
+                   "the world and two things that move");
+        R_ModelHeldSet(true);
+        Test_Check(R_RibbonDraw(corners, 3, plain, &still) == MOTECH_OK, "a flash at the muzzle");
+        R_ModelHeldSet(false);
+        Test_Check(R_SkyDraw(corners, 3, R_TEXTURE_NONE, &still) == MOTECH_OK, "a sky");
+        view_with(0, 0.25f, 0.0f);
+        Test_Check(R_RibbonDraw(corners, 3, plain, &still) == MOTECH_OK, "a view set again");
+        Test_Check(R_RibbonDraw(corners, 3, plain, &broken) == MOTECH_ERR_INVALID, "a step that is no number is refused");
+        Test_Check(R_FramePhaseSet((double)phases[i]) == MOTECH_OK, "a picture on the way");
+        frame_close(&packet);
+        Test_Check(packet.list.pass_count == 6, "draws of different steps do not join");
+        const float *const built = packet.list.passes[5].projection.matrix;
+        const float moved[6][3] = {{6.0f, 0.0f, -8.0f}, {0}, {4.0f, 0.0f, -8.0f}, {0}, {0}, {0}};
+        for (size_t p = 0; p < 6 && packet.list.pass_count == 6; ++p) {
+            const float *const m = packet.list.passes[p].projection.matrix;
+            for (int row = 0; row < 4 && p != 4; ++row)
+                Test_Check(near(m[12 + row], built[12 + row] + rest * (moved[p][0] * built[row] + moved[p][2] * built[8 + row])),
+                           "the eye of the pass is on its way");
+        }
+        R_FramePacketFree(&packet);
+    }
+    Test_Check(R_ViewStepSet(0, broken.step) == MOTECH_ERR_INVALID && R_ViewStepSet(0, nullptr) == MOTECH_ERR_INVALID &&
+                   R_ViewStepSet(30000, walk) == MOTECH_ERR_NOT_FOUND,
+               "a step needs three numbers and a view");
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -2559,6 +2609,7 @@ static void run(bool smp) {
     test_normal_maps();
     test_owner_poses();
     test_picture_phase();
+    test_picture_eye();
     test_sky_and_ribbon();
     R_ModelShutdown();
     R_PluginShutdown();

@@ -17,7 +17,7 @@ static constexpr f32 CONTACT_SHADOW_REACH = 400.0f;
 /**
  * Keeps the shadow of one body for this view. The shadow shrinks and fades with the height of the
  * body over the surface and is gone CONTACT_SHADOW_REACH units up. Under Original lighting nothing
- * is kept.
+ * is kept. The shadow glides with its body by the step of Geometry_StepSet.
  * @param base The lowest point of the body.
  * @param floor Floor polygon of the level under the body, or null when it has none.
  * @param resting True when the body rests on something. Above the floor polygon, that is a platform

@@ -1,5 +1,6 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -67,7 +68,9 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 
     Gobjinst_DrawVisibleCachedActor(player, camera);
     if (((SharedPlayer *)player)->marker != 0) {
+        Gobjinst_StepBegin((const LevelActor *)player);
         Player_DrawRedMarkerPrism(player);
+        Geometry_StepSet(NULL);
     }
 }
 

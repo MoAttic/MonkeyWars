@@ -27,8 +27,13 @@ A draw with `state.owner` zero draws the matrices it was given. A draw with an o
 published with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a part, kind simple for a static model,
 kind ribbon for a ribbon), so the built frame is the same at any display rate and for 1 to 32 viewports. An owner that
 published nothing is refused. `R_FramePhaseSet` names where a picture stands between the last two ticks: the model draws
-with an owner are placed and lit there, in the first picture and in every replay, and nothing else moves. A paused game
-replays the same bytes.
+with an owner are placed and lit there, in the first picture and in every replay. A paused game replays the same bytes.
+
+The eye stands on the way too. The mouse turns the view in every picture (`R_FrameLatch`), so an eye that jumped with each
+built frame would judder under the turn of a player who walks. `R_ViewStepSet` says how far the eye moved since the frame
+before, and `state.step` how far a thing drawn did. A pass holds the difference, and each picture places its camera that part
+of the way. The game publishes places with `R_InterpGlobalRecordPlace` and reads the step with `R_InterpGlobalStep`, which is
+zero after a cut.
 
 A draw whose state carries an `R_LightState` shades the model's lit vertices by ambient plus diffuse (`R_LightShadeVertex`)
 before the pass is built. A zero authored normal takes the ambient term alone, except in a part the game lights or no

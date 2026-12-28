@@ -297,6 +297,10 @@ typedef struct R_Pass {
     bool weapon_pass;
     /* A pass of something held to the camera, lit or not: the late turn of a picture leaves it where it is on screen. */
     bool held;
+    /* How far the eye moved since the frame before against what the pass shows, in the space of the vertices. The pass is
+     * built at the newest eye, and a picture between two frames stands that much of the way (R_FramePhaseSet). Zero for a pass
+     * whose place on screen does not follow a moving eye. */
+    float step[3];
     /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */

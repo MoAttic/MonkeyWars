@@ -49,8 +49,8 @@ int R_FrameReplay(uint32_t width, uint32_t height);
 
 /**
  * Sets where the picture of the open frame stands between the last two ticks. The model draws with an owner are placed
- * there when the frame is finished (R_ModelsPose), so the same passes show them on the way in every replay. A frame begun
- * or replayed starts at 1, the newest tick.
+ * there when the frame is finished (R_ModelsPose), and so is the eye of every pass that has a step (R_Pass step), so the same
+ * passes show them on the way in every replay. A frame begun or replayed starts at 1, the newest tick.
  * @param phase 0 for the tick before to 1 for the newest tick.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a phase outside 0 to 1.
  */

@@ -1222,11 +1222,13 @@ actor_found:
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
     /* Entering or leaving a cinematic window is a cut, and so is a view passed to another bot: the tag carries the window
      * bit and the pass count so the track snaps. */
-    R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0,
-                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U) |
-                             ((uint64_t)G_ShowcaseViewCut() << 33U),
+    const uint64_t shot = (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U) |
+                          ((uint64_t)G_ShowcaseViewCut() << 33U);
+    R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, shot,
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
+    const float eye[3] = {camera->position.x, camera->position.y, camera->position.z};
+    R_InterpGlobalRecordPlace((uint64_t)(uintptr_t)camera, shot, eye);
     CopyMatrix(matrix, worldToViewMatrix);
     if (g_gameSession.mode == 4) {
         PitchMatrix(matrix, camera->elapsed * 0.010908309f);
@@ -1358,6 +1360,16 @@ static inline u8 Camera_WidenFiveBits(u8 channel) {
     return (u8)((u32)channel | ((u32)channel >> 5U));
 }
 
+void Camera_WorldViewSet(int player, const void *camera) {
+    float step[3];
+    (void)R_InterpGlobalStep((uint64_t)(uintptr_t)camera, step);
+    const int set = R_ViewSet(player, ((const GameplayCamera *)camera)->viewProjection, k_identityModelview);
+    const int status = set == MOTECH_OK ? R_ViewStepSet(player, step) : set;
+    if (status != MOTECH_OK) {
+        G_Fatal("the world view of player %d was refused with status %d", player, status);
+    }
+}
+
 /* Capture the projection and viewport before clearing the view. */
 void Camera_SetupViewportAndFog(GameplayCamera *view) {
     u8 red, green, blue;
@@ -1401,10 +1413,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         const int player = seat;
         CameraViewState *state = &s_viewStates[player];
         uint32_t targetW = 0, targetH = 0;
-        const int status = R_ViewSet(player, ((const GameplayCamera *)view)->viewProjection, k_identityModelview);
-        if (status != MOTECH_OK) {
-            G_Fatal("R_ViewSet for player %d failed with status %d", player, status);
-        }
+        Camera_WorldViewSet(player, view);
         Hud_TargetSize(&targetW, &targetH);
         if (targetW == 0 || targetH == 0) {
             G_Fatal("Camera_SetupViewportAndFog ran with no open native render target");
@@ -1591,9 +1600,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         if (weaponActive) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
-            if (R_ViewSet(player, camera->viewProjection, k_identityModelview) != MOTECH_OK) {
-                G_Fatal("R_ViewSet restoring the view of player %d failed", player);
-            }
+            Camera_WorldViewSet(player, camera);
         }
     }
     if ((u32)g_gameSettings.flags & 0x200U) {

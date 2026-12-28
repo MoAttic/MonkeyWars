@@ -1248,6 +1248,7 @@ done:
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
+        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)((SharedPlayer *)player)->view);
         Fighter_Placed(player);
     }
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((SharedPlayer *)player)->actor.position0);

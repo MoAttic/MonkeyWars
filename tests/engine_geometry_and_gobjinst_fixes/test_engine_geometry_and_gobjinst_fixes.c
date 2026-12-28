@@ -42,6 +42,9 @@ IDLE(Geometry_ModelAttachments)
 IDLE(Scene_SampleWorldLighting)
 IDLE(Fx_AddActorRibbonSamples)
 IDLE(R_InterpGlobalRecord)
+IDLE(R_InterpGlobalRecordPlace)
+IDLE(R_InterpGlobalStep)
+IDLE(Geometry_StepSet)
 
 unsigned char g_gameSettings[4096];
 Shared_World g_world;

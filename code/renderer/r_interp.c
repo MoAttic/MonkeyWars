@@ -12,6 +12,9 @@ enum {
     R_INTERP_STALE_TICKS = 8u
 };
 
+/* The sub index of the place of an owner, apart from the static model it may draw (kind simple, sub 0). */
+static const uint32_t R_INTERP_PLACE_SUB = UINT32_MAX;
+
 static const float R_INTERP_TELEPORT_DIST_SQ = 2048.0f * 2048.0f;
 
 typedef struct {
@@ -717,6 +720,39 @@ bool R_InterpLookupOwner(const R_InterpState *state, uint64_t owner, uint32_t ki
     return false;
 }
 
+void R_InterpRecordPlace(R_InterpState *state, uint64_t owner, uint64_t tag, const float place[3])
+{
+    if (!place) {
+        return;
+    }
+    const float at[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, place[0], place[1], place[2], 1};
+    R_InterpRecord(state, owner, R_INTERP_SIMPLE, R_INTERP_PLACE_SUB, tag, 0, at, R_INTERP_FLAG_NONE);
+}
+
+bool R_InterpStep(const R_InterpState *state, uint64_t owner, float step[3])
+{
+    step[0] = step[1] = step[2] = 0.0f;
+    if (!state || !owner || state->track_count == 0) {
+        return false;
+    }
+    const size_t mask = state->track_cap - 1u;
+    size_t slot = (size_t)hash_track(owner, R_INTERP_SIMPLE, R_INTERP_PLACE_SUB) & mask;
+    while (state->tracks[slot].used) {
+        const InterpTrack *t = &state->tracks[slot];
+        if (t->owner == owner && t->kind == R_INTERP_SIMPLE && t->sub == R_INTERP_PLACE_SUB) {
+            if (t->last_tick != state->tick || !t->moved) {
+                return false;
+            }
+            for (int i = 0; i < 3; ++i) {
+                step[i] = t->curr[12 + i] - t->prev[12 + i];
+            }
+            return true;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return false;
+}
+
 uint64_t R_InterpTick(const R_InterpState *state)
 {
     return state ? state->tick : 0u;
@@ -1146,6 +1182,16 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags)
 {
     R_InterpRecordPackedFixed(R_InterpGlobal(), owner, kind, sub, tag, addr, packed_fixed_64b, flags);
+}
+
+void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3])
+{
+    R_InterpRecordPlace(R_InterpGlobal(), owner, tag, place);
+}
+
+bool R_InterpGlobalStep(uint64_t owner, float step[3])
+{
+    return R_InterpStep(R_InterpGlobal(), owner, step);
 }
 
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out)

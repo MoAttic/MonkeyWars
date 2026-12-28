@@ -975,7 +975,8 @@ static void game_render(void *self, double alpha) {
     TitlePrompt_PhaseSet(phase);
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
-    if (Hud_FrameIsOpen() && R_FramePhaseSet(phase) != MOTECH_OK)
+    /* A capture in lockstep compares built frames, so its pictures stand on the frame and never on the way to it. */
+    if (Hud_FrameIsOpen() && R_FramePhaseSet(CL_CaptureLockstep() ? 1.0 : phase) != MOTECH_OK)
         (void)fprintf(stderr, "render: the phase %f was refused\n", phase);
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;

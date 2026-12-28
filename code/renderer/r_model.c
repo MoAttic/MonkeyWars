@@ -88,6 +88,7 @@ typedef struct View {
     float modelview[16];
     float clip[16]; /* projection by modelview, with the depth range of the GPU */
     bool mirrored;  /* clip shows the world as in a mirror, as the camera of the game does */
+    float step[3];  /* see R_ViewStepSet */
     /* The matrix that the walls of the level were last drawn with in this frame. The game sets the view of a player again for
      * the display, so the two above say at the end of a frame nothing about where the player stands. */
     float world[16];
@@ -1242,9 +1243,21 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
     memcpy(view->modelview, modelview, sizeof view->modelview);
     view_fold(projection, modelview, view->clip);
     view->mirrored = view_mirrors(view->clip);
+    memset(view->step, 0, sizeof view->step);
     active_player = player;
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
+}
+
+int R_ViewStepSet(int player, const float step[3]) {
+    if (!step || !all_finite(step, 3))
+        return fail(MOTECH_ERR_INVALID, "the step of a view is not finite");
+    pthread_mutex_lock(&lock);
+    View *view = view_of(player);
+    if (view)
+        memcpy(view->step, step, sizeof view->step);
+    pthread_mutex_unlock(&lock);
+    return view ? MOTECH_OK : fail(MOTECH_ERR_NOT_FOUND, "the view of a step was never set");
 }
 
 /**
@@ -2489,6 +2502,9 @@ static int submit(const DrawArgs *args) {
     pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
     pass.held = weapon_pass || held_draws;
+    /* The sky is as far as ever wherever the eye stands, and what the hand holds goes with the eye. */
+    for (int k = 0; k < 3 && !pass.held && !args->sky; ++k)
+        pass.step[k] = view->step[k] - s->step[k];
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -2543,7 +2559,7 @@ static int submit(const DrawArgs *args) {
  * @return True when it is present, its colors and enums are in range and its mix takes its fill.
  */
 static bool state_ok(const R_ModelState *state) {
-    return state && state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
+    return state && all_finite(state->step, 3) && state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
            (uint32_t)state->fill < R_FILL_COUNT && (state->fill == R_FILL_NONE || mix_takes_fill(state->mix)) &&
            R_ValidateViewport(&state->view) &&
            R_ValidateScissor(&state->scissor) && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);

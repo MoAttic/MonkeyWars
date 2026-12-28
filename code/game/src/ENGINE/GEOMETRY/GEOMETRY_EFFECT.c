@@ -12,6 +12,7 @@
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/EFFECT_MATERIAL.H"
 #include "RENDER/EFFECT_UV.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
@@ -266,6 +267,7 @@ static int submit(size_t length) {
         state.scissor = active->scissor;
     }
     state.owner = 0;
+    Geometry_StepGet(state.step);
     const uint32_t material = s_effect.material == R_MATERIAL_NONE ? Effect_MaterialUntextured() : s_effect.material;
     return R_RibbonDraw(s_strip, (uint32_t)length, material, &state);
 }

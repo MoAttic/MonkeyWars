@@ -484,6 +484,16 @@ void Geometry_PoseOwner(const void *owner) {
     s_owner_preview = false;
 }
 
+/** How far what the draws show now moved since the frame before. */
+static float s_step[3];
+
+void Geometry_StepSet(const float step[3]) {
+    for (int k = 0; k < 3; ++k)
+        s_step[k] = step != NULL ? step[k] : 0.0f;
+}
+
+void Geometry_StepGet(float step[3]) { memcpy(step, s_step, sizeof s_step); }
+
 void Geometry_PreviewOwner(const void *owner) {
     s_pose_owner = (uint64_t)(uintptr_t)owner;
     s_owner_preview = owner != NULL;
@@ -539,6 +549,8 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = s_pose_owner != 0 ? pose_key(key) : 0;
+    if (state.owner == 0)
+        memcpy(state.step, s_step, sizeof state.step);
     /* All parts of a preview are one body, whatever each draw names, so they shade each other. */
     state.caster = s_owner_preview ? s_pose_owner : draw->caster;
     state.bake = draw->bake;

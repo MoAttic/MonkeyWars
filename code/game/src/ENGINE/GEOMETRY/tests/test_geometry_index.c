@@ -178,6 +178,16 @@ static void check_owners(void) {
     Geometry_PoseOwner(&thing);
     Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && !s_drawn.preview, "a thing of the level ends it too");
     Geometry_PoseOwner(nullptr);
+    /* A thing with no pose of its own glides by its step. The poses of an owner hold its motion already. */
+    static const float walk[3] = {3.0f, 0.0f, -4.0f};
+    Geometry_StepSet(walk);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.step[0] == 3.0f && s_drawn.step[2] == -4.0f,
+               "a draw takes the step of its thing");
+    Geometry_PoseOwner(&thing);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.step[0] == 0.0f, "an owned draw takes none");
+    Geometry_PoseOwner(nullptr);
+    Geometry_StepSet(nullptr);
+    Test_Check(Geometry_ModelDrawPart(key, 0, &draw) == MOTECH_OK && s_drawn.step[0] == 0.0f, "and it ends");
     Geometry_ModelsRelease();
 }
 

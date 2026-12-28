@@ -61,6 +61,27 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
 void Geometry_PoseOwner(const void *owner);
 
 /**
+ * Says how far the thing the following models, effects and contact shadows show moved since the frame before, so every picture
+ * between two built frames shows it on the way. A queued model keeps the step it was queued with.
+ * @param step World units, or null to end.
+ */
+void Geometry_StepSet(const float step[3]);
+
+/**
+ * Gives the step the draws have now.
+ * @param step Receives it, zero outside Geometry_StepSet.
+ */
+void Geometry_StepGet(float step[3]);
+
+/**
+ * Publishes where an actor stands in this frame and gives the following draws the step it made since the frame before.
+ * Geometry_StepSet(NULL) ends it.
+ * @param object The actor.
+ */
+struct LevelActor;
+void Gobjinst_StepBegin(const struct LevelActor *object);
+
+/**
  * Names a model of a menu or a notice as Geometry_PoseOwner does. Until the end its draws take the light they are given and
  * none of a level that is loaded behind them.
  * @param owner Any address that stays with the model, or null to end.

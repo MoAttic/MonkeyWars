@@ -5,6 +5,7 @@
 #include "level/level_draw.h"
 #include "level/level_things.h"
 #include "level_fixture.h"
+#include "renderer/r_interp.h"
 
 static LevelFixture s_fixture;
 static uint8_t s_info[24];
@@ -14,6 +15,7 @@ static int s_registered, s_released, s_draws;
 static uint32_t s_refuse; /* the registration that fails, 0 for none */
 static uint32_t s_drawn[4];
 static float s_world[4][16];
+static float s_step[4][3];
 static R_ModelState s_state;
 static uint64_t s_caster[4];
 static int32_t s_variation[4];
@@ -97,6 +99,7 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
     s_caster[s_draws] = state->caster;
     s_marked[s_draws] = s_elevated;
     s_variation[s_draws] = state->variation;
+    memcpy(s_step[s_draws], state->step, sizeof s_step[0]);
     memcpy(s_world[s_draws++], bones, sizeof s_world[0]);
     s_state = *state;
     return MOTECH_OK;
@@ -161,6 +164,14 @@ int main(void) {
     /* The lift stands where the platform moved it. Moved out of the view it is not drawn. */
     s_lift[1] = 100;
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_draws == 2 && s_world[1][13] == 100.0f);
+    /* It glides there from where it stood in the frame before, in every view of the frame. The floor stands still. */
+    R_InterpGlobalBeginTick();
+    CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_step[1][1] == 0.0f);
+    s_lift[1] = 130;
+    R_InterpGlobalBeginTick();
+    for (int view = 0; view < 2; ++view)
+        CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_step[1][1] == 30.0f && s_step[0][1] == 0.0f);
+    R_InterpGlobalReset();
     s_lift[0] = 5000;
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_draws == 1 && s_drawn[0] == 0);
     s_lift[0] = s_lift[1] = 0;

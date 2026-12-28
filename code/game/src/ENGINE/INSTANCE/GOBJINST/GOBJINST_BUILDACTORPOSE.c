@@ -18,6 +18,7 @@
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
@@ -694,9 +695,18 @@ static constexpr f32 PLATFORM_THROW = 540.0f;
 
 extern void R_ModelElevated(bool on);
 
-/** Runs the drawer of an actor, with a platform marked as level geometry that moves. */
+void Gobjinst_StepBegin(const LevelActor *object) {
+    const float place[3] = {object->position0.x, object->position0.y, object->position0.z};
+    float step[3];
+    R_InterpGlobalRecordPlace((uint64_t)(uintptr_t)object, 0, place);
+    (void)R_InterpGlobalStep((uint64_t)(uintptr_t)object, step);
+    Geometry_StepSet(step);
+}
+
+/** Runs the drawer of an actor on its way, with a platform marked as level geometry that moves. */
 static void draw_actor(LevelActor *object, ActorRenderSettings *context) {
     const bool platform = object->type == ACTOR_PLATFORM;
+    Gobjinst_StepBegin(object);
     if (platform) {
         R_ModelElevated(true);
     }
@@ -704,6 +714,7 @@ static void draw_actor(LevelActor *object, ActorRenderSettings *context) {
     if (platform) {
         R_ModelElevated(false);
     }
+    Geometry_StepSet(NULL);
 }
 
 static bool casts_into_view(const LevelActor *object, GameplayCamera *camera) {

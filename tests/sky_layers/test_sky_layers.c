@@ -12,6 +12,7 @@
 #include "level/level_build.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
 #include "test_matrix.h"
@@ -161,6 +162,13 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
     (void)vertices; (void)count; (void)material; (void)state;
     Test_Check(false, "no cloud layer is drawn without a level in play");
     return MOTECH_OK;
+}
+
+bool R_InterpGlobalStep(uint64_t owner, float step[3])
+{
+    (void)owner; (void)step;
+    Test_Check(false, "no cloud glides without a level in play");
+    return false;
 }
 
 _Noreturn void G_Fatal(const char *format, ...)

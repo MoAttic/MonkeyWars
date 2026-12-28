@@ -60,9 +60,19 @@ s32 Graphu64_LimitVectorLength(void *vector, f32 longest) {
     (void)vector, (void)longest;
     return 0;
 }
+static float s_step[3], s_shown[3];
+void Geometry_StepSet(const float step[3]) {
+    for (int k = 0; k < 3; ++k)
+        s_step[k] = step != NULL ? step[k] : 0.0f;
+}
+void Geometry_StepGet(float step[3]) {
+    memcpy(step, s_step, sizeof s_step);
+}
+
 void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool depth_tested) {
     memcpy(s_matrix, matrix, sizeof s_matrix);
     memcpy(s_color, color, sizeof s_color);
+    Geometry_StepGet(s_shown);
     s_depth = depth_tested;
     ++s_drawn;
 }
@@ -115,9 +125,26 @@ static void check_surface(void) {
     s_slope = 0.0f;
 }
 
+/** A shadow glides with its body, though the view draws it after the step of the body ended. */
+static void check_step(void) {
+    static const float walk[3] = {3.0f, 0.0f, -4.0f};
+    Geometry_StepSet(walk);
+    ContactShadow_Add((CVector3){0.0f, 0.0f, 0.0f}, &s_floor, true, 60.0f);
+    Geometry_StepSet(NULL);
+    ContactShadow_Add((CVector3){9.0f, 0.0f, 0.0f}, &s_floor, true, 60.0f);
+    s_drawn = 0;
+    s_shown[0] = 1.0f;
+    ContactShadow_Flush();
+    Test_Check(s_drawn == 2 && s_shown[0] == 0.0f, "a still body leaves its shadow still");
+    Geometry_StepSet(walk);
+    (void)draw(0.0f, &s_floor, true);
+    Test_Check(s_shown[0] == 3.0f && s_shown[2] == -4.0f && s_step[0] == 0.0f, "the shadow of a walker walks");
+}
+
 int main(void) {
     check_gate();
     check_height();
     check_surface();
+    check_step();
     return 0;
 }

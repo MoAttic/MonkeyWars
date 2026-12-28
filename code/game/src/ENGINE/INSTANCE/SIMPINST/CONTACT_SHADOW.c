@@ -35,6 +35,7 @@ typedef struct ContactShadow {
     f32 radius;
     f32 rise_x, rise_z; /* how much the surface rises over one radius along x and z */
     u8 alpha;
+    f32 step[3]; /* how far its body moved since the frame before */
 } ContactShadow;
 
 static ContactShadow *s_shadows;
@@ -82,6 +83,7 @@ void ContactShadow_Add(CVector3 base, void *floor, bool resting, f32 radius) {
         shadow.rise_x = Region_GetPolygonHeight(floor, base.x + shadow.radius, base.z) - ground;
         shadow.rise_z = Region_GetPolygonHeight(floor, base.x, base.z + shadow.radius) - ground;
     }
+    Geometry_StepGet(shadow.step);
     keep(shadow);
 }
 
@@ -98,7 +100,9 @@ void ContactShadow_Flush(void) {
         matrix[9] = shadow->rise_z;
         TranslateMatrix(matrix, shadow->centre.x, shadow->centre.y, shadow->centre.z);
         Graphu64_ConvertMatrixToFixed(matrix, record);
+        Geometry_StepSet(shadow->step);
         Geometry_DrawSoftDisc(record, color, true);
     }
+    Geometry_StepSet(NULL);
     s_count = 0;
 }

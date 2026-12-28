@@ -105,6 +105,10 @@ typedef struct R_ModelState {
      * cast a shadow. Its clear parts keep the shade of the original and those with no shade glow by themselves. With no light of the level it is drawn as if
      * this were false and casts nothing. */
     bool pickup;
+    /* How far the thing drawn moved since the frame before, in world units, so a picture between two frames shows it on the
+     * way beside an eye that is on its own. Zero for a thing that stands still and for a draw with an owner, whose poses hold
+     * its motion. */
+    float step[3];
 } R_ModelState;
 
 /**
@@ -169,6 +173,15 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
  * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
 int R_ViewSet(int player, const float projection[16], const float modelview[16]);
+
+/**
+ * Says how far the eye of a view moved since the frame before, so the pictures until the next frame show the world on the way
+ * there and not in one jump. R_ViewSet starts a view with no step. The weapon in the hand and the sky do not follow it.
+ * @param player Zero-based player viewport index of a view that is set.
+ * @param step World units the eye moved.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a step that is not finite, or MOTECH_ERR_NOT_FOUND for a view never set.
+ */
+int R_ViewStepSet(int player, const float step[3]);
 
 /**
  * Reads back the matrices R_ViewSet stored for a player.

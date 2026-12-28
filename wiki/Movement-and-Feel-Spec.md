@@ -42,6 +42,9 @@ knob.
 - The menus step 30 times a second and every render draws them between two steps.
 - The renderer interpolates between ticks. `Game_FramePhase` gives the fraction
   the menus and prompts use.
+- The eye of a walking player, the fighters and the lifts glide between two built
+  frames, while the mouse turns the view in every picture.
+  Test: `tests/game_camera_split_aim_and_fov_determinism/test_walk_look.c`.
 - The authored 30 Hz cadence is swept over many render rates in
   `tests/framerate/test_cadence.c`.
 

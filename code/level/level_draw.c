@@ -10,6 +10,7 @@
 #include <motech/status.h>
 
 #include "level/level_things.h"
+#include "renderer/r_interp.h"
 
 static const Level *s_level;
 static R_ModelHandle *s_models;
@@ -171,6 +172,10 @@ int LevelDraw_View(const Level *level, const float clip[16], float far, const R_
                 continue;
             /* A lift is level geometry that moves: it casts, and the same one in every view. */
             state.caster = (uint64_t)(uintptr_t)lift;
+            /* It glides between two frames, as the eye of a fighter that rides it does. */
+            if (lift)
+                R_InterpGlobalRecordPlace(state.caster, 0, &world[0][12]);
+            (void)R_InterpGlobalStep(state.caster, state.step);
             const uint32_t index = scene->nodes[n].model;
             const Pack_Model *model = &scene->models[index];
             for (uint32_t p = 0; p < model->part_count && status == MOTECH_OK; ++p) {

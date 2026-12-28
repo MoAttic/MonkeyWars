@@ -694,6 +694,32 @@ static Axis axis_turn(Axis v, Axis about, double angle) {
 }
 
 /**
+ * Moves the camera of a pass back along the step its eye made since the frame before, to where the phase of the picture
+ * stands. The view turns with the mouse in every picture, so an eye that only moved when a frame is built would jump under a
+ * smooth turn. The pass is the caller's copy.
+ *
+ * @param pass Copy of a recorded pass.
+ */
+static void glide_pass(R_Pass *pass) {
+    float *m = pass->projection.matrix;
+    const double rest = 1.0 - (double)frame.phase;
+    const double reach = rest * (fabs((double)pass->step[0]) + fabs((double)pass->step[1]) + fabs((double)pass->step[2]));
+    if (pass->held || !(reach > 0.0))
+        return;
+    /* An eye that stands back by a step sees every point as if the point stood forward by it. */
+    double shown[4];
+    for (size_t row = 0; row < 4; ++row) {
+        shown[row] = (double)m[12 + row];
+        for (size_t axis = 0; axis < 3; ++axis)
+            shown[row] += rest * (double)pass->step[axis] * (double)m[axis * 4 + row];
+        if (!(fabs(shown[row]) <= (double)FLT_MAX))
+            return;
+    }
+    for (size_t row = 0; row < 4; ++row)
+        m[12 + row] = (float)shown[row];
+}
+
+/**
  * Turns the camera of a perspective pass in place by the late latch offset of the frame. The pass is the caller's copy: the
  * recorded pass that a replay keeps is never written.
  *
@@ -870,13 +896,14 @@ static int submit_native(bool overlay) {
         return joined;
     const R_CommandList *native = &frame.native[overlay ? 1 : 0];
     for (size_t i = 0; i < native->pass_count; ++i) {
-        /* The table and the late latch are the picture's own, so they go on a copy: the joined pass stays as built. An
-         * overlay belongs to the menu and holds the view as it was. */
+        /* The table, the place on the way and the late latch are the picture's own, so they go on a copy: the joined pass
+         * stays as built. An overlay belongs to the menu and holds the view as it was. */
         R_Pass shown = native->passes[i];
         if (shown.has_mesh) {
             shown.mesh.textures = frame.build.table;
             shown.mesh.texture_count = frame.build.table_count;
         }
+        glide_pass(&shown);
         if (!overlay)
             latch_pass(&shown);
         else if (i == 0)

@@ -79,6 +79,14 @@ bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t t
 /* The sample an owner published for (kind, sub): the newest tick that recorded it, whatever memory slot it was bound to. */
 bool R_InterpLookupOwner(const R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out);
 
+/* Publishes where an owner stands on this tick: the eye of a camera or the root of an actor, in world units. The rules of a
+ * record hold: another tag, a cut, a tick with no place and a jump no real motion makes start it afresh. */
+void R_InterpRecordPlace(R_InterpState *state, uint64_t owner, uint64_t tag, const float place[3]);
+
+/* How far the place of an owner moved from the tick before to this one. False, with a zero step, when it stands still, was
+ * cut or published no place on this tick: a place that is not published again never moves twice. */
+bool R_InterpStep(const R_InterpState *state, uint64_t owner, float step[3]);
+
 uint64_t R_InterpTick(const R_InterpState *state);
 size_t R_InterpActiveCameraCount(const R_InterpState *state);
 size_t R_InterpBindingCount(const R_InterpState *state);
@@ -106,6 +114,8 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
                           uintptr_t addr, const float curr[16], uint32_t flags);
 void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags);
+void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3]);
+bool R_InterpGlobalStep(uint64_t owner, float step[3]);
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out);
 bool R_InterpGlobalLookupOwner(uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out);
 bool R_InterpGlobalLookupAddrAt(uintptr_t addr, uint64_t tick, R_InterpSample *out);

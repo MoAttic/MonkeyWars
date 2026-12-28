@@ -346,7 +346,7 @@ static bool mesh_textures_ok(const R_Mesh *mesh) {
 static bool pass_ok(const R_Pass *pass, R_Checked known) {
     if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0 || !finite_array(pass->clear_color, 4) ||
         !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
-        !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
+        !finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
         !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
         ((pass->relief || pass->own_shadow || pass->own_shots || pass->pickup) && !pass->lit) ||
@@ -474,7 +474,7 @@ static bool joins(const R_Pass *last, const R_Pass *next) {
         last->mesh.texture_count != next->mesh.texture_count ||
         (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||
         (uint64_t)last->mesh.index_count + next->mesh.index_count > UINT32_MAX ||
-        !floats_equal(last->projection.matrix, next->projection.matrix, 16) ||
+        !floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3) ||
         !viewport_equal(&last->viewport, &next->viewport) || !scissor_equal(&last->scissor, &next->scissor) ||
         !fog_equal(&last->fog, &next->fog))
         return false;

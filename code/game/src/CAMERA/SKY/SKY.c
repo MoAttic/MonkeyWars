@@ -30,6 +30,7 @@
 #include "level/level_build.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include <math.h>
 #include <stdbool.h>
@@ -294,6 +295,11 @@ static void sky_pack_draw(const GameplayCamera *view) {
     state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
     state.blend = R_BLEND_ALPHA;
     state.zbuffer = true;
+    /* The clouds go along with the eye by the shares the sky names, so they glide with it by the same. */
+    (void)R_InterpGlobalStep((uint64_t)(uintptr_t)view, state.step);
+    state.step[0] *= s_packSky.sky.slide;
+    state.step[1] *= s_packSky.sky.rise;
+    state.step[2] *= s_packSky.sky.slide;
     for (uint32_t i = 0; i < s_packSky.sky.layer_count; i++) {
         const uint32_t count =
             sky_pack_layer(&s_packSky.sky, &s_packSky.sky.layers[i], &view->corners[0], s_packSky.seconds, strip);

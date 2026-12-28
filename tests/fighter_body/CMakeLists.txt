@@ -35,7 +35,7 @@ endforeach()
 # The bodies of the dead: the real glue, push table and physics over a fake model of the cartridge.
 if(TARGET motech_jolt)
     add_executable(test_fighter_ground_deadly test_fighter_ground_deadly.c
-        "${PROJECT_SOURCE_DIR}/code/game/src/FIGHTER/FIGHTER_GROUND.c")
+        "${PROJECT_SOURCE_DIR}/code/game/src/FIGHTER/FIGHTER_GROUND.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c")
     target_include_directories(test_fighter_ground_deadly PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(test_fighter_ground_deadly PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     target_compile_options(test_fighter_ground_deadly PRIVATE -w -Werror=incompatible-pointer-types -fno-strict-aliasing

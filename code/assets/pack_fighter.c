@@ -168,7 +168,8 @@ static int read_joints(Reader *r, const Com_Json *list)
     f->bind = calloc(listed, sizeof *f->bind);
     f->stance = calloc(listed, sizeof *f->stance);
     f->upper = calloc(listed, sizeof *f->upper);
-    if (!f->joints || !f->bind || !f->stance || !f->upper) return MOTECH_ERR_NOMEM;
+    const bool placed_all = f->joints && f->bind && f->stance;
+    if (!placed_all || !f->upper) return MOTECH_ERR_NOMEM;
     f->joint_count = (uint32_t)listed;
     for (size_t i = 0; i < listed; ++i) {
         const Com_Json *joint = Com_JsonAt(list, i);

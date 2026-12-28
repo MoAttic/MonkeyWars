@@ -27,6 +27,7 @@ constexpr float SLACK = 0.12f;      /* radians that the solver gives a joint und
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
+static int s_wrong; /* bends past the reach of a body. Each is named, and the test ends red once all have run */
 
 typedef struct Rig {
     MoTechSkeletonJoint joints[MOST];
@@ -280,13 +281,16 @@ static void forced(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
         for (int way = 0; way < 6; ++way) {
             const float past = force(api, fighter, i, way, &turned);
             worst = fmaxf(worst, past);
-            if (past > SLACK) {
+            if (!(past <= SLACK)) {
+                ++s_wrong;
                 (void)fprintf(stderr, "%s: %s of anatomy %u goes %.0f degrees too far on way %d\n", name,
                               fighter->joints[fighter->bones[i].joint].name, fighter->bones[i].anatomy, (double)past * 57.2958, way);
             }
-            Test_Check(past <= SLACK, "no joint bends past the reach of a body");
         }
-        Test_Check(turned > 0.2f, "a joint is not stiff");
+        if (!(turned > 0.2f)) {
+            ++s_wrong;
+            (void)fprintf(stderr, "%s: %s is stiff\n", name, fighter->joints[fighter->bones[i].joint].name);
+        }
     }
     (void)printf("%s: %u joints forced six ways, the worst goes %.1f degrees past\n", name, fighter->bone_count - 1,
                  (double)worst * 57.2958);
@@ -306,6 +310,7 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
     static const MoTechVec3 pushes[] = {{12, 4, 0}, {-9, 7, 6}, {0, 3, -14}, {5, 12, 9}};
     float worst = -INFINITY;
     for (size_t p = 0; p < sizeof pushes / sizeof pushes[0]; ++p) {
+        DollReach most = {-INFINITY, 0};
         FighterDolls *dolls = nullptr;
         FighterDoll *doll = nullptr;
         MoTechPose joints[MOTECH_SKELETON_MAX_JOINTS];
@@ -319,13 +324,17 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
             Test_Check(FighterDolls_Step(dolls, FRAME) == MOTECH_OK, "a frame");
             Test_Check(FighterDoll_Joints(doll, joints, fighter->joint_count) == MOTECH_OK, "the joints");
             const DollReach reach = DollReach_Worst(fighter, joints);
-            if (f >= EASED_FRAMES && reach.past > SLACK) {
-                (void)fprintf(stderr, "%s: throw %zu bends %s %.0f degrees too far\n", name, p,
-                              fighter->joints[fighter->bones[reach.bone].joint].name, (double)reach.past * 57.2958);
+            Test_Check(!isnan(reach.past), "a joint has a place");
+            if (f >= EASED_FRAMES && reach.past > most.past) {
+                most = reach;
             }
-            Test_Check(f < EASED_FRAMES || reach.past <= SLACK, "a thrown body bends as a body does");
-            worst = f < EASED_FRAMES ? worst : fmaxf(worst, reach.past);
         }
+        if (most.past > SLACK) {
+            ++s_wrong;
+            (void)fprintf(stderr, "%s: throw %zu bends %s %.0f degrees too far\n", name, p,
+                          fighter->joints[fighter->bones[most.bone].joint].name, (double)most.past * 57.2958);
+        }
+        worst = fmaxf(worst, most.past);
         FighterDolls_Destroy(dolls);
     }
     (void)printf("%s: thrown, the worst joint goes %.1f degrees past\n", name, (double)worst * 57.2958);
@@ -353,6 +362,10 @@ static void refuses(void) {
     Test_Check(DollSkeleton_Anatomy(cast, 15, 1) == MOTECH_ANATOMY_SHOULDER, "and at the shoulder under a bare upper arm");
     Test_Check(DollSkeleton_Anatomy(cast, 14, 1) == MOTECH_ANATOMY_SHOULDER, "a bare collar bone leaves an arm its shoulder");
     Test_Check(DollSkeleton_Anatomy(cast, 3, 1) == MOTECH_ANATOMY_HIP, "a shin under a bare thigh turns at the hip");
+    make_figure(&rig, &LAYOUTS[0]); /* without hands and with the skin of a forearm to its side */
+    rig.bones[5].box.position = motech_vec3(0.3f, -0.1f, 0.0f);
+    rig.joints[6].parent = 4;
+    Test_Check(Pack_DollBind(&rig.fighter, 5, &none) == MOTECH_OK, "a forearm without a hand goes on along its upper arm");
     Test_Check(Pack_DollAnatomy("knee") == MOTECH_ANATOMY_KNEE && Pack_DollAnatomy("wing") == 0, "names of anatomies");
 }
 
@@ -363,9 +376,12 @@ static void real(const MoTechPhysicsApi *api, int count, char **names, const cha
         Pack_Character character = {0};
         Pack_Fighter fighter;
         char why[256] = "";
-        (void)snprintf(character.pack, sizeof character.pack, "%s", names[i]);
-        (void)snprintf(character.id, sizeof character.id, "%s", names[i + 1]);
-        (void)snprintf(character.model, sizeof character.model, "models/%s/%s.glb", names[i], names[i + 1]);
+        const int pack = snprintf(character.pack, sizeof character.pack, "%s", names[i]);
+        const int id = snprintf(character.id, sizeof character.id, "%s", names[i + 1]);
+        const int model = snprintf(character.model, sizeof character.model, "models/%s/%s.glb", names[i], names[i + 1]);
+        Test_Check(pack > 0 && (size_t)pack < sizeof character.pack, "the name of a pack fits");
+        Test_Check(id > 0 && (size_t)id < sizeof character.id, "the name of a character fits");
+        Test_Check(model > 0 && (size_t)model < sizeof character.model, "the name of a model fits");
         if (Pack_FighterLoad(vfs, &character, &fighter, why, sizeof why) != MOTECH_OK) {
             (void)fprintf(stderr, "%s\n", why);
             Test_Check(false, "a real character loads");
@@ -385,6 +401,7 @@ int main(int argc, char **argv) {
     if (argc > 2) {
         real(api, argc - 2, argv + 2, argv[1]);
         motech_jolt_destroy(jolt);
+        Test_Check(s_wrong == 0, "every real joint bends as a body does");
         return 0;
     }
     refuses();
@@ -403,5 +420,6 @@ int main(int argc, char **argv) {
     forced(api, "raptor", &rig.fighter);
     thrown(api, "raptor", &rig.fighter, rig.stance);
     motech_jolt_destroy(jolt);
+    Test_Check(s_wrong == 0, "every joint bends as a body does");
     return 0;
 }

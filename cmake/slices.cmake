@@ -120,7 +120,7 @@ function(rage_define_slices sdl_target)
     if(ANDROID)
         set(gpu_backend code/sys/sys_gpu_gles3.c)
     else()
-        set(gpu_backend code/sys/sys_gpu_sdl.c)
+        set(gpu_backend code/sys/sys_gpu_sdl.c code/sys/sys_gpu_upload.c)
     endif()
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}

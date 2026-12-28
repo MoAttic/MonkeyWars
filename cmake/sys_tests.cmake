@@ -53,9 +53,14 @@ add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames "${CMAKE_C
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 RUN_SERIAL TRUE
     SKIP_REGULAR_EXPRESSION "probe: no Vulkan device, skipped"
     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
-foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_pace prewarm_budget pipeline_states frame_ring video_window perf)
+foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_pace prewarm_budget pipeline_states frame_ring video_window perf gpu_upload)
     rage_engine_test(sys_test_${name} code/sys/tests/test_sys_${name}.c)
 endforeach()
+# The copies of new textures over a faked GPU that counts every submit, every wait and every byte of staging memory.
+rage_wrap_calls(sys_test_gpu_upload SDL_CreateGPUTransferBuffer SDL_MapGPUTransferBuffer SDL_UnmapGPUTransferBuffer
+    SDL_ReleaseGPUTransferBuffer SDL_BeginGPUCopyPass SDL_EndGPUCopyPass SDL_UploadToGPUTexture
+    SDL_AcquireGPUCommandBuffer SDL_CancelGPUCommandBuffer SDL_SubmitGPUCommandBufferAndAcquireFence
+    SDL_WaitForGPUFences SDL_ReleaseGPUFence)
 
 # The Android game launcher on the host: SDL events only, a stand-in engine entry and the NDK log of
 # packaging/android/tests/host. The launcher's SDL_GetBasePath takes a private name beside the static SDL.

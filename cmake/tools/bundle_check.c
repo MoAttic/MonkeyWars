@@ -37,11 +37,13 @@ static void reject(const char *path, const char *reason) {
 
 static unsigned elf_kind(const char *path) {
     FILE *f = fopen(path, "rb");
-    unsigned char h[20];
+    unsigned char h[20] = {0};
     if (!f) fatal(path);
     size_t n = fread(h, 1, sizeof h, f);
     if (fclose(f)) fatal(path);
-    if (n != sizeof h || memcmp(h, "\177ELF", 4) != 0 || (h[4] != 1 && h[4] != 2) || h[5] != 1) {
+    int elf = n == sizeof h && !memcmp(h, "\177ELF", 4);
+    int classed = h[4] == 1 || h[4] == 2;
+    if (!elf || !classed || h[5] != 1) {
         reject(path, "expected a little-endian ELF file");
         return 0;
     }
@@ -71,6 +73,26 @@ static void need(const char *owner, const char *name) {
     ++errors;
 }
 
+/* Takes one line of readelf: a needed library, or a library search path, of which paths counts those of the executable. */
+static void dynamic_entry(const char *path, int executable, char *line, int *paths) {
+    char *tag = strchr(line, '(');
+    if (!tag) return;
+    int dependency = !strncmp(tag, "(NEEDED)", 8);
+    if (!dependency && strncmp(tag, "(RPATH)", 7) != 0 && strncmp(tag, "(RUNPATH)", 9) != 0) return;
+    char *start = strchr(tag, '['), *end = strrchr(tag, ']');
+    if (!start || !end || end <= start) {
+        reject(path, "malformed dynamic entry");
+        return;
+    }
+    *end = 0;
+    if (dependency) {
+        need(path, start + 1);
+    } else if (executable) {
+        ++*paths;
+        if (*paths > 1 || strcmp(start + 1, "$ORIGIN/lib") != 0) reject(path, "expected only $ORIGIN/lib");
+    }
+}
+
 static void inspect(const char *path, int executable) {
     FILE *out = tmpfile();
     if (!out) fatal("tmpfile");
@@ -80,29 +102,54 @@ static void inspect(const char *path, int executable) {
     char *line = NULL;
     size_t cap = 0;
     int paths = 0;
-    while (getline(&line, &cap, out) >= 0) {
-        char *tag = strchr(line, '(');
-        if (!tag) continue;
-        int dependency = !strncmp(tag, "(NEEDED)", 8);
-        if (!dependency && strncmp(tag, "(RPATH)", 7) != 0 && strncmp(tag, "(RUNPATH)", 9) != 0) continue;
-        char *start = strchr(tag, '['), *end = strrchr(tag, ']');
-        if (!start || !end || end <= start) {
-            reject(path, "malformed dynamic entry");
-            continue;
-        }
-        *end = 0;
-        if (dependency) need(path, start + 1);
-        else if (executable && (++paths > 1 || strcmp(start + 1, "$ORIGIN/lib") != 0))
-            reject(path, "expected only $ORIGIN/lib");
-    }
+    while (getline(&line, &cap, out) >= 0) dynamic_entry(path, executable, line, &paths);
     /* getline also stops when memory is gone, which is not the end of the entries. */
     if (!feof(out) || ferror(out) || fclose(out)) fatal(path);
     if (executable && !paths) reject(path, "missing $ORIGIN/lib");
     free(line);
 }
 
+static void add_library(const char *name) {
+    Library *lib = calloc(1, sizeof *lib);
+    if (!lib) fatal("library");
+    lib->name = strdup(name);
+    if (!lib->name) fatal("library");
+    lib->next = libraries;
+    libraries = lib;
+}
+
+/* Lists the files of lib/. A tree without the folder bundles none. */
+static void list_libraries(void) {
+    DIR *dir = opendir("lib");
+    if (!dir && errno != ENOENT) fatal("lib");
+    if (!dir) return;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (!entry) {
+            if (errno) fatal("lib");
+            break;
+        }
+        const char *name = entry->d_name;
+        if (strcmp(name, ".") != 0 && strcmp(name, "..") != 0) add_library(name);
+    }
+    if (closedir(dir)) fatal("lib");
+}
+
+/* Checks that a bundled library is needed and has its copyright file. */
+static void judge_library(Library *lib) {
+    if (!lib->needed) reject(lib->name, "bundled but not needed");
+    char *suffix = strstr(lib->name, ".so");
+    if (suffix) *suffix = 0;
+    char path[512];
+    snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
+    struct stat st;
+    if (stat(path, &st) || !S_ISREG(st.st_mode)) reject(path, "missing copyright");
+}
+
 int main(int argc, char **argv) {
-    if (argc != 2 && !(argc == 4 && !strcmp(argv[2], "--exe"))) {
+    int named = argc == 4 && !strcmp(argv[2], "--exe");
+    if (argc != 2 && !named) {
         (void)fputs("usage: bundle_check TREE [--exe NAME]\n", stderr);
         return 2;
     }
@@ -113,39 +160,13 @@ int main(int argc, char **argv) {
     if (setjmp(stopped)) return 2;
     if (regcomp(&system_lib, "^(ld-linux.*|linux-gate|libc|libm|libpthread|libdl|librt|libGL|libEGL|"
                 "libGLX|libOpenGL|libGLdispatch)\\.so(\\..*)?$", REG_EXTENDED | REG_NOSUB)) return 2;
-    DIR *dir = opendir("lib");
-    if (!dir && errno != ENOENT) fatal("lib");
-    if (dir) {
-        for (;;) {
-            errno = 0;
-            struct dirent *entry = readdir(dir);
-            if (!entry) {
-                if (errno) fatal("lib");
-                break;
-            }
-            const char *name = entry->d_name;
-            if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
-            Library *lib = calloc(1, sizeof *lib);
-            if (!lib) fatal("library");
-            lib->name = strdup(name);
-            if (!lib->name) fatal("library");
-            lib->next = libraries;
-            libraries = lib;
-        }
-        if (closedir(dir)) fatal("lib");
-    }
+    list_libraries();
     machine = elf_kind(exe);
     if (machine) inspect(exe, 1);
     while (libraries) {
         Library *lib = libraries;
         libraries = lib->next;
-        if (!lib->needed) reject(lib->name, "bundled but not needed");
-        char *suffix = strstr(lib->name, ".so");
-        if (suffix) *suffix = 0;
-        char path[512];
-        snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
-        struct stat st;
-        if (stat(path, &st) || !S_ISREG(st.st_mode)) reject(path, "missing copyright");
+        judge_library(lib);
         free(lib->name);
         free(lib);
     }

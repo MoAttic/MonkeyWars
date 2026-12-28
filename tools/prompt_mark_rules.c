@@ -26,7 +26,8 @@ static const char *const k_button_words[] = {
 
 static int is_upper_alnum(unsigned char c)
 {
-    return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    int upper = c >= 'A' && c <= 'Z', digit = c >= '0' && c <= '9';
+    return upper || digit;
 }
 
 static int is_gap_char(unsigned char c)
@@ -96,92 +97,107 @@ static int match_word_before(const char *text, size_t limit, int *wfrom, int *wt
     return 0;
 }
 
-static int find_prompt_mark(const char *text, MarkRow *out)
+/* The name of an input at text[pos] with a quote after it, NULL when none stands there. */
+static const NameGlyph *quoted_name_at(const char *text, size_t len, size_t pos)
 {
-    size_t len = strlen(text);
-    memset(out, 0, sizeof *out);
-
-    /* 1. Quoted name: 'NAME' (leftmost match, longest name at same pos). */
-    size_t best_pos = len + 1;
-    const NameGlyph *best = NULL;
-    for (size_t p = 0; p < len; p++) {
-        if (text[p] != '\'')
-            continue;
-        for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
-            size_t nlen = strlen(k_names[i].name);
-            if (p + 1 + nlen < len && memcmp(text + p + 1, k_names[i].name, nlen) == 0 &&
-                text[p + 1 + nlen] == '\'') {
-                best_pos = p;
-                best = &k_names[i];
-                break;
-            }
-        }
-        if (best)
-            break;
+    for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
+        size_t end = pos + strlen(k_names[i].name);
+        if (end < len && memcmp(text + pos, k_names[i].name, end - pos) == 0 && text[end] == '\'')
+            return &k_names[i];
     }
-    if (best) {
-        size_t nlen = strlen(best->name);
-        size_t start = best_pos;
-        size_t end = best_pos + nlen + 2;
-        out->glyph = best->glyph;
-        out->start = (int)start;
+    return NULL;
+}
+
+/* 1. Quoted name: 'NAME' (leftmost match, longest name at same pos), with a button word after or before it. */
+static int find_quoted_mark(const char *text, size_t len, MarkRow *out)
+{
+    for (size_t p = 0; p < len; p++) {
+        const NameGlyph *name = text[p] == '\'' ? quoted_name_at(text, len, p + 1) : NULL;
+        if (!name)
+            continue;
+        size_t end = p + strlen(name->name) + 2;
+        out->glyph = name->glyph;
+        out->start = (int)p;
         out->end = (int)end;
         if (!match_word_after(text, len, end, &out->word_from, &out->word_to, &out->key_word))
-            match_word_before(text, start, &out->word_from, &out->word_to, &out->key_word);
+            match_word_before(text, p, &out->word_from, &out->word_to, &out->key_word);
         return 1;
     }
+    return 0;
+}
 
-    /* 2. Bare name followed by gap + button word. */
+/* Tells whether a character may stand beside a bare name: no letter or digit of a longer word and no quote. */
+static int ends_name(char c)
+{
+    return !is_upper_alnum((unsigned char)c) && c != '\'';
+}
+
+/* 2. Bare name followed by gap + button word. */
+static int find_name_then_word(const char *text, size_t len, MarkRow *out)
+{
     for (size_t p = 0; p < len; p++) {
-        if (p > 0 && (is_upper_alnum((unsigned char)text[p - 1]) || text[p - 1] == '\''))
+        if (p > 0 && !ends_name(text[p - 1]))
             continue;
         for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
             size_t nlen = strlen(k_names[i].name);
-            if (p + nlen <= len && memcmp(text + p, k_names[i].name, nlen) == 0) {
-                int wf = 0, wt = 0;
-                const char *kw = NULL;
-                if (match_word_after(text, len, p + nlen, &wf, &wt, &kw)) {
-                    out->glyph = k_names[i].glyph;
-                    out->start = (int)p;
-                    out->end = (int)(p + nlen);
-                    out->word_from = wf;
-                    out->word_to = wt;
-                    out->key_word = kw;
-                    return 1;
-                }
+            if (p + nlen > len || memcmp(text + p, k_names[i].name, nlen) != 0)
+                continue;
+            if (match_word_after(text, len, p + nlen, &out->word_from, &out->word_to, &out->key_word)) {
+                out->glyph = k_names[i].glyph;
+                out->start = (int)p;
+                out->end = (int)(p + nlen);
+                return 1;
             }
         }
     }
+    return 0;
+}
 
-    /* 3. Button word + gap followed by bare name. */
-    for (size_t p = 0; p < len; p++) {
-        if (p > 0 && is_upper_alnum((unsigned char)text[p - 1]))
+/* The bare name of an input at text[pos] that no longer word runs on from, NULL when none stands there. */
+static const NameGlyph *bare_name_at(const char *text, size_t len, size_t pos)
+{
+    for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
+        size_t end = pos + strlen(k_names[i].name);
+        if (end > len || memcmp(text + pos, k_names[i].name, end - pos) != 0)
             continue;
+        if (end == len || ends_name(text[end]))
+            return &k_names[i];
+    }
+    return NULL;
+}
+
+/* 3. Button word + gap followed by bare name. */
+static int find_word_then_name(const char *text, size_t len, MarkRow *out)
+{
+    for (size_t p = 0; p < len; p++) {
         size_t wlen = 0;
         const char *word = NULL;
+        if (p > 0 && is_upper_alnum((unsigned char)text[p - 1]))
+            continue;
         if (!match_button_word_at(text, len, p, &wlen, &word))
             continue;
         size_t g = p + wlen;
         while (g < len && is_gap_char((unsigned char)text[g]))
             g++;
-        if (g == p + wlen)
+        const NameGlyph *name = g > p + wlen ? bare_name_at(text, len, g) : NULL;
+        if (!name)
             continue;
-        for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
-            size_t nlen = strlen(k_names[i].name);
-            if (g + nlen <= len && memcmp(text + g, k_names[i].name, nlen) == 0) {
-                if (g + nlen == len || (!is_upper_alnum((unsigned char)text[g + nlen]) && text[g + nlen] != '\'')) {
-                    out->glyph = k_names[i].glyph;
-                    out->start = (int)g;
-                    out->end = (int)(g + nlen);
-                    out->word_from = (int)p;
-                    out->word_to = (int)(p + wlen);
-                    out->key_word = key_word_for(word);
-                    return 1;
-                }
-            }
-        }
+        out->glyph = name->glyph;
+        out->start = (int)g;
+        out->end = (int)(g + strlen(name->name));
+        out->word_from = (int)p;
+        out->word_to = (int)(p + wlen);
+        out->key_word = key_word_for(word);
+        return 1;
     }
     return 0;
+}
+
+static int find_prompt_mark(const char *text, MarkRow *out)
+{
+    size_t len = strlen(text);
+    memset(out, 0, sizeof *out);
+    return find_quoted_mark(text, len, out) || find_name_then_word(text, len, out) || find_word_then_name(text, len, out);
 }
 
 int find_string_mark(const char *text, MarkRow *out)
@@ -220,8 +236,11 @@ int find_string_mark(const char *text, MarkRow *out)
 
 int row_equal(const MarkRow *a, const MarkRow *b)
 {
-    if (a->language != b->language || a->string_id != b->string_id || strcmp(a->glyph, b->glyph) != 0 ||
-        a->start != b->start || a->end != b->end || a->word_from != b->word_from || a->word_to != b->word_to)
+    if (a->language != b->language || a->string_id != b->string_id || strcmp(a->glyph, b->glyph) != 0)
+        return 0;
+    if (a->start != b->start || a->end != b->end)
+        return 0;
+    if (a->word_from != b->word_from || a->word_to != b->word_to)
         return 0;
     if (a->key_word == NULL && b->key_word == NULL)
         return 1;

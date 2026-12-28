@@ -210,6 +210,30 @@ static void lld_map(FILE *file, bool pe) {
     if (!names || !paths) fail("incomplete link map");
 }
 
+/** Where the reading of a GNU ld map stands. */
+typedef struct {
+    bool memory, live, output, end;
+} MapPart;
+
+/**
+ * Follow the headings of a GNU ld map.
+ *
+ * @param part Where the reading stands.
+ * @param line Map line.
+ * @return True for a line of the live part, whose symbols and input files count.
+ */
+static bool live_line(MapPart *part, const char *line) {
+    if (strstr(line, "Linker script and memory map")) {
+        if (!part->memory || part->live) fail("expected a single final GNU ld map");
+        part->live = true;
+    }
+    if (!part->live && strstr(line, "Memory Configuration")) part->memory = true;
+    if (!part->live) return false;
+    if (!strncmp(line, "OUTPUT(", 7)) part->output = true;
+    if (!strncmp(line, "Cross Reference Table", 21)) part->end = true;
+    return !part->end;
+}
+
 /**
  * Deny symbols and input files listed in a GNU ld or lld link map.
  *
@@ -222,24 +246,11 @@ static void map(FILE *file, bool pe) {
     pattern(&obj, "(^|[[:space:]])0x[[:xdigit:]]+[[:space:]]+0x[[:xdigit:]]+[[:space:]]+(.+\\.(o|obj|a)(\\([^()]+\\))?)[[:space:]]*$");
     char *line = NULL;
     size_t cap = 0;
-    bool memory = false, live = false, output = false, names = false, paths = false, end = false;
-    while (getline(&line, &cap, file) >= 0) {
-        if (!live && !memory && lld_header(line)) {
-            lld_map(file, pe);
-            free(line);
-            regfree(&obj);
-            regfree(&sym);
-            return;
-        }
-        if (strstr(line, "Linker script and memory map")) {
-            if (!memory || live) fail("expected a single final GNU ld map");
-            live = true;
-        }
-        if (!live && strstr(line, "Memory Configuration")) memory = true;
-        if (!live) continue;
-        if (!strncmp(line, "OUTPUT(", 7)) output = true;
-        if (!strncmp(line, "Cross Reference Table", 21)) end = true;
-        if (end) continue;
+    MapPart part = {0};
+    bool names = false, paths = false, lld = false;
+    while (!lld && getline(&line, &cap, file) >= 0) {
+        lld = !part.live && !part.memory && lld_header(line);
+        if (lld || !live_line(&part, line)) continue;
         regmatch_t match[3];
         if (!regexec(&sym, line, 2, match, 0)) {
             line[match[1].rm_eo] = 0;
@@ -252,11 +263,15 @@ static void map(FILE *file, bool pe) {
             paths = true;
         }
     }
-    read_to_end(file);
     free(line);
     regfree(&obj);
     regfree(&sym);
-    if (!output || !names || !paths) fail("incomplete link map");
+    if (lld) {
+        lld_map(file, pe);
+        return;
+    }
+    read_to_end(file);
+    if (!part.output || !names || !paths) fail("incomplete link map");
 }
 
 static void binary(const char *path, const char *nm, bool pe) {
@@ -296,7 +311,27 @@ static Rule *lookup(Rule *list, const char *name) {
 
 /* ASCII only, and false for EOF. */
 static bool word_char(int ch) {
-    return ch == '_' || (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+    bool digit = ch >= '0' && ch <= '9', upper = ch >= 'A' && ch <= 'Z', lower = ch >= 'a' && ch <= 'z';
+    bool letter = upper || lower;
+    return ch == '_' || digit || letter;
+}
+
+/* Reports a word that is a debug switch by its prefix or by the census, once, unless the keep list has it. */
+static void judge_word(char *word, Rule *census, Rule **keep) {
+    bool prefixed = !strncmp(word, "RW_", 3) || !strncmp(word, "N64C_", 5) || !strncmp(word, "RAGE_", 5);
+    /* A prefixed switch ends at its first lower case letter. */
+    if (prefixed) word[strcspn(word, "abcdefghijklmnopqrstuvwxyz")] = 0;
+    Rule *rule = lookup(census, word);
+    if (!prefixed && !rule) return;
+    if (lookup(*keep, word)) return;
+    if (!rule) {
+        (void)fprintf(stderr, "Unlisted switch: %s\n", word);
+        add(keep, word);
+    } else if (!rule->reported) {
+        denied = true;
+        rule->reported = true;
+        (void)fprintf(stderr, "Forbidden switch: %s\n", word);
+    }
 }
 
 static void switches(FILE *file, Rule *census, Rule *keep) {
@@ -316,25 +351,7 @@ static void switches(FILE *file, Rule *census, Rule *keep) {
         }
         if (len) {
             word[len] = 0;
-            bool prefixed = !strncmp(word, "RW_", 3) || !strncmp(word, "N64C_", 5) ||
-                            !strncmp(word, "RAGE_", 5);
-            if (prefixed) {
-                /* A prefixed switch ends at its first lower case letter. */
-                char *tail = word;
-                while (*tail && !(*tail >= 'a' && *tail <= 'z')) ++tail;
-                *tail = 0;
-            }
-            Rule *rule = lookup(census, word);
-            if ((prefixed || rule) && !lookup(keep, word) && (!rule || !rule->reported)) {
-                if (rule) {
-                    denied = true;
-                    rule->reported = true;
-                    (void)fprintf(stderr, "Forbidden switch: %s\n", word);
-                } else {
-                    (void)fprintf(stderr, "Unlisted switch: %s\n", word);
-                    add(&keep, word);
-                }
-            }
+            judge_word(word, census, &keep);
             len = 0;
         }
     }
@@ -398,6 +415,24 @@ static void paths(FILE *file, char *const *roots, int count) {
     if (!scanned) fail("no build path to scan for");
 }
 
+/* Audits a binary with nm, or a link map, by the first bytes of the artifact. */
+static void sdk(FILE *file, int argc, char **argv) {
+    read_rules(argv[3], true);
+    unsigned char magic[4];
+    if (fread(magic, 1, 4, file) != 4) fail("truncated artifact");
+    seek_start(file);
+    bool pe = !memcmp(magic, "MZ", 2);
+    if (pe || !memcmp(magic, "\177ELF", 4)) {
+        bool tool = argc == 6 && !strcmp(argv[4], "--nm");
+        if (argc != 4 && !tool) fail("expected --nm TOOL");
+        binary(argv[2], tool ? argv[5] : "nm", pe);
+    } else {
+        bool pe_map = argc == 5 && !strcmp(argv[4], "--pe-map");
+        if (argc != 4 && !pe_map) fail("expected --pe-map");
+        map(file, pe_map);
+    }
+}
+
 int main(int argc, char **argv) {
     free_rules(symbols);
     free_rules(objects);
@@ -413,18 +448,7 @@ int main(int argc, char **argv) {
     } else if (!strcmp(argv[1], "paths")) {
         paths(file, argv + 3, argc - 3);
     } else if (!strcmp(argv[1], "sdk")) {
-        read_rules(argv[3], true);
-        unsigned char magic[4];
-        if (fread(magic, 1, 4, file) != 4) fail("truncated artifact");
-        seek_start(file);
-        bool pe = !memcmp(magic, "MZ", 2);
-        if (pe || !memcmp(magic, "\177ELF", 4)) {
-            if (argc != 4 && !(argc == 6 && !strcmp(argv[4], "--nm"))) fail("expected --nm TOOL");
-            binary(argv[2], argc == 6 ? argv[5] : "nm", pe);
-        } else {
-            if (argc != 4 && !(argc == 5 && !strcmp(argv[4], "--pe-map"))) fail("expected --pe-map");
-            map(file, argc == 5);
-        }
+        sdk(file, argc, argv);
     } else fail("expected sdk, switches or paths");
     finish(file);
     return denied ? 1 : 0;

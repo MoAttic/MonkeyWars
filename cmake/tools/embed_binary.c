@@ -61,119 +61,139 @@ static void write_asset(FILE *out, const char *input, const char *symbol, const 
     (void)fprintf(out, "const size_t %s_size = %zuu;\n", symbol, len);
 }
 
-int main(int argc, char **argv) {
-    const char *input = NULL;
-    const char *output = NULL;
-    const char *symbol = NULL;
-    bool shader = false;
+/* What one run embeds. */
+typedef struct {
+    const char *input;
+    const char *output;
+    const char *symbol;
+    bool shader;
+} Job;
 
+static bool usage(void) {
+    (void)fprintf(stderr, "usage: embed_binary --input FILE --output FILE --symbol NAME [--shader]\n");
+    return false;
+}
+
+static bool read_options(int argc, char **argv, Job *job) {
+    const struct {
+        const char *flag;
+        const char **value;
+    } options[] = {{"--input", &job->input}, {"--output", &job->output}, {"--symbol", &job->symbol}};
+    const size_t count = sizeof options / sizeof options[0];
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--input") == 0 && i + 1 < argc) {
-            input = argv[++i];
-        } else if (strcmp(argv[i], "--output") == 0 && i + 1 < argc) {
-            output = argv[++i];
-        } else if (strcmp(argv[i], "--symbol") == 0 && i + 1 < argc) {
-            symbol = argv[++i];
+        size_t k = 0;
+        while (k < count && strcmp(argv[i], options[k].flag) != 0) {
+            ++k;
+        }
+        if (k < count && i + 1 < argc) {
+            *options[k].value = argv[++i];
         } else if (strcmp(argv[i], "--shader") == 0) {
-            shader = true;
+            job->shader = true;
         } else {
-            (void)fprintf(stderr, "usage: embed_binary --input FILE --output FILE --symbol NAME [--shader]\n");
-            return 2;
+            return usage();
         }
     }
-    if (!input || !output || !symbol) {
-        (void)fprintf(stderr, "usage: embed_binary --input FILE --output FILE --symbol NAME [--shader]\n");
-        return 2;
-    }
+    bool complete = job->input && job->output && job->symbol;
+    return complete || usage();
+}
 
-    FILE *in = fopen(input, "rb");
-    if (!in) {
-        (void)fprintf(stderr, "embed_binary: cannot open %s: %s\n", input, strerror(errno));
-        return 1;
-    }
+static bool failed_on(const char *what, const char *path) {
+    (void)fprintf(stderr, "embed_binary: %s %s\n", what, path);
+    return false;
+}
+
+/* Reads an open file to its end into a new buffer, which the caller frees in any case. */
+static bool read_bytes(FILE *in, const char *path, unsigned char **buf, size_t *size) {
     if (fseek(in, 0, SEEK_END) != 0) {
-        (void)fprintf(stderr, "embed_binary: fseek failed on %s\n", input);
-        fclose(in);
-        return 1;
+        return failed_on("fseek failed on", path);
     }
     long len = ftell(in);
     if (len < 0) {
-        (void)fprintf(stderr, "embed_binary: ftell failed on %s\n", input);
-        fclose(in);
-        return 1;
+        return failed_on("ftell failed on", path);
     }
     if (fseek(in, 0, SEEK_SET) != 0) {
-        (void)fprintf(stderr, "embed_binary: fseek failed on %s\n", input);
-        fclose(in);
-        return 1;
+        return failed_on("fseek failed on", path);
     }
-
-    unsigned char *buf = malloc((size_t)len + 1u);
-    if (!buf) {
+    *size = (size_t)len;
+    *buf = malloc(*size + 1u);
+    if (!*buf) {
         (void)fprintf(stderr, "embed_binary: out of memory\n");
-        fclose(in);
-        return 1;
+        return false;
     }
-    if (len > 0 && fread(buf, 1, (size_t)len, in) != (size_t)len) {
-        (void)fprintf(stderr, "embed_binary: short read on %s\n", input);
-        free(buf);
-        fclose(in);
-        return 1;
-    }
-    fclose(in);
+    return fread(*buf, 1, *size, in) == *size || failed_on("short read on", path);
+}
 
-    size_t input_len = strlen(input);
-    if (shader && input_len >= 5u && strcmp(input + input_len - 5u, ".dxil") == 0) {
-        const char *refusal = dxil_refusal(buf, (size_t)len);
-        if (refusal) {
-            (void)fprintf(stderr, "embed_binary: %s %s\n", input, refusal);
-            free(buf);
-            return 1;
-        }
+/* Tells whether the file may be embedded: a shader that is DXIL must be signed. */
+static bool accepted(const Job *job, const unsigned char *buf, size_t len) {
+    size_t length = strlen(job->input);
+    if (!job->shader || length < 5u || strcmp(job->input + length - 5u, ".dxil") != 0) {
+        return true;
     }
-
-    size_t tmp_cap = strlen(output) + 64u;
-    char *tmp_path = malloc(tmp_cap);
-    if (!tmp_path) {
-        free(buf);
-        return 1;
+    const char *refusal = dxil_refusal(buf, len);
+    if (refusal) {
+        (void)fprintf(stderr, "embed_binary: %s %s\n", job->input, refusal);
     }
-    snprintf(tmp_path, tmp_cap, "%s.%ld.tmp", output, (long)getpid());
+    return !refusal;
+}
 
+/* Writes the C file under a name of its own and moves it into place whole. */
+static bool write_output(const Job *job, const char *tmp_path, const unsigned char *buf, size_t len) {
     FILE *out = fopen(tmp_path, "wb");
     if (!out) {
         (void)fprintf(stderr, "embed_binary: cannot create %s: %s\n", tmp_path, strerror(errno));
-        free(tmp_path);
-        free(buf);
-        return 1;
+        return false;
     }
-
-    if (shader) {
-        write_shader(out, symbol, buf, (size_t)len);
+    if (job->shader) {
+        write_shader(out, job->symbol, buf, len);
     } else {
-        write_asset(out, input, symbol, buf, (size_t)len);
+        write_asset(out, job->input, job->symbol, buf, len);
     }
-
-    int write_failed = ferror(out);
+    bool written = !ferror(out);
     if (fclose(out) != 0) {
-        write_failed = 1;
+        written = false;
     }
-    if (write_failed) {
-        (void)fprintf(stderr, "embed_binary: write failed for %s\n", tmp_path);
+    if (!written) {
+        (void)failed_on("write failed for", tmp_path);
+    } else if (rename(tmp_path, job->output) != 0) {
+        (void)fprintf(stderr, "embed_binary: rename %s -> %s failed: %s\n", tmp_path, job->output, strerror(errno));
+        written = false;
+    }
+    if (!written) {
         remove(tmp_path);
-        free(tmp_path);
-        free(buf);
-        return 1;
     }
-    if (rename(tmp_path, output) != 0) {
-        (void)fprintf(stderr, "embed_binary: rename %s -> %s failed: %s\n", tmp_path, output, strerror(errno));
-        remove(tmp_path);
-        free(tmp_path);
-        free(buf);
-        return 1;
-    }
+    return written;
+}
 
+static bool embed(const Job *job, const unsigned char *buf, size_t len) {
+    if (!accepted(job, buf, len)) {
+        return false;
+    }
+    size_t tmp_cap = strlen(job->output) + 64u;
+    char *tmp_path = malloc(tmp_cap);
+    if (!tmp_path) {
+        return false;
+    }
+    snprintf(tmp_path, tmp_cap, "%s.%ld.tmp", job->output, (long)getpid());
+    bool written = write_output(job, tmp_path, buf, len);
     free(tmp_path);
+    return written;
+}
+
+int main(int argc, char **argv) {
+    Job job = {0};
+    if (!read_options(argc, argv, &job)) {
+        return 2;
+    }
+    FILE *in = fopen(job.input, "rb");
+    if (!in) {
+        (void)fprintf(stderr, "embed_binary: cannot open %s: %s\n", job.input, strerror(errno));
+        return 1;
+    }
+    unsigned char *buf = NULL;
+    size_t len = 0;
+    bool done = read_bytes(in, job.input, &buf, &len);
+    fclose(in);
+    done = done && embed(&job, buf, len);
     free(buf);
-    return 0;
+    return done ? 0 : 1;
 }

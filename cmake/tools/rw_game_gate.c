@@ -83,7 +83,8 @@ static bool gate_case(int number, const char *diagnostic) {
     return false;
 }
 
-int main(int argc, char **argv) {
+/** Takes the settings from the words of the command line, each name=value. */
+static void read_values(int argc, char **argv) {
     for (int key = 0; key < KEYS; key++)
         value[key] = nullptr;
     for (int i = 1; i < argc; i++) {
@@ -93,12 +94,23 @@ int main(int argc, char **argv) {
                 strncmp(argv[i], keys[key], strlen(keys[key])) == 0)
                 value[key] = equals + 1;
     }
+}
+
+/** True when every setting is there. The target and the flags may be empty. */
+static bool values_given(void) {
     for (int key = 0; key < KEYS; key++) {
-        if (value[key] == nullptr || (*value[key] == '\0' && key != TARGET && key != FLAGS)) {
+        const bool optional = key == TARGET || key == FLAGS;
+        const bool empty = value[key] != nullptr && *value[key] == '\0' && !optional;
+        if (value[key] == nullptr || empty) {
             (void)fprintf(stderr, "rw_game gate: %s is required\n", keys[key]);
-            return 2;
+            return false;
         }
     }
+    return true;
+}
+
+/** Builds the compiler command of every case, but its define. */
+static void build_command(void) {
     length = 0;
     word(value[COMPILER]);
     static char target[256];
@@ -115,26 +127,37 @@ int main(int argc, char **argv) {
     word(value[SOURCE]);
     word((char *)"-o");
     word(value[OBJECT]);
+}
 
+int main(int argc, char **argv) {
+    read_values(argc, argv);
+    if (!values_given())
+        return 2;
+    build_command();
     const bool gcc = strcmp(value[ID], "GNU") == 0;
     const bool wide = strcmp(value[POINTER], "8") == 0;
-    const char *from_void = "void-pointer-to-int-cast", *to_void = "int-to-void-pointer-cast";
-    const char *unsequenced = "unsequenced";
-    if (gcc) {
-        from_void = "pointer-to-int-cast";
-        to_void = "int-to-pointer-cast";
-        unsequenced = "sequence-point";
-    }
-    bool held = gate_case(0, nullptr) && gate_case(1, "pointer-to-int-cast") &&
-                gate_case(2, from_void) &&
-                gate_case(3, "int-to-pointer-cast") &&
-                gate_case(4, to_void) &&
-                gate_case(5, unsequenced) &&
-                gate_case(6, "null-dereference") && gate_case(7, "unused-result");
-    if (held && wide)
-        held = gate_case(9, "pointer-to-int-cast");
-    if (held && wide && strcmp(value[WINDOWS], "1") == 0)
-        held = gate_case(8, "pointer-to-int-cast");
+    const bool windows = strcmp(value[WINDOWS], "1") == 0;
+    /* The defect cases in the order they run, each with the diagnostic of Clang and of GCC. */
+    const struct {
+        int number;
+        bool runs;
+        const char *clang, *gcc;
+    } cases[] = {
+        {0, true, nullptr, nullptr},
+        {1, true, "pointer-to-int-cast", "pointer-to-int-cast"},
+        {2, true, "void-pointer-to-int-cast", "pointer-to-int-cast"},
+        {3, true, "int-to-pointer-cast", "int-to-pointer-cast"},
+        {4, true, "int-to-void-pointer-cast", "int-to-pointer-cast"},
+        {5, true, "unsequenced", "sequence-point"},
+        {6, true, "null-dereference", "null-dereference"},
+        {7, true, "unused-result", "unused-result"},
+        {9, wide, "pointer-to-int-cast", "pointer-to-int-cast"},
+        {8, wide && windows, "pointer-to-int-cast", "pointer-to-int-cast"},
+    };
+    bool held = true;
+    for (size_t i = 0; held && i < sizeof cases / sizeof *cases; i++)
+        if (cases[i].runs)
+            held = gate_case(cases[i].number, gcc ? cases[i].gcc : cases[i].clang);
     (void)unlink(value[OBJECT]);
     return held ? EXIT_SUCCESS : EXIT_FAILURE;
 }

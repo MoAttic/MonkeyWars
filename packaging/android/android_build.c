@@ -76,6 +76,15 @@ static const char *setting(const char *name, const char *otherwise) {
     return value != nullptr && *value != '\0' ? value : otherwise;
 }
 
+/** True for a word that turns a setting off. */
+static bool is_off(const char *word) {
+    static const char *const words[] = {"0", "OFF", "off", "false", "FALSE"};
+    for (size_t i = 0; i < sizeof words / sizeof *words; i++)
+        if (strcmp(word, words[i]) == 0)
+            return true;
+    return false;
+}
+
 static bool is_folder(const char *path) {
     struct stat found;
     return stat(path, &found) == 0 && S_ISDIR(found.st_mode);
@@ -115,6 +124,18 @@ static int read_abis(Build *build, char *list) {
     return build->abi_count > 0 ? 0 : refuse("ABIS must name at least one Android ABI");
 }
 
+/** Checks the signing mode and the version it needs. */
+static int check_signing(const Build *build) {
+    const bool release = strcmp(build->sign, "release") == 0;
+    if (!release && strcmp(build->sign, "debug") != 0)
+        return refuse(usage);
+    if (release && *build->version == '\0')
+        return refuse("--sign release needs --version");
+    if (strpbrk(build->version, "/ ") != nullptr)
+        return refuse("--version must be a plain version string");
+    return 0;
+}
+
 /** Reads the command line into the build. */
 static int read_options(Build *build, int argc, char **argv, char *abi_list, size_t room) {
     build->sign = "debug";
@@ -143,13 +164,9 @@ static int read_options(Build *build, int argc, char **argv, char *abi_list, siz
             return refuse(usage);
         i += 2;
     }
-    const bool release = strcmp(build->sign, "release") == 0;
-    if (!release && strcmp(build->sign, "debug") != 0)
-        return refuse(usage);
-    if (release && *build->version == '\0')
-        return refuse("--sign release needs --version");
-    if (strpbrk(build->version, "/ ") != nullptr)
-        return refuse("--version must be a plain version string");
+    const int status = check_signing(build);
+    if (status != 0)
+        return status;
     Host_Require(Com_Format(abi_list, room, "%s", abis), "the ABI list fits its buffer");
     return 0;
 }
@@ -293,9 +310,7 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
         used++;
     if (*shared != '\0') {
         const char *offline = setting("RAGE_DEPS_OFFLINE", "1");
-        if (strcmp(offline, "0") == 0 || strcmp(offline, "OFF") == 0 ||
-            strcmp(offline, "off") == 0 || strcmp(offline, "false") == 0 ||
-            strcmp(offline, "FALSE") == 0) {
+        if (is_off(offline)) {
             arguments[used++] = (char *)"-DRAGE_DEPS_OFFLINE=OFF";
         } else {
             arguments[used++] = (char *)"-DRAGE_DEPS_OFFLINE=ON";
@@ -308,6 +323,19 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
 static bool copy(const char *flag, const char *from, const char *to) {
     char *const arguments[] = {(char *)"cp", (char *)flag, (char *)from, (char *)to, nullptr};
     return run(arguments);
+}
+
+/** Copies the folders of Shimmy that the packaging reads. The assets are optional. */
+static bool copy_kit(const char *shimmy, const char *kit) {
+    static const char *const folders[] = {"cmake", "android"};
+    char path[PATH_ROOM];
+    for (size_t i = 0; i < sizeof folders / sizeof *folders; i++) {
+        PATH_OF(path, "%s/%s", shimmy, folders[i]);
+        if (!copy("-R", path, kit))
+            return false;
+    }
+    PATH_OF(path, "%s/assets", shimmy);
+    return !is_folder(path) || copy("-R", path, kit);
 }
 
 /** Puts what --package-only needs on another machine into the native tree. */
@@ -340,16 +368,7 @@ static bool carry(const char *tree) {
     if (!run(clear) || !run(make))
         return false;
     PATH_OF(path, "%s/android-project/app/src/main/java/.", sdl);
-    if (!copy("-R", path, java))
-        return false;
-    PATH_OF(path, "%s/cmake", shimmy);
-    if (!copy("-R", path, kit))
-        return false;
-    PATH_OF(path, "%s/android", shimmy);
-    if (!copy("-R", path, kit))
-        return false;
-    PATH_OF(path, "%s/assets", shimmy);
-    if (is_folder(path) && !copy("-R", path, kit))
+    if (!copy("-R", path, java) || !copy_kit(shimmy, kit))
         return false;
     char library[PATH_ROOM];
     PATH_OF(library, "%s/libSDL3.so", tree);
@@ -450,6 +469,24 @@ static int package(const Build *build) {
     return EXIT_SUCCESS;
 }
 
+/** Reads the settings of the environment: the build width, the profile and the native build trees. */
+static int read_settings(Build *build) {
+    if (build->mode != MODE_PACKAGE) {
+        build->jobs = setting("JOBS", nullptr);
+        if (build->jobs == nullptr)
+            return refuse("JOBS is unset: set JOBS to the build width every build here takes");
+    }
+    build->profile = setting("RAGE_PROFILE", "OFF");
+    if (strcmp(build->profile, "ON") != 0 && strcmp(build->profile, "OFF") != 0)
+        return refuse("RAGE_PROFILE must be ON or OFF");
+    const char *base = setting("NATIVE_BASE", nullptr);
+    if (base != nullptr)
+        PATH_OF(build->native, "%s", base);
+    else
+        PATH_OF(build->native, "%s/native", build->out);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2)
         return refuse(usage);
@@ -469,19 +506,9 @@ int main(int argc, char **argv) {
         status = read_abis(&build, list);
     if (status != 0)
         return status;
-    if (build.mode != MODE_PACKAGE) {
-        build.jobs = setting("JOBS", nullptr);
-        if (build.jobs == nullptr)
-            return refuse("JOBS is unset: set JOBS to the build width every build here takes");
-    }
-    build.profile = setting("RAGE_PROFILE", "OFF");
-    if (strcmp(build.profile, "ON") != 0 && strcmp(build.profile, "OFF") != 0)
-        return refuse("RAGE_PROFILE must be ON or OFF");
-    const char *base = setting("NATIVE_BASE", nullptr);
-    if (base != nullptr)
-        PATH_OF(build.native, "%s", base);
-    else
-        PATH_OF(build.native, "%s/native", build.out);
+    status = read_settings(&build);
+    if (status != 0)
+        return status;
     char *const make[] = {(char *)"mkdir", (char *)"-p", build.out, nullptr};
     if (!run(make))
         return EXIT_FAILURE;

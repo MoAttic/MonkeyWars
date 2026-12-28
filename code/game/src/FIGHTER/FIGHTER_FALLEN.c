@@ -37,6 +37,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "WORLD/CONTACT_SHADOW.H"
 #include "fighter/death_takes.h"
 #include "fighter/doll_hang.h"
@@ -61,10 +62,12 @@ extern s32 g_playerSpecialModelIds[3];
 extern s32 Player_GetMaxHealth(void *player);
 extern s32 Gobjinst_GetModelRenderMode(void *actor);
 extern CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction);
+extern char g_actorParticleScene;
 
 enum {
     SEATS = COM_SEAT_MAX,
     BONES = MOTECH_RAGDOLL_MAX_JOINTS,
+    KIND_PLACE = 0, /* a place in the world and nobody in it */
     KIND_ACTOR = 1,
     KIND_PARTICLE = 2,
     STATE_BIG_SWING = 8,    /* of a weapon: its second attack. The first is 4 */
@@ -72,8 +75,8 @@ enum {
     CHARACTER_TAL_SET = 14, /* he rises from his death again */
     FIGURES = 16,           /* split fighters that lie at once */
     MODE_METAL = 5,         /* the render mode of a robot */
-    EFFECT_BURST = 100,     /* the burst of the cartridge for a gibbed fighter */
-    EFFECT_BLOOD = 233,     /* the spray of a hit */
+    EFFECT_SPLASH = 31,     /* the splash of a hit on flesh */
+    EFFECT_JET = 138,       /* the jet out of a neck that the Bore opened */
     SOUND_GIB = 2555
 };
 static constexpr uint32_t GIB_KEY = GEOMETRY_PACK_KEY + 0x200000u; /* model keys of the parts, above those of the menu */
@@ -85,7 +88,8 @@ static constexpr float MARK_REACH = 0.8f;   /* metres */
 static constexpr float LAID_AROUND = 2.5f;  /* metres of level under a flying part */
 static constexpr float BOUNDS_UNITS = 150.0f;
 static constexpr float FALL_PER_SECOND = 9.81f;
-static constexpr float SPRAY_SPEED = 300.0f; /* units in a second a puff inherits */
+static constexpr float DRIP_REACH = 12.0f;   /* metres a drop falls. The level is laid at its full height */
+static constexpr float MARK_ALPHA = 0.85f;
 static constexpr float FAR_METRES = 900.0f;  /* from the origin: no level reaches there */
 static constexpr uint32_t PLAYER_BITS = 0x300000u; /* of the flags of an actor */
 static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
@@ -175,15 +179,18 @@ typedef struct Piece {
     CVector3 foot;   /* under its middle at its lowest point */
     f32 reach;       /* half its widest extent over the ground, in units */
     bool still;      /* it rests and does not sink */
+    bool landed;     /* it came to rest and left its mark there */
 } Piece;
 
 typedef struct Gibbed {
     SharedPlayer *player; /* who died, until he plays on */
-    SharedPlayer *source; /* the seat its effects come from */
     Shared_PlayerSettingsRecord record;
     s8 variation;
     GoreTier tier;
     s32 blood; /* the flags of its blood effects */
+    float color[4]; /* of its cut flesh and its marks */
+    bool marks;     /* its blood marks the level */
+    uint32_t puff;   /* the number of the last puff of the trail */
     uint32_t frames; /* authored frames of its age */
     bool puffs;      /* this step leaves a puff of the trail */
     float age, start_y;
@@ -894,27 +901,51 @@ static bool keep_fallen(Fallen *fallen, int fade) {
 
 /* ---- split fighters ---- */
 
-static void spray(const Gibbed *gibbed, s32 kind, MoTechVec3 at, MoTechVec3 way) {
+/* The blood comes from a place of its own with no owner. An effect with a player for its source may be carried by that player,
+ * and then it shows before the eyes of the dead and not at the part. */
+static void spray(const Gibbed *gibbed, s32 kind, MoTechVec3 at, MoTechVec3 way, MoTechVec3 velocity) {
+    static LevelActor place = {.kind = KIND_PLACE};
     MoTechVec3 aim = {0.0f, 1.0f, 0.0f};
     if (motech_vec3_length(way) > 0.0f)
         aim = motech_vec3_normalize(way);
     f32 direction[3] = {aim.x, aim.y, aim.z};
     const CQuatern turn = Graphu64_BuildDirectionQuaternion(direction);
-    const CVector3 inherited = {aim.x * SPRAY_SPEED, aim.y * SPRAY_SPEED, aim.z * SPRAY_SPEED};
-    (void)Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, gibbed->source, gibbed->source, 0, NULL,
-                                    kind, inherited, turn, units(at), 0, -1, gibbed->blood);
+    place.position0 = units(at);
+    (void)Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, &place, NULL, 0, NULL, kind,
+                                    units(velocity), turn, place.position0, 0, -1, gibbed->blood);
 }
 
-/* The colour of the cut flesh: BLOOD COLOR, and dark oil for a robot or with CENSORED MODELS. */
-static void paint_wounds(Gibbed *gibbed, SharedPlayer *player, float color[4]) {
-    static const float colors[4][4] = {
-        {0.45f, 0.02f, 0.02f, 1.0f}, {0.08f, 0.35f, 0.05f, 1.0f}, {0.22f, 0.2f, 0.2f, 1.0f}, {0.05f, 0.04f, 0.03f, 1.0f}};
+/* The jet out of the wound of a part that stands at a place. One without a wound bleeds from its middle, behind it. */
+static MoTechVec3 spurt(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
+    const MoTechVec3 out = motech_quat_rotate(state->rotation, piece->wound);
+    const MoTechVec3 from = motech_vec3_add(state->position, out);
+    const bool wounded = motech_vec3_length(out) > 0.0f;
+    spray(gibbed, EFFECT_JET, from, wounded ? out : motech_vec3_scale(state->velocity, -1.0f), state->velocity);
+    return from;
+}
+
+static void mark(const Gibbed *gibbed, const MoTechRayHit *hit, float scale) {
+    const CVector3 normal = {hit->normal.x, hit->normal.y, hit->normal.z};
+    if (!gibbed->marks || scale <= 0.0f)
+        return;
+    /* A place whose level holds too many triangles for a mark takes none. */
+    (void)Fx_LayMark((RibbonWorld *)&g_actorParticleScene, units(hit->point), normal, R_DECAL_BLOOD, scale, gibbed->color);
+}
+
+/* The colour of the cut flesh and of the marks: BLOOD COLOR, and dark oil for a robot or with CENSORED MODELS. The match shows
+ * no blood effect at NONE, so nothing marks the level then either. */
+static void paint_wounds(Gibbed *gibbed, SharedPlayer *player) {
+    static const float colors[][4] = {[BLOOD_NONE] = {0.22f, 0.2f, 0.2f, 1.0f},
+                                      [BLOOD_RED] = {0.45f, 0.02f, 0.02f, 1.0f},
+                                      [BLOOD_GREEN] = {0.08f, 0.35f, 0.05f, 1.0f}};
+    static const float oil_color[4] = {0.05f, 0.04f, 0.03f, 1.0f};
     const bool oil = G_OptionToggle("g_censoredModels") || Gobjinst_GetModelRenderMode(player) == MODE_METAL;
+    const u8 mode = g_gameSettings.bloodMode;
+    if (mode > BLOOD_GREEN)
+        G_Fatal("Fighter: %u is no blood color", mode);
     gibbed->blood = oil ? 3 : 1;
-    unsigned chosen = 3;
-    if (!oil)
-        chosen = g_gameSettings.bloodMode < 2 ? g_gameSettings.bloodMode : 2;
-    memcpy(color, colors[chosen], sizeof colors[chosen]);
+    gibbed->marks = mode != BLOOD_NONE;
+    memcpy(gibbed->color, oil ? oil_color : colors[mode], sizeof gibbed->color);
 }
 
 /* The models of the parts, from the pose the fighter shows as it dies. */
@@ -957,8 +988,21 @@ static GoreBlow blow_of(const Life *life, const GoreTier *tier) {
                      .origin = life->blast.center};
     float speed = fmaxf(motech_vec3_length(life->velocity), life->blast.impulse);
     speed = fminf(fmaxf(speed, LEAST_THROW), MOST_THROW);
-    blow.speed = tier->spray_every == 1 ? speed * 1.25f : speed; /* HIGH throws harder */
+    blow.speed = speed * tier->throw_scale;
     return blow;
+}
+
+/* Where the torso bleeds, in the space of its box: at the first part that was cut from it. */
+static MoTechVec3 socket_of(const GibCut *cut) {
+    const GibBox *torso = &cut->boxes[GIB_TORSO];
+    for (size_t part = GIB_HEAD; part < GIB_PARTS; ++part) {
+        const GibBox *box = &cut->boxes[part];
+        if (!box->drawn)
+            continue;
+        const MoTechVec3 place = motech_vec3_add(box->center, motech_quat_rotate(box->rotation, cut->wounds[part]));
+        return motech_quat_rotate(motech_quat_inverse(torso->rotation), motech_vec3_sub(place, torso->center));
+    }
+    return (MoTechVec3){0.0f, 0.0f, 0.0f};
 }
 
 /* Throws the parts that have a model and gives each its place in the draw. */
@@ -973,7 +1017,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
         Piece *piece = &gibbed->piece[part];
         check(motech_gib_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)piece);
-        piece->wound = cut->wounds[part];
+        piece->wound = part == GIB_TORSO ? socket_of(cut) : cut->wounds[part];
         piece->half = cut->boxes[part].half;
         piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
         const uint32_t key = key_of(slot, part);
@@ -983,17 +1027,16 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
     }
 }
 
-/* The exit burst where the hit left, and a jet out of every wound. */
-static void burst(const Gibbed *gibbed, const GibCut *cut, const GoreBlow *blow) {
-    const MoTechVec3 middle = cut->boxes[GIB_TORSO].center;
-    spray(gibbed, EFFECT_BURST, middle, blow->direction);
-    if (gibbed->tier.spray_every == 1)
-        spray(gibbed, EFFECT_BURST, middle, (MoTechVec3){0.0f, 1.0f, 0.0f});
-    for (size_t part = GIB_HEAD; part < GIB_PARTS; ++part) {
+/* A splash and a jet at every part as it comes off. */
+static void burst(const Gibbed *gibbed, const GibCut *cut) {
+    for (size_t part = 0; part < GIB_PARTS; ++part) {
+        const Piece *piece = &gibbed->piece[part];
+        if (piece->body == 0)
+            continue;
         const GibBox *box = &cut->boxes[part];
-        const MoTechVec3 out = motech_quat_rotate(box->rotation, cut->wounds[part]);
-        if (box->drawn)
-            spray(gibbed, EFFECT_BLOOD, motech_vec3_add(box->center, out), out);
+        const MoTechBodyState start = {.position = box->center, .rotation = box->rotation, .velocity = piece->velocity};
+        const MoTechVec3 from = spurt(gibbed, piece, &start);
+        spray(gibbed, EFFECT_SPLASH, from, piece->velocity, piece->velocity);
     }
 }
 
@@ -1020,20 +1063,19 @@ static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
     if (gibbed == NULL)
         G_Fatal("Fighter: no memory for the parts of a body");
     *gibbed = (Gibbed){.player = player,
-                       .source = player,
                        .record = *player->record,
                        .variation = player->actor.renderPass,
                        .tier = *tier,
                        .start_y = player->actor.position0.y};
     s_gibbed[slot] = gibbed;
-    float color[4];
-    paint_wounds(gibbed, player, color);
+    paint_wounds(gibbed, player);
     GibCut cut;
-    cut_fighter(&shape, player, color, &cut);
+    cut_fighter(&shape, player, gibbed->color, &cut);
     free(shape.base);
     const GoreBlow blow = blow_of(life, tier);
     throw_parts(slot, &cut, &blow);
-    burst(gibbed, &cut, &blow);
+    gibbed->color[3] = MARK_ALPHA; /* the flesh is solid and its marks are not */
+    burst(gibbed, &cut);
     if (player->roundResetWordB == 0) /* the game played it already for a heavy overkill */
         G_SoundAt(SOUND_GIB, player->actor.position0, -1);
     life->hidden = true;
@@ -1101,13 +1143,25 @@ static void show_piece(Piece *piece, const MoTechBodyState *state, float sunk) {
     Scene_SampleWorldLighting(&g_world, &middle, &piece->lighting);
 }
 
-/* The trail of a flying part and the splat where it strikes. */
-static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
+/* The trail of a flying part, and the drops it leaves on the level under it. */
+static void trail(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
     const bool sprays = gibbed->age < gibbed->tier.spray_seconds && gibbed->puffs;
-    if (sprays && motech_vec3_length(state->velocity) > TRAIL_SPEED) {
-        const MoTechVec3 out = motech_quat_rotate(state->rotation, piece->wound);
-        spray(gibbed, EFFECT_BLOOD, motech_vec3_add(state->position, out), out);
-    }
+    if (!sprays || motech_vec3_length(state->velocity) <= TRAIL_SPEED)
+        return;
+    const MoTechVec3 from = spurt(gibbed, piece, state);
+    if (!Gore_Drips(&gibbed->tier, gibbed->puff))
+        return;
+    const GoreDrop drop = {.position = from, .reach = DRIP_REACH, .mask = FighterDolls_LevelGroup()};
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    MoTechRayHit hit;
+    const int found = Gore_Drip(&world, &drop, &hit);
+    check(found, "the drip of a part");
+    if (found == 1)
+        mark(gibbed, &hit, gibbed->tier.drip_scale);
+}
+
+/* The splash and the mark where a flying part strikes. */
+static void strike(const Gibbed *gibbed, const Piece *piece, const MoTechBodyState *state) {
     const GoreBounce bounce = {.before = piece->velocity,
                                .after = state->velocity,
                                .position = state->position,
@@ -1119,8 +1173,24 @@ static void bleed(const Gibbed *gibbed, const Piece *piece, const MoTechBodyStat
     MoTechRayHit hit;
     const int struck = Gore_Splat(&world, &bounce, &hit);
     check(struck, "the splat of a part");
-    if (struck == 1)
-        spray(gibbed, EFFECT_BLOOD, hit.point, hit.normal);
+    if (struck != 1)
+        return;
+    spray(gibbed, EFFECT_SPLASH, hit.point, hit.normal, state->velocity);
+    mark(gibbed, &hit, gibbed->tier.mark_scale);
+}
+
+/* The mark under a part as it comes to rest, once. */
+static void land(const Gibbed *gibbed, Piece *piece, const MoTechBodyState *state) {
+    if (piece->landed)
+        return;
+    piece->landed = true;
+    const GoreDrop drop = {.position = state->position, .reach = MARK_REACH, .mask = FighterDolls_LevelGroup()};
+    const MoTechCharacterWorld world = FighterDolls_World(s_dolls);
+    MoTechRayHit hit;
+    const int found = Gore_Drip(&world, &drop, &hit);
+    check(found, "the rest of a part");
+    if (found == 1)
+        mark(gibbed, &hit, gibbed->tier.mark_scale);
 }
 
 /* The parts lie as long as whole bodies do, and sink the same way. */
@@ -1130,6 +1200,8 @@ static void keep_gibbed(size_t slot, int fade) {
     /* The trail is laid in authored frames, so it is as dense at any tick rate. */
     const uint32_t frames = (uint32_t)(gibbed->age * (float)GAME_AUTHORED_HZ + 0.001f);
     gibbed->puffs = frames != gibbed->frames && (frames - 1u) % gibbed->tier.spray_every == 0;
+    if (gibbed->puffs)
+        gibbed->puff = (frames - 1u) / gibbed->tier.spray_every;
     gibbed->frames = frames;
     const float left = (float)fade - gibbed->age;
     if (fade > 0 && left <= 0.0f) {
@@ -1149,8 +1221,12 @@ static void keep_gibbed(size_t slot, int fade) {
             end_piece(slot, part);
             continue;
         }
-        if (state.resting == 0)
-            bleed(gibbed, piece, &state);
+        if (state.resting == 0) {
+            trail(gibbed, piece, &state);
+            strike(gibbed, piece, &state);
+        } else {
+            land(gibbed, piece, &state);
+        }
         piece->velocity = state.velocity;
         show_piece(piece, &state, sunk);
         any = true;

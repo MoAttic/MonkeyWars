@@ -43,11 +43,11 @@ typedef struct R_DecalMark {
 /** Drops every mark and takes the ground the following marks are laid on. */
 void R_Decals_Reset(R_DecalGround ground);
 /**
- * Lays one mark at a hit, turned at random.
- * @return False, with nothing changed, without a ground, for a value that is not finite, a normal of no length, a place
- * that no surface takes and a mark of more than R_DECAL_VERTICES vertices.
+ * Lays one mark at a hit, turned at random. The scale counts from the usual size of its kind.
+ * @return False, with nothing changed, without a ground, for a value that is not finite, a normal of no length, a scale
+ * that is not above 0, a place that no surface takes and a mark of more than R_DECAL_VERTICES vertices.
  */
-bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, const float color[4]);
+bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale, const float color[4]);
 /** Passes one game frame, which moves the fades on. */
 void R_Decals_Advance(void);
 /** Reads the mark in a place below R_DECAL_PLACES. False for a place that shows nothing. */

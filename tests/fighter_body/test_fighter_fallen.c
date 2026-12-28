@@ -22,6 +22,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "fighter/gib_split.h"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
@@ -45,8 +46,41 @@ static float s_bones[PLAYERS][BONES][16];
 static int s_ragdoll = 1, s_fade = 600;
 static bool s_model_held = true;
 static int s_gibs = 1; /* ORIGINAL, so the bodies stay whole unless a test asks */
-static int s_adopted, s_dropped, s_bursts, s_sprays, s_gib_sounds, s_part_draws;
+static int s_adopted, s_dropped, s_gib_sounds, s_part_draws;
 static bool s_part_held[GIB_PARTS * 16];
+static bool s_censored;
+
+/* The blood of the test: where each splash and jet came from, in metres, and each mark it left. */
+enum { BLOOD_MOST = 512, KIND_SPLASH = 31, KIND_JET = 138 };
+typedef struct Spray {
+    int kind;
+    int flags;
+    MoTechVec3 place;
+} Spray;
+typedef struct Mark {
+    MoTechVec3 place, normal;
+    float scale;
+    float color[4];
+} Mark;
+static Spray s_sprays[BLOOD_MOST];
+static Mark s_marks[BLOOD_MOST];
+static int s_spray_count, s_mark_count;
+struct RibbonWorld g_actorParticleScene;
+bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, float scale, const float color[4]) {
+    Test_Check(scene == &g_actorParticleScene && kind == R_DECAL_BLOOD && s_mark_count < BLOOD_MOST, "a mark of blood");
+    Mark *mark = &s_marks[s_mark_count++];
+    mark->place = motech_vec3(position.x / 100, position.y / 100, position.z / 100);
+    mark->normal = motech_vec3(normal.x, normal.y, normal.z);
+    mark->scale = scale;
+    memcpy(mark->color, color, sizeof mark->color);
+    return true;
+}
+static int sprays_of(int kind) {
+    int count = 0;
+    for (int i = 0; i < s_spray_count; i++)
+        count += s_sprays[i].kind == kind;
+    return count;
+}
 /* The skin of each part as the renderer took it, and the lowest place the last pass drew of any, in metres. */
 enum { SKIN_MOST = 256, HIDDEN_MODE = 0x30 };
 static MoTechVec3 s_skin[GIB_PARTS * 16][SKIN_MOST];
@@ -79,7 +113,7 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
     if (strcmp(name, "g_gibs") == 0) {
         *value = s_gibs;
     } else if (strcmp(name, "g_censoredModels") == 0) {
-        *value = 0;
+        *value = s_censored;
     } else {
         Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "four settings are read");
         *value = strcmp(name, "g_ragdoll") == 0 ? s_ragdoll : s_fade;
@@ -201,11 +235,15 @@ CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction) {
 s32 Particle_SpawnEffectGroup(struct EffectSystem *sys, void *source, void *owner, s32 *refCount, void *followTarget,
                               s32 kind, CVector3 velocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 mode,
                               s32 flags) {
-    (void)sys, (void)owner, (void)refCount, (void)followTarget, (void)velocity, (void)rotation, (void)pos, (void)aim;
-    (void)mode;
-    Test_Check(source != NULL && flags == 1, "blood in its colour");
-    s_bursts += kind == 100;
-    s_sprays += kind == 233;
+    (void)sys, (void)refCount, (void)followTarget, (void)rotation, (void)aim, (void)mode;
+    const LevelActor *from = source;
+    Test_Check(from->kind == 0 && owner == NULL, "no player carries the blood of a part");
+    Test_Check(from->position0.x == pos.x && from->position0.y == pos.y && from->position0.z == pos.z,
+               "it comes from its place");
+    Test_Check(isfinite(velocity.x) && isfinite(velocity.y) && isfinite(velocity.z), "at a speed");
+    Test_Check(kind == KIND_SPLASH || kind == KIND_JET, "a splash or a jet");
+    Test_Check(s_spray_count < BLOOD_MOST, "room for the blood");
+    s_sprays[s_spray_count++] = (Spray){kind, flags, motech_vec3(pos.x / 100, pos.y / 100, pos.z / 100)};
     return 0;
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
@@ -280,6 +318,7 @@ bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *ou
 static int s_drawn;
 static float s_size = 2; /* the length of the x axis a body is drawn with */
 static MoTechVec3 s_hips[FIGHTER_DOLLS_MOST];
+static MoTechVec3 s_part_places[GIB_PARTS * 16]; /* the middle of each part, in the order they were drawn */
 void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights,
                               int32_t variation) {
     const float *m = matrix;
@@ -288,7 +327,7 @@ void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSetting
         Test_Check(Geometry_ModelHeld(*(const uint32_t *)*resource), "a part is drawn while its model is held");
         Test_Check(fabsf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - 1) < 0.01f, "a part keeps its size");
         publish(m, 1, 0);
-        s_part_draws++;
+        s_part_places[s_part_draws++] = motech_vec3(m[12] / 100, m[13] / 100, m[14] / 100);
         const uint32_t slot = *(const uint32_t *)*resource - (GEOMETRY_PACK_KEY + 0x200000u);
         float lowest = INFINITY;
         for (uint32_t v = 0; v < s_skin_count[slot]; v++) {
@@ -403,8 +442,9 @@ static void begin(void) {
     for (int i = 0; i < PLAYERS; i++)
         stand(i, (float)i * 2000, 0);
     g_gameSession.menu[0].m_ActiveList.head = &s_players[0];
-    s_ragdoll = 1, s_fade = 600, s_model_held = true, s_gibs = 1;
-    s_adopted = s_dropped = s_bursts = s_sprays = s_gib_sounds = 0;
+    s_ragdoll = 1, s_fade = 600, s_model_held = true, s_gibs = 1, s_censored = false;
+    g_gameSettings.bloodMode = BLOOD_RED;
+    s_adopted = s_dropped = s_spray_count = s_mark_count = s_gib_sounds = 0;
     step(1);
     Test_Check(draw() == 0 && !Fighter_HasFallen(&s_players[0]), "nobody lies while all live");
 }
@@ -582,10 +622,11 @@ static void check_gibs(void) {
     (void)draw();
     Test_Check(Fighter_HasFallen(&s_players[0]) && s_drawn == 0 && s_part_draws == 3 && s_adopted == 3,
                "blown up at HIGH, it lies in parts and in no whole body");
-    Test_Check(s_bursts == 2 && s_sprays >= 2 && s_gib_sounds == 1, "a burst, a jet from each wound and the sound");
-    const int sprayed = s_sprays;
+    Test_Check(sprays_of(KIND_SPLASH) >= 3 && sprays_of(KIND_JET) >= 3 && s_gib_sounds == 1,
+               "a splash and a jet from each part and the sound");
+    const int jets = sprays_of(KIND_JET), splashes = sprays_of(KIND_SPLASH);
     step(90);
-    Test_Check(s_sprays > sprayed, "the parts trail and splat");
+    Test_Check(sprays_of(KIND_JET) > jets && sprays_of(KIND_SPLASH) > splashes, "the parts trail and splat");
     s_ragdoll = 0;
     step(1);
     (void)draw();
@@ -611,7 +652,7 @@ static void check_gibs(void) {
     const FighterHit strong = {(const LevelActor *)&bullet, {0, 130, -10}, 80, 0, false};
     kill(0, &strong);
     (void)draw();
-    Test_Check(s_part_draws == 3 && s_bursts == 1, "a great one splits it, with one burst at ENHANCED");
+    Test_Check(s_part_draws == 3 && sprays_of(KIND_SPLASH) >= 3, "a great one splits it");
     Fighter_LevelLeft();
     Test_Check(s_dropped == 3, "leaving the level takes the parts away");
 
@@ -694,6 +735,89 @@ static void check_glide(void) {
     check_one_glide(1, 1, "one body glides");
     check_one_glide(3, 3, "each part glides");
     s_gibs = 1;
+}
+
+/* Each jet of the last step comes from a part of its own, at the place that part is drawn at. */
+static void check_jets_at_parts(void) {
+    bool used[GIB_PARTS * 16] = {false};
+    (void)draw();
+    for (int i = 0; i < s_spray_count; i++) {
+        if (s_sprays[i].kind != KIND_JET)
+            continue;
+        int nearest = 0;
+        float least = INFINITY;
+        for (int part = 0; part < s_part_draws; part++) {
+            const float away = motech_vec3_length(motech_vec3_sub(s_sprays[i].place, s_part_places[part]));
+            if (away < least && !used[part])
+                nearest = part, least = away;
+        }
+        Test_Check(least < 0.9f, "a jet comes from a part where it is now"); /* the longest part is 0.8 m */
+        used[nearest] = true;
+    }
+}
+
+/* What the marks of a fight have in common, and how many there are of a size. */
+static int marks_of(float scale, const float color[3]) {
+    int count = 0;
+    for (int i = 0; i < s_mark_count; i++) {
+        const Mark *mark = &s_marks[i];
+        Test_Check(fabsf(mark->place.y) < 0.01f && mark->normal.y > 0.99f, "a mark lies on the floor");
+        Test_Check(mark->color[0] == color[0] && mark->color[1] == color[1] && mark->color[2] == color[2] &&
+                       mark->color[3] > 0.5f && mark->color[3] < 1,
+                   "in the colour of the wounds");
+        count += fabsf(mark->scale - scale) < 0.001f;
+    }
+    return count;
+}
+
+/* Blows up player 0 and follows the parts for four seconds. Returns the jets that came after the first step. */
+static int bleed_out(int gibs, BloodMode mode, bool censored) {
+    begin();
+    s_gibs = gibs;
+    s_censored = censored;
+    g_gameSettings.bloodMode = (u8)mode;
+    rocket_kill();
+    const int flags = censored ? 3 : 1;
+    int trailed = 0;
+    float widest = 0;
+    for (int i = 0; i < 120; i++) {
+        s_spray_count = 0;
+        step(1);
+        check_jets_at_parts();
+        for (int a = 0; a < s_spray_count; a++) {
+            Test_Check(s_sprays[a].flags == flags, "every drop has the colour of the wounds");
+            for (int b = 0; b < a; b++) {
+                if (s_sprays[a].kind == KIND_JET && s_sprays[b].kind == KIND_JET)
+                    widest = fmaxf(widest, motech_vec3_length(motech_vec3_sub(s_sprays[a].place, s_sprays[b].place)));
+            }
+        }
+        trailed += sprays_of(KIND_JET);
+    }
+    Test_Check(trailed == 0 || widest > 1, "the trails part from each other as the parts do");
+    return trailed;
+}
+
+static void check_blood(void) {
+    static const float red[3] = {0.45f, 0.02f, 0.02f}, green[3] = {0.08f, 0.35f, 0.05f}, oil[3] = {0.05f, 0.04f, 0.03f};
+    for (int gibs = 0; gibs <= 1; gibs++)
+        Test_Check(bleed_out(gibs, BLOOD_RED, false) == 0 && s_mark_count == 0, "OFF and ORIGINAL split nobody and mark nothing");
+
+    Test_Check(bleed_out(2, BLOOD_RED, false) > 0, "HIGH trails");
+    const int high = s_mark_count;
+    Test_Check(high >= 3 && marks_of(0.8f, red) == high, "each part leaves marks of one size at HIGH");
+
+    Test_Check(bleed_out(3, BLOOD_RED, false) > 0, "EXTREME trails");
+    const int strikes = marks_of(1.4f, red), drips = marks_of(0.6f, red);
+    (void)printf("marks: %d at HIGH, %d and %d drips at EXTREME\n", high, strikes, drips);
+    Test_Check(strikes >= 3 && drips >= 3 && strikes + drips == s_mark_count, "larger ones at EXTREME, and drips under each part");
+    Test_Check(s_mark_count > high, "and more of them");
+
+    (void)bleed_out(3, BLOOD_GREEN, false);
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, green) > 0, "GREEN blood leaves green marks");
+    (void)bleed_out(3, BLOOD_RED, true);
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, oil) > 0, "CENSORED MODELS leave oil");
+    (void)bleed_out(3, BLOOD_NONE, false);
+    Test_Check(s_mark_count == 0, "no blood leaves no mark");
 }
 
 /* Every part of a split fighter comes to lie with its drawn skin on the floor, from the ground and from a fall. */
@@ -849,6 +973,7 @@ int main(void) {
     check_none();
     check_gibs();
     check_glide();
+    check_blood();
     check_grounded();
     check_skin_lies();
     check_reads();

@@ -1232,10 +1232,11 @@ void R_Decals_Reset(R_DecalGround ground) {
  * @param point Not read.
  * @param normal Not read.
  * @param kind Not read.
+ * @param scale Not read.
  * @param color Not read.
  * @return False.
  */
-bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind,
+bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale,
                   const float color[4]) {
     return false;
 }

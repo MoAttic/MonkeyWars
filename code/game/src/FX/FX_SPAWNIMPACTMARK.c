@@ -136,16 +136,21 @@ static void HoldEffects(RibbonWorld *scene) {
     }
 }
 
-/* Lays one mark per frame on the level around a hit. */
-bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, const float color[4]) {
-    if (scene == 0 || g_particleQuadDisplayListState != 0) {
+bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, float scale,
+                const float color[4]) {
+    if (scene == 0 || !R_Decals_Add(&position.x, &normal.x, kind, scale, color)) {
         return false;
     }
-    if (!R_Decals_Add(&position.x, &normal.x, kind, color)) {
+    HoldEffects(scene);
+    return true;
+}
+
+/* Lays one mark per frame on the level around a hit. */
+bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, const float color[4]) {
+    if (g_particleQuadDisplayListState != 0 || !Fx_LayMark(scene, position, normal, kind, 1.0f, color)) {
         return false;
     }
     g_particleQuadDisplayListState = 1;
-    HoldEffects(scene);
     return true;
 }
 

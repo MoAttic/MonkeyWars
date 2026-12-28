@@ -27,10 +27,22 @@ static constexpr float SLASH_SPIN = 2.0f;
 
 int Gore_Tier(int level, GoreTier *out) {
     static const GoreTier TIERS[GORE_LEVELS] = {
-        [GORE_OFF] = {false, false, 0.0f, 0.0f, 0},
-        [GORE_ORIGINAL] = {true, false, 0.0f, 0.0f, 0},
-        [GORE_HIGH] = {false, true, 0.5f, 0.3f, 3},
-        [GORE_EXTREME] = {false, true, 0.25f, 0.4f, 1},
+        [GORE_OFF] = {.stock = false},
+        [GORE_ORIGINAL] = {.stock = true},
+        [GORE_HIGH] = {.split = true,
+                       .overkill = 0.5f,
+                       .spray_seconds = 0.6f,
+                       .spray_every = 3,
+                       .throw_scale = 1.0f,
+                       .mark_scale = 0.8f},
+        [GORE_EXTREME] = {.split = true,
+                          .overkill = 0.25f,
+                          .spray_seconds = 0.8f,
+                          .spray_every = 2,
+                          .throw_scale = 1.25f,
+                          .mark_scale = 1.4f,
+                          .drip_scale = 0.6f,
+                          .drip_every = 4},
     };
     if (out == nullptr || level < 0 || level >= GORE_LEVELS) {
         return MOTECH_ERR_INVALID;
@@ -198,4 +210,22 @@ int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTe
                            .max_distance = bounce->reach,
                            .mask = bounce->mask};
     return world->api->raycast(world->world, &ray, out);
+}
+
+int Gore_Drip(const MoTechCharacterWorld *world, const GoreDrop *drop, MoTechRayHit *out) {
+    if (world == nullptr || drop == nullptr || out == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (!finite3(drop->position) || !(drop->reach > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    const MoTechRay ray = {.origin = drop->position,
+                           .direction = {0.0f, -1.0f, 0.0f},
+                           .max_distance = drop->reach,
+                           .mask = drop->mask};
+    return world->api->raycast(world->world, &ray, out);
+}
+
+bool Gore_Drips(const GoreTier *tier, uint32_t puff) {
+    return tier->drip_every != 0 && puff % tier->drip_every == tier->drip_every - 1;
 }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Gore: what each level of the gib setting does, how a killing weapon throws the six parts of a fighter and where a
- * bouncing part leaves a splat. Every draw comes from the generator of the caller, so the same fight throws the same way. It
+ * part leaves a splat. Every draw comes from the generator of the caller, so the same fight throws the same way. It
  * works in metres. A status is MOTECH_OK or a negative MoTechStatus.
  */
 #ifndef GORE_H
@@ -22,7 +22,11 @@ typedef struct GoreTier {
     bool split;          /* a fighter comes apart */
     float overkill;      /* the damage past death that splits, as a share of full health */
     float spray_seconds; /* how long a severed joint sprays */
-    uint32_t spray_every; /* built frames from one puff of a trail to the next */
+    uint32_t spray_every; /* authored frames from one puff of a trail to the next */
+    float throw_scale;    /* how hard the parts fly */
+    float mark_scale;     /* the size of the mark where a part strikes or lands. 0 leaves none */
+    float drip_scale;     /* the size of a mark under a flying part */
+    uint32_t drip_every;  /* puffs from one such mark to the next. 0 leaves none */
 } GoreTier;
 
 int Gore_Tier(int level, GoreTier *out);
@@ -72,5 +76,17 @@ typedef struct GoreBounce {
 
 /* 1 and the point and normal of the surface when a part struck one in the step, 0 otherwise. */
 int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out);
+
+typedef struct GoreDrop {
+    MoTechVec3 position;
+    float reach;   /* how far down the surface is looked for */
+    uint32_t mask; /* the collision group of the level */
+} GoreDrop;
+
+/* 1 and the point and normal of the surface under a place, 0 without one in reach. */
+int Gore_Drip(const MoTechCharacterWorld *world, const GoreDrop *drop, MoTechRayHit *out);
+
+/* Tells whether a puff of the trail, counted from 0, also leaves a mark under its part. */
+bool Gore_Drips(const GoreTier *tier, uint32_t puff);
 
 #endif

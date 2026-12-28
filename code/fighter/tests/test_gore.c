@@ -13,6 +13,18 @@ static void check_levels(void) {
     GoreTier high, extreme;
     Test_Check(Gore_Tier(GORE_HIGH, &high) == MOTECH_OK && Gore_Tier(GORE_EXTREME, &extreme) == MOTECH_OK, "two split");
     Test_Check(high.split && extreme.split && extreme.overkill < high.overkill, "EXTREME splits sooner");
+    for (int level = GORE_OFF; level <= GORE_ORIGINAL; ++level) {
+        Test_Check(Gore_Tier(level, &tier) == MOTECH_OK && tier.mark_scale == 0 && !Gore_Drips(&tier, 0), "no part, no mark");
+    }
+    Test_Check(high.mark_scale > 0 && extreme.mark_scale > high.mark_scale, "EXTREME leaves larger marks");
+    Test_Check(extreme.throw_scale > high.throw_scale, "and throws harder");
+    int high_drips = 0, extreme_drips = 0;
+    for (uint32_t puff = 0; puff < 12; ++puff) {
+        high_drips += Gore_Drips(&high, puff);
+        extreme_drips += Gore_Drips(&extreme, puff);
+    }
+    Test_Check(high_drips == 0 && extreme_drips == 3 && !Gore_Drips(&extreme, 0) && extreme.drip_scale > 0,
+               "only EXTREME drips as a part flies, and not where the fighter stood");
     Test_Check(Gore_Tier(GORE_LEVELS, &tier) == MOTECH_ERR_INVALID && Gore_Tier(-1, &tier) == MOTECH_ERR_INVALID,
                "no other level");
     Test_Check(Gore_Splits(&high, GORE_BLAST, 0) && Gore_Splits(&high, GORE_HEAD_FIRST, 0), "blown up");
@@ -106,10 +118,24 @@ static void check_splat(void) {
     Test_Check(Gore_Splat(&world, &bounce, &hit) == MOTECH_ERR_INVALID, "no reach is refused");
 }
 
+static void check_drip(void) {
+    const MoTechPhysicsApi api = {.raycast = raycast};
+    const MoTechCharacterWorld world = {&api, nullptr};
+    GoreDrop drop = {.position = {1, 2, 3}, .reach = 2.5f, .mask = 2};
+    MoTechRayHit hit;
+    const int before = s_rays;
+    Test_Check(Gore_Drip(&world, &drop, &hit) == 1 && hit.normal.y == 1 && s_rays == before + 1, "a drop finds the floor");
+    drop.reach = 0;
+    Test_Check(Gore_Drip(&world, &drop, &hit) == MOTECH_ERR_INVALID, "no reach is refused");
+    drop = (GoreDrop){.position = {NAN, 0, 0}, .reach = 1};
+    Test_Check(Gore_Drip(&world, &drop, &hit) == MOTECH_ERR_INVALID && s_rays == before + 1, "nor a place that is no number");
+}
+
 int main(void) {
     check_levels();
     check_reactions();
     check_throws();
     check_splat();
+    check_drip();
     return 0;
 }

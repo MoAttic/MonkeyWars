@@ -187,6 +187,18 @@ static void test_marks(void) {
     Test_Check(!Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "one mark a frame");
     Hud_InitializeWorldActorPools(&world);
     Test_Check(!R_Decals_Get(0, &mark), "a scene set up anew holds no mark");
+
+    /* The parts of a split fighter strike in one frame, and each leaves its mark. */
+    reset_world();
+    R_Decals_Reset(floor_ground);
+    g_particleQuadDisplayListState = 0;
+    Test_Check(!Fx_LayMark(0, at, up, R_DECAL_BLOOD, 1.0f, ink) && !Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 0.0f, ink),
+               "no world and no size");
+    Test_Check(world.recordList.count == MARKS, "a refusal holds nothing");
+    for (uint32_t i = 0; i < 6; ++i)
+        Test_Check(Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 1.4f, ink) && R_Decals_Get(i, &mark), "six in one frame");
+    Test_Check(world.recordList.count == MARKS - 1, "the scene holds them past the frame");
+    Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "and a shot still leaves its own");
 }
 
 static int calls;

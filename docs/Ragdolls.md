@@ -82,6 +82,11 @@ The stage stops in a frag tag match, because the tag turns a fighter into the mo
 physics holds each part as a box, turned to where it is the smallest around the skin that is drawn. A shield or a flag that is
 in the model and not on the screen is in no box. So a part lies on the floor with its skin.
 
+Every part bleeds from its own wound as it flies, and the torso bleeds from where the first part left it. Where a part strikes
+the level or comes to rest it leaves a mark in the colour of BLOOD. EXTREME leaves larger marks than HIGH and also drips under
+each flying part. BLOOD at NONE leaves no mark, and a robot or CENSORED MODELS leaves dark oil. OFF and ORIGINAL split nobody
+and leave none, because no blood effect of the cartridge marks the level.
+
 Under Dynamic level lighting every part has a soft contact shadow of its size on the surface under it. With shadows on, every
 part also casts a shadow of its own onto floors and walls. The nearest bodies take the shadow tiles of the tier first, so in
 a crowded view a far part has its contact shadow alone. Original lighting draws neither.

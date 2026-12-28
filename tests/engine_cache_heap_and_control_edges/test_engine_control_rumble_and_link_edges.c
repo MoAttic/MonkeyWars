@@ -598,7 +598,7 @@ static void test_links(void) {
     static const u32 frames[] = {0u, 89u, 90u, 37u * 984u, (u32)INT_MAX - 112u};
     for (size_t f = 0; f < sizeof frames / sizeof frames[0]; f++) {
         for (int seed = 0; seed < 14; seed++) {
-            g_gameFrameCounter = frames[f];
+            g_gameLoopFrameCount = (s32)frames[f];
             volume.animationSeed = seed;
             const s32 index = (s32)((frames[f] + (u32)(seed % 7 + 1) * 16u) % 90u);
             Test_Check(Link_GetLightAnimationOffset(&volume) ==

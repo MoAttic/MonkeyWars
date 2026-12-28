@@ -15,6 +15,7 @@
 #include "CAMERA/GSKY_GETFLOORSURFACESHAKE.H"
 #include "RESMGR/X_PLUS.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/FIXED_STEP.H"
 
 /* 80233920_31.CPP */
 /* Produces a random shake offset for an object: looks up the object's model entry in g_world_AchieveUpdateresultsscreen and
@@ -51,10 +52,12 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
         targetX = k_floorShakeTargetHorizontal;
         targetY = k_floorShakeTargetVertical;
     }
-    value = o->shakeHorizontal + (targetX - o->shakeHorizontal) * k_floorShakeHorizontalBlend.value;
+    value = o->shakeHorizontal + (targetX - o->shakeHorizontal) *
+                                    Game_StepBlend(k_floorShakeHorizontalBlend.value, g_frameElapsedTime);
     scale = k_floorShakeHorizontalScale.value;
     o->shakeHorizontal = value;
-    o->shakeVertical += (targetY - o->shakeVertical) * k_floorShakeVerticalBlend.value;
+    o->shakeVertical +=
+        (targetY - o->shakeVertical) * Game_StepBlend(k_floorShakeVerticalBlend.value, g_frameElapsedTime);
     out->x = Graphu64_RandomBetween(-o->shakeHorizontal * scale, o->shakeHorizontal * scale);
     out->y = Graphu64_RandomBetween(0.0f, o->shakeVertical * k_floorShakeVerticalScale.value);
     value = -o->shakeHorizontal * scale;

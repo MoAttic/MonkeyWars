@@ -12,7 +12,7 @@
 #include "GAMECORE/LINK_SUMWORLDSECTIONCOUNTS.H"
 #include "RENDER/GETPACKSECTION.H"
 
-extern s32 g_gameFrameCounter;
+extern s32 g_gameLoopFrameCount;
 
 
 
@@ -22,8 +22,8 @@ f32 Link_GetLightAnimationOffset(void *link)
   u32 animationSeedValue;
   s32 idx;
   animationSeedValue = volume->animationSeed;
-  /* Unsigned: the frame counter wraps, and a negative index would read before the table. */
-  idx = (s32)(((u32)g_gameFrameCounter + (((animationSeedValue % 7U) + 1U) * 16U)) % 90U);
+  /* Unsigned: the authored frame count wraps, and a negative index would read before the table. */
+  idx = (s32)(((u32)g_gameLoopFrameCount + (((animationSeedValue % 7U) + 1U) * 16U)) % 90U);
   return (f32) g_lightAnimationOffsetTable[idx];
 }
 

@@ -36,6 +36,7 @@ GameSession g_gameSession;
 struct Tuning g_playerGroundMovementParameters = {.speedLimit = 10.0f};
 int g_fragTagModelId = 999;
 uint32_t g_gameFrameCounter = 100;
+uint32_t g_gameLoopFrameCount = 100;
 
 struct FighterRig {
     int unused;
@@ -469,14 +470,14 @@ int main(void) {
     const int near = PACK_CHARACTER_FIRST + 1, far = PACK_CHARACTER_FIRST + 2;
     Test_Check(Fighter_PortraitReady(PACK_CHARACTER_FIRST + CAST - 1, 0), "a loaded look is ready at once");
     for (int pass = 0; pass < 20; pass++) {
-        g_gameFrameCounter += 5;
+        g_gameLoopFrameCount += 5;
         Test_Check(!Fighter_PortraitReady(pass % 2 ? near : far, 0), "a bay that moves on is not ready");
     }
     Test_Check(!s_held[1] && !s_held[2], "and loads nothing on the way");
     Test_Check(!Fighter_PortraitReady(far, 0), "the rest starts with the character");
-    g_gameFrameCounter += 9;
+    g_gameLoopFrameCount += 9;
     Test_Check(!Fighter_PortraitReady(far, 0) && !Fighter_PortraitReady(far, 1) && !s_held[2], "nine frames are too few");
-    g_gameFrameCounter += 1;
+    g_gameLoopFrameCount += 1;
     Test_Check(Fighter_PortraitReady(far, 0) && s_held[2], "a bay that rests loads the look");
     Test_Check(Fighter_PortraitReady(far, 1), "and it is ready for the other bays too");
     Fighter_LeavePortrait(0);
@@ -485,7 +486,7 @@ int main(void) {
     /* A character that does not load is hidden once, and its player keeps the base body. */
     s_broken = 5;
     Test_Check(!Fighter_Ready(PACK_CHARACTER_FIRST + s_broken) && s_cast[s_broken].hidden, "a broken look is not ready");
-    g_gameFrameCounter += 20;
+    g_gameLoopFrameCount += 20;
     Test_Check(!Fighter_PortraitReady(PACK_CHARACTER_FIRST + s_broken, 0), "a hidden character has no portrait");
     record.look = (u16)(s_broken + 1);
     Test_Check(!Fighter_BodyOf(&player, &body) && record.look == 0, "a player with a broken look is the base body");

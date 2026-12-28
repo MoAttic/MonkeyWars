@@ -24,6 +24,7 @@ extern char g_sceneCollisionStorage[];
 #include "COMMON/ACTORRECAT5E0.H"
 #include "PORT/HUD_VIEW.H"
 #include "include_asm.h"
+#include "COMMON/FIXED_STEP.H"
 
 /* 802A6AC0_4.CPP */
 /* Steps a four-item toggle menu: counts frames, and once ItemMenu_IsSelectedEntryActive allows input opens the menu on button 0x20 or, on release, closes it after running the selected item's select callback (toggling it when that reports 1, or directly when it has none); each frame it settles every item's bounce animation toward zero, toggles an enabled item off when its own update callback fails, advances the blink counter twice, and then either finishes opening, finishes closing, or moves the selection through ItemMenu_AdvanceSelection on buttons 0x100 and 0x200. Toggling an item starts its bounce at +5 with the current frame and its restore values, or at -5 when switching off. */
@@ -42,7 +43,11 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
     CItemMenu *menu = (CItemMenu *)toggleMenu;
     CItem *item;
     s32 i;
-    menu->m_FrameCount++;
+    /* The counters count authored frames. The buttons are read on every frame. */
+    const bool due = Game_AuthoredFrameDue();
+    if (due) {
+        menu->m_FrameCount++;
+    }
     if (ItemMenu_IsSelectedEntryActive(toggleMenu) == 0) {
         return;
     }
@@ -67,9 +72,9 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
     }
     for (i = 0; i < 4; i++) {
         item = &menu->entries[i];
-        if (item->transitionStep > 0) {
+        if (due && item->transitionStep > 0) {
             item->transitionStep--;
-        } else if (item->transitionStep < 0) {
+        } else if (due && item->transitionStep < 0) {
             item->transitionStep++;
         }
         if (item->active != 0 && item->state != 0 && item->updateCallback != NULL &&
@@ -79,18 +84,18 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
             ItemMenu_ToggleEntry(item, menu);
         }
     }
-    if (++menu->m_ItemAlphaFade >= 5) {
+    if (due && ++menu->m_ItemAlphaFade >= 5) {
         menu->m_ItemAlphaFade = -5;
     }
-    if (++menu->m_ItemAlphaFade >= 5) {
+    if (due && ++menu->m_ItemAlphaFade >= 5) {
         menu->m_ItemAlphaFade = -5;
     }
     if (menu->active == 1) {
-        if (++menu->m_ModePos >= 5) {
+        if (due && ++menu->m_ModePos >= 5) {
             menu->active = 2;
         }
     } else if (menu->active == 3) {
-        if (--menu->m_ModePos == 0) {
+        if (due && --menu->m_ModePos == 0) {
             menu->active = 0;
         }
     } else if ((u32)input->actionFlags & 0x100U) {

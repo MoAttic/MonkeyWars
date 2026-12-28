@@ -83,13 +83,13 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
 extern void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale);
 
-/* Sways a model part: from the frame count g_gameFrameCounter, a per-part phase ((flags & 0x38) * 50, plus 40
+/* Sways a model part: from the authored frame count g_gameLoopFrameCount, a per-part phase ((flags & 0x38) * 50, plus 40
  * unless flag 4 is set) and the part's time divided by 113, it reads a 120-step sine table at g_actorMatrixWobbleSamples to
  * build a rotation axis and angle for the part's sway mode (2: about a wobbling z/y axis, 0x82: doubled
  * about a wobbling x/y axis, 0x40: doubled about a fully wobbling axis, 1: 0.7 of the swing about y) and
  * applies that rotation to the part's matrix about its own origin; other modes leave it unchanged. */
 
-extern s32 g_gameFrameCounter;
+extern s32 g_gameLoopFrameCount;
 
 extern void CopyMatrix(void *, void *);
 
@@ -491,7 +491,7 @@ void Gobjinst_ApplyTimedMatrixWobble(void *actor, s32 flags, f32 *matrix) {
     s32 mode;
     const uintptr_t seed = (uintptr_t)actor;
 
-    t = g_gameFrameCounter;
+    t = g_gameLoopFrameCount;
     t += (flags & 0x38) * 50;
     t += (u32)(seed & 0xFFFF) / 113;
     if (!(flags & 4)) {

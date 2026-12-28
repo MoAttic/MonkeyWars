@@ -10,6 +10,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/FIXED_STEP.H"
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern void *Playerai_GetFirstPlayer(void *world);
@@ -40,9 +41,9 @@ block_6:
         }
     } else {
         if (g_hudReferenceViewportHeight >= 223) {
-            g_creditsScrollPosition -= g_creditsNormalScrollStep;
+            g_creditsScrollPosition -= g_creditsNormalScrollStep * Game_StepScale(g_frameElapsedTime);
         } else {
-            g_creditsScrollPosition -= g_creditsFastScrollStep;
+            g_creditsScrollPosition -= g_creditsFastScrollStep * Game_StepScale(g_frameElapsedTime);
         }
         scrollBoundary = (f32)g_hudReferenceViewportHeight * g_creditsViewportHeightScale;
         if (g_creditsScrollPosition <= -scrollBoundary) {

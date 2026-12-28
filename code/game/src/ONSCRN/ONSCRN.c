@@ -13,6 +13,7 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "GFX/TEXT/ONSCREEN_GETFONTTEXTURE.H"
 #include "include_asm.h"
+#include "COMMON/FIXED_STEP.H"
 
 /* 802A6AC0_9.CPP */
 
@@ -83,7 +84,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     y = (s32) (bar->mover.y + (f32) offset * scale);
     OnScreen_SetupFillMode();
     OnScreen_UpdateMoverScript(&bar->mover);
-    if (bar->mover.state == 1) {
+    if (bar->mover.state == 1 && Game_AuthoredFrameDue()) {
         value = bar->mover.handle;
         /* The distance is taken in 64 bits, so no count steps past the ends of its range. */
         if (value < target) {
@@ -137,6 +138,10 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
     s32 bottom;
     s32 right;
 
+    /* A script, its waits and its glides count authored frames. */
+    if (!Game_AuthoredFrameDue()) {
+        return;
+    }
     bottom = g_hudReferenceViewportHeight + 96;
     right = g_hudReferenceViewportWidth + 96;
     do {

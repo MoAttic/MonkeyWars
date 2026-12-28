@@ -45,7 +45,7 @@
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
-extern uint32_t g_gameFrameCounter;
+extern uint32_t g_gameFrameCounter, g_gameLoopFrameCount;
 extern int g_geometryFogEffectEnabled;
 extern R_ModelState g_selectPreviewState;
 extern MoTechSubViewportFit g_selectPreviewFit;
@@ -262,12 +262,12 @@ bool Fighter_PortraitReady(int number, int seat) {
         G_Fatal("Fighter_PortraitReady: there is no bay %d", seat);
     if (s_rest[seat].number != number) {
         s_rest[seat].number = number;
-        s_rest[seat].since = g_gameFrameCounter;
+        s_rest[seat].since = g_gameLoopFrameCount;
     }
     const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
     const Look *look = number >= PACK_CHARACTER_FIRST && slot < s_look_slots ? s_looks[slot] : NULL;
     const bool loaded = look != NULL && look->rig != NULL;
-    const bool rested = loaded || g_gameFrameCounter - s_rest[seat].since >= PORTRAIT_REST_FRAMES;
+    const bool rested = loaded || g_gameLoopFrameCount - s_rest[seat].since >= PORTRAIT_REST_FRAMES;
     return rested && look_of(number) != NULL;
 }
 

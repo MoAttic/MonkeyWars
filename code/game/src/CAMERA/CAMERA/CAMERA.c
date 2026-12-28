@@ -35,6 +35,7 @@
 #include "CAMERA/GSKY_GETFLOORSURFACESHAKE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -1029,7 +1030,6 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 initial_zoom;
     f32 floorSampleY;
     f32 zoomBlend;
-    f32 kickStepDelta;
     f32 lightZeroDirectionX;
     f32 lightZeroDirectionY;
     f32 lightZeroDirectionZ;
@@ -1041,12 +1041,9 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 verticalStretch;
     s32 sequenceFarPlane;
     s32 captured_state;
-    s32 kickStepOperand;
     s8 *viewProjectionMatrix;
     s8 *viewOrientationMatrix;
-    u16 previousKickStep;
-    u16 advancedKickStep;
-    u16 clampedKickStep;
+    f32 previousKickStep;
 
     CameraFrameLights *frameLights;
     SharedPlayer *cameraOwner;
@@ -1119,20 +1116,12 @@ actor_found:
         camera->stretchX = 1.0f;
     }
     previousKickStep = camera->kickStep;
-    kickStepOperand = 50;
-    if (previousKickStep != kickStepOperand) {
-        camera->stretchY = (f32) (((f32) (kickStepOperand - previousKickStep) * 0.08f) + 1.0f);
-        kickStepDelta = g_frameElapsedTime * 10.0f;
-        {
-            kickStepOperand = (s32)Game_F32ToU32(kickStepDelta);
+    if (previousKickStep != 50.0f) {
+        camera->stretchY = ((50.0f - previousKickStep) * 0.08f) + 1.0f;
+        camera->kickStep = previousKickStep + g_frameElapsedTime * 10.0f;
+        if (camera->kickStep > 50.0f) {
+            camera->kickStep = 50.0f;
         }
-        advancedKickStep = camera->kickStep + kickStepOperand;
-        clampedKickStep = advancedKickStep;
-        camera->kickStep = advancedKickStep;
-        if ((u32)clampedKickStep >= 51U) {
-            clampedKickStep = 50;
-        }
-        camera->kickStep = clampedKickStep;
     }
     if (Cinema_IsSequenceInWindow() != 0) {
         fovy = Cinema_GetSequenceResponse();
@@ -2227,7 +2216,8 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);
             HUD_ANCHOR_END();
 #line 2231
-            switch (message->kind) {
+            /* The fades count authored frames. The hold runs on frame time, so it steps on every frame. */
+            switch (message->kind == 3 || Game_AuthoredFrameDue() ? message->kind : 0) {
             case 2:
                 message->m_nAlpha += 31;
                 if (message->m_nAlpha >= 255) {

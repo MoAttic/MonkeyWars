@@ -102,7 +102,7 @@ struct GameplayCamera {
     f32 fadeScalarTwo;
     s32 fadeParameterFour;
     s32 monochrome; /* 0x120: ribbons draw grey while set */
-    u16 kickStep; /* +0x124: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
+    f32 kickStep; /* recoil kick, 0 at the shot, rests at 50 */
     u16 effectArg;
     CVector3 position; /* +0x128: camera position */
     CVector3 cached; /* +0x134: cached pitch, yaw, roll */

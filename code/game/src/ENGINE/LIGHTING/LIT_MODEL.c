@@ -32,7 +32,7 @@ extern int Statinst_AdvanceResourceKey(void);
 extern char s_litVerticesAllocationTag[];
 extern int g_vertexLightingMode;
 extern s32 g_litGeometryResourceKeyFlags;
-extern s32 g_gameFrameCounter;
+extern s32 g_gameLoopFrameCount;
 extern s8 g_lightAnimationOffsetTable[];
 
 enum {
@@ -240,7 +240,7 @@ LitModel *Lighting_RequestLitModel(s32 *serial, u32 *shown, void **geometry, voi
     if (lit->model != key)
         G_Fatal("Lighting_RequestLitModel: serial %d holds the light of model key %u, not %u", *serial, lit->model, key);
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Lighting_AnimateModel(lit, g_gameFrameCounter);
+    Lighting_AnimateModel(lit, g_gameLoopFrameCount);
     Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
     return lit;
 }

@@ -57,7 +57,7 @@ static void test_recoil_kick(void) {
     float previous = 0.0f;
     for (int tick = 0; tick < 5; tick++) {
         update(camera);
-        EXPECT(camera->kickStep == 10 * (tick + 1), "tick %d: kick step %u", tick,
+        EXPECT(camera->kickStep == 10 * (tick + 1), "tick %d: kick step %g", tick,
                camera->kickStep);
         EXPECT(tick == 0 ? camera->stretchY == 5.0f : camera->stretchY < previous,
                "tick %d: stretch %g", tick, camera->stretchY);
@@ -67,7 +67,7 @@ static void test_recoil_kick(void) {
     }
     update(camera);
     EXPECT(camera->kickStep == 50 && camera->stretchY == 1.0f && camera->fovY == rest_fov,
-           "after the kick: step %u stretch %g fov %g", camera->kickStep, camera->stretchY,
+           "after the kick: step %g stretch %g fov %g", camera->kickStep, camera->stretchY,
            camera->fovY);
 }
 

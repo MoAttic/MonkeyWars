@@ -123,7 +123,7 @@ s32 Gobjinst_DrawVisibleCachedActor(void *, void *);
 s32 Gobjinst_RotatePoseMatrixBuffers(void *);
 s32 PitchMatrixLocal(void *, f32);
 extern float g_frameElapsedTime;
-extern s32 g_gameLoopFrameCount;
+extern u32 g_gameFrameCounter;
 static PreviewIdle s_preview_idle;
 
 /** The actor flag of a model that keeps the lights it was given: its pose samples none from the level around it. */
@@ -173,7 +173,8 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         if (self->updatePose != 0 || draw->currentTrack.blending == 0) {
             /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
              * give the preview its own step (ui/preview_idle.h). */
-            const float idleStep = preview_idle_step(&s_preview_idle, (uintptr_t)self, g_gameLoopFrameCount, g_frameElapsedTime);
+            const float idleStep = preview_idle_step(&s_preview_idle, (uintptr_t)self, (int32_t)g_gameFrameCounter,
+                                                      g_frameElapsedTime);
             draw->flags = (s32)preview_idle_flags((uint32_t)draw->flags);
             Gobjinst_UpdateActorRootDisplacement(draw, idleStep);
             if (self->pitchDegrees != 0) {

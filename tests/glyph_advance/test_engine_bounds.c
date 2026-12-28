@@ -39,7 +39,7 @@ f32 g_cosineEaseUpperBound = 1.0f;
 f32 g_cosineEaseAngleScale = 3.14159298f;
 f32 g_cosineEaseOutputConstants[2] = {1.0f, 0.5f};
 f32 g_controllerInputScale = 0.25f;
-s32 g_gameFrameCounter;
+s32 g_gameLoopFrameCount;
 s8 g_lightAnimationOffsetTable[100];
 
 static jmp_buf s_stopped;
@@ -149,7 +149,7 @@ static void test_links(void) {
     for (int i = 0; i < 100; ++i) {
         g_lightAnimationOffsetTable[i] = (s8)i;
     }
-    g_gameFrameCounter = INT32_MIN;
+    g_gameLoopFrameCount = INT32_MIN;
     const f32 offset = Link_GetLightAnimationOffset(&volume);
     Test_Check(offset >= 0.0f && offset < 90.0f, "a wrapped frame counter stays inside the table");
 

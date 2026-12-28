@@ -122,6 +122,15 @@ int G_TrialsCatalog(TrialsCatalog *catalog)
 }
 
 /**
+ * Stands in for a trial whose player came from a card.
+ * @return a save that can be made
+ */
+TrialsSaving G_TrialsSaving(void)
+{
+    return (TrialsSaving){.can_save = true, .line = "SAVES"};
+}
+
+/**
  * Stands in for the heading of the mission tree.
  * @return the heading
  */

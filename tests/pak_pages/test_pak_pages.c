@@ -11,6 +11,7 @@
 
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "in_cpak.h"
 #include "in_life.h"
@@ -31,6 +32,7 @@ enum { PLAYER_NOTE_FIRST_PAGE = 5, PROFILE_BYTES = 400 };
 
 /* The profiles of the game, which a trial loads the chosen player into. */
 struct Profile g_localPlayerProfiles[4];
+Shared_Game g_gameSettings;
 
 static uint8_t card[IN_CPAK_BYTES];
 static uint8_t container[IN_CPAK_DEX_BYTES];
@@ -495,6 +497,31 @@ static void trials_go_on(void)
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU && !state->present);
 }
 
+/** The Trials options open the pages with no Continue. A player loaded there takes the seat of the trial: the one player of a one
+ * player trial whichever controller holds the pak, and the player of that controller in a two player trial. */
+static void trials_change_player(void)
+{
+    static const struct {
+        int mode, seat;
+    } cases[] = {{1, 0}, {2, 1}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
+        memset(&g_gameSettings, 0, sizeof g_gameSettings);
+        g_gameSettings.controllerMode = (u8)cases[i].mode;
+        for (int seat = 0; seat < cases[i].mode; ++seat)
+            g_gameSettings.playerSettings[seat].enabled = 1;
+        seat_card(1, "walk.bin", card);
+        open_pages(-1);
+        TEST_CHECK(Pak_SeatShow(1) == MOTECH_OK && !shows("CONTINUE"));
+        TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK && Pak_State()->page == PAK_PAGE_MENU);
+        const struct Profile *seated = &g_localPlayerProfiles[cases[i].seat];
+        TEST_CHECK(!memcmp(seated->name, "ALPHA", 6) && seated->player == 1 && seated->owner == 0);
+        TEST_CHECK(g_localPlayerProfiles[1 - cases[i].seat].name[0] == 0);
+        TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK);
+    }
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+}
+
 /** The order of the name entry runs through all 59 characters and back. */
 static void name_order_has_59_letters(void)
 {
@@ -862,6 +889,7 @@ int main(void)
     menu_walks_its_rows();
     load_seats_a_player();
     trials_go_on();
+    trials_change_player();
     name_order_has_59_letters();
     create_types_and_asks();
     no_player_offers_to_create();

@@ -9,7 +9,7 @@
 #include "ui/screens/console_page.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 16, ROOT_PAGES = 4 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 + CONSOLE_RACK_NODES, ROOT_PAGES = 4 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -55,22 +55,6 @@ static MwuiNode picture(const char *key, MwuiCells cells) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .cells = cells};
 }
 
-/** The alpha of the words on a strap whose button is pressed. */
-enum { STRAP_PRESSED_ALPHA = 90 };
-
-/**
- * Builds a line of the thin font.
- * @param literal The words after the mark of literal text.
- * @param bank The bank of the font.
- * @param alpha The draw alpha.
- * @param cells Its box.
- * @return The node.
- */
-static MwuiNode words(const char *literal, int bank, int alpha, MwuiCells cells) {
-    return (MwuiNode){.kind = MWUI_LABEL, .text_key = literal, .bare = 1, .thin = 1, .bank = bank, .alpha = alpha,
-                      .align = MWUI_ALIGN_LEFT, .cells = cells};
-}
-
 int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, int badges) {
     static const char *const plates[2][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_LEFT_LOWER};
     static const float edges[2][RACK_SLOTS + 1] = {{13, 27, 40, 53, 67, 81, 95}, {126, 139, 153, 166, 180, 194, 208}};
@@ -96,27 +80,11 @@ static int build_bays(MwuiNode out[BAY_NODES]) {
     out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
     count = ConsoleFrame_Rack(out, count, false, s_frame.badge, s_frame.badges);
     out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_ARENA};
-    if (s_frame.heading[0]) {
-        out[count] = words(s_frame.heading, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){106, 8, 160, 9});
-        out[count++].hold = MWUI_HOLD_CENTRE;
-    }
-    if (s_frame.name[0]) {
-        out[count] = words(s_frame.name, UI_FONT_STYLE_THIN_WHITE, 255, (MwuiCells){104, 204, 160, 9});
-        out[count++].hold = MWUI_HOLD_CENTRE;
-    }
-    if (s_frame.strap[0]) {
-        out[count++] = words(s_frame.strap, UI_FONT_STYLE_THIN_STRAP, STRAP_PRESSED_ALPHA, (MwuiCells){17, 105, 44, 13});
-        out[count++] = (MwuiNode)PAGE_STRAP_BUTTON;
-    }
     return count;
 }
 
 void ConsoleFrame_Set(const ConsoleFrame *frame) {
     s_frame = frame ? *frame : (ConsoleFrame){0};
-    /* Words that fill their array leave no terminator, and the labels read them as strings. */
-    s_frame.heading[sizeof s_frame.heading - 1] = '\0';
-    s_frame.name[sizeof s_frame.name - 1] = '\0';
-    s_frame.strap[sizeof s_frame.strap - 1] = '\0';
 }
 
 const ConsoleFrame *ConsoleFrame_Get(void) {

@@ -1661,6 +1661,7 @@ int G_TrialsCatalog(TrialsCatalog *catalog)
 }
 const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
 const char *G_TrialsHeading(void) { return "TRIAL OF BASTILLE"; }
+TrialsSaving G_TrialsSaving(void) { return (TrialsSaving){.can_save = true, .line = "WINS SAVE TO THE CONTROLLER PAK"}; }
 int G_BadgesPlayer(int player, BadgesPlayer *out)
 {
     *out = (BadgesPlayer){.name = "BETA", .rank = "ROOKIE"};
@@ -1848,6 +1849,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         {BADGES_OWNER, 0, 0},
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
+        {TRIALS_OWNER_MENU, 0, 0},
         {20035, 0, 0},
         {RESULTS_OWNER_RESULTS, 0, 0},
     };

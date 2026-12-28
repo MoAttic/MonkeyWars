@@ -24,6 +24,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ACHIEVE/ACHIEVE.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
@@ -37,6 +38,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -298,6 +300,21 @@ s32 Graphu64_NextRandom(void) {
 
 void Pak_BeginTrials(int seat) {
     (void)seat;
+}
+void Pak_Begin(void) {
+}
+bool Achieve_CanSavePlayers(void) {
+    return false;
+}
+int Achieve_SavePlayers(void) {
+    return MOTECH_OK;
+}
+const char *Achieve_SaveText(void) {
+    return "";
+}
+const OptPage *Options_PageFind(int owner) {
+    (void)owner;
+    return nullptr;
 }
 
 uint8_t IN_PadPresence(void);

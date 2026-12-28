@@ -6,6 +6,7 @@
 
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
@@ -52,6 +53,26 @@ static bool pak_loads_player(int id)
     return row && state->page == PAK_PAGE_LIST && state->verb == PAK_VERB_LOAD && Pak_Can(id);
 }
 
+/** The play mode of a one player trial. */
+static constexpr int PAK_MODE_ONE_PLAYER_TRIAL = 1;
+
+/**
+ * Finds the profile a loaded player goes to: that of the one player of a trial, whichever controller holds the pak, else that of
+ * the controller of the pak.
+ * @param state The pages.
+ * @return The profile, 0 to PAK_SLOTS minus one.
+ */
+static int pak_seat(const PakState *state)
+{
+    if (state->trials)
+        return 0;
+    for (int i = 0; g_gameSettings.controllerMode == PAK_MODE_ONE_PLAYER_TRIAL && i < PAK_SLOTS; i++) {
+        if (g_gameSettings.playerSettings[i].enabled == 1)
+            return i;
+    }
+    return state->slot;
+}
+
 /**
  * Loads a player of the pak into the seat of its controller. A one player trial seats it first and asks whether to start a
  * new game or play its trials on. Else the menu comes back with the name on the strip.
@@ -62,7 +83,7 @@ static int pak_load_player(int profile)
 {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
     const PakState *state = Pak_State();
-    Profile *player = &g_localPlayerProfiles[state->trials ? 0 : state->slot];
+    Profile *player = &g_localPlayerProfiles[pak_seat(state)];
     static_assert(sizeof *player == sizeof record, "a card holds the profile record of the game");
     const int read = Pak_ProfileRead(profile, record);
     if (read != MOTECH_OK)

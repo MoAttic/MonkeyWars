@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The mission tree, Trials submenu, Trials notice and Badges screens as UI_Scene trees registered into the screen
- * registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from pages 10, 15
- * and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
+ * @module The mission tree, Trials submenu, Trials notice, Trials options and Badges screens as UI_Scene trees registered into
+ * the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
+ * pages 10, 15 and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
  * the counts, and the 50 medals with the cursor on one of them.
  */
 #include <stdbool.h>
@@ -10,9 +10,11 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -69,7 +71,6 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         (void)fprintf(stderr, "trials: focus on trial %d\n", catalog.focus);
         return nullptr;
     }
-    ConsoleFrame_Set(nullptr); /* the options that opened over the tree have closed */
     bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
     count = ConsoleFrame_Rack(bays, count, false, catalog.loadout[0].badge, catalog.loadout[0].badges);
     if (catalog.fighters == TRIALS_FIGHTERS) {
@@ -128,6 +129,56 @@ static const MwuiNode *trials_build_notice(void *state, int *focus_id) {
     (void)state;
     *focus_id = TRIALS_ID_OK;
     return &notice_root;
+}
+
+/* ---- Trials options, owner 20047 ---------------------------------------------------------------------------------- */
+
+/** The width of the pane, that of a page of settings, and the room that sets a group of its rows apart, in design units. */
+#define TRIALS_MENU_W 300.0f
+#define TRIALS_MENU_GAP 3.8f
+/** The rows above those of the Options page: the line on saving, SAVE GAME, CONTROLLER PAK and the gap under them. */
+enum { TRIALS_MENU_OWN_ROWS = 4 };
+
+/**
+ * Builds the options of the Trials in the plain pane every page of settings has: how the trials are saved, SAVE GAME,
+ * CONTROLLER PAK and then each row of the Options page.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: a page that opens starts on SAVE GAME, or
+ *        on CONTROLLER PAK while there is no player to save.
+ * @return The root, or nullptr when the Options page is missing or holds a row without words.
+ */
+static const MwuiNode *trials_build_menu(void *state, int *focus_id) {
+    static MwuiNode rows[TRIALS_MENU_OWN_ROWS + OPT_MAX_ROWS + 1], root;
+    static char words[OPT_MAX_ROWS][TRIALS_TEXT_SIZE];
+    const OptPage *options = Options_PageFind(TRIALS_NEXT_OPTIONS);
+    const TrialsSaving saving = G_TrialsSaving();
+    int count = 0;
+    bool footed = false;
+    (void)state;
+    if (!options || options->count > OPT_MAX_ROWS) {
+        return nullptr;
+    }
+    rows[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "trials.saving"};
+    rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_SAVE, .text_key = "=SAVE GAME",
+                               .disabled = !saving.can_save};
+    rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_PAK, .text_key = "trials.pak"};
+    rows[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = TRIALS_MENU_GAP};
+    for (int i = 0; i < options->count; i++) {
+        const char *caption = Options_RowCaption(&options->rows[i]);
+        if (!caption || !Com_Format(words[i], sizeof words[i], "%c%s", MWUI_LITERAL_PREFIX, caption)) {
+            return nullptr;
+        }
+        if (options->rows[i].foot && !footed) {
+            rows[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = TRIALS_MENU_GAP};
+            footed = true;
+        }
+        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_OPTION_FIRST + i, .text_key = words[i]};
+    }
+    root = (MwuiNode){.kind = MWUI_PANEL, .min_w = TRIALS_MENU_W, .children = rows, .child_count = count};
+    if (*focus_id == 0) {
+        *focus_id = saving.can_save ? TRIALS_ID_SAVE : TRIALS_ID_PAK;
+    }
+    return &root;
 }
 
 /* ---- Badges, owner 16 ---------------------------------------------------------------------------------------------- */
@@ -371,6 +422,7 @@ typedef struct TrialsWord {
 static const TrialsWord trials_fixed[] = {
     {"trials.back", ROM_TEXT_GO_BACK},
     {"trials.ok", ROM_TEXT_GO_BACK},
+    {"trials.pak", ROM_TEXT_CONTROLLER_PAK},
     {"trials.one", ROM_TEXT_TRIALS_1P},
     {"trials.two", ROM_TEXT_TRIALS_2P},
     {"trials.notice.message", ROM_TEXT_NO_CONTROLLER},
@@ -398,6 +450,9 @@ static const char *trials_text(void *state, const char *key) {
     if (strcmp(key, "trials.heading") == 0) {
         return G_TrialsHeading();
     }
+    if (strcmp(key, "trials.saving") == 0) {
+        return G_TrialsSaving().line;
+    }
     if (strcmp(key, "trials.strap") == 0) {
         return trials_strap(ROM_TEXT_OPTIONS);
     }
@@ -407,7 +462,7 @@ static const char *trials_text(void *state, const char *key) {
     return nullptr;
 }
 
-/** The five screens of this slice, registered in owner order. */
+/** The six screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_CONSOLE,
@@ -424,10 +479,13 @@ static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
      .name = "Trials input notice",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
+    {.owner = TRIALS_OWNER_MENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials options",
+     .type = &UI_SCREEN_MENU,
+     .build = trials_build_menu, .text = trials_text},
 };
 
 /**
- * Registers the five trials screens.
+ * Registers the six trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

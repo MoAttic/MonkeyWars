@@ -2,8 +2,9 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The mission tree (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller
- * notice (20021) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * The mission tree (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020), Trials controller
+ * notice (20021) and Trials options (20047) are UI_Scene trees. The game answers their actions in
+ * code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -20,7 +21,8 @@ enum {
     TRIALS_OWNER_CATALOG = 10,
     TRIALS_OWNER_OPTIONS = 15,
     TRIALS_OWNER_SUBMENU = 20020,
-    TRIALS_OWNER_NOTICE = 20021
+    TRIALS_OWNER_NOTICE = 20021,
+    TRIALS_OWNER_MENU = 20047 /* the options the strap of the mission tree opens */
 };
 
 /** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
@@ -40,7 +42,7 @@ enum {
     TRIALS_NEXT_CHARACTER = 7,
     TRIALS_NEXT_MATCH_START = 25,
     TRIALS_NEXT_PAK_PROFILE = 19,
-    TRIALS_NEXT_OPTIONS = 20001
+    TRIALS_NEXT_OPTIONS = 20001 /* the Options page, whose rows the Trials options repeat */
 };
 
 /** The trials of the game, all of them stages of the mission tree. */
@@ -60,6 +62,9 @@ enum {
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
     TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the arena, or the fighter of the second player */
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
+    TRIALS_ID_SAVE = 9,       /* Trials options: write the players back to their Controller Paks */
+    TRIALS_ID_PAK = 10,       /* Trials options: the Controller Pak pages */
+    TRIALS_ID_OPTION_FIRST = 20, /* Trials options: plus the place of a row in the table of the Options page */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200
 };
@@ -137,6 +142,19 @@ const char *G_TrialsName(void);
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 const char *G_TrialsHeading(void);
+
+/** How the trials are saved, as the Trials options tell it. */
+typedef struct TrialsSaving {
+    bool can_save;    /* a player of the trial came from a Controller Pak, so there is a pak to write to */
+    const char *line; /* what becomes of the progress, or how the save the player just asked for went */
+} TrialsSaving;
+
+/**
+ * Reads how the trials are saved.
+ * @return Whether SAVE GAME can be pressed and the line over it, whose words are never nullptr.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+TrialsSaving G_TrialsSaving(void);
 
 /**
  * Reads the player the Badges screen shows.

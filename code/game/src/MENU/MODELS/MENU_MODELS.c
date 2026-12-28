@@ -40,12 +40,11 @@
 #include "motech/viewport.h"
 #include "qcommon/com_format.h"
 #include "renderer/r_model.h"
-#include "ui/screens/results_screens.h"
-#include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/team_select.h"
 #include "ui/screens/trials_screens.h"
@@ -653,8 +652,7 @@ void Menu_StepArenaView(void) {
         step_pause(top);
         return;
     }
-    /* The options that open over the mission tree wear its console and keep its fighter and its arena in the bays. */
-    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || ConsoleFrame_Get()->up;
+    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
     const bool notice = trial_notice();
 
     /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */

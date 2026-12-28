@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Holds the trial map and answers the actions of the trial map, Trials submenu, Trials notice and Badges screens. Every
- * move between these screens is a plain open and close with no sound: only screen 25, the match start screen of another slice,
- * whooshes.
+ * @module Holds the trial map and answers the actions of the trial map, Trials submenu, Trials notice, Trials options and Badges
+ * screens. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
+ * another slice, whooshes.
  */
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
 
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -24,9 +25,8 @@
 #include "TYPES.H"
 #include "input/in_pad.h"
 #include "motech/status.h"
-#include "ui/screens/console_frame.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
-#include "ui/screens/rom_text.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -38,7 +38,6 @@ extern s32 Defs_TestBit(void *bits, s32 index);
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
 static_assert(TRIALS_LEVEL_COUNT == (int)TRIAL_CATALOGUE_COUNT, "the trial map shows every trial");
-static_assert((int)TRIALS_BADGES == (int)CONSOLE_FRAME_BADGES, "the options show the whole loadout of the mission tree");
 
 /** The neighbours of a stage in its row of g_trialCatalogueStages. */
 enum { STAGE_RIGHT, STAGE_LEFT, STAGE_UP, STAGE_DOWN };
@@ -57,6 +56,11 @@ constexpr int TRIALS_NAME_BYTES = 64;
 
 /** The name of the trial under the cursor. */
 static char trials_name[TRIALS_NAME_BYTES];
+/** The trial the cursor goes back to when the options over the map close, or TRIALS_NOT_KEPT. */
+constexpr int TRIALS_NOT_KEPT = -1;
+static int trials_kept = TRIALS_NOT_KEPT;
+/** The player pressed SAVE GAME since the options opened, so they tell how that save went. */
+static bool trials_saved;
 /** The player the Badges screen shows. */
 static int badges_player;
 
@@ -190,25 +194,71 @@ static int trials_seats(int seats[TRIALS_FIGHTERS]) {
 }
 
 /**
- * Opens the options over the mission tree. They wear its console, with the fighter turning in the upper bay and the arena in
- * the lower one, until they close and the tree is built again.
+ * Opens the Trials options over the mission tree. The cursor stands on the same trial when they close.
  * @return MOTECH_OK or the refusal of the options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true};
-    int seats[TRIALS_FIGHTERS];
-    if (trials_seats(seats) > 0) {
-        frame.badges = Menu_TrialLoadout(seats[0], frame.badge, CONSOLE_FRAME_BADGES);
-    }
-    (void)snprintf(frame.heading, sizeof frame.heading, "%c%s", MWUI_LITERAL_PREFIX, G_TrialsHeading());
-    (void)snprintf(frame.name, sizeof frame.name, "%c%s", MWUI_LITERAL_PREFIX, trials_name);
-    (void)snprintf(frame.strap, sizeof frame.strap, "%c%s", MWUI_LITERAL_PREFIX, RomText(ROM_TEXT_OPTIONS));
-    ConsoleFrame_Set(&frame);
-    const int opened = UI_ScreenOpen(TRIALS_NEXT_OPTIONS);
-    if (opened != MOTECH_OK) {
-        ConsoleFrame_Set(nullptr);
-    }
+    trials_saved = false;
+    const int opened = UI_ScreenOpen(TRIALS_OWNER_MENU);
+    trials_kept = opened == MOTECH_OK ? g_trialCatalogue.selection : TRIALS_NOT_KEPT;
     return opened;
+}
+
+TrialsSaving G_TrialsSaving(void) {
+    if (!Achieve_CanSavePlayers()) {
+        return (TrialsSaving){.can_save = false, .line = "NO PLAYER LOADED, NOTHING SAVES"};
+    }
+    return (TrialsSaving){.can_save = true, .line = trials_saved ? Achieve_SaveText() : "WINS SAVE TO THE CONTROLLER PAK"};
+}
+
+/**
+ * Writes the players of the trial back to their Controller Paks. The page then tells how the save went.
+ * @return MOTECH_OK, also for a refused pak, which the page names, or MOTECH_ERR_INVALID with no player to save.
+ */
+static int trials_save(void) {
+    if (!Achieve_CanSavePlayers()) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int saved = Achieve_SavePlayers();
+    if (saved != MOTECH_OK) {
+        (void)fprintf(stderr, "trials: the save was refused, status %d\n", saved);
+    }
+    trials_saved = true;
+    return UI_ScreenRefresh(TRIALS_OWNER_MENU);
+}
+
+/**
+ * Answers the Trials options: SAVE GAME, CONTROLLER PAK and the rows of the Options page, each of which opens its page.
+ * @param action Solved menu action.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a row the page does not hold.
+ */
+static int trials_menu(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK) {
+        return UI_ScreenClose(TRIALS_OWNER_MENU);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    }
+    if (action->id == TRIALS_ID_SAVE) {
+        return trials_save();
+    }
+    if (action->id == TRIALS_ID_PAK) {
+        Pak_Begin();
+        return UI_ScreenOpen(TRIALS_NEXT_PAK_PROFILE);
+    }
+    const OptPage *options = Options_PageFind(TRIALS_NEXT_OPTIONS);
+    const int row = action->id - TRIALS_ID_OPTION_FIRST;
+    if (!options || row < 0 || row >= options->count) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    switch (options->rows[row].kind) {
+    case OPT_ROW_LINK:
+        return UI_ScreenOpen(options->rows[row].target);
+    case OPT_ROW_BACK:
+        return UI_ScreenClose(TRIALS_OWNER_MENU);
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
 }
 
 /**
@@ -319,6 +369,8 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_submenu(action);
     case TRIALS_OWNER_NOTICE:
         return trials_notice(action);
+    case TRIALS_OWNER_MENU:
+        return trials_menu(action);
     case BADGES_OWNER:
         return trials_badges(action);
     default:
@@ -385,6 +437,11 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
         return marked;
     }
     TrialCatalogue *map = &g_trialCatalogue;
+    /* A player loaded from the options may not own the trial the cursor was on. */
+    if (trials_kept != TRIALS_NOT_KEPT && Defs_TestBit(map->owned, trials_kept)) {
+        map->selection = trials_kept;
+    }
+    trials_kept = TRIALS_NOT_KEPT;
     u8 *finished = g_localPlayerProfiles[map->player].levelFlags[g_gameSettings.controllerMode - 1];
     const bool all = G_OptionToggle("g_enableAllUnlocks");
     *catalog = (TrialsCatalog){.focus = map->selection};

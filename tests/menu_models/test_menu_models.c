@@ -32,7 +32,6 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
-#include "ui/screens/console_frame.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
@@ -275,11 +274,6 @@ int UI_ScreenTop(int layer) {
 
 MatchState *Match_StateGet(void) {
     return &s_match;
-}
-
-const ConsoleFrame *ConsoleFrame_Get(void) {
-    static const ConsoleFrame frame;
-    return &frame;
 }
 
 s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,

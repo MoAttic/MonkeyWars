@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The ground a ragdoll falls on: the solid triangles near it. A pack arena gives them from its mesh, a cartridge
- * level from its placed props, which are all the solid it has.
+ * level from its placed props and from the tops of its deadly volumes, which stop the living over a hole in the props.
  */
 #include <math.h>
 #include <stdint.h>
@@ -12,10 +12,14 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/OBJB.H"
+#include "COMMON/GAMEPLAY_MOVEMENT.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "assets/pack_model.h"
 #include "level/level_build.h"
 #include "level/level_mesh.h"
@@ -27,6 +31,8 @@ enum {
 };
 static constexpr uint32_t PROP_OPEN = 0x10u; /* a prop that nothing collides with */
 static constexpr uint32_t PART_DOUBLE_SIDED = 4u;
+static constexpr uint32_t REGION_VOLUME = 0x40u;   /* a floor polygon that has a ceiling over it */
+static constexpr uint32_t SURFACE_DEADLY = 0x4000u; /* a surface record that kills who stands in it */
 
 static MoTechVec3 s_vertices[GROUND_TRIANGLES * 3];
 static uint32_t s_indices[GROUND_TRIANGLES * 3];
@@ -118,6 +124,38 @@ static void level_ground(const float low[3], const float high[3]) {
     }
 }
 
+/* The top of a deadly volume, where a living fighter dies and stays. Its floor lies far below. */
+static void deadly_top(const Node75 *polygon, const float low[3], const float high[3]) {
+    const Shared_Surface *surface = Scene_GetModelRecordByIndexPointer(&g_world, &polygon->reservedHalf);
+    if (surface == NULL || !((uint32_t)surface->flags & SURFACE_DEADLY))
+        return;
+    const CollisionBuildVertex *vertex[3] = {polygon->prev, polygon->cur, polygon->next};
+    float corner[3][3];
+    for (int c = 0; c < 3; ++c) {
+        corner[c][0] = vertex[c]->x;
+        corner[c][1] = vertex[c]->ceiling;
+        corner[c][2] = vertex[c]->z;
+    }
+    if (!meets(corner[0], corner[1], corner[2], low, high))
+        return;
+    /* The walk mesh winds either way, and a body lands on it from above. */
+    const float up = (corner[1][2] - corner[0][2]) * (corner[2][0] - corner[0][0]) -
+                     (corner[1][0] - corner[0][0]) * (corner[2][2] - corner[0][2]);
+    add_triangle(corner[0], corner[up > 0.0f ? 1 : 2], corner[up > 0.0f ? 2 : 1]);
+}
+
+/* The floor polygons of the level are one table for all of it, loaded or not loaded sectors alike. */
+static void volume_ground(const float low[3], const float high[3]) {
+    if (g_world.modelSections == 0)
+        return;
+    const FloorPolygonTable *table = GetPackSection((void *)g_world.modelSections, 2);
+    for (s32 i = 0; i < table->count; ++i) {
+        const Node75 *polygon = table->polygons + i;
+        if ((uint32_t)polygon->flags & REGION_VOLUME)
+            deadly_top(polygon, low, high);
+    }
+}
+
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
     float low_units[3], high_units[3];
     for (int k = 0; k < 3; ++k) {
@@ -126,10 +164,12 @@ bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *ou
     }
     s_triangles = 0;
     const Level *level = Level_InPlay();
-    if (level != NULL)
+    if (level != NULL) {
         arena_ground(level, low_units, high_units);
-    else
+    } else {
         level_ground(low_units, high_units);
+        volume_ground(low_units, high_units);
+    }
     *out = (MoTechLevelMesh){s_vertices, s_indices, s_surfaces, s_triangles * 3, s_triangles};
     return s_triangles != 0;
 }

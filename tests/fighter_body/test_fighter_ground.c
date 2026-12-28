@@ -53,6 +53,10 @@ void *GetPackSection(void *table, s32 index) {
     (void)table, (void)index;
     return NULL;
 }
+const void *Scene_GetModelRecordByIndexPointer(const void *world, const u16 *modelIndex) {
+    (void)world, (void)modelIndex;
+    return NULL;
+}
 const struct Pack_Model *Geometry_ModelPack(uint32_t key) {
     (void)key;
     return NULL;

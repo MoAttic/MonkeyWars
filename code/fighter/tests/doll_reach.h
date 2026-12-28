@@ -83,21 +83,4 @@ static inline float DollReach_Past(const Pack_Fighter *fighter, uint32_t index, 
     return forward < cosf(most) ? angle : angle - range.bend_most;
 }
 
-/* The bone that lies the farthest past its reach, and by how much. */
-typedef struct DollReach {
-    float past;
-    uint32_t bone;
-} DollReach;
-
-static inline DollReach DollReach_Worst(const Pack_Fighter *fighter, const MoTechPose *joints) {
-    DollReach worst = {-INFINITY, 0};
-    for (uint32_t i = 1; i < fighter->bone_count; ++i) {
-        const float past = DollReach_Past(fighter, i, joints);
-        if (past > worst.past) {
-            worst = (DollReach){past, i};
-        }
-    }
-    return worst;
-}
-
 #endif

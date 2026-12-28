@@ -308,6 +308,12 @@ static bool on_floor(const float low[3], const float high[3], MoTechLevelMesh *o
     return true;
 }
 
+/* The bone that lies the farthest past its reach, and by how much. */
+typedef struct DollReach {
+    float past;
+    uint32_t bone;
+} DollReach;
+
 /* A whole body is thrown onto the floor. Once its start has eased in, no joint is ever past its reach. */
 static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fighter *fighter, const MoTechPose *starts) {
     static const MoTechVec3 pushes[] = {{12, 4, 0}, {-9, 7, 6}, {0, 3, -14}, {5, 12, 9}};

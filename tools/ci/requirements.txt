@@ -133,10 +133,9 @@ appimage apt file
 ci llvm clang-tidy
 ci llvm libclang-rt
 
-# The Windows cross builds: mingw-w64 headers and runtime files, and wine for the 64-bit tests.
+# The Windows cross builds: mingw-w64 headers and runtime files.
 windows-x86_64 apt gcc-mingw-w64-x86-64
 windows-x86_64 apt g++-mingw-w64-x86-64
-windows-x86_64 apt wine64
 windows-x86_64 apt zlib1g-dev # the ROM fixture tool, cmake/install.cmake
 windows-i686 apt gcc-mingw-w64-i686
 windows-i686 apt g++-mingw-w64-i686

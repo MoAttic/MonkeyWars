@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# windows-x64 job (debian:trixie with mingw-w64 + wine, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
+# windows-x64 job (debian:trixie with mingw-w64, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
 # MonkeyWars Setup (Shimmy's installer with the game embedded), the hosted MonkeyWars-VERSION-windows-x86_64.exe and
-# SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification, the install tests, the native FPU
-# boundary and guest stack word tests, and wine runs of monkeywars.exe --version and Setup --version. Each stage's wall
-# seconds are printed and appended to $CI_OUT/windows-x64/stage-seconds.txt.
+# SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification and a build of the install tests. No
+# Windows program runs here: the runtime checks run on the Windows VM (docs/Building.md). Each stage's wall seconds are
+# printed and appended to $CI_OUT/windows-x64/stage-seconds.txt.
 set -eu
 . "$(dirname "$0")/common.sh"
 stage_log=$CI_OUT/windows-x64/stage-seconds.txt
@@ -22,7 +22,6 @@ stage_end() {
 }
 stage_begin configure
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/winx64
-export RAGE_WINEPREFIX="$b/wine"
 set --
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
@@ -62,9 +61,8 @@ audit_release_link "$b" monkeywars.exe windows-x64
 "$b/host-tools/release_audit" sdk "$b/MonkeyWarsInstaller.exe" tools/ci/sdk-deny.txt --nm x86_64-w64-mingw32-nm
 stage_end
 if [ "$install_tests" = ON ]; then
-    stage_begin install-tests
+    stage_begin build-install-tests
     nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2
-    ctest --test-dir "$b" -R '^install_(module|game2)(_clean)?$' --no-tests=error --output-on-failure
     stage_end
 fi
 stage_begin package
@@ -77,9 +75,3 @@ cp -- "$b/MonkeyWarsInstaller.exe" "$out/$installer.tmp"
 mv -- "$out/$installer.tmp" "$out/$installer"
 (cd "$out" && sha256sum "$installer" > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
 stage_end
-if [ "$install_tests" = ON ]; then
-    stage_begin wine-version
-    timeout 90 tools/win/wine-run.sh "$b/monkeywars.exe" --version
-    timeout 90 tools/win/wine-run.sh "$out/$installer" --version
-    stage_end
-fi

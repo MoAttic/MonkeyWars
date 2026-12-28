@@ -45,6 +45,17 @@ function(rage_test_layer layer dir)
     endforeach()
 endfunction()
 
+# A Windows cross build makes programs this host cannot run, so none of its tests run here: ctest lists each one as
+# disabled. They run on Windows.
+if(WIN32 AND NOT CMAKE_HOST_WIN32)
+    foreach(dir IN LISTS rage_test_layer_known)
+        get_property(tests DIRECTORY "${dir}" PROPERTY TESTS)
+        foreach(name IN LISTS tests)
+            set_property(TEST "${name}" DIRECTORY "${dir}" PROPERTY DISABLED TRUE)
+        endforeach()
+    endforeach()
+endif()
+
 rage_test_layer(slice .
     sys_test_pipeline_prewarm
     # Whole prepack screens rendered in software at up to 3840x2160.

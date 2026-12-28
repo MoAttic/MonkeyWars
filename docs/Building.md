@@ -82,6 +82,19 @@ These rules keep a second worktree and a repeated build warm:
     them is not free: a program that relies on `--gc-sections` to drop a data table can stop linking when its object order
     changes.
 
+## Windows runtime checks
+
+The Windows builds are cross builds, and no Windows program runs on the build machine. ctest lists every test of such a
+build tree as disabled. After `tools/ci/windows-x64.sh` or `tools/ci/windows-i686.sh`, run these checks on the Windows VM.
+`<build>` is `build/ci/winx64` or `build/ci/win32`. A build with `RAGE_PACKAGE_ONLY=1` makes no test programs.
+
+- Run `monkeywars.exe --version` from `<build>` and `--version` of the Setup `MonkeyWars-<Version>-windows-<Arch>.exe`
+  from `$CI_OUT`. Each must exit 0.
+- Run that Setup and complete an install, then start the installed game.
+- Copy `test_install.exe`, `test_game2.exe` and the `install-fixtures` folder from `<build>`, then run
+  `test_install.exe install-fixtures <empty folder>` and `test_game2.exe install-fixtures <another empty folder>`.
+  Each must exit 0.
+
 ## Release (no tests)
 
 ```sh

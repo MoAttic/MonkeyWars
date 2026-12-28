@@ -1,13 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# windows-i686 job (debian:trixie with mingw-w64 + wine): 32-bit i686 cross build of the game and of MonkeyWars Setup
-# (Shimmy's installer with the game embedded), PE32 and asInvoker manifest verification, install tests, and hosted
-# MonkeyWars-VERSION-windows-x86.exe with SHA256SUMS in $CI_OUT/windows-x86.
+# windows-i686 job (debian:trixie with mingw-w64): 32-bit i686 cross build of the game and of MonkeyWars Setup
+# (Shimmy's installer with the game embedded), PE32 and asInvoker manifest verification, a build of the install tests, and hosted
+# MonkeyWars-VERSION-windows-x86.exe with SHA256SUMS in $CI_OUT/windows-x86. No Windows program runs here: the runtime
+# checks run on the Windows VM (docs/Building.md).
 set -eu
 . "$(dirname "$0")/common.sh"
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/win32
-# One isolated prefix for all executable tests and the packaged smoke check.
-export RAGE_WINEPREFIX="$b/wine"
 set --
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
@@ -41,7 +40,6 @@ audit_release_link "$b" monkeywars.exe windows
 "$b/host-tools/release_audit" sdk "$b/MonkeyWarsInstaller.exe" tools/ci/sdk-deny.txt --nm i686-w64-mingw32-nm
 if [ "$install_tests" = ON ]; then
     nice cmake --build "$b" --parallel "$JOBS" --target test_install test_game2
-    ctest --test-dir "$b" -R '^install_(module|game2)(_clean)?$' --no-tests=error --output-on-failure
 fi
 out=$CI_OUT/windows-x86
 mkdir -p "$out"
@@ -51,7 +49,3 @@ installer=MonkeyWars-$version-windows-x86.exe
 cp -- "$b/MonkeyWarsInstaller.exe" "$out/$installer.tmp"
 mv -- "$out/$installer.tmp" "$out/$installer"
 (cd "$out" && sha256sum "$installer" > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
-if [ "$install_tests" = ON ]; then
-    timeout 90 tools/win/wine-run.sh "$b/monkeywars.exe" --version
-    timeout 90 tools/win/wine-run.sh "$out/$installer" --version
-fi

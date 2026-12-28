@@ -38,6 +38,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -1377,6 +1378,7 @@ static void set_up(void) {
     static OptBinding binding = {.cheat_is_on = no_cheat,
                                  .cheat_set = no_cheat_set,
                                  .cheat_is_locked = no_cheat,
+                                 .mods = TEST_NO_MODS,
                                  .outputs = no_outputs,
                                  .credits_line = no_credits,
                                  .audio = test_audio_table,

@@ -187,19 +187,26 @@ void Fixture_Start(void) {
     s_engine = motech_engine_create(&config);
     Test_Check(s_engine != nullptr, "the engine is created");
     MoTechCvarRegistry *cvars = motech_engine_cvars(s_engine);
-    Test_Check(motech_cvar_register(cvars, "g_enableAllUnlocks", "0", 0) != nullptr &&
-                   motech_cvar_register(cvars, "g_enableAllCheats", "0", 0) != nullptr,
-               "the option cvars register");
+    static const char *const options[] = {"g_unlockAllCharacters", "g_unlockAllWeapons", "g_unlockAllTrials",
+                                          "g_enableAllCheats"};
+    for (size_t i = 0; i < sizeof options / sizeof options[0]; ++i) {
+        Test_Check(motech_cvar_register(cvars, options[i], "0", 0) != nullptr, "the option cvars register");
+    }
     Test_Check(IN_PakInit(cvars, &k_card_fs) == MOTECH_OK, "the card slots start");
     build_tables();
     UI_ScreensTrials();
 }
 
-void Fixture_Options(bool all_unlocks, bool all_cheats) {
-    MoTechCvarRegistry *cvars = motech_engine_cvars(s_engine);
-    Test_Check(motech_cvar_set(cvars, "g_enableAllUnlocks", all_unlocks ? "1" : "0") == MOTECH_OK &&
-                   motech_cvar_set(cvars, "g_enableAllCheats", all_cheats ? "1" : "0") == MOTECH_OK,
+void Fixture_Option(const char *name, bool on) {
+    Test_Check(motech_cvar_set(motech_engine_cvars(s_engine), name, on ? "1" : "0") == MOTECH_OK,
                "the option cvars take a value");
+}
+
+void Fixture_Options(bool all_unlocks, bool all_cheats) {
+    Fixture_Option("g_unlockAllCharacters", all_unlocks);
+    Fixture_Option("g_unlockAllWeapons", all_unlocks);
+    Fixture_Option("g_unlockAllTrials", all_unlocks);
+    Fixture_Option("g_enableAllCheats", all_cheats);
 }
 
 void Fixture_Boot(uint8_t poison) {

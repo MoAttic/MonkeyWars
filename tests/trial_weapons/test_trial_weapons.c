@@ -10,6 +10,10 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
 #include "input/in_pakfmt.h"
+#include "motech/engine.h"
+#include "motech/status.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 #include "test_check.h"
 
 extern void Player_InitializeProfiles(void);
@@ -46,6 +50,11 @@ static int weapons_held(void)
 int main(void)
 {
     uint8_t card[IN_PAKFMT_PROFILE_BYTES];
+    const MoTechEngineConfig config = {
+        .table = {.size = sizeof(MoTechEngineConfig), .abi_version = MOTECH_ABI_VERSION}, .tick_rate = SYS_ENGINE_TICK_RATE};
+    MoTechEngine *engine = motech_engine_create(&config);
+    Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "an engine with the options");
+    Sys_EngineBind(engine);
 
     memset(g_localPlayerProfiles, 0xA5, sizeof g_localPlayerProfiles);
     Player_InitializeProfiles();

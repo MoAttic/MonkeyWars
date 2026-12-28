@@ -233,7 +233,7 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
-    Test_Check(strcmp(name, "g_enableAllUnlocks") == 0, "the page asks for the one option that opens every fighter");
+    Test_Check(strcmp(name, "g_unlockAllCharacters") == 0, "the page asks for the one option that opens every fighter");
     *value = 0;
     return MOTECH_OK;
 }

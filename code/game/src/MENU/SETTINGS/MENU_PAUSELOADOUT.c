@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/GAME_OPTIONS.H"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
@@ -66,8 +67,19 @@ static int carried_weapons(const Shared_PlayerSettingsRecord *record, int *weapo
 }
 
 /**
+ * Tells whether a one player trial gives a player a weapon.
+ * @param player The place of the player's profile.
+ * @param weapon The weapon.
+ * @return True for one that the profile or Unlock All Weapons opens.
+ */
+static bool trial_weapon_open(int player, s32 weapon) {
+    return Player_HasProfileUnlockFlag((char *)&g_localPlayerProfiles[player], weapon) == 1 ||
+           G_OptionToggle("g_unlockAllWeapons");
+}
+
+/**
  * The icons of the weapons the character of a player starts with. In a one player trial those are the ones the player's
- * profile has unlocked.
+ * profile has unlocked, or all with Unlock All Weapons.
  * @param record The settings of the player.
  * @param player The place of the player's profile.
  * @param weapons_out Receives the icons.
@@ -81,8 +93,7 @@ static int character_weapons(const Shared_PlayerSettingsRecord *record, int play
     int count = 0;
     for (int i = 0; model && i < 8 && count < max_weapons; i++) {
         const s32 id = model->slots[i] - 1219;
-        if (id > 0 && (g_gameSettings.controllerMode != 1 ||
-                       (has_profile && Player_HasProfileUnlockFlag((char *)&g_localPlayerProfiles[player], id) == 1))) {
+        if (id > 0 && (g_gameSettings.controllerMode != 1 || (has_profile && trial_weapon_open(player, id)))) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(id));
         }
     }

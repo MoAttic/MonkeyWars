@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "assets/pack_cheats.h"
 #include "motech/audio_options.h"
 #include "motech/config.h"
 #include "motech/cvar.h"
@@ -50,6 +51,7 @@ typedef enum OptRowKind {
     OPT_ROW_AUDIO_LEVEL, /**< A slider of the audio options table, shown in percent. */
     OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */
     OPT_ROW_CHEAT,     /**< One of the game cheats, read and written through the bound cheat hooks. */
+    OPT_ROW_MOD_UNLOCK, /**< Unlock All of one list of the mod whose tab shows, over the bound mods. */
     OPT_ROW_RESOLUTION, /**< The window size over the two size cvars, greyed with the display's size outside a window. */
     OPT_ROW_FRAME_LIMIT, /**< The frame cap over its cvar and the unlock that lets it hold. */
     OPT_ROW_SYNC,       /**< How a picture waits for the display, over the vsync and the variable refresh cvars. */
@@ -96,7 +98,7 @@ typedef struct OptRow {
     OptRowKind kind;
     OptNeeds needs;                 /**< The setting the row hangs on. */
     int min, max, step;             /**< Range limits and step. */
-    int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
+    int target;                     /**< Screen owner a link opens, the cheat index, the credits line or the Pack_List. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
     bool foot;                      /**< Stands in the group at the foot of its page, which GO BACK ends. */
@@ -114,6 +116,7 @@ typedef struct OptPage {
     float row_h;                    /**< Height of a row in design units, 0 for the row height of the theme. */
     float letters;                  /**< How many times larger the words are than the theme's, 0 for 1. */
     float back_gap;                 /**< Room in design units above the group at the foot, 0 for none. */
+    bool by_mod;                    /**< Its tabs are the game and each bound mod, and it has none while no mod is bound. */
     bool start_on_back;             /**< The cursor opens on the last row, GO BACK or CANCEL, in place of the first. */
 } OptPage;
 
@@ -127,6 +130,14 @@ typedef struct OptOutputs {
     uint32_t current_mhz;                          /**< Its refresh rate in millihertz, 0 when unknown. */
 } OptOutputs;
 
+/** The mods of the Cheats page, each with a tab. Every member is required. */
+typedef struct OptMods {
+    int (*count)(void);                                  /**< Mods with a tab. */
+    const char *(*title)(int mod);                       /**< Its title, for a mod below the count. */
+    Pack_Switch (*state)(int mod, Pack_List list);       /**< Its Unlock All of a list. */
+    int (*set)(int mod, Pack_List list, bool on);        /**< Turns it. MOTECH_OK or the refusal. */
+} OptMods;
+
 /** Hooks and stores the options rows read and write. Every member is required. */
 typedef struct OptBinding {
     MoTechCvarRegistry *cvars;
@@ -134,6 +145,7 @@ typedef struct OptBinding {
     int (*cheat_is_on)(int index);
     void (*cheat_set)(int index, int on);
     int (*cheat_is_locked)(int index);
+    OptMods mods;
     /** Fills the outputs of the machine as they are now. The struct comes zeroed. */
     void (*outputs)(OptOutputs *out);
     /** Gives a line of the credits, or nullptr for the one past the last. No call goes further. */
@@ -238,6 +250,21 @@ int Options_RowSetLevel(const OptRow *row, float level);
  * @return The index, or -1 for a row that is no choice or whose cvar holds no label.
  */
 int Options_RowIndex(const OptRow *row);
+
+/**
+ * Counts the tabs a page has now.
+ * @param page Page table.
+ * @return The count, 0 for a page with none.
+ */
+int Options_TabCount(const OptPage *page);
+
+/**
+ * Gives the name of a tab.
+ * @param page Page table.
+ * @param index Tab index below Options_TabCount.
+ * @return The name, valid until the next call, or nullptr past the last tab.
+ */
+const char *Options_TabName(const OptPage *page, int index);
 
 /**
  * Sets the active tab of a tabbed page directly.

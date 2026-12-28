@@ -62,7 +62,7 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
 }
 void Pak_BeginTrials(int seat) { (void)seat; ++pak_trials; }
 
-/* The option g_enableAllUnlocks, the only one these screens read. */
+/* The option g_unlockAllTrials, the only one these screens read. */
 MoTechEngine *Sys_Engine(void) { return nullptr; }
 MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
     (void)engine;
@@ -70,7 +70,7 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 }
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
-    assert(strcmp(name, "g_enableAllUnlocks") == 0);
+    assert(strcmp(name, "g_unlockAllTrials") == 0);
     *value = all_unlocks;
     return MOTECH_OK;
 }

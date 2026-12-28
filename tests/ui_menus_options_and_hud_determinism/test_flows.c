@@ -24,6 +24,7 @@
 #include "ui/prompt_line.h"
 #include "ui/prompt_marks.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_screen.h"
@@ -154,6 +155,7 @@ static void options_run(Det *det, const void *arg) {
                            .cheat_is_on = cheat_is_on,
                            .cheat_set = cheat_set,
                            .cheat_is_locked = cheat_is_locked,
+                           .mods = TEST_NO_MODS,
                            .outputs = outputs,
                            .credits_line = credits_line,
                            .audio = test_audio_table,

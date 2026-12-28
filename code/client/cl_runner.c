@@ -35,7 +35,7 @@
 #include <sys/resource.h>
 #endif
 
-enum { FRAME_CAPACITY = 262144, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+enum { FRAME_CAPACITY = 262144, FLOORS_MAX = 64, ARGS_EXTRA = 30, STEPS_MAX = 256 };
 enum { WINDOWS_MAX = 8, PREVIEWS_MAX = 1024 };
 enum { CONSOLE_QUEUE = 16, SPEED_MAX = 1000, TEXT_CHUNK = 4096, TEXT_MAX = 64 * 1024 * 1024 };
 
@@ -481,12 +481,13 @@ static const RunnerScenario *boot_scenario(const RunnerOptions *options, int *sp
 static size_t boot_settings(char **out, size_t count)
 {
     static char *const settings[] = {
-        "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_enableAllUnlocks", "1",
+        "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_unlockAllCharacters", "1",
+        "+set", "g_unlockAllWeapons", "1", "+set", "g_unlockAllTrials", "1",
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
         "+set", "com_updateCheck", "0", "+set", "r_msaa", "0",
     };
     _Static_assert(sizeof settings / sizeof settings[0] <= ARGS_EXTRA, "the run line holds the runner's settings");
-    /* Place runner defaults ahead of caller +set flags so a caller can override e.g. +set g_enableAllUnlocks 0. */
+    /* Place runner defaults ahead of caller +set flags so a caller can override e.g. +set g_unlockAllCharacters 0. */
     const size_t n_settings = sizeof settings / sizeof settings[0];
     if (count > 1)
         memmove((void *)(out + 1 + n_settings), (const void *)(out + 1), (count - 1) * sizeof out[0]);

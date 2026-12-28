@@ -22,6 +22,7 @@
 #include "game/include/PORT/MENU_SEAM.H"
 #include "ui/mwui_theme.h"
 #include "ui/screens/options_rows.h"
+#include "test_no_mods.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
 
@@ -741,22 +742,24 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
 
 /** The rows, cursor and locks of Cheats, and the credits roll it opens. */
 static void check_cheats_page(void) {
-    static const char *const captions[] = {"ALL WEAPONS:",       "UNLIMITED AMMO:",     "ALL CHARACTERS:", "EXTRA MODES:",
-                                           "UNLOCK ALL CHEATS:", "UNLOCK ALL CONTENT:", "CREDITS",         "GO BACK"};
+    static const char *const captions[] = {"ALL CHARACTERS:", "ALL WEAPONS:", "UNLIMITED AMMO:", "EXTRA MODES:",
+                                           "UNLOCK ALL CHEATS:", "UNLOCK ALL CHARACTERS:", "UNLOCK ALL WEAPONS:",
+                                           "UNLOCK ALL TRIALS:", "UNLOCK ALL CHARACTERS:", "UNLOCK ALL WEAPONS:", "CREDITS",
+                                           "GO BACK"};
     const OptPage *cheats = Options_PageFind(20032);
     const OptPage *credits = Options_PageFind(OPT_PAGE_CREDITS);
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
-    Test_Check(cheats->count == 8, "cheats has six toggles, CREDITS and GO BACK");
+    Test_Check(cheats->count == 12, "cheats has eight toggles, the two of a mod, CREDITS and GO BACK");
     for (int i = 0; i < cheats->count; ++i)
         Test_Check(!strcmp(Options_RowCaption(&cheats->rows[i]), captions[i]), "the cheats rows stand in order");
-    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "cheats opens on GO BACK");
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 12, "cheats opens on GO BACK");
     focus = 3;
     Test_Check(Options_PageBuild(cheats, &focus) && focus == 3, "a rebuilt page keeps its cursor");
     s_locked = 3;
     Test_Check(node_of(20032, 3, &focus)->disabled && !node_of(20032, 4, &focus)->disabled, "a locked cheat is greyed");
     focus = 3;
-    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "a cursor on a row that was greyed goes to GO BACK");
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 12, "a cursor on a row that was greyed goes to GO BACK");
     s_locked = 0;
 
     row_named(20032, "CREDITS", &id);
@@ -936,6 +939,7 @@ static void check_menus(bool threaded) {
     motech_config_set_writer(config, keep_nothing, nullptr);
     OptBinding binding = {.cvars = cvars, .config = config,
                           .cheat_is_on = cheat_is_on, .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked,
+                          .mods = TEST_NO_MODS,
                           .outputs = outputs, .credits_line = credits_line, .audio = test_audio_table,
                           .controls_reset = controls_reset};
     OptBinding partial = binding;
@@ -947,6 +951,9 @@ static void check_menus(bool threaded) {
     partial = binding;
     partial.controls_reset = nullptr;
     Test_Check(Options_Bind(&partial) == MOTECH_ERR_INVALID, "a binding with no controls hook is refused");
+    partial = binding;
+    partial.mods.state = nullptr;
+    Test_Check(Options_Bind(&partial) == MOTECH_ERR_INVALID, "a binding with half the mod hooks is refused");
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
@@ -1185,7 +1192,7 @@ static void check_menus(bool threaded) {
 
     /* Cheats go through the hooks, links open their screen, back closes through a save. */
     row_named(20032, "UNLIMITED AMMO:", &id);
-    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_cheats[1] == 1,
+    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_cheats[2] == 1,
                "a cheat turns on");
     row_named(20001, "VIDEO OPTIONS", &id);
     Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20002,

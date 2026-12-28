@@ -54,14 +54,14 @@ static void keep_named(UI_SelectState *state) {
     state->named = -1;
 }
 
-/** Tells whether the pack character at a place of the cast did not load. */
+/** Tells whether the pack character at a place of the cast is locked or did not load. */
 static bool pack_hidden(int place) {
-    return Pack_CastAt((size_t)place)->hidden;
+    return !Pack_CastOpen((size_t)place);
 }
 
 /**
  * Copies the seats of the character page, the characters that may be chosen and the title of the pack character named. A player
- * whose pack character got hidden is moved off it first.
+ * whose pack character got hidden or locked is moved off it first.
  * @param state Receives them.
  */
 static void snapshot_characters(UI_SelectState *state) {

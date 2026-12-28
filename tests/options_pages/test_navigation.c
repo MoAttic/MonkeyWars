@@ -14,6 +14,7 @@
 #include "sys/sys_cvars.h"
 #include "test_check.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
@@ -99,7 +100,11 @@ static void check_cheats(void) {
     press(MWUI_IN_UP);
     at(PAGE_CHEATS, id_of(PAGE_CHEATS, "CREDITS"), "up reaches CREDITS");
     press(MWUI_IN_UP);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CONTENT:"), "up reaches UNLOCK ALL CONTENT");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL TRIALS:"), "up reaches UNLOCK ALL TRIALS");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL WEAPONS:"), "up reaches UNLOCK ALL WEAPONS");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHARACTERS:"), "up reaches UNLOCK ALL CHARACTERS");
     press(MWUI_IN_UP);
     at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHEATS:"), "up reaches UNLOCK ALL CHEATS");
     press(MWUI_IN_UP);
@@ -108,7 +113,7 @@ static void check_cheats(void) {
     press(MWUI_IN_ACCEPT);
     at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLOCK ALL CHEATS:"), "a turned toggle keeps the cursor");
     Test_Check(!cheat_is_locked(0), "accept turns UNLOCK ALL CHEATS on");
-    static const char *const cheats[] = {"EXTRA MODES:", "ALL CHARACTERS:", "UNLIMITED AMMO:", "ALL WEAPONS:"};
+    static const char *const cheats[] = {"EXTRA MODES:", "UNLIMITED AMMO:", "ALL WEAPONS:", "ALL CHARACTERS:"};
     static const int indices[] = {3, 2, 1, 0};
     for (int i = 0; i < 4; ++i) {
         press(MWUI_IN_UP);
@@ -118,7 +123,7 @@ static void check_cheats(void) {
         Test_Check(s_cheats[indices[i]] == 1, "accept and right turn the cheat on");
     }
     press(MWUI_IN_DOWN);
-    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLIMITED AMMO:"), "down leaves ALL WEAPONS");
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ALL WEAPONS:"), "down leaves ALL CHARACTERS");
 }
 
 /** Opens Credits from Cheats. */
@@ -212,6 +217,7 @@ int main(void) {
                                 .cheat_is_on = cheat_is_on,
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
+                                .mods = TEST_NO_MODS,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
                                 .audio = no_audio,

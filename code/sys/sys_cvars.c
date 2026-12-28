@@ -160,7 +160,10 @@ static const SysCvarRow table[] = {
     TOGGLE("g_censoredModels", "0"),
     {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
     TOGGLE("g_enableAllCheats", "0"),
-    TOGGLE("g_enableAllUnlocks", "0"),
+    /* Unlock All of the cartridge. Each additive pack has switches of its own (assets/pack_cheats.h). */
+    TOGGLE("g_unlockAllCharacters", "0"),
+    TOGGLE("g_unlockAllWeapons", "0"),
+    TOGGLE("g_unlockAllTrials", "0"),
     RANGE("g_weaponModels", "0", 0, 2),
     RANGE("g_threePlayerLayout", "1", 0, 2),
     RANGE("g_bloodColor", "0", 0, 2),

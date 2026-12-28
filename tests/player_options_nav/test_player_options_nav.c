@@ -19,6 +19,7 @@
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
 #include "ui/ui_scene.h"
@@ -271,6 +272,7 @@ int main(void)
                                 .cheat_is_on = no_cheat,
                                 .cheat_set = no_cheat_set,
                                 .cheat_is_locked = no_cheat,
+                                .mods = TEST_NO_MODS,
                                 .outputs = no_outputs,
                                 .credits_line = no_credits,
                                 .audio = test_audio_table,

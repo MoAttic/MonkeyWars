@@ -77,7 +77,7 @@ void Preview_RunSweep(int owner) {
         row = UI_SELECT_ID_CHARACTER_CELL + place;
     } else {
         row = UI_SELECT_ID_PACK_CELL + place - UI_SELECT_ROSTER;
-        if (Pack_CastAt((size_t)(place - UI_SELECT_ROSTER))->hidden) {
+        if (!Pack_CastOpen((size_t)(place - UI_SELECT_ROSTER))) {
             return; /* its square is empty, so no pointer moves onto it */
         }
     }

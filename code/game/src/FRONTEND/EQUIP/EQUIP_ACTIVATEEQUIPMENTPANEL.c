@@ -8,6 +8,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "TYPES.H"
 
 extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
@@ -100,7 +101,8 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         }
         const bool locked = (category == 2 || category == 3) && g_loadoutWeaponItems[value].kind == RACK_LOCKED_ITEM &&
                             !((u32)g_gameSettings.flags & RACK_ALL_ITEMS_FLAG) &&
-                            !Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[player], RACK_UNLOCK_FLAG);
+                            !Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[player], RACK_UNLOCK_FLAG) &&
+                            !G_OptionToggle("g_unlockAllWeapons");
         if (!taken && !locked) {
             Equip_ShowEquipChoice(player, category, value);
             panel->values[category] = value;

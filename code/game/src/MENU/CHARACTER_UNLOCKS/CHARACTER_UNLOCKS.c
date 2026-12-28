@@ -468,7 +468,7 @@ static void character_unlock_bits(u8 bits[4]) {
                 found = 1;
             }
         }
-        if (G_OptionToggle("g_enableAllUnlocks")) {
+        if (G_OptionToggle("g_unlockAllCharacters")) {
             found = 1;
         }
         Defs_SetBitValue(bits, i, found);
@@ -542,7 +542,7 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
         }
         kind = g_frontendKeyEntries[row].key;
     } else {
-        if (Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden) {
+        if (!Pack_CastOpen((size_t)(row - SELECT_ROSTER))) {
             return MOTECH_ERR_INVALID;
         }
         kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST + (row - SELECT_ROSTER);
@@ -558,8 +558,8 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
 void Menu_LeaveHiddenCharacters(void) {
     for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
         SelectionScreenPlayer *entry = choosing_entry(player);
-        const Pack_Character *pack = entry != nullptr ? Pack_CastByNumber(Menu_PackNumber(entry->kind)) : nullptr;
-        if (pack == nullptr || !pack->hidden) {
+        const int pack = entry != nullptr ? Menu_PackNumber(entry->kind) : -1;
+        if (pack < 0 || Pack_CastOpen((size_t)(pack - PACK_CHARACTER_FIRST))) {
             continue;
         }
         entry->kind = g_frontendKeyEntries[SELECT_ROW_ALWAYS_OPEN].key;
@@ -638,7 +638,8 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     }
     const int pack = Menu_PackNumber(entry->kind);
     if (pack >= 0) {
-        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks() || !Fighter_Ready(pack)) {
+        const int place = pack - PACK_CHARACTER_FIRST;
+        if (place >= Menu_OfferedPacks() || !Pack_CastOpen((size_t)place) || !Fighter_Ready(pack)) {
             return MOTECH_ERR_INVALID;
         }
     } else {
@@ -716,7 +717,7 @@ static bool showable(s32 row, u8 unlocked[4]) {
     if (row < SELECT_ROSTER) {
         return Defs_TestBit(unlocked, row) != 0;
     }
-    return !Pack_CastAt((size_t)(row - SELECT_ROSTER))->hidden && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
+    return Pack_CastOpen((size_t)(row - SELECT_ROSTER)) && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {

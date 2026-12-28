@@ -49,6 +49,8 @@ static const char *const k_cursor[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEA
 /* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
+/* The first tab of the Cheats page. A tab for each mod follows it. */
+#define BASE_TAB "RAGE WARS"
 /* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
  * and go back to their defaults. The binds and the input tuning are reset through the binding's own hook. */
 static const OptPresetValue k_n64_preset[] = {
@@ -134,7 +136,7 @@ enum { ANTIALIAS_COUNT = sizeof k_antialias / sizeof k_antialias[0], ANTIALIAS_O
 #define FIRST_SAMPLES "4"
 /* The steps of a volume slider from silent to full, the ones the audio options table takes. */
 enum { VOLUME_STEPS = 20 };
-/** Most characters of a monitor or audio device name a row shows. A longer name ends in three dots. */
+/** Most characters of a monitor, audio device or mod name a page shows. A longer name ends in three dots. */
 enum { OUTPUT_SHOWN = 20 };
 
 /* The text argument of a row macro is either a string literal, a port word the cartridge has no string for, or ROM(id) for
@@ -146,7 +148,6 @@ enum { OUTPUT_SHOWN = 20 };
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wmissing-field-initializers"
 
-#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = -1}
 #define LEVEL(text, id) {.kind = OPT_ROW_AUDIO_LEVEL, .caption = {text}, .cvar = (id), .section = -1}
 /* The audio rows show the options of MoTech's table, so their values and refusals are the table's own. With no audio open a
  * row with labels turns its saved setting, and a row with none names hardware and is greyed. */
@@ -167,8 +168,13 @@ enum { OUTPUT_SHOWN = 20 };
      .needs = (what)}
 #define PRESET(text, list) {.kind = OPT_ROW_PRESET, .caption = {text}, .preset = (list), .section = -1}
 #define HEADING(text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = -1}
-#define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
+#define SEC_CHEAT(sec, text, index) \
+    {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = (sec)}
+/* Unlock All of a list of the mod whose tab shows. A mod without that switch has no such row. */
+#define MOD_UNLOCK(text, list) \
+    {.kind = OPT_ROW_MOD_UNLOCK, .caption = {text}, .target = (list), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
+#define SEC_LINK(sec, text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = (sec)}
 /* A link of one tab in the group at the foot of its page, right above GO BACK. */
 #define FOOT_LINK(sec, text, owner) \
     {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = (sec), .foot = true}
@@ -253,13 +259,19 @@ static const OptRow k_audio_rows[] = {
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
-    CHEAT(ROM(ROM_TEXT_ALL_WEAPONS), 0),
-    CHEAT(ROM(ROM_TEXT_UNLIMITED_AMMO), 1),
-    CHEAT(ROM(ROM_TEXT_ALL_CHARACTERS), 2),
-    CHEAT(ROM(ROM_TEXT_EXTRA_MODES), 3),
-    OPT_TOGGLE("UNLOCK ALL CHEATS:", "g_enableAllCheats"),
-    OPT_TOGGLE("UNLOCK ALL CONTENT:", "g_enableAllUnlocks"),
-    LINK("CREDITS", OPT_PAGE_CREDITS),
+    /* The game, in the order of the settings bits in MENU_CHEATS.c */
+    SEC_CHEAT(0, ROM(ROM_TEXT_ALL_CHARACTERS), 0),
+    SEC_CHEAT(0, ROM(ROM_TEXT_ALL_WEAPONS), 1),
+    SEC_CHEAT(0, ROM(ROM_TEXT_UNLIMITED_AMMO), 2),
+    SEC_CHEAT(0, ROM(ROM_TEXT_EXTRA_MODES), 3),
+    SEC_TOGGLE(0, "UNLOCK ALL CHEATS:", "g_enableAllCheats"),
+    SEC_TOGGLE(0, "UNLOCK ALL CHARACTERS:", "g_unlockAllCharacters"),
+    SEC_TOGGLE(0, "UNLOCK ALL WEAPONS:", "g_unlockAllWeapons"),
+    SEC_TOGGLE(0, "UNLOCK ALL TRIALS:", "g_unlockAllTrials"),
+    /* The mod whose tab shows */
+    MOD_UNLOCK("UNLOCK ALL CHARACTERS:", PACK_LIST_CHARACTERS),
+    MOD_UNLOCK("UNLOCK ALL WEAPONS:", PACK_LIST_WEAPONS),
+    SEC_LINK(0, "CREDITS", OPT_PAGE_CREDITS),
     BACK,
 };
 static const OptRow k_credits_rows[] = {
@@ -282,6 +294,10 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 #define BACK_PAGE(id, label, width, table)                                                               \
     {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table),         \
      .back_gap = BACK_GAP, .start_on_back = true}
+/* A page with a tab for the game and one for each mod. Its cursor opens on GO BACK. */
+#define MOD_PAGE(id, label, width, table)                                                                \
+    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table),         \
+     .back_gap = BACK_GAP, .by_mod = true, .start_on_back = true}
 /* A question whose cursor opens on its last answer. It has no group at its foot. */
 #define ASK_PAGE(id, label, width, table) \
     {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
@@ -294,7 +310,7 @@ static const OptPage k_pages[] = {
     TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
     TAB_PAGE(20005, "Game options", k_game_tabs, 300.0f, k_game_rows),
     PAGE(20028, "Audio options", 300.0f, k_audio_rows),
-    BACK_PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
+    MOD_PAGE(20032, "Cheats", 300.0f, k_cheats_rows),
     BACK_PAGE(OPT_PAGE_CREDITS, "Credits", 260.0f, k_credits_rows),
     ASK_PAGE(OPT_PAGE_N64_RESET, "N64 reset confirmation", 220.0f, k_n64_reset_rows),
 };
@@ -313,6 +329,8 @@ static OptBinding s_bind;
 static bool s_bound;
 static OptBuilt s_built[sizeof k_pages / sizeof k_pages[0]];
 static int s_tab[sizeof k_pages / sizeof k_pages[0]];
+/* The name of the last mod tab asked for. */
+static char s_mod_tab[OUTPUT_SHOWN + 1];
 /* The monitors and playback devices of the machine, read again at every build and turn that shows them. */
 static OptOutputs s_outputs;
 /* The choices of RESOLUTION (first the automatic size, 0 by 0) and of FRAME LIMIT on the display of s_outputs. */
@@ -327,7 +345,8 @@ int Options_Bind(const OptBinding *binding) {
         return MOTECH_ERR_INVALID;
     const bool cheats = binding->cheat_is_on && binding->cheat_set && binding->cheat_is_locked;
     const bool machine = binding->outputs && binding->audio && binding->controls_reset;
-    if (!cheats || !machine || !binding->credits_line)
+    const bool mods = binding->mods.count && binding->mods.title && binding->mods.state && binding->mods.set;
+    if (!cheats || !machine || !mods || !binding->credits_line)
         return MOTECH_ERR_INVALID;
     s_bind = *binding;
     s_bound = true;
@@ -355,20 +374,89 @@ const OptRow *Options_RowFind(const char *cvar) {
     return nullptr;
 }
 
+int Options_TabCount(const OptPage *page) {
+    if (!page)
+        return 0;
+    if (!page->by_mod)
+        return page->tab_count;
+    const int mods = s_bound ? s_bind.mods.count() : 0;
+    return mods > 0 ? 1 + mods : 0;
+}
+
+/**
+ * Finds the active tab of a page. A mod that is gone since takes its tab with it.
+ * @param page One of the pages.
+ * @return The tab index, 0 for a page with no tabs.
+ */
+static int active_tab_of(const OptPage *page) {
+    const int count = Options_TabCount(page);
+    return count > 0 ? s_tab[page - k_pages] % count : 0;
+}
+
+/**
+ * Finds the mod whose tab shows.
+ * @return The mod, or -1 while the tab of the game shows.
+ */
+static int shown_mod(void) {
+    for (size_t i = 0; i < sizeof k_pages / sizeof k_pages[0]; ++i)
+        if (k_pages[i].by_mod)
+            return active_tab_of(&k_pages[i]) - 1;
+    return -1;
+}
+
+/**
+ * Reads the switch of a mod row.
+ * @param row Mod row.
+ * @return The switch, PACK_SWITCH_NONE while the tab of the game shows.
+ */
+static Pack_Switch mod_switch(const OptRow *row) {
+    const int mod = s_bound ? shown_mod() : -1;
+    return mod < 0 ? PACK_SWITCH_NONE : s_bind.mods.state(mod, (Pack_List)row->target);
+}
+
+/**
+ * Turns the switch of a mod row.
+ * @param row Mod row.
+ * @param on The new state.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED for a row with nothing to turn or the refusal of the mods.
+ */
+static int mod_switch_set(const OptRow *row, bool on) {
+    const Pack_Switch now = mod_switch(row);
+    if (now != PACK_SWITCH_ON && now != PACK_SWITCH_OFF)
+        return MOTECH_ERR_UNSUPPORTED;
+    return s_bind.mods.set(shown_mod(), (Pack_List)row->target, on);
+}
+
+/**
+ * Tells whether a tab of a page shows a row.
+ * @param page One of the pages.
+ * @param row Row of the page.
+ * @param tab Tab index, 0 for a page with no tabs.
+ * @return True for a row of the tab or of every tab.
+ */
+static bool tab_shows(const OptPage *page, const OptRow *row, int tab) {
+    if (row->kind == OPT_ROW_MOD_UNLOCK)
+        return s_bound && tab > 0 && s_bind.mods.state(tab - 1, (Pack_List)row->target) != PACK_SWITCH_NONE;
+    if (Options_TabCount(page) <= 0 || row->section < 0)
+        return true;
+    return row->section == tab;
+}
+
 int Options_TabAdjust(const OptPage *page, int delta) {
-    if (!page || page->tab_count <= 0)
+    const int tabs = Options_TabCount(page);
+    if (tabs <= 0)
         return MOTECH_ERR_INVALID;
     if (delta != -1 && delta != 1)
         return MOTECH_ERR_INVALID;
     const ptrdiff_t slot = page - k_pages;
     if (slot < 0 || slot >= Options_PageCount())
         return MOTECH_ERR_INVALID;
-    s_tab[slot] = (s_tab[slot] + delta + page->tab_count) % page->tab_count;
+    s_tab[slot] = (active_tab_of(page) + delta + tabs) % tabs;
     return MOTECH_OK;
 }
 
 int Options_TabSet(const OptPage *page, int index) {
-    if (!page || index < 0 || index >= page->tab_count)
+    if (index < 0 || index >= Options_TabCount(page))
         return MOTECH_ERR_INVALID;
     const ptrdiff_t slot = page - k_pages;
     if (slot < 0 || slot >= Options_PageCount())
@@ -577,9 +665,9 @@ static int outputs_read(void) {
 }
 
 /**
- * Tells whether a row is greyed: a cheat the profiles have not earned, the resolution outside a window, whose size is then
- * the display's own, the monitor in a window or with no second one to move to, the audio hardware with no audio open and a row
- * whose needed setting is off. A greyed setting keeps its value.
+ * Tells whether a row is greyed: a cheat the profiles have not earned, a mod list that is open as a whole, the resolution
+ * outside a window, whose size is then the display's own, the monitor in a window or with no second one to move to, the audio
+ * hardware with no audio open and a row whose needed setting is off. A greyed setting keeps its value.
  * @param row Row table entry.
  * @return True for a greyed row.
  */
@@ -591,6 +679,8 @@ static bool row_disabled(const OptRow *row) {
     switch (row->kind) {
     case OPT_ROW_CHEAT:
         return s_bind.cheat_is_locked(row->target) != 0;
+    case OPT_ROW_MOD_UNLOCK:
+        return mod_switch(row) == PACK_SWITCH_OPEN;
     case OPT_ROW_RESOLUTION:
         return !windowed();
     case OPT_ROW_MONITOR:
@@ -797,8 +887,8 @@ static int limit_next(const OptRow *row, const char *text, int delta) {
 }
 
 /**
- * Writes a monitor or device name in the letters the menu font draws: capitals, with a question mark for a character
- * outside ASCII and three dots for a name cut short.
+ * Writes the name of a monitor, a device or a mod in the letters the menu font draws: capitals, with a question mark for a
+ * character outside ASCII and three dots for a name cut short.
  * @param out Destination text.
  * @param capacity Byte capacity of out, more than OUTPUT_SHOWN.
  * @param name The name.
@@ -819,6 +909,17 @@ static void output_label(char *out, size_t capacity, const char *name) {
     out[at] = 0;
     if (*name && at > 3)
         memcpy(out + at - 3, "...", 3);
+}
+
+const char *Options_TabName(const OptPage *page, int index) {
+    if (index < 0 || index >= Options_TabCount(page))
+        return nullptr;
+    if (!page->by_mod)
+        return page->tabs[index];
+    if (index == 0)
+        return BASE_TAB;
+    output_label(s_mod_tab, sizeof s_mod_tab, s_bind.mods.title(index - 1));
+    return s_mod_tab;
 }
 
 /**
@@ -993,6 +1094,12 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
             return MOTECH_ERR_NOT_FOUND;
         return value_text(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
     }
+    if (row->kind == OPT_ROW_MOD_UNLOCK) {
+        const Pack_Switch now = mod_switch(row);
+        if (now == PACK_SWITCH_NONE)
+            return MOTECH_ERR_NOT_FOUND;
+        return value_text(out, capacity, "%s", now == PACK_SWITCH_OFF ? "OFF" : "ON");
+    }
     if (!row->cvar)
         return MOTECH_OK;
     MoTechAudioOptions *table;
@@ -1106,6 +1213,8 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         s_bind.cheat_set(row->target, s_bind.cheat_is_on(row->target) ? 0 : 1);
         return MOTECH_OK;
     }
+    if (row->kind == OPT_ROW_MOD_UNLOCK)
+        return mod_switch_set(row, mod_switch(row) == PACK_SWITCH_OFF);
     if (row->kind == OPT_ROW_PRESET)
         return preset_apply(row->preset);
     MoTechAudioOptions *table;
@@ -1176,6 +1285,8 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
         return MOTECH_OK;
     }
+    if (row->kind == OPT_ROW_MOD_UNLOCK)
+        return mod_switch_set(row, level >= 0.5f);
     MoTechAudioOptions *table;
     if (row_option(row, &table))
         return audio_set_level(row, level);
@@ -1245,7 +1356,7 @@ const char *Options_RowCaption(const OptRow *row) {
 static int tab_rows(const OptPage *page, int tab) {
     int count = 0;
     for (int i = 0; i < page->count; ++i)
-        count += page->tab_count <= 0 || page->rows[i].section < 0 || page->rows[i].section == tab;
+        count += tab_shows(page, &page->rows[i], tab);
     return count;
 }
 
@@ -1260,7 +1371,7 @@ static float foot_room(const OptPage *page, int tab) {
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
     int longest = tab_rows(page, tab);
     const int shown = longest;
-    for (int i = 0; i < page->tab_count; ++i) {
+    for (int i = 0; i < Options_TabCount(page); ++i) {
         const int rows = tab_rows(page, i);
         longest = rows > longest ? rows : longest;
     }
@@ -1289,12 +1400,13 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     if (slot < 0 || slot >= Options_PageCount())
         return nullptr;
     OptBuilt *built = &s_built[slot];
-    const int active_tab = page->tab_count > 0 ? s_tab[slot] % page->tab_count : 0;
+    const int tabs = Options_TabCount(page);
+    const int active_tab = active_tab_of(page);
     const int kept = focus_id ? *focus_id : 0;
     int written = 0;
     int first = 0;
     int last = 0;
-    bool keep = kept == OPT_TAB_ID && page->tab_count > 0;
+    bool keep = kept == OPT_TAB_ID && tabs > 0;
     bool footed = false;
     built->page = page;
     for (int i = 0; i < page->count; ++i)
@@ -1303,12 +1415,13 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
                 return nullptr;
             break;
         }
-    if (page->tab_count > 0) {
-        built->kids[written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = page->tabs[active_tab]};
+    if (tabs > 0) {
+        const char *name = Options_TabName(page, active_tab);
+        built->kids[written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = name};
     }
     for (int i = 0; i < page->count; ++i) {
         const OptRow *row = &page->rows[i];
-        if (page->tab_count > 0 && row->section >= 0 && row->section != active_tab)
+        if (!tab_shows(page, row, active_tab))
             continue;
         if (row->foot && !footed && page->back_gap > 0.0f) {
             built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = foot_room(page, active_tab)};
@@ -1338,6 +1451,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_TOGGLE:
         case OPT_ROW_CHOICE:
         case OPT_ROW_CHEAT:
+        case OPT_ROW_MOD_UNLOCK:
         case OPT_ROW_RESOLUTION:
         case OPT_ROW_FRAME_LIMIT:
         case OPT_ROW_SYNC:
@@ -1366,7 +1480,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         else if (first)
             *focus_id = first;
         else
-            *focus_id = page->tab_count > 0 ? OPT_TAB_ID : 0;
+            *focus_id = tabs > 0 ? OPT_TAB_ID : 0;
     }
     return &built->root;
 }

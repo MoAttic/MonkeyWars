@@ -63,7 +63,7 @@ void Menu_OpenCharacters(bool open[]);
  * @param player Player slot 0 to 3.
  * @param row Row of the roster table, or 17 plus the place of a pack character in the cast.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range, a locked character or a pack
- *         character that is hidden or that the play mode does not offer, or the refusal of the preview.
+ *         character that is hidden, locked or not offered by the play mode, or the refusal of the preview.
  */
 int Menu_ChoosePlayerCharacter(s32 player, s32 row);
 
@@ -81,7 +81,10 @@ bool Menu_BayWaits(int seat);
  */
 bool Menu_BayShows(int seat);
 
-/** Moves each choosing player off a pack character that is hidden, to the character of the cartridge that is always open. */
+/**
+ * Moves each choosing player off a pack character that is hidden or locked, to the character of the cartridge that is always
+ * open.
+ */
 void Menu_LeaveHiddenCharacters(void);
 
 /**

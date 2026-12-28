@@ -11,6 +11,7 @@
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/ui_scene.h"
 #include "../split_combos.h"
 #include "../test_audio_table.h"
@@ -134,7 +135,7 @@ int main(void) {
                    motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK,
                "the table holds the volume cvars with no audio open");
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
-                          .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .outputs = outputs,
+                          .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .mods = TEST_NO_MODS, .outputs = outputs,
                           .credits_line = credits_line, .audio = test_audio_table,
                           .controls_reset = controls_reset};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");

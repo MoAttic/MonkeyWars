@@ -41,7 +41,8 @@ set_source_files_properties(${join_units} ${preview_units} ${native_units} PROPE
 native_edges_test(native_audio_options ${native_units})
 target_link_libraries(test_native_audio_options PRIVATE rage_options motech_core motech_render motech_audio m)
 native_edges_test(native_join ${join_units} "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c")
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
+    "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c")
 target_link_libraries(test_native_join PRIVATE rage_options motech_core motech_pack motech_ui motech_render
     motech_input m)
 native_edges_test(native_preview ${preview_units})

@@ -101,6 +101,13 @@ void Fixture_Boot(uint8_t poison);
 /** Sets the two option switches the units read. */
 void Fixture_Options(bool all_unlocks, bool all_cheats);
 
+/**
+ * Turns one option.
+ * @param name Its cvar.
+ * @param on The new state.
+ */
+void Fixture_Option(const char *name, bool on);
+
 /** Seats a human on a seat with a character, its profile belonging to no card. */
 void Fixture_Seat(int seat, int character);
 

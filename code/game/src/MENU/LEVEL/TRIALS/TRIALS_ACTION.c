@@ -112,13 +112,13 @@ static int trials_read_name(int trial) {
 
 /**
  * Fills the trial map: the first trial, every trial the seated player finished in this play mode and every trial those lead
- * to are open. Enable All Unlocks opens them all.
+ * to are open. Unlock All Trials opens them all.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a play mode with no trials, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
  */
 static int trials_load(void) {
     TrialCatalogue *map = &g_trialCatalogue;
     const int mode = g_gameSettings.controllerMode;
-    const bool all = G_OptionToggle("g_enableAllUnlocks");
+    const bool all = G_OptionToggle("g_unlockAllTrials");
 
     if (mode < 1 || mode > TRIALS_MODE_COUNT) {
         return MOTECH_ERR_INVALID;
@@ -413,7 +413,7 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     }
     trials_kept = TRIALS_NOT_KEPT;
     u8 *finished = g_localPlayerProfiles[map->player].levelFlags[g_gameSettings.controllerMode - 1];
-    const bool all = G_OptionToggle("g_enableAllUnlocks");
+    const bool all = G_OptionToggle("g_unlockAllTrials");
     *catalog = (TrialsCatalog){.focus = map->selection};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
         const s32 *next = g_trialCatalogueStages[i].neighbors;

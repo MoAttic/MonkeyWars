@@ -110,7 +110,11 @@ static void check_characters(void) {
     /* A profile with no player counts for nobody. */
     g_localPlayerProfiles[0].player = -1;
     Test_Check(count_open() == 0, "an empty seat unlocks no character");
-    Fixture_Options(true, false);
+    Fixture_Option("g_unlockAllWeapons", true);
+    Fixture_Option("g_unlockAllTrials", true);
+    Test_Check(count_open() == 0, "the switches of the weapons and the trials unlock no character");
+    Fixture_Options(false, false);
+    Fixture_Option("g_unlockAllCharacters", true);
     Test_Check(count_open() == ROSTER - 4,
                "the switch opens all but the four of no one player trial");
     g_gameSettings.controllerMode = MODE_MATCH;
@@ -130,6 +134,13 @@ static void check_weapon_sets(void) {
     int icons[8];
     const int fresh = Menu_TrialLoadout(0, icons, 8);
     Test_Check(fresh == 3, "a new profile carries the three of its eight weapons it has");
+    Fixture_Option("g_unlockAllCharacters", true);
+    Test_Check(Menu_TrialLoadout(0, icons, 8) == fresh, "the switch of the characters unlocks no weapon");
+    Fixture_Options(false, false);
+    Fixture_Option("g_unlockAllWeapons", true);
+    Test_Check(Menu_TrialLoadout(0, icons, 8) > fresh, "the switch of the weapons carries the others too");
+    Fixture_Options(false, false);
+    Test_Check(Menu_TrialLoadout(0, icons, 8) == fresh, "and they are locked again once it is off");
 
     for (int trial = 0; trial < 12; trial++) {
         const int before = Menu_TrialLoadout(0, icons, 8);
@@ -153,6 +164,13 @@ static void check_weapon_sets(void) {
                        Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[0], weapon),
                    "the match gives the weapons the profile unlocked");
     }
+    memset(player.slots, 0, sizeof player.slots);
+    Fixture_Option("g_unlockAllWeapons", true);
+    Achieve_ApplyProfileWeaponUnlocks(&player);
+    for (int weapon = 1; weapon <= 8; weapon++) {
+        Test_Check(player.slots[weapon].kind == 1, "the match gives every weapon of the character with the switch on");
+    }
+    Fixture_Options(false, false);
 }
 
 /* One finished match between two humans, with every medal threshold met or missed by one. */

@@ -29,10 +29,10 @@ int G_MenuOptionsSetLevel(int owner, int id, float level) {
     const OptPage *page = Options_PageFind(owner);
     if (!page)
         return MOTECH_ERR_NOT_FOUND;
-    if (id == OPT_TAB_ID && page->tab_count > 0) {
+    if (id == OPT_TAB_ID && Options_TabCount(page) > 0) {
         if (!(level >= 0.0f && level <= 1.0f))
             return MOTECH_ERR_INVALID;
-        const int status = Options_TabSet(page, (int)(level * (float)(page->tab_count - 1) + 0.5f));
+        const int status = Options_TabSet(page, (int)(level * (float)(Options_TabCount(page) - 1) + 0.5f));
         return status != MOTECH_OK ? status : UI_ScreenRefresh(owner);
     }
     if (id < 1 || id > page->count)
@@ -94,7 +94,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     default:
         return MOTECH_ERR_INVALID;
     }
-    if (action->id == OPT_TAB_ID && page->tab_count > 0) {
+    if (action->id == OPT_TAB_ID && Options_TabCount(page) > 0) {
         const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
         int status = Options_TabAdjust(page, delta);
         if (status != MOTECH_OK)
@@ -117,6 +117,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_TOGGLE:
     case OPT_ROW_CHOICE:
     case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
     case OPT_ROW_RESOLUTION:
     case OPT_ROW_FRAME_LIMIT:
     case OPT_ROW_SYNC:

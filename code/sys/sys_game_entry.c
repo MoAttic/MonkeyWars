@@ -25,6 +25,7 @@
 #include "assets/pack_additive.h"
 #include "assets/pack_cues.h"
 #include "assets/pack_cast.h"
+#include "assets/pack_cheats.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
@@ -1782,12 +1783,18 @@ static int bind_assets(void) {
         (void)fprintf(stderr, "plugins: the level sections were refused: %s\n", motech_status_name(status));
         return status;
     }
+    status = Pack_CheatsBind(motech_engine_cvars(engine));
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "plugins: the unlock switches of the packs were refused: %s\n", motech_status_name(status));
+        return status;
+    }
     static OptBinding options;
     options = (OptBinding){.cvars = motech_engine_cvars(engine),
                            .config = motech_engine_config(engine),
                            .cheat_is_on = Cheat_IsOn,
                            .cheat_set = Cheat_Set,
                            .cheat_is_locked = Cheat_Locked,
+                           .mods = {Pack_CheatsCount, Pack_CheatsTitle, Pack_CheatsState, Pack_CheatsSet},
                            .outputs = options_outputs,
                            .credits_line = Credits_Line,
                            .audio = S_Options,
@@ -1822,6 +1829,7 @@ static int bind_assets(void) {
  */
 static void release_assets(void) {
     drop_reads();
+    (void)Pack_CheatsBind(nullptr); /* to let go is never refused */
     Fighter_Shutdown();
     UI_Shutdown();
     Scene_LevelsUnbind();

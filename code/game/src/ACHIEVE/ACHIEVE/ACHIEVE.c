@@ -12,6 +12,7 @@
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/STATERECAT91.H"
 #include "ACHIEVE/PRESET_AND_WEAPON_UNLOCK_VIEWS.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "stddef.h"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -229,6 +230,7 @@ enum { ACHIEVE_WEAPON_BASE = 1219 };
 
 /**
  * Gives a one player trial's human the weapons of the character that the player's profile unlocked, each in its slot.
+ * Unlock All Weapons gives every one.
  * @param player Player with a definition and a settings record. A bot and an empty seat are left as they are.
  */
 void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player) {
@@ -244,7 +246,10 @@ void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player) {
     u8 *profile = (u8 *)&g_localPlayerProfiles[settings->slot];
     for (s32 i = 0; i < (s32)(sizeof model->slots / sizeof model->slots[0]); i++) {
         const s32 weapon = model->slots[i] - ACHIEVE_WEAPON_BASE;
-        if (weapon >= 0 && weapon < ACHIEVE_PLAYER_WEAPONS && Player_HasProfileUnlockFlag(profile, weapon) == 1) {
+        if (weapon < 0 || weapon >= ACHIEVE_PLAYER_WEAPONS) {
+            continue;
+        }
+        if (Player_HasProfileUnlockFlag(profile, weapon) == 1 || G_OptionToggle("g_unlockAllWeapons")) {
             player->slots[weapon].kind = 1;
             player->slots[weapon].category = (s8)i;
         }

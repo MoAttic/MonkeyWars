@@ -33,6 +33,7 @@
 #include "ui/binding_menu.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
@@ -138,6 +139,7 @@ static void bind_rows(void) {
                            .cheat_is_on = cheat_is_on,
                            .cheat_set = cheat_set,
                            .cheat_is_locked = cheat_is_locked,
+                           .mods = TEST_NO_MODS,
                            .outputs = outputs,
                            .credits_line = credits_line,
                            .audio = test_audio_table,
@@ -487,6 +489,7 @@ static void rows_apply_revert(void) {
                                 .cheat_is_on = cheat_is_on,
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
+                                .mods = TEST_NO_MODS,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
                                 .audio = test_audio_table,

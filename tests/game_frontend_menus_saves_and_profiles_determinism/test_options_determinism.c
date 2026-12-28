@@ -17,6 +17,7 @@
 #include "sys/sys_cvars.h"
 #include "test_audio_table.h"
 #include "ui/screens/options_rows.h"
+#include "../test_no_mods.h"
 #include "ui/ui_screen.h"
 
 enum {
@@ -183,6 +184,7 @@ static void scenario(const DetInput *input, Det *det) {
                                 .cheat_is_on = cheat_is_on,
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
+                                .mods = TEST_NO_MODS,
                                 .outputs = outputs,
                                 .credits_line = credits_line,
                                 .audio = test_audio_table,

@@ -119,7 +119,7 @@ typedef struct UI_SelectState {
     UI_SelectBot join[UI_SELECT_BOTS];
     bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
     int packs;                                 /* pack characters that may be chosen */
-    bool (*pack_hidden)(int place);            /* tells whether a pack character did not load, whose square stays empty */
+    bool (*pack_hidden)(int place);            /* tells whether a pack character is locked or did not load, whose square stays empty */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */
     UI_SelectRing ring;

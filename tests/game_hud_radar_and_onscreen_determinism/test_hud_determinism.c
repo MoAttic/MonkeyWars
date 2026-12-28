@@ -3,6 +3,7 @@
  * markers, run from the game units. Two fresh runs that differ only in their poison bytes (0xA5 and
  * 0x5A: heap blocks, stack, camera records, text style and the recording itself) must record the
  * same draws bit for bit, and different inputs different draws. */
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
@@ -503,7 +504,48 @@ static void check_killfeed(void) {
     Test_Check(trimmed, "the padded name is shown trimmed");
 }
 
+/** Plays the turn of one HUD icon and gives the authored frames it takes.
+ * @param slot The mover of the icon: 9 for the score, 10 for the count, 11 for the squad.
+ * @param builds Frames built for each authored frame.
+ */
+static int icon_turn(int slot, int builds) {
+    const Run run = {480, 360, 480, 360, 1, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    g_gameSettings.counters.m_bFragTagOn = slot == 10;
+    g_gameSettings.counters.m_bCTFOn = slot == 11;
+    SharedPlayer *player = &s_players[0];
+    for (int other = 9; other <= 11; ++other) {
+        player->hudMovers[other].state = other == slot ? 2 : 1;
+    }
+    const s32 *shown = slot == 9 ? &player->scoreFrame : slot == 10 ? &player->countFrame : &player->squadFrame;
+    for (int frame = 1; frame <= 200; ++frame) {
+        for (int build = 0; build < builds; ++build) {
+            const s32 before = *shown;
+            Game_AuthoredFrameNote(build == 0);
+            Hud_FrameOpen();
+            Player_DrawHeadsUpDisplay(player, &s_cameras[0]);
+            direct_close();
+            Test_Check(build == 0 || *shown == before, "an icon turns only on an authored frame");
+        }
+        if (player->hudMovers[slot].state == 1) {
+            Game_AuthoredFrameNote(true);
+            return frame;
+        }
+    }
+    Test_Check(false, "the icon comes to rest");
+    return 0;
+}
+
 static void check_counters(void) {
+    for (int slot = 9; slot <= 11; ++slot) {
+        const int turn = icon_turn(slot, 1);
+        Test_Check(turn >= 4, "an icon shows each of its pictures");
+        for (int builds = 2; builds <= 8; builds *= 2) {
+            Test_Check(icon_turn(slot, builds) == turn, "an icon turns for the same time at every build rate");
+        }
+    }
+
     const Run run = {480, 360, 480, 360, 1, 60, 1};
     reset(&run, 0xA5);
     seat_players(&run);

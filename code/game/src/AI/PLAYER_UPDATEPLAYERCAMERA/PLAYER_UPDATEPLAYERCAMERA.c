@@ -322,7 +322,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         ((SharedPlayer *)player)->killHistoryTimers[i] = 0xFF;
                     }
                 } else {
-                    if (++((SharedPlayer *)player)->scoreFrame >= frames * 4) {
+                    if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->scoreFrame >= frames * 4) {
                         ((SharedPlayer *)player)->scoreFrame = 0;
                         ((SharedPlayer *)player)->hudMovers[9].state = 1;
                         ((SharedPlayer *)player)->killHistoryIndex = 0;
@@ -443,7 +443,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     if (((SharedPlayer *)player)->hudMovers[10].state < 2) {
                         OnScreen_DrawSpriteResource(509, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } else {
-                        if (++((SharedPlayer *)player)->countFrame >= n * 4) {
+                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->countFrame >= n * 4) {
                             ((SharedPlayer *)player)->countFrame = 0;
                             ((SharedPlayer *)player)->hudMovers[10].state = 1;
                         }
@@ -487,7 +487,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     if (((SharedPlayer *)player)->hudMovers[11].state < 2) {
                         OnScreen_DrawSpriteResource(513, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } else {
-                        if (++((SharedPlayer *)player)->squadFrame >= frames * 4) {
+                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->squadFrame >= frames * 4) {
                             ((SharedPlayer *)player)->squadFrame = 0;
                             ((SharedPlayer *)player)->hudMovers[11].state = 1;
                         }

@@ -498,7 +498,9 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
         const bool named = line->step == SYS_BOOT_STEP_RUNNING
                                ? sys_boot_running_layout(font, line->name, log->dots, left, top, capital_h, room, &row->name)
                                : sys_boot_left_layout(font, line->name, left, top, capital_h, room, &row->name);
-        if (!named || (state[0] && !sys_boot_left_layout(font, state, column, top, capital_h, right - column, &row->state)))
+        if (!named)
+            return false;
+        if (state[0] && !sys_boot_left_layout(font, state, column, top, capital_h, right - column, &row->state))
             return false;
         row->step = line->step;
         row->patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(top - pad),
@@ -506,8 +508,9 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
                                   .height = (uint32_t)ceilf(capital_h + 2.0f * pad)};
         ++out->count;
     }
-    if (!sys_boot_percent_layout(font, log->fraction, track, right, capital_h, &out->percent) ||
-        (log->prompt && !sys_boot_left_layout(font, log->prompt, left, prompt_top, capital_h, right - left, &out->prompt)))
+    if (!sys_boot_percent_layout(font, log->fraction, track, right, capital_h, &out->percent))
+        return false;
+    if (log->prompt && !sys_boot_left_layout(font, log->prompt, left, prompt_top, capital_h, right - left, &out->prompt))
         return false;
     sys_boot_activity_layout(font, log->activity, left + capital_h, right, live_top, capital_h, &out->activity);
     const float above = fminf((float)track.y, out->percent.top) - pad;

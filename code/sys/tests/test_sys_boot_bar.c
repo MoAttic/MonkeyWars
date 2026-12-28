@@ -155,7 +155,7 @@ static void check_log(void) {
 
 /* The dots run one, two, three and around again with the clock, and the live text keeps what a font can set. */
 static void check_live(void) {
-    for (uint64_t ms = 0; ms < 6u * SYS_BOOT_DOT_MS; ++ms)
+    for (uint64_t ms = 0; ms < (uint64_t)6 * SYS_BOOT_DOT_MS; ++ms)
         check(sys_boot_dots(ms) == 1u + ms / SYS_BOOT_DOT_MS % 3u, "the dots follow the clock");
     SysBootLog log = {0};
     sys_boot_log_live(&log, "Writing textures/world/0123.png", SYS_BOOT_DOT_MS);

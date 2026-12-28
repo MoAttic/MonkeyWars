@@ -948,10 +948,10 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
         uint8_t white[3];
         sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
         prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->live_patch, w, h, black, black);
-        ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]) &&
-             boot_submit_text(commands, &scene->percent, white, 2 * SYS_BOOT_LOG_LINES, w, h) &&
-             boot_submit_text(commands, &scene->activity, white, 2 * SYS_BOOT_LOG_LINES + 1, w, h) &&
-             boot_submit_text(commands, &scene->prompt, white, 2 * SYS_BOOT_LOG_LINES + 2, w, h);
+        ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]);
+        const SysBootText *const texts[] = {&scene->percent, &scene->activity, &scene->prompt};
+        for (unsigned i = 0; ok && i < sizeof texts / sizeof texts[0]; ++i)
+            ok = boot_submit_text(commands, texts[i], white, 2 * SYS_BOOT_LOG_LINES + i, w, h);
     }
     static R_Vertex track_vertices[4], fill_vertices[4];
     prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);

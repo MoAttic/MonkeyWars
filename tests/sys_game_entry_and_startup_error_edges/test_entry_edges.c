@@ -562,7 +562,7 @@ static void font_pack(char *path, const char *name, bool whole) {
     InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
     Test_Check(writer && !inst_zip_writer_add(writer, "data/ui_hud_font_widths.bin", widths, sizeof widths), "the widths");
     if (whole) {
-        const InstPng png = {.width = 192, .height = 72, .depth = 8, .type = INST_PNG_RGBA, .stride = 192 * 4, .rows = rgba};
+        const InstPng png = {.width = 192, .height = 72, .depth = 8, .type = INST_PNG_RGBA, .stride = (size_t)192 * 4, .rows = rgba};
         uint8_t *bytes = nullptr;
         size_t size = 0;
         Test_Check(!inst_png_write(&png, &bytes, &size) &&

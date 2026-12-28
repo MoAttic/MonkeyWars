@@ -234,8 +234,8 @@ clean.boolean-chain code/renderer/r_plugin.c 16
 clean.boolean-chain code/renderer/r_present.c 3
 clean.boolean-chain code/renderer/r_prop_glow.c 2
 clean.boolean-chain code/renderer/r_smoke.c 2
-clean.boolean-chain code/sys/sys_boot_bar.h 6
-clean.boolean-chain code/sys/sys_boot_font.c 2
+clean.boolean-chain code/sys/sys_boot_bar.h 5
+clean.boolean-chain code/sys/sys_boot_font.c 1
 clean.boolean-chain code/sys/sys_commands.c 3
 clean.boolean-chain code/sys/sys_core.c 4
 clean.boolean-chain code/sys/sys_crash.c 2
@@ -418,7 +418,7 @@ clean.no-void-error-discard code/sys/sys_core.c 10
 clean.no-void-error-discard code/sys/sys_crash.c 2
 clean.no-void-error-discard code/sys/sys_first_run.c 1
 clean.no-void-error-discard code/sys/sys_frame.c 10
-clean.no-void-error-discard code/sys/sys_game_entry.c 3
+clean.no-void-error-discard code/sys/sys_game_entry.c 2
 clean.no-void-error-discard code/sys/sys_gpu_gles3.c 5
 clean.no-void-error-discard code/sys/sys_jobs.c 1
 clean.no-void-error-discard code/sys/sys_live.c 5

@@ -229,7 +229,7 @@ static void check_bar_inputs(const UI_Assets *assets)
 
     /* The live text follows the percent, and the dots follow the clock. */
     UI_ProgressOverlaySet(true, 0.5f, "AB");
-    UI_ProgressOverlayLive("Writing 1.png", 2u * SYS_BOOT_DOT_MS);
+    UI_ProgressOverlayLive("Writing 1.png", (uint64_t)2 * SYS_BOOT_DOT_MS);
     Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * (2 + 3 + 3 + 12),
                "the work shows under the bar and three dots behind its name");
     UI_ProgressOverlayLive(nullptr, 0);

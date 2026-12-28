@@ -32,6 +32,22 @@ static int refuse(char *why, size_t capacity, const char *path, const char *reas
 }
 
 /**
+ * Tells whether a list of names holds a name.
+ * @param names The names, separated and closed by spaces.
+ * @param key The name.
+ * @param length Its length, above zero.
+ * @return true for a whole name of the list.
+ */
+static bool lists(const char *names, const char *key, size_t length)
+{
+    for (const char *at = strstr(names, key); at; at = strstr(at + 1, key)) {
+        const bool starts = at == names || at[-1] == ' ';
+        if (starts && at[length] == ' ') return true;
+    }
+    return false;
+}
+
+/**
  * Tells whether a value is an object that holds no member outside a list.
  * @param object The value.
  * @param names The members of the schema, separated and closed by spaces.
@@ -43,9 +59,7 @@ static bool members_within(const Com_Json *object, const char *names)
     for (size_t i = 0; i < Com_JsonSize(object); ++i) {
         size_t length = 0;
         const char *key = Com_JsonKeyAt(object, i, &length);
-        const char *at = strstr(names, key);
-        while (at && !((at == names || at[-1] == ' ') && at[length] == ' ')) at = strstr(at + 1, key);
-        if (!length || !at || strchr(key, ' ')) return false;
+        if (!length || strchr(key, ' ') || !lists(names, key, length)) return false;
     }
     return true;
 }
@@ -109,8 +123,10 @@ static int load_mesh(MoTechVfs *vfs, const char *path, uint32_t surfaces, Pack_C
     if (mesh->size >= MTLM_HEADER_BYTES) memcpy(header, bytes, sizeof header);
     const uint64_t need = MTLM_HEADER_BYTES + 12u * (uint64_t)header[2] + 14u * (uint64_t)header[3];
     /* The writer pads the file to four bytes. */
-    if (mesh->size < MTLM_HEADER_BYTES || memcmp(bytes, "MTLM", 4) != 0 || header[1] != 1 || !header[2] || !header[3] ||
-        mesh->size < need || mesh->size - need > 3)
+    const bool headed = mesh->size >= MTLM_HEADER_BYTES && memcmp(bytes, "MTLM", 4) == 0 && header[1] == 1;
+    const bool filled = header[2] && header[3];
+    const bool whole = mesh->size >= need && mesh->size - need <= 3;
+    if (!headed || !filled || !whole)
         return refuse(why, capacity, path, "not a whole MTLM of version 1", MOTECH_ERR_FORMAT);
     mesh->vert_count = header[2];
     mesh->tri_count = header[3];
@@ -150,12 +166,13 @@ static int read_surfaces(const Com_Json *list, Pack_ArenaFile *out)
         const Com_Json *climb = Com_JsonMember(entry, "climb");
         Pack_Surface *surface = &out->surfaces[i];
         surface->wet = Com_JsonContains(entry, "water_y");
-        if (!members_within(entry, "solid water_y damage climb ") || !Com_JsonIsBool(solid) ||
-            (climb && !Com_JsonIsBool(climb)) ||
-            (surface->wet && !number(Com_JsonMember(entry, "water_y"), &surface->water_y)) ||
-            (Com_JsonContains(entry, "damage") &&
-             (!number(Com_JsonMember(entry, "damage"), &surface->damage) || surface->damage < 0.0f)))
-            return MOTECH_ERR_FORMAT;
+        const bool climb_read = !climb || Com_JsonIsBool(climb);
+        const bool flags_read = members_within(entry, "solid water_y damage climb ") && Com_JsonIsBool(solid) && climb_read;
+        const bool water_read = !surface->wet || number(Com_JsonMember(entry, "water_y"), &surface->water_y);
+        bool damage_read = true;
+        if (Com_JsonContains(entry, "damage"))
+            damage_read = number(Com_JsonMember(entry, "damage"), &surface->damage) && surface->damage >= 0.0f;
+        if (!flags_read || !water_read || !damage_read) return MOTECH_ERR_FORMAT;
         surface->solid = Com_JsonGetBool(solid);
         surface->climb = climb && Com_JsonGetBool(climb);
     }
@@ -179,11 +196,14 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
     const char *node = Com_JsonGetString(Com_JsonMember(entry, "node"), nullptr);
     const char *mesh = path_member(entry, "collision");
     const Com_Json *stops = Com_JsonMember(entry, "stops");
-    if (!members_within(entry, "object actor instance node collision stops speed rest ") || !node || !node[0] ||
-        !mesh || !Com_JsonIsArray(stops) || Com_JsonSize(stops) != 2 ||
-        !numbers(Com_JsonAt(stops, 0), lift->stops[0], 3) || !numbers(Com_JsonAt(stops, 1), lift->stops[1], 3) ||
-        !number(Com_JsonMember(entry, "speed"), &lift->speed) || lift->speed < 0.0f ||
-        !numbers(Com_JsonMember(entry, "rest"), lift->rest, 2) || lift->rest[0] < 0.0f || lift->rest[1] < 0.0f)
+    if (!members_within(entry, "object actor instance node collision stops speed rest ") || !node || !mesh)
+        return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
+    const bool paired = node[0] && Com_JsonIsArray(stops) && Com_JsonSize(stops) == 2;
+    const bool placed = paired && numbers(Com_JsonAt(stops, 0), lift->stops[0], 3) &&
+                        numbers(Com_JsonAt(stops, 1), lift->stops[1], 3);
+    const bool paced = number(Com_JsonMember(entry, "speed"), &lift->speed) && lift->speed >= 0.0f;
+    const bool rested = numbers(Com_JsonMember(entry, "rest"), lift->rest, 2) && lift->rest[0] >= 0.0f && lift->rest[1] >= 0.0f;
+    if (!placed || !paced || !rested)
         return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
     while (lift->node < out->scene.node_count && strcmp(out->scene.nodes[lift->node].name, node) != 0) ++lift->node;
     if (lift->node == out->scene.node_count)
@@ -236,8 +256,9 @@ static int read_ladders(const char *json, const Com_Json *ladders, Pack_ArenaFil
     for (; out->ladder_count < count; ++out->ladder_count) {
         const Com_Json *entry = Com_JsonAt(ladders, out->ladder_count);
         Pack_Ladder *ladder = &out->ladders[out->ladder_count];
-        if (!members_within(entry, "foot head ") || !numbers(Com_JsonMember(entry, "foot"), ladder->foot, 3) ||
-            !numbers(Com_JsonMember(entry, "head"), ladder->head, 3) || ladder->head[1] <= ladder->foot[1])
+        const bool read = members_within(entry, "foot head ") && numbers(Com_JsonMember(entry, "foot"), ladder->foot, 3) &&
+                          numbers(Com_JsonMember(entry, "head"), ladder->head, 3);
+        if (!read || ladder->head[1] <= ladder->foot[1])
             return refuse(why, capacity, json, "a ladder is not a foot and a head above it", MOTECH_ERR_FORMAT);
     }
     return MOTECH_OK;
@@ -259,8 +280,10 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
 {
     const char *schema = Com_JsonGetString(Com_JsonMember(doc, "schema"), nullptr);
     const char *geometry = path_member(doc, "geometry"), *collision = path_member(doc, "collision");
+    const bool versioned = schema && strcmp(schema, "motech.level/1") == 0;
+    const bool filed = geometry && collision;
     if (!members_within(doc, "schema name geometry collision surfaces starts instances pickups lifts ladders nav ") ||
-        !schema || strcmp(schema, "motech.level/1") != 0 || !geometry || !collision)
+        !versioned || !filed)
         return refuse(why, capacity, json, "not a motech.level/1 document", MOTECH_ERR_FORMAT);
     int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
     if (status != MOTECH_OK) return refuse(why, capacity, json, "bad surfaces", status);

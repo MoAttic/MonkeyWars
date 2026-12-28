@@ -9,7 +9,6 @@ clean.boolean-chain code/assets/anim_clip.c 9
 clean.boolean-chain code/assets/builtin_art.c 2
 clean.boolean-chain code/assets/model_events.c 3
 clean.boolean-chain code/assets/pack_additive.c 11
-clean.boolean-chain code/assets/pack_arena.c 5
 clean.boolean-chain code/assets/pack_fighter.c 7
 clean.boolean-chain code/assets/pack_level.c 2
 clean.boolean-chain code/assets/pack_light.c 6

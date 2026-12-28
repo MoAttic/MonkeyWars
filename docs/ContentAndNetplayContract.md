@@ -157,7 +157,9 @@ Every fighter exists from the start. A person who joins takes one over from a bo
 leaves. The host refuses a machine too many, or more seats than bots, because the match is full.
 
 The host steps the world once an engine tick, `sim_hz` times a second, and refuses a machine with another `sim_hz`. It sends
-each machine up to `net_rate` snapshots a second with the digest of each step. `net_status` on a joined machine tells how many of the received steps have the digest of the host. The joined machine plays
+each machine up to `net_rate` snapshots a second with the digest of each step. `net_status` on a joined machine tells how many of the received steps have the digest of the host.
+A snapshot fits one datagram, so in a step with dozens of projectiles the far ones arrive a snapshot or more later, and that step does
+not have the digest of the host. The joined machine plays
 the arena as a shadow (`PORT/NET_SEAM.H`): its own code draws and sounds the match, and the host alone decides places, health,
 actions, weapons and scores. Its own fighters walk ahead of the host and are pulled to the place the host gives them.
 `net_predict 0` turns that off.
@@ -168,6 +170,7 @@ The match digest of the handshake covers `net_protocol` and `sim_abi`. The conte
 A network match starts without the start notice and skips every camera track, on the host and on a machine that joins late. A dead
 person of another machine returns after 76 authored frames, thirty a second, or on a press once 20 have passed. `monkeywars_server` hosts a match with
 `net_host [port] [map] 0` from its standard input and draws nothing. It leaves the results of a match by itself, so the next
-`net_host` starts from its main menu. A machine that leaves while the arena loads sees the match end as it opens.
+`net_host` starts from its main menu. A machine that leaves while the arena loads sees the match end as it opens. A match opens
+from the main menu alone, and a machine on another page is told to go back to it.
 
 Pickups are not in a snapshot yet. A joined machine takes them away by its own game code.

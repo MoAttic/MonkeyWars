@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "assets/pack_manifest.h"
+#include "client/cl_runner_catalog.h"
 #include "client/cl_runner_match.h"
 #include "input/in_look.h"
 #include "motech/pack.h"
@@ -18,6 +19,8 @@
 #include "qcommon/com_content.h"
 #include "qcommon/com_identity.h"
 #include "sys/sys_public.h"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 
 #include "COMMON/CHANNEL.H"
 #include "COMMON/FIXED_STEP.H"
@@ -309,7 +312,14 @@ static void follow_host(void) {
 
 /* ---- the world of the match ---- */
 
-/* Queues a match in the frontend. It starts from the main menu, as the map command does. */
+static void print_line(void *user, const char *line) {
+    (void)user;
+    if (s_console != NULL) {
+        motech_console_print(s_console, line);
+    }
+}
+
+/* Queues a match in the frontend. It starts from the main menu, as the map command does, so any other page is told. */
 static bool queue_match(const Com_MatchSpec *spec, uint32_t players, uint64_t seed, bool shadow, char *error, size_t size) {
     /* A match that was left keeps its seam until its round ends. */
     if (Runner_MatchInPlay() || g_netSeam != NULL) {
@@ -322,6 +332,10 @@ static bool queue_match(const Com_MatchSpec *spec, uint32_t players, uint64_t se
     memset(s_fighters, 0, sizeof s_fighters);
     for (uint32_t i = 0; i < NET_PLAYERS_MAX; i++) {
         s_fighters[i].seat = -1;
+    }
+    const int page = UI_ScreenTop(UI_LAYER_MENU);
+    if (page != RUNNER_OWNER_MAIN_MENU && page != RUNNER_OWNER_PRESS_ANY_BUTTON) {
+        print_line(NULL, "net: the match opens at the main menu, go back to it");
     }
     s_players = players;
     s_seated = s_played = false;
@@ -593,13 +607,6 @@ static const MoTechSimOps s_sim = {
 static double seconds(void *user) {
     (void)user;
     return (double)Sys_Nanoseconds() / 1e9;
-}
-
-static void print_line(void *user, const char *line) {
-    (void)user;
-    if (s_console != NULL) {
-        motech_console_print(s_console, line);
-    }
 }
 
 NetService *Net_GameOpen(MoTechConsole *console, int step_hz) {

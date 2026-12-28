@@ -4,12 +4,15 @@
  */
 #include "cl_runner_match.h"
 
+#include <limits.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "cl_runner_catalog.h"
+
+static_assert(sizeof((RunnerMatch){0}.pack_boss) == sizeof((Com_TrialSpec){0}.pack_boss), "a name fits the request of the game");
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static RunnerMatch pending;
@@ -115,7 +118,9 @@ bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_siz
  */
 bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size)
 {
-    if (!spec || spec->trial < 0 || (!spec->pack_boss[0] && spec->trial >= COM_MATCH_LEVELS)) {
+    /* A pack boss fights in an arena of a pack, which has a number past those of the cartridge. */
+    const int levels = spec && spec->pack_boss[0] ? INT_MAX : COM_MATCH_LEVELS;
+    if (!spec || spec->trial < 0 || spec->trial >= levels) {
         (void)snprintf(err, err_size, "no such trial");
         return false;
     }

@@ -56,7 +56,7 @@ static int take_file(void *user, const char *file) {
         BossSpec_Free(spec);
         return MOTECH_OK;
     }
-    BossSpec **grown = realloc(s_bosses, (s_count + 1) * sizeof *grown);
+    BossSpec **grown = (BossSpec **)realloc((void *)s_bosses, (s_count + 1) * sizeof *grown);
     if (!grown) {
         BossSpec_Free(spec);
         return MOTECH_ERR_NOMEM;
@@ -84,14 +84,14 @@ int BossCatalog_Open(MoTechVfs *vfs) {
         }
     }
     if (s_count > 1)
-        qsort(s_bosses, s_count, sizeof *s_bosses, by_name);
+        qsort((void *)s_bosses, s_count, sizeof *s_bosses, by_name);
     return MOTECH_OK;
 }
 
 void BossCatalog_Close(void) {
     for (size_t i = 0; i < s_count; ++i)
         BossSpec_Free(s_bosses[i]);
-    free(s_bosses);
+    free((void *)s_bosses);
     s_bosses = nullptr;
     s_count = 0;
 }

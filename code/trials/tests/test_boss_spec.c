@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "trials/boss_spec.h"
 
@@ -120,7 +121,9 @@ static void faults_are_named(void) {
         char text[sizeof warden + 64], why[256] = "";
         const char *at = strstr(warden, faults[i].find);
         Test_Check(at != nullptr, faults[i].find);
-        (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, faults[i].put, at + strlen(faults[i].find));
+        Test_Check(Com_Format(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, faults[i].put,
+                              at + strlen(faults[i].find)),
+                   "the changed file fits");
         BossSpec *spec = nullptr;
         const int status = BossSpec_Read("fixture:warden", text, strlen(text), &spec, why, sizeof why);
         if (status != MOTECH_ERR_FORMAT || spec != nullptr || strstr(why, faults[i].why) == nullptr) {
@@ -138,13 +141,15 @@ static void ranks_and_pans(void) {
     BossSpec *spec = nullptr;
     const char *at = strstr(ranger, mini);
     Test_Check(at != nullptr, "the mini-boss names its rank");
-    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - ranger), ranger, story, at + strlen(mini));
+    Test_Check(Com_Format(text, sizeof text, "%.*s%s%s", (int)(at - ranger), ranger, story, at + strlen(mini)),
+               "the changed file fits");
     Test_Check(BossSpec_Read("fixture:ranger", text, strlen(text), &spec, why, sizeof why) == MOTECH_ERR_FORMAT && !spec &&
                    strstr(why, "intro: it is missing") != nullptr,
                "a story boss without a pan is refused");
     at = strstr(warden, story);
     Test_Check(at != nullptr, "the story boss names its rank");
-    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, mini, at + strlen(story));
+    Test_Check(Com_Format(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, mini, at + strlen(story)),
+               "the changed file fits");
     spec = whole("fixture:warden", text);
     Test_Check(spec->rank == BOSS_MINI && spec->tour != nullptr, "a mini-boss with a pan");
     BossSpec_Free(spec);

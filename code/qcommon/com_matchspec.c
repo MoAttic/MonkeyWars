@@ -587,7 +587,9 @@ static bool parse_partner(Com_TrialSpec *spec, const char *text) {
     spec->partner_character = COM_TRIAL_CHARACTER_AUTO;
     for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i) {
         const size_t length = strlen(words[i].word);
-        if (strncmp(text, words[i].word, length) != 0 || (text[length] && text[length] != ':'))
+        if (strncmp(text, words[i].word, length) != 0)
+            continue;
+        if (text[length] && text[length] != ':')
             continue;
         spec->partner = words[i].partner;
         if (text[length])

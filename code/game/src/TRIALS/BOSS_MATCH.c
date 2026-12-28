@@ -366,7 +366,8 @@ static bool count_falls(void) {
 static_assert(COM_SEAT_MAX <= 32, "each seat has a bit");
 
 bool BossMatch_Frame(CPlayerPool *world) {
-    if (!fighting() || g_gameSettings.counters.elapsed != 0 || g_gameSession.simFrozen != 0 || g_world.frozen != 0) {
+    const bool frozen = g_gameSession.simFrozen != 0 || g_world.frozen != 0;
+    if (!fighting() || g_gameSettings.counters.elapsed != 0 || frozen) {
         return false;
     }
     SharedPlayer *boss = player_of(boss_record());

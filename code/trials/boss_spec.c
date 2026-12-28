@@ -97,7 +97,8 @@ static bool truth(Reader *r, const Com_Json *object, const char *where, const ch
 static void text(Reader *r, const Com_Json *object, const char *where, const char *key, char *out, size_t capacity) {
     size_t length = 0;
     const char *value = Com_JsonGetString(Com_JsonMember(object, key), &length);
-    if (!value || length == 0 || length >= capacity || strlen(value) != length) {
+    const bool fits = length > 0 && length < capacity;
+    if (!value || !fits || strlen(value) != length) {
         fault(r, where, key, "it is no text that fits");
         out[0] = '\0';
         return;
@@ -116,8 +117,9 @@ static void identity(Reader *r, const Com_Json *object, const char *where, char 
 /** Splits "<pack>:<entry>" and checks both ids. */
 static bool split(const char *name, char pack[PACK_ID_BYTES], char id[PACK_ID_BYTES]) {
     const char *colon = strchr(name, ':');
-    return colon && Com_Format(pack, PACK_ID_BYTES, "%.*s", (int)(colon - name), name) &&
-           Com_Format(id, PACK_ID_BYTES, "%s", colon + 1) && id_valid(pack) && id_valid(id);
+    if (!colon || !Com_Format(pack, PACK_ID_BYTES, "%.*s", (int)(colon - name), name))
+        return false;
+    return Com_Format(id, PACK_ID_BYTES, "%s", colon + 1) && id_valid(pack) && id_valid(id);
 }
 
 /** Reads the name of an entry of a pack. */
@@ -289,10 +291,13 @@ static uint32_t mask(Reader *r, const BossSpec *spec, const Com_Json *object, co
     return out;
 }
 
+/** Tells whether a weak point is gone once it breaks. */
+static bool breaks_for_good(const BossWeakPoint *weak) { return weak->health != 0.0f && !weak->mends; }
+
 /** Tells whether a weak point of a set takes hits for as long as the fight lasts. */
 static bool lasting(const BossSpec *spec, uint32_t weak) {
     for (int i = 0; i < spec->weak_count; ++i)
-        if ((weak >> (unsigned)i & 1u) != 0 && (spec->weak[i].health == 0.0f || spec->weak[i].mends))
+        if ((weak >> (unsigned)i & 1u) != 0 && !breaks_for_good(&spec->weak[i]))
             return true;
     return false;
 }
@@ -300,7 +305,7 @@ static bool lasting(const BossSpec *spec, uint32_t weak) {
 /** Checks that every weak point of a set breaks for good, so a phase that waits for them ends. */
 static bool all_break(const BossSpec *spec, uint32_t weak) {
     for (int i = 0; i < spec->weak_count; ++i)
-        if ((weak >> (unsigned)i & 1u) != 0 && (spec->weak[i].health == 0.0f || spec->weak[i].mends))
+        if ((weak >> (unsigned)i & 1u) != 0 && !breaks_for_good(&spec->weak[i]))
             return false;
     return true;
 }

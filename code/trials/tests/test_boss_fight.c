@@ -57,8 +57,9 @@ static int told(const Arena *arena, BossEventKind kind) {
 
 /** Runs the fight and counts the events of a kind on the way. */
 static int run(Arena *arena, float seconds, BossEventKind kind) {
+    const long ticks = lroundf(seconds / TICK);
     int count = 0;
-    for (float t = 0.0f; t < seconds; t += TICK) {
+    for (long i = 0; i < ticks; i++) {
         BossFight_Step(&arena->fight, &arena->sight, TICK);
         count += told(arena, kind);
     }

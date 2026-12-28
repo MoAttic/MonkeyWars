@@ -135,7 +135,7 @@ static void check_patchy(const Pack_Additive *zest)
     Test_Check(zest->hidden_count == sizeof hidden / sizeof hidden[0], "every hidden entry is noted");
     for (size_t i = 0; i < zest->hidden_count; ++i)
         Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) &&
-                       zest->hidden[i].list == (i < 8 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
+                       zest->hidden[i].list == (i < 9 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
                    "with its list and its id");
     Test_Check(zest->unlock_count == 2 && zest->unlocks[0].open_count == 1 &&
                    !strcmp(zest->unlocks[0].opens[0].id, "guard"),

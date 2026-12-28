@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-#include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 
 /* The round end the runner asks for, each through the cartridge's own path: the clock runs out (the time limit path of
@@ -51,6 +50,7 @@ enum {
     RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the runner's demo */
     RUNNER_QUICKMATCH = 1, /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
     RUNNER_TRIAL = 2, /* Frontend_StartTrial: the one player trial of level, characters[0] or -1 for auto */
+    RUNNER_BOSS_BYTES = 136, /* the name of a pack boss with its end */
     RUNNER_BOSS = 3 /* a fight against pack_boss: 1 or 2 humans, or 1 human and 1 bot, seated as Quickmatch seats them */
 };
 
@@ -68,7 +68,7 @@ typedef struct RunnerMatch {
                     * Quickmatch gives the ones past the humans to its first bots */
     int loadouts[RUNNER_SEATS]; /* one per seat: the weapon id the seat starts with and keeps, -1 for the cartridge's own */
     int boss; /* RUNNER_TRIAL: 1 refuses a character whose preset seats no boss */
-    char pack_boss[COM_MATCH_NAME_BYTES]; /* RUNNER_BOSS: "<pack>:<boss>" */
+    char pack_boss[RUNNER_BOSS_BYTES]; /* RUNNER_BOSS: "<pack>:<boss>" */
 } RunnerMatch;
 
 /* Game side (TRIAL_START.c): seats a new player and starts the one player trial of the arena id as the cartridge does.

@@ -191,9 +191,11 @@ static int pick_attack(BossFight *fight) {
     const uint32_t set = phase_of(fight)->attacks;
     int choice[BOSS_ATTACKS_MOST];
     int count = 0;
-    for (int i = 0; i < fight->spec->attack_count; ++i)
-        if (in(set, i) && (i != fight->attack || set == 1u << (unsigned)i))
+    for (int i = 0; i < fight->spec->attack_count; ++i) {
+        const bool allowed = i != fight->attack || set == 1u << (unsigned)i;
+        if (in(set, i) && allowed)
             choice[count++] = i;
+    }
     return count ? choice[draw(fight, count)] : BOSS_NOWHERE;
 }
 

@@ -450,7 +450,9 @@ bool Com_MatchConsoleTrial(Com_MatchConsole *match, bool boss, int argc, const c
         (void)snprintf(err, err_size, "takes a target, an optional character and an optional second player");
         return false;
     }
-    if (!Com_TrialSpecParse(&spec, boss, argv[0], argc > 1 ? argv[1] : nullptr, argc > 2 ? argv[2] : nullptr, err, err_size))
+    const char *character = argc > 1 ? argv[1] : nullptr;
+    const char *partner = argc > 2 ? argv[2] : nullptr;
+    if (!Com_TrialSpecParse(&spec, boss, argv[0], character, partner, err, err_size))
         return false;
     if (!match->start_trial) {
         (void)snprintf(err, err_size, "no game is running");

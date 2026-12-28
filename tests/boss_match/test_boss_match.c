@@ -21,6 +21,7 @@
 #include "TRIALS/BOSS_SOURCE.H"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "test_check.h"
 #include "trials/boss_catalog.h"
 #include "trials/trials_boss.h"
@@ -356,6 +357,7 @@ int main(void) {
     char why[256] = "";
     Test_Check(BossSpec_Read("fixture:warden", warden, strlen(warden), &s_spec, why, sizeof why) == MOTECH_OK, why);
     Test_Check(BossSpec_Read("fixture:ranger", ranger, strlen(ranger), &s_mini, why, sizeof why) == MOTECH_OK, why);
+    Com_RngReseed(1); /* a round draws the seed of its fight */
     launch();
     hero_swap();
     mini_boss();

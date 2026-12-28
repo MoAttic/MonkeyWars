@@ -486,7 +486,6 @@ extern void * g_resultsGoalLabelFormat;
 extern void * g_slotSelectionTextReferenceShared4;
 extern void *g_resultsFourPlayerHeadingText;
 extern void *g_resultsThreePlayerHeadingText;
-extern int g_packedGameOptionValueText;
 extern void *g_captureFlagVictimFollowupMessage;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern void *g_optionFlagsChangedMessageText[];

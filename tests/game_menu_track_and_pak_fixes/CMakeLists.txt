@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Bounds and failure cases of the menu track, Controller Pak, cheat and character units over the real game code. The
-# world, the pack files, the pak and the heap are faked. The functions the test does not reach are dropped with their
+# Bounds and failure cases of the menu track, cheat and character units over the real game code. The
+# world, the pack files and the heap are faked. The functions the test does not reach are dropped with their
 # sections.
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -15,12 +15,6 @@ set(units
     "${menu}/TRACK/TRACK_UPDATETRACKCAMERA.c"
     "${menu}/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c"
     "${menu}/TRACK_ANGLES/TRACK_ANGLES.c"
-    "${menu}/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c"
-    "${menu}/PAK/NOTE/NOTE_READNOTEDATA.c"
-    "${menu}/PAK/NOTE/NOTE_READNOTEINFO.c"
-    "${menu}/PAK/NOTE/PAK_ALLOCATERENDERBUFFERS.c"
-    "${menu}/PAK/NOTE/PAK_PROBESTATUS.c"
-    "${menu}/PAK/MENU/pak_menu_entries.c"
     "${root}/code/game/src/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${menu}/EXTRAOPTIONS/MENU_CHEATS.c"
     "${menu}/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c")

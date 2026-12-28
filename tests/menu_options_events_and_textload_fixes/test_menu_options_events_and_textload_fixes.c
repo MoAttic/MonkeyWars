@@ -56,8 +56,6 @@ extern void TextLoad_ResetTextureCache(void);
 extern void Textload_SetTextureEffect(unsigned int value);
 extern void Textload_SetResourceLocation(int *value, int first, int second);
 
-extern const float k_AchieveEncodedWordsBlock1[1];
-extern const unsigned char k_AchieveEncodedBytes[3];
 
 /* The options actions: one page of a link, a range, a back row and a label. */
 
@@ -458,9 +456,6 @@ static void check_textures(void) {
 }
 
 static void check_tables(void) {
-    Test_Check(!memcmp(k_AchieveEncodedBytes, "%d", sizeof "%d"),
-               "the preview number format is terminated");
-    Test_Check(k_AchieveEncodedWordsBlock1[0] == 1.0f / 15.0f, "the preview step");
     static_assert(WEAPON_NUMBER_KEYS <= WEAPON_TYPES, "every number key can name a weapon");
     static_assert(WHEEL_MOUSE_DEAD > 0.0f && WHEEL_MOUSE_DEAD < WHEEL_MOUSE_RADIUS,
                   "a mouse pick is reachable");

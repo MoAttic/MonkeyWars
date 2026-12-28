@@ -35,21 +35,8 @@ extern void Note_ProbeStatus(s32 kind);
 extern s32 Note_GetStatus(s32 index);
 extern s32 Note_IsChannelReady(s32 index);
 extern s32 Note_RefreshNotes(s32 ch);
-extern s32 Note_RepairId(s32 ch);
-extern s32 Note_RepairIdIfNeeded(s32 ch);
 extern s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no,
                                    u8 *ext_name, u8 *company, u8 *code);
-extern s32 Note_DeleteNote(s32 ch, s32 index);
-extern s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, u8 *name, u8 *ext, s32 *size,
-                             u8 *company, u8 *code);
-extern s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length);
-extern s32 Note_SaveNote(s32 ch, s32 size, void *data, u8 *name, u8 *ext, u8 *code);
-extern s32 Note_CountFreeNotes(s32 ch, s32 *count);
-extern int Note_GetFreePages(int slot, int *pages);
-extern s32 Note_GetNoteGameName(s32 index, s32 entry, char **out);
-extern s32 Note_GetNoteExtension(s32 index, s32 entry, char **out);
-extern s32 Note_GetNotePageCount(s32 index, s32 entry, s32 *out);
-extern s32 Note_FindNoteByName(void *name, s32 channel, s32 *noteIndex);
 
 extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CountUsedSlots(void);
@@ -158,12 +145,9 @@ static void card_is(const char *path) {
                "card cvar");
 }
 
-/** A channel out of range or with no card, and a note out of range, are refused by every note call.
- */
+/** A channel out of range or with no card is refused by every note call. */
 static void check_note_refusals(void) {
     s32 value = 123;
-    int pages = 123;
-    char *text = NULL;
     u8 bytes[32] = {0};
     u8 name[17] = {0};
 
@@ -173,29 +157,13 @@ static void check_note_refusals(void) {
         Note_ProbeStatus(ch);
         Test_Check(Note_UpdateStatus(ch) == 0 && Note_RefreshNotes(ch) == -2,
                    "no such channel to refresh");
-        Test_Check(Note_DeleteNote(ch, 0) == -2 && Note_ReadNoteData(ch, 0, bytes, 32) == -2,
-                   "no channel data");
-        Test_Check(Note_ReadNoteInfo(ch, 0, &value, name, bytes, &value, bytes, bytes) == -2,
-                   "no channel info");
-        Test_Check(Note_CountFreeNotes(ch, &value) == -2 && Note_GetFreePages(ch, &pages) == -2,
-                   "no channel room");
-        Test_Check(Note_GetNoteGameName(ch, 0, &text) == -2 &&
-                       Note_GetNoteExtension(ch, 0, &text) == -2 &&
-                       Note_GetNotePageCount(ch, 0, &value) == -2,
-                   "no channel notes");
-        Test_Check(Note_CreateAndWriteNote(ch, 256, bytes, name, &value, bytes, bytes, bytes) ==
-                           -2 &&
-                       Note_SaveNote(ch, 256, bytes, name, bytes, bytes) == -2,
+        Test_Check(Note_CreateAndWriteNote(ch, 256, bytes, name, &value, bytes, bytes, bytes) == -2,
                    "no channel to write");
-        Test_Check(Note_RepairId(ch) == -2 && Note_RepairIdIfNeeded(ch) == -2,
-                   "no channel to repair");
-        Test_Check(Note_FindNoteByName(name, ch, &value) == 0, "no channel to search");
     }
-    Test_Check(value == 123 && pages == 123 && text == NULL, "a refused call writes nothing");
+    Test_Check(value == 123, "a refused call writes nothing");
 }
 
-/** A note with an overlong lower case name and foreign letters saves, reads back and decodes inside
- * its fields. */
+/** A note with an overlong lower case name and foreign letters saves its bytes on the card. */
 static void check_note_round_trip(void) {
     static PakDirectory directories[4];
     static u8 data[512], back[512];
@@ -203,9 +171,7 @@ static void check_note_round_trip(void) {
     static u8 ext[8] = "z~\x80";
     static u8 company[2] = {0xFF, 0xFF};
     static u8 code[4] = {0xFF, 0x80, 0x00, 0x01};
-    u8 read_name[17], read_ext[4], read_company[3], read_code[5];
-    s32 file = -1, exists = -1, size = -1, count = -1, found = -1;
-    int pages = -1;
+    s32 file = -1;
 
     g_controllerPakNoteLists = directories;
     card_is("notes.mpk");
@@ -215,18 +181,8 @@ static void check_note_round_trip(void) {
     const s32 sizes[] = {INT_MIN, -1, 0, 123 * 256 + 1, INT_MAX};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
         Test_Check(Note_CreateAndWriteNote(0, sizes[i], data, name, &file, ext, company, code) ==
-                           -1 &&
-                       Note_SaveNote(0, sizes[i], data, name, ext, code) == -1 &&
-                       Note_ReadNoteData(0, 0, back, sizes[i]) == -1,
+                       -1,
                    "a note of no real size");
-    }
-    for (int i = 0; i < HOSTILE; i++) {
-        Test_Check(Note_DeleteNote(0, k_hostile[i]) == -1 &&
-                       Note_ReadNoteData(0, k_hostile[i], back, 32) == -1 &&
-                       Note_ReadNoteInfo(0, k_hostile[i], &exists, read_name, read_ext, &size,
-                                         read_company, read_code) == -2 &&
-                       Note_GetNotePageCount(0, k_hostile[i], &size) == -2,
-                   "a note out of range");
     }
 
     for (size_t i = 0; i < sizeof data; i++) {
@@ -236,33 +192,14 @@ static void check_note_round_trip(void) {
                        0 &&
                    file == 0,
                "the note saves");
-    Test_Check(Note_ReadNoteData(0, file, back, 300) == 0 && memcmp(back, data, 300) == 0 &&
-                   back[300] == 0,
-               "a read copies only the length asked for");
-    Test_Check(Note_ReadNoteData(0, 15, back, 32) == -1, "an empty note has no data");
+    Test_Check(IN_PfsReadWriteFile(0, file, 0, 0, (int)sizeof back, back) == 0 &&
+                   memcmp(back, data, sizeof data) == 0,
+               "the card holds the bytes of the note");
 
-    memset(read_name, 0x5A, sizeof read_name);
-    memset(read_ext, 0x5A, sizeof read_ext);
-    Test_Check(Note_ReadNoteInfo(0, file, &exists, read_name, read_ext, &size, read_company,
-                                 read_code) == 0 &&
-                   exists == 1 && size == 2,
-               "the note reports two pages");
-    Test_Check(memchr(read_name, 0, sizeof read_name) && memchr(read_ext, 0, sizeof read_ext),
-               "texts end");
-    Test_Check(memcmp(read_company, company, 2) == 0 || read_company[2] == 0, "the company ends");
-    Test_Check(Note_FindNoteByName(read_name, 0, &found) == 1 && found == file,
-               "found by its decoded name");
-    Test_Check(Note_FindNoteByName("", 0, NULL) == 1, "an empty note has the empty name");
-    Test_Check(Note_CountFreeNotes(0, &count) == 0 && count == 15, "fifteen notes are free");
-    Test_Check(Note_GetFreePages(0, &pages) == 0 && pages == 121, "two of the 123 pages are taken");
-    Test_Check(Note_DeleteNote(0, file) == 0 && Note_CountFreeNotes(0, &count) == 0 && count == 16,
-               "the note goes");
-
-    /* Every id block lost: the card asks for repair and the repair says it cannot. */
+    /* Every id block lost: the card is named damaged. */
     memset(IN_PakImage(0), 0, 256);
     Note_UpdateStatus(0);
-    Test_Check(Note_GetStatus(0) == -4 && Note_RepairIdIfNeeded(0) == -1 && Note_RepairId(0) == -1,
-               "a card with no id is named damaged");
+    Test_Check(Note_GetStatus(0) == -4, "a card with no id is named damaged");
     card_is("");
     Note_UpdateStatus(0);
     Test_Check(Note_GetStatus(0) == -2, "a card that left is no card");

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * Bounds and edge checks of the menu router, the row actions and the item units. The defects these
- * guard against are a row id that overflows on the way to a row number, a saved option wider than
- * the two columns its line has for it, and a default player name left without its terminator.
+ * guard against are a row id that overflows on the way to a row number and a default player name
+ * left without its terminator.
  */
 #include <limits.h>
 #include <math.h>
@@ -31,11 +31,7 @@
 
 #include "../test_check.h"
 
-extern int Items_FormatPackedGameOption(void *field);
 extern void Items_SetDefaultPlayerName(unsigned char *record);
-extern int Items_CycleSceneMask(void);
-extern int Option_ToggleOptionBit1(void);
-extern int Option_ToggleOptionBit15(void);
 extern void Batch_InitEntryBatch(void *batch, int *entries, int count);
 extern void Pools_InitializeGameplayCamera(GameplayCamera *camera);
 extern void Menu_SetOptionsSceneSelection(int key);
@@ -234,43 +230,11 @@ void Random_SetMenuChoiceResult(s32 result) {
     (void)result;
 }
 
-/* The packed option line. The line stands in a buffer with bytes after it that no format may touch.
- */
-enum { LINE_CHARS = 9, LINE_BYTES = 32 };
-static char s_line[LINE_BYTES];
-char *g_packedGameOptionValueText[1] = {s_line};
-void *g_packedGameOptionZeroText[1];
-void *g_packedGameOptionSixteenText[1];
-const unsigned char g_fmtDec2Pad[5] = "%02d";
-
-s32 Menu_CountLineChars(void *field) {
-    (void)field;
-    return LINE_CHARS;
-}
-void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value) {
-    (void)snprintf(buffer, 32, format, value);
-}
-
 /* The default names, as the game's resident data holds them. */
 void *g_defaultPlayerNameOne = "player 1";
 void *g_defaultPlayerNameTwo = "player 2";
 void *g_defaultPlayerNameThree = "player 3";
 void *g_defaultPlayerNameFour = "player 4";
-
-/* Input for the scene mask row. */
-static int s_left, s_right;
-int Control_IsLeftPressed(struct ControllerProfile *profile) {
-    (void)profile;
-    return s_left;
-}
-int Control_IsRightPressed(struct ControllerProfile *profile) {
-    (void)profile;
-    return s_right;
-}
-unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile) {
-    (void)profile;
-    return 0;
-}
 
 /* The camera and entry set up. */
 static int s_identities;
@@ -387,24 +351,6 @@ void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed) {
     (void)speed;
 }
 
-static void check_packed_option_line(void) {
-    static const unsigned values[] = {1, 99, 100, 999, 4095};
-    _Alignas(16) static unsigned char field[256];
-
-    for (size_t i = 0; i < sizeof values / sizeof values[0]; i++) {
-        memset(s_line, 0x5A, sizeof s_line);
-        memcpy(s_line, "OPTION 00", LINE_CHARS + 1);
-        g_gameSettings.packedOptions = (u16)(values[i] << 4u);
-        (void)Items_FormatPackedGameOption(field);
-        for (int at = LINE_CHARS + 1; at < LINE_BYTES; at++) {
-            Test_Check(s_line[at] == 0x5A, "a packed option leaves the bytes after its line alone");
-        }
-        Test_Check(s_line[LINE_CHARS] == '\0', "a packed option line keeps its length");
-    }
-    Test_Check(strcmp(s_line, "OPTION 99") == 0,
-               "a value too wide for the line shows as the largest that fits");
-}
-
 static void check_default_names(void) {
     Shared_PlayerSettingsRecord record;
 
@@ -470,24 +416,6 @@ static void check_dead_pages(void) {
 }
 
 static void check_item_units(void) {
-    g_gameSettings.flags = 0;
-    (void)Option_ToggleOptionBit1();
-    (void)Option_ToggleOptionBit15();
-    Test_Check(g_gameSettings.flags == 0x8002u, "a toggle row flips its own bit");
-
-    s_left = 1;
-    s_right = 0;
-    g_gameSettings.sceneMask = 8;
-    (void)Items_CycleSceneMask();
-    Test_Check(g_gameSettings.sceneMask == 32, "the scene mask wraps to the left");
-    s_left = 0;
-    s_right = 1;
-    (void)Items_CycleSceneMask();
-    Test_Check(g_gameSettings.sceneMask == 8, "the scene mask wraps to the right");
-    g_gameSettings.sceneMask = 0xFFFFFFFFu;
-    (void)Items_CycleSceneMask();
-    Test_Check(g_gameSettings.sceneMask == 0xFFFFFFFFu, "an unknown scene mask stays");
-
     _Alignas(16) static unsigned char batch[256];
     s_identities = 0;
     Batch_InitEntryBatch(batch, nullptr, 0);
@@ -528,13 +456,9 @@ int main(int argc, char **argv) {
     static const struct {
         const char *name;
         void (*run)(void);
-    } checks[] = {{"packed", check_packed_option_line},
-                  {"names", check_default_names},
-                  {"rows", check_row_ids},
-                  {"router", check_router},
-                  {"dead", check_dead_pages},
-                  {"items", check_item_units},
-                  {"scene", check_scene_units}};
+    } checks[] = {{"names", check_default_names}, {"rows", check_row_ids},
+                  {"router", check_router},       {"dead", check_dead_pages},
+                  {"items", check_item_units},    {"scene", check_scene_units}};
     int ran = 0;
 
     for (size_t i = 0; i < sizeof checks / sizeof checks[0]; i++) {

@@ -12,15 +12,11 @@ set(units
     "${menu}/TITLE/MENU_TITLEACTION.c"
     "${menu}/MODELS/MENU_MODELS.c"
     "${menu}/OPTIONSCENE/OPTIONSCENE.c"
-    "${menu}/ITEMS/OPTION/OPTION.c"
-    "${menu}/ITEMS/GAME/ITEMS_CYCLESCENEMASK.c"
-    "${menu}/ITEMS/GAME/ITEMS_FORMATPACKEDGAMEOPTION.c"
     "${menu}/ITEMS/GAME/ITEMS_SETDEFAULTPLAYERNAME.c"
     "${menu}/ITEMS/BOUND/BOUND.c"
     "${menu}/ITEMS/BATCH/BATCH.c"
     "${menu}/ITEMS/POOLS/POOLS.c"
-    "${menu}/ITEMS/SCENE/SCENE.c"
-    "${menu}/ITEMS/SESSION/ITEMS_HANDLESESSIONOPTIONPAGE.c")
+    "${menu}/ITEMS/SCENE/SCENE.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set(target test_game_menu_router_items_and_actions_fixes)
 add_executable(${target} test_game_menu_router_items_and_actions_fixes.c ${units})

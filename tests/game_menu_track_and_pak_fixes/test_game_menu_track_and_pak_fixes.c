@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Bounds and failure cases of the menu track, Controller Pak, cheat and character units. */
+/* Bounds and failure cases of the menu track, cheat and character units. */
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -8,8 +8,6 @@
 #include <string.h>
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
-#include "COMMON/CONTROLLER_STATUS.H"
-#include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -17,11 +15,9 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/WORLD.H"
-#include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "PORT/CHEATS.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "TYPES.H"
-#include "input/in_pfs.h"
 
 static int s_failures;
 
@@ -42,10 +38,6 @@ CVector3 Track_EvaluateTrackColor(f32 t);
 f32 Track_EvaluateTrackOpacity(f32 t);
 f32 Track_EvaluateTrackScalar(f32 t);
 void Track_DrawLetterboxBands(void);
-s32 Note_SaveNote(s32 ch, s32 size, void *data, u8 *name, u8 *ext, u8 *code);
-s32 Note_ReadNoteData(s32 slot, s32 note, void *destination, s32 length);
-s32 Note_GetStatus(s32 index);
-u32 Note_BytesToPakPages(u32 bytes);
 
 /* ---- the world, the menu record and the pack files ---- */
 
@@ -307,177 +299,6 @@ static void test_letterbox(void) {
     CHECK(s_fills_outside == 0);
 }
 
-/* ---- Controller Pak ---- */
-
-enum { NOTE_PAGES = 2, NOTE_CAPACITY = NOTE_PAGES * 256 };
-
-static PakDirectory s_directories[4];
-void *g_controllerPakNoteLists = s_directories;
-int g_controllerPakChannelStates[4];
-int g_controllerPakChannelStatuses[4];
-IN_ContStatus g_controllerQueryStatus[IN_PLAYERS];
-u8 g_controllerPakFrontendState;
-u8 g_controllerPakFilenameAlphabet[68] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!\"#'*+,-./:=?@";
-char g_pakReadScratchNoteName[] = "read";
-char g_pakWriteScratchNoteName[] = "write";
-void *g_pakCompanyCodeFixed = (void *)"RW";
-void *g_pakCompanyCodes[8];
-s8 g_languageIndex;
-
-static u8 s_stored[NOTE_CAPACITY];
-static int s_corrupt_reads;
-static int s_note_exists;
-static int s_cache_blocks;
-static int s_cache_fails;
-
-s32 Control_AcquireControllerLock(s32 lock) {
-    return lock;
-}
-void Control_ReadControllerStates(void) {}
-void Control_ReleasePakLock(void) {}
-s32 Note_UpdateStatus(s32 channel);
-int32_t IN_PfsInit(int player) {
-    (void)player;
-    return 0;
-}
-int32_t IN_PfsFileState(int player, int file_no, IN_PfsState *state) {
-    (void)player;
-    memset(state, 0, sizeof(NoteState));
-    if (file_no != 0 || !s_note_exists) {
-        return 5;
-    }
-    ((NoteState *)state)->file_size = NOTE_CAPACITY;
-    return 0;
-}
-int32_t IN_PfsFreeBytes(int player, int32_t *bytes) {
-    (void)player;
-    *bytes = 0;
-    return 0;
-}
-int32_t IN_PfsMotorProbe(int player) {
-    (void)player;
-    return 1;
-}
-int32_t IN_PfsAllocateFile(int player, uint16_t company, uint32_t game, const uint8_t *name,
-                           const uint8_t *ext, int nbytes, int32_t *file_no) {
-    (void)player;
-    (void)company;
-    (void)game;
-    (void)name;
-    (void)ext;
-    if (nbytes > NOTE_CAPACITY) {
-        return 7;
-    }
-    s_note_exists = 1;
-    *file_no = 0;
-    return 0;
-}
-int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offset, int nbytes,
-                            uint8_t *buffer) {
-    (void)player;
-    if (file_no != 0 || offset < 0 || nbytes < 0 || offset + nbytes > NOTE_CAPACITY) {
-        return 5;
-    }
-    if (write) {
-        memcpy(s_stored + offset, buffer, (size_t)nbytes);
-    } else {
-        memcpy(buffer, s_stored + offset, (size_t)nbytes);
-        if (s_corrupt_reads > 0) {
-            s_corrupt_reads--;
-            buffer[0] = (uint8_t)(buffer[0] + 1u);
-        }
-    }
-    return 0;
-}
-int32_t IN_PfsDeleteFile(int player, uint16_t company, uint32_t game, const uint8_t *name,
-                         const uint8_t *ext) {
-    (void)player;
-    (void)company;
-    (void)game;
-    (void)name;
-    (void)ext;
-    s_note_exists = 0;
-    return 0;
-}
-void **Cache_AllocateResource(s32 heap, s32 size, s32 flags, void *name) {
-    (void)heap;
-    (void)flags;
-    (void)name;
-    if (s_cache_fails) {
-        return NULL;
-    }
-    void **handle = (void **)malloc(sizeof *handle);
-    *handle = malloc((size_t)size);
-    s_cache_blocks++;
-    return handle;
-}
-void Cache_ReleaseResource(void *cache, void *resource) {
-    (void)cache;
-    void **handle = (void **)resource;
-    free(*handle);
-    free((void *)handle);
-    s_cache_blocks--;
-}
-void Cache_DrainAndCompactResources(s32 heap) {
-    (void)heap;
-}
-s32 Cache_GetResourceActivityState(void) {
-    return 1;
-}
-void Cache_SetResourceActivityState(unsigned int state) {
-    (void)state;
-}
-s32 Defs_CompareMemory(void *a, void *b, s32 size) {
-    return memcmp(a, b, (size_t)size);
-}
-
-static s32 save(s32 size, void *data) {
-    u8 name[16] = "SAVE";
-    u8 ext[4] = "A";
-    u8 code[4] = {'N', 'R', 'W', 'E'};
-    return Note_SaveNote(0, size, data, name, ext, code);
-}
-
-static void test_save_note(void) {
-    g_controllerPakChannelStates[0] = 3;
-
-    /* Exactly the caller's bytes are stored, the rest of the last page is zero. */
-    u8 *data = malloc(300);
-    memset(data, 0x5A, 300);
-    memset(s_stored, 0xAA, sizeof s_stored);
-    CHECK(save(300, data) == 0);
-    CHECK(memcmp(s_stored, data, 300) == 0);
-    int tail = 0;
-    for (int i = 300; i < NOTE_CAPACITY; i++) {
-        tail += s_stored[i];
-    }
-    CHECK(tail == 0);
-    free(data);
-
-    u8 page[256] = {1, 2, 3};
-    s_corrupt_reads = 1;
-    CHECK(save(256, page) == 0);
-    CHECK(s_note_exists == 1);
-    /* A note that never reads back is deleted, and the save says it failed. */
-    s_corrupt_reads = INT_MAX;
-    CHECK(save(256, page) == -1);
-    CHECK(s_note_exists == 0);
-    s_corrupt_reads = 0;
-    CHECK(save(0, page) == -1);
-    CHECK(save(INT_MAX, page) == -1);
-    s_cache_fails = 1;
-    CHECK(save(256, page) == -1);
-    CHECK(Note_ReadNoteData(0, 0, page, 256) == -1);
-    s_cache_fails = 0;
-    CHECK(Note_ReadNoteData(0, -1, page, 256) == -1);
-    CHECK(Note_ReadNoteData(0, 16, page, 256) == -1);
-    CHECK(Note_ReadNoteData(0, 0, page, INT_MAX) == -1);
-    CHECK(Note_ReadNoteData(4, 0, page, 256) == -2);
-    CHECK(Note_GetStatus(-1) == -2 && Note_GetStatus(4) == -2);
-    CHECK(Note_BytesToPakPages(UINT32_MAX) == 0x1000000u);
-    CHECK(s_cache_blocks == 0);
-}
-
 /* ---- cheats, bits and character seats ---- */
 
 Shared_Game g_gameSettings;
@@ -525,7 +346,6 @@ int main(void) {
     test_duration();
     test_tracks();
     test_letterbox();
-    test_save_note();
     test_indices();
     if (s_failures != 0) {
         (void)fprintf(stderr, "%d checks failed\n", s_failures);

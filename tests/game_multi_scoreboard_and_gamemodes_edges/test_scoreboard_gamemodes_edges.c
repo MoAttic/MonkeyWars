@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The match medals and counters, the rank and result texts, the scoreboard number fields, the
- * screen after the results, the card save, the game over delay, the name spinners and the
- * letterbox, with empty and full seats, tied and extreme scores, odd tick rates, odd screen sizes
- * and indexes past their records. */
+/* The match medals and counters, the rank and result texts, the screen after the results, the
+ * card save, the game over delay, the name spinners and the letterbox, with empty and full seats,
+ * tied and extreme scores, odd tick rates, odd screen sizes and indexes past their records. */
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "ACHIEVE/MATCH_GETRESULTTEXT.H"
 #include "ACHIEVE/achieve_match_setup.H"
@@ -33,9 +32,6 @@ extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern char *Match_UpdateRankText(s32 index);
-extern s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder);
-extern s32 Player_FormatPlayerResultHalfword(LayeredText *field, struct MenuRules *holder);
-extern s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder);
 extern void Achieve_SelectPostResultScreen(void);
 extern s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules);
 extern s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu);
@@ -51,7 +47,6 @@ enum {
     COUNTED = 76,
     HIGHLIGHT = 0x1800000
 };
-enum { LABEL_ROOM = 64 };
 enum {
     SCREEN_RESULTS = 18,
     SCREEN_MAIN = 3,
@@ -431,53 +426,6 @@ static void result_text(void) {
     }
 }
 
-/** Formats one scoreboard field and checks the digits that replace its four character placeholder.
- */
-static void field_shows(int which, int player, s16 value, const char *want) {
-    static SharedPlayer players[SEATS];
-    char label[LABEL_ROOM];
-    char *lines[1] = {label};
-    LayeredText field = {0};
-    MenuRules rules = {0};
-    MenuBuildState menu = {0};
-
-    memset(label, '#', sizeof label);
-    field.text = (void *)lines;
-    g_gameSession.menu[0].m_Players = players;
-    g_gameSession.menu[0].count = SEATS;
-    rules.player = &players[player];
-    menu.selectionPlayer = &players[player];
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    s32 got;
-    if (which == 0) {
-        g_gameSettings.playerSettings[player].resultScore = value;
-        got = Player_FormatPlayerResultScore(&field, &rules);
-    } else if (which == 1) {
-        g_gameSettings.playerSettings[player].unknown02 = value;
-        got = Player_FormatPlayerResultHalfword(&field, &rules);
-    } else {
-        g_gameSettings.playerSettings[player].score = value;
-        got = Player_FormatPlayerRewardScore(&field, &menu);
-    }
-    Test_Check(got == 0, "a formatter reports success");
-    Test_Check(strcmp(label, want) == 0, "the field shows the number of its seat within its four places");
-}
-
-static void score_fields(void) {
-    static const struct {
-        s16 value;
-        const char *text;
-    } values[] = {{0, "0000"},    {7, "0007"},         {-1, "-001"},
-                  {9999, "9999"}, {SHRT_MAX, "9999"}, {SHRT_MIN, "-999"}};
-    for (int which = 0; which < 3; which++) {
-        for (int player = 0; player < SEATS; player++) {
-            for (size_t i = 0; i < COUNT_OF(values); i++) {
-                field_shows(which, player, values[i].value, values[i].text);
-            }
-        }
-    }
-}
-
 static void post_results(void) {
     static const s32 levels[] = {INT_MIN, -1, 0, LADDER_END - 1, LADDER_END, INT_MAX};
     static const s32 won[] = {INT_MIN, -1, 0, 1, 2, INT_MAX};
@@ -710,13 +658,13 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"qualifies", qualifies},         {"medal_seats", medal_seats},
-        {"medal_ties", medal_ties},       {"medal_thresholds", medal_thresholds},
-        {"medal_clock", medal_clock},     {"counters", counters},
-        {"rank_titles", rank_titles},     {"result_text", result_text},
-        {"score_fields", score_fields},   {"post_results", post_results},
-        {"save_refusals", save_refusals}, {"game_over", game_over},
-        {"name_spinner", name_spinner},   {"letterbox", letterbox},
+        {"qualifies", qualifies},       {"medal_seats", medal_seats},
+        {"medal_ties", medal_ties},     {"medal_thresholds", medal_thresholds},
+        {"medal_clock", medal_clock},   {"counters", counters},
+        {"rank_titles", rank_titles},   {"result_text", result_text},
+        {"post_results", post_results}, {"save_refusals", save_refusals},
+        {"game_over", game_over},       {"name_spinner", name_spinner},
+        {"letterbox", letterbox},
     };
     for (size_t i = 0; argc == 2 && i < COUNT_OF(cases); i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {

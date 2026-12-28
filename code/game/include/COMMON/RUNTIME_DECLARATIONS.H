@@ -87,15 +87,7 @@ extern s32 g_frontendWidgetStateChanged;
 extern char g_initialDialogRowThreeResource[];
 
 
-extern char g_menuOptionBit12EnabledText[];
-
-
 extern s8 g_artsendTextureViewerState;
-
-
-extern char g_menuOptionBit3DisabledText[];
-
-extern MarkerItemMenuRestoreBootMemory s_systembootdoneText;
 
 extern char g_pakChannelReadyMessage_SnapshotCheckstatusprompt[];
 
@@ -108,8 +100,6 @@ extern void *g_controllerPakProbeResource;
 
 
 extern char *g_matchResult5026TextEu[];
-
-extern char g_menuOptionBit5DisabledText[];
 
 
 extern void *g_matchResult5028TextDe;
@@ -138,9 +128,6 @@ extern s32 g_creditsReturnToFrontend;
 
 extern void *g_matchResult5014TextDe;
 
-
-extern char g_menuOptionBit10EnabledText[];
-
 extern char g_triggeredMotionDispatchTable;
 
 extern ScalarFloatView g_controllerEffectTimeRetreatScale;
@@ -148,9 +135,6 @@ extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 extern ScalarFloatView g_directionVerticalThreshold;
 
 extern char s_hudPlayerNameFormat[];
-
-
-extern char g_menuOptionBit14EnabledText[];
 
 
 extern ImageTableEntry g_animationEventEffectDescriptors[];
@@ -164,8 +148,6 @@ extern f32 g_inactiveCollisionShapeShadowRadius;
 
 
 extern s32 g_playerSettingsSecondaryListLabels[];
-
-extern char g_menuOptionBit5EnabledText[];
 
 extern void MovingAI_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
@@ -212,9 +194,6 @@ extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, st
 extern s32 g_menuMusicPreviewSelection;
 
 
-extern char g_menuOptionBit10DisabledText[];
-
-
 extern unsigned char g_primitiveAlphaOverride;
 
 
@@ -234,15 +213,8 @@ extern s32 g_actionStateTransitionPending;
 
 extern int g_messageBufferAllocationLabelStorage;
 
-extern char g_menuOptionBit12DisabledText[];
-
-
-extern char g_menuOptionBit8EnabledText[];
-
 
 extern f32 g_playerMatchCountdownSpriteOffsets[];
-
-extern char g_menuOptionBit11EnabledText[];
 
 extern f32 g_wrappedValueLowerConstants[2];
 
@@ -272,8 +244,6 @@ extern char g_pakPortOnePrompt_de[];
 
 extern s32 g_controllerPakProbePending[];
 
-extern u8 g_sceneMaskLabelTable0x10[];
-
 
 extern void *g_matchResult5037TextDe;
 
@@ -289,8 +259,6 @@ extern s32 g_selectedLevelId;
 
 
 extern float g_attachmentParticleLifetimeBase;
-
-extern u8 g_sceneMaskLabelTable0x20[];
 
 extern void *g_matchResult5012TextEu[];
 
@@ -313,9 +281,6 @@ extern IntrusiveList g_resourcesByAddress;
 
 extern void *g_matchResult5031TextEu[];
 
-
-extern char g_menuOptionBit9EnabledText[];
-
 extern char g_playerMenuDialogRomResource[];
 
 
@@ -334,8 +299,6 @@ extern const f32 g_playerImpactVerticalDamping;
 
 
 extern float g_skyEffectProjectionMatrix[16];
-
-extern char g_menuOptionBit4EnabledText[];
 
 extern char g_localPlayerSetupMenuResource[];
 
@@ -369,9 +332,6 @@ extern char g_geometryMaterialIntensityTexture;
 extern f32 k_screenMessageValueDecreaseMarker;
 
 
-extern char g_characterPreviewMenuRomResource[];
-
-
 extern s32 g_introSelectionState;
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -387,9 +347,6 @@ extern short g_ammoClassIconIds[];
 
 
 extern char *g_matchResult5033TextEu[];
-
-
-extern Clip g_profilePlayerAnimationChoices[];
 
 
 extern void *g_matchResult5004TextEu[];
@@ -464,9 +421,6 @@ extern char g_initialDialogRowOneResource[];
 
 extern f32 k_xmathAtanQuadrantOffsets[4];
 
-
-extern char g_menuOptionBit13EnabledText[];
-
 extern f32 g_particleOwnerImpactRadiusAndStrength[];
 
 extern float g_regionCachedEdgeDefaultUp;
@@ -475,16 +429,11 @@ extern void *g_pakSnapshotResourceHandle;
 
 extern ScalarFloatView k_floorShakeHorizontalScale;
 
-
-extern char g_menuOptionBit7DisabledText[];
-
 extern struct CCollisionInfo2_t g_collisionSurfaceExcludedFromTrace;
 
 extern f32 g_weaponWheelScalePoolPrefix[2];
 
 extern void *g_matchResult5017TextDe;
-
-extern char g_menuOptionBit15DisabledText[];
 
 extern float g_scaledMatrixHomogeneousScale;
 
@@ -581,9 +530,6 @@ extern s32 g_playerSpecialModelIds[3];
 extern void *g_matchResult5022TextDe;
 
 
-extern s32 g_menuOptionBit0EnabledText;
-
-
 extern char g_playerFloatViewAngleParameters;
 
 extern f32 g_navigationFarthestDistanceAndArrivalLimits[];
@@ -637,9 +583,6 @@ extern CVector3 k_turretUpDirection;
 
 
 extern const float g_lookAtNormalizeAndFallbackConstants[2];
-
-
-extern char g_pakWriteScratchNoteName[];
 
 
 
@@ -721,9 +664,6 @@ extern void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
 
 extern s32 g_multiplayerItemRenderState;
 
-
-extern char g_gameOptionOneFOneText;
-
 extern void *g_matchResult5006TextEu[];
 
 
@@ -742,8 +682,6 @@ extern int g_profileRank19LocalizedTitles[];
 
 
 extern void *g_matchResult5052TextDe;
-
-extern char g_profileModeZeroLabel;
 
 extern char g_actionMotionDispatchTable;
 
@@ -795,9 +733,6 @@ extern char g_horizontalEdgeNormalizeScale;
 #include "GFX/TEXT/ONSCREEN_GETFONTTEXTURE.H"
 
 
-extern char g_gameOptionOneFZeroText;
-
-
 extern s32 g_matchSetupMenuResource;
 
 
@@ -818,8 +753,6 @@ extern char g_pakPortThreePrompt_de[];
 
 struct PlayerSettingsOptionRow;
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
-
-extern char g_menuOptionBit15EnabledText[];
 
 
 extern f32 g_hiddenStaticObjectShadowRadius;
@@ -890,16 +823,11 @@ extern char g_worldSnapshotNoteData;
 
 extern void *g_matchResult5024TextDe;
 
-extern char g_menuOptionBit2DisabledText[];
-
 
 extern void *g_team2SelectedNotice;
 
 
 extern s32 g_textBatchCount;
-
-
-extern s32 g_profilePrimaryMenuResource;
 
 
 extern char g_pakStatusPromptAlternate[];
@@ -924,9 +852,6 @@ extern int g_artsendTextureResetWordTwo;
 
 extern s32 g_expansionMemoryIntroEnabled;
 
-
-extern char g_menuOptionBit7EnabledText[];
-
 extern ScalarFloatView g_controllerEffectTimeAdvanceScale;
 
 
@@ -947,8 +872,6 @@ extern s32 g_selectionMessageStage;
 
 extern char *g_matchResult5005TextEuX[];
 
-extern char g_menuOptionBit14DisabledText[];
-
 
 extern int g_profileRank10LocalizedTitles[];
 
@@ -960,8 +883,6 @@ struct ScalarPair;
 extern struct ScalarPair g_fastHealthRegenerationTuning;
 
 extern s32 g_creditsCurrentLine;
-
-extern char g_pakReadScratchNoteName[];
 
 
 extern void *g_matchResult5016TextEu[];
@@ -1013,9 +934,6 @@ extern f32 g_motionQuantizationRangeAndUnit[2];
 extern s32 g_initialMatchStartPending;
 
 
-extern char g_menuOptionBit11DisabledText[];
-
-
 extern u8 g_connectedControllerProfileCount;
 
 extern s32 g_menuSavedAudioSelection;
@@ -1033,8 +951,6 @@ extern s32 g_artsendTextureViewerEntryTable;
 
 extern char g_fragTagOffLabelText[];
 
-extern char g_menuOptionBit6EnabledText[];
-
 
 extern void *g_matchResult5018TextDe;
 
@@ -1047,9 +963,6 @@ extern ScalarFloatView g_controllerEffectRandomRangeScale;
 extern signed char g_geometryMaterialLightDirection[3];
 
 extern u8 g_imageLowBoostNibbleRemap[];
-
-
-extern char g_menuOptionBit13DisabledText[];
 
 
 extern s32 g_firstStatusBarMoverScript;
@@ -1083,13 +996,9 @@ extern unsigned char g_primitiveAlphaOverrideEnabled;
 
 extern char g_playerLeapMovementParameters;
 
-extern char g_menuOptionBit6DisabledText[];
-
 extern void *g_matchResult5011TextDe;
 
 extern f32 k_turretInvertedAimAngle;
-
-extern char g_menuOptionBit8DisabledText[];
 
 extern char g_botControllerProfile[];
 
@@ -1116,15 +1025,10 @@ extern int g_frontendScreenModePaletteThree;
 
 extern s8 g_lightAnimationOffsetTable[];
 
-
-extern char g_menuOptionBit3EnabledText[];
-
 extern RecGobjinstSampleBoneTranslation g_frontendVideoModeRenderConfigs[];
 
 
 extern struct Shield g_damageBoneBoundsShield;
-
-extern char g_profileModeOneLabel;
 
 
 extern s32 g_particleQuadDisplayListState;
@@ -1221,16 +1125,10 @@ extern float g_regionNormalDefaultUp;
 extern s32 g_playerSettingsFirstChoiceText[];
 
 
-extern char g_menuOptionBit4DisabledText[];
-
-
 extern Shared_ParticleLighting g_playerModelLighting[];
 
 
 extern float g_menuModelPreviewYawSpeedScale;
-
-
-extern s32 g_menuOptionBit0DisabledText;
 
 extern char g_weaponFireStateCallbackTable[];
 
@@ -1239,8 +1137,6 @@ extern f32 g_transitionAlphaScaleTable[];
 
 
 extern void *g_matchResult5025TextEuX[];
-
-extern FieldRow g_residentEventEntries[];
 
 
 extern GeometryModelInstanceEntry g_materialInstances[];
@@ -1257,9 +1153,6 @@ extern f32 g_lightVolumeDefaultDirectionX;
 
 
 extern f32 g_ribbonNodeTransformCutoffConstants[];
-
-
-extern s32 g_profileSecondaryMenuResource;
 
 extern const char s_binaryBlockText[13];
 
@@ -1287,8 +1180,6 @@ extern char s_particleModelResourceTag;
 
 extern f32 g_playerActionBlendTargetAndMinimumStep[2];
 
-extern u8 g_sceneMaskLabelTable8[];
-
 
 extern s32 g_artsendTextureViewerTextureTable;
 
@@ -1303,14 +1194,10 @@ extern s32 g_barrelPrimaryFlagSoundTable[];
 
 extern Box g_cameraVolumeBounds;
 
-extern char g_menuOptionBit2EnabledText[];
-
 extern f32 g_weaponSpinFeedbackConstants[];
 
 
 extern char *g_matchResult5019TextEu[];
-
-extern char g_menuOptionBit9DisabledText[];
 
 extern char *g_matchResult5018TextEu[];
 

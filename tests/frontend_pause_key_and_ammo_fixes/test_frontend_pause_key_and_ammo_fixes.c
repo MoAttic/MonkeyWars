@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Edge cases of the pause bay actions, the roster lookups, the resident event dispatch and the
- * ammunition tables.
+ * Edge cases of the pause bay actions, the roster lookups and the ammunition tables.
  */
 
 #include <limits.h>
@@ -26,8 +25,6 @@
 
 #include "test_check.h"
 
-s32 Frontend_DispatchResidentActorTableEvent(ActorDefinitionHeader *actor, s32 event, s32 eventArg2,
-                                             s32 eventArg3, s32 eventArg4);
 s32 Key_FindKeyIndex(s32 character);
 s32 Key_FindCharacterPreviewRow(s32 key);
 s32 Key_GetCharacterPreviewModel(s32 key);
@@ -291,46 +288,6 @@ static void roster_lookups_stay_in_the_table(void) {
     }
 }
 
-/* ---- resident event dispatch ---- */
-
-enum { ANY_ACTOR = 30000, KIND = 5, EVENT = 7 };
-
-/** Answers the three event arguments in one number, negated by the handler for any actor. */
-static s32 exact_handler(void *actor, s32 event, s32 a, s32 b, s32 c) {
-    (void)actor;
-    (void)event;
-    return a * 100 + b * 10 + c;
-}
-
-static s32 any_handler(void *actor, s32 event, s32 a, s32 b, s32 c) {
-    return -exact_handler(actor, event, a, b, c);
-}
-
-ResidentEventHandlerEntry g_residentEventEntries[4];
-
-/** The first matching row answers, the null handler ends the table and an actor is read only for a
- * matching event. */
-static void dispatch_stops_at_the_table_end(void) {
-    static ActorDefinitionHeader actor;
-    actor.character = KIND;
-    Test_Check(Frontend_DispatchResidentActorTableEvent(nullptr, EVENT, 1, 2, 3) == 0,
-               "an empty table answers 0");
-
-    g_residentEventEntries[0] = (ResidentEventHandlerEntry){EVENT, KIND, exact_handler};
-    g_residentEventEntries[1] = (ResidentEventHandlerEntry){EVENT, ANY_ACTOR, any_handler};
-    g_residentEventEntries[2] = (ResidentEventHandlerEntry){0};
-    g_residentEventEntries[3] = (ResidentEventHandlerEntry){EVENT + 1, ANY_ACTOR, any_handler};
-    Test_Check(Frontend_DispatchResidentActorTableEvent(&actor, EVENT, 1, 2, 3) == 123,
-               "the first matching row answers with the arguments in order");
-    actor.character = KIND + 1;
-    Test_Check(Frontend_DispatchResidentActorTableEvent(&actor, EVENT, 1, 2, 3) == -123,
-               "a row for any actor takes another kind");
-    Test_Check(Frontend_DispatchResidentActorTableEvent(&actor, EVENT + 1, 1, 2, 3) == 0,
-               "no row past the null handler is read");
-    Test_Check(Frontend_DispatchResidentActorTableEvent(nullptr, -1, 1, 2, 3) == 0,
-               "an unknown event reads no actor");
-}
-
 /* ---- ammunition tables ---- */
 
 #define CAPACITIES_15_TO_29(X)                                                                     \
@@ -358,7 +315,6 @@ int main(void) {
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     roster_lookups_stay_in_the_table();
-    dispatch_stops_at_the_table_end();
     ammo_capacities_fit_16_bits();
     return 0;
 }

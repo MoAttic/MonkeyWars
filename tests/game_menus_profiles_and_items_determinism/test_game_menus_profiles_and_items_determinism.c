@@ -47,19 +47,10 @@ extern void *g_cinemaSequenceState;
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_hudReferenceViewportHeight;
 
-extern s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder);
-extern s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder);
-extern s32 Player_FormatPlayerResultHalfword(LayeredText *field, struct MenuRules *holder);
-extern s32 Items_FormatPackedGameOption(LayeredText *field);
 extern s32 Menu_AdjustValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
                             s32 wrap);
 extern s32 Menu_StepValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
                           s32 wrap);
-extern s32 Items_CycleSceneMask(void);
-extern s32 Items_AdjustPlayerOption7B(void *first, MenuBuildState *holder);
-extern s32 Items_AdjustPlayerOption7C(void *first, MenuBuildState *holder);
-extern s32 Items_AdjustPlayerOption7D(void *first, MenuBuildState *holder);
-extern s32 Items_AdjustPlayerOption7E(void *first, MenuBuildState *holder);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 extern void ItemMenu_DrawEntries(ToggleMenu *menu, SharedPlayer *player);
 extern void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -69,8 +60,6 @@ extern void Random_SetupRandomTeams(void);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CycleJoinRequestRank(s32 a, s32 b, u32 c, s32 d);
-extern u32 Note_Crc32(u8 *data, u32 byteCount, u32 initialCrc);
-extern u32 Note_BytesToPakPages(u32 bytes);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern void ItemMenu_ResetEntries(CItemMenu *menu);
 extern void Track_DrawLetterboxBands(void);
@@ -98,20 +87,6 @@ extern int G_HudFrameRate(void);
 
 /* The texel formats of Hud_ImageDecode, as HUD_DRAW.c numbers them. */
 enum { HUD_PIXEL_CI4 = 4, HUD_PIXEL_CI8 = 8, HUD_PIXEL_RGBA16 = 16 };
-
-/* The fixed texts of the packed option, which the cartridge data holds. */
-void *g_packedGameOptionZeroText[1];
-void *g_packedGameOptionSixteenText[1];
-void *g_packedGameOptionValueText[1];
-
-/* Data of the option pages the linked unit names beside the scene mask and the options used here.
- */
-s32 g_controllerPakProbeState;
-u8 g_sceneMaskLabelTable8[1];
-u8 g_sceneMaskLabelTable0x10[1];
-u8 g_sceneMaskLabelTable0x20[1];
-char g_gameOptionOneFZeroText;
-char g_gameOptionOneFOneText;
 
 /* ---- digest and poison
  * ------------------------------------------------------------------------------------------- */
@@ -354,68 +329,6 @@ static void records_poison(void) {
  * -------------------------------------------------------------------------------------------------------
  */
 
-static void case_scores(void) {
-    static const int values[] = {-999, -1, 0, 1, 9, 10, 99, 100, 999, 1000, 9999};
-    char text[32];
-    char *line = text;
-    LayeredText field;
-    MenuBuildState holder;
-    union {
-        max_align_t align;
-        uint8_t bytes[512];
-    } rules = {0};
-    memset(&field, s_poison, sizeof field);
-    memset(&holder, s_poison, sizeof holder);
-    holder.selectionPlayer = (void *)&g_gameSettings;
-    ((struct MenuRules *)rules.bytes)->player = (void *)&g_gameSettings;
-    field.mode = 0;
-    field.text = (void *)&line;
-    for (size_t i = 0; i < sizeof values / sizeof values[0]; i++) {
-        s_playerIndex = (int)(i % 8u);
-        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[s_playerIndex];
-        record->resultScore = (s16)values[i];
-        record->score = (s16)values[(i + 3) % 11];
-        record->unknown02 = (s16)values[(i + 7) % 11];
-        line_set(text, sizeof text, "SCORE 0000");
-        Player_FormatPlayerResultScore(&field, (struct MenuRules *)rules.bytes);
-        mix_text(text);
-        line_set(text, sizeof text, "SCORE 0000");
-        Player_FormatPlayerRewardScore(&field, &holder);
-        mix_text(text);
-        line_set(text, sizeof text, "SCORE 0000");
-        Player_FormatPlayerResultHalfword(&field, (struct MenuRules *)rules.bytes);
-        mix_text(text);
-    }
-    s_playerIndex = 0;
-    g_gameSettings.playerSettings[0].resultScore = 42;
-    line_set(text, sizeof text, "SCORE 0000");
-    Player_FormatPlayerResultScore(&field, (struct MenuRules *)rules.bytes);
-    Test_Check(strcmp(text, "SCORE 0042") == 0, "a score pads to four columns");
-}
-
-static void case_packed_option(void) {
-    static const int values[] = {0, 1, 7, 15, 16, 17, 42, 99};
-    static const char *const lines[] = {"", "X", "00", "GAMES 00", "GAMES 00\nREST"};
-    char text[32];
-    for (size_t l = 0; l < sizeof lines / sizeof lines[0]; l++) {
-        for (size_t v = 0; v < sizeof values / sizeof values[0]; v++) {
-            LayeredText field;
-            memset(&field, s_poison, sizeof field);
-            memset(text, 0, sizeof text);
-            line_set(text, sizeof text, lines[l]);
-            g_packedGameOptionValueText[0] = text;
-            field.mode = 0;
-            g_gameSettings.packedOptions = (s32)((u32)values[v] << 4u);
-            Items_FormatPackedGameOption(&field);
-            const int which = field.text == (void *)g_packedGameOptionZeroText      ? 0
-                              : field.text == (void *)g_packedGameOptionSixteenText ? 16
-                                                                                    : 1;
-            MIX(which);
-            mix(text, sizeof text);
-        }
-    }
-}
-
 static void case_spinners(void) {
     static const u32 buttons[] = {0, 0x20000, 0x200, 2, 0x40000, 0x100, 1, 0x60002};
     static const s32 ranges[][4] = {{0, 1, 0, 1}, {5, 1, 0, 9}, {-3, 2, -3, 3}, {100, 25, 0, 100}};
@@ -423,11 +336,6 @@ static void case_spinners(void) {
     memset(&menu, s_poison, sizeof menu);
     menu.input = &g_combinedControllerProfile;
     menu.selectionPlayer = nullptr;
-    g_gameSettings.sceneMask = 8;
-    g_gameSettings.defaults.profileMode = 0;
-    g_gameSettings.defaults.remap = 0;
-    g_gameSettings.defaults.pitchMode = 0;
-    g_gameSettings.defaults.aimActive = 0;
     for (size_t step = 0; step < 64; step++) {
         g_combinedControllerProfile.buttonState = buttons[step % 8u];
         g_combinedControllerProfile.pressedButtons = step % 5u == 0 ? 0x8000u : 0;
@@ -438,16 +346,6 @@ static void case_spinners(void) {
                 MIX(Menu_StepValue(&menu, range[0], range[1], range[2], range[3], wrap));
             }
         }
-        Items_CycleSceneMask();
-        Items_AdjustPlayerOption7B(nullptr, &menu);
-        Items_AdjustPlayerOption7C(nullptr, &menu);
-        Items_AdjustPlayerOption7D(nullptr, &menu);
-        Items_AdjustPlayerOption7E(nullptr, &menu);
-        MIX(g_gameSettings.sceneMask);
-        MIX((u8)g_gameSettings.defaults.profileMode);
-        MIX(g_gameSettings.defaults.remap);
-        MIX(g_gameSettings.defaults.pitchMode);
-        MIX(g_gameSettings.defaults.aimActive);
     }
 }
 
@@ -804,13 +702,10 @@ static void case_text_replace(void) {
 static void case_pak_codec(void) {
     static uint8_t data[IN_PAKFMT_PLAYER_BYTES];
     uint8_t check[] = "123456789";
-    Test_Check(Note_Crc32(check, 9, 0) == 0xCBF43926u, "the note checksum is CRC-32");
     Test_Check(in_pakfmt_crc32(check, 9, 0) == 0xCBF43926u, "the card checksum is CRC-32");
     noise_fill(data, sizeof data, 0xC0FFEEu);
     for (u32 size = 0; size <= sizeof data; size += 67) {
-        MIX(Note_Crc32(data, size, 7));
         MIX(in_pakfmt_crc32(data, size, 4));
-        MIX(Note_BytesToPakPages(size));
     }
     for (size_t round = 0; round < 3; round++) {
         uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
@@ -879,8 +774,6 @@ static const struct {
     const char *name;
     void (*run)(void);
 } CASES[] = {
-    {"scores", case_scores},
-    {"packed option", case_packed_option},
     {"spinners", case_spinners},
     {"item menu", case_item_menu},
     {"hud shapes", case_hud_shapes},

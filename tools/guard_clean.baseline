@@ -167,7 +167,6 @@ clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 2
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
-clean.boolean-chain code/game/src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c 1
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1
 clean.boolean-chain code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 3
 clean.boolean-chain code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 1

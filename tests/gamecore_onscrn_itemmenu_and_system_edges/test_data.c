@@ -135,12 +135,10 @@ static void ammunition(void) {
     }
 }
 
-extern const char s_systembootdoneText[];
 extern const float g_maskedImageTextureCoordinateScaleWordsUsRev1[];
 extern const float g_OnScreen_DrawStatusBarsConstantWords[];
 
 static void constants(void) {
-    Test_Check(strcmp(s_systembootdoneText, "systembootdone") == 0, "the boot text is terminated");
     Test_Check(g_maskedImageTextureCoordinateScaleWordsUsRev1[0] == 4.0f &&
                    g_OnScreen_DrawStatusBarsConstantWords[0] == 0.7f,
                "the on screen constants");

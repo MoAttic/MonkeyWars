@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The menu cursor, spinners, sliders, packed options, label formatters, layout and option routers
+/* The menu cursor, spinners, sliders, line lengths, layout and option routers
  * against indices outside their tables, the ends of their types, short text buffers, numbers that
  * are no number and odd screen sizes. */
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -33,13 +33,6 @@ extern void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics);
 extern s32 Menu_AdjustValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
                             s32 wrap);
 extern int Menu_CountLineChars(MenuBuildEntry *item);
-extern s32 Items_FormatPackedGameOption(LayeredText *field);
-extern s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder);
-extern s32 Player_FormatPlayerResultHalfword(LayeredText *field, struct MenuRules *holder);
-extern s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder);
-extern char *Items_GetPlayerSettingsText(MenuBuildState *menu);
-extern s32 Items_SelectSceneMaskText(MenuBuildEntry *item);
-extern s32 Items_CycleSceneMask(void);
 extern void Items_SetDefaultPlayerName(u8 *record);
 extern s32 Menu_CountCostumes(s32 player, s32 key);
 extern bool Menu_PlayerIsChoosing(s32 player);
@@ -50,31 +43,6 @@ extern int Menu_ReopenPlayerCharacter(s32 player);
 extern void Menu_RandomizeCharacterPreview(s32 player);
 extern s32 Menu_CountPendingCharacterSelections(void);
 extern void *g_characterSelectionMenu;
-
-/* The texts the rows point at. The game library holds no copy of them. */
-s32 g_menuOptionBit0EnabledText, g_menuOptionBit0DisabledText, g_menuOptionBit1EnabledText,
-    g_menuOptionBit1DisabledText;
-#define ROW_TEXTS(bit)                                                                             \
-    char g_menuOptionBit##bit##EnabledText[1], g_menuOptionBit##bit##DisabledText[1]
-ROW_TEXTS(2);
-ROW_TEXTS(3);
-ROW_TEXTS(4);
-ROW_TEXTS(5);
-ROW_TEXTS(6);
-ROW_TEXTS(7);
-ROW_TEXTS(8);
-ROW_TEXTS(9);
-ROW_TEXTS(10);
-ROW_TEXTS(11);
-ROW_TEXTS(12);
-ROW_TEXTS(13);
-ROW_TEXTS(14);
-ROW_TEXTS(15);
-u8 g_sceneMaskLabelTable8[1], g_sceneMaskLabelTable0x10[1], g_sceneMaskLabelTable0x20[1];
-char g_gameOptionOneFZeroText, g_gameOptionOneFOneText;
-s32 g_controllerPakProbeState;
-void *g_packedGameOptionZeroText[1], *g_packedGameOptionSixteenText[1];
-void *g_packedGameOptionValueText;
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
@@ -202,108 +170,20 @@ static char *line_field(MenuBuildEntry *row, char **slot, const char *text) {
     return *slot;
 }
 
-/** The line length stops at the end of line, and a line under two columns takes no number. */
-static void check_packed_option(void) {
+/** The line length stops at the end of the first line, and a missing line has none. */
+static void check_line_length(void) {
     MenuBuildEntry row;
     char *line;
-    static const struct {
-        const char *text, *expected;
-        u16 packed;
-    } cases[] = {
-        {"", "", 0x630},     {"7", "7", 0x630},       {"\n", "\n", 0x630}, {"00", "99", 0x630},
-        {"00", "01", 0x010}, {"N 00", "N 17", 0x110}, {"00", "15", 0x0FF},
-    };
-
-    for (size_t i = 0; i < COUNT_OF(cases); ++i) {
-        line = line_field(&row, (char **)&g_packedGameOptionValueText, cases[i].text);
-        row.resource = (intptr_t)&g_packedGameOptionValueText;
-        g_gameSettings.packedOptions = cases[i].packed;
-        Items_FormatPackedGameOption((LayeredText *)&row);
-        Test_Check(strcmp(line, cases[i].expected) == 0,
-                   "the number takes the last two columns or none");
-        free(line);
-    }
-    g_gameSettings.packedOptions = 15;
-    Items_FormatPackedGameOption((LayeredText *)&row);
-    Test_Check(((LayeredText *)&row)->text == (void *)g_packedGameOptionZeroText,
-               "the low bits count for nothing");
-    g_gameSettings.packedOptions = 0x100;
-    Items_FormatPackedGameOption((LayeredText *)&row);
-    Test_Check(((LayeredText *)&row)->text == (void *)g_packedGameOptionSixteenText,
-               "sixteen has its own text");
-
     char *two_lines = line_field(&row, &line, "ab\ncd");
+
     Test_Check(Menu_CountLineChars(&row) == 2, "the first line only");
     free(two_lines);
     line = NULL;
     Test_Check(Menu_CountLineChars(&row) == 0, "a missing line is empty");
-    g_gameSettings.packedOptions = 0;
 }
 
-/** The result columns take four digits from the ends of the halfword into a four column line. */
-static void check_result_columns(void) {
-    static const struct {
-        s16 value;
-        const char *expected;
-    } cases[] = {{0, "0000"}, {7, "0007"}, {9999, "9999"}, {-999, "-999"}};
-    SharedPlayer *players = calloc(8, sizeof *players);
-    MenuRules rules = {0};
-    MenuBuildState menu = {0};
-
-    g_gameSession.menu[0].m_Players = players;
-    for (size_t i = 0; i < COUNT_OF(cases); ++i) {
-        for (int player = 0; player < 8; ++player) {
-            Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
-            MenuBuildEntry row;
-            char *slot;
-            char *line;
-
-            record->resultScore = record->unknown02 = record->score = cases[i].value;
-            rules.player = &players[player];
-            menu.selectionPlayer = &players[player];
-            line = line_field(&row, &slot, "0000");
-            Player_FormatPlayerResultScore((LayeredText *)&row, &rules);
-            Test_Check(strcmp(line, cases[i].expected) == 0, "the result score fills its columns");
-            memcpy(line, "0000", 5);
-            Player_FormatPlayerResultHalfword((LayeredText *)&row, &rules);
-            Test_Check(strcmp(line, cases[i].expected) == 0,
-                       "the result halfword fills its columns");
-            memcpy(line, "0000", 5);
-            Player_FormatPlayerRewardScore((LayeredText *)&row, &menu);
-            Test_Check(strcmp(line, cases[i].expected) == 0, "the reward score fills its columns");
-            free(line);
-        }
-    }
-    g_gameSession.menu[0].m_Players = NULL;
-    free(players);
-}
-
-/** Rows over a settings record that names no player, a mask no table has and a kind byte of any
- * value. */
-static void check_option_values(void) {
-    static SharedPlayer player;
-    MenuBuildState menu = {0};
-    static const int masks[] = {0, 7, 9, 64, 127, 128, 255};
-
-    Test_Check(Items_GetPlayerSettingsText(&menu) == (char *)&g_gameSettings.defaults,
-               "no player, the defaults");
-    menu.selectionPlayer = &player;
-    Test_Check(Items_GetPlayerSettingsText(&menu) == (char *)&g_gameSettings.defaults,
-               "no record, the defaults");
-
-    g_combinedControllerProfile.buttonState = PAD_LEFT | PAD_RIGHT;
-    for (size_t i = 0; i < COUNT_OF(masks); ++i) {
-        MenuBuildEntry row = {0};
-        row.resource = 1337;
-        g_gameSettings.sceneMask = masks[i];
-        const u32 stored = g_gameSettings.sceneMask;
-        Items_CycleSceneMask();
-        Items_SelectSceneMaskText(&row);
-        Test_Check(g_gameSettings.sceneMask == stored && row.resource == 1337,
-                   "an unknown mask is left alone");
-    }
-    g_combinedControllerProfile.buttonState = 0;
-
+/** A default name over a kind byte of any value. */
+static void check_default_names(void) {
     CPlayerOptions *record = calloc(1, sizeof *record);
     Test_Check(record != NULL, "memory");
     for (int kind = INT8_MIN; kind <= INT8_MAX; ++kind) {
@@ -457,9 +337,8 @@ int main(void) {
     check_cursor();
     check_update_and_slider();
     check_spinner();
-    check_packed_option();
-    check_result_columns();
-    check_option_values();
+    check_line_length();
+    check_default_names();
     check_indices();
     check_layout();
     check_option_router();

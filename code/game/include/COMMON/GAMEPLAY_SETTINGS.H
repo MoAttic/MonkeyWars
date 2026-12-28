@@ -8,7 +8,7 @@
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
 struct Shared_PlayerSettingsRecord {
     s16 total; /* +0x00: total statistic, Frontend_AwardMatchAchievements */
-    s16 unknown02; /* +0x02: results halfword, Player_FormatPlayerResultHalfword */
+    s16 unknown02; /* +0x02: results halfword */
     s16 score; /* +0x04: end-of-match reward statistic */
     s16 resultScore; /* +0x06: results ordering score */
     s16 resultAlternate; /* +0x08: alternate results ordering score */

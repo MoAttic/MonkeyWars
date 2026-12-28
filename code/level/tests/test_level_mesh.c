@@ -15,7 +15,58 @@ static uint32_t s_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {0, 4, 5}, {0, 5, 3}, {6, 8
 static uint16_t s_surface[] = {0, 0, 0, 2, 0, 0, 1};
 static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = false}, {.solid = true, .climb = true}};
 
+/* Metres: a floor of 4 by 4 at 0, and past its x = 4 side a bank of 63 degrees down to a bed at -4. */
+static float s_bank_verts[][3] = {{0, 0, 0},  {4, 0, 0},  {4, 0, 4},  {0, 0, 4},
+                                  {6, -4, 0}, {6, -4, 4}, {10, -4, 0}, {10, -4, 4}};
+static uint32_t s_bank_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {1, 2, 5}, {1, 5, 4}, {4, 5, 7}, {4, 7, 6}};
+
+/* The walls on the x = 4 edge of the floor over a bank whose water stands at a height. */
+static int walls_over_bank(bool wet, float water_y) {
+    static uint16_t surface[] = {0, 0, 1, 1, 1, 1};
+    Pack_Surface surfaces[] = {{.solid = true}, {.solid = true, .wet = wet, .water_y = water_y}};
+    const Pack_ArenaFile file = {.surfaces = surfaces,
+                                 .surface_count = 2,
+                                 .solid = {.verts = s_bank_verts, .vert_count = 8, .tris = s_bank_tris,
+                                           .surface = surface, .tri_count = 6}};
+    LevelMesh *mesh = nullptr;
+    CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
+    if (!mesh) return -1;
+    const float low[3] = {199, 1, 50}, high[3] = {201, 100, 150};
+    uint32_t found[8];
+    const int walls = (int)LevelMesh_Query(mesh, low, high, true, found, 8);
+    LevelMesh_Destroy(mesh);
+    return walls;
+}
+
+/* The walls between a floor and one that lies higher by some metres, with no riser of its own between them. */
+static int walls_at_step(float rise) {
+    float verts[][3] = {{0, 0, 0}, {4, 0, 0}, {4, 0, 4}, {0, 0, 4}, {4, rise, -1}, {8, rise, -1}, {8, rise, 5}, {4, rise, 5}};
+    static uint32_t tris[][3] = {{0, 2, 1}, {0, 3, 2}, {4, 6, 5}, {4, 7, 6}};
+    static uint16_t surface[] = {0, 0, 0, 0};
+    static Pack_Surface surfaces[] = {{.solid = true}};
+    const Pack_ArenaFile file = {.surfaces = surfaces,
+                                 .surface_count = 1,
+                                 .solid = {.verts = verts, .vert_count = 8, .tris = tris, .surface = surface, .tri_count = 4}};
+    LevelMesh *mesh = nullptr;
+    CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
+    if (!mesh) return -1;
+    const float low[3] = {199, 60, 50}, high[3] = {200, 100, 150};
+    uint32_t found[8];
+    const int walls = (int)LevelMesh_Query(mesh, low, high, true, found, 8);
+    LevelMesh_Destroy(mesh);
+    return walls;
+}
+
 int main(void) {
+    /* A bank into water is open from its top, wherever the water begins on it. A dry one stays shut. */
+    CHECK(walls_over_bank(true, 1.0f) == 0);
+    CHECK(walls_over_bank(true, -1.0f) == 0);
+    CHECK(walls_over_bank(true, -3.5f) == 0);
+    CHECK(walls_over_bank(false, 0.0f) == 2);
+    /* A fighter steps up 0.6144 m, so a floor within it needs no wall and a higher one does. */
+    CHECK(walls_at_step(0.5f) == 0);
+    CHECK(walls_at_step(0.7f) == 2);
+
     const Pack_ArenaFile file = {.surfaces = s_surfaces,
                                  .surface_count = 3,
                                  .solid = {.verts = s_verts, .vert_count = 10, .tris = s_tris, .surface = s_surface,

@@ -26,7 +26,7 @@ enum {
 static constexpr float STORED_UNIT = 0.029296875f; /* game units in one step of a stored coordinate */
 static constexpr float CAMERA_NEAR = 16.0f;        /* the near plane of the game camera */
 static constexpr float FOG_START_LIMIT = 995.0f;
-static constexpr float FLOOR_NORMAL_Y = 0.7f;
+static constexpr float LEAST_RISE = 0.05f; /* a wet face whose normal rises by less than this is a wall, no bed */
 static constexpr float BED_SLACK = 10.0f; /* a swimmer resting on the bed stays inside the water */
 static constexpr float DRY_DEPTH = 50.0f; /* the dry tiles lie this far under the lowest ground */
 static constexpr float RIM = 50.0f;       /* and reach this far past the arena */
@@ -51,7 +51,14 @@ typedef struct Water {
 /* The z range of one piece of water at both sides of a slab of x. */
 typedef struct Span {
     float low[2], high[2];
+    uint16_t record;
 } Span;
+
+/* The x where the slabs begin and end. */
+typedef struct Cuts {
+    float *at;
+    size_t count, capacity;
+} Cuts;
 
 static int refuse(const LevelSource *source, char *why, size_t capacity, const char *reason) {
     (void)snprintf(why, capacity, "%s: collision.bin: %s", source->arena->name, reason);
@@ -153,26 +160,56 @@ static void dry_piece(Zones *out, const float x[2], const float from[2], const f
     }
 }
 
-/* The arena less its water, cut into slabs of x at every corner of the water. False when two pieces of water lie one
- * over the other. Out of memory is left in out->failed. */
+static bool add_cut(Cuts *cuts, float x) {
+    if (cuts->count == cuts->capacity) {
+        const size_t capacity = cuts->capacity ? cuts->capacity * 2 : 256;
+        float *grown = realloc(cuts->at, capacity * sizeof *grown);
+        if (!grown) return false;
+        cuts->at = grown;
+        cuts->capacity = capacity;
+    }
+    cuts->at[cuts->count++] = x;
+    return true;
+}
+
+/* Adds the x where the sides of two zones cross inside both. */
+static bool cut_crossings(Cuts *cuts, const Zone *a, const Zone *b) {
+    for (int n = 0; n < 9; ++n) {
+        const int i = n / 3, j = n % 3, p = (i + 1) % 3, q = (j + 1) % 3;
+        const float ax = a->x[p] - a->x[i], az = a->z[p] - a->z[i], bx = b->x[q] - b->x[j], bz = b->z[q] - b->z[j];
+        const float det = ax * bz - az * bx;
+        if (fabsf(det) < 1e-3f) continue;
+        const float dx = b->x[j] - a->x[i], dz = b->z[j] - a->z[i];
+        const float t = (dx * bz - dz * bx) / det, u = (dx * az - dz * ax) / det;
+        if (t > 1e-3f && t < 1.0f - 1e-3f && u > 1e-3f && u < 1.0f - 1e-3f && !add_cut(cuts, a->x[i] + ax * t)) return false;
+    }
+    return true;
+}
+
+/* The slabs of x end at every corner of the water and where two pieces of it cross, so no two sides cross in a slab. */
+static bool find_cuts(Cuts *cuts, const Zones *wet, const float low[3], const float high[3]) {
+    bool ok = add_cut(cuts, low[0]) && add_cut(cuts, high[0]);
+    for (size_t i = 0; ok && i < wet->count; ++i) {
+        for (int c = 0; ok && c < 3; ++c) ok = add_cut(cuts, wet->items[i].x[c]);
+        for (size_t k = i + 1; ok && k < wet->count; ++k) ok = cut_crossings(cuts, &wet->items[i], &wet->items[k]);
+    }
+    if (ok) qsort(cuts->at, cuts->count, sizeof *cuts->at, number_order);
+    return ok;
+}
+
+/* The arena less its water, in slabs of x. Beds of one water may lie one over the other, as a shelf over the bed or a
+ * fold of a bank does. False when two waters of another height or damage do. Out of memory is left in out->failed. */
 static bool dry_tiles(Zones *out, const Zones *wet, const float low[3], const float high[3], float y) {
-    float *cuts = malloc((wet->count * 3 + 2) * sizeof *cuts);
+    Cuts cuts = {0};
     Span *spans = malloc((wet->count + 1) * sizeof *spans);
     bool apart = true;
-    if (!cuts || !spans) {
+    if (!spans || !find_cuts(&cuts, wet, low, high)) {
         out->failed = true;
         goto done;
     }
-    size_t cut_count = 0;
-    cuts[cut_count++] = low[0];
-    cuts[cut_count++] = high[0];
-    for (size_t i = 0; i < wet->count; ++i) {
-        for (int c = 0; c < 3; ++c) cuts[cut_count++] = wet->items[i].x[c];
-    }
-    qsort(cuts, cut_count, sizeof *cuts, number_order);
-    float x[2] = {cuts[0], 0.0f};
-    for (size_t n = 1; n < cut_count && apart; ++n) {
-        x[1] = cuts[n];
+    float x[2] = {cuts.at[0], 0.0f};
+    for (size_t n = 1; n < cuts.count && apart; ++n) {
+        x[1] = cuts.at[n];
         if (x[1] - x[0] < 0.1f) continue;
         size_t count = 0;
         for (size_t i = 0; i < wet->count; ++i) {
@@ -184,21 +221,25 @@ static bool dry_tiles(Zones *out, const Zones *wet, const float low[3], const fl
             for (int side = 0; side < 2; ++side) {
                 z_range(zone, x[side], &spans[count].low[side], &spans[count].high[side]);
             }
-            ++count;
+            spans[count++].record = zone->record;
         }
         qsort(spans, count, sizeof *spans, span_order);
         float reached[2] = {low[2], low[2]};
         for (size_t i = 0; i < count; ++i) {
-            apart = apart && spans[i].low[0] >= reached[0] - 0.5f && spans[i].low[1] >= reached[1] - 0.5f;
-            dry_piece(out, x, reached, spans[i].low, y);
-            memcpy(reached, spans[i].high, sizeof reached);
+            const bool over = spans[i].low[0] < reached[0] - 0.5f || spans[i].low[1] < reached[1] - 0.5f;
+            for (size_t k = 0; over && k < i; ++k) {
+                const bool meet = spans[k].high[0] + spans[k].high[1] > spans[i].low[0] + spans[i].low[1] + 1.0f;
+                apart = apart && !(meet && spans[k].record != spans[i].record);
+            }
+            if (!over) dry_piece(out, x, reached, spans[i].low, y);
+            for (int side = 0; side < 2; ++side) reached[side] = fmaxf(reached[side], spans[i].high[side]);
         }
         const float edge[2] = {high[2], high[2]};
         dry_piece(out, x, reached, edge, y);
         x[0] = x[1];
     }
 done:
-    free(cuts);
+    free(cuts.at);
     free(spans);
     return apart;
 }
@@ -368,7 +409,7 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
         const float normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
                                  ab[0] * ac[1] - ab[1] * ac[0]};
         const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-        if (!(normal[1] > 0.0f && normal[1] >= FLOOR_NORMAL_Y * length)) continue;
+        if (!(normal[1] > LEAST_RISE * length)) continue;
         const float height = surface->water_y * LEVEL_UNITS_PER_METRE;
         size_t w = 0;
         while (w < water_count && (waters[w].height != height || waters[w].damage != surface->damage)) ++w;
@@ -399,7 +440,7 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
     free(dry.items);
     if (short_of_memory) goto done;
     if (!apart) {
-        status = refuse(source, why, capacity, "two pieces of water lie one over the other");
+        status = refuse(source, why, capacity, "two waters of another height or damage lie one over the other");
         goto done;
     }
     if (zones.count * 3 > VERTEX_LIMIT) {

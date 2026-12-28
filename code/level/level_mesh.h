@@ -17,8 +17,9 @@ extern "C" {
 typedef struct LevelMesh LevelMesh;
 
 /** wall marks a triangle that stands on an open edge. It stops fighters, alive and
- * dead, and nothing else. climb marks a triangle of a surface to climb. */
-typedef struct LevelTriangle { float v[3][3], normal[3]; uint16_t surface; bool wall, climb; } LevelTriangle;
+ * dead, and nothing else. climb marks a triangle of a surface to climb. water is the height of the water over the
+ * triangle, or -INFINITY for a dry surface. */
+typedef struct LevelTriangle { float v[3][3], normal[3], water; uint16_t surface; bool wall, climb; } LevelTriangle;
 
 /** Builds the mesh from the solid surfaces of an arena. MOTECH_OK or MOTECH_ERR_NOMEM. */
 int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out);

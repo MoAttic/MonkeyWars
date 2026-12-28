@@ -9,12 +9,13 @@
 #include "level/level_build.h"
 #include "motech/status.h"
 
-enum { GRID_SIDE = 256, WALL_UNITS = 200, PROBES = 3 };
+enum { GRID_SIDE = 256, WALL_UNITS = 200, PROBES = 3, SLIDE_STEPS = 128 };
 
 static constexpr float FLOOR_NORMAL_Y = 0.7f;  /* the slope threshold of the game's mesh trace */
 static constexpr float CELL_UNITS = 200.0f;
 static constexpr float PROBE_OUT = 10.0f;      /* how far past an edge a floor is looked for */
-static constexpr float PROBE_STEP = 12.5f;     /* how far above the edge that floor may lie */
+static constexpr float PROBE_STEP = 30.72f;    /* how far above the edge that floor may lie, the step of a fighter */
+static constexpr float LEAST_RISE = 0.05f;     /* a face whose normal rises by less than this is a wall, no bank */
 static constexpr float WELD_PER_UNIT = 4.0f;   /* corners closer than a quarter unit are one corner */
 
 struct LevelMesh {
@@ -42,8 +43,7 @@ static void subtract(float out[3], const float a[3], const float b[3]) {
 }
 
 /* Adds a triangle with its front side normal. A triangle with no area is left out. */
-static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], const float c[3], uint16_t surface,
-                         bool wall, bool climb) {
+static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], const float c[3], LevelTriangle kind) {
     LevelTriangle *tri = &mesh->tris[mesh->count];
     float ab[3], ac[3];
     subtract(ab, b, a);
@@ -57,9 +57,10 @@ static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], co
         tri->v[1][k] = b[k];
         tri->v[2][k] = c[k];
     }
-    tri->surface = surface;
-    tri->wall = wall;
-    tri->climb = climb;
+    tri->water = kind.water;
+    tri->surface = kind.surface;
+    tri->wall = kind.wall;
+    tri->climb = kind.climb;
     ++mesh->count;
 }
 
@@ -240,8 +241,27 @@ static Edge edge_of(const LevelTriangle *tri, uint32_t index, uint8_t corner) {
     return edge;
 }
 
-/* True when a floor lies under the point, or no more than a small step above it. */
-static bool floor_beyond(const LevelMesh *mesh, const float at[3]) {
+/* The height of a triangle that faces up at a point seen from above. False where it does not reach. */
+static bool height_at(const LevelTriangle *tri, const float at[3], float *height) {
+    for (int e = 0; e < 3; ++e) {
+        const float *a = tri->v[e], *b = tri->v[(e + 1) % 3];
+        /* A triangle that faces up turns counter clockwise seen from above. */
+        if ((b[2] - a[2]) * (at[0] - a[0]) - (b[0] - a[0]) * (at[2] - a[2]) < -1e-3f) return false;
+    }
+    *height = tri->v[0][1] - (tri->normal[0] * (at[0] - tri->v[0][0]) + tri->normal[2] * (at[2] - tri->v[0][2])) /
+                                 tri->normal[1];
+    return true;
+}
+
+/* What lies under a point, or no more than a step above it. */
+typedef struct Under {
+    bool floor, bed;           /* a fighter stands on some of it, and some of that lies under water */
+    const LevelTriangle *bank; /* the highest face of it that is too steep to stand on, or null */
+    float height;              /* of the bank */
+} Under;
+
+static Under look_under(const LevelMesh *mesh, const float at[3]) {
+    Under under = {0};
     const float low[3] = {at[0], mesh->low[1], at[2]};
     const float high[3] = {at[0], at[1] + PROBE_STEP, at[2]};
     size_t first, end;
@@ -249,18 +269,34 @@ static bool floor_beyond(const LevelMesh *mesh, const float at[3]) {
     for (size_t word = first; word < end; ++word) {
         for (uint64_t bits = mesh->seen[word]; bits; bits &= bits - 1) {
             const LevelTriangle *tri = &mesh->tris[word * 64 + (size_t)__builtin_ctzll(bits)];
-            if (tri->normal[1] < FLOOR_NORMAL_Y) continue;
-            bool inside = true;
-            for (int e = 0; e < 3; ++e) {
-                const float *a = tri->v[e], *b = tri->v[(e + 1) % 3];
-                /* A front facing floor turns counter clockwise seen from above. */
-                inside = inside && (b[2] - a[2]) * (at[0] - a[0]) - (b[0] - a[0]) * (at[2] - a[2]) >= -1e-3f;
+            float height;
+            if (tri->normal[1] < LEAST_RISE || !height_at(tri, at, &height) || height > at[1] + PROBE_STEP) continue;
+            if (tri->normal[1] >= FLOOR_NORMAL_Y) {
+                under.floor = true;
+                under.bed = under.bed || height < tri->water;
+            } else if (!under.bank || height > under.height) {
+                under.bank = tri;
+                under.height = height;
             }
-            if (!inside) continue;
-            const float height = tri->v[0][1] - (tri->normal[0] * (at[0] - tri->v[0][0]) +
-                                                 tri->normal[2] * (at[2] - tri->v[0][2])) / tri->normal[1];
-            if (height <= at[1] + PROBE_STEP) return true;
         }
+    }
+    return under;
+}
+
+/* True when a floor lies past the edge, or a bank that leads down into water. The bake of the bots proves a way out of
+ * all water. It proves none from the foot of a dry bank, so such an edge stays shut. */
+static bool lands(const LevelMesh *mesh, const float from[3]) {
+    float at[3] = {from[0], from[1], from[2]};
+    for (int i = 0; i < SLIDE_STEPS; ++i) {
+        const Under under = look_under(mesh, at);
+        if (under.floor) return i == 0 || under.bed;
+        if (!under.bank) return false;
+        if (under.height < under.bank->water) return true;
+        const float *normal = under.bank->normal;
+        const float level = hypotf(normal[0], normal[2]);
+        at[0] += normal[0] / level * PROBE_OUT;
+        at[1] = under.height;
+        at[2] += normal[2] / level * PROBE_OUT;
     }
     return false;
 }
@@ -274,7 +310,7 @@ static bool edge_is_open(const LevelMesh *mesh, const float a[3], const float b[
         const float t = (float)(2 * i + 1) / (2 * PROBES);
         const float at[3] = {a[0] + dx * t - dz / length * PROBE_OUT, a[1] + (b[1] - a[1]) * t,
                              a[2] + dz * t + dx / length * PROBE_OUT};
-        if (!floor_beyond(mesh, at)) return true;
+        if (!lands(mesh, at)) return true;
     }
     return false;
 }
@@ -305,8 +341,9 @@ static bool raise_walls(LevelMesh *mesh) {
         if (!edge_is_open(mesh, a, b)) continue;
         const float a_top[3] = {a[0], a[1] + WALL_UNITS, a[2]}, b_top[3] = {b[0], b[1] + WALL_UNITS, b[2]};
         /* The front of the wall looks back over the floor. The grid is not told of walls until it is built again. */
-        add_triangle(mesh, b, a, a_top, tri->surface, true, false);
-        add_triangle(mesh, b, a_top, b_top, tri->surface, true, false);
+        const LevelTriangle kind = {.water = -INFINITY, .surface = tri->surface, .wall = true};
+        add_triangle(mesh, b, a, a_top, kind);
+        add_triangle(mesh, b, a_top, b_top, kind);
     }
     free(edges);
     return true;
@@ -327,7 +364,10 @@ int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
         for (int c = 0; c < 3; ++c) {
             for (int k = 0; k < 3; ++k) corner[c][k] = solid->verts[solid->tris[i][c]][k] * LEVEL_UNITS_PER_METRE;
         }
-        add_triangle(mesh, corner[0], corner[1], corner[2], solid->surface[i], false, surface->climb);
+        add_triangle(mesh, corner[0], corner[1], corner[2],
+                     (LevelTriangle){.water = surface->wet ? surface->water_y * LEVEL_UNITS_PER_METRE : -INFINITY,
+                                     .surface = solid->surface[i],
+                                     .climb = surface->climb});
     }
     if (!build_grid(mesh) || !raise_walls(mesh) || !build_grid(mesh)) goto fail;
     *out = mesh;

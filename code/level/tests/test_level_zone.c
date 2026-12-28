@@ -8,12 +8,15 @@
 #include "level/level_zone.h"
 #include "motech/status.h"
 
-/* Metres. A floor at 0, a pool bed of 4 by 4 at -3, and a second bed that the last case lays over the first. */
+/* Metres. A floor at 0, a pool bed of 4 by 4 at -3 with a bank of 71 degrees on its x = 8 side, and a shelf at -2 that
+ * hangs over the bed and crosses its sides. */
 static float s_verts[][3] = {{0, 0, 0},  {20, 0, 0},  {20, 0, 20}, {0, 0, 20},  {4, -3, 4}, {8, -3, 4},
-                             {8, -3, 8}, {4, -3, 8},  {4, -2, 4},  {8, -2, 4},  {8, -2, 8}};
-static uint32_t s_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {4, 6, 5}, {4, 7, 6}, {8, 10, 9}};
-static uint16_t s_surface[] = {0, 0, 1, 1, 1};
-static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = true, .wet = true, .water_y = -0.5f}};
+                             {8, -3, 8}, {4, -3, 8},  {9, 0, 4},   {9, 0, 8},   {3, -2, 5}, {6, -2, 5}, {6, -2, 7}};
+static uint32_t s_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {4, 6, 5}, {4, 7, 6}, {5, 6, 9}, {5, 9, 8}, {10, 12, 11}};
+static uint16_t s_surface[] = {0, 0, 1, 1, 1, 1, 1};
+static Pack_Surface s_surfaces[] = {{.solid = true},
+                                    {.solid = true, .wet = true, .water_y = -0.5f},
+                                    {.solid = true, .wet = true, .water_y = -1.0f}};
 
 /* One row of a leaf that is stored in byte planes. */
 static void row_of(const LevelBytes *section, int leaf, uint32_t index, uint8_t *row, uint32_t *count) {
@@ -83,9 +86,9 @@ int main(void) {
     static R_Rig rig = {.fog_color = {1, 0, 0}, .fog_near = 500, .fog_far = 5000, .underwater = true,
                         .underwater_color = {0, 0, 1}, .underwater_near = 0, .underwater_far = 1000};
     Pack_ArenaFile file = {.surfaces = s_surfaces,
-                           .surface_count = 2,
-                           .solid = {.verts = s_verts, .vert_count = 11, .tris = s_tris, .surface = s_surface,
-                                     .tri_count = 4}};
+                           .surface_count = 3,
+                           .solid = {.verts = s_verts, .vert_count = 13, .tris = s_tris, .surface = s_surface,
+                                     .tri_count = 6}};
     const LevelSource source = {.vfs = vfs, .arena = &arena, .file = &file, .rig = &rig, .low = {0, 0, 0},
                                 .high = {20, 3, 20}};
     char why[256] = "";
@@ -114,14 +117,37 @@ int main(void) {
     CHECK(held.flat == 0 && held.water == 0 && held.ranged == 1);
     held = zones_at(&out, 193, 1, 287);
     CHECK(held.flat == 1 && held.water == 0 && held.ranged == 0);
+    /* The water stands over the steep bank too, down to its face, and ends where the bank leaves it. */
+    held = zones_at(&out, 411, -60, 287);
+    CHECK(held.flat == 0 && held.water == 1);
+    held = zones_at(&out, 411, 40, 287);
+    CHECK(held.flat == 0 && held.water == 0 && held.ranged == 1);
+    held = zones_at(&out, 445, 1, 287);
+    CHECK(held.flat == 1 && held.water == 0 && held.ranged == 0);
     Level_BytesFree(&out);
+
+    /* A shelf in the same water: water over it and under it, no dry tile through it, and dry ground at its sides. */
+    file.solid.tri_count = 7;
+    CHECK(LevelZone_Build(&source, &out, why, sizeof why) == MOTECH_OK);
+    if (!out.data) return 1;
+    held = zones_at(&out, 281, -50, 287);
+    CHECK(held.flat == 0 && held.water == 2);
+    held = zones_at(&out, 281, -140, 287);
+    CHECK(held.flat == 0 && held.water == 1);
+    held = zones_at(&out, 191, -50, 257);
+    CHECK(held.flat == 0 && held.water == 1);
+    held = zones_at(&out, 151, 1, 287);
+    CHECK(held.flat == 1 && held.water == 0 && held.ranged == 0);
+    Level_BytesFree(&out);
+    file.solid.tri_count = 6;
 
     rig.underwater = false;
     CHECK(LevelZone_Build(&source, &out, why, sizeof why) != MOTECH_OK && strstr(why, "fixture:yard") &&
           strstr(why, "underwater"));
     Level_BytesFree(&out);
     rig.underwater = true;
-    file.solid.tri_count = 5;
+    file.solid.tri_count = 7;
+    s_surface[6] = 2; /* the shelf names a water of another height */
     CHECK(LevelZone_Build(&source, &out, why, sizeof why) != MOTECH_OK && strstr(why, "one over the other"));
     Level_BytesFree(&out);
 

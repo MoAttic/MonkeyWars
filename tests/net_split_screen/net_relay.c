@@ -77,8 +77,9 @@ int Proof_Relay(int input, int listener, uint16_t host_port, unsigned loss_perce
             if (waits[i + 2].revents == 0) {
                 continue;
             }
-            /* A host that closed answers with an error, which clears here. */
-            const ssize_t length = recv(clients[i].upstream, datagram, sizeof datagram, 0);
+            /* A host that closed answers with an error, which clears here. The send above may have cleared it already, so
+             * this read must not wait. */
+            const ssize_t length = recv(clients[i].upstream, datagram, sizeof datagram, MSG_DONTWAIT);
             if (length > 0 && !drops(loss_percent)) {
                 (void)sendto(listener, datagram, (size_t)length, 0, (const struct sockaddr *)&clients[i].address,
                              sizeof clients[i].address);

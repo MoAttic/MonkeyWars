@@ -47,6 +47,8 @@ int main(void) {
         for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i)
             runs_through(number, rates[i]);
     }
+    Test_Check(DeathTakes_Release(41, 0.4f) == 1.2f, "the burst is out before its body falls");
+    Test_Check(DeathTakes_Release(3, 0.4f) == 0.4f, "a state that is no death gets the usual release");
     DeathTake take;
     Test_Check(!DeathTakes_At(0, 0, 30, &take) && !DeathTakes_At(DEATH_CLIPS + 1, 0, 30, &take),
                "no clip has another number");

@@ -39,6 +39,7 @@ typedef struct Pack_DollBone {
     MoTechPose box;   /* the box around the bone and all the skin it carries, in the space of the joint */
     MoTechVec3 half;  /* half the sides of that box */
     MoTechVec3 hinge; /* the unit axis a hinge turns around, in the space of the joint */
+    uint32_t rise;    /* the joints right above that move with it. It turns about the highest of them, 0 for its own joint */
 } Pack_DollBone;
 /* All of it is in the space of the game, the mirror of the pack in x: the character faces +z and its right is +x. */
 typedef struct Pack_Fighter {
@@ -54,7 +55,20 @@ typedef struct Pack_Fighter {
     void *storage;      /* names and keys, one block */
 } Pack_Fighter;
 /**
- * Finds the bone that carries each joint: the nearest one at or above it, and the root bone for a joint above the doll.
+ * Finds the joint a bone turns about.
+ * @param fighter The fighter, with its joints and bones.
+ * @param bone One of its bones.
+ * @return An index into joints.
+ */
+static inline uint32_t Pack_FighterPivot(const Pack_Fighter *fighter, const Pack_DollBone *bone)
+{
+    uint32_t joint = bone->joint;
+    for (uint32_t i = 0; i < bone->rise && fighter->joints[joint].parent >= 0; ++i) joint = (uint32_t)fighter->joints[joint].parent;
+    return joint;
+}
+/**
+ * Finds the bone that carries each joint: its own or the one it moves with, else the nearest above it, and the root bone for a
+ * joint above the doll.
  * @param fighter The fighter, with its joints and bones.
  * @param out Receives an index into bones for each joint, room for joint_count.
  */
@@ -62,7 +76,13 @@ static inline void Pack_FighterCarriers(const Pack_Fighter *fighter, uint32_t *o
 {
     const uint32_t none = fighter->bone_count;
     for (uint32_t j = 0; j < fighter->joint_count; ++j) out[j] = none;
-    for (uint32_t i = 0; i < fighter->bone_count; ++i) out[fighter->bones[i].joint] = i;
+    for (uint32_t i = 0; i < fighter->bone_count; ++i) {
+        int32_t joint = (int32_t)fighter->bones[i].joint;
+        for (uint32_t up = 0; up <= fighter->bones[i].rise && joint >= 0; ++up) {
+            out[joint] = i;
+            joint = fighter->joints[joint].parent;
+        }
+    }
     for (uint32_t j = 0; j < fighter->joint_count; ++j) {
         const int32_t parent = fighter->joints[j].parent;
         if (out[j] == none && parent >= 0) out[j] = out[parent];

@@ -103,11 +103,11 @@ static float gap_after(const MoTechPhysicsApi *api, const Runner *runner, MoTech
     FighterDolls *dolls = nullptr;
     FighterDoll *doll = nullptr;
     Test_Check(FighterDolls_Create(api, corridor, &dolls) == MOTECH_OK, "a world");
-    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
+    const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
     Test_Check(FighterDoll_Push(doll, push, nullptr) == MOTECH_OK, "a blow");
     for (int f = 0; f < FALL_FRAMES; ++f) {
-        Test_Check(FighterDoll_Drive(doll, runner->bind, FIGURE_BONES) == MOTECH_OK, "a drive");
+        Test_Check(FighterDoll_Drive(doll, runner->bind, motech_vec3(0.0f, 0.0f, 0.0f), FIGURE_BONES) == MOTECH_OK, "a drive");
         Test_Check(FighterDolls_Step(dolls, FRAME) == MOTECH_OK, "a step");
     }
     MoTechPose joints[FIGURE_BONES];

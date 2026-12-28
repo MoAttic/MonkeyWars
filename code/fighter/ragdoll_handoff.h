@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The handoff of a body from its animation to its ragdoll. A ragdoll drive turns the joints but cannot hold the
- * root, so a body that only has the drive drops at once. This carries the root along the animation, holds it whole for a
- * while and then lets go on a cubic curve, so neither the place nor the velocity jumps. It knows bodies and poses of the
+ * root, so a body that only has the drive drops at once. This carries the root along the animation, lets go of it
+ * on a cubic curve, so neither the place nor the velocity jumps. It knows bodies and poses of the
  * MoTech contracts alone, and every number comes from the config of the caller.
  */
 #ifndef RAGDOLL_HANDOFF_H
@@ -12,7 +12,6 @@
 #include "motech/vec3.h"
 
 typedef struct RagdollHandoffConfig {
-    float hold;         /* the share of the blend in which the animation keeps all of its strength, 0 to below 1 */
     float follow_rate;  /* the share of the way to the animation that the root closes in a second, above 0 */
     float climb_most;   /* the fastest it rises or sinks to the height of the animation, metres in a second */
     float spin_most;    /* the fastest it turns to the animation, radians in a second */
@@ -25,9 +24,9 @@ typedef struct RagdollHandoffConfig {
     float lies_below;   /* it lies once no limb is higher than this share of its standing height, 0 to 1 */
 } RagdollHandoffConfig;
 
-/* The strength of the animation for the share of the blend that is left, from 1 to 0. It stays 1 through the hold and then
- * falls to 0 on a cubic that is level at both ends. */
-float RagdollHandoff_Share(float left, float hold);
+/* The strength of the animation for the share of the blend that is left, from 1 to 0, on a cubic that is level at both
+ * ends. */
+float RagdollHandoff_Share(float left);
 
 /* How firmly the animation holds the root for that strength, from 1 to 0. It is gone at half of the strength. The weight, the
  * turn and the steps leave together, so no body falls while something still keeps it upright. */

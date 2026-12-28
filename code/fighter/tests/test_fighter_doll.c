@@ -128,7 +128,7 @@ static FighterDoll *drop_at(FighterDolls *dolls, const Scout *scout, MoTechVec3 
         previous[j] = current[j];
         previous[j].position.x -= speed * FRAME;
     }
-    const FighterFall fall = {&scout->fighter, previous, current, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
+    const FighterFall fall = {&scout->fighter, previous, current, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     return doll;
@@ -152,10 +152,12 @@ static void animate(const MoTechQuat turns[JOINTS], MoTechVec3 moved, MoTechPose
     }
 }
 
+static const MoTechVec3 FEET = {0.0f, 0.0f, 0.0f};
+
 static int drive(FighterDoll *doll, const MoTechQuat turns[JOINTS]) {
     MoTechPose animation[JOINTS];
     animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), animation);
-    return FighterDoll_Drive(doll, animation, JOINTS);
+    return FighterDoll_Drive(doll, animation, FEET, JOINTS);
 }
 
 static void run(FighterDolls *dolls, int ticks) {
@@ -260,6 +262,7 @@ static void fall_to_rest(const MoTechPhysicsApi *api, const Scout *scout, MoTech
 }
 
 static MoTechVec3 middle(const FighterDoll *doll);
+enum { FRAMES = 60, HOLD_FRAMES = 12, BLEND_FRAMES = 30 };
 
 static void drive_to_a_pose(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls *dolls = make_world(api, nullptr);
@@ -269,7 +272,7 @@ static void drive_to_a_pose(const MoTechPhysicsApi *api, const Scout *scout) {
         turns[j] = motech_quat_identity();
     }
     turns[LEG_LEFT] = motech_quat(sinf(0.35f), 0.0f, 0.0f, cosf(0.35f));
-    for (int t = 0; t < 12; t++) {
+    for (int t = 0; t < HOLD_FRAMES; t++) {
         CHECK(drive(doll, turns) == MOTECH_OK);
         run(dolls, 2);
     }
@@ -280,9 +283,14 @@ static void drive_to_a_pose(const MoTechPhysicsApi *api, const Scout *scout) {
                            motech_vec3_sub(joints[FOOT_LEFT].position, joints[LEG_LEFT].position));
     CHECK(between(leg, motech_vec3(0.0f, -0.8f * cosf(0.7f), -0.8f * sinf(0.7f))) < 0.15f);
 
-    CHECK(middle(doll).y < 0.5f); /* nothing lies below, so it falls */
-    CHECK(FighterDoll_Drive(doll, joints, JOINTS - 1) == MOTECH_ERR_INVALID);
-    CHECK(FighterDoll_Drive(doll, nullptr, JOINTS) == MOTECH_ERR_INVALID);
+    CHECK(fabsf(middle(doll).y - 1.15f) < 0.001f); /* it plays on where nothing lies below */
+    for (int t = 0; t < HOLD_FRAMES; t++) {
+        CHECK(drive(doll, turns) == MOTECH_OK);
+        run(dolls, 2);
+    }
+    CHECK(middle(doll).y < 0.7f); /* and falls once it is let go */
+    CHECK(FighterDoll_Drive(doll, joints, FEET, JOINTS - 1) == MOTECH_ERR_INVALID);
+    CHECK(FighterDoll_Drive(doll, nullptr, FEET, JOINTS) == MOTECH_ERR_INVALID);
     CHECK(FighterDolls_Near(dolls, motech_vec3(0.0f, 0.0f, 0.0f), 100.0f) == MOTECH_ERR_INVALID);
     CHECK(FighterDoll_Joints(doll, joints, JOINTS - 1) == MOTECH_ERR_INVALID);
     CHECK(FighterDolls_Step(dolls, -1.0f) == MOTECH_ERR_INVALID);
@@ -296,7 +304,6 @@ static MoTechVec3 middle(const FighterDoll *doll) {
 }
 
 /* What a body did in a fall with an animation of its own: the root in every built frame. */
-enum { FRAMES = 60, HOLD_FRAMES = 12, BLEND_FRAMES = 30 };
 constexpr float ON_FLOOR = 0.02f; /* metres */
 typedef struct Track {
     MoTechPose root[FRAMES];
@@ -316,7 +323,7 @@ static void play(const MoTechPhysicsApi *api, const Scout *scout, const Death *d
     FighterDolls *dolls = make_world(api, &FLOOR);
     MoTechPose joints[JOINTS];
     memcpy(joints, scout->bind, sizeof(joints));
-    const FighterFall fall = {&scout->fighter, joints, joints, RATE, death->struck, death->release};
+    const FighterFall fall = {&scout->fighter, joints, joints, RATE, death->struck, death->release, false};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     CHECK(FighterDoll_Push(doll, death->push, nullptr) == MOTECH_OK);
@@ -329,7 +336,7 @@ static void play(const MoTechPhysicsApi *api, const Scout *scout, const Death *d
         turns[HIPS] = motech_quat(sinf(0.5f * death->lean * at), 0.0f, 0.0f, cosf(0.5f * death->lean * at));
         MoTechPose animation[JOINTS];
         animate(turns, motech_vec3(death->stride * at, -death->sink * at, 0.0f), animation);
-        CHECK(FighterDoll_Drive(doll, animation, JOINTS) == MOTECH_OK);
+        CHECK(FighterDoll_Drive(doll, animation, FEET, JOINTS) == MOTECH_OK);
         run(dolls, 2);
         CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
         out->root[t] = joints[HIPS];
@@ -380,11 +387,83 @@ static void plays_then_lets_go(const MoTechPhysicsApi *api, const Scout *scout) 
                  (double)(track.hips[last].position.y - track.root[last].position.y),
                  (double)apart(track.root[last].rotation, track.hips[last].rotation), (double)track.root[last].position.x,
                  (double)track.hips[last].position.x, (double)roughest(&track));
-    CHECK(fabsf(track.root[last].position.y - track.hips[last].position.y) < 0.08f);
-    CHECK(apart(track.root[last].rotation, track.hips[last].rotation) < 0.15f);
-    CHECK(track.root[last].position.x > 0.5f * track.hips[last].position.x);
+    CHECK(between(track.root[last].position, track.hips[last].position) < 0.001f);
+    CHECK(apart(track.root[last].rotation, track.hips[last].rotation) < 0.01f);
     CHECK(roughest(&track) < 0.8f);
     CHECK(track.root[FRAMES - 1].position.y < 0.6f);
+}
+
+/* A death that leaps: the feet rise and go along x while the body turns over and folds a leg far past the reach of its joint. */
+static void leap(int frame, float speed, MoTechPose animation[JOINTS], MoTechVec3 *feet) {
+    const float at = (float)frame * FRAME;
+    MoTechQuat turns[JOINTS];
+    for (int j = 0; j < JOINTS; j++) {
+        turns[j] = motech_quat_identity();
+    }
+    turns[HIPS] = motech_quat(sinf(2.0f * at), 0.0f, 0.0f, cosf(2.0f * at));
+    turns[LEG_RIGHT] = motech_quat(0.0f, 0.0f, sinf(1.2f * at), cosf(1.2f * at));
+    animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), animation);
+    *feet = motech_vec3(speed * at, 5.0f * at - 0.5f * 9.81f * at * at, 0.0f);
+}
+
+/* How far the farthest joint of a body is from its place in the animation. */
+static float astray(const FighterDoll *doll, const MoTechPose animation[JOINTS], MoTechVec3 feet) {
+    MoTechPose joints[JOINTS];
+    CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+    float most = 0.0f;
+    for (int j = 0; j < JOINTS; j++) {
+        most = fmaxf(most, between(joints[j].position, motech_vec3_add(animation[j].position, feet)));
+    }
+    return most;
+}
+
+/* The body plays a leap to its release, through the air and past the limits of its joints. There it flies on with the speed
+ * it had, and no bone comes off its joint. A wall in the way lets go of it sooner, and it stays before that. */
+static void follows_through_the_air(const MoTechPhysicsApi *api, const Scout *scout) {
+    enum { MARK = 24 };
+    FighterDolls *dolls = make_world(api, &FLOOR);
+    MoTechPose animation[JOINTS], joints[JOINTS];
+    MoTechVec3 feet, last = {0}, before = {0};
+    leap(0, 2.0f, animation, &feet);
+    const FighterFall fall = {&scout->fighter, animation, animation, RATE, nullptr, (float)MARK * FRAME, true};
+    FighterDoll *doll = nullptr;
+    CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+    float worst = 0.0f, loose = 0.0f;
+    for (int t = 0; t < 90; t++) {
+        leap(t < 30 ? t : 30, 2.0f, animation, &feet);
+        CHECK(FighterDoll_Drive(doll, animation, feet, JOINTS) == MOTECH_OK);
+        run(dolls, 2);
+        if (t < MARK) {
+            worst = fmaxf(worst, astray(doll, animation, feet));
+            before = last;
+            last = middle(doll);
+        } else if (t == MARK) {
+            const MoTechVec3 led = motech_vec3_sub(last, before), flew = motech_vec3_sub(middle(doll), last);
+            (void)printf("a leap: %.4f m astray, and from %.2f to %.2f m/s along and %.2f to %.2f m/s up as it is let go\n",
+                         (double)worst, (double)(led.x / FRAME), (double)(flew.x / FRAME), (double)(led.y / FRAME),
+                         (double)(flew.y / FRAME));
+            CHECK(between(led, flew) / FRAME < 0.8f);
+        }
+        CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
+        loose = fmaxf(loose, fabsf(between(joints[HEAD].position, joints[CHEST].position) - between(PLACES[HEAD], PLACES[CHEST])));
+        loose = fmaxf(loose, fabsf(between(joints[LEG_RIGHT].position, joints[HIPS].position) - between(PLACES[LEG_RIGHT], PLACES[HIPS])));
+    }
+    (void)printf("a leap: its joints come off by %.3f m at most, and it lies at %.2f m\n", (double)loose, (double)middle(doll).y);
+    CHECK(worst < 0.0001f && loose < 0.03f && middle(doll).y < 0.5f);
+    FighterDolls_Destroy(dolls);
+
+    dolls = make_world(api, &ROOM);
+    CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
+    float farthest = 0.0f;
+    for (int t = 0; t < 90; t++) {
+        leap(t < 30 ? t : 30, 8.0f, animation, &feet);
+        CHECK(FighterDoll_Drive(doll, animation, feet, JOINTS) == MOTECH_OK);
+        run(dolls, 2);
+        farthest = fmaxf(farthest, middle(doll).x);
+    }
+    (void)printf("a leap at a wall %.1f m away: the hips get to %.2f m\n", (double)WALL, (double)farthest);
+    CHECK(farthest > 2.0f && farthest < WALL);
+    FighterDolls_Destroy(dolls);
 }
 
 /* The frame in which the hips of a standing body first are 10 cm lower, with a release. */
@@ -410,7 +489,7 @@ static void lets_go_at_its_mark(const MoTechPhysicsApi *api, const Scout *scout)
     FighterDolls *dolls = make_world(api, &FLOOR);
     static const float refused[] = {-0.1f, FIGHTER_RELEASE_MOST + 0.1f, NAN};
     for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
-        const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, refused[i]};
+        const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, refused[i], false};
         FighterDoll *doll = nullptr;
         CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_ERR_INVALID && doll == nullptr);
     }
@@ -454,11 +533,11 @@ static void never_stays_up(const MoTechPhysicsApi *api, const Scout *scout) {
         turns[ROOT] = motech_quat(sinf(0.5f * leans[i]), 0.0f, 0.0f, cosf(0.5f * leans[i]));
         MoTechPose stands[JOINTS];
         animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), stands);
-        const FighterFall fall = {&scout->fighter, stands, stands, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
+        const FighterFall fall = {&scout->fighter, stands, stands, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
         FighterDoll *doll = nullptr;
         CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
         for (int t = 0; t < 180; t++) {
-            CHECK(FighterDoll_Drive(doll, stands, JOINTS) == MOTECH_OK);
+            CHECK(FighterDoll_Drive(doll, stands, FEET, JOINTS) == MOTECH_OK);
             run(dolls, 2);
         }
         (void)printf("killed at a lean of %.3f rad: the hips lie at %.3f m, %s\n", (double)leans[i],
@@ -470,10 +549,10 @@ static void never_stays_up(const MoTechPhysicsApi *api, const Scout *scout) {
     CHECK(highest < 0.6f && rests);
 }
 
-/* An animation that draws both legs up leaves the hips in the air with nothing under them. Nobody carries that body, so it
- * falls from the first frame and is on the floor before a hold would have ended. */
+/* An animation that draws both legs up leaves the hips in the air with nothing under them. The body hangs there no longer
+ * than its release, and is on the floor soon after. */
 static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
-    enum { DOWN_FRAMES = HOLD_FRAMES };
+    enum { DOWN_FRAMES = 2 * HOLD_FRAMES };
     MoTechPose joints[JOINTS];
     FighterDolls *dolls = make_world(api, &FLOOR);
     MoTechQuat turns[JOINTS];
@@ -484,13 +563,13 @@ static void never_hangs(const MoTechPhysicsApi *api, const Scout *scout) {
     turns[LEG_RIGHT] = motech_quat(sinf(0.35f), 0.0f, 0.0f, cosf(0.35f));
     MoTechPose jumps[JOINTS];
     animate(turns, motech_vec3(0.0f, 0.0f, 0.0f), jumps);
-    const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
+    const FighterFall fall = {&scout->fighter, jumps, jumps, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
     FighterDoll *doll = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK);
     CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
     const float hung = lowest_corner(scout, joints, 0.0f);
     for (int t = 0; t < DOWN_FRAMES; t++) {
-        CHECK(FighterDoll_Drive(doll, jumps, JOINTS) == MOTECH_OK);
+        CHECK(FighterDoll_Drive(doll, jumps, FEET, JOINTS) == MOTECH_OK);
         run(dolls, 2);
     }
     CHECK(FighterDoll_Joints(doll, joints, JOINTS) == MOTECH_OK);
@@ -664,7 +743,7 @@ static void room(const MoTechPhysicsApi *api, const Scout *scout) {
     }
     run(dolls, 4);
     CHECK(middle(last).y > 0.5f);
-    const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS};
+    const FighterFall fall = {&scout->fighter, scout->bind, scout->bind, RATE, nullptr, FIGHTER_RELEASE_SECONDS, false};
     FighterDoll *more = nullptr;
     CHECK(FighterDoll_Start(dolls, &fall, &more) == MOTECH_ERR_FULL);
     FighterDoll_End(last);
@@ -688,6 +767,7 @@ int main(void) {
     stays_over(api, &scout, &SLOPE, SLOPE_RISE, 6.0f);
     plays_then_lets_go(api, &scout);
     lets_go_at_its_mark(api, &scout);
+    follows_through_the_air(api, &scout);
     takes_the_blow(api, &scout);
     never_stays_up(api, &scout);
     never_hangs(api, &scout);

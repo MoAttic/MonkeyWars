@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file doll_hang.c
+ * @brief The bodies of a skeleton and what each hangs on.
+ */
+#include "fighter/doll_hang.h"
+
+enum { NONE = -1 };
+
+static bool skeleton_ok(const int32_t *parents, uint32_t count) {
+    if (count == 0 || count > DOLL_HANG_JOINTS || parents[0] != NONE) {
+        return false;
+    }
+    for (uint32_t j = 1; j < count; ++j) {
+        if (parents[j] < 0 || (uint32_t)parents[j] >= j) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* The joint whose body each joint moves with: its own, else the largest right below it. NONE for a
+ * joint with no body at or below it. */
+static void find_movers(const int32_t *parents, const float *sizes, uint32_t count,
+                        int32_t *movers) {
+    for (uint32_t j = 0; j < count; ++j) {
+        movers[j] = sizes[j] > 0.0f ? (int32_t)j : NONE;
+    }
+    for (uint32_t j = count; j-- > 1;) { /* a joint stands after the one above it */
+        const uint32_t above = (uint32_t)parents[j];
+        const bool larger = movers[j] != NONE &&
+                            (movers[above] == NONE || sizes[movers[j]] >= sizes[movers[above]]);
+        if (sizes[above] <= 0.0f && larger) {
+            movers[above] = movers[j];
+        }
+    }
+}
+
+/* The body of a joint, with the joint it hangs on in place of the body. */
+static DollHang hang_of(const int32_t *parents, const int32_t *movers, uint32_t joint) {
+    DollHang hang = {.joint = joint, .parent = parents[joint]};
+    while (hang.parent != NONE && movers[hang.parent] == (int32_t)joint) {
+        hang.parent = parents[hang.parent];
+        ++hang.rise;
+    }
+    return hang;
+}
+
+uint32_t DollHang_List(const int32_t *parents, const float *sizes, uint32_t count, DollHang *out) {
+    int32_t movers[DOLL_HANG_JOINTS], places[DOLL_HANG_JOINTS];
+    if (!skeleton_ok(parents, count)) {
+        return 0;
+    }
+    find_movers(parents, sizes, count, movers);
+    for (uint32_t j = 0; j < count; ++j) {
+        places[j] = NONE;
+    }
+    uint32_t listed = 0, before;
+    do { /* each round lists the bodies that hang on one listed already */
+        before = listed;
+        for (uint32_t j = 0; j < count; ++j) {
+            if (movers[j] != (int32_t)j || places[j] != NONE) {
+                continue;
+            }
+            DollHang hang = hang_of(parents, movers, j);
+            if (hang.parent != NONE) {
+                hang.parent = places[movers[hang.parent]];
+                if (hang.parent == NONE) {
+                    continue;
+                }
+            }
+            places[j] = (int32_t)listed;
+            out[listed++] = hang;
+        }
+    } while (listed != before);
+    return listed;
+}

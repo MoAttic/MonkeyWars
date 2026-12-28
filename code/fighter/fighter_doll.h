@@ -47,17 +47,20 @@ typedef struct FighterFall {
     MoTechTickRate rate; /* of the built frames */
     /* where the killing hit struck, or null. The limb there goes limp first */
     const MoTechVec3 *struck;
-    /* seconds the death animation holds the ragdoll whole. From there it lets go over 0.6 seconds */
+    /* seconds the body plays its death animation. There it becomes a ragdoll, which the animation lets go over 0.6 seconds */
     float release;
+    /* the bind of the source is the pose it died in and no rest pose. The joints then turn from the pose it is let go in */
+    bool measured;
 } FighterFall;
 /* MOTECH_ERR_FULL when the world has no room for one more. MOTECH_ERR_INVALID for a release under 0 or over the most. */
 int FighterDoll_Start(FighterDolls *dolls, const FighterFall *fall, FighterDoll **out);
 void FighterDoll_End(FighterDoll *doll);
-/* Moves the ragdoll in its death animation: the place of each joint now, turned as in the world and
- * counted from the ground under the feet. Call it once for each built frame. The animation holds the
- * ragdoll whole at first and then lets go of it smoothly. Once it is gone the ragdoll is limp and a
- * call does nothing. A push upward or missing ground sets its root free at once. */
-int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, size_t joint_count);
+/* Moves the body in its death animation: the place of each joint now, turned as in the world and counted from the feet,
+ * and where the feet are. Call it once for each built frame. Until its release the body is where the animation has it,
+ * through the air too, and a push slides it along. A push upward, a wall before its trunk and an edge it slides over let go of it sooner.
+ * From there on it is a ragdoll that the animation lets go of smoothly. Once that is over it is limp and a call does
+ * nothing. */
+int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet, size_t joint_count);
 bool FighterDoll_Limp(const FighterDoll *doll);
 bool FighterDoll_Rests(const FighterDoll *doll); /* it settled and nothing woke it */
 /* Gives a fighter of the nominal mass a velocity. The bone at a place takes more of it, and a null

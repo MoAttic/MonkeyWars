@@ -11,8 +11,8 @@
 
 static constexpr float FULL_TURN = 6.2831853f;
 
-float RagdollHandoff_Share(float left, float hold) {
-    const float s = fminf(fmaxf(left / (1.0f - hold), 0.0f), 1.0f);
+float RagdollHandoff_Share(float left) {
+    const float s = fminf(fmaxf(left, 0.0f), 1.0f);
     return s * s * (3.0f - 2.0f * s); /* the cubic Hermite curve from 0 to 1 with level ends */
 }
 
@@ -33,13 +33,12 @@ static bool from_zero(float v) {
 }
 
 static bool config_ok(const RagdollHandoffConfig *config) {
-    const bool holds = config->hold >= 0.0f && config->hold < 1.0f;
     const bool slows = from_zero(config->drag) && from_zero(config->gravity);
     const bool follows = above_zero(config->follow_rate) && above_zero(config->climb_most);
     const bool limits = above_zero(config->spin_most) && above_zero(config->launch_speed);
     const bool tips = above_zero(config->lean) && above_zero(config->lean_seconds);
     const bool ends = above_zero(config->lean_below) && config->lies_below > 0.0f && config->lies_below < 1.0f;
-    return holds && slows && follows && limits && tips && ends;
+    return slows && follows && limits && tips && ends;
 }
 
 static bool frame_ok(float share, float seconds) {

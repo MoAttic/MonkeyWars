@@ -346,7 +346,7 @@ bool G_DeathStageStep(void) {
         s_stage.over = true;
         return true;
     }
-    const FighterRehearsal rehearsal = {.on = true, .clip_alone = take.alone, .release = take.clip->release};
+    const FighterRehearsal rehearsal = {.on = true, .clip_alone = take.alone};
     Fighter_FallenRehearse(&rehearsal);
     const bool leads = (double)s_stage.lead * g_tickSeconds < LEAD_SECONDS;
     if (leads)

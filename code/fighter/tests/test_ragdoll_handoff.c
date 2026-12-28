@@ -9,8 +9,7 @@
 
 static constexpr float FRAME = 1.0f / 30.0f;
 static constexpr float FALL = 9.81f;
-static const RagdollHandoffConfig CONFIG = {.hold = 0.4f,
-                                            .follow_rate = 15.0f,
+static const RagdollHandoffConfig CONFIG = {.follow_rate = 15.0f,
                                             .climb_most = 3.0f,
                                             .spin_most = 12.0f,
                                             .drag = 3.0f,
@@ -21,28 +20,28 @@ static const RagdollHandoffConfig CONFIG = {.hold = 0.4f,
                                             .lean_below = 1.0f,
                                             .lies_below = 0.4f};
 
+enum { FRAMES = 30, HOLD = 12 };
+
 static bool near(float a, float b, float most) {
     return fabsf(a - b) <= most;
 }
 
 static void check_curve(void) {
-    Test_Check(RagdollHandoff_Share(1.0f, 0.4f) == 1.0f && RagdollHandoff_Share(0.0f, 0.4f) == 0.0f, "from whole to gone");
-    Test_Check(RagdollHandoff_Share(0.61f, 0.4f) == 1.0f, "the animation keeps its strength through the hold");
-    Test_Check(near(RagdollHandoff_Share(0.3f, 0.4f), 0.5f, 1e-5f), "half of it is left in the middle of the ease");
-    Test_Check(RagdollHandoff_Share(2.0f, 0.4f) == 1.0f && RagdollHandoff_Share(-1.0f, 0.4f) == 0.0f, "never past its ends");
+    Test_Check(RagdollHandoff_Share(1.0f) == 1.0f && RagdollHandoff_Share(0.0f) == 0.0f, "from whole to gone");
+    Test_Check(near(RagdollHandoff_Share(0.5f), 0.5f, 1e-5f), "half of it is left in the middle");
+    Test_Check(RagdollHandoff_Share(2.0f) == 1.0f && RagdollHandoff_Share(-1.0f) == 0.0f, "never past its ends");
     Test_Check(RagdollHandoff_Grip(1.0f) == 1.0f && near(RagdollHandoff_Grip(0.75f), 0.5f, 1e-6f), "the grip goes sooner");
     Test_Check(RagdollHandoff_Grip(0.5f) == 0.0f && RagdollHandoff_Grip(0.0f) == 0.0f, "and is gone at half the strength");
     float last = 1.0f, steepest = 0.0f;
     enum { STEPS = 600 };
     for (int i = 1; i <= STEPS; ++i) {
-        const float share = RagdollHandoff_Share(1.0f - (float)i / STEPS, 0.4f);
+        const float share = RagdollHandoff_Share(1.0f - (float)i / STEPS);
         Test_Check(share <= last, "it only falls");
         steepest = fmaxf(steepest, (last - share) * STEPS);
         last = share;
     }
-    /* the steepest slope of the cubic is 1.5 over the 0.6 of the ease */
-    Test_Check(near(steepest, 2.5f, 0.02f), "its slope is that of the cubic");
-    const float into = 1.0f - RagdollHandoff_Share(0.6f - 0.006f, 0.4f), out = RagdollHandoff_Share(0.006f, 0.4f);
+    Test_Check(near(steepest, 1.5f, 0.02f), "its slope is that of the cubic");
+    const float into = 1.0f - RagdollHandoff_Share(0.99f), out = RagdollHandoff_Share(0.01f);
     Test_Check(into < 0.001f && out < 0.001f, "it starts and ends level");
 }
 
@@ -52,6 +51,11 @@ static RagdollHandoffGoal goal_at(float height) {
 
 static MoTechBodyState body_at(float height) {
     return (MoTechBodyState){.position = {0, height, 0}, .rotation = motech_quat_identity()};
+}
+
+/* What is left of the animation in a frame of a second whose first HOLD frames it plays whole. */
+static float share_in(int frame) {
+    return RagdollHandoff_Share((float)(FRAMES - frame) / (float)(FRAMES - HOLD));
 }
 
 static void fall_on(MoTechBodyState *root, const RagdollHandoffKick *kick) {
@@ -68,13 +72,12 @@ static void check_height(void) {
     MoTechBodyState root = body_at(1.0f);
     const RagdollHandoffGoal goal = goal_at(1.0f);
     float speed = 0.0f;
-    enum { FRAMES = 30 };
     for (int i = 0; i <= FRAMES; ++i) {
-        const float share = RagdollHandoff_Share(1.0f - (float)i / FRAMES, CONFIG.hold);
+        const float share = share_in(i);
         RagdollHandoffKick kick;
         Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, share, FRAME, &kick) == MOTECH_OK, "a frame");
         fall_on(&root, &kick);
-        const bool held = (float)i <= CONFIG.hold * FRAMES;
+        const bool held = i <= HOLD;
         Test_Check(!held || near(root.position.y, 1.0f, 0.002f), "the hold keeps the height");
         if (i > 0) {
             Test_Check(near(root.velocity.y, speed, FALL * FRAME + 0.05f), "it never speeds up more than a free fall");
@@ -93,10 +96,10 @@ static void check_weight(void) {
     RagdollHandoff handoff = {0};
     MoTechBodyState root = body_at(1.0f);
     const RagdollHandoffGoal goal = goal_at(1.0f);
-    enum { FRAMES = 30, MIDDLE = 21 };
+    enum { MIDDLE = 21 };
     float gained = INFINITY; /* the least speed a frame past the middle adds */
     for (int i = 0; i <= FRAMES; ++i) {
-        const float share = RagdollHandoff_Share(1.0f - (float)i / FRAMES, CONFIG.hold);
+        const float share = share_in(i);
         const float before = root.velocity.y;
         RagdollHandoffKick kick;
         Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, share, FRAME, &kick) == MOTECH_OK, "a frame");
@@ -143,9 +146,8 @@ static void check_velocity(void) {
 /* The turn leaves with the weight. A body that has its weight back and is still kept upright would sink along its own axis. */
 static void check_topple(void) {
     const RagdollHandoffGoal goal = goal_at(1.0f);
-    enum { FRAMES = 30 };
     for (int i = 0; i <= FRAMES; ++i) {
-        const float share = RagdollHandoff_Share(1.0f - (float)i / FRAMES, CONFIG.hold);
+        const float share = share_in(i);
         RagdollHandoff handoff = {0};
         MoTechBodyState root = body_at(1.0f);
         root.rotation = motech_quat(sinf(0.2f), 0.0f, 0.0f, cosf(0.2f));
@@ -253,9 +255,9 @@ static void check_refusals(void) {
     RagdollHandoff handoff = {0};
     RagdollHandoffKick kick = {.velocity = {7, 7, 7}};
     RagdollHandoffConfig whole = CONFIG;
-    whole.hold = 1.0f;
+    whole.follow_rate = 0.0f;
     Test_Check(RagdollHandoff_Step(&handoff, &whole, &goal, &root, 1.0f, FRAME, &kick) == MOTECH_ERR_INVALID,
-               "a hold with no end");
+               "a gap that never closes");
     Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 1.5f, FRAME, &kick) == MOTECH_ERR_INVALID,
                "a share above 1");
     Test_Check(RagdollHandoff_Step(&handoff, &CONFIG, &goal, &root, 1.0f, 0.0f, &kick) == MOTECH_ERR_INVALID, "no time");

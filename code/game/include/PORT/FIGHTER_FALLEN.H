@@ -32,7 +32,6 @@ void Fighter_FallenStep(void);
 typedef struct FighterRehearsal {
     bool on;
     bool clip_alone; /* the death animation to its end, without a ragdoll */
-    float release;   /* FighterFall.release */
 } FighterRehearsal;
 void Fighter_FallenRehearse(const FighterRehearsal *rehearsal);
 /* True while a dead player is drawn and hit as a body of its own, so its actor is neither. */

@@ -28,31 +28,33 @@ most 4 m long and the middle of a box at most 2 m from its joint. The physics st
 ## On the ground
 
 Each bone falls as the smallest box around the skin it is drawn with, so a limb lies on the floor with its skin. A joint
-without skin gets no box and rides on the bone it hangs on. The first joint of a cartridge model stands between the feet and
+without skin gets no box. It moves with the largest bone below it, and that bone turns about it: a bare spine moves with the
+chest, so the arms hang on the chest and it bends at the waist. A bare joint with nothing below rides on the bone above. The first joint of a cartridge model stands between the feet and
 shows nothing. As a body it was a stiff pole under the hips that held them up. The physics
 lets a body sink into the floor by up to 2 cm. The level is made of triangles that stop a body from outside alone. A limb
 that swings through one is put back on the side of the bone it hangs on.
 
 ## From the animation to the ragdoll
 
-The body is a ragdoll from the first frame, and its death animation drives it for one second. For the first 0.4 seconds the
-animation holds it whole: the joints follow the clip, and the root follows its height, its turn and its steps. Then the hold
-eases out on a cubic curve, so neither the place nor the speed jumps. The limb that was struck goes limp in half the time.
-By the middle of that curve, 0.7 seconds after the kill, the hold on the hips is gone. The weight, the turn and the steps
+Up to its release the body plays its death animation exactly, where the cartridge has the dead player, through the air and
+past the limits of its joints. There it becomes a ragdoll with the pose and the speed of the animation, and the joints of a
+base character count from that pose. The animation still drives it for 0.6 seconds and eases out on a cubic curve, so neither
+the place nor the speed jumps. The limb that was struck goes limp in half the time.
+By the middle of that curve, 0.3 seconds after the release, the hold on the hips is gone. The weight, the turn and the steps
 leave together, and the legs that carried the body give way with them. So nothing keeps a falling body upright. The body
 keeps the speed its animation gave it. The arms and the head follow the clip to its end.
 
-The animation holds a body only while one of its limbs is within 10 cm of the ground it stands on. A leap or a clip with both
-legs drawn up holds nobody, and the body falls at once.
+After the release the animation holds a body only while one of its limbs is within 10 cm of the ground it stands on. A body
+that is let go in the air falls at once.
 
 A dead body has no balance. One that still stands once the hold is gone is tipped, as on a slope that turns once round
 in four seconds, until its highest limb is down. One that kneels or sits is tipped too. Without that the physics puts a body that hardly moves to sleep on its feet.
 
-A shove slides the held body, which brakes. A hit that lifts it faster than one metre in a second throws it clear at once. It
-tumbles freely while its limbs still follow the animation. A fighter that dies in the air falls from the first frame.
+A shove slides a body along in its animation, and it brakes. A hit that lifts it faster than one metre in a second, a wall or a
+ceiling that its trunk runs into and an edge it slides over let go of it before its release. A limb may graze a wall.
 
-Each fall names its release, the time the animation holds the body whole (`FighterFall.release`). The game uses 0.4 seconds.
-From the release on the hold eases out over 0.6 seconds, whatever the release is.
+Each fall names its release, the time the animation holds the body whole (`FighterFall.release`). Each death
+of a base character has its own, in `code/fighter/death_takes.c`. The `death` clip of a pack character has 0.4 seconds.
 
 ## Watching a death animation
 

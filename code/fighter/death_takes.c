@@ -22,6 +22,15 @@ static uint32_t frames_in(float seconds, uint32_t frames_per_second) {
     return (uint32_t)(seconds * (float)frames_per_second + 0.5f);
 }
 
+float DeathTakes_Release(int state, float usual) {
+    for (int i = 0; i < DEATH_CLIPS; ++i) {
+        if (CLIPS[i].state == state) {
+            return CLIPS[i].release;
+        }
+    }
+    return usual;
+}
+
 bool DeathTakes_At(int number, uint32_t frame, uint32_t frames_per_second, DeathTake *out) {
     const uint32_t length = frames_in(TAKE_SECONDS, frames_per_second);
     if (number < 1 || number > DEATH_CLIPS || frame >= TAKES * length) {

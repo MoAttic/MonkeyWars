@@ -14,7 +14,7 @@ typedef struct DeathClip {
     int state;         /* the player state of the death */
     int clip;          /* the animation that state plays */
     const char *cause; /* what kills that way, for the screen */
-    float release;     /* the proposed release, FighterFall.release */
+    float release;     /* FighterFall.release */
 } DeathClip;
 
 typedef struct DeathTake {
@@ -37,5 +37,13 @@ enum { DEATH_CLIPS = 10 };
  * @return False once both takes are over or for a clip there is not, and out is untouched.
  */
 bool DeathTakes_At(int number, uint32_t frame, uint32_t frames_per_second, DeathTake *out);
+
+/**
+ * Gives how long a body plays the death animation of a player state.
+ * @param state The player state.
+ * @param usual What a state without an animation here gets.
+ * @return The seconds, FighterFall.release.
+ */
+float DeathTakes_Release(int state, float usual);
 
 #endif

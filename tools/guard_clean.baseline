@@ -318,7 +318,6 @@ clean.boolean-chain tools/win/check_pe_manifest.c 2
 clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 129
 clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c 129
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 544
-clean.duplicate-code code/game/src/AI/DEVICES/SPAWNAI/SPAWNAI.c 238
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
 clean.duplicate-code code/game/src/AI/NAV/COMBAT/COMBAT.c 1775
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1018
@@ -380,8 +379,8 @@ clean.duplicate-code code/level/level_zone.c 106
 clean.duplicate-code code/renderer/r_draw.c 228
 clean.duplicate-code code/renderer/r_model.c 106
 clean.duplicate-code code/renderer/r_shots.c 106
-clean.duplicate-code code/server/sv_content.c 315
-clean.duplicate-code code/sys/sys_game_entry.c 315
+clean.duplicate-code code/server/sv_content.c 114
+clean.duplicate-code code/sys/sys_game_entry.c 114
 clean.duplicate-code code/sys/sys_gpu_gles3.c 127
 clean.duplicate-code code/sys/sys_gpu_sdl.c 127
 clean.duplicate-code packaging/native/inst_catalog.c 167

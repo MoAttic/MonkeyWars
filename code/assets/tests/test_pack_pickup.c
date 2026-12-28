@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "tests/test_check.h"
 
 #define MOTION "\"animation\":{\"spin\":90,\"bob_height\":0.2,\"bob_seconds\":2,\"scale\":1.5,\"pulse\":0.1,\"pulse_seconds\":1}"
@@ -25,6 +26,12 @@ static const char document[] =
 static const char *served; /* pickups.json of the pack, nullptr for a pack without one */
 static Pack_Additive packs[] = {{.id = "fixture"}, {.id = "spare"}};
 
+/**
+ * Holds every file of the pack but those named gone.
+ * @param vfs Where the pack is mounted.
+ * @param path The path.
+ * @return True for a file that is there.
+ */
 bool motech_vfs_exists(const MoTechVfs *vfs, const char *path)
 {
     (void)vfs;
@@ -32,6 +39,14 @@ bool motech_vfs_exists(const MoTechVfs *vfs, const char *path)
     return strstr(path, "/fixture/") && !strstr(path, "gone");
 }
 
+/**
+ * Serves the document of the test.
+ * @param vfs Where the pack is mounted.
+ * @param path The path.
+ * @param data Receives a copy.
+ * @param size Receives its length.
+ * @return MOTECH_OK.
+ */
 int motech_vfs_read(const MoTechVfs *vfs, const char *path, void **data, size_t *size)
 {
     (void)vfs;
@@ -43,22 +58,42 @@ int motech_vfs_read(const MoTechVfs *vfs, const char *path, void **data, size_t 
     return MOTECH_OK;
 }
 
+/**
+ * Releases a copy.
+ * @param data The copy.
+ */
 void motech_vfs_free(void *data)
 {
     free(data);
 }
 
+/**
+ * Counts the packs of the test.
+ * @return The count.
+ */
 size_t Pack_AdditiveCount(void)
 {
     return sizeof packs / sizeof packs[0];
 }
 
+/**
+ * Gives a pack of the test.
+ * @param index Its place.
+ * @return The pack.
+ */
 const Pack_Additive *Pack_AdditiveAt(size_t index)
 {
     return &packs[index];
 }
 
-/** Asks the registry and checks the pack and the model that answer. */
+/**
+ * Asks the registry and checks the pack and the model that answer.
+ * @param theme The theme.
+ * @param id The pickup.
+ * @param mode The mode.
+ * @param pack The pack that has to answer.
+ * @param model The model it has to name.
+ */
 static void expect(const char *theme, const char *id, Pack_PickupMode mode, const char *pack, const char *model)
 {
     Pack_PickupView view;
@@ -68,7 +103,9 @@ static void expect(const char *theme, const char *id, Pack_PickupMode mode, cons
     Test_Check((view.look->native.model != 0) == (pack[0] == '\0'), "only the game names a model by number");
 }
 
-/** What the tables of the game named for each item before the registry held it. */
+/**
+ * Checks each pickup of the game against what its tables named before the registry held them.
+ */
 static void test_game_set(void)
 {
     static const struct {
@@ -105,6 +142,9 @@ static void test_game_set(void)
     Test_Check(!Pack_PickupByItem(0) && !Pack_PickupByItem(5000) && !Pack_PickupByItem(2126), "any other item is no pickup");
 }
 
+/**
+ * Checks which look answers for each theme and mode.
+ */
 static void test_looks(void)
 {
     char why[320] = "";
@@ -160,6 +200,9 @@ static void test_looks(void)
     Test_Check(Pack_PickupsOf("")->count == 55 && !Pack_PickupsOf("fixture"), "a closed registry starts with the game again");
 }
 
+/**
+ * Checks that each slip in the document is refused with its reason.
+ */
 static void test_refusals(void)
 {
     static const struct {
@@ -214,14 +257,16 @@ static void test_refusals(void)
     Test_Check(Pack_PickupsRead(nullptr, "fixture", &set, why, sizeof why) == MOTECH_ERR_FORMAT, "no JSON is no document");
 }
 
-/** The one check holds for the set of the game too. */
+/**
+ * Checks that the one check holds for the set of the game too.
+ */
 static void test_same_contract(void)
 {
     char why[320] = "";
     Pack_PickupSet set;
     Pack_PickupsClose();
     Test_Check(Pack_PickupsBase(&set) == MOTECH_OK, "the set of the game is written");
-    (void)snprintf(set.pack, sizeof set.pack, "fixture");
+    Com_Text(set.pack, sizeof set.pack, "fixture");
     Test_Check(Pack_PickupsRegister(&set, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "item id"),
                "no pack takes the item ids of the game");
     for (size_t i = 0; i < set.count; ++i) set.defs[i].item = 0;
@@ -230,6 +275,10 @@ static void test_same_contract(void)
     Pack_PickupsFree(&set);
 }
 
+/**
+ * Runs the checks.
+ * @return 0 when every one passes.
+ */
 int main(void)
 {
     test_game_set();

@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
 
 static const char *const k_roles[PACK_ROLE_COUNT] = {"health", "armor", "powerup", "ammo", "weapon", "flag", "key"};
@@ -30,13 +31,20 @@ typedef struct Reader {
 /** Writes the reason of a refusal. @return MOTECH_ERR_FORMAT. */
 [[gnu::format(printf, 3, 4)]] static int refuse(char *why, size_t capacity, const char *format, ...)
 {
+    if (!why || !capacity) return MOTECH_ERR_FORMAT;
     va_list args;
     va_start(args, format);
-    if (why && capacity) (void)vsnprintf(why, capacity, format, args);
+    const int length = vsnprintf(why, capacity, format, args);
     va_end(args);
+    if (length < 0) why[0] = '\0';
     return MOTECH_ERR_FORMAT;
 }
 
+/**
+ * Names a role as pickups.json does.
+ * @param role The role.
+ * @return The word.
+ */
 const char *Pack_PickupRoleName(Pack_PickupRole role)
 {
     return k_roles[role];
@@ -44,7 +52,13 @@ const char *Pack_PickupRoleName(Pack_PickupRole role)
 
 /* ---- the reader ---- */
 
-/** @return True for an object that holds each required key and no key outside of both lists. */
+/**
+ * Compares the keys of an object with those it may hold.
+ * @param object The object.
+ * @param required The keys it must hold, ended by null.
+ * @param optional The keys it may hold, ended by null.
+ * @return True for an object with each required key and no unknown one.
+ */
 static bool members(const Com_Json *object, const char *const *required, const char *const *optional)
 {
     if (!Com_JsonIsObject(object)) return false;
@@ -55,16 +69,31 @@ static bool members(const Com_Json *object, const char *const *required, const c
     return Com_JsonSize(object) == known;
 }
 
-/** Copies a text of 1 to capacity - 1 bytes. */
+/**
+ * Copies a text that is not empty.
+ * @param object The object.
+ * @param key The member.
+ * @param out Receives the value.
+ * @param capacity Size of out.
+ * @return True when it is there and in form.
+ */
 static bool text(const Com_Json *object, const char *key, char *out, size_t capacity)
 {
     size_t length = 0;
     const char *value = Com_JsonGetString(Com_JsonMember(object, key), &length);
-    if (!value || !length || length >= capacity || strlen(value) != length) return false;
+    if (!value || strlen(value) != length) return false;
+    if (length == 0 || length >= capacity) return false;
     memcpy(out, value, length + 1);
     return true;
 }
 
+/**
+ * Reads a number.
+ * @param object The object.
+ * @param key The member.
+ * @param out Receives the value.
+ * @return True when it is there and in form.
+ */
 static bool number(const Com_Json *object, const char *key, float *out)
 {
     const Com_Json *value = Com_JsonMember(object, key);
@@ -73,27 +102,49 @@ static bool number(const Com_Json *object, const char *key, float *out)
     return true;
 }
 
-/** Copies a path that names a file of the kind in the pack. */
+/**
+ * Copies a path that names a file of the pack.
+ * @param r The reader.
+ * @param object The object.
+ * @param key The member.
+ * @param kind The kind of the file.
+ * @param out Receives the path.
+ * @return True when the pack holds it.
+ */
 static bool file(const Reader *r, const Com_Json *object, const char *key, MoTechAssetKind kind, char *out)
 {
     return text(object, key, out, PACK_PICKUP_PATH_BYTES) && motech_pack_classify(out) == kind &&
            motech_vfs_exists(r->vfs, out);
 }
 
+/**
+ * Reads the animation of a look.
+ * @param item The value.
+ * @param out Receives the value.
+ * @return True when it is there and in form.
+ */
 static bool read_motion(const Com_Json *item, Pack_PickupMotion *out)
 {
     static const char *const keys[] = {"spin", "bob_height", "bob_seconds", "scale", "pulse", "pulse_seconds", nullptr};
-    return members(item, keys, k_none) && number(item, "spin", &out->spin) &&
-           number(item, "bob_height", &out->bob_height) && number(item, "bob_seconds", &out->bob_seconds) &&
-           number(item, "scale", &out->scale) && number(item, "pulse", &out->pulse) &&
-           number(item, "pulse_seconds", &out->pulse_seconds);
+    float *const values[] = {&out->spin, &out->bob_height, &out->bob_seconds, &out->scale, &out->pulse, &out->pulse_seconds};
+    if (!members(item, keys, k_none)) return false;
+    for (size_t i = 0; keys[i]; ++i)
+        if (!number(item, keys[i], values[i])) return false;
+    return true;
 }
 
+/**
+ * Reads the light of a look.
+ * @param item The value.
+ * @param out Receives the value.
+ * @return True when it is there and in form.
+ */
 static bool read_light(const Com_Json *item, Pack_PickupLight *out)
 {
     static const char *const keys[] = {"color", "radius", "intensity", nullptr};
     const Com_Json *color = Com_JsonMember(item, "color");
-    if (!members(item, keys, k_none) || !Com_JsonIsArray(color) || Com_JsonSize(color) != 3) return false;
+    if (!members(item, keys, k_none)) return false;
+    if (!Com_JsonIsArray(color) || Com_JsonSize(color) != 3) return false;
     for (size_t i = 0; i < 3; ++i) {
         if (!Com_JsonIsNumber(Com_JsonAt(color, i))) return false;
         out->color[i] = (float)Com_JsonGetNumber(Com_JsonAt(color, i));
@@ -102,12 +153,24 @@ static bool read_light(const Com_Json *item, Pack_PickupLight *out)
     return number(item, "radius", &out->radius) && number(item, "intensity", &out->intensity) && out->radius > 0;
 }
 
-/** Names the part of a pickup that is wrong. @return MOTECH_ERR_FORMAT. */
+/**
+ * Names the part of a pickup that is wrong.
+ * @param r The reader.
+ * @param what What is wrong.
+ * @return MOTECH_ERR_FORMAT.
+ */
 static int bad(const Reader *r, const char *what)
 {
     return refuse(r->why, r->capacity, "data/%s/pickups.json: pickup %s, %s: %s", r->pack, r->id, r->part, what);
 }
 
+/**
+ * Reads one look.
+ * @param r The reader.
+ * @param item The value.
+ * @param out Receives the value.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT with the reason.
+ */
 static int read_look(const Reader *r, const Com_Json *item, Pack_PickupLook *out)
 {
     static const char *const required[] = {"model", "animation", nullptr};
@@ -123,7 +186,11 @@ static int read_look(const Reader *r, const Com_Json *item, Pack_PickupLook *out
     return MOTECH_OK;
 }
 
-/** Reads the word of a role. @return The role, PACK_ROLE_COUNT for no such word. */
+/**
+ * Reads the word of a role.
+ * @param item The entry of the pickup.
+ * @return The role, PACK_ROLE_COUNT for no such word.
+ */
 static Pack_PickupRole read_role(const Com_Json *item)
 {
     char word[16] = "";
@@ -133,6 +200,13 @@ static Pack_PickupRole read_role(const Com_Json *item)
     return (Pack_PickupRole)role;
 }
 
+/**
+ * Reads one entry of the list.
+ * @param r The reader.
+ * @param item The value.
+ * @param out Receives the value.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT with the reason.
+ */
 static int read_pickup(Reader *r, const Com_Json *item, Pack_PickupDef *out)
 {
     static const char *const required[] = {"id", "role", "base", nullptr};
@@ -151,44 +225,76 @@ static int read_pickup(Reader *r, const Com_Json *item, Pack_PickupDef *out)
         if (status != MOTECH_OK) return status;
         /* An id holds no dot, so the owner of a mode never meets another pickup. */
         static_assert((int)PACK_PICKUP_ID_BYTES + (int)sizeof ".singleplayer" - 1 <= (int)PACK_ID_BYTES);
-        (void)snprintf(look->voice, sizeof look->voice, "%s%s%s", out->id, mode ? "." : "", mode ? k_modes[mode] : "");
+        if (mode == PACK_PICKUP_BASE)
+            Com_Text(look->voice, sizeof look->voice, "%s", out->id);
+        else
+            Com_Text(look->voice, sizeof look->voice, "%s.%s", out->id, k_modes[mode]);
     }
     return MOTECH_OK;
 }
 
+/**
+ * Reads the whole document.
+ * @param r The reader.
+ * @param root The document, null for a text that is no JSON.
+ * @param out Receives the pickups.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT with the reason, or MOTECH_ERR_NOMEM.
+ */
 static int read_document(Reader *r, const Com_Json *root, Pack_PickupSet *out)
 {
     static const char *const keys[] = {"schema", "pack", "pickups", nullptr};
     char schema[32], pack[PACK_ID_BYTES];
     const Com_Json *list = Com_JsonMember(root, "pickups");
-    if (!members(root, keys, k_none) || !text(root, "schema", schema, sizeof schema) ||
-        strcmp(schema, PACK_PICKUP_SCHEMA) != 0 || !text(root, "pack", pack, sizeof pack) || strcmp(pack, r->pack) != 0 ||
-        !Com_JsonIsArray(list) || !Com_JsonSize(list) || Com_JsonSize(list) > PACK_PICKUPS_MOST) {
+    const bool known = text(root, "schema", schema, sizeof schema) && strcmp(schema, PACK_PICKUP_SCHEMA) == 0;
+    const bool own = text(root, "pack", pack, sizeof pack) && strcmp(pack, r->pack) == 0;
+    const size_t listed = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
+    const bool fits = listed > 0 && listed <= PACK_PICKUPS_MOST;
+    const bool whole = members(root, keys, k_none) && fits;
+    if (!known || !own || !whole) {
         return refuse(r->why, r->capacity, "data/%s/pickups.json: not a " PACK_PICKUP_SCHEMA " document of this pack",
                       r->pack);
     }
-    out->defs = calloc(Com_JsonSize(list), sizeof *out->defs);
+    out->defs = calloc(listed, sizeof *out->defs);
     if (!out->defs) return MOTECH_ERR_NOMEM;
     int status = MOTECH_OK;
-    for (; status == MOTECH_OK && out->count < Com_JsonSize(list); ++out->count)
+    for (; status == MOTECH_OK && out->count < listed; ++out->count)
         status = read_pickup(r, Com_JsonAt(list, out->count), &out->defs[out->count]);
     return status;
 }
 
 /* ---- the check, one for the game and for every pack ---- */
 
+/**
+ * Compares a number with its span.
+ * @param value The number.
+ * @param low The least.
+ * @param high The most.
+ * @return True for a finite number inside it.
+ */
 static bool within(float value, float low, float high)
 {
     return isfinite(value) && value >= low && value <= high;
 }
 
-/** @return True for a swing of 0 to most that names how long it takes when it has any. */
+/**
+ * Checks a movement that comes and goes.
+ * @param reach How far it goes.
+ * @param most The farthest it may go.
+ * @param seconds The time it takes.
+ * @return True when both are in their span and a movement names its time.
+ */
 static bool swing(float reach, float most, float seconds)
 {
-    return within(reach, 0, most) && within(seconds, 0, 60) && (reach == 0 || seconds >= 0.1f);
+    const bool timed = reach == 0 || seconds >= 0.1f;
+    return timed && within(reach, 0, most) && within(seconds, 0, 60);
 }
 
-/** @return What is wrong with a look, or nullptr. */
+/**
+ * Checks one look.
+ * @param look The look.
+ * @param game Whether it is one of the game.
+ * @return What is wrong with it, or nullptr.
+ */
 static const char *look_fault(const Pack_PickupLook *look, bool game)
 {
     const Pack_PickupMotion *motion = &look->motion;
@@ -204,6 +310,12 @@ static const char *look_fault(const Pack_PickupLook *look, bool game)
     return nullptr;
 }
 
+/**
+ * Finds a pickup of a set.
+ * @param set The set, or null.
+ * @param id The pickup.
+ * @return The pickup, or nullptr.
+ */
 static Pack_PickupDef *find(const Pack_PickupSet *set, const char *id)
 {
     for (size_t i = 0; set && i < set->count; ++i)
@@ -211,7 +323,12 @@ static Pack_PickupDef *find(const Pack_PickupSet *set, const char *id)
     return nullptr;
 }
 
-/** @return What is wrong with the item id of a pickup, or nullptr. */
+/**
+ * Checks the item id of a pickup.
+ * @param set The set.
+ * @param at The place of the pickup in it.
+ * @return What is wrong with it, or nullptr.
+ */
 static const char *item_fault(const Pack_PickupSet *set, size_t at)
 {
     const uint32_t item = set->defs[at].item;
@@ -221,7 +338,13 @@ static const char *item_fault(const Pack_PickupSet *set, size_t at)
     return nullptr;
 }
 
-/** @return What is wrong with a pickup against those before it and those of the game, or nullptr. */
+/**
+ * Checks a pickup against those before it and those of the game.
+ * @param set The set.
+ * @param at The place of the pickup in it.
+ * @param base The set of the game, null while that one is checked.
+ * @return What is wrong with it, or nullptr.
+ */
 static const char *def_fault(const Pack_PickupSet *set, size_t at, const Pack_PickupSet *base)
 {
     const Pack_PickupDef *def = &set->defs[at];
@@ -238,6 +361,14 @@ static const char *def_fault(const Pack_PickupSet *set, size_t at, const Pack_Pi
     return fault;
 }
 
+/**
+ * Checks a whole set.
+ * @param set The set.
+ * @param base The set of the game, null while that one is checked.
+ * @param why Receives the reason.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
 static int check(const Pack_PickupSet *set, const Pack_PickupSet *base, char *why, size_t capacity)
 {
     for (size_t i = 0; i < set->count; ++i) {
@@ -250,6 +381,11 @@ static int check(const Pack_PickupSet *set, const Pack_PickupSet *base, char *wh
 
 /* ---- the registry ---- */
 
+/**
+ * Finds a registered set.
+ * @param pack The pack id, empty for the game.
+ * @return The set, or nullptr.
+ */
 static const Pack_PickupSet *set_of(const char *pack)
 {
     for (size_t i = 0; i < s_count; ++i)
@@ -257,6 +393,13 @@ static const Pack_PickupSet *set_of(const char *pack)
     return nullptr;
 }
 
+/**
+ * Checks a set and moves it into the registry.
+ * @param set The set.
+ * @param why Receives the reason.
+ * @param capacity Size of why.
+ * @return The answers of Pack_PickupsRegister.
+ */
 static int take(Pack_PickupSet *set, char *why, size_t capacity)
 {
     if (set_of(set->pack)) return MOTECH_ERR_EXISTS;
@@ -272,7 +415,10 @@ static int take(Pack_PickupSet *set, char *why, size_t capacity)
     return MOTECH_OK;
 }
 
-/** The set of the game, registered on the first question like any other. The program cannot run without it. */
+/**
+ * Gives the set of the game, registered on the first question like any other. The program cannot run without it.
+ * @return The set.
+ */
 static const Pack_PickupSet *base_set(void)
 {
     if (!s_count) {
@@ -286,14 +432,23 @@ static const Pack_PickupSet *base_set(void)
     return &s_sets[0];
 }
 
+/**
+ * Reads data/<pack>/pickups.json.
+ * @param vfs Where the pack is mounted.
+ * @param pack The pack id, empty for the game.
+ * @param out Receives the set, empty for a pack without the file.
+ * @param why Receives the reason.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or the status of the refusal.
+ */
 int Pack_PickupsRead(const MoTechVfs *vfs, const char *pack, Pack_PickupSet *out, char *why, size_t capacity)
 {
     char path[PACK_ID_BYTES + 32];
     void *bytes = nullptr;
     size_t size = 0;
     *out = (Pack_PickupSet){0};
-    (void)snprintf(out->pack, sizeof out->pack, "%s", pack);
-    (void)snprintf(path, sizeof path, "data/%s/pickups.json", pack);
+    Com_Text(out->pack, sizeof out->pack, "%s", pack);
+    Com_Text(path, sizeof path, "data/%s/pickups.json", pack);
     if (!motech_vfs_exists(vfs, path)) return MOTECH_OK;
     int status = motech_vfs_read(vfs, path, &bytes, &size);
     if (status != MOTECH_OK) {
@@ -310,18 +465,36 @@ int Pack_PickupsRead(const MoTechVfs *vfs, const char *pack, Pack_PickupSet *out
     return status;
 }
 
+/**
+ * Releases a set that was not registered.
+ * @param set The set.
+ */
 void Pack_PickupsFree(Pack_PickupSet *set)
 {
     free(set->defs);
     *set = (Pack_PickupSet){0};
 }
 
+/**
+ * Checks a set and takes it into the registry.
+ * @param set The set.
+ * @param why Receives the reason.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or the status of the refusal.
+ */
 int Pack_PickupsRegister(Pack_PickupSet *set, char *why, size_t capacity)
 {
     (void)base_set();
     return take(set, why, capacity);
 }
 
+/**
+ * Empties the registry, then takes the set of every additive pack.
+ * @param vfs Where the packs are mounted.
+ * @param why Receives the reason.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or the status of the refusal.
+ */
 int Pack_PickupsOpen(const MoTechVfs *vfs, char *why, size_t capacity)
 {
     int status = MOTECH_OK;
@@ -335,6 +508,9 @@ int Pack_PickupsOpen(const MoTechVfs *vfs, char *why, size_t capacity)
     return status;
 }
 
+/**
+ * Empties the registry.
+ */
 void Pack_PickupsClose(void)
 {
     for (size_t i = 0; i < s_count; ++i) free(s_sets[i].defs);
@@ -344,12 +520,22 @@ void Pack_PickupsClose(void)
     s_looks = 0;
 }
 
+/**
+ * Finds the set of a pack.
+ * @param pack The pack id, empty for the game.
+ * @return The set, or nullptr.
+ */
 const Pack_PickupSet *Pack_PickupsOf(const char *pack)
 {
     (void)base_set();
     return set_of(pack);
 }
 
+/**
+ * Finds the pickup that the game places under an item id.
+ * @param item The item id.
+ * @return The pickup, or nullptr.
+ */
 const Pack_PickupDef *Pack_PickupByItem(uint32_t item)
 {
     const Pack_PickupSet *base = base_set();
@@ -358,6 +544,14 @@ const Pack_PickupDef *Pack_PickupByItem(uint32_t item)
     return nullptr;
 }
 
+/**
+ * Finds how a pickup shows.
+ * @param theme The pack that dresses it, empty for the game.
+ * @param id The pickup.
+ * @param mode The mode in play.
+ * @param out Receives the answer.
+ * @return False when no set has the pickup.
+ */
 bool Pack_PickupResolve(const char *theme, const char *id, Pack_PickupMode mode, Pack_PickupView *out)
 {
     const Pack_PickupSet *set = Pack_PickupsOf(theme);
@@ -371,6 +565,11 @@ bool Pack_PickupResolve(const char *theme, const char *id, Pack_PickupMode mode,
     return true;
 }
 
+/**
+ * Hides a pickup of a pack whose model does not load.
+ * @param view The pickup as the registry answered.
+ * @param why The reason.
+ */
 void Pack_PickupHide(const Pack_PickupView *view, const char *why)
 {
     Pack_PickupDef *def = view->pack[0] ? find(set_of(view->pack), view->def->id) : nullptr;

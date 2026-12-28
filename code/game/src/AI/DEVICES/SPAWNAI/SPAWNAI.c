@@ -117,40 +117,8 @@ done:
     return id;
 }
 
-static inline s32 copySpawnId(s32 id) {
-    if (id < 0) {
-        return id;
-    }
-    return id;
-}
-
 static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
-    SceneEffect *effect;
-    id = copySpawnId(id);
-    if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
-        return;
-    }
-    if (id == 5000 && g_gameSettings.controllerMode == 1) {
-        id = *((u8 *)(g_currentStagePreset)) + 5000;
-        if (id == 5000) {
-            return;
-        }
-    }
-    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
-        object->position1, position, world, 0);
-    if (effect) {
-        effect->scaleTime = 0.0f;
-        owner->actionDuration--;
-        const s32 shown = Pickup_Return(id, effect->position);
-        if (shown != 0) {
-            Barrel_SpawnActorEffect(effect, shown, Vector_ToTriple(effect->position), 0);
-        }
-    }
-}
-
-static inline void spawnSelected(LevelActor *object, Dest *owner, s32 id,
-        void *world, CVector3 position) {
     SceneEffect *effect;
     if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
         return;
@@ -310,7 +278,7 @@ void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
             return;
         }
         id = (s16)Lists_ChooseWeightedTableEntry(&picker);
-        spawnSelected(object, owner, id, world, position);
+        spawn(object, id, position, owner, world);
         return;
     }
 }

@@ -2,10 +2,10 @@
 /* The pickups of the game itself. Each row names the item, which is its model id too, and its sounds. All of them turn alike. */
 #include "assets/pack_pickup.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 /** The announcement of a rare find. */
 enum { DISCOVERY = 299 };
@@ -74,6 +74,11 @@ static const Row k_rows[] = {
     {"random_power", PACK_ROLE_POWERUP, 3032, 3530, 0},
 };
 
+/**
+ * Writes the set of the game.
+ * @param out Receives the set.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 int Pack_PickupsBase(Pack_PickupSet *out)
 {
     constexpr size_t rows = sizeof k_rows / sizeof k_rows[0];
@@ -83,7 +88,7 @@ int Pack_PickupsBase(Pack_PickupSet *out)
     for (size_t i = 0; i < rows; ++i) {
         const Row *row = &k_rows[i];
         Pack_PickupDef *def = &out->defs[i];
-        (void)snprintf(def->id, sizeof def->id, "%s", row->id);
+        Com_Text(def->id, sizeof def->id, "%s", row->id);
         def->role = row->role;
         def->item = row->item;
         def->looks[PACK_PICKUP_BASE] =

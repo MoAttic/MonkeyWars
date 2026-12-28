@@ -14,6 +14,7 @@
 #include "audio/s_events.h"
 #include "level/level_build.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -54,7 +55,7 @@ bool G_PackLevelCue(const char *cue, CVector3 position, intptr_t owner) {
 }
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     Test_Check(kind == S_OWNER_PICKUP, "a pickup asks for cues of its own");
-    (void)snprintf(asked, sizeof asked, "%s/%s/%s", pack, owner, cue);
+    Com_Text(asked, sizeof asked, "%s/%s/%s", pack, owner, cue);
     return strcmp(cue, "announce") == 0 ? 0 : PACK_SOUND; /* the pack leaves the announcement silent */
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
@@ -74,7 +75,7 @@ bool Geometry_ModelHeld(uint32_t key) { return key == held; }
 int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
     (void)vfs;
     *out = (Pack_Model){0};
-    (void)snprintf(loaded, sizeof loaded, "%s", path);
+    Com_Text(loaded, sizeof loaded, "%s", path);
     return broken ? MOTECH_ERR_FORMAT : MOTECH_OK;
 }
 R_ModelHandle R_ModelRegister(const Pack_Model *model) {
@@ -92,6 +93,8 @@ void Geometry_DrawPickupModel(void **resource, void *matrix, void *light, s32 va
     (void)variation;
     drawn = Geometry_ModelBlockKey(*resource);
 }
+/* The parameters are those of the renderer. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius, float r, float g, float b, float intensity,
                       float falloff, float wrap, float spec, unsigned flags) {
     (void)source; (void)x; (void)y; (void)z; (void)r; (void)g; (void)b; (void)falloff; (void)wrap; (void)spec; (void)flags;
@@ -256,8 +259,9 @@ static void test_rows(void) {
         Test_Check(weapon || ammo || health || Pickup_FindLife(id) || Pickup_FindTimed(id) || Pickup_FindSpecial(id),
                    "a look belongs to a pickup that does something");
     }
-    Test_Check(game->count == (size_t)(PICKUP_POWERUP_COUNT + PICKUP_WEAPON_COUNT + PICKUP_HEALTH_COUNT + PICKUP_LIFE_COUNT +
-                                       PICKUP_BUNDLE_COUNT + PICKUP_TIMED_COUNT + PICKUP_SPECIAL_COUNT),
+    constexpr size_t rows = PICKUP_POWERUP_COUNT + PICKUP_WEAPON_COUNT + PICKUP_HEALTH_COUNT + PICKUP_LIFE_COUNT +
+                            PICKUP_BUNDLE_COUNT + PICKUP_TIMED_COUNT + PICKUP_SPECIAL_COUNT;
+    Test_Check(game->count == rows,
                "and none is left out");
 }
 

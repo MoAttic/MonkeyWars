@@ -5,7 +5,6 @@
 #include "PORT/PICKUP_LOOK.H"
 
 #include <math.h>
-#include <stdio.h>
 
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MODEL_RENDER.H"
@@ -23,6 +22,7 @@
 #include "audio/s_events.h"
 #include "level/level_build.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_lights.h"
 
 extern int InstHdr_GetActorType(void *prop);
@@ -39,13 +39,20 @@ enum { NODE_IN_USE = 0x600 /* both use flags of a cache node, so marking it in u
 
 static char s_floor[PACK_ID_BYTES];
 
+/**
+ * Names the pack that dresses the room of a Trials map.
+ * @param pack The pack id, empty for the game.
+ */
 void Pickup_FloorThemeSet(const char *pack) {
-    const int length = snprintf(s_floor, sizeof s_floor, "%s", pack);
-    if (length < 0 || (size_t)length >= sizeof s_floor) {
+    if (!Com_Format(s_floor, sizeof s_floor, "%s", pack)) {
         G_Fatal("Pickup_FloorThemeSet: %s is no pack id", pack);
     }
 }
 
+/**
+ * Names the pack that dresses the match in play.
+ * @return The pack id, empty for the game.
+ */
 const char *Pickup_Theme(void) {
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && s_floor[0] != '\0') {
         return s_floor;
@@ -54,10 +61,21 @@ const char *Pickup_Theme(void) {
     return level != nullptr ? Level_ArenaOf(level)->pack : "";
 }
 
+/**
+ * Tells which looks a play mode shows.
+ * @param playMode The play mode.
+ * @return The mode of the looks.
+ */
 Pack_PickupMode Pickup_ModeOf(u8 playMode) {
     return playMode == 0 ? PACK_PICKUP_MULTIPLAYER : PACK_PICKUP_SINGLEPLAYER;
 }
 
+/**
+ * Finds how an item shows in the match in play.
+ * @param item The item id.
+ * @param view Receives the answer.
+ * @return False for an item that is no pickup.
+ */
 bool Pickup_ViewOf(s32 item, Pack_PickupView *view) {
     const Pack_PickupDef *placed = item > 0 ? Pack_PickupByItem((uint32_t)item) : nullptr;
     return placed != nullptr &&
@@ -73,6 +91,11 @@ static bool dressed(const Pack_PickupView *view) {
     return view->pack[0] != '\0';
 }
 
+/**
+ * Plays what a pickup sounds like as a fighter takes it.
+ * @param item The item id.
+ * @param position Where the fighter stands.
+ */
 void Pickup_SoundTaken(s32 item, CVector3 position) {
     Pack_PickupView view;
     if (!Pickup_ViewOf(item, &view)) {
@@ -94,6 +117,12 @@ void Pickup_SoundTaken(s32 item, CVector3 position) {
     }
 }
 
+/**
+ * Plays the return of a pickup.
+ * @param item The item id.
+ * @param position Where it returns.
+ * @return The effect to start at the item, 0 for none.
+ */
 s32 Pickup_Return(s32 item, CVector3 position) {
     Pack_PickupView view;
     if (!Pickup_ViewOf(item, &view)) {
@@ -118,6 +147,12 @@ static f32 beat(f32 clock, f32 seconds) {
     return seconds > 0.0f ? 0.5f - 0.5f * cosf(clock / CLOCK_PER_SECOND / seconds * FULL_TURN) : 0.0f;
 }
 
+/**
+ * Moves a pickup by its look.
+ * @param item The item id.
+ * @param clock The clock of the world.
+ * @return Its pose.
+ */
 PickupPose Pickup_PoseOf(s32 item, f32 clock) {
     Pack_PickupView view;
     if (!Pickup_ViewOf(item, &view)) {
@@ -147,8 +182,8 @@ static uint32_t model_of(const Pack_PickupView *view) {
     const R_ModelHandle handle = status == MOTECH_OK ? R_ModelRegister(&model) : R_MODEL_INVALID;
     if (handle == R_MODEL_INVALID) {
         char why[PACK_PICKUP_PATH_BYTES + 64];
-        (void)snprintf(why, sizeof why, "%s: %s", view->look->model,
-                       status == MOTECH_OK ? "the renderer refuses it" : motech_status_name(status));
+        Com_Text(why, sizeof why, "%s: %s", view->look->model,
+                 status == MOTECH_OK ? "the renderer refuses it" : motech_status_name(status));
         Pack_ModelFree(&model);
         Pack_PickupHide(view, why);
         return 0;
@@ -157,6 +192,9 @@ static uint32_t model_of(const Pack_PickupView *view) {
     return key;
 }
 
+/**
+ * Loads the models of the theme in play.
+ */
 void Pickup_LoadTheme(void) {
     const Pack_PickupSet *game = Pack_PickupsOf("");
     for (size_t i = 0; i < game->count; ++i) {
@@ -203,6 +241,11 @@ static void draw_model(StaticObject *object, uint32_t key, const PickupPose *pos
     Geometry_DrawPickupModel((void **)&node, record, object->lights, 0);
 }
 
+/**
+ * Adds the light of a pickup and draws the model that a pack gives it.
+ * @param object The pickup.
+ * @return False when the caller draws the model of the game.
+ */
 bool Pickup_DrawDressed(StaticObject *object) {
     const s32 item = InstHdr_GetActorType(object);
     Pack_PickupView view;

@@ -8,6 +8,12 @@
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 
+/** The text of a cue table. */
+typedef struct CueText {
+    const char *json;
+    size_t size;
+} CueText;
+
 /**
  * Tells the cue check whether a pack holds a sound.
  *
@@ -52,6 +58,32 @@ S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pic
 }
 
 /**
+ * Hides each owner that a cue table does not answer for.
+ *
+ * @param packed The file system of the pack.
+ * @param source The pack, with its owners.
+ * @param owners The same owners, which this marks as hidden.
+ * @param table The text of the table and its length.
+ * @param why Receives the reason of a refusal.
+ * @param capacity Size of why.
+ * @return True when the table fits, false when it is wrong as a whole or leaves out a pickup, which are taken whole.
+ */
+static bool settle_owners(const MoTechVfs *packed, const S_PackSource *source, S_PackOwner *owners, const CueText *table,
+                          char *why, size_t capacity) {
+    /* Every turn but the last hides one more owner. */
+    for (int fault = 0;;) {
+        if (S_PackCuesCheck(table->json, table->size, source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) ==
+            MOTECH_OK)
+            return true;
+        if (fault < 0 || owners[fault].kind == S_OWNER_PICKUP)
+            return false;
+        owners[fault].hidden = true;
+        Pack_EntryHide(source->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
+                       owners[fault].id, why);
+    }
+}
+
+/**
  * Hides each owner that the cue table of a pack does not answer for.
  *
  * @param packed The file system of the pack.
@@ -76,22 +108,9 @@ static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char 
     }
     S_PackSource source;
     S_PackOwner *owners = Pack_CueOwners(pack, &pickups, &source);
-    bool good = false;
     if (!owners)
         Com_Text(why, capacity, "%s: no memory to check it", path);
-    /* Every turn but the last hides one more owner. */
-    for (int fault = 0; owners && !good && fault >= 0;) {
-        good = S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why, capacity, &fault) ==
-               MOTECH_OK;
-        /* The pickups are taken whole, so one without its sounds refuses the pack. */
-        if (!good && fault >= 0 && owners[fault].kind == S_OWNER_PICKUP)
-            break;
-        if (!good && fault >= 0) {
-            owners[fault].hidden = true;
-            Pack_EntryHide(pack->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
-                           owners[fault].id, why);
-        }
-    }
+    const bool good = owners && settle_owners(packed, &source, owners, &(CueText){json, size}, why, capacity);
     free(owners);
     Pack_PickupsFree(&pickups);
     motech_vfs_free(json);

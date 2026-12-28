@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/** @module The placed actors of a pack arena, its kill boxes and how far its lifts have moved. */
+/** @module The placed actors of a pack arena, its kill boxes, its pads and how far its lifts have moved. */
 #ifndef LEVEL_THINGS_H
 #define LEVEL_THINGS_H
 
@@ -11,7 +11,7 @@
 
 /** Reads the bounds of spawns.json, in metres. */
 int LevelThings_Bounds(MoTechVfs *vfs, const char *directory, float low[3], float high[3], char *why, size_t capacity);
-/** Writes section 3: the start, then the items, then the lifts. It also keeps the kill boxes of the arena. */
+/** Writes section 3: the start, then the items, then the lifts. It also keeps the kill boxes and the pads of the arena. */
 int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, size_t capacity);
 bool LevelThings_Kills(const float feet[3]);                    /* in the arena in play, false on a cartridge level */
 void LevelThings_LiftSet(uint32_t lift, const float offset[3]); /* the platform glue writes how far a lift moved */
@@ -23,6 +23,25 @@ void LevelThings_LiftGet(uint32_t lift, float offset[3]);       /* the draw read
  */
 int LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
                           uint32_t kill_count);
+/**
+ * Keeps the pads of an arena that LevelThings_Register knows.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for an unknown level number or more than LEVEL_ROOT_PADS of one kind.
+ */
+int LevelThings_RegisterPads(uint32_t level, const Pack_ArenaFile *file);
+/** The level id of the pack arena in play, 0 on a cartridge level. */
+uint32_t LevelThings_InPlay(void);
+/** The teleporter of the arena of this level id that the feet, in game units, are inside, or null. */
+const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]);
+/** The spring of the arena of this level id that the feet, in game units, are inside, or null. */
+const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]);
+/**
+ * The throw of a spring, an arc without drag whose top stands the rise of the spring over the higher of its two ends.
+ * @param spring The spring.
+ * @param feet Where the fighter stands, in game units.
+ * @param gravity How fast a fall gains speed, in game units a second each second, above zero.
+ * @param speed Receives game units a second.
+ */
+void LevelThings_Throw(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]);
 /** True when the feet, in game units, are inside a kill box of the arena of this level id. */
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]);
 /** True when the actor of this number in the arena in play is a lift, with the number of the lift. */

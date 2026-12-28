@@ -136,6 +136,8 @@ typedef struct Arena {
     Pack_Ladder *ladder; /* or null */
 } Arena;
 
+static const Pack_ArenaFile *s_pads; /* whose teleporters and springs the next arenas have, or null */
+
 /* Writes the arena, then builds its graph. */
 static Built build_arena(const Arena *made, size_t collision_size) {
     static uint8_t nav[2048]; /* the tile of the larger arena takes less than half */
@@ -162,6 +164,10 @@ static Built build_arena(const Arena *made, size_t collision_size) {
         .ladder_count = made->ladder ? 1 : 0,
         .lifts = &yard_lift,
         .lift_count = 1,
+        .teleporters = s_pads ? s_pads->teleporters : nullptr,
+        .teleporter_count = s_pads ? s_pads->teleporter_count : 0,
+        .springs = s_pads ? s_pads->springs : nullptr,
+        .spring_count = s_pads ? s_pads->spring_count : 0,
     };
     const Pack_Arena arena = {.level = PACK_LEVEL_FIRST, .directory = "levels/fixture/yard"};
     const LevelSource source = {.vfs = vfs, .arena = &arena, .file = &file};
@@ -341,6 +347,40 @@ static void test_ladder(void) {
     drop(&built);
 }
 
+/* Two teleporters that stand on the floor and on the ledge and lead onto each other, and a spring from the floor to the
+ * ledge. Without the lift they alone lead up. Each is a link of one way, and no walk leads through a pad. */
+static void test_pads(void) {
+    Pack_Teleporter teleporters[2] = {{{6, -0.5F, 7}, {8, 1, 9}, {7, 3, 16}, 0},
+                                      {{6, 2.5F, 15}, {8, 4, 17}, {7, 0, 8}, 0}};
+    Pack_Spring spring = {{3, -0.5F, 7}, {5, 1, 9}, {4, 3, 18}, 1};
+    const Pack_ArenaFile pads = {
+        .teleporters = teleporters, .teleporter_count = 2, .springs = &spring, .spring_count = 1};
+    s_pads = &pads;
+    Built built = build_with(CONS - 1, "health", sizeof(collision_bytes),
+                             "{\"schema\":\"motech.waypoints/1\",\"points\":["
+                             "{\"kind\":\"roam\",\"position\":[5.5,0,8.9]},"
+                             "{\"kind\":\"roam\",\"position\":[8.9,0,8.9]}]}",
+                             nullptr);
+    s_pads = nullptr;
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    const uint8_t *p = built.out[0].data + 8;
+    const LevelBytes *links = &built.out[1];
+    const int low = find(p, n, 7, 0, 8), high = find(p, n, 7, 3, 16);
+    CHECK(low >= 0 && high >= 0 && (attributes(p, low) & 0x01000000U) && (attributes(p, high) & 0x01000000U));
+    CHECK(linked(links, low, high, LEVEL_LINK_TELEPORTER) && linked(links, high, low, LEVEL_LINK_TELEPORTER));
+    const int thrower = find(p, n, 4, 0, 8), landing = find(p, n, 4, 3, 18);
+    CHECK(thrower >= 0 && landing >= 0 && linked(links, thrower, landing, LEVEL_LINK_SPRING));
+    CHECK(!linked(links, landing, thrower, LEVEL_LINK_SPRING));
+    const int left = find(p, n, 5.5F, 0, 8.9F), right = find(p, n, 8.9F, 0, 8.9F);
+    CHECK(left >= 0 && right >= 0 && !linked(links, left, right, 1) && !linked(links, right, left, 1));
+    CHECK(linked(links, low, left, 1) || linked(links, left, low, 1));
+    drop(&built);
+}
+
 /* The two starts are 3 metres apart with a wall between them, and each middle of the floor is
  * within 8 metres of one of them. The strip at the far end still needs its own point, and the graph
  * must lead around the wall. A bot that turned early at the end of the wall would stand against it. */
@@ -424,6 +464,21 @@ static void test_refusals(void) {
     Built loose = build_climbed(CONS, "health", sizeof(collision_bytes), &astray);
     CHECK(loose.status != MOTECH_OK && strstr(loose.why, "a ladder ends on no polygon"));
     drop(&loose);
+    static const struct {
+        Pack_Teleporter pad;
+        const char *why;
+    } bad[] = {{{{6, -0.5F, 11}, {8, 1, 13}, {7, 3, 16}, 0}, "a pad has no polygon"},
+               {{{6, -0.5F, 7}, {8, 1, 9}, {7, 9, 16}, 0}, "a pad leads to no polygon"},
+               {{{6, -0.5F, 7}, {8, 0.5F, 9}, {7, 0.6F, 8}, 0}, "a pad leads to itself"}};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        Pack_Teleporter pad = bad[i].pad;
+        const Pack_ArenaFile pads = {.teleporters = &pad, .teleporter_count = 1};
+        s_pads = &pads;
+        Built lost = build(CONS, "health", sizeof(collision_bytes));
+        s_pads = nullptr;
+        CHECK(lost.status != MOTECH_OK && strstr(lost.why, bad[i].why));
+        drop(&lost);
+    }
     Built other = build(CONS, "health", sizeof(collision_bytes) - 1);
     CHECK(other.status == MOTECH_ERR_CONTRACT && strstr(other.why, "navmesh.bin"));
     drop(&other);
@@ -440,6 +495,7 @@ int main(int argc, char **argv) {
         test_graph();
         test_ridden_lift();
         test_ladder();
+        test_pads();
         test_bend();
         test_refusals();
     }

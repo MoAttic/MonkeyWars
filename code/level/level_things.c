@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/** @module The placed actors of a pack arena in the 40 byte rows of section 3, its kill boxes and its lifts. */
+/** @module The placed actors of a pack arena in the 40 byte rows of section 3, its kill boxes, its pads and its lifts. */
 #include "level/level_things.h"
 
 #include <math.h>
@@ -24,6 +24,9 @@ static_assert(sizeof(Row) == 40, "placed actor row");
 typedef struct Things {
     uint32_t items, lifts, kill_count;
     LevelSpawnKill kills[LEVEL_ROOT_KILLS];
+    uint32_t teleporter_count, spring_count;
+    Pack_Teleporter teleporters[LEVEL_ROOT_PADS];
+    Pack_Spring springs[LEVEL_ROOT_PADS];
 } Things;
 
 /* One for each pack level number up to the highest registered one. */
@@ -93,8 +96,12 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
         return MOTECH_ERR_NOMEM;
     }
     status = LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
-    if (status != MOTECH_OK && snprintf(why, capacity, "%s: no memory", source->arena->name) < 0 && capacity)
-        why[0] = '\0';
+    if (status != MOTECH_OK) {
+        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
+        return status;
+    }
+    status = LevelThings_RegisterPads(source->arena->level, source->file);
+    if (status != MOTECH_OK) (void)snprintf(why, capacity, "%s: too many teleporters or springs", source->arena->name);
     return status;
 }
 
@@ -117,29 +124,72 @@ int LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const L
     return MOTECH_OK;
 }
 
+int LevelThings_RegisterPads(uint32_t level, const Pack_ArenaFile *file) {
+    if (!things_of(level) || file->teleporter_count > LEVEL_ROOT_PADS || file->spring_count > LEVEL_ROOT_PADS) {
+        return MOTECH_ERR_INVALID;
+    }
+    Things *things = &s_things[level - PACK_LEVEL_FIRST];
+    things->teleporter_count = file->teleporter_count;
+    things->spring_count = file->spring_count;
+    for (uint32_t i = 0; i < file->teleporter_count; i++) things->teleporters[i] = file->teleporters[i];
+    for (uint32_t i = 0; i < file->spring_count; i++) things->springs[i] = file->springs[i];
+    return MOTECH_OK;
+}
+
+/* True when the feet, in game units, are inside a box in metres. */
+static bool inside(const float low[3], const float high[3], const float feet[3]) {
+    for (int k = 0; k < 3; k++) {
+        if (!(feet[k] >= low[k] * LEVEL_UNITS_PER_METRE && feet[k] <= high[k] * LEVEL_UNITS_PER_METRE)) return false;
+    }
+    return true;
+}
+
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]) {
     const Things *things = things_of(level);
     if (!things) return false;
     for (uint32_t i = 0; i < things->kill_count; i++) {
-        int k = 0;
-        while (k < 3 && feet[k] >= things->kills[i].low[k] * LEVEL_UNITS_PER_METRE &&
-               feet[k] <= things->kills[i].high[k] * LEVEL_UNITS_PER_METRE) {
-            k++;
-        }
-        if (k == 3) return true;
+        if (inside(things->kills[i].low, things->kills[i].high, feet)) return true;
     }
     return false;
 }
 
-bool LevelThings_Kills(const float feet[3]) {
+const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]) {
+    const Things *things = things_of(level);
+    for (uint32_t i = 0; things && i < things->teleporter_count; i++) {
+        if (inside(things->teleporters[i].low, things->teleporters[i].high, feet)) return &things->teleporters[i];
+    }
+    return nullptr;
+}
+
+const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]) {
+    const Things *things = things_of(level);
+    for (uint32_t i = 0; things && i < things->spring_count; i++) {
+        if (inside(things->springs[i].low, things->springs[i].high, feet)) return &things->springs[i];
+    }
+    return nullptr;
+}
+
+void LevelThings_Throw(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]) {
+    float landing[3];
+    for (int k = 0; k < 3; k++) landing[k] = spring->landing[k] * LEVEL_UNITS_PER_METRE;
+    const float top = fmaxf(feet[1], landing[1]) + spring->rise * LEVEL_UNITS_PER_METRE;
+    speed[1] = sqrtf(2.0f * gravity * (top - feet[1]));
+    const float seconds = speed[1] / gravity + sqrtf(2.0f * (top - landing[1]) / gravity);
+    speed[0] = (landing[0] - feet[0]) / seconds;
+    speed[2] = (landing[2] - feet[2]) / seconds;
+}
+
+uint32_t LevelThings_InPlay(void) {
     const Level *level = Level_InPlay();
-    return level && LevelThings_InBoxes(Level_ArenaOf(level)->level, feet);
+    return level ? Level_ArenaOf(level)->level : 0;
+}
+
+bool LevelThings_Kills(const float feet[3]) {
+    return LevelThings_InBoxes(LevelThings_InPlay(), feet);
 }
 
 bool LevelThings_LiftOf(uint32_t actor, uint32_t *lift) {
-    const Level *level = Level_InPlay();
-    if (!level) return false;
-    const Things *things = things_of(Level_ArenaOf(level)->level);
+    const Things *things = things_of(LevelThings_InPlay());
     if (!things) return false;
     const uint32_t first = 1 + things->items;
     if (actor < first || actor - first >= things->lifts) return false;

@@ -216,6 +216,9 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
     if (status == MOTECH_OK) {
         arena->lift_count = file.lift_count;
         if (file.lift_count > LEVEL_ROOT_LIFTS) status = refuse(why, capacity, info->name, "more than 30 lifts");
+        if (status == MOTECH_OK && (file.teleporter_count > LEVEL_ROOT_PADS || file.spring_count > LEVEL_ROOT_PADS)) {
+            status = refuse(why, capacity, info->name, "more than 32 teleporters or springs");
+        }
         for (uint32_t i = 0; status == MOTECH_OK && i < file.lift_count; i++) {
             if (!lift_values(&file.lifts[i], &arena->lifts[i])) {
                 status = refuse(why, capacity, info->name, "a lift with no way, no speed or no box");

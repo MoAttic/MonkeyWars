@@ -498,6 +498,72 @@ static int add_ladders(Graph *g) {
 }
 
 /**
+ * Adds the point of a pad: the floor in the middle of its box. No nearer point takes it in, for that one may stand outside.
+ * @param g The graph.
+ * @param low The low corner of the box, metres.
+ * @param high The high corner.
+ * @return The index of the point, the same one when asked again, or -1 after a refusal.
+ */
+static int add_pad_point(Graph *g, const float low[3], const float high[3]) {
+    const MoTechVec3 middle = motech_vec3((low[0] + high[0]) * 0.5F, low[1], (low[2] + high[2]) * 0.5F);
+    MoTechNavPoint place;
+    if (!snap(g, middle, MOTECH_NAV_ANY_AREA, &place) || place.position.x < low[0] || place.position.x > high[0] ||
+        place.position.z < low[2] || place.position.z > high[2]) {
+        (void)refuse(g, "level.json", "a pad has no polygon under the middle of its box");
+        return -1;
+    }
+    return add_point_within(g, place, POINT_TIGHT, 1.0F);
+}
+
+/**
+ * Adds the link of a pad, which leads one way.
+ * @param g The graph.
+ * @param from The point of the pad.
+ * @param to Where it leads, metres.
+ * @param kind The link kind.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_pad_link(Graph *g, int from, const float to[3], uint8_t kind) {
+    MoTechNavPoint place;
+    if (from < 0)
+        return MOTECH_ERR_FORMAT;
+    if (!snap(g, motech_vec3(to[0], to[1], to[2]), MOTECH_NAV_ANY_AREA, &place))
+        return refuse(g, "level.json", "a pad leads to no polygon");
+    const int end = add_point(g, place, 0);
+    if (end < 0)
+        return MOTECH_ERR_FORMAT;
+    if (end == from)
+        return refuse(g, "level.json", "a pad leads to itself");
+    return add_link(g, from, end, kind) ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Adds the teleporters and the springs of the arena. Every pad has its point before the first link, so that a pad which
+ * leads onto another one ends at the point of that pad.
+ * @param g The graph.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_pads(Graph *g) {
+    const Pack_ArenaFile *file = g->source->file;
+    int status = MOTECH_OK;
+    for (uint32_t i = 0; status == MOTECH_OK && i < file->teleporter_count; i++)
+        if (add_pad_point(g, file->teleporters[i].low, file->teleporters[i].high) < 0)
+            status = MOTECH_ERR_FORMAT;
+    for (uint32_t i = 0; status == MOTECH_OK && i < file->spring_count; i++)
+        if (add_pad_point(g, file->springs[i].low, file->springs[i].high) < 0)
+            status = MOTECH_ERR_FORMAT;
+    for (uint32_t i = 0; status == MOTECH_OK && i < file->teleporter_count; i++) {
+        const Pack_Teleporter *pad = &file->teleporters[i];
+        status = add_pad_link(g, add_pad_point(g, pad->low, pad->high), pad->destination, LEVEL_LINK_TELEPORTER);
+    }
+    for (uint32_t i = 0; status == MOTECH_OK && i < file->spring_count; i++) {
+        const Pack_Spring *pad = &file->springs[i];
+        status = add_pad_link(g, add_pad_point(g, pad->low, pad->high), pad->landing, LEVEL_LINK_SPRING);
+    }
+    return status;
+}
+
+/**
  * The middle of a polygon.
  * @param poly The polygon.
  * @return The mean of its corners.
@@ -755,6 +821,51 @@ static bool crowded(const Graph *g, uint32_t a, uint32_t b) {
 }
 
 /**
+ * Tells whether a line passes through a box that holds neither of its ends.
+ * @param low The low corner of the box, metres.
+ * @param high The high corner.
+ * @param from One end in game units.
+ * @param to The other end.
+ * @return True when a fighter on the line enters and leaves the box.
+ */
+static bool passes(const float low[3], const float high[3], const float from[3], const float to[3]) {
+    float enter = 0.0F, leave = 1.0F;
+    for (int k = 0; k < 3; k++) {
+        const float way = to[k] - from[k];
+        const float near = low[k] * LEVEL_UNITS_PER_METRE - from[k];
+        const float far = high[k] * LEVEL_UNITS_PER_METRE - from[k];
+        if (way == 0.0F) {
+            if (near > 0.0F || far < 0.0F)
+                return false;
+            continue;
+        }
+        enter = fmaxf(enter, fminf(near / way, far / way));
+        leave = fminf(leave, fmaxf(near / way, far / way));
+    }
+    return enter <= leave && enter > 0.0F && leave < 1.0F;
+}
+
+/**
+ * Tells whether the line between two points crosses a pad, which would carry a bot off its way.
+ * @param g The graph.
+ * @param a One end.
+ * @param b The other end.
+ * @return True when a pad lies between them.
+ */
+static bool crosses_pad(const Graph *g, uint32_t a, uint32_t b) {
+    const Pack_ArenaFile *file = g->source->file;
+    const float *from = g->point[a].at;
+    const float *to = g->point[b].at;
+    for (uint32_t i = 0; i < file->teleporter_count; i++)
+        if (passes(file->teleporters[i].low, file->teleporters[i].high, from, to))
+            return true;
+    for (uint32_t i = 0; i < file->spring_count; i++)
+        if (passes(file->springs[i].low, file->springs[i].high, from, to))
+            return true;
+    return false;
+}
+
+/**
  * Orders joins by length, then by their ends.
  * @param left One join.
  * @param right The other.
@@ -787,7 +898,7 @@ static int add_straight(Graph *g) {
             const Point *to = &g->point[b];
             const float length = distance(from->at, to->at);
             if (from->part < 0 || to->part < 0 || from->area != to->area || length > JOIN_REACH ||
-                crowded(g, a, b))
+                crowded(g, a, b) || crosses_pad(g, a, b))
                 continue;
             const int found = straight(g, &from->place, &to->place);
             if (found < 0)
@@ -1335,9 +1446,9 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     g->source = source;
     g->why = why;
     g->capacity = capacity;
-    static int (*const steps[])(Graph *) = {load_mesh,   find_parts,   add_links,   add_ladders,
-                                            add_shallows, add_places,  add_centres, add_straight,
-                                            join_splits, check_starts, mark_tight,  put_on_ground};
+    static int (*const steps[])(Graph *) = {load_mesh,    find_parts, add_links,   add_ladders,  add_pads,
+                                            add_shallows, add_places, add_centres, add_straight, join_splits,
+                                            check_starts, mark_tight, put_on_ground};
     int status = MOTECH_OK;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
         status = steps[i](g);

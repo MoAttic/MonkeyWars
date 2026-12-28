@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The placed actors of a pack arena, its kill boxes and its lifts. The arena list and the arena reader are faked
+/* The placed actors of a pack arena, its kill boxes, its pads and its lifts. The arena list and the arena reader are faked
  * seams, the virtual file system is the real one over a generated tree. */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,7 +75,10 @@ static float real(const uint8_t *at) {
 
 static void test_actors(MoTechVfs *vfs) {
     static Pack_Lift lift = {.stops = {{2, 1, 3}, {2, 4, 3}}};
-    const Pack_ArenaFile file = {.lifts = &lift, .lift_count = 1};
+    static Pack_Teleporter teleporter = {{1, 0, 1}, {2, 1, 2}, {8, 0, 8}, 1.5f};
+    static Pack_Spring spring = {{3, 0, 1}, {4, 1, 2}, {3, 6, 9}, 0.5f};
+    const Pack_ArenaFile file = {.lifts = &lift, .lift_count = 1, .teleporters = &teleporter, .teleporter_count = 1,
+                                 .springs = &spring, .spring_count = 1};
     const LevelSource source = {.vfs = vfs, .arena = &s_yard, .file = &file};
     LevelBytes actors = {0};
     char why[256] = "";
@@ -102,6 +106,38 @@ static void test_kills(void) {
     CHECK(!LevelThings_InBoxes(64, above) && !LevelThings_InBoxes(64, beside));
     CHECK(!LevelThings_InBoxes(65, inside) && !LevelThings_InBoxes(3, inside));
     CHECK(!LevelThings_Kills(inside)); /* no pack arena is in play, as on a cartridge level */
+}
+
+static void test_pads(void) {
+    const float on_teleporter[3] = {75, 0, 100}, on_spring[3] = {160, 50, 60}, over[3] = {75, 51, 75};
+    const Pack_Teleporter *teleporter = LevelThings_TeleporterAt(64, on_teleporter);
+    const Pack_Spring *spring = LevelThings_SpringAt(64, on_spring);
+    CHECK(teleporter && teleporter->destination[0] == 8 && teleporter->yaw == 1.5f);
+    CHECK(spring && spring->landing[1] == 6);
+    CHECK(!LevelThings_SpringAt(64, on_teleporter) && !LevelThings_TeleporterAt(64, on_spring));
+    CHECK(!LevelThings_TeleporterAt(64, over) && !LevelThings_TeleporterAt(65, on_teleporter));
+    CHECK(!LevelThings_TeleporterAt(3, on_teleporter) && !LevelThings_SpringAt(0, on_spring));
+    CHECK(LevelThings_InPlay() == 0);
+    const Pack_ArenaFile many = {.spring_count = LEVEL_ROOT_PADS + 1}, none = {0};
+    CHECK(LevelThings_RegisterPads(64, &many) == MOTECH_ERR_INVALID);
+    CHECK(LevelThings_RegisterPads(3, &none) == MOTECH_ERR_INVALID);
+}
+
+/* An arc without drag tops out at the rise over its higher end and comes down on the landing, up as well as down. */
+static void test_throw(void) {
+    static const Pack_Spring springs[] = {{{0}, {1, 1, 1}, {3, 6, 9}, 0.5f}, {{0}, {1, 1, 1}, {-20, -8, 4}, 2}};
+    const float feet[3] = {25, 10, 30}, gravity = 2100;
+    for (size_t i = 0; i < sizeof springs / sizeof *springs; i++) {
+        const Pack_Spring *spring = &springs[i];
+        const float high = fmaxf(feet[1], spring->landing[1] * 50) + spring->rise * 50;
+        float speed[3];
+        LevelThings_Throw(spring, feet, gravity, speed);
+        CHECK(speed[1] > 0 && fabsf(feet[1] + speed[1] * speed[1] / (2 * gravity) - high) < 0.1f);
+        const float seconds = speed[1] / gravity + sqrtf(2 * (high - spring->landing[1] * 50) / gravity);
+        CHECK(fabsf(feet[0] + speed[0] * seconds - spring->landing[0] * 50) < 0.1f);
+        CHECK(fabsf(feet[1] + speed[1] * seconds - gravity * seconds * seconds / 2 - spring->landing[1] * 50) < 0.1f);
+        CHECK(fabsf(feet[2] + speed[2] * seconds - spring->landing[2] * 50) < 0.1f);
+    }
 }
 
 static void test_lifts(void) {
@@ -133,6 +169,8 @@ int main(void) {
     CHECK(low[1] == -3 && high[0] == 10);
     test_actors(vfs);
     test_kills();
+    test_pads();
+    test_throw();
     test_lifts();
     motech_vfs_destroy(vfs);
     return failures != 0;

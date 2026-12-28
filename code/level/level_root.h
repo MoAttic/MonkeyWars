@@ -14,6 +14,7 @@ enum {
     LEVEL_ROOT_ITEMS = 256,
     LEVEL_ROOT_LIFTS = 30,    /* the nav graph of the game collects at most 30 platforms */
     LEVEL_ROOT_KILLS = 32,
+    LEVEL_ROOT_PADS = 32,     /* of each kind */
     LEVEL_ROOT_REGIONS = 21844 /* the most region triangles of one arena */
 };
 

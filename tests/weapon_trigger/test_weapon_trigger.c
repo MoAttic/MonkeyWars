@@ -490,9 +490,11 @@ static const struct {
 int main(int argc, char **argv)
 {
     Test_Check(argc == 3, "one behaviour and the tick rate are named");
-    sim_hz = (int)strtol(argv[2], nullptr, 10);
-    Test_Check(sim_hz >= SYS_SIM_HZ_MIN && sim_hz <= SYS_SIM_HZ_MAX, "a tick rate the game takes");
-    if (sim_hz <= 0) return EXIT_FAILURE;
+    const long asked = strtol(argv[2], nullptr, 10);
+    for (int hz = SYS_SIM_HZ_MIN; hz <= SYS_SIM_HZ_MAX; ++hz)
+        if (hz == asked) sim_hz = hz;
+    Test_Check(sim_hz == asked, "a tick rate the game takes");
+    if (sim_hz == 0) return EXIT_FAILURE;
     g_tickSeconds = 1.0 / sim_hz;
     size_t at = 0;
     while (at < COUNT(behaviours) && strcmp(argv[1], behaviours[at].name) != 0) ++at;

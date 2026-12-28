@@ -237,6 +237,12 @@ extern s32 g_gameLoopFrameCount;                          /* const */
 
 #include "PORT/FIGHTER_FALLEN.H"
 
+/** The bar of a pack boss has its title, that of any other boss the name of its seat. */
+static void *bar_label(SharedPlayer *player) {
+    const char *title = BossMatch_Title(player);
+    return title ? (void *)title : (void *)player->record->name;
+}
+
 /* Initializes scene resources, actors, and game mode state. */
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Shared_World *world = table;
@@ -379,9 +385,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
                 statusBarKind = playerActor->record->controlMode;
                 if (statusBarKind != 0) {
                     if (statusBarKind == 1) {
-                        const char *title = BossMatch_Title(playerActor);
-                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor,
-                                                     title ? (void *)title : (void *)playerActor->record->name);
+                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, bar_label(playerActor));
                     } else if (statusBarKind == 2) {
                         OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, playerActor->record->name);
                     }

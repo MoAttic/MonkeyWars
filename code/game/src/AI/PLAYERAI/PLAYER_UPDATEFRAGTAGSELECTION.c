@@ -838,6 +838,11 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     return 0;
 }
 
+/** Runs the frame of a mode of code/modes or of a pack boss. @return True when it decided the round. */
+static bool decided_elsewhere(CPlayerPool *world) {
+    return G_GameModeFrame(world) || BossMatch_Frame(world);
+}
+
 void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     SharedPlayer *player;
     CGameStatus *rules;
@@ -848,11 +853,8 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     s32 special;
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
-        if (G_GameModeFrame(world)) {
-            return; /* a mode of code/modes decides this match */
-        }
-        if (BossMatch_Frame(world)) {
-            return; /* the players lost to a pack boss */
+        if (decided_elsewhere(world)) {
+            return;
         }
         rules = gameStatus(); RUNNER_ROUND_CLOCK(rules->timeLimit);
         if (rules->elapsed != 0 || g_gameSettings.local == 0) {

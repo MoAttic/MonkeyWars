@@ -622,6 +622,19 @@ static int fake_boss_level(const char *name) {
 }
 
 /* A pack boss launches in its own arena, alone or with a second player. */
+/** The frontend takes the fight with a bot beside player 1 as a match of two teams. */
+static void frontend_takes_the_fight(const Com_TrialSpec *spec) {
+    char err[64] = "";
+    RunnerMatch match;
+    Test_Check(Runner_RequestTrial(spec, err, sizeof err) && Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &match), err);
+    Test_Check(match.start == RUNNER_BOSS && match.level == 70 && match.kind == COM_MATCH_TEAMS &&
+                   !strcmp(match.pack_boss, "fixture:warden"),
+               "the fight is a team match");
+    Test_Check(match.humans == 1 && match.bots == 1 && match.characters[0] == 3 && match.characters[1] == -1 &&
+                   match.loadouts[0] == -1,
+               "it seats the player and the bot");
+}
+
 static void pack_boss_launches(void) {
     Host host;
     host_open(&host);
@@ -643,13 +656,7 @@ static void pack_boss_launches(void) {
     Test_Check(trials.starts == 3 && trials.last.partner == COM_PARTNER_BOT &&
                    trials.last.partner_character == COM_TRIAL_CHARACTER_AUTO,
                "a bot beside the player");
-    char err[64] = "";
-    RunnerMatch match;
-    Test_Check(Runner_RequestTrial(&trials.last, err, sizeof err) && Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &match) &&
-                   match.start == RUNNER_BOSS && match.level == 70 && match.kind == COM_MATCH_TEAMS && match.humans == 1 &&
-                   match.bots == 1 && match.characters[0] == 3 && match.characters[1] == -1 && match.loadouts[0] == -1 &&
-                   !strcmp(match.pack_boss, "fixture:warden"),
-               "the frontend takes the fight as a team match");
+    frontend_takes_the_fight(&trials.last);
     Com_MatchConsoleShutdown(&con);
     host_close(&host);
 }

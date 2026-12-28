@@ -93,6 +93,15 @@ extern void OnScreen_SetSecondBarTarget(char *, s32);
 extern void ContPad_ClearControllerInput(char *);
 extern void Scaled_HandlePlayerTimeout(AiController *);
 
+/** Lets a bot do nothing in an intro, and a pack boss while its fight moves or stuns it. */
+static void hold_input(AiController *brain) {
+    if (BossMatch_HoldsInput(brain->player)) {
+        ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
+        brain->fireRequested = 0;
+        brain->actionFlagFrames = 0;
+    }
+}
+
 void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     s32 health;
     s32 maximum;
@@ -119,11 +128,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         brain->behaviour->update(brain->player);
 #line 116
     }
-    if (BossMatch_HoldsInput(brain->player)) {
-        ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
-        brain->fireRequested = 0;
-        brain->actionFlagFrames = 0;
-    }
+    hold_input(brain);
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;
     }

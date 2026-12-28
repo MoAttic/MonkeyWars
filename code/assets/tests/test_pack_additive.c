@@ -116,6 +116,13 @@ static void patchy_pack(const char *user)
 }
 
 /** Every entry that does not fit is hidden alone, and the numbers and the steps are those of the entries that are left. */
+static void check_boss_body(const Pack_Additive *zest)
+{
+    Test_Check(Pack_CharacterOffered(&zest->characters[0]) && zest->characters[1].boss &&
+                   !Pack_CharacterOffered(&zest->characters[1]),
+               "a body for bosses alone loads and is offered nowhere");
+}
+
 static void check_patchy(const Pack_Additive *zest)
 {
     Test_Check(zest && !strcmp(zest->id, "zest") && zest->character_count == 2 &&
@@ -125,9 +132,7 @@ static void check_patchy(const Pack_Additive *zest)
     Test_Check(zest->arena_count == 1 && Pack_ArenaFind("zest:dock") == 100 && Pack_ArenaFind("zest:yard") == -1 &&
                    Pack_ArenaFind("zest:pit") == -1,
                "the arena that is left takes the first free number");
-    Test_Check(Pack_CharacterOffered(&zest->characters[0]) && zest->characters[1].boss &&
-                   !Pack_CharacterOffered(&zest->characters[1]),
-               "a body for bosses alone loads and is offered nowhere");
+    check_boss_body(zest);
     const Pack_Preview own = zest->characters[0].preview, seen = zest->characters[1].preview;
     Test_Check(own.yaw == 0 && own.zoom == 1 && own.right == 0 && own.up == 0, "a character without a preview has its own crop");
     Test_Check(seen.yaw == -12.5f && seen.zoom == 1.25f && seen.right == 0 && seen.up == 0.1f, "a preview is read");

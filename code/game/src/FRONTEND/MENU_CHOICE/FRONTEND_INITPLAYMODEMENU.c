@@ -379,6 +379,29 @@ static const char runnerRule[] = "runner";
 /* The falls that lose a boss fight from the console, as many as The Catacombs gives lives. */
 enum { CONSOLE_BOSS_FALLS = 3 };
 
+/* Opens every cheat as the unlock code does, when the runner asks. The runner is told how many opened and which, one bit each. */
+static void take_cheats(void) {
+    if (!Runner_TakeCheats()) {
+        return;
+    }
+    Cheat_UnlockAll();
+    u32 flags = 0;
+    s32 opened = 0;
+    for (s32 i = 0; i < CHEAT_COUNT; i++) {
+        if (!Cheat_Locked(i)) {
+            flags |= 1u << (u32)i;
+            opened++;
+        }
+    }
+    Runner_NoteCheats(opened, (int)flags);
+}
+
+/* Seats the pack boss of a request beside its players. Answers false when it cannot fight, after it said why. */
+static bool seat_pack_boss(const RunnerMatch *seated) {
+    const BossMatchSetup fight = {.name = seated->pack_boss, .tier = 1, .respawns = CONSOLE_BOSS_FALLS};
+    return seated->start != RUNNER_BOSS || BossMatch_Begin(&fight) == MOTECH_OK;
+}
+
 /* The runner's requests (PORT/RUNNER_MATCH.H), each through the path the cartridge or a player takes: the cheat codes
  * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickmatch match
  * through the setup Quickmatch builds. A character of -1 is the cartridge's own random pick. */
@@ -388,19 +411,7 @@ int Frontend_RunRunnerRequest(int owner) {
     CL_QuickMatchSetup setup;
     s32 i;
 
-    if (Runner_TakeCheats()) {
-        /* Opens every cheat as the unlock code does. The runner is told how many opened and which, one bit each. */
-        Cheat_UnlockAll();
-        u32 flags = 0;
-        s32 opened = 0;
-        for (i = 0; i < CHEAT_COUNT; i++) {
-            if (!Cheat_Locked(i)) {
-                flags |= 1u << (u32)i;
-                opened++;
-            }
-        }
-        Runner_NoteCheats(opened, (int)flags);
-    }
+    take_cheats();
     /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
     if (!Runner_TakeMatch(owner, &match)) {
         return 0;
@@ -460,11 +471,8 @@ int Frontend_RunRunnerRequest(int owner) {
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
-    if (seated.start == RUNNER_BOSS) {
-        const BossMatchSetup fight = {.name = seated.pack_boss, .tier = 1, .respawns = CONSOLE_BOSS_FALLS};
-        if (BossMatch_Begin(&fight) != MOTECH_OK) {
-            return 0; /* it said why, and the menu stays */
-        }
+    if (!seat_pack_boss(&seated)) {
+        return 0; /* the menu stays */
     }
     if (g_netSeam != NULL) {
         /* Nobody stands at the start notice of a network match, so the arena opens at once on every machine. */

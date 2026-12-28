@@ -173,6 +173,24 @@ static void box_corners(const Box *own, CVector3 corner[8]) {
     corner[7].z = own->max.z;
 }
 
+/** Traces a ray against the boxes of a pack boss. @return True for a boss, which has no other boxes. */
+static bool trace_boss(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {
+    CVector3 vertices[8];
+    Box parts[BOSS_MATCH_BOXES];
+    const int count = BossMatch_Boxes(actor, parts);
+    for (int i = 0; i < count; i++) {
+        box_corners(&parts[i], vertices);
+        CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, 0, -1);
+    }
+    return count != 0;
+}
+
+/** Tells whether the parts of an actor are taken half as large again for this ray. */
+static bool widens(const ActorMotion *ray, const LevelActor *actor) {
+    const s32 kind = *((const s32 *)(actor->definition));
+    return (ray->motionSettings->dwFlags & 0x20000u) != 0 && (kind == 1 || kind == 4);
+}
+
 void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {
     CVector3 vertices[8];
     CVector3 corners[8];
@@ -184,7 +202,6 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     s32 driven;
     void **resource;
     void **shape;
-    Box bossParts[BOSS_MATCH_BOXES];
     BoxContactPartTable *table;
     BoxContactTransform *part;
     f32 *extent;
@@ -194,21 +211,10 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     s32 i;
     PackedMatrixWords *bone;
 
-    count = BossMatch_Boxes(actor, bossParts);
-    for (i = 0; i < count; i++) {
-        box_corners(&bossParts[i], vertices);
-        CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, 0, -1);
-    }
-    if (count != 0) {
+    if (trace_boss(ray, actor, origin)) {
         return;
     }
-    driven = 0;
-    if (ray->motionSettings->dwFlags & 0x20000u) {
-        if (*((s32 *)(actor->definition)) == 1 || *((s32 *)(actor->definition)) == 4) {
-#line 163
-            driven = 1;
-        }
-    }
+    driven = widens(ray, actor);
     if (((uintptr_t)(actor->alternateAnimationMatrices))!= 0) {
 #line 168
         resource = Gobjinst_RequestAnimatedModelVariant(actor, actor->team);

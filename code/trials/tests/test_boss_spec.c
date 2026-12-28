@@ -42,9 +42,8 @@ static BossSpec *whole(const char *name, const char *text) {
     return spec;
 }
 
-/** Places of the arena take 50 units a metre and places of the body 100, and the left of a pack is the right of the game. */
-static void whole_files_read(void) {
-    BossSpec *spec = whole("fixture:warden", warden);
+/** Places of the arena take 50 units a metre and places of the body 100. */
+static void names_and_places(const BossSpec *spec) {
     Test_Check(spec->rank == BOSS_STORY, "a story boss");
     Test_Check(strcmp(spec->pack, "fixture") == 0 && strcmp(spec->id, "warden") == 0 &&
                    strcmp(spec->title, "THE WARDEN") == 0 && strcmp(spec->body, "fixture:scout") == 0 &&
@@ -54,17 +53,32 @@ static void whole_files_read(void) {
                    near(spec->height, 200.0f) && near(spec->hero.position[2], 200.0f),
                "the places in units");
     Test_Check(spec->tour != nullptr && near(LevelTour_Seconds(spec->tour), 5.0f), "the pan");
+}
+
+/** The left of a pack is the right of the game. */
+static void parts_and_phases(const BossSpec *spec) {
     Test_Check(spec->weak_count == 2 && near(spec->weak[0].at[1], 160.0f) && near(spec->weak[0].health, 40.0f) &&
                    spec->weak[0].mends && spec->weak[1].health == 0.0f,
                "the weak points");
-    Test_Check(spec->attack_count == 2 && spec->attack[0].kind == BOSS_SHOT && spec->attack[0].weapon == 10 &&
-                   near(spec->attack[0].from[0], 40.0f) && strcmp(spec->attack[0].cue, "shoot") == 0 &&
-                   spec->attack[1].kind == BOSS_BURST && !spec->attack[1].on_target && near(spec->attack[1].radius, 250.0f),
-               "the attacks");
+    const BossAttack *shot = &spec->attack[0], *burst = &spec->attack[1];
+    Test_Check(spec->attack_count == 2 && shot->kind == BOSS_SHOT && shot->weapon == 10 && near(shot->from[0], 40.0f) &&
+                   strcmp(shot->cue, "shoot") == 0,
+               "the shot");
+    Test_Check(burst->kind == BOSS_BURST && !burst->on_target && near(burst->radius, 250.0f), "the burst");
+}
+
+static void phases_read(const BossSpec *spec) {
     Test_Check(spec->phase_count == 2 && near(spec->phase[0].until_health, 0.5f) && spec->phase[0].weak == 1U &&
                    spec->phase[1].weak == 3U && spec->phase[1].attacks == 3U && spec->phase[1].move.kind == BOSS_LEAP &&
                    near(spec->phase[1].move.speed, 600.0f),
                "the phases");
+}
+
+static void whole_files_read(void) {
+    BossSpec *spec = whole("fixture:warden", warden);
+    names_and_places(spec);
+    parts_and_phases(spec);
+    phases_read(spec);
     BossSpec_Free(spec);
 
     spec = whole("fixture:skyship", skyship);

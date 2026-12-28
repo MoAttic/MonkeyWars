@@ -1508,13 +1508,18 @@ extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 extern void Playerai_DrawViewPlayer(void *, char *);
 
 
+/** A match shows its players, and so does the pan of a pack boss. */
+static bool shows_players(void) {
+    return IsModeThirteen() != 0 || BossMatch_ShowsIntro();
+}
+
 void Camera_DrawWorldViewLayers(char *view, char *world) {
 
     Scene_DrawVisibleInstances(world, view);
     if (Cinema_IsSequenceInWindow() == 0) {
         Playerai_UpdateViewModelBounds((void *)g_gameSession.menu, view);
     }
-    if (IsModeThirteen() != 0 || BossMatch_ShowsIntro()) {
+    if (shows_players()) {
         Playerai_DrawPlayersForView((void *)g_gameSession.menu, view);
     }
     Scene_DrawOpaqueActors(world, view);

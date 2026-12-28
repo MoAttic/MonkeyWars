@@ -599,27 +599,40 @@ static bool parse_partner(Com_TrialSpec *spec, const char *text) {
     return false;
 }
 
+/** Reads "<pack>:<boss>" and its second player into a launch. */
+static bool parse_pack_boss(Com_TrialSpec *work, const char *target, const char *partner, char *err, size_t err_size) {
+    const size_t length = strlen(target);
+    work->trial = boss_level ? boss_level(target) : -1;
+    if (work->trial < 0 || length >= sizeof work->pack_boss)
+        return refuse(err, err_size, "no pack has the boss \"%s\"", target);
+    memcpy(work->pack_boss, target, length + 1);
+    if (partner && !parse_partner(work, partner))
+        return refuse(err, err_size, "no such partner: \"%s\"", partner);
+    return true;
+}
+
+/** Reads a boss of the cartridge or the number of a trial into a launch. */
+static bool parse_cartridge_trial(Com_TrialSpec *work, const char *target, char *err, size_t err_size) {
+    if (work->boss) {
+        work->trial = Com_BossFind(target);
+        return work->trial >= 0 || refuse(err, err_size, "no such boss: \"%s\"", target);
+    }
+    return Com_MatchParseInt(target, 0, COM_MATCH_LEVELS - 1, &work->trial) ||
+           refuse(err, err_size, "no such trial: \"%s\"", target);
+}
+
 bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, const char *partner,
                         char *err, size_t err_size) {
     Com_TrialSpec work = {.character = COM_TRIAL_CHARACTER_AUTO, .boss = boss};
     if (!spec || !target)
         return refuse(err, err_size, "no trial");
     if (boss && strchr(target, ':')) {
-        work.trial = boss_level ? boss_level(target) : -1;
-        const size_t length = strlen(target);
-        if (work.trial < 0 || length >= sizeof work.pack_boss)
-            return refuse(err, err_size, "no pack has the boss \"%s\"", target);
-        memcpy(work.pack_boss, target, length + 1);
-        if (partner && !parse_partner(&work, partner))
-            return refuse(err, err_size, "no such partner: \"%s\"", partner);
+        if (!parse_pack_boss(&work, target, partner, err, err_size))
+            return false;
     } else if (partner) {
         return refuse(err, err_size, "only a pack boss takes a second player");
-    } else if (boss) {
-        work.trial = Com_BossFind(target);
-        if (work.trial < 0)
-            return refuse(err, err_size, "no such boss: \"%s\"", target);
-    } else if (!Com_MatchParseInt(target, 0, COM_MATCH_LEVELS - 1, &work.trial)) {
-        return refuse(err, err_size, "no such trial: \"%s\"", target);
+    } else if (!parse_cartridge_trial(&work, target, err, err_size)) {
+        return false;
     }
     if (character) {
         work.character = Com_MatchCharacterFind(character);

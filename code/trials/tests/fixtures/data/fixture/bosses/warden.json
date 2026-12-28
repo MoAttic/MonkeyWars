@@ -1,0 +1,38 @@
+{
+  "schema": "monkeywars.boss/1",
+  "id": "warden",
+  "title": "THE WARDEN",
+  "body": "fixture:scout",
+  "arena": "fixture:yard",
+  "health": 400,
+  "hull": {"radius": 1, "height": 2},
+  "start": {"position": [0, 0, -4], "yaw": 180},
+  "intro": {
+    "tour": {
+      "schema": "motech.camera-tour/1",
+      "loop": false,
+      "keys": [
+        {"seconds": 0, "position": [6, 3, 6], "target": [0, 1, 0]},
+        {"seconds": 3, "position": [-6, 3, 6], "target": [0, 1, 0]},
+        {"seconds": 5, "position": [-3, 2, 0], "target": [0, 1, -4]}
+      ]
+    },
+    "hero": {"position": [0, 0, 4], "yaw": 0},
+    "boss": {"position": [0, 0, -4], "yaw": 180}
+  },
+  "weak_points": [
+    {"id": "eye", "at": [0, 1.6, 0.9], "radius": 0.3, "scale": 1, "breaks": {"health": 40, "stun": 4, "mends": true}},
+    {"id": "back", "at": [0, 1, -1], "radius": 0.4, "scale": 3}
+  ],
+  "attacks": [
+    {"id": "volley", "kind": "shot", "warn": 0.5, "rest": 1, "count": 3, "gap": 0.25, "weapon": "Grenade Launcher",
+     "from": [-0.4, 1.4, 0.8], "spread": 30, "cue": "shoot"},
+    {"id": "slam", "kind": "burst", "warn": 1, "rest": 2, "count": 1, "gap": 0, "at": "self", "radius": 5, "damage": 40}
+  ],
+  "phases": [
+    {"id": "guarded", "until": {"health": 0.5}, "body": 0, "weak_points": ["eye"], "attacks": ["volley"],
+     "move": {"kind": "hold", "turn": 90}},
+    {"id": "raging", "body": 0.5, "weak_points": ["eye", "back"], "attacks": ["volley", "slam"],
+     "move": {"kind": "leap", "turn": 180, "speed": 12, "every": 3, "height": 3, "radius": 4, "damage": 30}}
+  ]
+}

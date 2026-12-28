@@ -1,0 +1,34 @@
+{
+  "schema": "monkeywars.boss/1",
+  "id": "ranger",
+  "title": "THE RANGER",
+  "body": "fixture:scout",
+  "arena": "fixture:yard",
+  "health": 300,
+  "hull": {"radius": 0.45, "height": 1.85},
+  "start": {"position": [0, 0, -4], "yaw": 180},
+  "intro": {
+    "tour": {
+      "schema": "motech.camera-tour/1",
+      "loop": false,
+      "keys": [
+        {"seconds": 0, "position": [6, 3, 6], "target": [0, 1, 0]},
+        {"seconds": 4, "position": [-6, 3, 6], "target": [0, 1, 0]}
+      ]
+    },
+    "hero": {"position": [0, 0, 4], "yaw": 0},
+    "boss": {"position": [0, 0, -4], "yaw": 180}
+  },
+  "weak_points": [
+    {"id": "head", "at": [0, 1.7, 0], "radius": 0.2, "scale": 2}
+  ],
+  "attacks": [
+    {"id": "barrage", "kind": "shot", "warn": 0.5, "rest": 1.5, "count": 5, "gap": 0, "weapon": "Plasma Rifle",
+     "from": [-0.3, 1.3, 0.5], "spread": 60}
+  ],
+  "phases": [
+    {"id": "hunting", "until": {"health": 0.5}, "body": 1, "weak_points": ["head"], "attacks": [], "move": {"kind": "hunt"}},
+    {"id": "blinking", "body": 1, "weak_points": ["head"], "attacks": ["barrage"],
+     "move": {"kind": "teleport", "turn": 360, "every": 2.5, "marks": [[0, 0, -4], [4, 0, 0], [-4, 0, 0]]}}
+  ]
+}

@@ -91,6 +91,11 @@ camera of a cartridge level. A stick or any other button does not end it. The lo
 A pack may bring [music for its arenas](Modding/ArenaMusic.md), add [characters](PackCharacters.md) and dress the
 [pickups](Modding/PickupAndItemStandard.md) of a match.
 
+### Pack bosses
+
+A pack may add bosses, each with its arena, the camera pan before it, weak points, attacks and phases.
+[PackBosses.md](PackBosses.md) describes the file.
+
 ## Gameplay and cosmetic files
 
 Players of one match need the same gameplay files. Textures, images, fonts, sounds, music, interface data and a level's

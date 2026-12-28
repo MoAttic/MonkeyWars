@@ -1,0 +1,155 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The strict reader of a boss file: three whole bosses read in game units, and every rule that a file can break is named. */
+#include <math.h>
+#include <string.h>
+
+#include "motech/status.h"
+#include "test_check.h"
+#include "trials/boss_spec.h"
+
+static const char warden[] = {
+#embed "fixtures/data/fixture/bosses/warden.json"
+    , '\0'};
+static const char skyship[] = {
+#embed "fixtures/data/fixture/bosses/skyship.json"
+    , '\0'};
+static const char ranger[] = {
+#embed "fixtures/data/fixture/bosses/ranger.json"
+    , '\0'};
+
+/**
+ * Compares two numbers of a spec.
+ * @param a One.
+ * @param b The other.
+ * @return True when they are equal but for rounding.
+ */
+static bool near(float a, float b) {
+    return fabsf(a - b) < 0.01f;
+}
+
+/**
+ * Reads a boss that has to be whole.
+ * @param name Its name.
+ * @param text Its file.
+ * @return The boss, which the caller frees.
+ */
+static BossSpec *whole(const char *name, const char *text) {
+    char why[256] = "";
+    BossSpec *spec = nullptr;
+    const int status = BossSpec_Read(name, text, strlen(text), &spec, why, sizeof why);
+    Test_Check(status == MOTECH_OK && spec != nullptr, why[0] ? why : name);
+    return spec;
+}
+
+/** Places of the arena take 50 units a metre and places of the body 100, and the left of a pack is the right of the game. */
+static void whole_files_read(void) {
+    BossSpec *spec = whole("fixture:warden", warden);
+    Test_Check(strcmp(spec->pack, "fixture") == 0 && strcmp(spec->id, "warden") == 0 &&
+                   strcmp(spec->title, "THE WARDEN") == 0 && strcmp(spec->body, "fixture:scout") == 0 &&
+                   strcmp(spec->arena, "fixture:yard") == 0,
+               "the names");
+    Test_Check(near(spec->start.position[2], -200.0f) && near(spec->start.yaw, 3.14159f) && near(spec->radius, 100.0f) &&
+                   near(spec->height, 200.0f) && near(spec->hero.position[2], 200.0f),
+               "the places in units");
+    Test_Check(spec->tour != nullptr && near(LevelTour_Seconds(spec->tour), 5.0f), "the pan");
+    Test_Check(spec->weak_count == 2 && near(spec->weak[0].at[1], 160.0f) && near(spec->weak[0].health, 40.0f) &&
+                   spec->weak[0].mends && spec->weak[1].health == 0.0f,
+               "the weak points");
+    Test_Check(spec->attack_count == 2 && spec->attack[0].kind == BOSS_SHOT && spec->attack[0].weapon == 10 &&
+                   near(spec->attack[0].from[0], 40.0f) && strcmp(spec->attack[0].cue, "shoot") == 0 &&
+                   spec->attack[1].kind == BOSS_BURST && !spec->attack[1].on_target && near(spec->attack[1].radius, 250.0f),
+               "the attacks");
+    Test_Check(spec->phase_count == 2 && near(spec->phase[0].until_health, 0.5f) && spec->phase[0].weak == 1U &&
+                   spec->phase[1].weak == 3U && spec->phase[1].attacks == 3U && spec->phase[1].move.kind == BOSS_LEAP &&
+                   near(spec->phase[1].move.speed, 600.0f),
+               "the phases");
+    BossSpec_Free(spec);
+
+    spec = whole("fixture:skyship", skyship);
+    Test_Check(spec->phase[0].until_broken == 3U && spec->phase[0].move.kind == BOSS_PATH && spec->phase[0].move.marks == 4,
+               "a phase that waits for broken parts");
+    BossSpec_Free(spec);
+
+    spec = whole("fixture:ranger", ranger);
+    Test_Check(spec->phase[0].move.kind == BOSS_HUNT && spec->phase[0].attacks == 0 &&
+                   spec->phase[1].move.kind == BOSS_TELEPORT,
+               "a hunt and a teleport");
+    BossSpec_Free(spec);
+    BossSpec_Free(nullptr);
+}
+
+/** One change to the file of the warden, and a part of the reason it is refused with. */
+typedef struct Fault {
+    const char *find, *put, *why;
+} Fault;
+
+/** Each broken rule is refused and names its member. */
+static void faults_are_named(void) {
+    static const Fault faults[] = {
+        {"monkeywars.boss/1", "monkeywars.boss/2", "schema"},
+        {"\"id\": \"warden\"", "\"id\": \"other\"", "id"},
+        {"\"title\": \"THE WARDEN\",", "", "title: it is missing"},
+        {"\"title\"", "\"mood\": 1, \"title\"", "does not belong"},
+        {"fixture:scout", "scout", "body"},
+        {"\"health\": 400", "\"health\": 0", "health"},
+        {"\"health\": 400", "\"health\": \"400\"", "health"},
+        {"\"radius\": 1, \"height\"", "\"radius\": 0, \"height\"", "hull.radius"},
+        {"[0, 0, -4], \"yaw\": 180},\n  \"intro\"", "[0, 0], \"yaw\": 180},\n  \"intro\"", "start.position"},
+        {"\"hero\": {", "\"hero\": {\"model\": \"tal-set\", ", "intro.hero"},
+        {"\"loop\": false", "\"loop\": true", "intro.tour"},
+        {"motech.camera-tour/1", "motech.camera-tour/9", "intro.tour"},
+        {"\"stun\": 4", "\"stun\": 0", "weak_points[0].mends"},
+        {"\"id\": \"back\"", "\"id\": \"eye\"", "share an id"},
+        {"\"kind\": \"shot\"", "\"kind\": \"beam\"", "attacks[0].kind"},
+        {"Grenade Launcher", "Spoon", "attacks[0].weapon"},
+        {"\"at\": \"self\"", "\"at\": \"moon\"", "attacks[1].at"},
+        {"\"count\": 3", "\"count\": 2.5", "attacks[0].count"},
+        {"\"weak_points\": [\"eye\"]", "\"weak_points\": [\"toe\"]", "phases[0].weak_points"},
+        {"\"weak_points\": [\"eye\"]", "\"weak_points\": [\"eye\", \"eye\"]", "phases[0].weak_points"},
+        {"\"weak_points\": [\"eye\"]", "\"weak_points\": []", "phases[0].body"},
+        {"{\"health\": 0.5}", "{\"broken\": [\"eye\"]}", "phases[0].until"},
+        {"\"until\": {\"health\": 0.5}, ", "", "phases[0].until"},
+        {"\"kind\": \"leap\"", "\"kind\": \"swim\"", "phases[1].kind"},
+        {"\"speed\": 12, ", "", "phases[1].speed"},
+    };
+    for (size_t i = 0; i < sizeof faults / sizeof faults[0]; i++) {
+        char text[sizeof warden + 64], why[256] = "";
+        const char *at = strstr(warden, faults[i].find);
+        Test_Check(at != nullptr, faults[i].find);
+        (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - warden), warden, faults[i].put, at + strlen(faults[i].find));
+        BossSpec *spec = nullptr;
+        const int status = BossSpec_Read("fixture:warden", text, strlen(text), &spec, why, sizeof why);
+        if (status != MOTECH_ERR_FORMAT || spec != nullptr || strstr(why, faults[i].why) == nullptr) {
+            (void)fprintf(stderr, "case %zu: status %d, \"%s\" has no \"%s\"\n", i, status, why, faults[i].why);
+        }
+        Test_Check(status == MOTECH_ERR_FORMAT && spec == nullptr && strstr(why, faults[i].why) != nullptr,
+                   "a broken rule is refused by name");
+    }
+}
+
+/** A name has two ids, and a text has to be JSON. */
+static void names_and_texts(void) {
+    static const char *const names[] = {"warden", ":warden", "fixture:", "fixture:../up", "a:b:c"};
+    char why[256] = "";
+    BossSpec *spec = nullptr;
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        Test_Check(BossSpec_Read(names[i], warden, strlen(warden), &spec, why, sizeof why) == MOTECH_ERR_INVALID && !spec,
+                   "a name of another form is refused");
+    }
+    Test_Check(BossSpec_Read("fixture:warden", "{", 1, &spec, why, sizeof why) == MOTECH_ERR_FORMAT && !spec &&
+                   strstr(why, "JSON") != nullptr,
+               "a torn text is refused");
+    Test_Check(BossSpec_Read("fixture:warden", "[]", 2, &spec, why, sizeof why) == MOTECH_ERR_FORMAT && !spec,
+               "a list is no boss");
+}
+
+/**
+ * Runs the tests of the reader.
+ * @return 0. A failed check ends the program with its reason.
+ */
+int main(void) {
+    whole_files_read();
+    faults_are_named();
+    names_and_texts();
+    return 0;
+}

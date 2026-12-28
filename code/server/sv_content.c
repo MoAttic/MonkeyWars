@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "server/sv_content.h"
-#include "assets/pack_arsenal.h"
 
 #include "assets/pack_additive.h"
+#include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_cues.h"
 #include "assets/pack_plugin.h"

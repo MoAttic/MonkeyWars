@@ -3,7 +3,8 @@
  * @module Runs monkeywars_server on a generated pack. The pack passes the check of the shipped
  * program and holds no byte of a cartridge: the sections of the world are empty tables or zeros and
  * every picture is one pixel. The server must refuse a folder without a pack, come up, count ticks,
- * answer commands, outlive the end of its input and end well on quit, SIGTERM and SIGINT.
+ * answer commands, take a weapon of an additive pack by its name, outlive the end of its input and
+ * end well on quit, SIGTERM and SIGINT.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -15,6 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "assets/tests/pack_weapon_fixture.h"
 #include "motech/fs.h"
 #include "motech/status.h"
 #include "packaging/native/inst.h"
@@ -404,6 +406,57 @@ static void check_signal(int number) {
     expect_exit(&server, EXIT_SUCCESS);
 }
 
+/** Writes the additive pack zest: the weapon zapper and the weapon mute, which has no word in the
+ * cue table. */
+static void write_weapons(void) {
+    static const char manifest[] =
+        "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"modpak\",\"title\":\"Zest\","
+        "\"characters\":[],\"arenas\":[],\"weapons\":["
+        "{\"id\":\"zapper\",\"title\":\"Zapper\",\"order\":1,"
+        "\"weapon\":\"data/zest/zapper/weapon.json\"},"
+        "{\"id\":\"mute\",\"title\":\"Mute\",\"order\":2,"
+        "\"weapon\":\"data/zest/mute/weapon.json\"}]}";
+    static const char cues[] =
+        "{\"schema\":\"motech.cues/1\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
+        "{\"kind\":\"weapon\",\"id\":\"zapper\"},\"missing\":[\"raise\",\"lower\",\"fire\","
+        "\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\","
+        "\"explode\",\"pickup\"]}],\"cues\":[]}";
+    static const char mute[] =
+        "{" FX_ARMS_HEAD("mute") "\"slot\":\"main\"," FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS
+            FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}";
+    static const char *const named[] = FX_ARMS_NAMED;
+    char path[1200], error[256] = "";
+    Com_Text(path, sizeof path, "%s/packs/zest", packed_user);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, "the weapon pack folder");
+    Com_Text(path, sizeof path, "%s/packs/zest/zest.modpak", packed_user);
+    InstZipWriter *pack = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(pack != nullptr, error);
+    add(pack, "data/zest/pack.json", manifest, sizeof manifest - 1);
+    add(pack, "data/zest/cue-table.json", cues, sizeof cues - 1);
+    add(pack, "data/zest/zapper/weapon.json", FX_ARMS, sizeof FX_ARMS - 1);
+    add(pack, "data/zest/mute/weapon.json", mute, sizeof mute - 1);
+    for (size_t i = 0; i < sizeof named / sizeof named[0]; ++i)
+        add(pack, named[i], "{}", 2);
+    Test_Check(inst_zip_writer_finish(pack, error, sizeof error) == 0, error);
+}
+
+/** A run beside the weapon pack: only the weapon without cues is hidden, and a match takes the
+ * other by its name. */
+static void check_weapons(void) {
+    static Server server;
+    write_weapons();
+    start(&server, (const char *const[]){program, "--user-dir", packed_user, nullptr});
+    expect(&server, "owner mute has no entry");
+    expect(&server, "server: up");
+    type(&server, "weapons zest:mute\n");
+    expect(&server, "zest:mute");
+    type(&server, "weapons zest:zapper\n");
+    type(&server, "weapons\n");
+    expect(&server, "\"weapons\" is \"zest:zapper");
+    type(&server, "quit\n");
+    expect_exit(&server, EXIT_SUCCESS);
+}
+
 /** A run that only proves the start. */
 static void check_once(void) {
     static Server server;
@@ -432,6 +485,7 @@ int main(int argc, char **argv) {
     check_commands();
     check_signal(SIGTERM);
     check_signal(SIGINT);
+    check_weapons();
     check_once();
     return 0;
 }

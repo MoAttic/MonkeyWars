@@ -20,13 +20,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "assets/pack_arsenal.h"
-#include "ONSCRN/PACK_PICTURE.H"
-#include "PORT/PACK_ARMS.H"
 
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cues.h"
+#include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_cheats.h"
 #include "assets/pack_pickup.h"
@@ -47,12 +45,14 @@
 #include "game/include/COMMON/FIXED_STEP.H"
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/ONSCRN/HUD_DRAW.H"
+#include "game/include/ONSCRN/PACK_PICTURE.H"
 #include "game/include/CAMERA/CAMERA_LENS.H"
 #include "game/include/PORT/CHEATS.H"
 #include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/PORT/NET_GAME.H"
+#include "game/include/PORT/PACK_ARMS.H"
 #include "game/include/PORT/PAUSE_STATE.H"
 #include "game/include/MENU/MENU_MODELS.H"
 #include "game/include/PORT/SHOWCASE.H"

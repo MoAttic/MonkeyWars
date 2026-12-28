@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The five Trials screens (map 10 and 15, submenu 20020, notice 20021 and options 20047) are
+/* Trials screens never whoosh. The four Trials screens (map 10 and 15, submenu 20020 and notice 20021) are
  * UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
@@ -12,7 +12,6 @@
 #include <string.h>
 
 #include "ACHIEVE/ACHIEVE.H"
-#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -29,7 +28,7 @@
 #include "input/in_pad.h"
 #include "motech/status.h"
 #include "ui/prompt_line.h"
-#include "ui/screens/options_rows.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -54,33 +53,13 @@ struct Profile g_localPlayerProfiles[4];
 Shared_World g_world;
 s32 g_selectedLevelId;
 static int all_unlocks;
-static int stage_kind, stage_level, selections, selection_status, pak_trials;
+static int stage_kind, stage_level, selections, selection_status, pak_trials, open_refusal;
 void Random_SetSelectedStage(s32 kind, s32 level);
 void Random_SetSelectedStage(s32 kind, s32 level) {
     stage_kind = kind;
     stage_level = level;
 }
 void Pak_BeginTrials(int seat) { (void)seat; ++pak_trials; }
-static int pak_begins;
-void Pak_Begin(void) { ++pak_begins; }
-
-/* The save of the players that came from a card, and the rows of the Options page. */
-static bool can_save;
-static int saves, save_status;
-bool Achieve_CanSavePlayers(void) { return can_save; }
-int Achieve_SavePlayers(void) {
-    ++saves;
-    return save_status;
-}
-const char *Achieve_SaveText(void) { return save_status == MOTECH_OK ? "PLAYER SAVED" : "THE PLAYER COULD NOT BE SAVED"; }
-enum { PAGE_VIDEO = 20002, OPTION_ROWS = 2 };
-static const OptRow option_rows[OPTION_ROWS] = {
-    {.kind = OPT_ROW_LINK, .caption = {.text = "VIDEO OPTIONS"}, .target = PAGE_VIDEO},
-    {.kind = OPT_ROW_BACK, .caption = {.text = "GO BACK"}, .foot = true},
-};
-static const OptPage options_page = {.name = "Options", .rows = option_rows, .owner = TRIALS_NEXT_OPTIONS, .count = OPTION_ROWS};
-const OptPage *Options_PageFind(int owner) { return owner == TRIALS_NEXT_OPTIONS ? &options_page : nullptr; }
-const char *Options_RowCaption(const OptRow *row) { return row->caption.text; }
 
 /* The option g_enableAllUnlocks, the only one these screens read. */
 MoTechEngine *Sys_Engine(void) { return nullptr; }
@@ -157,6 +136,7 @@ static int layer_of(int owner) {
     return UI_LAYER_MENU;
 }
 int UI_ScreenOpen(int owner) {
+    if (open_refusal != MOTECH_OK) return open_refusal;
     assert(open_count < MAX_OPEN);
     open_stack[open_count++] = owner;
     return MOTECH_OK;
@@ -264,13 +244,12 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_MENU};
+                                 TRIALS_OWNER_NOTICE};
     char why[96] = "";
     all_unlocks = 1;
-    can_save = true;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 6, "five Trials screens and the Badges screen register, and no profile reset screen");
+    check(def_count == 5, "four Trials screens and the Badges screen register, and no profile reset screen");
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -410,77 +389,42 @@ static void mission_tree(void) {
           "a finished stage is bright and a shut one takes no cursor");
 }
 
-/* The strap opens the Trials options over the tree. They are a plain pane like every page of settings, with no console, no
- * window of the tree and no words of it, and closing them puts the cursor back on the trial it was on. */
+/* The strap opens the Options page over the tree in the steel console with the loadout of the seated player, and the cursor
+ * is back on its trial when the page closes. The pages themselves and the way back run in trials_options_frame. */
 static void tree_options(void) {
-    static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
-    const UI_ScreenDef *tree = &defs[0], *menu = &defs[5];
+    const UI_ScreenDef *tree = &defs[0];
     int focus = 0;
     all_unlocks = 1;
-    can_save = false;
-    saves = 0;
     g_selectedLevelId = 0;
     stand_on(TRIALS_OWNER_CATALOG, 1);
     g_gameSettings.playerSettings[0].enabled = 1;
+    ConsoleFrame_Set(nullptr);
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
-              act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_OWNER_MENU && open_count == 2,
-          "the strap opens the Trials options over the tree");
-    const MwuiNode *root = menu->build(menu->state, &focus);
-    check(root && root->kind == MWUI_PANEL && count_nodes(root, MWUI_VIEWPORT, 0) == 0 && count_nodes(root, MWUI_IMAGE, 0) == 0 &&
-              count_nodes(root, MWUI_PAGE, 0) == 0,
-          "the options are a plain pane with no console around them");
-    check(focus == TRIALS_ID_PAK && strcmp(menu->text(menu->state, "trials.saving"), "NO PLAYER LOADED, NOTHING SAVES") == 0,
-          "with no player of a card they say that nothing saves and start on the Controller Pak");
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_SAVE, 0) == MOTECH_ERR_INVALID && saves == 0,
-          "and there is nothing to save");
-    const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1440, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES);
-    int apart = count > 0;
-    for (int i = 2; i < count; ++i) apart = apart && boxes[i].rect.y0 >= boxes[i - 1].rect.y1;
-    check(apart, "no row of the options lies over another");
-
-    pak_begins = 0;
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_PAK, 0) == MOTECH_OK && top() == PAK_PROFILE && open_count == 3 &&
-              pak_begins == 1,
-          "CONTROLLER PAK opens its pages over the options, so back from them is the options again");
-    check(UI_ScreenClose(PAK_PROFILE) == MOTECH_OK && top() == TRIALS_OWNER_MENU, "the options are up again");
-
-    can_save = true;
-    focus = 0;
-    saves = 0;
-    save_status = MOTECH_OK;
-    check(menu->build(menu->state, &focus) && focus == TRIALS_ID_SAVE &&
-              strcmp(menu->text(menu->state, "trials.saving"), "WINS SAVE TO THE CONTROLLER PAK") == 0,
-          "a player of a card starts on SAVE GAME and reads that each win saves");
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_SAVE, 0) == MOTECH_OK && saves == 1 &&
-              strcmp(menu->text(menu->state, "trials.saving"), "PLAYER SAVED") == 0,
-          "SAVE GAME saves the player and says so");
-    save_status = MOTECH_ERR_IO;
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_SAVE, 0) == MOTECH_OK &&
-              strcmp(menu->text(menu->state, "trials.saving"), "THE PLAYER COULD NOT BE SAVED") == 0,
-          "a refused card is named on the page");
-    save_status = MOTECH_OK;
-
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTION_FIRST, 0) == MOTECH_OK && top() == PAGE_VIDEO,
-          "a row of the Options page opens its page");
-    check(UI_ScreenClose(PAGE_VIDEO) == MOTECH_OK &&
-              act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTION_FIRST + OPTION_ROWS, 0) == MOTECH_ERR_NOT_FOUND,
-          "a row past the last is refused");
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTION_FIRST + 1, 0) == MOTECH_OK &&
-              top() == TRIALS_OWNER_CATALOG && open_count == 1,
-          "GO BACK leads to the tree");
-    check(tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST + 7, "the cursor is on the trial it was on");
+              act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
+          "the strap opens the Options page over the tree");
+    const ConsoleFrame *frame = ConsoleFrame_Get();
+    check(frame->up && frame->badges == 2 && frame->badge[0] == 205 && frame->badge[1] == 206,
+          "in the steel console with the loadout of the seated player");
+    check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) &&
+              focus == TRIALS_ID_LEVEL_FIRST + 7,
+          "the cursor is on the trial it was on");
     check(tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST, "a tree built anew suggests a trial again");
 
+    ConsoleFrame_Set(nullptr);
+    open_refusal = MOTECH_ERR_CONTRACT;
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_ERR_CONTRACT && !ConsoleFrame_Get()->up && open_count == 1,
+          "a refused Options page leaves no console behind");
+    open_refusal = MOTECH_OK;
+
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
-              act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK &&
-              strcmp(menu->text(menu->state, "trials.saving"), "WINS SAVE TO THE CONTROLLER PAK") == 0,
-          "options that open again no longer speak of the save before");
+              act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK,
+          "the options open again");
     all_unlocks = 0;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
-    check(act(TRIALS_OWNER_MENU, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && tree->build(tree->state, &focus) &&
-              focus == TRIALS_ID_LEVEL_FIRST,
+    check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST,
           "a player loaded meanwhile who does not own the trial starts on the first one");
-    check(sounds == 0, "the options play no audio event of their own");
+    ConsoleFrame_Set(nullptr);
+    check(sounds == 0, "the strap plays no audio event of its own");
 }
 
 /* All 36 trials are on the map. The first is always open, then the finished ones and the ones they lead to. */

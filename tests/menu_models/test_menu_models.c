@@ -38,6 +38,7 @@
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/team_select.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -577,6 +578,30 @@ static void check_arena(void) {
     g_gameSettings.playerSettings[0].enabled = 0;
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "and so does the way back");
+
+    /* The options over the tree wear the console, whose bays keep the fighter and the arena of the tree. */
+    g_gameSettings.playerSettings[0].enabled = 1;
+    ConsoleFrame_Set(&(ConsoleFrame){.up = true});
+    static const int framed[] = {PAUSE_PAGE_OPTIONS, 20002};
+    for (size_t i = 0; i < sizeof framed / sizeof framed[0]; i++) {
+        s_top = framed[i];
+        s_upper = (BayFighter){};
+        Test_Check(arenas_in(30) == 0 && s_resets == 0, "the arena of the tree stays under the options");
+        Test_Check(s_upper.model != nullptr && s_lower.model == nullptr, "and the fighter stands in the upper bay");
+    }
+    ConsoleFrame_Set(nullptr);
+    s_top = TRIALS_OWNER_CATALOG;
+    Test_Check(arenas_in(30) == 0 && s_resets == 0, "back on the tree nothing was taken down");
+
+    /* A two player tree has a fighter in each bay, so the console over it asks for the arena of the cursor. */
+    g_gameSettings.controllerMode = 2;
+    s_top = TRIALS_OWNER_OPTIONS;
+    Test_Check(arenas_in(30) == 0, "the tree of two players shows no arena");
+    ConsoleFrame_Set(&(ConsoleFrame){.up = true});
+    s_top = PAUSE_PAGE_OPTIONS;
+    Test_Check(arenas_in(30) == 1 && s_lower.model == nullptr, "its options show the arena in the lower bay");
+    ConsoleFrame_Set(nullptr);
+    g_gameSettings.playerSettings[0].enabled = 0;
     g_gameSettings.controllerMode = 0;
     s_match = (MatchState){0};
     s_top = -1;

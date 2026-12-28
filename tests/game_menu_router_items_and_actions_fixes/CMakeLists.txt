@@ -11,6 +11,7 @@ set(units
     "${menu}/SETTINGS/SETTINGS_ACTION.c"
     "${menu}/TITLE/MENU_TITLEACTION.c"
     "${menu}/MODELS/MENU_MODELS.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${menu}/OPTIONSCENE/OPTIONSCENE.c"
     "${menu}/ITEMS/GAME/ITEMS_SETDEFAULTPLAYERNAME.c"
     "${menu}/ITEMS/BOUND/BOUND.c"

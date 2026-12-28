@@ -12,6 +12,7 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
@@ -82,7 +83,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 16:
     case 20020:
     case 20021:
-    case 20047:
         return G_MenuTrialsAction(owner, action);
     case 17:
     case 18:
@@ -190,6 +190,9 @@ void G_FrontendRequestClose(void) {
  * @param owner Screen owner identifier.
  */
 void G_MenuClosed(int owner) {
-    (void)owner;
+    /* The Options page over the mission tree takes its console off with it. The pause keeps its own until it ends. */
+    if (owner == PAUSE_PAGE_OPTIONS && !G_MatchPaused()) {
+        ConsoleFrame_Set(nullptr);
+    }
     router_note_world();
 }

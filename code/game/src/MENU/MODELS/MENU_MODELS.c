@@ -43,6 +43,7 @@
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
 #include "sys/sys_jobs.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
@@ -517,9 +518,10 @@ static void step_pause(int top) {
 /**
  * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
  * in the lower.
- * @param notice True under the notice of the trial. Its upper bay keeps the first fighter and its lower one shows the arena.
+ * @param alone True under the notice of the trial and in the console of the options over the tree. The upper bay keeps the
+ *        first fighter and the lower one shows the arena.
  */
-static void show_fighters(bool notice) {
+static void show_fighters(bool alone) {
     const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;
     BayFighter fighters[TRIALS_FIGHTERS] = {};
     int shown = 0;
@@ -531,7 +533,7 @@ static void show_fighters(bool notice) {
                                         k_fighter_placement[shown]);
         shown++;
     }
-    Menu_ShowTreeFighters(fighters[0], notice ? (BayFighter){} : fighters[1]);
+    Menu_ShowTreeFighters(fighters[0], alone ? (BayFighter){} : fighters[1]);
 }
 
 /**
@@ -720,7 +722,9 @@ void Menu_StepArenaView(void) {
         step_pause(top);
         return;
     }
-    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
+    /* No match is paused here, so a console in force is that of the options over the mission tree. */
+    const bool framed = ConsoleFrame_Get()->up;
+    const bool tree = framed || top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
     const bool notice = trial_notice();
 
     /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
@@ -745,13 +749,13 @@ void Menu_StepArenaView(void) {
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
     if (trial) {
-        show_fighters(notice);
+        show_fighters(framed || notice);
     } else {
         step_plan(top);
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const int level = view_level(tree, notice);
+    const int level = framed ? g_trialCatalogue.selection : view_level(tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */

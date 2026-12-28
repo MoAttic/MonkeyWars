@@ -125,10 +125,6 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     return MOTECH_OK;
 }
 
-TrialsSaving G_TrialsSaving(void) {
-    return (TrialsSaving){.can_save = true, .line = "SAVES"};
-}
-
 const char *G_TrialsHeading(void) {
     return "TRIAL OF";
 }

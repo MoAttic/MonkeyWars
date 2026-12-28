@@ -6,7 +6,8 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 set(units
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/MODELS/MENU_MODELS.c"
-    "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/frontend.c")
+    "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/frontend.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 add_executable(test_menu_models test_menu_models.c ${units})
 target_compile_features(test_menu_models PRIVATE c_std_23)

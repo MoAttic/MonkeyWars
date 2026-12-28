@@ -101,6 +101,16 @@ void ConsoleFrame_Set(const ConsoleFrame *frame) {
 }
 
 /**
+ * Reads the frame of the machine console, which no page of the server wears.
+ *
+ * @return A frame that is not up.
+ */
+const ConsoleFrame *ConsoleFrame_Get(void) {
+    static const ConsoleFrame none;
+    return &none;
+}
+
+/**
  * Refuses a row of the expansions page.
  *
  * @param action Not read.

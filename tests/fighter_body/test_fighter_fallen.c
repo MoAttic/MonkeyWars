@@ -664,10 +664,12 @@ static void check_one_glide(int gibs, size_t count, const char *what) {
     for (size_t i = 0; i < count; i++) {
         first[i] = s_posed[i];
         born[i] = sample_of(&first[i]);
-        float half[16];
-        R_InterpEvalMatrix(born[i].prev, born[i].curr, 0.5f, R_INTERP_ACTOR_BONE, half);
-        Test_Check(first[i].cut && born[i].snapped && !born[i].moved && same_matrix(half, born[i].curr),
+        Test_Check(first[i].cut && born[i].snapped && !born[i].moved && same_matrix(born[i].prev, born[i].curr),
                    "a new one is cut, so memory that was drawn before leaves no smear");
+        float half[16]; /* a blend rebuilds the turn, so it comes back to within rounding */
+        R_InterpEvalMatrix(born[i].prev, born[i].curr, 0.5f, R_INTERP_ACTOR_BONE, half);
+        for (int k = 0; k < 16; k++)
+            Test_Check(fabsf(half[k] - born[i].curr[k]) < 0.01f, "a new one stands where it is at half a tick");
         Test_Check(first[i].step[0] == 0 && first[i].step[1] == 0 && first[i].step[2] == 0, "nor does its shadow");
     }
     step(1);

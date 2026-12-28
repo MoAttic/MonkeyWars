@@ -84,33 +84,79 @@ void Player_InitActorHudState(SharedPlayer *);
 
 
 
+extern void ItemMenu_ResetEntries(CItemMenu *);
+
+/* Gives a player the controller of its seat. A computer player and one past the seats take the profile of the computer
+ * and the index their options name. */
+static void give_controller(SharedPlayer *player, s32 slot, const CPlayerOptions *options) {
+    player->computerControlled = options->isBot;
+    player->controlKind = 0;
+    if (player->computerControlled != 0 || slot < 0 || slot >= IN_PLAYERS) {
+        ContPad_InitControllerInput(player->tuning, &g_botControllerProfile);
+        player->playerIndex = (s32)options->controller;
+    } else {
+        ContPad_InitControllerInput(player->tuning, &g_controllerProfiles[slot]);
+        player->playerIndex = slot;
+    }
+}
+
+/* Forgets what a player did in the match before. */
+static void clear_match_state(SharedPlayer *player, s32 slot) {
+    player->roundResetWordB = 0;
+    player->projectileBase = first_ammo_row(slot);
+    player->projectileIndex = 0;
+    player->fxFlags = 0;
+    player->scoreFrame = 0;
+    player->impactTwistPending = 0;
+    for (s32 i = 0; i < 8; i++) {
+        player->killHistory[i] = 0;
+        player->killHistoryTimers[i] = 0;
+    }
+    player->killHistoryIndex = -1;
+    player->lastCountRuleVictim = 0;
+    player->lastSquadVictim = 0;
+    player->killHistoryTail = 0;
+}
+
+/* Sets up a player of the pool from its options. */
+static void initialize_player(SharedPlayer *player, s32 slot, CPlayerOptions *options) {
+    give_controller(player, slot, options);
+    player->record = (Shared_PlayerSettingsRecord *)options;
+    player->firstHandle = 0;
+    player->startupSoundNode = 0;
+    player->currentItem = 0;
+    player->pendingItem = 0;
+    player->actor.behavior.animation = player;
+    player->actor.renderPass = options->characterSkin;
+    Scaled_InitPlayerState(player->aiController, player);
+    clear_match_state(player, slot);
+    player->character = g_playerActionStateHandlers;
+    Playerai_InitializeMovementAndAim(player);
+    player->score = 0;
+    player->forceMarkerCounter = 0;
+    ItemMenu_ResetEntries(&player->toggleMenu);
+}
+
+/* Starts the round for a player and moves it to the players in play. */
+static void enter_match(CPlayerPool *pool, SharedPlayer *player, const CPlayerOptions *options) {
+    Player_ResetPlayerForRound(player, options->character);
+    List_RemoveIntrusive(&pool->m_FreeList, player);
+    List_PrependIntrusive(&pool->m_ActiveList, player);
+}
+
 void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active) {
-    extern void ItemMenu_ResetEntries(CItemMenu *);
-    s32 i;
-    s32 j;
-    s32 attribute_offset;
-    s32 object_offset;
-    s32 roster_index;
-    u8 object_id;
-    void *owner;
-    char *object;
-    char *entry;
-    char *global;
+    SharedPlayer *players;
+    CPlayerOptions *options;
 
     List_InitializeIntrusive(&pool->m_FreeList, offsetof(SharedPlayer, previousPlayer), offsetof(SharedPlayer, next));
     List_InitializeIntrusive(&pool->m_ActiveList, offsetof(SharedPlayer, previousPlayer), offsetof(SharedPlayer, next));
     Control_SetControllerMode(0);
     Cache_DrainAndCompactResources(0);
-    global = (char *)&g_gameSettings;
 
-    if (((uintptr_t)(pool->m_pmePlayers))!= 0) {
-#line 96
+    if (pool->m_pmePlayers != 0) {
         Cache_ReleaseResource(0, ((void *)(pool->m_pmePlayers)));
-#line 97
-        ((pool->m_pmePlayers) = (void *)(0));
-#line 98
-        ((pool->m_Players) = (void *)(0));
-#line 99
+        pool->m_pmePlayers = NULL;
+        pool->m_Players = NULL;
         pool->count = 0;
     }
 
@@ -123,137 +169,32 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     }
 
     Player_AllocPlayerList(pool, count);
-    for (i = 0; i < pool->count; i++) {
-        List_AppendIntrusive(&pool->m_FreeList, ((char *)(pool->m_Players))+ i * sizeof(SharedPlayer));
-#line 109
+    players = (SharedPlayer *)pool->m_Players;
+    for (s32 i = 0; i < pool->count; i++) {
+        List_AppendIntrusive(&pool->m_FreeList, &players[i]);
     }
 
-    for (i = 0; i < pool->count; i++) {
-        entry = (char *)&((Shared_Game *)global)->playerSettings[i];
-        if (((CPlayerOptions *)(entry))->talsetPosse != 0) {
-            ((CPlayerOptions *)(entry))->active = 0;
+    for (s32 i = 0; i < pool->count; i++) {
+        options = (CPlayerOptions *)&g_gameSettings.playerSettings[i];
+        if (options->talsetPosse != 0) {
+            options->active = 0;
         }
     }
 
-    entry = (char *)&((Shared_Game *)global)->defaults;
-    if (((Shared_Game *)(global))->local != 0) {
-        if (pool->count <= 0) {
-            goto initialized;
+    if (g_gameSettings.local != 0) {
+        for (s32 i = 0; i < pool->count; i++) {
+            options = (CPlayerOptions *)&g_gameSettings.playerSettings[i];
+            initialize_player(&players[i], i, options);
+            if (options->active != 0) {
+                enter_match(pool, &players[i], options);
+            }
         }
-        i = 0;
-        attribute_offset = i;
-        object_offset = i;
-initialize_object:
-            entry = (char *)&g_gameSettings.playerSettings[i];
-            object = ((char *)(pool->m_Players))+ object_offset;
-#line 131
-            ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
-            ((SharedPlayer *)(object))->controlKind = 0;
-            if (((SharedPlayer *)(object))->computerControlled != 0 || i >= IN_PLAYERS) {
-                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
-                ((SharedPlayer *)(object))->playerIndex = (s32)((CPlayerOptions *)(entry))->controller;
-            } else {
-                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[i]);
-                ((SharedPlayer *)(object))->playerIndex = i;
-            }
-            owner = ((void *)(((SharedPlayer *)(object))->aiController));
-#line 141
-            ((((SharedPlayer *)(object))->record) = ((Shared_PlayerSettingsRecord *)entry));
-#line 142
-            object_id = ((CPlayerOptions *)(entry))->characterSkin;
-            ((SharedPlayer *)(object))->firstHandle = 0;
-            ((SharedPlayer *)(object))->startupSoundNode = 0;
-            ((SharedPlayer *)(object))->currentItem = 0;
-            ((SharedPlayer *)(object))->pendingItem = 0;
-            ((((SharedPlayer *)(object))->actor.behavior.animation) = (object));
-#line 150
-            ((SharedPlayer *)(object))->actor.renderPass = (s8)object_id;
-            Scaled_InitPlayerState(owner, object);
-#line 152
-            ((SharedPlayer *)(object))->roundResetWordB = 0;
-            ((SharedPlayer *)(object))->projectileBase = first_ammo_row(i);
-            ((SharedPlayer *)(object))->projectileIndex = 0;
-            ((SharedPlayer *)(object))->fxFlags = 0;
-            ((SharedPlayer *)(object))->scoreFrame = 0;
-            ((SharedPlayer *)(object))->impactTwistPending = 0;
-            for (j = 0; j < 8; j++) {
-                ((SharedPlayer *)object)->killHistory[j] = 0;
-                ((SharedPlayer *)object)->killHistoryTimers[j] = 0;
-            }
-            ((SharedPlayer *)(object))->killHistoryIndex = -1;
-            ((SharedPlayer *)(object))->lastCountRuleVictim = 0;
-            ((SharedPlayer *)(object))->lastSquadVictim = 0;
-            ((SharedPlayer *)(object))->killHistoryTail = 0;
-            ((((SharedPlayer *)(object))->character) = (g_playerActionStateHandlers));
-#line 167
-            Playerai_InitializeMovementAndAim(object);
-            ((SharedPlayer *)(object))->score = 0;
-            ((SharedPlayer *)(object))->forceMarkerCounter = 0;
-            ItemMenu_ResetEntries(&((SharedPlayer *)object)->toggleMenu);
-            if (((CPlayerOptions *)(entry))->active != 0) {
-                Player_ResetPlayerForRound(object, ((CPlayerOptions *)(entry))->character);
-                List_RemoveIntrusive(&pool->m_FreeList, object);
-                List_PrependIntrusive(&pool->m_ActiveList, object);
-            }
-            attribute_offset += sizeof(ControllerProfile);
-            object_offset += sizeof(SharedPlayer);
-            if (++i < pool->count) {
-                goto initialize_object;
-            }
     } else {
-        object = ((char *)(pool->m_Players));
-#line 186
-        roster_index = (s32)((CPlayerOptions *)(entry))->controller;
-        ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
-        ((SharedPlayer *)(object))->controlKind = 0;
-        if (((SharedPlayer *)(object))->computerControlled != 0 || roster_index < 0 ||
-            roster_index >= IN_PLAYERS) {
-            ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
-            ((SharedPlayer *)(object))->playerIndex = roster_index;
-        } else {
-            ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[roster_index]);
-            ((SharedPlayer *)(object))->playerIndex = roster_index;
-        }
-        owner = ((void *)(((SharedPlayer *)(object))->aiController));
-#line 197
-        ((((SharedPlayer *)(object))->record) = ((Shared_PlayerSettingsRecord *)entry));
-#line 198
-        object_id = ((CPlayerOptions *)(entry))->characterSkin;
-        ((SharedPlayer *)(object))->firstHandle = 0;
-        ((SharedPlayer *)(object))->startupSoundNode = 0;
-        ((SharedPlayer *)(object))->currentItem = 0;
-        ((SharedPlayer *)(object))->pendingItem = 0;
-        ((((SharedPlayer *)(object))->actor.behavior.animation) = (object));
-#line 206
-        ((SharedPlayer *)(object))->actor.renderPass = (s8)object_id;
-        Scaled_InitPlayerState(owner, object);
-#line 208
-        ((SharedPlayer *)(object))->roundResetWordB = 0;
-        ((SharedPlayer *)(object))->projectileBase = first_ammo_row(roster_index);
-        ((SharedPlayer *)(object))->projectileIndex = 0;
-        ((SharedPlayer *)(object))->fxFlags = 0;
-        ((SharedPlayer *)(object))->scoreFrame = 0;
-        ((SharedPlayer *)(object))->impactTwistPending = 0;
-        for (j = 0; j < 8; j++) {
-            ((SharedPlayer *)object)->killHistory[j] = 0;
-            ((SharedPlayer *)object)->killHistoryTimers[j] = 0;
-        }
-        ((SharedPlayer *)(object))->killHistoryIndex = -1;
-        ((SharedPlayer *)(object))->lastCountRuleVictim = 0;
-        ((SharedPlayer *)(object))->lastSquadVictim = 0;
-        ((SharedPlayer *)(object))->killHistoryTail = 0;
-        ((((SharedPlayer *)(object))->character) = (g_playerActionStateHandlers));
-#line 223
-        Playerai_InitializeMovementAndAim(object);
-        ((SharedPlayer *)(object))->score = 0;
-        ((SharedPlayer *)(object))->forceMarkerCounter = 0;
-        ItemMenu_ResetEntries(&((SharedPlayer *)object)->toggleMenu);
-        Player_ResetPlayerForRound(object, ((CPlayerOptions *)(entry))->character);
-        List_RemoveIntrusive(&pool->m_FreeList, object);
-        List_PrependIntrusive(&pool->m_ActiveList, object);
+        options = (CPlayerOptions *)&g_gameSettings.defaults;
+        initialize_player(players, (s32)options->controller, options);
+        enter_match(pool, players, options);
     }
 
-initialized:
     g_matchRoundCounters.m_FragTagMode = 1;
     g_matchRoundCounters.m_CTFMode = 3;
 }
@@ -304,56 +245,6 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
         } while (actor != 0);
     }
 }
-void Player_InitializePlayerFromRecord(char *player, s32 slot, Shared_PlayerSettingsRecord *record) {
-    extern void ItemMenu_ResetEntries(CItemMenu *);
-    s32 i;
-    s32 computer;
-    u8 team;
-
-    computer = record->locked;
-    ((SharedPlayer *)player)->controlKind = 0;
-    ((SharedPlayer *)player)->computerControlled = computer;
-    if (computer != 0 || slot < 0 || slot >= IN_PLAYERS) {
-        ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_botControllerProfile);
-        ((SharedPlayer *)player)->playerIndex = record->slot;
-    } else {
-        ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_controllerProfiles[slot]);
-        ((SharedPlayer *)player)->playerIndex = slot;
-    }
-    ((SharedPlayer *)player)->record = record;
-#line 301
-    team = record->variant;
-    ((SharedPlayer *)player)->firstHandle = 0;
-    ((SharedPlayer *)player)->startupSoundNode = 0;
-    ((SharedPlayer *)player)->currentItem = 0;
-    ((SharedPlayer *)player)->pendingItem = 0;
-    ((((SharedPlayer *)player)->actor.behavior.animation) = (player));
-#line 309
-    ((SharedPlayer *)player)->actor.renderPass = (s8)team;
-    Scaled_InitPlayerState(((SharedPlayer *)player)->aiController, player);
-#line 311
-    ((SharedPlayer *)player)->roundResetWordB = 0;
-    ((SharedPlayer *)player)->projectileBase = first_ammo_row(slot);
-    ((SharedPlayer *)player)->projectileIndex = 0;
-    ((SharedPlayer *)player)->fxFlags = 0;
-    ((SharedPlayer *)player)->scoreFrame = 0;
-    ((SharedPlayer *)player)->impactTwistPending = 0;
-    for (i = 0; i < 8; i++) {
-        ((SharedPlayer *)player)->killHistory[i] = 0;
-        ((SharedPlayer *)player)->killHistoryTimers[i] = 0;
-    }
-    ((SharedPlayer *)player)->killHistoryIndex = -1;
-    ((SharedPlayer *)player)->lastCountRuleVictim = 0;
-    ((SharedPlayer *)player)->lastSquadVictim = 0;
-    ((SharedPlayer *)player)->killHistoryTail = 0;
-    ((((SharedPlayer *)player)->character) = (g_playerActionStateHandlers));
-#line 326
-    Playerai_InitializeMovementAndAim(player);
-    ((SharedPlayer *)player)->score = 0;
-    ((SharedPlayer *)player)->forceMarkerCounter = 0;
-    ItemMenu_ResetEntries(&((SharedPlayer *)player)->toggleMenu);
-}
-
 void Player_ActivatePlayerAtSpawn(SharedPlayer *actor, s32 character) {
     ((Shared_PlayerSettingsRecord *)(actor->record))->enabled = 1;
 #line 335

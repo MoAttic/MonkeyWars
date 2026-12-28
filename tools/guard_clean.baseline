@@ -361,7 +361,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_GETTRACKTARGETPOSITION.c 250
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 128
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
-clean.duplicate-code code/game/src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c 916
 clean.duplicate-code code/qcommon/com_math.c 102
 clean.duplicate-code code/sys/sys_gpu_gles3.c 127
 clean.duplicate-code code/sys/sys_gpu_sdl.c 127
@@ -500,7 +499,6 @@ clean.function-complexity code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 10
 clean.function-complexity code/game/src/MENU/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c 6
 clean.function-complexity code/game/src/ONSCRN/HUD_DRAW.c 6
 clean.function-complexity code/game/src/ONSCRN/ONSCRN.c 16
-clean.function-complexity code/game/src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c 4
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 7
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 21
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7

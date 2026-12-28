@@ -113,6 +113,12 @@ static void refresh_read(void) {
     refresh_now = Sys_GetDisplayInfo(&info) && info.refresh_hz > 0.0f ? info.refresh_hz : 0.0f;
 }
 
+/** Asks the display for its rate again once the window went to another one or its mode changed. */
+static void refresh_follow(void) {
+    if (atomic_load(&refresh_changed))
+        refresh_read();
+}
+
 /**
  * Reads what the window really is: its drawable size and its mode.
  *
@@ -419,6 +425,17 @@ static double picture_period_ns(void) {
 }
 
 /**
+ * Steps the engine by one picture, at the rate the pictures have now.
+ *
+ * @param engine The engine.
+ * @return The ticks that ran, or a negative status.
+ */
+static int picture_step(MoTechEngine *engine) {
+    const int named = motech_engine_set_picture_period(engine, picture_period_ns());
+    return named == MOTECH_OK ? motech_engine_frame(engine) : named;
+}
+
+/**
  * Waits for the slot of the next picture. A picture that ran late is shown at once and never pushes later slots back.
  *
  * @param deadline Deadline of the previous slot in nanoseconds, 0 before the first.
@@ -456,8 +473,7 @@ static int frame_reconcile(void) {
  * @param engine Booted engine.
  */
 static void frame_input(MoTechEngine *engine) {
-    if (atomic_load(&refresh_changed))
-        refresh_read();
+    refresh_follow();
     if (hooks.interval)
         hooks.interval();
     Sys_Input polled;
@@ -476,10 +492,8 @@ static void frame_input(MoTechEngine *engine) {
  * @return Ticks run, or a negative MoTechStatus.
  */
 static int frame_ticks(MoTechEngine *engine, unsigned speed, bool lockstep) {
-    if (speed == 1u && !lockstep) {
-        const int named = motech_engine_set_picture_period(engine, picture_period_ns());
-        return named == MOTECH_OK ? motech_engine_frame(engine) : named;
-    }
+    if (speed == 1u && !lockstep)
+        return picture_step(engine);
     const double fixed_dt = motech_engine_fixed_dt(engine);
     int ticks = 0;
     for (unsigned step = 0; step < (speed ? speed : 1u) && ticks >= 0; ++step) {

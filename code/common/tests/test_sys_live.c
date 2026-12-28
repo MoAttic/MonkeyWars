@@ -106,7 +106,7 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_levelDynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_weaponDynamicLighting", "0", SYS_LIVE_GRAPHICS}, {"r_propDynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_shadowQuality", "1", SYS_LIVE_GRAPHICS}, {"r_bumpMaps", "0", SYS_LIVE_GRAPHICS},
-        {"r_fog", "2", SYS_LIVE_GRAPHICS},
+        {"r_fog", "0", SYS_LIVE_GRAPHICS},
         {"r_fov", "90", SYS_LIVE_GRAPHICS},          {"r_renderer", "vulkan", SYS_LIVE_BACKEND},
         {"r_adapter", "Test GPU", SYS_LIVE_BACKEND}, {"r_smp", "1", SYS_LIVE_THREADING},
         {"com_workerThreads", "4", SYS_LIVE_THREADING}, {"fs_game", "testmod", SYS_LIVE_VFS_MODS},

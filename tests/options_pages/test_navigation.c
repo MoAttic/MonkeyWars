@@ -180,7 +180,7 @@ static void check_n64_reset(void) {
     press(MWUI_IN_ACCEPT);
     settle();
     at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG:"), "CANCEL goes back to the N64 Options tab");
-    Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "0"), "and keeps the settings");
+    Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "2"), "and keeps the settings");
     for (int i = 0; i < 3; ++i)
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);

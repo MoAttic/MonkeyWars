@@ -351,12 +351,12 @@ static void test_graphics_live(void) {
     rig_close(&rig);
 }
 
-/** r_fog starts Off, and each level reaches the platform at once, with no restart, in both directions. */
+/** r_fog starts Volumetric, and each level reaches the platform at once, with no restart, in both directions. */
 static void test_fog_live(void) {
     Rig rig;
     rig_open(&rig);
     const MoTechCvar *fog = motech_cvar_find(rig.cvars, "r_fog");
-    Test_Check(fog && !strcmp(fog->string, "0"), "r_fog defaults to 0, Off");
+    Test_Check(fog && !strcmp(fog->string, "2"), "r_fog defaults to 2, Volumetric");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == -1, "an unchanged r_fog applies nothing");
     set(&rig, "r_fog", "1");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns the original fog on live");

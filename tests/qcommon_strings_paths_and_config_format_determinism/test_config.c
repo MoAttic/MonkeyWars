@@ -145,7 +145,7 @@ static void check_hand_edits(void) {
                    !strcmp(value_of(&store, "r_fov1"), "80") &&
                    !strcmp(value_of(&store, "g_language"), "fr"),
                "comments, semicolons and CRLF");
-    Test_Check(!strcmp(value_of(&store, "r_fog"), "0"), "a wrong word count changes nothing");
+    Test_Check(!strcmp(value_of(&store, "r_fog"), "2"), "a wrong word count changes nothing");
     Test_Check(!strcmp(value_of(&store, "r_fullscreen"), "1"), "a refused value keeps the old one");
     Test_Check(!strcmp(value_of(&store, "r_brightness"), "20"),
                "the last duplicate wins, names ignore case");

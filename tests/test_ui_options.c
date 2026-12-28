@@ -1112,12 +1112,16 @@ static void check_menus(bool threaded) {
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");
-    /* FOG cycles OFF, ORIGINAL and VOLUMETRIC, starts OFF, and each step writes r_fog. */
+    /* FOG cycles OFF, ORIGINAL and VOLUMETRIC, starts VOLUMETRIC, and each step writes r_fog. */
     const OptRow *fog = row_named(20002, "FOG:", &id);
     Test_Check(fog && fog->kind == OPT_ROW_CHOICE && !strcmp(fog->cvar, "r_fog") &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC") &&
+                   !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
+               "fog starts VOLUMETRIC with r_fog 2");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
-               "fog starts OFF with r_fog 0");
+               "fog wraps to OFF");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ORIGINAL") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "1"),

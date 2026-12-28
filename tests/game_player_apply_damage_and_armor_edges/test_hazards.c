@@ -18,8 +18,7 @@ extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 extern void Playerai_InitializePlayerHealth(SharedPlayer *player);
 extern f32 g_playerReserveBounds_de[2];
 
-/* The ground timer is a whole number and drops the fraction of each step, so these ticks run at a
- * step of one time unit. */
+/* The ground timer keeps the fraction of each step. These ticks run at a step of one time unit. */
 
 /** The damage of one tick of contaminated ground at a health. */
 static s32 ground_tick(s32 health) {
@@ -38,7 +37,7 @@ static void contaminated_ground(void) {
     Playerai_ApplyDamageOverTime(&g_players[VICTIM], 0, g_frameElapsedTime);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH - 3 * POINT,
                "past 300 a full player loses three points");
-    Test_Check(g_players[VICTIM].surfaced == 278 && g_players[VICTIM].collisionState == 1,
+    Test_Check(g_players[VICTIM].surfaced == 278.5f && g_players[VICTIM].collisionState == 1,
                "a tick winds the timer back and marks the player");
 
     Test_Check(ground_tick(10 * POINT) == 9 * POINT, "the ground hurts more the weaker the player");

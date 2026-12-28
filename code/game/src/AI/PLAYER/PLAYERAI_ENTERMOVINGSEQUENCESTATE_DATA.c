@@ -20,6 +20,8 @@ extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transf
 #include "TYPES.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 extern f32 g_playerTravelPositiveYawPeriod, g_playerTravelNegativeYawPeriod, g_playerTravelYawRiseScale, g_playerTravelYawFallScale, g_playerTravelArcHeightScale;
 
@@ -105,14 +107,15 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 f
     bump=player->bump;
     if(absolute<0.0f)absolute=-absolute;
     side=2.0f*player->sideSpeed;
+    const f32 stepScale=Game_StepScale(g_frameElapsedTime);
     if(side<0.0f ? -side<absolute : side<absolute) {
         rawForward=player->movementSpeed;
-        if(rawForward<0.0f)result=bump-rawForward;
-        else result=bump+rawForward;
+        if(rawForward<0.0f)result=bump-rawForward*stepScale;
+        else result=bump+rawForward*stepScale;
     } else {
         rawSide=2.0f*player->sideSpeed;
-        if(rawSide<0.0f)result=bump-rawSide;
-        else result=bump+rawSide;
+        if(rawSide<0.0f)result=bump-rawSide*stepScale;
+        else result=bump+rawSide*stepScale;
     }
     player->bump=result;
     if(g_playerRideBumpThreshold<result) {

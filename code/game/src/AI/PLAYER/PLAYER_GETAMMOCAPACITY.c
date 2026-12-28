@@ -293,7 +293,7 @@ f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
     f32 value;
     f32 scaled;
     f32 initial;
-    initial = (f32)rampState->surfaced - 285.0f;
+    initial = rampState->surfaced - 285.0f;
     if (rampState->collisionState != 0) {
         value = 1.0f;
     } else {

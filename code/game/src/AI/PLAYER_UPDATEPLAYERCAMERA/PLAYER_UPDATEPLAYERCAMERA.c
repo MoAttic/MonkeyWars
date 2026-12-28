@@ -51,6 +51,7 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -208,16 +209,22 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
             ((SharedPlayer *)player)->hudMovers[12].handle = n;
         }
         if (((SharedPlayer *)player)->jumpCooldown > 0.0f) {
-            flashFade = ((SharedPlayer *)player)->hudMovers[12].fade - 12.0f;
-            fade = (flashFade < 0.0f) ? 0.0f : flashFade;
-            ((SharedPlayer *)player)->hudMovers[12].fade = fade;
+            fade = ((SharedPlayer *)player)->hudMovers[12].fade;
+            if (Game_AuthoredFrameDue()) {
+                flashFade = fade - 12.0f;
+                fade = (flashFade < 0.0f) ? 0.0f : flashFade;
+                ((SharedPlayer *)player)->hudMovers[12].fade = fade;
+            }
             draw_flash(view, hud_hurt_tint(((SharedPlayer *)player)->fxFlags & 0x4000, fade));
             ((SharedPlayer *)player)->hudMovers[12].state = 0;
         }
         if (((SharedPlayer *)player)->hudMovers[12].state == 2) {
-            flashFade2 = ((SharedPlayer *)player)->hudMovers[12].fade - 12.0f;
-            fade2 = (flashFade2 < 0.0f) ? 0.0f : flashFade2;
-            ((SharedPlayer *)player)->hudMovers[12].fade = fade2;
+            fade2 = ((SharedPlayer *)player)->hudMovers[12].fade;
+            if (Game_AuthoredFrameDue()) {
+                flashFade2 = fade2 - 12.0f;
+                fade2 = (flashFade2 < 0.0f) ? 0.0f : flashFade2;
+                ((SharedPlayer *)player)->hudMovers[12].fade = fade2;
+            }
             if (fade2 > 0.0f) {
                 draw_flash(view, hud_damage_tint(fade2));
             } else {
@@ -383,7 +390,9 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                 }
                                 Onscrn_DrawTextF(text, left, top + scaleY * 16.0f, ((SharedPlayer *)player)->killHistoryTimers[i], 0, 0,
                                               scaleX * 0.5f, scaleY);
-                                ((SharedPlayer *)player)->killHistoryTimers[i] -= 6;
+                                if (Game_AuthoredFrameDue()) {
+                                    ((SharedPlayer *)player)->killHistoryTimers[i] -= 6;
+                                }
                                 if (((SharedPlayer *)player)->killHistoryTimers[i] < 0) {
                                     ((SharedPlayer *)player)->killHistoryTimers[i] = 0;
                                     ((SharedPlayer *)player)->killHistory[i] = NULL;
@@ -931,8 +940,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((SharedPlayer *)player)->movementTimeScale = frameStep * ((SharedPlayer *)player)->movementRate;
     Playerai_UpdateModelBlend(player, actor);
     ((SharedPlayer *)player)->verticalSpeed = sqrtf((((SharedPlayer *)player)->movementSpeed * ((SharedPlayer *)player)->movementSpeed) + (((SharedPlayer *)player)->sideSpeed * ((SharedPlayer *)player)->sideSpeed));
-    ((SharedPlayer *)player)->bobSpeed += ((SharedPlayer *)player)->verticalSpeed * 0.021000001579523087f;
-    ((SharedPlayer *)player)->bobStrength += ((SharedPlayer *)player)->verticalSpeed * 0.00010000000474974513f;
+    ((SharedPlayer *)player)->bobSpeed += ((SharedPlayer *)player)->verticalSpeed * (0.021000001579523087f * Game_StepScale(g_frameElapsedTime));
+    ((SharedPlayer *)player)->bobStrength += ((SharedPlayer *)player)->verticalSpeed * (0.00010000000474974513f * Game_StepScale(g_frameElapsedTime));
     ((SharedPlayer *)player)->movementPosition = actor->actor.position0;
     ((SharedPlayer *)player)->stateTime += frameStep;
     ground = InstHdr_GetActorMotionState(actor);
@@ -1299,7 +1308,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     {
       if (actor->actor.currentTrack.current == low)
       {
-        if (Graphu64_RandomFloat(100.0f) < 0.4f)
+        if (Game_AuthoredFrameDue() && Graphu64_RandomFloat(100.0f) < 0.4f)
         {
           Gobjinst_RequestAnimationIndex(actor, flag, 0);
           actor->actor.currentTrack.blending = 0;
@@ -1347,7 +1356,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((GameplayCamera *)((SharedPlayer *)player)->view)->effectArg = ((SharedPlayer *)player)->forceMarkerCounter;
 #line 1342
   }
-  if (((SharedPlayer *)player)->forceMarkerCounter != 0)
+  if (Game_AuthoredFrameDue() && ((SharedPlayer *)player)->forceMarkerCounter != 0)
   {
     count = ((SharedPlayer *)player)->forceMarkerCounter;
     drain = (count * 2) / 3;
@@ -1459,7 +1468,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       f32 prior;
       f32 left;
       prior = player->fxLevel;
-      right = player->rightAxisValue;
+      right = player->rightAxisValue * Game_StepScale(g_frameElapsedTime);
       left = prior - right;
       if (left < 0.0f)
       {
@@ -1480,20 +1489,23 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   else
     if (player->fxFlags & 0x10000)
   {
-    player->fxTime -= 1.0f;
-    if (player->fxTime < 0.0f)
+    if (Game_AuthoredFrameDue())
     {
-      player->fxTime = 0.0f;
-    }
-    ((SharedPlayer *)player)->ammo[1] -= 1;
-    if (((SharedPlayer *)player)->ammo[1] < 0)
-    {
-      ((SharedPlayer *)player)->ammo[1] = 0;
-    }
-    if ((((SharedPlayer *)player)->ammo[1] == 0) || (player->fxTime == 0.0f))
-    {
-      player->fxTime = 0.0f;
-      player->fxFlags &= ~0x18400;
+      player->fxTime -= 1.0f;
+      if (player->fxTime < 0.0f)
+      {
+        player->fxTime = 0.0f;
+      }
+      ((SharedPlayer *)player)->ammo[1] -= 1;
+      if (((SharedPlayer *)player)->ammo[1] < 0)
+      {
+        ((SharedPlayer *)player)->ammo[1] = 0;
+      }
+      if ((((SharedPlayer *)player)->ammo[1] == 0) || (player->fxTime == 0.0f))
+      {
+        player->fxTime = 0.0f;
+        player->fxFlags &= ~0x18400;
+      }
     }
   }
   else
@@ -1542,7 +1554,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     else
       if (player->fxStage == 3)
     {
-      player->fxTime += player->fxSpeed;
+      player->fxTime += player->fxSpeed * Game_StepScale(g_frameElapsedTime);
       if (player->fxTime > 600.0f)
       {
         player->fxStage = -1;

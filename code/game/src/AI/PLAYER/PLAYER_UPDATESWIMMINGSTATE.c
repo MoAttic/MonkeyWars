@@ -11,6 +11,8 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "DATA/PLAYER_SWIMMING/PLAYER_SWIMMING_SOUND_IDS.H"
 #include "WEAPONS/G_PLAYERSWIMCONSTANTS.H"
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 s32 InstHdr_GetActorMotionState(void *);
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
@@ -63,7 +65,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyAct
     }
     motionIntermediate = player->stick;
     if ((g_playerClimbTurnZero < motionIntermediate) || (motionIntermediate < g_playerClimbTurnZero)) {
-        player->turnAccumulator += motionIntermediate * g_playerClimbTurnInputScale;
+        player->turnAccumulator += motionIntermediate * (g_playerClimbTurnInputScale * Game_StepScale(g_frameElapsedTime));
     }
     motionIntermediate = player->turnAccumulator;
     turnLimit = g_playerClimbTurnMaximum;

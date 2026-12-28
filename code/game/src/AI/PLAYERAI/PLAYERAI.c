@@ -910,7 +910,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->mount = 0;
     player->rideTime = zero;
     player->bump = zero;
-    player->surfaced = (s32)zero;
+    player->surfaced = zero;
     player->collisionState = 0;
     (((Shared_PlayerSettingsRecord *)(player->record)))->counted = 0;
 #line 839

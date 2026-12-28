@@ -178,10 +178,8 @@ extern void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s
 void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep) {
     s32 missing;
     s32 amount;
-    f32 elapsed;
-    elapsed = (f32)player->surfaced + frameStep;
-    player->surfaced = (s32)elapsed;
-    if (300.0f < elapsed) {
+    player->surfaced += frameStep;
+    if (300.0f < player->surfaced) {
         missing = 150 - player->health / 256;
         amount = 1;
         if (missing > 0) {
@@ -192,6 +190,6 @@ void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameS
         }
         player->collisionState = 1;
         Player_ApplyPlayerDamage(player, source, amount * 256, 0, 31);
-        player->surfaced = (s32)((f32)player->surfaced - 22.5f);
+        player->surfaced -= 22.5f;
     }
 }

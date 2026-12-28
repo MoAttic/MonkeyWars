@@ -140,7 +140,7 @@ struct SharedPlayer {
     struct Triple mountOffset;
     f32 rideTime;
     f32 bump;
-    s32 surfaced;
+    f32 surfaced;
     s32 collisionState;
     s32 periodicTick;
     s32 sequenceBusy;

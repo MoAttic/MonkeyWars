@@ -91,7 +91,8 @@ build tree as disabled. After `tools/ci/windows-x64.sh` or `tools/ci/windows-i68
 - Run `monkeywars.exe --version` from `<build>` and `--version` of the Setup `MonkeyWars-<Version>-windows-<Arch>.exe`
   from `$CI_OUT`. Each must exit 0.
 - Run that Setup and complete an install, then start the installed game.
-- Copy `test_install.exe`, `test_game2.exe` and the `install-fixtures` folder from `<build>`, then run
+- Copy `test_install.exe` and `test_game2.exe` from `<build>/tests/install` and the `install-fixtures` folder from
+  `<build>` into one folder, then run
   `test_install.exe install-fixtures <empty folder>` and `test_game2.exe install-fixtures <another empty folder>`.
   Each must exit 0.
 

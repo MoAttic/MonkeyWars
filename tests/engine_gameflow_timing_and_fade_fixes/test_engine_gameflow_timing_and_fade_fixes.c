@@ -15,6 +15,8 @@
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/PAUSE_STATE.H"
 #include "TYPES.H"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 #include "test_check.h"
 #include "ui/ui_scene.h"
 
@@ -128,6 +130,22 @@ static float s_step = GAME_AUTHORED_STEP;
 float Game_FrameStep(void);
 float Game_FrameStep(void) {
     return s_step;
+}
+/* The saved BLOOD choice the round start reads. */
+static int s_blood_choice;
+MoTechEngine *Sys_Engine(void) {
+    return nullptr;
+}
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    if (strcmp(name, "g_bloodColor") != 0)
+        return MOTECH_ERR_NOT_FOUND;
+    *value = s_blood_choice;
+    return MOTECH_OK;
 }
 void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "FAIL: fatal: %s\n", format);
@@ -433,6 +451,17 @@ static void checkRoundAndModes(void) {
                "the pending mode");
 }
 
+/* A round takes the saved BLOOD color with no options row turned. */
+static void checkRoundBlood(void) {
+    static const BloodMode modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};
+    for (s_blood_choice = 0; s_blood_choice < (int)(sizeof modes / sizeof modes[0]); s_blood_choice++) {
+        g_gameSettings.bloodMode = (u8)(modes[s_blood_choice] == BLOOD_NONE ? BLOOD_RED : BLOOD_NONE);
+        Session_StartRound(s_session);
+        Test_Check(g_gameSettings.bloodMode == modes[s_blood_choice], "a round starts with the saved blood color");
+    }
+    s_blood_choice = 0;
+}
+
 static void checkDirection(void) {
     CVector3 direction = {0.0f, 0.0f, 0.0f};
     SetFrameDirection(&s_frame, &direction);
@@ -479,6 +508,7 @@ int main(void) {
     checkBackdrops();
     checkBootPress();
     checkRoundAndModes();
+    checkRoundBlood();
     checkDirection();
     puts("ok");
     return 0;

@@ -15,6 +15,7 @@ extern void Scene_InitPreview(void *, int);
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/FRAGTAG_CALL.H"
+#include "PORT/GAME_OPTIONS.H"
 
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
 
@@ -125,6 +126,11 @@ void Session_StartRound(GameSession *session) {
     game = &g_gameSettings;
     game->local = 1;
     game->mode1E = COM_SEAT_MAX;
+    /* The saved BLOOD choice reaches the match here. The options row only carries a change made while it runs. */
+    const int blood = G_OptionInt("g_bloodColor");
+    if (Shared_BloodChoiceTake(game, blood) != MOTECH_OK) {
+        G_Fatal("the option cvar g_bloodColor holds %d, which names no blood color", blood);
+    }
     ResetSessionPlayerPools(session, game->mode1E, 0);
     if (Control_IsSnapshotActive() != 0) {
         Control_RestoreActorSnapshot();

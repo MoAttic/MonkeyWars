@@ -4,6 +4,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RENDERCOUNTERS.H"
+#include "motech/status.h"
 typedef struct Shared_Game Shared_Game;
 /* The values of bloodMode. */
 typedef enum BloodMode { BLOOD_NONE, BLOOD_RED, BLOOD_GREEN } BloodMode;
@@ -43,5 +44,20 @@ struct Shared_Game {
     CGameStatus counters; /* g_matchRoundCounters */
 };
 extern struct Shared_Game g_gameSettings;
+
+/**
+ * Sets the blood color of a match from a choice of the BLOOD row, the value the g_bloodColor cvar holds.
+ * @param game The match settings.
+ * @param choice The choice, in the order of the labels of the row.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when no label has that place.
+ */
+static inline int Shared_BloodChoiceTake(Shared_Game *game, int choice) {
+    static const u8 modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};
+    if (choice < 0 || choice >= (int)sizeof modes) {
+        return MOTECH_ERR_INVALID;
+    }
+    game->bloodMode = modes[choice];
+    return MOTECH_OK;
+}
 
 #endif

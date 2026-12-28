@@ -153,93 +153,129 @@ static int decode_channels(const uint8_t *data, size_t length, Pack_AnimByteOrde
     return 1;
 }
 
-Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimStatus *status) {
-    Pack_AnimStatus st = PACK_ANIM_OK;
-    Pack_AnimClip *clip = NULL;
-    uint32_t sec[PACK_MAX_SECTIONS + 1u];
-    uint32_t n;
+/* What a clip file holds and where, checked against its length. */
+typedef struct {
+    Pack_AnimByteOrder order;
+    const uint8_t *bones;   /* the records of the joints */
+    const uint8_t *initial; /* the records of the initial orientations */
+    const uint8_t *motion;
+    uint32_t motionOffsets[4];
+    uint32_t joints, frames, rotations, translations;
+} ClipLayout;
 
-    if (data == NULL || (order != PACK_ANIM_ORDER_HOST && order != PACK_ANIM_ORDER_BIG)) {
-        st = PACK_ANIM_BAD_ARGUMENT;
-        goto fail;
-    }
-    if (!pack_offsets(data, length, order, 6u, PACK_MAX_SECTIONS, &n, sec)) {
-        st = PACK_ANIM_BAD_PACK;
-        goto fail;
-    }
+static bool order_known(Pack_AnimByteOrder order) {
+    return order == PACK_ANIM_ORDER_HOST || order == PACK_ANIM_ORDER_BIG;
+}
+
+/* A table of count records of stride bytes behind a header of the two numbers. */
+static bool table_fits(const uint8_t *table, size_t length, Pack_AnimByteOrder order, uint32_t stride, uint32_t count) {
+    return rd32(table, order) == stride && rd32(table + 4, order) == count && 8u + (uint64_t)count * stride <= length;
+}
+
+static Pack_AnimStatus read_tables(const uint8_t *data, const uint32_t *sec, ClipLayout *layout) {
     const uint8_t *bones = data + sec[1];
-    size_t boneLen = sec[2] - sec[1];
     const uint8_t *initial = data + sec[2];
-    size_t initialLen = sec[3] - sec[2];
-    const uint8_t *motion = data + sec[5];
-    size_t motionLen = sec[6] - sec[5];
+    const size_t boneLength = sec[2] - sec[1];
+    const size_t initialLength = sec[3] - sec[2];
+    if (boneLength < 8u) {
+        return PACK_ANIM_BAD_BONES;
+    }
+    const uint32_t joints = rd32(bones + 4, layout->order);
+    if (joints == 0 || joints > PACK_ANIM_MAX_JOINTS ||
+        !table_fits(bones, boneLength, layout->order, BONE_STRIDE, joints)) {
+        return PACK_ANIM_BAD_BONES;
+    }
+    if (initialLength < 8u || !table_fits(initial, initialLength, layout->order, INITIAL_STRIDE, joints)) {
+        return PACK_ANIM_BAD_INITIAL;
+    }
+    layout->joints = joints;
+    layout->bones = bones + 8u;
+    layout->initial = initial + 8u;
+    return PACK_ANIM_OK;
+}
 
-    if (boneLen < 8u || rd32(bones, order) != BONE_STRIDE) {
-        st = PACK_ANIM_BAD_BONES;
-        goto fail;
-    }
-    uint32_t joints = rd32(bones + 4, order);
-    if (joints == 0 || joints > PACK_ANIM_MAX_JOINTS || 8u + (uint64_t)joints * BONE_STRIDE > boneLen) {
-        st = PACK_ANIM_BAD_BONES;
-        goto fail;
-    }
-    if (initialLen < 8u || rd32(initial, order) != INITIAL_STRIDE || rd32(initial + 4, order) != joints ||
-        8u + (uint64_t)joints * INITIAL_STRIDE > initialLen) {
-        st = PACK_ANIM_BAD_INITIAL;
-        goto fail;
-    }
+/* The bytes of every sample of a clip. */
+static uint64_t sample_bytes(const ClipLayout *layout) {
+    return ((uint64_t)layout->rotations + layout->translations) * layout->frames * SAMPLE_RECORD_BYTES;
+}
 
-    uint32_t moff[4];
-    uint32_t mn;
-    if (!pack_offsets(motion, motionLen, order, 3u, 3u, &mn, moff) || moff[1] - moff[0] < MOTION_HEADER_BYTES) {
-        st = PACK_ANIM_BAD_MOTION;
-        goto fail;
+static Pack_AnimStatus read_motion(const uint8_t *motion, size_t length, ClipLayout *layout) {
+    uint32_t *offsets = layout->motionOffsets;
+    uint32_t count;
+    if (!pack_offsets(motion, length, layout->order, 3u, 3u, &count, offsets) ||
+        offsets[1] - offsets[0] < MOTION_HEADER_BYTES) {
+        return PACK_ANIM_BAD_MOTION;
     }
-    uint32_t frames = rd32(motion + moff[0] + 4, order);
-    uint32_t rotations = rd32(motion + moff[0] + 16, order);
-    uint32_t translations = rd32(motion + moff[0] + 20, order);
-    if (frames == 0 || frames > PACK_ANIM_MAX_FRAMES || rotations > PACK_ANIM_MAX_CHANNELS ||
-        translations > PACK_ANIM_MAX_CHANNELS) {
-        st = PACK_ANIM_BAD_HEADER;
-        goto fail;
+    const uint8_t *header = motion + offsets[0];
+    layout->motion = motion;
+    layout->frames = rd32(header + 4, layout->order);
+    layout->rotations = rd32(header + 16, layout->order);
+    layout->translations = rd32(header + 20, layout->order);
+    const bool timed = layout->frames > 0 && layout->frames <= PACK_ANIM_MAX_FRAMES;
+    const bool counted =
+        layout->rotations <= PACK_ANIM_MAX_CHANNELS && layout->translations <= PACK_ANIM_MAX_CHANNELS;
+    if (!timed || !counted || sample_bytes(layout) > (uint64_t)PACK_ANIM_MAX_SAMPLE_BYTES) {
+        return PACK_ANIM_BAD_HEADER;
     }
-    uint64_t sampleBytes = ((uint64_t)rotations + translations) * frames * SAMPLE_RECORD_BYTES;
-    if (sampleBytes > (uint64_t)PACK_ANIM_MAX_SAMPLE_BYTES) {
-        st = PACK_ANIM_BAD_HEADER;
-        goto fail;
-    }
+    return PACK_ANIM_OK;
+}
 
-    clip = counted_calloc(1, sizeof *clip);
+static Pack_AnimStatus read_layout(const uint8_t *data, size_t length, Pack_AnimByteOrder order, ClipLayout *layout) {
+    uint32_t sec[PACK_MAX_SECTIONS + 1u];
+    uint32_t count;
+    if (data == NULL || !order_known(order)) {
+        return PACK_ANIM_BAD_ARGUMENT;
+    }
+    if (!pack_offsets(data, length, order, 6u, PACK_MAX_SECTIONS, &count, sec)) {
+        return PACK_ANIM_BAD_PACK;
+    }
+    layout->order = order;
+    const Pack_AnimStatus status = read_tables(data, sec, layout);
+    return status == PACK_ANIM_OK ? read_motion(data + sec[5], sec[6] - sec[5], layout) : status;
+}
+
+/* A clip with room for everything the layout names, NULL when there is no memory. */
+static Pack_AnimClip *make_clip(const ClipLayout *layout) {
+    Pack_AnimClip *clip = counted_calloc(1, sizeof *clip);
     if (clip == NULL) {
-        st = PACK_ANIM_OUT_OF_MEMORY;
-        goto fail;
+        return NULL;
     }
-    clip->jointCount = joints;
-    clip->frameCount = frames;
-    clip->translationCount = translations;
-    clip->rotationCount = rotations;
-    clip->bones = counted_calloc(joints, sizeof *clip->bones);
-    clip->initial = counted_calloc(joints, sizeof *clip->initial);
-    clip->translation = counted_calloc((size_t)translations + 1u, sizeof *clip->translation);
-    clip->rotation = counted_calloc((size_t)rotations + 1u, sizeof *clip->rotation);
-    clip->storage = counted_malloc((size_t)sampleBytes + sizeof(float));
-    if (clip->bones == NULL || clip->initial == NULL || clip->translation == NULL || clip->rotation == NULL ||
-        clip->storage == NULL) {
-        st = PACK_ANIM_OUT_OF_MEMORY;
-        goto fail;
+    clip->jointCount = layout->joints;
+    clip->frameCount = layout->frames;
+    clip->translationCount = layout->translations;
+    clip->rotationCount = layout->rotations;
+    clip->bones = counted_calloc(layout->joints, sizeof *clip->bones);
+    clip->initial = counted_calloc(layout->joints, sizeof *clip->initial);
+    clip->translation = counted_calloc((size_t)layout->translations + 1u, sizeof *clip->translation);
+    clip->rotation = counted_calloc((size_t)layout->rotations + 1u, sizeof *clip->rotation);
+    clip->storage = counted_malloc((size_t)sample_bytes(layout) + sizeof(float));
+    const bool joints = clip->bones != NULL && clip->initial != NULL;
+    const bool channels = clip->translation != NULL && clip->rotation != NULL;
+    if (!joints || !channels || clip->storage == NULL) {
+        pack_anim_clip_free(clip);
+        return NULL;
     }
+    return clip;
+}
 
-    for (uint32_t j = 0; j < joints; j++) {
-        const uint8_t *b = bones + 8u + (size_t)j * BONE_STRIDE;
+/* A bone names a channel of its kind, or -1 for none. */
+static bool channel_known(int16_t channel, uint32_t count) {
+    const bool held = channel >= 0 && (uint32_t)channel < count;
+    return held || channel == -1;
+}
+
+static Pack_AnimStatus read_joints(const ClipLayout *layout, Pack_AnimClip *clip) {
+    const Pack_AnimByteOrder order = layout->order;
+    for (uint32_t j = 0; j < layout->joints; j++) {
+        const uint8_t *b = layout->bones + (size_t)j * BONE_STRIDE;
         int16_t t = (int16_t)rd16(b, order);
         int16_t r = (int16_t)rd16(b + 2, order);
-        if (t < -1 || (t >= 0 && (uint32_t)t >= translations) || r < -1 || (r >= 0 && (uint32_t)r >= rotations)) {
-            st = PACK_ANIM_BAD_REFERENCE;
-            goto fail;
+        if (!channel_known(t, layout->translations) || !channel_known(r, layout->rotations)) {
+            return PACK_ANIM_BAD_REFERENCE;
         }
         clip->bones[j].translation = t;
         clip->bones[j].rotation = r;
-        const uint8_t *o = initial + 8u + (size_t)j * INITIAL_STRIDE;
+        const uint8_t *o = layout->initial + (size_t)j * INITIAL_STRIDE;
         for (int c = 0; c < 3; c++) {
             clip->initial[j].position[c] = rdf(o + (size_t)c * 4u, order);
         }
@@ -247,39 +283,58 @@ Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_An
             clip->initial[j].rotation[c] = (int16_t)rd16(o + 12u + (size_t)c * 2u, order);
         }
     }
+    return PACK_ANIM_OK;
+}
 
-    size_t perChannel = (size_t)frames * 4u;
-    if (!decode_channels(motion + moff[1], moff[2] - moff[1], order, translations, frames, clip->translation, clip->storage) ||
-        !decode_channels(motion + moff[2], moff[3] - moff[2], order, rotations, frames, clip->rotation,
-                         clip->storage + (size_t)translations * perChannel)) {
-        st = PACK_ANIM_BAD_CHANNELS;
-        goto fail;
+static Pack_AnimStatus read_channels(const ClipLayout *layout, Pack_AnimClip *clip) {
+    const uint8_t *motion = layout->motion;
+    const uint32_t *at = layout->motionOffsets;
+    float *rotations = clip->storage + (size_t)layout->translations * layout->frames * 4u;
+    if (!decode_channels(motion + at[1], at[2] - at[1], layout->order, layout->translations, layout->frames,
+                         clip->translation, clip->storage) ||
+        !decode_channels(motion + at[2], at[3] - at[2], layout->order, layout->rotations, layout->frames,
+                         clip->rotation, rotations)) {
+        return PACK_ANIM_BAD_CHANNELS;
     }
-    if (status != NULL) {
-        *status = PACK_ANIM_OK;
-    }
-    return clip;
+    return PACK_ANIM_OK;
+}
 
-fail:
-    pack_anim_clip_free(clip);
+Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimStatus *status) {
+    ClipLayout layout = {0};
+    Pack_AnimClip *clip = NULL;
+    Pack_AnimStatus st = read_layout(data, length, order, &layout);
+    if (st == PACK_ANIM_OK) {
+        clip = make_clip(&layout);
+        st = clip != NULL ? read_joints(&layout, clip) : PACK_ANIM_OUT_OF_MEMORY;
+    }
+    if (st == PACK_ANIM_OK) {
+        st = read_channels(&layout, clip);
+    }
     if (status != NULL) {
         *status = st;
     }
-    return NULL;
+    if (st != PACK_ANIM_OK) {
+        pack_anim_clip_free(clip);
+        return NULL;
+    }
+    return clip;
+}
+
+/* The samples of one frame of a channel, NULL for a channel or a frame that the clip does not have. */
+static const float *channel_frame(const Pack_AnimClip *clip, const Pack_AnimChannel *channels, uint32_t count, int index,
+                                  uint32_t frame) {
+    if (index < 0 || (uint32_t)index >= count || frame >= clip->frameCount) {
+        return NULL;
+    }
+    return channels[index].samples + (size_t)frame * 4u;
 }
 
 const float *pack_anim_clip_translation(const Pack_AnimClip *clip, int index, uint32_t frame) {
-    if (clip == NULL || index < 0 || (uint32_t)index >= clip->translationCount || frame >= clip->frameCount) {
-        return NULL;
-    }
-    return clip->translation[index].samples + (size_t)frame * 4u;
+    return clip != NULL ? channel_frame(clip, clip->translation, clip->translationCount, index, frame) : NULL;
 }
 
 const float *pack_anim_clip_rotation(const Pack_AnimClip *clip, int index, uint32_t frame) {
-    if (clip == NULL || index < 0 || (uint32_t)index >= clip->rotationCount || frame >= clip->frameCount) {
-        return NULL;
-    }
-    return clip->rotation[index].samples + (size_t)frame * 4u;
+    return clip != NULL ? channel_frame(clip, clip->rotation, clip->rotationCount, index, frame) : NULL;
 }
 
 /* Truncation to a frame number. A value no frame can hold (or NaN) becomes 0 or a bound well past every clip, which
@@ -317,7 +372,8 @@ static uint32_t keep_inside(int32_t frame, uint32_t frames) {
 }
 
 int pack_anim_frame_select(const Pack_AnimClip *clip, const Pack_AnimPlayState *state, Pack_AnimFrames *out) {
-    if (clip == NULL || state == NULL || out == NULL || clip->frameCount == 0) {
+    const bool asked = state != NULL && out != NULL;
+    if (!asked || clip == NULL || clip->frameCount == 0) {
         return 0;
     }
     const float scale = 1.0f;
@@ -369,8 +425,10 @@ int pack_anim_frame_select(const Pack_AnimClip *clip, const Pack_AnimPlayState *
 int pack_anim_object_info_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimObjectInfo *out) {
     uint32_t sec[PACK_MAX_SECTIONS + 1u];
     uint32_t n;
-    if (data == NULL || out == NULL || (order != PACK_ANIM_ORDER_HOST && order != PACK_ANIM_ORDER_BIG) ||
-        !pack_offsets(data, length, order, 1u, PACK_MAX_SECTIONS, &n, sec) || sec[1] - sec[0] < 0x20u) {
+    if (data == NULL || out == NULL || !order_known(order)) {
+        return 0;
+    }
+    if (!pack_offsets(data, length, order, 1u, PACK_MAX_SECTIONS, &n, sec) || sec[1] - sec[0] < 0x20u) {
         return 0;
     }
     const uint8_t *record = data + sec[0];

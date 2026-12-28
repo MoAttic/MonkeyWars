@@ -31,9 +31,9 @@ typedef struct Reading {
 
 /** Notes the first fault of a profile. Always false, so a check can return it. */
 static bool fault(Reading *in, const char *who, const char *what) {
+    const bool wanted = in->why && in->capacity && !in->why[0];
     /* A long reason may be cut. */
-    if (in->why && in->capacity && !in->why[0] &&
-        snprintf(in->why, in->capacity, "light profile: %s: %s", who, what) < 0)
+    if (wanted && snprintf(in->why, in->capacity, "light profile: %s: %s", who, what) < 0)
         in->why[0] = '\0';
     return false;
 }
@@ -70,11 +70,17 @@ static bool direction(const Com_Json *object, MoTechVec3 *out) {
     return fabsf(motech_vec3_length(*out) - 1.0f) < 1e-3f;
 }
 
+/** Tells whether a name of a light has the form: small letters, digits, underscores and hyphens. */
+static bool name_formed(const char *name) {
+    if (!name || !name[0] || strlen(name) >= PACK_LIGHT_NAME_BYTES)
+        return false;
+    return strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") == strlen(name);
+}
+
 /** Reads the name of a sun or lamp, which no other light of the level may have. Returns nullptr after a fault. */
 static const char *named(Reading *in, const Com_Json *object) {
     const char *name = Com_JsonGetString(Com_JsonMember(object, "name"), nullptr);
-    if (!name || !name[0] || strlen(name) >= PACK_LIGHT_NAME_BYTES ||
-        strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(name) || in->name_count == NAMES_MAX) {
+    if (!name_formed(name) || in->name_count == NAMES_MAX) {
         (void)fault(in, "a light", "it has no name of the form");
         return nullptr;
     }
@@ -98,13 +104,13 @@ static void shine(Reading *in, const char *name, const MoTechLight *light) {
 static bool read_sun(Reading *in, const Com_Json *value) {
     static const char *const names[] = {"name", "color", "intensity", "direction", "angle", nullptr};
     MoTechLight sun = {.type = MOTECH_LIGHT_DIRECTIONAL};
-    float angle;
+    float angle = 0.0f;
     const char *name = named(in, value);
     if (!name)
         return false;
-    if (!Pack_JsonOnly(value, names) || !color(value, &sun.color) ||
-        !between(value, "intensity", 0.001, 100.0, &sun.intensity) || !direction(value, &sun.direction) ||
-        !between(value, "angle", 0.0, 10.0, &angle))
+    const bool bright = Pack_JsonOnly(value, names) && color(value, &sun.color) &&
+                        between(value, "intensity", 0.001, 100.0, &sun.intensity);
+    if (!bright || !direction(value, &sun.direction) || !between(value, "angle", 0.0, 10.0, &angle))
         return fault(in, name, "the sun breaks the form");
     sun.intensity *= PI;
     /* MoTech takes the size of a sun as the tangent of half the angle across it. */
@@ -134,39 +140,60 @@ static bool placed(const Com_Json *at, bool cartridge, float out[3]) {
     return known && whole(at, "number", 0.0, UINT32_MAX);
 }
 
-/** Reads a point lamp or a spot lamp and keeps it when it is live. */
-static bool read_lamp(Reading *in, const Com_Json *value, bool spot, bool cartridge) {
+/** What a lamp says beside its light. */
+typedef struct LampForm {
+    float move[3], radius, range;
+    bool shadow, live;
+} LampForm;
+
+/** Reads the members that a point lamp and a spot lamp share. */
+static bool read_lamp_form(const Com_Json *value, bool spot, bool cartridge, MoTechLight *lamp, LampForm *form) {
     static const char *const point_names[] = {"name", "at", "color", "intensity", "radius", "range", "shadow", "live", nullptr};
     static const char *const spot_names[] = {"name",   "at",   "color",     "intensity", "radius", "range",
                                              "shadow", "live", "direction", "inner",     "outer",  nullptr};
     const Com_Json *shadow = Com_JsonMember(value, "shadow"), *live = Com_JsonMember(value, "live");
+    if (!Pack_JsonOnly(value, spot ? spot_names : point_names) || !Com_JsonIsBool(shadow) || !Com_JsonIsBool(live))
+        return false;
+    form->shadow = Com_JsonGetBool(shadow);
+    form->live = Com_JsonGetBool(live);
+    if (!placed(Com_JsonMember(value, "at"), cartridge, form->move) || !color(value, &lamp->color) ||
+        !between(value, "intensity", 0.001, 10000.0, &lamp->intensity))
+        return false;
+    return between(value, "radius", 0.01, 5.0, &form->radius) && between(value, "range", 0.1, 200.0, &form->range) &&
+           form->radius < form->range;
+}
+
+/** Reads the beam of a spot lamp. */
+static bool read_beam(const Com_Json *value, MoTechLight *lamp) {
+    float inner = 0.0f, outer = 0.0f;
+    if (!direction(value, &lamp->direction) || !between(value, "inner", 0.0, 89.0, &inner) ||
+        !between(value, "outer", 1.0, 89.0, &outer))
+        return false;
+    lamp->inner_cone = inner * RADIANS;
+    lamp->outer_cone = outer * RADIANS;
+    lamp->right = fabsf(lamp->direction.y) < 0.9f ? (MoTechVec3){0.0f, 1.0f, 0.0f} : (MoTechVec3){1.0f, 0.0f, 0.0f};
+    return inner < outer;
+}
+
+/** Reads a point lamp or a spot lamp and keeps it when it is live. */
+static bool read_lamp(Reading *in, const Com_Json *value, bool spot, bool cartridge) {
     MoTechLight lamp = {.type = spot ? MOTECH_LIGHT_SPOT : MOTECH_LIGHT_POINT};
-    float move[3], radius, range;
+    LampForm form = {0};
     const char *name = named(in, value);
     if (!name)
         return false;
-    if (!Pack_JsonOnly(value, spot ? spot_names : point_names) || !placed(Com_JsonMember(value, "at"), cartridge, move) ||
-        !color(value, &lamp.color) || !between(value, "intensity", 0.001, 10000.0, &lamp.intensity) ||
-        !between(value, "radius", 0.01, 5.0, &radius) || !between(value, "range", 0.1, 200.0, &range) || radius >= range ||
-        !Com_JsonIsBool(shadow) || !Com_JsonIsBool(live))
+    if (!read_lamp_form(value, spot, cartridge, &lamp, &form))
         return fault(in, name, "the lamp breaks the form");
-    if (spot) {
-        float inner, outer;
-        if (!direction(value, &lamp.direction) || !between(value, "inner", 0.0, 89.0, &inner) ||
-            !between(value, "outer", 1.0, 89.0, &outer) || inner >= outer)
-            return fault(in, name, "the beam breaks the form");
-        lamp.inner_cone = inner * RADIANS;
-        lamp.outer_cone = outer * RADIANS;
-        lamp.right = fabsf(lamp.direction.y) < 0.9f ? (MoTechVec3){0.0f, 1.0f, 0.0f} : (MoTechVec3){1.0f, 0.0f, 0.0f};
-    }
+    if (spot && !read_beam(value, &lamp))
+        return fault(in, name, "the beam breaks the form");
     if (++in->lamp_count > LAMPS_MAX)
         return fault(in, name, "the level has more than 64 lamps");
-    lamp.flags = Com_JsonGetBool(shadow) ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW;
-    lamp.position = (MoTechVec3){move[0] * UNITS, move[1] * UNITS, move[2] * UNITS};
+    lamp.flags = form.shadow ? 0u : (uint32_t)MOTECH_LIGHT_NO_SHADOW;
+    lamp.position = (MoTechVec3){form.move[0] * UNITS, form.move[1] * UNITS, form.move[2] * UNITS};
     lamp.intensity *= PI * UNITS * UNITS;
-    lamp.attenuation = motech_attenuation_inverse_square(range * UNITS);
-    lamp.source_radius = radius * UNITS;
-    if (!Com_JsonGetBool(live)) {
+    lamp.attenuation = motech_attenuation_inverse_square(form.range * UNITS);
+    lamp.source_radius = form.radius * UNITS;
+    if (!form.live) {
         /* A lamp that is placed from a list of its level has no place here. */
         if (cartridge)
             in->out->baked_lights[in->out->baked_light_count++] = lamp;
@@ -185,9 +212,10 @@ static bool read_glow(Reading *in, const Com_Json *value) {
     const char *texture = Com_JsonGetString(Com_JsonMember(value, "texture"), nullptr);
     MoTechVec3 tint;
     float intensity;
-    return (Pack_JsonOnly(value, names) && texture && texture[0] && color(value, &tint) &&
-            between(value, "intensity", 0.001, 1000.0, &intensity)) ||
-           fault(in, "a glow", "it breaks the form");
+    const bool formed = Pack_JsonOnly(value, names) && texture && texture[0];
+    if (formed && color(value, &tint) && between(value, "intensity", 0.001, 1000.0, &intensity))
+        return true;
+    return fault(in, "a glow", "it breaks the form");
 }
 
 /** Reads a colour with its intensity as one light. */
@@ -200,42 +228,59 @@ static bool weak(Reading *in, const Com_Json *scene, const char *name, const cha
     return true;
 }
 
-/** Reads what gives light in the level. */
-static bool read_scene(Reading *in, const Com_Json *scene, bool cartridge) {
-    static const char *const names[] = {"suns", "sky", "ground", "shadow_tint", "rim", "points", "spots", "glows", nullptr};
+/** Tells whether a member is a list of no more than so many items. */
+static bool list_within(const Com_Json *list, size_t most) {
+    return Com_JsonIsArray(list) && Com_JsonSize(list) <= most;
+}
+
+/** Reads the weak light of the level: the sky, the ground, the tint of the shadows and the rim. */
+static bool read_weak(Reading *in, const Com_Json *scene) {
     static const char *const sky_names[] = {"color", "intensity", "reach", "contact", nullptr};
     static const char *const plain_names[] = {"color", "intensity", nullptr};
     static const char *const rim_names[] = {"color", "intensity", "direction", nullptr};
-    const Com_Json *suns = Com_JsonMember(scene, "suns"), *points = Com_JsonMember(scene, "points"),
-                   *spots = Com_JsonMember(scene, "spots"), *glows = Com_JsonMember(scene, "glows");
+    const Com_Json *sky = Com_JsonMember(scene, "sky");
     MoTechLevelLight *level = &in->out->level;
     float reach, contact;
-    if (!Pack_JsonOnly(scene, names) || !Com_JsonIsArray(suns) || Com_JsonSize(suns) > SUNS_MAX ||
-        !Com_JsonIsArray(points) || Com_JsonSize(points) > LAMP_KIND_MAX || !Com_JsonIsArray(spots) ||
-        Com_JsonSize(spots) > LAMP_KIND_MAX || !Com_JsonIsArray(glows) || Com_JsonSize(glows) > GLOWS_MAX)
+    if (!weak(in, scene, "sky", sky_names, &level->sky) || !weak(in, scene, "ground", plain_names, &level->ground))
+        return false;
+    if (!weak(in, scene, "shadow_tint", plain_names, &level->shadow_tint) || !weak(in, scene, "rim", rim_names, &level->rim))
+        return false;
+    if (!between(sky, "reach", 0.1, 50.0, &reach) || !between(sky, "contact", 0.0, 1.0, &contact) ||
+        !direction(Com_JsonMember(scene, "rim"), &level->rim_direction))
+        return fault(in, "sky or rim", "it breaks the form");
+    /* The tint stands in for a sun, so it takes the scale of one. */
+    level->shadow_tint = motech_vec3_scale(level->shadow_tint, PI);
+    return true;
+}
+
+/** Reads the lamps of one kind. */
+static bool read_lamps(Reading *in, const Com_Json *lamps, bool spot, bool cartridge) {
+    for (size_t i = 0; i < Com_JsonSize(lamps); ++i)
+        if (!read_lamp(in, Com_JsonAt(lamps, i), spot, cartridge))
+            return false;
+    return true;
+}
+
+/** Reads what gives light in the level. */
+static bool read_scene(Reading *in, const Com_Json *scene, bool cartridge) {
+    static const char *const names[] = {"suns", "sky", "ground", "shadow_tint", "rim", "points", "spots", "glows", nullptr};
+    const Com_Json *suns = Com_JsonMember(scene, "suns"), *points = Com_JsonMember(scene, "points"),
+                   *spots = Com_JsonMember(scene, "spots"), *glows = Com_JsonMember(scene, "glows");
+    const bool lamps = list_within(points, LAMP_KIND_MAX) && list_within(spots, LAMP_KIND_MAX);
+    const bool others = list_within(suns, SUNS_MAX) && list_within(glows, GLOWS_MAX);
+    if (!Pack_JsonOnly(scene, names) || !lamps || !others)
         return fault(in, "scene", "a list is absent or too long, or a member is unknown");
     if (Com_JsonSize(suns) + Com_JsonSize(points) + Com_JsonSize(spots) + Com_JsonSize(glows) == 0)
         return fault(in, "scene", "nothing gives light");
-    if (!weak(in, scene, "sky", sky_names, &level->sky) || !weak(in, scene, "ground", plain_names, &level->ground) ||
-        !weak(in, scene, "shadow_tint", plain_names, &level->shadow_tint) || !weak(in, scene, "rim", rim_names, &level->rim))
+    if (!read_weak(in, scene))
         return false;
-    if (!between(Com_JsonMember(scene, "sky"), "reach", 0.1, 50.0, &reach) ||
-        !between(Com_JsonMember(scene, "sky"), "contact", 0.0, 1.0, &contact) ||
-        !direction(Com_JsonMember(scene, "rim"), &level->rim_direction))
-        return fault(in, "sky or rim", "it breaks the form");
     /* The bake solves the exposure, so a profile alone changes none of the light. */
-    level->exposure = 1.0f;
-    /* The tint stands in for a sun, so it takes the scale of one. */
-    level->shadow_tint = motech_vec3_scale(level->shadow_tint, PI);
+    in->out->level.exposure = 1.0f;
     for (size_t i = 0; i < Com_JsonSize(suns); ++i)
         if (!read_sun(in, Com_JsonAt(suns, i)))
             return false;
-    for (size_t i = 0; i < Com_JsonSize(points); ++i)
-        if (!read_lamp(in, Com_JsonAt(points, i), false, cartridge))
-            return false;
-    for (size_t i = 0; i < Com_JsonSize(spots); ++i)
-        if (!read_lamp(in, Com_JsonAt(spots, i), true, cartridge))
-            return false;
+    if (!read_lamps(in, points, false, cartridge) || !read_lamps(in, spots, true, cartridge))
+        return false;
     for (size_t i = 0; i < Com_JsonSize(glows); ++i)
         if (!read_glow(in, Com_JsonAt(glows, i)))
             return false;
@@ -246,9 +291,10 @@ static bool read_scene(Reading *in, const Com_Json *scene, bool cartridge) {
 static bool read_baked(Reading *in, const Com_Json *baked) {
     static const char *const names[] = {"texels_per_metre", "rays", "bounces", nullptr};
     float density;
-    return (Pack_JsonOnly(baked, names) && between(baked, "texels_per_metre", 0.25, 16.0, &density) &&
-            whole(baked, "rays", 16.0, 1024.0) && whole(baked, "bounces", 0.0, 8.0)) ||
-           fault(in, "baked", "it breaks the form");
+    const bool counted = whole(baked, "rays", 16.0, 1024.0) && whole(baked, "bounces", 0.0, 8.0);
+    if (counted && Pack_JsonOnly(baked, names) && between(baked, "texels_per_metre", 0.25, 16.0, &density))
+        return true;
+    return fault(in, "baked", "it breaks the form");
 }
 
 /** Reads the style that the level opens with and the limits of its bake. */
@@ -258,20 +304,47 @@ static bool read_look(Reading *in, const Com_Json *look) {
     static const char *const ratio_names[] = {"least", "most", nullptr};
     const Com_Json *floor = Com_JsonMember(look, "floor"), *ratio = Com_JsonMember(look, "key_to_fill");
     MoTechLevelLight *level = &in->out->level;
-    float percentile, match, least, most;
-    if (!Pack_JsonOnly(look, names) || !between(look, "ceiling", 0.2, 1.0, &level->ceiling) ||
-        !Pack_JsonOnly(floor, floor_names) || !between(floor, "percentile", 1.0, 50.0, &percentile) ||
-        !between(floor, "match", 0.25, 2.0, &match) || !Pack_JsonOnly(ratio, ratio_names) ||
-        !between(ratio, "least", 1.0, 1000.0, &least) || !between(ratio, "most", 1.0, 1000.0, &most) || least >= most)
+    float percentile, match, least = 0.0f, most = 0.0f;
+    const bool members = Pack_JsonOnly(look, names) && Pack_JsonOnly(floor, floor_names) && Pack_JsonOnly(ratio, ratio_names);
+    const bool darkest = between(floor, "percentile", 1.0, 50.0, &percentile) && between(floor, "match", 0.25, 2.0, &match);
+    const bool ratios = between(ratio, "least", 1.0, 1000.0, &least) && between(ratio, "most", 1.0, 1000.0, &most) && least < most;
+    if (!members || !darkest || !ratios)
+        return fault(in, "look", "it breaks the form");
+    if (!between(look, "ceiling", 0.2, 1.0, &level->ceiling))
         return fault(in, "look", "it breaks the form");
     if (!motech_light_style_find(Com_JsonGetString(Com_JsonMember(look, "style"), nullptr), &level->style))
         return fault(in, "look", "the style is none that MoTech has");
     return true;
 }
 
+/** Reads the document of a level. */
+static bool read_profile(Reading *in, const Com_Json *doc, const char *level) {
+    static const char *const names[] = {"schema", "level", "scene", "baked", "look", nullptr};
+    if (!doc)
+        return fault(in, "document", "it is no JSON");
+    if (!Pack_JsonOnly(doc, names) || !Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.light-profile/2") ||
+        !Pack_JsonIs(Com_JsonMember(doc, "level"), level))
+        return fault(in, "document", "it is no motech.light-profile/2 of this level");
+    return read_scene(in, Com_JsonMember(doc, "scene"), strncmp(level, "ragewars:", 9) == 0) &&
+           read_baked(in, Com_JsonMember(doc, "baked")) && read_look(in, Com_JsonMember(doc, "look"));
+}
+
+/** Asks MoTech whether it takes the lights that were read. */
+static bool lights_taken(Reading *in) {
+    const Pack_LightProfile *out = in->out;
+    if (!motech_level_light_valid(&out->level))
+        return fault(in, "scene", "MoTech refuses the light of the level");
+    for (uint32_t i = 0; i < out->light_count; ++i)
+        if (!motech_light_valid(&out->lights[i]))
+            return fault(in, out->names[i], "MoTech refuses the light");
+    for (uint32_t i = 0; i < out->baked_light_count; ++i)
+        if (!motech_light_valid(&out->baked_lights[i]))
+            return fault(in, "a lamp of the bake", "MoTech refuses the light");
+    return true;
+}
+
 int Pack_LightProfileParse(const void *text, size_t size, const char *level, Pack_LightProfile *out, char *why,
                            size_t capacity) {
-    static const char *const names[] = {"schema", "level", "scene", "baked", "look", nullptr};
     if (why && capacity)
         why[0] = '\0';
     if (!text || !level || !out)
@@ -279,21 +352,9 @@ int Pack_LightProfileParse(const void *text, size_t size, const char *level, Pac
     *out = (Pack_LightProfile){0};
     Reading in = {.out = out, .why = why, .capacity = capacity};
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
-    bool ok = doc != nullptr || fault(&in, "document", "it is no JSON");
-    if (ok && (!Pack_JsonOnly(doc, names) || !Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.light-profile/2") ||
-               !Pack_JsonIs(Com_JsonMember(doc, "level"), level)))
-        ok = fault(&in, "document", "it is no motech.light-profile/2 of this level");
-    ok = ok && read_scene(&in, Com_JsonMember(doc, "scene"), strncmp(level, "ragewars:", 9) == 0) &&
-         read_baked(&in, Com_JsonMember(doc, "baked")) && read_look(&in, Com_JsonMember(doc, "look"));
+    const bool read = read_profile(&in, doc, level);
     Com_JsonFree(doc);
-    if (ok && !motech_level_light_valid(&out->level))
-        ok = fault(&in, "scene", "MoTech refuses the light of the level");
-    for (uint32_t i = 0; ok && i < out->light_count; ++i)
-        if (!motech_light_valid(&out->lights[i]))
-            ok = fault(&in, out->names[i], "MoTech refuses the light");
-    for (uint32_t i = 0; ok && i < out->baked_light_count; ++i)
-        if (!motech_light_valid(&out->baked_lights[i]))
-            ok = fault(&in, "a lamp of the bake", "MoTech refuses the light");
+    const bool ok = read && lights_taken(&in);
     int status = ok ? MOTECH_OK : MOTECH_ERR_FORMAT;
     if (ok && in.listed) {
         (void)fault(&in, "a live lamp", "the game cannot place it from a list of the level yet");

@@ -76,8 +76,20 @@ static bool ends_with_pk3(const char *name)
 {
     const size_t n = strlen(name);
     if (n < 5u) return false;
-    return name[n - 4] == '.' && tolower((unsigned char)name[n - 3]) == 'p' &&
-           tolower((unsigned char)name[n - 2]) == 'k' && name[n - 1] == '3';
+    const bool numbered = name[n - 4] == '.' && name[n - 1] == '3';
+    return numbered && tolower((unsigned char)name[n - 3]) == 'p' && tolower((unsigned char)name[n - 2]) == 'k';
+}
+
+/* Tells whether the caller gave a text that is not empty. */
+static bool given(const char *text)
+{
+    return text && *text;
+}
+
+/* Copies the name of an edition. One that does not fit is cut. */
+static void copy_edition(char out[64], const char *edition)
+{
+    if (snprintf(out, 64, "%s", edition) < 0) out[0] = '\0';
 }
 
 static bool is_dir_path(const char *path)
@@ -149,7 +161,7 @@ static int stack_add_pk3(PackStack *stack, const char *path, Pack_Role role, con
         return MOTECH_ERR_FORMAT;
     }
     PackLayer layer = {.kind = PACK_LAYER_PK3, .role = role, .pk3 = pk3};
-    if (edition_stem && *edition_stem) (void)snprintf(layer.edition, sizeof layer.edition, "%s", edition_stem);
+    if (given(edition_stem)) copy_edition(layer.edition, edition_stem);
     const int rc = stack_push(stack, &layer, id);
     if (rc != MOTECH_OK) Pack_Pk3Close(pk3);
     return rc;
@@ -253,100 +265,88 @@ static int add_additive(const char *user_dir, PackStack *stack)
     return rc;
 }
 
+/* Names the folder of a mod. False when the path is too long. */
+static bool name_mod_dir(char out[PACK_PATH_MAX], const char *user_dir, const char *fs_game)
+{
+    return snprintf(out, PACK_PATH_MAX, "%s/" MOTECH_PACK_MODS_DIR "/%s", user_dir, fs_game) < PACK_PATH_MAX;
+}
+
+/* Checks the names of the game and of the active mod, which may be absent. */
+static int check_names(const char *user_dir, const char *game_id, const char *fs_game)
+{
+    if (!given(user_dir) || !given(game_id) || !motech_pack_name_valid(game_id)) return MOTECH_ERR_INVALID;
+    if (!given(fs_game)) return MOTECH_OK;
+    char mod_dir[PACK_PATH_MAX];
+    if (!motech_pack_name_valid(fs_game) || !name_mod_dir(mod_dir, user_dir, fs_game)) return MOTECH_ERR_INVALID;
+    if (Pack_AdditiveFolder(mod_dir, fs_game)) {
+        (void)fprintf(stderr, "pack: mods/%s holds an additive pack, which belongs in " PACK_ADDITIVE_DIR "/\n", fs_game);
+        return MOTECH_ERR_INVALID;
+    }
+    return MOTECH_OK;
+}
+
+/* Puts the named archives of a folder on top, the first name first. An archive of a game is an edition. */
+static int add_archives(PackStack *stack, const char *dir, const NameVec *names, Pack_Role role, const char *id)
+{
+    for (size_t i = 0; i < names->count; ++i) {
+        char path[PACK_PATH_MAX];
+        char stem[64];
+        if (snprintf(path, sizeof path, "%s/%s", dir, names->items[i]) >= (int)sizeof path) return MOTECH_ERR_INVALID;
+        stem_of(names->items[i], stem);
+        const int rc = stack_add_pk3(stack, path, role, id, role == PACK_ROLE_GAME ? stem : nullptr);
+        if (rc != MOTECH_OK) return rc;
+    }
+    return MOTECH_OK;
+}
+
+/* Tier 4 (lowest): <USER_DIR>/games/<game_id>/ .pk3 packs in deterministic catalog order. */
+static int add_editions(PackStack *stack, const char *user_dir, const char *game_id)
+{
+    char dir[PACK_PATH_MAX];
+    if (snprintf(dir, sizeof dir, "%s/games/%s", user_dir, game_id) >= (int)sizeof dir) return MOTECH_ERR_INVALID;
+    NameVec names = {0};
+    int rc = collect_pk3_names(dir, &names);
+    if (rc != MOTECH_OK) return rc;
+    if (names.count > 1u) qsort((void *)names.items, names.count, sizeof *names.items, cmp_game_pk3_bottom_up);
+    rc = names.count ? add_archives(stack, dir, &names, PACK_ROLE_GAME, game_id) : MOTECH_ERR_NOT_FOUND;
+    namevec_free(&names);
+    return rc;
+}
+
+/* Tier 3: loose files in <USER_DIR>/overrides/<game_id>/ (optional). */
+static int add_overrides(PackStack *stack, const char *user_dir, const char *game_id)
+{
+    char dir[PACK_PATH_MAX];
+    if (snprintf(dir, sizeof dir, "%s/overrides/%s", user_dir, game_id) >= (int)sizeof dir) return MOTECH_ERR_INVALID;
+    return is_dir_path(dir) ? stack_add_dir(stack, dir, PACK_ROLE_OVERRIDES, game_id) : MOTECH_OK;
+}
+
+/* Tiers 2 & 1 (highest): active mod <USER_DIR>/mods/<fs_game>/ .pk3 packs then loose files. */
+static int add_mod(PackStack *stack, const char *user_dir, const char *fs_game)
+{
+    if (!given(fs_game)) return MOTECH_OK;
+    char dir[PACK_PATH_MAX];
+    if (!name_mod_dir(dir, user_dir, fs_game)) return MOTECH_ERR_INVALID;
+    if (!is_dir_path(dir)) return MOTECH_ERR_NOT_FOUND;
+    NameVec names = {0};
+    int rc = collect_pk3_names(dir, &names);
+    if (rc == MOTECH_OK) rc = add_archives(stack, dir, &names, PACK_ROLE_MOD, fs_game);
+    namevec_free(&names);
+    return rc == MOTECH_OK ? stack_add_dir(stack, dir, PACK_ROLE_MOD, fs_game) : rc;
+}
+
 /* Builds the complete layered stack from lowest to highest priority. A failed build may leave new additive packs held,
  * which the caller drops. */
 static int build_stack(const char *user_dir, const char *game_id, const char *fs_game, PackStack *out)
 {
     *out = (PackStack){0};
-    if (!user_dir || !*user_dir || !game_id || !*game_id || !motech_pack_name_valid(game_id)) return MOTECH_ERR_INVALID;
-    if (fs_game && *fs_game && !motech_pack_name_valid(fs_game)) return MOTECH_ERR_INVALID;
-    if (fs_game && *fs_game) {
-        char mod_dir[PACK_PATH_MAX];
-        if (snprintf(mod_dir, sizeof mod_dir, "%s/" MOTECH_PACK_MODS_DIR "/%s", user_dir, fs_game) >=
-            (int)sizeof mod_dir)
-            return MOTECH_ERR_INVALID;
-        if (Pack_AdditiveFolder(mod_dir, fs_game)) {
-            (void)fprintf(stderr, "pack: mods/%s holds an additive pack, which belongs in " PACK_ADDITIVE_DIR "/\n", fs_game);
-            return MOTECH_ERR_INVALID;
-        }
-    }
-
-    /* Tier 4 (lowest): <USER_DIR>/games/<game_id>/ .pk3 packs in deterministic catalog order. */
-    char games_dir[PACK_PATH_MAX];
-    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user_dir, game_id) >= (int)sizeof games_dir)
-        return MOTECH_ERR_INVALID;
-    NameVec game_pk3s = {0};
-    int rc = collect_pk3_names(games_dir, &game_pk3s);
-    if (rc != MOTECH_OK) return rc;
-    if (game_pk3s.count == 0) {
-        namevec_free(&game_pk3s);
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    if (game_pk3s.count > 1u) qsort((void *)game_pk3s.items,game_pk3s.count, sizeof *game_pk3s.items, cmp_game_pk3_bottom_up);
-    for (size_t i = 0; rc == MOTECH_OK && i < game_pk3s.count; ++i) {
-        char path[PACK_PATH_MAX];
-        char stem[64];
-        if (snprintf(path, sizeof path, "%s/%s", games_dir, game_pk3s.items[i]) >= (int)sizeof path) {
-            rc = MOTECH_ERR_INVALID;
-            break;
-        }
-        stem_of(game_pk3s.items[i], stem);
-        rc = stack_add_pk3(out, path, PACK_ROLE_GAME, game_id, stem);
-    }
-    namevec_free(&game_pk3s);
+    int rc = check_names(user_dir, game_id, fs_game);
+    if (rc == MOTECH_OK) rc = add_editions(out, user_dir, game_id);
     if (rc == MOTECH_OK) rc = add_additive(user_dir, out);
-    if (rc != MOTECH_OK) {
-        stack_free(out);
-        return rc;
-    }
-
-    /* Tier 3: loose files in <USER_DIR>/overrides/<game_id>/ (optional). */
-    char overrides_dir[PACK_PATH_MAX];
-    if (snprintf(overrides_dir, sizeof overrides_dir, "%s/overrides/%s", user_dir, game_id) >= (int)sizeof overrides_dir) {
-        stack_free(out);
-        return MOTECH_ERR_INVALID;
-    }
-    if (is_dir_path(overrides_dir)) {
-        rc = stack_add_dir(out, overrides_dir, PACK_ROLE_OVERRIDES, game_id);
-        if (rc != MOTECH_OK) {
-            stack_free(out);
-            return rc;
-        }
-    }
-
-    /* Tiers 2 & 1 (highest): active mod <USER_DIR>/mods/<fs_game>/ .pk3 packs then loose files. */
-    if (fs_game && *fs_game) {
-        char mod_dir[PACK_PATH_MAX];
-        if (snprintf(mod_dir, sizeof mod_dir, "%s/" MOTECH_PACK_MODS_DIR "/%s", user_dir, fs_game) >=
-            (int)sizeof mod_dir) {
-            stack_free(out);
-            return MOTECH_ERR_INVALID;
-        }
-        if (!is_dir_path(mod_dir)) {
-            stack_free(out);
-            return MOTECH_ERR_NOT_FOUND;
-        }
-        NameVec mod_pk3s = {0};
-        rc = collect_pk3_names(mod_dir, &mod_pk3s);
-        if (rc == MOTECH_OK) {
-            for (size_t i = 0; rc == MOTECH_OK && i < mod_pk3s.count; ++i) {
-                char path[PACK_PATH_MAX];
-                if (snprintf(path, sizeof path, "%s/%s", mod_dir, mod_pk3s.items[i]) >= (int)sizeof path) {
-                    rc = MOTECH_ERR_INVALID;
-                    break;
-                }
-                rc = stack_add_pk3(out, path, PACK_ROLE_MOD, fs_game, nullptr);
-            }
-        }
-        namevec_free(&mod_pk3s);
-        if (rc == MOTECH_OK) rc = stack_add_dir(out, mod_dir, PACK_ROLE_MOD, fs_game);
-        if (rc != MOTECH_OK) {
-            stack_free(out);
-            return rc;
-        }
-    }
-
-    return MOTECH_OK;
+    if (rc == MOTECH_OK) rc = add_overrides(out, user_dir, game_id);
+    if (rc == MOTECH_OK) rc = add_mod(out, user_dir, fs_game);
+    if (rc != MOTECH_OK) stack_free(out);
+    return rc;
 }
 
 /* ---- MoTechFs bridge over PackContext ---- */
@@ -454,6 +454,29 @@ static int collect_name_cb(void *user, const char *name)
     return MOTECH_OK;
 }
 
+/* Collects the names that a loose folder holds in a virtual folder. */
+static void list_dir_layer(const PackLayer *l, const char *rel, ListCollector *col)
+{
+    const MoTechFs *posix = motech_fs_host();
+    char full[PACK_PATH_MAX];
+    const int n = *rel ? snprintf(full, sizeof full, "%s/%s", l->dir, rel) : snprintf(full, sizeof full, "%s", l->dir);
+    if (n <= 0 || (size_t)n >= sizeof full || posix->kind(posix->self, full) != MOTECH_FS_DIR) return;
+    col->skip_pk3 = l->role == PACK_ROLE_MOD && !*rel;
+    (void)posix->list(posix->self, full, collect_name_cb, col);
+}
+
+/* Hands the names to the caller in order, each one once. */
+static int emit_names(const NameVec *names, MoTechFsNameFn fn, void *user)
+{
+    if (names->count > 1u) qsort((void *)names->items, names->count, sizeof *names->items, cmp_str_ptr);
+    int rc = MOTECH_OK;
+    for (size_t i = 0; rc == MOTECH_OK && i < names->count; ++i) {
+        if (i > 0 && strcmp(names->items[i - 1], names->items[i]) == 0) continue;
+        rc = fn(user, names->items[i]);
+    }
+    return rc;
+}
+
 static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
 {
     PackContext *ctx = (PackContext *)self;
@@ -462,31 +485,18 @@ static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *use
 
     ListCollector col = {0};
     pack_mutex_lock(&ctx->mutex);
-    const MoTechFs *posix = motech_fs_host();
     for (size_t i = 0; i < ctx->stack.count && col.err == MOTECH_OK; ++i) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
             col.skip_pk3 = false;
             (void)Pack_Pk3ListDir(l->pk3, rel, collect_name_cb, &col);
         } else {
-            char full[PACK_PATH_MAX];
-            const int n = *rel ? snprintf(full, sizeof full, "%s/%s", l->dir, rel)
-                               : snprintf(full, sizeof full, "%s", l->dir);
-            if (n > 0 && (size_t)n < sizeof full && posix->kind(posix->self, full) == MOTECH_FS_DIR) {
-                col.skip_pk3 = l->role == PACK_ROLE_MOD && !*rel;
-                (void)posix->list(posix->self, full, collect_name_cb, &col);
-            }
+            list_dir_layer(l, rel, &col);
         }
     }
     pack_mutex_unlock(&ctx->mutex);
 
-    int rc = col.err;
-    if (rc == MOTECH_OK && col.names.count > 1u)
-        qsort((void *)col.names.items,col.names.count, sizeof *col.names.items, cmp_str_ptr);
-    for (size_t i = 0; rc == MOTECH_OK && i < col.names.count; ++i) {
-        if (i > 0 && strcmp(col.names.items[i - 1], col.names.items[i]) == 0) continue;
-        rc = fn(user, col.names.items[i]);
-    }
+    const int rc = col.err == MOTECH_OK ? emit_names(&col.names, fn, user) : col.err;
     namevec_free(&col.names);
     return rc;
 }
@@ -519,7 +529,7 @@ static PackContext *find_context(const MoTechVfs *vfs)
 
 int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game)
 {
-    if (!vfs || !user_dir || !*user_dir || !game_id || !*game_id) return MOTECH_ERR_INVALID;
+    if (!vfs || !given(user_dir) || !given(game_id)) return MOTECH_ERR_INVALID;
     PackContext *existing = find_context(vfs);
     if (existing) return Pack_Reload(vfs, user_dir, game_id, fs_game);
     /* The additive packs belong to one mount, whose release frees them. */
@@ -574,7 +584,7 @@ int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game)
 
 int Pack_Reload(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game)
 {
-    if (!vfs || !user_dir || !*user_dir || !game_id || !*game_id) return MOTECH_ERR_INVALID;
+    if (!vfs || !given(user_dir) || !given(game_id)) return MOTECH_ERR_INVALID;
     PackContext *ctx = find_context(vfs);
     if (!ctx) return Pack_MountGame(vfs, user_dir, game_id, fs_game);
 
@@ -631,7 +641,7 @@ size_t Pack_MountedEditions(const MoTechVfs *vfs, char out[][64], size_t cap)
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->role != PACK_ROLE_GAME || !l->edition[0]) continue;
-        if (out && total < cap) (void)snprintf(out[total], 64u, "%s", l->edition);
+        if (out && total < cap) copy_edition(out[total], l->edition);
         ++total;
     }
     pack_mutex_unlock(&ctx->mutex);
@@ -660,7 +670,7 @@ static size_t count_files_recursive(const char *dir)
 
 size_t Pack_OverrideFileCount(const char *user_dir, const char *game_id)
 {
-    if (!user_dir || !*user_dir || !game_id || !*game_id) return 0;
+    if (!given(user_dir) || !given(game_id)) return 0;
     char dir[PACK_PATH_MAX];
     if (snprintf(dir, sizeof dir, "%s/overrides/%s", user_dir, game_id) >= (int)sizeof dir) return 0;
     return count_files_recursive(dir);

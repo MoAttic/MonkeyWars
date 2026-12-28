@@ -38,6 +38,16 @@ typedef struct {
     uint32_t crc;
 } Pk3Entry;
 
+/* The most bytes of a folder and of a name in it that a listing takes, each with its end. */
+enum { LIST_PREFIX = 512, LIST_NAME = 256 };
+
+/* Where the central directory of an archive stands. */
+typedef struct {
+    size_t entries;
+    uint32_t size;
+    uint32_t offset;
+} Directory;
+
 struct Pack_Pk3 {
     int fd;
     uint8_t *mapped;
@@ -172,10 +182,23 @@ static bool safe_rel_path(const char *path, size_t len)
         if (c != '/') continue;
         const size_t seg = i - start;
         if (seg == 0) return false;
-        if (path[start] == '.' && (seg == 1 || (seg == 2 && path[start + 1] == '.'))) return false;
+        const bool here = seg == 1 && path[start] == '.';
+        const bool above = seg == 2 && path[start] == '.' && path[start + 1] == '.';
+        if (here || above) return false;
         start = i + 1;
     }
     return true;
+}
+
+/* What is wrong with the storage of an entry, or nullptr. */
+static const char *storage_fault(const uint8_t *record)
+{
+    const uint32_t comp_size = read_le32(record + 20);
+    const uint32_t uncomp_size = read_le32(record + 24);
+    if (((uint32_t)read_le16(record + 8) & 1u) != 0) return "encrypted pk3 entries are not supported";
+    if (read_le16(record + 10) != 0 || comp_size != uncomp_size) return "pk3 must use uncompressed STORE mode (method 0)";
+    if (uncomp_size == UINT32_MAX) return "zip64 pk3 archives are not supported";
+    return nullptr;
 }
 
 /* Reads the central directory records into pk3->entries and pk3->names. nullptr, or what is wrong with them. */
@@ -191,10 +214,6 @@ static const char *index_entries(Pack_Pk3 *pk3, const uint8_t *cd, size_t cd_siz
     for (size_t i = 0; i < total_entries; ++i) {
         if (cd_size - at < 46u || read_le32(cd + at) != 0x02014b50u) return "corrupt pk3 central directory entry";
         const uint8_t *p = cd + at;
-        const uint16_t flags_field = read_le16(p + 8);
-        const uint16_t method = read_le16(p + 10);
-        const uint32_t comp_size = read_le32(p + 20);
-        const uint32_t uncomp_size = read_le32(p + 24);
         const size_t name_len = read_le16(p + 28);
         const size_t tail_len = (size_t)read_le16(p + 30) + read_le16(p + 32);
         const uint32_t local_off = read_le32(p + 42);
@@ -202,9 +221,8 @@ static const char *index_entries(Pack_Pk3 *pk3, const uint8_t *cd, size_t cd_siz
         const char *name = (const char *)(p + 46);
         at += 46u + name_len + tail_len;
         if (name_len > 0 && name[name_len - 1] == '/') continue; /* skip directory stubs */
-        if (((uint32_t)flags_field & 1u) != 0) return "encrypted pk3 entries are not supported";
-        if (method != 0 || comp_size != uncomp_size) return "pk3 must use uncompressed STORE mode (method 0)";
-        if (uncomp_size == UINT32_MAX) return "zip64 pk3 archives are not supported";
+        const char *fault = storage_fault(p);
+        if (fault) return fault;
         if (!safe_rel_path(name, name_len) || (uint64_t)local_off + 30u > pk3->file_size)
             return "invalid pk3 entry path or offset";
         char *stored = pk3->names + name_pos;
@@ -215,11 +233,132 @@ static const char *index_entries(Pack_Pk3 *pk3, const uint8_t *cd, size_t cd_siz
             .name = stored,
             .name_hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, stored, strlen(stored)),
             .local_offset = local_off,
-            .size = uncomp_size,
+            .size = read_le32(p + 24),
             .crc = read_le32(p + 16),
         };
     }
     return nullptr;
+}
+
+/* Opens a file for reading that no child process inherits. The descriptor, or -1. */
+static int open_file(const char *path)
+{
+#if defined(_WIN32)
+    return open(path, (int)((unsigned)O_RDONLY | (unsigned)O_BINARY));
+#else
+    const int fd = open(path, O_RDONLY);
+    if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) != 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+#endif
+}
+
+/* Readies the reads of the file: a mapping where allow_mmap asks for one and the system gives it, and the lock of the
+ * descriptor. nullptr, or what is wrong. */
+static const char *ready_reads(Pack_Pk3 *pk3, bool allow_mmap)
+{
+#if !defined(_WIN32)
+    pk3->io_lock = lock_create();
+    if (!pk3->io_lock) return "out of memory";
+    if (allow_mmap && pk3->file_size <= (uint64_t)SIZE_MAX) {
+        void *p = mmap(nullptr, (size_t)pk3->file_size, PROT_READ, MAP_PRIVATE, pk3->fd, 0);
+        if (p != MAP_FAILED) pk3->mapped = (uint8_t *)p;
+    }
+#else
+    (void)pk3;
+    (void)allow_mmap;
+#endif
+    return nullptr;
+}
+
+/* Finds the end record of the central directory in the last bytes of the file, or nullptr. */
+static const uint8_t *find_end(const uint8_t *tail, size_t size)
+{
+    for (size_t i = size - 22u + 1u; i-- > 0;)
+        if (read_le32(tail + i) == 0x06054b50u && i + 22u + read_le16(tail + i + 20) <= size) return tail + i;
+    return nullptr;
+}
+
+/* Reads where the central directory stands from the last bytes of the file. nullptr, or what is wrong. */
+static const char *read_end(const Pack_Pk3 *pk3, Directory *out)
+{
+    const size_t size = pk3->file_size < 65557u ? (size_t)pk3->file_size : 65557u;
+    uint8_t *tail = malloc(size);
+    if (!tail || !read_at(pk3, pk3->file_size - size, tail, size)) {
+        free(tail);
+        return "cannot read pk3 tail";
+    }
+    const uint8_t *end = find_end(tail, size);
+    if (end) *out = (Directory){.entries = read_le16(end + 10), .size = read_le32(end + 12), .offset = read_le32(end + 16)};
+    free(tail);
+    if (!end) return "missing zip end of central directory";
+    if (out->entries == 0xffffu || out->size == 0xffffffffu || out->offset == 0xffffffffu)
+        return "zip64 pk3 archives are not supported";
+    if ((uint64_t)out->offset + out->size > pk3->file_size || out->size > (64u << 20u))
+        return "damaged pk3 central directory";
+    return nullptr;
+}
+
+/* Reads the entries of the central directory in the order of their names. nullptr, or what is wrong. */
+static const char *read_directory(Pack_Pk3 *pk3)
+{
+    Directory at = {0};
+    const char *fault = read_end(pk3, &at);
+    if (fault) return fault;
+    uint8_t *cd = malloc(at.size ? at.size : 1u);
+    if (!cd || !read_at(pk3, at.offset, cd, at.size)) {
+        free(cd);
+        return "cannot read pk3 central directory";
+    }
+    fault = index_entries(pk3, cd, at.size, at.entries);
+    free(cd);
+    if (!fault && pk3->count > 1u) qsort(pk3->entries, pk3->count, sizeof *pk3->entries, cmp_entry);
+    return fault;
+}
+
+/* Build O(1) hash table (load factor <= 0.5). nullptr, or what is wrong. */
+static const char *hash_entries(Pack_Pk3 *pk3)
+{
+    size_t hcap = 64u;
+    while (hcap < pk3->count * 2u + 16u) hcap *= 2u;
+    pk3->hash_slots = calloc(hcap, sizeof *pk3->hash_slots);
+    if (!pk3->hash_slots) return "out of memory";
+    pk3->hash_cap = hcap;
+    const size_t mask = hcap - 1u;
+    for (size_t i = 0; i < pk3->count; ++i) {
+        if (i > 0 && strcmp(pk3->entries[i - 1].name, pk3->entries[i].name) == 0) return "duplicate entry in pk3";
+        size_t pos = pk3->entries[i].name_hash & mask;
+        while (pk3->hash_slots[pos]) pos = (pos + 1u) & mask;
+        pk3->hash_slots[pos] = (uint32_t)(i + 1u);
+    }
+    return nullptr;
+}
+
+/* Opens the file and gives it an archive that holds no entries yet. nullptr with *fault set on failure. */
+static Pack_Pk3 *open_archive(const char *path, const char **fault)
+{
+    const int fd = open_file(path);
+    if (fd < 0) {
+        *fault = "cannot open pk3 file";
+        return nullptr;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 22) {
+        close(fd);
+        *fault = "not a valid pk3 file";
+        return nullptr;
+    }
+    Pack_Pk3 *pk3 = calloc(1, sizeof *pk3);
+    if (!pk3) {
+        close(fd);
+        *fault = "out of memory";
+        return nullptr;
+    }
+    pk3->fd = fd;
+    pk3->file_size = (uint64_t)st.st_size;
+    return pk3;
 }
 
 static Pack_Pk3 *open_impl(const char *path, bool allow_mmap, char *error, size_t error_cap)
@@ -228,129 +367,15 @@ static Pack_Pk3 *open_impl(const char *path, bool allow_mmap, char *error, size_
         set_err(error, error_cap, "invalid pk3 path");
         return nullptr;
     }
-#if defined(_WIN32)
-    const int flags = (int)((unsigned)O_RDONLY | (unsigned)O_BINARY);
-#else
-    const int flags = O_RDONLY;
-#endif
-    const int fd = open(path, flags);
-#if !defined(_WIN32)
-    if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) != 0) {
-        close(fd);
-        set_err(error, error_cap, "cannot open pk3 file");
-        return nullptr;
-    }
-#endif
-    if (fd < 0) {
-        set_err(error, error_cap, "cannot open pk3 file");
-        return nullptr;
-    }
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 22) {
-        close(fd);
-        set_err(error, error_cap, "not a valid pk3 file");
-        return nullptr;
-    }
-    Pack_Pk3 *pk3 = calloc(1, sizeof *pk3);
-    if (!pk3) {
-        close(fd);
-        set_err(error, error_cap, "out of memory");
-        return nullptr;
-    }
-    pk3->fd = fd;
-    pk3->file_size = (uint64_t)st.st_size;
-
-#if !defined(_WIN32)
-    pk3->io_lock = lock_create();
-    if (!pk3->io_lock) {
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "out of memory");
-        return nullptr;
-    }
-    if (allow_mmap && pk3->file_size <= (uint64_t)SIZE_MAX) {
-        void *p = mmap(nullptr, (size_t)pk3->file_size, PROT_READ, MAP_PRIVATE, fd, 0);
-        if (p != MAP_FAILED) pk3->mapped = (uint8_t *)p;
-    }
-#else
-    (void)allow_mmap;
-#endif
-
-    const size_t tail = pk3->file_size < 65557u ? (size_t)pk3->file_size : 65557u;
-    uint8_t *buf = malloc(tail);
-    if (!buf || !read_at(pk3, pk3->file_size - tail, buf, tail)) {
-        free(buf);
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "cannot read pk3 tail");
-        return nullptr;
-    }
-    long eocd = -1;
-    for (long i = (long)tail - 22; i >= 0; --i) {
-        if (read_le32(buf + i) == 0x06054b50u && (size_t)i + 22u + read_le16(buf + i + 20) <= tail) {
-            eocd = i;
-            break;
-        }
-    }
-    if (eocd < 0) {
-        free(buf);
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "missing zip end of central directory");
-        return nullptr;
-    }
-    const size_t total_entries = read_le16(buf + eocd + 10);
-    const uint32_t cd_size = read_le32(buf + eocd + 12);
-    const uint32_t cd_offset = read_le32(buf + eocd + 16);
-    free(buf);
-
-    if (total_entries == 0xffffu || cd_size == 0xffffffffu || cd_offset == 0xffffffffu) {
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "zip64 pk3 archives are not supported");
-        return nullptr;
-    }
-    if ((uint64_t)cd_offset + cd_size > pk3->file_size || cd_size > (64u << 20u)) {
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "damaged pk3 central directory");
-        return nullptr;
-    }
-    uint8_t *cd = malloc(cd_size ? cd_size : 1u);
-    if (!cd || !read_at(pk3, cd_offset, cd, cd_size)) {
-        free(cd);
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "cannot read pk3 central directory");
-        return nullptr;
-    }
-
-    const char *fault = index_entries(pk3, cd, cd_size, total_entries);
-    free(cd);
-    if (fault) {
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, fault);
-        return nullptr;
-    }
-
-    if (pk3->count > 1u) qsort(pk3->entries, pk3->count, sizeof *pk3->entries, cmp_entry);
-
-    /* Build O(1) hash table (load factor <= 0.5). */
-    size_t hcap = 64u;
-    while (hcap < pk3->count * 2u + 16u) hcap *= 2u;
-    pk3->hash_slots = calloc(hcap, sizeof *pk3->hash_slots);
-    if (!pk3->hash_slots) {
-        Pack_Pk3Close(pk3);
-        set_err(error, error_cap, "out of memory");
-        return nullptr;
-    }
-    pk3->hash_cap = hcap;
-    const size_t mask = hcap - 1u;
-    for (size_t i = 0; i < pk3->count; ++i) {
-        if (i > 0 && strcmp(pk3->entries[i - 1].name, pk3->entries[i].name) == 0) {
-            Pack_Pk3Close(pk3);
-            set_err(error, error_cap, "duplicate entry in pk3");
-            return nullptr;
-        }
-        size_t pos = pk3->entries[i].name_hash & mask;
-        while (pk3->hash_slots[pos]) pos = (pos + 1u) & mask;
-        pk3->hash_slots[pos] = (uint32_t)(i + 1u);
-    }
-    return pk3;
+    const char *fault = nullptr;
+    Pack_Pk3 *pk3 = open_archive(path, &fault);
+    if (pk3) fault = ready_reads(pk3, allow_mmap);
+    if (!fault) fault = read_directory(pk3);
+    if (!fault) fault = hash_entries(pk3);
+    if (!fault) return pk3;
+    Pack_Pk3Close(pk3);
+    set_err(error, error_cap, fault);
+    return nullptr;
 }
 
 Pack_Pk3 *Pack_Pk3Open(const char *path, char *error, size_t error_cap)
@@ -448,7 +473,8 @@ static int resolve_data_offset(const Pack_Pk3 *pk3, const Pk3Entry *e, uint64_t 
 
 int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size)
 {
-    if (!pk3 || !rel_path || !data || !size) return MOTECH_ERR_INVALID;
+    const bool asked = rel_path && data && size;
+    if (!pk3 || !asked) return MOTECH_ERR_INVALID;
     *data = nullptr;
     *size = 0;
     const Pk3Entry *e = find_entry(pk3, rel_path);
@@ -469,34 +495,44 @@ int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, vo
     return MOTECH_OK;
 }
 
+/* Tells whether the archive holds a file of the first length bytes of a name. Names such as name-x may sort between the
+ * file and the folder of one name. */
+static bool file_of(const Pack_Pk3 *pk3, const char *name, size_t length)
+{
+    char file[LIST_PREFIX + LIST_NAME];
+    memcpy(file, name, length);
+    file[length] = '\0';
+    return find_entry(pk3, file) != nullptr;
+}
+
+/* The bytes of the name of a file or folder that a listing gives for the rest of a path, 0 for one that was given last,
+ * is empty or is too long. */
+static size_t listed_length(const char *rest, const char *last)
+{
+    const size_t seg = strcspn(rest, "/");
+    if (seg >= LIST_NAME) return 0;
+    return seg == strlen(last) && memcmp(last, rest, seg) == 0 ? 0 : seg;
+}
+
 int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user)
 {
     if (!pk3 || !fn) return MOTECH_ERR_INVALID;
-    char prefix[512] = "";
+    char prefix[LIST_PREFIX] = "";
     size_t plen = 0;
     if (rel_dir && *rel_dir) {
         const int n = snprintf(prefix, sizeof prefix, "%s/", rel_dir);
         if (n <= 0 || (size_t)n >= sizeof prefix) return MOTECH_ERR_INVALID;
         plen = (size_t)n;
     }
-    char last[256] = "";
+    char last[LIST_NAME] = "";
     const size_t start = plen ? lower_bound(pk3, prefix) : 0u;
     for (size_t i = start; i < pk3->count; ++i) {
         const char *name = pk3->entries[i].name;
         if (plen && strncmp(name, prefix, plen) != 0) break;
         const char *rest = name + plen;
-        const char *slash = strchr(rest, '/');
-        const size_t seg = slash ? (size_t)(slash - rest) : strlen(rest);
-        if (seg == 0 || seg >= sizeof last) continue;
-        if (seg == strlen(last) && memcmp(last, rest, seg) == 0) continue;
-        if (slash) {
-            /* A file of this name was already listed. Names such as name-x may sort between. */
-            char file[sizeof prefix + sizeof last];
-            memcpy(file, name, plen + seg);
-            file[plen + seg] = '\0';
-            if (find_entry(pk3, file))
-                continue;
-        }
+        const size_t seg = listed_length(rest, last);
+        if (seg == 0) continue;
+        if (rest[seg] == '/' && file_of(pk3, name, plen + seg)) continue; /* a file of this name was already listed */
         memcpy(last, rest, seg);
         last[seg] = '\0';
         const int rc = fn(user, last);

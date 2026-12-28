@@ -19,6 +19,7 @@
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "CINEMA/CINEMA.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_FALLS.H"
 
 #include <string.h>
 
@@ -217,7 +218,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
             const u32 value = (u32)Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
             ((SharedPlayer *)actor)->laps = (s32)((value & 0xFFU) >> 1U) + 1;
         }
-        if (g_gameControllerMode == 4 && Player_IsHumanSeat((SharedPlayer *)actor) && g_currentStagePreset != 0) {
+        const bool falls = g_gameControllerMode != 1 && Trial_CountsFalls();
+        if (falls && Player_IsHumanSeat((SharedPlayer *)actor) && g_currentStagePreset != 0) {
             ((SharedPlayer *)actor)->laps = g_currentStagePreset->lives;
         }
         ((SharedPlayer *)actor)->runType = 1;

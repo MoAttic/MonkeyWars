@@ -438,6 +438,20 @@ static __inline__ void navigationTurnRight(CVector3 *v) {
     v->z = -v->y;
     v->y = 0.0f;
 }
+/**
+ * Gives where the way a bot walks starts: at its node, or where it stands while it is on none. A bot is on none after its AI was
+ * reset, and the graph holds no point for that.
+ * @param graph The graph of the level.
+ * @param controller The AI of the bot.
+ * @return The start of the way.
+ */
+static CVector3 navigationWayStart(CNavData *graph, const AiController *controller) {
+    if (controller->current == -1) {
+        return ((const SharedPlayer *)controller->player)->actor.position0;
+    }
+    return Portal_GetGraphPoint(graph, controller->current)->position;
+}
+
 void Nav_UpdatePlayerSteering(AiController *controller) {
     CNavData *graph;
     CVector3 delta;
@@ -489,7 +503,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             desired.y = 0.0f;
             desired.z = sinf(angle);
             ((SharedPlayer *)player)->liftInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
-            tangent = Portal_GetGraphPoint(graph, controller->current)->position;
+            tangent = navigationWayStart(graph, controller);
             tangent.x -= controller->destination.x;
             tangent.z -= controller->destination.z;
             navigationTurnLeft(&tangent);
@@ -594,7 +608,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             desired.x = controller->destination.x - position->x;
             desired.z = controller->destination.z - position->z;
             desired.y = 0.0f;
-            tangent = Portal_GetGraphPoint(graph, controller->current)->position;
+            tangent = navigationWayStart(graph, controller);
             tangent.x -= controller->destination.x;
             tangent.z -= controller->destination.z;
             navigationTurnLeft(&tangent);

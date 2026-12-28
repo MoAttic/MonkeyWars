@@ -49,7 +49,8 @@ struct Shared_PlayerSettingsRecord {
     u8 watched; /* +0x96: a bot with a view of its own */
     u8 drawnRack; /* +0x97: the weapons are a drawn Quickmatch rack, so a spawn also brings their ammunition */
     u16 look; /* +0x98: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
-    u8 partner; /* +0x9A: a bot the players chose for Player 2 of a Trial (PORT/TRIAL_PARTNER.H) */
+    u8 partner; /* +0x9A: a bot on the side of the humans of a Trial, a TrialPartner (PORT/TRIAL_PARTNER.H) */
+    u8 stamina; /* +0x9B: how many times the health of its character a fighter has on top of it, for a champion of a run */
 
 };
 #if defined(__has_include)

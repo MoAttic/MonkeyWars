@@ -6,6 +6,8 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/STATERECAT91.H"
+#include "PORT/TRIAL_FALLS.H"
 #include "test_check.h"
 
 #include <limits.h>
@@ -128,6 +130,23 @@ int main(void) {
             }
         }
     }
+
+    /* A boss room of a Trials run gives its human the falls of the room. A room with a goal counts none. */
+    static Preset room = {.lives = 3};
+    g_currentStagePreset = &room;
+    g_gameSettings.local = 1;
+    settings_bytes[0xD] = g_gameSettings.controllerMode = FALLS_MODE_RUN;
+    for (int goal = 0; goal < 2; goal++) {
+        memset(player, 0, sizeof *player);
+        memset(record, 0, sizeof *record);
+        player->record = (void *)record;
+        player->laps = -5;
+        g_gameSettings.counters.mode = goal * 6;
+        g_gameSettings.counters.m_bFragTagOn = 0;
+        Player_ResetPlayerForRound(player, INT_MAX);
+        Test_Check(player->laps == (goal ? -5 : 3), "three falls lose a boss room, and none a room with a goal");
+    }
+    g_currentStagePreset = NULL;
     free(record);
     free(player);
     (void)puts("round_reset: ok");

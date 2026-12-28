@@ -55,6 +55,7 @@
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_LIGHT.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
+#include "game/include/TRIALS/TRIALS_FLOW.H"
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
 #include "input/in_pak.h"
@@ -107,6 +108,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_map.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_fade.h"
@@ -1575,6 +1577,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int moved = UI_SelectTick();
     if (moved != MOTECH_OK)
         (void)fprintf(stderr, "tick: the fighter bays were refused: %s\n", motech_status_name(moved));
+    const int scrolled = TrialMap_Tick();
+    if (scrolled != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
 }
 
 /** The menu input each menu action of the Input plugin sends. */
@@ -2134,8 +2139,12 @@ static int engine_boot(const SysOptions *options) {
     return 0;
 }
 
-/** Puts the pak that came with the ROM into the first controller and opens the shelf of the paks. */
-static void paks_open(void) {
+/**
+ * Puts the pak that came with the ROM into the first controller, opens the shelf of the paks and reads the maps of the packs.
+ *
+ * @return False when the maps were refused.
+ */
+static bool paks_open(void) {
     if (boot_cpak_path[0]) {
         (void)motech_cvar_set(motech_engine_cvars(engine), "in_pak1", boot_cpak_path);
         (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
@@ -2148,6 +2157,10 @@ static void paks_open(void) {
         shelved = IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), shelf);
     if (shelved != MOTECH_OK) /* the slots stay as they are and the pages show a pak that cannot be used */
         (void)fprintf(stderr, "input: the Controller Pak shelf is refused: %s\n", motech_status_name(shelved));
+    const int climbs = TrialsFlow_Boot(shelf, motech_engine_fs(engine));
+    if (climbs != MOTECH_OK)
+        (void)fprintf(stderr, "trials: the maps of the packs are not read: %s\n", motech_status_name(climbs));
+    return climbs == MOTECH_OK;
 }
 
 /**
@@ -2200,6 +2213,7 @@ static int engine_play(void) {
  */
 static int engine_teardown(bool window, bool booted, int result) {
     Net_GameClose(); /* tells the other machines while the clock and the game still run */
+    TrialsFlow_Shutdown();
     if (!CL_CaptureClose())
         result = EXIT_RUNTIME;
     Sys_FrameReconcileSet(nullptr, nullptr);
@@ -2278,9 +2292,8 @@ static int run_engine(const SysOptions *options, const char *base) {
     if (result)
         goto done;
     booted = true;
-    paks_open();
     result = EXIT_RUNTIME;
-    if (!audio_start())
+    if (!paks_open() || !audio_start())
         goto done;
     if (!live_start()) {
         (void)fprintf(stderr, "live: the live apply seam did not start\n");

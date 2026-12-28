@@ -6,7 +6,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core OR NOT UNIX)
     return()
 endif()
 set(flow_src "${PROJECT_SOURCE_DIR}/code/game/src")
-add_executable(test_game_flow_determinism
+add_executable(test_game_flow_determinism "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     test_game_flow_determinism.c
     flow_stubs.c
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"

@@ -7,7 +7,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(target test_frontend_pause_key_and_ammo_fixes)
 set_source_files_properties("${game}/FRONTEND/KEY/KEY.c"
     PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c
+add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${game}/FRONTEND/PAUSE/PAUSE_ACTION.c"
     "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
     "${game}/FRONTEND/KEY/KEY.c"

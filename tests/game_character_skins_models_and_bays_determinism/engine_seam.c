@@ -209,6 +209,10 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
 }
 
 /** The picture of the loadout items: the middle half of the target. */
+MwuiCells UI_SelectBagCells(int item) {
+    const int row = item / 3;
+    return (MwuiCells){(float)(34 * (item - 3 * row)), (float)(34 * row), 34, 34};
+}
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     *out = (MwuiRect){target_w * 0.25f, target_h * 0.25f, target_w * 0.75f, target_h * 0.75f};
     return MOTECH_OK;

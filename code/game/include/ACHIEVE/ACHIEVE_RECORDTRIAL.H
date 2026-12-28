@@ -11,6 +11,7 @@ typedef struct TrialOutcome {
     int failed;        /* 1 for a lost trial */
     int repeated;      /* 1 when the reward of the trial was taken before */
     int reward;        /* the result of Match_ApplyLevelCompletionReward, which is also its model, or -1 */
+    const char *words; /* names the reward in place of the words of its number, nullptr for those */
     int badge;         /* the achievement a boss trial gave for the first time, or -1 */
     int unlocked;      /* the character the last trial of the ladder unlocked, or -1 */
     int ladder_done;   /* 1 for the won last trial of the timed trials */
@@ -29,6 +30,13 @@ const TrialOutcome *Achieve_TrialOutcome(void);
  * @return MOTECH_OK, or the first refusal of a card, which Achieve_SaveText then names.
  */
 int Achieve_RecordTrialResult(void);
+
+/**
+ * Gives the result of a match of a Trials run the reward its page shows, after Achieve_RecordTrialResult.
+ * @param reward The number of a reward of the cartridge, which is also its model, or -1 for one with words alone.
+ * @param words Its words, which stay, or nullptr for those of the number.
+ */
+void Achieve_GiveReward(int reward, const char *words);
 
 /**
  * Tells whether a human of the match came from a Controller Pak, so a save has a card to go to.

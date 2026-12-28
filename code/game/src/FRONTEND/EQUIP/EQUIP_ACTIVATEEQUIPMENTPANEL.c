@@ -9,6 +9,8 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 
 extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
@@ -106,7 +108,9 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     const bool weapon = category == 2 || category == 3;
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
-    value = value >= 0 && value < count ? value : 0;
+    if (value < 0 || value >= count) {
+        value = turn > 0 ? -1 : 0; /* a free slot turns to the first item, or back to the last */
+    }
     /* Each pass looks at the next entry, so one lap sees them all. */
     for (s32 tries = 0; tries < count; tries++) {
         value = (value + turn + count) % count;
@@ -114,8 +118,10 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         for (s32 i = low; i <= high; i++) {
             taken = taken || panel->values[i] == value;
         }
-        const bool locked = weapon && weapon_locked(player, value);
-        if (!taken && !locked) {
+        const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+        const bool shut = run ? !TrialsFlow_WeaponOpen(player, Equip_ColumnItem(category, value)->kind)
+                              : weapon && weapon_locked(player, value);
+        if (!taken && !shut) {
             Equip_ShowEquipChoice(player, category, value);
             panel->values[category] = value;
             return;

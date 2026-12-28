@@ -13,6 +13,7 @@
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "TRIALS/TRIALS_MATCH.H"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
@@ -102,8 +103,9 @@ static int character_weapons(const Shared_PlayerSettingsRecord *record, int play
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
-    return g_gameSettings.controllerMode == 2 ? carried_weapons(record, weapons_out, max_weapons)
-                                              : character_weapons(record, player, weapons_out, max_weapons);
+    const bool chosen = g_gameSettings.controllerMode == 2 || g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    return chosen ? carried_weapons(record, weapons_out, max_weapons)
+                  : character_weapons(record, player, weapons_out, max_weapons);
 }
 
 int UI_Options_GetPauseLoadout(const Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons) {

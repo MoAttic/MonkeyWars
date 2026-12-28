@@ -6,6 +6,7 @@
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(units
+    "${root}/tests/plain_match/no_run.c"
     "${root}/code/game/src/MENU/SELECTION/SELECT_ACTION.c"
     "${root}/code/game/src/MENU/SELECTION/SELECTION_DESTROYCHARACTERSELECTIONMENU.c"
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
@@ -26,7 +27,6 @@ set(units
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${root}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
     "${root}/code/trials/trials_campaign.c"
-    "${root}/code/qcommon/com_json.c"
     "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_MARKLINKEDTRIALSAVAILABLE.c"
     "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_SELECTSUGGESTEDTRIAL.c"
     "${root}/code/game/src/DATA/ARENA_CATALOGUE/ARENA_CATALOGUE.c"
@@ -53,6 +53,7 @@ set(units
     "${root}/tests/fighter_body/body_fake.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_character_ready.c engine_seam.c PROPERTIES COMPILE_OPTIONS "-Werror")
+set_source_files_properties("${root}/tests/plain_match/no_run.c" PROPERTIES COMPILE_DEFINITIONS NO_RUN_BEGINS)
 set(target test_character_ready)
 add_executable(${target} test_character_ready.c engine_seam.c ${units})
 target_compile_features(${target} PRIVATE c_std_23)

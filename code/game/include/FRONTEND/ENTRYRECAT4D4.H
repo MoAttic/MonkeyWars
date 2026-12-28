@@ -64,6 +64,24 @@ enum { EQUIP_ITEMS = 15 };
  */
 void Equip_ArmRecord(struct Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]);
 
+struct EquipEntry;
+
+/**
+ * Finds an item of a column of the free rack.
+ * @param column The column, 0 to EQUIP_ITEM_COLUMNS minus one.
+ * @param entry Its place in the table of the column.
+ * @return The item, or nullptr for an entry outside the table, which is a free slot.
+ */
+const struct EquipEntry *Equip_ColumnItem(s32 column, s32 entry);
+
+/**
+ * Finds the place of a weapon in the table of a column.
+ * @param column The column, 0 to EQUIP_ITEM_COLUMNS minus one.
+ * @param weapon The weapon id.
+ * @return The entry, or -1 for a weapon the column does not hold.
+ */
+s32 Equip_ColumnEntry(s32 column, s32 weapon);
+
 /**
  * Gives a seat drawn weapons, any item on any key: only the drawn items are owned, each at the level of the column it
  * stands for, and item 0 at level 0. The first one is in hand when the match starts. The record is marked as holding a

@@ -1,0 +1,565 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The steps of a Trials run. trials_run.h states the phases, and docs/TrialsGenerator.md the draws of the rewards.
+ */
+#include "trials/trials_run.h"
+
+#include <string.h>
+
+#include "motech/rng.h"
+#include "motech/status.h"
+
+/** The seconds on the clock that still count, and the seats of a match. */
+enum { SECONDS_MOST = 300, MATCH_SEATS = 8 };
+
+/**
+ * Gives the bit of a room on its page.
+ * @param id The room.
+ * @return The bit.
+ */
+static uint64_t bit_of(TrialsRoomId id) {
+    return UINT64_C(1) << (unsigned)TrialsRoom_Cell(id);
+}
+
+/**
+ * Starts the stream that draws what a room gives.
+ * @param run The run, on the room.
+ * @param label The question.
+ * @return The stream.
+ */
+static MoTechRng reward_stream(const TrialsRun *run, const char *label) {
+    MoTechRng rng;
+    const unsigned rerolls = run->rerolls.count[TrialsRoom_Cell(run->at)];
+    motech_rng_seed(&rng, run->seed, motech_rng_key(label) + ((uint64_t)run->at << 8U | rerolls));
+    return rng;
+}
+
+/**
+ * Draws a number below an end.
+ * @param rng The stream.
+ * @param end One past the greatest number, over 0.
+ * @return The number.
+ */
+static int draw(MoTechRng *rng, int end) {
+    uint32_t out = 0;
+    (void)motech_rng_range_u32(rng, 0, (uint32_t)end, &out); /* refuses an empty range alone */
+    return (int)out;
+}
+
+/* ---- the start and the map --------------------------------------------------------------------------------------- */
+
+int TrialsRun_LoadPage(TrialsRun *run, int number) {
+    TrialsPage page;
+    const int status = run->provider->page(run->provider->self, run->seed, number, &run->rerolls, &page);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    const int checked = TrialsPage_Check(&page, nullptr, 0);
+    if (checked == MOTECH_OK) {
+        run->page = page;
+    }
+    return checked;
+}
+
+/**
+ * Puts the cursor on the first room that takes it, by the number of the room.
+ * @param run The run.
+ */
+static void find_focus(TrialsRun *run) {
+    const uint64_t choices = TrialsRun_Choices(run);
+    for (int i = 0; i < run->page.rooms; i++) {
+        if ((choices & bit_of(run->page.room[i].id)) != 0) {
+            run->at = run->page.room[i].id;
+            return;
+        }
+    }
+}
+
+/**
+ * Puts the cursor on the highest room a win opened, so the way up goes on from there. A win that opened none leaves it to find_focus.
+ * @param run The run, on the page of those rooms.
+ * @param won The won room.
+ */
+static void focus_opened(TrialsRun *run, const TrialsRoom *won) {
+    TrialsRoomId best = TRIALS_NO_ROOM;
+    for (int i = 0; i < won->opens; i++) {
+        const TrialsRoomId id = won->open[i];
+        const bool here = TrialsRoom_Page(id) == run->page.number && (TrialsRun_Choices(run) & bit_of(id)) != 0;
+        const int floor = best != TRIALS_NO_ROOM ? TrialsRoom_Floor(best) : 0;
+        if (here && TrialsRoom_Floor(id) > floor) {
+            best = id;
+        }
+    }
+    if (best != TRIALS_NO_ROOM) {
+        run->at = best;
+    } else {
+        find_focus(run);
+    }
+}
+
+/**
+ * Tells whether a kit can be played.
+ * @param kit The kit.
+ * @return True for a name and weapons that exist.
+ */
+static bool good_kit(const TrialsKit *kit) {
+    const bool melee = kit->melee >= 0 && kit->melee < TRIALS_WEAPONS;
+    const bool ranged = kit->ranged >= TRIALS_NO_WEAPON && kit->ranged < TRIALS_WEAPONS;
+    return kit->fighter[0] != '\0' && melee && ranged;
+}
+
+/**
+ * Puts a weapon in the first free slot of a seat that takes it.
+ * @param seat The seat.
+ * @param weapon The weapon.
+ */
+static void carry(TrialsSeat *seat, int weapon) {
+    for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
+        if (seat->weapon[slot] == TRIALS_NO_WEAPON && TrialsRun_Fits(slot, weapon)) {
+            seat->weapon[slot] = (int8_t)weapon;
+            return;
+        }
+    }
+}
+
+int TrialsRun_Start(TrialsRun *run, const TrialsProvider *provider, uint64_t seed, const TrialsKit *kits, int seats) {
+    *run = (TrialsRun){.provider = provider, .seed = seed, .at = TRIALS_NO_ROOM, .seats = seats,
+                       .spoils = {.weapon = TRIALS_NO_WEAPON}};
+    if (provider == nullptr || kits == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (seats < 1 || seats > TRIALS_RUN_SEATS || kits[0].bot) {
+        return MOTECH_ERR_INVALID;
+    }
+    for (int i = 0; i < seats; i++) {
+        if (!good_kit(&kits[i])) {
+            return MOTECH_ERR_INVALID;
+        }
+        TrialsSeat *seat = &run->seat[i];
+        seat->kit = kits[i];
+        memset(seat->weapon, TRIALS_NO_WEAPON, sizeof seat->weapon);
+        seat->weapon[0] = kits[i].melee;
+        if (kits[i].ranged != TRIALS_NO_WEAPON) {
+            carry(seat, kits[i].ranged);
+        }
+    }
+    const int status = TrialsRun_LoadPage(run, 0);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    for (int i = 0; i < run->page.starts; i++) {
+        run->opened |= bit_of(run->page.start[i]);
+    }
+    run->lives = provider->lives;
+    run->phase = TRIALS_PHASE_MAP;
+    find_focus(run);
+    return MOTECH_OK;
+}
+
+uint64_t TrialsRun_Choices(const TrialsRun *run) {
+    return run->opened & ~run->cleared;
+}
+
+int TrialsRun_Frontier(const TrialsRun *run) {
+    const uint64_t choices = TrialsRun_Choices(run);
+    int floor = TrialsRoom_Floor(run->at);
+    for (int i = 0; i < run->page.rooms; i++) {
+        const TrialsRoomId id = run->page.room[i].id;
+        if ((choices & bit_of(id)) != 0 && TrialsRoom_Floor(id) > floor) {
+            floor = TrialsRoom_Floor(id);
+        }
+    }
+    return floor;
+}
+
+TrialsSight TrialsRun_Sight(const TrialsRun *run, TrialsRoomId id) {
+    const int ahead = TrialsRoom_Page(id) - run->page.number;
+    if (ahead < 0) {
+        return ahead == -1 && (run->passed & bit_of(id)) != 0 ? TRIALS_SIGHT_CLEARED : TRIALS_SIGHT_DIM;
+    }
+    if (ahead == 0 && (run->cleared & bit_of(id)) != 0) {
+        return TRIALS_SIGHT_CLEARED;
+    }
+    if (ahead == 0 && (run->opened & bit_of(id)) != 0) {
+        return TRIALS_SIGHT_OPEN;
+    }
+    return TrialsRoom_Floor(id) <= TrialsRun_Frontier(run) + TRIALS_SIGHT_FLOORS ? TRIALS_SIGHT_DIM : TRIALS_SIGHT_FOG;
+}
+
+int TrialsRun_Focus(TrialsRun *run, TrialsRoomId id) {
+    if (run->phase != TRIALS_PHASE_MAP) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    if (TrialsPage_Room(&run->page, id) == nullptr || (TrialsRun_Choices(run) & bit_of(id)) == 0) {
+        return MOTECH_ERR_INVALID;
+    }
+    run->at = id;
+    return MOTECH_OK;
+}
+
+int TrialsRun_Enter(TrialsRun *run) {
+    if (run->phase != TRIALS_PHASE_MAP || run->at == TRIALS_NO_ROOM || (TrialsRun_Choices(run) & bit_of(run->at)) == 0) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    run->phase = TRIALS_PHASE_MATCH;
+    run->match++;
+    return MOTECH_OK;
+}
+
+uint64_t TrialsRun_MatchSeed(const TrialsRun *run) {
+    MoTechRng rng;
+    motech_rng_seed(&rng, run->seed, motech_rng_key("monkeywars.trials.match.1") + run->match);
+    const uint64_t high = motech_rng_next_u32(&rng), low = motech_rng_next_u32(&rng);
+    const uint64_t seed = high << 32U | low;
+    return seed != 0 ? seed : 1; /* 0 stands for a match with no pinned seed */
+}
+
+/* ---- the weapons ------------------------------------------------------------------------------------------------- */
+
+bool TrialsRun_Fits(int slot, int weapon) {
+    /* The first and the last weapon of the first and of the last column of the chooser. */
+    enum { MAIN_FIRST = 3, MAIN_LAST = 6, THROWN_FIRST = 10, THROWN_LAST = 12 };
+    const bool main = weapon >= MAIN_FIRST && weapon <= MAIN_LAST, thrown = weapon >= THROWN_FIRST && weapon <= THROWN_LAST;
+    const bool ranged = weapon > 0 && weapon < TRIALS_WEAPONS;
+    switch (slot) {
+    case 1:
+    case 2:
+        return main;
+    case 3:
+    case 4:
+        return ranged && !main && !thrown;
+    case 5:
+        return thrown;
+    default:
+        return false;
+    }
+}
+
+bool TrialsRun_Owns(const TrialsRun *run, int seat, int weapon) {
+    if (seat < 0 || seat >= run->seats) {
+        return false;
+    }
+    if (weapon < 0 || weapon >= TRIALS_WEAPONS) {
+        return false;
+    }
+    const TrialsKit *kit = &run->seat[seat].kit;
+    const bool won = !kit->fixed && ((unsigned)run->arsenal >> (unsigned)weapon & 1U) != 0;
+    return weapon == kit->melee || weapon == kit->ranged || won;
+}
+
+int TrialsRun_Arm(TrialsRun *run, int seat, const int8_t weapon[TRIALS_WEAPON_SLOTS]) {
+    if (run->phase != TRIALS_PHASE_MAP) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    if (seat < 0 || seat >= run->seats) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (run->seat[seat].kit.fixed || weapon[0] != run->seat[seat].kit.melee) {
+        return MOTECH_ERR_INVALID;
+    }
+    for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
+        if (weapon[slot] == TRIALS_NO_WEAPON) {
+            continue;
+        }
+        if (!TrialsRun_Fits(slot, weapon[slot]) || !TrialsRun_Owns(run, seat, weapon[slot])) {
+            return MOTECH_ERR_INVALID;
+        }
+        for (int before = 1; before < slot; before++) {
+            if (weapon[before] == weapon[slot]) {
+                return MOTECH_ERR_INVALID;
+            }
+        }
+    }
+    memcpy(run->seat[seat].weapon, weapon, sizeof run->seat[seat].weapon);
+    return MOTECH_OK;
+}
+
+/* ---- the bag ----------------------------------------------------------------------------------------------------- */
+
+/**
+ * Counts the lifelines in the bag.
+ * @param run The run.
+ * @return How many there are.
+ */
+static int lifelines(const TrialsRun *run) {
+    int count = 0;
+    for (int i = 0; i < TRIALS_LIFELINES; i++) {
+        count += run->bag[i];
+    }
+    return count;
+}
+
+/**
+ * Puts an item in the bag. One more than the bag holds of a kind is lost.
+ * @param run The run.
+ * @param item The item.
+ */
+static void pack_item(TrialsRun *run, TrialsItem item) {
+    if (run->bag[item] < TRIALS_ITEMS_MOST) {
+        run->bag[item]++;
+    }
+}
+
+bool TrialsRun_CanUse(const TrialsRun *run, TrialsItem item) {
+    if (item < 0 || item >= TRIALS_ITEMS) {
+        return false;
+    }
+    if (run->phase != TRIALS_PHASE_MAP || run->bag[item] <= run->brought[item]) {
+        return false;
+    }
+    if (item == TRIALS_ITEM_REROLL) {
+        return run->provider->rerolls;
+    }
+    return item >= TRIALS_LIFELINES || run->brought[item] == 0;
+}
+
+/**
+ * Rerolls the open rooms of the page.
+ * @param run The run.
+ * @return MOTECH_OK, or the refusal of the new page, which changes nothing.
+ */
+static int reroll(TrialsRun *run) {
+    const TrialsRerolls before = run->rerolls;
+    const uint64_t choices = TrialsRun_Choices(run);
+    for (unsigned cell = 0; cell < TRIALS_CELLS; cell++) {
+        if ((choices >> cell & 1U) != 0) {
+            run->rerolls.count[cell]++;
+        }
+    }
+    const int status = TrialsRun_LoadPage(run, run->page.number);
+    if (status != MOTECH_OK) {
+        run->rerolls = before;
+    }
+    return status;
+}
+
+int TrialsRun_Use(TrialsRun *run, TrialsItem item) {
+    if (!TrialsRun_CanUse(run, item)) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    if (item != TRIALS_ITEM_REROLL) {
+        run->brought[item]++;
+        return MOTECH_OK;
+    }
+    const int status = reroll(run);
+    if (status == MOTECH_OK) {
+        run->bag[item]--;
+    }
+    return status;
+}
+
+int TrialsRun_Brings(const TrialsRun *run, TrialsItem item) {
+    const TrialsRoom *room = TrialsPage_Room(&run->page, run->at);
+    if (item < 0 || item >= TRIALS_ITEMS || room == nullptr) {
+        return 0;
+    }
+    if (item == TRIALS_ITEM_ALLY) {
+        const int seated = run->seats + room->bots + (TrialsKind_HasBoss(room->kind) ? 1 : 0);
+        if (room->mode == TRIALS_FRAG_TAG || seated >= MATCH_SEATS) {
+            return 0;
+        }
+    }
+    return run->brought[item];
+}
+
+/**
+ * Takes what the match used out of the bag. What it had no use for stays there.
+ * @param run The run, on the room of the match.
+ */
+static void use_brought(TrialsRun *run) {
+    for (int item = 0; item < TRIALS_ITEMS; item++) {
+        run->bag[item] = (uint8_t)(run->bag[item] - TrialsRun_Brings(run, (TrialsItem)item));
+    }
+    memset(run->brought, 0, sizeof run->brought);
+}
+
+/* ---- the result -------------------------------------------------------------------------------------------------- */
+
+/**
+ * Gives a weapon nobody has yet to every seat that can carry one.
+ * @param run The run.
+ * @return False when there is no such weapon or no such seat.
+ */
+static bool give_weapon(TrialsRun *run) {
+    MoTechRng rng = reward_stream(run, "monkeywars.trials.offer.1");
+    int pool[TRIALS_WEAPONS], count = 0;
+    bool carries = false;
+
+    for (int i = 0; i < run->seats; i++) {
+        carries = carries || !run->seat[i].kit.fixed;
+    }
+    for (int weapon = 1; weapon < TRIALS_WEAPONS && carries; weapon++) {
+        bool held = false;
+        for (int i = 0; i < run->seats; i++) {
+            held = held || TrialsRun_Owns(run, i, weapon);
+        }
+        if (!held) {
+            pool[count++] = weapon;
+        }
+    }
+    if (count == 0) {
+        return false;
+    }
+    const int weapon = pool[draw(&rng, count)];
+    run->arsenal = (uint16_t)(run->arsenal | 1U << (unsigned)weapon);
+    for (int i = 0; i < run->seats; i++) {
+        if (!run->seat[i].kit.fixed) {
+            carry(&run->seat[i], weapon);
+        }
+    }
+    run->spoils.reward = TRIALS_REWARD_WEAPON;
+    run->spoils.weapon = (int8_t)weapon;
+    return true;
+}
+
+/**
+ * Gives a lifeline, or health when the run carries as many as it can.
+ * @param run The run.
+ */
+static void give_lifeline(TrialsRun *run) {
+    MoTechRng rng = reward_stream(run, "monkeywars.trials.offer.1");
+    /* A map that does not reroll gives no reroll. */
+    const int kinds = run->provider->rerolls ? TRIALS_LIFELINES : TRIALS_ITEM_REROLL;
+    TrialsItem item = (TrialsItem)draw(&rng, kinds);
+    if (lifelines(run) >= TRIALS_LIFELINES_MOST) {
+        item = TRIALS_ITEM_ULTRA_HEALTH;
+    }
+    pack_item(run, item);
+    run->spoils.reward = TRIALS_REWARD_LIFELINE;
+    run->spoils.item = item;
+}
+
+/**
+ * Gives the reward of a won room and its ammunition.
+ * @param run The run.
+ * @param reward The reward the room names.
+ */
+static void give_reward(TrialsRun *run, TrialsReward reward) {
+    MoTechRng rng = reward_stream(run, "monkeywars.trials.ammunition.1");
+    run->spoils = (TrialsSpoils){.weapon = TRIALS_NO_WEAPON, .ammunition = (TrialsItem)(TRIALS_ITEM_BULLETS + draw(&rng, 3))};
+    pack_item(run, run->spoils.ammunition);
+    switch (reward) {
+    case TRIALS_REWARD_WEAPON:
+        if (!give_weapon(run)) {
+            give_lifeline(run);
+        }
+        break;
+    case TRIALS_REWARD_LIFE:
+        if (run->lives >= TRIALS_LIVES_MOST) {
+            give_lifeline(run);
+            break;
+        }
+        run->lives++;
+        run->spoils.reward = TRIALS_REWARD_LIFE;
+        break;
+    case TRIALS_REWARD_LIFELINE:
+        give_lifeline(run);
+        break;
+    case TRIALS_REWARD_NONE:
+        break;
+    }
+}
+
+/**
+ * Opens the rooms a won room leads to, and turns the page when one of them stands on the next.
+ * @param run The run.
+ * @param room The won room, which the page turn replaces.
+ * @return MOTECH_OK or the refusal of the next page.
+ */
+static int open_rooms(TrialsRun *run, const TrialsRoom *room) {
+    uint64_t here = 0, ahead = 0;
+    for (int i = 0; i < room->opens; i++) {
+        uint64_t *page = TrialsRoom_Page(room->open[i]) == run->page.number ? &here : &ahead;
+        *page |= bit_of(room->open[i]);
+    }
+    run->opened |= here;
+    run->cleared |= bit_of(run->at);
+    if (ahead == 0) {
+        return MOTECH_OK;
+    }
+    const TrialsRerolls before = run->rerolls;
+    run->rerolls = (TrialsRerolls){0};
+    const int status = TrialsRun_LoadPage(run, run->page.number + 1);
+    if (status != MOTECH_OK) {
+        run->rerolls = before;
+        return status;
+    }
+    run->passed = run->cleared;
+    run->opened = ahead;
+    run->cleared = 0;
+    return MOTECH_OK;
+}
+
+int TrialsRun_Finish(TrialsRun *run, const TrialsResult *result) {
+    const TrialsRoom *won = TrialsPage_Room(&run->page, run->at);
+    if (run->phase != TRIALS_PHASE_MATCH || won == nullptr) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    const TrialsRoom room = *won; /* a page turn replaces the page it stands on */
+    use_brought(run);
+    run->phase = TRIALS_PHASE_MAP;
+    if (!result->won) {
+        run->spoils = (TrialsSpoils){.weapon = TRIALS_NO_WEAPON};
+        run->lives--;
+        if (run->lives <= 0) {
+            run->phase = TRIALS_PHASE_OVER;
+        }
+        return MOTECH_OK;
+    }
+    run->score += TrialsRun_Points(run, &room, result->seconds_left);
+    run->wins++;
+    run->floor = TrialsRoom_Floor(room.id) > run->floor ? TrialsRoom_Floor(room.id) : run->floor;
+    give_reward(run, room.reward);
+    if (room.finish) {
+        run->cleared |= bit_of(room.id);
+        run->phase = TRIALS_PHASE_DONE;
+        return MOTECH_OK;
+    }
+    const int status = open_rooms(run, &room);
+    if (status == MOTECH_OK) {
+        focus_opened(run, &room);
+    }
+    return status;
+}
+
+int TrialsRun_GiveUp(TrialsRun *run) {
+    if (run->phase != TRIALS_PHASE_MAP) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    run->phase = TRIALS_PHASE_OVER;
+    return MOTECH_OK;
+}
+
+/* ---- the score --------------------------------------------------------------------------------------------------- */
+
+int64_t TrialsRun_Points(const TrialsRun *run, const TrialsRoom *room, int seconds_left) {
+    static const int points[] = {[TRIALS_MATCH] = 100, [TRIALS_BONUS] = 150, [TRIALS_CHALLENGE] = 300, [TRIALS_BOSS] = 500,
+                                 [TRIALS_MINI_BOSS] = 400};
+    enum { GATE_POINTS = 1000 };
+    int worth = points[room->kind];
+    bool gate = room->finish;
+
+    for (int i = 0; i < room->opens; i++) {
+        gate = gate || TrialsRoom_Page(room->open[i]) != run->page.number;
+    }
+    if (room->kind == TRIALS_BOSS && gate) {
+        worth = GATE_POINTS;
+    }
+    int seconds = seconds_left > 0 ? seconds_left : 0;
+    seconds = seconds < SECONDS_MOST ? seconds : SECONDS_MOST;
+    return (int64_t)worth * (run->page.number + 1) + seconds;
+}
+
+TrialsMedal TrialsRun_Medal(int floor, bool done) {
+    static const struct {
+        int floor;
+        TrialsMedal medal;
+    } medals[] = {{48, TRIALS_PLATINUM}, {24, TRIALS_GOLD}, {12, TRIALS_SILVER}, {6, TRIALS_BRONZE}};
+    TrialsMedal medal = TRIALS_NO_MEDAL;
+    for (size_t i = sizeof medals / sizeof medals[0]; i-- > 0;) {
+        if (floor >= medals[i].floor) {
+            medal = medals[i].medal;
+        }
+    }
+    return done && medal < TRIALS_GOLD ? TRIALS_GOLD : medal;
+}

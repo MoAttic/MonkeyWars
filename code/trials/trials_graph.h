@@ -7,13 +7,14 @@
  *
  * Rules of every page. TrialsPage_Check refuses a page that breaks one, so both providers pass through it:
  *   1. A room stands on a cell of its own: 7 columns, 6 floors to a page, floor 0 of the page at the bottom.
- *   2. A link goes one room to the side or one floor up, never down. A link into a boss room, or onto the next page, may
- *      reach any column of the next floor.
+ *   2. A link never goes down. It goes one room to the side, one floor up and at most two columns across, or two floors up and
+ *      at most one column across. A link into a story boss, or onto the next page, may reach any column of the next floor.
  *   3. Every room is reached from the start of the graph.
- *   4. A room that opens nothing is a bonus, a challenge, a boss or a finish. A plain match never is a dead end.
+ *   4. A room that opens nothing is a bonus, a challenge, a boss of either rank or a finish. A plain match never is a dead end.
  *   5. A page holds at most TRIALS_PAGE_ROOMS rooms and TRIALS_PAGE_LINKS links.
- *   6. A bot is no boss. A boss room plays in the arena of its boss.
- *   7. A pack arena plays Bloodlust alone, as pack.json offers it.
+ *   6. A bot is no boss. A boss room plays in the arena of its boss (trials_boss.h). A champion has none and plays in any arena
+ *      that is not the one of a story boss.
+ *   7. A pack arena plays Bloodlust alone, as pack.json offers it, but for a room with a boss.
  *   8. A page turn lands on a page that still leads to a finish. The endless graph has no finish and always has a gate.
  *   9. step names an unlock step in the pack.json of the pack that holds the graph. pack.json alone says what is locked, and
  *      Pack_EntryOpen alone answers whether an entry is open. The endless graph names no step.
@@ -31,7 +32,7 @@ extern "C" {
 #endif
 
 /** The schema member of a map that a pack authors, the one place that spells it for the game. */
-#define TRIALS_GRAPH_SCHEMA "motech.trials_graph.v1"
+#define TRIALS_GRAPH_SCHEMA "monkeywars.trials/1"
 
 /** The grid of a page and the most a page holds. */
 enum {
@@ -46,6 +47,7 @@ enum {
     TRIALS_GRAPH_PAGES = 8,
     TRIALS_ID_BYTES = 33,
     TRIALS_TITLE_BYTES = 25,
+    TRIALS_KEY_BYTES = 136, /* of a map, "<pack>:<graph>", and of a fighter */
     TRIALS_NO_ROOM = -1
 };
 
@@ -56,18 +58,11 @@ enum {
 typedef int32_t TrialsRoomId;
 enum { TRIALS_PAGE_STRIDE = 64 };
 
-typedef enum TrialsKind { TRIALS_MATCH, TRIALS_BONUS, TRIALS_CHALLENGE, TRIALS_BOSS } TrialsKind;
+/** The two boss kinds come last. A story boss and a mini-boss both end the match when they are down. */
+typedef enum TrialsKind { TRIALS_MATCH, TRIALS_BONUS, TRIALS_CHALLENGE, TRIALS_BOSS, TRIALS_MINI_BOSS } TrialsKind;
 /** What a room plays. The values are those of g_currentResultMode.kind. No room plays 0, the flags of the cartridge. */
 typedef enum TrialsMode { TRIALS_NO_MODE = 0, TRIALS_FRAG_TAG = 1, TRIALS_BLOODLUST = 2, TRIALS_TEAM = 3 } TrialsMode;
 typedef enum TrialsReward { TRIALS_REWARD_NONE, TRIALS_REWARD_WEAPON, TRIALS_REWARD_LIFELINE, TRIALS_REWARD_LIFE } TrialsReward;
-/** The values are the character numbers of the cartridge. */
-typedef enum TrialsBoss {
-    TRIALS_NO_BOSS = 0,
-    TRIALS_BASTILLE = 11,
-    TRIALS_SYRA = 12,
-    TRIALS_SYMBIONT = 13,
-    TRIALS_TAL_SET = 14
-} TrialsBoss;
 /** The values are the costume tiers a joining bot takes. */
 typedef enum TrialsTier { TRIALS_EASY, TRIALS_MEDIUM, TRIALS_HARD } TrialsTier;
 
@@ -82,7 +77,8 @@ typedef struct TrialsRoom {
     TrialsKind kind;
     int level;        /* 0 to 35, or a level of Pack_ArenaFind */
     TrialsMode mode;  /* TRIALS_TEAM in a boss room */
-    TrialsBoss boss;
+    char boss[PACK_NAME_BYTES]; /* the name of the boss (trials_boss.h), empty for none */
+    uint8_t tier;     /* the TrialsTier of the boss, 0 in any other room */
     TrialsReward reward;
     uint8_t goal;     /* frags or tags to win, 0 in a boss room, which ends when its bosses are down */
     uint8_t minutes;
@@ -91,6 +87,7 @@ typedef struct TrialsRoom {
     bool finish;
     TrialsBot bot[TRIALS_ROOM_BOTS];
     TrialsRoomId open[TRIALS_ROOM_OPENS]; /* the rooms a win opens */
+    char theme[PACK_ID_BYTES]; /* the id of the pack the floor is themed after, empty for the cartridge. Its boss may be another's */
     char step[PACK_ID_BYTES]; /* the unlock step of the pack that a win finishes, empty for none */
 } TrialsRoom;
 
@@ -109,7 +106,7 @@ typedef struct TrialsRerolls { uint8_t count[TRIALS_CELLS]; } TrialsRerolls;
  * Where a map comes from.
  * @behavior page writes the whole page and answers MOTECH_OK, MOTECH_ERR_NOT_FOUND past the last page or another
  * MoTechStatus. It gives equal pages for equal arguments, in any order, on every platform.
- * @invariant key is "endless" or "<pack>:<graph>". It names the run in the save and the score boards.
+ * @invariant key is TRIALS_ENDLESS_KEY or "<pack>:<graph>". It names the run in the save and the score boards.
  */
 typedef struct TrialsProvider {
     const char *key, *title;
@@ -123,6 +120,7 @@ typedef struct TrialsProvider {
 static inline int TrialsRoom_Page(TrialsRoomId id) { return id / TRIALS_PAGE_STRIDE; }
 static inline int TrialsRoom_Cell(TrialsRoomId id) { return id % TRIALS_PAGE_STRIDE; }
 static inline int TrialsRoom_Column(TrialsRoomId id) { return TrialsRoom_Cell(id) % TRIALS_COLUMNS; }
+static inline bool TrialsKind_HasBoss(TrialsKind kind) { return kind >= TRIALS_BOSS; }
 /** The floor the player reads, 1 at the bottom of the graph. */
 static inline int TrialsRoom_Floor(TrialsRoomId id) {
     return TrialsRoom_Page(id) * TRIALS_FLOORS + TrialsRoom_Cell(id) / TRIALS_COLUMNS + 1;
@@ -153,12 +151,16 @@ TrialsRoomId TrialsPage_Step(const TrialsPage *page, uint64_t open, TrialsRoomId
 
 /* ---- the endless provider, trials_endless.c ---- */
 
+/** The key of The Catacombs. A key of a pack map always has a colon. */
+#define TRIALS_ENDLESS_KEY "catacombs"
+
 /** The version of the generator. A change of any drawn value raises it, and a saved run of another version ends. */
 enum { TRIALS_GENERATOR = 1 };
 
 /**
- * The endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds nine of its
- * pages. The gate of a page opens every door of the next one, so its links name rooms of that page.
+ * The Catacombs, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
+ * nine of its pages with no pack installed. Every gate of a page opens every door of the next one, so its links name rooms of that
+ * page.
  * @return The provider, which lives as long as the program.
  */
 const TrialsProvider *Trials_Endless(void);
@@ -180,12 +182,12 @@ const TrialsProvider *Trials_AuthoredFind(const char *key);
 
 /**
  * Reads one graph. For the loader and its test.
- * @param pack The pack that holds the file, for rule 9 and the key.
+ * @param pack The pack that holds the file, for rule 9 and the key. Its archive is not read.
  * @param stem The file name without .json, which the id must equal.
  * @param out Receives the graph, which Trials_GraphFree frees.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT with the reason in why, or MOTECH_ERR_NOMEM.
  */
-int Trials_GraphRead(const char *pack, const char *stem, const char *text, size_t length, TrialsProvider **out, char *why,
+int Trials_GraphRead(const Pack_Additive *pack, const char *stem, const char *text, size_t length, TrialsProvider **out, char *why,
                      size_t capacity);
 void Trials_GraphFree(TrialsProvider *graph);
 

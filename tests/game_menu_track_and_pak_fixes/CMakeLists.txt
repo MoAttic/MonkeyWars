@@ -20,7 +20,8 @@ set(units
     "${menu}/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set(target test_game_menu_track_and_pak_fixes)
-add_executable(${target} test_game_menu_track_and_pak_fixes.c ${units})
+add_executable(${target} test_game_menu_track_and_pak_fixes.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
+    ${units})
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

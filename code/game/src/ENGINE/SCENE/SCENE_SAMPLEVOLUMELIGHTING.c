@@ -22,6 +22,9 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
+#include "qcommon/com_format.h"
 
 /* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
  * count through total (0 outside every sector). */
@@ -734,6 +737,18 @@ void Scene_ShowResultsGoal(void) {
             (void)snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
         }
         Cinema_AddMessage(name);
+        break;
+    case PLAY_MODE_TRIALS_GRAPH:
+        /* A room with a boss counts falls and names the boss, any other one names its goal. */
+        if (g_currentStagePreset->lives == 0) {
+            Cinema_AddMessage(goal);
+            break;
+        }
+        Com_Text(name, sizeof name, "%s", TrialsFlow_Name());
+        Cinema_AddMessage(name);
+        if (snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives) > 0) {
+            Cinema_AddMessage(name);
+        }
         break;
     case 2:
         Cinema_AddMessage(goal);

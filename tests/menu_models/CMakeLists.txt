@@ -5,6 +5,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
 set(units
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/MODELS/MENU_MODELS.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/frontend.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c")

@@ -6,6 +6,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
 add_executable(test_pause_actions test_pause_actions.c
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/PAUSE/PAUSE_ACTION.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/PAUSE/PAUSE_STATE.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c"

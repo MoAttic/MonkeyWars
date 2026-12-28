@@ -10,6 +10,9 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/HUMAN_SEAT.H"
 
+/** Who a partner is: none, the bot chosen for Player 2, or the ally a run brought along for one match. */
+typedef enum TrialPartner { PARTNER_NONE, PARTNER_CHOSEN, PARTNER_ALLY } TrialPartner;
+
 /** The play modes of a Trial with two players: the one of the cartridge and the one of a run (TRIALS/TRIALS_MATCH.H). */
 enum { PARTNER_MODE_TWO_PLAYER = 2, PARTNER_MODE_RUN = 5 };
 

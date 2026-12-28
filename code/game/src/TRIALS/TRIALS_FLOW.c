@@ -1,0 +1,809 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The way through a Trials run and the saves of its players.
+ */
+#include "TRIALS/TRIALS_FLOW.H"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "PORT/GAME_OPTIONS.H"
+#include "PORT/MENU_SEAM.H"
+#include "PORT/QUICKMATCH.H"
+#include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_MATCH.H"
+#include "assets/pack_cast.h"
+#include "assets/pack_unlock.h"
+#include "motech/rng.h"
+#include "motech/status.h"
+#include "qcommon/com_format.h"
+#include "qcommon/com_seat.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_public.h"
+#include "trials/trials_boss.h"
+#include "ui/screens/title_state.h"
+#include "ui/screens/trial_map.h"
+#include "ui/ui_screen.h"
+
+extern struct Model *Scene_FindActorDefinition(Shared_World *world, s32 kind, s32 character);
+extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
+extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
+extern void Random_SetSelectedStage(s32 kind, s32 level);
+
+/** The seats with a profile, the bytes of a path and of a name on the map. */
+enum { PROFILES = 4, PATH_BYTES = 1024, NAME_BYTES = 64 };
+/** Definition class of a playable character in the world, and the weapon slots it lists. */
+enum { CHARACTER_CLASS = 11, CHARACTER_SLOTS = 8 };
+/** The ticks of the match clock in a second. */
+static constexpr float CLOCK_TICKS = 15.0f;
+/** The reward codes of the cartridge start here. A code is also the id of its model. */
+enum { REWARD_BASE = 5000, REWARD_NONE = -1, REWARD_LIFE = REWARD_BASE + 1 };
+
+/** The save a profile has open. */
+typedef struct OpenSave {
+    PlayerSave *save;
+    char path[PATH_BYTES]; /* empty for a player with no card */
+} OpenSave;
+
+static TrialsRun s_run;
+static TrialsCampaign s_campaign; /* the Trial of the run */
+static int s_seat[TRIALS_RUN_SEATS]; /* the settings record of each player of the run */
+static OpenSave s_saves[PROFILES];
+static const MoTechFs *s_fs;
+static char s_folder[PATH_BYTES];
+
+/** What an item is called, and the reward code of the cartridge each weapon has, 0 for none. */
+static const char *const k_item_names[TRIALS_ITEMS] = {"ALLY", "SUPPLY", "REROLL", "BULLET ROUNDS", "ENERGY ROUNDS",
+                                                       "EXPLOSIVE ROUNDS", "ULTRA HEALTH"};
+static const uint8_t k_weapon_codes[TRIALS_WEAPONS] = {
+    [1] = 33, [4] = 3, [5] = 31, [6] = 11, [7] = 7, [8] = 18, [9] = 26, [10] = 15, [11] = 37, [12] = 14, [13] = 25, [14] = 5, [15] = 19};
+
+/* ---- the saves --------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Names the save of a profile: its pak and its number on the pak.
+ * @param seat The profile.
+ * @param out Receives the path, empty for a player with no card.
+ */
+static void save_path(int seat, char out[PATH_BYTES]) {
+    const Profile *profile = &g_localPlayerProfiles[seat];
+    char name[16];
+
+    out[0] = '\0';
+    if (profile->player < 0 || profile->fresh != 0 || Com_PakCvarName(profile->player, name, sizeof name) != COM_SEAT_OK) {
+        return;
+    }
+    const MoTechCvar *pak = motech_cvar_find(motech_engine_cvars(Sys_Engine()), name);
+    if (pak == nullptr || pak->string[0] == '\0') {
+        return;
+    }
+    const char *slash = strrchr(pak->string, '/');
+    const char *file = slash != nullptr ? slash + 1 : pak->string;
+    if (!Com_Format(out, PATH_BYTES, "%s/%s.%d.save.json", s_folder, file, (int)profile->owner)) {
+        out[0] = '\0';
+    }
+}
+
+/**
+ * Finds the save of a player, which opens when the player is another one than before.
+ * @param seat The profile, 0 to PROFILES minus one.
+ * @return The save, or nullptr for one that cannot be used, with its reason on stderr.
+ */
+static PlayerSave *save_of(int seat) {
+    OpenSave *open = &s_saves[seat];
+    char path[PATH_BYTES];
+
+    save_path(seat, path);
+    if (open->save != nullptr && strcmp(open->path, path) == 0) {
+        return open->save;
+    }
+    PlayerSave_Close(open->save);
+    open->save = nullptr;
+    Com_Text(open->path, sizeof open->path, "%s", path);
+    (void)PlayerSave_Open(s_fs, path[0] != '\0' ? path : nullptr, &open->save); /* a refusal is named there */
+    return open->save;
+}
+
+/**
+ * Writes a save and names a refusal. The game goes on: the save is written again with the next step.
+ * @param save The save, or nullptr for none.
+ */
+static void write_save(const PlayerSave *save) {
+    const int status = save != nullptr ? PlayerSave_Write(save) : MOTECH_OK;
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "trials: the save is not written: %s\n", motech_status_name(status));
+    }
+}
+
+/** Keeps the run in the save of the first player. */
+static void keep_run(void) {
+    PlayerSave *save = save_of(s_seat[0]);
+    if (save == nullptr) {
+        return;
+    }
+    const int status = PlayerSave_PutRun(save, &s_run);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "trials: the run is not kept: %s\n", motech_status_name(status));
+        return;
+    }
+    write_save(save);
+}
+
+/** Answers whether the first player finished an unlock step of a pack. */
+static bool step_done(void *user, const char *pack, const char *step) {
+    (void)user;
+    const PlayerSave *save = save_of(0);
+    return save != nullptr && PlayerSave_StepDone(save, pack, step);
+}
+
+int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
+    s_fs = fs;
+    Com_Text(s_folder, sizeof s_folder, "%s", folder);
+    /* Every entry of a pack stays open until its owner gives the players a switch. */
+    Pack_UnlockSources(nullptr, step_done, nullptr);
+    return Trials_AuthoredOpen();
+}
+
+void TrialsFlow_Shutdown(void) {
+    for (int i = 0; i < PROFILES; i++) {
+        PlayerSave_Close(s_saves[i].save);
+        s_saves[i] = (OpenSave){0};
+    }
+    s_run.phase = TRIALS_PHASE_NONE;
+    Trials_AuthoredClose();
+}
+
+/* ---- the players ------------------------------------------------------------------------------------------------------- */
+
+TrialsRun *TrialsFlow_Run(void) {
+    return s_run.phase != TRIALS_PHASE_NONE ? &s_run : nullptr;
+}
+
+Shared_PlayerSettingsRecord *TrialsFlow_Seat(int seat) {
+    return &g_gameSettings.playerSettings[s_seat[seat]];
+}
+
+/**
+ * Finds the map of a Trial.
+ * @param campaign The Trial.
+ * @return The map, or nullptr for a Trial with none.
+ */
+static const TrialsProvider *map_of(const TrialsCampaign *campaign) {
+    if (strcmp(campaign->graph, TRIALS_ENDLESS_KEY) == 0) {
+        return Trials_Endless();
+    }
+    return campaign->graph[0] != '\0' ? Trials_AuthoredFind(campaign->graph) : nullptr;
+}
+
+/**
+ * Writes down the fighter of a seat as the run starts.
+ * @param record The seat.
+ * @param kit Receives the fighter and its first two weapons.
+ */
+static void read_kit(const Shared_PlayerSettingsRecord *record, TrialsKit *kit) {
+    const struct Model *model = Scene_FindActorDefinition(&g_world, CHARACTER_CLASS, record->character);
+    const int number = Fighter_Number(record);
+
+    *kit = (TrialsKit){.melee = 0, .ranged = TRIALS_NO_WEAPON, .fixed = Equip_IsFixed(record->character), .bot = record->partner != PARTNER_NONE};
+    if (number >= PACK_CHARACTER_FIRST) {
+        Com_Text(kit->fighter, sizeof kit->fighter, "%s", Pack_CastName(number));
+    } else {
+        Com_Text(kit->fighter, sizeof kit->fighter, "base:%d", number);
+    }
+    for (int slot = 0; model != nullptr && slot < CHARACTER_SLOTS && kit->ranged == TRIALS_NO_WEAPON; slot++) {
+        const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);
+        if (weapon > 0 && weapon < TRIALS_WEAPONS) {
+            kit->ranged = (int8_t)weapon;
+        }
+    }
+}
+
+/**
+ * Finds the number of a fighter by the name a run keeps.
+ * @param fighter "base:<number>" or "<pack>:<character>".
+ * @return The number, or -1 for a fighter that is gone.
+ */
+static int fighter_number(const char *fighter) {
+    enum { BASE_LAST = 18, PREFIX = 5, TEN = 10 };
+    if (strncmp(fighter, "base:", PREFIX) == 0) {
+        char *end = nullptr;
+        const long base = strtol(fighter + PREFIX, &end, TEN);
+        const bool whole = end != fighter + PREFIX && *end == '\0';
+        return whole && base >= 0 && base <= BASE_LAST ? (int)base : -1;
+    }
+    const int number = Pack_CastFind(fighter);
+    const Pack_Character *character = number >= 0 ? Pack_CastByNumber(number) : nullptr;
+    return character != nullptr && !character->hidden ? number : -1;
+}
+
+/**
+ * Seats a fighter of a kept run as character select would.
+ * @param seat The seat of the match.
+ * @param number The fighter.
+ * @param bot A bot plays it.
+ */
+static void seat_fighter(int seat, int number, bool bot) {
+    Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
+    record->enabled = 1;
+    record->locked = bot;
+    record->partner = bot ? PARTNER_CHOSEN : PARTNER_NONE;
+    record->watched = 0;
+    record->slot = (u8)seat;
+    record->variant = 0;
+    Fighter_Seat(record, number);
+    if (bot) {
+        Random_NameSeat(record);
+    }
+}
+
+/* ---- the start --------------------------------------------------------------------------------------------------------- */
+
+bool TrialsFlow_HasRun(const TrialsCampaign *campaign) {
+    const TrialsProvider *map = map_of(campaign);
+    PlayerSave *save = map != nullptr ? save_of(0) : nullptr;
+    TrialsRun run;
+
+    if (save == nullptr) {
+        return false;
+    }
+    const int status = PlayerSave_GetRun(save, map, &run);
+    if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND) {
+        (void)fprintf(stderr, "trials: the kept run of %s is dropped: %s\n", map->title, motech_status_name(status));
+        PlayerSave_DropRun(save, map->key);
+        write_save(save);
+    }
+    return status == MOTECH_OK;
+}
+
+int TrialsFlow_Enter(void) {
+    return TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign) ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : G_MenuOpenCharacterSelect();
+}
+
+/** Draws the seed of a new run: the pinned one, else one that no run before had. */
+static uint64_t draw_seed(void) {
+    const uint64_t pinned = G_PinnedSeed();
+    static uint32_t runs;
+    MoTechRng rng;
+
+    if (pinned != 0) {
+        return pinned;
+    }
+    motech_rng_seed(&rng, motech_engine_rng_seed(Sys_Engine()) + runs++, (uint64_t)time(nullptr));
+    const uint64_t high = motech_rng_next_u32(&rng);
+    return high << 32U | motech_rng_next_u32(&rng);
+}
+
+int TrialsFlow_Begin(void) {
+    const TrialsCampaign *campaign = &UI_SelectStateGet()->trial.campaign;
+    const TrialsProvider *map = map_of(campaign);
+    TrialsKit kits[TRIALS_RUN_SEATS];
+    int seats = 0;
+
+    if (map == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    for (int i = 0; i < PROFILES && seats < TRIALS_RUN_SEATS; i++) {
+        if (g_gameSettings.playerSettings[i].enabled == 1) {
+            read_kit(&g_gameSettings.playerSettings[i], &kits[seats]);
+            s_seat[seats++] = i;
+        }
+    }
+    const int status = TrialsRun_Start(&s_run, map, draw_seed(), kits, seats);
+    if (status != MOTECH_OK) {
+        s_run.phase = TRIALS_PHASE_NONE;
+        return status;
+    }
+    s_campaign = *campaign;
+    keep_run();
+    return MOTECH_OK;
+}
+
+int TrialsFlow_Resume(void) {
+    UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    const TrialsProvider *map = map_of(&trial->campaign);
+    PlayerSave *save = map != nullptr ? save_of(0) : nullptr;
+    int number[TRIALS_RUN_SEATS];
+    TrialsRun run;
+
+    const int status = save != nullptr ? PlayerSave_GetRun(save, map, &run) : MOTECH_ERR_NOT_FOUND;
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    for (int i = 0; i < run.seats; i++) {
+        number[i] = fighter_number(run.seat[i].kit.fighter);
+        if (number[i] < 0) {
+            (void)fprintf(stderr, "trials: the run plays %s, which no pack has now\n", run.seat[i].kit.fighter);
+            return MOTECH_ERR_NOT_FOUND;
+        }
+    }
+    s_run = run;
+    s_campaign = trial->campaign;
+    trial->players = run.seats;
+    trial->bot = run.seats > 1 && run.seat[1].kit.bot;
+    for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
+        g_gameSettings.playerSettings[i].enabled = 0;
+    }
+    for (int i = 0; i < run.seats; i++) {
+        s_seat[i] = i;
+        seat_fighter(i, number[i], run.seat[i].kit.bot);
+    }
+    return UI_ScreenOpen(TRIALS_OWNER_CATALOG);
+}
+
+/* ---- the map ------------------------------------------------------------------------------------------------------------ */
+
+/**
+ * Raises small letters.
+ * @param text The words.
+ */
+static void raise(char *text) {
+    for (; *text != '\0'; text++) {
+        *text = (char)toupper((unsigned char)*text);
+    }
+}
+
+/**
+ * Names a room: its boss, or its arena.
+ * @param room The room.
+ * @param out Receives the name in capitals.
+ */
+static void name_room(const TrialsRoom *room, char out[NAME_BYTES]) {
+    out[0] = '\0';
+    if (room->boss[0] != '\0') {
+        const char *own = strchr(room->boss, ':');
+        Com_Text(out, NAME_BYTES, "%s", own != nullptr ? own + 1 : room->boss);
+        for (char *dash = strchr(out, '-'); dash != nullptr; dash = strchr(dash, '-')) {
+            *dash = ' ';
+        }
+    } else if (room->level >= PACK_LEVEL_FIRST) {
+        const Pack_Arena *arena = Pack_ArenaByLevel((uint32_t)room->level);
+        Com_Text(out, NAME_BYTES, "%s", arena != nullptr ? arena->title : "");
+    } else {
+        char name[NAME_BYTES] = "";
+        Scene_CopyLevelName(&g_world, room->level, name, NAME_BYTES - 1);
+        Com_Text(out, NAME_BYTES, "%s", name);
+    }
+    raise(out);
+}
+
+const char *TrialsFlow_Heading(void) {
+    return s_campaign.title;
+}
+
+const char *TrialsFlow_Name(void) {
+    static char name[NAME_BYTES];
+    const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
+    name[0] = '\0';
+    if (room != nullptr) {
+        name_room(room, name);
+    }
+    return name;
+}
+
+int TrialsFlow_Level(void) {
+    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    return room != nullptr ? room->level : -1;
+}
+
+const char *TrialsFlow_Theme(void) {
+    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    return room != nullptr ? room->theme : "";
+}
+
+/** The pages the map shows as one strip: the one before the page of the run, that page and the next one. */
+enum { STRIP_PAGES = 3 };
+static struct {
+    uint64_t seed;
+    int number; /* the page of the run */
+    const TrialsProvider *provider;
+    TrialsPage page[STRIP_PAGES];
+    bool there[STRIP_PAGES];
+} s_strip = {.number = -1};
+
+/** Reads the pages around the one of the run, unless they are the ones that were read last. */
+static void read_strip(void) {
+    const int number = s_run.page.number;
+    if (s_strip.number != number || s_strip.seed != s_run.seed || s_strip.provider != s_run.provider) {
+        s_strip.number = number;
+        s_strip.seed = s_run.seed;
+        s_strip.provider = s_run.provider;
+        for (int i = 0; i < STRIP_PAGES; i++) {
+            const TrialsProvider *map = s_run.provider;
+            const int of = number + i - 1;
+            s_strip.there[i] = of >= 0 && map->page(map->self, s_run.seed, of, nullptr, &s_strip.page[i]) == MOTECH_OK;
+        }
+    }
+    s_strip.page[1] = s_run.page; /* a reroll changes the rooms of the page in play */
+}
+
+/**
+ * Finds the portrait of a boss.
+ * @param boss The name of the boss.
+ * @return The number for UI_PortraitKey. A boss whose body nobody names has the question mark.
+ */
+static int portrait_of(const char *boss) {
+    /* The faces of the mission tree, from the character number of Bastille on. */
+    static const uint8_t faces[] = {55, 56, 54, 57};
+    enum { QUESTION_MARK = 53 };
+    const int body = TrialsBoss_Body(boss);
+    if (body < 0) {
+        return QUESTION_MARK;
+    }
+    if (body >= TRIALS_BASTILLE && body <= TRIALS_TAL_SET) {
+        return faces[body - TRIALS_BASTILLE];
+    }
+    Shared_PlayerSettingsRecord seat = {0};
+    Fighter_Seat(&seat, body);
+    return Fighter_Portrait(&seat);
+}
+
+/**
+ * Fills a room of the strip.
+ * @param room The room of the run.
+ * @param choices The rooms that take the cursor.
+ * @param out Receives it.
+ */
+static void fill_room(const TrialsRoom *room, uint64_t choices, TrialMapRoom *out) {
+    static const TrialStage stages[] = {[TRIALS_SIGHT_FOG] = TRIAL_STAGE_HIDDEN, [TRIALS_SIGHT_DIM] = TRIAL_STAGE_SHUT,
+                                        [TRIALS_SIGHT_OPEN] = TRIAL_STAGE_PENDING, [TRIALS_SIGHT_CLEARED] = TRIAL_STAGE_FINISHED};
+    static const TrialMapLook looks[] = {[TRIALS_MATCH] = TRIAL_MAP_ROOM, [TRIALS_BONUS] = TRIAL_MAP_SIDE_ROOM,
+                                         [TRIALS_CHALLENGE] = TRIAL_MAP_ROOM, [TRIALS_BOSS] = TRIAL_MAP_BOSS,
+                                         [TRIALS_MINI_BOSS] = TRIAL_MAP_MINI_BOSS};
+    static const TrialsStep steps[] = {TRIALS_STEP_RIGHT, TRIALS_STEP_LEFT, TRIALS_STEP_UP, TRIALS_STEP_DOWN};
+
+    *out = (TrialMapRoom){.number = room->id, .floor = TrialsRoom_Floor(room->id) - 1, .column = TrialsRoom_Column(room->id),
+                          .stage = stages[TrialsRun_Sight(&s_run, room->id)], .look = looks[room->kind]};
+    if (TrialsKind_HasBoss(room->kind)) {
+        out->portrait = portrait_of(room->boss);
+    }
+    for (int way = 0; way < 4; way++) {
+        out->next[way] = out->stage == TRIAL_STAGE_PENDING ? TrialsPage_Step(&s_run.page, choices, room->id, steps[way]) : TRIALS_NO_ROOM;
+    }
+}
+
+/**
+ * Joins the pages around the run to one strip of rooms and links.
+ * @param map Receives it.
+ */
+static void join_strip(TrialMap *map) {
+    int16_t place[STRIP_PAGES][TRIALS_CELLS];
+    const uint64_t choices = TrialsRun_Choices(&s_run);
+    const int first = s_run.page.number - 1;
+
+    read_strip();
+    *map = (TrialMap){.climb = s_run.seed, .frontier = TrialsRun_Frontier(&s_run) - 1, .focus = s_run.at,
+                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS};
+    memset(place, -1, sizeof place);
+    for (int i = 0; i < STRIP_PAGES; i++) {
+        for (int k = 0; s_strip.there[i] && k < s_strip.page[i].rooms; k++) {
+            const TrialsRoom *room = &s_strip.page[i].room[k];
+            place[i][TrialsRoom_Cell(room->id)] = (int16_t)map->rooms;
+            fill_room(room, choices, &map->room[map->rooms++]);
+        }
+    }
+    for (int i = 0; i < STRIP_PAGES; i++) {
+        for (int k = 0; s_strip.there[i] && k < s_strip.page[i].rooms; k++) {
+            const TrialsRoom *room = &s_strip.page[i].room[k];
+            for (int link = 0; link < room->opens; link++) {
+                const int page = TrialsRoom_Page(room->open[link]) - first, cell = TrialsRoom_Cell(room->open[link]);
+                const int16_t to = page >= 0 && page < STRIP_PAGES ? place[page][cell] : -1;
+                if (to >= 0 && map->links < TRIAL_MAP_LINKS) {
+                    map->link[map->links++] = (TrialMapLink){place[i][TrialsRoom_Cell(room->id)], to};
+                }
+            }
+        }
+    }
+}
+
+int TrialsFlow_Catalog(TrialsCatalog *catalog) {
+    static TrialMap map;
+    static_assert((int)TRIAL_MAP_ROOMS == (int)STRIP_PAGES * (int)TRIALS_PAGE_ROOMS && (int)TRIAL_MAP_LINKS == (int)STRIP_PAGES * (int)TRIALS_PAGE_LINKS,
+                  "the strip has room for every page it joins");
+    if (s_run.phase != TRIALS_PHASE_MAP) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    join_strip(&map);
+    *catalog = (TrialsCatalog){.map = &map, .fighters = s_run.seats};
+    for (int i = 0; i < s_run.seats; i++) {
+        for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+            const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, s_run.seat[i].weapon[column + 1]));
+            if (item != nullptr) {
+                catalog->loadout[i].badge[catalog->loadout[i].badges++] = item->item;
+            }
+        }
+    }
+    return MOTECH_OK;
+}
+
+/** Opens the notice of the match of the room under the cursor, over the page that stands. */
+static int open_notice(void) {
+    const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
+    if (room == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    keep_run();
+    g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
+    Random_SetSelectedStage(room->mode, room->level);
+    return UI_ScreenOpen(TRIALS_NEXT_MATCH_START);
+}
+
+/** Opens the items when the bag holds any that work, else the notice of the match. */
+static int open_bag(void) {
+    for (int i = 0; i < TRIALS_ITEMS; i++) {
+        if (s_run.bag[i] > 0) {
+            UI_SelectStateGet()->bag.cursor = i;
+            return UI_ScreenOpen(UI_SELECT_OWNER_BAG);
+        }
+    }
+    return open_notice();
+}
+
+int TrialsFlow_MapAction(const MwuiAction *action) {
+    const bool up = action->id == TRIALS_ID_PEEK_UP;
+    if (up || action->id == TRIALS_ID_PEEK_DOWN || action->kind == MWUI_ACT_ADJUST) {
+        const bool rises = action->kind == MWUI_ACT_ADJUST ? action->delta > 0 : up;
+        TrialMap_Peek(rises ? 1 : -1);
+        return UI_ScreenRefresh(TRIALS_OWNER_CATALOG); /* the cursor goes back to its room */
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
+        return MOTECH_OK;
+    }
+    if (action->id < TRIALS_ID_ROOM_FIRST) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int status = TrialsRun_Focus(&s_run, action->id - TRIALS_ID_ROOM_FIRST);
+    TrialMap_EndPeek();
+    if (status != MOTECH_OK || action->kind != MWUI_ACT_ACTIVATE) {
+        return status == MOTECH_OK ? UI_ScreenRefresh(TRIALS_OWNER_CATALOG) : status;
+    }
+    bool chooses = false;
+    for (int i = 0; i < s_run.seats; i++) {
+        chooses = chooses || !s_run.seat[i].kit.fixed;
+    }
+    if (s_run.arsenal == 0 || !chooses) {
+        return open_bag(); /* with the own weapon alone there is nothing to choose */
+    }
+    const int begun = Equip_BeginSelection();
+    return begun == MOTECH_OK ? UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) : begun;
+}
+
+/* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */
+
+/**
+ * Finds the seat of the run a player sits in.
+ * @param player The player.
+ * @return The seat, or -1 outside a run.
+ */
+static int run_seat(s32 player) {
+    for (int i = 0; g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && s_run.phase != TRIALS_PHASE_NONE && i < s_run.seats; i++) {
+        if (s_seat[i] == player) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
+    const int seat = run_seat(player);
+    return seat < 0 || TrialsRun_Owns(&s_run, seat, weapon);
+}
+
+void TrialsFlow_ReadRack(s32 player, s32 values[EQUIP_ITEM_COLUMNS]) {
+    const int seat = run_seat(player);
+    for (int column = 0; seat >= 0 && column < EQUIP_ITEM_COLUMNS; column++) {
+        values[column] = Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]);
+    }
+}
+
+int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
+    const int seat = run_seat(player);
+    int8_t weapon[TRIALS_WEAPON_SLOTS];
+
+    if (seat < 0) {
+        return MOTECH_ERR_INVALID;
+    }
+    weapon[0] = s_run.seat[seat].kit.melee;
+    for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+        const EquipEntry *item = Equip_ColumnItem(column, values[column]);
+        weapon[column + 1] = item != nullptr ? (int8_t)item->kind : TRIALS_NO_WEAPON;
+    }
+    return TrialsRun_Arm(&s_run, seat, weapon);
+}
+
+int TrialsFlow_AfterRacks(void) {
+    const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+    return closed == MOTECH_OK ? open_bag() : closed;
+}
+
+/* ---- the items ---------------------------------------------------------------------------------------------------------- */
+
+void TrialsFlow_ReadBag(UI_SelectBag *bag) {
+    static_assert((int)TRIALS_ITEMS == (int)UI_SELECT_BAG_ITEMS, "the page has a square for every kind of item");
+    for (int i = 0; i < TRIALS_ITEMS; i++) {
+        bag->item[i] = (UI_SelectItem){.name = k_item_names[i], .held = s_run.bag[i], .brought = s_run.brought[i],
+                                       .usable = TrialsRun_CanUse(&s_run, (TrialsItem)i)};
+    }
+}
+
+int TrialsFlow_BagAction(const MwuiAction *action) {
+    const int item = action->id - UI_SELECT_ID_BAG_CELL;
+    if (action->kind == MWUI_ACT_BACK) {
+        return UI_ScreenClose(UI_SELECT_OWNER_BAG);
+    }
+    if (action->id == UI_SELECT_ID_BAG_GO) {
+        return action->kind == MWUI_ACT_ACTIVATE ? open_notice() : MOTECH_OK;
+    }
+    if (item < 0 || item >= TRIALS_ITEMS) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    UI_SelectStateGet()->bag.cursor = item;
+    if (action->kind != MWUI_ACT_ACTIVATE || !TrialsRun_CanUse(&s_run, (TrialsItem)item)) {
+        return MOTECH_OK;
+    }
+    const int used = TrialsRun_Use(&s_run, (TrialsItem)item);
+    if (used != MOTECH_OK) {
+        return used;
+    }
+    keep_run();
+    /* A reroll shows on the map, where the room can be chosen again. */
+    return item == TRIALS_ITEM_REROLL ? UI_ScreenClose(UI_SELECT_OWNER_BAG) : MOTECH_OK;
+}
+
+/* ---- the match ---------------------------------------------------------------------------------------------------------- */
+
+int TrialsFlow_EnterMatch(void) {
+    const int status = TrialsRun_Enter(&s_run);
+    if (status == MOTECH_OK) {
+        keep_run(); /* a crash from here on comes back to the map with every life */
+    }
+    return status;
+}
+
+/**
+ * Finds an installed pack.
+ * @param id Its id.
+ * @return The pack, or nullptr.
+ */
+static const Pack_Additive *find_pack(const char *id) {
+    for (size_t i = 0; i < Pack_AdditiveCount(); i++) {
+        if (strcmp(Pack_AdditiveAt(i)->id, id) == 0) {
+            return Pack_AdditiveAt(i);
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Counts the match for the packs that took part in it, and keeps the step and the boss of a won room.
+ * @param save The save of the player.
+ * @param room The room.
+ * @param record The seat of the player.
+ * @param won The room was won.
+ * @return The first refusal, or MOTECH_OK.
+ */
+static int credit(PlayerSave *save, const TrialsRoom *room, const Shared_PlayerSettingsRecord *record, bool won) {
+    const Pack_Arena *arena = room->level >= PACK_LEVEL_FIRST ? Pack_ArenaByLevel((uint32_t)room->level) : nullptr;
+    const int number = Fighter_Number(record);
+    const Pack_Character *fighter = number >= PACK_CHARACTER_FIRST ? Pack_CastByNumber(number) : nullptr;
+    const Pack_Additive *place = arena != nullptr ? find_pack(arena->pack) : nullptr;
+    const Pack_Additive *own = fighter != nullptr ? find_pack(fighter->pack) : nullptr;
+    int status = MOTECH_OK;
+
+    if (place != nullptr) {
+        status = PlayerSave_CountMatch(save, place, record->score, won);
+    }
+    if (status == MOTECH_OK && own != nullptr && own != place) {
+        status = PlayerSave_CountMatch(save, own, record->score, won);
+    }
+    if (status == MOTECH_OK && won && room->step[0] != '\0') {
+        status = PlayerSave_FinishStep(save, s_campaign.pack, room->step);
+    }
+    if (status == MOTECH_OK && won && room->boss[0] != '\0') {
+        status = PlayerSave_BeatBoss(save, s_run.provider->key, room->boss);
+    }
+    return status;
+}
+
+/**
+ * Takes the result of the room under the cursor into the run and into the saves: the first player always, and Player 2 when a human
+ * with a player of a Controller Pak plays it.
+ * @param result The result.
+ */
+static void finish_room(const TrialsResult *result) {
+    const TrialsRoom room = *TrialsPage_Room(&s_run.page, s_run.at); /* a page turn replaces the page */
+    const int status = TrialsRun_Finish(&s_run, result);
+    const bool over = s_run.phase == TRIALS_PHASE_OVER || s_run.phase == TRIALS_PHASE_DONE;
+
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "trials: the result of %s does not count: %s\n", s_run.provider->title, motech_status_name(status));
+    }
+    for (int i = 0; i < s_run.seats; i++) {
+        char path[PATH_BYTES];
+        save_path(s_seat[i], path);
+        const bool kept_here = i == 0 || path[0] != '\0';
+        PlayerSave *save = kept_here && !s_run.seat[i].kit.bot ? save_of(s_seat[i]) : nullptr;
+        if (save == nullptr) {
+            continue;
+        }
+        int kept = credit(save, &room, TrialsFlow_Seat(i), result->won), rank = -1;
+        if (kept == MOTECH_OK && over) {
+            kept = PlayerSave_AddScore(save, &s_run, (int64_t)time(nullptr), &rank);
+        }
+        if (kept != MOTECH_OK) {
+            (void)fprintf(stderr, "trials: the credit of player %d is not whole: %s\n", i + 1, motech_status_name(kept));
+        }
+        if (over && i == 0) {
+            PlayerSave_DropRun(save, s_run.provider->key);
+        }
+        write_save(save);
+    }
+    if (!over) {
+        keep_run();
+    }
+}
+
+/**
+ * Tells the page of the results what the room gave. Most weapons and a life have the words and the model of a reward of the cartridge.
+ */
+static void show_spoils(void) {
+    const TrialsSpoils *spoils = &s_run.spoils;
+    switch (spoils->reward) {
+    case TRIALS_REWARD_WEAPON:
+        if (k_weapon_codes[spoils->weapon] != 0) {
+            Achieve_GiveReward(REWARD_BASE + k_weapon_codes[spoils->weapon], nullptr);
+        } else {
+            for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+                const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, spoils->weapon));
+                if (item != nullptr) {
+                    Achieve_GiveReward(REWARD_NONE, item->label);
+                }
+            }
+        }
+        break;
+    case TRIALS_REWARD_LIFELINE:
+        Achieve_GiveReward(REWARD_NONE, k_item_names[spoils->item]);
+        break;
+    case TRIALS_REWARD_LIFE:
+        Achieve_GiveReward(REWARD_LIFE, nullptr);
+        break;
+    case TRIALS_REWARD_NONE:
+        break;
+    }
+}
+
+void TrialsFlow_EndMatch(void) {
+    const CGameStatus *counters = &g_gameSettings.counters;
+    const TrialsResult result = {.won = counters->humanWon == 1,
+                                 .seconds_left = counters->timeLimit > 0.0f ? (int)(counters->timeLimit / CLOCK_TICKS) : 0};
+    if (s_run.phase == TRIALS_PHASE_MATCH) {
+        finish_room(&result);
+    }
+    Achieve_OpenResultsFrontend();
+    show_spoils();
+}
+
+int TrialsFlow_NextPage(void) {
+    TrialsBoss_End();
+    return s_run.phase == TRIALS_PHASE_MAP ? TRIALS_OWNER_CATALOG : TRIALS_OWNER_SUBMENU;
+}
+
+int TrialsFlow_LeaveMatch(void) {
+    if (s_run.phase == TRIALS_PHASE_MATCH) {
+        const TrialsResult result = {.won = false};
+        finish_room(&result);
+    }
+    return TrialsFlow_NextPage();
+}

@@ -10,22 +10,17 @@
 
 #include "assets/pack_additive.h"
 #include "trials/trials_graph.h"
+#include "trials/trials_roster.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** Whose fighters a campaign is played with. */
-typedef enum TrialsRoster {
-    TRIALS_ROSTER_CARTRIDGE, /* the fighters of the cartridge */
-    TRIALS_ROSTER_PACK,      /* the fighters of the pack of the campaign */
-    TRIALS_ROSTER_ANY        /* every fighter */
-} TrialsRoster;
-
 /** One entry of the list. */
 typedef struct TrialsCampaign {
     char title[TRIALS_TITLE_BYTES]; /* in capitals */
     char pack[PACK_ID_BYTES];       /* the pack it belongs to, empty for none */
+    char graph[TRIALS_KEY_BYTES];   /* the key of the map a run climbs, empty for the campaign of the cartridge and for none */
     TrialsRoster roster;
     int seats;                      /* the most players */
     bool installed;                 /* its pack is there and has a fighter to play with */
@@ -33,7 +28,7 @@ typedef struct TrialsCampaign {
 } TrialsCampaign;
 
 /**
- * Reads the list again from the installed packs. A map of a pack that is no Trials graph is left out with its reason on stderr.
+ * Reads the list again from the installed packs and the maps that Trials_AuthoredOpen read.
  * @return MOTECH_OK, or MOTECH_ERR_NOMEM, which leaves the list empty.
  */
 int TrialsCampaign_Read(void);

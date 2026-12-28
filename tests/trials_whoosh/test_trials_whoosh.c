@@ -24,7 +24,6 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
-#include "assets/pack_pk3.h"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
@@ -33,6 +32,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -154,7 +154,9 @@ int UI_ScreenClose(int owner) {
     }
     return MOTECH_ERR_NOT_FOUND;
 }
+static int g_ticked;
 int UI_ScreenRefresh(int owner) {
+    ++g_ticked;
     for (int i = 0; i < open_count; ++i)
         if (open_stack[i] == owner) return MOTECH_OK;
     return MOTECH_ERR_NOT_FOUND;
@@ -213,8 +215,7 @@ s32 Key_FindKeyIndex(s32 key) {
     return 0;
 }
 
-/* The state the Trial chosen goes to, and the installed packs. The first has a fighter and no map, the second two maps and a
- * file that is none. */
+/* The state the Trial chosen goes to, and the installed packs. The first has a fighter and no map, the second two maps. */
 static UI_SelectState select_state;
 UI_SelectState *UI_SelectStateGet(void) { return &select_state; }
 static const Pack_Character fighters[] = {{.pack = "turok1", .id = "scout"}};
@@ -222,26 +223,18 @@ static const Pack_Additive packs[] = {{.id = "turok1", .characters = fighters, .
 static size_t installed;
 size_t Pack_AdditiveCount(void) { return installed; }
 const Pack_Additive *Pack_AdditiveAt(size_t index) { return index < installed ? &packs[index] : nullptr; }
-Pack_Pk3 *Pack_AdditiveArchive(size_t index) { return (Pack_Pk3 *)&packs[index]; }
-int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
-    static const char *const names[] = {"attic.json", "broken.json", "cellar.json", "notes.txt"};
-    (void)pk3;
-    assert(strcmp(rel_dir, "data/yard/trials") == 0);
-    int status = MOTECH_OK;
-    for (size_t i = 0; i < sizeof names / sizeof names[0] && status == MOTECH_OK; ++i) status = fn(user, names[i]);
-    return status;
+const TrialsProvider *Trials_AuthoredAt(size_t index) {
+    static const TrialsProvider maps[] = {{.key = "yard:attic", .title = "The Attic"}, {.key = "yard:cellar", .title = "The Cellar"}};
+    return installed && index < sizeof maps / sizeof maps[0] ? &maps[index] : nullptr;
 }
-int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
-    static char text[128];
-    const char *name = strrchr(rel_path, '/') + 1;
-    (void)pk3;
-    const int length = snprintf(text, sizeof text, "{\"schema\":\"%s\",\"title\":\"The %.5s\"}",
-                                strcmp(name, "broken.json") == 0 ? "other" : TRIALS_GRAPH_SCHEMA, name);
-    assert(length > 0 && (size_t)length < sizeof text);
-    *size = (size_t)length;
-    assert(*size < max_bytes);
-    *data = strdup(text);
-    return *data ? MOTECH_OK : MOTECH_ERR_NOMEM;
+const TrialsProvider *Trials_Endless(void) {
+    static const TrialsProvider climb = {.key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS"};
+    return &climb;
+}
+static bool settled = true;
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return settled;
 }
 
 /* A fresh world with exactly one screen up. */
@@ -441,22 +434,25 @@ static void choices(void) {
 
     choose(CATACOMBS);
     select_state.trial.players = 1;
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              trial->campaign.roster == TRIALS_ROSTER_ANY && g_gameSettings.controllerMode == 5,
-          "The Catacombs open character select in the play mode of a run, for one player too");
+    pak_trials = 0;
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && pak_trials == 1 &&
+              trial->campaign.roster == TRIALS_ROSTER_ANY && strcmp(trial->campaign.graph, "catacombs") == 0 &&
+              g_gameSettings.controllerMode == 5,
+          "The Catacombs open the profile that keeps the run, in the play mode of a run");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
 
     installed = 2;
-    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLA,THE CATACOMBS") == 0,
-          "each map of a pack is an entry, and a file that is no map is left out");
+    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLAR,THE CATACOMBS") == 0,
+          "each map of a pack is an entry");
     choose(LOST_LAND);
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0,
-          "an installed pack opens its campaign with its own fighters");
+    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
+              trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0 &&
+              strcmp(words(20021, "trials.notice.body"), "IS NOT IN THIS VERSION YET") == 0,
+          "an installed pack with no map of its campaign says so");
     choose(4);
     check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK &&
-              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE,
+              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE && strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == PAK_PROFILE,
           "a map of a pack with no fighter is played with those of the cartridge");
 
     /* The page of the players: Player 2 is dim for one player and turns for two. */
@@ -484,6 +480,22 @@ static void choices(void) {
     check(titles()[0] != '\0' && G_TrialsList(false, nullptr) == MOTECH_ERR_INVALID &&
               G_TrialsSeats(nullptr) == MOTECH_ERR_INVALID, "a missing destination is refused");
     check(sounds == 0, "no choice plays an audio event");
+}
+
+/* Who stands on character select: the three rules of the rosters. */
+static void rosters(void) {
+    check(TrialsRoster_Show(TRIALS_ROSTER_CARTRIDGE, "", "", true) == TRIALS_SHOW_OPEN &&
+              TrialsRoster_Show(TRIALS_ROSTER_CARTRIDGE, "", "yard", true) == TRIALS_SHOW_FADED,
+          "The Arena fades the fighters of the packs");
+    check(TrialsRoster_Show(TRIALS_ROSTER_PACK, "yard", "yard", true) == TRIALS_SHOW_OPEN &&
+              TrialsRoster_Show(TRIALS_ROSTER_PACK, "yard", "yard", false) == TRIALS_SHOW_FADED &&
+              TrialsRoster_Show(TRIALS_ROSTER_PACK, "yard", "turok1", true) == TRIALS_SHOW_HIDDEN &&
+              TrialsRoster_Show(TRIALS_ROSTER_PACK, "yard", "", true) == TRIALS_SHOW_HIDDEN,
+          "the campaign of a pack shows its own fighters alone");
+    check(TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "yard", true) == TRIALS_SHOW_OPEN &&
+              TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "", true) == TRIALS_SHOW_OPEN &&
+              TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "yard", false) == TRIALS_SHOW_HIDDEN,
+          "The Catacombs show everyone who is unlocked");
 }
 
 /* The trials of a map as text, a digit for every open one and a dot for a locked one: the last digit of its number. */
@@ -574,6 +586,92 @@ static void tree_strap(void) {
     check(count > 0 && pressed.kind == MWUI_ACT_ACTIVATE && pressed.id == TRIALS_ID_OPTIONS,
           "the options input presses the strap of the tree");
     check(root && count_pictures(root, "0100") == 0 && count_pictures(root, "0101") == 0, "the tree draws no C-up medallion");
+}
+
+/* Finds the row of a room of a run. */
+static const MwuiNode *room_row(const MwuiNode pages[TRIAL_MAP_PAGES], int number) {
+    for (int i = 0; i < pages[2].child_count; ++i)
+        if (pages[2].children[i].id == TRIALS_ID_ROOM_FIRST + number) return &pages[2].children[i];
+    return nullptr;
+}
+
+/* Lets the map glide until it stands and counts the ticks. */
+static int glide(TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES], float *y, int number, int *back) {
+    int ticks = 0;
+    for (; ticks < 200; ++ticks) {
+        const float before = room_row(pages, number)->cells.y;
+        const bool shown = room_row(pages, number)->cells.w > 0.0f;
+        settled = true;
+        g_ticked = 0;
+        assert(TrialMap_Tick() == MOTECH_OK);
+        if (!g_ticked) break;
+        (void)TrialMap_Build(map, pages);
+        const MwuiNode *row = room_row(pages, number);
+        *back += shown && row->cells.w > 0.0f && row->cells.y < before; /* the strip comes down as the camera rises */
+    }
+    *y = room_row(pages, number)->cells.y;
+    return ticks;
+}
+
+/* The map of a run: a strip of floors whose camera and fog glide up with the climb. */
+static void run_map(void) {
+    static MwuiNode pages[TRIAL_MAP_PAGES];
+    static TrialMap map;
+    /* A room on each of eight floors, a boss on the sixth and a slanted link between neighbours. */
+    map = (TrialMap){.climb = 7, .frontier = 0, .focus = 0, .rooms = 8, .links = 7};
+    for (int i = 0; i < 8; ++i) {
+        map.room[i] = (TrialMapRoom){.number = i, .floor = i, .column = i % 3 + 1, .stage = i > 2 ? TRIAL_STAGE_HIDDEN : TRIAL_STAGE_SHUT,
+                                     .look = i == 1 ? TRIAL_MAP_MINI_BOSS : TRIAL_MAP_ROOM, .portrait = 35, .next = {-1, -1, -1, -1}};
+        if (i < 7) map.link[i] = (TrialMapLink){(int16_t)i, (int16_t)(i + 1)};
+    }
+    map.room[0].stage = TRIAL_STAGE_PENDING;
+    stand_on(TRIALS_OWNER_CATALOG, 0);
+    check(TrialMap_Build(&map, pages) == TRIALS_ID_ROOM_FIRST && pages[1].child_count == 2 + 5 + 2,
+          "three floors show: the open room, the framed mini-boss over it and one more room");
+    check(pages[1].children[0].alpha == TRIAL_MAP_ALPHA_OPEN && pages[1].children[2].alpha == TRIAL_MAP_ALPHA_DIM &&
+              strcmp(pages[1].children[2].text_key, "0035") == 0,
+          "the open room is bright, and the boss ahead is dim behind its portrait");
+    check(pages[0].child_count == 3 && pages[0].children[0].part.w > 0.0f && pages[0].children[0].alpha == TRIAL_MAP_ALPHA_DIM,
+          "links run on a slant, and the one into the fog ends in it");
+    check(pages[0].children[2].soft.top > 19.0f && pages[0].children[2].soft.rows > 0.0f, "the edge of the fog clears softly");
+    g_ticked = 0;
+    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
+
+    /* Up and down with no room that way peek. The camera stays between the ground and the fog. */
+    const MwuiNode *row = room_row(pages, 0);
+    check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_PEEK_DOWN && row->step->left == 0,
+          "a step past the last open room peeks");
+    TrialMap_Peek(-1);
+    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "nothing lies under the ground");
+
+    /* Four floors are won: the frontier rises, and the strip glides there in many small steps and never back. */
+    for (int i = 0; i < 8; ++i) map.room[i].stage = i < 4 ? TRIAL_STAGE_FINISHED : i == 4 ? TRIAL_STAGE_PENDING : i < 7 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
+    map.frontier = map.focus = 4;
+    (void)TrialMap_Build(&map, pages);
+    const float start = room_row(pages, 4)->cells.y;
+    g_ticked = 0;
+    float end = 0.0f;
+    int back = 0;
+    settled = false;
+    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "the doors of the page shut before the strip moves");
+    const int ticks = glide(&map, pages, &end, 4, &back);
+    check(ticks > 10 && ticks < 60 && end > start + 40.0f && back == 0, "the strip glides up and stands");
+    TrialMap_Peek(1);
+    float peeked = 0.0f;
+    (void)glide(&map, pages, &peeked, 4, &back);
+    TrialMap_Peek(1);
+    float same = 0.0f;
+    (void)glide(&map, pages, &same, 4, &back);
+    check(peeked > end + 20.0f && same == peeked, "a peek rises one floor and no farther than the fog lets it");
+    TrialMap_EndPeek();
+    (void)glide(&map, pages, &same, 4, &back);
+    check(same == end, "and the camera comes back to the cursor");
+    map.climb = 8;
+    map.frontier = map.focus = 0;
+    for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
+    (void)TrialMap_Build(&map, pages);
+    g_ticked = 0;
+    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "another run stands at once");
 }
 
 /* The strap opens the Options page over the tree in the steel console with the loadout of the seated player, and the cursor
@@ -778,8 +876,10 @@ int main(void) {
     backdrops();
     moves();
     choices();
+    rosters();
     mission_tree();
     tree_strap();
+    run_map();
     tree_options();
     trial_map();
     badges();

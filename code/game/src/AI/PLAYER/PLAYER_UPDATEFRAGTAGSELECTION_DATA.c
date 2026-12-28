@@ -18,6 +18,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "PORT/HUD_VIEW.H"
+#include "PORT/TRIAL_FALLS.H"
 
 extern void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind);
 
@@ -119,7 +120,8 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
             player->laps = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], ((Shared_PlayerSettingsRecord *)(player->record))->character) / 2 + 1;
 #line 116
         }
-        if (g_gameSettings.controllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
+        const bool falls = g_gameSettings.controllerMode != 1 && Trial_CountsFalls();
+        if (falls && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
             player->laps = g_currentStagePreset->lives;
         }
         state = 1;

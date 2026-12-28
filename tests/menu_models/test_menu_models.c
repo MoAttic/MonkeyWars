@@ -243,6 +243,14 @@ void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
     Preview_DrawMenuModelItem(item);
 }
 
+MwuiCells UI_SelectBagCells(int item) {
+    const int row = item / 3;
+    return (MwuiCells){(float)(34 * (item - 3 * row)), (float)(34 * row), 34, 34};
+}
+UI_SelectState *UI_SelectStateGet(void) {
+    static UI_SelectState state;
+    return &state;
+}
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     if (!(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;

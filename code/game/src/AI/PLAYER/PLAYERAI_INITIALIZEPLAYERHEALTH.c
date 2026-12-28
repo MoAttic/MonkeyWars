@@ -178,6 +178,7 @@ static inline s32 startHealth(SharedPlayer *player) {
     } else {
         health = ((ActorTemplate *)(player->actor.definition))->health * 256;
     }
+    health += health * player->record->stamina;
     if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat(player)) health += g_localPlayerProfiles[player->playerIndex].progress;
     return health;
 }

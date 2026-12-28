@@ -15,6 +15,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -52,20 +53,21 @@ enum {
 };
 
 /**
- * Gives the mission tree and puts the cursor on the stage the game suggests, or keeps it where it is.
+ * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests, or keeps it where it is.
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr when the game holds no mission tree.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
-    TrialsCatalog catalog;
+    TrialsCatalog catalog = {0};
     int count = 0;
     (void)state;
     if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
         return nullptr;
     }
-    if (catalog.focus < 0 || catalog.focus >= TRIALS_LEVEL_COUNT) {
+    const bool off_tree = catalog.focus < 0 || catalog.focus >= TRIALS_LEVEL_COUNT;
+    if (off_tree && catalog.map == nullptr) {
         (void)fprintf(stderr, "trials: focus on trial %d\n", catalog.focus);
         return nullptr;
     }
@@ -82,11 +84,16 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     }
     pages[0] = k_console_page;
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
-    TrialTree_Build(&catalog, &pages[TREE_FIRST]);
+    static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
+    if (catalog.map != nullptr) {
+        *focus_id = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
+    } else {
+        TrialTree_Build(&catalog, &pages[TREE_FIRST]);
+        *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
+    }
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
     pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     return &root;
 }
 

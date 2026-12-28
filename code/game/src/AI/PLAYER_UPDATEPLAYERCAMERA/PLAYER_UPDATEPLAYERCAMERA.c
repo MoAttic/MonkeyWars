@@ -29,6 +29,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/HUD_VIEW.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
+#include "PORT/TRIAL_FALLS.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -254,7 +255,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 OnScreen_DrawSpriteResource(502, 0, x, y, sx, sy, 1, (0xffffff00u | (u8)(g_gameSettings.hudFade)));
                 OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->runType, Hud_CounterLeft(x, 30.0f, sx, area.square), y + sy * 24.0f, sx, sy, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
             }
-        } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && Player_IsHumanSeat((SharedPlayer *)player)) {
+        } else if (Trial_CountsFalls() && Player_IsHumanSeat((SharedPlayer *)player)) {
             n = ((SharedPlayer *)player)->laps - 1;
             if (n < 0) {
                 n = 0;

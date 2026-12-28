@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A bot presses jump on a jump link, walks to the node its pickup route added, and takes only idle objects as goals. */
+/* A bot presses jump on a jump link, walks to the node its pickup route added, takes only idle objects as goals, and steers
+ * straight to its goal while it is on no node. */
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -12,6 +13,8 @@
 
 extern CNavData g_navigationGraph;
 extern void Nav_SteerAlongRoute(AiController *controller);
+extern void Nav_UpdatePlayerSteering(AiController *controller);
+extern void Nav_UpdateTargetSteering(AiController *controller);
 extern s32 Nav_ComputeScaledPointCentroid(AiController *controller);
 extern s32 Nav_AddInactiveObjectGoals(void);
 extern void Route_ClearGoalList(void *graph);
@@ -95,12 +98,31 @@ static void test_object_goals(void)
     Test_Check(nodes[1].goal == 1 && nodes[3].goal == 0, "the idle one is the goal");
 }
 
+/** Whatever stands in memory before the points of the level is no place to walk from. */
+static void test_no_node(void (*steer)(AiController *))
+{
+    static struct { u32 before[2]; s32 stride, count; NavigationPoint records[1]; } level;
+    reset();
+    level.before[0] = level.before[1] = 0xFFFFFF00u; /* not a number */
+    level.stride = (s32)sizeof level.records[0];
+    level.count = 1;
+    g_navigationGraph.points = &level.stride;
+    brain.current = -1;
+    player.actor.position0 = (CVector3){30.0f, 0.0f, -20.0f};
+    brain.destination = (CVector3){330.0f, 0.0f, 380.0f};
+    steer(&brain);
+    Test_Check(fabsf(player.strafe) <= 1.0f && fabsf(player.liftInput) <= 1.0f, "a bot on no node steers by numbers");
+    Test_Check(hypotf(player.strafe, player.liftInput) > 0.5f || fabsf(player.stick) > 0.0f, "it is on its way");
+}
+
 int main(void)
 {
     test_jump(0);
     test_jump(JUMP_LINK);
     test_pickup_point();
     test_object_goals();
+    test_no_node(Nav_UpdatePlayerSteering);
+    test_no_node(Nav_UpdateTargetSteering);
     puts("bot_routes: ok");
     return 0;
 }

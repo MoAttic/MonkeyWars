@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The way through a Trials run: from character select to the map, from a room over the weapon chooser and the items to its match,
+ * and from the results back to the map or, at the end, to the list. The flow alone changes the phase of the run and writes the
+ * saves of the players, so every step that a crash could lose is on disk when it is done.
+ */
+#ifndef TRIALS_TRIALS_FLOW_H
+#define TRIALS_TRIALS_FLOW_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "TYPES.H"
+#include "assets/pack_additive.h"
+#include "motech/fs.h"
+#include "trials/player_save.h"
+#include "trials/trials_campaign.h"
+#include "trials/trials_run.h"
+#include "ui/mwui_input.h"
+#include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
+
+struct Shared_PlayerSettingsRecord;
+
+/**
+ * Reads the Trials of the packs and says where the saves are. The boot calls it once, after the packs are mounted and the fights of
+ * the packs have their source (TrialsBoss_SetSource).
+ * @param folder The folder of the saves, <user>/saves.
+ * @param fs The file seam, which outlives the game.
+ * @return MOTECH_OK or the refusal of the maps.
+ */
+int TrialsFlow_Boot(const char *folder, const MoTechFs *fs);
+
+/** Lets go of the maps and the saves. */
+void TrialsFlow_Shutdown(void);
+
+/** The run in play, or nullptr. */
+TrialsRun *TrialsFlow_Run(void);
+
+/**
+ * Finds the settings of a player of the run.
+ * @param seat The seat of the run, 0 or 1.
+ * @return The settings record.
+ */
+struct Shared_PlayerSettingsRecord *TrialsFlow_Seat(int seat);
+
+/** Tells whether the first player has a run to go on with on the map of a Trial. */
+bool TrialsFlow_HasRun(const TrialsCampaign *campaign);
+
+/**
+ * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or character select with none.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+int TrialsFlow_Enter(void);
+
+/**
+ * Starts a run on the map of the chosen Trial with the players that character select seated. It takes the place of the one before.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a map that is gone or the refusal of the map.
+ */
+int TrialsFlow_Begin(void);
+
+/**
+ * Goes on with the run of the chosen Trial: seats its fighters and opens the map.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no run or for a fighter whose pack is gone, or the refusal of the run or the page.
+ */
+int TrialsFlow_Resume(void);
+
+/** Fills the map page from the run. @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run. */
+int TrialsFlow_Catalog(TrialsCatalog *catalog);
+
+/** The words over the map: the title of the Trial. */
+const char *TrialsFlow_Heading(void);
+
+/** The words under the map: the arena or the boss of the room under the cursor. */
+const char *TrialsFlow_Name(void);
+
+/** The arena of the room under the cursor, -1 with no run. */
+int TrialsFlow_Level(void);
+
+/**
+ * Tells which pack themes the floor of the room under the cursor, which is the one in play during a match. Whoever dresses a floor asks
+ * this alone.
+ * @return The id of the pack, empty for the cartridge and with no run.
+ */
+const char *TrialsFlow_Theme(void);
+
+/**
+ * Answers the map of a run. The cursor moves to a room, a step past the last one or the wheel peeks, and a chosen room leads to the weapon chooser, the items or the notice of the
+ * match, whichever has something to show first.
+ * @param action The action.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
+ */
+int TrialsFlow_MapAction(const MwuiAction *action);
+
+
+/** Tells whether a player may carry a weapon in the chooser. Outside a run every weapon goes. */
+bool TrialsFlow_WeaponOpen(s32 player, s32 weapon);
+
+/** Shows in the chooser what a player carries. @param values Receives the entry of each column, -1 for an empty one. */
+void TrialsFlow_ReadRack(s32 player, s32 values[5]);
+
+/** Takes the rack a player chose. @return MOTECH_OK or MOTECH_ERR_INVALID. */
+int TrialsFlow_TakeRack(s32 player, const s32 values[5]);
+
+/** Leaves the weapon chooser for the page that follows. */
+int TrialsFlow_AfterRacks(void);
+
+/** Fills the page of the items. */
+void TrialsFlow_ReadBag(UI_SelectBag *bag);
+
+/** Answers the page of the items: a square uses its item, the strap goes on to the match and back returns to the map. */
+int TrialsFlow_BagAction(const MwuiAction *action);
+
+/** Enters the room under the cursor and keeps the run. @return MOTECH_OK or the refusal of the run. */
+int TrialsFlow_EnterMatch(void);
+
+/** Takes the result of the round, credits the players and opens the trial results. */
+void TrialsFlow_EndMatch(void);
+
+/** Finds the page after the results: the map, or the list for a run that is over. */
+int TrialsFlow_NextPage(void);
+
+/** Leaves the match from the pause menu, which costs a life as a loss does. @return The page that follows. */
+int TrialsFlow_LeaveMatch(void);
+
+#endif

@@ -21,6 +21,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "input/in_pad.h"
@@ -239,19 +240,28 @@ static int trials_quit(const MwuiAction *action) {
 
 /**
  * Answers the mission tree: the stage under the cursor shows its name, a chosen stage starts its trial, the strap opens the
- * options and back asks whether to leave.
+ * options and back asks whether to leave. Back on the map of a run leads to the list, for the run is kept.
+ * @param owner The page of the tree.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
  */
-static int trials_catalog(const MwuiAction *action) {
+static int trials_catalog(int owner, const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return UI_ScreenOpen(TRIALS_OWNER_QUIT); /* over the tree, which stays as it is under it */
+        /* A run is kept and goes on from the list. The question stands over the tree, which stays as it is under it. */
+        const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+        return run ? trials_go(owner, TRIALS_OWNER_SUBMENU) : UI_ScreenOpen(TRIALS_OWNER_QUIT);
     }
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
     if (action->id == TRIALS_ID_OPTIONS) {
         return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;
+    }
+    if (run) {
+        return TrialsFlow_MapAction(action);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
+        return MOTECH_OK;
     }
     if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
         return MOTECH_ERR_NOT_FOUND;
@@ -291,7 +301,7 @@ static const TrialsCampaign *trials_chosen(void) {
 }
 
 /**
- * Leads from the players to character select, for one player of the cartridge's campaign through the Controller Pak.
+ * Leads from the players to character select, for one player of the cartridge's campaign and for a run through the Controller Pak.
  * @param seat Seat of the player who asked.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -309,8 +319,14 @@ static int trials_begin(int seat) {
         return trials_tell(UI_TRIAL_NOTICE_PADS);
     }
     if (!campaign->map) {
+        return trials_tell(UI_TRIAL_NOTICE_MAP);
+    }
+    if (campaign->graph[0] != '\0') {
         g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
-    } else if (trial->players == 1) {
+        Pak_BeginTrials(seat); /* the profile of the first player holds the run */
+        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_NEXT_PAK_PROFILE);
+    }
+    if (trial->players == 1) {
         g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
         Pak_BeginTrials(seat); /* a player of a card, or its Continue row, leads on to character select */
         return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_NEXT_PAK_PROFILE);
@@ -474,7 +490,7 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     switch (owner) {
     case TRIALS_OWNER_CATALOG:
     case TRIALS_OWNER_OPTIONS:
-        return trials_catalog(action);
+        return trials_catalog(owner, action);
     case TRIALS_OWNER_SUBMENU:
         return trials_list(action);
     case TRIALS_OWNER_NOTICE:
@@ -485,6 +501,8 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_players(action);
     case BADGES_OWNER:
         return trials_badges(action);
+    case UI_SELECT_OWNER_BAG:
+        return TrialsFlow_BagAction(action);
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -539,6 +557,9 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     if (!catalog) {
         return MOTECH_ERR_INVALID;
     }
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return TrialsFlow_Catalog(catalog);
+    }
     const int loaded = trials_load();
     if (loaded != MOTECH_OK) {
         return loaded;
@@ -581,6 +602,9 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
  */
 const char *G_TrialsHeading(void) {
     static char heading[TRIALS_NAME_BYTES];
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return TrialsFlow_Heading();
+    }
     heading[0] = '\0';
     if (g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER) {
         const s32 row = Key_FindKeyIndex(g_gameSettings.playerSettings[g_trialCatalogue.player].character);
@@ -594,5 +618,5 @@ const char *G_TrialsHeading(void) {
  * @return The name of its level in capitals, valid until the cursor moves.
  */
 const char *G_TrialsName(void) {
-    return trials_name;
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Name() : trials_name;
 }

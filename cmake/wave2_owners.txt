@@ -3,6 +3,8 @@
 
 # The Trials graph: the contract is trials-wave0, and each other name is one slice.
 trials-a code/trials/trials_authored.c
+trials-a code/trials/trials_boss.c
+trials-a tests/trials_authored/*
 trials-a code/trials/tests/test_authored.c
 trials-a docs/Modding.md
 trials-a examples/mods/*
@@ -10,20 +12,17 @@ trials-b code/trials/trials_endless.c
 trials-b code/trials/tests/test_endless.c
 trials-b docs/TrialsGenerator.md
 trials-c code/trials/trials_run.c
-trials-c code/trials/trials_offer.c
-trials-c code/trials/trials_store.c
+trials-c code/trials/player_save.*
 trials-c code/trials/tests/test_run.c
-trials-c code/trials/tests/test_store.c
+trials-c code/trials/tests/test_save.c
 trials-d code/ui/screens/trial_tree.c
 trials-d code/ui/screens/trials_screens.c
 trials-d code/ui/screens/console_frame.c
 trials-d tests/trial_tree/*
-trials-e code/ui/screens/climb_screens.c
 trials-e code/ui/screens.h
 trials-e code/ui/ui_screen.h
 trials-e code/ui/screens/ui_screens.c
 trials-e code/ui/tests/test_ui_scene.c
-trials-e tests/climb_screens/*
 trials-e tests/widget_click/*
 trials-e tests/main_menu_back_title/*
 trials-f code/game/src/TRIALS/TRIALS_FLOW.c
@@ -75,8 +74,7 @@ trials-wave0 cmake/wave2_owners.txt
 trials-wave0 code/ui/screens/trials_screens.h
 trials-wave0 code/ui/screens/trial_tree.h
 trials-wave0 code/ui/screens/console_frame.h
-trials-wave0 code/ui/screens/climb_screens.h
-trials-wave0 code/assets/schemas/motech.trials_graph.v1.schema.json
+trials-wave0 code/assets/schemas/monkeywars.trials.1.schema.json
 trials-wave0 code/trials/*
 trials-wave0 tests/trials_contract/*
 trials-wave0 code/game/include/TRIALS/TRIALS_MATCH.H

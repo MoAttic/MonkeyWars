@@ -22,12 +22,16 @@
 #include <string.h>
 
 #include "../test_matrix.h"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+
+/* No play mode is set, so page 9 is the one of the campaign of the cartridge. */
+Shared_Game g_gameSettings;
 
 /* The length of one built frame of the game, thirty a second. */
 #define SWEEP_FRAME (1.0 / 30.0)
@@ -64,10 +68,16 @@ int UI_ScreenClose(int owner) {
     return MOTECH_OK;
 }
 static int selections, selection_status, played_levels;
+static int continues, continue_status;
 /* The one opener of character select, which creates the state its rows act on. */
 int G_MenuOpenCharacterSelect(void) {
     ++selections;
     return selection_status == MOTECH_OK ? UI_ScreenOpen(7) : selection_status;
+}
+/* Seats the character of the profile and opens the trial map. */
+int G_MenuContinueTrials(void) {
+    ++continues;
+    return continue_status == MOTECH_OK ? UI_ScreenOpen(10) : continue_status;
 }
 int UI_ScreenRefresh(int owner) {
     assert(owner == TITLE_OWNER_MAIN || owner == TITLE_OWNER_PRESS);
@@ -140,8 +150,8 @@ void G_BootPress(void) { ++boot_presses; }
 static void reset_world(void) {
     closed_count = opened_count = refreshes = cue_plays = quit_calls = fade_calls = 0;
     stats_profiles = resets = 0;
-    selections = played_levels = 0;
-    selection_status = MOTECH_OK;
+    selections = continues = played_levels = 0;
+    selection_status = continue_status = MOTECH_OK;
     cuts = cut_owner = 0;
     last_cue = 0;
     boot_presses = 0;
@@ -311,10 +321,11 @@ static void test_new_game(void) {
     reset_world();
     const MwuiAction go_on = press(TITLE_ID_NEW_CONTINUE);
     assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &go_on) == MOTECH_OK);
-    assert(resets == 0 && selections == 1 && closed_count == 1 && closed[0] == TITLE_OWNER_NEW_GAME);
+    assert(resets == 0 && selections == 0 && continues == 1 && closed_count == 1 && closed[0] == TITLE_OWNER_NEW_GAME);
+    assert(opened_count == 1 && opened[0] == 10); /* the trial map, with no character select between */
     reset_world();
-    selection_status = MOTECH_ERR_NOT_FOUND;
-    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &go_on) == MOTECH_ERR_NOT_FOUND);
+    continue_status = MOTECH_ERR_INVALID;
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &go_on) == MOTECH_ERR_INVALID);
     assert(opened_count == 1 && opened[0] == TITLE_OWNER_NEW_GAME); /* the player keeps a page */
     reset_world();
     const MwuiAction fresh = press(TITLE_ID_NEW_GAME);

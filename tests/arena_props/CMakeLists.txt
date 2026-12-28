@@ -18,7 +18,7 @@ find_package(Threads REQUIRED)
 
 foreach(name prop_lights flag_shadow)
     set(target test_arena_${name})
-    add_executable(${target} test_${name}.c ${${name}_units})
+    add_executable(${target} test_${name}.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" ${${name}_units})
     target_compile_features(${target} PRIVATE c_std_23)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

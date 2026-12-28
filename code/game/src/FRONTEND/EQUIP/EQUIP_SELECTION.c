@@ -19,11 +19,10 @@
 #include "PORT/QUICKMATCH.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
-#include "ui/screens/select_state.h"
-#include "ui/screens/trials_screens.h"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 
@@ -51,8 +50,6 @@ static int equip_next_page(u8 mode) {
         return 15; /* trial options */
     case 3:
         return 10; /* trial catalog */
-    case PLAY_MODE_TRIALS_GRAPH:
-        return TRIALS_OWNER_SUBMENU; /* under the notice that this build has no map of the campaign */
     default:
         return -1;
     }
@@ -83,7 +80,11 @@ static int equip_seat(s32 player) {
     }
     panel->mode = Equip_IsFixed(record->character) ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE;
     panel->state = EQUIP_PANEL_CHOOSING;
-    Equip_LoadEquipmentSelections(player);
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        TrialsFlow_ReadRack(player, panel->values);
+    } else {
+        Equip_LoadEquipmentSelections(player);
+    }
     Menu_PlaceLoadoutItem((struct MenuModelItem *)g_equipmentAndResultsScreen->badges[player], player);
     Equip_SelectEquipmentColumn(player, panel->mode == EQUIP_MODE_FIXED ? EQUIP_COLUMN_OK : 0);
     /* The bay of a pack character is drawn from its look, so the model of its base body is not loaded. */
@@ -135,14 +136,35 @@ bool Equip_PlayerIsChoosing(s32 player) {
 }
 
 /**
+ * Gives the racks of the players to their run and opens the page that follows.
+ * @return MOTECH_OK, or the refusal of a rack or of the page.
+ */
+static int confirm_run_racks(void) {
+    for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
+        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+        if (panel->state == EQUIP_PANEL_EMPTY || panel->mode == EQUIP_MODE_FIXED) {
+            continue;
+        }
+        const int status = TrialsFlow_TakeRack(player, panel->values);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    Equip_EndSelection();
+    return TrialsFlow_AfterRacks();
+}
+
+/**
  * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
  * @param player Player slot 0 to 3.
  * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
 int Equip_ConfirmSelection(s32 player) {
+    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     const int next = equip_next_page(g_gameSettings.controllerMode);
 
-    if (next < 0 || !Equip_PlayerIsChoosing(player)) {
+    const bool leads = run || next >= 0;
+    if (!leads || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_ERR_INVALID;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CONFIRMED;
@@ -151,13 +173,12 @@ int Equip_ConfirmSelection(s32 player) {
             return MOTECH_OK;
         }
     }
+    if (run) {
+        return confirm_run_racks();
+    }
     Equip_ApplySelectedPlayerLoadouts();
     Equip_EndSelection();
     G_ScreenSwitch(next);
-    if (next == TRIALS_OWNER_SUBMENU) {
-        UI_SelectStateGet()->trial.notice = UI_TRIAL_NOTICE_MAP;
-        return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
-    }
     return MOTECH_OK;
 }
 

@@ -190,6 +190,7 @@ static void check_stats(void) {
     }
     player.actor.definition = &definition;
     player.record = &record;
+    record.stamina = 0; /* each match start clears it */
     for (int i = 0; i < SEAM_PLAYERS; i++) {
         g_localPlayerProfiles[i].progress = 100 * (i + 1);
         g_localPlayerProfiles[i].bonus0 = i + 1;

@@ -50,6 +50,12 @@ int G_MenuPakAction(int owner, const MwuiAction *action);
 int G_MenuOpenCharacterSelect(void);
 
 /**
+ * Plays the one player trials of the first profile on: seats the character it played last and opens the trial map.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a profile whose character plays no trial, or the refusal of the page.
+ */
+int G_MenuContinueTrials(void);
+
+/**
  * Opens the bot configuration page on the first bot of the match being set up.
  * @return MOTECH_OK or the refusal of the page.
  */

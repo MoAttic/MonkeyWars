@@ -21,7 +21,8 @@ extern "C" {
 enum {
     UI_SELECT_OWNER_CHARACTER = 7,
     UI_SELECT_OWNER_EQUIPMENT = 8,
-    UI_SELECT_OWNER_JOIN = 12
+    UI_SELECT_OWNER_JOIN = 12,
+    UI_SELECT_OWNER_BAG = 20049 /* the items of a Trials run */
 };
 
 /** Players a select screen seats. */
@@ -40,6 +41,9 @@ constexpr size_t UI_SELECT_TEXT = 48;
 /** Node ids of the select trees. Ids are unique across the three screens so one action handler reads them directly. */
 enum {
     UI_SELECT_ID_NONE = 0,
+    UI_SELECT_ID_BAG_CELL = 60,          /* + item: its square on the page of the items */
+    UI_SELECT_ID_BAG_GO = 80,            /* the strap of that page, which goes on to the match */
+    UI_SELECT_ID_BAG_VIEW = 90,          /* + item: the room of its 3D model */
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
     UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player whose cursor is on it */
@@ -85,6 +89,22 @@ typedef struct UI_SelectTrial {
     UI_TrialNotice notice;
 } UI_SelectTrial;
 
+/** The kinds of items the bag of a Trials run holds. */
+constexpr int UI_SELECT_BAG_ITEMS = 7;
+
+/** One item of the bag. */
+typedef struct UI_SelectItem {
+    const char *name;
+    int held, brought; /* how many there are, and how many of them the next match uses */
+    bool usable;       /* one more can be used now */
+} UI_SelectItem;
+
+/** The bag of a Trials run and the item under the cursor. */
+typedef struct UI_SelectBag {
+    UI_SelectItem item[UI_SELECT_BAG_ITEMS];
+    int cursor;
+} UI_SelectBag;
+
 /** The seat of Player 2. */
 constexpr int UI_SELECT_SECOND = 1;
 
@@ -103,7 +123,7 @@ typedef struct UI_SelectLoadout {
     bool choosing;
     bool fixed;                          /* the character keeps its own weapons and has no item to turn */
     int column;                          /* the column under the cursor, UI_SELECT_EQUIP_COLUMNS for OK */
-    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the archive record of each item's badge */
+    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the archive record of each item's badge, -1 for a free slot */
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 
@@ -148,6 +168,7 @@ typedef struct UI_SelectState {
     bool waiting[UI_SELECT_PLAYERS];
     bool second_is_bot; /* a bot plays Player 2, so the first player chooses for it after the own choice */
     UI_SelectTrial trial;
+    UI_SelectBag bag;
 } UI_SelectState;
 
 /**
@@ -171,7 +192,7 @@ int UI_SelectTick(void);
 /**
  * Copies the game state a select screen shows. The game side defines it and every build of a select tree calls it, so a tree
  * never shows a value of the visit before.
- * @param owner UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT or UI_SELECT_OWNER_JOIN.
+ * @param owner UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_OWNER_JOIN or UI_SELECT_OWNER_BAG.
  * @param state Receives the part of the state that screen reads.
  */
 void G_SelectSnapshot(int owner, UI_SelectState *state);
@@ -186,6 +207,13 @@ void G_SelectSnapshot(int owner, UI_SelectState *state);
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id that is no 3D box, or MOTECH_ERR_INVALID.
  */
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out);
+
+/**
+ * Finds the square of an item on the page of the items, in cells of the menu grid.
+ * @param item The item, 0 to UI_SELECT_BAG_ITEMS minus one.
+ * @return Its box.
+ */
+MwuiCells UI_SelectBagCells(int item);
 
 /**
  * Answers where the picture of the camera of the 3D items of equipment select lies: 4:3, as tall as the page and in its

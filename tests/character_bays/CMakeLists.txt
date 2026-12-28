@@ -4,6 +4,7 @@
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(units
+    "${root}/tests/plain_match/no_run.c"
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/KEY/KEY.c"
     "${root}/code/ui/portrait_frame.c"

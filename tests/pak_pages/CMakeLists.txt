@@ -6,6 +6,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     return()
 endif()
 add_executable(test_pak_pages test_pak_pages.c "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/PAK/ACTION/PAK_ACTION.c"
     "${PROJECT_SOURCE_DIR}/tests/binding_menu/menu_seam_stub.c")
 target_link_libraries(test_pak_pages PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>")

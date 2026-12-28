@@ -2,8 +2,8 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The mission tree (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials (20020), the Trials
- * notice (20021), the quit question of the tree (20047) and the players of a Trial (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * The mission tree or the map of a run (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials
+ * (20020), the Trials notice (20021), the quit question of the tree (20047) and the players of a Trial (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -67,7 +67,10 @@ enum {
     TRIALS_ID_START = 13,     /* starts the Trial with its players */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200,
-    TRIALS_ID_LIST_FIRST = 1000 /* plus the place in the list of the Trials */
+    TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
+    TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step past the last open room moves the camera */
+    TRIALS_ID_PEEK_DOWN = 2001,
+    TRIALS_ID_ROOM_FIRST = 100000 /* plus the number of a room of a run */
 };
 
 /** The entries of the list the page shows at once. A longer list turns with the cursor. */
@@ -115,7 +118,7 @@ TrialsNotice G_TrialsNotice(void);
 
 /** How a stage stands on the mission tree, dimmest first. */
 typedef enum TrialStage {
-    TRIAL_STAGE_HIDDEN = 0, /* the character never meets it: it is not drawn */
+    TRIAL_STAGE_HIDDEN = 0, /* the character never meets it, or the fog of a run lies over it: it is not drawn */
     TRIAL_STAGE_SHUT,       /* drawn and not open yet */
     TRIAL_STAGE_PENDING,    /* open and not finished */
     TRIAL_STAGE_FINISHED
@@ -132,35 +135,16 @@ typedef struct TrialLoadout {
     int badges;
 } TrialLoadout;
 
-/** The most stages a map shows: the 36 of the mission tree, or the 42 cells of a page of a Trials run. */
-constexpr int TRIALS_STAGES_MOST = 42;
-
-/** The words of a line about the room under the cursor. */
-constexpr int TRIALS_CLIMB_WORDS = 48;
-
-/** What the map shows of a Trials run beside its rooms. */
-typedef struct TrialsClimb {
-    bool on;                             /* a run is in play. Every other member is read only then */
-    int floor, lives;
-    int64_t score;
-    int weapon[6];                       /* for each slot an archive picture or a CONSOLE_PICTURE value (console_frame.h) */
-    int lifeline[2];                     /* the same for each lifeline */
-    bool usable[2];                      /* the lifeline works on the map, so its button is shown beside the rack */
-    char detail[TRIALS_CLIMB_WORDS];     /* the mode and the bots of the room, or its boss */
-    char reward[TRIALS_CLIMB_WORDS];
-} TrialsClimb;
-
-struct TrialTreeShape;
+struct TrialMap;
 
 /** What the mission tree shows. */
 typedef struct TrialsCatalog {
-    const struct TrialTreeShape *shape;  /* the pictures of a page of a run, or nullptr for the mission tree */
-    TrialStage stage[TRIALS_STAGES_MOST];
-    TrialNeighbours next[TRIALS_STAGES_MOST];
+    const struct TrialMap *map; /* the map of a run, or nullptr for the mission tree, whose stages follow */
+    TrialStage stage[TRIALS_LEVEL_COUNT];
+    TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
     int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each */
     TrialLoadout loadout[TRIALS_FIGHTERS];
-    TrialsClimb climb;
 } TrialsCatalog;
 
 /**

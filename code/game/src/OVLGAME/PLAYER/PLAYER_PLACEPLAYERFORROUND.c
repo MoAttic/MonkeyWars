@@ -33,6 +33,7 @@ extern void Playerai_EndRound(void *);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/TRIAL_FALLS.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
  /* MIXED Player_PlacePlayerForRound */
 void Player_PlacePlayerForRound(SharedPlayer *player) {
@@ -51,6 +52,10 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
         }
         if (g_gameControllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
             player->laps = g_currentStagePreset->laps;
+        }
+        const bool falls = g_gameControllerMode == FALLS_MODE_RUN && Trial_CountsFalls();
+        if (falls && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
+            player->laps = g_currentStagePreset->lives;
         }
         player->runType = 1;
     } else {
@@ -75,10 +80,8 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
     s32 modelScale = (g_gameSession.menu[0].count >= 2) * 2;
 
     if (!(g_gameSettings.flags & 2U) || g_gameSettings.local) {
-        if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && Player_IsHumanSeat(player)) {
-            if (player->laps > 0) {
-                player->laps--;
-            }
+        if (Trial_CountsFalls() && Player_IsHumanSeat(player)) {
+            Trial_TakeFall(&g_gameSession.menu[0], player);
             if (player->laps == 0) {
                 g_gameSettings.counters.humanWon = 0;
                 Playerai_EndRound(&g_gameSession.menu[0]);
@@ -88,7 +91,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
     {
         Shared_Game *game = &g_gameSettings;
 
-        if ((game->controllerMode == 1 || game->controllerMode == 4) && Player_IsHumanSeat(player)) {
+        if (Trial_CountsFalls() && Player_IsHumanSeat(player)) {
             if (player->laps <= 0) {
                 if (game->local && player->actor.currentTrack.blending == 0 && player->record->fragTagEnabled == 0) {
 #line 81

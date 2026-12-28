@@ -33,6 +33,8 @@
 #include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "SCENE/LEVEL_LIGHT.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
@@ -318,6 +320,43 @@ static void draw_loadout_items(void) {
     }
 }
 
+/** Draws the model of every item of a run in its square of the page of the items. */
+static void draw_bag_items(void) {
+    /* A model of each kind of item, its size, and the grid cells it stands below the middle of its square: a pickup has its origin
+     * at its foot, a head in its middle. The count of the square stays free under it. The three lifelines have no model of their
+     * own, so they borrow one, and the ultra health has none that shows, so it wears the large medical pack. */
+    static const struct {
+        s32 model;
+        f32 scale, drop;
+    } looks[UI_SELECT_BAG_ITEMS] = {{HEAD_MODEL + 1, 0.022f, -2.0f}, {3033, 0.028f, 12.0f}, {HEAD_MODEL, 0.022f, -2.0f},
+                                    {3014, 0.028f, 8.7f},            {3012, 0.028f, 10.8f}, {3016, 0.028f, 8.7f},
+                                    {1723, 0.049f, 8.8f}};
+    /* The grid cells of a unit of the camera at the depth of the items, and the cell its middle looks at. The camera has its x on
+     * the left. */
+    constexpr f32 CELLS = 2.695f, MIDDLE_X = 142.0f, MIDDLE_Y = 109.0f;
+    static MenuModelItem items[UI_SELECT_BAG_ITEMS];
+    static bool placed;
+    uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
+
+    Hud_TargetSize(&target_w, &target_h);
+    if (UI_SelectItemPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no item */
+    }
+    for (int i = 0; i < UI_SELECT_BAG_ITEMS; i++) {
+        const MwuiCells at = UI_SelectBagCells(i);
+        const f32 x = at.x + 0.5f * at.w, y = at.y + 0.5f * at.h + looks[i].drop;
+        const CVector3 stand = {(MIDDLE_X - x) / CELLS, (MIDDLE_Y - y) / CELLS, ITEM_DEPTH};
+        if (!placed) {
+            place(&items[i], looks[i].model, looks[i].scale, stand, ITEM_SEAT_ANGLE * (f32)i);
+        }
+        if (UI_SelectStateGet()->bag.item[i].held > 0) {
+            draw_model_in(&items[i], picture, (float)target_w, (float)target_h, 0);
+        }
+    }
+    placed = true;
+}
+
 /**
  * Tells whether a screen is a page of the match setup.
  * @param owner The screen.
@@ -341,6 +380,10 @@ void Menu_DrawModels(void) {
 
     if (top == UI_SELECT_OWNER_EQUIPMENT) {
         draw_loadout_items();
+        return;
+    }
+    if (top == UI_SELECT_OWNER_BAG) {
+        draw_bag_items();
         return;
     }
     if (top == RESULTS_OWNER_PREVIEW) {
@@ -516,6 +559,13 @@ static void step_pause(int top) {
                           (BayFighter){});
 }
 
+/** Tells whether two fighters stand in the bays: in a two player trial and in a run for two. */
+static bool shows_pair(void) {
+    const TrialsRun *run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Run() : nullptr;
+    const bool climbs = run != nullptr && run->seats == TRIALS_FIGHTERS;
+    return g_gameSettings.controllerMode == 2 || climbs;
+}
+
 /**
  * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
  * in the lower.
@@ -523,7 +573,7 @@ static void step_pause(int top) {
  *        first fighter and the lower one shows the arena.
  */
 static void show_fighters(bool alone) {
-    const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;
+    const int wanted = shows_pair() ? TRIALS_FIGHTERS : 1;
     BayFighter fighters[TRIALS_FIGHTERS] = {};
     int shown = 0;
     for (int seat = 0; seat < TREE_SEATS && shown < wanted; seat++) {
@@ -547,6 +597,10 @@ static int view_level(bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
     if (notice) {
         return g_selectedLevelId;
+    }
+    if (tree && g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        const int level = TrialsFlow_Level();
+        return shows_pair() || level >= CARTRIDGE_LEVELS ? -1 : level; /* a pack arena has no camera track */
     }
     if (tree) {
         return g_gameSettings.controllerMode == 2 ? -1 : g_trialCatalogue.selection;
@@ -756,7 +810,8 @@ void Menu_StepArenaView(void) {
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const int level = framed ? g_trialCatalogue.selection : view_level(tree, notice);
+    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    const int level = framed && !run ? g_trialCatalogue.selection : view_level(tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */

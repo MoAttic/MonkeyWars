@@ -270,7 +270,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (initialCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health * 256 * (1 + player->record->stamina);
 #line 255
                                     }
                                 } else {
@@ -351,7 +351,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health * 256 * (1 + rotatingPlayer->record->stamina);
 #line 337
                                     }
                             } else {
@@ -431,7 +431,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health * 256 * (1 + chosenPlayer->record->stamina);
 #line 418
                                     }
                             } else {
@@ -513,7 +513,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (flippedCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health * 256 * (1 + flippedPlayer->record->stamina);
 #line 502
                                     }
                                 } else {

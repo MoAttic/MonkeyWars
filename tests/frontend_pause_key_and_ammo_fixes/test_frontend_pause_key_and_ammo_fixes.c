@@ -246,7 +246,8 @@ static void pause_quits_from_any_mode(void) {
         int mode, screen;
     } exits[] = {{0, PAUSE_EXIT_MULTIPLAYER_SETUP}, {1, PAUSE_EXIT_TRIAL_CATALOG},
                  {2, PAUSE_EXIT_TRIAL_MAP},         {3, PAUSE_EXIT_TRIAL_CATALOG},
-                 {4, PAUSE_EXIT_TRIAL_CATALOG},     {5, PAUSE_EXIT_MULTIPLAYER_SETUP},
+                 {4, PAUSE_EXIT_TRIAL_CATALOG},     {5, 20020 /* a run that is over leaves for the list of the Trials */},
+                 {6, PAUSE_EXIT_MULTIPLAYER_SETUP},
                  {-1, PAUSE_EXIT_MULTIPLAYER_SETUP}};
     s_close_answer = MOTECH_ERR_NOT_FOUND;
     for (size_t i = 0; i < sizeof exits / sizeof exits[0]; i++) {

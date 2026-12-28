@@ -4,14 +4,12 @@
  */
 #include "trials/trials_campaign.h"
 
-#include <stdio.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "assets/pack_pk3.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
-#include "qcommon/com_json.h"
 
 /** The most players of a map that a pack brings. */
 enum { PACK_SEATS = 2 };
@@ -28,12 +26,6 @@ enum { FIXED = sizeof k_fixed / sizeof k_fixed[0] };
 
 static TrialsCampaign *s_list;
 static int s_count, s_room;
-
-/** The pack whose maps are read. */
-typedef struct Reader {
-    const Pack_Additive *pack;
-    const Pack_Pk3 *archive;
-} Reader;
 
 /**
  * Adds an entry to the end of the list.
@@ -98,82 +90,48 @@ static bool in_table(const char *id) {
 }
 
 /**
- * Copies the title of a map in capitals.
- * @param graph The document.
- * @param title Receives it.
- * @return False for a document that is no Trials graph or a title the list cannot show.
+ * Names the map of an entry.
+ * @param campaign Receives the key.
+ * @param map The map.
  */
-static bool read_title(const Com_Json *graph, char title[TRIALS_TITLE_BYTES]) {
-    size_t length = 0;
-    const char *schema = Com_JsonGetString(Com_JsonMember(graph, "schema"), nullptr);
-    if (schema == nullptr || strcmp(schema, TRIALS_GRAPH_SCHEMA) != 0) {
-        return false;
-    }
-    const char *text = Com_JsonGetString(Com_JsonMember(graph, "title"), &length);
-    if (text == nullptr || length == 0 || length >= TRIALS_TITLE_BYTES) {
-        return false;
-    }
-    for (size_t i = 0; i < length; i++) {
-        const char letter = text[i];
-        if (letter < ' ' || letter > '~') {
-            return false;
-        }
-        title[i] = letter;
-        if (letter >= 'a' && letter <= 'z') {
-            title[i] = (char)(letter - 'a' + 'A');
-        }
-    }
-    title[length] = '\0';
-    return true;
+static void set_map(TrialsCampaign *campaign, const TrialsProvider *map) {
+    Com_Text(campaign->graph, sizeof campaign->graph, "%s", map->key);
+    campaign->map = true;
 }
 
 /**
- * Adds one map of a pack to the list.
- * @param user The Reader.
- * @param name The file name of the map.
- * @return MOTECH_OK, also for a file that is left out, or MOTECH_ERR_NOMEM.
+ * Tells whether a map belongs to a pack.
+ * @param map The map, whose key is "<pack>:<graph>".
+ * @param id The id of the pack.
+ * @return True when it does.
  */
-static int read_map(void *user, const char *name) {
-    const Reader *reader = user;
-    const size_t length = strlen(name);
-    char path[256];
-    void *bytes = nullptr;
-    size_t size = 0;
-    if (length < 6 || strcmp(name + length - 5, ".json") != 0) {
-        return MOTECH_OK;
-    }
-    TrialsCampaign campaign = {.seats = PACK_SEATS, .installed = true};
-    /* A pack that brings no fighter lends its map to those of the cartridge. */
-    campaign.roster = has_fighter(reader->pack) ? TRIALS_ROSTER_PACK : TRIALS_ROSTER_CARTRIDGE;
-    Com_Text(campaign.pack, sizeof campaign.pack, "%s", reader->pack->id);
-    bool good = false;
-    if (Com_Format(path, sizeof path, "data/%s/trials/%s", reader->pack->id, name) &&
-        Pack_Pk3Read(reader->archive, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size) == MOTECH_OK) {
-        Com_Json *graph = Com_JsonParse(bytes, size);
-        good = read_title(graph, campaign.title);
-        Com_JsonFree(graph);
-        free(bytes);
-    }
-    if (!good) {
-        (void)fprintf(stderr, "trials: %s of the pack %s is no Trials map with a title and is left out\n", name,
-                      reader->pack->id);
-        return MOTECH_OK;
-    }
-    return add(&campaign);
+static bool is_of(const TrialsProvider *map, const char *id) {
+    const size_t length = strlen(id);
+    return strncmp(map->key, id, length) == 0 && map->key[length] == ':';
 }
 
 /**
- * Adds the maps of every pack that has no entry in the table.
+ * Adds the maps of every pack that has no entry in the table, each under its own title in capitals.
  * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
-static int read_packs(void) {
-    for (size_t i = 0; i < Pack_AdditiveCount(); i++) {
-        const Reader reader = {.pack = Pack_AdditiveAt(i), .archive = Pack_AdditiveArchive(i)};
-        char directory[PACK_DIR_BYTES];
-        if (in_table(reader.pack->id) || !Com_Format(directory, sizeof directory, "data/%s/trials", reader.pack->id)) {
+static int add_maps(void) {
+    const TrialsProvider *map;
+    for (size_t i = 0; (map = Trials_AuthoredAt(i)) != nullptr; i++) {
+        const char *colon = strchr(map->key, ':');
+        TrialsCampaign campaign = {.seats = PACK_SEATS, .installed = true};
+        Com_Text(campaign.pack, sizeof campaign.pack, "%.*s", (int)(colon - map->key), map->key);
+        if (in_table(campaign.pack)) {
             continue;
         }
-        const int status = Pack_Pk3ListDir(reader.archive, directory, read_map, (void *)&reader);
+        const Pack_Additive *pack = find_pack(campaign.pack);
+        /* A pack that brings no fighter lends its map to those of the cartridge. */
+        campaign.roster = pack != nullptr && has_fighter(pack) ? TRIALS_ROSTER_PACK : TRIALS_ROSTER_CARTRIDGE;
+        Com_Text(campaign.title, sizeof campaign.title, "%s", map->title);
+        for (char *at = campaign.title; *at != '\0'; at++) {
+            *at = (char)toupper((unsigned char)*at);
+        }
+        set_map(&campaign, map);
+        const int status = add(&campaign);
         if (status != MOTECH_OK) {
             return status;
         }
@@ -187,11 +145,18 @@ int TrialsCampaign_Read(void) {
     for (int i = 0; i < FIXED && status == MOTECH_OK; i++) {
         TrialsCampaign campaign = k_fixed[i];
         if (i == FIXED - 1) {
-            status = read_packs();
+            status = add_maps();
+            set_map(&campaign, Trials_Endless());
         }
         if (campaign.roster == TRIALS_ROSTER_PACK) {
             const Pack_Additive *pack = find_pack(campaign.pack);
+            const TrialsProvider *map;
             campaign.installed = pack != nullptr && has_fighter(pack);
+            for (size_t k = 0; !campaign.map && (map = Trials_AuthoredAt(k)) != nullptr; k++) {
+                if (is_of(map, campaign.pack)) {
+                    set_map(&campaign, map);
+                }
+            }
         }
         if (status == MOTECH_OK) {
             status = add(&campaign);

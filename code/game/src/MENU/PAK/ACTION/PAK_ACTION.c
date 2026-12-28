@@ -8,6 +8,8 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
@@ -15,12 +17,21 @@
 #include "ui/ui_screen.h"
 
 /**
- * Opens the new game page.
+ * Opens the page of a loaded player: the new game page, or for a Trials run what TrialsFlow_Enter opens.
  * @return The status of the screen.
  */
 static int open_new_game(void)
 {
-    return UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Enter() : UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+}
+
+/**
+ * Opens the page of a player with no profile: character select, or for a Trials run the choice to go on with one.
+ * @return The status of the page.
+ */
+static int open_unsaved(void)
+{
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Enter() : G_MenuOpenCharacterSelect();
 }
 
 /**
@@ -174,7 +185,7 @@ static int pak_press(const MwuiAction *action)
             return shown;
     }
     if (pak_goes_on(action->id))
-        return pak_leave(G_MenuOpenCharacterSelect);
+        return pak_leave(open_unsaved);
     Pak_Focus(action->id); /* a press of the pointer lands on a row the cursor was not on */
     if (pak_loads_player(action->id))
         return pak_load_player(action->id - PAK_ID_ROW);

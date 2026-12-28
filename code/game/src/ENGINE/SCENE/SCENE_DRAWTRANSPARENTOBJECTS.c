@@ -23,6 +23,8 @@
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include <stdint.h>
 #include <string.h>
 #include "motech/status.h"
@@ -165,6 +167,9 @@ void Scene_UpdateActorsAndRoundState(void *world) {
 first_pass_done:
     if (IsModeThirteen()) {
         Player_UpdateWorldPlayers((void *)g_gameSession.menu);
+        if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+            TrialsMatch_Frame();
+        }
     }
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
         G_MusicPlay(MUSIC_TRACK_MENU);
@@ -177,6 +182,9 @@ first_pass_done:
         case 3:
         case 4:
             Achieve_OpenResultsFrontend();
+            break;
+        case PLAY_MODE_TRIALS_GRAPH:
+            TrialsFlow_EndMatch();
             break;
         default:
             break;

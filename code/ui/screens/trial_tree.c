@@ -127,7 +127,7 @@ static const char *art_key(int art) {
     case ART_CHAIN_LEFT: return UI_ART_LINK_LEFT;
     case ART_BEND_UP: return "0191";
     case ART_CHAIN_RIGHT: return UI_ART_LINK_RIGHT;
-    case ART_RING: return "0197";
+    case ART_RING: return UI_ART_LINK_RING;
     case ART_UPRIGHT: return UI_ART_LINK_UPRIGHT;
     case ART_BAR: return UI_ART_LINK_BAR;
     default: return nullptr;

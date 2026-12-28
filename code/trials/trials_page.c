@@ -7,42 +7,12 @@
 #include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "motech/text.h"
+#include "trials/trials_boss.h"
 
 /** The arenas of the cartridge, and the numbers of its fighters that are bots in a room. */
 enum { CARTRIDGE_LEVELS = 36, FIGHTER_LAST = 10, FIGHTER_RAPTOR = 17, FIGHTER_MITES = 18 };
 /** The most a room may ask for. */
 enum { GOAL_MOST = 100, MINUTES_MOST = 20, RESPAWNS_MOST = 9 };
-
-/**
- * Finds the arena a boss fights in.
- * @param boss The boss.
- * @return The level, or -1 for no boss.
- */
-static int boss_level(TrialsBoss boss) {
-    switch (boss) {
-    case TRIALS_BASTILLE:
-        return 4;
-    case TRIALS_SYRA:
-        return 9;
-    case TRIALS_SYMBIONT:
-        return 22;
-    case TRIALS_TAL_SET:
-        return 35;
-    case TRIALS_NO_BOSS:
-        break;
-    }
-    return -1;
-}
-
-/**
- * Tells whether an arena belongs to a boss.
- * @param level The level.
- * @return True for the four arenas of the bosses.
- */
-static bool is_boss_level(int level) {
-    return level == boss_level(TRIALS_BASTILLE) || level == boss_level(TRIALS_SYRA) || level == boss_level(TRIALS_SYMBIONT) ||
-           level == boss_level(TRIALS_TAL_SET);
-}
 
 /**
  * Tells whether a level number is one of a pack arena.
@@ -64,14 +34,47 @@ static bool is_bot(int character) {
 }
 
 /**
+ * Names what is wrong with an arena that no boss picks.
+ * @param level The level.
+ * @return The reason, or nullptr for an arena any room may play in.
+ */
+static const char *arena_fault(int level) {
+    if (TrialsBoss_OwnsLevel(level)) {
+        return "the arena belongs to a boss";
+    }
+    return is_pack_level(level) || (level >= 0 && level < CARTRIDGE_LEVELS) ? nullptr : "no arena has this number";
+}
+
+/**
+ * Names what is wrong with the boss of a room and the arena of that boss.
+ * @param room The room, of a boss kind.
+ * @return The reason, or nullptr for a boss that can be fought there.
+ */
+static const char *boss_fault(const TrialsRoom *room) {
+    const bool mini = room->kind == TRIALS_MINI_BOSS;
+
+    if (TrialsBoss_Champion(room->boss) >= 0) {
+        return mini ? arena_fault(room->level) : "a champion is a mini-boss";
+    }
+    const int arena = TrialsBoss_Level(room->boss);
+    if (arena < 0) {
+        return "nobody has its boss";
+    }
+    if (TrialsBoss_IsMini(room->boss) != mini) {
+        return mini ? "a story boss is no mini-boss" : "a mini-boss is no story boss";
+    }
+    return room->level == arena ? nullptr : "a boss fights in its own arena";
+}
+
+/**
  * Names what is wrong with a room by itself: its fight, its arena, its bots and its numbers.
  * @param room The room.
  * @return The reason, or nullptr for a good room.
  */
 static const char *room_fault(const TrialsRoom *room) {
-    const bool boss = room->kind == TRIALS_BOSS;
+    const bool boss = TrialsKind_HasBoss(room->kind);
 
-    if (room->kind > TRIALS_BOSS || room->reward > TRIALS_REWARD_LIFE) {
+    if (room->kind > TRIALS_MINI_BOSS || room->reward > TRIALS_REWARD_LIFE) {
         return "the kind or the reward is unknown";
     }
     if (room->bots > TRIALS_ROOM_BOTS - (boss ? 1 : 0) || (!boss && room->bots == 0)) {
@@ -89,13 +92,16 @@ static const char *room_fault(const TrialsRoom *room) {
         }
     }
     if (boss) {
-        if (room->level != boss_level(room->boss) || room->level < 0)
-            return "a boss fights in its own arena";
+        const char *fault = boss_fault(room);
+        if (fault != nullptr)
+            return fault;
         if (room->mode != TRIALS_TEAM || room->goal != 0)
             return "a boss room has no goal";
+        if (room->tier > TRIALS_HARD)
+            return "the difficulty of its boss is unknown";
         return room->respawns == 0 || room->respawns > RESPAWNS_MOST ? "the respawns are out of range" : nullptr;
     }
-    if (room->boss != TRIALS_NO_BOSS || room->respawns != 0) {
+    if (room->boss[0] != '\0' || room->tier != 0 || room->respawns != 0) {
         return "a room with no boss names one or counts falls";
     }
     if (room->goal == 0 || room->goal > GOAL_MOST) {
@@ -104,13 +110,10 @@ static const char *room_fault(const TrialsRoom *room) {
     if (room->mode != TRIALS_FRAG_TAG && room->mode != TRIALS_BLOODLUST && room->mode != TRIALS_TEAM) {
         return "the mode is unknown";
     }
-    if (is_pack_level(room->level)) {
-        return room->mode == TRIALS_BLOODLUST ? nullptr : "a pack arena plays Bloodlust alone";
+    if (is_pack_level(room->level) && room->mode != TRIALS_BLOODLUST) {
+        return "a pack arena plays Bloodlust alone";
     }
-    if (room->level < 0 || room->level >= CARTRIDGE_LEVELS) {
-        return "no arena has this number";
-    }
-    return is_boss_level(room->level) ? "the arena belongs to a boss" : nullptr;
+    return arena_fault(room->level);
 }
 
 /**
@@ -137,7 +140,12 @@ static const char *link_fault(const TrialsPage *page, const TrialsRoom *from, Tr
     if (up == 0) {
         return across == 1 || across == -1 ? nullptr : "it opens a room that is not beside it";
     }
-    return up == 1 && (across == 0 || target->kind == TRIALS_BOSS) ? nullptr : "it opens a room that is not on the next floor";
+    if (up != 1 && up != 2) {
+        return "it opens a room that is not on the next two floors";
+    }
+    const int most = up == 1 ? 2 : 1; /* the columns a slant may cross */
+    return (across >= -most && across <= most) || (up == 1 && target->kind == TRIALS_BOSS) ? nullptr
+                                                                                          : "it opens a room too far to the side";
 }
 
 /**

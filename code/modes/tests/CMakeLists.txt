@@ -19,13 +19,16 @@ endforeach()
 target_sources(modes_test_modes PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c")
 
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
+set_source_files_properties("${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" PROPERTIES INCLUDE_DIRECTORIES
+    "${PROJECT_SOURCE_DIR}/code/game/include")
 set(bridge_units "${game}/FRONTEND/STAGE/STAGE.c" "${game}/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/DATA/NATIVE/audio.c"
     "${game}/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c")
 set_source_files_properties(${bridge_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(modes_test_bridge test_bridge.c ${bridge_units})
+add_executable(modes_test_bridge test_bridge.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
+    ${bridge_units})
 target_include_directories(modes_test_bridge PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(modes_test_bridge PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(modes_test_bridge PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

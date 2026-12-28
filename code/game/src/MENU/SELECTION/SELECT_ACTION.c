@@ -18,6 +18,8 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
@@ -55,9 +57,14 @@ static void keep_named(UI_SelectState *state) {
     state->named = -1;
 }
 
-/** Tells whether the pack character at a place of the cast is locked or did not load. */
+/** Tells whether the square of the pack character at a place of the cast stays empty. */
 static bool pack_hidden(int place) {
-    return !Pack_CastOpen((size_t)place);
+    return Menu_PackShow(place) == TRIALS_SHOW_HIDDEN;
+}
+
+/** Tells whether the pack character at a place of the cast is faded and may not be chosen. */
+static bool pack_shut(int place) {
+    return Menu_PackShow(place) == TRIALS_SHOW_FADED;
 }
 
 /**
@@ -74,7 +81,7 @@ static void snapshot_characters(UI_SelectState *state) {
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
     state->pack_hidden = pack_hidden;
-    state->pack_shut = Menu_PackShut;
+    state->pack_shut = pack_shut;
     if (!menu) {
         state->named = -1;
         return;
@@ -103,17 +110,6 @@ static void snapshot_characters(UI_SelectState *state) {
 }
 
 /**
- * Finds the loadout table of a column.
- * @param column The column.
- * @return The table.
- */
-static const EquipEntry *column_items(int column) {
-    if (column < 2)
-        return g_loadoutColumnOneItems;
-    return column < 4 ? g_loadoutWeaponItems : g_loadoutColumnFourItems;
-}
-
-/**
  * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name.
  * @param state Receives them.
  */
@@ -137,9 +133,9 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->column = panel->selection;
         state->waiting[player] = Menu_BayWaits(player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
-            const EquipEntry *item = &column_items(column)[panel->values[column]];
-            loadout->badge[column] = item->item;
-            if (column == panel->selection) {
+            const EquipEntry *item = Equip_ColumnItem(column, panel->values[column]);
+            loadout->badge[column] = item != nullptr ? item->item : -1;
+            if (item != nullptr && column == panel->selection) {
                 Com_Text(loadout->item, sizeof loadout->item, "%s", item->label);
             }
         }
@@ -189,6 +185,9 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
         break;
     case UI_SELECT_OWNER_EQUIPMENT:
         snapshot_loadouts(state);
+        break;
+    case UI_SELECT_OWNER_BAG:
+        TrialsFlow_ReadBag(&state->bag);
         break;
     default:
         snapshot_bots(state);
@@ -367,6 +366,9 @@ static int select_equipment_action(const MwuiAction *action) {
         }
         Equip_EndSelection();
         const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+        if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+            return closed; /* the map of the run lies under the page */
+        }
         return closed == MOTECH_OK ? G_MenuOpenCharacterSelect() : closed;
     }
     if (g_equipmentAndResultsScreen == nullptr) {

@@ -4,130 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "golden_pages.h"
 #include "motech/status.h"
-#include "qcommon/com_json.h"
 #include "test_check.h"
+#include "trials/trials_boss.h"
 #include "trials/trials_graph.h"
-
-static const char vectors[] = {
-#embed "endless_vectors.json"
-    , '\0'};
-
-/**
- * Reads a whole number member.
- * @param object The object.
- * @param key The member.
- * @return The number.
- */
-static int number(const Com_Json *object, const char *key) {
-    const Com_Json *value = Com_JsonMember(object, key);
-    Test_Check(Com_JsonIsInteger(value), key);
-    return (int)Com_JsonGetInteger(value);
-}
-
-/**
- * Finds the word of a member in a list.
- * @param object The object.
- * @param key The member.
- * @param words The words.
- * @param count How many there are.
- * @return The place of the word.
- */
-static int word(const Com_Json *object, const char *key, const char *const *words, int count) {
-    const char *text = Com_JsonGetString(Com_JsonMember(object, key), nullptr);
-    for (int i = 0; text != nullptr && i < count; i++) {
-        if (strcmp(text, words[i]) == 0) {
-            return i;
-        }
-    }
-    Test_Check(false, key);
-    return 0;
-}
-
-/**
- * Builds a room of a golden page without its links.
- * @param page Its page.
- * @param item The room of the document.
- * @return The room.
- */
-static TrialsRoom read_room(int page, const Com_Json *item) {
-    static const char *const kinds[] = {"match", "bonus", "challenge", "boss"};
-    static const char *const modes[] = {"", "frag-tag", "bloodlust", "team", "boss"};
-    static const char *const rewards[] = {"none", "weapon", "lifeline", "life"};
-    static const char *const bosses[] = {"bastille", "syra", "symbiont", "tal-set"};
-    const Com_Json *bots = Com_JsonMember(item, "bots");
-    TrialsRoom room = {
-        .id = page * TRIALS_PAGE_STRIDE + number(item, "cell"),
-        .kind = (TrialsKind)word(item, "kind", kinds, 4),
-        .level = number(item, "level"),
-        .reward = (TrialsReward)word(item, "reward", rewards, 4),
-        .goal = (uint8_t)number(item, "goal"),
-        .minutes = (uint8_t)number(item, "minutes"),
-        .respawns = (uint8_t)number(item, "respawns"),
-        .bots = (uint8_t)Com_JsonSize(bots),
-    };
-    const int mode = word(item, "mode", modes, 5);
-    room.mode = mode > TRIALS_TEAM ? TRIALS_TEAM : (TrialsMode)mode;
-    if (room.kind == TRIALS_BOSS) {
-        room.boss = (TrialsBoss)(TRIALS_BASTILLE + word(item, "boss", bosses, 4));
-    }
-    for (int i = 0; i < room.bots && i < TRIALS_ROOM_BOTS; i++) {
-        room.bot[i] = (TrialsBot){.character = (int16_t)Com_JsonGetInteger(Com_JsonAt(bots, (size_t)i)),
-                                  .tier = (uint8_t)number(item, "tier")};
-    }
-    return room;
-}
-
-/**
- * Adds a link to a room of a page.
- * @param page The page.
- * @param from The number of the room.
- * @param to The number of the room it opens.
- */
-static void add_link(TrialsPage *page, TrialsRoomId from, TrialsRoomId to) {
-    for (int i = 0; i < page->rooms; i++) {
-        TrialsRoom *room = &page->room[i];
-        if (room->id == from) {
-            Test_Check(room->opens < TRIALS_ROOM_OPENS, "a golden room has room for its links");
-            room->open[room->opens++] = to;
-            return;
-        }
-    }
-    Test_Check(false, "a golden link starts at a room");
-}
-
-/**
- * Builds a golden page.
- * @param item The page of the document.
- * @param page Receives it.
- */
-static void read_page(const Com_Json *item, TrialsPage *page) {
-    const Com_Json *rooms = Com_JsonMember(item, "rooms"), *links = Com_JsonMember(item, "links");
-    const Com_Json *doors = Com_JsonMember(item, "doors"), *next = Com_JsonMember(item, "gate_opens");
-
-    memset(page, 0, sizeof *page);
-    page->number = number(item, "section");
-    Test_Check(Com_JsonSize(rooms) <= TRIALS_PAGE_ROOMS && Com_JsonSize(doors) >= 3 && Com_JsonSize(doors) <= 5,
-               "a golden page fits and has three to five doors");
-    for (size_t i = 0; i < Com_JsonSize(rooms); i++) {
-        page->room[page->rooms++] = read_room(page->number, Com_JsonAt(rooms, i));
-    }
-    const TrialsRoomId base = page->number * TRIALS_PAGE_STRIDE;
-    for (size_t i = 0; i < Com_JsonSize(links); i++) {
-        const Com_Json *link = Com_JsonAt(links, i);
-        add_link(page, base + (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(link, 0)),
-                 base + (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(link, 1)));
-    }
-    /* The gate stands on the last cell of its page. */
-    const int gate = page->rooms - 1;
-    Test_Check(gate >= 0 && gate < TRIALS_PAGE_ROOMS, "a golden page has a gate");
-    for (size_t i = 0; i < Com_JsonSize(next); i++) {
-        add_link(page, page->room[gate].id, (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(next, i)));
-    }
-    for (size_t i = 0; page->number == 0 && i < Com_JsonSize(doors); i++) {
-        page->start[page->starts++] = (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(doors, i));
-    }
-}
 
 /** Every golden page keeps the rules. */
 static void golden_pages_pass(void) {
@@ -165,7 +46,7 @@ static TrialsPage small_page(void) {
     page.room[1].open[1] = BOSS;
     page.room[2].id = RING;
     page.room[2].kind = TRIALS_BONUS;
-    page.room[3] = (TrialsRoom){.id = BOSS, .kind = TRIALS_BOSS, .level = 9, .mode = TRIALS_TEAM, .boss = TRIALS_SYRA,
+    page.room[3] = (TrialsRoom){.id = BOSS, .kind = TRIALS_BOSS, .level = 9, .mode = TRIALS_TEAM, .boss = "syra",
                                 .minutes = 10, .respawns = 3, .finish = true};
     return page;
 }
@@ -204,7 +85,8 @@ static void faults_are_refused(void) {
     REFUSED(page.room[3].id = 45, "a room off the grid");
     REFUSED(page.room[0].open[0] = 40, "a link to nothing");
     REFUSED(page.room[0].open[0] = -1, "a link to a number below zero");
-    REFUSED(page.room[0].open[0] = RING, "a link up and across to a plain room");
+    REFUSED((page.room[2].id = 14, page.room[0].open[0] = HALL, page.room[1].open[0] = 14, page.room[2].id = 13, page.room[1].open[0] = 13),
+            "a link across four columns to a plain room");
     REFUSED(page.room[1].open[0] = DOOR, "a link down");
     REFUSED(page.room[1].open[1] = RING, "a link twice");
     REFUSED(page.room[1].open[1] = TRIALS_PAGE_STRIDE, "a link to the next page from below the top floor");
@@ -221,9 +103,25 @@ static void faults_are_refused(void) {
     REFUSED(page.room[0].minutes = 21, "a match of 21 minutes");
     REFUSED(page.room[0].respawns = 1, "falls counted in a plain match");
     REFUSED(page.room[3].level = 4, "a boss in the arena of another");
-    REFUSED(page.room[3].boss = TRIALS_NO_BOSS, "a boss room with no boss");
+    REFUSED(page.room[3].boss[0] = '\0', "a boss room with no boss");
+    REFUSED(Com_Text(page.room[3].boss, sizeof page.room[3].boss, "%s", "fixture:warden"), "a pack boss with no source");
     REFUSED(page.room[3].respawns = 0, "a boss room with no falls");
     REFUSED(page.room[3].bots = TRIALS_ROOM_BOTS, "a boss with six bots");
+    REFUSED(page.room[3].kind = TRIALS_MINI_BOSS, "a story boss as a mini-boss");
+    REFUSED(Com_Text(page.room[3].boss, sizeof page.room[3].boss, "%s", "raptor"), "a champion as a story boss");
+
+    /* Rooms on a slant and two floors up, and a champion in an arena of any room. */
+    page = small_page();
+    page.room[0].open[0] = RING;
+    page.room[0].open[1] = HALL;
+    page.room[0].opens = 2;
+    Test_Check(TrialsPage_Check(&page, why, sizeof why) == MOTECH_OK, why);
+    page.room[3].kind = TRIALS_MINI_BOSS;
+    page.room[3].level = 1;
+    Com_Text(page.room[3].boss, sizeof page.room[3].boss, "%s", "raptor");
+    Test_Check(TrialsPage_Check(&page, why, sizeof why) == MOTECH_OK, why);
+    page.room[3].level = 9;
+    refused(&page, "a champion in the arena of a story boss");
 }
 
 /**

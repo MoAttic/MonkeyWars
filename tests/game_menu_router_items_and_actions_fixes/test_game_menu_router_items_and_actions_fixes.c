@@ -195,6 +195,9 @@ void G_BootPress(void) {}
 int G_MenuOpenCharacterSelect(void) {
     return MOTECH_OK;
 }
+int G_MenuContinueTrials(void) {
+    return MOTECH_OK;
+}
 int TitleWhoosh_Start(TitleExit exit) {
     (void)exit;
     return 0;

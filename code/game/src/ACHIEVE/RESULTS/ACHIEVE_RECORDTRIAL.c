@@ -236,6 +236,11 @@ int Achieve_RecordTrialResult(void) {
     return Achieve_SavePlayers();
 }
 
+void Achieve_GiveReward(int reward, const char *words) {
+    s_outcome.reward = reward;
+    s_outcome.words = words;
+}
+
 const TrialOutcome *Achieve_TrialOutcome(void) {
     return &s_outcome;
 }

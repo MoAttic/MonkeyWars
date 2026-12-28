@@ -7,6 +7,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/LABEL.H"
+#include "trials/trials_roster.h"
 
 
 
@@ -94,11 +95,12 @@ void Menu_LeaveHiddenCharacters(void);
 int Menu_OfferedPacks(void);
 
 /**
- * Tells whether a pack character may not be chosen: a campaign of the Trials is played with its own fighters alone.
+ * Tells how the page shows a pack character in the play mode in force, by TrialsRoster_Show (trials/trials_roster.h). Every page and
+ * draw of character select asks this alone. One that did not load is hidden.
  * @param place Its place in the cast.
- * @return True for a fighter the play mode in force shuts out.
+ * @return Open, faded or hidden.
  */
-bool Menu_PackShut(int place);
+TrialsShow Menu_PackShow(int place);
 
 /**
  * Finds the character a player starts on.

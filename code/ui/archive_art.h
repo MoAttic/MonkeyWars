@@ -68,6 +68,7 @@
 /* The two halves of a chain link, its upright and its cross bar. */
 #define UI_ART_LINK_LEFT "0189"
 #define UI_ART_LINK_RIGHT "0192"
+#define UI_ART_LINK_RING "0197"
 #define UI_ART_LINK_UPRIGHT "0198"
 #define UI_ART_LINK_BAR "0200"
 

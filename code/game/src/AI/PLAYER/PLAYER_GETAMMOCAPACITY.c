@@ -408,6 +408,7 @@ s32 Player_GetMaxHealth(void *player) {
     } else {
         value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
     }
+    value += value * ((SharedPlayer *)o)->record->stamina;
     if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat((SharedPlayer *)o)) {
         value += g_localPlayerProfiles[((SharedPlayer *)o)->playerIndex].progress;
     }

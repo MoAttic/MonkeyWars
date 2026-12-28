@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "COMMON/OBJRECAT4V7.H"
 extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
@@ -31,6 +33,8 @@ MoTechSubViewportFit g_selectPreviewFit;
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 
@@ -508,8 +512,10 @@ static void character_unlock_bits(u8 bits[4]) {
     if (offers_as_match()) {
         Defs_SetBitValue(bits, SELECT_ROW_ALWAYS_OPEN, 1);
     }
-    for (i = 0; i < SELECT_ROSTER && roster_in_force() == TRIALS_ROSTER_PACK; i++) {
-        Defs_SetBitValue(bits, i, 0); /* the campaign of a pack is played with its own fighters */
+    for (i = 0; i < SELECT_ROSTER; i++) {
+        const bool open = Defs_TestBit(bits, i) != 0;
+        const TrialsShow show = TrialsRoster_Show(roster_in_force(), UI_SelectStateGet()->trial.campaign.pack, "", open);
+        Defs_SetBitValue(bits, i, show == TRIALS_SHOW_OPEN);
     }
 }
 
@@ -554,20 +560,18 @@ int Menu_OfferedPacks(void) {
     return (int)Pack_CastCount();
 }
 
-bool Menu_PackShut(int place) {
-    switch (roster_in_force()) {
-    case TRIALS_ROSTER_CARTRIDGE:
-        return true;
-    case TRIALS_ROSTER_PACK:
-        return strcmp(Pack_CastAt((size_t)place)->pack, UI_SelectStateGet()->trial.campaign.pack) != 0;
-    default:
-        return false;
+TrialsShow Menu_PackShow(int place) {
+    const Pack_Character *character = Pack_CastAt((size_t)place);
+    if (character == nullptr || character->hidden) {
+        return TRIALS_SHOW_HIDDEN; /* it did not load */
     }
+    return TrialsRoster_Show(roster_in_force(), UI_SelectStateGet()->trial.campaign.pack, character->pack,
+                             Pack_CastOpen((size_t)place));
 }
 
-/** Tells whether a pack character may be chosen: it loaded, and the play mode does not shut it out. */
+/** Tells whether a pack character may be chosen. */
 static bool pack_open(int place) {
-    return Pack_CastOpen((size_t)place) && !Menu_PackShut(place);
+    return Menu_PackShow(place) == TRIALS_SHOW_OPEN;
 }
 
 s32 Menu_FirstKind(s32 player) {
@@ -619,7 +623,7 @@ void Menu_LeaveHiddenCharacters(void) {
     for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
         SelectionScreenPlayer *entry = choosing_entry(player);
         const int pack = entry != nullptr ? Menu_PackNumber(entry->kind) : -1;
-        if (pack < 0 || Pack_CastOpen((size_t)(pack - PACK_CHARACTER_FIRST))) {
+        if (pack < 0 || pack_open(pack - PACK_CHARACTER_FIRST)) {
             continue;
         }
         entry->kind = g_frontendKeyEntries[SELECT_ROW_ALWAYS_OPEN].key;
@@ -673,8 +677,8 @@ static void seat_roster(const SelectionScreenState *menu) {
         }
         const int pack = Menu_PackNumber(menu->players[i].kind);
         const s32 character = pack >= 0 ? pack : Key_GetCharacterPreviewModel(menu->players[i].kind);
-        slot->partner = Menu_SeatIsBot(i);
-        slot->locked = slot->partner;
+        slot->partner = Menu_SeatIsBot(i) ? PARTNER_CHOSEN : PARTNER_NONE;
+        slot->locked = slot->partner != PARTNER_NONE;
         slot->watched = 0;
         slot->enabled = 1;
         slot->slot = (u8)i;
@@ -725,14 +729,43 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
         G_ScreenSwitch(SELECT_NEXT_TRIAL_CATALOG);
         return MOTECH_OK;
     }
-    const int status = Equip_BeginSelection();
+    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    const int status = run ? TrialsFlow_Begin() : Equip_BeginSelection();
     if (status != MOTECH_OK) {
         return status;
     }
     (void)Selection_DestroyCharacterSelectionMenu();
+    if (run) {
+        G_ScreenSwitch(SELECT_NEXT_TRIAL_CATALOG); /* a run starts with the own weapons, so there is no rack to choose yet */
+        return MOTECH_OK;
+    }
     G_FrontendSetModeOne(1);
     G_ScreenSwitch(UI_SELECT_OWNER_EQUIPMENT);
     return MOTECH_OK;
+}
+
+int G_MenuContinueTrials(void) {
+    const s32 character = g_profileCharacterSelections[0];
+    const s32 row = Key_FindKeyIndex(character);
+    u8 unlocked[4] = {0};
+
+    g_gameSettings.controllerMode = SELECT_MODE_ONE_PLAYER_TRIAL;
+    character_unlock_bits(unlocked);
+    if (g_frontendKeyEntries[row].characterIndex != character || !Defs_TestBit(unlocked, row)) {
+        (void)fprintf(stderr, "trials: the loaded player has character %d, which plays no trial\n", (int)character);
+        return MOTECH_ERR_INVALID;
+    }
+    for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
+        g_gameSettings.playerSettings[i].enabled = 0;
+    }
+    Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[0];
+    seat->locked = 0;
+    seat->watched = 0;
+    seat->enabled = 1;
+    seat->slot = 0;
+    seat->variant = 0;
+    Fighter_Seat(seat, (int)character);
+    return UI_ScreenOpen(SELECT_NEXT_TRIAL_CATALOG);
 }
 
 int Menu_ReopenPlayerCharacter(s32 player) {

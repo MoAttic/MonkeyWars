@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Character select (7), equipment select (8) and join options (12) as UI_Scene trees.
+ * @module Character select (7), equipment select (8), join options (12) and the items of a Trials run (20049) as UI_Scene trees.
  *
  * Character and equipment select are cartridge pages: two steel consoles, the glass between them and a bay and a rack for
  * each of four seats. Every box is in cells of the menu grid, read from pages 7 and 8 of the menu resource archive. The game
@@ -24,9 +24,11 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "ui/bay_motion.h"
 #include "ui/mwui_menu.h"
 #include "ui/portrait_key.h"
+#include "ui/prompt_line.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_shade.h"
@@ -609,7 +611,7 @@ static int cell_at(const UI_SelectState *state, SelectSquare at) {
 }
 
 /**
- * Finds the pack character a square shows grey, which takes no cursor.
+ * Finds the pack character a square shows faded, which takes no cursor.
  * @param state The select state.
  * @param at The square.
  * @return Its place in the cast, or -1 for a square with none.
@@ -801,7 +803,7 @@ static void add_unseen(PageNodes *page, Unseen *unseen, const UI_SelectState *st
 /**
  * Builds the ring: a portrait and a button for each character in the window, a button with no area for each square past it
  * that a cursor needs, the cursor of each seat whose character is in the window and the title of the pack character a cursor
- * moved to last. A character that is shut here is grey, and the line under the grid says why.
+ * moved to last. A character that is shut here is faded, and the line under the grid says why.
  * @param state The select state.
  * @param window The window.
  * @return The page.
@@ -812,7 +814,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     static MwuiStep steps[RING_SHOWN_MAX];
     static Unseen unseen;
     static PageNodes page;
-    bool greyed = false;
+    bool faded = false;
     page.count = 0;
     unseen.count = 0;
     for (int i = 0; i < window.shown * SELECT_RING_ROWS; i++) {
@@ -822,10 +824,10 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         const int shut = shut_at(state, square);
         if (shut >= 0) {
             UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + shut, keys[i]);
-            MwuiNode grey = grid_picture(keys[i], portrait_cells(slot, square.row));
-            grey.alpha = SHUT_ALPHA;
-            add(&page, grey);
-            greyed = true;
+            MwuiNode shown = grid_picture(keys[i], portrait_cells(slot, square.row));
+            shown.alpha = SHUT_ALPHA;
+            add(&page, shown);
+            faded = true;
         }
         if (cell < 0) {
             continue;
@@ -870,7 +872,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         line = "select.named";
     } else if (character_driven((void *)state, 0) == UI_SELECT_SECOND) {
         line = "select.for.bot";
-    } else if (greyed) {
+    } else if (faded) {
         line = state->trial.campaign.roster == TRIALS_ROSTER_CARTRIDGE ? "select.shut.arena" : "select.shut";
     }
     if (line != nullptr) {
@@ -1105,19 +1107,22 @@ static MwuiNode build_racks(const UI_SelectState *state) {
         }
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
-            if (!loadout->seated || (loadout->fixed && !ok)) {
-                if (width <= BAY_WIDTH_CLASSIC) {
-                    add_plate(&page, i, slot);
-                }
+            const bool turns = ok ? loadout->seated : loadout->seated && !loadout->fixed; /* a slot the player has */
+            const bool free = turns && !ok && loadout->badge[slot] < 0;
+            const bool plated = free || !turns;
+            if (plated && width <= BAY_WIDTH_CLASSIC) {
+                add_plate(&page, i, slot);
+            }
+            if (!turns) {
                 continue;
             }
             const char *key = UI_ART_OK;
-            if (!ok) {
+            if (!ok && !free) {
                 (void)snprintf(s_badge_keys[i][slot], sizeof s_badge_keys[i][slot], "%04d", loadout->badge[slot]);
                 key = s_badge_keys[i][slot];
             }
             const MwuiCells at = badge_cells(i, slot);
-            if (width <= BAY_WIDTH_CLASSIC) {
+            if (width <= BAY_WIDTH_CLASSIC && !free) {
                 add_seat(&page, i, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
                 add_seat(&page, i, picture(key, at, slot == loadout->column || !loadout->choosing ? BADGE_ALPHA_CHOSEN
                                                                                                   : BADGE_ALPHA_IDLE));
@@ -1207,6 +1212,87 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     pages[4] = build_items(select);
     pages[5] = (MwuiNode)SELECT_LEFT(k_equip_strap_left);
     pages[6] = (MwuiNode)SELECT_RIGHT(k_equip_strap_right);
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(pages)};
+    return &root;
+}
+
+/* ---- the items of a Trials run, owner 20049 ------------------------------------------------------------------------ */
+
+static const MwuiNode k_bag_strap_left[] = {
+    PAGE_WORDS("select.bag.go", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 18, 108, 64, 9),
+    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_BAG_GO, .bare = 1, .strap = 1, .cells = {15, 103, 66, 15}},
+};
+
+MwuiCells UI_SelectBagCells(int item) {
+    return square_cells(item % GRID_COLUMNS, item / GRID_COLUMNS);
+}
+
+/**
+ * Builds the squares of the items on the grid of character select: how many of each are left in the bag, in gold how many come
+ * along to the match, and the name of the one under the cursor. The model of an item stands in its square.
+ * @param bag The bag.
+ * @return The page.
+ */
+static MwuiNode build_bag(const UI_SelectBag *bag) {
+    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static char words[UI_SELECT_BAG_ITEMS][2][8], name[UI_SELECT_TEXT];
+    static PageNodes page;
+    page.count = 0;
+    for (int i = 0; i < UI_SELECT_BAG_ITEMS; i++) {
+        const UI_SelectItem *item = &bag->item[i];
+        const MwuiCells at = UI_SelectBagCells(i);
+        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_BAG_CELL + i, .bare = 1, .cells = at});
+        if (i == bag->cursor) {
+            add(&page, picture(cursors[0], at, 0));
+        }
+        if (item->held == 0) {
+            continue;
+        }
+        add(&page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_BAG_VIEW + i,
+                              .cells = {at.x + GRID_FRAME, at.y + GRID_FRAME, at.w - 2 * GRID_FRAME, at.h - 2 * GRID_FRAME}});
+        Com_Text(words[i][0], sizeof words[i][0], "%c%d", MWUI_LITERAL_PREFIX, item->held - item->brought);
+        add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][0], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
+                              .align = MWUI_ALIGN_RIGHT, .cells = {at.x + 16, at.y + 23, 14, 9}});
+        if (item->brought > 0) {
+            Com_Text(words[i][1], sizeof words[i][1], "%c+%d", MWUI_LITERAL_PREFIX, item->brought);
+            add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][1], .bare = 1, .thin = 1,
+                                  .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {at.x + 4, at.y + 23, 14, 9}});
+        }
+    }
+    const char *under = bag->cursor >= 0 && bag->cursor < UI_SELECT_BAG_ITEMS ? bag->item[bag->cursor].name : "";
+    Com_Text(name, sizeof name, "%c%s", MWUI_LITERAL_PREFIX, under);
+    add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = name, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+                          .align = MWUI_ALIGN_CENTRE, .cells = k_pack_title});
+    return page_of(&page);
+}
+
+/**
+ * Builds the page of the items over the glass, the grid and the consoles of character select.
+ * @param state The select state.
+ * @param focus_id Receives the square under the cursor.
+ * @return The root.
+ */
+static const MwuiNode *select_build_bag(void *state, int *focus_id) {
+    static PageNodes bays;
+    static MwuiNode pages[7];
+    static MwuiNode root;
+    UI_SelectState *select = state;
+    G_SelectSnapshot(UI_SELECT_OWNER_BAG, select);
+    bays.count = 0;
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+        add_bay(&bays, seat, false, UI_SELECT_ID_NONE, k_bay[seat]);
+        for (int slot = 0; slot < RACK_SLOTS; slot++) {
+            add_plate(&bays, seat, slot);
+        }
+    }
+    *focus_id = UI_SELECT_ID_BAG_CELL + select->bag.cursor;
+    pages[0] = (MwuiNode)SELECT_GLASS;
+    pages[1] = build_grid();
+    pages[2] = build_bag(&select->bag);
+    pages[3] = (MwuiNode)SELECT_LEFT(k_console_left);
+    pages[4] = (MwuiNode)SELECT_RIGHT(k_console_right);
+    pages[5] = page_of(&bays);
+    pages[6] = (MwuiNode)SELECT_LEFT(k_bag_strap_left);
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(pages)};
     return &root;
 }
@@ -1402,6 +1488,10 @@ static const char *select_text(void *user, const char *key) {
     if (prompt) {
         return prompt;
     }
+    if (strcmp(key, "select.bag.go") == 0) {
+        static char go[PROMPT_LINE_BYTES];
+        return prompt_strap(RomText(ROM_TEXT_CONTINUE), go, sizeof go) == MOTECH_OK ? go : nullptr;
+    }
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;
     }
@@ -1496,7 +1586,7 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
     return status;
 }
 
-/** Registers character select, equipment select and join options. */
+/** Registers character select, equipment select, join options and the items of a run. */
 void UI_ScreensSelect(void) {
     (void)select_register(UI_SELECT_OWNER_CHARACTER, UI_BACKDROP_BLACK, "Character select", select_build_character,
                           character_focus, character_driven, &UI_SCREEN_FIGHTERS);
@@ -1504,4 +1594,6 @@ void UI_ScreensSelect(void) {
                           select_build_equipment, equipment_focus, equipment_driven, &UI_SCREEN_RACKS);
     (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr,
                           nullptr, &UI_SCREEN_BOTS);
+    (void)select_register(UI_SELECT_OWNER_BAG, UI_BACKDROP_BLACK, "Items of a run", select_build_bag, nullptr, nullptr,
+                          &UI_SCREEN_FIGHTERS);
 }

@@ -64,34 +64,6 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
 /** The most nodes ConsoleFrame_Rack adds: the rack and its six slots. */
 enum { CONSOLE_RACK_NODES = 7 };
 
-/** The slots of the racks of a Trials run: six weapons in the upper bay and two lifelines in the lower one. */
-enum { CONSOLE_CLIMB_WEAPONS = 6, CONSOLE_CLIMB_LIFELINES = 2 };
-
-/** Pictures of a slot that are no archive record: a free slot, and the Warhammer, which the archive has no badge for. */
-enum { CONSOLE_PICTURE_FREE = -1, CONSOLE_PICTURE_WARHAMMER = -2 };
-
-/** The image key of the Warhammer badge, 26 by 10 pixels as every weapon badge. */
-#define CONSOLE_BADGE_WARHAMMER "badge_warhammer"
-
-/**
- * Adds the upper rack of a Trials run. All six slots stand in their frames: a badge for a weapon and a dark recess for a free
- * slot. No plate covers a slot.
- * @param out The nodes, with room for CONSOLE_RACK_NODES more.
- * @param count How many nodes it holds.
- * @param picture An archive record or a CONSOLE_PICTURE value for each slot, the melee weapon first.
- * @return The new count.
- */
-int ConsoleFrame_ClimbWeapons(MwuiNode *out, int count, const int picture[CONSOLE_CLIMB_WEAPONS]);
-
-/**
- * Adds the lower rack of a Trials run: the two lifelines, a dark recess for a free one and steel plates over the other four.
- * @param out The nodes, with room for CONSOLE_RACK_NODES more.
- * @param count How many nodes it holds.
- * @param picture An archive record or CONSOLE_PICTURE_FREE for each slot.
- * @return The new count.
- */
-int ConsoleFrame_ClimbLifelines(MwuiNode *out, int count, const int picture[CONSOLE_CLIMB_LIFELINES]);
-
 #ifdef __cplusplus
 }
 #endif

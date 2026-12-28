@@ -33,6 +33,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 #include "audio/s_events.h"
@@ -300,6 +301,23 @@ s32 Graphu64_NextRandom(void) {
 
 void Pak_BeginTrials(int seat) {
     (void)seat;
+}
+/** The players of the last run that character select started. */
+static int s_runs;
+int TrialsFlow_Begin(void) {
+    s_runs = 0;
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        s_runs += g_gameSettings.playerSettings[i].enabled == 1;
+    }
+    return MOTECH_OK;
+}
+const TrialsProvider *Trials_AuthoredAt(size_t index) {
+    (void)index;
+    return nullptr;
+}
+const TrialsProvider *Trials_Endless(void) {
+    static const TrialsProvider climb = {.key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS"};
+    return &climb;
 }
 void Pak_Begin(void) {
 }
@@ -942,27 +960,21 @@ static void check_trials_bot(void) {
     Equip_EndSelection();
 }
 
-/** The Catacombs take any fighter through the character and the loadout page, and the last OK says there is no map yet. */
+/** The Catacombs take any fighter, and the last confirm starts the run on its map with no loadout page between. */
 static void check_catacombs(void) {
     for (int players = 1; players <= 2; players++) {
         open_trial(TRIAL_CATACOMBS, players, true);
-        Test_Check(g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && !Menu_PackShut(0) &&
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_PAK_PROFILE && G_MenuOpenCharacterSelect() == MOTECH_OK,
+                   "the profile that keeps the run comes first");
+        Test_Check(g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && Menu_PackShow(0) == TRIALS_SHOW_OPEN &&
                        (entry_of(1)->selectionState == 1) == (players == 2) && entry_of(2)->selectionState == 0,
                    "The Catacombs seat their players and shut no fighter out");
         Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK, "a pack fighter enters");
         if (players == 2) {
             (void)confirm_character(1, ROW_FIRST);
         }
-        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "the confirms lead to the loadouts");
-        (void)confirm_loadout(0);
-        if (players == 2) {
-            (void)confirm_loadout(1);
-        }
-        Test_Check(s_depth == 2 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_NOTICE && s_stack[0] == TRIALS_OWNER_SUBMENU &&
-                       strcmp(G_TrialsNotice().body, "IS NOT IN THIS VERSION YET") == 0 && s_blocks == 0,
-                   "the last loadout says so over the list");
-        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_SUBMENU,
-                   "and leads back to the list");
+        Test_Check(s_runs == players && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
+                   "the last confirm starts the run and opens its map");
     }
 
     /* The campaign of a pack is played with its own fighters alone. */
@@ -970,11 +982,14 @@ static void check_catacombs(void) {
     s_select.trial = (UI_SelectTrial){.campaign = {.pack = "fixture", .roster = TRIALS_ROSTER_PACK, .seats = 2}, .players = 1};
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER &&
-                   !s_select.pack_shut(0),
+                   !s_select.pack_shut(0) && !s_select.pack_hidden(0),
                "the page starts on the first fighter of the pack");
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
         Test_Check(!s_select.open[row], "no fighter of the cartridge is open");
     }
+    s_select.trial.campaign.pack[0] = 'x'; /* "xixture" */
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->pack_hidden(0) && !s_select.pack_shut(0) && Menu_PackShow(0) == TRIALS_SHOW_HIDDEN,
+               "the campaign of another pack hides the fighter");
     (void)act(MWUI_ACT_BACK, 0, 0);
     s_select.trial = (UI_SelectTrial){0};
 }
@@ -1035,6 +1050,28 @@ static void check_trials_selection(void) {
     g_gameSettings.controllerMode = 4;
     Test_Check(G_MenuOpenCharacterSelect() == MOTECH_ERR_INVALID && s_depth == 0 && s_blocks == 0,
                "a mode that chooses no character opens nothing");
+}
+
+/** CONTINUE of a loaded player seats the character it played last and opens the map with no character page between. */
+static void check_trials_continue(void) {
+    fresh_game();
+    g_gameSettings.playerSettings[1].enabled = 1; /* the second player of a match before */
+    g_localPlayerProfiles[0].player = 0; /* a player of the first pak */
+    g_localPlayerProfiles[0].slot = 5;
+    Test_Check(G_MenuContinueTrials() == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,
+               "CONTINUE opens the map");
+    Test_Check(g_gameSettings.controllerMode == 1 && g_gameSettings.playerSettings[0].enabled == 1 &&
+                   g_gameSettings.playerSettings[0].locked == 0 && g_gameSettings.playerSettings[0].character == 5 &&
+                   g_gameSettings.playerSettings[1].enabled == 0 && s_blocks == 0,
+               "the player sits alone, with the character of the profile");
+    static const u8 refused[] = {1, 12, 19, 200}; /* one still locked, a boss, and two that are no character */
+    for (size_t i = 0; i < sizeof refused; i++) {
+        fresh_game();
+        s_unlocked[12] = true;
+        g_localPlayerProfiles[0].player = 0;
+        g_localPlayerProfiles[0].slot = refused[i];
+        Test_Check(G_MenuContinueTrials() == MOTECH_ERR_INVALID && s_depth == 0, "a character that plays no trial opens nothing");
+    }
 }
 
 /** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. The arena
@@ -1424,6 +1461,7 @@ int main(void) {
     check_trials_selection();
     check_trials_bot();
     check_catacombs();
+    check_trials_continue();
     check_way_back();
     check_fixed_loadout();
     check_no_selection();

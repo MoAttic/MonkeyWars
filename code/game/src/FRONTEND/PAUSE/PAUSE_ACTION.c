@@ -26,6 +26,8 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/PAUSE_STATE.H"
 #include "PORT/GAME_FAIL.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pause_ids.h"
@@ -126,6 +128,8 @@ static int pause_exit_screen(void) {
     case 3:
     case 4:
         return PAUSE_EXIT_TRIAL_CATALOG;
+    case PLAY_MODE_TRIALS_GRAPH:
+        return TrialsFlow_LeaveMatch();
     case 0:
     default:
         return Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP);

@@ -342,7 +342,10 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
     }
     results_notice(outcome, view);
     view->repeated = outcome->repeated;
-    const char *reward = outcome->reward >= 0 ? Match_GetResultText(outcome->reward) : nullptr;
+    const char *reward = outcome->words;
+    if (reward == nullptr && outcome->reward >= 0) {
+        reward = Match_GetResultText(outcome->reward);
+    }
     Com_Text(view->reward, sizeof view->reward, "%s", reward != nullptr ? reward : "");
 }
 

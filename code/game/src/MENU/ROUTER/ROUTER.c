@@ -16,6 +16,7 @@
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 
 /** Screen owner of the main menu, whose opening clears the previous match. */
@@ -108,6 +109,7 @@ static int port_action(int owner, const MwuiAction *action) {
     case 20021:
     case 20045:
     case 20047:
+    case UI_SELECT_OWNER_BAG:
         return G_MenuTrialsAction(owner, action);
     default:
         return MOTECH_ERR_NOT_FOUND;

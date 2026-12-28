@@ -24,6 +24,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_MATCH.H"
 
 /** Owner id of the in match screen the stage start opens. */
 constexpr int STAGE_GAME_SCREEN = 2;
@@ -68,6 +69,7 @@ void Stage_StartConfiguredMatch(void) {
         status = &g_gameSettings.playerSettings[i];
         status->controlMode = 0;
         status->active = 0;
+        status->stamina = 0;
         if (status->locked == 0) {
             status->rank = 0xFF;
         }
@@ -101,6 +103,9 @@ void Stage_StartConfiguredMatch(void) {
         case 4:
             ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 2, 0)));
             break;
+        case PLAY_MODE_TRIALS_GRAPH:
+            g_currentStagePreset = TrialsMatch_Start();
+            break;
         default:
             break;
         }
@@ -110,6 +115,9 @@ void Stage_StartConfiguredMatch(void) {
         }
         g_gameSettings.counters.humanWon = 0;
         Stage_PlaceStageOpponents();
+        if (settings[13] == PLAY_MODE_TRIALS_GRAPH) {
+            TrialsMatch_SeatLooks();
+        }
     }
     switch (g_currentResultMode.kind) {
     case 0:
@@ -207,7 +215,12 @@ void Stage_PlaceStageOpponents(void) {
             player->enabled = 0;
             player->locked = 0;
         }
-        seated += player->enabled == 1;
+    }
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        TrialsMatch_SeatOthers();
+    }
+    for (i = 0; i < COM_SEAT_MAX; i++) {
+        seated += g_gameSettings.playerSettings[i].enabled == 1;
     }
     for (i = 0; i < 7; i++) {
         on = 1;

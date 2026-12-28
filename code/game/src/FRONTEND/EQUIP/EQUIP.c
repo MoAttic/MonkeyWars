@@ -84,6 +84,21 @@ static_assert((sizeof g_loadoutColumnOneItems + sizeof g_loadoutWeaponItems + si
 static const u8 k_columnTables[EQUIP_ITEM_COLUMNS] = {LOAD_TABLE_MAIN, LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON,
                                                       LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH};
 
+const EquipEntry *Equip_ColumnItem(s32 column, s32 entry) {
+    const LoadTable *table = &k_tables[k_columnTables[column]];
+    return entry >= 0 && entry < table->count ? &table->items[entry] : nullptr;
+}
+
+s32 Equip_ColumnEntry(s32 column, s32 weapon) {
+    const LoadTable *table = &k_tables[k_columnTables[column]];
+    for (s32 i = 0; i < table->count; i++) {
+        if (table->items[i].kind == weapon) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /** Leaves a seat the first weapon alone, at level 0. */
 static void disarm(Shared_PlayerSettingsRecord *record) {
     for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {

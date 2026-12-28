@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A game with no Trials run, for the tests that run the menus or a match and link none of code/game/src/TRIALS. The play mode of a run
+ * is never set there, so none of these is reached but the reads that ask whether a run exists. A test with NO_RUN_BEGINS starts one
+ * itself. */
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
+#include "motech/status.h"
+
+TrialsRun *TrialsFlow_Run(void) {
+    return nullptr;
+}
+int TrialsFlow_Enter(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+#ifndef NO_RUN_BEGINS
+int TrialsFlow_Begin(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+#endif
+int TrialsFlow_Resume(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+int TrialsFlow_Catalog(TrialsCatalog *catalog) {
+    (void)catalog;
+    return MOTECH_ERR_NOT_FOUND;
+}
+const char *TrialsFlow_Heading(void) {
+    return "";
+}
+const char *TrialsFlow_Name(void) {
+    return "";
+}
+const char *TrialsFlow_Theme(void) {
+    return "";
+}
+int TrialsFlow_Level(void) {
+    return -1;
+}
+int TrialsFlow_MapAction(const MwuiAction *action) {
+    (void)action;
+    return MOTECH_ERR_NOT_FOUND;
+}
+bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
+    (void)player;
+    (void)weapon;
+    return true;
+}
+void TrialsFlow_ReadRack(s32 player, s32 values[5]) {
+    (void)player;
+    (void)values;
+}
+int TrialsFlow_TakeRack(s32 player, const s32 values[5]) {
+    (void)player;
+    (void)values;
+    return MOTECH_ERR_NOT_FOUND;
+}
+int TrialsFlow_AfterRacks(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+void TrialsFlow_ReadBag(UI_SelectBag *bag) {
+    (void)bag;
+}
+int TrialsFlow_BagAction(const MwuiAction *action) {
+    (void)action;
+    return MOTECH_ERR_NOT_FOUND;
+}
+void TrialsFlow_EndMatch(void) {
+}
+int TrialsFlow_NextPage(void) {
+    return TRIALS_OWNER_SUBMENU;
+}
+int TrialsFlow_LeaveMatch(void) {
+    return TRIALS_OWNER_SUBMENU;
+}
+Preset *TrialsMatch_Start(void) {
+    return nullptr;
+}
+void TrialsMatch_SeatOthers(void) {
+}
+void TrialsMatch_SeatLooks(void) {
+}
+void TrialsMatch_Frame(void) {
+}

@@ -1248,7 +1248,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
       const bool stood = InstHdr_GetActorMotionState(actor) != 0;
       hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (u32 *)collisionInfo, frameStep);
-      Player_EyeStep(player, actor->actor.position0.y - prev.y, stood && InstHdr_GetActorMotionState(actor) != 0, frameStep);
+      Player_EyeStep(player, actor->actor.position0.y - prev.y, stood, InstHdr_GetActorMotionState(actor) != 0, frameStep);
       actor->actor.flags &= ~0x10000;
     }
     else

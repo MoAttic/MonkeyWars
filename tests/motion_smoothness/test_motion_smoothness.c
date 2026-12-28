@@ -175,7 +175,7 @@ static void mod_tick(void *self, double fixed_dt) {
     const bool stood = InstHdr_GetActorMotionState(body) != 0;
     (void)Unicol_MoveActorWithCollision(body, p->movementPosition,
                                         (u32 *)g_playerActionStateHandlers[p->actionState].collisionInfo, step);
-    Player_EyeStep(p, body->position0.y - from, stood && InstHdr_GetActorMotionState(body) != 0, step);
+    Player_EyeStep(p, body->position0.y - from, stood, InstHdr_GetActorMotionState(body) != 0, step);
     s.airborne += InstHdr_GetActorMotionState(body) == 0;
     s.now = pose_now();
     IN_LookFrameBuilt();

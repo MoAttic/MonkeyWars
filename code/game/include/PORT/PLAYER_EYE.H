@@ -29,12 +29,13 @@ static inline void Player_EyeReset(SharedPlayer *player)
  *
  * @param player The player.
  * @param rise How far the move took the feet up.
- * @param walked True when the feet stood on the ground before the move and after it. In the air the eye goes with them.
+ * @param stood True when the feet stood on the ground before the move. In the air the eye goes with them.
+ * @param stands True when they stand on it after the move.
  * @param frameStep Length of the step in game time, above zero.
  */
-static inline void Player_EyeStep(SharedPlayer *player, f32 rise, bool walked, f32 frameStep)
+static inline void Player_EyeStep(SharedPlayer *player, f32 rise, bool stood, bool stands, f32 frameStep)
 {
-    if (!walked) {
+    if (!stood || !stands) {
         player->eyeSpeed = 0.0f;
     } else if (fabsf(rise) > PLAYER_EYE_REACH) {
         Player_EyeReset(player); /* no walk goes so far, so the player was put there */

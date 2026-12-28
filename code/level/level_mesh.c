@@ -14,7 +14,9 @@ enum { GRID_SIDE = 256, WALL_UNITS = 200, PROBES = 3, SLIDE_STEPS = 128 };
 static constexpr float FLOOR_NORMAL_Y = 0.7f;  /* the slope threshold of the game's mesh trace */
 static constexpr float CELL_UNITS = 200.0f;
 static constexpr float PROBE_OUT = 10.0f;      /* how far past an edge a floor is looked for */
+static constexpr float BODY_RADIUS = 40.96f;   /* of a fighter */
 static constexpr float PROBE_STEP = 30.72f;    /* how far above the edge that floor may lie, the step of a fighter */
+static constexpr float JUMP_BACK = 100.0f;     /* a fighter jumps this high, as the bake of the bots takes it */
 static constexpr float LEAST_RISE = 0.05f;     /* a face whose normal rises by less than this is a wall, no bank */
 static constexpr float WELD_PER_UNIT = 4.0f;   /* corners closer than a quarter unit are one corner */
 static constexpr float PIECE_UNITS = 25.0f;    /* a wall is cut into pieces of this length, each with a height of its own */
@@ -260,7 +262,7 @@ static bool height_at(const LevelTriangle *tri, const float at[3], float *height
 typedef struct Under {
     bool floor, bed;           /* a fighter stands on some of it, and some of that lies under water */
     const LevelTriangle *bank; /* the highest face of it that is too steep to stand on, or null */
-    float height;              /* of the bank */
+    float height, ground;      /* of the bank, and of the highest of the floor */
 } Under;
 
 static Under look_under(const LevelMesh *mesh, const float at[3]) {
@@ -275,6 +277,7 @@ static Under look_under(const LevelMesh *mesh, const float at[3]) {
             float height;
             if (tri->normal[1] < LEAST_RISE || !height_at(tri, at, &height) || height > at[1] + PROBE_STEP) continue;
             if (tri->normal[1] >= FLOOR_NORMAL_Y) {
+                under.ground = under.floor ? fmaxf(under.ground, height) : height;
                 under.floor = true;
                 under.bed = under.bed || height < tri->water;
             } else if (!under.bank || height > under.height) {
@@ -286,13 +289,13 @@ static Under look_under(const LevelMesh *mesh, const float at[3]) {
     return under;
 }
 
-/* True when a floor lies past the edge, or a bank that leads down into water. The bake of the bots proves a way out of
- * all water. It proves none from the foot of a dry bank, so such an edge stays shut. */
+/* True when a floor lies past the edge, or a bank that leads down into water or no deeper than a jump. The bake of the
+ * bots proves a way out of all water. It proves none from the foot of a deep dry bank, so such an edge stays shut. */
 static bool lands(const LevelMesh *mesh, const float from[3]) {
     float at[3] = {from[0], from[1], from[2]};
     for (int i = 0; i < SLIDE_STEPS; ++i) {
         const Under under = look_under(mesh, at);
-        if (under.floor) return i == 0 || under.bed;
+        if (under.floor) return i == 0 || under.bed || from[1] - under.ground <= JUMP_BACK;
         if (!under.bank) return false;
         if (under.height < under.bank->water) return true;
         const float *normal = under.bank->normal;
@@ -304,16 +307,12 @@ static bool lands(const LevelMesh *mesh, const float from[3]) {
     return false;
 }
 
-/* True when a fighter who steps over any part of the edge would find nothing to land on. */
-static bool edge_is_open(const LevelMesh *mesh, const float a[3], const float b[3]) {
-    const float dx = b[0] - a[0], dz = b[2] - a[2];
-    const float length = hypotf(dx, dz);
-    if (!(length > 0.0f)) return false;
-    for (int i = 0; i < PROBES; ++i) {
-        const float t = (float)(2 * i + 1) / (2 * PROBES);
-        const float at[3] = {a[0] + dx * t - dz / length * PROBE_OUT, a[1] + (b[1] - a[1]) * t,
-                             a[2] + dz * t + dx / length * PROBE_OUT};
-        if (!lands(mesh, at)) return true;
+/* True when a fighter who steps over a point of an edge finds something to land on before his body is over it. A crack
+ * that is narrower than that takes nobody. */
+static bool goes_on(const LevelMesh *mesh, const float at[3], const float out[2]) {
+    for (float past = PROBE_OUT; past <= BODY_RADIUS; past += PROBE_OUT) {
+        const float beyond[3] = {at[0] + out[0] * past, at[1], at[2] + out[1] * past};
+        if (lands(mesh, beyond)) return true;
     }
     return false;
 }
@@ -352,21 +351,25 @@ static bool wall_space(LevelMesh *mesh) {
     return true;
 }
 
-/* Raises the wall of one edge, its front to the floor, in pieces. A piece is as high as its clearest part, so what lies
- * over a part of it opens no gap. The grid is not told of walls until it is built again. */
+/* Raises the wall of one edge, its front to the floor, in pieces. A piece stands where a part of it is open, so the floor
+ * of a neighbour that meets the rest of a long edge stays free. It is as high as its clearest part, so what lies over a
+ * part of it opens no gap. The grid is not told of walls until it is built again. */
 static bool raise_wall(LevelMesh *mesh, const float a[3], const float b[3], uint16_t surface) {
     const float dx = b[0] - a[0], dz = b[2] - a[2], length = hypotf(dx, dz);
+    if (!(length > 0.0f)) return true;
     const float out[2] = {-dz / length, dx / length};
     const int pieces = (int)ceilf(length / PIECE_UNITS);
     const LevelTriangle kind = {.water = -INFINITY, .surface = surface, .wall = true};
     for (int i = 0; i < pieces; ++i) {
         float ends[2][3], height = 0.0f;
+        bool open = false;
         for (int p = 0; p < PROBES; ++p) {
             const float t = ((float)i + (float)(2 * p + 1) / (2 * PROBES)) / (float)pieces;
             const float at[3] = {a[0] + dx * t, a[1] + (b[1] - a[1]) * t, a[2] + dz * t};
+            open = open || !goes_on(mesh, at, out);
             height = fmaxf(height, clear_over(mesh, at, out));
         }
-        if (height < LEAST_WALL) continue;
+        if (!open || height < LEAST_WALL) continue;
         for (int end = 0; end < 2; ++end) {
             const float t = (float)(i + end) / (float)pieces;
             for (int k = 0; k < 3; ++k) ends[end][k] = end == pieces ? b[k] : a[k] + (b[k] - a[k]) * t;
@@ -403,7 +406,7 @@ static bool raise_walls(LevelMesh *mesh) {
         if (floors != 1 || rises) continue;
         const LevelTriangle tri = mesh->tris[edges[floor].tri]; /* a copy, for the list may move while it grows */
         const float *a = tri.v[edges[floor].corner], *b = tri.v[(edges[floor].corner + 1) % 3];
-        if (edge_is_open(mesh, a, b)) ok = raise_wall(mesh, a, b, tri.surface);
+        ok = raise_wall(mesh, a, b, tri.surface);
     }
     free(edges);
     return ok;

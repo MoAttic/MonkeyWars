@@ -15,18 +15,19 @@ static uint32_t s_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {0, 4, 5}, {0, 5, 3}, {6, 8
 static uint16_t s_surface[] = {0, 0, 0, 2, 0, 0, 1};
 static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = false}, {.solid = true, .climb = true}};
 
-/* Metres: a floor of 4 by 4 at 0, and past its x = 4 side a bank of 63 degrees down to a bed at -4. */
-static float s_bank_verts[][3] = {{0, 0, 0},  {4, 0, 0},  {4, 0, 4},  {0, 0, 4},
-                                  {6, -4, 0}, {6, -4, 4}, {10, -4, 0}, {10, -4, 4}};
 static uint32_t s_bank_tris[][3] = {{0, 2, 1}, {0, 3, 2}, {1, 2, 5}, {1, 5, 4}, {4, 5, 7}, {4, 7, 6}};
 
-/* The walls on the x = 4 edge of the floor over a bank whose water stands at a height. */
-static int walls_over_bank(bool wet, float water_y) {
+/* The walls on the x = 4 edge of a floor of 4 by 4 at 0, past which a bank of 63 degrees leads down to a bed. Its water
+ * stands at a height. Metres. */
+static int walls_over_bank(float depth, bool wet, float water_y) {
+    const float foot = 4.0f + depth / 2.0f;
+    float verts[][3] = {{0, 0, 0},          {4, 0, 0},          {4, 0, 4},              {0, 0, 4},
+                        {foot, -depth, 0},  {foot, -depth, 4},  {foot + 4, -depth, 0},  {foot + 4, -depth, 4}};
     static uint16_t surface[] = {0, 0, 1, 1, 1, 1};
     Pack_Surface surfaces[] = {{.solid = true}, {.solid = true, .wet = wet, .water_y = water_y}};
     const Pack_ArenaFile file = {.surfaces = surfaces,
                                  .surface_count = 2,
-                                 .solid = {.verts = s_bank_verts, .vert_count = 8, .tris = s_bank_tris,
+                                 .solid = {.verts = verts, .vert_count = 8, .tris = s_bank_tris,
                                            .surface = surface, .tri_count = 6}};
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
@@ -84,12 +85,47 @@ static float wall_top(float height, float x) {
     return top;
 }
 
+/* Whether a wall stands at a z on the x = 4 edge of a floor of 4 by 12. Past the edge lies a floor from z = 0 to 4 with a
+ * crack of some metres before it, and nothing past the rest. */
+static bool wall_beside_floor(float crack, float z) {
+    const float x = 4.0f + crack;
+    float verts[][3] = {{0, 0, 0}, {4, 0, 0}, {4, 0, 12}, {0, 0, 12}, {x, 0, 0}, {8, 0, 0}, {8, 0, 4}, {x, 0, 4}};
+    static uint32_t tris[][3] = {{0, 2, 1}, {0, 3, 2}, {4, 6, 5}, {4, 7, 6}};
+    static uint16_t surface[] = {0, 0, 0, 0};
+    static Pack_Surface surfaces[] = {{.solid = true}};
+    const Pack_ArenaFile file = {.surfaces = surfaces,
+                                 .surface_count = 1,
+                                 .solid = {.verts = verts, .vert_count = 8, .tris = tris, .surface = surface, .tri_count = 4}};
+    LevelMesh *mesh = nullptr;
+    CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
+    if (!mesh) return false;
+    const float low[3] = {199, 1, z - 1}, high[3] = {200, 100, z + 1};
+    uint32_t found[16];
+    const size_t count = LevelMesh_Query(mesh, low, high, true, found, 16);
+    bool wall = false;
+    for (size_t i = 0; i < count && i < 16; ++i) {
+        const LevelTriangle *tri = LevelMesh_Triangle(mesh, found[i]);
+        wall = wall || (tri->wall && tri->normal[0] < -0.9f);
+    }
+    LevelMesh_Destroy(mesh);
+    return wall;
+}
+
 int main(void) {
+    /* A long edge is shut only where nothing lies past it. */
+    CHECK(!wall_beside_floor(0.0f, 60.0f) && !wall_beside_floor(0.0f, 160.0f));
+    CHECK(wall_beside_floor(0.0f, 260.0f) && wall_beside_floor(0.0f, 560.0f));
+    /* A crack that no body falls into is no edge, and a wider one is. */
+    CHECK(!wall_beside_floor(0.5f, 60.0f) && wall_beside_floor(0.5f, 260.0f));
+    CHECK(wall_beside_floor(1.2f, 60.0f));
     /* A bank into water is open from its top, wherever the water begins on it. A dry one stays shut. */
-    CHECK(walls_over_bank(true, 1.0f) == 0);
-    CHECK(walls_over_bank(true, -1.0f) == 0);
-    CHECK(walls_over_bank(true, -3.5f) == 0);
-    CHECK(walls_over_bank(false, 0.0f) > 0);
+    CHECK(walls_over_bank(4.0f, true, 1.0f) == 0);
+    CHECK(walls_over_bank(4.0f, true, -1.0f) == 0);
+    CHECK(walls_over_bank(4.0f, true, -3.5f) == 0);
+    CHECK(walls_over_bank(4.0f, false, 0.0f) > 0);
+    /* Unless a fighter can jump back up. */
+    CHECK(walls_over_bank(1.8f, false, 0.0f) == 0);
+    CHECK(walls_over_bank(2.2f, false, 0.0f) > 0);
     /* A fighter steps up 0.6144 m, so a floor within it needs no wall and a higher one does. */
     CHECK(walls_at_step(0.5f) == 0);
     CHECK(walls_at_step(0.7f) > 0);

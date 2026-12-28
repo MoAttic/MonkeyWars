@@ -57,12 +57,47 @@ extern void Random_SetSelectedStage(s32, s32);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern s32 Control_IsControllerConnected(s32);
 
+/* The player's match options an idle demo draws over, held until the demo ends. */
+static struct {
+    bool held;
+    u8 first_weapon, toggles[9];
+    s8 laps, players, tags, flags;
+} demo_options;
+
+static void demo_hold_options(void) {
+    if (demo_options.held) {
+        return;
+    }
+    demo_options.held = true;
+    demo_options.first_weapon = g_gameSettings.firstMultiplayerWeaponEnabled;
+    memcpy(demo_options.toggles, g_gameSettings.menuToggles, sizeof demo_options.toggles);
+    demo_options.laps = g_gameSettings.laps;
+    demo_options.players = g_gameSettings.players;
+    demo_options.tags = g_gameSettings.trialScore;
+    demo_options.flags = g_gameSettings.trialOther;
+}
+
+/* Gives the player's match options back. Every end of the idle demo calls it. */
+void Frontend_EndAttractDemo(void) {
+    if (!demo_options.held) {
+        return;
+    }
+    demo_options.held = false;
+    g_gameSettings.firstMultiplayerWeaponEnabled = demo_options.first_weapon;
+    memcpy(g_gameSettings.menuToggles, demo_options.toggles, sizeof demo_options.toggles);
+    g_gameSettings.laps = demo_options.laps;
+    g_gameSettings.players = demo_options.players;
+    g_gameSettings.trialScore = demo_options.tags;
+    g_gameSettings.trialOther = demo_options.flags;
+}
+
 /* Clears the match the previous main menu left: the cup category, the stage draw, every seat and every profile that a
  * seat enabled. The main menu calls it each time it opens, through G_MenuTitleEnter. */
 void G_MenuTitleEnter(void) {
     CGameStatus *counters = &g_gameSettings.counters;
     s32 i;
 
+    Frontend_EndAttractDemo();
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(0, 0);
     counters->humanWon = 0;
@@ -518,15 +553,57 @@ int Frontend_EndTitleFade(void) {
     return 1;
 }
 
-/* Starts the cartridge's idle demo from the title: bots alone on a drawn level. A press returns to the title and so does
- * the round timeout. Returns 1 when it started, 0 while the title mode is not standing. */
+/* The arenas a demo of a match type may play, as the custom game offers them: both kinds of Blood Lust on every level of
+ * the cartridge, Blood Lust on every pack arena too, Frag Tag and Capture the Flag on the levels of their own list. */
+static int attract_arena_count(int kind) {
+    if (kind == QUICK_MATCH_KIND_INDIVIDUAL) {
+        return quickmatch_arena_count(kind);
+    }
+    if (kind != QUICK_MATCH_KIND_TEAM) {
+        return quickmatch_list_entries(kind);
+    }
+    int count = 0;
+    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
+        count += quickmatch_list_entries(list);
+    }
+    return count;
+}
+
+static int attract_arena_level(int kind, int arena) {
+    if (kind == QUICK_MATCH_KIND_CTF || kind == QUICK_MATCH_KIND_FRAG_TAG) {
+        return ScenarioSetup_ResolveArenaFromSelection(kind, arena);
+    }
+    return quickmatch_arena_level(arena);
+}
+
+/* Starts the idle demo from the title: bots alone, on a type, level, fighters and weapon set drawn apart from the demo
+ * before (CL_Attract_Roll). The draw follows the seed of the run, so a pinned g_rngSeed repeats the same demos in the
+ * same order. A press returns to the title and so does the round timeout. Returns 1 when it started, 0 while the title
+ * mode is not standing. */
 int Frontend_StartAttractDemo(void) {
     enum { TITLE_MODE = 8, FADE_OUT = 2 };
+    CL_AttractDraw draw;
+    s32 i;
 
     if (g_gameSession.mode != TITLE_MODE || g_gameSession.phase == FADE_OUT) {
         return 0;
     }
-    Random_SetupRandomTeams();
+    quickmatch_register_fighters();
+    if (!CL_Attract_Roll(&draw, motech_engine_rng_seed(Sys_Engine()), attract_arena_count, attract_arena_level)) {
+        G_Fatal("attract demo: a match type has no arena");
+    }
+    demo_hold_options();
+    Random_SetupAttractSeats(&draw);
+    g_gameSettings.firstMultiplayerWeaponEnabled = draw.weapons[0];
+    for (i = 0; i < 9; i++) {
+        g_gameSettings.menuToggles[i] = draw.weapons[i + 1];
+    }
+    /* No score or time limit: the demo's own timeout ends it. */
+    g_gameSettings.trialScore = 0;
+    g_gameSettings.trialOther = 0;
+    CL_QuickMatch_ClearIntroOverlay();
+    ScenarioSetup_SetCupCategory(-1);
+    Random_SetSelectedStage(draw.kind, draw.level);
     Stage_StartConfiguredMatch();
     /* Opens the sequence that takes the press which ends the demo. */
     G_SequenceBegin();

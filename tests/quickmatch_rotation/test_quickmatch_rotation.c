@@ -2,13 +2,15 @@
 /* Quickmatch after Quickmatch from an empty profile, through the real draw and seating. Every
  * level, every fighter and every weapon of the loadout page comes up, from the cartridge and from
  * two faked packs. An entry that did not load never does. A human never gets the same five weapons
- * twice in a row, and one fighter turns up with many loadouts. */
+ * twice in a row, and one fighter turns up with many loadouts. Then idle demo after idle demo. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/CONTROL.H"
+#include "COMMON/GAME_SESSION.H"
+#include "motech/engine.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/REQUESTRECAT10.H"
@@ -42,7 +44,14 @@ enum {
 extern void Frontend_StartNextQuickmatch(void);
 extern void Frontend_StartQuickmatchPlayers(int humans);
 extern int Frontend_ShuffleQuickmatch(void);
+extern int Frontend_StartAttractDemo(void);
+extern void Frontend_EndAttractDemo(void);
+extern int ScenarioSetup_GetCategoryEntryCount(int index);
+extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 
+/* The seed of the run, as motech_engine_rng_seed tells it. */
+static uint64_t s_engine_seed;
+GameSession g_gameSession;
 Shared_Game g_gameSettings;
 struct PlayerJoinRequestEntry g_joinRequestEntries[3];
 struct Profile g_localPlayerProfiles[4];
@@ -181,6 +190,126 @@ static void check_four_bots(void) {
     Test_Check(last_seat_packs > 0, "the fourth bot is a pack fighter at times");
 }
 
+/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with the packs' for the
+ * free for all one. */
+static bool demo_level_fits(int kind, int level) {
+    if (level >= PACK_LEVEL_FIRST) {
+        return kind == QUICK_MATCH_KIND_INDIVIDUAL && level < PACK_LEVEL_FIRST + PACK_ARENAS && level != HIDDEN_LEVEL;
+    }
+    if (kind == QUICK_MATCH_KIND_INDIVIDUAL || kind == QUICK_MATCH_KIND_TEAM) {
+        return level >= 0 && level < LEVELS;
+    }
+    for (int entry = 1; entry < ScenarioSetup_GetCategoryEntryCount(kind); ++entry) {
+        if (ScenarioSetup_ResolveArenaFromSelection(kind, entry) == level) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* What one demo seated. */
+struct Demo {
+    int kind, level, bots, views;
+    int fighters[CL_QUICK_COMBATANTS];
+    unsigned weapons;
+};
+
+/* Starts one idle demo from the title, reads what it seated and ends it. The player's options survive it. */
+static struct Demo run_demo(void) {
+    struct Demo demo = {0};
+    g_gameSettings.firstMultiplayerWeaponEnabled = 1;
+    memset(g_gameSettings.menuToggles, 1, sizeof g_gameSettings.menuToggles);
+    g_gameSettings.laps = 5;
+    g_gameSettings.players = 15;
+    g_gameSettings.trialScore = 10;
+    g_gameSettings.trialOther = 3;
+    g_gameSession.mode = 8; /* the title */
+    Test_Check(Frontend_StartAttractDemo() == 1, "the demo starts");
+    demo.kind = (int)g_currentResultMode.kind;
+    demo.level = (int)g_currentResultMode.goal;
+    Test_Check(demo_level_fits(demo.kind, demo.level), "a level the type may play");
+    const bool teams = demo.kind == QUICK_MATCH_KIND_CTF || demo.kind == QUICK_MATCH_KIND_TEAM;
+    int sides[2] = {0};
+    for (int i = 0; i < SEATS; ++i) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        if (seat->enabled != 1) {
+            continue;
+        }
+        Test_Check(seat->locked == 1, "every seat of a demo is a bot");
+        demo.views += seat->watched != 0;
+        demo.fighters[demo.bots++] = Fighter_Number(seat);
+        if (teams) {
+            Test_Check(seat->rank < 2, "a team of a team type");
+            ++sides[seat->rank];
+        }
+    }
+    Test_Check(demo.bots >= 2 && demo.views >= 1 && demo.views <= 2, "bots with a view");
+    Test_Check(!teams || (sides[0] == 2 && sides[1] == 2), "two against two");
+    demo.weapons = g_gameSettings.firstMultiplayerWeaponEnabled;
+    for (int i = 0; i < 9; ++i) {
+        demo.weapons |= (unsigned)g_gameSettings.menuToggles[i] << (unsigned)(i + 1);
+    }
+    Frontend_EndAttractDemo();
+    Test_Check(g_gameSettings.firstMultiplayerWeaponEnabled == 1 && g_gameSettings.menuToggles[8] == 1 &&
+                   g_gameSettings.laps == 5 && g_gameSettings.players == 15 && g_gameSettings.trialScore == 10 &&
+                   g_gameSettings.trialOther == 3,
+               "the player's options come back");
+    return demo;
+}
+
+/* Idle demo after idle demo through the real arena lists, pack lists and seating. A match start reseeds the game's
+ * layers, as a pinned seed does, and the run of demos still moves on. */
+static void check_demos(void) {
+    enum { DEMOS = 3000, PINNED = 40 };
+    static int levels[PACK_LEVEL_FIRST + PACK_ARENAS], fighters[PACK_CHARACTER_FIRST + PACK_CAST];
+    static struct Demo first[PINNED];
+    int kinds[4] = {0};
+    struct Demo before = {0};
+    s_engine_seed = 419;
+    for (int n = 0; n < DEMOS; ++n) {
+        const struct Demo demo = run_demo();
+        if (n < PINNED) {
+            first[n] = demo;
+        }
+        ++kinds[demo.kind];
+        ++levels[demo.level];
+        for (int i = 0; i < demo.bots; ++i) {
+            ++fighters[demo.fighters[i]];
+        }
+        if (n > 0) {
+            Test_Check(demo.kind != before.kind && demo.level != before.level && demo.weapons != before.weapons,
+                       "no type, level or weapon set twice in a row");
+            for (int i = 0; i < demo.bots; ++i) {
+                for (int k = 0; k < before.bots; ++k) {
+                    Test_Check(demo.fighters[i] != before.fighters[k], "no fighter twice in a row");
+                }
+            }
+        }
+        before = demo;
+    }
+    for (int kind = 0; kind < 4; ++kind) {
+        Test_Check(kinds[kind] > 0, "every match type");
+    }
+    for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
+        const bool there = level < LEVELS || (level >= PACK_LEVEL_FIRST && level != HIDDEN_LEVEL);
+        Test_Check((levels[level] > 0) == there, "every level that loads and no other");
+    }
+    for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
+        Test_Check(fighters[QuickMatch_Characters[i]] > 0, "every cartridge fighter in a demo");
+    }
+    for (int number = PACK_CHARACTER_FIRST; number < PACK_CHARACTER_FIRST + PACK_CAST; ++number) {
+        Test_Check((fighters[number] > 0) == (number != HIDDEN_FIGHTER), "every pack fighter in a demo");
+    }
+    /* Another seed, then the first again: the pinned run repeats from its first demo. */
+    s_engine_seed = 984;
+    (void)run_demo();
+    s_engine_seed = 419;
+    for (int n = 0; n < PINNED; ++n) {
+        const struct Demo demo = run_demo();
+        Test_Check(memcmp(&demo, &first[n], sizeof demo) == 0, "a pinned seed repeats its demos");
+    }
+}
+
 int main(void) {
     for (int character = 0; character < CHARACTERS; ++character) {
         s_models[character].slots[0] = FIRST_WEAPON_MODEL;
@@ -192,10 +321,24 @@ int main(void) {
     Com_RngReseed(1999);
     check_rotation();
     check_four_bots();
+    check_demos();
     return 0;
 }
 
 /* The engine and front end calls of the units. */
+
+MoTechEngine *Sys_Engine(void) {
+    return nullptr;
+}
+uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine);
+uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine) {
+    (void)engine;
+    return s_engine_seed;
+}
+void Stage_StartConfiguredMatch(void) {
+    Com_RngReseed(s_engine_seed);
+}
+void G_SequenceBegin(void) {}
 
 size_t Pack_AdditiveCount(void) {
     return sizeof s_packs / sizeof s_packs[0];

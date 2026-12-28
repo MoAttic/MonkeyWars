@@ -135,4 +135,29 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
 bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_line, size_t mode_cap,
                                  char *desc_line, size_t desc_cap, char *limit_line, size_t limit_cap);
 
+/* The idle title's demo. It draws apart from Quickmatch, with its own random stream and its own history, so a match, the
+ * pause menu's Skip Map and the reseed a pinned seed makes at every match start leave it alone. */
+enum {
+    CL_ATTRACT_BOTS_MIN = 2,   /* the bots of the cartridge's idle demo */
+    CL_ATTRACT_VIEWS_MAX = 2,  /* and the views it follows them with */
+    CL_ATTRACT_COSTUMES = 3,
+    CL_ATTRACT_WEAPONS_MIN = 4 /* switches on at least, so a demo always has guns to pick up */
+};
+typedef struct CL_AttractDraw {
+    int kind;  /* QUICK_MATCH_KIND_* */
+    int level; /* a level id of the cartridge or of a pack */
+    int bots;  /* CL_ATTRACT_BOTS_MIN to 4, and 4 in the team types: two a side */
+    int views; /* 1 to CL_ATTRACT_VIEWS_MAX */
+    int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack */
+    int costumes[CL_QUICK_COMBATANTS];
+    unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, 1 for on */
+} CL_AttractDraw;
+/* Draws the next demo of the run of a seed. Equal seeds give equal demos in equal order, and another seed starts its own
+ * run. The type, the level, every fighter shown and the weapon set differ from the demo before. arena_count(kind) is the
+ * number of arenas the type may play and arena_level(kind, arena) the level id of its one based entry, no level twice.
+ * Fighters come from the pool of Quickmatch. Returns 0, with the draw untouched, for a missing argument or a type with no
+ * arena. */
+int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int kind),
+                    int (*arena_level)(int kind, int arena));
+
 #endif

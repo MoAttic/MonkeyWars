@@ -53,7 +53,7 @@ short g_playerStateDialogGroups[8];
 
 static struct GameplayCamera s_view;
 static bool s_press, s_enter, s_skip;
-static int s_boots, s_ends, s_updates, s_brains, s_pilot;
+static int s_boots, s_ends, s_updates, s_brains, s_pilot, s_returned;
 static int s_demoSeconds, s_viewCycle; /* g_demoSeconds and g_viewCycle */
 float g_gameClockTicksPerSecond = 15.0f;
 
@@ -100,6 +100,7 @@ bool G_SequenceEnterTake(void)
 bool G_SequencePending(void) { return false; }
 void G_SequenceEnd(void) { ++s_ends; }
 void G_BootStart(void) { ++s_boots; }
+void Frontend_EndAttractDemo(void) { ++s_returned; }
 bool G_BootSkip(void) { return s_skip; }
 int UI_ScreenTop(int layer)
 {
@@ -188,7 +189,7 @@ static GameSession *start(int mode, s32 attract)
     memset(&g_gameSession, 0, sizeof g_gameSession);
     memset(&g_combinedControllerProfile, 0, sizeof g_combinedControllerProfile);
     s_press = s_enter = s_skip = false;
-    s_boots = s_ends = s_updates = 0;
+    s_boots = s_ends = s_updates = s_returned = 0;
     g_gameSession.mode = mode;
     g_gameSettings.counters.transitionActive = attract;
     return &g_gameSession;
@@ -204,8 +205,9 @@ static void draw(GameSession *session, f32 time, s32 buttons)
 
 static bool left_for(const GameSession *session, int target)
 {
+    /* Every end of a demo gives the player's match options back. */
     return session->mode == FADE_MODE && session->target == target && session->transitionTime == 0.0f &&
-           g_gameSettings.counters.transitionActive == 0;
+           g_gameSettings.counters.transitionActive == 0 && s_returned == 1;
 }
 
 /** The attract run ends on a press, on a button after its start and at its end, and a played match never does. */

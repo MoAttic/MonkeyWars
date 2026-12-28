@@ -244,6 +244,107 @@ static void shuffle(void) {
     Test_Check(!CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY), "cleared");
 }
 
+/* Demo arenas of four types: the levels of one type differ, and the lists of the types overlap as the game's do. */
+static int demo_arenas(int kind) {
+    static const int counts[] = {4, 6, 39, 36};
+    return counts[kind];
+}
+
+static int demo_level(int kind, int arena) {
+    Test_Check(arena >= 1 && arena <= demo_arenas(kind), "a listed arena");
+    return kind * 4 * (kind < QUICK_MATCH_KIND_INDIVIDUAL) + arena - 1;
+}
+
+static bool same_demo(const CL_AttractDraw *a, const CL_AttractDraw *b) {
+    return a->kind == b->kind && a->level == b->level && a->bots == b->bots && a->views == b->views &&
+           memcmp(a->characters, b->characters, sizeof a->characters) == 0 &&
+           memcmp(a->costumes, b->costumes, sizeof a->costumes) == 0 &&
+           memcmp(a->weapons, b->weapons, sizeof a->weapons) == 0;
+}
+
+/* Demo after demo: the type, the level, every fighter and the weapons change, and every choice comes up. */
+static void demos_vary(void) {
+    enum { DEMOS = 4000 };
+    CL_AttractDraw before, now;
+    int kinds[4] = {0}, levels[4][39] = {{0}}, fighters[PACK_FIRST + PACK_FIGHTERS] = {0};
+    int switches[CL_QUICK_WEAPON_BYTES] = {0}, bots[5] = {0}, views[3] = {0};
+    CL_QuickMatch_SetPackFighters(pack_fighters, pack_fighter);
+    for (int demo = 0; demo < DEMOS; ++demo) {
+        Test_Check(CL_Attract_Roll(&now, 419, demo_arenas, demo_level), "a demo");
+        Test_Check(now.kind >= QUICK_MATCH_KIND_CTF && now.kind <= QUICK_MATCH_KIND_TEAM, "a match type");
+        const bool teams = now.kind == QUICK_MATCH_KIND_CTF || now.kind == QUICK_MATCH_KIND_TEAM;
+        Test_Check(now.bots >= CL_ATTRACT_BOTS_MIN && now.bots <= 4 && (!teams || now.bots == 4), "two bots or two a side");
+        Test_Check(now.views >= 1 && now.views <= CL_ATTRACT_VIEWS_MAX, "one view or two");
+        const int list_start = now.kind < QUICK_MATCH_KIND_INDIVIDUAL ? now.kind * 4 : 0;
+        Test_Check(now.level >= list_start && now.level < list_start + demo_arenas(now.kind), "a level of the type");
+        ++kinds[now.kind];
+        ++levels[now.kind][now.level - list_start];
+        ++bots[now.bots];
+        ++views[now.views];
+        int on = 0;
+        for (int i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) {
+            Test_Check(now.weapons[i] <= 1, "a switch");
+            on += now.weapons[i];
+            switches[i] += now.weapons[i];
+        }
+        Test_Check(on >= CL_ATTRACT_WEAPONS_MIN, "guns to pick up");
+        for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
+            Test_Check(now.costumes[i] >= 0 && now.costumes[i] < CL_ATTRACT_COSTUMES, "a costume");
+            Test_Check(now.characters[i] >= 0 && now.characters[i] != PACK_FIRST + PACK_BROKEN, "a fighter that loads");
+            for (int k = 0; k < i; ++k) Test_Check(now.characters[i] != now.characters[k], "no fighter twice");
+            if (i < now.bots) ++fighters[now.characters[i]];
+        }
+        if (demo > 0) {
+            Test_Check(now.kind != before.kind, "another type than the demo before");
+            Test_Check(now.level != before.level, "another level than the demo before");
+            Test_Check(memcmp(now.weapons, before.weapons, sizeof now.weapons) != 0, "other weapons");
+            for (int i = 0; i < now.bots; ++i)
+                for (int k = 0; k < before.bots; ++k)
+                    Test_Check(now.characters[i] != before.characters[k], "other fighters than the demo before");
+        }
+        before = now;
+    }
+    CL_QuickMatch_SetPackFighters(nullptr, nullptr);
+    for (int kind = 0; kind < 4; ++kind) {
+        Test_Check(kinds[kind] > DEMOS / 8, "every type comes up often");
+        for (int arena = 0; arena < demo_arenas(kind); ++arena) Test_Check(levels[kind][arena] > 0, "every arena");
+    }
+    for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) Test_Check(fighters[QuickMatch_Characters[i]] > 0, "every fighter");
+    for (int place = 0; place < PACK_FIGHTERS; ++place)
+        Test_Check((fighters[PACK_FIRST + place] > 0) == (place != PACK_BROKEN), "every pack fighter that loads");
+    for (int i = 0; i < CL_QUICK_WEAPON_BYTES; ++i)
+        Test_Check(switches[i] > 0 && switches[i] < DEMOS, "every switch is on in some demos and off in others");
+    Test_Check(bots[2] > 0 && bots[3] > 0 && bots[4] > 0 && views[1] > 0 && views[2] > 0, "every seat count");
+}
+
+/* One seed gives one run of demos, whatever Quickmatch or a reseed of the game's layers did between them. */
+static void demos_follow_the_seed(void) {
+    enum { RUN = 64 };
+    static CL_AttractDraw first[RUN], again[RUN], other[RUN];
+    CL_QuickMatchSetup match;
+    arenas = 36;
+    for (int demo = 0; demo < RUN; ++demo) Test_Check(CL_Attract_Roll(&first[demo], 37, demo_arenas, demo_level), "a demo");
+    for (int demo = 0; demo < RUN; ++demo) Test_Check(CL_Attract_Roll(&other[demo], 984, demo_arenas, demo_level), "a demo");
+    for (int demo = 0; demo < RUN; ++demo) {
+        Com_RngReseed(37);
+        Test_Check(CL_QuickMatch_Roll(&match, arena_count), "a match between demos");
+        Test_Check(CL_Attract_Roll(&again[demo], 37, demo_arenas, demo_level), "a demo");
+    }
+    int differ = 0;
+    for (int demo = 0; demo < RUN; ++demo) {
+        Test_Check(same_demo(&first[demo], &again[demo]), "one seed, one run of demos");
+        differ += !same_demo(&first[demo], &other[demo]);
+    }
+    Test_Check(differ > RUN / 2, "another seed, another run");
+
+    CL_AttractDraw draw = {.level = 419};
+    arenas = 0;
+    Test_Check(!CL_Attract_Roll(nullptr, 1, demo_arenas, demo_level) && !CL_Attract_Roll(&draw, 1, nullptr, demo_level) &&
+                   !CL_Attract_Roll(&draw, 1, demo_arenas, nullptr) && !CL_Attract_Roll(&draw, 1, arena_count, demo_level) &&
+                   draw.level == 419,
+               "a missing argument or an empty list draws nothing");
+}
+
 /* One frame per 1/hz seconds: the launch comes once, on the first frame at or past 15 seconds. */
 static void countdown_at(long long hz) {
     char label[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
@@ -300,6 +401,8 @@ int main(void) {
     racks_are_even();
     racks_change();
     pack_fighters_join();
+    demos_vary();
+    demos_follow_the_seed();
     intro_lines();
     shuffle();
     countdown();

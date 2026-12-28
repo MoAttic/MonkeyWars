@@ -106,6 +106,7 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
 void Player_ResetMenuPool(void *menu) {}
 void Scene_UpdateAndDrawWorld(void *world) {}
 void Frontend_RequestScreenMode(s32 value) {}
+void Frontend_EndAttractDemo(void) {}
 void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "FAIL: fatal: %s\n", format);
     exit(EXIT_FAILURE);

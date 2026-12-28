@@ -422,6 +422,24 @@ int CL_QuickMatch_Humans(void) {
     return 1;
 }
 
+void CL_QuickMatch_ClearIntroOverlay(void) {}
+
+uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine);
+uint64_t __wrap_motech_engine_rng_seed(const MoTechEngine *engine) {
+    (void)engine;
+    return 7;
+}
+
+/* One fixed demo: two bots, one view, the first weapon switch on alone. */
+int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int kind),
+                    int (*arena_level)(int kind, int arena)) {
+    (void)seed;
+    (void)arena_count;
+    (void)arena_level;
+    *draw = (CL_AttractDraw){.kind = 2, .bots = 2, .views = 1, .characters = {0, 3}, .weapons = {1}};
+    return 1;
+}
+
 int ScenarioSetup_IsCupSelected(void);
 int ScenarioSetup_IsCupSelected(void) {
     return s_cup;
@@ -810,6 +828,8 @@ static void idle_title_starts_the_demo(void) {
     boot(0xA5);
     boot_presses();
     s_random = 7;
+    g_gameSettings.firstMultiplayerWeaponEnabled = 0;
+    g_gameSettings.menuToggles[0] = 1;
     steps(TITLE_ATTRACT_IDLE_TICKS / 2);
     Test_Check(g_gameSession.mode == MODE_TITLE &&
                    UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS &&
@@ -820,6 +840,16 @@ static void idle_title_starts_the_demo(void) {
     }
     Test_Check(g_gameSession.mode == MODE_MATCH && g_gameSettings.counters.transitionActive == 1,
                "the whole wait starts the demo");
+    Test_Check(g_gameSettings.menuToggles[0] == 0 && g_gameSettings.firstMultiplayerWeaponEnabled == 1,
+               "the demo plays its own weapon set");
+    g_combinedControllerProfile.buttons = 0x8000;
+    for (int i = 0; i < 6000 && g_gameSession.mode == MODE_MATCH; i++) {
+        step();
+    }
+    g_combinedControllerProfile.buttons = 0;
+    Test_Check(g_gameSession.mode != MODE_MATCH && g_gameSettings.firstMultiplayerWeaponEnabled == 0 &&
+                   g_gameSettings.menuToggles[0] == 1,
+               "the end of the demo gives the player's weapon set back");
 }
 
 /* The demo as the attract runner request starts it. */

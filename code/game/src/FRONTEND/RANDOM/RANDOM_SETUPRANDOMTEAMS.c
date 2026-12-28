@@ -16,6 +16,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "client/cl_quick_match.h"
 
 /**
  * Copies a seat name.
@@ -81,8 +82,30 @@ s32 Random_AddStageOpponent(u8 *request) {
     return result;
 }
 
-/* Sets up the attract-mode demo match: shuffles the character/level tables, seats 2-4 random players (the first group of
- * 1-2 as unlocked, the rest locked) with random costumes and names, and picks the level goal in g_currentResultMode. */
+/* What every demo sets beside its seats and its stage. */
+static void Random_EnterDemo(void) {
+    g_gameSettings.counters.transitionActive = 1;
+    g_gameSettings.local = 1;
+    g_gameSettings.mode1E = RUNNER_SLOTS;
+    g_gameSettings.controllerMode = 0;
+    g_gameSettings.laps = 0;
+    g_gameSettings.players = 0;
+}
+
+static void Random_ClearSeats(void) {
+    for (s32 i = 0; i < RUNNER_SLOTS; i++) {
+        Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[i];
+        player->controlMode = 0;
+        player->active = 0;
+        player->enabled = 0;
+        player->locked = 0;
+        player->watched = 0;
+    }
+}
+
+/* Sets up the base match of a runner demo, which is the cartridge's idle demo: shuffles the character/level tables, seats
+ * 2-4 random players (the first group of 1-2 as unlocked, the rest locked) with random costumes and names, and picks the
+ * level goal in g_currentResultMode. The idle title draws its own demo (Random_SetupAttractSeats). */
 void Random_SetupRandomTeams(void) {
     s32 characters[4];
     s32 arenas[4];
@@ -90,7 +113,6 @@ void Random_SetupRandomTeams(void) {
     s32 i, firstIndex, secondIndex, swappedCharacter;
     s32 playerCount, unlockedCount;
     Shared_PlayerSettingsRecord *player;
-    Shared_Game *game;
     characters[0] = 0;
     characters[1] = 3;
     characters[2] = 8;
@@ -111,17 +133,9 @@ void Random_SetupRandomTeams(void) {
     if (unlockedCount == 3) {
         unlockedCount = 2;
     }
-    game = &g_gameSettings;
-    for (i = 0; i < RUNNER_SLOTS; i++) {
-        player = &game->playerSettings[i];
-        player->controlMode = 0;
-        player->active = 0;
-        player->enabled = 0;
-        player->locked = 0;
-        player->watched = 0;
-    }
+    Random_ClearSeats();
     for (i = 0; i < unlockedCount; i++) {
-        player = &game->playerSettings[4 + i];
+        player = &g_gameSettings.playerSettings[4 + i];
         player->enabled = 1;
         Fighter_Seat(player, characters[i]);
         player->locked = 0;
@@ -130,7 +144,7 @@ void Random_SetupRandomTeams(void) {
         copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
     }
     for (i = 0; i < playerCount - unlockedCount; i++) {
-        player = &game->playerSettings[4 + unlockedCount + i];
+        player = &g_gameSettings.playerSettings[4 + unlockedCount + i];
         player->enabled = 1;
         Fighter_Seat(player, characters[i + unlockedCount]);
         player->locked = 1;
@@ -138,12 +152,7 @@ void Random_SetupRandomTeams(void) {
         player->variant = Graphu64_NextRandom() % 3;
         copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
     }
-    g_gameSettings.counters.transitionActive = 1;
-    game->local = 1;
-    game->mode1E = RUNNER_SLOTS;
-    game->controllerMode = 0;
-    game->laps = 0;
-    game->players = 0;
+    Random_EnterDemo();
     levelGoal = &g_currentResultMode;
     levelGoal->kind = 2;
     levelGoal->goal = arenas[Graphu64_NextRandom() % 4];
@@ -168,6 +177,26 @@ static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
         break;
     }
     copy_name(player->name, name);
+}
+
+void Random_SetupAttractSeats(const CL_AttractDraw *draw) {
+    const bool teams = draw->kind == QUICK_MATCH_KIND_CTF || draw->kind == QUICK_MATCH_KIND_TEAM;
+
+    Random_ClearSeats();
+    for (s32 i = 0; i < draw->bots; i++) {
+        Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[Runner_AttractSlot(i)];
+        player->enabled = 1;
+        /* Every seat is a bot, and the views follow the first ones. */
+        player->locked = 1;
+        player->watched = i < draw->views;
+        player->team = 2; /* the difficulty of the cartridge's demo */
+        /* The side of a team type, two against two, else none as Quickmatch seats its bots. */
+        player->rank = teams ? (u8)(i % 2) : 4;
+        player->variant = (u8)draw->costumes[i];
+        Fighter_Seat(player, draw->characters[i]);
+        Random_NameRunnerSeat(player);
+    }
+    Random_EnterDemo();
 }
 
 /* Whether an attract seat before this one holds the character. */

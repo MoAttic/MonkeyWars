@@ -116,36 +116,40 @@ static int fighter_at(int place)
                                           : pack_fighter_number(place - QUICK_MATCH_CHARACTERS);
 }
 
-/* The weight of a place of the pool, 0 when its fighter did not load or already sits in one of the first seats. */
-static uint32_t fighter_weight(int place, const int *weights, const int *characters, int seated)
+/* The weight of a place of the pool, 0 when its fighter did not load or is one of the fighters taken. */
+static uint32_t fighter_weight(int place, const int *weights, const int *taken, int count)
 {
     const int number = fighter_at(place);
     int i;
     if (number < 0) return 0;
-    for (i = 0; i < seated; ++i)
-        if (characters[i] == number) return 0;
+    for (i = 0; i < count; ++i)
+        if (taken[i] == number) return 0;
     return place < QUICK_MATCH_CHARACTERS ? (uint32_t)weights[place] : (uint32_t)QUICK_MATCH_WEIGHT_FULL;
 }
 
-/* A weighted draw without replacement over the whole pool of fighters. */
-static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATANTS])
+/* A weighted draw without replacement over the whole pool of fighters. No seat gets one of the barred fighters, of which
+ * there are QUICK_MATCH_COMBATANTS at most. */
+static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATANTS], const int *barred, int bars)
 {
     const int places = QUICK_MATCH_CHARACTERS + (pack_fighter_count ? pack_fighter_count() : 0);
     int weights[QUICK_MATCH_CHARACTERS];
-    int seat, i;
+    int taken[2 * QUICK_MATCH_COMBATANTS];
+    int seat, i, count = 0;
     QuickMatch_CharacterWeights(weights, character_melee_only);
+    for (i = 0; i < bars; ++i) taken[count++] = barred[i];
     for (seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) {
         uint32_t total = 0, ticket, weight;
         int place = 0;
-        for (i = 0; i < places; ++i) total += fighter_weight(i, weights, characters, seat);
+        for (i = 0; i < places; ++i) total += fighter_weight(i, weights, taken, count);
         ticket = draw_below(random, total);
         /* The ticket is below the total, so it falls on a place of the pool. */
-        weight = fighter_weight(place, weights, characters, seat);
+        weight = fighter_weight(place, weights, taken, count);
         while (ticket >= weight) {
             ticket -= weight;
-            weight = fighter_weight(++place, weights, characters, seat);
+            weight = fighter_weight(++place, weights, taken, count);
         }
         characters[seat] = fighter_at(place);
+        taken[count++] = characters[seat];
     }
 }
 
@@ -211,7 +215,7 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
     setup->tag_limit = rule->tag_limit;
     setup->bots = QUICK_MATCH_BOTS;
     setup->skill = choices->skill;
-    draw_fighters(random, setup->characters);
+    draw_fighters(random, setup->characters, nullptr, 0);
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) draw_rack(random, setup->racks[i]);
     memset(setup->weapons, 1, sizeof setup->weapons);
     /* Every label is a string of the fixed rule table and shorter than the field. */
@@ -249,6 +253,80 @@ int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
     active_intro_enabled = true;
     (void)fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind,
                   setup->arena, setup->bots, setup->skill);
+    return 1;
+}
+
+/* The demo's stream, the seed that started it and the demo drawn last. A kind below 0 stands for none. */
+static MoTechRng attract_random;
+static uint64_t attract_seed;
+static bool attract_seeded;
+static CL_AttractDraw attract_last;
+
+/* One of the four match types, never the one before. */
+static int draw_attract_kind(int before)
+{
+    const uint32_t kinds = QUICK_MATCH_KIND_TEAM + 1;
+    if (before < 0) return (int)draw_below(&attract_random, kinds);
+    const int kind = (int)draw_below(&attract_random, kinds - 1);
+    return kind >= before ? kind + 1 : kind;
+}
+
+/* A level of the type's arenas, never the one before unless it is the only one. */
+static int draw_attract_level(int kind, int arenas, int before, int (*arena_level)(int kind, int arena))
+{
+    int barred = 0;
+    int arena;
+    for (arena = 1; arena <= arenas && !barred; ++arena)
+        if (arena_level(kind, arena) == before) barred = arena;
+    if (!barred || arenas < 2) return arena_level(kind, 1 + (int)draw_below(&attract_random, (uint32_t)arenas));
+    arena = 1 + (int)draw_below(&attract_random, (uint32_t)(arenas - 1));
+    return arena_level(kind, arena >= barred ? arena + 1 : arena);
+}
+
+/* A set of weapon switches with CL_ATTRACT_WEAPONS_MIN on at least, never the set before. */
+static void draw_attract_weapons(unsigned char weapons[CL_QUICK_WEAPON_BYTES],
+                                 const unsigned char before[CL_QUICK_WEAPON_BYTES])
+{
+    int i, on;
+    do {
+        const uint32_t set = draw_below(&attract_random, 1U << (unsigned)CL_QUICK_WEAPON_BYTES);
+        for (i = 0, on = 0; i < CL_QUICK_WEAPON_BYTES; ++i) {
+            weapons[i] = (unsigned char)(set >> (unsigned)i & 1U);
+            on += weapons[i];
+        }
+    } while (on < CL_ATTRACT_WEAPONS_MIN || memcmp(weapons, before, CL_QUICK_WEAPON_BYTES) == 0);
+}
+
+int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int kind),
+                    int (*arena_level)(int kind, int arena))
+{
+    CL_AttractDraw next = {0};
+    int i;
+    if (!draw || !arena_count || !arena_level) return 0;
+    for (i = 0; i <= QUICK_MATCH_KIND_TEAM; ++i)
+        if (arena_count(i) < 1) return 0;
+    if (!attract_seeded || seed != attract_seed) {
+        motech_rng_seed(&attract_random, seed, motech_rng_key("monkeywars.attract"));
+        attract_seed = seed;
+        attract_seeded = true;
+        attract_last = (CL_AttractDraw){.kind = -1, .level = -1};
+    }
+    next.kind = draw_attract_kind(attract_last.kind);
+    next.level = draw_attract_level(next.kind, arena_count(next.kind), attract_last.level, arena_level);
+    const bool teams = next.kind == QUICK_MATCH_KIND_CTF || next.kind == QUICK_MATCH_KIND_TEAM;
+    next.bots = teams ? QUICK_MATCH_COMBATANTS
+                      : CL_ATTRACT_BOTS_MIN +
+                            (int)draw_below(&attract_random, QUICK_MATCH_COMBATANTS - CL_ATTRACT_BOTS_MIN + 1);
+    next.views = 1 + (int)draw_below(&attract_random, CL_ATTRACT_VIEWS_MAX);
+    /* The fighters the demo before showed sit this one out. */
+    draw_fighters(&attract_random, next.characters, attract_last.characters, attract_last.bots);
+    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
+        next.costumes[i] = (int)draw_below(&attract_random, CL_ATTRACT_COSTUMES);
+    draw_attract_weapons(next.weapons, attract_last.weapons);
+    attract_last = next;
+    *draw = next;
+    (void)fprintf(stderr, "attract: kind %d level %d bots %d fighters %d %d %d %d\n", next.kind, next.level, next.bots,
+                  next.characters[0], next.characters[1], next.characters[2], next.characters[3]);
     return 1;
 }
 

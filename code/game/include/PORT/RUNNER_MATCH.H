@@ -47,7 +47,7 @@ enum {
     RUNNER_SEATS = COM_SEAT_MAX, /* fighters of a match */
     RUNNER_HUMANS = 4,
     /* The ways a match starts without a player building it. */
-    RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the title demo */
+    RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the runner's demo */
     RUNNER_QUICKMATCH = 1, /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
     RUNNER_TRIAL = 2 /* Frontend_StartTrial: the one player trial of level, characters[0] or -1 for auto */
 };

@@ -64,7 +64,7 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
   test fails when its log holds a refused menu frame, a refused music track or an audio device that did not open.
 - The script waits on what the game shows, the screen owner of `code/ui/screens.h` and whether a match runs, and
   never on a count of frames. A screen that does not come fails the run and names the step.
-- Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
+- Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. A runner
   demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickmatch setup with a pinned level,
   characters and limits. A character of -1 is the cartridge's random pick. A `characters` list also takes pack
   characters by name, such as `0,fixture:scout,-`.
@@ -92,16 +92,29 @@ The default set leads with one player on the trouble level HOPELESS.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.
 
-`4bot-demo-hopeless` is the cartridge's own attract demo with four bots on HOPELESS, measured.
+`4bot-demo-hopeless` is a runner demo with four bots on HOPELESS, measured.
 
 ## The attract demo
 
-The game starts the cartridge's demo after 20 seconds without a press on Press Any Button. It
-seats 2 to 4 bots and no human in seats 4 to 7 (a console demo up to 6, more in 3 and 2, with 4 views at most), with
-characters drawn from ids 0, 3, 8 and 5, on a level drawn from PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and
-BASIC TRAINING (1), as an individual match (kind 2). It plays
-no recorded input: the bots play themselves. A press returns to the menu, and the round timeout returns to the title
-after 45 seconds. `--runner-catalog` lists all twelve demos the cartridge can draw.
+The game starts a demo after 20 seconds without a press on Press Any Button. It seats bots and no human, with one or
+two views. Each demo draws these choices, and none repeats the demo before:
+
+- A match type: Blood Lust, Team Blood Lust, Capture the Flag or Frag Tag (the monkey tag mode).
+- A level the type may play, as in a match set up by hand. Blood Lust also takes every pack arena.
+- Its fighters from the Quickmatch pool, pack characters included. A team type seats two against two, any other
+  type seats 2 to 4 bots.
+- A set of multiplayer weapon switches with at least four on.
+
+The player's own match options return when the demo ends. The draw follows the seed of the run, so a pinned
+`g_rngSeed` repeats the same demos in the same order. It plays no recorded input: the bots play themselves. A press
+returns to the menu, and the round timeout returns to the title after 45 seconds.
+
+## The runner demo
+
+A scenario or the console `demo` command starts the cartridge's own demo. It seats 2 to 4 bots in seats 4 to 7 (a
+console demo up to 6, more in 3 and 2, with 4 views at most), with characters drawn from ids 0, 3, 8 and 5, on a level
+drawn from PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and BASIC TRAINING (1), as an individual match (kind 2).
+`--runner-catalog` lists all twelve demos the cartridge can draw.
 
 ## The FPS floor policy
 

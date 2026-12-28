@@ -68,8 +68,10 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
 extern void BeginModeTransition(GameSession *session, s32 targetMode);
 extern void Gsky_DrawPlayerListNoOp(void);
 extern void DrawSessionFade(struct GameSession *session);
+extern void Frontend_EndAttractDemo(void);
 
 static void ReturnFromAttract(GameSession *session) {
+    Frontend_EndAttractDemo();
     G_SequenceEnd();
     G_ScreenSwitch(2);
     BeginModeTransition(session, 8);
@@ -94,6 +96,7 @@ void DrawSessionWithAttractTimeout(void *session) {
         if (g_attractTimeoutBegin < value) {
             if (g_attractTimeoutFinish < value) {
                 g_gameSettings.counters.transitionActive = 0;
+                Frontend_EndAttractDemo();
                 G_BootStart();
 #line 72
 
@@ -103,6 +106,7 @@ void DrawSessionWithAttractTimeout(void *session) {
                 state->transitionTime = 0;
             } else if (g_combinedControllerProfile.buttons != 0) {
                 g_gameSettings.counters.transitionActive = 0;
+                Frontend_EndAttractDemo();
 
                 G_ScreenSwitch(2);
                 BeginModeTransition(state, 8);
@@ -177,6 +181,7 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
             if (Com_ShowcaseDemoEnds(time, g_roundTimeoutFinish, G_OptionInt("g_demoSeconds"),
                                      G_OptionInt("g_viewCycle"), g_gameClockTicksPerSecond)) {
                 counters->transitionActive = 0;
+                Frontend_EndAttractDemo();
                 G_BootStart();
 #line 158
                             G_ScreenSwitch(2);
@@ -185,6 +190,7 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
                 session->transitionTime = 0;
             } else if (g_combinedControllerProfile.buttons != 0) {
                 counters->transitionActive = 0;
+                Frontend_EndAttractDemo();
                             G_ScreenSwitch(2);
                 BeginModeTransition(session, 8);
                 session->transitionTime = 0;

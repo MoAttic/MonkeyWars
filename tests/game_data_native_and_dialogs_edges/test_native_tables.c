@@ -92,7 +92,8 @@ static void check_dispatch(void) {
         const struct ActionState *base = &g_playerActionStateHandlers[i];
         const struct ActionState *special = &g_playerSpecialAnimationTable[i];
         Test_Check(base->collisionInfo && special->collisionInfo, "every state collides");
-        Test_Check((base->update == nullptr) == (i == 19 || i == 34), "two states have no update");
+        const bool still = (i >= 18 && i <= 20) || i == 16 || i == 34 || i == 45;
+        Test_Check((base->update == nullptr) == still, "six states have no update");
         Test_Check((base->update == nullptr) == (special->update == nullptr) &&
                        base->timing[0] == special->timing[0],
                    "the special table lines up with the base states");

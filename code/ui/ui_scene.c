@@ -330,16 +330,18 @@ static unsigned acts_locked(const Layer *l, unsigned events)
 {
     const MenuFrame frame = frame_of(l->tr.motion);
     const MenuCueSheet sheet = menu_cue_sheet(l->scene.page, frame);
-    const MenuFrameCues cues = menu_frame_cues(frame);
+    MenuFrameCues cues = menu_frame_cues(frame);
     const unsigned entry = frame == MENU_FRAME_STEEL ? MENU_HEARS_STEEL_IN : MENU_HEARS_GLASS_IN;
-    const bool in = (sheet.hears & entry) != 0;
-    const bool out = (sheet.hears & (unsigned)MENU_HEARS_OUT) != 0 && !covered_locked(l);
+    if ((sheet.hears & entry) == 0)
+        cues.arrive = cues.land = MENU_ACT_NONE;
+    if ((sheet.hears & (unsigned)MENU_HEARS_OUT) == 0 || covered_locked(l))
+        cues.depart = MENU_ACT_NONE;
     const struct {
         int event;
         MenuAct act;
-    } heard[] = {{MWUI_EVENT_OPEN_SOUND, in ? cues.arrive : MENU_ACT_NONE},
-                 {MWUI_EVENT_OPENED, in ? cues.land : MENU_ACT_NONE},
-                 {MWUI_EVENT_CLOSE_SOUND, out ? cues.depart : MENU_ACT_NONE},
+    } heard[] = {{MWUI_EVENT_OPEN_SOUND, cues.arrive},
+                 {MWUI_EVENT_OPENED, cues.land},
+                 {MWUI_EVENT_CLOSE_SOUND, cues.depart},
                  {MWUI_EVENT_MOVE_SOUND, sheet.move},
                  {MWUI_EVENT_TURN, sheet.turn},
                  {MWUI_EVENT_STRAP, sheet.strap},

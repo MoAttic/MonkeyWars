@@ -78,6 +78,40 @@ static int preset_press(int owner, const OptRow *row) {
     return page_leave(owner);
 }
 
+/**
+ * Answers a press or a turn of a row.
+ * @param owner Screen owner id.
+ * @param row Row table entry.
+ * @param action The press or the turn.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
+    switch (row->kind) {
+    case OPT_ROW_LINK:
+        return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenOpen(row->target) : MOTECH_OK;
+    case OPT_ROW_PRESET:
+        return action->kind == MWUI_ACT_ACTIVATE ? preset_press(owner, row) : MOTECH_OK;
+    case OPT_ROW_BACK:
+        return action->kind == MWUI_ACT_ACTIVATE ? page_leave(owner) : MOTECH_OK;
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+        return action->kind == MWUI_ACT_ADJUST ? row_turn(owner, row, action->delta) : MOTECH_OK;
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_RESOLUTION:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_ANTIALIAS:
+    case OPT_ROW_AUDIO:
+        return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
+    default:
+        return MOTECH_OK;
+    }
+}
+
 int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     const OptPage *page = Options_PageFind(owner);
     if (!page || !action)
@@ -104,28 +138,5 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     if (action->id < 1 || action->id > page->count)
         return MOTECH_ERR_INVALID;
     const OptRow *row = &page->rows[action->id - 1];
-    switch (row->kind) {
-    case OPT_ROW_LINK:
-        return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenOpen(row->target) : MOTECH_OK;
-    case OPT_ROW_PRESET:
-        return action->kind == MWUI_ACT_ACTIVATE ? preset_press(owner, row) : MOTECH_OK;
-    case OPT_ROW_BACK:
-        return action->kind == MWUI_ACT_ACTIVATE ? page_leave(owner) : MOTECH_OK;
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-        return action->kind == MWUI_ACT_ADJUST ? row_turn(owner, row, action->delta) : MOTECH_OK;
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_RESOLUTION:
-    case OPT_ROW_FRAME_LIMIT:
-    case OPT_ROW_SYNC:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_ANTIALIAS:
-    case OPT_ROW_AUDIO:
-        return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
-    default:
-        return MOTECH_OK;
-    }
+    return row_press(owner, row, action);
 }

@@ -53,6 +53,20 @@ void Equip_SelectEquipmentColumn(s32 player, s32 column) {
 }
 
 /**
+ * Tells whether a weapon of the rack is closed to a player.
+ * @param player Player slot.
+ * @param value Index of the weapon in its column.
+ * @return True until the profile, the game flag or Unlock All Weapons opens it.
+ */
+static bool weapon_locked(s32 player, s32 value) {
+    if (g_loadoutWeaponItems[value].kind != RACK_LOCKED_ITEM) {
+        return false;
+    }
+    const bool all = ((u32)g_gameSettings.flags & RACK_ALL_ITEMS_FLAG) || G_OptionToggle("g_unlockAllWeapons");
+    return !all && !Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[player], RACK_UNLOCK_FLAG);
+}
+
+/**
  * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
  * take.
  * @param player Player slot.
@@ -89,6 +103,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     default:
         return;
     }
+    const bool weapon = category == 2 || category == 3;
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     value = value >= 0 && value < count ? value : 0;
@@ -99,10 +114,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         for (s32 i = low; i <= high; i++) {
             taken = taken || panel->values[i] == value;
         }
-        const bool locked = (category == 2 || category == 3) && g_loadoutWeaponItems[value].kind == RACK_LOCKED_ITEM &&
-                            !((u32)g_gameSettings.flags & RACK_ALL_ITEMS_FLAG) &&
-                            !Player_HasProfileUnlockFlag((u8 *)&g_localPlayerProfiles[player], RACK_UNLOCK_FLAG) &&
-                            !G_OptionToggle("g_unlockAllWeapons");
+        const bool locked = weapon && weapon_locked(player, value);
         if (!taken && !locked) {
             Equip_ShowEquipChoice(player, category, value);
             panel->values[category] = value;

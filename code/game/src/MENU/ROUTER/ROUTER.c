@@ -21,16 +21,16 @@
 /** Screen owner of the main menu, whose opening clears the previous match. */
 static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
 
+/** The first owner of a port page. The pages of the cartridge have lower ones. */
+static constexpr int ROUTER_PORT_PAGES = 20000;
+
 /**
- * Dispatches one declarative UI action to the slice that owns screen owner.
- * @param owner Screen owner identifier from screens.h.
- * @param action Solved menu action from UI_ScreenInput.
+ * Dispatches an action of a page of the cartridge.
+ * @param owner Screen owner identifier below ROUTER_PORT_PAGES.
+ * @param action Solved menu action.
  * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for an unmapped owner.
  */
-int G_MenuAction(int owner, const MwuiAction *action) {
-    if (!action) {
-        return MOTECH_ERR_INVALID;
-    }
+static int cartridge_action(int owner, const MwuiAction *action) {
     switch (owner) {
     case 0:
     case 2:
@@ -40,9 +40,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 27:
     case 33:
         return G_MenuTitleAction(owner, action);
-    case 20037:
-    case 20038:
-        return MOTECH_OK; /* the match start and results wipes take every press and answer none */
     case 1:
     case 14:
     case 23:
@@ -50,22 +47,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 31:
     case 32:
         return G_MenuPauseAction(owner, action);
-    case 20001:
-    case 20002:
-    case 20005:
-    case 20028:
-    case 20032:
-    case OPT_PAGE_CREDITS:
-    case OPT_PAGE_N64_RESET:
-        return G_MenuOptionsAction(owner, action);
-    case EXPANSIONS_SCREEN_OWNER:
-        return Expansions_Action(action);
     case 5:
-    case 20003:
-    case 20013:
-    case 20022:
-    case 20023:
-    case 20024:
         return G_MenuPlayersAction(owner, action);
     case 7:
     case 8:
@@ -74,17 +56,10 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20:
     case 21:
     case 26:
-    case 20018:
-    case 20027:
-    case 20043:
-    case 20048:
         return G_MenuMatchAction(owner, action);
     case 10:
     case 15:
     case 16:
-    case 20020:
-    case 20021:
-    case 20047:
         return G_MenuTrialsAction(owner, action);
     case 17:
     case 18:
@@ -95,6 +70,60 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
+}
+
+/**
+ * Dispatches an action of a port page.
+ * @param owner Screen owner identifier from ROUTER_PORT_PAGES.
+ * @param action Solved menu action.
+ * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for an unmapped owner.
+ */
+static int port_action(int owner, const MwuiAction *action) {
+    switch (owner) {
+    case 20037:
+    case 20038:
+        return MOTECH_OK; /* the match start and results wipes take every press and answer none */
+    case 20001:
+    case 20002:
+    case 20005:
+    case 20028:
+    case 20032:
+    case OPT_PAGE_CREDITS:
+    case OPT_PAGE_N64_RESET:
+        return G_MenuOptionsAction(owner, action);
+    case EXPANSIONS_SCREEN_OWNER:
+        return Expansions_Action(action);
+    case 20003:
+    case 20013:
+    case 20022:
+    case 20023:
+    case 20024:
+        return G_MenuPlayersAction(owner, action);
+    case 20018:
+    case 20027:
+    case 20043:
+    case 20048:
+        return G_MenuMatchAction(owner, action);
+    case 20020:
+    case 20021:
+    case 20047:
+        return G_MenuTrialsAction(owner, action);
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
+}
+
+/**
+ * Dispatches one declarative UI action to the slice that owns screen owner.
+ * @param owner Screen owner identifier from screens.h.
+ * @param action Solved menu action from UI_ScreenInput.
+ * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for an unmapped owner.
+ */
+int G_MenuAction(int owner, const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
+    return owner < ROUTER_PORT_PAGES ? cartridge_action(owner, action) : port_action(owner, action);
 }
 
 /**

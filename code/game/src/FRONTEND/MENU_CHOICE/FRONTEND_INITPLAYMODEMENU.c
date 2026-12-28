@@ -143,9 +143,11 @@ static int quickmatch_list_entries(int list) {
     return ScenarioSetup_GetCategoryEntryCount(list) - 1;
 }
 
-static_assert((int)QUICK_MATCH_KIND_CTF == (int)PACK_MODE_FLAG && (int)QUICK_MATCH_KIND_FRAG_TAG == (int)PACK_MODE_TAG &&
-                  (int)QUICK_MATCH_KIND_INDIVIDUAL == (int)PACK_MODE_FRAG && (int)QUICK_MATCH_KIND_TEAM == (int)PACK_MODE_TEAM,
-              "a match type is the mode of a pack arena with its number");
+/* A match type is the mode of a pack arena with its number. */
+static_assert((int)QUICK_MATCH_KIND_CTF == (int)PACK_MODE_FLAG);
+static_assert((int)QUICK_MATCH_KIND_FRAG_TAG == (int)PACK_MODE_TAG);
+static_assert((int)QUICK_MATCH_KIND_INDIVIDUAL == (int)PACK_MODE_FRAG);
+static_assert((int)QUICK_MATCH_KIND_TEAM == (int)PACK_MODE_TEAM);
 
 /* The pack arenas that loaded and list a match type. */
 static int pack_arena_count(int kind) {

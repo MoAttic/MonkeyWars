@@ -636,6 +636,14 @@ static R_InterpSample sample_of(const Posed *posed) {
     return sample;
 }
 
+static bool same_matrix(const float a[16], const float b[16]) {
+    for (int k = 0; k < 16; k++) {
+        if (a[k] != b[k])
+            return false;
+    }
+    return true;
+}
+
 /* A picture half way between two ticks draws a thing half way between its two places. */
 static void check_half(const R_InterpSample *sample) {
     float half[16];
@@ -658,7 +666,7 @@ static void check_one_glide(int gibs, size_t count, const char *what) {
         born[i] = sample_of(&first[i]);
         float half[16];
         R_InterpEvalMatrix(born[i].prev, born[i].curr, 0.5f, R_INTERP_ACTOR_BONE, half);
-        Test_Check(first[i].cut && born[i].snapped && !born[i].moved && memcmp(half, born[i].curr, sizeof half) == 0,
+        Test_Check(first[i].cut && born[i].snapped && !born[i].moved && same_matrix(half, born[i].curr),
                    "a new one is cut, so memory that was drawn before leaves no smear");
         Test_Check(first[i].step[0] == 0 && first[i].step[1] == 0 && first[i].step[2] == 0, "nor does its shadow");
     }
@@ -670,7 +678,7 @@ static void check_one_glide(int gibs, size_t count, const char *what) {
         const Posed *now = &s_posed[i];
         const R_InterpSample sample = sample_of(now);
         Test_Check(now->owner == first[i].owner && !now->cut && !sample.snapped, "the next tick goes on from it");
-        Test_Check(memcmp(sample.prev, born[i].curr, sizeof sample.prev) == 0, "from the pose of the tick before");
+        Test_Check(same_matrix(sample.prev, born[i].curr),"from the pose of the tick before");
         check_half(&sample);
         Test_Check(fabsf(now->step[0] - (now->shaded.x - first[i].shaded.x)) < 0.01f && now->step[1] == 0 &&
                        fabsf(now->step[2] - (now->shaded.z - first[i].shaded.z)) < 0.01f,

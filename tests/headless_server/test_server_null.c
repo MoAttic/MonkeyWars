@@ -28,10 +28,11 @@
 #include "ui/menu_motion.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-enum { UNKNOWN_OWNER = 4242, OWNER_OPTIONS = 20001, OWNER_MATCH = 14, OWNER_PAK_DIALOG = 29 };
+enum { UNKNOWN_OWNER = 4242, OWNER_OPTIONS = 20001, OWNER_MATCH = 14 };
 
 /** What the game heard: an opened owner as it is, a closed one as minus the owner. */
 static int heard[32];
@@ -174,10 +175,10 @@ static void check_screens(void) {
     Test_Check(UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP &&
                    UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS,
                "the backdrop stands on its own layer");
-    Test_Check(UI_ScreenOpen(OWNER_PAK_DIALOG) == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_NOTICE) == OWNER_PAK_DIALOG,
-               "a dialog stands on the notice layer");
-    expect_heard((const int[]){TITLE_OWNER_BACKDROP, TITLE_OWNER_PRESS, OWNER_PAK_DIALOG}, 3,
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_NOTICE) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_NOTICE) == TRIALS_OWNER_NOTICE,
+               "a notice stands on the notice layer");
+    expect_heard((const int[]){TITLE_OWNER_BACKDROP, TITLE_OWNER_PRESS, TRIALS_OWNER_NOTICE}, 3,
                  "the game heard each opening");
 
     Test_Check(UI_ScreenOpen(OWNER_OPTIONS) == MOTECH_OK &&

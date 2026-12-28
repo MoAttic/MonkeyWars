@@ -62,8 +62,10 @@ static int s_sweeping;
 static int s_cover = -1;
 
 int UI_ScreenTop(int layer) { return layer == UI_LAYER_MENU && s_depth ? s_stack[s_depth - 1] : -1; }
+/* A screen that is open already comes to the top. */
 int UI_ScreenOpen(int owner)
 {
+    (void)UI_ScreenClose(owner);
     Test_Check(s_depth < STACK_MOST, "the screen stack has room");
     s_stack[s_depth++] = owner;
     return MOTECH_OK;

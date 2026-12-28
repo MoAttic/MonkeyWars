@@ -109,8 +109,8 @@ static void check_menu_table(void)
         int ticks;
     } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_PAUSE_RETURN, 10}, {MENU_GO_MATCH_QUIT, 11},
                   {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18},
-                  {MENU_GO_RESULTS, 11},       {MENU_GO_TITLE, 11},        {MENU_GO_DESKTOP, 11},
-                  {MENU_GO_BOOT, 11}};
+                  {MENU_GO_RESULTS, 11},       {MENU_GO_TITLE, 11},
+                  {MENU_GO_DESKTOP, 11},       {MENU_GO_BOOT, 11}};
     for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
         const MenuTransition transition = menu_transition(sweeps[i].go);
         Test_Check(transition.act == MENU_ACT_WHOOSH && lround(menu_sweep_dark_seconds(transition.sweep) * 30.0) == sweeps[i].ticks &&
@@ -142,7 +142,6 @@ static void check_page_tables(void)
                  {MENU_PAGE_LIST, 3700, 3713, 3708, 0},
                  {MENU_PAGE_OPTIONS, 3700, 3713, 3708, 0},
                  {MENU_PAGE_NOTICE, 3700, 3713, 3708, 3715},
-                 {MENU_PAGE_RESULTS, 3700, 3713, 3708, 0},
                  {MENU_PAGE_BOTS, 3712, 3713, 0, 0},
                  {MENU_PAGE_FIGHTERS, 3711, 3711, 3708, 0},
                  {MENU_PAGE_RACKS, 3707, 3707, 3708, 0},
@@ -159,9 +158,7 @@ static void check_page_tables(void)
                        paused.departs == MENU_ACT_NONE && paused.hears == 0,
                    "a page that is simply there is silent, as the pause bay");
     }
-    Test_Check(menu_cue_sheet(MENU_PAGE_SILENT, MENU_FRAME_GLASS).hears == 0 &&
-                   menu_cue_sheet(MENU_PAGE_RESULTS, MENU_FRAME_GLASS).hears == 0,
-               "the boot and the results never sound their frame");
+    Test_Check(menu_cue_sheet(MENU_PAGE_SILENT, MENU_FRAME_GLASS).hears == 0, "the boot never sounds its frame");
 }
 
 /**

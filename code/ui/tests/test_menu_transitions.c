@@ -4,9 +4,9 @@
  * @brief The rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
  *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
- *        whoosh. A change within one frame sounds nothing for the frame and a change between frames sounds the old page
- *        going and the new one coming, for every pair of frames. The notice arrives as its frame does and leaves with the
- *        whoosh.
+ *        whoosh. A change within one frame sounds nothing
+ *        for the frame and a change between frames sounds the old page going and the new one coming, for every pair of frames.
+ *        The notice arrives as its frame does and leaves with the whoosh.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -56,6 +56,7 @@ static struct {
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
+    view->notice_leaves = G_PauseNoticeLeaves();
     view->skip_row = PAUSE_SKIP_HIDDEN;
 }
 
@@ -298,7 +299,7 @@ static void check_notice_entries(void) {
          {3702, 3703}, {3715, 3703}},
         {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
         {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
-        {"Quickmatch results Continue", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
+        {"match results", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
         {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA, {0}, {3715}},
         {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET, {0}, {3715}},
         {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_TRIAL, {0}, {3715}},
@@ -332,15 +333,36 @@ static void check_notice_entries(void) {
     }
 }
 
-/** The start of a match leaves the notice with the one whoosh of its sweep and nothing from behind the black. */
+/** Tells whether the menu layer holds the prompt of the notice. */
+static bool prompt_stands(void) {
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id == PAUSE_ROW_NOTICE_START) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The start of a match leaves the notice with the one whoosh of its sweep and nothing from behind the black. The box of a
+ * Quickmatch folds away while the sweep still runs, and a notice in a console stands under it. */
 static void check_notice_start_whoosh(void) {
     static const int notices[] = {PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA};
     for (size_t i = 0; i < sizeof notices / sizeof notices[0]; i++) {
         s_notice = notices[i];
+        const bool box = notices[i] == PAUSE_NOTICE_BOX;
+        Menu_SetQuickmatchOptionsTransition(box);
         stand_quiet(PAUSE_SCREEN_START);
         const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
         Test_Check(G_PauseStartAction(&start) == MOTECH_OK, "the start is taken");
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == !box && prompt_stands(), "the box of a Quickmatch starts to fold");
         for (int tick = 0; tick < MOST_TICKS * 2; tick++) {
+            if (tick == MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
+                Test_Check(MatchWipe_Active() && MatchWipe_Picture() < MENU_SWEEP_SOLID && prompt_stands() == !box &&
+                               UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START,
+                           "it is gone before the sweep is black, and the notice is still the screen on top");
+            }
             G_PauseStartTick(SWEEP_FRAME);
             Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
         }
@@ -498,11 +520,12 @@ static void check_pause_return_whoosh(void) {
 enum { EXIT_WHOOSHES = 1 };
 static int s_exit, s_exits;
 
-/** Leaves the paused match as the game does: the pause screens close and the exit screen opens. */
+/** Leaves the match as the game does: the screens over it close and the exit screen opens. */
 static int arrive_outside(void) {
     s_exits++;
-    const int quit = UI_ScreenClose(PAUSE_SCREEN_QUIT), root = UI_ScreenClose(PAUSE_SCREEN_ROOT);
-    Test_Check(quit == MOTECH_OK && root == MOTECH_OK, "the pause screens close");
+    for (int top = UI_ScreenTop(UI_LAYER_MENU); top != -1; top = UI_ScreenTop(UI_LAYER_MENU)) {
+        Test_Check(UI_ScreenClose(top) == MOTECH_OK, "the screens over the match close");
+    }
     return UI_ScreenOpen(s_exit);
 }
 
@@ -521,21 +544,33 @@ static void check_title_layout(void) {
     Test_Check(fabsf(press_mid - 120.0f) < 2.0f, "the logo stands in the middle of the page");
 }
 
-/** A quit from the pause sweeps to its exit screen under black, to the Main Menu of a Quickmatch as to any other. */
-static void check_quit_whoosh(void) {
-    static const int exits[] = {TITLE_OWNER_MAIN, MATCH_SCREEN_SCENARIO};
-    for (size_t i = 0; i < sizeof exits / sizeof exits[0]; i++) {
-        s_exit = exits[i];
+/** A quit from the pause sweeps to the screen that follows under black, to the Main Menu of a Quickmatch as to any other. The screen that is left is not heard, and the one that follows sounds as it comes into view. */
+static void check_exit_whoosh(void) {
+    static const struct {
+        MenuGo go;
+        int under, from, exit;
+        uint32_t in[2];
+    } ways[] = {
+        {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
+        {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+    };
+    s_notice = PAUSE_NOTICE_BOX;
+    for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {
+        const MenuGo go = ways[i].go;
+        s_exit = ways[i].exit;
         s_exits = s_whooshes = 0;
-        stand(PAUSE_SCREEN_ROOT);
-        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK, "the question opens");
-        (void)run_change();
-        Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the quit whooshes");
-        Test_Check(G_PauseSweep(MENU_GO_MATCH_QUIT, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
+        stand(ways[i].under);
+        if (ways[i].from != -1) {
+            stand_on(ways[i].from);
+        }
+        const int left = UI_ScreenTop(UI_LAYER_MENU);
+        (void)UI_SceneTakeActs();
+        Test_Check(G_PauseSweep(go, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the way out whooshes");
+        Test_Check(G_PauseSweep(go, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
         for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
             UI_SceneTick(nullptr);
             G_PauseStartTick(SWEEP_FRAME);
-            Test_Check(s_exits == 0 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_QUIT, "the match stands until the screen is black");
+            Test_Check(s_exits == 0 && UI_ScreenTop(UI_LAYER_MENU) == left, "the screen stands until the sweep is black");
         }
         G_PauseStartTick(SWEEP_FRAME);
         Test_Check(s_exits == 1 && UI_ScreenTop(UI_LAYER_MENU) == s_exit && UI_ScreenTop(UI_LAYER_COVER) != -1,
@@ -546,7 +581,8 @@ static void check_quit_whoosh(void) {
             G_PauseStartTick(SWEEP_FRAME);
         }
         Test_Check(ticks < MOST_TICKS && !G_PauseStartBlack() && s_exits == 1, "and the black lifts");
-        (void)run_change();
+        listen();
+        Test_Check(heard(ways[i].in, cue_count(ways[i].in, 2)), "the exit screen sounds in view and nothing else does");
         Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneTopLayer() == UI_LAYER_MENU, "the exit screen takes the input");
     }
 }
@@ -596,7 +632,7 @@ int main(void) {
     check_same_frame();
     check_pause_options_whoosh();
     check_pause_return_whoosh();
-    check_quit_whoosh();
+    check_exit_whoosh();
     check_title_layout();
     check_silent_pause();
     UI_ScreenReset();

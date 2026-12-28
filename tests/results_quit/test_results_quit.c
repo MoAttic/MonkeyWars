@@ -39,7 +39,7 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues;
+static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues, s_raised;
 static MatchState s_match;
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -82,6 +82,11 @@ bool UI_SceneChanging(int layer) {
     (void)layer;
     Test_Check(false, "no sweep waits for a page");
     return true;
+}
+
+void UI_SceneRaise(int layer, int events) {
+    Test_Check(layer == UI_LAYER_MENU, "the page of the row sounds");
+    s_raised = events;
 }
 
 int UI_ScreenRefresh(int owner) {
@@ -133,9 +138,12 @@ void Menu_CloseArenaView(void) {}
 void Setup_Release(void);
 void Setup_Release(void) {}
 
+/** What the card answers: the page names a refused one, so the row still answers. */
+static int s_save_status = MOTECH_ERR_IO;
+
 int Achieve_SavePlayers(void) {
     s_saves++;
-    return MOTECH_ERR_IO; /* the page names a refused card, so the row still answers */
+    return s_save_status;
 }
 
 void CL_QuickMatch_ClearIntroOverlay(void);
@@ -236,6 +244,10 @@ int main(void) {
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_SAVE);
     Test_Check(s_saves == 1 && s_refreshes == 1 && s_top == RESULTS_OWNER_RESULTS && s_releases == 0 && s_continues == 0,
                "SAVE writes the players back, shows how it went and stays on the results");
+    Test_Check(s_raised == MWUI_EVENT_REFUSE, "a refused card is heard");
+    s_save_status = MOTECH_OK;
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_SAVE);
+    Test_Check(s_raised == MWUI_EVENT_TURN, "a save that went well sounds the turned row");
 
     play(1);
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = -1};

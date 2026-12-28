@@ -35,6 +35,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 extern char *Match_UpdateRankText(s32 index);
@@ -422,13 +423,16 @@ static int results_exit(void) {
 }
 
 /**
- * Writes the players that came from a card back to it. The page then says how the save went.
+ * Writes the players that came from a card back to it. The page then says how the save went, with the sound of a turned row or
+ * of a refusal.
  * @param owner The results page to refresh.
  * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
  */
 static int results_save(int owner) {
-    (void)Achieve_SavePlayers();
-    return UI_ScreenRefresh(owner);
+    const int saved = Achieve_SavePlayers();
+    const int shown = UI_ScreenRefresh(owner);
+    UI_SceneRaise(UI_LAYER_MENU, saved == MOTECH_OK ? MWUI_EVENT_TURN : MWUI_EVENT_REFUSE);
+    return shown;
 }
 
 /**

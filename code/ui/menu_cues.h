@@ -83,10 +83,9 @@ static inline MenuFrameCues menu_frame_cues(MenuFrame frame)
 /* The families of pages. Every screen type names one. */
 typedef enum {
     MENU_PAGE_SILENT = 0, /* the boot pages, the title and the sweeps */
-    MENU_PAGE_LIST,       /* rows of a menu */
+    MENU_PAGE_LIST,       /* rows of a menu, of the results and of the Controller Pak */
     MENU_PAGE_OPTIONS,    /* rows of the options: over a paused match their panels follow the whoosh in silence */
     MENU_PAGE_NOTICE,     /* the match start notice, which departs with the whoosh by every way out of it */
-    MENU_PAGE_RESULTS,    /* the results: they come out of the black of a sweep, and the page that follows sounds */
     MENU_PAGE_BOTS,       /* the bot configuration */
     MENU_PAGE_FIGHTERS,   /* character select */
     MENU_PAGE_RACKS,      /* equipment select */
@@ -115,7 +114,6 @@ static inline MenuCueSheet menu_cue_sheet(MenuPage page, MenuFrame frame)
         [MENU_PAGE_OPTIONS] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE,
                                (unsigned)MENU_HEARS_GLASS_IN | (unsigned)MENU_HEARS_OUT},
         [MENU_PAGE_NOTICE] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_WHOOSH, MENU_HEARS_ALL},
-        [MENU_PAGE_RESULTS] = {MENU_ACT_TICK, MENU_ACT_TURN, MENU_ACT_STRAP, MENU_ACT_NONE, 0},
         [MENU_PAGE_BOTS] = {MENU_ACT_BOT, MENU_ACT_TURN, MENU_ACT_NONE, MENU_ACT_NONE, MENU_HEARS_ALL},
         [MENU_PAGE_FIGHTERS] = {MENU_ACT_FIGHTER, MENU_ACT_FIGHTER, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},
         [MENU_PAGE_RACKS] = {MENU_ACT_ITEM, MENU_ACT_ITEM, MENU_ACT_STRAP, MENU_ACT_NONE, MENU_HEARS_ALL},

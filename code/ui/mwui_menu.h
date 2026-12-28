@@ -138,7 +138,8 @@ struct MwuiNode {
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
-    MenuGlassKind glass_kind; /* a pane of glass: how its glass comes and goes */
+    MenuGlassKind glass_kind; /* a pane of glass, or the root page of a screen with no console and no pane: how its glass
+                                 comes and goes */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
                              letters sizes its words too, never past the height of its box */
     MwuiAlign align;      /* a label or button: where its words stand */
@@ -164,10 +165,10 @@ struct MwuiNode {
     int black_surround;  /* the root page of a screen: 1 puts black behind it in place of the screen's backdrop */
     int late;            /* a picture on a page: 1 fades it in once the doors of the page have shut */
     int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */
-    int pane;            /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
-                             doors move, and not with the console on that side */
-    int stays;           /* a child of a page with doors: 1 stands in its place from the first picture of the doors to the last,
-                             as the steel of the Controller Pak page does */
+    int pane;            /* a fill or picture of the glass of a page: 1 keeps it with the glass. It is hidden while doors move,
+                             also when it is held to the side of one, and folds as a pane on a page that folds whole */
+    int stays;           /* a child of a page that folds whole: 1 stands in its place from the first picture of the page to the
+                             last, as the steel of the Controller Pak page does */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */

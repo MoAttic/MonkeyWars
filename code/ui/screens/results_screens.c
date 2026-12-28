@@ -16,6 +16,8 @@
  * of the player with the badge of a boss among its medals, the line of a lost, unlocking or final trial across the middle,
  * the words of the reward over the foot, SAVE, CONTINUE and QUIT, and the level name. The game side draws the turning model
  * of the reward in the middle of the glass, over the box UI_ResultsModelPicture gives.
+ *
+ * Both pages fold in and out as the panes of the other menus do: the glass stops at its size and what stands on it springs.
  * No pixel size is written here: every box is in cells of the menu grid, read from frames of the cartridge.
  */
 #include <ctype.h>
@@ -90,11 +92,11 @@ static const struct {
 /** The glass of the page: the rock, the shade over it that clears downward and the scanlines. It has square ends and no glow
  * of a console at its sides, for no console stands beside it. */
 static const MwuiNode k_glass[] = {
-    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
-    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,
+    {.kind = MWUI_FILL, .rock = 1, .pane = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .pane = 1, .hold = MWUI_HOLD_SPAN,
      .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,
-     .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
+     .pane = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
 };
 /** The lines right of FRAGS, DEATHS and the two columns of the goal, each in the gap between two columns. The last one parts
  * the medals from the values. */
@@ -457,7 +459,8 @@ static const MwuiNode *page_finish(MwuiNode *children, int count, const MwuiNode
     children[count++] = level;
     const bool can_save = s_view.can_save && !s_view.quick;
     children[count++] = action_row(can_save);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_picture_widen, .children = children, .child_count = count};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_picture_widen, .glass_kind = MENU_GLASS_CALM, .children = children,
+                      .child_count = count};
     if (*focus_id == 0) {
         *focus_id = can_save ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
     }

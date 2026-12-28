@@ -38,7 +38,7 @@ const UI_ScreenType UI_SCREEN_PROMPT = {
     .name = "prompt", .borders = {0.0f, 0.0f, 0.0f, 28.0f}, UI_SLOTS(prompt_slots), .page = MENU_PAGE_SILENT};
 const UI_ScreenType UI_SCREEN_MENU = {.name = "menu", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
 const UI_ScreenType UI_SCREEN_OPTIONS = {.name = "options", UI_SLOTS(menu_slots), .page = MENU_PAGE_OPTIONS};
-const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results", UI_SLOTS(menu_slots), .page = MENU_PAGE_RESULTS};
+const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
 const UI_ScreenType UI_SCREEN_PAUSE = {.name = "pause", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
 const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, .page = MENU_PAGE_LIST};
 const UI_ScreenType UI_SCREEN_BOTS = {.name = "bots", UI_CONSOLE_FRAME, .page = MENU_PAGE_BOTS};

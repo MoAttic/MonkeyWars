@@ -127,6 +127,11 @@ int Frontend_ShuffleQuickmatch(void) {
 /** The notice the game is asked to show. */
 static int s_notice_kind = PAUSE_NOTICE_BOX;
 
+/** No notice of this test leaves for its match. */
+bool G_PauseNoticeLeaves(void) {
+    return false;
+}
+
 int G_PauseNoticeKind(void) {
     return s_notice_kind;
 }

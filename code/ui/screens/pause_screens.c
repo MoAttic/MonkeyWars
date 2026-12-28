@@ -365,11 +365,16 @@ static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
     return &root;
 }
 
+/** What is left of the Quickmatch notice once its box has folded away: the rock alone, with no row to press. */
+static const MwuiNode notice_gone_room[] = {{.kind = MWUI_SPACER, .weight = 1.0f}};
+static const MwuiNode notice_gone_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(notice_gone_room)};
+
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
  * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press lands on, so the
  * notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. A match set up by hand or a trial
- * shows the lines where the cartridge has them, inside the steel console of the setup pages.
+ * shows the lines where the cartridge has them, inside the steel console of the setup pages. A box that leaves for its match gives
+ * way to the bare rock.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -379,6 +384,10 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     int count = 0;
     if (!pause_snapshot(tree)) {
         return nullptr;
+    }
+    if (tree->view.notice_leaves) {
+        *focus_id = 0;
+        return &notice_gone_root;
     }
     *focus_id = PAUSE_ROW_NOTICE_START;
     switch (tree->view.notice) {

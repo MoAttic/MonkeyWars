@@ -24,8 +24,8 @@
 /** Most screens open at once on one layer, as in ui_screen.c. */
 enum { SCREEN_DEPTH = 8 };
 
-/** The owners of the two wipes and the card dialog, which stand on layers of their own. */
-enum { OWNER_RESULTS_WIPE = 20038, OWNER_PAK_DIALOG = 29 };
+/** The owner of the wipe before the results, which covers the menus from a layer of its own. */
+enum { OWNER_RESULTS_WIPE = 20038 };
 
 static int stack[UI_LAYER_COUNT][SCREEN_DEPTH];
 static int depth[UI_LAYER_COUNT];
@@ -50,7 +50,6 @@ static int layer_of(int owner) {
     case TITLE_OWNER_MATCH_WIPE:
     case OWNER_RESULTS_WIPE:
         return UI_LAYER_COVER;
-    case OWNER_PAK_DIALOG:
     case TRIALS_OWNER_NOTICE:
     case TRIALS_OWNER_QUIT:
         return UI_LAYER_NOTICE;
@@ -217,6 +216,15 @@ UI_SceneStage UI_SceneNextStage(int layer) {
  */
 bool UI_SceneActive(void) {
     return false;
+}
+
+/**
+ * Takes what a page of the menu sounds.
+ *
+ * @param layer Not read.
+ * @param events Not read.
+ */
+void UI_SceneRaise(int layer, int events) {
 }
 
 /**

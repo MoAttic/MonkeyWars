@@ -104,6 +104,7 @@ typedef struct PauseView {
     int cheat_need[PAUSE_CHEAT_COUNT];
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
+    bool notice_leaves;                  /* the match starts: the box of the notice folds away and leaves the rock */
     int badge[CONSOLE_FRAME_BADGES];     /* the archive pictures of the loadout of a trial's notice */
     int badges;                          /* how many of them there are */
 } PauseView;
@@ -135,6 +136,12 @@ int G_PauseOpenMatchStart(void);
  * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
  */
 int G_PauseNoticeKind(void);
+
+/**
+ * Tells whether the box of a Quickmatch notice folds away under the sweep that starts its match.
+ * @return true from the accept of the notice until its match starts.
+ */
+bool G_PauseNoticeLeaves(void);
 
 /** What a sweep does once the screen is black. It opens the screen that follows, or calls G_PauseHoldBlack and starts a match. */
 typedef int PauseArrival(void);

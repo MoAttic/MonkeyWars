@@ -3,7 +3,8 @@
  * @file test_pause_overlay.c
  * @brief The pause screens over a live match: a confirmation draws alone over the pause bay and closing it shows the bay
  *        again, and the Options pages dim the live match and never draw the rock wallpaper. The Rumble Pak notice stands on
- *        the rock in place of the menu that opened it: one box, amber lines and the keycap of the confirm key.
+ *        the rock in place of the menu that opened it: one box, amber lines and the keycap of the confirm key. The notice and
+ *        the Controller Pak menu open and close on the measured curve, also between two menu ticks.
  */
 #include <limits.h>
 #include <math.h>
@@ -25,6 +26,7 @@
 #include "../screens/pak_pages.h"
 #include "../screens/pause_ids.h"
 #include "../screens/title_state.h"
+#include "../archive_art.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../ui_scene.h"
@@ -67,6 +69,8 @@ typedef struct Recorder {
     int sweep_quads;         /* pictures of the match start wipe */
     int black_quads;         /* flat opaque black quads that cover the whole target */
     bool cover_last;         /* the newest draw belongs to the wipe */
+    int steel_quads;         /* halves of the Controller Pak frame */
+    MoTechRect steel[2];     /* where they stand */
     float target_w, target_h;
 } Recorder;
 
@@ -74,6 +78,10 @@ static Recorder rec;
 static UI_Assets *g_assets;
 /** The pixels of the highlight bank, its own copy so a glyph tells its bank. */
 static uint8_t g_white_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+
+/** The one picture every record of the Controller Pak pages has here, and the width of a half of their frame in it. */
+enum { PAK_ART_WIDE = 150, PAK_ART_HIGH = 120, PAK_FRAME_HALF = 149 };
+static uint8_t g_pak_px[PAK_ART_WIDE * PAK_ART_HIGH * 4];
 
 #define OK_CALLBACK(name, ...) \
     static int name(__VA_ARGS__) { return MOTECH_OK; } \
@@ -178,6 +186,8 @@ static int r_quad(void *self, const MoTechQuad *q)
     r->black_quads += black;
     r->cover_last = sweep || black;
     see_quad(r, q);
+    if (q->image != nullptr && q->image->rgba == g_pak_px && q->src.w == (float)PAK_FRAME_HALF && r->steel_quads < 2)
+        r->steel[r->steel_quads++] = q->dst;
     if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
         ++r->glyphs;
         if (q->color.r != 255 || q->color.g != 255 || q->color.b != 255 || q->color.a != 255)
@@ -247,12 +257,14 @@ void G_MenuClosed(int owner)
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
 static int s_notice = PAUSE_NOTICE_BOX;
+static bool s_notice_leaves;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
+    view->notice_leaves = s_notice_leaves;
 }
 
 static MoTechRendererApi g_api;
@@ -401,6 +413,74 @@ static void bind_confirm(const char *key)
 {
     motech_config_unbind_all(IN_Config());
     Test_Check(IN_KeymapAssignMenu(IN_Config(), key, IN_MENU_CONFIRM) == MOTECH_OK, "the key binds to confirm");
+}
+
+/**
+ * Draws the menus at 1920 by 1080 between the menu tick before and the newest one, leaving its counts in rec.
+ * @param phase 0 for the tick before to 1 for the newest
+ */
+static void draw_between(float phase)
+{
+    UI_ScenePhaseSet((double)phase);
+    memset(&rec, 0, sizeof rec);
+    rec.target_w = 1920.0f;
+    rec.target_h = 1080.0f;
+    Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == MOTECH_OK, "a moving menu draws");
+}
+
+/** The height of the pane of the notice as a share of its rest height, at a menu tick of its way in or out. */
+static float notice_share(bool entering, int tick)
+{
+    const MenuGlass glass = menu_glass(MENU_GLASS_SPRING, entering, tick);
+    return glass.y1 - glass.y0;
+}
+
+/** The ways into and out of the notice: it opens, Back closes it, and START changes it to the bare rock. */
+typedef enum NoticeWay { NOTICE_IN = 0, NOTICE_BACK, NOTICE_START, NOTICE_WAYS } NoticeWay;
+
+/** Starts one way of the notice from where the way before left it. */
+static int notice_go(NoticeWay way)
+{
+    if (way == NOTICE_BACK)
+        return UI_ScreenClose(PAUSE_SCREEN_START);
+    if (way == NOTICE_START) {
+        (void)draw_alone(PAUSE_SCREEN_START);
+        s_notice_leaves = true;
+    }
+    return UI_ScreenOpen(PAUSE_SCREEN_START);
+}
+
+/**
+ * The box of the Rumble Pak notice springs in and folds out on the measured curve. Renders between two menu ticks draw the way
+ * between them, so no render repeats the one before it while the box moves, whatever the rate of the screen.
+ */
+static void check_notice_tween(void)
+{
+    enum { RENDERS = 4 };
+    const Recorder still = draw_alone(PAUSE_SCREEN_START);
+    const float full = still.seen.panel_y1 - still.seen.panel_y0;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    for (int way = 0; way < NOTICE_WAYS; ++way) {
+        const bool entering = way == NOTICE_IN;
+        const int ticks = entering ? MENU_ENTER_TICKS : MENU_EXIT_TICKS;
+        Test_Check(notice_go((NoticeWay)way) == MOTECH_OK, "the notice starts to move");
+        for (int tick = 0; tick < ticks; ++tick) {
+            UI_SceneTick(nullptr);
+            const float from = notice_share(entering, tick - 1), to = notice_share(entering, tick);
+            for (int render = 1; render <= RENDERS; ++render) {
+                const float phase = (float)render / (float)RENDERS;
+                draw_between(phase);
+                const float height = rec.seen.panel_y1 - rec.seen.panel_y0;
+                Test_Check(fabsf(height - full * (from + (to - from) * phase)) <= 2.0f, "the box follows the curve between ticks");
+                Test_Check(rec.seen.glyphs == still.seen.glyphs || rec.seen.glyphs == 0, "its lines move with it");
+            }
+        }
+    }
+    UI_ScenePhaseSet(1.0);
+    draw_frame();
+    Test_Check(rec.rock_quads > 0 && rec.seen.glyphs == 0 && rec.seen.panel_quads == 0, "START leaves the rock alone");
+    s_notice_leaves = false;
 }
 
 /**
@@ -715,6 +795,62 @@ static void check_pak_state_bounds(void)
     *state = good;
 }
 
+/** The box every glyph of the last frame lies in. */
+static MwuiRect words_box(void)
+{
+    MwuiRect box = {INFINITY, INFINITY, -INFINITY, -INFINITY};
+    for (int i = 0; i < rec.seen.glyphs && i < SEEN_GLYPHS; ++i) {
+        const MoTechRect at = rec.seen.at[i];
+        box = (MwuiRect){fminf(box.x0, at.x), fminf(box.y0, at.y), fmaxf(box.x1, at.x + at.w), fmaxf(box.y1, at.y + at.h)};
+    }
+    return box;
+}
+
+/**
+ * The menu of the Controller Pak opens and closes on the measured curve: its words spring in and fold out about the middle of the
+ * picture, also between two menu ticks, and its steel frame stands in its place in every picture of both ways.
+ */
+static void check_pak_tween(void)
+{
+    enum { RENDERS = 4 };
+    static const char *const records[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT,
+                                          UI_ART_PAK_GLOW_RIGHT, UI_ART_PAK_CARD,        UI_ART_PAK_LOAD,
+                                          UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT,     UI_ART_SCANLINE};
+    static const MoTechImage picture = {PAK_ART_WIDE, PAK_ART_HIGH, g_pak_px};
+    for (size_t i = 0; i < sizeof records / sizeof records[0]; ++i)
+        if (!UI_AssetsImage(g_assets, records[i]))
+            Test_Check(UI_AssetsAddImage(g_assets, records[i], &picture) == MOTECH_OK, "a record of the pages is held");
+    UI_ScreensPak();
+    const Recorder still = draw_alone(PAK_OWNER_PAGES);
+    const MwuiRect full = words_box();
+    Test_Check(still.seen.glyphs > 0 && still.steel_quads == 2, "the menu shows its words in its frame");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    for (int way = 0; way < 2; ++way) {
+        const bool entering = way == 0;
+        const int ticks = entering ? MENU_ENTER_TICKS : MENU_EXIT_TICKS;
+        const int status = entering ? UI_ScreenOpen(PAK_OWNER_PAGES) : UI_ScreenClose(PAK_OWNER_PAGES);
+        Test_Check(status == MOTECH_OK, "the menu starts to move");
+        for (int tick = 0; tick < ticks; ++tick) {
+            UI_SceneTick(nullptr);
+            const MenuScale from = menu_rows(entering, tick - 1), to = menu_rows(entering, tick);
+            for (int render = 1; render <= RENDERS; ++render) {
+                const float phase = (float)render / (float)RENDERS;
+                const float x = from.x + (to.x - from.x) * phase, y = from.y + (to.y - from.y) * phase;
+                draw_between(phase);
+                const MwuiRect box = words_box();
+                Test_Check(rec.seen.glyphs == still.seen.glyphs, "every word is on the page while it moves");
+                Test_Check(fabsf(box.x0 - 960.0f - (full.x0 - 960.0f) * x) <= 1.0f && fabsf(box.x1 - 960.0f - (full.x1 - 960.0f) * x) <= 1.0f,
+                           "the words follow the curve across");
+                Test_Check(fabsf(box.y0 - 540.0f - (full.y0 - 540.0f) * y) <= 1.0f && fabsf(box.y1 - 540.0f - (full.y1 - 540.0f) * y) <= 1.0f,
+                           "and down");
+                Test_Check(rec.steel_quads == 2 && memcmp(rec.steel, still.steel, sizeof rec.steel) == 0, "the frame never moves");
+            }
+        }
+    }
+    UI_ScenePhaseSet(1.0);
+}
+
 int main(void)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
@@ -858,6 +994,7 @@ int main(void)
     const MoTechPluginInfo input = IN_Plugin();
     Test_Check(motech_engine_register_plugin(InTest_Engine(), &input) == MOTECH_OK, "the input plugin registers");
     check_rumble_notice(theme);
+    check_notice_tween();
     check_cap_marks(theme);
     check_snapshot_bounds();
     check_rows_at_every_size(TITLE_OWNER_BOOT, 1);
@@ -868,6 +1005,7 @@ int main(void)
     check_whoosh_at_every_rate();
     check_expansions();
     check_pak_state_bounds();
+    check_pak_tween();
     IN_Shutdown();
     InTest_Destroy();
 

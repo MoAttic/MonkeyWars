@@ -22,7 +22,9 @@
  * Each layer holds a lifecycle (mwui_transition.h). A set scene opens, a dismissed scene closes and is cleared when its
  * closing ends, and the game steps every layer once a menu tick with UI_SceneTick. The scene picks the motion: a
  * UI_BACKDROP_PAUSE scene is up and gone at once, a root that names its chrome slides its sides as console doors with the
- * middle hidden until they shut, and any other scene scales its panels about their own centre. The wallpaper never scales.
+ * middle hidden until they shut, and any other scene scales its panels about their own centre. A page with no console and no
+ * panel folds whole by the same curves: its glass as a pane, its rows about the middle of the picture, and the parts that stay
+ * stand. The wallpaper never scales.
  */
 
 /**

@@ -6,8 +6,9 @@
  * it, the boxed icon of the page above the square and the menu inside it. Every picture is a record of the menu archive of the
  * cartridge and every word is in one of its two menu fonts, all at the one scale the archive is drawn at. Rows and names take
  * the menu font, and headings, questions and hints the small one, as they do there. The cursor shows in the light of the words
- * alone. The steel stands at once and the contents follow. Nothing stands in the corners. A page places its parts in the pixels
- * of a 1920 by 1080 window, which the menu grid scales to any window.
+ * alone. The steel stands at once, and the contents fold in and out from page to page as the panes of the other menus do.
+ * Nothing stands in the corners. A page places its parts in the pixels of a 1920 by 1080 window, which the menu grid scales
+ * to any window.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,7 +68,7 @@ enum { GLOW_TOP = 38, GLOW_ROWS = 84, GLOW_LOWER = 26 };
     {0.5f * (float)MWUI_PAGE_COLUMNS + (x) * FRAME_PX / GRID_PX, (FRAME_TOP + (y) * FRAME_PX) / GRID_PX,                \
      (w) * FRAME_PX / GRID_PX, (h) * FRAME_PX / GRID_PX}
 
-/** The nodes of one page. A page that closes and the one that follows it are drawn at once, so each keeps its own. */
+/** The nodes of one page. A page that closes is still drawn once the one that follows it is built, so each keeps its own. */
 typedef struct PageNodes {
     MwuiNode node[MAX_NODES];
     char words[MAX_NODES][WORD_BYTES];
@@ -77,7 +78,10 @@ typedef struct PageNodes {
     MwuiNode root;
 } PageNodes;
 
-static PageNodes s_pages[PAK_PAGE_COUNT];
+/** The question for another player follows the question for the new one, so it has nodes of its own after the pages'. */
+enum { ANOTHER_NODES = PAK_PAGE_COUNT, PAGE_NODES_COUNT };
+
+static PageNodes s_pages[PAGE_NODES_COUNT];
 static PageNodes *s_page;
 
 static const MwuiWiden k_window = {.from = MWUI_PAGE_COLUMNS};
@@ -761,8 +765,7 @@ static const MwuiNode *page_end(int opens, int *focus_id)
     for (int i = 0; !chosen && i < s_page->count; ++i)
         chosen = is_row(&s_page->node[i]) && !is_edge(s_page->node[i].id) ? s_page->node[i].id : 0;
     Pak_Focus(chosen);
-    s_page->root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .children = s_page->node, .child_count = s_page->count,
-                              .chrome = Pak_PageOwner(Pak_State()->page) == PAK_OWNER_PAGES ? PAGE_CHROME_PAK : 0};
+    s_page->root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .children = s_page->node, .child_count = s_page->count};
     if (focus_id)
         *focus_id = chosen;
     return &s_page->root;
@@ -810,6 +813,8 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     if ((unsigned)page >= PAK_PAGE_COUNT || !state_valid(s))
         return nullptr;
     s_page = &s_pages[page];
+    if (page == PAK_PAGE_ASK && s->ask == PAK_ASK_ANOTHER)
+        s_page = &s_pages[ANOTHER_NODES];
     s_page->count = s_page->steps = 0;
     switch (page) {
     case PAK_PAGE_MENU:
@@ -887,7 +892,7 @@ void UI_ScreensPak(void)
                                        .text = page_text};
     static const UI_ScreenDef dialog = {.owner = PAK_OWNER_DIALOG,
                                         .backdrop = UI_BACKDROP_ROCK,
-                                        .layer = UI_LAYER_NOTICE,
+                                        .layer = UI_LAYER_MENU,
                                         .name = "Controller Pak dialog",
                                         .type = &UI_SCREEN_DIALOG,
                                         .build = Pak_PageBuild,

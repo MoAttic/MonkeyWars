@@ -71,6 +71,11 @@ void G_PauseReleaseMatch(void) {
     g_log.releases++;
 }
 
+void UI_SceneRaise(int layer, int events) {
+    (void)layer;
+    (void)events;
+}
+
 void Frontend_ContinueCupOrOpenResults(void);
 void Frontend_ContinueCupOrOpenResults(void) {
     g_log.continues++;

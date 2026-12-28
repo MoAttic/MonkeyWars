@@ -17,6 +17,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/results_screens.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include <math.h>
 
@@ -87,6 +88,15 @@ int UI_ScreenRefresh(int owner)
 {
     (void)owner;
     return MOTECH_OK;
+}
+
+/** What SAVE sounded last. */
+static int s_raised;
+
+void UI_SceneRaise(int layer, int events)
+{
+    (void)layer;
+    s_raised = events;
 }
 
 /** Ends the trial and steps the sweep over it until the results page opens. */
@@ -218,6 +228,7 @@ int main(void)
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &save) == MOTECH_OK && s_saves == 2 && s_releases == 0 &&
                    s_top == RESULTS_OWNER_PREVIEW,
                "SAVE writes the player again and stays on the results");
+    Test_Check(s_raised == MWUI_EVENT_TURN, "and is heard");
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &quit) == MOTECH_OK && s_releases == 1 && s_top == MAIN_MENU,
                "QUIT ends the match and opens the main menu");
     return 0;

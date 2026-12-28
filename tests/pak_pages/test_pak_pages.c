@@ -31,6 +31,7 @@
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/tests/ui_test_pack.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
@@ -1049,6 +1050,69 @@ static void bad_paks_are_refused_alike(void)
     TEST_CHECK(IN_PakInit(cvars, file_fs) == MOTECH_OK);
 }
 
+/** The cues that sounded since the last change, in order. */
+static uint32_t cues[8];
+static int cue_count;
+
+/** Notes a cue. */
+static int hear(uint32_t cue)
+{
+    TEST_CHECK(cue_count < (int)(sizeof cues / sizeof cues[0]));
+    cues[cue_count++] = cue;
+    return MOTECH_OK;
+}
+
+/**
+ * Ticks the menus until a page change is over.
+ * @param expected The cues it must sound, in order, ended by 0.
+ * @return True when these cues sounded and the page stands.
+ */
+static bool sounds(const uint32_t expected[4])
+{
+    cue_count = 0;
+    for (int tick = 0; tick < 2 * (MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS); ++tick)
+        TEST_CHECK(UI_ScreenTick(hear) == MOTECH_OK);
+    int count = 0;
+    while (count < 4 && expected[count])
+        ++count;
+    return cue_count == count && !memcmp(cues, expected, (size_t)count * sizeof cues[0]) && UI_SceneSettled(UI_LAYER_MENU);
+}
+
+/** Each page folds away and the next unfolds with the cues of the menus, a question as any other page, and a refusal is heard. */
+static void pages_fold_and_sound(void)
+{
+    static const uint32_t opens[4] = {3703}, changes[4] = {3702, 3703}, refuses[4] = {3702, 3708, 3703}, closes[4] = {3702};
+    static const uint32_t moves[4] = {3700};
+    PakState *state = Pak_State();
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    seat_card(0, "walk.bin", card);
+    open_pages(-1);
+    TEST_CHECK(!UI_SceneSettled(UI_LAYER_MENU) && sounds(opens));
+    (void)UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f);
+    TEST_CHECK(sounds(moves));
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_NAME && !UI_SceneSettled(UI_LAYER_MENU));
+    TEST_CHECK(sounds(changes));
+    TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK && state->page == PAK_PAGE_MENU && sounds(changes));
+
+    /* The letters of a name change in place. */
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && sounds(changes));
+    stand_on(PAK_ID_NAME_UP);
+    TEST_CHECK(UI_SceneSettled(UI_LAYER_MENU));
+    state->name[0] = ' ';
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_ERR_INVALID && UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_DIALOG && sounds(refuses));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES && sounds(changes));
+
+    /* One question follows another. The one that folds away keeps its own words while it does. */
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->ask == PAK_ASK_CREATE && sounds(changes));
+    int focus = 0;
+    const MwuiNode *asked = Pak_PageBuild(nullptr, &focus);
+    TEST_CHECK(click(PAK_ID_YES) == MOTECH_OK && state->ask == PAK_ASK_ANOTHER && Pak_PageBuild(nullptr, &focus) != asked);
+    TEST_CHECK(sounds(changes));
+    TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES && sounds(changes));
+    TEST_CHECK(act(MWUI_ACT_BACK, 0, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1 && sounds(closes));
+}
+
 /**
  * Runs the pak tests in order.
  * @return Zero when every check held.
@@ -1087,6 +1151,7 @@ int main(void)
     menu_follows_the_controller();
     paks_are_changed();
     bad_paks_are_refused_alike();
+    pages_fold_and_sound();
     IN_Shutdown();
     InTest_Destroy();
     printf("controller pak pages passed\n");

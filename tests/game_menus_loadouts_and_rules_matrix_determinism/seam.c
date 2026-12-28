@@ -38,7 +38,11 @@ int UI_ScreenTop(int layer) {
     return layer == UI_LAYER_MENU && g_seen.stack_depth > 0 ? s_stack[g_seen.stack_depth - 1] : -1;
 }
 
+/** The screen on top that opens again stays the one it is. */
 int UI_ScreenOpen(int owner) {
+    if (UI_ScreenTop(UI_LAYER_MENU) == owner) {
+        return MOTECH_OK;
+    }
     Test_Check(g_seen.stack_depth < STACK_DEPTH, "the screen stack does not grow without end");
     s_stack[g_seen.stack_depth++] = owner;
     return MOTECH_OK;

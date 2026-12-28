@@ -1732,8 +1732,12 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
-    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick) {
         UI_SceneTick(nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1280.0f, 720.0f) == MOTECH_OK && drawn(rock) == 1 && drawn(lit) > 0,
+                   "the glass and its words unfold together from the first tick");
+    }
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         const MwuiRect glass = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page,
@@ -2055,6 +2059,91 @@ static int late_alpha(float width)
     return -1;
 }
 
+/** The colours of the three parts of the page that folds. */
+enum { FOLD_STEEL_RGB = 0x102030, FOLD_GLASS_RGB = 0x405060, FOLD_ROW_RGB = 0x708090 };
+
+/**
+ * Finds the one fill of a colour in the last frame.
+ * @param rgb the colour as 0xRRGGBB
+ * @param out receives its box, untouched when there is none
+ * @return true when it is drawn
+ */
+static bool fill_box(unsigned rgb, MoTechRect *out)
+{
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        const unsigned seen = (unsigned)d->color[0] << 16u | (unsigned)d->color[1] << 8u | (unsigned)d->color[2];
+        if (d->pixels == nullptr && seen == rgb) {
+            *out = d->dst;
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Whether a box is where another one is after a scale about a point. */
+static bool scaled_box(MoTechRect box, MoTechRect rest, float cx, float cy, float sx, float sy)
+{
+    const bool across = near(box.x, cx + (rest.x - cx) * sx, 1.0f) && near(box.w, rest.w * sx, 1.0f);
+    return across && near(box.y, cy + (rest.y - cy) * sy, 1.0f) && near(box.h, rest.h * sy, 1.0f);
+}
+
+/**
+ * Checks a page with no console and no panel: it folds whole. Its glass follows the curve of a calm pane about its own middle, its
+ * rows spring about the middle of the picture, what stays stands from the first picture through the hold, and a render between
+ * two ticks draws the blend of both.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_folding_page(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode body[] = {
+        {.kind = MWUI_FILL, .rgb = FOLD_STEEL_RGB, .stays = 1, .cells = {10, 20, 55, 30}},
+        {.kind = MWUI_FILL, .rgb = FOLD_GLASS_RGB, .pane = 1, .cells = {80, 40, 100, 150}},
+        {.kind = MWUI_FILL, .rgb = FOLD_ROW_RGB, .cells = {90, 150, 40, 20}},
+    };
+    static const MwuiNode root = {.kind = MWUI_PAGE, .glass_kind = MENU_GLASS_CALM, MWUI_CHILDREN(body)};
+    static const double phases[] = {0.0, 0.25, 0.5, 0.75, 1.0};
+    const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
+    const MoTechRect steel = {40, 80, 220, 120}, glass = {320, 160, 400, 600}, row = {360, 600, 160, 80};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .backdrop = UI_BACKDROP_BLACK, .text = words};
+    MwuiTransition now;
+    UI_SceneClearAll();
+    Test_Check(mwui_transition_init(&now, MWUI_MOTION_CALM) == MOTECH_OK && UI_SceneSet(UI_LAYER_MENU, &scene), "the page sets");
+    (void)mwui_transition_open(&now);
+    for (int tick = 0; tick < MWUI_OPEN_TICKS + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS; ++tick) {
+        if (tick == MWUI_OPEN_TICKS) {
+            Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneQueue(UI_LAYER_MENU, &scene), "it stands and gives way to the next");
+            (void)mwui_transition_close(&now);
+        }
+        const MwuiPose before = mwui_transition_pose(&now);
+        (void)mwui_transition_step(&now);
+        UI_SceneTick(nullptr);
+        for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
+            const MwuiPose pose = mwui_pose_blend(before, mwui_transition_pose(&now), phases[p]);
+            MoTechRect box = {0};
+            UI_ScenePhaseSet(phases[p]);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a folding page draws");
+            Test_Check(fill_box(FOLD_STEEL_RGB, &box) && scaled_box(box, steel, 0.0f, 0.0f, 1.0f, 1.0f), "what stays never moves");
+            if (!(pose.rows.x > 0.0f)) {
+                Test_Check(!fill_box(FOLD_GLASS_RGB, &box) && !fill_box(FOLD_ROW_RGB, &box), "nothing else stands in the hold");
+                continue;
+            }
+            Test_Check(fill_box(FOLD_GLASS_RGB, &box) &&
+                           scaled_box(box, glass, glass.x + glass.w * 0.5f, glass.y + glass.h * 0.5f,
+                                      pose.glass.x1 - pose.glass.x0, pose.glass.y1 - pose.glass.y0),
+                       "the glass folds about its own middle and never passes its size");
+            Test_Check(fill_box(FOLD_ROW_RGB, &box) && scaled_box(box, row, tw * 0.5f, th * 0.5f, pose.rows.x, pose.rows.y),
+                       "a row springs about the middle of the picture");
+        }
+    }
+    UI_ScenePhaseSet(1.0);
+    UI_SceneClearAll();
+}
+
 /**
  * Checks the console doors: the sides of a page that names its consoles slide in from past the screen with the middle
  * hidden, a page of the same consoles changes in place, another set closes and opens them, and a pause panel is up and
@@ -2070,7 +2159,6 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_RIGHT, .cells = {213, 0, 71, 222}},
         {.kind = MWUI_FILL, .gold = 1, .cells = {100, 50, 40, 100}},
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .pane = 1, .cells = {71, 0, 22, 222}},
-        {.kind = MWUI_FILL, .gold = 1, .stays = 1, .cells = {150, 20, 55, 30}},
     };
     static const MwuiNode late_body[] = {
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .cells = {0, 0, 71, 222}},
@@ -2099,9 +2187,6 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                "the middle stays hidden while the doors move");
     Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
     Test_Check(fills_of(22.0f * 4.0f, nullptr) == 0, "a pane of glass held to a side stays off the door of that side");
-    float stands = 0.0f;
-    Test_Check(fills_of(55.0f * 4.0f, &stands) == 1 && near(stands, 150.0f * 4.0f, 1.0f),
-               "a part that stays stands in its place on the first picture");
     for (int tick = 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
         UI_SceneTick(&events);
     reset(-1);
@@ -2122,12 +2207,8 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                    near(right, tw - side + menu_door_offset(false, 0) * MENU_DOOR_TRAVEL * tw, 1.5f),
                "a leaving door moves a third of the original's travel on its first tick");
     int ticks = 1;
-    for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks) {
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(55.0f * 4.0f, nullptr) == 1,
-                   "a part that stays stands until the last picture of the doors");
+    for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
         UI_SceneTick(&events);
-    }
     Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS, "doors part and shut again with no hold");
 
     /* A late picture waits out the doors and the 15 frames after them, then fades in by quarters and stays. */
@@ -2484,6 +2565,7 @@ int main(void)
     check_silhouette_and_fill(theme, assets, &api, image_px);
     check_soft_pane(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, white_px, skin_px);
+    check_folding_page(theme, assets, &api);
     check_consoles(theme, assets, &api);
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);

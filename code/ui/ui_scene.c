@@ -157,6 +157,18 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
 }
 
 /**
+ * Gives the rect of a pane of glass as the pose has it.
+ * @param rest the rect at rest
+ * @param glass the glass of the pose
+ * @return the rect
+ */
+static MwuiRect glass_rect(MwuiRect rest, MenuGlass glass)
+{
+    const float w = rest.x1 - rest.x0, h = rest.y1 - rest.y0;
+    return (MwuiRect){rest.x0 + w * glass.x0, rest.y0 + h * glass.y0, rest.x0 + w * glass.x1, rest.y0 + h * glass.y1};
+}
+
+/**
  * Puts every outermost panel and what it holds where the glass of the pose stands within the panel's rect.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
@@ -187,9 +199,8 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
 }
 
 /**
- * Moves every box that stays with a console of a cartridge page out past its side of the screen, keeps the ones that stay
- * where they are, and drops every other box: the glass between the consoles and what stands on it show once the doors are
- * shut.
+ * Moves every box that stays with a console of a cartridge page out past its side of the screen and drops every other box:
+ * the glass between the consoles and what stands on it show once the doors are shut.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
  * @param shown how far the doors are in, 0 gone and 1 at rest
@@ -212,15 +223,12 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
             held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
         const bool sided = held[depth] == MWUI_HOLD_LEFT || held[depth] == MWUI_HOLD_RIGHT;
         const bool door = shown > 0.0f && !node->pane && sided;
-        const bool drawn = door || node->stays;
-        if (node->kind == MWUI_PAGE || !drawn)
+        if (node->kind == MWUI_PAGE || !door)
             continue;
-        side[kept] = node->stays ? MWUI_HOLD_CENTRE : held[depth];
+        side[kept] = held[depth];
         boxes[kept++] = boxes[i];
     }
     for (int i = 0; i < kept; ++i) {
-        if (side[i] == MWUI_HOLD_CENTRE)
-            continue;
         const float x = side[i] == MWUI_HOLD_RIGHT ? travel : -travel;
         boxes[i].rect.x0 += x;
         boxes[i].rect.x1 += x;
@@ -229,13 +237,14 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
 }
 
 /**
- * Gives the kind of the glass of a tree: the first pane that is not a spring one decides.
+ * Gives the kind of the glass of a tree: the first pane, or page that folds as one, that is not a spring one decides.
  * @return the kind
  * @param node the root of the tree
  */
 static MenuGlassKind glass_kind_of(const MwuiNode *node)
 {
-    if (mwui_node_is_glass(node) && node->glass_kind != MENU_GLASS_SPRING)
+    const bool pane = mwui_node_is_glass(node) || node->kind == MWUI_PAGE;
+    if (pane && node->glass_kind != MENU_GLASS_SPRING)
         return node->glass_kind;
     for (int i = 0; i < node->child_count; ++i) {
         const MenuGlassKind kind = glass_kind_of(&node->children[i]);
@@ -367,6 +376,17 @@ static unsigned acts_locked(const Layer *l, unsigned events)
         if ((events & (unsigned)heard[i].event) != 0)
             acts |= act_bit(heard[i].act);
     return acts;
+}
+
+/**
+ * Looks up what a queued scene sounds as it installs. One that comes up behind a sweep is not heard. The lock is held.
+ * @param l the layer
+ * @param events MWUI_EVENT_* bits
+ * @return the acts as 1 << MenuAct bits
+ */
+static unsigned arrival_locked(const Layer *l, unsigned events)
+{
+    return covered_locked(l) ? 0u : acts_locked(l, events);
 }
 
 /**
@@ -619,7 +639,7 @@ void UI_SceneTick(int *events)
             l->before = stand_locked(i);
             opened |= (unsigned)mwui_transition_step(&l->tr);
             raised |= opened;
-            g_acts |= acts_locked(l, opened);
+            g_acts |= arrival_locked(l, opened);
             continue;
         }
         const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
@@ -2389,6 +2409,7 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
 typedef struct FoldedPane {
     const MoTechRendererApi *r;
     float cx, cy, x, y;
+    MoTechRendererApi through; /* hands every draw to r where the fold puts it */
 } FoldedPane;
 
 /**
@@ -2434,6 +2455,26 @@ static int draw_folded_slice(void *self, const MoTech9Slice *slice)
 }
 
 /**
+ * Starts a fold of the rows of a scene.
+ * @param pane receives the fold, which the draws go through while it lives
+ * @param r the renderer
+ * @param rows the scale of the rows
+ * @param whole the whole target
+ */
+static void fold_open(FoldedPane *pane, const MoTechRendererApi *r, MenuScale rows, MwuiRect whole)
+{
+    *pane = (FoldedPane){.r = r,
+                         .cx = (whole.x0 + whole.x1) * 0.5f,
+                         .cy = (whole.y0 + whole.y1) * 0.5f,
+                         .x = rows.x,
+                         .y = rows.y,
+                         .through = *r};
+    pane->through.self = pane;
+    pane->through.draw_quad = draw_folded_quad;
+    pane->through.draw_9slice = draw_folded_slice;
+}
+
+/**
  * Draws the rows of every pane of glass, its bars, pictures, keycaps and words, scaled about the middle of the picture, as
  * the original moves them apart from the glass.
  * @return a MoTechStatus
@@ -2450,12 +2491,8 @@ static int draw_folded_slice(void *self, const MoTech9Slice *slice)
 static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
                      int n, float scale, const Frame *frame, uint8_t lit, MwuiRect whole)
 {
-    FoldedPane pane = {r, (whole.x0 + whole.x1) * 0.5f, (whole.y0 + whole.y1) * 0.5f, frame->at.pose.rows.x,
-                       frame->at.pose.rows.y};
-    MoTechRendererApi through = *r;
-    through.self = &pane;
-    through.draw_quad = draw_folded_quad;
-    through.draw_9slice = draw_folded_slice;
+    FoldedPane pane;
+    fold_open(&pane, r, frame->at.pose.rows, whole);
     for (int i = 0; i < n;) {
         int end = i + 1;
         if (!mwui_node_is_glass(boxes[i].node)) {
@@ -2464,18 +2501,113 @@ static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const 
         }
         while (end < n && boxes[end].depth > boxes[i].depth)
             ++end;
-        int status = draw_bars(assets, &through, scene, &boxes[i], end - i, scale);
+        int status = draw_bars(assets, &pane.through, scene, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
-            status = draw_images(assets, &through, scene, &boxes[i], end - i, lit, frame, whole);
+            status = draw_images(assets, &pane.through, scene, &boxes[i], end - i, lit, frame, whole);
         if (status == MOTECH_OK)
-            status = draw_caps(&through, &boxes[i], end - i, scale);
+            status = draw_caps(&pane.through, &boxes[i], end - i, scale);
         if (status == MOTECH_OK)
-            status = draw_words(assets, &through, scene, &boxes[i], end - i, scale);
+            status = draw_words(assets, &pane.through, scene, &boxes[i], end - i, scale);
         if (status != MOTECH_OK)
             return status;
         i = end;
     }
     return MOTECH_OK;
+}
+
+/**
+ * Tells whether a pose is the one at rest.
+ * @param pose the pose
+ * @return true for rows and glass at their full size
+ */
+static bool pose_rests(const MwuiPose *pose)
+{
+    const MenuGlass glass = pose->glass;
+    const bool rows = pose->rows.x == 1.0f && pose->rows.y == 1.0f;
+    const bool start = glass.x0 == 0.0f && glass.y0 == 0.0f;
+    const bool end = glass.x1 == 1.0f && glass.y1 == 1.0f;
+    return rows && start && end;
+}
+
+/**
+ * Tells whether a page folds whole: it has no consoles that slide as doors and no pane of glass that folds for it.
+ * @param root the root of the tree
+ * @return true for such a page
+ */
+static bool page_folds(const MwuiNode *root)
+{
+    return root->kind == MWUI_PAGE && root->chrome == 0 && !has_glass(root);
+}
+
+/** The parts of a page that folds, in the order they are drawn. */
+typedef enum FoldPart { FOLD_STANDS = 0, FOLD_GLASS, FOLD_ROWS } FoldPart;
+
+/**
+ * Copies the boxes of one part of a page that folds.
+ * @param out receives them, in their order
+ * @param boxes the solved boxes at their full size
+ * @param n the box count
+ * @param part the part
+ * @return how many there are
+ */
+static int take_part(MwuiBox *out, const MwuiBox *boxes, int n, FoldPart part)
+{
+    int kept = 0;
+    for (int i = 0; i < n; ++i) {
+        FoldPart of = FOLD_ROWS;
+        if (boxes[i].node->stays)
+            of = FOLD_STANDS;
+        else if (boxes[i].node->pane)
+            of = FOLD_GLASS;
+        if (of == part)
+            out[kept++] = boxes[i];
+    }
+    return kept;
+}
+
+/**
+ * Draws a page that folds on its way in or out: the parts that stay stand in their place, its glass takes the rect of the pose
+ * and everything else scales about the middle of the picture with the rows.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the renderer
+ * @param scene the scene
+ * @param boxes the boxes at their full size
+ * @param n the box count
+ * @param scale the scale
+ * @param frame the scene with its lifecycle
+ * @param pulse the opacity of the focus drawing this frame
+ * @param lit the alpha of a picture that is a part of the focused row
+ * @param whole the whole target
+ */
+static int draw_folding_page(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene,
+                             const MwuiBox *boxes, int n, float scale, const Frame *frame, uint8_t pulse, uint8_t lit,
+                             MwuiRect whole)
+{
+    MwuiBox part[UI_SCENE_MAX_BOXES];
+    const MenuScale rows = frame->at.pose.rows;
+    int count = take_part(part, boxes, n, FOLD_STANDS);
+    int status = draw_images(assets, r, scene, part, count, lit, frame, whole);
+    if (status != MOTECH_OK || !(rows.x > 0.0f))
+        return status;
+    count = take_part(part, boxes, n, FOLD_GLASS);
+    for (int i = 0; i < count; ++i)
+        part[i].rect = glass_rect(part[i].rect, frame->at.pose.glass);
+    status = draw_images(assets, r, scene, part, count, lit, frame, whole);
+    FoldedPane pane;
+    fold_open(&pane, r, rows, whole);
+    count = take_part(part, boxes, n, FOLD_ROWS);
+    if (status == MOTECH_OK)
+        status = draw_images(assets, &pane.through, scene, part, count, lit, frame, whole);
+    if (status == MOTECH_OK)
+        status = draw_skins(assets, &pane.through, scene, part, count, scale, pulse, frame->at.dip);
+    if (status == MOTECH_OK)
+        status = draw_bars(assets, &pane.through, scene, part, count, scale);
+    if (status == MOTECH_OK)
+        status = draw_caps(&pane.through, part, count, scale);
+    if (status == MOTECH_OK)
+        status = draw_words(assets, &pane.through, scene, part, count, scale);
+    return status;
 }
 
 /**
@@ -2506,6 +2638,13 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (solve_scene(scene, target_w, target_h, boxes, &n, &scale) < 0)
         return MOTECH_ERR_CONTRACT;
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+    const bool rest = pose_rests(&frame->at.pose);
+    if (!rest && page_folds(scene->root)) {
+        const int open = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
+        if (open != MOTECH_OK)
+            return open;
+        return draw_folding_page(assets, renderer, scene, boxes, n, scale, frame, pulse, lit, whole);
+    }
     /* The consoles carry their own pictures and words through a slide. A pane of glass folds with its words on it, and any
      * other panel has its words once it is at full size. */
     MwuiBox flat[UI_SCENE_MAX_BOXES];
@@ -2513,18 +2652,12 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     bool words_up = true, folded = false;
     if (sliding) {
         n = slide_doors(boxes, n, frame->at.pose.doors, whole);
-    } else if (!doors) {
-        const MenuScale rows = frame->at.pose.rows;
-        const MenuGlass glass = frame->at.pose.glass;
-        const bool rest = rows.x == 1.0f && rows.y == 1.0f && glass.x0 == 0.0f && glass.y0 == 0.0f && glass.x1 == 1.0f &&
-                          glass.y1 == 1.0f;
-        if (!rest) {
-            words_up = false;
-            folded = has_glass(scene->root);
-            memcpy(flat, boxes, (size_t)n * sizeof flat[0]);
-            rest_boxes = flat;
-            apply_glass(boxes, n, glass);
-        }
+    } else if (!doors && !rest) {
+        words_up = false;
+        folded = has_glass(scene->root);
+        memcpy(flat, boxes, (size_t)n * sizeof flat[0]);
+        rest_boxes = flat;
+        apply_glass(boxes, n, frame->at.pose.glass);
     }
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
     const bool page = scene->root->kind == MWUI_PAGE;

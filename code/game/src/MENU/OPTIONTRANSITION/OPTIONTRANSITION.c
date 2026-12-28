@@ -11,7 +11,7 @@
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
  * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, its pictures held
- * as long as the original takes (menu_motion.h). The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
+ * as long as the original takes (menu_motion.h). The box of a Quickmatch folds away under the wipe. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
  * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
  */
 #include "COMMON/ACCESS_S8_10F.H"
@@ -41,6 +41,9 @@ extern void Setup_Release(void);
 
 /** Set while the notice opens a Quickmatch match, which builds its match from the main menu with no setup scene open. */
 static int s_quickmatch_start;
+
+/** Set while the box of the notice folds away under the sweep that starts its match. */
+static bool s_notice_leaves;
 
 /** Set when the running match was started by Quickmatch, read once by the match exit and cleared by every match start. */
 static int s_quickmatch_origin;
@@ -92,11 +95,16 @@ int G_PauseNoticeKind(void) {
     return Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
 }
 
+bool G_PauseNoticeLeaves(void) {
+    return s_notice_leaves;
+}
+
 /**
  * Opens the match start notice.
  * @return The status of UI_ScreenOpen.
  */
 int G_PauseOpenMatchStart(void) {
+    s_notice_leaves = false;
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
 
@@ -176,6 +184,7 @@ static int pause_start_match(void) {
     }
     s_quickmatch_origin = s_quickmatch_start;
     s_quickmatch_start = 0;
+    s_notice_leaves = false;
     Stage_StartConfiguredMatch();
     Control_SetControllerMode(1);
     return MOTECH_OK;
@@ -229,7 +238,13 @@ int G_PauseStartAction(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
         /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
         const bool trial = !s_quickmatch_start && g_gameSettings.controllerMode != 0;
-        return G_PauseSweep(trial ? MENU_GO_TRIAL_START : MENU_GO_MATCH_START, pause_start_match);
+        const int swept = G_PauseSweep(trial ? MENU_GO_TRIAL_START : MENU_GO_MATCH_START, pause_start_match);
+        if (swept != MOTECH_OK || !s_quickmatch_start) {
+            return swept;
+        }
+        /* The whoosh is the sound of the box: it folds under the sweep, and the notice stays on top until the match starts. */
+        s_notice_leaves = true;
+        return UI_ScreenOpen(PAUSE_SCREEN_START);
     }
     if (action->kind == MWUI_ACT_BACK) {
         s_quickmatch_start = 0;

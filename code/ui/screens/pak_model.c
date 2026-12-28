@@ -13,6 +13,7 @@
 #include "motech/status.h"
 #include "ui/name_entry.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 enum {
@@ -458,8 +459,9 @@ static void result(PakPage page, const char *text)
 }
 
 /**
- * Moves to a page and refreshes or opens the screens it needs. The menu, the list and the notes read the card again. The menu
- * has the cursor on the row it was left from.
+ * Moves to a page and refreshes or opens the screens it needs. Another page or another question is a change of the screen: the
+ * one before folds away and the new one unfolds. The menu, the list and the notes read the card again. The menu has the cursor
+ * on the row it was left from.
  * @param next The page to show.
  * @return The status of the screen calls.
  */
@@ -467,6 +469,7 @@ static int show(PakPage next)
 {
     const int from = Pak_PageOwner(state.page);
     const int to = Pak_PageOwner(next);
+    const bool changes = next != state.page || next == PAK_PAGE_ASK;
     if (next != state.page) {
         state.focus = next == PAK_PAGE_MENU ? state.row : 0;
         if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE)
@@ -475,12 +478,11 @@ static int show(PakPage next)
             state.seat = PAK_ANY_SEAT;
     }
     state.page = next;
-    if (from == to)
+    if (!changes)
         return UI_ScreenRefresh(to);
-    if (to == PAK_OWNER_DIALOG)
+    if (from == to || to == PAK_OWNER_DIALOG)
         return UI_ScreenOpen(to);
-    const int status = UI_ScreenClose(from);
-    return status < 0 ? status : UI_ScreenRefresh(to);
+    return UI_ScreenClose(from); /* the screen beneath builds the page as it comes up */
 }
 
 /* Every result line of this file is a port word of the Controller Pak result page: the cartridge answers a failed card
@@ -1143,7 +1145,17 @@ static int ask_yes(PakPage *next)
 }
 
 /**
- * Takes one action of a page and moves to the next page.
+ * Sounds the refusal of an action that failed.
+ * @param status The status of the action.
+ */
+static void sound_refusal(int status)
+{
+    if (status < 0)
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
+}
+
+/**
+ * Takes one action of a page and moves to the next page. An action that failed sounds the refusal.
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.
  * @return MOTECH_OK, or the error that was also written to the message.
@@ -1195,6 +1207,7 @@ int Pak_Act(int id, int delta)
     if (status == MOTECH_ERR_NOT_FOUND && next == state.page)
         return status; /* no page has the row */
     const int shown = show(next);
+    sound_refusal(status);
     return shown < 0 ? shown : status;
 }
 

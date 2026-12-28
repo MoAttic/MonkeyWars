@@ -162,6 +162,7 @@ void G_PauseSnapshot(PauseView *view) {
         view->cheat_need[i] = Cheat_Need(i);
     }
     view->notice = G_PauseNoticeKind();
+    view->notice_leaves = G_PauseNoticeLeaves();
     view->badges = 0;
     if (view->notice == PAUSE_NOTICE_TRIAL) {
         pause_trial_loadout(view);

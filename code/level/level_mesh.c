@@ -17,10 +17,12 @@ static constexpr float PROBE_OUT = 10.0f;      /* how far past an edge a floor i
 static constexpr float PROBE_STEP = 30.72f;    /* how far above the edge that floor may lie, the step of a fighter */
 static constexpr float LEAST_RISE = 0.05f;     /* a face whose normal rises by less than this is a wall, no bank */
 static constexpr float WELD_PER_UNIT = 4.0f;   /* corners closer than a quarter unit are one corner */
+static constexpr float PIECE_UNITS = 25.0f;    /* a wall is cut into pieces of this length, each with a height of its own */
+static constexpr float LEAST_WALL = 1.0f;      /* a lower piece is left out */
 
 struct LevelMesh {
     LevelTriangle *tris;
-    uint32_t count;
+    uint32_t count, room;
     uint32_t filed;   /* the triangles the grid holds */
     float low[3], high[3];
     float cell[2];
@@ -241,12 +243,13 @@ static Edge edge_of(const LevelTriangle *tri, uint32_t index, uint8_t corner) {
     return edge;
 }
 
-/* The height of a triangle that faces up at a point seen from above. False where it does not reach. */
+/* The height of a triangle at a point seen from above. False where it does not reach. */
 static bool height_at(const LevelTriangle *tri, const float at[3], float *height) {
+    /* A triangle that faces up turns counter clockwise seen from above, and one that faces down clockwise. */
+    const float turn = tri->normal[1] < 0.0f ? -1.0f : 1.0f;
     for (int e = 0; e < 3; ++e) {
         const float *a = tri->v[e], *b = tri->v[(e + 1) % 3];
-        /* A triangle that faces up turns counter clockwise seen from above. */
-        if ((b[2] - a[2]) * (at[0] - a[0]) - (b[0] - a[0]) * (at[2] - a[2]) < -1e-3f) return false;
+        if (((b[2] - a[2]) * (at[0] - a[0]) - (b[0] - a[0]) * (at[2] - a[2])) * turn < -1e-3f) return false;
     }
     *height = tri->v[0][1] - (tri->normal[0] * (at[0] - tri->v[0][0]) + tri->normal[2] * (at[2] - tri->v[0][2])) /
                                  tri->normal[1];
@@ -315,6 +318,67 @@ static bool edge_is_open(const LevelMesh *mesh, const float a[3], const float b[
     return false;
 }
 
+/* How high a wall may stand over a point of an edge: up to the lowest floor or ceiling over the point or right beside
+ * it. A floor over it has walls of its own, and a wall that went on through it would stop who walks there. */
+static float clear_over(const LevelMesh *mesh, const float at[3], const float out[2]) {
+    static constexpr float beside[] = {-2.0f, 2.0f, PROBE_OUT};
+    float clear = WALL_UNITS;
+    for (size_t i = 0; i < sizeof beside / sizeof beside[0]; ++i) {
+        const float low[3] = {at[0] + out[0] * beside[i], at[1], at[2] + out[1] * beside[i]};
+        const float high[3] = {low[0], at[1] + (float)WALL_UNITS, low[2]};
+        size_t first, end;
+        gather(mesh, low, high, false, &first, &end);
+        for (size_t word = first; word < end; ++word) {
+            for (uint64_t bits = mesh->seen[word]; bits; bits &= bits - 1) {
+                const LevelTriangle *tri = &mesh->tris[word * 64 + (size_t)__builtin_ctzll(bits)];
+                float height;
+                if (fabsf(tri->normal[1]) >= FLOOR_NORMAL_Y && height_at(tri, low, &height) &&
+                    height > at[1] + PROBE_STEP) {
+                    clear = fminf(clear, height - at[1]);
+                }
+            }
+        }
+    }
+    return clear;
+}
+
+static bool wall_space(LevelMesh *mesh) {
+    if (mesh->count + 2 <= mesh->room) return true;
+    const uint32_t room = mesh->room * 2;
+    LevelTriangle *grown = realloc(mesh->tris, (size_t)room * sizeof *grown);
+    if (!grown) return false;
+    mesh->tris = grown;
+    mesh->room = room;
+    return true;
+}
+
+/* Raises the wall of one edge, its front to the floor, in pieces. A piece is as high as its clearest part, so what lies
+ * over a part of it opens no gap. The grid is not told of walls until it is built again. */
+static bool raise_wall(LevelMesh *mesh, const float a[3], const float b[3], uint16_t surface) {
+    const float dx = b[0] - a[0], dz = b[2] - a[2], length = hypotf(dx, dz);
+    const float out[2] = {-dz / length, dx / length};
+    const int pieces = (int)ceilf(length / PIECE_UNITS);
+    const LevelTriangle kind = {.water = -INFINITY, .surface = surface, .wall = true};
+    for (int i = 0; i < pieces; ++i) {
+        float ends[2][3], height = 0.0f;
+        for (int p = 0; p < PROBES; ++p) {
+            const float t = ((float)i + (float)(2 * p + 1) / (2 * PROBES)) / (float)pieces;
+            const float at[3] = {a[0] + dx * t, a[1] + (b[1] - a[1]) * t, a[2] + dz * t};
+            height = fmaxf(height, clear_over(mesh, at, out));
+        }
+        if (height < LEAST_WALL) continue;
+        for (int end = 0; end < 2; ++end) {
+            const float t = (float)(i + end) / (float)pieces;
+            for (int k = 0; k < 3; ++k) ends[end][k] = end == pieces ? b[k] : a[k] + (b[k] - a[k]) * t;
+        }
+        const float tops[2][3] = {{ends[0][0], ends[0][1] + height, ends[0][2]}, {ends[1][0], ends[1][1] + height, ends[1][2]}};
+        if (!wall_space(mesh)) return false;
+        add_triangle(mesh, ends[1], ends[0], tops[0], kind);
+        add_triangle(mesh, ends[1], tops[0], tops[1], kind);
+    }
+    return true;
+}
+
 static bool raise_walls(LevelMesh *mesh) {
     Edge *edges = malloc(((size_t)mesh->count * 3 + 1) * sizeof *edges);
     if (!edges) return false;
@@ -325,7 +389,8 @@ static bool raise_walls(LevelMesh *mesh) {
         for (uint8_t corner = 0; corner < 3; ++corner) edges[count++] = edge_of(tri, i, corner);
     }
     qsort(edges, count, sizeof *edges, edge_order);
-    for (size_t i = 0, next; i < count; i = next) {
+    bool ok = true;
+    for (size_t i = 0, next; ok && i < count; i = next) {
         size_t floors = 0, floor = 0;
         bool rises = false;
         for (next = i; next < count && !edge_order(&edges[i], &edges[next]); ++next) {
@@ -336,17 +401,12 @@ static bool raise_walls(LevelMesh *mesh) {
             rises = rises || edges[next].rises;
         }
         if (floors != 1 || rises) continue;
-        const LevelTriangle *tri = &mesh->tris[edges[floor].tri];
-        const float *a = tri->v[edges[floor].corner], *b = tri->v[(edges[floor].corner + 1) % 3];
-        if (!edge_is_open(mesh, a, b)) continue;
-        const float a_top[3] = {a[0], a[1] + WALL_UNITS, a[2]}, b_top[3] = {b[0], b[1] + WALL_UNITS, b[2]};
-        /* The front of the wall looks back over the floor. The grid is not told of walls until it is built again. */
-        const LevelTriangle kind = {.water = -INFINITY, .surface = tri->surface, .wall = true};
-        add_triangle(mesh, b, a, a_top, kind);
-        add_triangle(mesh, b, a_top, b_top, kind);
+        const LevelTriangle tri = mesh->tris[edges[floor].tri]; /* a copy, for the list may move while it grows */
+        const float *a = tri.v[edges[floor].corner], *b = tri.v[(edges[floor].corner + 1) % 3];
+        if (edge_is_open(mesh, a, b)) ok = raise_wall(mesh, a, b, tri.surface);
     }
     free(edges);
-    return true;
+    return ok;
 }
 
 int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
@@ -354,8 +414,8 @@ int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
     LevelMesh *mesh = calloc(1, sizeof *mesh);
     if (!mesh) return MOTECH_ERR_NOMEM;
     const Pack_CollisionMesh *solid = &file->solid;
-    /* Room for each triangle and a wall of two on each of its edges. */
-    mesh->tris = malloc(((size_t)solid->tri_count * 7 + 1) * sizeof *mesh->tris);
+    mesh->room = solid->tri_count + 64; /* and it grows with the walls */
+    mesh->tris = malloc((size_t)mesh->room * sizeof *mesh->tris);
     if (!mesh->tris) goto fail;
     for (uint32_t i = 0; i < solid->tri_count; ++i) {
         const Pack_Surface *surface = &file->surfaces[solid->surface[i]];

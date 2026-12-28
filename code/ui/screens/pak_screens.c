@@ -16,6 +16,7 @@
 
 #include "input/in_pak_shelf.h"
 #include "motech/status.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
@@ -52,7 +53,7 @@ enum { ALPHA_LINES = 97, ALPHA_EMBLEM = 148 };
 enum { ALPHA_NOT_CHOSEN = 128 };
 /** The size of the pictures of the archive in its own pixels: a boxed icon, an arrow, which lies on its side for up and down,
  * and the A button. */
-enum { BOXED_WIDE = 30, BOXED_HIGH = 24, ARROW_LONG = 10, ARROW_DEEP = 4, BUTTON_SIDE = 13 };
+enum { BOXED_WIDE = 30, BOXED_HIGH = 24, ARROW_LONG = 10, ARROW_DEEP = 4 };
 
 /** The window pixels of one pixel of the frame pictures, and the top of the frame. The two halves meet in the middle. */
 #define FRAME_PX 7.44f
@@ -84,7 +85,7 @@ enum { ANOTHER_NODES = PAK_PAGE_COUNT, PAGE_NODES_COUNT };
 static PageNodes s_pages[PAGE_NODES_COUNT];
 static PageNodes *s_page;
 
-static const MwuiWiden k_window = {.from = MWUI_PAGE_COLUMNS};
+static const MwuiWiden k_window = {.most = 0.0f};
 
 /**
  * Gives the cells of a box of the reference window.
@@ -484,6 +485,9 @@ static void add_letter(int index, float middle)
     }
 }
 
+/** The text key of the keycap of the confirm input, which is read again at every draw. */
+static const char k_confirm_cap[] = "pak.confirm.cap";
+
 /** Builds the name entry: the seven letters on their lines and what the controller does to them. */
 static void page_name(void)
 {
@@ -511,7 +515,7 @@ static void page_name(void)
     add_bare(MWUI_BUTTON, PAK_ID_NAME_ARROW_LEFT, px(icons - 36.0f, side - 30.0f, icons, side + 30.0f));
     add_bare(MWUI_BUTTON, PAK_ID_NAME_ARROW_RIGHT, px(icons, side - 30.0f, icons + 36.0f, side + 30.0f));
     const float done = hints + 2.0f * hint_pitch;
-    (void)add_icon(UI_ART_BUTTON_A, icons, done, BUTTON_SIDE, BUTTON_SIDE);
+    add_line(MWUI_LABEL, icons - 36.0f, icons + 26.0f, done, FACE_SMALL, "")->text_key = k_confirm_cap;
     add_bare(MWUI_BUTTON, PAK_ID_OK, px(icons - 36.0f, done - LINE_HALF, 1020.0f, done + LINE_HALF));
     MwuiStep *letter = steps_of(row_of(PAK_ID_NAME_SLOT));
     letter->up = PAK_ID_NAME_UP;
@@ -854,16 +858,20 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
 }
 
 /**
- * Answers the text callback of the registry. Every word of a page is literal in its tree, so no key has words here.
+ * Answers the text callback of the registry. Every word of a page is literal in its tree. Only the keycap of the confirm input
+ * is not, since it follows the device Player 1 touched last.
  * @param state Unused.
- * @param key Unused.
- * @return nullptr.
+ * @param key The text key.
+ * @return The keycap, empty while nothing is bound to confirm, or nullptr for any other key.
  */
 static const char *page_text(void *state, const char *key)
 {
+    static char cap[PROMPT_LINE_BYTES];
     (void)state;
-    (void)key;
-    return nullptr;
+    if (!key || strcmp(key, k_confirm_cap) != 0)
+        return nullptr;
+    const int status = prompt_confirm_cap(cap, sizeof cap);
+    return status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND ? cap : nullptr;
 }
 
 /**

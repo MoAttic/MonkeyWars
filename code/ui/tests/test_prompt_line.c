@@ -145,6 +145,26 @@ static void test_strap_names_the_options_input(void) {
           "a buffer too short and missing words are refused");
 }
 
+/* The keycap of the confirm input alone follows the device, and an unbound keyboard has none. */
+static void test_confirm_cap(void) {
+    char cap[PROMPT_LINE_BYTES];
+    IN_SeatUnbind(0);
+    InTest_Key(SDL_SCANCODE_DOWN, true);
+    motech_config_unbind_all(IN_Config());
+    check(prompt_confirm_cap(cap, sizeof cap) == MOTECH_ERR_NOT_FOUND && cap[0] == '\0', "an unbound confirm has no cap");
+    bind_only("f5");
+    check(prompt_confirm_cap(cap, sizeof cap) == MOTECH_OK && !strcmp(cap, MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK),
+          "the keyboard shows its confirm key alone");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_confirm_cap(cap, sizeof cap) == MOTECH_OK &&
+              !strcmp(cap, MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK),
+          "a pad shows its confirm button alone");
+    IN_SeatUnbind(0);
+    char tiny[4];
+    check(prompt_confirm_cap(tiny, sizeof tiny) == MOTECH_ERR_INVALID && tiny[0] == '\0' &&
+              prompt_confirm_cap(nullptr, sizeof cap) == MOTECH_ERR_INVALID,
+          "a buffer too short or missing is refused");
+}
+
 /* The two lines that say how to turn: the stick for a pad, the keys bound to left and right for the keyboard. */
 static void test_turn_lines_match_the_family(void) {
     char first[PROMPT_LINE_BYTES], second[PROMPT_LINE_BYTES];
@@ -158,8 +178,17 @@ static void test_turn_lines_match_the_family(void) {
               !strcmp(second, "OR " MWUI_CAP_MARK "cap/kb_d" MWUI_CAP_MARK),
           "the keyboard reads its own keys and no stick");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_turn(0, first, sizeof first) == MOTECH_OK &&
+              prompt_turn(1, second, sizeof second) == MOTECH_OK && !strcmp(first, "PRESS LEFT") && !strcmp(second, "OR RIGHT"),
+          "a modern pad with no button bound names the directions and no stick");
+    check(IN_KeymapAssignMenu(IN_Config(), "pad12", IN_MENU_LEFT) == MOTECH_OK &&
+              IN_KeymapAssignMenu(IN_Config(), "pad13", IN_MENU_RIGHT) == MOTECH_OK &&
+              prompt_turn(0, first, sizeof first) == MOTECH_OK && prompt_turn(1, second, sizeof second) == MOTECH_OK &&
+              !strcmp(first, "PRESS " MWUI_CAP_MARK "cap/pad_dpad_left" MWUI_CAP_MARK) &&
+              !strcmp(second, "OR " MWUI_CAP_MARK "cap/pad_dpad_right" MWUI_CAP_MARK),
+          "a modern pad reads the buttons that turn");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_CLASSIC) == MOTECH_OK && prompt_turn(0, first, sizeof first) == MOTECH_OK &&
               prompt_turn(1, second, sizeof second) == MOTECH_OK && !strcmp(first, "MOVE STICK") && !strcmp(second, "< OR >"),
-          "a pad reads the stick");
+          "the cartridge's own pad reads the stick");
     IN_SeatUnbind(0);
     char tiny[2];
     check(prompt_turn(0, tiny, sizeof tiny) == MOTECH_ERR_INVALID && tiny[0] == '\0' &&
@@ -196,6 +225,7 @@ int main(void) {
     test_pad_families_and_layouts();
     test_line_follows_the_last_device();
     test_strap_names_the_options_input();
+    test_confirm_cap();
     test_turn_lines_match_the_family();
     test_refusals();
     IN_Shutdown();

@@ -345,12 +345,13 @@ static int select_character_action(const MwuiAction *action) {
         return accept ? lock_random(player) : MOTECH_OK;
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
-        *cursor = id;
-        *named = -1;
-        if (accept) {
-            return Menu_StepPlayerCostume(player);
+        if (!accept) {
+            *cursor = id;
+            *named = -1;
+            return MOTECH_OK;
         }
-        return MOTECH_OK;
+        /* The options input presses the strap from any square and leaves the cursor there. The question mark offers no costume. */
+        return *cursor == UI_SELECT_ID_CHARACTER_RANDOM ? MOTECH_OK : Menu_StepPlayerCostume(player);
     }
     return action->kind == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }

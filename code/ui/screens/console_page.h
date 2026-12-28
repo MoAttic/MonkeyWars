@@ -22,7 +22,7 @@ enum { PAGE_SPARE_RIGHT = 12 };
 
 /** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
  * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. */
-[[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
+[[maybe_unused]] static const MwuiWiden k_console_widen = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
                                                           .right = PAGE_SPARE_RIGHT};
 
 /** The cell rows over which each end of a pane of glass clears into what is behind it. */

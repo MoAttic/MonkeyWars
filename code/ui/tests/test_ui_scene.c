@@ -1712,7 +1712,7 @@ void G_ResultsTrialSnapshot(ResultsView *view)
 }
 
 /** The page of the match results: square cells, as wide as a 4:3 picture at the most. */
-static const MwuiWiden g_results_page = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+static const MwuiWiden g_results_page = {.most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
 
 /**
  * Draws the match results and checks the frame of the page: black over the whole window, the rock in the plain glass alone,

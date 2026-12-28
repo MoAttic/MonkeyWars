@@ -222,7 +222,7 @@ enum { MEDAL_CELL_ALPHA = 110 };
 enum { MEDAL_RINGS = 7, MEDAL_SQUARES = 2 * MEDAL_RINGS * MEDAL_FULL_ROWS };
 
 /** The page takes every width. The squares stand between the console and the bar. */
-static const MwuiWiden k_badges_widen = {.from = MWUI_PAGE_COLUMNS, .left = 102, .right = 20};
+static const MwuiWiden k_badges_widen = {.left = 102, .right = 20};
 
 static const MwuiNode k_badges_glass[] = {
     PAGE_WIDE_GLASS(90, 18, 187, 183),

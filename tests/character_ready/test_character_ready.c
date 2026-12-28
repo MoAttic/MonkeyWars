@@ -467,6 +467,7 @@ static void check_character_turns(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(0)->choice == 1 &&
                    entry_of(0)->kind == KEY_FIRST,
                "the strap turns the costume and keeps the character");
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->cursor[0] == UI_SELECT_ID_NONE, "the options input leaves the cursor on the character");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(0)->choice == 1,
                "the cursor back on the same character keeps the costume");
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);

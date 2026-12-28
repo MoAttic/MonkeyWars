@@ -506,12 +506,12 @@ static void page_cells(void)
     }
 }
 
-/** A square page keeps its cells square at every window shape, widens in steps, holds each child to its side and gives a spare
+/** A square page keeps its cells square at every window shape, takes the whole width up to its most, holds each child to its side and gives a spare
  * child no area while it does not fit. */
 static void square_page(void)
 {
-    static const MwuiWiden steps = {.from = 306, .by = 68, .most = 442, .left = 102, .right = 102};
-    static const MwuiWiden any = {.from = 284, .left = 102, .right = 20};
+    static const MwuiWiden held = {.most = 442, .left = 102, .right = 102};
+    static const MwuiWiden any = {.left = 102, .right = 20};
     static const MwuiNode inner[] = {{.kind = MWUI_IMAGE, .cells = {2, 2, 100, 217}}};
     static const MwuiNode nodes[] = {
         {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(inner)},
@@ -523,29 +523,29 @@ static void square_page(void)
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_LEFT_CENTRE, .cells = {85, 19, 23, 4}},
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_CENTRE_RIGHT, .cells = {177, 19, 22, 4}},
     };
-    const MwuiNode page = {.kind = MWUI_PAGE, .square = &steps, MWUI_CHILDREN(nodes)};
+    const MwuiNode page = {.kind = MWUI_PAGE, .square = &held, MWUI_CHILDREN(nodes)};
     MwuiBox b[10];
-    /* 400 cells across at 10 pixels a cell: the page takes 374 of them and leaves 13 on each side. */
+    /* 400 cells across at 10 pixels a cell: the page takes them all, so its sides stand at the edges of the window. */
     Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 4000, 2220}, 1.0f, b, 10) == 10, "a square page solves");
-    Test_Check(near(b[2].rect.x0, 150) && near(b[2].rect.x1, 1150) && near(b[2].rect.y0, 20) && near(b[2].rect.y1, 2190),
+    Test_Check(near(b[2].rect.x0, 20) && near(b[2].rect.x1, 1020) && near(b[2].rect.y0, 20) && near(b[2].rect.y1, 2190),
                "a child of a page inside it takes the hold of that page and keeps its shape");
-    Test_Check(near(b[3].rect.x0, 2850) && near(b[3].rect.x1, 3850), "the right side stays with the right edge");
+    Test_Check(near(b[3].rect.x0, 2980) && near(b[3].rect.x1, 3980), "the right side stays with the right edge");
     Test_Check(near(b[4].rect.x0, 1490) && near(b[4].rect.x1, 1830) && near(b[4].rect.y1 - b[4].rect.y0, 340),
                "a child with no hold stays in the middle and is square");
     Test_Check(near(b[5].rect.x0, 1150) && near(b[5].rect.x1, 1490) && b[6].rect.x1 <= b[6].rect.x0,
                "a spare child shows where it fits and has no area where it does not");
-    Test_Check(near(b[7].rect.x0, 1030) && near(b[7].rect.x1, 2980), "a span holds both edges");
-    Test_Check(near(b[8].rect.x0, 980) && near(b[8].rect.x1, 1660) && near(b[9].rect.x0, 2350) && near(b[9].rect.x1, 3020),
+    Test_Check(near(b[7].rect.x0, 900) && near(b[7].rect.x1, 3110), "a span holds both edges");
+    Test_Check(near(b[8].rect.x0, 850) && near(b[8].rect.x1, 1660) && near(b[9].rect.x0, 2350) && near(b[9].rect.x1, 3150),
                "a box may reach from an edge to the middle");
     /* Never past its most, never wider than a window as narrow as the grid, and in the middle of a tall one. */
-    const MwuiRect wide = mwui_square_box((MwuiRect){0, 0, 9000, 2220}, &steps, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
+    const MwuiRect wide = mwui_square_box((MwuiRect){0, 0, 9000, 2220}, &held, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
     Test_Check(near(wide.x0, 2290), "the page stops at its most");
-    const MwuiRect narrow = mwui_square_box((MwuiRect){0, 0, 2960, 2220}, &steps, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
-    Test_Check(near(narrow.x0, 0), "a window too narrow for the first step is taken whole");
+    const MwuiRect narrow = mwui_square_box((MwuiRect){0, 0, 2960, 2220}, &held, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
+    Test_Check(near(narrow.x0, 0), "a window a little wider than the grid is taken whole");
     const MwuiRect tall = mwui_square_box((MwuiRect){0, 0, 284, 1000}, &any, (MwuiCells){0, 0, 284, 222}, MWUI_HOLD_CENTRE);
     Test_Check(near(tall.x0, 0) && near(tall.x1, 284) && near(tall.y0, 389) && near(tall.y1, 611), "a tall window keeps the cells square");
     const MwuiRect free_width = mwui_square_box((MwuiRect){0, 0, 4000, 2220}, &any, (MwuiCells){284, 0, 0, 0}, MWUI_HOLD_RIGHT);
-    Test_Check(near(free_width.x1, 4000), "a page with no step takes every width");
+    Test_Check(near(free_width.x1, 4000), "a page with no most takes every width");
 }
 
 /** A pane of glass that names a width under the theme's least keeps it, and its rows are glass with it. */

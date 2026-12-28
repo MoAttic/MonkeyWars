@@ -6,9 +6,9 @@
  * each of four seats. Every box is in cells of the menu grid, read from pages 7 and 8 of the menu resource archive. The game
  * renders the 3D characters and items into the MWUI_VIEWPORT nodes.
  *
- * Both pages are square pages: the consoles keep the shape of their pictures at every window shape. A wide window moves them
- * apart in whole columns of the portrait grid, so the grid keeps its three columns in the middle and the columns beside it
- * show empty squares, fainter the farther out they stand. What is left over at the two sides of the window is black. On
+ * Both pages are square pages: the consoles keep the shape of their pictures at every window shape and stand at the two edges
+ * of the window. The grid keeps its three columns in the middle. Every whole column a wide window has room for beside it shows
+ * empty squares, fainter the farther out they stand, and the glass fills what is left up to the consoles. On
  * character select a veil over those squares and the glass deepens from the grid out to each console.
  *
  * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them those of the pack
@@ -98,7 +98,7 @@ static const MwuiCells k_item[UI_SELECT_PLAYERS] = {{103, 8, 79, 45}, {103, 51, 
 enum { RINGS_MAX = 20, GRID_CELL = 34 };
 /** The page with three columns of squares between the consoles, wider by one column on each side at a time. */
 enum { PAGE_THREE_COLUMNS = 306, PAGE_STEP = 2 * GRID_CELL };
-static const MwuiWiden k_widen = {.from = PAGE_THREE_COLUMNS, .by = PAGE_STEP, .most = PAGE_THREE_COLUMNS + PAGE_STEP * RINGS_MAX,
+static const MwuiWiden k_widen = {.most = PAGE_THREE_COLUMNS + PAGE_STEP * RINGS_MAX,
                                   .left = 102, .right = 102};
 static const float k_item_name_y[UI_SELECT_PLAYERS] = {53, 96, 137, 177};
 static const float k_dot_y[UI_SELECT_PLAYERS] = {46, 88, 130, 170};
@@ -438,12 +438,14 @@ enum { ARROW_Y = 102, PIN_WIDTH = 3, PIN_HEIGHT = 6, PIN_STEP = 7 };
 /** The colours of the ring track, as 0xRRGGBB. */
 enum { TRACK_LIT = 0xF2C14E, TRACK_DARK = 0x565B63 };
 
-/* The words of each strap. */
+/* The words of each strap and, in its round socket, the keycap of the input that presses it. */
 static const MwuiNode k_character_strap_left[] = {
     PAGE_WORDS("select.skins", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9),
+    PAGE_WORDS("select.options.cap", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_CENTRE, 62, 105, 15, 13),
 };
 static const MwuiNode k_character_strap_right[] = {
     PAGE_WORDS("select.skins", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 224, 108, 42, 9),
+    PAGE_WORDS("select.options.cap", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_CENTRE, 207, 105, 15, 13),
 };
 
 /**
@@ -970,7 +972,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};
-    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
+    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .step = &strap, .cells = {28, 104, 50, 14}});
     if (window.shown < window.columns) {
         add_turns(&page, window);
@@ -1372,7 +1374,7 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
                          .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
     add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
     /* The plate has the cartridge's C-up button in its picture. The keycap of the input that turns the team covers it. */
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.join.cap", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.options.cap", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
                          .align = MWUI_ALIGN_CENTRE, .cells = {240, y + 7.5f, 14, 11}});
     add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[bot],
                          .cells = {102, y, 161, 34}}); /* the row takes the pointer on its arrows too */
@@ -1462,7 +1464,7 @@ static const char *join_prompt(const char *key) {
         static char strap[PROMPT_LINE_BYTES];
         return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
     }
-    if (strcmp(key, "select.join.cap") == 0) {
+    if (strcmp(key, "select.options.cap") == 0) {
         static char cap[PROMPT_LINE_BYTES];
         return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
     }

@@ -430,9 +430,7 @@ typedef enum Side { SIDE_LEFT, SIDE_MIDDLE, SIDE_RIGHT } Side;
  */
 static MwuiRect square_of(MwuiCells cells, Side side, float w, float h) {
     const float cell = fminf(w / 284.0f, h / 222.0f);
-    float columns = w / cell;
-    if (columns > 306.0f)
-        columns = 306.0f + 68.0f * fminf(floorf((columns - 306.0f) / 68.0f), 20.0f);
+    const float columns = fminf(w / cell, 306.0f + 68.0f * 20.0f);
     const float wider = columns - 284.0f;
     const float x = (w - columns * cell) * 0.5f + (cells.x + (side == SIDE_LEFT ? 0.0f : side == SIDE_RIGHT ? wider : wider * 0.5f)) * cell;
     const float y = (h - 222.0f * cell) * 0.5f + cells.y * cell;
@@ -677,9 +675,10 @@ static void check_veils(float w, float h) {
  * @param assets The assets.
  */
 static void check_widescreen(const UI_Assets *assets) {
-    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}, {1920, 810}, {640, 480}, {3840, 1080}};
-    /* The columns of squares beside the grid: one at 16:9, three at 21:9, none in a window as narrow as the cartridge's. */
-    static const int rings[sizeof sizes / sizeof sizes[0]] = {1, 1, 0, 1, 3, 0, 7};
+    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}, {1920, 810}, {640, 480}, {3840, 1080},
+                                      {3344, 2074}, {1920, 1200}};
+    /* The columns of squares beside the grid: one at 16:9, three at 21:9, none at 16:10 and narrower. */
+    static const int rings[sizeof sizes / sizeof sizes[0]] = {1, 1, 0, 1, 3, 0, 7, 0, 0};
     static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
@@ -702,6 +701,11 @@ static void check_widescreen(const UI_Assets *assets) {
             check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
             Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x1 < s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x0,
                        "the consoles do not meet");
+            /* The picture of a console starts two cells in from the edge of its page, so more than that is an unused bar. */
+            const float edge = 2.0f * fminf(w / 284.0f, h / 222.0f) + 1.0f;
+            Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x0 <= edge &&
+                           s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x1 >= w - edge,
+                       "the consoles stand at the two edges of the window");
             /* the racks end at cell 85 on the left and start at cell 199 on the right */
             const float inner_left = square_of((MwuiCells){85, 0, 0, 0}, SIDE_LEFT, w, h).x0;
             const float inner_right = square_of((MwuiCells){199, 0, 0, 0}, SIDE_RIGHT, w, h).x0;
@@ -764,6 +768,9 @@ static void check_characters(const UI_Assets *assets) {
     Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
                    s_action.id == UI_SELECT_ID_CHARACTER_RANDOM && s_action.seat == 0,
                "down from the first character is the question mark");
+    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                   s_action.id == UI_SELECT_ID_CHARACTER_COSTUME && s_action.seat == 0,
+               "the options input presses the skins strap from any square");
     s_game.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM; /* as the game keeps it */
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK &&
                    UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM,

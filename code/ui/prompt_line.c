@@ -64,6 +64,20 @@ static const char *first_keyboard_bind(int target)
     return NULL;
 }
 
+int prompt_confirm_cap(char *out, size_t capacity)
+{
+    char line[PROMPT_LINE_BYTES];
+    const int status = prompt_confirm_input(line, sizeof line);
+    if (!out || capacity == 0)
+        return MOTECH_ERR_INVALID;
+    out[0] = '\0';
+    if (status != MOTECH_OK)
+        return status;
+    /* The line is the keycap between its two marks and then the noun. */
+    const char *end = strrchr(line, MWUI_CAP_MARK[0]);
+    return whole_line(out, capacity, snprintf(out, capacity, "%.*s", (int)(end - line) + 1, line));
+}
+
 int prompt_confirm_input(char *out, size_t capacity)
 {
     if (!out || capacity == 0)
@@ -88,13 +102,14 @@ int prompt_confirm_input(char *out, size_t capacity)
     return write_input(out, capacity, &cap, strncmp(key, "mouse", 5) ? "KEY" : "BUTTON");
 }
 
-/** The pad keys that are buttons; a higher pad key number is a trigger or a stick direction. */
-enum { PAD_BUTTON_KEYS = 15 };
+/** The pad keys that are buttons. A higher pad key number is a trigger or a stick direction. The keys count the buttons in the
+ * order of SDL without the guide button, which is the last of them. */
+enum { PAD_KEY_GUIDE = 14, PAD_BUTTON_KEYS = 15, PAD_BUTTON_GUIDE = 5 };
 
 /**
  * Finds the pad button the config binds to a menu action.
  * @param target an IN_MenuTarget value
- * @return the button of the first pad key that is one, or -1 when no pad button is bound to it
+ * @return the SDL button of the first pad key that is one, or -1 when no pad button is bound to it
  */
 static int first_pad_button(int target)
 {
@@ -106,8 +121,11 @@ static int first_pad_button(int target)
         char *end = NULL;
         const long button = strtol(keys[i] + 3, &end, 10);
         const bool number = end != keys[i] + 3 && *end == '\0';
-        if (number && button >= 0 && button < PAD_BUTTON_KEYS)
-            return (int)button;
+        if (number && button >= 0 && button < PAD_BUTTON_KEYS) {
+            if (button == PAD_KEY_GUIDE)
+                return PAD_BUTTON_GUIDE;
+            return (int)button + (button >= PAD_BUTTON_GUIDE ? 1 : 0);
+        }
     }
     return -1;
 }
@@ -169,11 +187,13 @@ int prompt_turn(int right, char *out, size_t capacity)
     const int status = input_menu_family(&family);
     if (status != MOTECH_OK)
         return status;
-    if (family != INPUT_FAMILY_KBM)
+    if (family == INPUT_FAMILY_LEGACY)
         return whole_line(out, capacity, snprintf(out, capacity, "%s", right ? "< OR >" : "MOVE STICK"));
     const int target = right ? IN_MENU_RIGHT : IN_MENU_LEFT;
-    const char *words = right ? "OR" : "PRESS";
-    return write_bound(target, family, words, out, capacity);
+    SteelCap cap;
+    if (!bound_cap(target, family, &cap))
+        return whole_line(out, capacity, snprintf(out, capacity, "%s", right ? "OR RIGHT" : "PRESS LEFT"));
+    return write_bound(target, family, right ? "OR" : "PRESS", out, capacity);
 }
 
 int prompt_press_confirm(char *out, size_t capacity)

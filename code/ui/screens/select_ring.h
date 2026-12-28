@@ -33,8 +33,8 @@ static inline int SelectRing_Columns(int packs) {
 }
 
 /**
- * The columns a window has room for beside each side of the grid. The page of the screen is 306 cells wide with none and 68
- * cells wider for each. A page width read back from whole pixels may miss a step by less than 2 cells.
+ * The columns a window has room for beside each side of the grid. The page of the screen takes 306 cells with none and 68 cells
+ * more for each, and the glass fills the room of a part of a column. A page width read back from whole pixels may miss a step by less than 2 cells.
  * @param cells The width of the page in cells.
  * @return 0 to SELECT_RING_SIDES_MAX.
  */

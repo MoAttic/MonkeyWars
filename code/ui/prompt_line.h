@@ -39,6 +39,15 @@ int prompt_confirm_input(char *out, size_t capacity);
 int prompt_press_confirm(char *out, size_t capacity);
 
 /**
+ * Writes the inline keycap of the input Player 1 confirms with, with no words.
+ * @param out Receives the line, PROMPT_LINE_BYTES is enough.
+ * @param capacity Size of out.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with an empty line for a keyboard with nothing bound to confirm, MOTECH_ERR_INVALID
+ *         for a missing buffer or a line that does not fit, or the status the seat family read returned.
+ */
+int prompt_confirm_cap(char *out, size_t capacity);
+
+/**
  * Writes the words on the strap of a console page and the inline keycap of the input that presses it: the first key the
  * config binds to the options menu action, or on a pad family the first pad button it binds to it.
  * @param words The words of the strap.
@@ -50,9 +59,9 @@ int prompt_press_confirm(char *out, size_t capacity);
 int prompt_strap(const char *words, char *out, size_t capacity);
 
 /**
- * Writes one of the two lines that say how to turn through the choices of a page. A pad family reads "MOVE STICK" and then
- * "< OR >". The keyboard family reads "PRESS" with the keycap bound to the menu's left and then "OR" with the one bound to
- * its right.
+ * Writes one of the two lines that say how to turn through the choices of a page: "PRESS" with the keycap of the key or pad
+ * button bound to the menu's left and then "OR" with the one bound to its right. An action with no such input reads "LEFT" or
+ * "RIGHT" for its cap. The cartridge's own pad alone reads "MOVE STICK" and then "< OR >".
  * @param right 0 for the first line, else the second.
  * @param out Receives the line, PROMPT_LINE_BYTES is enough.
  * @param capacity Size of out.

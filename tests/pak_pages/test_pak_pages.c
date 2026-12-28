@@ -369,7 +369,7 @@ static bool is_pak_art(const char *key)
 {
     static const char *const art[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
                                       UI_ART_SCANLINE,       UI_ART_PAK_CARD,        UI_ART_PAK_LOAD,      UI_ART_PAK_CREATE,
-                                      UI_ART_PAK_DELETE,     UI_ART_PAK_MANAGE,      UI_ART_BUTTON_A,
+                                      UI_ART_PAK_DELETE,     UI_ART_PAK_MANAGE,
                                       UI_ART_ARROWS_UPRIGHT, UI_ART_ARROW_LEFT,      UI_ART_ARROW_RIGHT};
     for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
         if (!strcmp(key, art[i]))

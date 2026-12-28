@@ -70,11 +70,10 @@ typedef enum {
     MWUI_HOLD_CENTRE_RIGHT  /* the left side with the middle, the right side with the right edge */
 } MwuiHold;
 
-/* How a square page takes a wide window. Its cells stay square, so a picture of the archive keeps its shape, and the room the
- * window has beside the grid widens the page in columns of cells. The rest stays free on both sides. */
+/* How a square page takes a wide window. Its cells stay square, so a picture of the archive keeps its shape, and all the room
+ * the window has beside the grid widens the page, so its two edges stand at the edges of the window. */
 typedef struct {
-    float from, by, most; /* the page is from cells wide, then wider by whole steps of by cells up to most. A step of 0 takes
-                             every width, and a window narrower than from takes the whole of it */
+    float most; /* the page is never wider than so many cells and the rest stays free on both sides. 0 for every width */
     float left, right;    /* the cells at the two edges a spare box keeps clear of */
     float least; /* the page is never narrower than so many cells. A window with less room gets smaller cells. 0 for none */
 } MwuiWiden;

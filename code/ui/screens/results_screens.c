@@ -53,7 +53,7 @@ enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY
 enum { TABLE_ROWS = 4 };
 
 /** The page is as wide as the 4:3 picture of the cartridge at the most, whatever the window. */
-static const MwuiWiden k_picture_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+static const MwuiWiden k_picture_widen = {.most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
 
 /** The rows of the glass, the heading line, the table, the save line, the actions and the level name, and the height of a line
  * of each font, in cells of the menu grid. */

@@ -121,7 +121,7 @@ static void spec_buffers(void) {
         Test_Check(!Runner_RequestMatch(&hostile, err, sizeof err) && !Runner_MatchPending(),
                    "and never become a request");
         char seats[64];
-        const size_t made = Com_MatchSeatsFormat(hostile.characters, seats, sizeof seats);
+        const size_t made = Com_MatchCharactersFormat(hostile.characters, seats, sizeof seats);
         Test_Check(made == strlen(seats), "seat text of extreme ids");
         /* The conversion copies every field as it is, both ways. */
         RunnerMatch match;

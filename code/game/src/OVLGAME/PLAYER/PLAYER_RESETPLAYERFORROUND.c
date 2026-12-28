@@ -418,6 +418,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
             player->slots[i].category = -1;
         }
     }
+    player->packs[3].owned = player->packs[7].owned = 0; /* the power weapons */
     carried = ((LevelActor *)(player->attachedEffect));
     if (carried != 0) {
         releaseState(carried, &carried->behavior.flags);

@@ -26,7 +26,9 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "assets/builtin_art.h"
+#include "PORT/PACK_ARMS.H"
 #include "assets/pack_additive.h"
+#include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
 #include "motech/status.h"
@@ -57,6 +59,32 @@ s32 g_hudReferenceViewportWidth = 320;
 s32 g_hudReferenceViewportHeight = 240;
 f32 g_menuModelFillColor[5] = {255.0f, 255.0f, 255.0f, 255.0f, 255.0f};
 s32 g_menuModelFillEnabled;
+
+double g_tickSeconds = 1.0 / 60.0;
+
+/* The one pack weapon, which turns 90 degrees a second from 30 and leans by 10. */
+static constexpr uint32_t ARMS_KEY = 0x4F1234;
+static const Pack_Weapon s_zapper = {
+    .spec = {.preview = {.scale = 2.0f, .yaw = 30.0f, .pitch = -10.0f, .y_offset = 0.5f, .spin_speed = 90.0f}}};
+static s32 s_shown = -1; /* the pack weapon the page shows */
+static bool s_broken;    /* it does not load */
+static int s_arms_draws, s_arms_placed;
+static CVector3 s_turn, s_spin, s_scale;
+
+s32 Equip_PackWeaponShown(s32 player) {
+    return player == 0 ? s_shown : -1;
+}
+
+const Pack_Weapon *Pack_ArsenalByNumber(int number) {
+    Test_Check(number >= PACK_WEAPON_FIRST, "only a pack weapon is asked for");
+    return &s_zapper;
+}
+
+uint32_t PackArms_MenuModel(s32 number, float *size) {
+    Test_Check(number >= PACK_WEAPON_FIRST, "only a pack weapon has a model of its own");
+    *size = 2.0f;
+    return s_broken ? 0 : ARMS_KEY;
+}
 
 /** What the finished trial gave, as the recorder says it. */
 static TrialOutcome s_outcome = {.reward = -1};
@@ -238,8 +266,12 @@ bool Geometry_ModelHeld(uint32_t key) {
 void Preview_DrawMenuModelItem(MenuModelItem *item);
 
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
-    Test_Check(key == s_mark_key, "the mark is drawn by the key it was adopted under");
-    ++s_mark_draws;
+    Test_Check(key == ARMS_KEY || key == s_mark_key, "the mark is drawn by the key it was adopted under");
+    if (key == ARMS_KEY) {
+        ++s_arms_draws;
+    } else {
+        ++s_mark_draws;
+    }
     Preview_DrawMenuModelItem(item);
 }
 
@@ -296,19 +328,20 @@ s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *p
                                        CVector3 position) {
     (void)preview;
     (void)modelId;
-    (void)scale;
     (void)position;
+    s_scale = scale;
+    ++s_arms_placed;
     return 0;
 }
 
 void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation) {
     (void)item;
-    (void)rotation;
+    s_turn = rotation;
 }
 
 void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed) {
     (void)item;
-    (void)speed;
+    s_spin = speed;
 }
 
 s32 Model_SetPreviewModel(MenuModelItem *item, s32 model) {
@@ -792,6 +825,33 @@ static void check_reward(void) {
     s_outcome = (TrialOutcome){.reward = -1};
 }
 
+/** A pack weapon turns on the loadout page and as a reward by its menu preview, placed once for each weapon shown. */
+static void check_arms(void) {
+    s_top = UI_SELECT_OWNER_EQUIPMENT;
+    s_shown = PACK_WEAPON_FIRST;
+    s_arms_draws = s_arms_placed = 0;
+    Menu_DrawModels();
+    Test_Check(s_arms_draws == 1 && s_arms_placed == 1, "the row shows the pack weapon");
+    Test_Check(s_scale.x == 13.0f && s_turn.x == -10.0f && s_turn.y == 30.0f && fabsf(s_spin.y - 1.5f) < 1e-5f,
+               "in the size, the lean, the turn and the spin of its preview");
+    Menu_DrawModels();
+    Test_Check(s_arms_draws == 2 && s_arms_placed == 1, "it turns on without being placed again");
+    s_shown = PACK_WEAPON_FIRST + 1;
+    Menu_DrawModels();
+    Test_Check(s_arms_placed == 2, "the next weapon starts afresh");
+    s_broken = true;
+    Menu_DrawModels();
+    Test_Check(s_arms_draws == 3, "one that does not load draws nothing");
+    s_broken = false;
+    s_shown = -1;
+
+    s_top = RESULTS_OWNER_PREVIEW;
+    s_outcome = (TrialOutcome){.serial = 9, .reward = -1, .pack_weapon = PACK_WEAPON_FIRST};
+    Menu_DrawModels();
+    Test_Check(s_arms_draws == 4 && s_scale.x == 60.0f, "a reward fills its page");
+    s_outcome = (TrialOutcome){.reward = -1};
+}
+
 /**
  * Runs the checks over the size matrix, with a page box that fills the window and with a 4:3 one.
  * @return 0 when every check passed
@@ -808,6 +868,7 @@ int main(void) {
             check_reward();
         }
     }
+    check_arms();
     check_plan();
     check_arena();
     check_pause();

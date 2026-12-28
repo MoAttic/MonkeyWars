@@ -29,7 +29,8 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 if(RAGE_SANITIZERS)
     # ASan registers every global of a unit, which keeps tables of the whole game alive past --gc-sections.

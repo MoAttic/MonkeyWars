@@ -18,6 +18,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "FX/FX_LINE.H"
 extern Box g_cameraVolumeBounds;
 #include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/S1.H"
@@ -254,6 +255,58 @@ static bool DrawPropGlow(void) {
         }
     }
     return count != 0;
+}
+
+/* The longest piece of a line, whose vertex records then fit their 16 bits, and the most pieces of one line. */
+static constexpr f32 FX_LINE_PIECE = 2000.0f;
+enum { FX_LINE_PIECES = 64 };
+
+void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 alpha) {
+    static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
+    /* The middle row of the puff mask runs across the line, so it fades to both edges and to no end. */
+    const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE), middle = 0.5f * full;
+    const f32 way[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
+    const f32 length = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+    f32 right[3], up[3], side[3];
+
+    if (!(length > 0.0f) || !ViewBasis(right, up)) {
+        return;
+    }
+    const f32 look[3] = {right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]};
+    side[0] = way[1] * look[2] - way[2] * look[1];
+    side[1] = way[2] * look[0] - way[0] * look[2];
+    side[2] = way[0] * look[1] - way[1] * look[0];
+    const f32 across = sqrtf(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+    if (!(across > 0.0f)) {
+        return; /* it runs straight away from the eye */
+    }
+    const s32 wanted = (s32)ceilf(length / FX_LINE_PIECE), pieces = wanted < FX_LINE_PIECES ? wanted : FX_LINE_PIECES;
+    BeginTintedDraws();
+    Effect_SetBlend(R_BLEND_ADDITIVE);
+    Effect_SetIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    SetTint(color, alpha);
+    for (s32 piece = 0; piece < pieces; piece++) {
+        f32 ends[2][3], origin[3], corners[4][3];
+        FxRecord records[4];
+        for (s32 k = 0; k < 3; k++) {
+            const f32 start = k == 0 ? from.x : k == 1 ? from.y : from.z;
+            const f32 half = side[k] / across * 0.5f * width;
+            ends[0][k] = start + way[k] * (f32)piece / (f32)wanted;
+            ends[1][k] = start + way[k] * (f32)(piece + 1) / (f32)wanted;
+            origin[k] = 0.5f * (ends[0][k] + ends[1][k]);
+            corners[0][k] = ends[0][k] - half;
+            corners[1][k] = ends[0][k] + half;
+            corners[2][k] = ends[1][k] + half;
+            corners[3][k] = ends[1][k] - half;
+        }
+        for (s32 c = 0; c < 4; c++) {
+            records[c] = RecordAt(corners[c], origin, FX_SMOKE_STEPS, c == 1 || c == 2 ? full : 0.0f, middle);
+        }
+        PlaceRecords(origin, FX_SMOKE_STEPS);
+        Effect_Check(Effect_DrawTriangles(records, 4, indices, 6));
+    }
+    Geometry_InvalidateMaterialKeys();
+    TextLoad_ResetTextureCache();
 }
 
 void Fx_RegisterMasks(void) {

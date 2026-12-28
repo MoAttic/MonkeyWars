@@ -7,9 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_arsenal.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_unlock.h"
 #include "motech/fs.h"
+#include "pack_weapon_fixture.h"
 #include "packaging/native/inst_zip.h"
 #include "tests/test_check.h"
 
@@ -223,6 +225,78 @@ static void check_music(void)
                    tracks[0].fade_ms == 1500 && !strcmp(tracks[1].path, "music/good/a.mid") && tracks[1].gain == 1.0f &&
                    tracks[1].fade_ms == 0,
                "in the order of pack.json");
+    Pack_AdditiveClose();
+}
+
+/* Writes <user>/packs/<id> with four weapons: a good one, one of the power slot, one whose document is wrong and one whose
+ * order is taken. The last names a document that is not there. */
+static void armed_pack(const char *user, const char *id, const char *good, const char *power, const char *twin)
+{
+#define ARMS(name, order) "{\"id\":\"" name "\",\"title\":\"Zap\",\"order\":" order ",\"weapon\":\"data/%s/" name "/weapon.json\"}"
+    static char json[4096];
+    static const char *const files[] = {"models/%s/view.glb", "models/%s/held.glb", "models/%s/shot.glb", "images/%s/icon.png",
+                                        "data/%s/zapper/view.bin"};
+    char path[1024], error[160] = "", name[128];
+    put(path, sizeof path, "%s/packs/%s", user, id);
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
+    put(path, sizeof path, "%s/packs/%s/%s.modpak", user, id, id);
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
+    Test_Check(zip != nullptr, error);
+    put(json, sizeof json,
+        "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"characters\":[],\"arenas\":[],"
+        "\"weapons\":[" ARMS("bolt", "2") "," ARMS("zapper", "1") "," ARMS("wrong", "3") "," ARMS("twin", "2") "," ARMS("gone", "9") "]}",
+        id, id, id, id, id, id);
+#undef ARMS
+    put(name, sizeof name, "data/%s/pack.json", id);
+    add(zip, name, json);
+    for (size_t i = 0; i < sizeof files / sizeof *files; ++i) {
+        put(name, sizeof name, files[i], id);
+        add(zip, name, "x");
+    }
+    const char *const documents[][2] = {{"zapper", good}, {"bolt", power}, {"wrong", good}, {"twin", twin}};
+    for (size_t i = 0; i < 4; ++i) {
+        put(name, sizeof name, "data/%s/%s/weapon.json", id, documents[i][0]);
+        add(zip, name, documents[i][1]);
+    }
+    Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
+}
+
+/** Weapons are numbered through all packs, one that does not fit is hidden alone, and the menus get the open ones by slot. */
+static void check_arms(void)
+{
+#define BODY FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}"
+    static const char zapper[] = "{" FX_ARMS_HEAD("zapper") "\"slot\":\"main\"," BODY;
+    static const char bolt[] = "{" FX_ARMS_HEAD("bolt") "\"slot\":\"power\"," BODY;
+    static const char twin[] = "{" FX_ARMS_HEAD("twin") "\"slot\":\"main\"," BODY;
+#undef BODY
+    char user[600];
+    put(user, sizeof user, "%s/arms", root);
+    armed_pack(user, "zest", zapper, bolt, twin);
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 1, "the armed pack opens");
+    const Pack_Additive *zest = Pack_AdditiveAt(0);
+    Test_Check(zest->weapon_count == 2 && !strcmp(zest->weapons[0].name, "zest:zapper") && !strcmp(zest->weapons[1].id, "bolt"),
+               "the good weapons, by their order");
+    static const char *const hidden[] = {"wrong", "twin", "gone"};
+    Test_Check(zest->hidden_count == 3, "the others are hidden");
+    for (size_t i = 0; i < 3; ++i)
+        Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) && zest->hidden[i].list == PACK_LIST_WEAPONS, hidden[i]);
+    Test_Check(Pack_ArsenalCount() == 2 && Pack_ArsenalFind("zest:bolt") == PACK_WEAPON_FIRST + 1 && Pack_ArsenalFind("zest:wrong") == -1 &&
+                   Pack_ArsenalFind(nullptr) == -1,
+               "the numbers of the weapons");
+    Test_Check(Pack_ArsenalByNumber(21) == nullptr && Pack_ArsenalByNumber(PACK_WEAPON_FIRST + 2) == nullptr &&
+                   !strcmp(Pack_ArsenalName(PACK_WEAPON_FIRST), "zest:zapper"),
+               "a number of the cartridge and one past the row name none");
+    Test_Check(Pack_ArsenalOpen(PACK_SLOT_MAIN, 0) == PACK_WEAPON_FIRST && Pack_ArsenalOpen(PACK_SLOT_MAIN, 1) == -1 &&
+                   Pack_ArsenalOpen(PACK_SLOT_POWER, 0) == PACK_WEAPON_FIRST + 1 && Pack_ArsenalOpen(PACK_SLOT_HEAVY, 0) == -1,
+               "the open weapons of each slot");
+    const int icon = Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + 1, PACK_PICTURE_ICON);
+    Test_Check(!strcmp(Pack_ArsenalPicture(icon), "images/zest/icon.png") &&
+                   Pack_ArsenalPicture(Pack_ArsenalPictureOf(PACK_WEAPON_FIRST, PACK_PICTURE_CROSSHAIR)) == nullptr &&
+                   Pack_ArsenalPicture(35) == nullptr,
+               "the pictures");
+    Pack_ArsenalHide(PACK_WEAPON_FIRST, "the test says so");
+    Test_Check(Pack_ArsenalCount() == 2 && Pack_ArsenalOpen(PACK_SLOT_MAIN, 0) == -1 && Pack_ArsenalFind("zest:bolt") == PACK_WEAPON_FIRST + 1,
+               "a weapon hidden later keeps its number and no menu gets it");
     Pack_AdditiveClose();
 }
 
@@ -442,6 +516,7 @@ int main(void)
     check_music();
     check_modes();
     check_earned_only();
+    check_arms();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;
 }

@@ -1,0 +1,118 @@
+# Mod pack standard
+
+This is the standard of a mod pack that adds characters, weapons or levels, for modders and for the authors of importers.
+[ModPackWeapons.md](ModPackWeapons.md) and [ModPackLevels.md](ModPackLevels.md) hold the weapon and the level part.
+[Modding.md](Modding.md) says how a player installs packs.
+
+A document of a pack is strict JSON. A field is required unless this standard says optional. An unknown field, a missing one
+or a value out of range is refused, and the reason on stderr names the file.
+
+## The pack
+
+A pack is one stored (uncompressed) ZIP archive, alone in its folder: `packs/<pack>/<pack>.modpak` for original work that
+may be shared, or `<pack>.rompack` for one made from a cartridge of the player. The second part of every path in the
+archive is the pack id.
+
+| File | Content |
+|---|---|
+| `data/<pack>/pack.json` | the envelope, `motech.pack/2` |
+| `data/<pack>/cue-table.json` | the sounds of every character, level and weapon, `motech.cues/1` |
+| `data/<pack>/music.bin` | optional, the instruments of the level music |
+| `data/<pack>/trials/<id>.json` | optional, a campaign, `motech.trials_graph.v1` |
+| `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
+| `levels/<pack>/<level>/` | the files of one level |
+
+`pack.json` holds `schema`, `id`, `kind` (`modpak` or `rompack`), `title`, the lists `characters`, `arenas` and `weapons`, which
+may be empty and have no fixed length, and the optional `unlocks`.
+
+An id holds `a-z`, `0-9`, `_` and `-`, starts with a letter or a digit and has at most 64 characters. Each entry of a list
+has an `id`, a `title` of at most 39 bytes and an `order` from 0 to 65535, its own place in the menu. An entry that is
+malformed, misses a file, shares its id or order with an earlier one or does not load is hidden alone.
+
+`unlocks` closes entries of the pack until the player has done a step. A pack without it is open as a whole.
+
+```json
+"unlocks": [{"id": "first", "title": "Win a match", "needs": {"of": "wins", "count": 1},
+             "opens": [{"list": "weapons", "id": "zapper"}]}]
+```
+
+`of` is `wins`, `frags` or `matches`. The optional `after` in `needs` names an earlier step. Each list keeps one entry open.
+
+## Sounds
+
+The cue table answers for every character, level and weapon. A cue has one or more rows in `cues`, or its name stands in
+`missing` when it is silent by intent.
+
+```json
+{
+  "schema": "motech.cues/1", "pack": "fixture",
+  "owners": [{"owner": {"kind": "weapon", "id": "zapper"},
+              "missing": ["raise", "lower", "alt_fire", "reload", "empty", "charge", "spin_up", "flight", "explode", "pickup"]}],
+  "cues": [
+    {"owner": {"kind": "weapon", "id": "zapper"}, "cue": "fire", "pick": "random", "path": "audio/fixture/fire.wav",
+     "gain": 1, "falloff": 1, "loop": false, "loop_start": 0, "loop_end": 0, "cents": 0, "swing_base": 0, "swing_reach": 0},
+    {"owner": {"kind": "weapon", "id": "zapper"}, "cue": "impact", "pick": "random", "path": "audio/fixture/hit.wav",
+     "gain": 1, "falloff": 1, "loop": false, "loop_start": 0, "loop_end": 0, "cents": 0, "swing_base": 0, "swing_reach": 0}
+  ]
+}
+```
+
+| Owner kind | Cues |
+|---|---|
+| `character` | `footstep` `jump` `land` `shoot` `pain` `death` `gib` `idle` `select` `swim` `splash` |
+| `level` | `ambient` `water` `door` `lift` `portal` `pickup` `hazard` |
+| `weapon` | `raise` `lower` `fire` `alt_fire` `reload` `empty` `charge` `spin_up` `flight` `impact` `explode` `pickup` |
+
+`pick` is `random` or `cycle`, one for all rows of a cue. `gain` runs from 0 to 4 and `falloff` from 0 (steep) over 1 and 2 to
+3 (the same everywhere) and 4 (never heard at a place). `cents` is the pitch, and a start adds `swing_base` and a random part
+of `swing_reach`.
+
+## Space and scale
+
+Every file is right handed with y up, as glTF is. What faces +z has its left hand at +x. A turn is a unit quaternion
+`x y z w`. Characters and levels each have a metre of their own.
+
+| Files | World units in a metre | A standing fighter |
+|---|---|---|
+| characters, and weapons in the hand | 100 | near 1.8 m |
+| levels, and all that flies or reaches through one | 50 | 3.6864 m, which is 184.32 units |
+
+A model is a glTF binary file of triangles with indices and at most 65536 vertices. A material has `extras.prim` and
+`extras.env`, two colours of four bytes, where `[255,255,255,255]` and `[0,0,0,255]` show a texture as it is. A textured one
+names its picture by `uri`, a pack path, and has `extras.variations`, a list that starts with that path, and
+`extras.frame_ticks`, the game frames each picture shows. A primitive of a skinned model has `extras.bone`, its joint.
+
+## Character mods
+
+An entry of `characters` has `model`, `moves` (the clips it brings), the optional `portrait` and the optional `preview` with
+`yaw`, `zoom`, `right` and `up`. [PackCharacters.md](PackCharacters.md) explains them and says who offers the character.
+
+| File | Schema | Content |
+|---|---|---|
+| `models/<pack>/<character>.glb` | glTF | mesh, skin and materials |
+| `data/<pack>/<character>/rig.json` | `motech.rig/1` | joints, tags, the upper and the lower body |
+| `data/<pack>/<character>/clips.json` | `motech.clips/1` | the rows of the clips, whose `tracks` hold the keys |
+| `data/<pack>/<character>/ragdoll.json` | `motech.ragdoll/2` | the bones that fall, see [Ragdolls.md](Ragdolls.md) |
+
+- Tags, all required: `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest`, `tag_flag`. `tag_weapon` lies in the right palm with
+  +z along the barrel and +y up. Every weapon is held there.
+- Clips: `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
+  `swim_forward`, `shoot`, `pain`, `death`. A character that lacks one holds its first clip.
+- Tracks: `MTCL`, then the version 1, the joint count and the clip count as little endian 32 bit words. At the `offset` of a
+  clip stand its frames, each with seven 32 bit floats for every joint: place `x y z` and turn `x y z w` in the space of the
+  parent.
+
+## Trials
+
+A campaign is authored: its rooms play the arenas of a game in a fixed order, with the bosses and mechanisms of its story.
+The Trials list shows Rage Wars and each campaign that a pack brings in the form of
+[motech.trials_graph.v1](../code/assets/schemas/motech.trials_graph.v1.schema.json). The Catacombs stands beside them, an
+endless climb that mixes the arenas, fighters and weapons of all packs at random.
+
+## Before a pack ships
+
+1. The archive is stored, and every path has the pack id as its second part.
+2. The cue table answers for every character, level and weapon.
+3. A weapon points along the barrel of a base weapon in every hand, and its turning model fits its row.
+4. Bots walk to every item of a level.
+5. The game starts with no line about the pack on stderr.

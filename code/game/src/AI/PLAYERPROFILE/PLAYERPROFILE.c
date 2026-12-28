@@ -21,6 +21,7 @@
 #include "PORT/AWARDS.H"
 #include "PORT/CAPTURE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
 void Player_SetProfileValue15(void *object, unsigned char value);
@@ -430,7 +431,7 @@ void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest 
 
     object = ((char *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 394
-    handOffset = g_weaponInfoByType[((SharedPlayer *)object)->selectedWeapon]->bounds.handOffset;
+    handOffset = Weapon_Info(((SharedPlayer *)object), ((SharedPlayer *)object)->selectedWeapon)->bounds.handOffset;
     if (g_weaponHandMirrorX != 0) {
         handOffset.x = -handOffset.x;
     }

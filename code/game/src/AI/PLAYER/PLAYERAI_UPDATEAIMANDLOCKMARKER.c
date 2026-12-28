@@ -10,6 +10,7 @@
 #include "stddef.h"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 #include "WEAPONS/AIM_TYPES.H"
 
@@ -120,10 +121,10 @@ block_15:
     }
     if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
         aimIcon = 710;
-    } else if ((u32)actor->selectedWeapon >= (u32)WEAPON_COUNT) {
+    } else if (Weapon_Info(actor, actor->selectedWeapon) == NULL) {
         aimIcon = -1;
     } else {
-        weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); aimIcon=weapon->idle;
+        weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); aimIcon=weapon->idle;
     }
     selectedWeapon = actor->selectedWeapon;
     lockedIcon = aimIcon + 100;
@@ -207,7 +208,7 @@ block_15:
     Graphu64_AddVec3(smoothPosition, smoothPosition, smoothVelocity);
     Graphu64_ScaleVector(smoothVelocity, smoothVelocity, springDamping * smoothingFactor);
     if (lockedTarget != NULL) {
-        weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); actor->target=weapon->locked+100;
+        weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); actor->target=weapon->locked+100;
     } else {
         actor->target = lockedIcon;
     }
@@ -259,7 +260,7 @@ block_15:
                 if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
                     aimIcon = 711;
                 } else {
-                    weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); aimIcon=weapon->locked;
+                    weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); aimIcon=weapon->locked;
                 }
             } else {
                 goto reset_position;

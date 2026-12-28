@@ -24,6 +24,7 @@
 #include "WORLD/PLAYERAI_RESPAWNFRAGTAGPLAYER.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern f32 Graphu64_GetTrianglePlaneHeight(void *node, f32 x, f32 z);
 
@@ -85,10 +86,10 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
     if (!((u32)player->actionFlags & 0x200u)) {
         return;
     }
-    if ((u32)player->requestedWeapon >= (u32)WEAPON_COUNT) {
+    weaponDefinition = Weapon_Info(player, player->requestedWeapon);
+    if (weaponDefinition == NULL) {
         return;
     }
-    weaponDefinition = g_weaponInfoByType[player->requestedWeapon];
     alternate = weaponDefinition->fields.alternate;
     alternateWeaponBits = (u16)weaponDefinition->fields.alternate;
     if (alternate == -1) {
@@ -123,8 +124,12 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     const SharedPlayer *owner = player;
     const s16 *condition;
 
-    if ((u32)requestedWeaponType >= (u32)WEAPON_COUNT) {
+    const WeaponRecord *const record = Weapon_Info(owner, requestedWeaponType);
+    if (record == NULL) {
         return 0;
+    }
+    if (record->operations != NULL) {
+        return record->operations->armed(owner, record, 1) || record->operations->armed(owner, record, 2);
     }
     switch (requestedWeaponType) {
     case 3:
@@ -148,7 +153,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     case 21:
         return 1;
     default:
-        condition = (const s16 *)g_weaponInfoByType[requestedWeaponType]->classes.weaponClass;
+        condition = (const s16 *)record->classes.weaponClass;
         return owner->ammo[condition[0]] >= condition[3];
     }
 }

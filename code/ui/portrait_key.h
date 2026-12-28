@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 
+#include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
 
 /**
@@ -20,6 +21,15 @@ static inline void UI_PortraitKey(int portrait, char out[16]) {
     } else {
         (void)snprintf(out, 16, "%04d", portrait);
     }
+}
+
+/**
+ * Writes the picture key of a badge.
+ * @param badge An archive record, or the picture number of a pack weapon.
+ * @param out Receives "0035" for 35 and "arms/<number>" for a pack weapon.
+ */
+static inline void UI_BadgeKey(int badge, char out[16]) {
+    (void)snprintf(out, 16, badge >= PACK_PICTURE_FIRST ? "arms/%d" : "%04d", badge);
 }
 
 #endif

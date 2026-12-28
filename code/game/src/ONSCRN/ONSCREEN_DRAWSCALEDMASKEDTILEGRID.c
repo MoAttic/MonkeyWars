@@ -28,6 +28,7 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_ANCHOR.H"
+#include "ONSCRN/PACK_PICTURE.H"
 
 /* 802A8A94_4.CPP */
 void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -141,6 +142,11 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
   u8 imageTag;
   void *imageResource;
   void *resourceHandle;
+  if (resourceId >= PACK_PICTURE_FIRST)
+  {
+    PackPicture_Size(resourceId, outWidth, outHeight);
+    return;
+  }
   if (g_screenImageResourcesEnabled != 0)
   {
     resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1);
@@ -205,6 +211,9 @@ void OnScreen_DrawFlashCorner(s32 index, const HudCorner *corner, u32 tint) {
 
 s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba) {
     void *resourceHandle;
+    if (resourceId >= PACK_PICTURE_FIRST) {
+        return PackPicture_Draw(resourceId, x, y, scaled ? scaleX : 1.0f, scaled ? scaleY : 1.0f, rgba);
+    }
     if (g_screenImageResourcesEnabled == 0) {
         return 0;
     }

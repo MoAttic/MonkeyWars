@@ -179,14 +179,8 @@ int runner_demo_character(int index); /* the cartridge's demo character list, in
 enum { RUNNER_WEAPONS = 22 };
 const char *runner_weapon_name(int weapon);
 int runner_weapon_find(const char *text);
-/* What the modes of a weapon need, for the weapon check. */
-enum {
-    RUNNER_PRIMARY_AMMO = 1,    /* the primary mode spends ammunition */
-    RUNNER_PRIMARY_TARGET = 2,  /* the primary mode waits for a locked target, which a check may or may not offer */
-    RUNNER_ALTERNATE = 4,       /* the weapon has an alternate mode, which a one player trial locks until it is unlocked */
-    RUNNER_ALTERNATE_AMMO = 8,  /* the alternate mode needs ammunition */
-};
-/* The needs of a weapon id, 0 outside 0..21. */
+/* What the modes of a weapon id need (RUNNER_PRIMARY_AMMO and its kin), 0 outside 0..21. The game reports the needs of a
+ * pack weapon in its RunnerArms. */
 unsigned runner_weapon_needs(int weapon);
 /* The polls a weapon check rests at least, so shots in the air land before the next pass counts. */
 enum { RUNNER_ARMS_SETTLE = 90 };

@@ -143,6 +143,14 @@ enum {
     RUNNER_ARMS_SHORT,    /* one round less than one alternate use takes, the rest supplied */
     RUNNER_ARMS_LOCKED    /* full ammunition under the one player trial rule, whose profile has not unlocked the mode */
 };
+/* What the modes of a weapon need, for the weapon check. */
+enum {
+    RUNNER_PRIMARY_AMMO = 1,    /* the primary mode spends ammunition */
+    RUNNER_PRIMARY_TARGET = 2,  /* the primary mode waits for a locked target, which a check may or may not offer */
+    RUNNER_ALTERNATE = 4,       /* the weapon has an alternate mode, which a one player trial locks until it is unlocked */
+    RUNNER_ALTERNATE_AMMO = 8,  /* the alternate mode needs ammunition */
+    RUNNER_ALTERNATE_OPEN = 16, /* and no trial locks that mode, as with every pack weapon */
+};
 typedef struct RunnerArms {
     int seated;    /* 1 while the seat has a player pinned to a weapon */
     int ready;     /* ticks that player lived with the arena flyover over and the weapon raised and idle */
@@ -152,6 +160,7 @@ typedef struct RunnerArms {
     int spent;     /* ticks that left less ammunition than the tick before */
     int unlocked;  /* 1 when the profile of the seat holds the alternate mode of the weapon */
     int down;      /* ticks the player was dead or stunned, which says nothing about its weapon */
+    unsigned needs; /* what the modes of a pinned pack weapon need, 0 for a weapon of the cartridge */
 } RunnerArms;
 /* Game side (WEAPONSELECT.c), once per tick of a check: counts what every pinned seat did since the last tick, then gives
  * it the ammunition of the condition and, while it lives, full health. restart clears the counts and puts each weapon back in its primary mode, out

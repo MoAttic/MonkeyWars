@@ -3,6 +3,7 @@
  * @module The steel console around an options page. See console_frame.h.
  */
 #include "ui/screens/console_frame.h"
+#include "ui/portrait_key.h"
 
 #include <stdio.h>
 
@@ -24,8 +25,9 @@ typedef struct WrappedPage {
 
 static ConsoleFrame s_frame;
 static WrappedPage s_wrapped[WRAPPED_PAGES];
-/** The image keys of the archive pictures the bays show, by record. */
+/** The image keys of the archive pictures the bays show, by record, and those of the pack weapons in the slots of both racks. */
 static char s_keys[256][8];
+static char s_arms_keys[2][RACK_SLOTS][16];
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SETUP_GLASS};
 static const MwuiNode k_steel[] = {PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
@@ -64,7 +66,12 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
     out[count++] = picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER, rack);
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
-        out[count++] = item ? picture(record_key(badge[slot]), (MwuiCells){57, edge[slot] + 2, 26, 10})
+        const char *key = item ? record_key(badge[slot]) : nullptr;
+        if (item && badge[slot] >= PACK_PICTURE_FIRST) {
+            UI_BadgeKey(badge[slot], s_arms_keys[lower][slot]);
+            key = s_arms_keys[lower][slot];
+        }
+        out[count++] = item ? picture(key, (MwuiCells){57, edge[slot] + 2, 26, 10})
                             : picture(plates[lower][slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
     }
     return count;

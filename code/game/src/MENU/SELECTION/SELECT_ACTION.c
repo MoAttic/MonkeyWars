@@ -133,10 +133,15 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->column = panel->selection;
         state->waiting[player] = Menu_BayWaits(player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
-            const EquipEntry *item = Equip_ColumnItem(column, panel->values[column]);
-            loadout->badge[column] = item != nullptr ? item->item : -1;
-            if (item != nullptr && column == panel->selection) {
-                Com_Text(loadout->item, sizeof loadout->item, "%s", item->label);
+            EquipItem item;
+            if (!Equip_ItemAt(column, panel->values[column], &item)) {
+                /* The weapon was hidden while the page stood open. The column goes back to its first item. */
+                g_equipmentAndResultsScreen->panels[player].values[column] = 0;
+                (void)Equip_ItemAt(column, 0, &item);
+            }
+            loadout->badge[column] = item.badge;
+            if (column == panel->selection) {
+                Com_Text(loadout->item, sizeof loadout->item, "%s", item.label);
             }
         }
     }

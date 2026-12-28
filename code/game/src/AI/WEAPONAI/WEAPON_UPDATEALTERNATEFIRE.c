@@ -1,6 +1,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "include_asm.h"
@@ -129,7 +130,7 @@ void Weaponai_UpdateAlternateFire(struct LevelActor *actor, struct Dest *attack)
     struct Dest *fireState = attack;
     SharedPlayer *player = (SharedPlayer *)(actor->behavior.animation);
     s32 action = g_weaponActionRecords[player->actionState].action;
-    WeaponRecord *info = g_weaponInfoByType[player->selectedWeapon];
+    WeaponRecord *info = Weapon_Info(player, player->selectedWeapon);
     if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
         if (fireState->fireMode != 2) {
             player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);

@@ -14,6 +14,18 @@
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 
 
+/* The places of the weapon wheel. */
+enum { WEAPON_PLACES = 8 };
+
+/* A pack weapon at one place of the wheel. */
+typedef struct WeaponHeld {
+    struct WeaponRecord *record; /* NULL for a place that never held one in this round */
+    s16 number;
+    s16 rounds; /* of a weapon with a store of its own */
+    s16 loaded; /* rounds before the next reload */
+    u8 owned;
+} WeaponHeld;
+
 typedef struct PlayerDamageTimer {
     f32 m_DamagePerFrame;
     f32 m_FramesRemaining;
@@ -53,6 +65,7 @@ struct SharedPlayer {
     s32 pendingItem;
     s16 ammo[AMMO_CLASS_COUNT]; /* one count per ammunition class */
     Shared_Slot slots[22];
+    WeaponHeld packs[WEAPON_PLACES]; /* the pack weapons, by place of the wheel */
     s16 selectedWeapon;
     s16 queuedAction;
     s16 lastAction;

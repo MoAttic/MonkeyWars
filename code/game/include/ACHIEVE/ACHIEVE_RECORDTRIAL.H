@@ -12,6 +12,7 @@ typedef struct TrialOutcome {
     int repeated;      /* 1 when the reward of the trial was taken before */
     int reward;        /* the result of Match_ApplyLevelCompletionReward, which is also its model, or -1 */
     const char *words; /* names the reward in place of the words of its number, nullptr for those */
+    int pack_weapon;   /* the number of the pack weapon a trial of a mod gives, 0 for none. It shows in place of reward */
     int badge;         /* the achievement a boss trial gave for the first time, or -1 */
     int unlocked;      /* the character the last trial of the ladder unlocked, or -1 */
     int ladder_done;   /* 1 for the won last trial of the timed trials */

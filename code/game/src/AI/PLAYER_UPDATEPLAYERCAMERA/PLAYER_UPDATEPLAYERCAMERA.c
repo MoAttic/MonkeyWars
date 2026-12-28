@@ -53,6 +53,7 @@
 #include "COMMON/MOTION_STEP.H"
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "include_asm.h"
+#include "WEAPONS/WEAPON_RACK.H"
 extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
@@ -952,7 +953,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     if ((((g_gameSettings.local == 0) && (!((((SharedPlayer *)player)->weaponWheel.m_QuickSelect != 0) && (((SharedPlayer *)player)->weaponWheel.m_Mode != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
     {
-      slotInfo = g_weaponInfoByType[((SharedPlayer *)player)->requestedWeapon];
+      slotInfo = Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->requestedWeapon);
       next770 = slotInfo->fields.alternate;
       next770u = slotInfo->fields.alternate;
       if (next770 != (-1))
@@ -1072,7 +1073,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((SharedPlayer *)player)->kickPitch = 0.0f;
       }
       target = 0.0f;
-      if (((g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]->fields.capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)))
+      if (((Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->selectedWeapon)->fields.capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)))
 #line 959
       {
         effect = &player->effect;
@@ -1527,7 +1528,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   {
     SharedPlayer *view = (SharedPlayer *)player;
-    WeaponRecord *weapon = g_weaponInfoByType[view->selectedWeapon];
+    WeaponRecord *weapon = Weapon_Info(view, view->selectedWeapon);
     const uintptr_t *states = weapon->states;
     Scene_ChangeInstanceModel(&g_world, &view->weapon,
                                                                 weapon->fields.model + offset, (s32)states[4]);
@@ -1782,7 +1783,13 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
     WeaponRecord *definition;
     s16 *condition;
 
-    definition = g_weaponInfoByType[weapon];
+    definition = Weapon_Info(player, weapon);
+    if (definition == NULL) {
+        return 0;
+    }
+    if (definition->operations != NULL) {
+        return definition->operations->armed(player, definition, player->weapon.behavior.fireMode);
+    }
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         condition = ((s16 *)(definition->classes.weaponClass));
 #line 1636
@@ -1795,7 +1802,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
         if (((SharedPlayer *)player)->weapon.behavior.fireMode == 2) {
             switch (weapon) {
             default: {
-                s16 *alternate = ((s16 *)(g_weaponInfoByType[weapon]->classes.alternateClass));
+                s16 *alternate = ((s16 *)(definition->classes.alternateClass));
 #line 1645
                 if (alternate != 0) {
                     return ((SharedPlayer *)player)->ammo[slot] >= alternate[3];
@@ -1811,7 +1818,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
         if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
             switch (weapon) {
             default: {
-                s16 *primary = ((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass));
+                s16 *primary = ((s16 *)(definition->classes.weaponClass));
 #line 1660
                 if (primary != 0) {
                     return ((SharedPlayer *)player)->ammo[slot] >= primary[3];

@@ -26,6 +26,7 @@
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "PORT/QUICKMATCH.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 
 /** Start the round-end sequence once no menu or transition is active and any player is flagged. */
@@ -309,10 +310,10 @@ f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
 
 void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
     WeaponRecord *p;
-    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
+    p = Weapon_Info(aimPlayer, weaponId);
+    if (p == NULL) {
         return 0;
     }
-    p = g_weaponInfoByType[weaponId];
     if (aimPlayer->weapon.behavior.fireMode == 1) {
         return p->classes.weaponClass;
     }
@@ -323,10 +324,10 @@ s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
     s16 *selectedClassEntry;
     WeaponRecord *weaponDefinition;
 
-    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
+    weaponDefinition = Weapon_Info(player, weaponId);
+    if (weaponDefinition == NULL) {
         return -1;
     }
-    weaponDefinition = g_weaponInfoByType[weaponId];
     if (player->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->classes.weaponClass));
     } else {
@@ -346,10 +347,13 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     if ((weaponId == 1) && (((SharedPlayer *)actor)->slots[1].kind != 0)) {
         return -1;
     }
-    if ((u32)weaponId >= (u32)WEAPON_COUNT) {
+    weapon = Weapon_Info(actor, weaponId);
+    if (weapon == NULL) {
         return -1;
     }
-    weapon = g_weaponInfoByType[weaponId];
+    if (weapon->operations != NULL) {
+        return (s16)weapon->operations->rounds(actor, weapon);
+    }
     if (((SharedPlayer *)actor)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
     } else {
@@ -371,10 +375,13 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     s32 ammoClassId;
     WeaponRecord *weapon;
 
-    if ((u32)((SharedPlayer *)player)->selectedWeapon >= (u32)WEAPON_COUNT) {
+    weapon = Weapon_Info(player, ((SharedPlayer *)player)->selectedWeapon);
+    if (weapon == NULL) {
         return -1;
     }
-    weapon = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
+    if (weapon->operations != NULL) {
+        return weapon->operations->ammoIcon;
+    }
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
     } else {

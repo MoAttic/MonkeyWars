@@ -14,6 +14,7 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/CHANNEL.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern s32 g_gameLoopFrameCount;
 
@@ -40,13 +41,13 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
             ((SharedPlayer *)state)->specialChanged = 1;
         }
         ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
-        ((struct Dest *)weaponFireState)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
-        ((struct Dest *)weaponFireState)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
+        ((struct Dest *)weaponFireState)->table = Weapon_Info(state, (s16)unsigned_index)->states;
+        ((struct Dest *)weaponFireState)->updateAngle = Weapon_Info(state, (s16)unsigned_index)->update;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 42
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
-                ((void *)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]->name)))));
+                ((void *)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon)->name)))));
         }
         ((struct Dest *)weaponFireState)->pitch = 0;
         ((struct Dest *)weaponFireState)->charge = 0;
@@ -76,13 +77,13 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
             ((SharedPlayer *)player)->specialChanged = 1;
         }
         ((SharedPlayer *)player)->selectedWeapon = (s16)nextWeaponUnsigned;
-        fireState->table = g_weaponInfoByType[(s16)nextWeaponUnsigned]->states;
-        fireState->updateAngle = g_weaponInfoByType[(s16)nextWeaponUnsigned]->update;
+        fireState->table = Weapon_Info((SharedPlayer *)player, (s16)nextWeaponUnsigned)->states;
+        fireState->updateAngle = Weapon_Info((SharedPlayer *)player, (s16)nextWeaponUnsigned)->update;
         messageOwner = ((void *)(((SharedPlayer *)player)->view));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, messageOwner,
-                          ((void *)(*((void **)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]->name)))));
+                          ((void *)(*((void **)(Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->selectedWeapon)->name)))));
         }
         fireState->pitch = 0;
         fireState->charge = 0;

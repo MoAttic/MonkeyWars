@@ -71,6 +71,30 @@ static void count_error(const MoTechHost *host, int level, const char *message)
     errors += level == MOTECH_LOG_ERROR;
 }
 
+/** A weapon owns cues of its own list, each of which the table answers for. */
+static void check_weapon_owner(void)
+{
+#define GUN "{\"kind\":\"weapon\",\"id\":\"zapper\"}"
+#define GUN_TABLE(missing, cue)                                                                                        \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" GUN ",\"missing\":[" missing "]}],"   \
+    "\"cues\":[{\"owner\":" GUN ",\"cue\":\"" cue "\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,"   \
+    "\"falloff\":0,\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}]}"
+#define SILENT "\"raise\",\"lower\",\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\",\"explode\""
+    static const char armed[] = GUN_TABLE(SILENT ",\"pickup\"", "fire"), lacking[] = GUN_TABLE(SILENT, "fire"),
+                      strange[] = GUN_TABLE(SILENT ",\"pickup\"", "door");
+#undef GUN
+#undef GUN_TABLE
+#undef SILENT
+    static const S_PackOwner guns[] = {{S_OWNER_WEAPON, "zapper", false}};
+    static const S_PackSource pack = {.id = "fixture", .owners = guns, .owner_count = 1};
+    char why[320];
+    int fault = 0;
+    CHECK(S_PackCuesCheck(armed, strlen(armed), &pack, has, nullptr, why, sizeof why, &fault) == MOTECH_OK);
+    CHECK(refused(lacking, &pack, "pickup") && refused(strange, &pack, "names no cue"));
+    CHECK(S_PackCueNamed(S_OWNER_WEAPON, "spin_up") && !S_PackCueNamed(S_OWNER_WEAPON, "footstep") &&
+          !S_PackCueNamed(S_OWNER_LEVEL, "fire"));
+}
+
 /** Checks that a faulty table is refused with its file and the reason. */
 static void check_refusals(void)
 {
@@ -141,6 +165,7 @@ static void check_pickups(void)
 int main(void)
 {
     check_refusals();
+    check_weapon_owner();
     check_faults();
     check_pickups();
 

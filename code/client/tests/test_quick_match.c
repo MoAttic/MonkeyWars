@@ -116,6 +116,46 @@ static bool in_share(int seen, int draws, double percent) {
     return off * off < 25 * draws * share * (1 - share);
 }
 
+static int pack_weapons_open;
+static int count_pack_weapons(void) {
+    return pack_weapons_open;
+}
+
+/* Open pack weapons join the pool behind the 15 of the page, as likely as any other and never twice. Without them the draw of
+ * a seed is the one it always was. */
+static void packs_join_the_racks(void) {
+    enum { ROLLS = 5000, PACKS = 85, POOL = CL_QUICK_RACK_POOL + PACKS };
+    static int held[POOL];
+    const QuickMatchChoices choices = {.skill = 2};
+    CL_QuickMatchSetup before, after;
+    MoTechRng random;
+    int last = 0;
+    arenas = 36;
+    motech_rng_seed(&random, 9, 9);
+    Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &before), "a draw without packs");
+    CL_QuickMatch_SetPackWeapons(count_pack_weapons);
+    motech_rng_seed(&random, 9, 9);
+    last = 0;
+    Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &after) && memcmp(before.racks, after.racks, sizeof before.racks) == 0,
+               "no open pack weapon changes no draw");
+    pack_weapons_open = PACKS;
+    for (int roll = 0; roll < ROLLS; ++roll) {
+        Test_Check(QuickMatch_Roll(&random, &last, &choices, arena_count, &after), "a draw with packs");
+        for (int seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) {
+            for (int key = 0; key < CL_QUICK_RACK_WEAPONS; ++key) {
+                const int weapon = after.racks[seat][key];
+                Test_Check(weapon >= 0 && weapon < POOL, "a weapon of the pool");
+                for (int other = 0; other < key; ++other)
+                    Test_Check(after.racks[seat][other] != weapon, "no weapon twice in a loadout with packs");
+                ++held[weapon];
+            }
+        }
+    }
+    for (int weapon = 0; weapon < POOL; ++weapon)
+        Test_Check(in_share(held[weapon], ROLLS * QUICK_MATCH_COMBATANTS, 100.0 * CL_QUICK_RACK_WEAPONS / POOL), "every weapon comes up as often");
+    CL_QuickMatch_SetPackWeapons(nullptr);
+}
+
 /* Every weapon is in a third of the loadouts and on each key in a fifteenth of them, the key in hand included. All 3003
  * sets of five come up evenly: chi squared has 3002 degrees with a deviation of 77.5, so 3470 is six deviations out. */
 static void racks_are_even(void) {
@@ -413,6 +453,7 @@ int main(void) {
     refusals();
     weights();
     racks_are_even();
+    packs_join_the_racks();
     racks_change();
     pack_fighters_join();
     demos_vary();

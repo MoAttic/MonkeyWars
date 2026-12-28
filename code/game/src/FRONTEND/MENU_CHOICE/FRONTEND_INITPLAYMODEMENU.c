@@ -223,12 +223,13 @@ static int quickmatch_character_is_melee_only(int character) {
 static void quickmatch_register_fighters(void) {
     CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
     CL_QuickMatch_SetPackFighters(quickmatch_pack_fighters, quickmatch_pack_fighter);
+    CL_QuickMatch_SetPackWeapons(Equip_PackWeapons);
 }
 
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
  * discrete win condition of that type, an arena that plays it, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
- * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and every level
- * and fighter of the packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
+ * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and of the
+ * packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
  * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
  * and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
@@ -273,6 +274,7 @@ static void quickmatch_arm_own(Shared_PlayerSettingsRecord *human) {
 
     memset(human->weapons, 0, sizeof human->weapons);
     memset(human->loadout, 0, sizeof human->loadout);
+    memset(human->packWeapons, 0, sizeof human->packWeapons);
     human->drawnRack = 0;
     for (s32 slot = 0; model != 0 && slot < 8; slot++) {
         const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);

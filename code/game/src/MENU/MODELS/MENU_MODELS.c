@@ -29,6 +29,8 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/PACK_ARMS.H"
+#include "COMMON/FIXED_STEP.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -37,6 +39,7 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
+#include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
 #include "motech/status.h"
@@ -112,6 +115,16 @@ static constexpr s32 TRACK_FIRST_ARENA = 601;
  * flick over the arenas reads nothing. */
 static constexpr int ARENA_REST_FRAMES = 20;
 static constexpr int ARENA_AHEAD_FRAMES = 6;
+
+/** The turning pack weapon of each seat of the loadout page and the one of a trial reward. The longest side of a model fills
+ * this much of the row of a seat, in the units of the item table, at a scale of 1. */
+static constexpr f32 ARMS_SIDE = 13.0f;
+static constexpr f32 ARMS_ROW = 15.0f;
+static constexpr f32 ARMS_REWARD_SIDE = 60.0f;
+static struct ArmsItem {
+    MenuModelItem item;
+    s32 weapon; /* 0 before the first one is placed */
+} s_arms[UI_SELECT_PLAYERS], s_reward_arms;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static MenuModelItem s_mark;
@@ -269,18 +282,53 @@ static void draw_mark(void) {
     draw_model_in(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY);
 }
 
+/**
+ * Draws the turning model of a pack weapon by its menu preview, placed afresh for a weapon that was not shown before.
+ * @param shown The item, which keeps the weapon it was placed for.
+ * @param weapon The weapon number.
+ * @param side The length of its longest side at a scale of 1.
+ * @param row The height that one y offset moves it by.
+ * @param position Where its middle stands before the menu camera.
+ * @param angle The angle it starts from beside its own, in degrees.
+ * @param picture The box of the page.
+ * @param target_w The width of the target.
+ * @param target_h The height of the target.
+ */
+static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVector3 position, f32 angle, MwuiRect picture,
+                      float target_w, float target_h) {
+    float size = 0.0f;
+    const uint32_t key = PackArms_MenuModel(weapon, &size);
+    if (key == 0) {
+        return; /* it does not load and is hidden */
+    }
+    if (shown->weapon != weapon) {
+        const Pack_MenuPreview *preview = &Pack_ArsenalByNumber(weapon)->spec.preview;
+        position.y += preview->y_offset * row;
+        place(&shown->item, 0, side / size * preview->scale, position, 0.0f);
+        Frontend_SetPreviewRotation(&shown->item, (CVector3){preview->pitch, preview->yaw + angle, 0.0f});
+        Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)g_tickSeconds, 0.0f});
+        shown->weapon = weapon;
+    }
+    draw_model_in(&shown->item, picture, target_w, target_h, key);
+}
+
 /** Draws the model of the reward the finished trial gave, in the middle of its results page. */
 static void draw_reward(void) {
     const TrialOutcome *outcome = Achieve_TrialOutcome();
     uint32_t target_w = 0, target_h = 0;
     MwuiRect picture;
 
-    if (outcome->reward < 0) {
+    if (outcome->reward < 0 && outcome->pack_weapon == 0) {
         return;
     }
     Hud_TargetSize(&target_w, &target_h);
     if (UI_ResultsModelPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
         return; /* a target with no pixels shows no model */
+    }
+    if (outcome->pack_weapon != 0) {
+        draw_arms(&s_reward_arms, outcome->pack_weapon, ARMS_REWARD_SIDE, ARMS_REWARD_SIDE, (CVector3){0.0f, REWARD_Y, REWARD_DEPTH},
+                  0.0f, picture, (float)target_w, (float)target_h);
+        return;
     }
     if (s_reward_serial != outcome->serial) {
         const s32 model = outcome->reward;
@@ -315,6 +363,12 @@ static void draw_loadout_items(void) {
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[i];
         if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
             panel->selection < UI_SELECT_EQUIP_COLUMNS) {
+            const s32 weapon = Equip_PackWeaponShown(i);
+            if (weapon >= 0) {
+                draw_arms(&s_arms[i], weapon, ARMS_SIDE, ARMS_ROW, (CVector3){0.0f, k_item_y[i], ITEM_DEPTH},
+                          ITEM_SEAT_ANGLE * (f32)i, picture, (float)target_w, (float)target_h);
+                continue;
+            }
             draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[i], picture, (float)target_w, (float)target_h, 0);
         }
     }

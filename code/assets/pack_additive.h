@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "assets/pack_weapon.h"
 #include "motech/pack.h"
 
 #ifdef __cplusplus
@@ -87,9 +88,11 @@ typedef struct Pack_Character {
     bool hidden;                /* as for an arena */
 } Pack_Character;
 
-/** One weapon of a pack. */
+/** One weapon of a pack, with all that its document says (motech.weapon/1). */
 typedef struct Pack_Weapon {
-    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
+    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40];
+    char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
+    Pack_WeaponSpec spec;
     uint16_t order; /* the place in the menu */
     bool hidden;    /* as for an arena */
 } Pack_Weapon;

@@ -1,0 +1,531 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The pack weapons in play over fakes: a player is armed, fires at a wall and at a foe, reloads, runs dry, throws a
+ * shot that bursts, takes a weapon from a pickup and draws it. Bots arm themselves, choose by range and pull the trigger.
+ */
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "COMMON/COLLISION_PROFILES.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "PORT/GAME_AUDIO.H"
+#include "PORT/PACK_ARMS.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
+#include "ARMS/pack_arms.h"
+#include "audio/s_events.h"
+#include "motech/fs.h"
+#include "motech/status.h"
+#include "pack_weapon_fixture.h"
+#include "renderer/r_lights.h"
+#include "tests/test_check.h"
+
+enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, WEAPONS = 3, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
+
+/* ---- the globals of the game ---- */
+
+f32 g_frameElapsedTime = 0.5f; /* a thirtieth of a second */
+double g_tickSeconds = 1.0 / 30.0;
+Shared_Game g_gameSettings;
+GameSession g_gameSession;
+Shared_World g_world;
+CCollisionInfo2_t g_particleCollisionProbeResult;
+CollisionResult *g_collisionCurrentActor;
+int g_playerCountedShots[COM_SEAT_MAX];
+uintptr_t g_packWeaponStates[8];
+Shared_ParticleLighting g_defaultParticleLighting;
+static WeaponRecord s_carrier = {.fields = {.model = 1224}, .flags = 3};
+WeaponRecord *g_weaponInfoByType[WEAPON_COUNT];
+
+/* ---- one pack with three weapons ---- */
+
+static Pack_Weapon s_weapons[WEAPONS];
+static Pack_Additive s_pack = {.id = "zest", .weapons = s_weapons, .weapon_count = WEAPONS};
+
+size_t Pack_AdditiveCount(void) { return 1; }
+const Pack_Additive *Pack_AdditiveAt(size_t index) { return index == 0 ? &s_pack : NULL; }
+bool Pack_EntryOpen(const Pack_Additive *pack, Pack_List list, const char *id) { return pack == &s_pack && list == PACK_LIST_WEAPONS && id[0] != '\0'; }
+void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
+    Test_Check(strcmp(pack, "zest") == 0 && list == PACK_LIST_WEAPONS && why[0] != '\0', "a weapon is hidden with a reason");
+    for (size_t i = 0; i < WEAPONS; i++) {
+        if (strcmp(s_weapons[i].id, id) == 0) {
+            s_weapons[i].hidden = true;
+        }
+    }
+}
+
+static bool named(void *user, const char *path) {
+    (void)user;
+    return path[0] != '\0';
+}
+
+static uint8_t s_track[TRACK_BYTES];
+
+static MoTechFsKind kind_of(void *self, const char *path) {
+    (void)self;
+    if (strcmp(path, "@arms") == 0) {
+        return MOTECH_FS_DIR;
+    }
+    return strcmp(path, "@arms/data/zest/zapper/view.bin") == 0 ? MOTECH_FS_FILE : MOTECH_FS_MISSING;
+}
+
+static int read_file(void *self, const char *path, size_t max, void **data, size_t *size) {
+    if (kind_of(self, path) != MOTECH_FS_FILE || max < TRACK_BYTES) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    *data = calloc(1, TRACK_BYTES + 1);
+    memcpy(*data, s_track, TRACK_BYTES);
+    *size = TRACK_BYTES;
+    return MOTECH_OK;
+}
+
+static MoTechVfs *s_vfs;
+MoTechVfs *Geometry_ModelsVfs(void) { return s_vfs; }
+
+/* ---- the renderer, the sounds and the match, faked ---- */
+
+static struct { uint32_t keys[64]; size_t count; } s_models;
+static int s_drawn, s_queued, s_lines, s_lights, s_sounds, s_supplied;
+static char s_cues[512];
+static uint32_t s_random;
+
+bool Geometry_ModelHeld(uint32_t key) {
+    for (size_t i = 0; i < s_models.count; i++) {
+        if (s_models.keys[i] == key) {
+            return true;
+        }
+    }
+    return false;
+}
+void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
+    Test_Check(handle != R_MODEL_INVALID && !Geometry_ModelHeld(key) && s_models.count < 64, "each model is adopted once");
+    s_models.keys[s_models.count++] = key;
+    Pack_ModelFree(model);
+}
+void Geometry_ModelDrop(uint32_t key) {
+    for (size_t i = 0; i < s_models.count; i++) {
+        if (s_models.keys[i] == key) {
+            s_models.keys[i] = s_models.keys[--s_models.count];
+        }
+    }
+}
+void Geometry_ModelBlockWrite(void *block, uint32_t key) { memcpy((uint8_t *)block + 4, &key, sizeof key); }
+R_ModelHandle R_ModelRegister(const Pack_Model *model) { return model->vertex_count == 0 ? R_MODEL_INVALID : (R_ModelHandle)7; }
+int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
+    (void)vfs;
+    *out = (Pack_Model){0};
+    if (strstr(path, "gone") != NULL) {
+        return MOTECH_ERR_FORMAT;
+    }
+    const uint32_t bones = strstr(path, "view") != NULL ? 2 : 0;
+    out->vertex_count = 3;
+    out->vertices = calloc(3, sizeof *out->vertices);
+    out->normals = calloc(3, sizeof *out->normals);
+    out->vertices[1].position[2] = 0.9f;
+    out->vertices[2].position[1] = 0.2f;
+    out->bone_count = bones;
+    out->bind = calloc(bones + 1, sizeof *out->bind);
+    for (uint32_t b = 0; b < bones; b++) {
+        for (size_t i = 0; i < 4; i++) {
+            out->bind[b][i * 5] = 1.0f;
+        }
+    }
+    return MOTECH_OK;
+}
+void Pack_ModelFree(Pack_Model *model) {
+    free(model->vertices);
+    free(model->normals);
+    free(model->bind);
+    *model = (Pack_Model){0};
+}
+void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
+    (void)lit;
+    (void)variation;
+    Test_Check(*resource != NULL && matrix != NULL && segment == 1 && lights != NULL, "a drawn weapon has its model, its place and its light");
+    s_drawn++;
+}
+void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation) { Geometry_DrawModelResource(resource, matrix, 1, lights, NULL, variation); }
+void Geometry_PoseOwner(const void *owner) { (void)owner; }
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation, bool level,
+                       uint64_t caster, uint32_t bake) {
+    (void)segment, (void)lit, (void)variation, (void)level, (void)caster, (void)bake;
+    Test_Check(Geometry_ModelHeld(key) && matrix != NULL && lights != NULL, "a queued model is loaded");
+    s_queued++;
+}
+void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 alpha) {
+    (void)from, (void)to, (void)color;
+    Test_Check(width > 0.0f && alpha >= 0.0f && alpha <= 1.0f, "a line has a width and a strength");
+    s_lines++;
+}
+void R_LightsAdd(float x, float y, float z, float radius, float r, float g, float b, float intensity, unsigned flags) {
+    (void)x, (void)y, (void)z, (void)r, (void)g, (void)b, (void)intensity;
+    Test_Check(radius >= 50.0f && flags != 0, "a light in world units with its kind");
+    s_lights++;
+}
+void Scene_SampleWorldLighting(Shared_World *world, CVector3 *place, Shared_ParticleLighting *out) {
+    (void)world, (void)place;
+    *out = (Shared_ParticleLighting){0};
+}
+/* The fakes pack nothing: a record is the matrix as it is. */
+void GraphU64_PackFixedMatrix(float *source, void *record) { memcpy(record, source, 64); }
+void Graphu64_UnpackFixedMatrix(float *matrix, void *record) { memcpy(matrix, record, 64); }
+
+uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
+    Test_Check(strcmp(pack, "zest") == 0 && kind == S_OWNER_WEAPON && owner[0] != '\0', "a cue of the weapon");
+    const size_t used = strlen(s_cues);
+    (void)snprintf(s_cues + used, sizeof s_cues - used, "%s ", cue);
+    return 1;
+}
+uint32_t G_SoundAt(uint32_t cue, CVector3 place, intptr_t owner) {
+    (void)place, (void)owner;
+    s_sounds++;
+    return cue;
+}
+void G_SoundStop(uint32_t voice) { (void)voice; }
+void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    exit(EXIT_FAILURE);
+}
+s32 Graphu64_NextRandom(void) {
+    s_random = s_random * 1103515245u + 12345u;
+    return (s32)(s_random >> 16u & 0x7fffu);
+}
+int Player_GetAmmoCapacity(SharedPlayer *player, int slot) { return (void)player, slot == 0 ? 200 : 100; }
+int Player_AddAmmo(void *player, int store, int rounds) {
+    ((SharedPlayer *)player)->ammo[store] = (s16)(((SharedPlayer *)player)->ammo[store] + rounds);
+    s_supplied++;
+    return 1;
+}
+s32 Weaponai_FindNextUsableWeapon(void *player) { return (void)player, 0; }
+int Runner_PinnedWeapon(const void *record) { return (void)record, -1; }
+bool G_GameModeMayAttack(const SharedPlayer *player) { return (void)player, true; }
+void Gsky_StartFade(GameplayCamera *view, s32 a, s32 b, s32 c, s32 d, s32 e, s32 f, s32 g) { (void)view, (void)a, (void)b, (void)c, (void)d, (void)e, (void)f, (void)g; }
+CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *view, u8 *text) { return (void)owner, (void)view, (void)text, NULL; }
+
+/* ---- a world of one wall and the bodies of the players ---- */
+
+static SharedPlayer s_players[2];
+static Shared_PlayerSettingsRecord s_records[2];
+static AiController s_brain;
+static CollisionResult s_hit;
+static float s_wall; /* the z of the wall, 0 for none */
+static float s_damage;
+static int s_blows;
+static s32 s_blow_flags;
+static float s_bone = 1.0f;
+
+void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 *matrix) {
+    const CVector3 at = player->actor.position0;
+    const f32 view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at.x, at.y + 75.0f, at.z, 1};
+    memcpy(matrix, view, sizeof view);
+}
+/* A sweep along +z: a body is hit within 40 units of its line, and the wall stands across everything. */
+s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *profile) {
+    float nearest = to.z;
+    (void)profile;
+    s_hit = (CollisionResult){.normal = {0, 0, -1}};
+    g_collisionCurrentActor = &s_hit;
+    bool hit = false;
+    if (s_wall > 0.0f && from.z < s_wall && to.z >= s_wall) {
+        nearest = s_wall;
+        hit = true;
+    }
+    for (size_t i = 0; i < 2; i++) {
+        SharedPlayer *player = &s_players[i];
+        const float z = player->actor.position0.z;
+        if ((void *)player != actor && player->health > 0 && from.z <= z && z < nearest && fabsf(player->actor.position0.x - from.x) < 40.0f) {
+            nearest = z;
+            s_hit.actor = &player->actor;
+            hit = true;
+        }
+    }
+    s_hit.point = (CVector3){from.x, from.y, nearest};
+    return hit;
+}
+s32 Gobjinst_FindNearestBoneBounds(void *actor, CVector3 place, struct Shield *out) {
+    (void)actor, (void)place;
+    out->factor = s_bone;
+    return 1;
+}
+f32 Gobjinst_GetActorHeight(void *actor) { return (void)actor, 92.0f; }
+f32 Gobjinst_GetActorRadius(void *actor) { return (void)actor, 40.0f; }
+s32 Events_CanDamageActor(LevelActor *victim, LevelActor *damager) { return victim != damager; }
+void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, CVector3 place, Shared_DamageParameters params, s32 falloff,
+                             s32 knockback, s32 flags) {
+    (void)kind, (void)place, (void)knockback;
+    Test_Check(victim == &s_players[1].actor && damager == &s_players[0].actor && falloff == 0, "the foe is hurt by the one who fired");
+    s_damage += (float)params.damage / 256.0f;
+    s_blow_flags = flags;
+    s_blows++;
+}
+
+/* ---- the bench ---- */
+
+static void fill_pack(void) {
+    static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken"};
+    const uint32_t words[3] = {1, 2, 6};
+    memcpy(s_track, "MTCL", 4);
+    memcpy(s_track + 4, words, sizeof words);
+    for (size_t k = 0; k < 4; k++) {
+        const float still[7] = {0, 0, 0, 0, 0, 0, 1};
+        memcpy(s_track + 16 + k * sizeof still, still, sizeof still);
+    }
+    for (size_t i = 0; i < WEAPONS; i++) {
+        char why[256];
+        Pack_Weapon *weapon = &s_weapons[i];
+        Test_Check(Pack_WeaponParse(FX_ARMS, strlen(FX_ARMS), "zapper", named, NULL, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
+        (void)snprintf(weapon->id, sizeof weapon->id, "%s", ids[i]);
+        (void)snprintf(weapon->pack, sizeof weapon->pack, "zest");
+        (void)snprintf(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
+        (void)snprintf(weapon->title, sizeof weapon->title, "%s", ids[i]);
+    }
+    s_weapons[1].spec.slot = PACK_SLOT_POWER;
+    s_weapons[1].spec.ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_ENERGY, .start = 10, .pickup = 2};
+    s_weapons[2].spec.slot = PACK_SLOT_HEAVY;
+    (void)snprintf(s_weapons[2].spec.model_3p, sizeof s_weapons[2].spec.model_3p, "models/zest/gone.glb");
+    static const MoTechFs fs = {.kind = kind_of, .read = read_file};
+    s_vfs = motech_vfs_create();
+    motech_vfs_set_fs(s_vfs, &fs);
+    Test_Check(motech_vfs_add_layer(s_vfs, "arms", "@arms") == MOTECH_OK, "the files in memory");
+}
+
+/** Two players face each other, the foe 10 m along +z. The first holds what its record says. */
+static SharedPlayer *stand(float foe_z) {
+    PackArms_Reset();
+    memset(s_players, 0, sizeof s_players);
+    memset(s_records, 0, sizeof s_records);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&s_brain, 0, sizeof s_brain);
+    g_gameSettings.local = 1;
+    for (size_t i = 0; i < 2; i++) {
+        SharedPlayer *player = &s_players[i];
+        player->playerIndex = (s32)i;
+        player->record = &s_records[i];
+        player->health = 100 * 256;
+        player->actor.kind = 1;
+        player->actor.flags = 0x100000;
+        player->actor.behavior.animation = player;
+        player->weapon.behavior.animation = player;
+        player->weapon.behavior.state = 2;
+        player->weapon.behavior.fireMode = 1;
+        s_records[i].rank = (u8)i;
+    }
+    s_players[1].actor.position0.z = foe_z;
+    s_players[0].next = &s_players[1];
+    g_gameSession.menu[0].m_ActiveList.head = &s_players[0];
+    s_records[0].packWeapons[1] = ZAPPER;
+    PackArms_Arm(&s_players[0]);
+    s_players[0].selectedWeapon = s_players[0].requestedWeapon = ZAPPER;
+    s_damage = s_wall = 0.0f;
+    s_bone = 1.0f;
+    s_blows = s_drawn = s_queued = s_lines = s_lights = 0;
+    s_cues[0] = '\0';
+    return &s_players[0];
+}
+
+static void ticks(SharedPlayer *player, int count, u32 held) {
+    player->inputFlags = (s32)held;
+    for (int i = 0; i < count; i++) {
+        PackArms_Tick(&player->weapon, &player->weapon.behavior);
+        PackArms_Step();
+        player->actionFlags = 0;
+    }
+}
+
+static bool near_to(float a, float b) { return fabsf(a - b) < 0.05f; }
+
+/* ---- the checks ---- */
+
+static void arms_a_seat(void) {
+    SharedPlayer *player = stand(500.0f);
+    Test_Check(Weapon_InPlace(player, 1) == ZAPPER && Weapon_PlaceOf(player, ZAPPER) == 1, "the weapon stands at its key");
+    const WeaponRecord *record = Weapon_Info(player, ZAPPER);
+    Test_Check(record->fields.model == 1224 && record->states == g_packWeaponStates && strcmp(*(const char *const *)record->name, "zapper") == 0,
+               "its record hides behind the carrier and has its own name and states");
+    Test_Check(record->operations->rounds(player, record) == 24 && record->operations->armed(player, record, 1) &&
+                   record->operations->armed(player, record, 2) && !record->operations->armed(player, record, 3),
+               "it starts with its rounds");
+    Test_Check(record->operations->icon == Pack_ArsenalPictureOf(ZAPPER, PACK_PICTURE_ICON) && record->operations->crosshair == -1, "its pictures");
+    Test_Check(!PackArms_Give(player, BROKEN, 4) && s_weapons[2].hidden && Weapon_InPlace(player, 4) < 0, "one that does not load is hidden and held by nobody");
+    Test_Check(!PackArms_Give(player, BOLT, 1) && Weapon_InPlace(player, 1) == ZAPPER, "the weapon in hand keeps its key");
+    PackArms_Arm(player);
+    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 24, "a new round starts afresh");
+}
+
+static void fires_at_once(void) {
+    SharedPlayer *player = stand(500.0f);
+    ticks(player, 1, 0);
+    Test_Check(strstr(s_cues, "raise") && strstr(s_cues, "reload"), "a raised weapon loads its magazine");
+    ticks(player, 46, 0);
+    Test_Check(Weapon_Held(player, ZAPPER)->loaded == 12 && Weapon_Held(player, ZAPPER)->rounds == 24, "a full magazine of the store");
+    ticks(player, 1, HELD_FIRE);
+    Test_Check(s_blows == 1 && near_to(s_damage, 12.0f) && s_blow_flags == 0x80, "one shot hurts the foe by its damage");
+    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 23 && Weapon_Held(player, ZAPPER)->loaded == 11, "and costs a round");
+    Test_Check(strstr(s_cues, "fire") && strstr(s_cues, "impact") && s_lights > 0, "it is heard and it shines");
+    PackArms_DrawLines();
+    Test_Check(s_lines == 1, "its tracer shows");
+    Test_Check(player->pitch < 0.0f && g_playerCountedShots[0] > 0, "it kicks the view up and counts");
+    s_bone = 2.5f;
+    s_damage = 0.0f;
+    ticks(player, 3, HELD_FIRE);
+    Test_Check(s_blows == 2 && near_to(s_damage, 24.0f / 2.5f), "on the head its own factor stands in place of the one of the game");
+    s_bone = 0.5f;
+    s_damage = 0.0f;
+    ticks(player, 3, HELD_FIRE);
+    Test_Check(near_to(s_damage, 6.0f / 0.5f), "and on a limb");
+}
+
+static void runs_dry(void) {
+    SharedPlayer *player = stand(500.0f);
+    ticks(player, 400, HELD_FIRE);
+    Test_Check(s_blows == 24 && Weapon_Held(player, ZAPPER)->rounds == 0, "every round is fired through its reloads");
+    Test_Check(player->requestedWeapon == 0, "an empty weapon asks for the next one");
+    Test_Check(!Weapon_Info(player, ZAPPER)->operations->armed(player, Weapon_Info(player, ZAPPER), 1), "it is no longer armed");
+}
+
+static void throws_and_bursts(void) {
+    SharedPlayer *player = stand(500.0f);
+    s_wall = 520.0f;
+    ticks(player, 47, 0);
+    player->actionFlags = TOGGLE;
+    ticks(player, 1, 0);
+    Test_Check(player->weapon.behavior.fireMode == 2, "the mode button turns to the second mode");
+    s_players[1].actor.position0.x = 60.0f; /* beside the line */
+    ticks(player, 1, HELD_FIRE);
+    ticks(player, 2, 0);
+    PackArms_DrawWorld(NULL);
+    PackArms_DrawLines();
+    Test_Check(s_blows == 0 && s_queued >= 1 && s_lines >= 1 && strstr(s_cues, "flight"), "the shot is in the air and leaves a trail");
+    ticks(player, 100, 0);
+    Test_Check(s_blows >= 1 && s_blow_flags == 0x200 && s_damage > 0.0f && s_damage < 50.0f, "it bursts and the splash reaches the foe");
+    Test_Check(strstr(s_cues, "explode") != NULL, "which is heard");
+    s_queued = 0;
+    ticks(player, 30, 0);
+    PackArms_DrawWorld(NULL);
+    Test_Check(s_queued == 0, "nothing of it stays");
+}
+
+static void lies_in_the_arena(void) {
+    SharedPlayer *player = stand(500.0f);
+    static struct StaticObject pickup, other;
+    other.position.x = 1.0f;
+    const s32 first = PackArms_Lying(&pickup), second = PackArms_Lying(&other);
+    Test_Check((first == BOLT) != (second == BOLT) && (first == -1 || second == -1), "pickups start at different weapons of the pool");
+    const struct StaticObject *lies = first == BOLT ? &pickup : &other;
+    Test_Check(PackArms_DrawLying(lies, &g_defaultParticleLighting) && s_drawn == 1, "the pack weapon shows there");
+    Test_Check(PackArms_MayTake(player, BOLT) && PackArms_Take(player, lies, BOLT), "and is taken");
+    Test_Check(Weapon_InPlace(player, 3) == BOLT && player->ammo[1] == 2 && strstr(s_cues, "pickup"), "with its rounds, to key 3");
+    Test_Check(!PackArms_MayTake(player, BOLT) && PackArms_Lying(lies) == -1, "none is taken twice, and the next one there is the one of the game");
+    player->selectedWeapon = BOLT;
+    s_wall = 300.0f;
+    ticks(player, 60, HELD_FIRE);
+    Test_Check(player->ammo[1] == 0 && Weapon_InPlace(player, 3) < 0, "it goes with its last round");
+}
+
+static void draws(void) {
+    SharedPlayer *player = stand(500.0f);
+    float hand[16] = {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 90, 0, 1};
+    const WeaponOperations *operations = Weapon_Info(player, ZAPPER)->operations;
+    operations->drawView(player, &g_defaultParticleLighting);
+    operations->drawHeld(player, hand, &g_defaultParticleLighting);
+    Test_Check(s_drawn == 2, "the weapon shows before the eye and in the hand");
+    Arm *arm;
+    const ArmsSeat *seat = Arms_SeatOf(player, &arm);
+    float held[16];
+    memcpy(held, seat->held, sizeof held);
+    Test_Check(near_to(fabsf(held[10]), 100.0f) && near_to(held[0], -held[5]), "a character metre is 100 units in the hand");
+    const CVector3 muzzle = Arms_Muzzle(player, arm);
+    Test_Check(isfinite(muzzle.x + muzzle.y + muzzle.z), "the muzzle has a place");
+    float size = 0.0f;
+    Test_Check(PackArms_MenuModel(ZAPPER, &size) != 0 && near_to(size, 0.9f), "the turning model has its longest side");
+    Test_Check(PackArms_MenuModel(BROKEN, &size) == 0 && PackArms_MenuModel(5, &size) == 0, "a hidden weapon and one of the cartridge have none");
+}
+
+/** The weapon check of the runner counts each mode by its shots and rations the rounds. */
+static void passes_a_check(void) {
+    SharedPlayer *player = stand(500.0f);
+    RunnerArms seat = {0};
+    const unsigned both = (unsigned)RUNNER_PRIMARY_AMMO | (unsigned)RUNNER_ALTERNATE | (unsigned)RUNNER_ALTERNATE_AMMO;
+    PackArms_Check(player, ZAPPER, RUNNER_ARMS_SUPPLIED, 1, &seat);
+    Test_Check(seat.needs == (both | (unsigned)RUNNER_ALTERNATE_OPEN), "both modes spend rounds and none is locked");
+    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 60, "a supplied seat has a full store");
+    for (int i = 0; i < 90; i++) {
+        ticks(player, 1, 0x2000);
+        PackArms_Check(player, ZAPPER, RUNNER_ARMS_SUPPLIED, 0, &seat);
+    }
+    Test_Check(seat.primary > 0 && seat.spent == seat.primary, "each shot is counted with its round");
+    seat = (RunnerArms){0};
+    PackArms_Check(player, ZAPPER, RUNNER_ARMS_EMPTY, 1, &seat);
+    ticks(player, 30, 0x2000);
+    PackArms_Check(player, ZAPPER, RUNNER_ARMS_EMPTY, 0, &seat);
+    Test_Check(seat.primary == 0 && seat.spent == 0, "an empty weapon stays silent");
+    PackArms_Check(player, ZAPPER, RUNNER_ARMS_SHORT, 1, &seat);
+    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 0, "one round short of one is none");
+}
+
+static void bots_use_them(void) {
+    SharedPlayer *player = stand(500.0f);
+    player->computerControlled = 1;
+    player->aiController = &s_brain;
+    s_brain.player = player;
+    s_brain.target = &s_players[1].actor;
+    int chosen = 0;
+    for (int i = 0; i < 1000; i++) {
+        chosen += PackArms_BotChoice(&s_brain, 1) == ZAPPER;
+    }
+    Test_Check(chosen > 680 && chosen < 820, "a weight of 3 against one other weapon");
+    Test_Check(PackArms_BotFires(&s_brain) && s_brain.fireRequested == 1, "it fires at a foe in range");
+    ticks(player, 60, 0);
+    Test_Check(s_blows > 0 && player->pitch == 0.0f, "and hits without a kick of its view");
+    s_players[1].actor.position0.z = 61.0f * 50.0f;
+    Test_Check(PackArms_BotChoice(&s_brain, 1) == -1 && PackArms_BotFires(&s_brain) && s_brain.fireRequested == 0, "out of range it does neither");
+    player->selectedWeapon = 5;
+    Test_Check(!PackArms_BotFires(&s_brain), "a weapon of the cartridge is left to its own table");
+
+    s_records[0].locked = 1;
+    s_records[0].packWeapons[1] = 0;
+    int armed = 0;
+    for (int i = 0; i < 200; i++) {
+        PackArms_Arm(player);
+        armed += Weapon_PlaceOf(player, ZAPPER) >= 0;
+        Test_Check(Weapon_PlaceOf(player, BOLT) < 0, "a power weapon is in no loadout");
+    }
+    Test_Check(armed > 40 && armed < 100, "a bot draws the weapon for key 1 or 2 now and then");
+}
+
+int main(void) {
+    for (size_t i = 0; i < WEAPON_COUNT; i++) {
+        g_weaponInfoByType[i] = &s_carrier;
+    }
+    fill_pack();
+    arms_a_seat();
+    fires_at_once();
+    runs_dry();
+    throws_and_bursts();
+    lies_in_the_arena();
+    draws();
+    passes_a_check();
+    bots_use_them();
+    PackArms_Shutdown();
+    Test_Check(s_models.count == 0, "every model is released");
+    for (size_t i = 0; i < WEAPONS; i++) {
+        Pack_WeaponFree(&s_weapons[i].spec);
+    }
+    motech_vfs_destroy(s_vfs);
+    puts("pack_arms: ok");
+    return 0;
+}

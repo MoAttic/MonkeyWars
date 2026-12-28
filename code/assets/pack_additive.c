@@ -63,6 +63,7 @@ static void loaded_free(Loaded *pack)
     for (size_t i = 0; pack->unlocks && i < pack->info.unlock_count; ++i) free(pack->unlocks[i].opens);
     free(pack->unlocks);
     free(pack->hidden);
+    for (size_t i = 0; pack->weapons && i < pack->info.weapon_count; ++i) Pack_WeaponFree(&pack->weapons[i].spec);
     free(pack->weapons);
     free(pack->arenas);
     free(pack->tracks);
@@ -180,6 +181,15 @@ static bool moves_valid(const Com_Json *moves)
     return true;
 }
 
+/** Writes "<pack>:<id>", which fits PACK_NAME_BYTES. */
+static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTES])
+{
+    const size_t prefix = strlen(pack);
+    memcpy(out, pack, prefix);
+    out[prefix] = ':';
+    memcpy(out + prefix + 1, id, strlen(id) + 1);
+}
+
 static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)
 {
     static const char *const keys[] = {"id", "title", "order", "model", "moves"};
@@ -190,24 +200,39 @@ static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char 
         !moves_valid(Com_JsonMember(item, "moves")) ||
         !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
         return MOTECH_ERR_FORMAT;
-    const size_t prefix = strlen(id);
-    memcpy(out->pack, id, prefix + 1); /* the id of the pack, which fits these bytes */
-    memcpy(out->name, id, prefix); /* two ids and the colon fit these bytes */
-    out->name[prefix] = ':';
-    memcpy(out->name + prefix + 1, out->id, strlen(out->id) + 1);
+    memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
+    entry_name(id, out->id, out->name);
     return MOTECH_OK;
 }
 
-static int read_weapon(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Weapon *out)
+/** Tells the reader of a weapon whether the archive holds a file. */
+static bool archive_holds(void *user, const char *path)
 {
-    static const char *const keys[] = {"id", "title", "order", "model"};
-    static const char *const may[] = {"portrait"};
-    if (!members(item, keys, 4, may, 1) || !entry_id(item, out->id) ||
+    return Pack_Pk3Exists(user, path);
+}
+
+/** Reads an entry of weapons and the document it names. An entry that does not fit leaves out empty and says why. */
+static int read_weapon(Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Weapon *out, char *why, size_t capacity)
+{
+    static const char *const keys[] = {"id", "title", "order", "weapon"};
+    char path[PACK_DIR_BYTES + 16], field[WHY_BYTES];
+    *out = (Pack_Weapon){0};
+    if (!members(item, keys, 4, nullptr, 0) || !entry_id(item, out->id) ||
         !text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
-        !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
-        !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
-        return MOTECH_ERR_FORMAT;
+        !Com_Format(path, sizeof path, "data/%s/%s/weapon.json", id, out->id) || !is_text(item, "weapon", path) ||
+        !Pack_Pk3Exists(pk3, path))
+        return refuse(why, capacity, "it is malformed in pack.json or misses its weapon.json");
+    void *bytes = nullptr;
+    size_t size = 0;
+    int status = Pack_Pk3Read(pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
+    if (status == MOTECH_ERR_NOMEM) return status;
+    if (status != MOTECH_OK) return refuse(why, capacity, "%s cannot be read", path);
+    status = Pack_WeaponParse(bytes, size, out->id, archive_holds, pk3, &out->spec, field, sizeof field);
+    free(bytes);
+    if (status == MOTECH_ERR_NOMEM) return status;
+    if (status != MOTECH_OK) return refuse(why, capacity, "%s: %s", path, field);
     memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
+    entry_name(id, out->id, out->name);
     return MOTECH_OK;
 }
 
@@ -369,8 +394,12 @@ static void drop_hidden(Loaded *pack)
         if (!pack->arenas[i].hidden) pack->arenas[kept++] = pack->arenas[i];
     info->arena_count = kept;
     kept = 0;
-    for (size_t i = 0; i < info->weapon_count; ++i)
-        if (!pack->weapons[i].hidden) pack->weapons[kept++] = pack->weapons[i];
+    for (size_t i = 0; i < info->weapon_count; ++i) {
+        if (pack->weapons[i].hidden)
+            Pack_WeaponFree(&pack->weapons[i].spec);
+        else
+            pack->weapons[kept++] = pack->weapons[i];
+    }
     info->weapon_count = kept;
 }
 
@@ -563,12 +592,19 @@ static const char *clash(const Pack_Additive *info, Pack_List list, size_t place
     return nullptr;
 }
 
-/** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. */
-static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
+/** Why an entry is hidden: the reason of its reader, else its clash with an earlier one, nullptr for a good entry. */
+static const char *clash_or(const Pack_Additive *info, Pack_List list, size_t place, bool read, const char *reason)
+{
+    return read ? clash(info, list, place) : reason;
+}
+
+/** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. Returns MOTECH_OK or
+ * MOTECH_ERR_NOMEM. */
+static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
 {
     static const char *const bad[PACK_LIST_COUNT] = {"it is malformed in pack.json or misses a file",
-                                                     "it is malformed in pack.json or misses its level.json",
-                                                     "it is malformed in pack.json or misses a file"};
+                                                     "it is malformed in pack.json or misses its level.json", nullptr};
+    char reason[WHY_BYTES];
     Pack_Additive *info = &pack->info;
     size_t *count;
     if (list == PACK_LIST_CHARACTERS)
@@ -583,8 +619,9 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
         else if (list == PACK_LIST_ARENAS)
             status = read_arena(pack->pk3, item, info->id, &pack->arenas[*count]);
         else
-            status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count]);
-        const char *why = status == MOTECH_OK ? clash(info, list, *count) : bad[list];
+            status = read_weapon(pack->pk3, item, info->id, &pack->weapons[*count], reason, sizeof reason);
+        if (status == MOTECH_ERR_NOMEM) return status;
+        const char *why = clash_or(info, list, *count, status == MOTECH_OK, list == PACK_LIST_WEAPONS ? reason : bad[list]);
         if (!why && list == PACK_LIST_ARENAS && !read_modes(item, &pack->arenas[*count].modes))
             why = "its modes are no list of frag, team, tag, flag, monkey and boss, each at most once";
         if (!why && list == PACK_LIST_ARENAS && read_music(pack, item, info->arenas[*count].id) != MOTECH_OK)
@@ -594,10 +631,12 @@ static void read_list(Loaded *pack, const Com_Json *items, Pack_List list)
             ++*count;
             continue;
         }
+        if (list == PACK_LIST_WEAPONS) Pack_WeaponFree(&pack->weapons[*count].spec); /* a clash refuses a weapon that was read */
         char id[PACK_ID_BYTES] = "";
         if (!text(item, "id", id, sizeof id)) id[0] = '\0';
         leave_out(pack, list, id, why);
     }
+    return MOTECH_OK;
 }
 
 /** Fills the pack from the parsed pack.json. */
@@ -627,9 +666,11 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     info->arenas = pack->arenas;
     info->weapons = pack->weapons;
     info->hidden = pack->hidden;
-    read_list(pack, characters, PACK_LIST_CHARACTERS);
-    read_list(pack, arenas, PACK_LIST_ARENAS);
-    read_list(pack, weapons, PACK_LIST_WEAPONS);
+    const Com_Json *const lists[PACK_LIST_COUNT] = {characters, arenas, weapons};
+    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
+        const int status = read_list(pack, lists[l], (Pack_List)l);
+        if (status != MOTECH_OK) return status;
+    }
     sort_lists(pack);
     const int status = read_earned_only(info, root, path, why, capacity);
     return status == MOTECH_OK ? read_unlocks(pack, root, path, why, capacity) : status;

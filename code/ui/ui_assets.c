@@ -6,9 +6,11 @@
 #include "ui_assets.h"
 #include "ui_shade.h"
 #include "archive_art.h"
+#include "assets/pack_arsenal.h"
 
 #include <math.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -99,13 +101,23 @@ static void slot_drop(UI_Assets *assets, ImageSlot *slot)
 }
 
 /**
+ * Tells whether a key names a picture of a pack weapon.
+ * @param key the key
+ * @return true for "arms/" and a number
+ */
+static bool is_arms(const char *key)
+{
+    return strncmp(key, "arms/", 5) == 0;
+}
+
+/**
  * Tells whether a key names the portrait of a pack character.
  * @param key the key
- * @return true for "icon/" and a number
+ * @return true for "icon/" or "arms/" and a number
  */
 static bool is_portrait(const char *key)
 {
-    return strncmp(key, "icon/", 5) == 0;
+    return strncmp(key, "icon/", 5) == 0 || is_arms(key);
 }
 
 /**
@@ -622,7 +634,8 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
 
 /**
  * Finds the pack file of an image key.
- * @param key the key, "icon/<character number>" for the portrait of a pack character, else the name of a menu picture
+ * @param key the key, "icon/<character number>" for the portrait of a pack character, "arms/<picture number>" for a picture of
+ *            a pack weapon, else the name of a menu picture
  * @param menu receives the path of a menu picture
  * @return the path, or nullptr for a number that names no pack character or a key too long for a path
  */
@@ -632,6 +645,8 @@ static const char *image_path(const char *key, char menu[96])
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
     char *end = nullptr;
     const long number = strtol(key + 5, &end, 10);
+    if (is_arms(key))
+        return end == key + 5 || *end != '\0' || number > INT_MAX ? nullptr : Pack_ArsenalPicture((int)number);
     if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
         return nullptr;
     const Pack_Character *character = Pack_CastByNumber((int)number);
@@ -668,7 +683,11 @@ static int load_picture(MoTechVfs *vfs, const char *key, const char *path, Pack_
     const int status = Builtin_ImageLoad(vfs, path, out);
     if (status == MOTECH_OK || status == MOTECH_ERR_NOMEM || !is_portrait(key))
         return status;
-    Pack_CastHide((int)strtol(key + 5, nullptr, 10), "its portrait does not decode");
+    const int number = (int)strtol(key + 5, nullptr, 10);
+    if (is_arms(key))
+        Pack_ArsenalHide(PACK_WEAPON_FIRST + (number - PACK_PICTURE_FIRST) / PACK_PICTURE_COUNT, "its icon does not decode");
+    else
+        Pack_CastHide(number, "its portrait does not decode");
     return clear_pixel(out);
 }
 

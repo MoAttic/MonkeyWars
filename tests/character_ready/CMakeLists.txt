@@ -50,7 +50,8 @@ set(units
     "${root}/code/ui/screens/rom_text.c"
     "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${root}/tests/fighter_seat/cast_fake.c"
-    "${root}/tests/fighter_body/body_fake.c")
+    "${root}/tests/fighter_body/body_fake.c"
+    "${root}/tests/pack_arms/no_arms.c" "${root}/tests/pack_arms/no_arsenal.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_character_ready.c engine_seam.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set_source_files_properties("${root}/tests/plain_match/no_run.c" PROPERTIES COMPILE_DEFINITIONS NO_RUN_BEGINS)

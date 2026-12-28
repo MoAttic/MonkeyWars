@@ -4,6 +4,7 @@
 #include "COMMON/WEAPON_RECORD.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/CALLBACK_TYPES.H"
+#include "PORT/PACK_ARMS.H"
 
 extern ActorStateCallback Action_ActivateBreakableState;
 extern ActorStateCallback Action_SetEnterHandler;
@@ -691,6 +692,14 @@ static uintptr_t weaponStates[] = {
     0, (uintptr_t)Weaponai_UpdateForceMarkerTrigger, 0, 0x4e8e, 0x3f800000,
     0, 0, 0xffffffff, 0, 0,
     0, 0, 0, 0, 0,
+};
+
+/* A pack weapon raises and lowers as every weapon does. Its idle and its walk run the hands of PORT/PACK_ARMS.H. */
+uintptr_t g_packWeaponStates[] = {
+    (uintptr_t)&weaponStates[0], 0, 0, 0, 0, 0, 0, 0,
+    0x2, (uintptr_t)Weapon_ReleaseLinkedActorHandles, (uintptr_t)PackArms_Tick, 0, 0x4e84, 0x3f800000, 0, 0,
+    0x3, 0, (uintptr_t)PackArms_Tick, 0, 0x4e8e, 0x3f800000, 0, 0,
+    0xffffffff, 0, 0, 0, 0, 0, 0, 0,
 };
 
 static struct NameSlot weaponNames[] = {

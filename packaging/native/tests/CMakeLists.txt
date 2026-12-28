@@ -167,7 +167,7 @@ if(TARGET rage_install)
     # The real ROM import with the tracked light files, when RAGE_TEST_ROM or RAGE_DECOMP_ROM names a supported ROM, else it skips.
     add_executable(test_light_import test_light_import.c "${format_root}/code/assets/pack_light.c" "${format_root}/code/assets/pack_texture.c"
         "${format_root}/code/assets/pack_plugin.c"
-        "${format_root}/code/assets/pack_additive.c" "${format_root}/code/assets/pack_png.c" "${format_root}/code/qcommon/pack_mods.c")
+        "${format_root}/code/assets/pack_additive.c" "${format_root}/code/assets/pack_weapon.c" "${format_root}/code/assets/pack_png.c" "${format_root}/code/qcommon/pack_mods.c")
     set_target_properties(test_light_import PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF RAGE_LIGHT_FILES ON)
     target_link_libraries(test_light_import PRIVATE rage_install motech_render ${RAGE_SDL_TARGET})
     target_compile_options(test_light_import PRIVATE -Wall -Wextra -Wpedantic -Werror)

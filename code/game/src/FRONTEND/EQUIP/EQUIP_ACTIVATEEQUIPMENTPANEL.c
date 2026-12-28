@@ -57,11 +57,13 @@ void Equip_SelectEquipmentColumn(s32 player, s32 column) {
 /**
  * Tells whether a weapon of the rack is closed to a player.
  * @param player Player slot.
- * @param value Index of the weapon in its column.
- * @return True until the profile, the game flag or Unlock All Weapons opens it.
+ * @param category Equipment column.
+ * @param value Index of the entry in its column.
+ * @return True for a locked weapon until the profile, the game flag or Unlock All Weapons opens it.
  */
-static bool weapon_locked(s32 player, s32 value) {
-    if (g_loadoutWeaponItems[value].kind != RACK_LOCKED_ITEM) {
+static bool weapon_locked(s32 player, s32 category, s32 value) {
+    EquipItem item;
+    if (!Equip_ItemAt(category, value, &item) || item.weapon != RACK_LOCKED_ITEM) {
         return false;
     }
     const bool all = ((u32)g_gameSettings.flags & RACK_ALL_ITEMS_FLAG) || G_OptionToggle("g_unlockAllWeapons");
@@ -77,10 +79,10 @@ static bool weapon_locked(s32 player, s32 value) {
  */
 static bool item_shut(s32 player, s32 category, s32 value) {
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
-        return !TrialsFlow_WeaponOpen(player, Equip_ColumnItem(category, value)->kind);
+        EquipItem item;
+        return !Equip_ItemAt(category, value, &item) || !TrialsFlow_WeaponOpen(player, item.weapon);
     }
-    const bool weapon = category == 2 || category == 3;
-    return weapon && weapon_locked(player, value);
+    return weapon_locked(player, category, value);
 }
 
 /**
@@ -96,30 +98,12 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         return;
     }
     const s32 category = panel->selection;
-    s32 count;
-    s32 low;
-    s32 high;
-    switch (category) {
-    case 0:
-    case 1:
-        count = 4;
-        low = 0;
-        high = 1;
-        break;
-    case 2:
-    case 3:
-        count = 8;
-        low = 2;
-        high = 3;
-        break;
-    case 4:
-        count = 3;
-        low = 4;
-        high = 4;
-        break;
-    default:
+    const s32 count = Equip_ItemCount(category);
+    if (count == 0) {
         return;
     }
+    /* Columns 0 and 1 turn through one list, 2 and 3 through another, and 4 has its own. */
+    const s32 low = category - category % 2, high = category < 4 ? low + 1 : low;
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     if (value < 0 || value >= count) {
@@ -148,8 +132,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
  */
 void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
     const EquipmentPanel *panel = rack_panel(player);
-    const EquipEntry *table = nullptr;
-    s32 count = 0;
+    EquipItem item = {0};
 
     if (panel == nullptr || panel->mode == EQUIP_MODE_FIXED) {
         return;
@@ -159,16 +142,6 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
     s32 column = -1;
     if (inRack)
         column = panel->mode == RACK_MODE_SHORT ? category * 2 : category;
-    if (column == 0 || column == 1) {
-        table = g_loadoutColumnOneItems;
-        count = 4;
-    } else if (column == 2 || column == 3) {
-        table = g_loadoutWeaponItems;
-        count = 8;
-    } else if (column == 4) {
-        table = g_loadoutColumnFourItems;
-        count = 3;
-    }
-    const s32 resource = table != nullptr && choice >= 0 && choice < count ? table[choice].resource : 0;
-    Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], resource);
+    (void)Equip_ItemAt(column, choice, &item);
+    Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], item.resource);
 }

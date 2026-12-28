@@ -20,6 +20,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "assets/pack_arsenal.h"
+#include "ONSCRN/PACK_PICTURE.H"
+#include "PORT/PACK_ARMS.H"
 
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
@@ -1799,6 +1802,8 @@ static int bind_assets(void) {
  */
 static void release_assets(void) {
     drop_reads();
+    PackArms_Shutdown();
+    PackPicture_Shutdown();
     (void)Pack_CheatsBind(nullptr); /* to let go is never refused */
     Fighter_Shutdown();
     UI_Shutdown();
@@ -1895,6 +1900,7 @@ static int register_plugins(const char *fs_game) {
     Pack_AdditiveSetCheck(Pack_EntriesCheck, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
+    Com_MatchWeaponsSet(Pack_ArsenalFind, Pack_ArsenalName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,

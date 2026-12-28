@@ -56,6 +56,43 @@ enum { EQUIP_ITEM_COLUMNS = 5 };
 /** Items of the three tables of the free rack together. */
 enum { EQUIP_ITEMS = 15 };
 
+/** An item of a column of the loadout page: a weapon of the cartridge or of a pack. */
+typedef struct EquipItem {
+    s32 badge;         /* the archive record of its picture, or the picture number of a pack weapon */
+    s32 resource;      /* its turning model, 0 for a pack weapon */
+    s32 weapon;        /* its weapon number */
+    const char *label; /* its name */
+} EquipItem;
+
+/**
+ * Counts the items a column of the free rack turns through: its table, then the open pack weapons of its slot.
+ * @param column 0 to EQUIP_ITEM_COLUMNS - 1.
+ * @return The count, 0 for another column.
+ */
+s32 Equip_ItemCount(s32 column);
+
+/**
+ * Finds an item of a column of the free rack.
+ * @param column 0 to EQUIP_ITEM_COLUMNS - 1.
+ * @param value Its place in the column.
+ * @param item Receives it.
+ * @return False for a place outside the column.
+ */
+bool Equip_ItemAt(s32 column, s32 value, EquipItem *item);
+
+/**
+ * Finds the pack weapon under the cursor of a player on the loadout page.
+ * @param player Player slot 0 to 3.
+ * @return Its weapon number, or -1.
+ */
+s32 Equip_PackWeaponShown(s32 player);
+
+/**
+ * Counts the open pack weapons a drawn rack may take, of every slot of a loadout.
+ * @return The count.
+ */
+int Equip_PackWeapons(void);
+
 /**
  * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column, and item 0 at
  * level 0.
@@ -87,8 +124,8 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon);
  * stands for, and item 0 at level 0. The first one is in hand when the match starts. The record is marked as holding a
  * drawn rack, so every spawn brings ammunition for it; any other way of arming a seat clears the mark.
  * @param record Settings of the seat.
- * @param items Places from 0, counted through the first item table, the weapon table and the fourth table in that order. A
- * place outside them adds nothing.
+ * @param items Places from 0, counted through the first item table, the weapon table, the fourth table and the open pack
+ * weapons of those three slots, in that order. A place outside them adds nothing.
  */
 void Equip_ArmDrawn(struct Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]);
 

@@ -10,7 +10,7 @@ set(flag_shadow_units "${game}/ENGINE/GAMEFLOW/GAMEFLOW.c"
     "${game}/ENGINE/GEOMETRY/GEOMETRY_DRAWBLENDPARTS.c"
     "${game}/ENGINE/GEOMETRY/GEOMETRY_DRAWCHARACTEREFFECTPARTS.c"
     "${game}/ENGINE/INSTANCE/SIMPINST/SIMPLE_DRAWCACHEDMODEL.c"
-    "${game}/OVLGAME/EFFECT/EFFECT.c")
+    "${game}/OVLGAME/EFFECT/EFFECT.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c")
 set_source_files_properties(${prop_lights_units} ${flag_shadow_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

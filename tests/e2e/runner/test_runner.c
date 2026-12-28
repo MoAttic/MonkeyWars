@@ -911,14 +911,14 @@ static void test_weapon_fire(void)
         RunnerArms arms;
         const char *failure;
     } faults[] = {
-        {0, {1, 1, 100, 0, 0, 0, 0, 0}, "did not fire"},
-        {0, {1, 1, 100, 9, 0, 0, 0, 0}, "without spending ammunition"},
-        {0, {1, 1, 0, 0, 0, 0, 0, 0}, "never held its weapon"},
-        {1, {1, 1, 100, 1, 0, 0, 0, 0}, "fired with no ammunition"},
-        {2, {1, 1, 100, 9, 0, 9, 0, 0}, "never entered its alternate mode"},
-        {3, {1, 1, 100, 9, 1, 9, 0, 0}, "one round short"},
-        {4, {1, 1, 100, 9, 1, 9, 0, 0}, "entered its locked alternate mode"},
-        {4, {1, 1, 100, 9, 0, 9, 1, 0}, "has its alternate mode unlocked"},
+        {0, {1, 1, 100, 0, 0, 0, 0, 0, 0}, "did not fire"},
+        {0, {1, 1, 100, 9, 0, 0, 0, 0, 0}, "without spending ammunition"},
+        {0, {1, 1, 0, 0, 0, 0, 0, 0, 0}, "never held its weapon"},
+        {1, {1, 1, 100, 1, 0, 0, 0, 0, 0}, "fired with no ammunition"},
+        {2, {1, 1, 100, 9, 0, 9, 0, 0, 0}, "never entered its alternate mode"},
+        {3, {1, 1, 100, 9, 1, 9, 0, 0, 0}, "one round short"},
+        {4, {1, 1, 100, 9, 1, 9, 0, 0, 0}, "entered its locked alternate mode"},
+        {4, {1, 1, 100, 9, 0, 9, 1, 0, 0}, "has its alternate mode unlocked"},
     };
     const RunnerArms never = {.seated = 1, .ready = 0};
     const RunnerScenario *first = runner_scenario_find("weapon-fire-0-3");
@@ -932,7 +932,7 @@ static void test_weapon_fire(void)
 
     /* The Cerebral Bore on seat 2 may find a target or none. A shot takes its round, and an empty bore fires none. */
     const RunnerScenario *bore = runner_scenario_find("weapon-fire-16-19");
-    const RunnerArms locked_on = {1, 1, 100, 9, 0, 1, 0, 0}, free_shot = {1, 1, 100, 9, 0, 0, 0, 0};
+    const RunnerArms locked_on = {1, 1, 100, 9, 0, 1, 0, 0, 0}, free_shot = {1, 1, 100, 9, 0, 0, 0, 0, 0};
     CHECK(bore && bore->match.loadouts[2] == 18 && play_arms(bore, 0, 2, &locked_on, &script), "a bore with a target: %s",
           script.failure);
     CHECK(bore && !play_arms(bore, 0, 2, &free_shot, &script) && strstr(script.failure, "without spending"),

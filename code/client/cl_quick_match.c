@@ -40,6 +40,7 @@ const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS] = {
 static int (*character_melee_only)(int character);
 static int (*pack_fighter_count)(void);
 static int (*pack_fighter_number)(int place);
+static int (*pack_weapon_count)(void);
 
 void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character))
 {
@@ -50,6 +51,11 @@ void CL_QuickMatch_SetPackFighters(int (*count)(void), int (*number)(int place))
 {
     pack_fighter_count = count;
     pack_fighter_number = number;
+}
+
+void CL_QuickMatch_SetPackWeapons(int (*count)(void))
+{
+    pack_weapon_count = count;
 }
 
 void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*melee_only)(int character))
@@ -153,32 +159,44 @@ static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATAN
     }
 }
 
+/* The weapon at a place of the pool after some draws, each of which moved one weapon there. The last move counts. */
+static int pool_weapon(int moved[CL_QUICK_RACK_WEAPONS][2], int moves, int place)
+{
+    for (int i = moves - 1; i >= 0; --i)
+        if (moved[i][0] == place) return moved[i][1];
+    return place;
+}
+
 /* One loadout: a draw without replacement from the whole pool, so every weapon is as likely as any other on every key. */
 static void draw_rack(MoTechRng *random, int rack[CL_QUICK_RACK_WEAPONS])
 {
-    int pool[CL_QUICK_RACK_POOL];
+    const int pool = CL_QUICK_RACK_POOL + (pack_weapon_count ? pack_weapon_count() : 0);
+    int moved[CL_QUICK_RACK_WEAPONS][2]; /* the places of the pool that hold another weapon than their own, and that weapon */
     int i;
-    for (i = 0; i < CL_QUICK_RACK_POOL; ++i) pool[i] = i;
     for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) {
-        const int place = i + (int)draw_below(random, (uint32_t)(CL_QUICK_RACK_POOL - i));
-        rack[i] = pool[place];
-        pool[place] = pool[i];
+        const int place = i + (int)draw_below(random, (uint32_t)(pool - i));
+        rack[i] = pool_weapon(moved, i, place);
+        moved[i][1] = pool_weapon(moved, i, i);
+        moved[i][0] = place;
     }
 }
 
-/* The weapons of a loadout as one bit each, whichever key holds them. */
-static uint32_t rack_weapons(const int rack[CL_QUICK_RACK_WEAPONS])
+/* How many places of a loadout hold a weapon. */
+static int rack_holds(const int rack[CL_QUICK_RACK_WEAPONS], int weapon)
 {
-    uint32_t weapons = 0;
+    int count = 0;
     int i;
-    for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) weapons |= UINT32_C(1) << (unsigned)rack[i];
-    return weapons;
+    for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i) count += rack[i] == weapon;
+    return count;
 }
 
 /* Whether two loadouts hold the same five weapons, on whichever keys. */
 static bool same_weapons(const int a[CL_QUICK_RACK_WEAPONS], const int b[CL_QUICK_RACK_WEAPONS])
 {
-    return rack_weapons(a) == rack_weapons(b);
+    int i;
+    for (i = 0; i < CL_QUICK_RACK_WEAPONS; ++i)
+        if (rack_holds(a, a[i]) != rack_holds(b, a[i])) return false;
+    return true;
 }
 
 /* Whether any seat holds the same five weapons in two setups. */

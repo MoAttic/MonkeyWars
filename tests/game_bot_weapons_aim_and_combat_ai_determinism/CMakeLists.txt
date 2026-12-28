@@ -47,7 +47,8 @@ set_source_files_properties("${nav}/WHEEL/WHEEL.c" PROPERTIES
     COMPILE_DEFINITIONS "Wheel_MeasureWheelClearance=Real_Wheel_MeasureWheelClearance")
 
 add_library(bot_combat_ai_units OBJECT fixture.c "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" ${units})
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c"
+    ${units})
 target_include_directories(bot_combat_ai_units PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/qcommon"
     "${PROJECT_SOURCE_DIR}/code/game" "${game}" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(bot_combat_ai_units PUBLIC NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

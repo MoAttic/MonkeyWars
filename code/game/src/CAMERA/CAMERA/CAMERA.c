@@ -51,6 +51,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include <math.h>
+#include "PORT/PACK_ARMS.H"
 /* The view the native part draws use: the projection goes to R_ViewSet and the viewport state to Camera_ViewState. */
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
@@ -1514,6 +1515,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     }
     Scene_DrawOpaqueActors(world, view);
     Fx_DrawBoundedParticleQuads(&g_actorParticleScene);
+    PackArms_DrawLines();
     if (Cinema_IsSequenceInWindow() == 0) {
         DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
     }

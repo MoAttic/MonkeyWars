@@ -193,7 +193,7 @@ static void match_edges(void) {
     Com_MatchSpecDefault(&spec);
     char err[64], out[8] = "x";
     Test_Check(!Com_MatchSpecFormat(&spec, out, sizeof out) && !out[0], "a short line buffer");
-    Test_Check(!Com_MatchSeatsFormat(spec.weapons, out, 1) && !out[0], "a short seat buffer");
+    Test_Check(!Com_MatchWeaponsFormat(spec.weapons, out, 1) && !out[0], "a short seat buffer");
     static char huge[65536];
     memset(huge, '9', sizeof huge - 1);
     Test_Check(!Com_MatchSpecSet(&spec, COM_MATCH_FIELD_PLAYERS, huge, err, sizeof err),

@@ -12,7 +12,8 @@ set(units
     "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c"
     "${game}/ONSCRN/ONSCRN.c"
     "${game}/ONSCRN/PICKUP_DRAWSCALEDINTENSITYTILEGRID.c"
-    "${game}/ONSCRN/TEXT_DRAWTILEGRID.c")
+    "${game}/ONSCRN/TEXT_DRAWTILEGRID.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c")
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

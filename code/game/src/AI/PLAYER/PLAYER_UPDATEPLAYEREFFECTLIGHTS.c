@@ -13,6 +13,8 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "ONSCRN/PACK_PICTURE.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     s32 icon;
@@ -121,6 +123,11 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
             break;
         }
         if (show) {
+            const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
+            if (operations != NULL && operations->crosshair >= 0) {
+                icon = operations->crosshair;
+                scale = 0.5f * PACK_PICTURE_SIDE;
+            }
             Playerai_DrawProjectedAimIcon(view, &player->carriedPosition, icon, player->targetTimer, scale, 1.0f);
         }
     }

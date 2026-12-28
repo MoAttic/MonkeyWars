@@ -31,6 +31,7 @@
 #include "qcommon/com_rng.h"
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/SCENE_STEP.H"
+#include "PORT/PACK_ARMS.H"
 extern s32 IsModeThirteen(void);
 extern void Gobjinst_PoseForPicture(bool on);
 void Scene_StepWorld(void *world) {
@@ -79,6 +80,7 @@ void Scene_StepWorld(void *world) {
     Particle_UpdateSystem(&state->batchSlotPool);
     if ((state->frozen == 0) && (g_gameSession.simFrozen == 0) && IsModeThirteen()) {
         Fighter_FallenStep();
+        PackArms_Step();
     }
     if (state->frozen == 0) {
         Playerai_StopInactivePlayerSounds((void *)g_gameSession.menu);

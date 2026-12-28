@@ -2,6 +2,10 @@
 #define COMMON_WEAPON_RECORD_H
 #include "TYPES.H"
 #include "COMMON/VECTOR3.H"
+#include "COMMON/CALLBACK_TYPES.H"
+
+struct SharedPlayer;
+struct WeaponRecord;
 
 /* The numbers a weapon record keeps for its model, resource, ammunition and animation lookups. */
 typedef struct WeaponRecordFields {
@@ -29,7 +33,21 @@ typedef struct WeaponRecordBounds {
     f32 scopeBounds[4];
 } WeaponRecordBounds;
 
-/* One weapon of the table g_weaponInfoByType points into. */
+/* What a weapon answers for itself. A weapon of the cartridge has none of it and is told by its number. */
+typedef struct WeaponOperations {
+    /* The rounds the player has for the weapon, -1 for a weapon that needs none. */
+    s32 (*rounds)(const struct SharedPlayer *player, const struct WeaponRecord *record);
+    /* Whether the rounds are there for one shot of the first or the second mode. */
+    bool (*armed)(const struct SharedPlayer *player, const struct WeaponRecord *record, s32 mode);
+    /* Draws the weapon before the eye of the player. */
+    void (*drawView)(struct SharedPlayer *player, const void *lights);
+    /* Draws the weapon in the hand of the body, whose gun matrix is given. */
+    void (*drawHeld)(struct SharedPlayer *player, const void *hand, const void *lights);
+    s32 icon, altIcon, ammoIcon, crosshair; /* picture numbers. crosshair is -1 for the one of the game */
+    f32 rangeMin, rangeMax, weight, lead;   /* how a bot uses it. Ranges in world units */
+} WeaponOperations;
+
+/* One weapon: of the table g_weaponInfoByType points into, or of a pack. */
 typedef struct WeaponRecord {
     void *name;
     WeaponRecordFields fields;
@@ -41,5 +59,6 @@ typedef struct WeaponRecord {
     void *states; /* the animation table of the weapon */
     ActorPoseCallback *update; /* turns the bones of the weapon model */
     ActorStateCallback *draw; /* runs once a frame after the state of the weapon */
+    const WeaponOperations *operations; /* NULL for a weapon of the cartridge */
 } WeaponRecord;
 #endif

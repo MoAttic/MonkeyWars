@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
+#include "WEAPONS/WEAPON_RACK.H"
 extern int TeamSelect_TryCloseWeaponWheel(void *, void *);
 extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -79,7 +80,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
 /* Lays out a player's weapon menu when it is active: for each of the eight slots at 0x1C holding a
    weapon it eases the slot's scale toward its target (1.3 times larger under the cursor at 0x37C),
    turns an offset raised by the menu's opening by the slot's angle to place it, and lists it with its
-   weapon's icon from g_weaponInfoByType (no icon for weapons outside 0 to 21), then passes the list to
+   weapon's icon from g_weaponInfoByType (no icon for a weapon the player does not hold), then passes the list to
    TeamSelect_DrawWeaponIcons. */
 
 extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
@@ -124,7 +125,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                 if (weapon < 0) {
                     goto no_icon;
                 }
-                if (weapon >= 22) {
+                if (Weapon_Info(viewPlayer, weapon) == NULL) {
                 no_icon:
                     item->icon = 0;
                 item->width = 0.0f;
@@ -135,7 +136,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                     item->slot = i;
                     item->weapon = menu->m_WeaponList[i].m_Weapon;
                     item->position = position;
-                    item->icon = g_weaponInfoByType[weapon]->fields.resourceId;
+                    item->icon = Weapon_Icon(viewPlayer, Weapon_Info(viewPlayer, weapon));
                     item->width = size;
                     item->height = size;
                 }
@@ -260,7 +261,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         }
         ((SharedPlayer *)player)->requestedWeapon = (s16)weapon;
         if (((u32)((SharedPlayer *)player)->actor.motionState & 0x1000U) == 0U) {
-            alternate = g_weaponInfoByType[weapon]->fields.alternate;
+            alternate = Weapon_Info((SharedPlayer *)player, weapon)->fields.alternate;
             if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
                 entry->m_Weapon = alternate;
             }
@@ -338,10 +339,8 @@ void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, SharedPlaye
     barrel->m_Selected = -1;
     choice = 0;
     do {
-        for (weapon = 0; weapon < 22; weapon++) {
-            if (choice == player->slots[weapon].category) break;
-        }
-        if (weapon >= 22) {
+        weapon = Weapon_InPlace(player, choice);
+        if (weapon < 0) {
             barrel->m_WeaponList[choice].m_Weapon = -1;
             barrel->m_WeaponList[choice].m_bEnabled = 0;
         } else {
@@ -359,7 +358,7 @@ void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, SharedPlaye
             } else {
                 barrel->m_WeaponList[choice].m_Weapon = weapon;
                 if (player->selectedWeapon == weapon) barrel->m_Selected = choice;
-                ((barrel->m_WeaponList[choice].m_pInfo) = (((void *)(g_weaponInfoByType[weapon]))));
+                ((barrel->m_WeaponList[choice].m_pInfo) = (((void *)(Weapon_Info(player, weapon)))));
 #line 379
                 if (Playerai_PlayerHasAmmoForWeapon(player, weapon) != 0) barrel->m_WeaponList[choice].m_bEnabled = 1;
                 else barrel->m_WeaponList[choice].m_bEnabled = 0;

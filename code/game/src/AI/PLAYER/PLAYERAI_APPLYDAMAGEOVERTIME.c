@@ -26,6 +26,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "TYPES.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 
 extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
@@ -103,7 +104,7 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     s32 modelOffset;
 
     /* No weapon model exists for the empty selection (-1). */
-    if ((u32)actor->selectedWeapon >= (u32)WEAPON_COUNT) {
+    if (Weapon_Info(actor, actor->selectedWeapon) == NULL) {
         return;
     }
     if (!Player_IsHumanSeat((SharedPlayer *)actor)) {
@@ -115,8 +116,8 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     modelOffset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
 after:
     Scene_ChangeInstanceModel(&g_world, &((SharedPlayer *)actor)->weapon,
-        g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->fields.model + modelOffset,
-        (s32)((uintptr_t *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->states))[4]);
+        Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->fields.model + modelOffset,
+        (s32)((uintptr_t *)(Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->states))[4]);
 #line 114
 }
 

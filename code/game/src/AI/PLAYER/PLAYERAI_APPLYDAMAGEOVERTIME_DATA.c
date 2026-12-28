@@ -10,6 +10,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 /* Drains a player's ammunition over time: unless Cinema_IsSequenceActive reports a pause, Playerai_IsRoundEndState blocks
    the player, g_worldFrozenFlag is set, bit 1 of g_gameSettings is set or the player's state is below 2, it
@@ -22,10 +23,10 @@
 int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     short index = actor->selectedWeapon;
-    if ((u32)index >= (u32)WEAPON_COUNT) {
+    if (Weapon_Info(actor, index) == NULL) {
         return 0;
     }
-    return g_weaponInfoByType[index]->fields.capacity > 0;
+    return Weapon_Info(actor, index)->fields.capacity > 0;
 }
 
 void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {

@@ -16,6 +16,7 @@
 #include "motech/status.h"
 #include "input/in_players.h"
 #include "ui/ui_screen.h"
+#include "PORT/PACK_ARMS.H"
 
 #include <stdio.h>
 
@@ -160,6 +161,7 @@ void Stage_StartConfiguredMatch(void) {
     }
     /* After both places above that clear the team of a person: a mode gives each seat the team it was dealt. */
     G_GameModeStart(g_currentResultMode.kind);
+    PackArms_Reset();
     if (g_gameSettings.resolution == 2 && views >= 2) {
         Frontend_RequestScreenMode(1);
     } else {

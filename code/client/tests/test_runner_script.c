@@ -130,6 +130,39 @@ static void arms_without_a_check(void) {
     Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, "no weapon check"), "refused");
 }
 
+/** The game says what a pack weapon needs, and no trial locks its second mode. */
+static void arms_of_a_pack(void) {
+    enum { FED = RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO | RUNNER_ALTERNATE_OPEN };
+    static const struct {
+        RunnerArms arms;
+        int condition;
+        int kind;
+        const char *fault;
+    } rows[] = {
+        {{.seated = 1, .held = 9, .primary = 3, .spent = 3, .needs = FED}, RUNNER_ARMS_SUPPLIED, RUNNER_STEP_ARMS_PRIMARY, NULL},
+        {{.seated = 1, .held = 9, .primary = 3, .needs = FED}, RUNNER_ARMS_SUPPLIED, RUNNER_STEP_ARMS_PRIMARY, "without spending"},
+        {{.seated = 1, .held = 9, .primary = 1, .needs = FED}, RUNNER_ARMS_EMPTY, RUNNER_STEP_ARMS_PRIMARY, "no ammunition"},
+        {{.seated = 1, .held = 9, .alternate = 1, .needs = FED}, RUNNER_ARMS_LOCKED, RUNNER_STEP_ARMS_ALTERNATE, NULL},
+        {{.seated = 1, .held = 9, .needs = FED}, RUNNER_ARMS_LOCKED, RUNNER_STEP_ARMS_ALTERNATE, "never entered"},
+        {{.seated = 1, .held = 9, .alternate = 1, .needs = FED}, RUNNER_ARMS_SHORT, RUNNER_STEP_ARMS_ALTERNATE, "one round short"},
+        {{.seated = 1, .held = 9, .alternate = 1}, RUNNER_ARMS_SUPPLIED, RUNNER_STEP_ARMS_ALTERNATE, "does not have"},
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        const RunnerStep steps[] = {{.kind = rows[i].kind, .pads = 15, .note = "pass"}, {.kind = RUNNER_STEP_END}};
+        const RunnerScenario scenario = {.steps = steps, .match = {.humans = 1, .loadouts = {64, -1, -1, -1}}};
+        RunnerArms arms[RUNNER_SEATS] = {rows[i].arms};
+        const RunnerView view = {.match = 1, .arms = arms};
+        RunnerPad pads[RUNNER_PADS];
+        runner_script_begin(&script, &scenario);
+        script.arms_condition = rows[i].condition;
+        for (int poll = 0; poll < 3 && script.status == RUNNER_RUNNING; ++poll) runner_script_poll(&script, &view, pads);
+        if (rows[i].fault)
+            Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, rows[i].fault), rows[i].fault);
+        else
+            Test_Check(script.status == RUNNER_PASSED, "a weapon that keeps the rules passes");
+    }
+}
+
 /** A count seed is a whole number in range: no blank, no sign, nothing after it. */
 static void count_seeds(void) {
     static const char *const bad[] = {"", " 3", "+3", "3 ", "3x", "1", "17", "99999999999999999999", "4294967299"};
@@ -258,6 +291,7 @@ int main(void) {
     screen_sizes();
     pad_bounds();
     arms_without_a_check();
+    arms_of_a_pack();
     count_seeds();
     mode_seeds();
     one_player_combat_is_the_bots();

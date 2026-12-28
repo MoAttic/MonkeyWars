@@ -317,7 +317,8 @@ static const char *arms_fault(const RunnerArms *seat, unsigned needs, int condit
     if (condition == RUNNER_ARMS_LOCKED && seat->unlocked) return "has its alternate mode unlocked";
     if (!alternate) return primary_fault(seat, needs, condition);
     if (!(needs & (unsigned)RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
-    if (condition == RUNNER_ARMS_LOCKED) return seat->alternate ? "entered its locked alternate mode" : NULL;
+    if (condition == RUNNER_ARMS_LOCKED && !(needs & (unsigned)RUNNER_ALTERNATE_OPEN))
+        return seat->alternate ? "entered its locked alternate mode" : NULL;
     if (condition == RUNNER_ARMS_SHORT && (needs & (unsigned)RUNNER_ALTERNATE_AMMO))
         return seat->alternate ? "entered its alternate mode one round short" : NULL;
     return seat->alternate ? NULL : "never entered its alternate mode";
@@ -356,9 +357,12 @@ static int arms_check(RunnerScript *script, const RunnerStep *step, const Runner
     script->arms_repeats = 0;
     for (int seat = 0; seat < match->humans && seat < RUNNER_SEATS; ++seat) {
         const int weapon = match->loadouts[seat];
-        const char *fault = !view->arms ? "is not reported by the game"
-                                        : arms_fault(&view->arms[seat], runner_weapon_needs(weapon),
-                                                     script->arms_condition, step->kind == RUNNER_STEP_ARMS_ALTERNATE);
+        const char *fault = "is not reported by the game";
+        if (view->arms) {
+            const RunnerArms *arms = &view->arms[seat];
+            const unsigned needs = weapon < RUNNER_WEAPONS ? runner_weapon_needs(weapon) : arms->needs;
+            fault = arms_fault(arms, needs, script->arms_condition, step->kind == RUNNER_STEP_ARMS_ALTERNATE);
+        }
         if (fault) {
             const char *name = runner_weapon_name(weapon);
             char why[160];

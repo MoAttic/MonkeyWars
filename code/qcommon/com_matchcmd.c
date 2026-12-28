@@ -217,7 +217,7 @@ static void seats_command(Com_MatchConsole *match, int argc, const char *const *
         if (field == COM_MATCH_FIELD_CHARACTERS)
             (void)Com_MatchCharactersFormat(seats, list, sizeof list);
         else
-            (void)Com_MatchSeatsFormat(seats, list, sizeof list);
+            (void)Com_MatchWeaponsFormat(seats, list, sizeof list);
         say(match, "\"%s\" is \"%s\"", name, list);
     } else if (value) {
         set_field(match, name, value, field, false);

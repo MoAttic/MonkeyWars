@@ -128,9 +128,9 @@ const char *S_CuesReadSound(const struct Com_Json *row, S_Cue *out);
 const char *S_CuesReadCue(const struct Com_Json *row, S_Cue *out);
 
 /** Who a pack cue belongs to. */
-typedef enum S_CueOwner : uint8_t { S_OWNER_CHARACTER, S_OWNER_LEVEL, S_OWNER_PICKUP } S_CueOwner;
+typedef enum S_CueOwner : uint8_t { S_OWNER_CHARACTER, S_OWNER_LEVEL, S_OWNER_PICKUP, S_OWNER_WEAPON } S_CueOwner;
 
-/** One character or arena that pack.json names, or one look of a pickup that pickups.json names. */
+/** One character, arena or weapon that pack.json names, or one look of a pickup that pickups.json names. */
 typedef struct S_PackOwner {
     S_CueOwner kind;
     const char *id;

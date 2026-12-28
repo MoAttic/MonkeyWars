@@ -360,11 +360,11 @@ static void text_helpers(void) {
                        "match text at every capacity");
         }
         char seats[32];
-        const size_t seat_length = Com_MatchSeatsFormat(spec.characters, seats, sizeof seats);
+        const size_t seat_length = Com_MatchCharactersFormat(spec.characters, seats, sizeof seats);
         for (size_t capacity = 1; capacity <= seat_length + 1; ++capacity) {
             char out[32];
             memset(out, 'x', sizeof out);
-            const size_t written = Com_MatchSeatsFormat(spec.characters, out, capacity);
+            const size_t written = Com_MatchCharactersFormat(spec.characters, out, capacity);
             Test_Check(written == (capacity > seat_length ? seat_length : 0) &&
                            strlen(out) == written && out[capacity] == 'x',
                        "seat text at every capacity");

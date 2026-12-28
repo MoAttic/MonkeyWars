@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "server/sv_content.h"
+#include "assets/pack_arsenal.h"
 
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
@@ -21,5 +22,6 @@ int Sv_ContentMount(MoTechVfs *vfs, const char *user, const char *game_id, const
     Pack_AdditiveSetCheck(Pack_EntriesCheck, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
+    Com_MatchWeaponsSet(Pack_ArsenalFind, Pack_ArsenalName);
     return Pack_MountGame(vfs, user, game_id, mod[0] ? mod : nullptr);
 }

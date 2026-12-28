@@ -51,6 +51,7 @@ struct Shared_PlayerSettingsRecord {
     u16 look; /* +0x98: 0 for none, else 1 plus the place of a pack character in the cast (PORT/FIGHTER_SEAT.H) */
     u8 partner; /* +0x9A: a bot on the side of the humans of a Trial, a TrialPartner (PORT/TRIAL_PARTNER.H) */
     u8 stamina; /* +0x9B: how many times the health of its character a fighter has on top of it, for a champion of a run */
+    s16 packWeapons[8]; /* the pack weapon number at each place of the wheel, 0 for none */
 
 };
 #if defined(__has_include)

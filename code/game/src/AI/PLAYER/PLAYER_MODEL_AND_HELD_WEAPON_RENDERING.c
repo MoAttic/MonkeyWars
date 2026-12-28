@@ -7,6 +7,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
@@ -85,11 +86,11 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
     f32 top;
     f32 bottom;
 
-    if (((u32)((SharedPlayer *)player)->selectedWeapon < (u32)WEAPON_COUNT) &&
+    if ((Weapon_Info(player, ((SharedPlayer *)player)->selectedWeapon) != NULL) &&
         (((SharedPlayer *)player)->runType != 0)) {
         Geometry_InvalidateMaterialKeys();
 
-        entry = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
+        entry = Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->selectedWeapon);
         x = camera->viewWidth;
         y = camera->viewHeight;
         left = entry->bounds.scopeBounds[0] * x + camera->viewLeft;

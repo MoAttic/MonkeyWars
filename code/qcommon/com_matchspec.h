@@ -46,9 +46,9 @@ enum {
     COM_MATCH_MINUTES_MAX = 120,
     COM_MATCH_LIMIT_MAX = 999,
     COM_MATCH_NAME_BYTES = 136, /* one seat list entry with its end, "<pack>:<character>" included */
-    /* Room for the text form of any spec: the arena and every character by name, a weapon number with its comma for each
-     * seat, and the other numbers with their keys. */
-    COM_MATCH_TEXT_BYTES = 256 + (COM_MATCH_SEATS + 1) * COM_MATCH_NAME_BYTES + COM_MATCH_SEATS * 4
+    /* Room for the text form of any spec: the arena, every character and every weapon by name, and the other numbers
+     * with their keys. */
+    COM_MATCH_TEXT_BYTES = 256 + (2 * COM_MATCH_SEATS + 1) * COM_MATCH_NAME_BYTES
 };
 
 typedef struct {
@@ -86,7 +86,9 @@ const char *Com_MatchLevelName(int level);
 /* An arena by decimal cartridge id, by cartridge name ("hopeless", "The Pit", "the-pit") or by the arena source's
  * name; -1 when none matches. */
 int Com_MatchLevelFind(const char *text);
-/* The cartridge's weapons by id and their command line names; Find takes a slug, a name or a decimal id. */
+/* The cartridge's weapons by id and their command line names; Find takes a slug, a name or a decimal id. A weapon above them
+ * is the one the weapon source names. */
+void Com_MatchWeaponsSet(int (*find)(const char *name), const char *(*name)(int number));
 const char *Com_MatchWeaponName(int weapon);
 int Com_MatchWeaponFind(const char *text);
 /* A character id 0..18 by decimal text, else the number the character source gives the name; -1 otherwise. */
@@ -104,7 +106,7 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
                          size_t err_size);
 
 /* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 with an empty out when it does not fit. */
-size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity);
+size_t Com_MatchWeaponsFormat(const int *seats, char *out, size_t capacity);
 /* The same for a character list, where a number past the cartridge is written by its name. 0 when nothing names it. */
 size_t Com_MatchCharactersFormat(const int *characters, char *out, size_t capacity);
 

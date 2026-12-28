@@ -16,7 +16,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 
 # The HUD movers, status gauges and image table of the real on screen units. The draws they reach are recorded.
 set(onscreen_units "${game}/ONSCRN/ONSCRN.c" "${game}/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c"
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
+    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c")
 set_source_files_properties(${onscreen_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

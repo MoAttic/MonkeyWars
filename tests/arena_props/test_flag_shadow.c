@@ -7,7 +7,9 @@
 #include <string.h>
 
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "COMMON/ACTOR_CALLS.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -19,8 +21,6 @@
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 
 #include "test_check.h"
-
-typedef struct StaticObject StaticObject;
 
 enum { FLAG = 3031, HEALTH = 0x06A6 };
 static_assert(FLAG == 0x0BD7, "the pickup id of the flag");
@@ -66,6 +66,13 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
 void Geometry_BlendCurrent(GeometryDraw *draw) {}
 void Geometry_PoseOwner(const void *owner) {}
 void Effect_Begin(void) {}
+/* No pickup of this arena gives a weapon. */
+int InstHdr_GetActorType(void *prop) {
+    return 0;
+}
+const PickupPowerupRow *Pickup_FindPowerup(s32 id) {
+    return NULL;
+}
 void Cache_MarkResourceInUse(s32 pool, struct CacheResourceNode *resource) {}
 void Cache_UnlockResource(void *pool, struct CacheResourceNode *resource) {}
 void TextLoad_ResetTextureCache(void) {}

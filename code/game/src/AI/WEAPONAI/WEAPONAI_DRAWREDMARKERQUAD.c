@@ -19,6 +19,7 @@
 #include "WEAPONS/WEAPONAI_DRAWREDMARKERQUAD.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "renderer/r_interp.h"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType);
 
@@ -105,7 +106,7 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     SharedPlayer *actor;
 
     actor = player;
-    category = (s32)actor->slots[actor->selectedWeapon].category;
+    category = Weapon_PlaceOf(actor, actor->selectedWeapon);
     if (category < 0) {
         category = 0;
     }
@@ -117,14 +118,10 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     if (category < 8) {
         special = 6;
         do {
-            for (slot = 0; slot < 22; slot++) {
-                if (category == actor->slots[slot].category) {
-                    break;
-                }
-            }
-            if ((slot < 22) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
+            slot = Weapon_InPlace(actor, category);
+            if ((slot >= 0) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
                 if ((slot != special) || (actor->ammo[0] >= 11)) {
-                    if ((actor->computerControlled == 0) || (slot < 18)) {
+                    if ((actor->computerControlled == 0) || (slot < 18) || (slot >= WEAPON_COUNT)) {
                         return slot;
                     }
                 }
@@ -133,7 +130,7 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
         } while (category < 8);
     }
 
-    category = (s32)actor->slots[actor->selectedWeapon].category;
+    category = Weapon_PlaceOf(actor, actor->selectedWeapon);
     if (category < 0) {
         category = 0;
     }
@@ -145,12 +142,8 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     if (category > 0) {
         special = 6;
         do {
-            for (slot = 0; slot < 22; slot++) {
-                if (category == actor->slots[slot].category) {
-                    break;
-                }
-            }
-            if ((slot < 22) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
+            slot = Weapon_InPlace(actor, category);
+            if ((slot >= 0) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
                 if ((slot != special) || (actor->ammo[0] >= 11)) {
                     return slot;
                 }
@@ -167,7 +160,7 @@ s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
     s32 index;
     s32 result;
 
-    value = (s32)player->slots[player->selectedWeapon].category;
+    value = Weapon_PlaceOf(player, player->selectedWeapon);
     if (value < 0) {
         value = 0;
     }
@@ -176,23 +169,17 @@ s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
     }
     value++;
     while (value < 8) {
-        number = 0;
-        while ((number < 22) && (value != player->slots[number].category)) {
-            number++;
-        }
-        if ((number < 22) && (Playerai_PlayerHasAmmoForWeapon(player, number) != 0)) {
+        number = Weapon_InPlace(player, value);
+        if ((number >= 0) && (Playerai_PlayerHasAmmoForWeapon(player, number) != 0)) {
             return number;
         }
         value++;
     }
-    value = (s32)player->slots[player->selectedWeapon].category;
+    value = Weapon_PlaceOf(player, player->selectedWeapon);
     number = 1;
     while (number < value) {
-        index = 0;
-        while ((index < 22) && (number != player->slots[index].category)) {
-            index++;
-        }
-        if ((index < 22) && (Playerai_PlayerHasAmmoForWeapon(player, index) != 0)) {
+        index = Weapon_InPlace(player, number);
+        if ((index >= 0) && (Playerai_PlayerHasAmmoForWeapon(player, index) != 0)) {
             return index;
         }
         number++;
@@ -252,7 +239,7 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
         }
     }
 
-    callback = g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->draw;
+    callback = Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->draw;
     if (callback != 0) {
         callback(actorStorage, stateController);
     }
@@ -305,16 +292,16 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
             ((SharedPlayer *)state)->specialChanged = 1;
         }
         ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
-        ((struct Dest *)body)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
-        ((struct Dest *)body)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
+        ((struct Dest *)body)->table = Weapon_Info(state, (s16)unsigned_index)->states;
+        ((struct Dest *)body)->updateAngle = Weapon_Info(state, (s16)unsigned_index)->update;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
                 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))[g_gameSettings.language])));
+                ((void *)(((void **)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon)))))[g_gameSettings.language])));
 #else
-                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon])))))));
+                ((void *)(*((void **)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon))))))));
 #endif
         }
         ((struct Dest *)body)->pitch = 0;

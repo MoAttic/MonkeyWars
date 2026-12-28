@@ -21,6 +21,7 @@
 #include "TYPES.H"
 #include "input/in_look_host.h"
 #include "weapon_select.h"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern int ContPad_NativeWeaponWheelHeld(const void *player);
 extern void TeamSelect_UpdateDraftPanel(void *state, void *player, s32 unused2);
@@ -70,6 +71,7 @@ WeaponWheelInput IN_TakeWeaponInput(int port) {
 
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) {
     SharedPlayer *actor = (SharedPlayer *)player;
+    if (weapon >= 64) return actor->packs[5].owned && actor->packs[5].number == weapon;
     if (weapon < 0 || weapon >= 22) return 0;
     return weapon == 0 || actor->slots[weapon].kind != 0;
 }
@@ -390,7 +392,7 @@ static void test_number_key_direct_pick(void) {
     step_frame();
     assert(actor->requestedWeapon == 5);
     assert(ContPad_NativeWeaponWheelHeld(&arena.player) == 0);
-    _Static_assert(WEAPON_NUMBER_KEYS == 10 && WEAPON_TYPES == 22 && WEAPON_PORTS == 4, "weapon wheel sizes");
+    _Static_assert(WEAPON_NUMBER_KEYS == 10 && WEAPON_PORTS == 4, "weapon wheel sizes");
 }
 
 /* A hold that was already down when the gesture began stays blocked until it is let go. */
@@ -442,7 +444,44 @@ static void test_move_reaches_the_player(void) {
     }
 }
 
+static s32 no_rounds(const SharedPlayer *player, const WeaponRecord *record) {
+    (void)player;
+    (void)record;
+    return 7;
+}
+
+/* A pack weapon stands at its place of the wheel with its own picture, the cycle walks through it, and a weapon that is used up
+ * leaves the wheel. */
+static void test_pack_weapon_on_the_wheel(void) {
+    static const WeaponOperations operations = {.rounds = no_rounds, .icon = 0x100000, .altIcon = 0x100001, .crosshair = -1};
+    static WeaponRecord record = {.fields = {.alternate = -1}, .operations = &operations};
+    SharedPlayer *actor = &arena.player;
+    setup_player(30);
+    actor->packs[5] = (WeaponHeld){.record = &record, .number = 700, .owned = 1};
+    open_wheel();
+    assert(barrel_of()->m_WeaponList[5].m_Weapon == 700);
+    assert(barrel_of()->m_WeaponList[5].m_bEnabled == 1);
+    assert(Weapon_Icon(actor, Weapon_Info(actor, 700)) == 0x100000);
+    actor->weapon.behavior.fireMode = 2;
+    assert(Weapon_Icon(actor, Weapon_Info(actor, 700)) == 0x100001);
+
+    setup_player(31);
+    actor->packs[5] = (WeaponHeld){.record = &record, .number = 700, .owned = 1};
+    actor->selectedWeapon = actor->requestedWeapon = 5; /* at place 4 */
+    g_controllerProfiles[0].pressedButtons = 0x0100U;
+    step_frame();
+    assert(actor->requestedWeapon == 700);
+    step_frame();
+    assert(actor->requestedWeapon == 7);
+
+    Weapon_Drop(actor, 700);
+    assert(Weapon_PlaceOf(actor, 700) == -1 && Weapon_InPlace(actor, 5) == -1);
+    assert(Weapon_Info(actor, 700) == &record); /* the hands still put it away */
+    assert(Weapon_Info(actor, 701) == NULL && Weapon_Info(actor, -1) == NULL);
+}
+
 int main(void) {
+    test_pack_weapon_on_the_wheel();
     test_move_reaches_the_player();
     test_mouse_dead_zone_accumulates();
     test_mouse_offset_is_clamped();

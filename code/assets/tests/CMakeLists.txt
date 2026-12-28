@@ -27,7 +27,7 @@ assets_test(assets_test_pack_png test_pack_png.c ../pack_png.c ../pack_texture.c
 target_link_libraries(assets_test_pack_png PRIVATE motech_pack)
 
 # The layered mount with the units it calls: the catalog of the additive packs and its JSON reader.
-set(assets_mount ../pack_plugin.c ../pack_additive.c ../../qcommon/com_json.c)
+set(assets_mount ../pack_plugin.c ../pack_additive.c ../pack_weapon.c ../../qcommon/com_json.c)
 
 # Image and world texture loading, and a mod layer that overrides a .pk3 pack through Pack_Mount.
 assets_test(assets_test_pack_texture test_pack_texture.c ../pack_texture.c ../pack_png.c ${assets_mount})
@@ -41,9 +41,14 @@ target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_D
 target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
 
 # The catalog of the additive packs, on packs written by the test.
-assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_unlock.c ../../qcommon/com_json.c)
+assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_weapon.c ../pack_arsenal.c ../pack_unlock.c ../../qcommon/com_json.c)
 target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack)
+
+# The document of a pack weapon and the pose of its clips, over a file system in memory.
+assets_test(assets_test_pack_weapon test_pack_weapon.c ../pack_weapon.c ../pack_weapon_view.c ../../qcommon/com_json.c)
+target_include_directories(assets_test_pack_weapon PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_weapon PRIVATE motech_pack m)
 
 # The content header of a mounted user folder. The test stands in for the identity that the build writes.
 assets_test(assets_test_pack_manifest test_pack_manifest.c ../pack_manifest.c ../../qcommon/com_content.c ${assets_mount})

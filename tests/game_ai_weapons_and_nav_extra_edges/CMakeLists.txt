@@ -9,7 +9,7 @@ set(teams "${game}/AI/CTEAMSELECT")
 set(nav_edges_units "${nav}/ROUTECOST/ROUTECOST.c" "${nav}/ROAM/ROAM.c" "${nav}/ROAMGOAL/ROAMGOAL.c"
     "${nav}/PATROL/PATROL.c")
 set(weapon_edges_units "${nav}/WEAPONSELECT/WEAPONSELECT.c" "${nav}/RANDOMWEAPON/RANDOMWEAPON.c"
-    "${game}/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c")
+    "${game}/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c")
 set(target_edges_units "${nav}/TARGET/TARGET.c")
 set(wheel_edges_units "${teams}/CTEAMSELECT_UPDATETEAMWHEEL.c" "${teams}/CTEAMSELECT_INITTEAMCHOICES.c"
     "${teams}/CTEAMSELECT_UPDATETEAMCHOICEINPUT.c")

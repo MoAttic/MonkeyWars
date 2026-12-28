@@ -22,6 +22,7 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern void *g_pickupFlagCarriedText[];
 extern void *g_pickupReactionOneText[];
@@ -320,15 +321,8 @@ int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow 
         Pickup_ShowFeedback(player, &row->head);
         return 1;
     }
-    bool key3Free = true;
-    bool key7Free = true;
-    for (s32 i = 0; i < SPECIAL_PLAYER_WEAPONS; i++) {
-        if (player->slots[i].category == 3) {
-            key3Free = false;
-        } else if (player->slots[i].category == 7) {
-            key7Free = false;
-        }
-    }
+    const bool key3Free = Weapon_InPlace(player, 3) < 0;
+    const bool key7Free = Weapon_InPlace(player, 7) < 0;
     player->slots[row->slot].kind = 1;
     if (!key3Free && !key7Free) {
         return 0;

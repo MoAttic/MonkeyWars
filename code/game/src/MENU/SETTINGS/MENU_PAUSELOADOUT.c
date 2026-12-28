@@ -14,6 +14,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "TRIALS/TRIALS_MATCH.H"
+#include "assets/pack_arsenal.h"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
@@ -62,6 +63,12 @@ static int carried_weapons(const Shared_PlayerSettingsRecord *record, int *weapo
     for (int i = 1; i < 22 && count < max_weapons; i++) {
         if (record->weapons[i] == 1) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(i));
+        }
+    }
+    for (size_t place = 0; place < sizeof record->packWeapons / sizeof record->packWeapons[0]; place++) {
+        const s32 number = record->packWeapons[place];
+        if (number >= PACK_WEAPON_FIRST) {
+            count = pause_loadout_append_icon(weapons_out, count, max_weapons, Pack_ArsenalPictureOf(number, PACK_PICTURE_ICON));
         }
     }
     return count;

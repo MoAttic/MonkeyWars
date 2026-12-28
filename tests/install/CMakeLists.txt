@@ -39,6 +39,7 @@ set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 6
 add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"
     "${CMAKE_SOURCE_DIR}/code/assets/pack_additive.c"
+    "${CMAKE_SOURCE_DIR}/code/assets/pack_weapon.c"
     "${CMAKE_SOURCE_DIR}/code/qcommon/pack_mods.c"
     "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
     "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")

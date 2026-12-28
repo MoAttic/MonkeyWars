@@ -17,6 +17,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/QUICKMATCH.H"
 #include "ui/menu_cues.h"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "audio/s_events.h"
@@ -459,7 +460,7 @@ static void check_textures(void) {
 }
 
 static void check_tables(void) {
-    static_assert(WEAPON_NUMBER_KEYS <= WEAPON_TYPES, "every number key can name a weapon");
+    static_assert(WEAPON_NUMBER_KEYS <= WEAPON_COUNT, "every number key can name a weapon");
     static_assert(WHEEL_MOUSE_DEAD > 0.0f && WHEEL_MOUSE_DEAD < WHEEL_MOUSE_RADIUS,
                   "a mouse pick is reachable");
     static_assert(WHEEL_STICK_DEAD > 0.0f && WHEEL_STICK_DEAD < 1.0f, "a stick pick is reachable");

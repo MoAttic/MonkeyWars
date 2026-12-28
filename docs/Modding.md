@@ -58,6 +58,8 @@ all hidden opens its first one. Arenas have no fixed limit. An arena is named `<
 **Options -> Cheats** has a tab for Rage Wars and one for each additive pack with characters or weapons, where
 [Unlock All](PackCharacters.md) turns for that pack alone and holds at once.
 
+[ModPackStandard.md](ModPackStandard.md) is the full standard of the characters, weapons and levels of a pack.
+
 ### Arena geometry
 
 Each node with a mesh in an arena's `level.glb` must name `extras.variation`: the number of the image its materials

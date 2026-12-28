@@ -11,8 +11,8 @@
 #include "audio/s_cues.h"
 
 /**
- * Names the owners of cues in a pack: its characters, its arenas, the looks of its pickups and then the hidden ones, whose
- * rows are read over.
+ * Names the owners of cues in a pack: its characters, its arenas, the looks of its pickups, its weapons and then the hidden
+ * ones, whose rows are read over.
  * @param pack The pack.
  * @param pickups Its pickups, nullptr for a pack that brings none.
  * @param out Receives the source, whose owners point into both.

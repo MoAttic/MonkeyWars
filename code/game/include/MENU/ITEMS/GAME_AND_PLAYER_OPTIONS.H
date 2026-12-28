@@ -43,6 +43,7 @@ typedef struct CPlayerOptions {
     u8 drawnRack; /* 0x97 */
     u16 look; /* 0x98 */
     u8 partner; /* 0x9A */
+    s16 packWeapons[8];
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 /* The two views read one record, so their fields stand at the same places. */
@@ -60,6 +61,7 @@ PLAYER_FIELD_AT(talsetPosse, active);
 PLAYER_FIELD_AT(drawnRack, drawnRack);
 PLAYER_FIELD_AT(look, look);
 PLAYER_FIELD_AT(partner, partner);
+PLAYER_FIELD_AT(packWeapons, packWeapons);
 #undef PLAYER_FIELD_AT
 typedef struct COptions {
     u32 cheatFlags;
@@ -128,6 +130,9 @@ static __inline__ void PlayerOptions_Reset(CPlayerOptions *player, s8 controller
     player->watched = 0;
     player->drawnRack = 0;
     player->look = 0;
+    for (size_t place = 0; place < sizeof player->packWeapons / sizeof player->packWeapons[0]; place++) {
+        player->packWeapons[place] = 0;
+    }
     PLAYER_SET_DEFAULT_NAME((u8 *)player);
 }
 #if defined(__has_include)

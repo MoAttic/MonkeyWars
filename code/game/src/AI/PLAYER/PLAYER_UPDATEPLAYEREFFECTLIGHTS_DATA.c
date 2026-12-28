@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "ONSCRN/PACK_PICTURE.H"
 
 /* Draws an icon sprite for a view: icons 0x2DA, 0x2E4, 0x2BC and 0x2EF to 0x2F2 sit at the centre of
    the view's viewport, any other icon is placed at a world point projected through Gsky_ProjectToScreen_PlayerUpdateplayereffectlightsData when
@@ -23,7 +24,7 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
     f32 offset;
 
     if (icon == 730 || icon == 740 || icon == 700 || icon == 751 || icon == 752
-        || icon == 753 || icon == 754) {
+        || icon == 753 || icon == 754 || icon >= PACK_PICTURE_FIRST) {
         x = view->viewLeft + view->viewWidth * 0.5f;
         y = view->viewTop + view->viewHeight * 0.5f;
     } else {

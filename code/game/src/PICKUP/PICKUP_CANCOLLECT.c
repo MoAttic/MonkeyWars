@@ -9,6 +9,8 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "TYPES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "PORT/PACK_ARMS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 extern s32 Player_GetMaxHealth(SharedPlayer *actor);
@@ -25,7 +27,6 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     s32 id;
     s32 noState3;
     s32 noState7;
-    s32 i;
     if (prop == nullptr || actor == nullptr) {
         return 0;
     }
@@ -45,22 +46,19 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     }
     powerup = Pickup_FindPowerup(id);
     if (powerup != 0) {
-        noState3 = 1;
-        noState7 = 1;
         if (is_special_model(actor)) {
             return 1;
+        }
+        const s32 lying = PackArms_Lying(prop);
+        if (lying >= 0) {
+            return PackArms_MayTake(actor, lying);
         }
         if (powerup->slot < 0 || powerup->slot >= (s32)(sizeof actor->slots / sizeof actor->slots[0]) ||
             actor->slots[powerup->slot].category != -1) {
             return 0;
         }
-        for (i = 0; i < 22; i++) {
-            if (actor->slots[i].category == 3) {
-                noState3 = 0;
-            } else if (actor->slots[i].category == 7) {
-                noState7 = 0;
-            }
-        }
+        noState3 = Weapon_InPlace(actor, 3) < 0;
+        noState7 = Weapon_InPlace(actor, 7) < 0;
         return noState3 || noState7;
     }
     weapon = Pickup_FindWeapon(id);
@@ -102,7 +100,8 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
     }
     powerup = Pickup_FindPowerup(id);
     if (powerup != 0) {
-        result = powerup->apply(actor, powerup);
+        const s32 lying = PackArms_Lying(target);
+        result = lying >= 0 ? PackArms_Take(actor, target, lying) : powerup->apply(actor, powerup);
     }
     if (result != 0) {
         return result;

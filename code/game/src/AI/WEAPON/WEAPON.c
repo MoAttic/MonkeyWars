@@ -43,6 +43,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern void Player_ReleaseObjectHandles(void *);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -189,7 +190,7 @@ void Weapon_InitializeChargeForWeaponFive(struct LevelActor *levelActor, struct 
     weaponOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 200
     idx = weaponOwner->selectedWeapon;
-    fireState->chargeReserve = g_weaponInfoByType[idx]->chargeRate * g_weaponFiveChargeRateScale;
+    fireState->chargeReserve = Weapon_Info(weaponOwner, idx)->chargeRate * g_weaponFiveChargeRateScale;
     if ((weaponOwner->selectedWeapon == 5) && (weaponOwner->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 1130);
     }
@@ -225,6 +226,11 @@ void Weapon_DrawWeaponLookupModel(struct LevelActor *actorStorage,
     state = ((SharedPlayer *)actor)->selectedWeapon;
     one = 1;
     if ((state == one) && (weaponState->fireEnabled == 0)) {
+        return;
+    }
+    const WeaponOperations *const operations = Weapon_Operations(actor, state);
+    if (operations != NULL) {
+        operations->drawView(actor, &actorStorage->lighting[g_lightingBufferIndex]);
         return;
     }
     /* Quirk, a gameplay feel one kept: the weapons from 18 up (Cerebral Bore, PFM Mine, Iron Claw, Sentry Turret) show no
@@ -283,6 +289,8 @@ extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType
 s32 Weapon_PickRandomArmedWeapon(void *player) {
     s32 weapon;
     s32 remainingArmedSteps;
+
+    /* A pack weapon stands past the walk of the numbers, which then begins at the first one. */
 
     weapon = ((SharedPlayer *)player)->selectedWeapon;
     remainingArmedSteps = Graphu64_NextRandom() % 22;
@@ -367,7 +375,7 @@ void Weapon_InitializeChargeForWeaponEight(struct LevelActor *levelActor, struct
     weaponOwner = ((void *)(((LevelActor *)actorView)->behavior.animation));
 #line 359
     idx = ((SharedPlayer *)weaponOwner)->selectedWeapon;
-    fireState->chargeReserve = g_weaponInfoByType[idx]->chargeRate * g_weaponEightChargeRateScale[0];
+    fireState->chargeReserve = Weapon_Info(weaponOwner, idx)->chargeRate * g_weaponEightChargeRateScale[0];
     if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) && (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
     }
@@ -529,7 +537,7 @@ void Weapon_InitializeChargeAndStartupCues(struct LevelActor *levelActor, struct
 #line 505
     index = weaponOwner->selectedWeapon;
     fireState->chargeReserve =
-        g_weaponInfoByType[index]->chargeRate *
+        Weapon_Info(weaponOwner, index)->chargeRate *
         g_weaponStartupChargeRateScale;
     if ((weaponOwner->selectedWeapon == 8) &&
         (weaponOwner->startupSoundNode == 0)) {
@@ -599,7 +607,7 @@ void Weapon_EnterChargeStateWithCues(struct LevelActor *levelActor, struct Dest 
 #line 568
         index = ((SharedPlayer *)weaponOwner)->selectedWeapon;
         fireState->chargeReserve =
-            g_weaponInfoByType[index]->chargeRate *
+            Weapon_Info(weaponOwner, index)->chargeRate *
             g_weaponChargeEntryCueAndRate[1];
         if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) &&
             (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {

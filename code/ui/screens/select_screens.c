@@ -1093,8 +1093,8 @@ static const Wire k_wires[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS] = {
      {{176, 186, 22, 4}, "0066", {141, 173, 35, 15}}},
 };
 
-/** The image keys of the badges, four digits and an end mark each. */
-static char s_badge_keys[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS][8];
+/** The image keys of the badges. */
+static char s_badge_keys[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS][16];
 
 static const MwuiNode k_equip_strap_left[] = {
     PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 16, 108, 44, 9),
@@ -1133,7 +1133,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
             }
             const char *key = UI_ART_OK;
             if (!ok && !free) {
-                (void)snprintf(s_badge_keys[i][slot], sizeof s_badge_keys[i][slot], "%04d", loadout->badge[slot]);
+                UI_BadgeKey(loadout->badge[slot], s_badge_keys[i][slot]);
                 key = s_badge_keys[i][slot];
             }
             const MwuiCells at = badge_cells(i, slot);

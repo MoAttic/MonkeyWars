@@ -138,7 +138,7 @@ static void check_format_bounds(void) {
     for (size_t capacity = 0; capacity <= sizeof list; ++capacity) {
         char out[64];
         Suite_Poison(out, sizeof out);
-        const size_t written = Com_MatchSeatsFormat(seats, out, capacity);
+        const size_t written = Com_MatchWeaponsFormat(seats, out, capacity);
         Test_Check(capacity >= sizeof list ? written == sizeof list - 1 && !strcmp(out, list)
                                            : !written && (!capacity || !out[0]),
                    "the seat list is whole or empty");

@@ -18,6 +18,7 @@
 #include "TYPES.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
 #include "PORT/PLAYER_EYE.H"
+#include "WEAPONS/WEAPON_RACK.H"
 extern f32 g_playerMotionResetAndProbeScales[2];
 
 
@@ -92,7 +93,7 @@ void Playerai_ResetControllerMotion(void *player) {
 }
 
 s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classType) {
-    const WeaponRecordClasses *classes = &g_weaponInfoByType[weaponId]->classes;
+    const WeaponRecordClasses *classes = &Weapon_Info(player, weaponId)->classes;
     const void *entries[3];
     bool ownClasses;
 

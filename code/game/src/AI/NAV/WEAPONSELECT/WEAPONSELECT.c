@@ -13,6 +13,8 @@
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "WEAPONS/WEAPON_RACK.H"
+#include "PORT/PACK_ARMS.H"
 
 /* Picks a computer player's next weapon: in state 14 defers to Nav_RequestRandomArmedWeapon; otherwise gathers the loaded weapons it carries (slot kinds from 0x4C3, with ammunition and allowed by Nav_IsWeaponAllowed_de), filtering the specials by the record's weapon mode (mode 0 or an unknown mode, reset to 0, skips class-1 weapons and treats kind 6 as 5; modes 0 and 1 skip class-2 weapons; mode 2 allows all), and unless it already holds one of them and should keep it (holding kind 4 in gear 2, Particle_CountOwnerListOneEffects reporting a threat, or a 79 percent roll through Nav_RollRandom_de) chooses one at random into 0x770, clearing the brain's switch timer at 0x2E4 when it changes. */
 
@@ -69,7 +71,7 @@ static void Weapon_SupplyAmmoClass(SharedPlayer *actor, const s16 *record) {
 void Weapon_SupplyAmmoClasses(SharedPlayer *actor, s32 weapon) {
     WeaponRecord *info;
 
-    info = g_weaponInfoByType[weapon];
+    info = Weapon_Info(actor, weapon);
     Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.weaponClass)));
     Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.alternateClass)));
     Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.thirdClass)));
@@ -113,7 +115,7 @@ static s32 Weapon_AlternateNeed(s32 weapon, const s16 *record) {
 
 /* Gives a pinned seat exactly the ammunition of the check's condition. */
 static void Weapon_ArmPinned(SharedPlayer *actor, s32 weapon) {
-    const s16 *alternate = g_weaponInfoByType[weapon]->classes.alternateClass;
+    const s16 *alternate = Weapon_Info(actor, weapon)->classes.alternateClass;
     s32 i;
 
     for (i = 0; i < AMMO_CLASS_COUNT; i++) {
@@ -157,13 +159,14 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
     for (actor = g_transientPlayerList; actor != 0; actor = actor->next) {
         slot = (s32)(actor->record - g_gameSettings.playerSettings);
         weapon = Runner_PinnedWeapon(actor->record);
-        if (slot < 0 || slot >= RUNNER_HUMANS || weapon < 0 || weapon >= 22) {
+        if (slot < 0 || slot >= RUNNER_HUMANS || weapon < 0) {
             continue;
         }
         seat = &arms[slot];
         state = &actor->weapon.behavior;
         seat->seated = 1;
-        seat->unlocked = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[actor->playerIndex], weapon) != 0;
+        seat->unlocked = weapon < WEAPON_COUNT &&
+                         Player_GetProfileAchievementFlag(&g_localPlayerProfiles[actor->playerIndex], weapon) != 0;
         /* An empty weapon is put away and raised over and over, so each seat counts its own idle ticks. */
         seat->ready += Cinema_IsSequenceActive() == 0 && actor->health > 0 && actor->selectedWeapon == weapon &&
                       (state->state == ARMS_STATE_IDLE || state->state == ARMS_STATE_WALK);
@@ -191,9 +194,27 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
         if (actor->health > 0) {
             actor->health = Player_GetMaxHealth(actor);
         }
-        Weapon_ArmPinned(actor, weapon);
+        if (weapon >= WEAPON_COUNT) {
+            PackArms_Check(actor, weapon, condition, restart, seat);
+        } else {
+            Weapon_ArmPinned(actor, weapon);
+        }
         memcpy(given[slot], actor->ammo, sizeof given[slot]);
     }
+}
+
+/* Holds a seat to a pack weapon on key 1, with a full store. */
+static int hold_pinned_pack(SharedPlayer *actor, s32 weapon) {
+    enum { PINNED_PLACE = 1 };
+    if (Weapon_PlaceOf(actor, weapon) != PINNED_PLACE && !PackArms_Give(actor, weapon, PINNED_PLACE)) {
+        return 0;
+    }
+    if (armsCondition == RUNNER_ARMS_NONE) {
+        PackArms_Supply(actor, weapon);
+    }
+    actor->requestedWeapon = (s16)weapon;
+    Random_NoteRunnerWeapon(actor->record, actor->selectedWeapon, *(const char *const *)Weapon_Info(actor, weapon)->name);
+    return 1;
 }
 
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
@@ -210,7 +231,10 @@ int Weapon_HoldPinned(void *player) {
     if (weapon < 0) {
         weapon = G_GameModeWeapon(actor->record);
     }
-    if (weapon < 0 || weapon >= 22) {
+    if (weapon >= WEAPON_COUNT) {
+        return hold_pinned_pack(actor, weapon);
+    }
+    if (weapon < 0) {
         return 0;
     }
     actor->slots[weapon].kind = 1;
@@ -219,7 +243,7 @@ int Weapon_HoldPinned(void *player) {
         Weapon_SupplyAmmoClasses(actor, weapon);
     }
     actor->requestedWeapon = (s16)weapon;
-    name = ((const char *)(*((void **)(*((void **)(g_weaponInfoByType[weapon]))))));
+    name = ((const char *)(*((void **)(*((void **)(Weapon_Info(actor, weapon)))))));
     Random_NoteRunnerWeapon(record, actor->selectedWeapon, name);
     return 1;
 }
@@ -281,7 +305,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
 #line 64
                 break;
             }
-            if (*((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass)) == 1) {
+            if (*((s16 *)(Weapon_Info(NULL, weapon)->classes.weaponClass)) == 1) {
 #line 67
                 continue;
             }
@@ -289,7 +313,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
                 weapon = 5;
             }
         second:
-            if (*((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass)) == 2) {
+            if (*((s16 *)(Weapon_Info(NULL, weapon)->classes.weaponClass)) == 2) {
 #line 74
                 continue;
             }
@@ -300,6 +324,14 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
 #line 80
             holding = 1;
         }
+    }
+    const s32 arms = PackArms_BotChoice(brain, count);
+    if (arms >= 0) {
+        ((SharedPlayer *)(brain->player))->requestedWeapon = (s16)arms;
+        if (arms != ((SharedPlayer *)(brain->player))->selectedWeapon) {
+            brain->actionDelay = 0;
+        }
+        return;
     }
     if (holding) {
         if (((SharedPlayer *)(brain->player))->selectedWeapon == 4 && ((SharedPlayer *)(brain->player))->weapon.behavior.fireMode == 2) {

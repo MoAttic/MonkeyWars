@@ -16,6 +16,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
 /* Whether the target's view reports an active shield. */
@@ -117,7 +118,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
     result.x = result.y = result.z = bestPosition.x;
     result.w = g_playerAimDefaultRotationW;
     best = 0;
-    if (player->selectedWeapon != -1) angle = g_weaponInfoByType[player->selectedWeapon]->angle;
+    if (player->selectedWeapon != -1) angle = Weapon_Info(player, player->selectedWeapon)->angle;
     else angle = bestPosition.x;
     threshold = cosf(angle * g_playerAimConeAngleScale);
     if (angle != 0.0f) {

@@ -88,8 +88,8 @@ static void test_format(void) {
         seats[i] = -1;
     /* A dash for each seat, a comma between them and the end mark. */
     char list[2 * COM_MATCH_SEATS];
-    Test_Check(Com_MatchSeatsFormat(seats, list, sizeof list - 1) == 0 &&
-                   Com_MatchSeatsFormat(seats, list, sizeof list) == sizeof list - 1,
+    Test_Check(Com_MatchWeaponsFormat(seats, list, sizeof list - 1) == 0 &&
+                   Com_MatchWeaponsFormat(seats, list, sizeof list) == sizeof list - 1,
                "match: seat list capacity");
 }
 

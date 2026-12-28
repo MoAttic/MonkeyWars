@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "WEAPONS/WEAPON_RACK.H"
 
 #include "SCENE/SCENE_STEP.H"
 
@@ -110,7 +111,7 @@ static void pose(LevelActor *actor) {
 /* Whether the view of a player shows the weapon in the hand. */
 static bool holds_weapon_in_view(const SharedPlayer *player) {
     const GameplayCamera *view = (const GameplayCamera *)player->view;
-    return view != NULL && view->bobSuppressed == 0 && (u32)player->selectedWeapon < (u32)WEAPON_COUNT && player->runType != 0 &&
+    return view != NULL && view->bobSuppressed == 0 && Weapon_Info(player, player->selectedWeapon) != NULL && player->runType != 0 &&
            player->actor.type != g_fragTagModelId;
 }
 

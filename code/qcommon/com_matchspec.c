@@ -55,8 +55,18 @@ const char *Com_MatchLevelName(int level) {
         return level_names[level];
     return level >= COM_MATCH_LEVELS && arena_name ? arena_name(level) : NULL;
 }
+static int (*weapon_find)(const char *name);
+static const char *(*weapon_source)(int number);
+
+void Com_MatchWeaponsSet(int (*find)(const char *name), const char *(*name)(int number)) {
+    weapon_find = find;
+    weapon_source = name;
+}
+static const char *source_weapon(int number) {
+    return number >= COM_MATCH_WEAPONS && weapon_source ? weapon_source(number) : NULL;
+}
 const char *Com_MatchWeaponName(int weapon) {
-    return weapon >= 0 && weapon < COM_MATCH_WEAPONS ? weapon_names[weapon] : NULL;
+    return weapon >= 0 && weapon < COM_MATCH_WEAPONS ? weapon_names[weapon] : source_weapon(weapon);
 }
 int Com_MatchDemoCharacter(int index) {
     return index >= 0 && index < COM_MATCH_DEMO_CHARACTERS ? demo_characters[index] : -1;
@@ -129,7 +139,7 @@ int Com_MatchWeaponFind(const char *text) {
     for (size_t i = 0; i < sizeof weapon_aliases / sizeof weapon_aliases[0]; ++i)
         if (!strcmp(slug, weapon_aliases[i].slug))
             return weapon_aliases[i].weapon;
-    return -1;
+    return weapon_find ? weapon_find(text) : -1;
 }
 int Com_MatchCharacterFind(const char *text) {
     int id;
@@ -367,7 +377,7 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         if (spec->characters[i] < -1 ||
             (spec->characters[i] >= COM_MATCH_CHARACTERS && !source_character(spec->characters[i])))
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
-        if (spec->weapons[i] < -1 || spec->weapons[i] >= COM_MATCH_WEAPONS)
+        if (spec->weapons[i] < -1 || (spec->weapons[i] >= COM_MATCH_WEAPONS && !source_weapon(spec->weapons[i])))
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);
     }
     return true;
@@ -426,7 +436,7 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
 
 /* Seat ids as text, "-" for -1: "0,3,8,5". A character past the cartridge is written by the name of the source.
  * Returns the bytes written or 0 when they do not fit or a name is missing. */
-static size_t seats_format(const int *seats, bool characters, char *out, size_t capacity) {
+static size_t seats_format(const int *seats, int numbers, const char *(*source)(int number), char *out, size_t capacity) {
     size_t used = 0;
     if (!out || !capacity)
         return 0;
@@ -438,8 +448,8 @@ static size_t seats_format(const int *seats, bool characters, char *out, size_t 
         const char *piece = number;
         if (seats[i] < 0)
             piece = "-";
-        else if (characters && seats[i] >= COM_MATCH_CHARACTERS)
-            piece = source_character(seats[i]);
+        else if (seats[i] >= numbers)
+            piece = source(seats[i]);
         else
             (void)snprintf(number, sizeof number, "%d", seats[i]);
         const size_t length = piece ? strlen(piece) : 0;
@@ -454,19 +464,19 @@ static size_t seats_format(const int *seats, bool characters, char *out, size_t 
     }
     return used;
 }
-size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity) {
-    return seats_format(seats, false, out, capacity);
+size_t Com_MatchWeaponsFormat(const int *seats, char *out, size_t capacity) {
+    return seats_format(seats, COM_MATCH_WEAPONS, source_weapon, out, capacity);
 }
 size_t Com_MatchCharactersFormat(const int *characters, char *out, size_t capacity) {
-    return seats_format(characters, true, out, capacity);
+    return seats_format(characters, COM_MATCH_CHARACTERS, source_character, out, capacity);
 }
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity) {
-    char chars[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES], weapons[COM_MATCH_SEATS * 4];
+    char chars[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES], weapons[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES];
     if (!out || !capacity)
         return 0;
     out[0] = '\0';
     if (!spec || !Com_MatchCharactersFormat(spec->characters, chars, sizeof chars) ||
-               !Com_MatchSeatsFormat(spec->weapons, weapons, sizeof weapons))
+               !Com_MatchWeaponsFormat(spec->weapons, weapons, sizeof weapons))
         return 0;
     /* A cartridge arena is written by its number, any other by its name. */
     char number[16];

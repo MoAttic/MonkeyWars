@@ -21,6 +21,7 @@
 #include "weapon_select.h"
 #include "PORT/MOUSE_LOOK.H"
 #include <math.h>
+#include "WEAPONS/WEAPON_RACK.H"
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon);
 extern s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId);
@@ -54,7 +55,7 @@ static int apply_native_control_scheme(Shared_PlayerSettingsRecord *profile, int
 
 static int weapon_is_selectable(SharedPlayer *actor, int weapon) {
     if (!Playerai_PlayerHasAmmoForWeapon(actor, weapon)) return 0;
-    if (weapon >= 18 && Playerai_GetWeaponAmmo(actor, weapon) <= 0) return 0;
+    if (weapon >= 18 && weapon < WEAPON_COUNT && Playerai_GetWeaponAmmo(actor, weapon) <= 0) return 0;
     return 1;
 }
 
@@ -63,23 +64,21 @@ static int weapon_is_selectable(SharedPlayer *actor, int weapon) {
 static s16 previous_available_weapon(SharedPlayer *player) {
     enum { FIRST_CATEGORY = 1, CATEGORY_COUNT = 7 };
     const s16 current = player->selectedWeapon;
-    const int slots = sizeof player->slots / sizeof player->slots[0];
-    if ((unsigned)current >= (unsigned)slots) return current;
-    const int selected = (int)player->slots[current].category;
+    if (Weapon_Info(player, current) == NULL) return current;
+    const int selected = Weapon_PlaceOf(player, current);
     const int anchor = selected >= FIRST_CATEGORY && selected <= CATEGORY_COUNT ? selected : FIRST_CATEGORY;
     int step;
     for (step = 1; step < CATEGORY_COUNT + (selected != anchor); ++step) {
         const int category = FIRST_CATEGORY + (anchor - FIRST_CATEGORY + CATEGORY_COUNT - step) % CATEGORY_COUNT;
-        int slot;
-        for (slot = 0; slot < slots && player->slots[slot].category != category; ++slot) {}
-        if (slot < slots && weapon_is_selectable(player, slot)) return (s16)slot;
+        const int weapon = Weapon_InPlace(player, category);
+        if (weapon >= 0 && weapon_is_selectable(player, weapon)) return (s16)weapon;
     }
     return current;
 }
 
 typedef struct {
     int count;
-    s16 weapon[WEAPON_TYPES];
+    s16 weapon[WEAPON_COUNT + WEAPON_PLACES];
 } WeaponInventory;
 
 typedef struct {
@@ -107,13 +106,15 @@ static WeaponInventory available_weapons(SharedPlayer *actor) {
     int weapon;
     /* The original barrel stores a holding flag and an ordered slot per weapon.
        Insert by slot and keep weapon ID order within a shared slot. */
-    for (weapon = 0; weapon < WEAPON_TYPES; ++weapon) {
-        const Shared_Slot action = actor->slots[weapon];
+    for (int row = 0; row < WEAPON_COUNT + WEAPON_PLACES; ++row) {
+        const WeaponHeld *held = row < WEAPON_COUNT ? NULL : &actor->packs[row - WEAPON_COUNT];
+        const int place = held == NULL ? actor->slots[row].category : row - WEAPON_COUNT;
         int at;
+        weapon = held == NULL ? row : held->number;
         /* The game falls back to weapon zero when the barrel has no melee entry. */
-        if ((weapon && (!action.kind || action.category < 0)) || !weapon_is_selectable(actor, weapon)) continue;
+        if ((row && (!(held == NULL ? (u8)actor->slots[row].kind : held->owned) || place < 0)) || !weapon_is_selectable(actor, weapon)) continue;
         for (at = inventory.count; at > 0 && inventory.weapon[at - 1] != 0 &&
-             actor->slots[inventory.weapon[at - 1]].category > action.category; --at)
+             Weapon_PlaceOf(actor, inventory.weapon[at - 1]) > place; --at)
             inventory.weapon[at] = inventory.weapon[at - 1];
         inventory.weapon[at] = (s16)weapon;
         ++inventory.count;
@@ -141,8 +142,8 @@ static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, SharedPla
     barrel->m_Time = 0.0f;
     TeamSelect_InitWeaponChoices(barrel, 1, (SharedPlayer *)player);
     barrel->m_Mode = 1;
-    if (barrel->m_Selected < 0 && (unsigned)current < WEAPON_TYPES) {
-        const int currentSlot = (int)actor->slots[current].category;
+    if (barrel->m_Selected < 0) {
+        const int currentSlot = Weapon_PlaceOf(actor, current);
         if ((unsigned)currentSlot < 8 && barrel->m_WeaponList[currentSlot].m_Weapon >= 0)
             barrel->m_Selected = currentSlot;
     }
@@ -189,7 +190,7 @@ static void aim_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWhee
     int i;
     for (i = 0; i < 8; ++i) {
         const CBarrelWeapon *slot = &barrel->m_WeaponList[i];
-        if (slot->m_Weapon < 0 || slot->m_Weapon >= WEAPON_TYPES || !slot->m_bEnabled) continue;
+        if (slot->m_Weapon < 0 || !slot->m_bEnabled) continue;
         const float dot = dx * sinf(slot->m_Rot) - dy * cosf(slot->m_Rot);
         if (dot > bestDot) {
             bestDot = dot;
@@ -278,7 +279,7 @@ static int apply_modern_actions(SharedPlayer *player, ControllerInput *input, in
     }
     const int selecting = update_weapon_gesture(player, port, weaponInput, cycle);
     if (!itemMenuActive && !weaponInput.active && !player->locked && weapons->health > 0 &&
-        (unsigned)weapons->selectedWeapon < sizeof weapons->slots / sizeof weapons->slots[0]) {
+        Weapon_Info(weapons, weapons->selectedWeapon) != NULL) {
         if (cycle < 0)
             weapons->requestedWeapon = previous_available_weapon(weapons);
         else if (cycle > 0)

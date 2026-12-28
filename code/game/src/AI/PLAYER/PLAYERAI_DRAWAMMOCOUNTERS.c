@@ -12,6 +12,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "debug/dbg_probe.h"
+#include "WEAPONS/WEAPON_RACK.H"
 
 /** Words of one mover script. The tables hold the script of the small screen, then the script of the match grid. */
 enum { AMMO_SCRIPT_WORDS = 12 };
@@ -21,6 +22,18 @@ enum { AMMO_FIRST_ICON = 3050 };
 enum { AMMO_WEAPON_END = 18 };
 
 /**
+ * Gives the rounds an ammo counter shows. A pack weapon with a store of its own shows it in the first counter.
+ * @param player The player.
+ * @param slot The counter, 0 to 2.
+ * @return The rounds.
+ */
+static s32 ammo_rounds(const SharedPlayer *player, int slot) {
+    const WeaponRecord *record = Weapon_Info(player, player->selectedWeapon);
+    const bool own = record != NULL && record->operations != NULL && record->classes.weaponClass == NULL;
+    return own && slot == 0 ? record->operations->rounds(player, record) : player->ammo[slot];
+}
+
+/**
  * Slides an ammo counter in when its count changed or its weapon was just taken.
  * @param player The player.
  * @param slot The counter, 0 to 2.
@@ -28,13 +41,14 @@ enum { AMMO_WEAPON_END = 18 };
  * @param script Mover script of the counter on the match grid.
  */
 static void ammo_restart(SharedPlayer *player, int slot, s32 *changed, s32 *script) {
-    if (player->ammo[slot] == player->hudMovers[slot].handle && !*changed) {
+    const s32 rounds = ammo_rounds(player, slot);
+    if (rounds == player->hudMovers[slot].handle && !*changed) {
         return;
     }
     OnScreen_StartMoverScript(&player->hudMovers[slot], script);
     *changed = 0;
-    player->hudMovers[slot].handle = player->ammo[slot];
-    DBG_AMMO_PROBE(slot, player->ammo[slot]);
+    player->hudMovers[slot].handle = rounds;
+    DBG_AMMO_PROBE(slot, rounds);
 }
 
 /**
@@ -45,13 +59,18 @@ static void ammo_restart(SharedPlayer *player, int slot, s32 *changed, s32 *scri
  * @param metrics The parts of the counter.
  */
 static void ammo_draw(const SharedPlayer *player, int slot, const HudCounterView *view, const HudAmmoMetrics *metrics) {
-    if (!player->hudMovers[slot].active || !player->hudMovers[slot].state || player->selectedWeapon >= AMMO_WEAPON_END) {
+    const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
+    if (!player->hudMovers[slot].active || !player->hudMovers[slot].state ||
+        (operations == NULL && player->selectedWeapon >= AMMO_WEAPON_END)) {
         return;
     }
+    /* The counter a pack weapon draws on wears the picture of its rounds. */
+    const WeaponRecord *const record = Weapon_Info(player, player->selectedWeapon);
+    const bool used = operations != NULL && slot == (record->classes.weaponClass == NULL ? 0 : *(const s16 *)record->classes.weaponClass);
     const HudAmmoPlace place = Hud_AmmoPlace(view, metrics, player->hudMovers[slot].x, player->hudMovers[slot].y);
-    OnScreen_DrawSpriteResource(AMMO_FIRST_ICON + slot, 0, place.iconX, place.iconY, place.scale, place.scale, 1,
+    OnScreen_DrawSpriteResource(used ? operations->ammoIcon : AMMO_FIRST_ICON + slot, 0, place.iconX, place.iconY, place.scale, place.scale, 1,
                                 0xffffffffu);
-    OnScreen_DrawSpriteNumber(player->ammo[slot], place.numberX, place.numberY,
+    OnScreen_DrawSpriteNumber(ammo_rounds(player, slot), place.numberX, place.numberY,
                               place.scale * g_playerAmmoNumberScaleAlternate, place.scale, 1, 0, 0, 0xffffffffu);
 }
 
@@ -71,7 +90,10 @@ void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
     ammo_restart(player, 1, &player->secondaryChanged, g_playerAmmoSecondMoverScript + AMMO_SCRIPT_WORDS);
     ammo_restart(player, 2, &player->specialChanged, g_playerAmmoThirdMoverScriptAlternate);
     /* The icon lookup reads the weapon table by this index, so the range check comes first. */
-    if ((unsigned)player->selectedWeapon < AMMO_WEAPON_END && Playerai_GetSelectedAmmoIcon(player) != -1) {
+    const WeaponRecord *const record = Weapon_Info(player, player->selectedWeapon);
+    const bool pack = record != NULL && record->operations != NULL && record->operations->rounds(player, record) >= 0;
+    const bool cartridge = (unsigned)player->selectedWeapon < AMMO_WEAPON_END && Playerai_GetSelectedAmmoIcon(player) != -1;
+    if (pack || cartridge) {
         for (int slot = 0; slot < 3; slot++) {
             ammo_draw(player, slot, &area, &metrics[slot]);
         }

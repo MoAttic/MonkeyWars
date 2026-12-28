@@ -23,6 +23,7 @@
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "renderer/r_interp.h"
 #include "PORT/SHOWCASE.H"
+#include "PORT/PACK_ARMS.H"
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while G_FrontendActive reports a shared view, otherwise the entry for the current
@@ -450,6 +451,7 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
         } while (cur != 0);
     }
     Fighter_DrawFallen(view);
+    PackArms_DrawWorld(view);
     Geometry_FlushModelBatch();
 }
 

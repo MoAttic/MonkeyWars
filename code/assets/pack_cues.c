@@ -8,6 +8,12 @@
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 
+/** The owner kind of the entries of each list of a pack, and back. Pickups are no list and are never hidden. */
+static const S_CueOwner k_cue_owners[PACK_LIST_COUNT] = {S_OWNER_CHARACTER, S_OWNER_LEVEL, S_OWNER_WEAPON};
+static const Pack_List k_owner_lists[] = {[S_OWNER_CHARACTER] = PACK_LIST_CHARACTERS,
+                                          [S_OWNER_LEVEL] = PACK_LIST_ARENAS,
+                                          [S_OWNER_WEAPON] = PACK_LIST_WEAPONS};
+
 /** The text of a cue table. */
 typedef struct CueText {
     const char *json;
@@ -35,8 +41,8 @@ static bool pack_holds(void *user, const char *path) {
  */
 S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pickups, S_PackSource *out) {
     const size_t looks = pickups ? pickups->count * PACK_PICKUP_MODES : 0;
-    S_PackOwner *owners =
-        calloc(pack->character_count + pack->arena_count + pack->hidden_count + looks + 1, sizeof *owners);
+    const size_t listed = pack->character_count + pack->arena_count + pack->weapon_count + pack->hidden_count;
+    S_PackOwner *owners = calloc(listed + looks + 1, sizeof *owners);
     if (!owners)
         return nullptr;
     size_t n = 0;
@@ -49,10 +55,10 @@ S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pic
         if (look->there)
             owners[n++] = (S_PackOwner){S_OWNER_PICKUP, look->voice, false};
     }
+    for (size_t i = 0; i < pack->weapon_count; ++i)
+        owners[n++] = (S_PackOwner){S_OWNER_WEAPON, pack->weapons[i].id, false};
     for (size_t i = 0; i < pack->hidden_count; ++i)
-        if (pack->hidden[i].list != PACK_LIST_WEAPONS)
-            owners[n++] = (S_PackOwner){pack->hidden[i].list == PACK_LIST_ARENAS ? S_OWNER_LEVEL : S_OWNER_CHARACTER,
-                                        pack->hidden[i].id, true};
+        owners[n++] = (S_PackOwner){k_cue_owners[pack->hidden[i].list], pack->hidden[i].id, true};
     *out = (S_PackSource){.id = pack->id, .owners = owners, .owner_count = n};
     return owners;
 }
@@ -78,8 +84,7 @@ static bool settle_owners(const MoTechVfs *packed, const S_PackSource *source, S
         if (fault < 0 || owners[fault].kind == S_OWNER_PICKUP)
             return false;
         owners[fault].hidden = true;
-        Pack_EntryHide(source->id, owners[fault].kind == S_OWNER_LEVEL ? PACK_LIST_ARENAS : PACK_LIST_CHARACTERS,
-                       owners[fault].id, why);
+        Pack_EntryHide(source->id, k_owner_lists[owners[fault].kind], owners[fault].id, why);
     }
 }
 

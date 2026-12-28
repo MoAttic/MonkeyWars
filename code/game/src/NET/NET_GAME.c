@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /** @module The world of a network match in the full game: PORT/NET_SEAM.H tells the two roles. */
 #include "PORT/NET_GAME.H"
+#include "PORT/PACK_ARMS.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 #include <math.h>
 #include <stdint.h>
@@ -299,7 +301,10 @@ static void follow_host(void) {
         }
         player->health = player->actor.behavior.health = shown->health;
         if (!own && shown->weapon != player->selectedWeapon) {
-            player->requestedWeapon = (s16)shown->weapon;
+            PackArms_Show(player, shown->weapon);
+            if (Weapon_Info(player, shown->weapon) != NULL) {
+                player->requestedWeapon = (s16)shown->weapon;
+            }
         }
         ((Shared_PlayerSettingsRecord *)player->record)->score = (s16)shown->score;
         if (own && !other_life) {

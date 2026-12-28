@@ -81,9 +81,9 @@ static void text_form(void) {
                    Com_MatchSpecFormat(&spec, NULL, sizeof tight) == 0,
                "a text form that does not fit leaves nothing");
     char seats[5] = "old";
-    Test_Check(Com_MatchSeatsFormat(spec.characters, seats, sizeof seats) == 0 && seats[0] == '\0' &&
-                   Com_MatchSeatsFormat(NULL, seats, sizeof seats) == 0 &&
-                   Com_MatchSeatsFormat(spec.characters, NULL, 0) == 0,
+    Test_Check(Com_MatchWeaponsFormat(spec.characters, seats, sizeof seats) == 0 && seats[0] == '\0' &&
+                   Com_MatchWeaponsFormat(NULL, seats, sizeof seats) == 0 &&
+                   Com_MatchWeaponsFormat(spec.characters, NULL, 0) == 0,
                "a seat list that does not fit leaves nothing");
 }
 

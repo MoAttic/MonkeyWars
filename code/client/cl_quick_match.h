@@ -12,7 +12,7 @@
 enum {
     CL_QUICK_WEAPON_BYTES = 10,
     CL_QUICK_RACK_WEAPONS = 5, /* the weapons of a drawn loadout, the first of them in hand */
-    CL_QUICK_RACK_POOL = 15,   /* the weapons it is drawn from: every item of the loadout page */
+    CL_QUICK_RACK_POOL = 15,   /* the weapons of the cartridge it is drawn from: every item of the loadout page */
     CL_QUICK_COMBATANTS = 4,
     CL_QUICK_CHARACTER_ROSTER = 17,
     NATIVE_QUICK_RULE_CAPACITY = 24,
@@ -43,6 +43,9 @@ void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character));
 /* Registers the pack fighters the draw takes beside the 17 of the cartridge: how many the packs bring, and the number of
  * one by its place from 0, -1 for one that did not load and is never drawn. NULL readers leave the cartridge alone. */
 void CL_QuickMatch_SetPackFighters(int (*count)(void), int (*number)(int place));
+/* Registers how many open pack weapons a loadout is drawn from beside the CL_QUICK_RACK_POOL items of the loadout page. Their
+ * places follow the last item. A NULL reader leaves the page alone. */
+void CL_QuickMatch_SetPackWeapons(int (*count)(void));
 /* Records how many humans, 0 to 4, play the running Quickmatch match, so Shuffle Match keeps them. Any other count is
  * ignored. */
 void CL_QuickMatch_NoteHumans(int humans);

@@ -21,6 +21,9 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "PORT/PACK_ARMS.H"
 void *Scene_GetActorDefinition(void *world, s32 index);
 void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 owner, char *segments) {
     CVector3 v;
@@ -83,8 +86,11 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     if (*((s32 *)(obj->type)) != 12) {
         Geometry_PoseOwner(obj);
         if (*((s32 *)(obj->type)) == 8) { /* a pickup, which stays readable in the dark */
-            if (!Pickup_DrawDressed(obj)) {
-                Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
+            /* A pickup of a weapon may show one of a pack. */
+            if (Pickup_FindPowerup(InstHdr_GetActorType(obj)) == NULL || !PackArms_DrawLying(obj, obj->lights)) {
+                if (!Pickup_DrawDressed(obj)) {
+                    Geometry_DrawPickupModel(resource, obj->matrices[g_lightingBufferIndex], obj->lights, obj->material);
+                }
             }
             const CVector3 base = {obj->position.x, obj->position.y + obj->height, obj->position.z};
             ContactShadow_Add(base, obj->room, false, PICKUP_SHADOW_RADIUS * obj->scale / PICKUP_SCALE);

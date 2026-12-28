@@ -2,11 +2,14 @@
 /**
  * @module Choices the loadout page starts from and the loadouts it writes back into the match.
  */
+#include <string.h>
+
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "TYPES.H"
+#include "assets/pack_arsenal.h"
 
 /** Players the loadout page seats and the weapons a player record holds. */
 enum { LOAD_PLAYERS = 4, LOAD_WEAPONS = 22 };
@@ -99,32 +102,114 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon) {
     return -1;
 }
 
+/** The slot of a pack weapon that joins each table. */
+static const Pack_WeaponSlot k_tableSlots[LOAD_TABLES] = {
+    [LOAD_TABLE_MAIN] = PACK_SLOT_MAIN, [LOAD_TABLE_WEAPON] = PACK_SLOT_SPECIAL, [LOAD_TABLE_FOURTH] = PACK_SLOT_HEAVY};
+
+/** Counts the open pack weapons of a slot. */
+static s32 open_weapons(Pack_WeaponSlot slot) {
+    s32 count = 0;
+    while (Pack_ArsenalOpen(slot, (size_t)count) >= 0) {
+        count++;
+    }
+    return count;
+}
+
+s32 Equip_ItemCount(s32 column) {
+    if (column < 0 || column >= EQUIP_ITEM_COLUMNS) {
+        return 0;
+    }
+    const s32 table = k_columnTables[column];
+    return k_tables[table].count + open_weapons(k_tableSlots[table]);
+}
+
+bool Equip_ItemAt(s32 column, s32 value, EquipItem *item) {
+    if (column < 0 || column >= EQUIP_ITEM_COLUMNS || value < 0) {
+        return false;
+    }
+    const LoadTable *table = &k_tables[k_columnTables[column]];
+    if (value < table->count) {
+        const EquipEntry *entry = &table->items[value];
+        *item = (EquipItem){entry->item, entry->resource, entry->kind, entry->label};
+        return true;
+    }
+    const s32 number = Pack_ArsenalOpen(k_tableSlots[k_columnTables[column]], (size_t)(value - table->count));
+    if (number < 0) {
+        return false;
+    }
+    *item = (EquipItem){Pack_ArsenalPictureOf(number, PACK_PICTURE_ICON), 0, number, Pack_ArsenalByNumber(number)->title};
+    return true;
+}
+
+s32 Equip_PackWeaponShown(s32 player) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= LOAD_PLAYERS) {
+        return -1;
+    }
+    const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    EquipItem item;
+    if (panel->mode != EQUIP_MODE_FREE || !Equip_ItemAt(panel->selection, panel->values[panel->selection], &item)) {
+        return -1;
+    }
+    return item.weapon >= PACK_WEAPON_FIRST ? item.weapon : -1;
+}
+
+int Equip_PackWeapons(void) {
+    int count = 0;
+    for (s32 table = 0; table < LOAD_TABLES; table++) {
+        count += open_weapons(k_tableSlots[table]);
+    }
+    return count;
+}
+
 /** Leaves a seat the first weapon alone, at level 0. */
 static void disarm(Shared_PlayerSettingsRecord *record) {
     for (int weapon = 0; weapon < LOAD_WEAPONS; weapon++) {
         record->weapons[weapon] = 0;
         record->loadout[weapon] = 0;
     }
+    memset(record->packWeapons, 0, sizeof record->packWeapons);
     record->weapons[0] = 1;
     record->drawnRack = 0;
 }
 
-/** Gives a seat the item of a table at the level of a column. An entry outside the table adds nothing. */
-static void own_item(Shared_PlayerSettingsRecord *record, const LoadTable *table, s32 entry, s32 column) {
-    if (entry < 0 || entry >= table->count) {
-        return;
+/** Gives a seat a weapon at the level of a column. A number that is no weapon of a loadout adds nothing. */
+static void own_weapon(Shared_PlayerSettingsRecord *record, s32 weapon, s32 column) {
+    if (weapon > 0 && weapon < LOAD_WEAPONS) {
+        record->weapons[weapon] = 1;
+        record->loadout[weapon] = k_columnLevels[column];
+    } else if (weapon >= PACK_WEAPON_FIRST) {
+        record->packWeapons[k_columnLevels[column]] = (s16)weapon;
     }
-    const s32 kind = table->items[entry].kind;
-    if (kind > 0 && kind < LOAD_WEAPONS) {
-        record->weapons[kind] = 1;
-        record->loadout[kind] = k_columnLevels[column];
+}
+
+/** The weapon at a place counted through the three tables and then through the open pack weapons of their slots. */
+static s32 drawn_weapon(s32 place) {
+    if (place < 0) {
+        return -1;
     }
+    for (s32 table = 0; table < LOAD_TABLES; table++) {
+        if (place < k_tables[table].count) {
+            return k_tables[table].items[place].kind;
+        }
+        place -= k_tables[table].count;
+    }
+    for (s32 table = 0; table < LOAD_TABLES; table++) {
+        const s32 open = open_weapons(k_tableSlots[table]);
+        if (place < open) {
+            return Pack_ArsenalOpen(k_tableSlots[table], (size_t)place);
+        }
+        place -= open;
+    }
+    return -1;
 }
 
 void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP_ITEM_COLUMNS]) {
     disarm(record);
     for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-        own_item(record, &k_tables[k_columnTables[column]], values[column], column);
+        EquipItem item;
+        if (Equip_ItemAt(column, values[column], &item)) {
+            own_weapon(record, item.weapon, column);
+        }
     }
 }
 
@@ -132,13 +217,7 @@ void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_I
     disarm(record);
     record->drawnRack = 1;
     for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-        s32 entry = items[column];
-        s32 table = 0;
-        while (table < LOAD_TABLES - 1 && entry >= k_tables[table].count) {
-            entry -= k_tables[table].count;
-            table++;
-        }
-        own_item(record, &k_tables[table], entry, column);
+        own_weapon(record, drawn_weapon(items[column]), column);
     }
 }
 

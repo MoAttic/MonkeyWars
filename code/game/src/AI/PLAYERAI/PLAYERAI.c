@@ -18,6 +18,8 @@
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "TYPES.H"
+#include "WEAPONS/WEAPON_RACK.H"
+#include "PORT/PACK_ARMS.H"
 
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
@@ -687,6 +689,19 @@ reaction_statistics_done:
     }
 }
 
+/** The bone of a base body that holds the gun. */
+enum { BODY_GUN_BONE = 16 };
+
+/* Draws the pack weapon a body holds, by the matrix of its gun or of the gun bone. False for a weapon of the cartridge. */
+static bool draw_pack_weapon(SharedPlayer *player, const void *gun) {
+    const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
+    if (operations == NULL) return false;
+    const LevelActor *const body = &player->actor;
+    const u8 *const bones = body->animationMatrices;
+    operations->drawHeld(player, gun != NULL ? gun : bones + BODY_GUN_BONE * 64, &body->lighting[g_lightingBufferIndex]);
+    return true;
+}
+
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
 /* Draws the body the lookup names and the held weapon. A pack character brings its own records for the weapon. */
@@ -734,7 +749,8 @@ static void draw_body_and_weapon(LevelActor *actor,
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
     if ((u32)player->fxFlags & 0x20u) return;
-    { s32 weaponModel = g_weaponInfoByType[player->selectedWeapon]->fields.model;
+    if (draw_pack_weapon(player, look ? look->gun : NULL)) return;
+    { s32 weaponModel = Weapon_Info(player, player->selectedWeapon)->fields.model;
     model = weaponModel - 1203;
     if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
         goto weapon;
@@ -769,7 +785,8 @@ static void draw_body_and_weapon(LevelActor *actor,
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
     if ((u32)player->fxFlags & 0x20u) return;
-    model = g_weaponInfoByType[player->selectedWeapon]->fields.model;
+    if (draw_pack_weapon(player, look ? look->gun : NULL)) return;
+    model = Weapon_Info(player, player->selectedWeapon)->fields.model;
     model -= 1203;
     if (player->selectedWeapon >= 16) model -= 2;
 weapon:
@@ -965,6 +982,8 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     weapon = ((GameplayCamera *)(aimPlayer->view));
 #line 870
     if (aimPlayer->actionState < 2 || (s16)aimPlayer->actionState == 16 || (s16)aimPlayer->actionState == 17) return;
+    /* The animations of the carrier name effects of its own weapon. */
+    if (Weapon_Operations(aimPlayer, aimPlayer->selectedWeapon) != NULL) return;
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 2;
@@ -972,7 +991,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 1;
     if (mode) {
-        WeaponRecord *table = g_weaponInfoByType[aimPlayer->selectedWeapon];
+        WeaponRecord *table = Weapon_Info(aimPlayer, aimPlayer->selectedWeapon);
         const bool ownClasses =
             use_hd_actor_weapon_models(!Player_IsHumanSeat(aimPlayer),g_gameSession.players->active.count) != 0;
         if (containsFire(&table->classes, ownClasses, effect)) goto fire;
@@ -1088,7 +1107,7 @@ static void supply_drawn_rack(SharedPlayer *actor) {
     u32 drawn = 0;
     for (size_t weapon = 0; weapon < sizeof record->weapons; weapon++) {
         if (record->weapons[weapon] == 1) {
-            const WeaponRecord *info = g_weaponInfoByType[weapon];
+            const WeaponRecord *info = Weapon_Info(actor, (s32)weapon);
             drawn |= ammo_class_bit(info->classes.weaponClass) | ammo_class_bit(info->classes.alternateClass);
         }
     }
@@ -1160,6 +1179,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->ammo[3] = 0;
         supply_drawn_rack(actor);
     }
+    PackArms_Arm(actor);
     if (actor->slot == 17) {
         actor->requestedWeapon = 16;
         actor->selectedWeapon = 16;
@@ -1193,12 +1213,8 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
                 actor->selectedWeapon = 0;
             }
         } else {
-            for (k = 0; k < 22; k++) {
-                if (actor->slots[k].category == 1) {
-                    break;
-                }
-            }
-            if (k < 22) {
+            k = Weapon_InPlace(actor, 1);
+            if (k >= 0) {
                 actor->requestedWeapon = (s16)k;
                 actor->selectedWeapon = (s16)k;
             } else {
@@ -1217,9 +1233,9 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->lastAction = actor->requestedWeapon;
     }
     if (game->local != 0) {
-        weaponInfo = g_weaponInfoByType[actor->requestedWeapon];
+        weaponInfo = Weapon_Info(actor, actor->requestedWeapon);
         actor->weapon.behavior.table = weaponInfo->states;
-        weaponInfo = g_weaponInfoByType[actor->selectedWeapon];
+        weaponInfo = Weapon_Info(actor, actor->selectedWeapon);
         actor->weapon.behavior.updateAngle = weaponInfo->update;
     }
 }

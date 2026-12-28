@@ -49,6 +49,7 @@ void Graphu64_InterpolateVector(CVector3 *out, f32 weight, CVector3 *from, CVect
 
 /* What a turret that steers or rocks calls, which no case here does. */
 static void unexpected(void) { Test_Check(false, "a turret that holds its place does not steer"); }
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes the game's own signature. */
 f32 Graphu64_ApproachValue(f32 value, f32 target, f32 rate, f32 frameStep)
 {
     (void)frameStep;

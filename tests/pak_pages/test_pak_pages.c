@@ -654,7 +654,7 @@ static void manage_deletes_a_note(void)
     TEST_CHECK(Pak_PlayersFind(image) == 0 && IN_CpakIndexOk(image + IN_CPAK_PAGE));
 
     memcpy(image, card, sizeof image);
-    memcpy(image + 0x300 + 5 * 32, image + 0x320, 32); /* a note in the sixth place */
+    memcpy(image + 0x300 + (size_t)5 * 32, image + 0x320, 32); /* a note in the sixth place */
     memset(image + 0x320, 0, 32);
     seat_card(0, "walk.bin", image);
     open_pages(-1);
@@ -738,13 +738,13 @@ static void player_saves_to_its_card(void)
     player.levelFlags[0][0] = 0x15;
     player.times[7] = 90;
     TEST_CHECK(Pak_PlayerSave(1, 1, (const uint8_t *)&player) == MOTECH_OK);
+    memcpy(packet + PROFILE_BYTES, &player, sizeof player);
 
     /* The bytes are in the file, behind the DexDrive header, and read back after the cards are dropped from memory. */
     const uint8_t *file = InTest_File("walk.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER));
     memcpy(image, file + IN_CPAK_DEX_HEADER, sizeof image);
-    TEST_CHECK(Pak_PlayersRead(image, 0, again) == MOTECH_OK && !memcmp(again + PROFILE_BYTES, &player, sizeof player));
-    TEST_CHECK(!memcmp(again, packet, PROFILE_BYTES));
+    TEST_CHECK(Pak_PlayersRead(image, 0, again) == MOTECH_OK && !memcmp(again, packet, PROFILE_BYTES + sizeof player));
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK && Pak_Load(1) == MOTECH_OK && !strcmp(Pak_State()->profile_names[1], "BETA"));
 
     TEST_CHECK(Pak_CardRead(1, before) == MOTECH_OK);

@@ -54,7 +54,7 @@ static s32 stallHasMoved(const AiController *controller, const SharedPlayer *pla
     const f32 z = player->actor.position0.z - controller->stallAnchor.z;
     f32 squared = x * x + z * z;
 
-    if (((u32)player->actor.motionState & CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB) {
+    if (((u32)player->actor.motionState & (u32)CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB) {
         const f32 y = player->actor.position0.y - controller->stallAnchor.y;
         squared += y * y;
     }
@@ -139,8 +139,11 @@ static s32 stallMayStand(const AiController *controller, const SharedPlayer *pla
 void Nav_WatchRouteProgress(AiController *controller) {
     SharedPlayer *player = controller->player;
 
-    if (controller->stallAvoidFrames > 0 && --controller->stallAvoidFrames == 0) {
-        controller->stallAttempts = 0;
+    if (controller->stallAvoidFrames > 0) {
+        --controller->stallAvoidFrames;
+        if (controller->stallAvoidFrames == 0) {
+            controller->stallAttempts = 0;
+        }
     }
     if (stallHasMoved(controller, player)) {
         controller->stallAnchor = player->actor.position0;
@@ -163,7 +166,7 @@ void Nav_WatchRouteProgress(AiController *controller) {
     if (controller->stalled != 0) {
         player->actionFlags = (s32)((u32)player->actionFlags & ~(u32)PRESS_JUMP);
         if (controller->stallAttempts >= JUMP_ATTEMPT && controller->stallEscapeFrames == ESCAPE_FRAMES) {
-            player->actionFlags = (s32)((u32)player->actionFlags | PRESS_JUMP);
+            player->actionFlags = (s32)((u32)player->actionFlags | (u32)PRESS_JUMP);
         }
     }
 }

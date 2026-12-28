@@ -167,7 +167,7 @@ static void add_rule(float x0, float x1, float y, float thick)
 
 /**
  * Appends the player strip at the foot of the square: each controller with the player it has loaded, the one whose pak is
- * shown in the light. On the menu a press on a cell shows its pak.
+ * shown in the light. On the menu a press on another cell shows its pak.
  */
 static void add_strip(void)
 {
@@ -186,7 +186,7 @@ static void add_strip(void)
         add_line(MWUI_LABEL, x0, x1, 895.0f, 17.0f, MWUI_ALIGN_CENTRE, numbers[i])->disabled = !lit;
         add_line(MWUI_LABEL, x0 + 6.0f, x1 - 6.0f, 930.0f, 19.0f, MWUI_ALIGN_CENTRE, loaded ? loaded : empty[i])->disabled =
             !lit;
-        if (s->page == PAK_PAGE_MENU)
+        if (s->page == PAK_PAGE_MENU && i != s->slot)
             (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_SEAT + i, .bare = 1, .disabled = !Pak_Can(PAK_ID_SEAT + i),
                                  .cells = px(x0, 878.0f, x1, 950.0f)});
     }

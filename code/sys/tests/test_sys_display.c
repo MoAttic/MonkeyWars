@@ -259,11 +259,11 @@ typedef struct {
     int w, h;
 } AtStart;
 
-static bool note_window(void *context) {
+static Sys_StartupResult note_window(void *context) {
     AtStart *seen = context;
     seen->ran = true;
     seen->fullscreen = window.fullscreen;
-    return SDL_GetWindowSize(sys_window, &seen->w, &seen->h);
+    return SDL_GetWindowSize(sys_window, &seen->w, &seen->h) ? SYS_STARTUP_READY : SYS_STARTUP_FAILED;
 }
 
 /* A borderless start is fullscreen before the startup task runs, and a repeated request leaves it

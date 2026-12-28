@@ -46,6 +46,7 @@ f32 Graphu64_RandomBetween(f32 low, f32 high)
     return low;
 }
 
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the fake takes the game's own signature. */
 f32 Graphu64_ApproachValue(f32 value, f32 target, f32 rate, f32 frameStep)
 {
     (void)frameStep;

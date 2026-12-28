@@ -146,7 +146,7 @@ void Frontend_RequestScreenMode(s32 value)
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Control_SaveControllerSetup(void) {}
 void Control_RestoreControllerSetup(void) {}
-void ConsoleFrame_Set(const void *frame) { (void)frame; }
+void ConsoleFrame_Set(const ConsoleFrame *frame) { (void)frame; }
 void Menu_ShowPauseFighter(const void *record) { (void)record; }
 int UI_Options_GetPauseLoadout(const void *record, void *badges, int capacity)
 {

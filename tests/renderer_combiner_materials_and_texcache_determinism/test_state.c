@@ -101,7 +101,7 @@ static void test_enum_edges(void) {
         Test_Check(R_ValidateDrawState(&combiner) == (value <= R_COMBINER_FXAA), "combiner range");
         Test_Check(R_ValidateDrawState(&shift) == (value <= 15), "tile shift range");
         Test_Check(R_ValidateDrawState(&wrap) == (value <= R_WRAP_MIRROR), "wrap range");
-        Test_Check(R_ValidateDrawState(&filter) == (value <= R_FILTER_LINEAR), "filter range");
+        Test_Check(R_ValidateDrawState(&filter) == (value <= R_FILTER_PICTURE), "filter range");
     }
     static const float unit_good[] = {0.0f, -0.0f, 1e-45f, 1.0f};
     static const float unit_bad[] = {-1e-45f, 1.0000002f, INFINITY, -INFINITY, NAN};

@@ -101,14 +101,16 @@ static void check_outside_indices(void) {
                    "an unknown id finds model zero");
     }
     Test_Check(Join_GetJoinRankThreshold(INT_MIN, 0) == 0 && Join_GetJoinRankThreshold(0, 0) == 0 &&
-                   Join_GetJoinRankThreshold(6, 0) == 0 &&
+                   Join_GetJoinRankThreshold(JOIN_REQUESTS + 1, 0) == 0 &&
                    Join_GetJoinRankThreshold(INT_MAX, 0) == 0,
                "a seat count outside the table has no threshold");
     Test_Check(Join_GetJoinRankThreshold(1, -1) == 0 && Join_GetJoinRankThreshold(1, 5) == 0 &&
                    Join_GetJoinRankThreshold(1, INT_MIN) == 0 &&
                    Join_GetJoinRankThreshold(1, INT_MAX) == 0,
                "a level outside the table has no threshold");
-    Test_Check(Join_GetJoinRankThreshold(5, 4) == 100, "the last budget is readable");
+    Test_Check(Join_GetJoinRankThreshold(5, 4) == 100 && Join_GetJoinRankThreshold(6, 4) == 120 &&
+                   Join_GetJoinRankThreshold(JOIN_REQUESTS, 4) == 320 && Join_GetJoinRankThreshold(6, 0) == 30,
+               "more than five bots spend the last column again");
 }
 
 static void check_score_and_rank(void) {
@@ -134,7 +136,7 @@ static void check_score_and_rank(void) {
 }
 
 static void check_random_refusals(void) {
-    static const s32 counts[][2] = {{0, 0},  {-1, 0}, {4, 0},       {INT_MIN, 0}, {INT_MAX, 0},
+    static const s32 counts[][2] = {{0, 0},  {-1, 0}, {JOIN_REQUESTS + 1, 0}, {INT_MIN, 0}, {INT_MAX, 0},
                                     {1, -1}, {1, 5},  {1, INT_MIN}, {1, INT_MAX}, {3, 1000}};
 
     Join_ResetJoinRequestEntries();
@@ -145,7 +147,7 @@ static void check_random_refusals(void) {
 }
 
 static void check_rank_cycle(void) {
-    static const int outside[] = {INT_MIN, -1, 3, INT_MAX};
+    static const int outside[] = {INT_MIN, -1, JOIN_REQUESTS, INT_MAX};
 
     Join_ResetJoinRequestEntries();
     for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
@@ -247,30 +249,33 @@ static void enable_first(int humans) {
 static void check_seats(void) {
     for (int humans = 0; humans <= 4; ++humans) {
         enable_first(humans);
-        Test_Check(Join_CountOpenPlayerSlots() == (humans >= 1 && humans <= 3 ? 4 - humans : 0),
-                   "the open seats follow the seated players");
+        Test_Check(Join_CountOpenPlayerSlots() == JOIN_REQUESTS - humans &&
+                       Join_LeastBots(Join_CountOpenPlayerSlots()) == (humans < 2 ? 2 - humans : 0),
+                   "the open seats and the least bots follow the seated players");
     }
     enable_first(0);
     g_gameSettings.playerSettings[0].enabled = 255;
     g_gameSettings.playerSettings[5].enabled = 1;
-    Test_Check(Join_CountOpenPlayerSlots() == 0,
-               "only the four local seats and the exact flag count");
+    g_gameSettings.playerSettings[1].enabled = 1;
+    g_gameSettings.playerSettings[1].locked = 1;
+    Test_Check(Join_CountOpenPlayerSlots() == JOIN_REQUESTS,
+               "only the four local seats, the exact flag and people count");
 
     Join_ResetJoinRequestEntries();
     for (s32 row = 0; row < ROWS; ++row) {
         g_joinRequestEntries[row] =
             (struct PlayerJoinRequestEntry){row, row, 4, row, "ELEVENCHARS"};
     }
-    enable_first(SEATS);
+    enable_first(COM_SEAT_MAX);
     Join_SeatJoinRequests();
-    for (int seat = 0; seat < SEATS; ++seat) {
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         Test_Check(g_gameSettings.playerSettings[seat].locked == 0, "a full table seats no bot");
     }
-    enable_first(SEATS - 1);
+    enable_first(COM_SEAT_MAX);
     g_gameSettings.playerSettings[SEATS - 1].enabled = 0;
     Join_SeatJoinRequests();
     Test_Check(g_gameSettings.playerSettings[SEATS - 1].locked == 1, "one free seat takes one bot");
-    Test_Check(g_gameSettings.playerSettings[0].locked == 0, "the first seat is never a bot");
+    Test_Check(g_gameSettings.playerSettings[0].locked == 0, "a person keeps the first seat");
     enable_first(1);
     Join_SeatJoinRequests();
     for (int row = 0; row < ROWS; ++row) {
@@ -279,6 +284,18 @@ static void check_seats(void) {
                    "bots seat downward");
         Test_Check(strcmp((const char *)seat->name, "ELEVENCHARS") == 0,
                    "with the longest name whole");
+    }
+    /* Bots alone fill every seat, the first one last of the cartridge's eight. */
+    enable_first(0);
+    for (s32 row = 0; row < JOIN_REQUESTS; ++row) {
+        g_joinRequestEntries[row] = (struct PlayerJoinRequestEntry){row % TIER_ROWS, 0, 4, 0, "BOT"};
+    }
+    Join_SeatJoinRequests();
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        const Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[seat];
+        const int row = seat < SEATS ? SEATS - 1 - seat : seat;
+        Test_Check(bot->enabled == 1 && bot->locked == 1 && bot->slot == seat && bot->character == row,
+                   "sixteen bots take the sixteen seats in the join order");
     }
     enable_first(1);
     Join_ResetJoinRequestEntries();

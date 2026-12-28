@@ -237,7 +237,7 @@ void Harness_Fresh(int fill, uint32_t seed) {
     g_gameSettings.players = g_gameSettings.laps = g_gameSettings.trialScore =
         g_gameSettings.trialOther = 10;
     g_gameSettings.multiplayerRuleBytes[0] = 1;
-    for (int i = 0; i < SEATS; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
         g_gameSettings.playerSettings[i].locked = 0;
     }
@@ -245,7 +245,7 @@ void Harness_Fresh(int fill, uint32_t seed) {
     Join_ResetJoinRequestEntries();
     s_match.category_count = 0;
     s_match.selection_count = 0;
-    s_match.players = 1;
+    s_match.count = (Headcount){1, 0};
     g_trialCatalogue.player = 0;
     g_trialCatalogue.selection = 0;
     memset(g_trialCatalogue.owned, 0, sizeof g_trialCatalogue.owned);
@@ -301,7 +301,7 @@ void Harness_ChooseBots(int bots, int skill) {
 
 int Harness_BotSeats(void) {
     int bots = 0;
-    for (int i = 0; i < SEATS; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         bots += g_gameSettings.playerSettings[i].enabled == 1 &&
                 g_gameSettings.playerSettings[i].locked == 1;
     }

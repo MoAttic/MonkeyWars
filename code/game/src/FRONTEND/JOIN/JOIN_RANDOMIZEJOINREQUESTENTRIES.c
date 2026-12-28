@@ -32,35 +32,42 @@ void Join_SpreadJoinRequestEntries(s32 count) {
     s32 tiers[3] = {0, 1, 2};
     s32 i;
 
-    if (count <= 0 || count > 3) {
+    if (count <= 0 || count > JOIN_REQUESTS) {
         return;
     }
+    /* Each three bots in a row hold every tier once. A draw only moves the tiers, so the next three start from any order. */
     for (i = 0; i < count; i++) {
-        const s32 place = i + Graphu64_NextRandom() % (3 - i);
+        const s32 at = i % 3;
+        const s32 place = at + Graphu64_NextRandom() % (3 - at);
         const s32 tier = tiers[place];
-        tiers[place] = tiers[i];
+        tiers[place] = tiers[at];
+        tiers[at] = tier;
         deal_request(&g_joinRequestEntries[i], tier);
     }
 }
 
+s32 Join_Budget(s32 level, s32 count) {
+    enum { LEVELS = 5, COLUMNS = 5 };
+
+    if (level < 0 || level >= LEVELS || count <= 0 || count > JOIN_REQUESTS) {
+        return 0;
+    }
+    /* The table ends at five bots. More of them spend its last column again for each five. */
+    const s32 rest = (count - 1) % COLUMNS;
+    return (count - 1) / COLUMNS * g_rewardScoreBudgets[level][COLUMNS - 1] + g_rewardScoreBudgets[level][rest];
+}
+
 void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
-    s32 points[3];
-    s32 *p;
+    s32 points[JOIN_REQUESTS];
     s32 budget;
     s32 i;
     s32 *entry;
     s32 value;
-    s32 last;
 
-    /* Three join requests and five difficulty levels. */
-    if (count <= 0 || count > 3 || level < 0 || level >= 5) {
+    budget = Join_Budget(level, count);
+    if (budget == 0) {
         return;
     }
-    for (i = 2, p = points + i; i >= 0; i--) {
-        *p-- = 0;
-    }
-    last = count - 1;
-    budget = g_rewardScoreBudgets[level][last];
     for (i = 0; i < count; i++) {
         points[i] = 5;
         budget -= 5;

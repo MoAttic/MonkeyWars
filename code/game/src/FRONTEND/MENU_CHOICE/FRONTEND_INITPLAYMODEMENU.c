@@ -22,7 +22,6 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/FIGHTER_SEAT.H"
-extern s32 Random_AddStageOpponent(u8 *request);
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
 extern void TitleWhoosh_Reset(void);
@@ -227,33 +226,33 @@ static void quickmatch_register_fighters(void) {
 }
 
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
- * discrete win condition of that type, an arena that plays it, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
- * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and of the
+ * discrete win condition of that type, an arena that plays it, every weapon switch on, a loadout for each human and deduplicated
+ * fighters. The player chose the humans and the bots. Every level, weapon and fighter of the cartridge and of the
  * packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
  * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
- * and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
+ * and Join_SeatJoinRequests seats them in the join order. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
-void Frontend_StartQuickmatchPlayers(int humans) {
+void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     CL_QuickMatchSetup setup;
 
     quickmatch_register_fighters();
     if (!CL_QuickMatch_Roll(&setup, quickmatch_arena_count)) {
         return;
     }
+    setup.bots = bots;
     Frontend_StartQuickmatchSetup(humans, &setup, -1);
 }
 
-/* The next Quickmatch match after the results: a fresh draw for one player, or for bots alone after a match of bots
- * alone. */
+/* The next Quickmatch match after the results: a fresh draw for as many humans and bots. */
 void Frontend_StartNextQuickmatch(void) {
-    Frontend_StartQuickmatchPlayers(CL_QuickMatch_Humans() == 0 ? 0 : 1);
+    Frontend_StartQuickmatchPlayers(CL_QuickMatch_Humans(), CL_QuickMatch_Bots());
 }
 
 static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner);
 
 /* Skip Map on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
- * Quickmatch start draws them) is seated for the same number of humans. The caller then ends the running match through
+ * Quickmatch start draws them) is seated for the same number of humans and bots. The caller then ends the running match through
  * the pause menu's own transition, and the next match starts from the seated setup. Returns 1 when it
  * is seated. */
 int Frontend_ShuffleQuickmatch(void) {
@@ -285,7 +284,7 @@ static void quickmatch_arm_own(Shared_PlayerSettingsRecord *human) {
     }
 }
 
-/* Deals the difficulty tiers of up to one table of join requests. A drawn match at the middle skill, the one Quickmatch
+/* Deals the difficulty tiers of the join requests. A drawn match at the middle skill, the one Quickmatch
  * plays at, spreads them evenly. Any other skill, and a runner match, spends the points of the skill as the match options
  * do. */
 static void quickmatch_deal_tiers(int count, int skill, bool drawn) {
@@ -298,48 +297,16 @@ static void quickmatch_deal_tiers(int count, int skill, bool drawn) {
     }
 }
 
-/* The bots past the first table of join requests: each joins the highest free slot with the character of its seat and a
- * difficulty tier dealt as the join requests are, one table of requests after the other. */
-static void quickmatch_seat_extra_bots(const int *characters, int first, int count, int skill, bool drawn) {
-    constexpr s32 rows = sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0];
-    s32 i;
-
-    for (i = 0; i < count; i++) {
-        const s32 row = i % rows;
-        const s32 left = count - i;
-        const int number = characters[first + i];
-        u8 request[3];
-        if (row == 0) {
-            Join_ResetJoinRequestEntries();
-            quickmatch_deal_tiers(left < rows ? left : rows, skill, drawn);
-        }
-        /* A request names a cartridge character in 8 bits, so a pack fighter joins as its body and then takes its look. */
-        request[0] = (u8)((number < PACK_CHARACTER_FIRST ? number : FIGHTER_BODY_CHARACTER) + 1);
-        request[1] = (u8)Quickmatch_TierOrStop(g_joinRequestEntries[row].variant);
-        request[2] = (u8)g_joinRequestEntries[row].word8;
-        const s32 slot = Random_AddStageOpponent(request);
-        if (slot < 0) {
-            G_Fatal("quickmatch: seat %d found no slot", first + (int)i);
-        }
-        if (number >= PACK_CHARACTER_FIRST) {
-            Fighter_Seat(&g_gameSettings.playerSettings[slot], number);
-        }
-    }
-}
-
 /* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry. Each
  * human takes the loadout drawn for the seat, and a character with a fixed loadout keeps its own. A runner match also gives
- * its own bot count, the characters of the seats past four and its views, and its humans keep the weapons of their
+ * its own views, and its humans keep the weapons of their
  * characters. A match of bots alone gives one view to its first bot. */
 static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int level, const RunnerMatch *runner) {
     CL_QuickMatchSetup setup = *setup_in;
-    s32 i, joined, watched;
+    s32 i, watched;
 
     humans = Quickmatch_HumansOrStop(humans);
-    CL_QuickMatch_NoteHumans(humans);
-    setup.bots = runner ? runner->bots : QUICKMATCH_PLAYERS - humans;
-    joined = setup.bots < QUICKMATCH_PLAYERS - humans ? setup.bots : QUICKMATCH_PLAYERS - humans;
-    joined = joined < QUICKMATCH_JOIN_REQUESTS ? joined : QUICKMATCH_JOIN_REQUESTS;
+    CL_QuickMatch_NoteFighters(humans, setup.bots);
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
     for (i = 0; i < COM_SEAT_MAX; i++) {
@@ -364,13 +331,11 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
         }
     }
     Join_ResetJoinRequestEntries();
-    if (joined > 0) {
-        quickmatch_deal_tiers(joined, setup.skill, runner == nullptr);
-        Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], joined);
+    if (setup.bots > 0) {
+        quickmatch_deal_tiers(setup.bots, setup.skill, runner == nullptr);
+        Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], setup.bots);
         Join_SeatJoinRequests();
     }
-    quickmatch_seat_extra_bots(runner ? runner->characters : setup.characters, humans + joined, setup.bots - joined,
-                               setup.skill, runner == nullptr);
     /* The views past the humans go to the first bots, which hold the first slots of the join order. */
     watched = runner ? runner->viewports - humans : humans == 0;
     for (i = 0; i < RUNNER_SLOTS && watched > 0; i++) {
@@ -404,7 +369,7 @@ void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int
 }
 
 void Frontend_StartQuickmatch(void) {
-    Frontend_StartQuickmatchPlayers(1);
+    Frontend_StartQuickmatchPlayers(1, QUICK_MATCH_BOTS);
 }
 
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
@@ -478,6 +443,7 @@ int Frontend_RunRunnerRequest(int owner) {
     setup.frag_limit = seated.frag_limit;
     setup.tag_limit = seated.tag_limit;
     setup.skill = seated.skill;
+    setup.bots = seated.bots;
     for (i = 0; i < CL_QUICK_COMBATANTS; i++) {
         setup.characters[i] = seated.characters[i];
     }

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The six Trials screens (map 10 and 15, list 20020, notice 20021, players 20045 and quit 20047) are
+/* Trials screens never whoosh. The seven Trials screens (map 10 and 15, list 20020, notice 20021, local players 20052, humans
+ * and bots 20045 and quit 20047) are
  * UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
@@ -263,7 +264,6 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
         ++*rows;
         stand_on(def->owner, 1);
-        select_state.trial.players = 2; /* the row of Player 2 answers */
         ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == MOTECH_OK && sounds == 0;
     }
     for (int i = 0; i < node->child_count; ++i) ok = walk(def, &node->children[i], rows) && ok;
@@ -272,14 +272,14 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT, TRIALS_OWNER_PLAYERS};
+                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT, TRIALS_OWNER_PLAYERS, TRIALS_OWNER_LOCAL};
     char why[96] = "";
     all_unlocks = 1;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 7, "six Trials screens and the Badges screen register, and no profile reset screen");
+    check(def_count == 8, "seven Trials screens and the Badges screen register, and no profile reset screen");
     select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2, .installed = true, .map = true},
-                                          .players = 2};
+                                          .count = {1, 1}};
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -374,9 +374,15 @@ static const MwuiNode *page_of(int owner, int *focus) {
 }
 
 /* Chooses an entry of the list, which stands alone. */
-static void choose(int place) {
+static void choose_place(int place) {
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     assert(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK);
+}
+
+/* Chooses an entry and its local players. */
+static void choose(int place, int humans) {
+    choose_place(place);
+    assert(top() == TRIALS_OWNER_LOCAL && act(TRIALS_OWNER_LOCAL, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + humans, 0) == MOTECH_OK);
 }
 
 /* The list of the Trials, who plays and where each choice leads. */
@@ -396,46 +402,58 @@ static void choices(void) {
           "notice ok returns to the list");
 
     /* The list leads to the players, who start the Trial. */
-    choose(ARENA);
+    choose_place(ARENA);
+    check(top() == TRIALS_OWNER_LOCAL && open_count == 1 && strcmp(words(20052, "headcount.local"), "LOCAL PLAYERS") == 0,
+          "a Trial asks for its local players first");
+    check(act(20052, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL, 0) == MOTECH_ERR_NOT_FOUND &&
+              act(20052, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + 3, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_LOCAL,
+          "a Trial has one player at least and two at most");
+    check(act(20052, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1, "and back to the list");
+    choose(ARENA, 1);
     check(top() == TRIALS_OWNER_PLAYERS && open_count == 1 && strcmp(words(20045, "trials.chosen"), "THE ARENA") == 0 &&
-              strcmp(words(20045, "trials.players.value"), "1") == 0,
-          "a Trial leads to the page of its players, which names it and starts with one");
-    check(act(20045, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1, "and back to the list");
-    choose(ARENA);
+              strcmp(words(20045, "headcount.humans.value"), "1") == 0 && strcmp(words(20045, "headcount.bots.value"), "0") == 0,
+          "one leads to the page of the humans and bots, which names the Trial");
+    check(act(20045, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_LOCAL && open_count == 1, "and back to the number");
+    choose(ARENA, 1);
     pak_trials = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && open_count == 1 &&
-              g_gameSettings.controllerMode == 1 && trial->players == 1 && pak_trials == 1,
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && open_count == 1 &&
+              g_gameSettings.controllerMode == 1 && trial->count.humans == 1 && trial->count.bots == 0 && pak_trials == 1,
           "The Arena starts with one player, over the Controller Pak profile and on to character select");
 
-    choose(ARENA);
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_SECOND, 0) == MOTECH_ERR_NOT_FOUND && !trial->bot, "one player has no second seat");
-    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_PLAYERS, -1) == MOTECH_OK && trial->players == 2 &&
-              act(20045, MWUI_ACT_ADJUST, TRIALS_ID_PLAYERS, 1) == MOTECH_OK && trial->players == 1 &&
-              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_PLAYERS, 0) == MOTECH_OK && trial->players == 2,
-          "the players turn from one to two and around");
-    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_START, 1) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_PLAYERS,
-          "the start row does not turn");
+    choose(ARENA, 1);
+    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 1 &&
+              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.bots == 1,
+          "one bot joins a human and no second one");
+    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1) == MOTECH_OK && trial->count.humans == 2 && trial->count.bots == 0 &&
+              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1) == MOTECH_OK && trial->count.humans == 2,
+          "a second human takes the place of the bot");
+    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 1 &&
+              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, -1) == MOTECH_OK &&
+              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, -1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 0,
+          "and a bot the place of the human, who never leaves a Trial empty");
+    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_START, 1) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS &&
+              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START + 1, 0) == MOTECH_ERR_NOT_FOUND,
+          "the start row does not turn and a stranger is no row");
     pads = 1;
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
+    choose(ARENA, 2);
+    pads = 1;
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
               g_gameSettings.controllerMode == 0 && strcmp(words(20021, "trials.notice.body"), "NO CONTROLLER") == 0,
-          "a human Player 2 with one controller raises the notice");
-    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS, "and back returns to the players");
+          "two humans with one controller raise the notice");
+    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS, "and back returns to the humans and bots");
     selections = 0;
-    check(act(20045, MWUI_ACT_ADJUST, TRIALS_ID_SECOND, 1) == MOTECH_OK && trial->bot &&
-              strcmp(words(20045, "trials.second.value"), "BOT") == 0 &&
-              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.bots == 1 &&
+              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
               g_gameSettings.controllerMode == 2 && selections == 1,
-          "a bot Player 2 needs no controller and opens character select with its state");
-    choose(ARENA);
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_SECOND, 0) == MOTECH_OK && !trial->bot &&
-              act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              g_gameSettings.controllerMode == 2,
+          "a bot needs no controller and opens character select with its state");
+    choose(ARENA, 2);
+    check(trial->count.bots == 0 && act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
+              top() == TRIALS_NEXT_CHARACTER && g_gameSettings.controllerMode == 2,
           "two controllers play with two humans");
 
-    choose(CATACOMBS);
-    select_state.trial.players = 1;
+    choose(CATACOMBS, 1);
     pak_trials = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && pak_trials == 1 &&
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && pak_trials == 1 &&
               trial->campaign.roster == TRIALS_ROSTER_ANY && strcmp(trial->campaign.graph, "catacombs") == 0 &&
               g_gameSettings.controllerMode == 5,
           "The Catacombs open the profile that keeps the run, in the play mode of a run");
@@ -445,26 +463,29 @@ static void choices(void) {
     installed = 2;
     check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLAR,THE CATACOMBS") == 0,
           "each map of a pack is an entry");
-    choose(LOST_LAND);
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
+    choose(LOST_LAND, 1);
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
               trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0 &&
               strcmp(words(20021, "trials.notice.body"), "IS NOT IN THIS VERSION YET") == 0,
           "an installed pack with no map of its campaign says so");
-    choose(4);
-    check(act(20045, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK &&
+    choose(4, 1);
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
               trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE && strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == PAK_PROFILE,
           "a map of a pack with no fighter is played with those of the cartridge");
 
-    /* The page of the players: Player 2 is dim for one player and turns for two. */
+    /* A count nobody chose stands for one player, and each page keeps the cursor over a refresh. */
+    select_state.trial.count = (Headcount){0};
     int focus = 0;
     const MwuiNode *root = page_of(TRIALS_OWNER_PLAYERS, &focus);
-    check(root && root->child_count == 5 && focus == TRIALS_ID_PLAYERS && root->children[2].id == TRIALS_ID_SECOND &&
-              root->children[2].disabled,
-          "one player has no Player 2 to turn");
-    select_state.trial.players = 2;
-    focus = TRIALS_ID_START;
+    check(root && root->child_count == 5 && focus == HEADCOUNT_ID_START && root->children[1].id == HEADCOUNT_ID_HUMANS &&
+              root->children[2].id == HEADCOUNT_ID_BOTS && strcmp(words(20045, "headcount.humans.value"), "1") == 0,
+          "the title, HUMANS, BOTS, Start Game and Go Back, on Start Game");
+    focus = HEADCOUNT_ID_BOTS;
     root = page_of(TRIALS_OWNER_PLAYERS, &focus);
-    check(root && !root->children[2].disabled && focus == TRIALS_ID_START, "two players do, and a refresh keeps the cursor");
+    check(root && focus == HEADCOUNT_ID_BOTS, "a refresh keeps the cursor");
+    focus = 0;
+    root = page_of(TRIALS_OWNER_LOCAL, &focus);
+    check(root && root->child_count == 4 && focus == HEADCOUNT_ID_LOCAL + 1, "the first page has one and two");
 
     /* Seven entries are one more than the page holds, so the rows follow the cursor. */
     focus = TRIALS_ID_LIST_FIRST;

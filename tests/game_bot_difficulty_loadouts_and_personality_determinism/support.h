@@ -22,7 +22,7 @@
 enum {
     SEATS = 8,
     PLAYERS = 4,
-    REQUESTS = 3,
+    REQUESTS = JOIN_REQUESTS,
     TIERS = 3,
     COLUMNS = 17,
     WEAPONS = 22,
@@ -65,7 +65,7 @@ s32 Fixture_ModelSlot(int character, int slot);
 /* Draws a Quickmatch setup from its own stream, so no state of an earlier draw reaches it. */
 CL_QuickMatchSetup Fixture_Draw(uint64_t seed, int skill);
 
-/* Seats the match of a drawn setup for a number of humans. */
+/* Seats the match of a drawn setup for a number of humans, with bots up to four fighters. */
 void Fixture_Seat(int humans, CL_QuickMatchSetup *setup);
 
 /* Checks every seat of a Quickmatch match: humans first and unlocked, bots from slot 7 down, no

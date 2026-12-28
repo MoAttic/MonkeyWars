@@ -205,7 +205,7 @@ static void check_menu_timers(void) {
 
 static void check_join_rank(void) {
     memset(g_joinRequestEntries, 0, 3 * sizeof g_joinRequestEntries[0]);
-    const int rows[] = {INT_MIN, -1, 3, INT_MAX};
+    const int rows[] = {INT_MIN, -1, JOIN_REQUESTS, INT_MAX};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         s_select.bot = rows[i];
         Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID,

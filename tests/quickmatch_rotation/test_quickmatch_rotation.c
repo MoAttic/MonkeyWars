@@ -42,7 +42,7 @@ enum {
 };
 
 extern void Frontend_StartNextQuickmatch(void);
-extern void Frontend_StartQuickmatchPlayers(int humans);
+extern void Frontend_StartQuickmatchPlayers(int humans, int bots);
 extern int Frontend_ShuffleQuickmatch(void);
 extern int Frontend_StartAttractDemo(void);
 extern void Frontend_EndAttractDemo(void);
@@ -53,7 +53,7 @@ extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelect
 static uint64_t s_engine_seed;
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
-struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 struct Profile g_localPlayerProfiles[4];
 LevelGoal g_currentResultMode;
 Shared_World g_world;
@@ -105,8 +105,8 @@ static bool pack_level_fits(int kind, int level) {
     return level == PACK_LEVEL_FIRST + 2 && (SHED_MODES & 1u << (unsigned)kind) != 0;
 }
 
-/* Counts the level and the fighters of the seated match. */
-static void count_match(void) {
+/* Counts the level and the fighters of the seated match, which has so many. */
+static void count_match(int expected) {
     const int level = (int)g_currentResultMode.goal;
     const int kind = (int)g_currentResultMode.kind;
     Test_Check(kind == QUICK_MATCH_KIND_FRAG_TAG || kind == QUICK_MATCH_KIND_INDIVIDUAL,
@@ -116,7 +116,7 @@ static void count_match(void) {
                "a level of the cartridge or of a pack");
     ++s_levels[kind][level];
     int seated = 0;
-    for (int i = 0; i < SEATS; ++i) {
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         if (seat->enabled == 1) {
             const int number = Fighter_Number(seat);
@@ -125,7 +125,7 @@ static void count_match(void) {
             ++seated;
         }
     }
-    Test_Check(seated == CL_QUICK_COMBATANTS, "four fighters");
+    Test_Check(seated == expected, "every fighter of the match");
 }
 
 /* The next match after the results and the shuffle of the pause menu, turn about. */
@@ -135,14 +135,14 @@ static void check_rotation(void) {
     uint32_t before = 0;
     int different = 0;
     int drawn = 0;
-    CL_QuickMatch_NoteHumans(1);
+    CL_QuickMatch_NoteFighters(1, 3);
     for (int match = 0; match < MATCHES; ++match) {
         if (match % 2 == 0) {
             Frontend_StartNextQuickmatch();
         } else {
             Test_Check(Frontend_ShuffleQuickmatch() == 1, "a shuffled match");
         }
-        count_match();
+        count_match(4);
         Test_Check(g_currentResultMode.goal != before_level, "no level twice in a row");
         before_level = (int)g_currentResultMode.goal;
 
@@ -197,15 +197,21 @@ static void check_rotation(void) {
     }
 }
 
-/* Four bots: the fourth joins through the request path, which also seats a pack fighter. */
-static void check_four_bots(void) {
+/* Bots alone, from two to a full match. A later one is a pack fighter at times, and the first has the view. */
+static void check_bots_alone(void) {
     memset(s_fighters, 0, sizeof s_fighters);
     int last_seat_packs = 0;
     for (int match = 0; match < MATCHES / 10; ++match) {
-        Frontend_StartQuickmatchPlayers(0);
-        count_match();
+        const int bots = 2 + match % (COM_SEAT_MAX - 1);
+        Frontend_StartQuickmatchPlayers(0, bots);
+        count_match(bots);
+        int watched = 0;
+        for (int i = 0; i < COM_SEAT_MAX; ++i) {
+            watched += g_gameSettings.playerSettings[i].watched != 0;
+        }
+        Test_Check(watched == 1 && g_gameSettings.playerSettings[SEATS - 1].watched, "the first bot has the view");
         last_seat_packs +=
-            Fighter_Number(&g_gameSettings.playerSettings[SEATS - 4]) >= PACK_CHARACTER_FIRST;
+            bots > 3 && Fighter_Number(&g_gameSettings.playerSettings[SEATS - 4]) >= PACK_CHARACTER_FIRST;
     }
     Test_Check(last_seat_packs > 0, "the fourth bot is a pack fighter at times");
 }
@@ -230,7 +236,7 @@ static bool demo_level_fits(int kind, int level) {
 /* What one demo seated. */
 struct Demo {
     int kind, level, bots, views;
-    int fighters[CL_QUICK_COMBATANTS];
+    int fighters[CL_ATTRACT_BOTS_MAX];
     unsigned weapons;
 };
 
@@ -339,7 +345,7 @@ int main(void) {
     }
     Com_RngReseed(1999);
     check_rotation();
-    check_four_bots();
+    check_bots_alone();
     check_demos();
     return 0;
 }

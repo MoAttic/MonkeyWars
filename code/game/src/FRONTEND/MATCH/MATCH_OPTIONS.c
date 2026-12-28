@@ -9,8 +9,10 @@
 
 #include "MATCH_INTERNAL.h"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "TYPES.H"
 #include "modes/modes.h"
@@ -21,18 +23,12 @@
 #include "ui/ui_screen.h"
 
 extern LevelGoal g_currentResultMode;
-extern s32 Join_CountOpenPlayerSlots(void);
-extern s32 Join_CountUsedSlots(void);
 extern s32 Join_GetJoinRequestRank(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
-extern void Join_SeatJoinRequests(void);
 
 /** The match types, as the result mode numbers them. */
 enum { MATCH_TYPE_CAPTURE_THE_FLAG = 0, MATCH_TYPE_FRAG_TAG = 1, MATCH_TYPE_BLOOD_LUST = 2, MATCH_TYPE_TEAM_BLOOD_LUST = 3 };
-
-/** The open seats of a match with one local player. Such a match keeps at least one bot. */
-static constexpr int MATCH_SOLO_OPEN_SEATS = 3;
 
 /** The match type of the arena, which its column on Arena Select sets. */
 static int s_arena_type;
@@ -196,13 +192,21 @@ static int show_options(int (*show)(int owner)) {
     return held != MOTECH_OK ? held : show(MATCH_SCREEN_OPTIONS);
 }
 
+void MatchOptions_DealBots(int bots) {
+    MatchOptions *options = &Match_StateGet()->options;
+
+    options->bots = bots;
+    options->skill = Join_GetJoinRequestRank();
+    deal_bots(options, false);
+}
+
 int MatchOptions_Open(void) {
     MatchOptions *options = &Match_StateGet()->options;
     int bots = Join_CountUsedSlots();
 
     s_arena_type = g_currentResultMode.kind;
     options->bots_max = Join_CountOpenPlayerSlots();
-    options->bots_min = options->bots_max == MATCH_SOLO_OPEN_SEATS ? 1 : 0;
+    options->bots_min = Join_LeastBots(options->bots_max);
     bots = bots > options->bots_max ? options->bots_max : bots;
     options->bots = bots < options->bots_min ? options->bots_min : bots;
     options->skill = Join_GetJoinRequestRank();
@@ -256,14 +260,30 @@ int MatchOptions_Step(int row, int delta) {
     return show_options(UI_ScreenRefresh);
 }
 
+/** Gives a match of bots alone the view of its first bot. */
+static void watch_first_bot(void) {
+    if (Join_CountOpenPlayerSlots() < RUNNER_SLOTS) {
+        return; /* the people have the views */
+    }
+    for (int order = 0; order < RUNNER_SLOTS; order++) {
+        Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[Runner_JoinSlot(order)];
+        if (seat->enabled == 1) {
+            seat->watched = 1;
+            return;
+        }
+    }
+}
+
 void MatchOptions_SeatBots(void) {
     for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
         Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         if (seat->locked) { /* only a bot is locked */
             seat->enabled = 0;
             seat->locked = 0;
+            seat->watched = 0;
         }
     }
     deal_bots(&Match_StateGet()->options, false);
     Join_SeatJoinRequests();
+    watch_first_bot();
 }

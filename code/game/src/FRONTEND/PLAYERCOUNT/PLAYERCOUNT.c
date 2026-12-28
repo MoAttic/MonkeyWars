@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Player count state of the multiplayer player count screen (screen 26).
+ * @module Seats the local players of a match or a Trial and opens the page that follows their count.
  */
 #include "../MATCH/MATCH_INTERNAL.h"
 #include <stdio.h>
@@ -19,34 +19,7 @@
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
-extern s32 Control_IsControllerConnected(s32);
-extern int Control_CountConnectedControllers(void);
 extern void Frontend_PrepareCustomGame(void);
-
-/**
- * Steps the player count of screen 26 and refreshes the screen.
- * @param delta Plus or minus one, or zero to advance and wrap as an accept does.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-int PlayerCount_Step(int delta) {
-    MatchState *match = Match_StateGet();
-    int limit = Control_CountConnectedControllers();
-
-    if (delta == 0) {
-        if (match->players < limit && Control_IsControllerConnected(match->players) == 1) {
-            match->players++;
-        } else {
-            match->players = 1;
-        }
-    } else if (delta > 0) {
-        if (match->players < limit && Control_IsControllerConnected(match->players) == 1) {
-            match->players++;
-        }
-    } else if (match->players > 1) {
-        match->players--;
-    }
-    return UI_ScreenRefresh(MATCH_SCREEN_PLAYERS);
-}
 
 /** The play modes of the game settings that choose characters. */
 enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYER_TRIAL = 2, PLAY_MODE_GAUNTLET = 3 };
@@ -58,14 +31,14 @@ enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYE
 static int mode_players(void) {
     switch (g_gameSettings.controllerMode) {
     case PLAY_MODE_CUSTOM:
-        return Match_StateGet()->players;
+        return Match_StateGet()->count.humans;
     case PLAY_MODE_ONE_PLAYER_TRIAL:
     case PLAY_MODE_GAUNTLET:
         return 1;
     case PLAY_MODE_TWO_PLAYER_TRIAL:
         return 2;
     case PLAY_MODE_TRIALS_GRAPH:
-        return UI_SelectStateGet()->trial.players;
+        return UI_SelectStateGet()->trial.count.humans + UI_SelectStateGet()->trial.count.bots;
     default:
         return 0;
     }
@@ -87,13 +60,31 @@ static void seat_players(int players) {
     }
 }
 
-int PlayerCount_OpenCharacterSelect(int players) {
-    if (players < 1 || players > UI_SELECT_PLAYERS) {
+/** Frees every seat, those of the match before among them. */
+static void clear_seats(void) {
+    for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
+        Shared_PlayerSettingsRecord *slot = &g_gameSettings.playerSettings[i];
+
+        slot->enabled = 0;
+        slot->locked = 0;
+        slot->watched = 0;
+    }
+}
+
+int PlayerCount_Begin(Headcount count) {
+    const HeadcountLimits limits = Headcount_MatchLimits();
+    if (!Headcount_Fits(&limits, count) || count.humans > UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
-    Match_StateGet()->players = players;
+    Match_StateGet()->count = count;
     Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
-    return G_MenuOpenCharacterSelect();
+    clear_seats();
+    MatchOptions_DealBots(count.bots);
+    if (count.humans > 0) {
+        return G_MenuOpenCharacterSelect();
+    }
+    G_FrontendSetModeOne(2); /* as the loadouts leave it for the arena page */
+    return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
 }
 
 int G_MenuOpenCharacterSelect(void) {

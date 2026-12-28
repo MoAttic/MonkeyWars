@@ -80,7 +80,7 @@ static int cartridge_action(int owner, const MwuiAction *action) {
  * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for another page.
  */
 static int trials_port_action(int owner, const MwuiAction *action) {
-    static const int pages[] = {20020, 20021, 20045, 20047, UI_SELECT_OWNER_BAG};
+    static const int pages[] = {20020, 20021, 20045, 20047, 20052, UI_SELECT_OWNER_BAG};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
         if (owner == pages[i]) {
             return G_MenuTrialsAction(owner, action);
@@ -120,6 +120,8 @@ static int port_action(int owner, const MwuiAction *action) {
     case 20027:
     case 20043:
     case 20048:
+    case 20050:
+    case 20051:
         return G_MenuMatchAction(owner, action);
     default:
         return trials_port_action(owner, action);

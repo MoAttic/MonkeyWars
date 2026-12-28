@@ -47,14 +47,14 @@ static void check_bot_range(void) {
         g_currentResultMode.kind = 2;
         Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
         const MatchOptions *options = &Match_StateGet()->options;
-        const int open = humans < PLAYERS ? PLAYERS - humans : 0;
+        const int open = COM_SEAT_MAX - humans;
         const int least = humans == 1 ? 1 : 0;
         Test_Check(options->bots_max == open && options->bots_min == least, "the bot range");
 
         for (int step = 0; step <= open - least; ++step) {
             MatchOptions_SeatBots();
             int bots = 0;
-            for (int i = 0; i < SEATS; ++i) {
+            for (int i = 0; i < COM_SEAT_MAX; ++i) {
                 const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
                 bots += seat->enabled == 1 && seat->locked;
                 Test_Check(i >= humans || (seat->enabled == 1 && !seat->locked), "a human stays");
@@ -79,11 +79,11 @@ static void check_team_colors(void) {
     }
     Join_SeatJoinRequests();
     for (int row = 0; row < REQUESTS; ++row) {
-        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[SEATS - 1 - row];
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[Runner_JoinSlot(row)];
         Test_Check(seat->rank == (4 + row + 1) % 5, "a bot is seated in its team color");
     }
     Fixture_SelectRequest(REQUESTS);
-    Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID, "no fourth request");
+    Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID, "no request past the last");
     Fixture_SelectRequest(-1);
     Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID, "no negative request");
 }

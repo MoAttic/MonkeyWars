@@ -50,7 +50,7 @@ static void any_arena_count(void) {
             Test_Check(a.bots == QUICK_MATCH_BOTS && a.skill == QUICK_MATCH_SKILL_MAX, "bots at the chosen skill");
             for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
                 for (int k = i + 1; k < QUICK_MATCH_COMBATANTS; ++k)
-                    Test_Check(a.characters[i] != a.characters[k], "four different characters");
+                    Test_Check(a.characters[i] != a.characters[k], "a different character for each seat");
         }
     }
 }
@@ -159,7 +159,7 @@ static void packs_join_the_racks(void) {
 /* Every weapon is in a third of the loadouts and on each key in a fifteenth of them, the key in hand included. All 3003
  * sets of five come up evenly: chi squared has 3002 degrees with a deviation of 77.5, so 3470 is six deviations out. */
 static void racks_are_even(void) {
-    enum { ROLLS = 25000, RACKS = ROLLS * QUICK_MATCH_COMBATANTS, SETS = 3003 };
+    enum { ROLLS = 6250, RACKS = ROLLS * QUICK_MATCH_COMBATANTS, SETS = 3003 };
     static int seen[1u << (unsigned)CL_QUICK_RACK_POOL];
     int held[CL_QUICK_RACK_POOL] = {0}, keyed[CL_QUICK_RACK_WEAPONS][CL_QUICK_RACK_POOL] = {0};
     const QuickMatchChoices choices = {.skill = 2};
@@ -220,7 +220,7 @@ static int pack_fighter(int place) {
     return place == PACK_BROKEN ? -1 : PACK_FIRST + place;
 }
 
-/* 21 fighters of one weight share 4 seats: each sits in 4 of 21 matches, and the one that did not load in none. */
+/* 21 fighters of one weight share the seats: each sits in 16 of 21 matches, and the one that did not load in none. */
 static void pack_fighters_join(void) {
     enum { ROLLS = 8400, EACH = ROLLS * QUICK_MATCH_COMBATANTS / (QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1) };
     int seen[PACK_FIRST + PACK_FIGHTERS] = {0};
@@ -274,17 +274,19 @@ static void shuffle(void) {
     Test_Check(!CL_QuickMatch_Shuffle(&next, arena_count, &humans), "no running match, no shuffle");
     Test_Check(!CL_QuickMatch_Roll(nullptr, arena_count) && !CL_QuickMatch_Roll(&first, nullptr), "missing arguments");
     Test_Check(CL_QuickMatch_Roll(&first, arena_count), "a running match");
-    CL_QuickMatch_NoteHumans(0);
+    CL_QuickMatch_NoteFighters(0, CL_QUICK_COMBATANTS);
     Test_Check(CL_QuickMatch_Humans() == 0 && CL_QuickMatch_Shuffle(&next, arena_count, &humans) && humans == 0 &&
-                   next.bots == QUICK_MATCH_COMBATANTS,
+                   next.bots == QUICK_MATCH_COMBATANTS && CL_QuickMatch_Bots() == next.bots,
                "bots alone stay alone");
-    CL_QuickMatch_NoteHumans(3);
-    CL_QuickMatch_NoteHumans(-1);
-    CL_QuickMatch_NoteHumans(5);
+    CL_QuickMatch_NoteFighters(3, 5);
+    CL_QuickMatch_NoteFighters(-1, 5);
+    CL_QuickMatch_NoteFighters(5, -1);
+    CL_QuickMatch_NoteFighters(5, CL_QUICK_COMBATANTS - 4);
+    CL_QuickMatch_NoteFighters(CL_QUICK_COMBATANTS + 1, 0);
     Test_Check(!CL_QuickMatch_Shuffle(nullptr, arena_count, &humans) && !CL_QuickMatch_Shuffle(&next, arena_count, nullptr),
                "missing arguments");
-    Test_Check(CL_QuickMatch_Shuffle(&next, arena_count, &humans) && humans == 3 && next.bots == 1,
-               "the humans stay and bots take the rest");
+    Test_Check(CL_QuickMatch_Shuffle(&next, arena_count, &humans) && humans == 3 && next.bots == 5,
+               "the humans and the bots stay");
     Test_Check((next.kind != first.kind || next.arena != first.arena) &&
                    memcmp(next.characters, first.characters, sizeof next.characters) != 0,
                "another map and other characters");
@@ -327,7 +329,7 @@ static void demos_vary(void) {
         Test_Check(CL_Attract_Roll(&now, 419, demo_arenas, demo_level), "a demo");
         Test_Check(now.kind >= QUICK_MATCH_KIND_CTF && now.kind <= QUICK_MATCH_KIND_TEAM, "a match type");
         const bool teams = now.kind == QUICK_MATCH_KIND_CTF || now.kind == QUICK_MATCH_KIND_TEAM;
-        Test_Check(now.bots >= CL_ATTRACT_BOTS_MIN && now.bots <= 4 && (!teams || now.bots == 4), "two bots or two a side");
+        Test_Check(now.bots >= CL_ATTRACT_BOTS_MIN && now.bots <= CL_ATTRACT_BOTS_MAX && (!teams || now.bots == CL_ATTRACT_BOTS_MAX), "two bots or two a side");
         Test_Check(now.views >= 1 && now.views <= CL_ATTRACT_VIEWS_MAX, "one view or two");
         const int list_start = now.kind < QUICK_MATCH_KIND_INDIVIDUAL ? now.kind * 4 : 0;
         Test_Check(now.level >= list_start && now.level < list_start + demo_arenas(now.kind), "a level of the type");
@@ -342,7 +344,7 @@ static void demos_vary(void) {
             switches[i] += now.weapons[i];
         }
         Test_Check(on >= CL_ATTRACT_WEAPONS_MIN, "guns to pick up");
-        for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
+        for (int i = 0; i < CL_ATTRACT_BOTS_MAX; ++i) {
             Test_Check(now.costumes[i] >= 0 && now.costumes[i] < CL_ATTRACT_COSTUMES, "a costume");
             Test_Check(now.characters[i] >= 0 && now.characters[i] != PACK_FIRST + PACK_BROKEN, "a fighter that loads");
             for (int k = 0; k < i; ++k) Test_Check(now.characters[i] != now.characters[k], "no fighter twice");

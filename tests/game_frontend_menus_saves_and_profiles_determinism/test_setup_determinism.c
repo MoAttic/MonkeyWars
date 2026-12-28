@@ -313,9 +313,10 @@ static void scenario(const DetInput *input, Det *det) {
     (void)UI_ScreenOpen(TRIALS_NEXT_MAIN);
     (void)UI_ScreenOpen(MATCH_SCREEN_MULTIPLAYER);
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_VERSUS, 0);
-    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_PLAYERS_1 + players - 1, 0);
+    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + players, 0);
+    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "the player count opens the character bays");
+               "the humans and bots open the character bays");
     record_page();
 
     for (int seat = 0; seat < players; seat++) {

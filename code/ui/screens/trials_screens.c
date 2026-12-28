@@ -14,6 +14,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/headcount.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
@@ -97,7 +98,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- the list, the notice, the quit question and the players, owners 20020, 20021, 20047 and 20045 ------------------ */
+/* ---- the list, the notice, the quit question and the players, owners 20020, 20021, 20047, 20045 and 20052 ---------- */
 
 static const MwuiNode notice_children[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.notice.head"},
@@ -153,32 +154,27 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
 }
 
 /**
- * Builds the page that asks who plays the Trial chosen: its name, how many play and who plays Player 2, which is dim while
- * there is one player.
+ * Builds the page that asks for the local players of the Trial chosen.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root, or nullptr for a list that does not read.
+ */
+static const MwuiNode *trials_build_local(void *state, int *focus_id) {
+    TrialsSeats seats;
+    (void)state;
+    return G_TrialsSeats(&seats) == MOTECH_OK ? Headcount_LocalPage(&seats.limits, focus_id) : nullptr;
+}
+
+/**
+ * Builds the page that turns the humans and the bots of the Trial chosen, under its name.
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr for a list that does not read.
  */
 static const MwuiNode *trials_build_players(void *state, int *focus_id) {
-    static MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "trials.chosen"},
-        {.kind = MWUI_CHOICE, .id = TRIALS_ID_PLAYERS, .text_key = "trials.players", .value_key = "trials.players.value"},
-        {.kind = MWUI_CHOICE, .id = TRIALS_ID_SECOND, .text_key = "trials.second", .value_key = "trials.second.value"},
-        {.kind = MWUI_BUTTON, .id = TRIALS_ID_START, .text_key = "trials.start"},
-        {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
-    };
-    static const MwuiNode root = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
-    enum { SECOND_ROW = 2 };
     TrialsSeats seats;
     (void)state;
-    if (G_TrialsSeats(&seats) != MOTECH_OK) {
-        return nullptr;
-    }
-    rows[SECOND_ROW].disabled = seats.players < TRIALS_FIGHTERS;
-    if (*focus_id == 0) {
-        *focus_id = TRIALS_ID_PLAYERS;
-    }
-    return &root;
+    return G_TrialsSeats(&seats) == MOTECH_OK ? Headcount_SetupPage("trials.chosen", seats.count, focus_id) : nullptr;
 }
 
 /**
@@ -470,16 +466,7 @@ static const char *trials_choice_text(const char *key) {
     if (G_TrialsSeats(&seats) != MOTECH_OK) {
         return nullptr;
     }
-    if (strcmp(key, "trials.chosen") == 0) {
-        return seats.title;
-    }
-    if (strcmp(key, "trials.players.value") == 0) {
-        return seats.players == 1 ? "1" : "2";
-    }
-    if (strcmp(key, "trials.second.value") == 0) {
-        return seats.bot ? "BOT" : "HUMAN"; /* port words: the cartridge has none for who plays a seat */
-    }
-    return nullptr;
+    return strcmp(key, "trials.chosen") == 0 ? seats.title : Headcount_Text(seats.count, key);
 }
 
 /**
@@ -513,7 +500,7 @@ static const char *trials_text(void *state, const char *key) {
     return trials_choice_text(key);
 }
 
-/** The six screens of this slice, registered in owner order. */
+/** The seven screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_MAP,
@@ -532,13 +519,16 @@ static const UI_ScreenDef trials_defs[] = {
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
     {.owner = TRIALS_OWNER_QUIT, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE, .name = "Trial map quit",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_quit, .text = trials_text},
-    {.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial players",
+    {.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial humans and bots",
      .type = &UI_SCREEN_MENU,
      .build = trials_build_players, .text = trials_text},
+    {.owner = TRIALS_OWNER_LOCAL, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial local players",
+     .type = &UI_SCREEN_MENU,
+     .build = trials_build_local, .text = trials_text},
 };
 
 /**
- * Registers the six trials screens.
+ * Registers the seven trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

@@ -1339,6 +1339,17 @@ enum { JOIN_ROW_Y = 36, JOIN_ROW_PITCH = 56 };
 enum { JOIN_IDLE_ALPHA = 160 };
 
 /**
+ * Finds the bot of the top row. The page shows the rows around the cursor, so the bot before and after it is always a row.
+ * @param state The select state.
+ * @return The bot.
+ */
+static int first_bot(const UI_SelectState *state) {
+    const int last = state->bots > UI_SELECT_BOT_ROWS ? state->bots - UI_SELECT_BOT_ROWS : 0;
+    const int around = state->bot > 0 ? state->bot - 1 : 0;
+    return around > last ? last : around;
+}
+
+/**
  * Adds the row of one bot: its portrait in the frame of its team, the name plate with its difficulty and team badge, and the
  * arrows on the row under the cursor.
  * @param page The page.
@@ -1346,13 +1357,14 @@ enum { JOIN_IDLE_ALPHA = 160 };
  * @param bot The bot.
  */
 static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
-    static const char *const names[UI_SELECT_BOTS] = {"select.bot.name.0", "select.bot.name.1", "select.bot.name.2"};
-    static const char *const tiers[UI_SELECT_BOTS] = {"select.bot.tier.0", "select.bot.tier.1", "select.bot.tier.2"};
+    static const char *const names[UI_SELECT_BOT_ROWS] = {"select.bot.name.0", "select.bot.name.1", "select.bot.name.2"};
+    static const char *const tiers[UI_SELECT_BOT_ROWS] = {"select.bot.tier.0", "select.bot.tier.1", "select.bot.tier.2"};
     static const char *const frames[UI_SELECT_TEAMS] = UI_ART_TEAM_FRAMES;
     static const char *const badges[UI_SELECT_TEAMS] = UI_ART_TEAM_BADGES;
     static MwuiStep steps[UI_SELECT_BOTS];
     const UI_SelectBot *entry = &state->join[bot];
-    const float y = (float)(JOIN_ROW_Y + JOIN_ROW_PITCH * bot);
+    const int slot = bot - first_bot(state);
+    const float y = (float)(JOIN_ROW_Y + JOIN_ROW_PITCH * slot);
     const int alpha = bot == state->bot ? 255 : JOIN_IDLE_ALPHA;
 
     const int up = bot > 0 ? UI_SELECT_ID_JOIN_ROW + bot - 1 : 0;
@@ -1369,9 +1381,9 @@ static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
     add(page, picture(portrait, (MwuiCells){113, y + 2, 27, 30}, 0));
     add(page, picture(frames[entry->team], (MwuiCells){111, y, 31, 34}, 0));
     add(page, picture(UI_ART_PLATE, (MwuiCells){144, y + 1, 111, 34}, 0));
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[slot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
                          .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {150, y + 6, 64, 12}});
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[bot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[slot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                          .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
     add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
     /* The plate has the cartridge's C-up button in its picture. The keycap of the input that turns the team covers it. */
@@ -1411,7 +1423,9 @@ static const MwuiNode *select_build_join(void *state, int *focus_id) {
             (void)fprintf(stderr, "select: bot %d has character %d and team %d\n", i, bot->cell, bot->team);
             return nullptr;
         }
-        add_bot(&rows, select, i);
+        if (i >= first_bot(select) && i < first_bot(select) + UI_SELECT_BOT_ROWS) {
+            add_bot(&rows, select, i);
+        }
     }
     if (*focus_id == 0) {
         *focus_id = UI_SELECT_ID_JOIN_ROW + select->bot;
@@ -1492,10 +1506,10 @@ static const char *item_text(const UI_SelectState *state, const char *digit) {
 }
 
 /**
- * Finds the name or the tier of a bot.
+ * Answers the name or the difficulty of a bot the page shows.
  * @param state The select state.
  * @param key Text key a node names.
- * @return The text, or nullptr for any other key and for no such bot.
+ * @return The text, or nullptr for any other key and a row with no bot.
  */
 static const char *bot_text(const UI_SelectState *state, const char *key) {
     static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
@@ -1503,11 +1517,12 @@ static const char *bot_text(const UI_SelectState *state, const char *key) {
     if (!named && strncmp(key, tier, sizeof tier - 1) != 0) {
         return nullptr;
     }
-    const int bot = key[sizeof name - 1] - '0';
-    if (bot < 0 || bot >= UI_SELECT_BOTS || bot >= state->bots || key[sizeof name] != '\0') {
+    const int slot = key[sizeof name - 1] - '0';
+    const int bot = first_bot(state) + slot;
+    if (slot < 0 || slot >= UI_SELECT_BOT_ROWS || bot >= state->bots || key[sizeof name] != '\0') {
         return nullptr;
     }
-    return named ? ended(state->join[bot].name) : ended(state->join[bot].tier);
+    return ended(named ? state->join[bot].name : state->join[bot].tier);
 }
 
 /**

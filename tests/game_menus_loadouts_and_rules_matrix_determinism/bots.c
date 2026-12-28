@@ -6,6 +6,7 @@
  */
 #include <string.h>
 
+#include "PORT/RUNNER_MATCH.H"
 #include "harness.h"
 #include <math.h>
 
@@ -14,16 +15,28 @@
 /* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
 #define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
+/** Tells whether a seat takes one of the first bots that join beside the humans. */
+static bool bot_joins(int seat, int humans, int bots) {
+    for (int order = 0; bots > 0; order++) {
+        const int slot = Runner_JoinSlot(order);
+        if (slot == seat) {
+            return slot >= humans;
+        }
+        bots -= slot >= humans;
+    }
+    return false;
+}
+
 /** Seats the bots of the options and checks each against the humans and the join requests. */
 static void check_seated(int humans, int bots) {
     Test_Check(Harness_BotSeats() == bots && Join_CountUsedSlots() == bots,
                "the match seats the bots of the options");
-    for (int i = 0; i < SEATS; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         const bool human = i < humans;
-        const bool bot = i >= SEATS - bots;
+        const bool bot = bot_joins(i, humans, bots);
         Test_Check(seat->enabled == (human || bot),
-                   "humans keep the first seats and bots take the last");
+                   "humans keep the first seats and bots join in their order");
         if (bot) {
             Test_Check(seat->locked == 1 && seat->slot == i && seat->character >= 0 &&
                            seat->rank == 4 && seat->team <= 2 &&
@@ -37,7 +50,7 @@ static void check_seated(int humans, int bots) {
 static void check_bot_matrix(void) {
     const MatchOptions *options = &Match_StateGet()->options;
     for (int humans = 1; humans <= HUMANS_MAX; humans++) {
-        const int most = HUMANS_MAX - humans;
+        const int most = COM_SEAT_MAX - humans;
         const int least = humans == 1;
         for (int bots = least; bots <= most; bots++) {
             for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {

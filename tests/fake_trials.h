@@ -15,7 +15,7 @@ int G_TrialsList(bool again, TrialsList *list) {
 }
 
 int G_TrialsSeats(TrialsSeats *seats) {
-    *seats = (TrialsSeats){.title = "ABCDEFGHIJKLMNOPQRSTUVWX", .players = 2, .bot = true};
+    *seats = (TrialsSeats){.title = "ABCDEFGHIJKLMNOPQRSTUVWX", .limits = Headcount_TrialLimits(2), .count = {1, 1}};
     return 0;
 }
 

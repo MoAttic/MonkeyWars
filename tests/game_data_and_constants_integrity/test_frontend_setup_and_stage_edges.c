@@ -138,7 +138,7 @@ static void check_setup_rows(void) {
 
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const int owners[] = {MATCH_SCREEN_PLAYERS, MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH,
-                          INT_MIN, INT_MAX};
+                          MATCH_SCREEN_SETUP, MATCH_SCREEN_QUICKMATCH_SETUP, INT_MIN, INT_MAX};
     Test_Check(G_MenuMatchAction(MATCH_SCREEN_PLAYERS, nullptr) == MOTECH_ERR_INVALID,
                "a null action is refused");
     for (size_t i = 0; i < COUNT_OF(owners); i++) {

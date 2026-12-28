@@ -7,13 +7,14 @@
 #include <stdint.h>
 
 #include "motech/rng.h"
+#include "qcommon/com_seat.h"
 
 /* One Quickmatch match, drawn fresh on every start by code/client/cl_quick_match.c. The game side only reads it. */
 enum {
     CL_QUICK_WEAPON_BYTES = 10,
     CL_QUICK_RACK_WEAPONS = 5, /* the weapons of a drawn loadout, the first of them in hand */
     CL_QUICK_RACK_POOL = 15,   /* the weapons of the cartridge it is drawn from: every item of the loadout page */
-    CL_QUICK_COMBATANTS = 4,
+    CL_QUICK_COMBATANTS = COM_SEAT_MAX, /* the most fighters of a match, so many are drawn each time */
     CL_QUICK_CHARACTER_ROSTER = 17,
     NATIVE_QUICK_RULE_CAPACITY = 24,
     NATIVE_QUICK_INTRO_LINE_CAPACITY = 40
@@ -24,9 +25,9 @@ typedef struct CL_QuickMatchSetup {
     int minutes;    /* the time limit in minutes, 0 for none */
     int frag_limit; /* frags that win an individual match, 0 for none */
     int tag_limit;  /* tags that win a frag tag match, 0 for none */
-    int bots;       /* 4 minus human players, 0 to 3 */
+    int bots;       /* the bots beside the humans */
     int skill;      /* the bot rank, 0 easiest to 4 hardest */
-    int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack: slot 0 human, 1..3 bots */
+    int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack: the humans, then the bots */
     /* The drawn loadout of each seat: different places, from 0, in the order Equip_ArmDrawn counts the loadout page. */
     int racks[CL_QUICK_COMBATANTS][CL_QUICK_RACK_WEAPONS];
     unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */
@@ -46,14 +47,16 @@ void CL_QuickMatch_SetPackFighters(int (*count)(void), int (*number)(int place))
 /* Registers how many open pack weapons a loadout is drawn from beside the CL_QUICK_RACK_POOL items of the loadout page. Their
  * places follow the last item. A NULL reader leaves the page alone. */
 void CL_QuickMatch_SetPackWeapons(int (*count)(void));
-/* Records how many humans, 0 to 4, play the running Quickmatch match, so Shuffle Match keeps them. Any other count is
- * ignored. */
-void CL_QuickMatch_NoteHumans(int humans);
+/* Records the humans and the bots of the running Quickmatch match, so Shuffle Match and the next match keep them. Counts below
+ * zero and more than CL_QUICK_COMBATANTS together are ignored. */
+void CL_QuickMatch_NoteFighters(int humans, int bots);
 /* The humans of the running Quickmatch match as last recorded, 1 before the first record. */
 int CL_QuickMatch_Humans(void);
+/* The bots of that match, QUICK_MATCH_BOTS before the first record. */
+int CL_QuickMatch_Bots(void);
 /* Skip Map on the pause menu: draws a whole new setup (map, mode, characters, bots and loadouts), redrawing up to 16
  * times for one that differs from the running Quickmatch match in its map or mode, in its characters and in the weapons of
- * every seat, keeps the human count it was told, and gives the other seats to bots. Returns 1 with the setup and the human
+ * every seat, and keeps the humans and the bots it was told. Returns 1 with the setup and the human
  * count, 0 when no Quickmatch match runs or a draw is refused; the running match then stays the one recorded. */
 int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans);
 /* The results screen's NEXT GAME countdown: it starts at 15 and reaches 0 after 15 whole seconds read from the clock
@@ -82,7 +85,7 @@ int CL_QuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *lim
 /* The multiplayer rows' QUICKMATCH starts one player against three of the cartridge's bots in a match drawn at random.
  * The one choice is the bot skill rank. Everything else is drawn from the fixed set in QuickMatch_Rules. */
 enum {
-    QUICK_MATCH_BOTS = 3,
+    QUICK_MATCH_BOTS = 3, /* beside one human, until a match is set up with others */
     QUICK_MATCH_COMBATANTS = CL_QUICK_COMBATANTS,
     QUICK_MATCH_CHARACTERS = CL_QUICK_CHARACTER_ROSTER,
     QUICK_MATCH_SKILL_MIN = 0, /* the five ranks the match options page offers, easiest first */
@@ -123,7 +126,7 @@ void QuickMatch_Defaults(QuickMatchChoices *choices);
  * False for a missing or invalid text, and the choices stay untouched. */
 bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill);
 
-/* Draws one match: a rule from the fixed set, a random arena, three bots at the chosen skill, four different fighters, a
+/* Draws one match: a rule from the fixed set, a random arena, three bots at the chosen skill, a different fighter for each seat, a
  * loadout for each seat and every weapon switch on. A loadout is five different weapons of the whole loadout page, and
  * every one is equally likely in every order. arena_count(kind) is any positive int. False, with
  * last_arena and the setup untouched, for a missing argument, a skill outside the ranks or an empty list.
@@ -140,6 +143,7 @@ bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_lin
  * pause menu's Skip Map and the reseed a pinned seed makes at every match start leave it alone. */
 enum {
     CL_ATTRACT_BOTS_MIN = 2,   /* the bots of the cartridge's idle demo */
+    CL_ATTRACT_BOTS_MAX = 4,
     CL_ATTRACT_VIEWS_MAX = 2,  /* and the views it follows them with */
     CL_ATTRACT_COSTUMES = 3,
     CL_ATTRACT_WEAPONS_MIN = 4 /* switches on at least, so a demo always has guns to pick up */
@@ -147,10 +151,10 @@ enum {
 typedef struct CL_AttractDraw {
     int kind;  /* QUICK_MATCH_KIND_* */
     int level; /* a level id of the cartridge or of a pack */
-    int bots;  /* CL_ATTRACT_BOTS_MIN to 4, and 4 in the team types: two a side */
+    int bots;  /* CL_ATTRACT_BOTS_MIN to CL_ATTRACT_BOTS_MAX, and the most in the team types: two a side */
     int views; /* 1 to CL_ATTRACT_VIEWS_MAX */
-    int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack */
-    int costumes[CL_QUICK_COMBATANTS];
+    int characters[CL_ATTRACT_BOTS_MAX]; /* deduplicated fighter numbers, cartridge and pack */
+    int costumes[CL_ATTRACT_BOTS_MAX];
     unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, 1 for on */
 } CL_AttractDraw;
 /* Draws the next demo of the run of a seed. Equal seeds give equal demos in equal order, and another seed starts its own

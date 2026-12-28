@@ -377,8 +377,8 @@ int TrialsFlow_Resume(void) {
     }
     s_run = run;
     s_campaign = trial->campaign;
-    trial->players = run.seats;
-    trial->bot = run.seats > 1 && run.seat[1].kit.bot;
+    const int bots = run.seats > 1 && run.seat[1].kit.bot;
+    trial->count = (Headcount){.humans = run.seats - bots, .bots = bots};
     for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
     }

@@ -334,7 +334,7 @@ static void check_bay_and_refusals(void) {
     memcpy(match->plan, "0150", sizeof "0150");
     open_page();
     Test_Check(drawn("0150", &quad) == 1, "a pack arena shows its plan");
-    *match = (MatchState){.players = 1};
+    *match = (MatchState){.count = {1, 1}};
 
     static const TeamSelectView k_bad[] = {{.fighters = 4, .teams = 0},
                                            {.fighters = 4, .teams = 2, .cursor = 4},

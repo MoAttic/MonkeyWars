@@ -3,13 +3,16 @@
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
  * The mission tree or the map of a run (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials
- * (20020), the Trials notice (20021), the quit question of the tree (20047) and the players of a Trial (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * (20020), the Trials notice (20021), the quit question of the tree (20047), the local players of a Trial (20052) and its
+ * humans and bots (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
 
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "ui/screens/headcount.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,7 +25,8 @@ enum {
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021,
     TRIALS_OWNER_QUIT = 20047,
-    TRIALS_OWNER_PLAYERS = 20045
+    TRIALS_OWNER_PLAYERS = 20045,
+    TRIALS_OWNER_LOCAL = 20052
 };
 
 /** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
@@ -52,7 +56,7 @@ constexpr int TRIALS_LEVEL_COUNT = 36;
 constexpr int TRIALS_FIGHTERS = 2;
 constexpr int TRIALS_BADGES = 5;
 
-/** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
+/** Node ids. The pages that count the fighters have those of headcount.h. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_OK = 4,
@@ -62,9 +66,6 @@ enum {
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
-    TRIALS_ID_PLAYERS = 11,   /* turns how many play */
-    TRIALS_ID_SECOND = 12,    /* turns Player 2 between a human and a bot */
-    TRIALS_ID_START = 13,     /* starts the Trial with its players */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
@@ -85,8 +86,8 @@ typedef struct TrialsList {
 /** Who plays the Trial chosen from the list. */
 typedef struct TrialsSeats {
     const char *title; /* the Trial in capitals, valid until the list is read again */
-    int players;       /* 1 or 2 */
-    bool bot;          /* a bot plays Player 2 */
+    HeadcountLimits limits;
+    Headcount count;   /* inside the limits */
 } TrialsSeats;
 
 /** The two lines of the Trials notice. */

@@ -9,6 +9,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "assets/pack_cast.h"
 
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -17,36 +18,34 @@ struct JoinNameEntry { void *names; s32 pad; };
 extern struct JoinNameEntry g_joinPlayerNamesLocalized[];
 #endif
 
-/* Seats the three join requests in free player settings slots, searching down from slot 7. */
+/* Seats the join requests in the free seats, in the order bots take them: from slot 7 down, then the slots past it. A full table
+ * seats no more bots. */
 void Join_SeatJoinRequests(void) {
-    Shared_PlayerSettingsRecord *player;
-    s32 slot = 7;
-    s32 i = 0;
-    Shared_Game *g = &g_gameSettings;
-    Shared_PlayerSettingsRecord *settings = g->playerSettings;
-    do {
-        if (slot <= 0) return;
-        if (g_joinRequestEntries[i].id >= 0) {
-            while (slot > 0 && g->playerSettings[slot].enabled == 1) {
-                slot--;
-            }
-            /* Seat 0 is the first player's: a full table seats no more bots. */
-            if (slot > 0) {
-                player = &settings[slot];
-                player->locked = 1;
-                player->enabled = 1;
-                player->slot = slot;
-                player->team = g_joinRequestEntries[i].variant;
-                player->rank = g_joinRequestEntries[i].word8;
-                player->variant = g_joinRequestEntries[i].variantC;
-                (void)snprintf((char *)player->name, sizeof player->name, "%s", g_joinRequestEntries[i].name);
-                /* After the name: a pack character names its seat itself. */
-                Fighter_Seat(player, g_joinRequestEntries[i].id);
-                slot--;
-            }
+    s32 order = 0;
+
+    for (s32 i = 0; i < JOIN_REQUESTS; i++) {
+        const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
+        if (entry->id < 0) {
+            continue;
         }
-        i++;
-    } while (i < 3);
+        while (order < RUNNER_SLOTS && g_gameSettings.playerSettings[Runner_JoinSlot(order)].enabled == 1) {
+            order++;
+        }
+        if (order == RUNNER_SLOTS) {
+            return;
+        }
+        const s32 slot = Runner_JoinSlot(order);
+        Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[slot];
+        player->locked = 1;
+        player->enabled = 1;
+        player->slot = slot;
+        player->team = entry->variant;
+        player->rank = entry->word8;
+        player->variant = entry->variantC;
+        (void)snprintf((char *)player->name, sizeof player->name, "%s", entry->name);
+        /* After the name: a pack character names its seat itself. */
+        Fighter_Seat(player, entry->id);
+    }
 }
 
 #include "PORT/QUICKMATCH.H"

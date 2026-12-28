@@ -37,7 +37,7 @@ static void check_roll(void)
     assert(!QuickMatch_FromText(&choices, "2x") && choices.skill == 2);
     assert(QuickMatch_FromText(&choices, "4") && choices.skill == 4);
 
-    /* Each draw seats one human and three bots from four different characters on a listed arena. */
+    /* Each draw has a different character for each seat, on a listed arena. */
     motech_rng_seed(&random, 7, 0);
     for (int draw = 0; draw < 64; ++draw) {
         assert(QuickMatch_Roll(&random, &last_arena, &choices, three_arenas, &setup));
@@ -53,7 +53,7 @@ static void check_roll(void)
 
 static void stop_humans_below(void) { (void)Quickmatch_HumansOrStop(-1); }
 static void stop_humans_seven(void) { (void)Quickmatch_HumansOrStop(7); }
-static void stop_bots_four(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_JOIN_REQUESTS + 1); }
+static void stop_bots_more(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_JOIN_REQUESTS + 1); }
 static void stop_tier_high(void) { (void)Quickmatch_TierOrStop(3); }
 static void stop_tier_neg(void) { (void)Quickmatch_TierOrStop(-1); }
 
@@ -64,9 +64,9 @@ int main(void)
     assert(Test_Stops(stop_humans_below));
     assert(Test_Stops(stop_humans_seven));
 
-    /* Bot counts 0 to 3 pass. */
+    /* A bot for each seat passes, and one more stops. */
     for (int bots = 0; bots <= QUICKMATCH_JOIN_REQUESTS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);
-    assert(Test_Stops(stop_bots_four));
+    assert(Test_Stops(stop_bots_more));
 
     /* Tiers 0 to 2 pass, a tier outside is a named stop and not tier 0. */
     for (int tier = 0; tier < QUICKMATCH_DIFFICULTY_TIERS; ++tier) assert(Quickmatch_TierOrStop(tier) == tier);

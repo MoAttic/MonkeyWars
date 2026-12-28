@@ -100,7 +100,10 @@ s32 g_creditsTextDrawingEnabled;
 struct t_resource g_frontendResourceState;
 void *g_frontendResourceScreenFlags;
 /* No bot waits for a seat: an entry with an id of 0 or more is one. */
-struct PlayerJoinRequestEntry g_joinRequestEntries[3] = {{.id = -1}, {.id = -1}, {.id = -1}};
+#define EMPTY_REQUESTS {.id = -1}, {.id = -1}, {.id = -1}, {.id = -1}
+struct PlayerJoinRequestEntry g_joinRequestEntries[] = {EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS};
+static_assert(sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0] == JOIN_REQUESTS);
+#undef EMPTY_REQUESTS
 struct Cup g_scenarioCupProgress;
 LevelGoal g_currentResultMode;
 s32 g_initialMatchStartPending;

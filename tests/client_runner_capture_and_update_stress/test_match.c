@@ -247,7 +247,7 @@ static void quickmatch_draws(void) {
         int arena = 0;
         const QuickMatchChoices hostile = {.skill = extremes[i]};
         Test_Check(!QuickMatch_Roll(&random, &arena, &hostile, arena_count, &setup), "bad skill");
-        CL_QuickMatch_NoteHumans(extremes[i]);
+        CL_QuickMatch_NoteFighters(extremes[i], extremes[i]);
     }
     static const char *const bad[] = {
         "", "-0", "+1", " 1", "1 ", "5", "nan", "1.0", "0x1", "4294967297", "99999999999999999999"};
@@ -275,10 +275,10 @@ static void quickmatch_overlay(void) {
                "no match runs");
     for (int i = 0; i < 500; ++i) {
         Test_Check(CL_QuickMatch_Roll(&setup, arena_count), "roll");
-        CL_QuickMatch_NoteHumans(1 + i % 4);
+        CL_QuickMatch_NoteFighters(1 + i % 4, i % 12);
         Test_Check(CL_QuickMatch_Shuffle(&setup, arena_count, &humans) && humans == 1 + i % 4 &&
-                       setup.bots == QUICK_MATCH_COMBATANTS - humans,
-                   "shuffle keeps the humans");
+                       setup.bots == i % 12,
+                   "shuffle keeps the humans and the bots");
         Test_Check(CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, sizeof mode), "the lines");
         for (int capacity = -1; capacity < 8; ++capacity)
             Test_Check(!CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, capacity),

@@ -153,6 +153,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
  */
 static void snapshot_bots(UI_SelectState *state) {
     const int bots = Join_CountUsedSlots();
+    static_assert(UI_SELECT_BOTS == JOIN_REQUESTS, "the page holds every bot of a match");
 
     state->bots = bots;
     state->packs = (int)Pack_CastCount(); /* a bot row may hold any character of the cast */
@@ -303,6 +304,30 @@ static int press_strap(int player, bool press) {
     state->cursor[player] = UI_SELECT_ID_CHARACTER_COSTUME;
     state->named = -1;
     return MOTECH_OK;
+}
+
+/**
+ * Takes the confirm of a player on character select back, or leaves the page for a player who has none. From the choice for a bot
+ * the way back is the own choice of the first player.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK or the refusal of a page.
+ */
+static int leave_characters(int player) {
+    if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    if (g_characterSelectionMenu) {
+        (void)Selection_DestroyCharacterSelectionMenu();
+    }
+    /* A Trial, and a match that ended, leave no page under this one. */
+    const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
+    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
+        return closed;
+    }
+    return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
 }
 
 /**

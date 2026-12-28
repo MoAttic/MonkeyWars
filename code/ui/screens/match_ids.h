@@ -10,6 +10,8 @@
 
 #include "motech/gamemode.h"
 
+#include "ui/screens/headcount.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,26 +23,18 @@ enum {
     MATCH_SCREEN_PLAYERS = 26,
     MATCH_SCREEN_MULTIPLAYER = 20018,
     MATCH_SCREEN_QUICKMATCH = 20027,
-    MATCH_SCREEN_MODES = 20048
+    MATCH_SCREEN_MODES = 20048,
+    MATCH_SCREEN_QUICKMATCH_SETUP = 20050,
+    MATCH_SCREEN_SETUP = 20051
 };
 
-/** Row identifiers the screens hand to G_MenuMatchAction. Player and humans rows run 1 to 4. FOUR BOTS follows the humans
- * rows and starts a Quickmatch with no human. */
+/** Row identifiers the screens hand to G_MenuMatchAction. The pages that count the fighters have those of headcount.h. */
 enum {
     MATCH_ROW_BACK = 1,
     MATCH_ROW_CONFIRM = 2,
-    MATCH_ROW_PLAYERS_1 = 3,
-    MATCH_ROW_PLAYERS_2 = 4,
-    MATCH_ROW_PLAYERS_3 = 5,
-    MATCH_ROW_PLAYERS_4 = 6,
     MATCH_ROW_START = 7,
     MATCH_ROW_VERSUS = 8,
     MATCH_ROW_QUICKMATCH = 9,
-    MATCH_ROW_HUMANS_1 = 10,
-    MATCH_ROW_HUMANS_2 = 11,
-    MATCH_ROW_HUMANS_3 = 12,
-    MATCH_ROW_HUMANS_4 = 13,
-    MATCH_ROW_FOUR_BOTS = 14,
     MATCH_ROW_LIMIT = 15, /* + a MatchLimit */
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
     MATCH_ROW_BOTS = MATCH_ROW_KILL_FRIEND + 1,
@@ -103,10 +97,10 @@ typedef struct MatchKind {
 /** The most modes one arena can play: the four of the cartridge and every mode of code/modes. */
 enum { MATCH_KINDS_MAX = 4 + MOTECH_GAME_MODES_MAX };
 
-/** The player count, arena category and arena entry the setup screens show. The game side owns every change. */
+/** The fighters, arena category and arena entry the setup screens show. The game side owns every change. */
 typedef struct MatchState {
     MatchOptions options;
-    int players;
+    Headcount count; /* the humans and bots of Quickmatch and Match Setup */
     int category;
     int category_count;
     int selection;

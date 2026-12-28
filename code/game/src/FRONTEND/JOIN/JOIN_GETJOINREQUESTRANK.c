@@ -3,7 +3,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 
-/* Scores the three entries (5, 10 or 20 points by kind for each active one, repeating the previous award for other kinds) and returns the first of five ranks whose threshold for the active-entry count reaches the score, 4 when none does, or zero with no active entry. */
+/* Scores the entries (5, 10 or 20 points by kind for each active one, repeating the previous award for other kinds) and returns the first of five ranks whose threshold for the active-entry count reaches the score, 4 when none does, or zero with no active entry. */
 
 static inline s32 entryScore(void) {
     s32 score;
@@ -12,7 +12,7 @@ static inline s32 entryScore(void) {
 
     score = 0;
     points = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < JOIN_REQUESTS; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
             const s32 variant = g_joinRequestEntries[i].variant;
             if (variant >= 0 && variant <= 2) {
@@ -30,7 +30,7 @@ static inline s32 activeCount(void) {
     s32 i;
 
     count = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < JOIN_REQUESTS; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
             count++;
         }
@@ -51,7 +51,7 @@ s32 Join_GetJoinRequestRank(void) {
         return 0;
     }
     for (i = 0; i < 5; i++) {
-        if (g_rewardScoreBudgets[i][count - 1] >= score) {
+        if (Join_Budget(i, count) >= score) {
             rank = i;
             break;
         }

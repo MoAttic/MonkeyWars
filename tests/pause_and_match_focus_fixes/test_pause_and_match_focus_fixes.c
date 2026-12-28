@@ -11,6 +11,7 @@
 #include "../test_check.h"
 #include "../test_text.h"
 #include "ui/prompt_line.h"
+#include "input/in_players.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -139,10 +140,15 @@ static void rules(void) {
                "a cheat that locked gives Back");
 }
 
-/** The multiplayer player count page keeps the cursor on every row, Back included. */
+/** The pages that count the fighters keep the cursor on every row, Back included. */
 static void players(void) {
-    keeps(MATCH_SCREEN_PLAYERS, MATCH_ROW_PLAYERS_1, MATCH_ROW_PLAYERS_4, MATCH_ROW_PLAYERS_1);
-    Test_Check(focus_after(MATCH_SCREEN_PLAYERS, MATCH_ROW_BACK) == MATCH_ROW_BACK, "Back is kept");
+    keeps(MATCH_SCREEN_PLAYERS, HEADCOUNT_ID_LOCAL, HEADCOUNT_ID_LOCAL + HEADCOUNT_LOCAL_MAX, HEADCOUNT_ID_LOCAL + 1);
+    Test_Check(focus_after(MATCH_SCREEN_PLAYERS, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
+    Match_StateGet()->count = (Headcount){1, 3};
+    keeps(MATCH_SCREEN_SETUP, HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_START, HEADCOUNT_ID_START);
+    Match_StateGet()->count = (Headcount){HEADCOUNT_LOCAL_MAX, 0};
+    Test_Check(HEADCOUNT_LOCAL_MAX <= IN_PLAYERS || focus_after(MATCH_SCREEN_SETUP, HEADCOUNT_ID_START) == HEADCOUNT_ID_HUMANS,
+               "a dim Start Game gives the humans");
 }
 
 int main(int argc, char **argv) {

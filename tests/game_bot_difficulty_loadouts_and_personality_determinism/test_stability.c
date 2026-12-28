@@ -57,7 +57,7 @@ static void check_shuffles(void) {
         Com_RngReseed((uint64_t)humans);
         CL_QuickMatchSetup first;
         Test_Check(CL_QuickMatch_Roll(&first, Fixture_ArenaCount), "a Quickmatch is drawn");
-        CL_QuickMatch_NoteHumans(humans);
+        CL_QuickMatch_NoteFighters(humans, PLAYERS - humans);
         for (int match = 0; match < MATCHES / PLAYERS; ++match) {
             dirty_seats();
             Test_Check(Frontend_ShuffleQuickmatch(), "the match reshuffles");
@@ -66,7 +66,7 @@ static void check_shuffles(void) {
     }
 }
 
-/* After the results bots alone stay alone, and every other match goes on for one human. */
+/* After the results the next match has as many humans and bots. */
 static void check_next_matches(void) {
     for (int humans = 0; humans <= PLAYERS; ++humans) {
         Fixture_Poison(0x5A);
@@ -75,13 +75,13 @@ static void check_next_matches(void) {
         Fixture_Seat(humans, &setup);
         dirty_seats();
         Frontend_StartNextQuickmatch();
-        Fixture_CheckMatch(humans == 0 ? 0 : 1);
+        Fixture_CheckMatch(humans);
     }
 }
 
 static int locked_seats(void) {
     int bots = 0;
-    for (int i = 0; i < SEATS; ++i) {
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         bots += seat->enabled == 1 && seat->locked;
     }
@@ -102,8 +102,9 @@ static void check_options_rematches(void) {
         Test_Check(options->skill >= 0 && options->skill < MATCH_SKILL_COUNT, "the skill wraps");
         MatchOptions_SeatBots();
         Test_Check(locked_seats() == options->bots, "no bot of an earlier match stays seated");
-        for (int i = 2; i < SEATS - options->bots; ++i) {
-            Test_Check(g_gameSettings.playerSettings[i].enabled != 1, "an unused seat is free");
+        for (int i = 2; i < COM_SEAT_MAX; ++i) {
+            const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+            Test_Check(seat->locked || seat->enabled != 1, "an unused seat is free");
         }
     }
 }

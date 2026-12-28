@@ -264,7 +264,7 @@ static int ghosts_at(const UI_Assets *assets, float w, float h) {
  */
 static void check_totems(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
-    *match = (MatchState){.players = 1, .arena = "GAUNTLET"};
+    *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
     draw_page(assets);
     static const float centres[PAGE_TOTEMS] = {1309.0f, 1474.0f, 1639.0f};
     static const int alphas[PAGE_TOTEMS] = {66, 41, 23};
@@ -284,7 +284,7 @@ static void check_totems(const UI_Assets *assets) {
     match->packs = 1;
     draw_page(assets);
     Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3 && s_totems == 0, "a pack arena hides the totems");
-    *match = (MatchState){.players = 1};
+    *match = (MatchState){.count = {1, 1}};
 }
 
 /**
@@ -294,7 +294,7 @@ static void check_totems(const UI_Assets *assets) {
  */
 static void check_layout(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
-    *match = (MatchState){.players = 1, .arena = "GAUNTLET"};
+    *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
     draw_page(assets);
     /* The side chain of the first category holds its entries 11 and up, left of entry 1. */
     const float left = row_box(MATCH_ROW_ENTRY + 11).x0;
@@ -363,7 +363,7 @@ static void check_layout(const UI_Assets *assets) {
                        fabsf((mark.x1 - mark.x0) * 3.0f - (mark.y1 - mark.y0) * 4.0f) <= 4.0f,
                    "the picture of the mark is 4:3 with the middle of the fifth chain in its middle");
     }
-    *match = (MatchState){.players = 1};
+    *match = (MatchState){.count = {1, 1}};
 }
 
 /** Opens a page, draws it once and measures the words over its glass. */

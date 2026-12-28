@@ -323,10 +323,14 @@ static void check_join_page(const UI_Assets *assets)
                "left turns the character back");
     Test_Check(press(MWUI_IN_RIGHT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == 1,
                "right turns the character on");
-    for (int bot = 1; bot < UI_SELECT_BOTS; bot++)
+    for (int bot = 1; bot < UI_SELECT_BOTS; bot++) {
         Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == UI_SELECT_ID_JOIN_ROW + bot, "down steps one bot");
+        s_game.bot = bot; /* as the game does with each action */
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_JOIN) == MOTECH_OK, "and the rows follow");
+    }
     Test_Check(press(MWUI_IN_DOWN, 0) == 0, "down from the last row does not wrap");
 
+    s_game.bot = 0;
     Test_Text(s_game.join[0].name, sizeof s_game.join[0].name, "ADON");
     Test_Text(s_game.join[0].tier, sizeof s_game.join[0].tier, "EASY");
     Test_Text(s_game.join[1].name, sizeof s_game.join[1].name, "CAMPAIGNER");

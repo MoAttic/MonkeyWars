@@ -21,7 +21,7 @@ extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 
 _Static_assert(sizeof g_rewardScoreBudgets == sizeof(s32[LEVELS][5]), "five levels of five budgets");
 
-struct PlayerJoinRequestEntry g_joinRequestEntries[SEATS];
+struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 Shared_Game g_gameSettings;
 
 static const s32 budgets[LEVELS][5] = {
@@ -97,8 +97,48 @@ static void check_rewards(s32 level, s32 seats)
     }
 }
 
+/* More bots than the table has columns: the last column counts again for each five of them. */
+static void check_many(s32 level, s32 seats)
+{
+    const s32 budget = (seats - 1) / 5 * budgets[level][4] + budgets[level][(seats - 1) % 5];
+
+    Test_Check(Join_Budget(level, seats) == budget, "the budget of many bots");
+    Join_ResetJoinRequestEntries();
+    draws = 0;
+    Join_RandomizeJoinRequestEntries(seats, level);
+    Test_Check(Join_CountUsedSlots() == seats, "every asked seat is filled");
+    Test_Check(Join_ScoreJoinRequestEntries() <= budget && Join_GetJoinRequestRank() <= level, "inside the budget of the level");
+    for (s32 seat = 0; seat < seats; ++seat) {
+        check_seat(seat);
+    }
+}
+
+/* An even deal: every three bots in a row hold each tier once. */
+static void check_spread(s32 seats)
+{
+    Join_ResetJoinRequestEntries();
+    Join_SpreadJoinRequestEntries(seats);
+    Test_Check(Join_CountUsedSlots() == seats, "every asked seat is filled");
+    for (s32 first = 0; first + 3 <= seats; first += 3) {
+        u32 tiers = 0;
+        for (s32 seat = first; seat < first + 3; ++seat) {
+            tiers |= 1u << (u32)g_joinRequestEntries[seat].variant;
+        }
+        Test_Check(tiers == 7u, "each tier once");
+    }
+}
+
 int main(void)
 {
+    for (s32 seats = 1; seats <= JOIN_REQUESTS; ++seats) {
+        for (int round = 0; round < ROUNDS; ++round) {
+            for (s32 level = 0; level < LEVELS; ++level) {
+                check_many(level, seats);
+            }
+            check_spread(seats);
+        }
+    }
+    draws = 0;
     check_table();
 
     Join_ResetJoinRequestEntries();
@@ -107,7 +147,7 @@ int main(void)
     Test_Check(Join_GetJoinRequestRank() == 0, "no seat has the lowest rank");
 
     /* A seat count or a level one step past either end of the table deals nothing. */
-    static const s32 outside[][2] = {{-1, 0}, {SEATS + 1, 0}, {1, -1}, {1, LEVELS}};
+    static const s32 outside[][2] = {{-1, 0}, {JOIN_REQUESTS + 1, 0}, {1, -1}, {1, LEVELS}};
     for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
         Join_RandomizeJoinRequestEntries(outside[i][0], outside[i][1]);
         Test_Check(draws == 0 && Join_CountUsedSlots() == 0, "a request outside the table draws no reward");

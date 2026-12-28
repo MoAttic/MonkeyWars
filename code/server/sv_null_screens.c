@@ -30,7 +30,7 @@ enum { OWNER_RESULTS_WIPE = 20038 };
 static int stack[UI_LAYER_COUNT][SCREEN_DEPTH];
 static int depth[UI_LAYER_COUNT];
 
-static MatchState match_state = {.players = 1};
+static MatchState match_state = {.count = {.humans = 1, .bots = 3}};
 static UI_SelectState select_state = {.named = -1};
 static PakState pak_state;
 

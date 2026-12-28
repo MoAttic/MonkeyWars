@@ -69,6 +69,7 @@ void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*mele
 static CL_QuickMatchSetup active_intro_setup;
 static bool active_intro_enabled;
 static int active_humans = 1;
+static int active_bots = QUICK_MATCH_BOTS;
 
 /* A number in 0 to count - 1. An empty range stops the program. */
 static uint32_t draw_below(MoTechRng *random, uint32_t count)
@@ -133,17 +134,17 @@ static uint32_t fighter_weight(int place, const int *weights, const int *taken, 
     return place < QUICK_MATCH_CHARACTERS ? (uint32_t)weights[place] : (uint32_t)QUICK_MATCH_WEIGHT_FULL;
 }
 
-/* A weighted draw without replacement over the whole pool of fighters. No seat gets one of the barred fighters, of which
- * there are QUICK_MATCH_COMBATANTS at most. */
-static void draw_fighters(MoTechRng *random, int characters[QUICK_MATCH_COMBATANTS], const int *barred, int bars)
+/* A weighted draw without replacement over the whole pool of fighters. No seat gets one of the barred fighters. The seats and
+ * the barred together are QUICK_MATCH_COMBATANTS at most, one less than the cartridge alone has. */
+static void draw_fighters(MoTechRng *random, int *characters, int seats, const int *barred, int bars)
 {
     const int places = QUICK_MATCH_CHARACTERS + (pack_fighter_count ? pack_fighter_count() : 0);
     int weights[QUICK_MATCH_CHARACTERS];
-    int taken[2 * QUICK_MATCH_COMBATANTS];
+    int taken[QUICK_MATCH_COMBATANTS];
     int seat, i, count = 0;
     QuickMatch_CharacterWeights(weights, character_melee_only);
     for (i = 0; i < bars; ++i) taken[count++] = barred[i];
-    for (seat = 0; seat < QUICK_MATCH_COMBATANTS; ++seat) {
+    for (seat = 0; seat < seats; ++seat) {
         uint32_t total = 0, ticket, weight;
         int place = 0;
         for (i = 0; i < places; ++i) total += fighter_weight(i, weights, taken, count);
@@ -233,7 +234,7 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
     setup->tag_limit = rule->tag_limit;
     setup->bots = QUICK_MATCH_BOTS;
     setup->skill = choices->skill;
-    draw_fighters(random, setup->characters, nullptr, 0);
+    draw_fighters(random, setup->characters, QUICK_MATCH_COMBATANTS, nullptr, 0);
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) draw_rack(random, setup->racks[i]);
     memset(setup->weapons, 1, sizeof setup->weapons);
     /* Every label is a string of the fixed rule table and shorter than the field. */
@@ -332,13 +333,13 @@ int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int 
     next.kind = draw_attract_kind(attract_last.kind);
     next.level = draw_attract_level(next.kind, arena_count(next.kind), attract_last.level, arena_level);
     const bool teams = next.kind == QUICK_MATCH_KIND_CTF || next.kind == QUICK_MATCH_KIND_TEAM;
-    next.bots = teams ? QUICK_MATCH_COMBATANTS
+    next.bots = teams ? CL_ATTRACT_BOTS_MAX
                       : CL_ATTRACT_BOTS_MIN +
-                            (int)draw_below(&attract_random, QUICK_MATCH_COMBATANTS - CL_ATTRACT_BOTS_MIN + 1);
+                            (int)draw_below(&attract_random, CL_ATTRACT_BOTS_MAX - CL_ATTRACT_BOTS_MIN + 1);
     next.views = 1 + (int)draw_below(&attract_random, CL_ATTRACT_VIEWS_MAX);
     /* The fighters the demo before showed sit this one out. */
-    draw_fighters(&attract_random, next.characters, attract_last.characters, attract_last.bots);
-    for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
+    draw_fighters(&attract_random, next.characters, CL_ATTRACT_BOTS_MAX, attract_last.characters, attract_last.bots);
+    for (i = 0; i < CL_ATTRACT_BOTS_MAX; ++i)
         next.costumes[i] = (int)draw_below(&attract_random, CL_ATTRACT_COSTUMES);
     draw_attract_weapons(next.weapons, attract_last.weapons);
     attract_last = next;
@@ -410,14 +411,22 @@ int CL_QuickMatch_NextGameStep(char *label, int capacity)
     return CL_QUICK_COUNTDOWN_LAUNCH;
 }
 
-void CL_QuickMatch_NoteHumans(int humans)
+void CL_QuickMatch_NoteFighters(int humans, int bots)
 {
-    if (humans >= 0 && humans <= QUICK_MATCH_COMBATANTS) active_humans = humans;
+    if (humans < 0 || humans > QUICK_MATCH_COMBATANTS) return;
+    if (bots < 0 || bots > QUICK_MATCH_COMBATANTS - humans) return;
+    active_humans = humans;
+    active_bots = bots;
 }
 
 int CL_QuickMatch_Humans(void)
 {
     return active_humans;
+}
+
+int CL_QuickMatch_Bots(void)
+{
+    return active_bots;
 }
 
 /* Redraws until the map or mode, the characters and the weapons of every seat differ from the running match, up to a fixed
@@ -438,7 +447,7 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
             !any_seat_keeps_weapons(setup, &running))
             break;
     }
-    setup->bots = QUICK_MATCH_COMBATANTS - active_humans;
+    setup->bots = active_bots;
     active_intro_setup = *setup;
     *humans = active_humans;
     return 1;

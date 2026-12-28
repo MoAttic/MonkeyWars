@@ -45,7 +45,7 @@
 enum {
     HUMANS_MAX = 4,
     SEATS = 8,
-    BOT_REQUESTS = 3,
+    BOT_REQUESTS = JOIN_REQUESTS,
     WEAPONS = 22,
     MENU_MODE = 8,
     TRANSITION_MODE = 20

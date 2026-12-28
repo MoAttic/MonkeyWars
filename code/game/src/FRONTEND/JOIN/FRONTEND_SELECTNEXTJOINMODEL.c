@@ -12,9 +12,6 @@
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
 
-/** Join requests a match setup seats. */
-static constexpr int JOIN_REQUEST_COUNT = 3;
-
 /**
  * Reads the join request the open join screen edits.
  * @return Request index, or -1 when the select state names no request.
@@ -22,7 +19,7 @@ static constexpr int JOIN_REQUEST_COUNT = 3;
 static int join_edit_row(void) {
     const int row = UI_SelectStateGet()->bot;
 
-    return row >= 0 && row < JOIN_REQUEST_COUNT ? row : -1;
+    return row >= 0 && row < JOIN_REQUESTS ? row : -1;
 }
 
 /** Table models of one tier. A model place from here up is a pack character, in the order of the cast. */

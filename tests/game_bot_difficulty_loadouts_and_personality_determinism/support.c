@@ -50,7 +50,7 @@ void Fixture_Poison(int fill) {
         }
     }
     g_gameSettings.language = 0;
-    for (int i = 0; i < SEATS; ++i) {
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
         g_gameSettings.playerSettings[i].enabled = 0;
         g_gameSettings.playerSettings[i].locked = 0;
         /* The profile names a Quickmatch human and no tier applies, so the seating writes
@@ -81,6 +81,7 @@ CL_QuickMatchSetup Fixture_Draw(uint64_t seed, int skill) {
 }
 
 void Fixture_Seat(int humans, CL_QuickMatchSetup *setup) {
+    setup->bots = PLAYERS - humans;
     Frontend_StartQuickmatchSetup(humans, setup, -1);
 }
 
@@ -173,8 +174,7 @@ void Fixture_CheckMatch(int humans) {
             check_bot(seat);
         }
     }
-    /* Three requests seat one table of bots, and a fourth bot draws a table of its own. */
-    Test_Check(Join_CountUsedSlots() == (humans > 0 ? PLAYERS - humans : 1),
+    Test_Check(Join_CountUsedSlots() == PLAYERS - humans,
                "no request is left from another match");
     for (int i = 0; i < SEATS; ++i) {
         Test_Check(g_gameSettings.playerSettings[i].watched == (humans == 0 && i == SEATS - 1),

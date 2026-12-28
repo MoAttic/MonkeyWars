@@ -11,6 +11,8 @@ add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_SELECTSUGGESTEDTRIAL.c"
     "${PROJECT_SOURCE_DIR}/code/trials/trials_campaign.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trials_screens.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount_page.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_tree.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_map.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"

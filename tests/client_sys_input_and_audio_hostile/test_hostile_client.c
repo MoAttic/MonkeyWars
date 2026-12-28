@@ -156,9 +156,12 @@ static void quickmatch_refuses_and_cycles(void) {
         CHECK(setup.arena >= 1 && memchr(setup.rule, '\0', sizeof setup.rule) != nullptr);
     }
     const int counts[] = {INT_MIN, -1, -5, 5, INT_MAX};
-    CL_QuickMatch_NoteHumans(4);
-    for (size_t i = 0; i < 5; ++i)
-        CL_QuickMatch_NoteHumans(counts[i]);
+    CL_QuickMatch_NoteFighters(4, 0);
+    for (size_t i = 0; i < 5; ++i) {
+        CL_QuickMatch_NoteFighters(counts[i], -1);
+        CL_QuickMatch_NoteFighters(counts[i], CL_QUICK_COMBATANTS);
+        CL_QuickMatch_NoteFighters(1, counts[i] == 5 ? CL_QUICK_COMBATANTS : counts[i]);
+    }
     CHECK(CL_QuickMatch_Shuffle(&setup, one_arena, &humans) == 1 && humans == 4 && setup.bots == 0);
     CHECK(CL_QuickMatch_Shuffle(&setup, no_arenas, &humans) == 0);
     CHECK(CL_QuickMatch_Shuffle(nullptr, one_arena, &humans) == 0);

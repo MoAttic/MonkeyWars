@@ -177,7 +177,7 @@ static const MwuiAction back = {.kind = MWUI_ACT_BACK};
 /* ---- Create Match for one player: one bot dealt, each page's back leads to the one before it, results go to Arena Select */
 
 int Join_CountUsedSlots(void) { return s_dealt_slots; }
-int Join_CountOpenPlayerSlots(void) { return 3; } /* one person at the console */
+int Join_CountOpenPlayerSlots(void) { return 15; } /* one person at the console */
 int Join_GetJoinRequestRank(void) { return 1; }
 void Join_ResetJoinRequestEntries(void) { s_dealt_slots = 0; }
 void Join_RandomizeJoinRequestEntries(s32 count, s32 rank)

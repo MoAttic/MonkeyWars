@@ -11,18 +11,15 @@
 #include "ui/screens/select_state.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
-/** Join requests a match setup seats. */
-static constexpr int JOIN_REQUEST_COUNT = 3;
-
 /** Menu choice the scenario setup reads after the join screen closes. */
 static constexpr s32 JOIN_CHOICE_DONE = 21;
 
 
-/** Clears the three join requests: id -1 and zero everywhere else. */
+/** Clears the join requests: id -1 and zero everywhere else. */
 void Join_ResetJoinRequestEntries(void) {
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < JOIN_REQUESTS; i++) {
         g_joinRequestEntries[i].id = -1;
         g_joinRequestEntries[i].variant = 0;
         g_joinRequestEntries[i].word8 = 0;
@@ -31,22 +28,21 @@ void Join_ResetJoinRequestEntries(void) {
 }
 
 s32 Join_CountOpenPlayerSlots(void) {
-    s32 count = 0;
+    s32 open = JOIN_REQUESTS;
 
+    /* A bot of the match before is no person. */
     for (s32 i = 0; i < IN_PLAYERS; i++) {
-        if (g_gameSettings.playerSettings[i].enabled == 1) {
-            count++;
-        }
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        open -= seat->enabled == 1 && !seat->locked;
     }
-    /* Seated local players leave the other pads' places open to join requests. */
-    return count >= 1 && count < IN_PLAYERS ? IN_PLAYERS - count : 0;
+    return open;
 }
 
 s32 Join_CountUsedSlots(void) {
     s32 count = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < JOIN_REQUESTS; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
             count++;
         }
@@ -55,17 +51,14 @@ s32 Join_CountUsedSlots(void) {
 }
 
 s32 Join_GetJoinRankThreshold(s32 column, s32 row) {
-    if (column <= 0 || column > 5 || row < 0 || row >= 5) {
-        return 0;
-    }
-    return g_rewardScoreBudgets[row][column - 1];
+    return Join_Budget(row, column);
 }
 
 s32 Join_ScoreJoinRequestEntries(void) {
     s32 score = 0;
     s32 points = 0;
 
-    for (s32 i = 0; i < JOIN_REQUEST_COUNT; i++) {
+    for (s32 i = 0; i < JOIN_REQUESTS; i++) {
         if (g_joinRequestEntries[i].id >= 0) {
             const s32 variant = g_joinRequestEntries[i].variant;
             /* A tier with no award of its own repeats the previous one. */
@@ -119,7 +112,7 @@ s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 event
     (void)unused1;
     (void)eventData;
     (void)eventValue;
-    if (row < 0 || row >= JOIN_REQUEST_COUNT) {
+    if (row < 0 || row >= JOIN_REQUESTS) {
         return MOTECH_ERR_INVALID;
     }
     g_joinRequestEntries[row].word8 = (s32)(((u32)g_joinRequestEntries[row].word8 + 1u) % 5u);

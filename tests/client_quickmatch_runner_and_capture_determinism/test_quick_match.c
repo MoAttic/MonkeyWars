@@ -103,7 +103,7 @@ static void refused(Digest *digest, unsigned char poison) {
 }
 
 static void cycles(Digest *digest, unsigned char poison) {
-    int expected_humans = 1;
+    int expected_humans = 1, expected_bots = QUICK_MATCH_BOTS;
     for (int cycle = 0; cycle < CYCLES; ++cycle) {
         CL_QuickMatchSetup setup;
         memset(&setup, poison, sizeof setup);
@@ -111,16 +111,18 @@ static void cycles(Digest *digest, unsigned char poison) {
         take_setup(digest, &setup, QUICK_MATCH_BOTS);
         take_intro(digest, poison);
 
-        const int noted = cycle % 7 - 1; /* -1 to 5, so both sides of the range are refused */
-        CL_QuickMatch_NoteHumans(noted);
-        if (noted >= 0 && noted <= CL_QUICK_COMBATANTS)
+        const int noted = cycle % 7 - 1, bots = cycle % 19 - 1; /* both sides of the ranges are refused */
+        CL_QuickMatch_NoteFighters(noted, bots);
+        if (noted >= 0 && bots >= 0 && noted + bots <= CL_QUICK_COMBATANTS) {
             expected_humans = noted;
+            expected_bots = bots;
+        }
         int humans;
         memset(&humans, poison, sizeof humans);
         memset(&setup, poison, sizeof setup);
         Test_Check(CL_QuickMatch_Shuffle(&setup, arenas, &humans) && humans == expected_humans,
                    "next match");
-        take_setup(digest, &setup, CL_QUICK_COMBATANTS - expected_humans);
+        take_setup(digest, &setup, expected_bots);
         take_intro(digest, poison);
         Digest_Int(digest, humans);
 

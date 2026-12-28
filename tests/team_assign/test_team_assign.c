@@ -24,7 +24,7 @@
 /* ---- the game and the menu around the unit ------------------------------------------------------------------------ */
 
 struct Shared_Game g_gameSettings;
-struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 static int s_opened, s_closed, s_refreshed, s_cues;
 static uint32_t s_held;
 
@@ -64,7 +64,7 @@ void G_Fatal(const char *format, ...) {
 }
 s32 Join_CountUsedSlots(void) {
     s32 count = 0;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < JOIN_REQUESTS; i++)
         count += g_joinRequestEntries[i].id >= 0;
     return count;
 }
@@ -82,7 +82,7 @@ static void set_up(int people, int bots) {
         g_gameSettings.playerSettings[i].enabled = 1;
         g_gameSettings.playerSettings[i].character = (s8)(i + 1);
     }
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < JOIN_REQUESTS; i++)
         g_joinRequestEntries[i].id = i < bots ? 10 + i : -1;
     G_TeamsFollow();
 }
@@ -156,6 +156,16 @@ static void check_bot_seats(void) {
     seat_bots(3);
     Test_Check(G_TeamOfSeat(0) == 0 && G_TeamOfSeat(7) == 1 && G_TeamOfSeat(6) == 2 && G_TeamOfSeat(5) == 3,
                "the first bot sits highest");
+    /* Past the eighth seat the bots sit upward. */
+    set_up(4, 6);
+    while (G_TeamsCount() != 10)
+        TeamAssign_TurnTeams(G_Teams(), 1);
+    static const uint32_t seats[] = {7, 6, 5, 4, 8, 9};
+    for (uint32_t i = 0; i < 6; i++) {
+        g_gameSettings.playerSettings[seats[i]].enabled = g_gameSettings.playerSettings[seats[i]].locked = 1;
+    }
+    for (uint32_t i = 0; i < 6; i++)
+        Test_Check(G_TeamOfSeat(seats[i]) == 4 + i, "each bot has its own team in the join order");
     /* The people of a later match may leave a gap. Player 3 keeps the number of the seat. */
     set_up(0, 1);
     g_gameSettings.playerSettings[2].enabled = 1;

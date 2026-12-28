@@ -56,7 +56,7 @@ s32 g_selectedLevelId;
 struct Profile g_localPlayerProfiles[4];
 float g_frameElapsedTime = 1.0f;
 const NetSeam *g_netSeam; /* no network match */
-struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 
 static SharedPlayer s_players[FIGHTERS];
 static int s_placed[FIGHTERS];

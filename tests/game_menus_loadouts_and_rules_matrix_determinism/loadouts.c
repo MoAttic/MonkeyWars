@@ -75,8 +75,9 @@ static void check_weapon_sets(void) {
 static void read_roster(bool open[UI_SELECT_ROSTER]) {
     static UI_SelectState shown;
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_PLAYERS) == MOTECH_OK &&
-                   Harness_Match(MATCH_SCREEN_PLAYERS, MWUI_ACT_ACTIVATE, MATCH_ROW_PLAYERS_1, 0) ==
+                   Harness_Match(MATCH_SCREEN_PLAYERS, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + 1, 0) ==
                        MOTECH_OK &&
+                   Harness_Match(MATCH_SCREEN_SETUP, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "Create Match opens the character page");
     memset(&shown, 0, sizeof shown);

@@ -126,14 +126,14 @@ static void seats_and_countdown(void) {
                "no match to shuffle");
     Test_Check(CL_QuickMatch_Roll(&setup, arena_count), "a match");
     static const int hostile[] = {INT_MIN, -1, 5, INT_MAX};
-    CL_QuickMatch_NoteHumans(4);
+    CL_QuickMatch_NoteFighters(4, 0);
     for (size_t i = 0; i < COUNT(hostile); ++i) {
-        CL_QuickMatch_NoteHumans(hostile[i]);
+        CL_QuickMatch_NoteFighters(hostile[i], hostile[i] == 5 ? CL_QUICK_COMBATANTS : 0);
         Test_Check(CL_QuickMatch_Shuffle(&setup, arena_count, &humans) && humans == 4 &&
                        setup.bots == 0,
-                   "a hostile human count is ignored");
+                   "a hostile count is ignored");
     }
-    CL_QuickMatch_NoteHumans(1);
+    CL_QuickMatch_NoteFighters(1, 3);
     Test_Check(!CL_QuickMatch_Shuffle(&setup, nullptr, &humans) &&
                    !CL_QuickMatch_Shuffle(nullptr, arena_count, &humans) &&
                    !CL_QuickMatch_Shuffle(&setup, arena_count, nullptr),

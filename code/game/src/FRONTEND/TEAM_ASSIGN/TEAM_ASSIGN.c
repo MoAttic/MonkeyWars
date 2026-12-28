@@ -10,6 +10,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "motech/status.h"
 #include "ui/screens/team_select.h"
@@ -152,7 +153,7 @@ TeamAssign *G_Teams(void) {
 }
 
 void G_TeamsFollow(void) {
-    uint32_t ids[TEAM_PEOPLE + sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0]];
+    uint32_t ids[TEAM_PEOPLE + JOIN_REQUESTS];
     uint32_t count = 0;
 
     for (uint32_t seat = 0; seat < TEAM_PEOPLE; seat++) {
@@ -182,10 +183,11 @@ uint32_t G_TeamOfSeat(uint32_t seat) {
     if (!g_gameSettings.playerSettings[seat].locked) {
         return TeamAssign_Find(&s_teams, seat);
     }
-    /* Join_SeatJoinRequests seats bot 0 in the highest free seat and the next ones below it. */
+    /* Join_SeatJoinRequests seats the bots in the join order. */
     uint32_t bot = 0;
-    for (uint32_t above = seat + 1; above < TEAM_SEATS; above++) {
-        bot += g_gameSettings.playerSettings[above].enabled == 1 && g_gameSettings.playerSettings[above].locked;
+    for (int order = 0; Runner_JoinSlot(order) != (int)seat; order++) {
+        const Shared_PlayerSettingsRecord *before = &g_gameSettings.playerSettings[Runner_JoinSlot(order)];
+        bot += before->enabled == 1 && before->locked;
     }
     return TeamAssign_Find(&s_teams, TEAM_SEATS + bot);
 }

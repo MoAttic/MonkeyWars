@@ -351,9 +351,10 @@ int G_PauseOpenMatchStart(void) {
     return MOTECH_OK;
 }
 
-void Frontend_StartQuickmatchPlayers(int humans);
-void Frontend_StartQuickmatchPlayers(int humans) {
+void Frontend_StartQuickmatchPlayers(int humans, int bots);
+void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     (void)humans;
+    (void)bots;
     Test_Check(false, "Create Match never starts a quickmatch");
 }
 
@@ -380,6 +381,7 @@ static int act(MwuiActionKind kind, int id, int delta) {
     case TRIALS_OWNER_QUIT:
     case TRIALS_OWNER_NOTICE:
     case TRIALS_OWNER_PLAYERS:
+    case TRIALS_OWNER_LOCAL:
         return G_MenuTrialsAction(top, &action);
     default:
         return G_MenuMatchAction(top, &action);
@@ -422,13 +424,14 @@ static void fresh_game(void) {
     s_unlocked[0] = s_unlocked[5] = s_unlocked[7] = true;
 }
 
-/** Opens the character page from the player count page of Create Match with a fresh profile. */
+/** Opens the character page over the two pages that count the fighters of Match Setup, with a fresh profile. */
 static void open_characters(int players) {
     fresh_game();
     g_gameSettings.controllerMode = 1; /* a trial was played before */
     g_gameSettings.playerSettings[5].enabled = 1; /* a bot of the match before */
     (void)UI_ScreenOpen(MATCH_SCREEN_PLAYERS);
-    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_PLAYERS_1 + players - 1, 0) == MOTECH_OK &&
+    Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + players, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SETUP && act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "Create Match opens the character page");
 }
@@ -484,7 +487,7 @@ static void check_character_turns(void) {
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 1, "and shows no costumes of a fighter who passes by");
 
     Test_Check(!shown(UI_SELECT_OWNER_CHARACTER)->seat[1].seated, "a free seat shows no player");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_PLAYERS && s_blocks == 0,
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SETUP && s_blocks == 0,
                "back leaves the character page and releases it");
 }
 
@@ -562,16 +565,15 @@ static void check_seats_choose(void) {
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                    "back takes the own confirm back and stays on the page");
         (void)confirm_character(last, rows[last]);
-        Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_PLAYERS && s_blocks == 0,
+        Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SETUP && s_blocks == 0,
                    "back of a player with no confirm leaves the page");
     }
 }
 
-/** Create Match starts one player on one bot, keeps at least that one, and starts more players on none. */
+/** The bots chosen before the characters reach the options, which keep two fighters at least and sixteen at most. */
 static void check_bot_default(void) {
     const MatchOptions *options = &s_match.options;
     for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
-        Join_ResetJoinRequestEntries();
         open_characters(players);
         for (int seat = 0; seat < players; seat++) {
             (void)confirm_character(seat, ROW_FIRST);
@@ -582,21 +584,25 @@ static void check_bot_default(void) {
         Test_Check(Setup_Prepare() == MOTECH_OK && act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK &&
                        UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                    "the arena leads to the options");
-        const int least = players == 1;
-        Test_Check(options->bots == least && options->bots_min == least && options->bots_max == UI_SELECT_PLAYERS - players &&
-                       Join_CountUsedSlots() == least,
-                   "one player starts on one bot and more players on none");
+        const int least = players == 1, chosen = s_match.count.bots;
+        Test_Check(options->bots == chosen && options->bots_min == least && options->bots_max == COM_SEAT_MAX - players &&
+                       Join_CountUsedSlots() == chosen && chosen == (players < 4 ? 4 - players : 0),
+                   "the options open on the bots chosen");
         if (players == 1) {
-            Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) == MOTECH_OK && options->bots == 3, "the bots of one player wrap past one");
+            (void)act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1);
+            (void)act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1);
+            Test_Check(options->bots == 1 && act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) == MOTECH_OK && options->bots == COM_SEAT_MAX - 1,
+                       "the bots of one player wrap past one");
             Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1) == MOTECH_OK && options->bots == 1, "and back to one, never to none");
         }
         s_starts = 0;
         Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "the notice opens");
         int bots = 0;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < COM_SEAT_MAX; i++) {
             bots += g_gameSettings.playerSettings[i].enabled && g_gameSettings.playerSettings[i].locked;
+            Test_Check(!g_gameSettings.playerSettings[i].watched, "the people have the views");
         }
-        Test_Check(bots == least, "the match seats the bots of the options");
+        Test_Check(bots == options->bots, "the match seats the bots of the options");
         Setup_Release();
     }
     Join_ResetJoinRequestEntries();
@@ -634,11 +640,19 @@ static void check_options(void) {
                    s_refreshes == 1,
                "a run with no audio still turns the row and shows it");
     s_audio_status = MOTECH_OK;
-    Test_Check(options->bots_min == 0 && options->bots_max == 2 && options->bots == 0, "two players leave two seats for bots");
+    Test_Check(options->bots_min == 0 && options->bots_max == COM_SEAT_MAX - 2 && options->bots == 2,
+               "two players leave the other seats for bots");
+    (void)act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1);
+    (void)act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1);
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_BOT_CONFIG, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "with no bot there is nothing to configure");
-    Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) == MOTECH_OK && options->bots == 2 && Join_CountUsedSlots() == 2,
+    Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) == MOTECH_OK && options->bots == COM_SEAT_MAX - 2 &&
+                   Join_CountUsedSlots() == COM_SEAT_MAX - 2,
                "the bots wrap and are dealt");
+    for (int turn = 0; turn < 3; turn++) {
+        (void)act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1);
+    }
+    Test_Check(options->bots == 2, "and turn on from none");
     for (int skill = 1; skill <= MATCH_SKILL_COUNT; skill++) {
         Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOT_SKILL, 1) == MOTECH_OK && options->skill == skill % MATCH_SKILL_COUNT &&
                        Join_CountUsedSlots() == 2,
@@ -806,6 +820,44 @@ static void check_match_starts(void) {
     Test_Check(bots == 2 && s_match.options.bots == 2, "the match seats the bots of its options and none of the match before");
 }
 
+/** A match of bots alone skips the characters, seats every bot and gives the view to the first. With no page under it the arena
+ * page leads back to the humans and bots. */
+static void check_bots_alone(void) {
+    for (int bots = 2; bots <= COM_SEAT_MAX; bots++) {
+        fresh_game();
+        g_gameSettings.playerSettings[0].enabled = 1; /* a player of the match before */
+        (void)UI_ScreenOpen(MATCH_SCREEN_PLAYERS);
+        (void)act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL, 0);
+        for (int turn = 0; turn < COM_SEAT_MAX && s_match.count.bots != bots; turn++) {
+            (void)act(MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, s_match.count.bots < bots ? 1 : -1);
+        }
+        Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
+                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && g_characterSelectionMenu == nullptr,
+                   "bots alone lead to the arena page");
+        Test_Check(Setup_Prepare() == MOTECH_OK && act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK &&
+                       s_match.options.bots == bots && s_match.options.bots_min == 2 && s_match.options.bots_max == COM_SEAT_MAX,
+                   "the options have the bots chosen and keep two at least");
+        for (int round = 0; round < 2; round++) {
+            s_starts = 0;
+            Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "the match starts");
+            int seated = 0, watched = 0;
+            for (int i = 0; i < COM_SEAT_MAX; i++) {
+                const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+                Test_Check(seat->enabled == seat->locked, "nobody but a bot is seated");
+                seated += seat->enabled;
+                watched += seat->enabled && seat->watched;
+            }
+            Test_Check(seated == bots && watched == 1 && g_gameSettings.playerSettings[7].watched, "each bot has a seat and the first the view");
+        }
+        s_depth = 0; /* the match closed every page and opens the arena page again */
+        (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SETUP &&
+                       act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN,
+                   "after the match back leads to the humans and bots and the main menu");
+    }
+    Join_ResetJoinRequestEntries();
+}
+
 /** Every arena of every category is the stage its match starts on, and entry 0 starts a cup of that category. */
 static void check_every_arena(void) {
     static const int kinds[CATEGORIES] = {2, 3, 1, 0};
@@ -893,17 +945,23 @@ static void check_pack_modes(void) {
 /** The places of two Trials in the list with no pack. */
 enum { TRIAL_ARENA = 0, TRIAL_CATACOMBS = 4 };
 
-/** Chooses a Trial from the list and starts it with its players. */
+/** Chooses a Trial from the list and starts it with its players, the second of them a bot when asked. */
 static void open_trial(int place, int players, bool bot) {
     TrialsList list;
     fresh_game();
-    s_select.trial = (UI_SelectTrial){.players = players, .bot = bot};
+    const Headcount count = {bot ? 1 : players, bot ? players - 1 : 0};
+    s_select.trial = (UI_SelectTrial){0};
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
     Test_Check(G_TrialsList(true, &list) == MOTECH_OK && list.count == 5 &&
                    act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK &&
+                   act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + count.humans, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS,
-               "the list leads to the players of a Trial");
-    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && s_select.trial.players == players,
+               "the list leads over the local players to the humans and bots of a Trial");
+    if (count.bots > 0) {
+        (void)act(MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1);
+    }
+    Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && s_select.trial.count.humans == count.humans &&
+                   s_select.trial.count.bots == count.bots,
                "and they start it");
 }
 
@@ -980,7 +1038,7 @@ static void check_catacombs(void) {
 
     /* The campaign of a pack is played with its own fighters alone. */
     fresh_game();
-    s_select.trial = (UI_SelectTrial){.campaign = {.pack = "fixture", .roster = TRIALS_ROSTER_PACK, .seats = 2}, .players = 1};
+    s_select.trial = (UI_SelectTrial){.campaign = {.pack = "fixture", .roster = TRIALS_ROSTER_PACK, .seats = 2}, .count = {1, 0}};
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER &&
                    !s_select.pack_shut(0) && !s_select.pack_hidden(0),
@@ -1079,7 +1137,7 @@ static void check_trials_continue(void) {
  * page a finished match returns to has no page under it, and still leads back. */
 static void check_way_back(void) {
     fresh_game();
-    s_match.players = 1;
+    s_match.count = (Headcount){1, 1};
     (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    entry_of(0)->selectionState == 1,
@@ -1270,11 +1328,11 @@ static void check_table_edges(void) {
     Test_Check(ScenarioSetup_ResolveArenaFromSelection(0, 5) == 0 && ScenarioSetup_ResolveArenaFromSelection(0, -1) == 0 &&
                    ScenarioSetup_ResolveArenaFromSelection(4, 1) == 0 && ScenarioSetup_ResolveArenaFromSelection(3, INT32_MAX) == 0,
                "an entry outside an arena list names no arena");
-    Test_Check(Join_GetJoinRankThreshold(6, 0) == 0 && Join_GetJoinRankThreshold(1, 5) == 0 &&
+    Test_Check(Join_GetJoinRankThreshold(JOIN_REQUESTS + 1, 0) == 0 && Join_GetJoinRankThreshold(1, 5) == 0 &&
                    Join_GetJoinRankThreshold(1, -1) == 0 && Join_FindJoinModelIndex(3, 0) == 0,
                "a budget or tier outside the table is none");
     Join_ResetJoinRequestEntries();
-    Join_RandomizeJoinRequestEntries(4, 0);
+    Join_RandomizeJoinRequestEntries(JOIN_REQUESTS + 1, 0);
     Join_RandomizeJoinRequestEntries(1, 5);
     Test_Check(Join_CountUsedSlots() == 0, "more requests or a higher level than there are deal nothing");
     s_select.bot = 0;
@@ -1457,6 +1515,7 @@ int main(void) {
     check_seats_choose();
     check_bot_default();
     check_match_starts();
+    check_bots_alone();
     check_every_arena();
     check_pack_modes();
     check_trials_selection();

@@ -110,16 +110,18 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* The Arena from the list of the Trials to its players, turned to two with a bot, on to Character Select and back over every
- * page to the list. */
+/* The Arena from the list of the Trials to one local player and a bot, on to Character Select and back over every page to the
+ * list. The page of the humans and bots opens on Start Game, with BOTS above it. */
 #define TRIALS_TREE                                                                 \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "who plays The Arena"),             \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_LOCAL, "local players of The Arena"),        \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "who plays The Arena again"),       \
-    PRESS(P1, RUNNER_DR, "two players"), IDLE(10), DOWN,                           \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_LOCAL, "local players again"),               \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "humans and bots of The Arena"),    \
+    PRESS(P1, RUNNER_DU, "up to the bots"), IDLE(10),                              \
     PRESS(P1, RUNNER_DR, "a bot plays Player 2"), IDLE(10), DOWN,                  \
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select with a bot"),  \
-    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the players"),             \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the humans and bots"),     \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_LOCAL, "back to the local players"),         \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
@@ -155,8 +157,9 @@ static const RunnerStep charselect_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
     DOWN, DOWN, DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
@@ -177,7 +180,8 @@ static const RunnerStep charselect_steps[] = {
     DOWN,                                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
     DOWN,                                                                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),        \
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),        \
+    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),      \
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select")
 static const RunnerStep character_sweep_steps[] = {
     TO_CHARACTER_SELECT,
@@ -205,8 +209,9 @@ static const RunnerStep create_match_2p_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
     DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "2 player Character Select"),
     PRESS(P1, RUNNER_DL, "player 1 to the left"),
     /* The character one step down keeps its own weapons. The next one turns every slot. */
@@ -248,10 +253,14 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
-    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_COUNT, "Quickmatch player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_COUNT, "Quickmatch local players"),
+    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_SETUP, "Quickmatch humans and bots"),
+    OPEN(RUNNER_B, RUNNER_OWNER_QUICKMATCH_COUNT, "back to the local players"),
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
+    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_COUNT, "back to the local players"),
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN,
@@ -332,15 +341,15 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Trial players, Character Select, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
+     "Main Menu, Trials, Trial local players, Trial humans and bots, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Player Stats, Options, "
      "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Mods, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
-     "Multiplayer, Create Match player count, Character Select previews"},
+     "Multiplayer, Match Setup local players, Match Setup humans and bots, Character Select previews"},
     {"character-previews", "Every Fighter Preview", "Every fighter of Character Select, flicked over and shown, twice",
      RUNNER_SUITE_MENU, 1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), character_sweep_steps,
-     "Multiplayer, Create Match player count, every Character Select preview"},
+     "Multiplayer, Match Setup local players, Match Setup humans and bots, every Character Select preview"},
     {"arena-previews", "Every Arena Preview", "Every arena of Arena Select, flicked over and shown, twice", RUNNER_SUITE_MENU,
      1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arena_sweep_steps,
      "Character Select, Weapon Select, every Arena Select preview"},

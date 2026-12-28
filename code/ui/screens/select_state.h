@@ -8,7 +8,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "qcommon/com_seat.h"
 #include "trials/trials_campaign.h"
+#include "ui/screens/headcount.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/select_ring.h"
 #include "ui/screens/select_slots.h"
@@ -53,15 +55,16 @@ enum {
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
     UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
-    UI_SELECT_ID_JOIN_TEAM = 310,        /* the strap: turns the team of the bot under the cursor */
+    UI_SELECT_ID_JOIN_TEAM = 320,        /* the strap: turns the team of the bot under the cursor */
     UI_SELECT_ID_RING_TRACK = 330,       /* + segment: the ring track, which jumps to its columns */
     UI_SELECT_ID_RING_PREV = 390,        /* the arrow that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
 
-/** Bots the bot configuration page holds, and the teams one may join. */
-constexpr int UI_SELECT_BOTS = 3;
+/** Bots the bot configuration page holds, the rows it shows at once and the teams a bot may join. */
+constexpr int UI_SELECT_BOTS = COM_SEAT_MAX;
+constexpr int UI_SELECT_BOT_ROWS = 3;
 constexpr int UI_SELECT_TEAMS = 5;
 
 /**
@@ -81,11 +84,10 @@ typedef enum UI_TrialNotice {
     UI_TRIAL_NOTICE_MAP   /* this build has no map of the campaign */
 } UI_TrialNotice;
 
-/** The Trial chosen from the list. All zeros is the campaign of the cartridge, and no players yet stand for one. */
+/** The Trial chosen from the list. All zeros is the campaign of the cartridge, and a count nobody chose yet stands for one player. */
 typedef struct UI_SelectTrial {
     TrialsCampaign campaign;
-    int players;
-    bool bot; /* a bot plays Player 2, once there are two players */
+    Headcount count; /* a bot, when there is one, plays Player 2 */
     UI_TrialNotice notice;
 } UI_SelectTrial;
 

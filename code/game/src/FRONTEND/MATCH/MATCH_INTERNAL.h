@@ -13,18 +13,18 @@ extern "C" {
 #endif
 
 /**
- * Steps the player count of screen 26 and refreshes the screen.
- * @param delta Plus or minus one, or zero to advance and wrap as an accept does.
- * @return MOTECH_OK or a negative MoTechStatus code.
+ * Puts the game settings in the custom game mode, deals the bots and opens character select, or the arena page for bots alone.
+ * @param count The humans and bots of the match.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a count no match has or more humans than character select seats, or the refusal of
+ *         the page.
  */
-int PlayerCount_Step(int delta);
+int PlayerCount_Begin(Headcount count);
 
 /**
- * Puts the game settings in the custom game mode for a number of local players and opens character select.
- * @param players Number of local players from 1 to 4.
- * @return MOTECH_OK or a negative MoTechStatus code.
+ * Deals the bots the match options open with, at the skill of the bots dealt before. A deal of as many bots stays.
+ * @param bots How many.
  */
-int PlayerCount_OpenCharacterSelect(int players);
+void MatchOptions_DealBots(int bots);
 
 /**
  * Applies the chosen category and arena to the match that starts next. Entry 0 of a category starts a cup of random

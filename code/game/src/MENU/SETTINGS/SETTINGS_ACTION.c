@@ -93,7 +93,7 @@ static void pause_match_load(void) {
         return;
     }
     const int cap = Join_CountOpenPlayerSlots();
-    const int low = cap == 3 ? 1 : 0;
+    const int low = Join_LeastBots(cap);
     int count = pause_clamp(Join_CountUsedSlots(), low, cap);
     s_match_count = count == 0 ? low : count;
     s_match_rank = pause_clamp(Join_GetJoinRequestRank(), 0, MATCH_RANK_MAX);
@@ -153,7 +153,7 @@ void G_PauseSnapshot(PauseView *view) {
     view->score = (int)g_gameSettings.trialScore;
     view->count = s_match_count;
     view->count_cap = Join_CountOpenPlayerSlots();
-    view->count_min = view->count_cap == 3 ? 1 : 0;
+    view->count_min = Join_LeastBots(view->count_cap);
     pause_match_rows_off(view->match_row_off);
     view->cheat_total = Cheat_Total();
     for (int i = 0; i < PAUSE_CHEAT_COUNT; i++) {
@@ -230,7 +230,7 @@ int G_PauseMatchAction(const MwuiAction *action) {
             g_gameSettings.trialScore = 0;
             break;
         case PAUSE_ROW_COUNT:
-            s_match_count = pause_clamp(0, Join_CountOpenPlayerSlots() == 3 ? 1 : 0, Join_CountOpenPlayerSlots());
+            s_match_count = Join_LeastBots(Join_CountOpenPlayerSlots());
             break;
         default:
             return MOTECH_OK;
@@ -256,7 +256,7 @@ int G_PauseMatchAction(const MwuiAction *action) {
         g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
         break;
     case PAUSE_ROW_COUNT:
-        s_match_count = pause_clamp(s_match_count + delta,Join_CountOpenPlayerSlots() == 3 ? 1 : 0,
+        s_match_count = pause_clamp(s_match_count + delta, Join_LeastBots(Join_CountOpenPlayerSlots()),
                                     Join_CountOpenPlayerSlots());
         break;
     default:

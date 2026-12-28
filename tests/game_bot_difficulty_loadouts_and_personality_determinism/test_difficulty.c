@@ -191,7 +191,7 @@ static void check_match_skill(void) {
     }
     static const struct {
         s32 count, skill;
-    } refused[] = {{0, 2}, {4, 2}, {-1, 2}, {1, -1}, {1, 5}, {3, 1000}};
+    } refused[] = {{0, 2}, {REQUESTS + 1, 2}, {-1, 2}, {1, -1}, {1, 5}, {3, 1000}};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
         Fixture_Poison(0x5A);
         Com_RngReseed(5);

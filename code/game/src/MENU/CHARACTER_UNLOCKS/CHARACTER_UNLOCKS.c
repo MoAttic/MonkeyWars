@@ -587,8 +587,7 @@ bool Menu_SeatIsBot(s32 player) {
     const UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
     const u8 mode = g_gameSettings.controllerMode;
     const bool pair = mode == SELECT_MODE_TWO_PLAYER_TRIAL || mode == PLAY_MODE_TRIALS_GRAPH;
-    const bool second = player == UI_SELECT_SECOND && trial->players > UI_SELECT_SECOND;
-    return pair && second && trial->bot;
+    return pair && player == UI_SELECT_SECOND && trial->count.bots > 0;
 }
 
 int Menu_ChoosePlayerCharacter(s32 player, s32 row) {

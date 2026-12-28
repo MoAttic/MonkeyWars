@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "TYPES.H"
+#include "qcommon/com_seat.h"
 
 /**
  * Stops the run with the name of a caller fault.
@@ -20,9 +21,9 @@
 #define WEAPON_MODEL_ID_BASE 1219
 #define WEAPON_COUNT 22 /* the length of Shared_PlayerSettingsRecord.weapons */
 
-/* The match Quickmatch builds seats four players, the humans first and bots in the rest. */
+/* The local players a match seats, and the fighters the cartridge draws one for at least. */
 #define QUICKMATCH_PLAYERS 4
-#define QUICKMATCH_JOIN_REQUESTS 3 /* the bots one table of join requests seats */
+#define QUICKMATCH_JOIN_REQUESTS COM_SEAT_MAX /* the bots the join requests seat */
 #define QUICKMATCH_DIFFICULTY_TIERS 3 /* bot difficulty tiers 0 to 2 */
 
 /* The weapon flag index a model slot id names, or -1 when the id is not a weapon's. */
@@ -57,11 +58,11 @@ static inline int Quickmatch_HumansOrStop(int humans)
     return humans;
 }
 
-/* The bots of one table of join requests, 0 to QUICKMATCH_JOIN_REQUESTS, else a named stop. */
+/* The bots of the join requests, 0 to QUICKMATCH_JOIN_REQUESTS, else a named stop. */
 static inline int Quickmatch_BotsOrStop(int bots)
 {
     if (bots < 0 || bots > QUICKMATCH_JOIN_REQUESTS) {
-        Quickmatch_Stop("bot count outside 0 to 3");
+        Quickmatch_Stop("bot count outside 0 to " COM_SEAT_MAX_TEXT);
     }
     return bots;
 }

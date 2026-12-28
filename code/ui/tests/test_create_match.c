@@ -1486,7 +1486,8 @@ static void check_bots(const UI_Assets *assets) {
                "the arrows stand on one row");
     check_held(UI_ART_ARROW_LEFT, (MwuiCells){105, 48, 4, 10}, MWUI_HOLD_CENTRE, 2560.0f, 1080.0f);
     UI_SceneRow row;
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW && !row_of(UI_SELECT_ID_JOIN_ROW + UI_SELECT_BOTS, &row),
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW && row_of(UI_SELECT_ID_JOIN_ROW + 2, &row) &&
+                   !row_of(UI_SELECT_ID_JOIN_ROW + UI_SELECT_BOT_ROWS, &row),
                "the cursor starts on the first of three rows");
     Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_ROW + 1,
                "down is the next bot");
@@ -1495,6 +1496,20 @@ static void check_bots(const UI_Assets *assets) {
                "right turns the character of the row");
     Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_TEAM,
                "the options input presses the strap");
+    /* The rows follow the cursor through every bot, three at a time with the one before and after it. */
+    for (int bot = 0; bot < UI_SELECT_BOTS; bot++) {
+        s_game.bot = bot;
+        open_page(UI_SELECT_OWNER_JOIN);
+        int shown = 0;
+        for (int other = 0; other < UI_SELECT_BOTS; other++) {
+            shown += row_of(UI_SELECT_ID_JOIN_ROW + other, &row);
+        }
+        Test_Check(shown == UI_SELECT_BOT_ROWS && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW + bot, "three rows, on the bot");
+        Test_Check((bot == 0 || row_of(UI_SELECT_ID_JOIN_ROW + bot - 1, &row)) &&
+                       (bot == UI_SELECT_BOTS - 1 || row_of(UI_SELECT_ID_JOIN_ROW + bot + 1, &row)),
+                   "with its neighbours");
+    }
+    s_game.bot = 0;
 }
 
 /** Presses the primary button at a point given as fractions of a full HD window and gives the action the page answers. */

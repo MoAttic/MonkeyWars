@@ -78,6 +78,9 @@ enum {
     RUNNER_OWNER_MODS = 20035,
     RUNNER_OWNER_TRIAL_PLAYERS = 20045,
     RUNNER_OWNER_N64_RESET = 20046,
+    RUNNER_OWNER_QUICKMATCH_SETUP = 20050,
+    RUNNER_OWNER_MATCH_SETUP = 20051,
+    RUNNER_OWNER_TRIAL_LOCAL = 20052,
 };
 
 /* A rest is long enough for the live view of Arena Select to load and show the arena under the cursor. */

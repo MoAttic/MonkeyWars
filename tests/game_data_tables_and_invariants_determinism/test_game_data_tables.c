@@ -548,9 +548,9 @@ static void check_bots(void) {
     mix(Join_ScoreJoinRequestEntries());
 
     for (int row = -1; row <= 5; ++row) {
-        for (int column = -1; column <= 6; ++column) {
+        for (int column = -1; column <= JOIN_REQUESTS + 1; ++column) {
             const s32 need = Join_GetJoinRankThreshold(column, row);
-            const int inside = row >= 0 && row < 5 && column > 0 && column <= 5;
+            const int inside = row >= 0 && row < 5 && column > 0 && column <= JOIN_REQUESTS;
             Test_Check(inside ? need > 0 : need == 0, "a budget exists only inside the table");
             Test_Check(!inside || column == 1 || need > Join_GetJoinRankThreshold(column - 1, row),
                        "budgets rise");

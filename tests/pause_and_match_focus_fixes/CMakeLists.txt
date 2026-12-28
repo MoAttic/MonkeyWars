@@ -5,6 +5,8 @@ add_executable(test_pause_and_match_focus_fixes test_pause_and_match_focus_fixes
     "${PROJECT_SOURCE_DIR}/code/ui/screens/pause_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount_page.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
     "${PROJECT_SOURCE_DIR}/tests/team_assign/team_row_fake.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"

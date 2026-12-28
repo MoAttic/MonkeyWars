@@ -18,6 +18,7 @@
 #include "test_stops.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 
 #include <limits.h>
@@ -44,7 +45,7 @@ extern s32 ScenarioSetup_IsCupComplete(void);
 extern void ScenarioSetup_ClearFlagBits(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern int G_MenuMatchAction(int owner, const MwuiAction *action);
-extern int PlayerCount_OpenCharacterSelect(int players);
+extern int PlayerCount_Begin(Headcount count);
 extern int MatchOptions_Step(int row, int delta);
 extern int Setup_Choose(int row);
 extern int Setup_Confirm(void);
@@ -376,7 +377,8 @@ static void check_badges(void) {
 
 static void check_match_actions(void) {
     static const int owners[] = {MATCH_SCREEN_PLAYERS, MATCH_SCREEN_MULTIPLAYER,
-                                 MATCH_SCREEN_QUICKMATCH};
+                                 MATCH_SCREEN_QUICKMATCH, MATCH_SCREEN_SETUP,
+                                 MATCH_SCREEN_QUICKMATCH_SETUP};
     static const int ids[] = {INT_MIN, -1, 0, MATCH_ROW_BOT_CONFIG + 1, INT_MAX};
 
     reset();
@@ -414,12 +416,13 @@ static void check_match_actions(void) {
     for (size_t i = 0; i < HOSTILE; i++) {
         Test_Check(MatchOptions_Step(k_hostile[i], k_hostile[i]) == MOTECH_ERR_NOT_FOUND,
                    "no such option row");
-        Test_Check(PlayerCount_OpenCharacterSelect(k_hostile[i]) == MOTECH_ERR_INVALID,
+        Test_Check(PlayerCount_Begin((Headcount){k_hostile[i], 0}) == MOTECH_ERR_INVALID &&
+                       PlayerCount_Begin((Headcount){1, k_hostile[i]}) == MOTECH_ERR_INVALID,
                    "no such player count");
     }
-    Test_Check(PlayerCount_OpenCharacterSelect(0) == MOTECH_ERR_INVALID &&
-                   PlayerCount_OpenCharacterSelect(5) == MOTECH_ERR_INVALID,
-               "one to four players");
+    Test_Check(PlayerCount_Begin((Headcount){0, 1}) == MOTECH_ERR_INVALID &&
+                   PlayerCount_Begin((Headcount){UI_SELECT_PLAYERS + 1, 0}) == MOTECH_ERR_INVALID,
+               "two fighters at least and no more people than character select seats");
     g_gameSettings.controllerMode = UINT8_MAX;
     Test_Check(G_MenuOpenCharacterSelect() == MOTECH_ERR_INVALID,
                "a mode that chooses no character");

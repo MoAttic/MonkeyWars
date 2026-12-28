@@ -284,7 +284,8 @@ static void left_arrow_and_the_rest(void)
         const bool arrow = mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, id, &x0, &x1);
         Test_Check(arrow == (id != 73), "a row that shows a left arrow has a stretch that turns it back");
         int back = 0, on = 0;
-        for (float x = row.x0; x < row.x1; x += 1.0f) {
+        for (int step = 0; step < (int)(row.x1 - row.x0); step++) {
+            const float x = row.x0 + (float)step;
             const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, x, (row.y0 + row.y1) * 0.5f);
             Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == id && nav.focus == id, "every press on the row turns it");
             Test_Check(a.delta == (arrow && x >= x0 && x < x1 ? -1 : 1), "back at the left arrow alone");

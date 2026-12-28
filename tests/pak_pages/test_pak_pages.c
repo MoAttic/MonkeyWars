@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The Controller Pak pages on the real Input plugin and a MoTech engine over an in memory file system: the card
- * loads and saves byte for byte, every page wears the steel frame with nothing in the corners, the menu loads, creates,
- * copies and deletes players and manages the notes, a damaged pak is repaired after a question, and the boot probe and the
- * pages say the same of a slot with no usable card.
+ * loads and saves byte for byte, every page wears the steel frame of the cartridge archive with nothing in the corners, the
+ * menu loads, creates, copies and deletes players, manages the notes, makes a new pak and takes another from the shelf, a
+ * damaged pak is repaired after a question, and the boot probe and the pages say the same of a slot with no usable card.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,14 +17,15 @@
 #include "in_life.h"
 #include "motech/engine.h"
 #include "in_pak.h"
+#include "in_pak_shelf.h"
 #include "in_pakfmt.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
+#include "ui/archive_art.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
-#include "ui/ui_assets.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 
@@ -294,14 +295,16 @@ static void open_pages(int trial_seat)
 }
 
 /**
- * Gives the box of the first picture of a key.
+ * Gives the box of a half of the frame, which stands while the contents come and go.
  * @return The box, or nullptr.
  */
-static const MwuiRect *picture(int count, const char *key)
+static const MwuiRect *half(int count, const char *key)
 {
-    for (int i = 0; i < count; ++i)
-        if (boxes[i].node->kind == MWUI_IMAGE && !strcmp(boxes[i].node->text_key, key))
+    for (int i = 0; i < count; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        if (node->kind == MWUI_IMAGE && node->stays && node->part.h == 114.0f && !strcmp(node->text_key, key))
             return &boxes[i].rect;
+    }
     return nullptr;
 }
 
@@ -327,67 +330,43 @@ static void every_page_wears_the_frame(void)
         (void)snprintf(state->message, sizeof state->message, "A MESSAGE");
         const int count = solve(&focus);
         TEST_CHECK(focus != 0 && mwui_focus_first(boxes, count) != 0);
-        const MwuiRect *band = picture(count, "pak_band"), *frame = picture(count, "pak_frame");
-        TEST_CHECK(band && near_px(band->x0, 0.0f) && near_px(band->x1, 1920.0f) && near_px(band->y0, 532.0f) &&
-                   near_px(band->y1, 671.0f));
-        TEST_CHECK(frame && near_px(frame->x0, 536.0f) && near_px(frame->x1, 1384.0f) && near_px(frame->y0, 176.0f) &&
-                   near_px(frame->y1, 1024.0f));
-        static const char *const icons[] = {"pak_icon_pak", "pak_icon_load", "pak_icon_create", "pak_icon_copy",
-                                            "pak_icon_delete", "pak_icon_check"};
+        /* The two halves meet in the middle, and their steel square is 59 pixels of the picture wide on each side. */
+        const MwuiRect *left = half(count, UI_ART_PAK_FRAME_LEFT), *right = half(count, UI_ART_PAK_FRAME_RIGHT);
+        TEST_CHECK(left && right && near_px(left->x1, 960.0f) && near_px(right->x0, 960.0f));
+        TEST_CHECK(left->x0 <= 0.0f && right->x1 >= 1920.0f && near_px(left->x0 + right->x1, 1920.0f));
+        TEST_CHECK(near_px(left->y0, 176.0f) && near_px(left->y1, 1024.0f) && near_px(right->y1, 1024.0f));
+        const float steel = 59.0f * (right->y1 - right->y0) / 114.0f;
+        const MwuiRect frame = {960.0f - steel, left->y0, 960.0f + steel, left->y1};
+        static const char *const icons[] = {UI_ART_PAK_CARD, UI_ART_PAK_LOAD,   UI_ART_PAK_CREATE,
+                                            UI_ART_PAK_COPY, UI_ART_PAK_DELETE, UI_ART_PAK_MANAGE};
         int emblems = 0;
         for (int i = 0; i < count; ++i) {
             const MwuiNode *node = boxes[i].node;
             const MwuiRect r = boxes[i].rect;
             for (size_t k = 0; node->kind == MWUI_IMAGE && k < sizeof icons / sizeof icons[0]; ++k)
-                emblems += !strcmp(node->text_key, icons[k]) && near_px(r.y0, 30.0f) && r.y1 < frame->y0 &&
+                emblems += !strcmp(node->text_key, icons[k]) && near_px(r.y0, 30.0f) && r.y1 < frame.y0 &&
                            near_px(r.x0 + r.x1, 1920.0f);
             const bool words = (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON) && node->text_key;
-            TEST_CHECK(!words || (r.x0 >= frame->x0 && r.x1 <= frame->x1 && r.y0 >= frame->y0 && r.y1 <= frame->y1));
+            TEST_CHECK(!words || (r.x0 >= frame.x0 && r.x1 <= frame.x1 && r.y0 >= frame.y0 && r.y1 <= frame.y1));
         }
         TEST_CHECK(emblems == 1);
     }
 }
 
-/**
- * Every page opens with its pictures loaded through the real assets over a file system with no layer, so each picture it
- * names is one the program carries.
- */
-static void every_page_loads_its_art(void)
+/** Every picture of every page is a record of the cartridge archive, which the importer names by four digits. */
+static void every_picture_is_a_record(void)
 {
-    static uint8_t font_px[96 * 24 * 4], rock_px[16 * 16 * 4];
-    static uint8_t *skin_px[MWUI_SKIN_COUNT];
-    const MoTechImage atlas = {96, 24, font_px};
-    UI_FontMetrics metrics;
-    ui_test_metrics_fill(&metrics, 4, 4);
-    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
-    const MoTechImage art[UI_ART_COUNT] = {[UI_ART_ROCK] = {16, 16, rock_px}, [UI_ART_ROCK_INSET] = {16, 16, rock_px}};
-    MoTechImage skins[MWUI_SKIN_COUNT] = {0};
-    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; ++i) {
-        const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
-        skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
-        TEST_CHECK(skin_px[i] != nullptr);
-        skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
-    }
-    UI_Assets *assets = nullptr;
-    TEST_CHECK(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets);
-    MoTechVfs *empty = motech_vfs_create();
-    TEST_CHECK(empty != nullptr);
-    motech_vfs_set_fs(empty, motech_fs_host());
-    TEST_CHECK(UI_ScreenBind(assets, empty) == MOTECH_OK);
     PakState *state = Pak_State();
     for (int page = 0; page < PAK_PAGE_COUNT; ++page) {
-        UI_ScreenReset();
+        int focus = 0;
         state->page = (PakPage)page;
         state->focus = 0;
-        (void)snprintf(state->message, sizeof state->message, "A MESSAGE");
-        TEST_CHECK(UI_ScreenOpen(Pak_PageOwner(state->page)) == MOTECH_OK);
+        const int count = solve(&focus);
+        for (int i = 0; i < count; ++i) {
+            const char *key = boxes[i].node->text_key;
+            TEST_CHECK(boxes[i].node->kind != MWUI_IMAGE || (strlen(key) == 4 && strspn(key, "0123456789") == 4));
+        }
     }
-    UI_ScreenReset();
-    TEST_CHECK(UI_ScreenBind(nullptr, nullptr) == MOTECH_OK);
-    motech_vfs_destroy(empty);
-    UI_AssetsFree(assets);
-    for (int i = 0; i < MWUI_SKIN_COUNT; ++i)
-        free(skin_px[i]);
 }
 
 /** Every focusable row stays in an odd window shape. */
@@ -414,19 +393,20 @@ static void every_page_fits_odd_windows(void)
     }
 }
 
-/** The menu lists the five things a pak is for over Back, opens on Load and walks down them. */
+/** The menu lists the things a pak is for over Back, opens on Load and walks down them. */
 static void menu_walks_its_rows(void)
 {
     seat_card(0, "walk.bin", card);
     open_pages(-1);
     static const char *const words[] = {"CONTROLLER PAK", "LOAD PLAYERS", "CREATE PLAYERS", "COPY PLAYERS",
-                                        "DELETE PLAYERS", "MANAGE CONTROLLER PAK", "BACK", "1P", "PLAYER 1"};
+                                        "DELETE PLAYERS", "MANAGE CONTROLLER PAK", "CREATE PAK", "IMPORT PAK", "BACK", "1P", "PLAYER 1"};
     for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
         TEST_CHECK(shows(words[i]));
-    TEST_CHECK(!shows("CONTINUE") && !shows("RENAME") && !shows("IMPORT"));
+    TEST_CHECK(!shows("CONTINUE") && !shows("RENAME"));
     int focus = 0;
     const int count = solve(&focus);
-    static const int order[] = {PAK_ID_LOAD, PAK_ID_CREATE, PAK_ID_COPY, PAK_ID_DELETE, PAK_ID_MANAGE, PAK_ID_BACK};
+    static const int order[] = {PAK_ID_LOAD,   PAK_ID_CREATE,  PAK_ID_COPY,   PAK_ID_DELETE,
+                                PAK_ID_MANAGE, PAK_ID_NEW_PAK, PAK_ID_IMPORT, PAK_ID_BACK};
     TEST_CHECK(focus == PAK_ID_LOAD);
     for (size_t i = 0; i + 1 < sizeof order / sizeof order[0]; ++i) {
         TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
@@ -494,7 +474,7 @@ static void trials_go_on(void)
     (void)IN_PakReload(1);
     TEST_CHECK(click(PAK_ID_ROW) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT);
     TEST_CHECK(shows("THE PLAYER COULD NOT BE") && shows("LOADED"));
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU && !state->present);
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->unusable);
 }
 
 /** The Trials options open the pages with no Continue. A player loaded there takes the seat of the trial: the one player of a one
@@ -724,19 +704,11 @@ static void damaged_pak_is_repaired(void)
     TEST_CHECK(click(PAK_ID_UNSAVED) == MOTECH_OK && state->page == PAK_PAGE_MENU);
 }
 
-/** A missing pak and a full one each say so on the action that needs the pak. */
-static void absent_and_full_paks_say_so(void)
+/** A full pak says so on the action that needs room, and leads to its notes. */
+static void full_pak_says_so(void)
 {
     static uint8_t image[IN_CPAK_BYTES];
     PakState *state = Pak_State();
-    set_card(0, "");
-    (void)IN_PakReload(0);
-    open_pages(-1);
-    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && state->notice == PAK_NOTICE_ABSENT && shows("NO CONTROLLER PAK FOUND"));
-    TEST_CHECK(focused() == PAK_ID_DONE && click(PAK_ID_RETRY) == MOTECH_OK && state->page == PAK_PAGE_NOTICE);
-    seat_card(0, "walk.bin", card);
-    TEST_CHECK(click(PAK_ID_RETRY) == MOTECH_OK && state->page == PAK_PAGE_MENU);
-
     IN_CpakFormat(image);
     for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; page < IN_CPAK_PAGES; ++page)
         image[0x100 + page * 2 + 1] = 1;
@@ -805,11 +777,87 @@ static void strip_shows_each_pak(void)
     set_card(2, "");
     (void)IN_PakReload(2);
     open_pages(-1);
-    TEST_CHECK(Pak_SeatOffered(1) && !Pak_SeatOffered(2));
     TEST_CHECK(click(PAK_ID_SEAT + 1) == MOTECH_OK && state->slot == 1 && state->players == 0);
-    TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_SEAT + 2, 0, 0) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
+    TEST_CHECK(Pak_SeatShow(PAK_SLOTS) == MOTECH_ERR_NOT_FOUND && state->slot == 1);
     TEST_CHECK(click(PAK_ID_SEAT) == MOTECH_OK && state->slot == 0 && state->players == 2);
     TEST_CHECK(act(MWUI_ACT_ACTIVATE, PAK_ID_MANAGE, 0, 1) == MOTECH_OK && state->slot == 1 && state->page == PAK_PAGE_MANAGE);
+}
+
+static const char *import_path;
+static int import_status, settings_saves;
+
+/** Stands in for the file picker of the program. */
+static int fake_import(char *path, size_t capacity)
+{
+    (void)snprintf(path, capacity, "%s", import_path);
+    return import_status;
+}
+
+/** Counts the times the program is told to save its settings. */
+static int fake_plugged(void)
+{
+    ++settings_saves;
+    return MOTECH_OK;
+}
+
+/**
+ * Every controller has a pak from the start. Create Pak asks and puts a blank one in, Import Pak lists the shelf with the one
+ * in use ticked, and the player loaded from the pak that left is never saved to the one that came.
+ */
+static void paks_are_made_and_changed(void)
+{
+    MoTechEngine *engine = InTest_Engine();
+    PakState *state = Pak_State();
+    for (int slot = 0; slot < PAK_SLOTS; ++slot)
+        set_card(slot, "");
+    TEST_CHECK(IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), "saves") == MOTECH_OK);
+    for (int slot = 0; slot < PAK_SLOTS; ++slot)
+        TEST_CHECK(IN_PakCheck(slot) == IN_PAK_READY);
+    put_file("saves/friend_pak.mpk", card, sizeof card);
+    open_pages(-1);
+    TEST_CHECK(!state->unusable && click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_SHELF);
+    TEST_CHECK(state->shelf_count == 5 && shows("CONTROLLER PAK 1") && shows("FRIEND PAK") && !Pak_Can(PAK_ID_FILE));
+    TEST_CHECK(Pak_ShelfHolder(0) == 0 && Pak_ShelfHolder(4) == -1 && Pak_ShelfHolder(5) == -1);
+
+    TEST_CHECK(click(PAK_ID_SHELF + 1) == MOTECH_ERR_CONTRACT && state->page == PAK_PAGE_RESULT && shows("ANOTHER CONTROLLER HAS"));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_SHELF);
+    TEST_CHECK(click(PAK_ID_SHELF) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->plugs == 0);
+
+    settings_saves = 0;
+    Pak_HostSet(&(PakHost){.import = fake_import, .plugged = fake_plugged});
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && click(PAK_ID_SHELF + 4) == MOTECH_OK && state->page == PAK_PAGE_MENU);
+    TEST_CHECK(state->players == 2 && settings_saves == 1);
+    TEST_CHECK(click(PAK_ID_LOAD) == MOTECH_OK && click(PAK_ID_ROW) == MOTECH_OK && g_localPlayerProfiles[0].player == 0);
+
+    TEST_CHECK(click(PAK_ID_NEW_PAK) == MOTECH_OK && state->ask == PAK_ASK_NEW_PAK && focused() == PAK_ID_NO);
+    TEST_CHECK(shows("CONTROLLER PAK?") && click(PAK_ID_NO) == MOTECH_OK && state->players == 2);
+    TEST_CHECK(click(PAK_ID_NEW_PAK) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_MENU);
+    TEST_CHECK(state->players == 0 && state->free_pages == 123 && settings_saves == 2);
+    TEST_CHECK(!Pak_LoadedName(0) && g_localPlayerProfiles[0].player == -1);
+    size_t size = 0;
+    TEST_CHECK(InTest_File("saves/controller-pak-5.mpk", &size) && size == IN_CPAK_BYTES);
+
+    /* The shelf scrolls to its sixth pak, and a file from anywhere goes in through the picker. */
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->shelf_count == 6);
+    int focus = 0;
+    const int count = solve(&focus);
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SHELF + PAK_SHELF_ROWS - 1, MWUI_DIR_DOWN) == PAK_ID_SHELF_DOWN);
+    stand_on(PAK_ID_SHELF_DOWN);
+    TEST_CHECK(state->shelf_top == 1 && focused() == PAK_ID_SHELF + PAK_SHELF_ROWS - 1 && shows("FRIEND PAK"));
+    stand_on(PAK_ID_SHELF_UP);
+    TEST_CHECK(state->shelf_top == 0 && focused() == PAK_ID_SHELF);
+    import_path = "";
+    import_status = MOTECH_OK;
+    TEST_CHECK(click(PAK_ID_FILE) == MOTECH_OK && state->page == PAK_PAGE_SHELF && settings_saves == 2);
+    import_status = MOTECH_ERR_FORMAT;
+    TEST_CHECK(click(PAK_ID_FILE) == MOTECH_ERR_FORMAT && state->page == PAK_PAGE_RESULT && shows("THAT FILE IS NO CONTROLLER"));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK);
+    import_path = "saves/friend_pak.mpk";
+    import_status = MOTECH_OK;
+    TEST_CHECK(click(PAK_ID_FILE) == MOTECH_OK && state->page == PAK_PAGE_MENU && state->players == 2);
+    Pak_HostSet(nullptr);
+    for (int slot = 0; slot < PAK_SLOTS; ++slot)
+        set_card(slot, "");
 }
 
 static MoTechFs folder_fs;
@@ -860,7 +908,7 @@ static void bad_paks_are_refused_alike(void)
         (void)IN_PakReload(1);
         TEST_CHECK(PakBoot_Look(1) == slots[i].boot);
         Pak_BeginTrials(1);
-        TEST_CHECK(state->present == (slots[i].boot != PAK_BOOT_ABSENT) && state->unusable == (slots[i].boot == PAK_BOOT_UNUSABLE));
+        TEST_CHECK(state->unusable == (slots[i].boot != PAK_BOOT_READY));
     }
     TEST_CHECK(PakBoot_Look(-1) == PAK_BOOT_ABSENT && PakBoot_Look(PAK_BOOT_PORTS) == PAK_BOOT_ABSENT);
     set_card(1, "");
@@ -884,7 +932,7 @@ int main(void)
     players_edit_through_the_checksum();
     UI_ScreensPak();
     every_page_wears_the_frame();
-    every_page_loads_its_art();
+    every_picture_is_a_record();
     every_page_fits_odd_windows();
     menu_walks_its_rows();
     load_seats_a_player();
@@ -897,9 +945,10 @@ int main(void)
     delete_asks_first();
     manage_deletes_a_note();
     damaged_pak_is_repaired();
-    absent_and_full_paks_say_so();
+    full_pak_says_so();
     player_saves_to_its_card();
     strip_shows_each_pak();
+    paks_are_made_and_changed();
     bad_paks_are_refused_alike();
     IN_Shutdown();
     InTest_Destroy();

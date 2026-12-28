@@ -88,6 +88,17 @@ static void controller_paks(void) {
     CHECK(!strcmp(saved, path_of("%s/saves/slot.mpk", user)) && holds(saved, pak, sizeof pak));
     CHECK(inst_inbox_import_cpak(user, saved, saved, sizeof saved, err, sizeof err) == 0);
     CHECK(entries(path_of("%s/saves", user)) == 1);
+
+    /* Another pak of the same name takes a name of its own, and the same pak again takes no second place. */
+    static uint8_t other[sizeof pak];
+    memcpy(other, pak, sizeof other);
+    other[sizeof other - 1] = 0x5A;
+    spill(good, other, sizeof other);
+    for (int again = 0; again < 2; ++again) {
+        CHECK(inst_inbox_import_cpak(user, good, saved, sizeof saved, err, sizeof err) == 0);
+        CHECK(!strcmp(saved, path_of("%s/saves/slot-1.mpk", user)) && holds(saved, other, sizeof other));
+        CHECK(holds(path_of("%s/saves/slot.mpk", user), pak, sizeof pak) && entries(path_of("%s/saves", user)) == 2);
+    }
 }
 
 static void rejected_and_consumed(const MoTechPackImporter *importer) {

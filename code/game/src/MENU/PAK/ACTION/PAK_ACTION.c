@@ -120,6 +120,19 @@ static bool pak_hears(const MwuiAction *action)
 }
 
 /**
+ * Lets go of the players of a pak that left its controller, so none is saved to the pak that took its place.
+ * @param slot Zero based slot of the pak.
+ */
+static void pak_unload(int slot)
+{
+    for (size_t seat = 0; seat < PAK_SLOTS; ++seat) {
+        Profile *player = &g_localPlayerProfiles[seat];
+        if (player->player == slot && player->fresh == 0)
+            player->player = -1;
+    }
+}
+
+/**
  * Does an action of a page, and keeps a name, a copy or a question it opens to the controller that opened it.
  * @param action The action.
  * @param delta Plus or minus one for a turned row, zero for a press.
@@ -127,8 +140,11 @@ static bool pak_hears(const MwuiAction *action)
  */
 static int pak_act(const MwuiAction *action, int delta)
 {
-    const int status = Pak_Act(action->id, delta);
     PakState *state = Pak_State();
+    const int plugs = state->plugs;
+    const int status = Pak_Act(action->id, delta);
+    if (state->plugs != plugs)
+        pak_unload(state->slot);
     const bool one_seat = state->page == PAK_PAGE_NAME || state->page == PAK_PAGE_TARGET || state->page == PAK_PAGE_ASK;
     if (state->seat == PAK_ANY_SEAT && one_seat)
         state->seat = action->seat;
@@ -136,7 +152,7 @@ static int pak_act(const MwuiAction *action, int delta)
 }
 
 /**
- * Takes a press. On the menu a press of another controller with a pak shows that pak first.
+ * Takes a press. On the menu a press of another controller shows its pak first.
  * @param action The action.
  * @return The status of the press.
  */
@@ -145,7 +161,7 @@ static int pak_press(const MwuiAction *action)
     const PakState *state = Pak_State();
     if (action->id >= PAK_ID_SEAT && action->id < PAK_ID_SEAT + PAK_SLOTS)
         return Pak_SeatShow(action->id - PAK_ID_SEAT);
-    if (state->page == PAK_PAGE_MENU && action->seat > 0 && action->seat != state->slot && Pak_SeatOffered(action->seat)) {
+    if (state->page == PAK_PAGE_MENU && action->seat > 0 && action->seat != state->slot) {
         const int shown = Pak_SeatShow(action->seat);
         if (shown != MOTECH_OK)
             return shown;

@@ -155,6 +155,8 @@ struct MwuiNode {
     int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */
     int pane;            /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
                              doors move, and not with the console on that side */
+    int stays;           /* a child of a page with doors: 1 stands in its place from the first picture of the doors to the last,
+                             as the steel of the Controller Pak page does */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */

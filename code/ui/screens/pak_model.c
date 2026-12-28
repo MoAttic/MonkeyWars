@@ -3,12 +3,13 @@
  * @module The Controller Pak model: the card image, the player packet, the notes of the card and the page flow, all over
  * IN_PakRead and IN_PakWrite.
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "input/in_pad.h"
 #include "input/in_pak.h"
+#include "input/in_pak_shelf.h"
 #include "motech/status.h"
 #include "ui/name_entry.h"
 #include "ui/screens/pak_pages.h"
@@ -41,6 +42,13 @@ typedef struct PakTick {
 
 static PakState state;
 static PakTick ticked[PAK_SLOTS];
+static PakHost host;
+static IN_PakShelfFile shelf[IN_PAK_SHELF_FILES];
+
+void Pak_HostSet(const PakHost *calls)
+{
+    host = calls ? *calls : (PakHost){0};
+}
 
 /**
  * Reads a big endian halfword.
@@ -402,8 +410,7 @@ static bool names_read(const uint8_t *packet, char names[PAK_PROFILES][PAK_NAME_
 /**
  * Reads the card of a slot into the state.
  * @param slot Zero based slot.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, MOTECH_ERR_CONTRACT for an unusable one, or the error of the
- *         read.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for an unusable card, or the error of the read.
  */
 int Pak_Load(int slot)
 {
@@ -419,11 +426,7 @@ int Pak_Load(int slot)
     state.full = false;
     state.players = state.free_pages = 0;
     state.players_note = MOTECH_ERR_NOT_FOUND;
-    const IN_PakHealth health = IN_PakCheck(slot);
-    state.present = health != IN_PAK_ABSENT;
-    state.unusable = health == IN_PAK_UNUSABLE;
-    if (!state.present)
-        return MOTECH_ERR_NOT_FOUND;
+    state.unusable = IN_PakCheck(slot) != IN_PAK_READY;
     if (state.unusable)
         return MOTECH_ERR_CONTRACT;
     const int status = Pak_CardRead(slot, image);
@@ -476,7 +479,8 @@ static int show(PakPage next)
         state.focus = next == PAK_PAGE_MENU ? state.row : 0;
         if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE)
             (void)Pak_Load(state.slot);
-        if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE || next == PAK_PAGE_NOTICE)
+        if (next == PAK_PAGE_MENU || next == PAK_PAGE_LIST || next == PAK_PAGE_MANAGE ||
+            next == PAK_PAGE_SHELF || next == PAK_PAGE_NOTICE)
             state.seat = PAK_ANY_SEAT;
     }
     state.page = next;
@@ -719,24 +723,48 @@ static int card_repair(void)
     return Pak_CardWrite(state.slot, image);
 }
 
-/**
- * Tells whether a controller has a cell of the strip the pointer can go to.
- * @param slot Zero based slot.
- * @return True for the first player, and for one with a controller or anything in the slot of the card.
- */
-bool Pak_SeatOffered(int slot)
+void Pak_ShelfName(int index, char out[PAK_SHELF_TEXT])
 {
-    return slot == 0 || (((unsigned)IN_PadPresence() >> (unsigned)slot) & 1u) != 0u || IN_PakCheck(slot) != IN_PAK_ABSENT;
+    memset(out, 0, PAK_SHELF_TEXT);
+    if (index < 0 || index >= state.shelf_count)
+        return;
+    const char *leaf = strrchr(shelf[index].path, '/');
+    leaf = leaf ? leaf + 1 : shelf[index].path;
+    const char *dot = strrchr(leaf, '.');
+    for (int i = 0; i < PAK_SHELF_TEXT - 1 && leaf[i] != '\0' && leaf + i != dot; ++i) {
+        const unsigned char letter = (unsigned char)leaf[i];
+        const bool drawn = letter > ' ' && letter < 0x7F && letter != '-' && letter != '_';
+        out[i] = drawn ? (char)toupper(letter) : ' ';
+    }
+}
+
+int Pak_ShelfHolder(int index)
+{
+    return index >= 0 && index < state.shelf_count ? IN_PakShelfHolder(shelf[index].path) : -1;
+}
+
+/**
+ * Takes note that another pak is in the controller now shown: the player loaded from the one before is not on it.
+ * @param next Receives the menu.
+ * @return MOTECH_OK, or the error of saving the settings.
+ */
+static int pak_plugged(PakPage *next)
+{
+    ticked[state.slot] = (PakTick){0};
+    ++state.plugs;
+    (void)Pak_Load(state.slot);
+    *next = PAK_PAGE_MENU;
+    return host.plugged ? host.plugged() : MOTECH_OK;
 }
 
 /**
  * Shows the pak of another controller from the menu.
  * @param slot Zero based slot.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a slot that is not offered.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a number that is no slot or a page that is not the menu.
  */
 int Pak_SeatShow(int slot)
 {
-    if (state.page != PAK_PAGE_MENU || slot < 0 || slot >= PAK_SLOTS || !Pak_SeatOffered(slot))
+    if (state.page != PAK_PAGE_MENU || slot < 0 || slot >= PAK_SLOTS)
         return MOTECH_ERR_NOT_FOUND;
     (void)Pak_Load(slot);
     return UI_ScreenRefresh(PAK_OWNER_PAGES);
@@ -769,8 +797,10 @@ bool Pak_Can(int id)
         const int slot = id - PAK_ID_TARGET;
         return slot != state.slot && IN_PakCheck(slot) == IN_PAK_READY;
     }
-    if (id >= PAK_ID_SEAT && id < PAK_ID_SEAT + PAK_SLOTS)
-        return Pak_SeatOffered(id - PAK_ID_SEAT);
+    if (id >= PAK_ID_SHELF && id < PAK_ID_SHELF + PAK_SHELF_ROWS)
+        return state.shelf_top + id - PAK_ID_SHELF < state.shelf_count;
+    if (id == PAK_ID_FILE)
+        return host.import != nullptr;
     if (id == PAK_ID_NOTE_DELETE)
         return state.note_names[state.note][0] != 0;
     if (id == PAK_ID_CONTINUE)
@@ -798,6 +828,16 @@ void Pak_Focus(int id)
     if (id == PAK_ID_NOTE_DOWN && state.note_top + PAK_NOTE_ROWS < PAK_NOTES) {
         state.note = ++state.note_top + PAK_NOTE_ROWS - 1;
         state.focus = PAK_ID_NOTE + PAK_NOTE_ROWS - 1;
+        return;
+    }
+    if (id == PAK_ID_SHELF_UP && state.shelf_top > 0) {
+        --state.shelf_top;
+        state.focus = PAK_ID_SHELF;
+        return;
+    }
+    if (id == PAK_ID_SHELF_DOWN && state.shelf_top + PAK_SHELF_ROWS < state.shelf_count) {
+        ++state.shelf_top;
+        state.focus = PAK_ID_SHELF + PAK_SHELF_ROWS - 1;
         return;
     }
     if (id >= PAK_ID_NOTE && id < PAK_ID_NOTE + PAK_NOTE_ROWS)
@@ -877,18 +917,38 @@ static void notice_open(PakNotice notice, PakPage *next)
 }
 
 /**
- * Reads the card again and puts up the notice of one that is missing or damaged.
+ * Reads the card again and puts up the notice of a damaged one.
  * @param next Receives the notice page.
  * @return True for a card the action can work on.
  */
 static bool card_usable(PakPage *next)
 {
     (void)Pak_Load(state.slot);
-    if (!state.present)
-        notice_open(PAK_NOTICE_ABSENT, next);
-    else if (state.unusable)
+    if (state.unusable)
         notice_open(PAK_NOTICE_DAMAGED, next);
-    return state.present && !state.unusable;
+    return !state.unusable;
+}
+
+/**
+ * Lists the paks that can take the place of the one in the controller, with that one in sight.
+ * @param next Receives the shelf, or the result page of a shelf that cannot be read.
+ * @return MOTECH_OK, or the error of the shelf.
+ */
+static int shelf_open(PakPage *next)
+{
+    const int count = IN_PakShelfList(shelf, IN_PAK_SHELF_FILES);
+    state.shelf_count = count > 0 ? count : 0;
+    state.shelf_top = 0;
+    if (count < 0) {
+        result(PAK_PAGE_MENU, "THE CONTROLLER PAKS COULD NOT BE LISTED");
+        *next = PAK_PAGE_RESULT;
+        return count;
+    }
+    for (int i = 0; i < count; ++i)
+        if (Pak_ShelfHolder(i) == state.slot && i >= PAK_SHELF_ROWS)
+            state.shelf_top = i - PAK_SHELF_ROWS + 1;
+    *next = PAK_PAGE_SHELF;
+    return MOTECH_OK;
 }
 
 /**
@@ -904,6 +964,15 @@ static int menu_act(int id, PakPage *next)
         PakVerb verb;
     } lists[] = {{PAK_ID_LOAD, PAK_VERB_LOAD}, {PAK_ID_COPY, PAK_VERB_COPY}, {PAK_ID_DELETE, PAK_VERB_DELETE},
                  {PAK_ID_CREATE, PAK_VERB_CREATE}};
+    if (id == PAK_ID_NEW_PAK) {
+        state.row = id;
+        ask_open(PAK_ASK_NEW_PAK, next);
+        return MOTECH_OK;
+    }
+    if (id == PAK_ID_IMPORT) {
+        state.row = id;
+        return shelf_open(next);
+    }
     if (id == PAK_ID_MANAGE) {
         state.row = id;
         if (card_usable(next)) {
@@ -1020,6 +1089,55 @@ static int manage_act(int id, PakPage *next)
 }
 
 /**
+ * Puts a pak in the controller now shown, or says why it cannot be.
+ * @param path The path of the pak.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK, or the error that was also written to the message.
+ */
+static int shelf_plug(const char *path, PakPage *next)
+{
+    const int status = IN_PakShelfPlug(state.slot, path);
+    if (status == MOTECH_OK)
+        return pak_plugged(next);
+    result(PAK_PAGE_SHELF, status == MOTECH_ERR_CONTRACT ? "ANOTHER CONTROLLER HAS THAT CONTROLLER PAK"
+                                                         : "THAT CONTROLLER PAK CANNOT BE USED");
+    *next = PAK_PAGE_RESULT;
+    return status;
+}
+
+/**
+ * Takes one row of the shelf.
+ * @param id A PAK_ID value.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row the shelf has not now, or the error that was also written to the message.
+ */
+static int shelf_act(int id, PakPage *next)
+{
+    if (id == PAK_ID_DONE) {
+        *next = PAK_PAGE_MENU;
+        return MOTECH_OK;
+    }
+    if (!Pak_Can(id))
+        return MOTECH_ERR_NOT_FOUND;
+    if (id >= PAK_ID_SHELF && id < PAK_ID_SHELF + PAK_SHELF_ROWS) {
+        const int index = state.shelf_top + id - PAK_ID_SHELF;
+        if (Pak_ShelfHolder(index) != state.slot)
+            return shelf_plug(shelf[index].path, next);
+        *next = PAK_PAGE_MENU; /* the pak is in already */
+        return MOTECH_OK;
+    }
+    if (id != PAK_ID_FILE)
+        return MOTECH_ERR_NOT_FOUND;
+    char path[IN_PAK_SHELF_PATH] = "";
+    const int status = host.import(path, sizeof path);
+    if (status == MOTECH_OK)
+        return path[0] ? shelf_plug(path, next) : MOTECH_OK;
+    result(PAK_PAGE_SHELF, "THAT FILE IS NO CONTROLLER PAK");
+    *next = PAK_PAGE_RESULT;
+    return status;
+}
+
+/**
  * Takes one option of the notice.
  * @param id A PAK_ID value.
  * @param next Receives the page to show.
@@ -1027,8 +1145,8 @@ static int manage_act(int id, PakPage *next)
  */
 static int notice_act(int id, PakPage *next)
 {
-    const bool absent = state.notice == PAK_NOTICE_ABSENT, damaged = state.notice == PAK_NOTICE_DAMAGED;
-    if (id == PAK_ID_RETRY && (absent || damaged)) {
+    const bool damaged = state.notice == PAK_NOTICE_DAMAGED;
+    if (id == PAK_ID_RETRY && damaged) {
         (void)IN_PakReload(state.slot);
         if (card_usable(next))
             *next = PAK_PAGE_MENU;
@@ -1037,7 +1155,7 @@ static int notice_act(int id, PakPage *next)
     } else if (id == PAK_ID_OPEN_MANAGE && state.notice == PAK_NOTICE_FULL) {
         state.note = state.note_top = 0;
         *next = PAK_PAGE_MANAGE;
-    } else if ((id == PAK_ID_UNSAVED && !absent) || (id == PAK_ID_DONE && absent)) {
+    } else if (id == PAK_ID_UNSAVED) {
         *next = PAK_PAGE_MENU;
     } else {
         return MOTECH_ERR_NOT_FOUND;
@@ -1098,6 +1216,12 @@ static int ask_yes(PakPage *next)
         state.note = state.note_top = 0;
         *next = PAK_PAGE_MANAGE;
         break;
+    case PAK_ASK_NEW_PAK:
+        status = IN_PakShelfCreate(state.slot);
+        if (status == MOTECH_OK)
+            return pak_plugged(next);
+        failed = "THE CONTROLLER PAK COULD NOT BE CREATED";
+        break;
     }
     if (!failed)
         return MOTECH_OK;
@@ -1137,6 +1261,9 @@ int Pak_Act(int id, int delta)
         break;
     case PAK_PAGE_MANAGE:
         status = manage_act(id, &next);
+        break;
+    case PAK_PAGE_SHELF:
+        status = shelf_act(id, &next);
         break;
     case PAK_PAGE_NOTICE:
         status = notice_act(id, &next);
@@ -1215,6 +1342,7 @@ static PakPage ask_back(void)
         return PAK_PAGE_NOTICE;
     case PAK_ASK_ANOTHER:
     case PAK_ASK_NONE_FOUND:
+    case PAK_ASK_NEW_PAK:
         break;
     }
     return PAK_PAGE_MENU;
@@ -1236,6 +1364,7 @@ int Pak_Back(void)
     case PAK_PAGE_LIST:
     case PAK_PAGE_NAME:
     case PAK_PAGE_MANAGE:
+    case PAK_PAGE_SHELF:
     case PAK_PAGE_NOTICE:
         return show(PAK_PAGE_MENU);
     case PAK_PAGE_TARGET:

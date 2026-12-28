@@ -2,15 +2,18 @@
 /**
  * @module The Controller Pak pages of screens 19 and 29, built over the per player Controller Pak model.
  *
- * Every page covers the window: the rock, a steel bar across the middle, a steel square on the bar with the warm lined rock
- * inside it, the boxed icon of the page above the square and the menu inside it. Nothing stands in the corners. A page places
+ * Every page covers the window: the lined rock, a steel bar across the middle, a steel square on the bar with lined rock inside
+ * it, the boxed icon of the page above the square and the menu inside it. Every picture is a record of the menu archive of the
+ * cartridge. The steel stands at once and the contents follow, as they do there. Nothing stands in the corners. A page places
  * its parts in the pixels of a 1920 by 1080 window, which the menu grid scales to any window.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "input/in_pak_shelf.h"
 #include "motech/status.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/ui_screen.h"
@@ -27,10 +30,24 @@ enum { MAX_NODES = 128, MAX_ROWS = 24, WORD_BYTES = 48, MESSAGE_LINES = 3, MESSA
 /** The half height of the box of a line in capitals: room for the line at the size asked, so only a narrow box shrinks it. */
 #define BOX_HALF 0.9f
 
-/** The colour of the rules and boxes, of the dark over the rock and of the light behind the cursor. */
-enum { RGB_RULE = 0xBE7C10, RGB_DARK = 0x040200, RGB_LIGHT = 0xD8900C };
-/** How strong the dark over the rock and the light behind the cursor are. */
-enum { ALPHA_DARK = 120, ALPHA_LIGHT = 56, ALPHA_CHOSEN = 28, ALPHA_ICON = 224 };
+/** The colour of the hole of a tick box. */
+enum { RGB_DARK = 0x040200 };
+/** How strong the light behind the cursor is. */
+enum { ALPHA_LIGHT = 56, ALPHA_CHOSEN = 28 };
+/** How much the cartridge blends in, out of 255: the scanlines over the rock of these pages, the boxed icon above the square and
+ * an icon beside an idle row, which is as strong as the words of one. */
+enum { ALPHA_LINES = 97, ALPHA_EMBLEM = 148, ALPHA_ICON = 102 };
+
+/** The window pixels of one pixel of the frame pictures, and the top of the frame. The two halves meet in the middle. */
+#define FRAME_PX 7.44f
+#define FRAME_TOP 176.0f
+/** The pixels of the two halves: their size, the steel square from the middle to its outer side and the rows of the bar. */
+enum { FRAME_WIDE = 150, FRAME_HIGH = 114, FRAME_HALF = 59, BAR_ROW = 46, BAR_ROWS = 22, GLOW_WIDE = 22, GLOW_HIGH = 111 };
+
+/** The cells of a box of the frame, in its own pixels from the middle of the window and its top. */
+#define FRAME_CELLS(x, y, w, h)                                                                                         \
+    {0.5f * (float)MWUI_PAGE_COLUMNS + (x) * FRAME_PX / GRID_PX, (FRAME_TOP + (y) * FRAME_PX) / GRID_PX,                \
+     (w) * FRAME_PX / GRID_PX, (h) * FRAME_PX / GRID_PX}
 
 /** The nodes of one page. A page that closes and the one that follows it are drawn at once, so each keeps its own. */
 typedef struct PageNodes {
@@ -78,8 +95,8 @@ static MwuiNode *add(MwuiNode node)
 }
 
 /**
- * Appends a picture of the port over a box.
- * @param key The image key.
+ * Appends a picture of the archive over a box.
+ * @param key The record.
  * @param cells The box.
  * @param id The row the picture is a part of, or 0.
  * @param alpha How strong it is drawn while its row is not chosen, 0 for opaque.
@@ -101,6 +118,22 @@ static MwuiNode *add_picture(const char *key, MwuiCells cells, int id, int alpha
 static MwuiNode *add_fill(MwuiCells cells, uint32_t rgb, int alpha)
 {
     return add((MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = alpha, .cells = cells});
+}
+
+/** Appends a gold rectangle, in the gold of the lines and boxes of the archive. */
+static MwuiNode *add_gold(MwuiCells cells, int alpha)
+{
+    return add((MwuiNode){.kind = MWUI_FILL, .gold = 1, .alpha = alpha, .cells = cells});
+}
+
+/**
+ * Appends one of the two upright arrows.
+ * @param up True for the arrow that points up.
+ * @param cells The box.
+ */
+static void add_arrow(bool up, MwuiCells cells)
+{
+    add_picture(UI_ART_ARROWS_UPRIGHT, cells, 0, 0)->part = (MwuiCells){0, up ? 0.0f : 6.0f, 10, 4};
 }
 
 /**
@@ -162,7 +195,7 @@ static void add_edge(int id)
  */
 static void add_rule(float x0, float x1, float y, float thick)
 {
-    (void)add_fill(px(x0, y, x1, y + thick), RGB_RULE, 0);
+    (void)add_gold(px(x0, y, x1, y + thick), 0);
 }
 
 /**
@@ -180,9 +213,9 @@ static void add_strip(void)
         const char *loaded = Pak_LoadedName(i);
         const bool lit = i == s->slot || loaded;
         if (i > 0)
-            (void)add_fill(px(x0, 884.0f, x0 + 2.0f, 944.0f), RGB_RULE, 120);
+            (void)add_gold(px(x0, 884.0f, x0 + 2.0f, 944.0f), 120);
         if (i == s->slot)
-            (void)add_fill(px(x0 + 30.0f, 878.0f, x1 - 30.0f, 912.0f), RGB_LIGHT, ALPHA_LIGHT);
+            (void)add_gold(px(x0 + 30.0f, 878.0f, x1 - 30.0f, 912.0f), ALPHA_LIGHT);
         add_line(MWUI_LABEL, x0, x1, 895.0f, 17.0f, MWUI_ALIGN_CENTRE, numbers[i])->disabled = !lit;
         add_line(MWUI_LABEL, x0 + 6.0f, x1 - 6.0f, 930.0f, 19.0f, MWUI_ALIGN_CENTRE, loaded ? loaded : empty[i])->disabled =
             !lit;
@@ -193,24 +226,55 @@ static void add_strip(void)
 }
 
 /**
- * Appends what every page wears: the dark lined rock, the lit rock of the square, the steel bar and square, the boxed icon
- * above it, the title over its rule and the player strip.
- * @param icon The image key of the boxed icon.
+ * Appends a part of the page that stands from the first picture of the page to its last, while the contents come and go.
+ * @param node The part.
+ */
+static void add_steady(MwuiNode node)
+{
+    node.stays = 1;
+    (void)add(node);
+}
+
+/**
+ * Appends a steady part of a picture of the frame.
+ * @param key The record.
+ * @param part The part of the picture in its own pixels.
+ * @param cells The box.
+ * @param hold Where the sides of the box stay in a wide window.
+ */
+static void add_steel(const char *key, MwuiCells part, MwuiCells cells, MwuiHold hold)
+{
+    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .part = part, .cells = cells, .hold = hold});
+}
+
+/**
+ * Appends what every page wears: the rock, which the cartridge shades evenly from its middle row to black at the top and the
+ * bottom, the scanlines, the steel with the glow at the two sides of the square, the boxed icon above it, the title over its
+ * rule and the player strip. The bar runs on to the edges of a window wider than the pictures.
+ * @param icon The record of the boxed icon.
  * @param title The words.
  */
 static void page_begin(const char *icon, const char *title)
 {
-    const MwuiCells window = {0.0f, 0.0f, (float)MWUI_PAGE_COLUMNS, (float)MWUI_PAGE_ROWS};
-    add_fill(window, RGB_DARK, ALPHA_DARK)->hold = MWUI_HOLD_SPAN;
-    add_picture("pak_scan", window, 0, 0)->hold = MWUI_HOLD_SPAN;
-    (void)add((MwuiNode){.kind = MWUI_FILL, .rock = 1, .cells = px(576.0f, 199.0f, 1344.0f, 997.0f)});
-    MwuiCells band = px(MIDDLE_PX, 532.0f, MIDDLE_PX, 671.0f);
-    band.x = 0.0f;
-    band.w = (float)MWUI_PAGE_COLUMNS;
-    add_picture("pak_band", band, 0, 0)->hold = MWUI_HOLD_SPAN;
-    add_picture("pak_frame", px(536.0f, 176.0f, 1384.0f, 1024.0f), 0, 0);
-    add_picture("pak_halo", px(840.0f, -3.0f, 1080.0f, 187.0f), 0, 150);
-    add_picture(icon, px(878.0f, 30.0f, 1043.0f, 154.0f), 0, 0);
+    const float columns = (float)MWUI_PAGE_COLUMNS, half = 0.5f * (float)MWUI_PAGE_ROWS;
+    add_steady((MwuiNode){.kind = MWUI_FILL, .alpha = 255, .fade_down = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, 0, columns, half}});
+    add_steady((MwuiNode){.kind = MWUI_FILL, .alpha = 255, .fade_down = -1, .hold = MWUI_HOLD_SPAN, .cells = {0, half, columns, half}});
+    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = ALPHA_LINES,
+                          .hold = MWUI_HOLD_SPAN, .cells = {0, 0, columns, 2.0f * half}});
+    const MwuiCells square = FRAME_CELLS(-FRAME_HALF, BAR_ROW, 2 * FRAME_HALF, BAR_ROWS);
+    const MwuiCells bar = {1, BAR_ROW, 2, BAR_ROWS};
+    add_steel(UI_ART_PAK_FRAME_LEFT, bar, (MwuiCells){0, square.y, square.x, square.h}, MWUI_HOLD_LEFT_CENTRE);
+    add_steel(UI_ART_PAK_FRAME_LEFT, bar, (MwuiCells){square.x + square.w, square.y, square.x, square.h}, MWUI_HOLD_CENTRE_RIGHT);
+    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_PAK_GLOW_LEFT, .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,
+                          .cells = FRAME_CELLS(3 - FRAME_HALF, 1.5f, GLOW_WIDE, GLOW_HIGH)});
+    add_steady((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_PAK_GLOW_RIGHT, .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA,
+                          .cells = FRAME_CELLS(FRAME_HALF - 3 - GLOW_WIDE, 1.5f, GLOW_WIDE, GLOW_HIGH)});
+    /* Each half goes without the dark column that ends its bar. */
+    add_steel(UI_ART_PAK_FRAME_LEFT, (MwuiCells){1, 0, FRAME_WIDE - 1, FRAME_HIGH},
+              (MwuiCells)FRAME_CELLS(1 - FRAME_WIDE, 0, FRAME_WIDE - 1, FRAME_HIGH), MWUI_HOLD_CENTRE);
+    add_steel(UI_ART_PAK_FRAME_RIGHT, (MwuiCells){0, 0, FRAME_WIDE - 1, FRAME_HIGH},
+              (MwuiCells)FRAME_CELLS(0, 0, FRAME_WIDE - 1, FRAME_HIGH), MWUI_HOLD_CENTRE);
+    add_picture(icon, px(882.5f, 30.0f, 1037.5f, 154.0f), 0, ALPHA_EMBLEM);
     (void)add_title(260.0f, 34.0f, title);
     add_rule(621.0f, 1299.0f, 300.0f, 5.0f);
     add_strip();
@@ -298,35 +362,37 @@ static void pair(int left, int right)
 }
 
 /**
- * Appends the tick box the cartridge draws beside a player: a thick gold square, with its core lit for the loaded player.
- * @param middle The middle of its row in pixels.
+ * Appends the tick box the cartridge draws beside a player: a thick gold square, filled for the loaded player.
+ * @param left The left edge in pixels.
+ * @param middle The middle of its row.
  * @param ticked True for the loaded player.
  * @param dim True for a greyed row.
  */
-static void add_tick_box(float middle, bool ticked, bool dim)
+static void add_tick_box(float left, float middle, bool ticked, bool dim)
 {
     const int alpha = dim ? 130 : 0;
-    add_fill(px(800.0f, middle - 18.0f, 840.0f, middle + 16.0f), RGB_RULE, alpha);
-    add_fill(px(808.0f, middle - 10.0f, 832.0f, middle + 8.0f), RGB_DARK, 0);
-    if (ticked)
-        add_fill(px(814.0f, middle - 5.0f, 826.0f, middle + 3.0f), RGB_RULE, alpha);
+    (void)add_gold(px(left, middle - 18.0f, left + 40.0f, middle + 16.0f), alpha);
+    if (!ticked)
+        (void)add_fill(px(left + 8.0f, middle - 10.0f, left + 32.0f, middle + 8.0f), RGB_DARK, 0);
 }
 
-/** Builds the menu: the five things a pak is for, each beside its icon, over Back and, for a trial, Continue. */
+/** Builds the menu: the things a pak is for, each beside its icon, over Back and, for a trial, Continue. */
 static void page_menu(void)
 {
     static const struct {
         int id;
         const char *icon, *words;
-    } rows[] = {{PAK_ID_LOAD, "pak_icon_load", "LOAD PLAYERS"},
-                {PAK_ID_CREATE, "pak_icon_create", "CREATE PLAYERS"},
-                {PAK_ID_COPY, "pak_icon_copy", "COPY PLAYERS"},
-                {PAK_ID_DELETE, "pak_icon_delete", "DELETE PLAYERS"},
-                {PAK_ID_MANAGE, "pak_icon_check", "MANAGE CONTROLLER PAK"}};
-    page_begin("pak_icon_pak", "CONTROLLER PAK");
+    } rows[] = {{PAK_ID_LOAD, UI_ART_PAK_LOAD, "LOAD PLAYERS"},
+                {PAK_ID_CREATE, UI_ART_PAK_CREATE, "CREATE PLAYERS"},
+                {PAK_ID_COPY, UI_ART_PAK_COPY, "COPY PLAYERS"},
+                {PAK_ID_DELETE, UI_ART_PAK_DELETE, "DELETE PLAYERS"},
+                {PAK_ID_MANAGE, UI_ART_PAK_MANAGE, "MANAGE CONTROLLER PAK"},
+                {PAK_ID_NEW_PAK, UI_ART_PAK_CARD, "CREATE PAK"},
+                {PAK_ID_IMPORT, UI_ART_PAK_CARD, "IMPORT PAK"}};
+    page_begin(UI_ART_PAK_CARD, "CONTROLLER PAK");
     for (int i = 0; i < (int)(sizeof rows / sizeof rows[0]); ++i) {
-        const float middle = 362.0f + 82.0f * (float)i;
-        add_picture(rows[i].icon, px(622.0f, middle - 29.0f, 699.0f, middle + 29.0f), rows[i].id, ALPHA_ICON);
+        const float middle = 340.0f + 63.0f * (float)i;
+        add_picture(rows[i].icon, px(627.0f, middle - 26.0f, 692.0f, middle + 26.0f), rows[i].id, ALPHA_ICON);
         MwuiNode *row = add_line(MWUI_BUTTON, 722.0f, 1299.0f, middle, 29.0f, MWUI_ALIGN_LEFT, rows[i].words);
         row->id = rows[i].id;
     }
@@ -334,7 +400,8 @@ static void page_menu(void)
     back->id = PAK_ID_BACK;
     if (Pak_State()->trials)
         add_option(PAK_ID_CONTINUE, 1060.0f, 1299.0f, 794.0f, 29.0f, "CONTINUE");
-    static const int order[] = {PAK_ID_LOAD, PAK_ID_CREATE, PAK_ID_COPY, PAK_ID_DELETE, PAK_ID_MANAGE, PAK_ID_BACK};
+    static const int order[] = {PAK_ID_LOAD,   PAK_ID_CREATE,  PAK_ID_COPY,   PAK_ID_DELETE,
+                                PAK_ID_MANAGE, PAK_ID_NEW_PAK, PAK_ID_IMPORT, PAK_ID_BACK};
     walk(order, (int)(sizeof order / sizeof order[0]));
     pair(PAK_ID_BACK, PAK_ID_CONTINUE);
     s_page->light_left = 610.0f;
@@ -352,7 +419,7 @@ static void add_players(bool pressable)
         const float middle = 350.0f + 54.0f * (float)i;
         const char *name = s->profile_names[i][0] ? s->profile_names[i] : "<EMPTY>";
         const bool dim = pressable ? !Pak_Can(PAK_ID_ROW + i) : !s->profile_names[i][0];
-        add_tick_box(middle, Pak_Ticked(i) && s->profile_names[i][0], dim);
+        add_tick_box(800.0f, middle, Pak_Ticked(i) && s->profile_names[i][0], dim);
         MwuiNode *row = add_line(pressable ? MWUI_BUTTON : MWUI_LABEL, 868.0f, 1290.0f, middle, 28.0f, MWUI_ALIGN_LEFT, name);
         row->disabled = dim;
         row->id = pressable ? PAK_ID_ROW + i : 0;
@@ -362,10 +429,10 @@ static void add_players(bool pressable)
 /** The title and the icon of each use of the player list. */
 static const struct {
     const char *icon, *title;
-} k_verbs[] = {[PAK_VERB_LOAD] = {"pak_icon_load", "LOAD PLAYERS"},
-               [PAK_VERB_CREATE] = {"pak_icon_create", "CREATE PLAYERS"},
-               [PAK_VERB_COPY] = {"pak_icon_copy", "COPY PLAYERS"},
-               [PAK_VERB_DELETE] = {"pak_icon_delete", "DELETE PLAYERS"}};
+} k_verbs[] = {[PAK_VERB_LOAD] = {UI_ART_PAK_LOAD, "LOAD PLAYERS"},
+               [PAK_VERB_CREATE] = {UI_ART_PAK_CREATE, "CREATE PLAYERS"},
+               [PAK_VERB_COPY] = {UI_ART_PAK_COPY, "COPY PLAYERS"},
+               [PAK_VERB_DELETE] = {UI_ART_PAK_DELETE, "DELETE PLAYERS"}};
 
 /** Builds the player list over Done. */
 static void page_list(void)
@@ -385,7 +452,7 @@ static void page_list(void)
 static void page_name(void)
 {
     const PakState *s = Pak_State();
-    page_begin("pak_icon_create", "NEW PLAYER");
+    page_begin(UI_ART_PAK_CREATE, "NEW PLAYER");
     const float at = 672.0f + 96.0f * (float)s->cursor;
     for (int i = 0; i < PAK_NAME_CHARS; ++i) {
         const float middle = 672.0f + 96.0f * (float)i;
@@ -394,11 +461,11 @@ static void page_name(void)
         if (letter[0] != '\0' && letter[0] != ' ')
             add_line(MWUI_LABEL, middle - 46.0f, middle + 46.0f, 414.0f, 62.0f, MWUI_ALIGN_CENTRE, letter)->id =
                 typed ? PAK_ID_NAME_SLOT : 0;
-        (void)add_fill(px(middle - 40.0f, 457.0f, middle + 41.0f, typed ? 465.0f : 462.0f), typed ? 0xFFCC42 : RGB_RULE, 0);
+        (void)add_gold(px(middle - 40.0f, 457.0f, middle + 41.0f, typed ? 465.0f : 462.0f), 0);
     }
     (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_NAME_SLOT, .bare = 1, .cells = px(at - 46.0f, 376.0f, at + 46.0f, 470.0f)});
-    add_picture("pak_arrow_up", px(at - 22.0f, 345.0f, at + 22.0f, 367.0f), 0, 0);
-    add_picture("pak_arrow_down", px(at - 22.0f, 481.0f, at + 22.0f, 503.0f), 0, 0);
+    add_arrow(true, px(at - 27.0f, 345.0f, at + 27.0f, 367.0f));
+    add_arrow(false, px(at - 27.0f, 481.0f, at + 27.0f, 503.0f));
     (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_NAME_ARROW_UP, .bare = 1,
                          .cells = px(at - 32.0f, 336.0f, at + 32.0f, 374.0f)});
     (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = PAK_ID_NAME_ARROW_DOWN, .bare = 1,
@@ -406,13 +473,13 @@ static void page_name(void)
     add_edge(PAK_ID_NAME_UP);
     add_edge(PAK_ID_NAME_DOWN);
     add_rule(621.0f, 1299.0f, 528.0f, 5.0f);
-    add_picture("pak_arrow_up", px(766.0f, 562.0f, 802.0f, 580.0f), 0, 0);
-    add_picture("pak_arrow_down", px(766.0f, 586.0f, 802.0f, 604.0f), 0, 0);
+    add_arrow(true, px(761.0f, 562.0f, 806.0f, 580.0f));
+    add_arrow(false, px(761.0f, 586.0f, 806.0f, 604.0f));
     (void)add_line(MWUI_LABEL, 834.0f, 1290.0f, 582.0f, 32.0f, MWUI_ALIGN_LEFT, "- LETTERS");
-    add_picture("pak_arrow_left", px(760.0f, 632.0f, 781.0f, 670.0f), 0, 0);
-    add_picture("pak_arrow_right", px(788.0f, 632.0f, 809.0f, 670.0f), 0, 0);
+    add_picture(UI_ART_ARROW_LEFT, px(763.0f, 629.0f, 780.0f, 671.0f), 0, 0);
+    add_picture(UI_ART_ARROW_RIGHT, px(787.0f, 629.0f, 804.0f, 671.0f), 0, 0);
     (void)add_line(MWUI_LABEL, 834.0f, 1290.0f, 650.0f, 32.0f, MWUI_ALIGN_LEFT, "- NEXT SLOT");
-    add_picture("pak_button_a", px(760.0f, 694.0f, 808.0f, 742.0f), 0, 0);
+    add_picture(UI_ART_BUTTON_A, px(760.0f, 694.0f, 808.0f, 742.0f), 0, 0);
     add_line(MWUI_BUTTON, 834.0f, 1020.0f, 718.0f, 32.0f, MWUI_ALIGN_LEFT, "- DONE")->id = PAK_ID_OK;
     add_rule(621.0f, 1299.0f, 768.0f, 3.0f);
     (void)add_title(800.0f, 19.0f, "59 CHARACTERS, THEN A AGAIN");
@@ -429,7 +496,7 @@ static void page_name(void)
 static void page_target(void)
 {
     static const char *const words[PAK_SLOTS] = {"CONTROLLER 1", "CONTROLLER 2", "CONTROLLER 3", "CONTROLLER 4"};
-    page_begin("pak_icon_copy", "COPY PLAYERS");
+    page_begin(UI_ART_PAK_COPY, "COPY PLAYERS");
     (void)add_title(366.0f, 30.0f, "COPY PLAYER TO WHICH");
     (void)add_title(418.0f, 30.0f, "CONTROLLER?");
     int order[PAK_SLOTS + 1];
@@ -462,14 +529,14 @@ static void page_manage(void)
     int last_used = 0;
     for (int i = 0; i < PAK_NOTES; ++i)
         last_used = s->note_names[i][0] ? i : last_used;
-    page_begin("pak_icon_check", "MANAGE CONTROLLER PAK");
+    page_begin(UI_ART_PAK_MANAGE, "MANAGE CONTROLLER PAK");
     int rows[PAK_NOTE_ROWS];
     for (int r = 0; r < PAK_NOTE_ROWS; ++r) {
         const float middle = 362.0f + 62.0f * (float)r;
         char words[WORD_BYTES];
         note_words(s->note_top + r, words);
         if (s->focus == PAK_ID_NOTE_DELETE && s->note == s->note_top + r)
-            (void)add_fill(px(670.0f, middle - 28.0f, 1250.0f, middle + 28.0f), RGB_LIGHT, ALPHA_CHOSEN);
+            (void)add_gold(px(670.0f, middle - 28.0f, 1250.0f, middle + 28.0f), ALPHA_CHOSEN);
         MwuiNode *row = add_line(MWUI_BUTTON, 690.0f, 1240.0f, middle, 32.0f, MWUI_ALIGN_LEFT, words);
         row->id = rows[r] = PAK_ID_NOTE + r;
     }
@@ -498,7 +565,40 @@ static void page_manage(void)
     pair(PAK_ID_NOTE_DELETE, PAK_ID_DONE);
 }
 
-/** Builds the notice of a pak that is missing, damaged or full, with what can be done about it. */
+/** Builds the shelf: the paks that can take the place of the one in the controller, which is ticked, over a file from anywhere
+ * and Done. The number of a controller stands beside the pak it has. */
+static void page_shelf(void)
+{
+    static const char *const numbers[PAK_SLOTS] = {"1P", "2P", "3P", "4P"};
+    const PakState *s = Pak_State();
+    int order[PAK_SHELF_ROWS + 2];
+    int count = 0;
+    page_begin(UI_ART_PAK_CARD, "IMPORT PAK");
+    for (int r = 0; r < PAK_SHELF_ROWS && s->shelf_top + r < s->shelf_count; ++r) {
+        const float middle = 350.0f + 62.0f * (float)r;
+        const int holder = Pak_ShelfHolder(s->shelf_top + r);
+        char name[PAK_SHELF_TEXT];
+        Pak_ShelfName(s->shelf_top + r, name);
+        add_tick_box(640.0f, middle, holder == s->slot, false);
+        MwuiNode *row = add_line(MWUI_BUTTON, 708.0f, 1210.0f, middle, 30.0f, MWUI_ALIGN_LEFT, name);
+        row->id = order[count++] = PAK_ID_SHELF + r;
+        if (holder >= 0)
+            (void)add_line(MWUI_LABEL, 1220.0f, 1290.0f, middle, 24.0f, MWUI_ALIGN_RIGHT, numbers[holder]);
+    }
+    add_rule(621.0f, 1299.0f, 648.0f, 3.0f);
+    add_option(order[count++] = PAK_ID_FILE, 700.0f, 1220.0f, 706.0f, 32.0f, "OPEN A FILE");
+    add_option(order[count++] = PAK_ID_DONE, 860.0f, 1060.0f, 794.0f, 36.0f, "DONE");
+    add_edge(PAK_ID_SHELF_UP);
+    add_edge(PAK_ID_SHELF_DOWN);
+    walk(order, count);
+    MwuiNode *first = row_of(PAK_ID_SHELF), *last = row_of(PAK_ID_SHELF + PAK_SHELF_ROWS - 1);
+    if (first && s->shelf_top > 0)
+        steps_of(first)->up = PAK_ID_SHELF_UP;
+    if (last && s->shelf_top + PAK_SHELF_ROWS < s->shelf_count)
+        steps_of(last)->down = PAK_ID_SHELF_DOWN;
+}
+
+/** Builds the notice of a pak that is damaged or full, with what can be done about it. */
 static void page_notice(void)
 {
     const PakState *s = Pak_State();
@@ -507,16 +607,11 @@ static void page_notice(void)
         (void)snprintf(title, sizeof title, "DAMAGED CONTROLLER PAK");
     if (s->notice == PAK_NOTICE_FULL)
         (void)snprintf(title, sizeof title, "CONTROLLER PAK %d FULL", s->slot + 1);
-    page_begin("pak_icon_pak", title);
+    page_begin(UI_ART_PAK_CARD, title);
     add_rule(681.0f, 1240.0f, 478.0f, 3.0f);
     int order[3];
     int count = 0;
     switch (s->notice) {
-    case PAK_NOTICE_ABSENT:
-        (void)add_title(392.0f, 32.0f, "NO CONTROLLER PAK FOUND");
-        add_option(order[count++] = PAK_ID_RETRY, 760.0f, 1160.0f, 576.0f, 38.0f, "RETRY");
-        add_option(order[count++] = PAK_ID_DONE, 760.0f, 1160.0f, 672.0f, 32.0f, "DONE");
-        break;
     case PAK_NOTICE_DAMAGED:
         (void)add_title(392.0f, 32.0f, "GAME CANNOT BE SAVED");
         add_option(order[count++] = PAK_ID_REPAIR, 640.0f, 1280.0f, 576.0f, 38.0f, "ATTEMPT REPAIR");
@@ -542,7 +637,7 @@ static void page_ask(void)
     const char *yes = "YES", *no = "NO";
     switch (s->ask) {
     case PAK_ASK_CREATE:
-        page_begin("pak_icon_create", "CREATE PLAYERS");
+        page_begin(UI_ART_PAK_CREATE, "CREATE PLAYERS");
         add_players(false);
         add_rule(621.0f, 1299.0f, 556.0f, 5.0f);
         (void)add_title(612.0f, 32.0f, "CREATE NEW PLAYER");
@@ -550,30 +645,30 @@ static void page_ask(void)
         (void)add_title(690.0f, 54.0f, name);
         break;
     case PAK_ASK_ANOTHER:
-        page_begin("pak_icon_create", "CREATE PLAYERS");
+        page_begin(UI_ART_PAK_CREATE, "CREATE PLAYERS");
         (void)add_title(612.0f, 32.0f, "CREATE ANOTHER PLAYER?");
         no = "DONE";
         break;
     case PAK_ASK_NONE_FOUND:
-        page_begin("pak_icon_create", "CONTROLLER PAK");
+        page_begin(UI_ART_PAK_CREATE, "CONTROLLER PAK");
         (void)add_title(460.0f, 32.0f, "NO RAGE WARS PLAYERS");
         (void)add_title(520.0f, 32.0f, "DETECTED.");
         (void)add_title(640.0f, 32.0f, "CREATE PLAYER?");
         break;
     case PAK_ASK_COPY:
-        page_begin("pak_icon_copy", "COPY PLAYERS");
+        page_begin(UI_ART_PAK_COPY, "COPY PLAYERS");
         (void)add_title(500.0f, 32.0f, "COPY");
         (void)add_title(590.0f, 54.0f, held);
         (void)add_title(680.0f, 32.0f, "TO YOUR CONTROLLER PAK?");
         break;
     case PAK_ASK_DELETE:
-        page_begin("pak_icon_delete", "DELETE PLAYERS");
+        page_begin(UI_ART_PAK_DELETE, "DELETE PLAYERS");
         (void)add_title(500.0f, 32.0f, "DELETE");
         (void)add_title(590.0f, 54.0f, held);
         (void)add_title(680.0f, 32.0f, "FROM YOUR CONTROLLER PAK?");
         break;
     case PAK_ASK_NOTE:
-        page_begin("pak_icon_check", "MANAGE CONTROLLER PAK");
+        page_begin(UI_ART_PAK_MANAGE, "MANAGE CONTROLLER PAK");
         (void)add_title(470.0f, 32.0f, "DELETE");
         note_words(s->note, name);
         (void)add_title(550.0f, 40.0f, name);
@@ -581,11 +676,17 @@ static void page_ask(void)
         (void)add_title(692.0f, 30.0f, "CONTROLLER PAK?");
         break;
     case PAK_ASK_REPAIR:
-        page_begin("pak_icon_pak", "DAMAGED CONTROLLER PAK");
+        page_begin(UI_ART_PAK_CARD, "DAMAGED CONTROLLER PAK");
         (void)add_title(500.0f, 32.0f, "REPAIR MAY CAUSE PREVIOUS");
         (void)add_title(562.0f, 32.0f, "SAVED DATA TO BE LOST");
         yes = "ATTEMPT REPAIR";
         no = "CANCEL";
+        break;
+    case PAK_ASK_NEW_PAK:
+        page_begin(UI_ART_PAK_CARD, "CREATE PAK");
+        (void)add_title(480.0f, 32.0f, "CREATE A NEW");
+        (void)add_title(542.0f, 32.0f, "CONTROLLER PAK?");
+        (void)add_title(650.0f, 26.0f, "THE PAK IN USE STAYS SAVED");
         break;
     }
     add_option(PAK_ID_YES, 610.0f, 970.0f, 800.0f, 38.0f, yes);
@@ -628,7 +729,7 @@ static const char *message_line(int index, int *length)
 static void page_result(void)
 {
     int length = 0;
-    page_begin("pak_icon_pak", "CONTROLLER PAK");
+    page_begin(UI_ART_PAK_CARD, "CONTROLLER PAK");
     for (int i = 0;; ++i) {
         const char *line = message_line(i, &length);
         if (!line)
@@ -661,17 +762,18 @@ static void light_row(int id)
         box.x = sides.x;
         box.w = sides.w;
     }
-    add_fill(box, RGB_LIGHT, ALPHA_LIGHT);
+    (void)add_gold(box, ALPHA_LIGHT);
 }
 
 /**
  * Tells whether a row only takes a move, so the cursor never rests on it.
  * @param id The row.
- * @return True for the rows above and below the name letter and the notes.
+ * @return True for the rows above and below the name letter, the notes and the shelf.
  */
 static bool is_edge(int id)
 {
-    return id == PAK_ID_NAME_UP || id == PAK_ID_NAME_DOWN || id == PAK_ID_NOTE_UP || id == PAK_ID_NOTE_DOWN;
+    return id == PAK_ID_NAME_UP || id == PAK_ID_NAME_DOWN || id == PAK_ID_NOTE_UP || id == PAK_ID_NOTE_DOWN ||
+           id == PAK_ID_SHELF_UP || id == PAK_ID_SHELF_DOWN;
 }
 
 /**
@@ -692,7 +794,8 @@ static const MwuiNode *page_end(int opens, int *focus_id)
         chosen = is_row(&s_page->node[i]) && !is_edge(s_page->node[i].id) ? s_page->node[i].id : 0;
     Pak_Focus(chosen);
     light_row(chosen);
-    s_page->root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .children = s_page->node, .child_count = s_page->count};
+    s_page->root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .children = s_page->node, .child_count = s_page->count,
+                              .chrome = Pak_PageOwner(Pak_State()->page) == PAK_OWNER_PAGES ? PAGE_CHROME_PAK : 0};
     if (focus_id)
         *focus_id = chosen;
     return &s_page->root;
@@ -709,7 +812,8 @@ static bool state_valid(const PakState *s)
     const bool profile_ok = s->profile >= 0 && s->profile < PAK_PROFILES;
     const bool cursor_ok = s->cursor >= 0 && s->cursor < PAK_NAME_CHARS;
     const bool note_ok = s->note >= 0 && s->note < PAK_NOTES && s->note_top >= 0 && s->note_top <= PAK_NOTES - PAK_NOTE_ROWS;
-    const bool kinds_ok = (unsigned)s->verb <= PAK_VERB_DELETE && (unsigned)s->ask <= PAK_ASK_REPAIR &&
+    const bool shelf_ok = s->shelf_top >= 0 && s->shelf_top <= s->shelf_count && s->shelf_count <= IN_PAK_SHELF_FILES;
+    const bool kinds_ok = shelf_ok && (unsigned)s->verb <= PAK_VERB_DELETE && (unsigned)s->ask <= PAK_ASK_NEW_PAK &&
                           (unsigned)s->notice <= PAK_NOTICE_FULL;
     if (!slot_ok || !profile_ok || !cursor_ok || !note_ok || !kinds_ok)
         return false;
@@ -756,9 +860,12 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     case PAK_PAGE_MANAGE:
         page_manage();
         return page_end(PAK_ID_DONE, focus_id);
+    case PAK_PAGE_SHELF:
+        page_shelf();
+        return page_end(0, focus_id);
     case PAK_PAGE_NOTICE:
         page_notice();
-        return page_end(s->notice == PAK_NOTICE_ABSENT ? PAK_ID_DONE : 0, focus_id);
+        return page_end(0, focus_id);
     case PAK_PAGE_ASK:
         page_ask();
         return page_end(PAK_ID_NO, focus_id);

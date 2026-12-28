@@ -2,10 +2,12 @@
 /**
  * @module The Controller Pak pages: the UI_Scene trees of screens 19 and 29 over the per player card store of the Input plugin.
  *
- * Every page wears one frame: the rock, a steel bar across the middle of the whole window, a steel square on the bar with the
- * warm lined rock inside it, the boxed icon of the page above the square and nothing in the corners of the window. Screen 19
- * carries the menu (load, create, copy and delete players, manage the pak), the player list, the name entry, the copy target,
- * the notes of the pak and the notice of a pak that is missing, damaged or full. Screen 29 is the dialog layer over it: every
+ * Every page wears the frame of the cartridge, drawn from the pictures of its menu archive: the rock, a steel bar across the
+ * middle of the whole window, a steel square on the bar with the lined rock inside it, the boxed icon of the page above the
+ * square and nothing in the corners of the window. Every controller always has a pak in it. Screen 19 carries the menu (load,
+ * create, copy and delete players, manage the pak, make a new pak and import one), the player list, the name entry, the copy
+ * target, the notes of the pak, the shelf of paks and the notice of a pak that is damaged or full. Screen 29 is the dialog
+ * layer over it: every
  * question and the result of a failed action. The player strip at the foot of the square tells whose pak is shown. One cursor
  * serves every controller, but only the one that opened a name or a question is heard until it closes. The model under the
  * pages reads and writes the card only through IN_PakRead and IN_PakWrite.
@@ -30,12 +32,13 @@ enum { PAK_OWNER_PAGES = 19, PAK_OWNER_DIALOG = 29 };
 
 /** The pages. The ones from PAK_PAGE_ASK on belong to the dialog screen. */
 typedef enum PakPage {
-    PAK_PAGE_MENU = 0, /* the five things a pak is for */
+    PAK_PAGE_MENU = 0, /* the things a pak is for */
     PAK_PAGE_LIST,     /* the four players of the pak, to load, create, copy or delete */
     PAK_PAGE_NAME,     /* the seven letters of a new player */
     PAK_PAGE_TARGET,   /* the controller a player is copied to */
     PAK_PAGE_MANAGE,   /* the notes of the pak */
-    PAK_PAGE_NOTICE,   /* a pak that is missing, damaged or full */
+    PAK_PAGE_SHELF,    /* the paks that can take the place of the one in the controller */
+    PAK_PAGE_NOTICE,   /* a pak that is damaged or full */
     PAK_PAGE_ASK,      /* a question */
     PAK_PAGE_RESULT,   /* what went wrong with the last action */
     PAK_PAGE_COUNT
@@ -52,11 +55,12 @@ typedef enum PakAsk {
     PAK_ASK_COPY,
     PAK_ASK_DELETE,
     PAK_ASK_NOTE,       /* delete a note of the pak */
-    PAK_ASK_REPAIR
+    PAK_ASK_REPAIR,
+    PAK_ASK_NEW_PAK     /* put a new blank pak in the controller */
 } PakAsk;
 
 /** Why the notice is up. */
-typedef enum PakNotice { PAK_NOTICE_ABSENT = 0, PAK_NOTICE_DAMAGED, PAK_NOTICE_FULL } PakNotice;
+typedef enum PakNotice { PAK_NOTICE_DAMAGED = 0, PAK_NOTICE_FULL } PakNotice;
 
 /** Counts of the card. */
 enum {
@@ -68,6 +72,8 @@ enum {
     PAK_NOTE_TEXT = 24,    /* room for the name of a note with its extension */
     PAK_NOTES = IN_CPAK_NOTES,
     PAK_NOTE_ROWS = 3,     /* the notes the manage page shows at once */
+    PAK_SHELF_ROWS = 5,    /* the paks the shelf shows at once */
+    PAK_SHELF_TEXT = 24,   /* room for the name of a pak of the shelf */
     PAK_PLAYER_NOTE_PAGES = 7,
     PAK_ANY_SEAT = -1      /* no name and no question is up, so every controller is heard */
 };
@@ -81,6 +87,8 @@ enum {
     PAK_ID_DELETE = 33,           /* menu: delete players */
     PAK_ID_COPY = 34,             /* menu: copy players */
     PAK_ID_MANAGE = 35,           /* menu: manage the pak */
+    PAK_ID_NEW_PAK = 36,          /* menu: put a new blank pak in the controller */
+    PAK_ID_IMPORT = 37,           /* menu: put another pak in the controller */
     PAK_ID_LOAD = 31,             /* menu: load players */
     PAK_ID_ROW = 40,              /* + profile, 4 ids: a row of the player list */
     PAK_ID_DONE = 44,
@@ -101,7 +109,11 @@ enum {
     PAK_ID_RETRY = 97,
     PAK_ID_REPAIR = 98,
     PAK_ID_UNSAVED = 99,          /* continue without saving */
-    PAK_ID_OPEN_MANAGE = 100
+    PAK_ID_OPEN_MANAGE = 100,
+    PAK_ID_SHELF = 110,           /* + visible row, PAK_SHELF_ROWS ids */
+    PAK_ID_SHELF_UP = 115,        /* up from the first visible pak: the list scrolls */
+    PAK_ID_SHELF_DOWN = 116,
+    PAK_ID_FILE = 117             /* shelf: open a pak file from anywhere */
 };
 
 /** The state the pages show. */
@@ -114,7 +126,6 @@ typedef struct PakState {
     int slot;                    /* the controller whose pak is shown */
     int profile;                 /* the player of the pak a name, a question or a copy is about */
     int target;                  /* the controller a player is copied to */
-    bool present;                /* the slot holds a card or something in the place of one */
     bool unusable;               /* what it holds is no Controller Pak that can be used */
     bool full;                   /* the card has no player note and no room for one */
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
@@ -125,6 +136,9 @@ typedef struct PakState {
     int free_pages;
     int note;                    /* the note the manage page has chosen */
     int note_top;                /* the first note it shows */
+    int shelf_count;             /* the paks of the shelf */
+    int shelf_top;               /* the first pak it shows */
+    int plugs;                   /* counts the paks put in since the pages opened */
     char name[PAK_NAME_BYTES];   /* the name being typed, ended by the first letter never visited */
     int cursor;
     int focus;
@@ -134,6 +148,34 @@ typedef struct PakState {
     bool finished;
     bool trials;                 /* a one player trial opened the pages, so they offer Continue */
 } PakState;
+
+/** What the pages need of the program around them. */
+typedef struct PakHost {
+    /** Lets the player pick a pak file and copies it onto the shelf. The path is empty when the player picked none. */
+    int (*import)(char *path, size_t capacity);
+    /** Saves the settings after another pak went into a controller. */
+    int (*plugged)(void);
+} PakHost;
+
+/**
+ * Binds the program around the pages. The menu refuses IMPORT PAK from a file while no import is bound.
+ * @param host The calls, which are copied, or nullptr to unbind them.
+ */
+void Pak_HostSet(const PakHost *host);
+
+/**
+ * Gives the name of a pak of the shelf as the page shows it: its file name in capitals with no folder and no ending.
+ * @param index The pak, from 0.
+ * @param out Receives PAK_SHELF_TEXT characters, empty for an index past the last pak.
+ */
+void Pak_ShelfName(int index, char out[PAK_SHELF_TEXT]);
+
+/**
+ * Finds the controller that has a pak of the shelf in it.
+ * @param index The pak, from 0.
+ * @return The zero based slot, or -1.
+ */
+int Pak_ShelfHolder(int index);
 
 /**
  * Reads a whole card through IN_PakRead.
@@ -214,8 +256,7 @@ void Pak_BeginTrials(int seat);
  * Reads the card of a slot into the state: its players, its notes and whether it has room for a player note. A player note
  * that cannot be read holds no player, as the cartridge has it.
  * @param slot Zero based slot.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, MOTECH_ERR_CONTRACT for one that IN_PakCheck calls unusable, or
- *         the error of the read.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a pak that IN_PakCheck does not call ready, or the error of the read.
  */
 int Pak_Load(int slot);
 
@@ -259,16 +300,9 @@ const char *Pak_LoadedName(int slot);
 int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
- * Tells whether a controller has a cell of the strip the pointer can go to.
- * @param slot Zero based slot.
- * @return True for the first player, and for one with a controller or anything in the slot of the card.
- */
-bool Pak_SeatOffered(int slot);
-
-/**
  * Shows the pak of another controller from the menu.
  * @param slot Zero based slot.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a slot that is not offered.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a number that is no slot or a page that is not the menu.
  */
 int Pak_SeatShow(int slot);
 

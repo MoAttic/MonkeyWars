@@ -55,6 +55,21 @@
 #define UI_ART_TEAM_BADGES {"0095", "0096", "0097", "0098", "0099"}
 #define UI_ART_TEAM_FRAMES {"0042", "0048", "0041", "0047", "0046"}
 
+/* The Controller Pak pages: the two halves of the steel square with the bar on each side of it, the lined glow inside its left
+ * and right edge, the boxed icons, the button and the arrows of the name entry. The two upright arrows are one picture. */
+#define UI_ART_PAK_FRAME_RIGHT "0004"
+#define UI_ART_PAK_FRAME_LEFT "0005"
+#define UI_ART_PAK_GLOW_RIGHT "0015"
+#define UI_ART_PAK_GLOW_LEFT "0016"
+#define UI_ART_PAK_COPY "0058"
+#define UI_ART_PAK_CREATE "0059"
+#define UI_ART_PAK_DELETE "0060"
+#define UI_ART_PAK_MANAGE "0061"
+#define UI_ART_PAK_CARD "0062"
+#define UI_ART_PAK_LOAD "0063"
+#define UI_ART_BUTTON_A "0183"
+#define UI_ART_ARROWS_UPRIGHT "0184"
+
 /* The two halves of a chain link, its upright and its cross bar. */
 #define UI_ART_LINK_LEFT "0189"
 #define UI_ART_LINK_RIGHT "0192"

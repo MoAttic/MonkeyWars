@@ -15,7 +15,7 @@
 #include "sys/sys_engine.h"
 #include "sys/sys_public.h"
 
-enum { FILES_MAX = 8, PATH_MAX_BYTES = 128 };
+enum { FILES_MAX = 32, PATH_MAX_BYTES = 128 };
 
 typedef struct MemFile {
     char path[PATH_MAX_BYTES];
@@ -134,9 +134,15 @@ static int mem_mkdir(void *self, const char *path)
 static int mem_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
 {
     (void)self;
-    (void)dir;
-    (void)fn;
-    (void)user;
+    const size_t length = strlen(dir);
+    for (size_t i = 0; i < FILES_MAX; ++i) {
+        const char *path = files[i].path;
+        if (!files[i].data || strncmp(path, dir, length) != 0 || path[length] != '/' || strchr(path + length + 1, '/'))
+            continue;
+        const int status = fn(user, path + length + 1);
+        if (status != 0)
+            return status;
+    }
     return MOTECH_OK;
 }
 

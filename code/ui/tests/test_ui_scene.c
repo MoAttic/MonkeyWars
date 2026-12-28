@@ -2059,6 +2059,7 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_RIGHT, .cells = {213, 0, 71, 222}},
         {.kind = MWUI_FILL, .gold = 1, .cells = {100, 50, 40, 100}},
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .pane = 1, .cells = {71, 0, 22, 222}},
+        {.kind = MWUI_FILL, .gold = 1, .stays = 1, .cells = {150, 20, 55, 30}},
     };
     static const MwuiNode late_body[] = {
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .cells = {0, 0, 71, 222}},
@@ -2087,6 +2088,9 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                "the middle stays hidden while the doors move");
     Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
     Test_Check(fills_of(22.0f * 4.0f, nullptr) == 0, "a pane of glass held to a side stays off the door of that side");
+    float stands = 0.0f;
+    Test_Check(fills_of(55.0f * 4.0f, &stands) == 1 && near(stands, 150.0f * 4.0f, 1.0f),
+               "a part that stays stands in its place on the first picture");
     for (int tick = 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
         UI_SceneTick(&events);
     reset(-1);
@@ -2107,8 +2111,12 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                    near(right, tw - side + menu_door_offset(false, 0) * MENU_DOOR_TRAVEL * tw, 1.5f),
                "a leaving door moves a third of the original's travel on its first tick");
     int ticks = 1;
-    for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
+    for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks) {
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(55.0f * 4.0f, nullptr) == 1,
+                   "a part that stays stands until the last picture of the doors");
         UI_SceneTick(&events);
+    }
     Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS, "doors part and shut again with no hold");
 
     /* A late picture waits out the doors and the 15 frames after them, then fades in by quarters and stays. */

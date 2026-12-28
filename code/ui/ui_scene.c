@@ -185,8 +185,9 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
 }
 
 /**
- * Moves every box that stays with a console of a cartridge page out past its side of the screen, and drops every other box:
- * the glass between the consoles and what stands on it show once the doors are shut.
+ * Moves every box that stays with a console of a cartridge page out past its side of the screen, keeps the ones that stay
+ * where they are, and drops every other box: the glass between the consoles and what stands on it show once the doors are
+ * shut.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
  * @param shown how far the doors are in, 0 gone and 1 at rest
@@ -198,8 +199,6 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
     MwuiHold held[UI_SCENE_MAX_BOXES];
     MwuiHold side[UI_SCENE_MAX_BOXES];
     int kept = 0;
-    if (!(shown > 0.0f))
-        return 0;
     /* Each side moves outward by the same share of the 4:3 picture, however wide the window is. */
     const float travel = (1.0f - shown) * MENU_DOOR_TRAVEL * fminf(whole.x1 - whole.x0, (whole.y1 - whole.y0) * 4.0f / 3.0f);
     for (int i = 0; i < n; ++i) {
@@ -209,12 +208,15 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
             held[depth] = node->hold;
         else
             held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
-        if (node->kind == MWUI_PAGE || node->pane || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
+        const bool door = shown > 0.0f && !node->pane && (held[depth] == MWUI_HOLD_LEFT || held[depth] == MWUI_HOLD_RIGHT);
+        if (node->kind == MWUI_PAGE || (!door && !node->stays))
             continue;
-        side[kept] = held[depth];
+        side[kept] = node->stays ? MWUI_HOLD_CENTRE : held[depth];
         boxes[kept++] = boxes[i];
     }
     for (int i = 0; i < kept; ++i) {
+        if (side[i] == MWUI_HOLD_CENTRE)
+            continue;
         const float x = side[i] == MWUI_HOLD_RIGHT ? travel : -travel;
         boxes[i].rect.x0 += x;
         boxes[i].rect.x1 += x;

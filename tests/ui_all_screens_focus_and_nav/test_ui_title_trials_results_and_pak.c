@@ -478,12 +478,12 @@ static void cartridge_text(void) {
 
 static void pak(void) {
     PakState *state = Pak_State();
-    static const PakPage pages[] = {PAK_PAGE_MENU,   PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TARGET,
-                                    PAK_PAGE_MANAGE, PAK_PAGE_NOTICE, PAK_PAGE_ASK,  PAK_PAGE_RESULT};
+    static const PakPage pages[] = {PAK_PAGE_MENU,  PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TARGET, PAK_PAGE_MANAGE,
+                                    PAK_PAGE_SHELF, PAK_PAGE_NOTICE, PAK_PAGE_ASK,  PAK_PAGE_RESULT};
     for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p)
         for (int slot = 0; slot < PAK_SLOTS; ++slot)
             for (int variant = 0; variant < 2; ++variant) {
-                *state = (PakState){.page = pages[p], .slot = slot, .trials = variant != 0, .present = variant != 0};
+                *state = (PakState){.page = pages[p], .slot = slot, .trials = variant != 0, .unusable = variant == 0};
                 if (variant) {
                     memset(state->name, 'W', PAK_NAME_CHARS);
                     state->cursor = PAK_NAME_CHARS - 1;

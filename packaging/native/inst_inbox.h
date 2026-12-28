@@ -134,7 +134,8 @@ bool inst_inbox_validate_cpak(const char *path, bool *out_is_dex, char *err, siz
 
 /**
  * Validates src_path as an N64 Controller Pak or DexDrive container and copies it atomically into
- * <user_dir>/saves/<stem>.mpk.
+ * <user_dir>/saves/<stem>.mpk, or <stem>-1.mpk and up while another pak has that name. A pak that is there already is
+ * not copied again.
  * @param user_dir User root directory.
  * @param src_path Source Controller Pak file.
  * @param out_saved_path Optional buffer receiving the destination path under <user_dir>/saves/.

@@ -300,12 +300,24 @@ int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out
          ends_with_nocase(stem, ".dex"))) {
         *dot = '\0';
     }
+    /* Another pak of the same name keeps its place: the copy takes the next free name, or the file that holds these bytes. */
     char dst[INST_PATH];
-    if (snprintf(dst, sizeof dst, "%s/saves/%s.mpk", user_dir, stem) >= (int)sizeof dst) {
-        if (err && err_cap) snprintf(err, err_cap, "Controller Pak destination path too long");
+    bool placed = false, held = false;
+    for (int n = 0; n < 1000 && !placed; ++n) {
+        const int wrote = n == 0 ? snprintf(dst, sizeof dst, "%s/saves/%s.mpk", user_dir, stem)
+                                 : snprintf(dst, sizeof dst, "%s/saves/%s-%d.mpk", user_dir, stem, n);
+        if (wrote >= (int)sizeof dst) {
+            if (err && err_cap) snprintf(err, err_cap, "Controller Pak destination path too long");
+            return -1;
+        }
+        held = strcmp(src_path, dst) == 0 || (access(dst, F_OK) == 0 && same_bytes(src_path, dst));
+        placed = held || access(dst, F_OK) != 0;
+    }
+    if (!placed) {
+        if (err && err_cap) snprintf(err, err_cap, "no free name for the Controller Pak");
         return -1;
     }
-    if (strcmp(src_path, dst) != 0 && copy_file_atomic(src_path, dst, err, err_cap) != 0) return -1;
+    if (!held && copy_file_atomic(src_path, dst, err, err_cap) != 0) return -1;
     if (out_saved_path && out_saved_cap) snprintf(out_saved_path, out_saved_cap, "%s", dst);
     return 0;
 }

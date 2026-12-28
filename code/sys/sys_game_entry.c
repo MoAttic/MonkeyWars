@@ -49,6 +49,7 @@
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
 #include "input/in_pak.h"
+#include "input/in_pak_shelf.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
@@ -1338,6 +1339,22 @@ static void sync_dialog_policy(void) {
         Sys_DialogsRefuse(refuse != 0);
 }
 
+static int pak_import(char *path, size_t capacity) {
+    char picked[INST_PATH] = "", err[512] = "";
+    path[0] = '\0';
+    sync_dialog_policy();
+    if (!Sys_PickControllerPakDialog(picked, sizeof picked))
+        return MOTECH_OK;
+    if (inst_inbox_import_cpak(user_dir, picked, path, capacity, err, sizeof err) == 0)
+        return MOTECH_OK;
+    (void)fprintf(stderr, "input: %s is no Controller Pak: %s\n", picked, err);
+    return MOTECH_ERR_FORMAT;
+}
+
+static int pak_settings_save(void) {
+    return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
+}
+
 static int expansions_add_rom(void *ctx) {
     (void)ctx;
     char picked[INST_PATH] = "";
@@ -1649,6 +1666,7 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
+    Pak_HostSet(&(PakHost){.import = pak_import, .plugged = pak_settings_save});
     IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;
@@ -2031,6 +2049,12 @@ static int run_engine(const SysOptions *options, const char *base) {
         (void)IN_PakReload(0);
         boot_cpak_path[0] = '\0';
     }
+    char shelf[INST_PATH];
+    int shelved = MOTECH_ERR_INVALID;
+    if (snprintf(shelf, sizeof shelf, "%s/saves", user_dir) < (int)sizeof shelf)
+        shelved = IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), shelf);
+    if (shelved != MOTECH_OK) /* the slots stay as they are and the pages show a pak that cannot be used */
+        (void)fprintf(stderr, "input: the Controller Pak shelf is refused: %s\n", motech_status_name(shelved));
     const int audio_rc = S_Open(motech_engine_host(engine));
     audio_open = audio_rc == MOTECH_OK;
     if (!audio_open) {

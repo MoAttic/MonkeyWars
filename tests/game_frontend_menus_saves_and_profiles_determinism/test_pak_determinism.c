@@ -42,7 +42,6 @@ static void record_state(Det *det) {
     det_int(det, state->page);
     det_int(det, state->slot);
     det_int(det, state->profile);
-    det_int(det, state->present);
     det_int(det, state->unusable);
     det_int(det, state->players);
     det_int(det, state->players_note);
@@ -122,7 +121,7 @@ static void scenario(const DetInput *input, Det *det) {
     record_layout(det, input);
     click(det, input, PAK_ID_SEAT + SLOT);
     record_layout(det, input);
-    Test_Check(Pak_State()->slot == SLOT && Pak_State()->present, "the strip reaches the card");
+    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the strip reaches the card");
 
     /* The seed picks the letters. */
     click(det, input, PAK_ID_CREATE);

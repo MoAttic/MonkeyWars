@@ -143,24 +143,51 @@ static int quickmatch_list_entries(int list) {
     return ScenarioSetup_GetCategoryEntryCount(list) - 1;
 }
 
+static_assert((int)QUICK_MATCH_KIND_CTF == (int)PACK_MODE_FLAG && (int)QUICK_MATCH_KIND_FRAG_TAG == (int)PACK_MODE_TAG &&
+                  (int)QUICK_MATCH_KIND_INDIVIDUAL == (int)PACK_MODE_FRAG && (int)QUICK_MATCH_KIND_TEAM == (int)PACK_MODE_TEAM,
+              "a match type is the mode of a pack arena with its number");
+
+/* The pack arenas that loaded and list a match type. */
+static int pack_arena_count(int kind) {
+    const Pack_Arena *pack;
+    int count = 0;
+
+    for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
+        count += Pack_ArenaPlays(pack, (Pack_Mode)kind);
+    }
+    return count;
+}
+
+/* The level id of a one based entry of them. The arenas that play both types of Quickmatch come first, so each has one number
+ * in both, and a draw that bars the number of the match before never gives its level again. */
+static s32 pack_arena_level(int kind, int entry) {
+    const Pack_Arena *pack;
+    int left = entry;
+
+    for (int turn = 0; turn < 2; turn++) {
+        for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
+            const bool both = Pack_ArenaPlays(pack, PACK_MODE_FRAG) && Pack_ArenaPlays(pack, PACK_MODE_TAG);
+            if (both == (turn == 0) && Pack_ArenaPlays(pack, (Pack_Mode)kind) && --left == 0) {
+                return (s32)pack->level;
+            }
+        }
+    }
+    G_Fatal("no pack arena is entry %d of match type %d", entry, kind);
+}
+
 /* The arenas Quickmatch draws from: every level of the cartridge, whichever type lists it, then every pack arena that
- * loaded. Blood Lust and Frag Tag play on all of them. */
+ * lists the type. */
 static int quickmatch_arena_count(int kind) {
     int count = 0;
-    int packs = 0;
 
-    (void)kind;
     for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
         count += quickmatch_list_entries(list);
     }
-    while (Setup_PackArena(packs)) {
-        packs++;
-    }
-    return count + packs;
+    return count + pack_arena_count(kind);
 }
 
 /* The level id of a one based entry of that pool. */
-static s32 quickmatch_arena_level(int arena) {
+static s32 quickmatch_arena_level(int kind, int arena) {
     int entry = arena;
 
     for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
@@ -170,11 +197,7 @@ static s32 quickmatch_arena_level(int arena) {
         }
         entry -= entries;
     }
-    const Pack_Arena *pack = Setup_PackArena(entry - 1);
-    if (!pack) {
-        G_Fatal("quickmatch: no arena is entry %d", arena);
-    }
-    return (s32)pack->level;
+    return pack_arena_level(kind, entry);
 }
 
 /* The pack fighters Quickmatch draws from. One that did not load keeps its place and is never drawn. */
@@ -201,7 +224,7 @@ static void quickmatch_register_fighters(void) {
 }
 
 /* Quickmatch builds the match a player would build in multiplayer, drawn at random (CL_QuickMatch_Roll): the type, a
- * discrete win condition of that type, the arena, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
+ * discrete win condition of that type, an arena that plays it, 4 minus humans bots (FOUR BOTS has no human), every weapon switch on, a
  * loadout for each human and four deduplicated fighters. Every level, weapon and fighter of the cartridge and every level
  * and fighter of the packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
  * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
@@ -364,7 +387,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     }
     TitleWhoosh_Reset();
     ScenarioSetup_SetCupCategory(-1);
-    Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.arena));
+    Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.kind, setup.arena));
     CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,
                             g_gameSettings.playerSettings[0].variant, &setup);
 }
@@ -565,27 +588,23 @@ int Frontend_EndTitleFade(void) {
     return 1;
 }
 
+/* Tells whether a match type plays on the levels of its own list alone. */
+static bool attract_own_list(int kind) {
+    return kind == QUICK_MATCH_KIND_CTF || kind == QUICK_MATCH_KIND_FRAG_TAG;
+}
+
 /* The arenas a demo of a match type may play, as the custom game offers them: both kinds of Blood Lust on every level of
- * the cartridge, Blood Lust on every pack arena too, Frag Tag and Capture the Flag on the levels of their own list. */
+ * the cartridge, Frag Tag and Capture the Flag on the levels of their own list, and each on the pack arenas that list it. */
 static int attract_arena_count(int kind) {
-    if (kind == QUICK_MATCH_KIND_INDIVIDUAL) {
-        return quickmatch_arena_count(kind);
-    }
-    if (kind != QUICK_MATCH_KIND_TEAM) {
-        return quickmatch_list_entries(kind);
-    }
-    int count = 0;
-    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
-        count += quickmatch_list_entries(list);
-    }
-    return count;
+    return attract_own_list(kind) ? quickmatch_list_entries(kind) + pack_arena_count(kind) : quickmatch_arena_count(kind);
 }
 
 static int attract_arena_level(int kind, int arena) {
-    if (kind == QUICK_MATCH_KIND_CTF || kind == QUICK_MATCH_KIND_FRAG_TAG) {
-        return ScenarioSetup_ResolveArenaFromSelection(kind, arena);
+    if (!attract_own_list(kind)) {
+        return quickmatch_arena_level(kind, arena);
     }
-    return quickmatch_arena_level(arena);
+    const int entries = quickmatch_list_entries(kind);
+    return arena <= entries ? ScenarioSetup_ResolveArenaFromSelection(kind, arena) : pack_arena_level(kind, arena - entries);
 }
 
 /* Starts the idle demo from the title: bots alone, on a type, level, fighters and weapon set drawn apart from the demo

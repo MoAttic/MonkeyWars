@@ -59,9 +59,12 @@ LevelGoal g_currentResultMode;
 Shared_World g_world;
 struct Cup g_scenarioCupProgress;
 
-static const Pack_Arena s_yard[] = {{.level = PACK_LEVEL_FIRST, .title = "yard"},
-                                    {.level = HIDDEN_LEVEL, .title = "pit", .hidden = true}};
-static const Pack_Arena s_shed[] = {{.level = PACK_LEVEL_FIRST + 2, .title = "shed"}};
+/* The yard plays both kinds of Blood Lust, the shed Blood Lust and Frag Tag. */
+static constexpr uint32_t YARD_MODES = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;
+static constexpr uint32_t SHED_MODES = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TAG;
+static const Pack_Arena s_yard[] = {{.level = PACK_LEVEL_FIRST, .title = "yard", .modes = YARD_MODES},
+                                    {.level = HIDDEN_LEVEL, .title = "pit", .modes = YARD_MODES | SHED_MODES, .hidden = true}};
+static const Pack_Arena s_shed[] = {{.level = PACK_LEVEL_FIRST + 2, .title = "shed", .modes = SHED_MODES}};
 static const Pack_Character s_scouts[] = {{.id = "ghost", .title = "Ghost", .hidden = true},
                                           {.id = "scout", .title = "Scout"}};
 static const Pack_Character s_brutes[] = {{.id = "brute", .title = "Brute"}};
@@ -92,6 +95,14 @@ static uint32_t held_weapons(void) {
         }
     }
     return held;
+}
+
+/* Tells whether a level of a pack loads and lists a match type. */
+static bool pack_level_fits(int kind, int level) {
+    if (level == PACK_LEVEL_FIRST) {
+        return (YARD_MODES & 1u << (unsigned)kind) != 0;
+    }
+    return level == PACK_LEVEL_FIRST + 2 && (SHED_MODES & 1u << (unsigned)kind) != 0;
 }
 
 /* Counts the level and the fighters of the seated match. */
@@ -163,9 +174,8 @@ static void check_rotation(void) {
 
     for (int kind = QUICK_MATCH_KIND_FRAG_TAG; kind <= QUICK_MATCH_KIND_INDIVIDUAL; ++kind) {
         for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
-            const bool there =
-                level < LEVELS || (level >= PACK_LEVEL_FIRST && level != HIDDEN_LEVEL);
-            Test_Check((s_levels[kind][level] > 0) == there, "every level that loads and no other");
+            const bool there = level < LEVELS || pack_level_fits(kind, level);
+            Test_Check((s_levels[kind][level] > 0) == there, "every level that plays the type and no other");
         }
     }
     for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
@@ -200,11 +210,11 @@ static void check_four_bots(void) {
     Test_Check(last_seat_packs > 0, "the fourth bot is a pack fighter at times");
 }
 
-/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with the packs' for the
- * free for all one. */
+/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with those of the packs that
+ * list the type. */
 static bool demo_level_fits(int kind, int level) {
     if (level >= PACK_LEVEL_FIRST) {
-        return kind == QUICK_MATCH_KIND_INDIVIDUAL && level < PACK_LEVEL_FIRST + PACK_ARENAS && level != HIDDEN_LEVEL;
+        return pack_level_fits(kind, level);
     }
     if (kind == QUICK_MATCH_KIND_INDIVIDUAL || kind == QUICK_MATCH_KIND_TEAM) {
         return level >= 0 && level < LEVELS;
@@ -271,7 +281,7 @@ static struct Demo run_demo(void) {
  * layers, as a pinned seed does, and the run of demos still moves on. */
 static void check_demos(void) {
     enum { DEMOS = 3000, PINNED = 40 };
-    static int levels[PACK_LEVEL_FIRST + PACK_ARENAS], fighters[PACK_CHARACTER_FIRST + PACK_CAST];
+    static int levels[4][PACK_LEVEL_FIRST + PACK_ARENAS], fighters[PACK_CHARACTER_FIRST + PACK_CAST];
     static struct Demo first[PINNED];
     int kinds[4] = {0};
     struct Demo before = {0};
@@ -282,7 +292,7 @@ static void check_demos(void) {
             first[n] = demo;
         }
         ++kinds[demo.kind];
-        ++levels[demo.level];
+        ++levels[demo.kind][demo.level];
         for (int i = 0; i < demo.bots; ++i) {
             ++fighters[demo.fighters[i]];
         }
@@ -299,10 +309,9 @@ static void check_demos(void) {
     }
     for (int kind = 0; kind < 4; ++kind) {
         Test_Check(kinds[kind] > 0, "every match type");
-    }
-    for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
-        const bool there = level < LEVELS || (level >= PACK_LEVEL_FIRST && level != HIDDEN_LEVEL);
-        Test_Check((levels[level] > 0) == there, "every level that loads and no other");
+        for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
+            Test_Check((levels[kind][level] > 0) == demo_level_fits(kind, level), "every level that plays the type and no other");
+        }
     }
     for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
         Test_Check(fighters[QuickMatch_Characters[i]] > 0, "every cartridge fighter in a demo");

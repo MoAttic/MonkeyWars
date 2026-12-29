@@ -4,7 +4,7 @@
  */
 #include "ui/ui_screen.h"
 
-#include <stdio.h>
+#include "qcommon/com_format.h"
 
 /**
  * Writes a refusal reason into the caller's buffer when one was given.
@@ -14,7 +14,7 @@
  */
 static void ui_screen_why(char *why, size_t capacity, const char *message) {
     if (why && capacity > 0) {
-        (void)snprintf(why, capacity, "%s", message);
+        Com_Text(why, capacity, "%s", message);
     }
 }
 

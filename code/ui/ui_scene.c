@@ -601,8 +601,23 @@ int UI_SceneTopLayer(void)
 }
 
 /**
- * Steps the static of a layer that has taken its step. A pane of glass crackles from its first line of light to its last. Steel
- * crackles once, as it lands, when its landing sounds. A still panel never does. The lock is held.
+ * Tells whether the static of a layer runs: that of a pane of glass from its first line of light to its last, that of steel while
+ * the burst it landed with lasts. A still panel has none. The lock is held.
+ * @param layer the layer
+ * @return true for a layer that may crackle
+ */
+static bool crackles_locked(int layer)
+{
+    const Layer *l = &g_layer[layer];
+    if (l->run.in->frame == MENU_FRAME_GLASS)
+        return l->run.phase != MENU_PHASE_CLOSED && has_glass(l->scene.root);
+    const bool steel = l->run.in->frame == MENU_FRAME_STEEL && l->run.phase == MENU_PHASE_OPEN;
+    return steel && mwui_flicker_runs(&g_static[layer]);
+}
+
+/**
+ * Steps the static of a layer that has taken its step. Steel starts its burst as it lands, when its landing sounds. The lock is
+ * held.
  * @param layer the layer
  * @param landed whether its doors have shut on this step
  * @param seconds the length of the step
@@ -616,10 +631,7 @@ static bool step_static_locked(int layer, bool landed, double seconds)
         mwui_flicker_land(flicker);
         return false; /* the thud is the sound of this step */
     }
-    const MenuFrame moves = l->run.in->frame;
-    const bool glass = moves == MENU_FRAME_GLASS && has_glass(l->scene.root) && l->run.phase != MENU_PHASE_CLOSED;
-    const bool landing = l->run.phase == MENU_PHASE_OPEN && mwui_flicker_runs(flicker);
-    if (glass || landing)
+    if (crackles_locked(layer))
         return mwui_flicker_step(flicker, seconds) && !covered_locked(l);
     rest_static_locked(layer);
     return false;
@@ -2460,7 +2472,8 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     const float scale = paint->scale, row_h = rc.y1 - rc.y0;
     const float base_px = words->glass ? theme->spacing.glass_font_px : theme->spacing.font_px;
     const bool own_size = node->bare || node->plain;
-    const bool lettered = (words->glass || own_size) && node->letters > 0.0f;
+    const bool sized = words->glass || own_size;
+    const bool lettered = sized && node->letters > 0.0f;
     words->font_px = lettered ? base_px * node->letters : base_px;
     const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;
     const bool low = node->caption || node->bare || words->glass;
@@ -2658,6 +2671,39 @@ static bool too_low(const MwuiBox *box, float scale)
     return box->node->bare && (cells > 0.0f ? cells * scale : box->rect.y1 - box->rect.y0) < 1.0f;
 }
 
+/** One line of a row, placed. */
+typedef struct RowLine {
+    const char *line; /* nullptr for none */
+    UI_TextBox box;
+    UI_TextAlign align;
+} RowLine;
+
+/**
+ * Draws one line of a row, and the arrows of a tab selector beside it.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param words the row
+ * @param line the line
+ * @param style the glyph bank
+ * @param color the colour
+ * @param held receives the keycap of the line
+ */
+static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWords *words, const RowLine *line,
+                     UI_FontStyle style, MoTechColor color, HeldCaps *held)
+{
+    if (!line->line)
+        return MOTECH_OK;
+    UI_TextBox at = line->box;
+    bool draws = false;
+    int status = fit_box(words->font, line->line, &at, &draws);
+    if (status != MOTECH_OK || !draws)
+        return status;
+    status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
+    const bool tabs = words->node->kind == MWUI_TABS;
+    return status == MOTECH_OK && tabs ? draw_arrows(paint->assets, r, words->arrow, color.a) : status;
+}
+
 /**
  * Draws the words of one row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
@@ -2686,24 +2732,11 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     part_words(&words, mwui_slider_track(scene->theme, scale, box->rect.x1 - box->rect.x0));
     UI_FontStyle style;
     const MoTechColor color = words_color(scene, box, words.glass, &style);
-    const struct {
-        const char *line;
-        UI_TextBox box;
-        UI_TextAlign align;
-    } parts[] = {{words.label, label_box(&words, scale), label_align(&words)},
-                 {words.value, value_box(&words, scale), UI_TEXT_RIGHT}};
-    for (size_t part = 0; status == MOTECH_OK && part < sizeof parts / sizeof parts[0]; ++part) {
-        if (!parts[part].line)
-            continue;
-        UI_TextBox at = parts[part].box;
-        bool draws = false;
-        status = fit_box(words.font, parts[part].line, &at, &draws);
-        if (status != MOTECH_OK || !draws)
-            continue;
-        status = emit_line(held, words.font, r, parts[part].line, at, parts[part].align, style, color);
-        if (status == MOTECH_OK && node->kind == MWUI_TABS)
-            status = draw_arrows(paint->assets, r, words.arrow, color.a);
-    }
+    const RowLine label = {words.label, label_box(&words, scale), label_align(&words)};
+    const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
+    status = draw_line(paint, r, &words, &label, style, color, held);
+    if (status == MOTECH_OK)
+        status = draw_line(paint, r, &words, &value, style, color, held);
     return status;
 }
 
@@ -2803,8 +2836,10 @@ static int draw_row_skin(const Paint *paint, const MoTechRendererApi *r, const M
                            blend_alpha(paint->pulse, node));
     if (status != MOTECH_OK || skin == MWUI_SKIN_NONE)
         return status;
-    return draw_skin(paint->assets, r, theme, lit ? MWUI_SKIN_BUTTON_FOCUS : skin, box->rect, paint->scale,
-                     lit ? blend_alpha(paint->pulse, node) : node_alpha(node));
+    if (lit)
+        return draw_skin(paint->assets, r, theme, MWUI_SKIN_BUTTON_FOCUS, box->rect, paint->scale,
+                         blend_alpha(paint->pulse, node));
+    return draw_skin(paint->assets, r, theme, skin, box->rect, paint->scale, node_alpha(node));
 }
 
 /**
@@ -2825,61 +2860,6 @@ static int draw_skins(const Paint *paint, const MoTechRendererApi *r, const Mwui
             status = UI_GlassDraw(r, &paint->scene->theme->glass, glass_box(boxes[i].rect), paint->scale, paint->frame->dip);
         if (status == MOTECH_OK && wears_skin(&boxes[i]))
             status = draw_row_skin(paint, r, &boxes[i]);
-        if (status != MOTECH_OK)
-            return status;
-    }
-    return MOTECH_OK;
-}
-
-/**
- * Draws the skins of the boxes and the panels of glass. A focused row wears the focus bar, pulsing, and its focus skin,
- * but for a row in glass, which shows its focus in the light of its words alone.
- * @return a MoTechStatus
- * @param assets the assets
- * @param r the r
- * @param scene the scene, its focus already set
- * @param boxes the boxes
- * @param n the n
- * @param scale the scale
- * @param pulse the opacity of the focus drawing this frame
- * @param dip the depth of the static in a pane of glass
- */
-static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                      int n, float scale, uint8_t pulse, float dip)
-{
-    for (int i = 0; i < n; ++i) {
-        const MwuiRect rc = boxes[i].rect;
-        if (!(rc.x1 > rc.x0) || !(rc.y1 > rc.y0))
-            continue;
-        if (mwui_node_is_glass(boxes[i].node)) {
-            const int drawn_glass = UI_GlassDraw(r, &scene->theme->glass, glass_box(rc), scale, dip);
-            if (drawn_glass != MOTECH_OK)
-                return drawn_glass;
-        }
-        if (boxes[i].node->plain || boxes[i].node->caption || boxes[i].node->bare || boxes[i].glass)
-            continue;
-        const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
-        /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */
-        if (scene->backdrop == UI_BACKDROP_PAUSE && boxes[i].node->kind != MWUI_PANEL) {
-            if (focused) {
-                MoTechColor bar = color_of(scene->theme->color[MWUI_COLOR_PAUSE_FOCUS]);
-                bar.a = blend_alpha(bar.a, boxes[i].node);
-                const int drawn_bar = draw_solid(r, rc, bar);
-                if (drawn_bar != MOTECH_OK)
-                    return drawn_bar;
-            }
-            continue;
-        }
-        MwuiSkin skin = mwui_node_skin(boxes[i].node);
-        int status = MOTECH_OK;
-        const MwuiNode *node = boxes[i].node;
-        if (focused)
-            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_FOCUS_BAR, rc, scale, blend_alpha(pulse, node));
-        if (focused && skin == MWUI_SKIN_BUTTON && status == MOTECH_OK) {
-            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_BUTTON_FOCUS, rc, scale, blend_alpha(pulse, node));
-        } else if (skin != MWUI_SKIN_NONE && status == MOTECH_OK) {
-            status = draw_skin(assets, r, scene->theme, skin, rc, scale, node_alpha(node));
-        }
         if (status != MOTECH_OK)
             return status;
     }

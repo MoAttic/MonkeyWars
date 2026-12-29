@@ -254,7 +254,6 @@ clean.boolean-chain code/ui/ui_assets.c 5
 clean.boolean-chain code/ui/ui_console.c 2
 clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
-clean.boolean-chain code/ui/ui_scene.c 18
 clean.boolean-chain code/ui/ui_text.c 5
 clean.boolean-chain packaging/native/inst_audio.c 5
 clean.boolean-chain packaging/native/inst_cart_layouts.c 1
@@ -495,8 +494,6 @@ clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11
 clean.function-complexity code/ui/ui_console.c 9
-clean.function-complexity code/ui/ui_scene.c 129
-clean.function-complexity code/ui/ui_screen.c 1
 clean.function-complexity code/ui/ui_text.c 7
 clean.function-complexity packaging/native/inst_assets.c 62
 clean.function-complexity packaging/native/inst_audio.c 17
@@ -647,7 +644,6 @@ clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
 clean.no-void-error-discard code/ui/tests/test_create_match.c 4
 clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
 clean.no-void-error-discard code/ui/ui_console.c 1
-clean.no-void-error-discard code/ui/ui_screen_check.c 1
 clean.no-void-error-discard packaging/native/inst_import.c 1
 clean.no-void-error-discard packaging/native/inst_paths.c 1
 clean.no-void-error-discard tests/assets_pk3_and_parsers_fixes/test_assets_pk3_and_parsers_fixes.c 4
@@ -659,11 +655,10 @@ clean.no-void-error-discard tests/e2e/conformance/test_seat_tune.c 1
 clean.no-void-error-discard tests/input_rig_assets_and_installer_fixes/test_input_rig_assets_and_installer_fixes.c 3
 clean.no-void-error-discard tests/install/test_pack_mount.c 6
 clean.no-void-error-discard tests/match_clock/test_match_clock.c 1
-clean.no-void-error-discard tests/menu_stack_preview/test_menu_stack_preview.c 1
 clean.no-void-error-discard tests/net_game/test_net_game.c 1
 clean.no-void-error-discard tests/net_split_screen/test_net_split_screen.c 3
 clean.no-void-error-discard tests/pak_pfs_state_fixes/test_pak_pfs_state_fixes.c 1
-clean.no-void-error-discard tests/results_screen/test_results_screen.c 11
+clean.no-void-error-discard tests/results_screen/test_results_screen.c 10
 clean.no-void-error-discard tests/results_snapshot/test_results_snapshot.c 2
 clean.no-void-error-discard tests/split_hud/test_split_dialog.c 1
 clean.no-void-error-discard tests/split_hud/test_split_hud.c 1
@@ -674,7 +669,6 @@ clean.no-void-error-discard tests/test_frame_pace.c 8
 clean.no-void-error-discard tests/test_menu_fire.c 2
 clean.no-void-error-discard tests/test_sim_tick.c 3
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
-clean.ternary code/game/src/ENGINE/GAMEFLOW/AUTHORED_FRAME.c 1
 clean.ternary code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.ternary code/game/src/MENU/SELECTION/SELECT_ACTION.c 1
 clean.ternary code/net/net_match.c 4

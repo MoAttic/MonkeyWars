@@ -82,6 +82,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
             return status;
     }
     const bool in_console = root->chrome != 0 && def->console_type;
+    const UI_ScreenType *const type = in_console ? def->console_type : def->type;
     const UI_Scene scene = {.root = root,
                             .theme = theme,
                             .design_w = theme->design_w,
@@ -91,7 +92,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .text = def->text,
                             .level = def->level,
                             .user = def->state,
-                            .type = in_console ? def->console_type : def->type};
+                            .type = type};
     if (how == INSTALL_CUT_OPENING)
         UI_SceneClear(def->layer);
     bool taken;
@@ -332,6 +333,21 @@ static bool solve_input(const UI_ScreenDef *def, SeatInput *one, float window_x,
 }
 
 /**
+ * Tells whether an action moved the cursor of a player who has one. The cursor of a player who is done stays where it is, and a
+ * cursor that stays is not heard.
+ * @param def a copy of the screen
+ * @param one the input that was solved
+ * @param action the action it made
+ * @return true for a cursor of a seat that is heard
+ */
+static bool seat_heard(const UI_ScreenDef *def, const SeatInput *one, const MwuiAction *action)
+{
+    if (!def->seat_focus)
+        return false;
+    return action->kind != MWUI_ACT_FOCUS || def->seat_focus(def->state, one->seat) != one->focus;
+}
+
+/**
  * Routes one pad or pointer input through the topmost screen and hands the action it answers to G_MenuAction.
  * @param input the logical menu input
  * @param seat the zero based seat it comes from
@@ -350,8 +366,7 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
     const UI_ScreenDef *def = owner >= 0 ? def_locked(owner) : nullptr;
     MwuiAction action = {.kind = MWUI_ACT_NONE};
-    int (*const seat_focus)(void *, int) = def ? def->seat_focus : nullptr;
-    void *const state = def ? def->state : nullptr;
+    const UI_ScreenDef screen = def ? *def : (UI_ScreenDef){.owner = -1};
     SeatInput one = {.input = input, .seat = seat};
     const bool solved = def && solve_input(def, &one, window_x, window_y, &action);
     pthread_mutex_unlock(&g_lock);
@@ -362,8 +377,7 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
     if (action.kind == MWUI_ACT_NONE)
         return MOTECH_OK;
     const int status = G_MenuAction(owner, &action);
-    /* The cursor of a player who is done stays where it is, and a cursor that stays is not heard. */
-    if (seat_focus && !(action.kind == MWUI_ACT_FOCUS && seat_focus(state, one.seat) == one.focus))
+    if (seat_heard(&screen, &one, &action))
         UI_SceneRaise(layer, one.events);
     return status;
 }

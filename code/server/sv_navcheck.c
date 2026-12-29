@@ -687,13 +687,22 @@ static const LevelActor *living_bot(void) {
 }
 
 /**
+ * Counts an arena that no match can play as a fault and goes on to the next one.
+ *
+ * @param why What is wrong with it.
+ */
+static void skip_arena(const char *why) {
+    fault((MoTechVec3){0}, "%s", why);
+    ++check.total;
+    next_arena();
+}
+
+/**
  * Asks for the match on the arena, and again while none begins.
  */
 static void ask_for_match(void) {
     if (++check.waited > MOST_WAIT) {
-        fault((MoTechVec3){0}, "the arena does not begin");
-        ++check.total;
-        next_arena();
+        skip_arena("the arena does not begin");
         return;
     }
     if (check.pause == 0) {
@@ -716,6 +725,10 @@ bool Sv_NavCheckFailed(void) {
 void Sv_NavCheckTick(void) {
     if (!check.runs)
         return;
+    if (Pack_ArenaByLevel(check.levels[check.at])->hidden) {
+        skip_arena("the arena is hidden, the line that hides it says why");
+        return;
+    }
     if (!Runner_MatchInPlay()) {
         ask_for_match();
         return;

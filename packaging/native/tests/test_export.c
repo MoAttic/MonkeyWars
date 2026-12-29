@@ -237,16 +237,17 @@ static void cue_table(void)
     cues.rows[0].swing_base = -50;
     cues.rows[0].swing_reach = 50;
     cues.rows[0].falloff = INST_FALLOFF_PLAIN;
+    cues.rows[0].release_us = 400000;
     Test_Check(!inst_cue_add(&tracks, 52, "audio/sequence/0052.mid", 0.5f, true), "add a track");
     tracks.rows[0].fade_ms = 2500;
     Test_Check(inst_cue_add(&cues, 1, "a\"b", 1.0f, false) == -1 && errno == EINVAL, "a quote in a path is refused");
     Test_Check(!inst_cues_build(&cues, &tracks, &text, &size), "the table builds");
 #define PLAIN_CUE(id) \
     "{\"id\":" id ",\"path\":\"audio/adpcm/" id ".wav\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0," \
-    "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}"
+    "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}"
     Test_Check(!strcmp(text, "{\"cues\":[{\"id\":1120,\"path\":\"audio/adpcm/1120.wav\",\"gain\":1,\"loop\":true,"
                              "\"loop_start\":16,\"loop_end\":4000,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,"
-                             "\"falloff\":2}," PLAIN_CUE("3704") "," PLAIN_CUE("3705") "," PLAIN_CUE("3709") ","
+                             "\"falloff\":2,\"release_us\":400000}," PLAIN_CUE("3704") "," PLAIN_CUE("3705") "," PLAIN_CUE("3709") ","
                              PLAIN_CUE("3713") "," PLAIN_CUE("3715") "],"
                              "\"tracks\":[{\"id\":52,\"path\":\"audio/sequence/0052.mid\",\"gain\":0.5,\"loop\":true,"
                              "\"fade_ms\":2500}]}") &&

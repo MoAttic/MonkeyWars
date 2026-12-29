@@ -287,7 +287,7 @@ typedef struct {
 static Audio audio_build(void) {
     Audio audio = {0};
     Bytes control = {0};
-    add_zeros(&control, 0x130);
+    add_zeros(&control, 0x140);
     set32(control.data, 2);
     set32(control.data + 12, 0x20); /* the second file */
     control.data[0x23] = 1;         /* one bank */
@@ -300,6 +300,7 @@ static Audio audio_build(void) {
     set32(control.data + 0x74, 0x80);
     for (unsigned i = 0; i < SOUNDS; ++i) {
         const size_t sound = 0x80 + 0x20 * i, wave = 0xc0 + 0x20 * i;
+        set32(control.data + sound, 0x130); /* the envelope of both */
         set32(control.data + sound + 8, (uint32_t)wave);
         control.data[sound + 13] = (uint8_t)(127 - 20 * i);
         set32(control.data + wave, 18 * i);
@@ -309,6 +310,7 @@ static Audio audio_build(void) {
     set32(control.data + 0x120, 3);
     set32(control.data + 0x124, 32);
     set32(control.data + 0x128, 0xffffffffu);
+    set32(control.data + 0x138, 400000); /* the release time */
 
     Bytes samples = {0};
     for (unsigned i = 0; i < 18 * SOUNDS; ++i)
@@ -488,6 +490,7 @@ static void bank_tests(bool flips) {
     CHECK(!inst_cues_decode(&slice, audio.slice.data, audio.payloads, audio.count, &cues, &tracks));
     CHECK(cues.count == 5 && tracks.count == 1);
     CHECK(cues.rows[0].id == 3704 && cues.rows[0].falloff == INST_FALLOFF_SQUARE);
+    CHECK(cues.rows[0].release_us == 400000);
     CHECK(tracks.rows[0].id == INST_CUES_REQUIRED_TRACK && !tracks.rows[0].loop);
     CHECK(inst_cues_decode(&slice, audio.slice.data, audio.payloads, audio.count, &cues, &tracks) ==
               -1 &&

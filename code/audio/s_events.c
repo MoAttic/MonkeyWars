@@ -15,6 +15,7 @@ constexpr size_t S_PACK_SONG_PATH = 160; /* the room pack.json gives a path */
 constexpr float HEADING_MIN = 1e-6f;
 constexpr float CENTS_MAX = 1200.0f;
 constexpr float CENTS_MIN = -6000.0f;
+constexpr float RELEASE_MOST_US = 60e6f; /* a voice pitched far down still ends in a minute */
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
 typedef struct Listener {
@@ -26,6 +27,8 @@ typedef struct VoiceRecord {
     int id; /* 0 when free */
     float base_gain;
     float base_pitch;
+    float pitch; /* what the voice plays at now */
+    uint32_t release_us;
     S_CueFalloff falloff;
 } VoiceRecord;
 
@@ -552,12 +555,18 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         log_line(MOTECH_LOG_ERROR, line);
         return id;
     }
-    rc = S_VoicePitch(id, base_pitch * source->pitch);
+    const float pitch = base_pitch * source->pitch;
+    rc = S_VoicePitch(id, pitch);
     if (rc != MOTECH_OK) {
-        (void)S_VoiceStop(id);
+        (void)S_VoiceStop(id, 0);
         return rc;
     }
-    *record = (VoiceRecord){.id = id, .base_gain = row->gain, .base_pitch = base_pitch, .falloff = row->falloff};
+    *record = (VoiceRecord){.id = id,
+                            .base_gain = row->gain,
+                            .base_pitch = base_pitch,
+                            .pitch = pitch,
+                            .release_us = row->release_us,
+                            .falloff = row->falloff};
     if (voice)
         *voice = (uint32_t)id;
     return MOTECH_OK;
@@ -582,7 +591,7 @@ int S_EventAnim(uint32_t cue, float event_gain, const S_EventSource *source, uin
 }
 
 /**
- * Stops a voice.
+ * Stops a voice: it falls to silence over the release time of its cue, which the cartridge divides by the pitch.
  *
  * @param voice The voice handle.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
@@ -595,7 +604,8 @@ int S_EventStop(uint32_t voice)
     if (!record)
         return MOTECH_ERR_NOT_FOUND;
     record->id = 0;
-    return S_VoiceStop((int)voice);
+    const float release_us = (float)record->release_us / record->pitch;
+    return S_VoiceStop((int)voice, (uint32_t)fminf(release_us, RELEASE_MOST_US));
 }
 
 /**
@@ -622,7 +632,7 @@ int S_EventSet(uint32_t voice, const S_EventSource *source)
         return MOTECH_ERR_INVALID;
     if (voice == 0 || voice > INT32_MAX)
         return MOTECH_ERR_NOT_FOUND;
-    const VoiceRecord *record = record_of((int)voice);
+    VoiceRecord *record = record_of((int)voice);
     if (!record)
         return MOTECH_ERR_NOT_FOUND;
     float gain;
@@ -632,8 +642,11 @@ int S_EventSet(uint32_t voice, const S_EventSource *source)
         set = S_VoiceGain((int)voice, gain);
     if (set == MOTECH_OK)
         set = S_VoicePan((int)voice, pan);
+    const float pitch = record->base_pitch * source->pitch;
     if (set == MOTECH_OK)
-        set = S_VoicePitch((int)voice, record->base_pitch * source->pitch);
+        set = S_VoicePitch((int)voice, pitch);
+    if (set == MOTECH_OK)
+        record->pitch = pitch;
     return set;
 }
 

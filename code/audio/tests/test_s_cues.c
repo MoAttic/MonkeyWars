@@ -24,7 +24,8 @@ static int parse(const char *text, S_CueTable *table, char *why)
 }
 
 /* The members of a cue that keeps its recorded pitch and does not loop. */
-#define PLAIN "\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0"
+#define PLAIN \
+    "\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0"
 
 /**
  * Parses a table of one cue and tells whether it is refused with a word in the reason.
@@ -127,7 +128,8 @@ int main(void)
 
     /* rows come back sorted and findable */
     CHECK(parse("{\"cues\":[{\"id\":9,\"path\":\"audio/sfx/b.wav\",\"gain\":0.5,\"loop\":true,\"loop_start\":32,"
-                "\"loop_end\":640,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,\"falloff\":2},"
+                "\"loop_end\":640,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,\"falloff\":2,"
+                "\"release_us\":400000},"
                 "{\"id\":3,\"path\":\"audio/sfx/a.wav\",\"gain\":1,\"loop\":false," PLAIN "}],"
                 "\"tracks\":[{\"id\":2,\"path\":\"audio/music/t.mid\",\"gain\":0.75,\"loop\":true,\"fade_ms\":2500}]}",
                 &table, why) == MOTECH_OK);
@@ -136,7 +138,7 @@ int main(void)
     const S_Cue *nine = S_CuesCue(&table, 9);
     CHECK(nine && strcmp(nine->path, "audio/sfx/b.wav") == 0 && nine->loop && nine->gain == 0.5f);
     CHECK(nine->loop_start == 32 && nine->loop_end == 640 && nine->cents == -700 && nine->swing_base == -50 &&
-          nine->swing_reach == 50 && nine->falloff == S_FALLOFF_PLAIN);
+          nine->swing_reach == 50 && nine->falloff == S_FALLOFF_PLAIN && nine->release_us == 400000);
     CHECK(S_CuesTrack(&table, 2)->fade_ms == 2500);
     CHECK(S_CuesCue(&table, 4) == nullptr);
     CHECK(S_CuesCue(&table, 2) == nullptr);
@@ -215,6 +217,16 @@ int main(void)
     CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
                       "\"falloff\":5",
                       "falloff"));
+    /* nor has it a release time: it is refused, never played with a cut in place of the tail */
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
+                      "\"falloff\":0",
+                      "release_us"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
+                      "\"falloff\":0,\"release_us\":-1",
+                      "release_us"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
+                      "\"falloff\":0,\"release_us\":10000001",
+                      "release_us"));
     CHECK(parse("{\"cues\":[],\"tracks\":[{\"id\":5,\"path\":\"a\",\"gain\":1,\"loop\":false}]}", &table, why) ==
               MOTECH_ERR_FORMAT &&
           strstr(why, "fade_ms"));

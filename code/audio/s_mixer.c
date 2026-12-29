@@ -20,7 +20,9 @@ constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
 constexpr uint32_t TAIL_FRAMES = 128;      /* a song cut off falls to silence over this many frames */
 constexpr uint32_t HOLD_RAMP_FRAMES = 64;  /* a voice falls silent and comes back over this many frames of a pause */
-constexpr uint32_t RELEASE_PER_SECOND = 200; /* a released voice falls to silence in 1/200 second */
+constexpr uint32_t RELEASE_PER_SECOND = 200; /* the shortest release, and the end of a longer one, takes 1/200 second */
+/* The cartridge's envelope mixer turns a volume down by one factor a step, from the full 32767 to 1 over the release. */
+constexpr float RELEASE_DEPTH = 10.3971770f; /* the natural logarithm of 32767 */
 constexpr float HALF_POWER = 0.70710678118f;
 constexpr size_t RECENT_STARTS = 16;
 constexpr uint32_t RESTART_GUARD_MS = 60; /* a one shot is not started again within this time of its last start */
@@ -103,6 +105,8 @@ typedef struct Voice {
     bool held;                     /* a pause keeps the voice at its place */
     uint32_t hold_level;           /* of HOLD_RAMP_FRAMES, the share of the voice that a pause leaves */
     uint32_t release;              /* the frames left of a release, 0 before one */
+    float release_level;           /* the share a release leaves of the voice, before the glide at its end */
+    float release_fall;            /* what a frame of the release multiplies that share by */
     uint32_t ramp;                 /* the frames until now reaches target */
     Weights now, target, step_w;
     uint64_t pos;  /* source frame in 32.32 fixed point */
@@ -439,20 +443,21 @@ int S_MixerStop(S_Mixer *mixer, int voice)
 }
 
 /**
- * Releases a voice: it falls to silence over a few milliseconds and then ends.
+ * Releases a voice: it falls to silence over its release time and then ends.
  *
  * @param mixer The mixer.
  * @param voice The voice id.
+ * @param release_us The release time in microseconds.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_MixerRelease(S_Mixer *mixer, int voice)
+int S_MixerRelease(S_Mixer *mixer, int voice, uint32_t release_us)
 {
     if (!mixer)
         return MOTECH_ERR_INVALID;
     const int slot = find_slot(mixer, voice);
     if (slot < 0)
         return MOTECH_ERR_NOT_FOUND;
-    const CmdVoice release = {.slot = slot, .id = voice};
+    const CmdVoice release = {.slot = slot, .id = voice, .value = (float)release_us};
     return post(mixer, CMD_RELEASE, &release, sizeof release);
 }
 
@@ -826,6 +831,27 @@ static void set_pitch(Voice *v, float value)
 }
 
 /**
+ * Starts the release of a voice, unless one runs. A time at or under the shortest one is a glide alone.
+ *
+ * @param m The mixer.
+ * @param v The voice.
+ * @param release_us The release time in microseconds.
+ */
+static void begin_release(const S_Mixer *m, Voice *v, float release_us)
+{
+    if (v->release)
+        return;
+    const uint32_t shortest = m->rate / RELEASE_PER_SECOND;
+    const double frames = (double)release_us * (double)m->rate / 1e6;
+    const bool longer = frames > (double)shortest;
+    v->release = shortest;
+    if (longer)
+        v->release = frames < (double)UINT32_MAX ? (uint32_t)frames : UINT32_MAX;
+    v->release_level = 1.0f;
+    v->release_fall = longer ? expf(-RELEASE_DEPTH / (float)v->release) : 1.0f;
+}
+
+/**
  * Applies a command to the voice it names. A voice that has ended since takes none.
  *
  * @param m The mixer.
@@ -839,8 +865,7 @@ static void apply_voice(S_Mixer *m, uint32_t kind, const CmdVoice *set)
         return;
     switch (kind) {
     case CMD_RELEASE:
-        if (v->release == 0)
-            v->release = m->rate / RELEASE_PER_SECOND;
+        begin_release(m, v, set->value);
         break;
     case CMD_STOP:
         v->id = 0;
@@ -1027,17 +1052,33 @@ static float hold_share(Voice *v)
 }
 
 /**
+ * Moves a release by one frame. The voice is in a release.
+ *
+ * @param v The voice.
+ * @param glide_frames The frames of the glide that ends a release.
+ * @return The share of this frame.
+ */
+static float release_share(Voice *v, float glide_frames)
+{
+    const float left = (float)v->release / glide_frames;
+    const float share = v->release_level * unit(left);
+    v->release_level *= v->release_fall;
+    v->release--;
+    return share;
+}
+
+/**
  * Mixes one chunk of one voice into the direct mix and the effect send. A voice that a pause silences in the chunk stands
  * from there on.
  *
  * @param v The voice.
- * @param release_frames The frames of a whole release.
+ * @param glide_frames The frames of the glide that ends a release.
  * @param mix Interleaved stereo frames, added to.
  * @param send One effect send sample a frame, added to.
  * @param frames The frame count.
  * @return True when the voice is over.
  */
-static bool mix_voice(Voice *v, float release_frames, float *mix, float *send, size_t frames)
+static bool mix_voice(Voice *v, float glide_frames, float *mix, float *send, size_t frames)
 {
     const MoTechPcm *p = v->pcm;
     const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
@@ -1055,10 +1096,10 @@ static bool mix_voice(Voice *v, float release_frames, float *mix, float *send, s
         float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1) * share;
         bool released = false;
         if (v->release) {
-            const float left = (float)v->release / release_frames;
+            const float left = release_share(v, glide_frames);
             l *= left;
             r *= left;
-            released = --v->release == 0;
+            released = v->release == 0;
         }
         mix[f * 2u] += l * v->now.left;
         mix[f * 2u + 1u] += r * v->now.right;
@@ -1081,8 +1122,8 @@ static bool mix_voice(Voice *v, float release_frames, float *mix, float *send, s
  */
 static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
 {
-    const uint32_t release_total = m->rate / RELEASE_PER_SECOND;
-    const float release_frames = (float)release_total;
+    const uint32_t glide_total = m->rate / RELEASE_PER_SECOND;
+    const float glide_frames = (float)glide_total;
     for (size_t vi = 0; vi < MOTECH_AUDIO_MAX_VOICES; vi++) {
         Voice *v = &m->voices[vi];
         if (v->id == 0)
@@ -1093,7 +1134,7 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             continue;
         }
         aim(m, v);
-        if (mix_voice(v, release_frames, mix, send, frames))
+        if (mix_voice(v, glide_frames, mix, send, frames))
             end_voice(m, vi);
     }
 }

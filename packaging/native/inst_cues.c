@@ -113,8 +113,9 @@ static int put_rows(InstJsonText *t, bool cues, const InstCueList *list)
         const int bad =
             cues ? inst_json_put(t,
                                  "\"loop_start\":%u,\"loop_end\":%u,\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,"
-                                 "\"falloff\":%d}",
-                                 r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff)
+                                 "\"falloff\":%d,\"release_us\":%u}",
+                                 r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff,
+                                 r->release_us)
                  : inst_json_put(t, "\"fade_ms\":%u}", r->fade_ms);
         if (bad) return -1;
     }
@@ -450,12 +451,13 @@ typedef struct {
     size_t count;
 } Payloads;
 
-/** The sample a sound names, and the volume of the sound. */
+/** The sample a sound names, and the volume and release time of the sound. */
 typedef struct {
     size_t start; /* the slice offset of its frames */
     uint32_t loop_start, loop_end;
     bool loops;
     uint32_t volume;
+    uint32_t release_us;
 } Sample;
 
 /**
@@ -481,6 +483,7 @@ static bool loop_ok(const Sample *sample, uint32_t length)
  */
 static int read_sample(Reader *r, const SoundTable *table, uint32_t number, const Payloads *payloads, Sample *sample)
 {
+    enum { RELEASE_MOST_US = 10'000'000 }; /* the game's cue table takes no longer one */
     const size_t sound = table->container + table->offsets[number];
     const size_t wave = table->container + (get32(r, sound + 8) & OFFSET_MASK);
     const uint32_t base = get32(r, wave), length = get32(r, wave + 4), type = get8(r, wave + 8);
@@ -497,7 +500,10 @@ static int read_sample(Reader *r, const SoundTable *table, uint32_t number, cons
     if (!loop_ok(sample, length)) return malformed();
     if (base > room || length > room - base) return malformed();
     if (!payload_at(payloads->items, payloads->count, sample->start, "adpcm")) return malformed();
+    const uint32_t envelope = get32(r, sound) & OFFSET_MASK;
     sample->volume = get8(r, sound + 13);
+    sample->release_us = get32(r, table->container + envelope + 8);
+    if (r->bad || !envelope || sample->release_us > RELEASE_MOST_US) return malformed();
     return 0;
 }
 
@@ -538,6 +544,7 @@ static int add_sound(Reader *r, const SoundTable *table, const Presets *presets,
     row->swing_base = voice.swing_base;
     row->swing_reach = voice.swing_reach;
     row->falloff = voice.falloff;
+    row->release_us = sample.release_us;
     row->source = sample.start;
     return 0;
 }
@@ -716,8 +723,8 @@ static int bank_voice(InstJsonText *t, Reader *r, const InstCue *row, size_t at,
     const char *loop = row->loop ? "true" : "false";
     if (inst_json_put(t, "{\"sound\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,\"loop_start\":%u,\"loop_end\":%u,", get16(r, at),
                       row->path, gain, loop, row->loop_start, row->loop_end) ||
-        inst_json_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"record\":", row->cents,
-                      row->swing_base, row->swing_reach, row->falloff))
+        inst_json_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"release_us\":%u,\"record\":",
+                      row->cents, row->swing_base, row->swing_reach, row->falloff, row->release_us))
         return -1;
     if (bank_hex(t, r, at, stride)) return -1;
     return inst_json_put(t, "}");

@@ -94,7 +94,7 @@ static void damaged_packs(void) {
                     manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-1 x"),
                     INST_ASSETS_OLDER, "older version");
     verify_manifest("hollow.pk3",
-                    manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-9 x"),
+                    manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-10 x"),
                     INST_ASSETS_DAMAGED, "lacks its audio");
 
     /* One flipped payload byte fails the checksum, and a cut file has no directory. */
@@ -148,7 +148,7 @@ static void launch_checks(void) {
     const InstDump *d = &dumps[0], *laid = &dumps[1];
     char *good = manifest(INST_FORMAT, d, d->sha256, "x");
     char *newer = manifest(INST_FORMAT + 1, d, d->sha256, "x");
-    char *hollow = manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-9 x");
+    char *hollow = manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-10 x");
 
     /* A payload that no longer matches its CRC-32 is not read at launch, and an import still refuses it. */
     install(first, "launch-flip.pk3", good);

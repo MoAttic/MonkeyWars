@@ -14,6 +14,8 @@ constexpr size_t S_CUE_PATH = 128;
 constexpr size_t S_CUE_PACK_ID = 65;
 /** The first number of a pack cue and of a pack track. The cues and tracks of the cartridge stand below it. */
 constexpr uint32_t S_CUE_PACK_FIRST = 0x10000;
+/** The longest release time of a cue, in microseconds. */
+constexpr uint32_t S_CUE_RELEASE_MOST_US = 10'000'000;
 
 /** How a positioned sound fades with distance, the kinds of the cartridge's sound records. */
 typedef enum S_CueFalloff : uint8_t {
@@ -39,6 +41,7 @@ typedef struct S_Cue {
     int32_t cents;                    /* cues: the pitch, 0 the recorded one */
     int32_t swing_base, swing_reach;  /* cues: the cents each start adds at random, see S_EventCents */
     S_CueFalloff falloff;             /* cues */
+    uint32_t release_us;              /* cartridge cues: how long a stopped voice falls at pitch 1, 0 for a pack cue */
     uint32_t fade_ms;                 /* tracks: how long the song fades out when another one follows */
 } S_Cue;
 

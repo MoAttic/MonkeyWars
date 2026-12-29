@@ -54,7 +54,7 @@ static uint64_t session(const void *arg) {
                 CHECK(S_MixerSetPitch(m, ids[3], 1.5f) == MOTECH_OK);
                 CHECK(S_MixerMusicFade(m, 0.3f, 40) == MOTECH_OK);
             } else if (step == 13) {
-                CHECK(S_MixerRelease(m, ids[1]) == MOTECH_OK);
+                CHECK(S_MixerRelease(m, ids[1], 0) == MOTECH_OK);
                 CHECK(S_MixerMusicPlay(m, tune(bank, (uint8_t)(cell->key + 7)), 0.8f, true, 30) ==
                       MOTECH_OK);
             } else if (step == 17) {

@@ -78,7 +78,7 @@ static void check_null_and_ids(void) {
     CHECK(S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlayLoop(nullptr, &desc, 0, 64) == MOTECH_ERR_INVALID);
     CHECK(S_MixerStop(nullptr, 1) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerRelease(nullptr, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerRelease(nullptr, 1, 0) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetEffect(nullptr, 0.0f) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetGain(nullptr, 1, 0.0f) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetPan(nullptr, 1, 0.0f) == MOTECH_ERR_INVALID);
@@ -101,7 +101,7 @@ static void check_null_and_ids(void) {
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
         CHECK(!S_MixerVoiceActive(m, ids[i]));
         CHECK(S_MixerStop(m, ids[i]) == MOTECH_ERR_NOT_FOUND);
-        CHECK(S_MixerRelease(m, ids[i]) == MOTECH_ERR_NOT_FOUND);
+        CHECK(S_MixerRelease(m, ids[i], 0) == MOTECH_ERR_NOT_FOUND);
         CHECK(S_MixerSetGain(m, ids[i], 1.0f) == MOTECH_ERR_NOT_FOUND);
         CHECK(S_MixerSetPan(m, ids[i], 0.0f) == MOTECH_ERR_NOT_FOUND);
         CHECK(S_MixerSetPitch(m, ids[i], 1.0f) == MOTECH_ERR_NOT_FOUND);
@@ -279,7 +279,7 @@ static void check_ring_full(void) {
         posted++;
     CHECK(posted == S_COMMAND_RING_DEFAULT);
     CHECK(S_MixerStop(m, held) == MOTECH_ERR_FULL);
-    CHECK(S_MixerRelease(m, held) == MOTECH_ERR_FULL);
+    CHECK(S_MixerRelease(m, held, 0) == MOTECH_ERR_FULL);
     CHECK(S_MixerSetPan(m, held, 0.0f) == MOTECH_ERR_FULL);
     CHECK(S_MixerSetPitch(m, held, 1.0f) == MOTECH_ERR_FULL);
     CHECK(S_MixerVoiceActive(m, held));
@@ -368,10 +368,10 @@ static void check_release_and_restart(void) {
     const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
     S_Mixer *m = make();
     const int first = S_MixerPlay(m, &loop);
-    CHECK(S_MixerRelease(m, first) == MOTECH_OK);
+    CHECK(S_MixerRelease(m, first, 0) == MOTECH_OK);
     (void)peak(m, 39); /* a release lasts 1/200 second, 40 frames */
     CHECK(S_MixerVoiceActive(m, first));
-    CHECK(S_MixerRelease(m, first) ==
+    CHECK(S_MixerRelease(m, first, 0) ==
           MOTECH_OK); /* a second release does not start the fall again */
     (void)peak(m, 1);
     CHECK(!S_MixerVoiceActive(m, first));
@@ -445,7 +445,7 @@ static void check_random_churn(void) {
             CHECK(S_MixerStop(m, live[at]) == MOTECH_ERR_NOT_FOUND);
             live[at] = live[--count];
         } else if (pick == 3 && count) {
-            CHECK(S_MixerRelease(m, live[at]) == MOTECH_OK);
+            CHECK(S_MixerRelease(m, live[at], 0) == MOTECH_OK);
             (void)peak(m, 40);
             CHECK(!S_MixerVoiceActive(m, live[at]));
             live[at] = live[--count];

@@ -260,11 +260,12 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
  * Releases a live voice.
  *
  * @param voice The voice id.
+ * @param release_us The release time in microseconds.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_VoiceStop(int voice)
+int S_VoiceStop(int voice, uint32_t release_us)
 {
-    return state.mixer ? S_MixerRelease(state.mixer, voice) : MOTECH_ERR_CONTRACT;
+    return state.mixer ? S_MixerRelease(state.mixer, voice, release_us) : MOTECH_ERR_CONTRACT;
 }
 
 /**

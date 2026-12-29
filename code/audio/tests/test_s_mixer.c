@@ -108,7 +108,7 @@ static void check_gameplay_hold(S_Mixer *mixer)
     CHECK(block_sounds(mixer, &live) && live == 1);
     CHECK(S_MixerGameplayHold(mixer, true) == MOTECH_OK);
     (void)block_sounds(mixer, &live); /* it falls silent over these 64 frames */
-    CHECK(live == 1 && S_MixerRelease(mixer, waits) == MOTECH_OK);
+    CHECK(live == 1 && S_MixerRelease(mixer, waits, 0) == MOTECH_OK);
     CHECK(!block_sounds(mixer, &live) && live == 0);
     CHECK(S_MixerGameplayHold(mixer, false) == MOTECH_OK);
 }
@@ -403,12 +403,12 @@ static void check_no_clicks(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerSetPan(m, voice, 0.5f) == MOTECH_OK);
     CHECK(S_MixerMix(m, buf, 735) == 735);
     CHECK(largest_step(buf, 735, &last) <= 16000 / 128 + 2 && abs(last - 8000) <= 1);
-    CHECK(S_MixerRelease(m, voice) == MOTECH_OK);
+    CHECK(S_MixerRelease(m, voice, 0) == MOTECH_OK);
     CHECK(S_MixerVoiceActive(m, voice));
     CHECK(S_MixerMix(m, buf, 735) == 735);
     CHECK(largest_step(buf, 735, &last) <= 8000 / 100 && last == 0);
     CHECK(!S_MixerVoiceActive(m, voice));
-    CHECK(S_MixerRelease(m, voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_MixerRelease(m, voice, 0) == MOTECH_ERR_NOT_FOUND);
     S_MixerDestroy(m);
 }
 

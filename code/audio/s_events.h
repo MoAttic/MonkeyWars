@@ -88,7 +88,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);
 int S_EventAnim(uint32_t cue, float event_gain, const S_EventSource *source, uint32_t *voice);
 
 /**
- * Stops a playing event voice.
+ * Stops a playing event voice. It falls to silence over the release time of its cue, so the tail of a gun's loop is heard
+ * after the trigger is let go. The handle is free at once.
  * @param voice Voice handle returned by S_EventPlay.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
  */

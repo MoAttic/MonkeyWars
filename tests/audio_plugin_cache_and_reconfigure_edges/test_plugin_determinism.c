@@ -74,7 +74,7 @@ static void step(Script *s, size_t index) {
         CHECK(S_MusicFade(0.3f, 100) == MOTECH_OK);
         break;
     case 4:
-        CHECK(S_VoiceStop(s->loop) == MOTECH_OK);
+        CHECK(S_VoiceStop(s->loop, 0) == MOTECH_OK);
         break;
     case 5:
         CHECK(S_CacheFlush() == MOTECH_OK);

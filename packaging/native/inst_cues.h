@@ -3,8 +3,8 @@
 #define INST_CUES_H
 /**
  * @module The audio cue table. data/audio/cues.json is an object with two arrays, "cues" and "tracks". A cue is
- * { "id", "path", "gain", "loop", "loop_start", "loop_end", "cents", "swing_base", "swing_reach", "falloff" } where path
- * names a WAV file of the pack, a track is { "id", "path", "gain", "loop", "fade_ms" } with a MIDI file.
+ * { "id", "path", "gain", "loop", "loop_start", "loop_end", "cents", "swing_base", "swing_reach", "falloff",
+ * "release_us" } where path names a WAV file of the pack, a track is { "id", "path", "gain", "loop", "fade_ms" } with a MIDI file.
  *
  * The ids are the cartridge's own. A cue id is a sound id of the sound bank, the key the game passes to its sound
  * player. A track id is a song key of the bank's sequence table. The bank is the pack the audio table's fourth word
@@ -18,6 +18,7 @@
  * at 6, a volume preset at 8 and a pitch preset at 10 (-1 for none), its volume at 15 in steps of an attenuation curve,
  * its pitch in cents at 16 and the base and reach of a random pitch swing at 18 and 20. The gain is the volume the curve
  * gives times the sound's own, squared, as the cartridge's envelope mixer squares it. The loop points are the sample's.
+ * The release time is the one of the sound's envelope: the cartridge lets a stopped sound fall to silence over it.
  *
  * A song header holds the song's volume in percent in its first word and the seconds it fades out in the upper half of a
  * float after it. A song repeats when one of its tracks has a loop without end.
@@ -53,6 +54,7 @@ typedef struct {
     int32_t cents;                   /**< cues: the pitch */
     int32_t swing_base, swing_reach; /**< cues: the random pitch each start adds */
     int falloff;                     /**< cues: INST_FALLOFF_* */
+    uint32_t release_us;             /**< cues: how long a stopped sound falls to silence */
     uint32_t fade_ms;                /**< tracks: how long the song fades out */
     size_t source; /**< the audio slice offset of the sample or song header the row names, 0 for a row added by hand */
 } InstCue;

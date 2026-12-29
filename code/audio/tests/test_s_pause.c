@@ -139,7 +139,7 @@ static void check_stopped_while_held(void)
     (void)mix(mixer, nullptr, BEFORE, BLOCK);
     CHECK(S_MixerGameplayHold(mixer, true) == MOTECH_OK);
     (void)mix(mixer, nullptr, BLOCK, BLOCK);
-    CHECK(S_MixerRelease(mixer, released) == MOTECH_OK && S_MixerStop(mixer, stopped) == MOTECH_OK);
+    CHECK(S_MixerRelease(mixer, released, 0) == MOTECH_OK && S_MixerStop(mixer, stopped) == MOTECH_OK);
     CHECK(mix(mixer, nullptr, BLOCK, BLOCK) == 0);
     CHECK(S_MixerActiveVoices(mixer) == 0);
     CHECK(S_MixerGameplayHold(mixer, false) == MOTECH_OK);
@@ -148,7 +148,7 @@ static void check_stopped_while_held(void)
     /* a release that the pause cuts short ends too */
     const int cut = S_MixerPlay(mixer, &loop);
     (void)mix(mixer, nullptr, BEFORE, BLOCK);
-    CHECK(S_MixerRelease(mixer, cut) == MOTECH_OK && S_MixerGameplayHold(mixer, true) == MOTECH_OK);
+    CHECK(S_MixerRelease(mixer, cut, 0) == MOTECH_OK && S_MixerGameplayHold(mixer, true) == MOTECH_OK);
     (void)mix(mixer, nullptr, BLOCK, BLOCK);
     CHECK(S_MixerActiveVoices(mixer) == 0);
     S_MixerDestroy(mixer);

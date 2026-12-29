@@ -116,6 +116,25 @@ const char *S_CuesReadCue(const Com_Json *row, S_Cue *cue)
 }
 
 /**
+ * Reads the members only a cue of the cartridge's table has.
+ *
+ * @param row The row.
+ * @param cue The cue.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+static const char *read_cartridge_cue(const Com_Json *row, S_Cue *cue)
+{
+    int64_t release;
+    const char *bad = S_CuesReadCue(row, cue);
+    if (bad)
+        return bad;
+    if (!read_integer(row, "release_us", 0, S_CUE_RELEASE_MOST_US, &release))
+        return "release_us";
+    cue->release_us = (uint32_t)release;
+    return nullptr;
+}
+
+/**
  * Reads the members only a music track has.
  *
  * @param row The row.
@@ -219,7 +238,7 @@ int S_CuesParse(const char *json, size_t length, S_CueTable *out, char *why, siz
         return MOTECH_ERR_FORMAT;
     }
     S_CueTable table = {0};
-    int rc = read_rows(doc, "cues", S_CuesReadCue, &table.cues, &table.cue_count, why, capacity);
+    int rc = read_rows(doc, "cues", read_cartridge_cue, &table.cues, &table.cue_count, why, capacity);
     if (rc == MOTECH_OK)
         rc = read_rows(doc, "tracks", read_track, &table.tracks, &table.track_count, why, capacity);
     Com_JsonFree(doc);

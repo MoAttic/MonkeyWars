@@ -102,7 +102,7 @@ static void midi_scenario(Det *det, int poison, uint32_t index) {
 
 #define ROW                                                                                        \
     "\"loop_start\":32,\"loop_end\":640,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,"     \
-    "\"falloff\":"
+    "\"release_us\":400000,\"falloff\":"
 
 static void cue_scenario(Det *det, int poison, uint32_t index) {
     static const char json[] =

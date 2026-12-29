@@ -147,7 +147,7 @@ static void closed_plugin(void)
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, NAN, NAN, true) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, UINT32_MAX, 0) == MOTECH_ERR_CONTRACT);
-    CHECK(S_VoiceStop(0) == MOTECH_ERR_CONTRACT);
+    CHECK(S_VoiceStop(0, 0) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceGain(-1, INFINITY) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoicePan(1, NAN) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoicePitch(1, 0.0f) == MOTECH_ERR_CONTRACT);
@@ -328,7 +328,7 @@ static void hostile_hosts(void)
     command_status = MOTECH_ERR_FULL;
     CHECK(S_Open(&good_host) == MOTECH_ERR_FULL);
     command_status = MOTECH_OK;
-    CHECK(S_VoiceStop(1) == MOTECH_ERR_CONTRACT);
+    CHECK(S_VoiceStop(1, 0) == MOTECH_ERR_CONTRACT);
 }
 
 /**
@@ -361,11 +361,11 @@ static void hostile_arguments(void)
     CHECK(S_VoicePitch(voice, FLT_MAX) == MOTECH_OK);
     CHECK(S_VoicePitch(voice, FLT_TRUE_MIN) == MOTECH_OK);
     CHECK(S_VoiceGain(voice, -5.0f) == MOTECH_OK);
-    CHECK(S_VoiceStop(voice) == MOTECH_OK);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_OK);
     static const int stale[] = {0, -1, 1000000};
     for (size_t i = 0; i < sizeof stale / sizeof stale[0]; i++) {
         CHECK(!S_VoiceActive(stale[i]));
-        CHECK(S_VoiceStop(stale[i]) == MOTECH_ERR_NOT_FOUND);
+        CHECK(S_VoiceStop(stale[i], 0) == MOTECH_ERR_NOT_FOUND);
     }
 
     CHECK(S_MusicPlay(nullptr, 1.0f, false, 0) == MOTECH_ERR_INVALID);

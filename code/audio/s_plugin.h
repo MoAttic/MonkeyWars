@@ -98,11 +98,12 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
                    uint32_t loop_end);
 
 /**
- * Releases a live voice: it falls to silence over a few milliseconds, so the cut makes no click.
+ * Releases a live voice: it falls to silence over its release time.
  * @param voice Voice id.
+ * @param release_us The release time in microseconds. A time under five milliseconds takes five, so no cut makes a click.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id, or MOTECH_ERR_CONTRACT while closed.
  */
-int S_VoiceStop(int voice);
+int S_VoiceStop(int voice, uint32_t release_us);
 
 /**
  * Sets the gain of a live voice.

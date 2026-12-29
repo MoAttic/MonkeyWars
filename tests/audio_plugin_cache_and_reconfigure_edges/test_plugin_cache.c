@@ -142,7 +142,7 @@ static void check_flush_while_playing(void) {
     mix(64);
     CHECK(block[126] == 4000);
 
-    CHECK(S_VoiceStop(loop) == MOTECH_OK && S_VoiceStop(fresh) == MOTECH_OK);
+    CHECK(S_VoiceStop(loop, 0) == MOTECH_OK && S_VoiceStop(fresh, 0) == MOTECH_OK);
     CHECK(S_CacheFlush() == MOTECH_OK); /* while the releases are queued */
     mix(256);
     mix(256);

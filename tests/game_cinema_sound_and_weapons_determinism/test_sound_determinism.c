@@ -40,8 +40,9 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
     return start_voice(wav_path, gain, pan);
 }
 
-int S_VoiceStop(int voice) {
+int S_VoiceStop(int voice, uint32_t release_us) {
     digest_u32((uint32_t)voice);
+    digest_u32(release_us);
     voice_live[voice] = false;
     return MOTECH_OK;
 }
@@ -90,7 +91,7 @@ int S_EffectMix(float mix) {
 #define CUE(id, path, gain, loop, cents, base, reach, falloff)                                     \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":" #gain ",\"loop\":" #loop                     \
     ",\"loop_start\":3,\"loop_end\":977,\"cents\":" #cents ",\"swing_base\":" #base                \
-    ",\"swing_reach\":" #reach ",\"falloff\":" #falloff "}"
+    ",\"swing_reach\":" #reach ",\"falloff\":" #falloff ",\"release_us\":400000}"
 
 /* clang-format off */
 static char cue_text[] =

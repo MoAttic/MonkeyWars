@@ -11,6 +11,7 @@
 #include "audio/s_plugin.h"
 #include "check.h"
 #include "edge_host.h"
+#include "fake_out.h"
 #include "motech/status.h"
 #include "../test_text.h"
 
@@ -50,7 +51,7 @@ static void close_plugin(void) {
 
 static void check_stale(int voice) {
     CHECK(!S_VoiceActive(voice));
-    CHECK(S_VoiceStop(voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_VoiceGain(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_VoicePan(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_VoicePitch(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
@@ -107,7 +108,7 @@ static void check_values(void) {
     CHECK(S_VoiceActive(voice));
 
     /* a release ends the voice once mixed, and then every handle of it is stale */
-    CHECK(S_VoiceStop(voice) == MOTECH_OK && S_VoiceStop(voice) == MOTECH_OK);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_OK && S_VoiceStop(voice, 0) == MOTECH_OK);
     mix(BLOCK);
     check_stale(voice);
     static const int never[] = {0, -1, INT_MIN, INT_MAX, 12345};
@@ -140,7 +141,7 @@ static void check_slots_and_ring(void) {
     for (int i = 0; i < 100000 && rc == MOTECH_OK; i++)
         rc = S_VoiceGain(voice, 1.0f);
     CHECK(rc == MOTECH_ERR_FULL);
-    CHECK(S_VoiceStop(voice) == MOTECH_ERR_FULL);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_ERR_FULL);
     CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_FULL);
     CHECK(S_VoiceActive(voice));
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
@@ -148,7 +149,7 @@ static void check_slots_and_ring(void) {
           MOTECH_ERR_FULL); /* the song is freed, not kept */
     CHECK(S_MusicStop() == MOTECH_ERR_FULL);
     mix(BLOCK);
-    CHECK(S_VoiceStop(voice) == MOTECH_OK);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_OK);
     close_plugin(); /* with commands still queued */
 }
 
@@ -230,7 +231,7 @@ static void check_hold(void) {
     CHECK(!audible(4));
     CHECK(S_GameplayHold(false) == MOTECH_OK);
     CHECK(audible(2) && S_VoiceActive(loop));
-    CHECK(S_VoiceStop(loop) == MOTECH_OK);
+    CHECK(S_VoiceStop(loop, 0) == MOTECH_OK);
     mix(BLOCK);
     CHECK(!S_VoiceActive(loop) && !audible(4));
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && S_GameplayHold(true) == MOTECH_OK);
@@ -315,7 +316,7 @@ static void check_commands(void) {
 static void check_menu_cue_over_a_hold(void) {
     static const char table[] =
         "{\"cues\":[{\"id\":7,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,"
-        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}],\"tracks\":[]}";
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}],\"tracks\":[]}";
     open_plugin();
     edge_put("data/audio/cues.json", table, sizeof table - 1);
     const S_EventSource game = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
@@ -330,7 +331,64 @@ static void check_menu_cue_over_a_hold(void) {
     CHECK(S_GameplayHold(true) == MOTECH_ERR_CONTRACT);
 }
 
+/** Mixes frames of a voice that only falls. Returns the largest step between two frames and moves the last sample on. */
+static int falls(size_t frames, int *last) {
+    int step = 0;
+    while (frames) {
+        const size_t n = frames < BLOCK ? frames : BLOCK;
+        mix(n);
+        for (size_t i = 0; i < n; i++) {
+            const int now = block[2 * i];
+            CHECK(now >= 0 && now <= *last);
+            step = *last - now > step ? *last - now : step;
+            *last = now;
+        }
+        frames -= n;
+    }
+    return step;
+}
+
+/** One tap of the Assault Rifle in rapid fire starts its loop and stops it a moment later. The shot rings out over the
+ * release time the cartridge gives the loop, longer by its low pitch, with no cut and no step, and the next tap sounds over it. */
+static void check_rapid_fire_tap(void) {
+    enum { GUN = 1130 };
+    static const char table[] =
+        "{\"cues\":[{\"id\":1130,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":true,\"loop_start\":2316,\"loop_end\":3900,"
+        "\"cents\":-386,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":400000}],\"tracks\":[]}";
+    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
+    open_plugin();
+    edge_put("data/audio/cues.json", table, sizeof table - 1);
+    const float rate = (float)fake_out.rate;
+    const float release = 0.4f * exp2f(386.0f / 1200.0f) * rate;
+    uint32_t tap = 0;
+    CHECK(S_EventPlay(GUN, &source, &tap) == MOTECH_OK && tap != 0);
+    mix(BLOCK);
+    const int full = block[2 * BLOCK - 2];
+    CHECK(full > 5000);
+    CHECK(S_EventStop(tap) == MOTECH_OK && S_EventStop(tap) == MOTECH_ERR_NOT_FOUND);
+
+    /* a tenth of the release takes a tenth of the 90 decibels, so the shot is well heard after the trigger is up */
+    int last = full;
+    const size_t tenth = (size_t)(release / 10.0f);
+    CHECK(falls(tenth, &last) <= full / 100);
+    CHECK(fabsf((float)last / (float)full - powf(32767.0f, -0.1f)) < 0.01f);
+    CHECK(falls(tenth * 8, &last) <= full / 100 && S_VoiceActive((int)tap));
+    CHECK(falls(tenth * 2, &last) <= full / 100 && last == 0 && !S_VoiceActive((int)tap));
+
+    /* taps in a row ring over each other, also one let go before a frame of it was mixed */
+    uint32_t second = 0;
+    CHECK(S_EventPlay(GUN, &source, &tap) == MOTECH_OK && S_EventStop(tap) == MOTECH_OK);
+    mix(BLOCK);
+    const int alone = block[2 * BLOCK - 2];
+    CHECK(alone > full / 2);
+    CHECK(S_EventPlay(GUN, &source, &second) == MOTECH_OK && second != tap && S_EventStop(second) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(block[2 * BLOCK - 2] > alone && S_VoiceActive((int)tap) && S_VoiceActive((int)second));
+    close_plugin();
+}
+
 int main(void) {
+    check_rapid_fire_tap();
     check_menu_cue_over_a_hold();
     check_values();
     check_slots_and_ring();

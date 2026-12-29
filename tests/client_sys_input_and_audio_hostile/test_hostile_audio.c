@@ -132,7 +132,7 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
     const int stale[] = {0, -1, INT_MIN, INT_MAX};
     for (size_t i = 0; i < 4; ++i) {
         CHECK(S_MixerStop(mixer, stale[i]) == MOTECH_ERR_NOT_FOUND);
-        CHECK(S_MixerRelease(mixer, stale[i]) == MOTECH_ERR_NOT_FOUND);
+        CHECK(S_MixerRelease(mixer, stale[i], 0) == MOTECH_ERR_NOT_FOUND);
         CHECK(!S_MixerVoiceActive(mixer, stale[i]));
     }
     int16_t out[2 * 301];
@@ -143,7 +143,7 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
     const size_t blocks[] = {1, 37, 127, 128, 129, 301};
     for (size_t i = 0; i < sizeof blocks / sizeof *blocks; ++i)
         CHECK(S_MixerMix(mixer, out, blocks[i]) == (int)blocks[i]);
-    CHECK(S_MixerRelease(mixer, first) == MOTECH_OK);
+    CHECK(S_MixerRelease(mixer, first, 0) == MOTECH_OK);
     CHECK(S_MixerMix(mixer, out, 301) == 301);
     CHECK(!S_MixerVoiceActive(mixer, first));
     S_MixerDestroy(mixer);
@@ -323,7 +323,7 @@ static void cue_tables_survive_cuts_and_bad_rows(void) {
     static const char table[] =
         "{\"cues\":[{\"id\":65535,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,"
         "\"loop_end\":1,"
-        "\"cents\":-32768,\"swing_base\":32767,\"swing_reach\":-32768,\"falloff\":4}],"
+        "\"cents\":-32768,\"swing_base\":32767,\"swing_reach\":-32768,\"falloff\":4,\"release_us\":10000000}],"
         "\"tracks\":[{\"id\":0,\"path\":\"b\",\"gain\":0,\"loop\":false,\"fade_ms\":4294967295}]}";
     S_CueTable parsed;
     char why[64];
@@ -361,7 +361,7 @@ static void cue_tables_survive_cuts_and_bad_rows(void) {
     static const char nul_path[] =
         "{\"cues\":[{\"id\":1,\"path\":\"a\\u0000b\",\"gain\":1,\"loop\":false,\"loop_start\":0,"
         "\"loop_end\":0,"
-        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}],\"tracks\":[]}";
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}],\"tracks\":[]}";
     CHECK(S_CuesParse(nul_path, sizeof nul_path - 1, &parsed, why, sizeof why) ==
           MOTECH_ERR_FORMAT);
 }

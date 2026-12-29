@@ -82,12 +82,15 @@ int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *desc, uint32_t loop_st
 int S_MixerStop(S_Mixer *mixer, int voice);
 
 /**
- * Releases a voice: it falls to silence over five milliseconds, so the cut makes no click, and then frees its slot.
+ * Releases a voice: it falls to silence over its release time and then frees its slot. The level falls as the cartridge's
+ * envelope mixer lets it, by one factor a frame, and the last five milliseconds glide to nothing, so the end makes no click.
+ * A voice already in a release goes on with it.
  * @param mixer The mixer.
  * @param voice The voice id.
+ * @param release_us The release time in microseconds. A time under five milliseconds takes five.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id or MOTECH_ERR_FULL when the ring is full.
  */
-int S_MixerRelease(S_Mixer *mixer, int voice);
+int S_MixerRelease(S_Mixer *mixer, int voice, uint32_t release_us);
 
 /**
  * Sets how much of every sound effect goes to the effect bus instead of the direct mix. Music carries its own sends.

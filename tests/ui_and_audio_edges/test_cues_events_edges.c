@@ -17,7 +17,7 @@
 
 #define PLAIN                                                                                      \
     "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,"                 \
-    "\"swing_reach\":0,\"falloff\":0"
+    "\"swing_reach\":0,\"falloff\":0,\"release_us\":0"
 #define CUE(id) "{\"id\":" #id ",\"path\":\"a\",\"gain\":1," PLAIN "}"
 #define TABLE(cues) "{\"cues\":[" cues "],\"tracks\":[]}"
 
@@ -87,7 +87,7 @@ static int with_numbers(const char *loop, long long start, long long end, long l
     Test_Text(text, sizeof text,
                    TABLE("{\"id\":1,\"path\":\"a\",\"gain\":0,\"loop\":%s,\"loop_start\":%lld,"
                          "\"loop_end\":%lld,\"cents\":%lld,\"swing_base\":%lld,"
-                         "\"swing_reach\":%lld,\"falloff\":%lld}"),
+                         "\"swing_reach\":%lld,\"falloff\":%lld,\"release_us\":0}"),
                    loop, start, end, cents, cents, cents, falloff);
     S_CueTable table;
     const int rc = parsed(text, &table);

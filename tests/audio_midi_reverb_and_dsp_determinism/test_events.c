@@ -49,7 +49,7 @@ int device_native(const S_OutSdl *device) {
 #define CUE(id, path, loop, start, end, reach, falloff)                                            \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":1,\"loop\":" loop ",\"loop_start\":" #start    \
     ",\"loop_end\":" #end ",\"cents\":0,\"swing_base\":0,\"swing_reach\":" #reach                  \
-    ",\"falloff\":" #falloff "}"
+    ",\"falloff\":" #falloff ",\"release_us\":15000}"
 
 static const char TABLE[] = "{\"cues\":[" CUE(10, "a.wav", "false", 0, 0, 200, 3) "," CUE(
     11, "b.wav", "true", 64, 512, 0,
@@ -253,7 +253,7 @@ static void check_full_ring(void) {
         CHECK(S_VoiceGain(voice, (float)(i % 100) / 100.0f) == MOTECH_OK);
     CHECK(S_VoiceGain(voice, 1.0f) == MOTECH_ERR_FULL);
     CHECK(S_PlayFile("b.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true) == MOTECH_ERR_FULL);
-    CHECK(S_VoiceStop(voice) == MOTECH_ERR_FULL);
+    CHECK(S_VoiceStop(voice, 0) == MOTECH_ERR_FULL);
     CHECK(S_VoiceActive(voice) && !S_VoiceActive(2));
     uint64_t hash = DET_SEED;
     CHECK(hear(&hash, 256, 256) > 0);

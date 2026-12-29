@@ -45,7 +45,7 @@ static uint64_t mix_voices(const void *arg) {
     CHECK(S_MixerSetPan(m, ids[0], 0.75f) == MOTECH_OK);
     CHECK(S_MixerSetEffect(m, 0.5f) == MOTECH_OK);
     (void)det_render(m, &hash, 301, mix->block);
-    CHECK(S_MixerRelease(m, ids[0]) == MOTECH_OK);
+    CHECK(S_MixerRelease(m, ids[0], 0) == MOTECH_OK);
     if (mix->voices > 1) {
         CHECK(S_MixerStop(m, ids[1]) == MOTECH_OK);
         CHECK(S_MixerStop(m, ids[1]) == MOTECH_ERR_NOT_FOUND);
@@ -141,7 +141,7 @@ static void check_slot_order(void) {
     CHECK(S_MixerSetGain(m, 7, 1.0f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_MixerSetPan(m, 7, 1.0f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_MixerSetPitch(m, 7, 1.0f) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_MixerRelease(m, 7) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_MixerRelease(m, 7, 0) == MOTECH_ERR_NOT_FOUND);
     S_MixerDestroy(m);
 }
 

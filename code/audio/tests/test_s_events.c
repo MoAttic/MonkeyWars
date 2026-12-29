@@ -109,7 +109,7 @@ static void count_error(const MoTechHost *host, int level, const char *message)
 static int read_table(const MoTechHost *host, const char *path, void **data, size_t *size)
 {
     static char table[] = "{\"cues\":[{\"id\":1840,\"path\":\"a\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,"
-                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}],\"tracks\":[]}";
+                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}],\"tracks\":[]}";
     (void)host;
     (void)path;
     *data = table;
@@ -174,7 +174,7 @@ static int read_added(const MoTechHost *host, const char *path, void **data, siz
 {
 #define ROW(id)                                                                                                       \
     "{\"id\":" #id ",\"path\":\"a\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,"           \
-    "\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}"
+    "\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}"
     static char table[] = "{\"cues\":[" ROW(0) "," ROW(1032) "," ROW(1120) "," ROW(1930) "],\"tracks\":[]}";
 #undef ROW
     (void)host;

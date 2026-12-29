@@ -70,6 +70,8 @@ static void bank_make(Bank *b) {
     put_be32(c + 76, 96); /* instrument */
     put_be16(c + 110, 1); /* sounds */
     put_be32(c + 112, 128);
+    put_be32(c + 128, 208); /* envelope of the sound */
+    put_be32(c + 216, 400000); /* its release time */
     put_be32(c + 136, 160); /* wave of the sound */
     c[141] = 127;           /* volume of the sound */
     put_be32(c + 164, 9);   /* wave length, base 0, type 0 */
@@ -183,6 +185,7 @@ static void valid_bank(void) {
     CHECK(decode(&b, b.size, 2, &cues, &tracks) == 0);
     CHECK(cues.count == SOUNDS && tracks.count == 1);
     CHECK(cues.rows[0].id == 3704 && cues.rows[0].loop && cues.rows[0].loop_end == 16);
+    CHECK(cues.rows[0].release_us == 400000);
     CHECK(!strcmp(cues.rows[0].path, "audio/sfx/00000200.wav"));
     CHECK(tracks.rows[0].id == 52 && !tracks.rows[0].loop && tracks.rows[0].fade_ms == 100);
     char *text = nullptr;
@@ -197,6 +200,17 @@ static void valid_bank(void) {
     inst_cue_free(&tracks); /* released twice and as nothing */
     inst_cue_free(nullptr);
     CHECK(bank_text(&b, b.size) == 0);
+}
+
+/* A sound with no envelope, or with a release past ten seconds, is no cue the game can stop. */
+static void release_time(void) {
+    Bank b;
+    bank_make(&b);
+    put_be32(b.audio + CONTAINER + 128, 0);
+    refused(&b);
+    bank_make(&b);
+    put_be32(b.audio + CONTAINER + 216, 10000001);
+    refused(&b);
 }
 
 static void truncated_and_damaged(void) {
@@ -386,6 +400,7 @@ static void voices_songs_and_paths(void) {
 
 int main(void) {
     valid_bank();
+    release_time();
     truncated_and_damaged();
     out_of_range_tables();
     bad_arguments();

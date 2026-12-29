@@ -4,6 +4,7 @@
 #include "COMMON/PLAYER_CALLS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
+#include "PORT/PLAYER_STORE.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/MENU_SEAM.H"
 #include "include_asm.h"
@@ -75,7 +76,7 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 
 /**
  * Records the finished match, then a won two player trial, and sweeps to the match results screen. The match
- * comes first because the trial writes each profile back to its card.
+ * comes first because the trial writes each profile to its store.
  */
 void Frontend_InitMatchResultsMenu(void) {
     G_ResultsRecordMatch();
@@ -116,13 +117,13 @@ s32 Frontend_GetMatchEndReason(void) {
 }
 
 /**
- * Gives each human of the finished match the medals it earned and the weapon levels that follow from them.
+ * Gives each human whose record the finished match counts for the medals it earned and the weapon levels that follow.
  * @param awarded Receives the first two new medals of each human by player, -1 for none. Other players are left as they are.
  */
 void Frontend_AwardResultAchievements(s32 awarded[][2]) {
     for (s32 player = 0; player < MATCH_HUMANS; player++) {
         const Shared_PlayerSettingsRecord *settings = &g_gameSettings.playerSettings[player];
-        if (settings->enabled != 1 || settings->locked != 0) {
+        if (settings->enabled != 1 || settings->locked != 0 || !PlayerStore_KeepsRecord(player)) {
             continue;
         }
         Frontend_AwardMatchAchievements(player, awarded[player]);

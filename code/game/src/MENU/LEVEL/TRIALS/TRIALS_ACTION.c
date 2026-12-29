@@ -292,7 +292,7 @@ int G_TrialsPrepare(Headcount count, bool *ready) {
         return trials_tell(UI_TRIAL_NOTICE_MAP);
     }
     if (campaign->graph[0] != '\0') {
-        g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH; /* the pak of the first player keeps the run */
+        g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH; /* the save file of the first player keeps the run */
     } else {
         const bool alone = count.humans + count.bots == 1;
         g_gameSettings.controllerMode = alone ? TRIALS_MODE_ONE_PLAYER : TRIALS_MODE_TWO_PLAYER;

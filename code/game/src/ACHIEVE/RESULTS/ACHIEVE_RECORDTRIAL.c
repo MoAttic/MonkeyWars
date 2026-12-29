@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Records a won trial in the profiles of its players, as the cartridge does when its trial results open, and writes
- * the players that came from a Controller Pak back to it.
+ * the players that came from a Controller Pak to the store of their progress.
  */
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 
@@ -14,9 +14,9 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
+#include "PORT/PLAYER_STORE.H"
 #include "TYPES.H"
 #include "motech/status.h"
-#include "ui/screens/pak_card.h"
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
@@ -124,7 +124,7 @@ static void record_one_player(int seat) {
 static void record_two_players(void) {
     for (int seat = 0; seat < TRIAL_SEATS; seat++) {
         s32 award = BADGE_NONE;
-        if (!seat_is_human(seat)) {
+        if (!seat_is_human(seat) || !PlayerStore_KeepsRecord(seat)) {
             continue;
         }
         (void)Achieve_AwardMilestoneCompletion(seat);
@@ -159,18 +159,17 @@ static int record_timed(int seat) {
 }
 
 /**
- * Tells whether a seat holds a human that came from a Controller Pak. A profile with the fresh flag was made for this visit
- * and belongs to no card.
+ * Tells whether a seat holds a human whose progress has a store to go to.
  * @param seat Seat 0 to TRIAL_SEATS minus one.
- * @return True for a player with a card to go back to.
+ * @return True for a player that came from a Controller Pak.
  */
-static bool seat_has_card(int seat) {
-    return seat_is_human(seat) && g_localPlayerProfiles[seat].player >= 0 && g_localPlayerProfiles[seat].fresh == 0;
+static bool seat_has_store(int seat) {
+    return seat_is_human(seat) && PlayerStore_Has(seat);
 }
 
 bool Achieve_CanSavePlayers(void) {
     for (int seat = 0; seat < TRIAL_SEATS; seat++) {
-        if (seat_has_card(seat)) {
+        if (seat_has_store(seat)) {
             return true;
         }
     }
@@ -181,17 +180,12 @@ int Achieve_SavePlayers(void) {
     int refused = MOTECH_OK;
 
     for (int seat = 0; seat < TRIAL_SEATS; seat++) {
-        const Profile *profile = &g_localPlayerProfiles[seat];
-        uint8_t record[IN_PAKFMT_PROFILE_BYTES];
-        static_assert(sizeof *profile == sizeof record, "a card holds the profile record of the game");
-        if (!seat_has_card(seat)) {
+        if (!seat_has_store(seat)) {
             continue;
         }
-        memcpy(record, profile, sizeof record);
-        const int saved = Pak_PlayerSave(profile->player, profile->owner, record);
+        const int saved = PlayerStore_Write(seat);
         if (saved != MOTECH_OK) {
-            (void)fprintf(stderr, "results: saving player %d to the card in slot %d refused, status %d\n", seat + 1,
-                          profile->player + 1, saved);
+            (void)fprintf(stderr, "results: the progress of player %d is not saved: %s\n", seat + 1, motech_status_name(saved));
             refused = refused != MOTECH_OK ? refused : saved;
         }
         s_save_text = refused != MOTECH_OK ? "THE PLAYER COULD NOT BE SAVED" : "PLAYER SAVED";
@@ -210,6 +204,9 @@ int Achieve_RecordTrialResult(void) {
     if (g_gameSettings.counters.humanWon != 1) {
         s_outcome.failed = 1;
         return MOTECH_OK;
+    }
+    if (g_gameSettings.controllerMode != TRIAL_TWO_PLAYER && !PlayerStore_KeepsRecord(first_seat())) {
+        return MOTECH_OK; /* the match belongs to no trial of the cartridge */
     }
     switch (g_gameSettings.controllerMode) {
     case TRIAL_ONE_PLAYER:

@@ -18,6 +18,7 @@
 #include "COMMON/ENTRYRECATE.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MUSIC_TRACKS.H"
+#include "PORT/PLAYER_STORE.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/PICKUP_VIEWS.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -197,9 +198,10 @@ static void apply_random_power(SharedPlayer *recipient) {
     recipient->fxFlags = (s32)((u32)recipient->fxFlags | kept);
 }
 
-/** The profile of the recipient, or null for a seat that holds none. */
+/** The profile of the recipient, or null for a seat that holds none and for a match that does not count for its record. */
 static Profile *recipient_profile(const SharedPlayer *recipient) {
-    if (recipient->playerIndex < 0 || recipient->playerIndex >= SPECIAL_PROFILES) {
+    if (recipient->playerIndex < 0 || recipient->playerIndex >= SPECIAL_PROFILES ||
+        !PlayerStore_KeepsRecord(recipient->playerIndex)) {
         return nullptr;
     }
     return &g_localPlayerProfiles[recipient->playerIndex];

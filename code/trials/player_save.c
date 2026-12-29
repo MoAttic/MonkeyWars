@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The extended save of one player. The document in memory is the save, so what another build added to it stays.
+ * @module The save file of one player. The document in memory is the save, so what another build added to it stays.
  *
  *   {"schema": "monkeywars.save/1",
  *    "packs": {"<pack>": {"matches": 3, "wins": 2, "frags": 31, "steps": ["<step>"]}},
+ *    "modes": {"<mode>": {"matches": 3, "wins": 2, "frags": 31}},
+ *    "mods": {"<mod>": {"record": "<two hex digits for each byte>"}},
  *    "trials": {"<map>": {"done": true, "bosses": ["<boss>"], "run": {...}, "scores": [...]}}}
  */
 #include "trials/player_save.h"
@@ -36,7 +38,7 @@ static const char *const k_items[TRIALS_ITEMS] = {"ally",       "supply", "rerol
 /**
  * Finds an entry of a section.
  * @param save The save.
- * @param section "packs" or "trials".
+ * @param section "packs", "modes", "mods" or "trials".
  * @param key The entry.
  * @return The entry, or nullptr for none.
  */
@@ -47,7 +49,7 @@ static const Com_Json *entry_of(const PlayerSave *save, const char *section, con
 /**
  * Finds or makes an entry of a section.
  * @param save The save.
- * @param section "packs" or "trials".
+ * @param section "packs", "modes", "mods" or "trials".
  * @param key The entry.
  * @return The entry, or nullptr with no memory.
  */
@@ -232,6 +234,21 @@ static bool add_count(Com_Json *entry, const char *key, int more, int64_t *total
 }
 
 /**
+ * Counts a finished match in an entry.
+ * @param entry The entry, or nullptr when there was no memory for it.
+ * @param frags The frags of the player.
+ * @param won The player won.
+ * @param total Receives the new counts, by Pack_Need.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int count_match(Com_Json *entry, int frags, bool won, int64_t total[PACK_NEED_MATCHES + 1]) {
+    const bool counted = entry != nullptr && add_count(entry, "wins", won, &total[PACK_NEED_WINS]) &&
+                         add_count(entry, "frags", frags, &total[PACK_NEED_FRAGS]) &&
+                         add_count(entry, "matches", 1, &total[PACK_NEED_MATCHES]);
+    return counted ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
+/**
  * Counts a finished match for a pack and finishes each step whose count is reached and whose step before is done.
  * @param save The save.
  * @param pack The pack.
@@ -241,13 +258,10 @@ static bool add_count(Com_Json *entry, const char *key, int more, int64_t *total
  */
 int PlayerSave_CountMatch(PlayerSave *save, const Pack_Additive *pack, int frags, bool won) {
     int64_t total[PACK_NEED_MATCHES + 1] = {0};
-    Com_Json *entry = make_entry(save, "packs", pack->id);
+    const int counted = count_match(make_entry(save, "packs", pack->id), frags, won, total);
 
-    if (entry == nullptr || !add_count(entry, "wins", won, &total[PACK_NEED_WINS])) {
-        return MOTECH_ERR_NOMEM;
-    }
-    if (!add_count(entry, "frags", frags, &total[PACK_NEED_FRAGS]) || !add_count(entry, "matches", 1, &total[PACK_NEED_MATCHES])) {
-        return MOTECH_ERR_NOMEM;
+    if (counted != MOTECH_OK) {
+        return counted;
     }
     /* A step may wait for one that stands after it, so the list is read until nothing more is done. */
     for (bool more = true; more;) {
@@ -265,6 +279,89 @@ int PlayerSave_CountMatch(PlayerSave *save, const Pack_Additive *pack, int frags
             more = true;
         }
     }
+    return MOTECH_OK;
+}
+
+/**
+ * Counts a finished match for a mode of the menus.
+ * @param save The save.
+ * @param mode The id of the mode.
+ * @param frags The frags of the player.
+ * @param won The player won.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+int PlayerSave_CountMode(PlayerSave *save, const char *mode, int frags, bool won) {
+    int64_t total[PACK_NEED_MATCHES + 1] = {0};
+    return count_match(make_entry(save, "modes", mode), frags, won, total);
+}
+
+/* ---- the mods ------------------------------------------------------------------------------------------------------ */
+
+/**
+ * Keeps the record a player has in a mod, in place of the one before.
+ * @param save The save.
+ * @param mod The id of the mod.
+ * @param record The bytes of the record.
+ * @param size How many.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for more than PLAYER_RECORD_MOST bytes or none, or MOTECH_ERR_NOMEM.
+ */
+int PlayerSave_PutRecord(PlayerSave *save, const char *mod, const uint8_t *record, size_t size) {
+    static const char digits[] = "0123456789abcdef";
+    char text[2 * PLAYER_RECORD_MOST + 1];
+
+    if (size == 0 || size > PLAYER_RECORD_MOST) {
+        return MOTECH_ERR_INVALID;
+    }
+    for (size_t i = 0; i < size; i++) {
+        text[2 * i] = digits[(unsigned)record[i] >> 4U];
+        text[2 * i + 1] = digits[(unsigned)record[i] & 0xFU];
+    }
+    text[2 * size] = '\0';
+    Com_Json *entry = make_entry(save, "mods", mod);
+    return entry != nullptr && Com_JsonSet(entry, "record", Com_JsonString(text)) ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
+/**
+ * Reads a hex digit as PlayerSave_PutRecord writes it.
+ * @param digit The character.
+ * @return Its value, or -1 for a character that is none.
+ */
+static int hex_value(char digit) {
+    enum { TEN = 10 };
+    if (digit >= '0' && digit <= '9') {
+        return digit - '0';
+    }
+    return digit >= 'a' && digit <= 'f' ? digit - 'a' + TEN : -1;
+}
+
+/**
+ * Reads the record of a mod.
+ * @param save The save.
+ * @param mod The id of the mod.
+ * @param record Receives the bytes. A refusal leaves them as they were.
+ * @param size How many the record has.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for none, or MOTECH_ERR_FORMAT for one of another size or with a digit that is none.
+ */
+int PlayerSave_GetRecord(const PlayerSave *save, const char *mod, uint8_t *record, size_t size) {
+    uint8_t bytes[PLAYER_RECORD_MOST];
+    size_t length = 0;
+    const Com_Json *entry = entry_of(save, "mods", mod);
+
+    if (entry == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const char *text = Com_JsonGetString(Com_JsonMember(entry, "record"), &length);
+    if (text == nullptr || size > sizeof bytes || length != 2 * size) {
+        return MOTECH_ERR_FORMAT;
+    }
+    for (size_t i = 0; i < size; i++) {
+        const int high = hex_value(text[2 * i]), low = hex_value(text[2 * i + 1]);
+        if (high < 0 || low < 0) {
+            return MOTECH_ERR_FORMAT;
+        }
+        bytes[i] = (uint8_t)((unsigned)high << 4U | (unsigned)low);
+    }
+    memcpy(record, bytes, size);
     return MOTECH_OK;
 }
 

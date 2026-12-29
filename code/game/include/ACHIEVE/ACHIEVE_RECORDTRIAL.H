@@ -1,7 +1,7 @@
 #ifndef ACHIEVE_ACHIEVE_RECORDTRIAL_H
 #define ACHIEVE_ACHIEVE_RECORDTRIAL_H
 /**
- * @module The progress a finished trial leaves in the profiles of its players and on their Controller Paks.
+ * @module The progress a finished trial leaves in the profiles of its players and in their stores (PORT/PLAYER_STORE.H).
  */
 
 /** What the last finished trial gave its player, for the results page of the trial. */
@@ -40,13 +40,14 @@ int Achieve_RecordTrialResult(void);
 void Achieve_GiveReward(int reward, const char *words);
 
 /**
- * Tells whether a human of the match came from a Controller Pak, so a save has a card to go to.
+ * Tells whether a human of the match came from a Controller Pak, so its progress has a store.
  * @return true when one did.
  */
 bool Achieve_CanSavePlayers(void);
 
 /**
- * Writes each human that came from a Controller Pak back to the slot and profile of the card it was loaded from.
+ * Writes the progress of each human that came from a Controller Pak to its store: back to the pak after a match of Turok: Rage
+ * Wars, else to the save file.
  * @return MOTECH_OK, also with no such player, or the first refusal of a card, which Achieve_SaveText then names.
  */
 int Achieve_SavePlayers(void);

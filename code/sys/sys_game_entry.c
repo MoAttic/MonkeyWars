@@ -61,6 +61,7 @@
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_LIGHT.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
+#include "game/include/PORT/PLAYER_STORE.H"
 #include "game/include/TRIALS/TRIALS_FLOW.H"
 #include "input/in_keymap.h"
 #include "input/in_pad.h"
@@ -1288,6 +1289,7 @@ static int hot_reload_vfs(const char *fs_game) {
     Geometry_ModelsRelease();
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    PlayerStore_GameChanged();
     /* Content Options was built before the remount and lists what was mounted then. */
     if (UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && UI_ScreenRefresh(CONTENT_SCREEN_OWNER) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: Content Options did not refresh\n");

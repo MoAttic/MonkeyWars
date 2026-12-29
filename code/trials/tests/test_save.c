@@ -279,6 +279,64 @@ static void steps_finish(void) {
 }
 
 /**
+ * Tells whether the written file holds a text.
+ * @param text The text.
+ * @return True when it does.
+ */
+static bool file_has(const char *text) {
+    s_file[s_size] = '\0';
+    return strstr(s_file, text) != nullptr;
+}
+
+/** A mode of the menus counts its matches apart from the packs. */
+static void modes_count(void) {
+    s_size = 0;
+    PlayerSave *save = open_save();
+    Test_Check(PlayerSave_CountMode(save, "last-stand", 4, true) == MOTECH_OK, "a match of a mode");
+    save = again(save);
+    Test_Check(PlayerSave_CountMode(save, "last-stand", 3, false) == MOTECH_OK, "and another one");
+    save = again(save);
+    Test_Check(file_has("\"modes\"") && file_has("\"last-stand\"") && !file_has("\"packs\""), "the mode has an entry of its own");
+    Test_Check(file_has("\"frags\": 7") && file_has("\"wins\": 1") && file_has("\"matches\": 2"), "which holds both matches");
+    PlayerSave_Close(save);
+}
+
+/** The record of a mod comes back byte for byte, each mod has its own and a damaged one is refused. */
+static void mods_keep_a_record(void) {
+    static const char *const bad[] = {"{}", "{\"record\": 7}", "{\"record\": \"00ff\"}", "{\"record\": \"00fF01\"}",
+                                      "{\"record\": \"00ff0\"}"};
+    static uint8_t long_record[PLAYER_RECORD_MOST + 1];
+    uint8_t record[256], back[256];
+    s_size = 0;
+    PlayerSave *save = open_save();
+
+    for (size_t i = 0; i < sizeof record; i++) {
+        record[i] = (uint8_t)i;
+    }
+    Test_Check(PlayerSave_GetRecord(save, "arcade", back, sizeof back) == MOTECH_ERR_NOT_FOUND, "a new save has no record");
+    Test_Check(PlayerSave_PutRecord(save, "arcade", record, 0) == MOTECH_ERR_INVALID &&
+                   PlayerSave_PutRecord(save, "arcade", long_record, sizeof long_record) == MOTECH_ERR_INVALID,
+               "a record of no size and one too long");
+    Test_Check(PlayerSave_PutRecord(save, "arcade", record, sizeof record) == MOTECH_OK, "a record is kept");
+    save = again(save);
+    Test_Check(PlayerSave_GetRecord(save, "arcade", back, sizeof back) == MOTECH_OK && memcmp(back, record, sizeof back) == 0,
+               "every byte comes back");
+    Test_Check(PlayerSave_GetRecord(save, "arcade", back, sizeof back - 1) == MOTECH_ERR_FORMAT &&
+                   PlayerSave_GetRecord(save, "other", back, sizeof back) == MOTECH_ERR_NOT_FOUND,
+               "another size is refused and another mod has none");
+    PlayerSave_Close(save);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        char text[128];
+        uint8_t three[3] = {9, 9, 9};
+        Com_Text(text, sizeof text, "{\"schema\": \"monkeywars.save/1\", \"mods\": {\"arcade\": %s}}", bad[i]);
+        set_file(text);
+        save = open_save();
+        Test_Check(PlayerSave_GetRecord(save, "arcade", three, sizeof three) == MOTECH_ERR_FORMAT && three[0] == 9, bad[i]);
+        PlayerSave_Close(save);
+    }
+}
+
+/**
  * Runs the tests of the save.
  * @return 0 when every test passes.
  */
@@ -288,5 +346,7 @@ int main(void) {
     files_are_kept();
     scores_rank();
     steps_finish();
+    modes_count();
+    mods_keep_a_record();
     return 0;
 }

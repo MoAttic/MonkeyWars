@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The extended save of one player: <user>/saves/<pak>.<number>.save.json, a monkeywars.save/1 document beside the Controller
- * Pak. The pak keeps the note of the cartridge byte for byte. This file keeps what the note has no place for: the counts and the
- * finished unlock steps of the packs, and for each Trials map the run to go on with, the beaten bosses and the best scores.
+ * @module The save file of one player: <user>/saves/<pak>.<number>.save.json, a monkeywars.save/1 document. The Controller Pak
+ * holds Turok: Rage Wars alone. This file holds everything else: the counts and the finished unlock steps of the packs, the
+ * counts of the modes of the menus, the record of each mod that changes the rules, and for each Trials map the run to go on with,
+ * the beaten bosses and the best scores.
  *
  * A player with no card has a save that lives in memory alone, as nothing else of such a player is kept either.
  */
@@ -10,6 +11,7 @@
 #define PLAYER_SAVE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "assets/pack_additive.h"
@@ -34,6 +36,9 @@ typedef struct TrialsScore {
     int64_t when; /* seconds since 1970, UTC */
 } TrialsScore;
 enum { TRIALS_BOARD_ROWS = 10 };
+
+/** The most bytes of the record of a mod. */
+enum { PLAYER_RECORD_MOST = 1024 };
 
 /**
  * Opens a save.
@@ -68,6 +73,38 @@ int PlayerSave_FinishStep(PlayerSave *save, const char *pack, const char *step);
 
 /** Tells whether an unlock step is done. */
 bool PlayerSave_StepDone(const PlayerSave *save, const char *pack, const char *step);
+
+/**
+ * Counts a finished match for a mode of the menus.
+ * @param save The save.
+ * @param mode The id of the mode.
+ * @param frags The frags of the player.
+ * @param won The player won.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+int PlayerSave_CountMode(PlayerSave *save, const char *mode, int frags, bool won);
+
+/* ---- the mods ----------------------------------------------------------------------------------------------------- */
+
+/**
+ * Keeps the record a player has in a mod, in place of the one before.
+ * @param save The save.
+ * @param mod The id of the mod.
+ * @param record The bytes of the record.
+ * @param size How many.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for more than PLAYER_RECORD_MOST bytes or none, or MOTECH_ERR_NOMEM.
+ */
+int PlayerSave_PutRecord(PlayerSave *save, const char *mod, const uint8_t *record, size_t size);
+
+/**
+ * Reads the record of a mod.
+ * @param save The save.
+ * @param mod The id of the mod.
+ * @param record Receives the bytes. A refusal leaves them as they were.
+ * @param size How many the record has.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for none, or MOTECH_ERR_FORMAT for one of another size or with a digit that is none.
+ */
+int PlayerSave_GetRecord(const PlayerSave *save, const char *mod, uint8_t *record, size_t size);
 
 /* ---- the Trials ---------------------------------------------------------------------------------------------------- */
 

@@ -9,6 +9,7 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/VIEWFLAGS.H"
+#include "COMMON/PLAYERPROFILES.H"
 #include "test_check.h"
 #include "match_roles.h"
 
@@ -318,6 +319,25 @@ static void check_ammo_and_health_edges(void)
  *
  * @return 0 when every check holds.
  */
+/** A bonus raises the record of its taker in a match of the cartridge alone. The player gets it in every match. */
+static void check_record_of_a_bonus(void)
+{
+    enum { HEALTH_BONUS_ID = 5057, COUNT_BONUS_ID = 5053, BULLET_BONUS_ID = 5024, PACK_ARENA = 64 };
+    const s32 level = g_selectedLevelId;
+    for (int pack = 0; pack < 2; pack++) {
+        SharedPlayer *player = reset();
+        const s32 health = player->health;
+        g_selectedLevelId = pack ? PACK_ARENA : 0;
+        Test_Check(special(player, HEALTH_BONUS_ID) == 1 && special(player, COUNT_BONUS_ID) == 1 && special(player, BULLET_BONUS_ID) == 1,
+                   "each bonus is taken");
+        Test_Check(player->health > health && player->ammo[0] == 50, "and helps in the match");
+        const Profile *profile = &g_localPlayerProfiles[0];
+        Test_Check((profile->progress > 0) == !pack && profile->count == !pack && profile->bonus0 == (pack ? 0 : 50),
+                   "only the cartridge keeps it");
+    }
+    g_selectedLevelId = level;
+}
+
 int main(void)
 {
     check_random_powers();
@@ -327,6 +347,7 @@ int main(void)
     check_caps();
     check_powerups();
     check_ammo_and_health_edges();
+    check_record_of_a_bonus();
     puts("pickup apply: ok");
     return 0;
 }

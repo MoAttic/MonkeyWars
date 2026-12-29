@@ -8,6 +8,7 @@
 #include "game/src/ENGINE/CONTPAD/weapon_select.h"
 #include "input/in_look.h"
 #include "input/in_pad.h"
+#include "input/in_pak_shelf.h"
 #include "input/in_pfs.h"
 #include "input/in_plugin.h"
 #include "motech/input.h"
@@ -296,4 +297,14 @@ int32_t IN_PfsCheckId(int player) {
  */
 int32_t IN_PfsMotorProbe(int player) {
     return PFS_ERR_NOPACK;
+}
+
+/**
+ * Names the pak of a player.
+ *
+ * @param player Not read.
+ * @return An empty text, since the server has no pak.
+ */
+const char *IN_PakShelfPath(int player) {
+    return "";
 }

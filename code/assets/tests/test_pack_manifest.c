@@ -224,7 +224,15 @@ static void mod(void)
 {
     static const char *const files[][2] = {{"levels/0000/level.json", "[2]"}, {"textures/ui/a.png", "mod"}};
     archive("mods/arcade/a.pk3", files, 2);
+    put("mods/looks/textures/ui/a.png", "look");
+    Com_ContentManifest looks = content("looks");
+    Test_Check(Pack_GameplayMod() == nullptr, "a mod of pictures changes no rules");
+    Com_ContentFree(&looks);
+    looks = content(nullptr);
+    Test_Check(Pack_GameplayMod() == nullptr, "no mod changes no rules, with overrides or without");
+    Com_ContentFree(&looks);
     Com_ContentManifest header = content("arcade");
+    Test_Check(Pack_GameplayMod() && !strcmp(Pack_GameplayMod(), "arcade"), "a mod with a level changes the rules");
     const Com_ContentPack *arcade = find(&header, COM_CONTENT_MOD, "arcade");
     Test_Check(arcade && !strcmp(header.fs_game, "arcade"), "the active mod is named");
     put("mods/arcade/mod.json", "{\"version\":\"1.1\"}");

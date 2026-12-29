@@ -264,6 +264,31 @@ static int hash_files(FileList *files, Com_ContentPack *pack, char *why, size_t 
     return MOTECH_OK;
 }
 
+/**
+ * Tells whether one of the files changes the rules.
+ * @param files The files.
+ * @return true for a file that is not cosmetic.
+ */
+static bool changes_rules(const FileList *files)
+{
+    for (size_t i = 0; i < files->count; ++i)
+        if (!Pack_PathCosmetic(files->items[i].path, owner_of(files->items[i].path))) return true;
+    return false;
+}
+
+const char *Pack_GameplayMod(void)
+{
+    Pack_MountedLayer layer;
+    for (size_t i = 0; Pack_MountedLayerAt(i, &layer); ++i) {
+        if (layer.role != PACK_ROLE_MOD) continue;
+        FileList files = {0};
+        const bool rules = add_layer(&files, i) != MOTECH_OK || changes_rules(&files);
+        files_free(&files);
+        if (rules) return layer.id;
+    }
+    return nullptr;
+}
+
 /* ---- the header ---- */
 
 /**

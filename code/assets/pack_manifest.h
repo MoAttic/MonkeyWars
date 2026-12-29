@@ -36,6 +36,14 @@ bool Pack_PathCosmetic(const char *path, const char *pack_id);
  */
 int Pack_ContentManifest(Com_ContentManifest *out, char *why, size_t capacity);
 
+/**
+ * Finds the active mod when it changes the rules: it holds at least one file that is not cosmetic. It lists the files of the mod
+ * and reads none. Call it on the thread that mounts and reloads the packs.
+ * @return The mod id, valid until the next reload, or nullptr for no mod and for a cosmetic one. A mod whose files cannot be
+ * listed counts as one that changes the rules.
+ */
+const char *Pack_GameplayMod(void);
+
 #ifdef __cplusplus
 }
 #endif

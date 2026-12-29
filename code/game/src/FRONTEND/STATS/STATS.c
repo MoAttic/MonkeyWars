@@ -2,6 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
+#include "PORT/PLAYER_STORE.H"
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ((s8 (*)[400])ProfilePlayerBytes())
@@ -104,14 +105,15 @@ const char *G_BadgesMedalName(int medal) {
     return *(const char *const *)g_focusUnlockEntries[medal].text;
 }
 
-/* Adds the current record's deltas to both running totals of each player still in play, capping each at 99999. */
+/* Adds the current record's deltas to both running totals of each player whose record the match counts for, capping each at
+   99999. */
 void Frontend_AccumulatePlayerStatistics(void) {
     s32 playerIndex;
     s32 accumulatedCount;
     Shared_PlayerSettingsRecord *playerOptions;
 
     for (playerIndex = 0; playerIndex < IN_PLAYERS; playerIndex++) {
-        if (g_profileSlotIndices[playerIndex][0] >= 0) {
+        if (g_profileSlotIndices[playerIndex][0] >= 0 && PlayerStore_KeepsRecord(playerIndex)) {
             playerOptions = &g_gameSettings.playerSettings[playerIndex];
             accumulatedCount = g_playerStatisticsAccumulatedKills[playerIndex][0] + playerOptions->score;
             if (accumulatedCount > 99999) {

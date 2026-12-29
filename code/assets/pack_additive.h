@@ -107,7 +107,7 @@ typedef struct Pack_Weapon {
 /** The lists of a pack that an unlock step may name. */
 typedef enum Pack_List { PACK_LIST_CHARACTERS, PACK_LIST_ARENAS, PACK_LIST_WEAPONS, PACK_LIST_COUNT } Pack_List;
 
-/** What a step counts, in matches with a fighter or an arena of its pack. */
+/** What a step counts, in matches with a fighter, an arena or a weapon of its pack. */
 typedef enum Pack_Need { PACK_NEED_WINS, PACK_NEED_FRAGS, PACK_NEED_MATCHES } Pack_Need;
 
 /** One entry that a step opens. */

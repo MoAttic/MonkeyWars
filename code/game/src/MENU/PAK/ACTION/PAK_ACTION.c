@@ -2,13 +2,12 @@
 /**
  * @module The action handlers of the menu router for the paks: Player Select, screen 19, and Content Options.
  */
-#include <string.h>
-
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
+#include "PORT/PLAYER_STORE.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
@@ -78,25 +77,14 @@ static int go_on(void) {
  * Seats the pick of a player: a player of the pak with the way back to its place, or a guest, who has no pak to go back to.
  * @param player Zero based player.
  * @param pick A place of the pak or PLAYER_PICK_GUEST.
- * @return MOTECH_OK, or the error of the pak.
+ * @return MOTECH_OK, or the error of the store.
  */
 static int seat_pick(int player, int pick) {
-    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
-    const int slot = PlayerSelect_State()->panel[player].slot;
-    Profile *profile = &g_localPlayerProfiles[player];
-    static_assert(sizeof *profile == sizeof record, "a card holds the profile record of the game");
     if (pick == PLAYER_PICK_GUEST) {
-        profile->player = -1;
+        g_localPlayerProfiles[player].player = -1;
         return MOTECH_OK;
     }
-    const int read = Pak_PlayerRead(slot, pick, record);
-    if (read != MOTECH_OK) {
-        return read;
-    }
-    memcpy(profile, record, sizeof *profile);
-    profile->owner = (s8)pick;
-    profile->player = (s8)slot;
-    return MOTECH_OK;
+    return PlayerStore_Load(player, PlayerSelect_State()->panel[player].slot, pick);
 }
 
 int G_MenuPlayerSelectAnswer(const PlayerSelectAnswer *answer) {

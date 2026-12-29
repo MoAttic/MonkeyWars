@@ -13,7 +13,6 @@
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/LEVEL_GOAL.H"
-#include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -23,6 +22,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_STORE.H"
 #include "PORT/QUICKMATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_MATCH.H"
@@ -44,8 +44,8 @@ extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 
 extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
 extern void Random_SetSelectedStage(s32 kind, s32 level);
 
-/** The seats with a profile, the bytes of a path and of a name on the map. */
-enum { PROFILES = 4, PATH_BYTES = 1024, NAME_BYTES = 64 };
+/** The seats with a profile and the bytes of a name on the map. */
+enum { PROFILES = 4, NAME_BYTES = 64 };
 /** Definition class of a playable character in the world, and the weapon slots it lists. */
 enum { CHARACTER_CLASS = 11, CHARACTER_SLOTS = 8 };
 /** The ticks of the match clock in a second. */
@@ -53,18 +53,9 @@ static constexpr float CLOCK_TICKS = 15.0f;
 /** The reward codes of the cartridge start here. A code is also the id of its model. */
 enum { REWARD_BASE = 5000, REWARD_NONE = -1, REWARD_LIFE = REWARD_BASE + 1 };
 
-/** The save a profile has open. */
-typedef struct OpenSave {
-    PlayerSave *save;
-    char path[PATH_BYTES]; /* empty for a player with no card */
-} OpenSave;
-
 static TrialsRun s_run;
 static TrialsCampaign s_campaign; /* the Trial of the run */
 static int s_seat[TRIALS_RUN_SEATS]; /* the settings record of each player of the run */
-static OpenSave s_saves[PROFILES];
-static const MoTechFs *s_fs;
-static char s_folder[PATH_BYTES];
 
 /** What an item is called, and the reward code of the cartridge each weapon has, 0 for none. */
 static const char *const k_item_names[TRIALS_ITEMS] = {"ALLY", "SUPPLY", "REROLL", "BULLET ROUNDS", "ENERGY ROUNDS",
@@ -73,50 +64,6 @@ static const uint8_t k_weapon_codes[TRIALS_WEAPONS] = {
     [1] = 33, [4] = 3, [5] = 31, [6] = 11, [7] = 7, [8] = 18, [9] = 26, [10] = 15, [11] = 37, [12] = 14, [13] = 25, [14] = 5, [15] = 19};
 
 /* ---- the saves --------------------------------------------------------------------------------------------------------- */
-
-/**
- * Names the save of a profile: its pak and its number on the pak.
- * @param seat The profile.
- * @param out Receives the path, empty for a player with no card.
- */
-static void save_path(int seat, char out[PATH_BYTES]) {
-    const Profile *profile = &g_localPlayerProfiles[seat];
-    char name[16];
-
-    out[0] = '\0';
-    if (profile->player < 0 || profile->fresh != 0 || Com_PakCvarName(profile->player, name, sizeof name) != COM_SEAT_OK) {
-        return;
-    }
-    const MoTechCvar *pak = motech_cvar_find(motech_engine_cvars(Sys_Engine()), name);
-    if (pak == nullptr || pak->string[0] == '\0') {
-        return;
-    }
-    const char *slash = strrchr(pak->string, '/');
-    const char *file = slash != nullptr ? slash + 1 : pak->string;
-    if (!Com_Format(out, PATH_BYTES, "%s/%s.%d.save.json", s_folder, file, (int)profile->owner)) {
-        out[0] = '\0';
-    }
-}
-
-/**
- * Finds the save of a player, which opens when the player is another one than before.
- * @param seat The profile, 0 to PROFILES minus one.
- * @return The save, or nullptr for one that cannot be used, with its reason on stderr.
- */
-static PlayerSave *save_of(int seat) {
-    OpenSave *open = &s_saves[seat];
-    char path[PATH_BYTES];
-
-    save_path(seat, path);
-    if (open->save != nullptr && strcmp(open->path, path) == 0) {
-        return open->save;
-    }
-    PlayerSave_Close(open->save);
-    open->save = nullptr;
-    Com_Text(open->path, sizeof open->path, "%s", path);
-    (void)PlayerSave_Open(s_fs, path[0] != '\0' ? path : nullptr, &open->save); /* a refusal is named there */
-    return open->save;
-}
 
 /**
  * Writes a save and names a refusal. The game goes on: the save is written again with the next step.
@@ -131,7 +78,7 @@ static void write_save(const PlayerSave *save) {
 
 /** Keeps the run in the save of the first player. */
 static void keep_run(void) {
-    PlayerSave *save = save_of(s_seat[0]);
+    PlayerSave *save = PlayerStore_Save(s_seat[0]);
     if (save == nullptr) {
         return;
     }
@@ -152,7 +99,7 @@ static void keep_run(void) {
  */
 static bool step_done(void *user, const char *pack, const char *step) {
     (void)user;
-    const PlayerSave *save = save_of(0);
+    const PlayerSave *save = PlayerStore_Save(0);
     return save != nullptr && PlayerSave_StepDone(save, pack, step);
 }
 
@@ -163,8 +110,7 @@ static bool step_done(void *user, const char *pack, const char *step) {
  * @return MOTECH_OK or the refusal of the maps.
  */
 int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
-    s_fs = fs;
-    Com_Text(s_folder, sizeof s_folder, "%s", folder);
+    PlayerStore_Open(folder, fs);
     /* Every entry of a pack stays open until its owner gives the players a switch. */
     Pack_UnlockSources(nullptr, step_done, nullptr);
     return Trials_AuthoredOpen();
@@ -172,10 +118,7 @@ int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
 
 /** Lets go of the maps and the saves. */
 void TrialsFlow_Shutdown(void) {
-    for (int i = 0; i < PROFILES; i++) {
-        PlayerSave_Close(s_saves[i].save);
-        s_saves[i] = (OpenSave){0};
-    }
+    PlayerStore_Close();
     s_run.phase = TRIALS_PHASE_NONE;
     Trials_AuthoredClose();
 }
@@ -298,7 +241,7 @@ static void seat_fighter(int seat, int number, bool bot) {
  */
 bool TrialsFlow_HasRun(const TrialsCampaign *campaign) {
     const TrialsProvider *map = map_of(campaign);
-    PlayerSave *save = map != nullptr ? save_of(0) : nullptr;
+    PlayerSave *save = map != nullptr ? PlayerStore_Save(0) : nullptr;
     TrialsRun run;
 
     if (save == nullptr) {
@@ -377,7 +320,7 @@ int TrialsFlow_Begin(void) {
 int TrialsFlow_Resume(void) {
     UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
     const TrialsProvider *map = map_of(&trial->campaign);
-    PlayerSave *save = map != nullptr ? save_of(0) : nullptr;
+    PlayerSave *save = map != nullptr ? PlayerStore_Save(0) : nullptr;
     int number[TRIALS_RUN_SEATS];
     TrialsRun run;
 
@@ -837,20 +780,6 @@ int TrialsFlow_EnterMatch(void) {
 }
 
 /**
- * Finds an installed pack.
- * @param id Its id.
- * @return The pack, or nullptr.
- */
-static const Pack_Additive *find_pack(const char *id) {
-    for (size_t i = 0; i < Pack_AdditiveCount(); i++) {
-        if (strcmp(Pack_AdditiveAt(i)->id, id) == 0) {
-            return Pack_AdditiveAt(i);
-        }
-    }
-    return nullptr;
-}
-
-/**
  * Counts the match for the packs that took part in it, and keeps the step and the boss of a won room.
  * @param save The save of the player.
  * @param room The room.
@@ -859,19 +788,8 @@ static const Pack_Additive *find_pack(const char *id) {
  * @return The first refusal, or MOTECH_OK.
  */
 static int credit(PlayerSave *save, const TrialsRoom *room, const Shared_PlayerSettingsRecord *record, bool won) {
-    const Pack_Arena *arena = room->level >= PACK_LEVEL_FIRST ? Pack_ArenaByLevel((uint32_t)room->level) : nullptr;
-    const int number = Fighter_Number(record);
-    const Pack_Character *fighter = number >= PACK_CHARACTER_FIRST ? Pack_CastByNumber(number) : nullptr;
-    const Pack_Additive *place = arena != nullptr ? find_pack(arena->pack) : nullptr;
-    const Pack_Additive *own = fighter != nullptr ? find_pack(fighter->pack) : nullptr;
-    int status = MOTECH_OK;
+    int status = PlayerStore_CountPacks(save, record, room->level, won);
 
-    if (place != nullptr) {
-        status = PlayerSave_CountMatch(save, place, record->score, won);
-    }
-    if (status == MOTECH_OK && own != nullptr && own != place) {
-        status = PlayerSave_CountMatch(save, own, record->score, won);
-    }
     if (status == MOTECH_OK && won && room->step[0] != '\0') {
         status = PlayerSave_FinishStep(save, s_campaign.pack, room->step);
     }
@@ -895,10 +813,8 @@ static void finish_room(const TrialsResult *result) {
         (void)fprintf(stderr, "trials: the result of %s does not count: %s\n", s_run.provider->title, motech_status_name(status));
     }
     for (int i = 0; i < s_run.seats; i++) {
-        char path[PATH_BYTES];
-        save_path(s_seat[i], path);
-        const bool kept_here = i == 0 || path[0] != '\0';
-        PlayerSave *save = kept_here && !s_run.seat[i].kit.bot ? save_of(s_seat[i]) : nullptr;
+        const bool kept_here = i == 0 || PlayerStore_Has(s_seat[i]);
+        PlayerSave *save = kept_here && !s_run.seat[i].kit.bot ? PlayerStore_Save(s_seat[i]) : nullptr;
         if (save == nullptr) {
             continue;
         }

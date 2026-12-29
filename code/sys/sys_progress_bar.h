@@ -5,9 +5,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* One progress bar for everything that fills: a dark track with a border, and a fill that runs left to right in the
- * Rage Wars gold to orange. The layout is a plain function of a rectangle and a continuous fraction from 0.0 to 1.0, so
- * any bar (the boot shader loading bar, a slider) places the same track, border and fill, at any size, with no device.
+/* One bar for everything that fills: the boot and loading bar and every level row of the options. It is a recessed gunmetal
+ * frame lit from the lower right around a dark bed, and a fill in the Rage Wars gold to orange that runs left to right in
+ * hard bands, as the console draws it, with no filtering and no texture. The layout is a plain function of a rectangle and a
+ * continuous fraction from 0.0 to 1.0, so every bar places the same frame and fill, at any size, with no device.
  * Rectangles are in pixels from the top left. */
 
 typedef struct {
@@ -20,9 +21,22 @@ typedef struct {
     SysBarRect fill;  /* the filled part, inside the track, empty at 0.0 */
 } SysProgressBar;
 
-/* The silver fill and the dark track (red, green, blue, alpha). */
-static const float sys_progress_silver[4] = {214.0f / 255.0f, 214.0f / 255.0f, 220.0f / 255.0f, 1.0f};
-static const float sys_progress_track[4] = {18.0f / 255.0f, 24.0f / 255.0f, 30.0f / 255.0f, 1.0f}; /* dark steel, as the slider */
+/* The colours of the bar (red, green, blue), from the gunmetal of the cartridge's ramps and its gold. */
+static const uint8_t sys_progress_lit[3] = {98, 98, 98};      /* the lower right edge of the frame */
+static const uint8_t sys_progress_shade[3] = {8, 0, 0};       /* the upper left edge of the frame */
+static const uint8_t sys_progress_bed[3] = {24, 24, 24};      /* behind the fill */
+static const uint8_t sys_progress_shine[3] = {255, 236, 160}; /* the top line of the fill */
+static const uint8_t sys_progress_gold[3] = {255, 212, 85};   /* the upper half of the fill */
+static const uint8_t sys_progress_orange[3] = {232, 166, 44}; /* the lower half of the fill */
+
+/* One flat rectangle of a bar. */
+typedef struct {
+    SysBarRect rect;
+    const uint8_t *rgb;
+} SysBarQuad;
+
+/* The most rectangles one bar is drawn with. */
+enum { SYS_BAR_QUADS = 6 };
 
 /* A fraction held to 0.0 through 1.0. Not a number is 0.0. */
 static inline float sys_progress_clamp(float fraction) {
@@ -46,9 +60,33 @@ static inline SysProgressBar sys_progress_bar(SysBarRect track, float fraction) 
     return bar;
 }
 
-/* The track of the boot bar on a target: a side margin of 5.5 percent of the width on each side, and room for the whole
- * percent between its right end and the right margin, 14 percent of the height and at most a fifth of the width. It is at
- * least 120 pixels and never wider than the target. It is 2.5 percent of the height and at least 10 pixels but never taller
+/* The rectangles of a bar, back to front: the frame, its bed and the fill in its bands. A rectangle with no area is left
+ * out. Returns how many there are. */
+static inline uint32_t sys_progress_quads(const SysProgressBar *bar, SysBarQuad out[SYS_BAR_QUADS]) {
+    const SysBarRect t = bar->track, f = bar->fill;
+    if (t.width == 0 || t.height == 0)
+        return 0;
+    uint32_t count = 0;
+    out[count++] = (SysBarQuad){t, sys_progress_lit};
+    const uint32_t border = t.height / 5u > 0u ? t.height / 5u : 1u;
+    const uint32_t edge = (border + 1u) / 2u;
+    if (t.width <= 2u * edge || t.height <= 2u * edge)
+        return count;
+    out[count++] = (SysBarQuad){{t.x, t.y, t.width - edge, t.height - edge}, sys_progress_shade};
+    out[count++] = (SysBarQuad){{t.x + (int32_t)edge, t.y + (int32_t)edge, t.width - 2u * edge, t.height - 2u * edge},
+                                sys_progress_bed};
+    if (f.width == 0 || f.height == 0)
+        return count;
+    out[count++] = (SysBarQuad){f, sys_progress_orange};
+    if (f.height < 2u)
+        return count;
+    out[count++] = (SysBarQuad){{f.x, f.y, f.width, f.height / 2u}, sys_progress_gold};
+    out[count++] = (SysBarQuad){{f.x, f.y, f.width, f.height / 8u > 0u ? f.height / 8u : 1u}, sys_progress_shine};
+    return count;
+}
+
+/* The track of the boot bar on a target: a side margin of 5.5 percent of the width on each side, at least 120 pixels and
+ * never wider than the target. It is 4 percent of the height, room for its percent, and at least 14 pixels but never taller
  * than the target, with its foot 18 percent of the height above the bottom, where the live text and the prompt stand. An
  * empty target has no track. */
 static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t target_height) {
@@ -56,17 +94,14 @@ static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t
     if (target_width == 0 || target_height == 0)
         return track;
     const uint32_t side = (uint32_t)((uint64_t)target_width * 55u / 1000u);
-    uint32_t room = (uint32_t)((uint64_t)target_height * 14u / 100u);
-    if (room > target_width / 5u)
-        room = target_width / 5u;
-    uint32_t width = target_width - 2u * side - room;
+    uint32_t width = target_width - 2u * side;
     if (width < 120u)
         width = 120u;
     if (width > target_width)
         width = target_width;
-    uint32_t height = (uint32_t)((uint64_t)target_height * 25u / 1000u);
-    if (height < 10u)
-        height = 10u;
+    uint32_t height = (uint32_t)((uint64_t)target_height * 4u / 100u);
+    if (height < 14u)
+        height = 14u;
     if (height > target_height)
         height = target_height;
     uint32_t foot = (uint32_t)((uint64_t)target_height * 18u / 100u);

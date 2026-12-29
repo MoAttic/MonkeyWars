@@ -4,6 +4,7 @@
  * and value key has words, every focusable id is unique, the focus starts on a row, and the page state edits the binds, the
  * tuning cvars it names. The HUD layout of one player is a cvar and no row.
  */
+#include <ctype.h>
 #include <SDL3/SDL_scancode.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -427,26 +428,34 @@ static void players_offered(void)
     /* Rumble strength stood at its top, and the step past it stays there. */
     TEST_CHECK(UI_BindingTuneGet(1, IN_TUNE_VIBRATION_STRENGTH) == 100 && UI_BindingTuneGet(0, IN_TUNE_VIBRATION_STRENGTH) == 100);
     TEST_CHECK(!strcmp(words("device.value.10"), "EAST"));
-    /* Every setting in percent is a bar that stops at both ends. */
-    root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
+    /* Every numeric setting is a bar that stops at both ends, and each row stands on one of the two tabs. */
     int bars = 0;
-    for (int row = 0; row < Players_DeviceRows(); ++row) {
-        char key[24];
-        TEST_CHECK(snprintf(key, sizeof key, "device.value.%d", row) < (int)sizeof key);
-        const int id = PLAYERS_ID_ROW_FIRST + row;
-        const bool percent = strchr(words(key), '%') != nullptr;
-        TEST_CHECK((find(root, id)->kind == MWUI_SLIDER) == percent);
-        if (!percent)
-            continue;
-        ++bars;
-        for (int step = 0; step < 55; ++step)
-            TEST_CHECK(Players_DeviceAdjust(row, 1));
-        TEST_CHECK(def->level(def->state, id) == 1.0f);
-        for (int step = 0; step < 55; ++step)
-            TEST_CHECK(Players_DeviceAdjust(row, -1));
-        TEST_CHECK(def->level(def->state, id) == 0.0f);
+    int shown = 0;
+    for (int tab = 0; tab < 2; ++tab) {
+        root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
+        for (int row = 0; row < Players_DeviceRows(); ++row) {
+            char key[24];
+            TEST_CHECK(snprintf(key, sizeof key, "device.value.%d", row) < (int)sizeof key);
+            const int id = PLAYERS_ID_ROW_FIRST + row;
+            const MwuiNode *node = find(root, id);
+            if (!node)
+                continue;
+            ++shown;
+            const bool numeric = isdigit((unsigned char)words(key)[0]) != 0;
+            TEST_CHECK((node->kind == MWUI_SLIDER) == numeric);
+            if (!numeric)
+                continue;
+            ++bars;
+            for (int step = 0; step < 55; ++step)
+                TEST_CHECK(Players_DeviceAdjust(row, 1));
+            TEST_CHECK(def->level(def->state, id) == 1.0f);
+            for (int step = 0; step < 55; ++step)
+                TEST_CHECK(Players_DeviceAdjust(row, -1));
+            TEST_CHECK(def->level(def->state, id) == 0.0f);
+        }
+        Players_PadTabTurn();
     }
-    TEST_CHECK(bars == 4);
+    TEST_CHECK(shown == 11 && bars == 5);
     /* The next player takes the turn past the ones plugged in on Controllers, never past it. */
     Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
     TEST_CHECK(Players_Player() == 2);

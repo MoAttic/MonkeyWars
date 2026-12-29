@@ -195,7 +195,8 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
         return nullptr;
     }
     wrapped->page = page;
-    wrapped->rows = (MwuiNode){.kind = MWUI_VBOX, .children = page->children, .child_count = page->child_count};
+    wrapped->rows = (MwuiNode){.kind = MWUI_VBOX, .children = page->children, .child_count = page->child_count,
+                                .compact = page->compact};
     wrapped->column[0] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
     wrapped->column[1] = wrapped->rows;
     wrapped->column[2] = wrapped->column[0];

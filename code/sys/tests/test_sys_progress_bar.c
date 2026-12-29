@@ -62,25 +62,24 @@ int main(void) {
     check(boot.width == 0 && boot.height == 0, "no width, no track");
     boot = sys_progress_boot_track(1920, 0);
     check(boot.width == 0 && boot.height == 0, "no height, no track");
-    /* 1920 by 1080: 5.5 percent of side margin, 151 pixels for the percent, 2.5 percent high, foot 18 percent up */
+    /* 1920 by 1080: 5.5 percent of side margin, 4 percent high, foot 18 percent up */
     boot = sys_progress_boot_track(1920, 1080);
-    check(boot.width == 1559 && boot.height == 27, "the track is 1559 by 27 at 1080p");
-    check(boot.x == 105 && boot.x + (int32_t)boot.width == 1920 - 105 - 151, "the percent has room behind the track");
-    check(boot.y == 1080 - 194 - 27, "the foot is 18 percent above the bottom");
+    check(boot.width == 1710 && boot.height == 43, "the track is 1710 by 43 at 1080p");
+    check(boot.x == 105 && boot.x + (int32_t)boot.width == 1920 - 105, "the margins are alike");
+    check(boot.y == 1080 - 194 - 43, "the foot is 18 percent above the bottom");
     /* the same bar on the other window shapes */
     static const uint32_t shapes[][2] = {{1562, 947}, {1024, 768}, {2560, 1080}, {5120, 1440}, {1080, 1920}};
     for (size_t i = 0; i < sizeof shapes / sizeof *shapes; ++i) {
         boot = sys_progress_boot_track(shapes[i][0], shapes[i][1]);
-        const uint32_t side = shapes[i][0] * 55u / 1000u, tall = shapes[i][1] * 14u / 100u, fifth = shapes[i][0] / 5u;
-        check(boot.width == shapes[i][0] - 2u * side - (tall < fifth ? tall : fifth) && boot.x == (int32_t)side,
-              "the track spans the width between the left margin and the room of the percent");
+        const uint32_t side = shapes[i][0] * 55u / 1000u;
+        check(boot.width == shapes[i][0] - 2u * side && boot.x == (int32_t)side, "the track spans the width between the margins");
         check(boot.y + (int32_t)boot.height == (int32_t)(shapes[i][1] - shapes[i][1] * 18u / 100u),
               "the track's foot is 18 percent above the bottom");
     }
     /* a small target takes the minimum height and keeps its margins */
     boot = sys_progress_boot_track(200, 100);
-    check(boot.width == 164 && boot.height == 10, "the small track is 164 by 10");
-    check(boot.y == 100 - 18 - 10, "the small track keeps its foot");
+    check(boot.width == 178 && boot.height == 14, "the small track is 178 by 14");
+    check(boot.y == 100 - 18 - 14, "the small track keeps its foot");
     /* a target narrower than the minimum width takes the minimum, then the whole width */
     boot = sys_progress_boot_track(130, 100);
     check(boot.width == 120 && boot.x == 7, "a track never narrower than 120 pixels keeps its left margin");
@@ -90,6 +89,20 @@ int main(void) {
     /* a target shorter than the minimum track is covered by it */
     boot = sys_progress_boot_track(1920, 8);
     check(boot.height == 8 && boot.y == 0, "a short target clamps the height");
+
+    /* the drawn bar: the lit frame, its shaded edge and bed inside it, then the fill's bands inside the border */
+    SysBarQuad quads[SYS_BAR_QUADS];
+    bar = sys_progress_bar(track, 0.5f);
+    check(sys_progress_quads(&bar, quads) == SYS_BAR_QUADS, "a filled bar has every rectangle");
+    check(quads[0].rgb == sys_progress_lit && quads[0].rect.width == track.width, "the frame is the whole track");
+    check(quads[2].rgb == sys_progress_bed && quads[2].rect.x == track.x + 2 && quads[2].rect.width == track.width - 4u,
+          "the bed stands inside the frame");
+    check(quads[3].rgb == sys_progress_orange && quads[3].rect.width == bar.fill.width, "the fill is as wide as its fraction");
+    check(quads[4].rgb == sys_progress_gold && quads[4].rect.height == bar.fill.height / 2u, "gold is its upper half");
+    bar = sys_progress_bar(track, 0.0f);
+    check(sys_progress_quads(&bar, quads) == 3u, "an empty bar is its frame and bed");
+    bar = sys_progress_bar((SysBarRect){0, 0, 0, 0}, 1.0f);
+    check(sys_progress_quads(&bar, quads) == 0u, "no track, no rectangle");
 
     if (failures)
         return EXIT_FAILURE;

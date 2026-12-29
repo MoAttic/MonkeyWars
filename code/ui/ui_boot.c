@@ -251,9 +251,10 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
         return MOTECH_OK;
     }
     const MoTechImage *atlas = UI_AssetsHudFont(assets)->banks[0];
-    status = emit_bar_rect(renderer, scene.bar.track, (MoTechColor){18, 24, 30, 255});
-    if (status == MOTECH_OK)
-        status = emit_bar_rect(renderer, scene.bar.fill, (MoTechColor){214, 214, 220, 255});
+    SysBarQuad quads[SYS_BAR_QUADS];
+    const uint32_t count = sys_progress_quads(&scene.bar, quads);
+    for (uint32_t i = 0; status == MOTECH_OK && i < count; ++i)
+        status = emit_bar_rect(renderer, quads[i].rect, (MoTechColor){quads[i].rgb[0], quads[i].rgb[1], quads[i].rgb[2], 255});
     for (uint32_t i = 0; status == MOTECH_OK && i < scene.count; ++i) {
         const SysBootRow *row = &scene.rows[i];
         uint8_t name[3], state[3];

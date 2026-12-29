@@ -70,6 +70,10 @@ static int select_players(int id, int delta)
  */
 static int devices(int id, int delta)
 {
+    if (id == PLAYERS_ID_PAD_TABS) {
+        Players_PadTabTurn();
+        return UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD);
+    }
     if (id == PLAYERS_ID_VIBRATE)
         return Players_VibrationTest();
     if (id < PLAYERS_ID_ROW_FIRST || id - PLAYERS_ID_ROW_FIRST >= Players_DeviceRows())

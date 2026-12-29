@@ -226,7 +226,7 @@ int main(void) {
     Test_Check(Options_TabSet(video, 1) == MOTECH_OK, "a tab sets directly");
     tree = Options_PageBuild(video, &focus);
     Test_Check(tree && !strcmp(tree->children[0].text_key, "GRAPHICS"), "the set tab shows");
-    Test_Check(Options_TabSet(video, 3) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
+    Test_Check(Options_TabSet(video, 4) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
                "a tab past either end is refused");
     Test_Check(Options_TabSet(Options_PageFind(20001), 0) == MOTECH_ERR_INVALID, "a page with no tabs refuses a tab");
     Options_TabReset(video);

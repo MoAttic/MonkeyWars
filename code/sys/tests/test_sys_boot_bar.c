@@ -234,9 +234,10 @@ static int check_size(const TestMatrixSize *size, void *user) {
         }
         if (scene.count) {
             const float bar_end = (float)track.x + (float)track.width, foot = (float)track.y + (float)track.height;
-            check(scene.percent.left >= bar_end && scene.percent.right <= (float)w &&
+            check(scene.percent.left >= (float)track.x && scene.percent.right <= bar_end &&
+                      absf((scene.percent.left + scene.percent.right) * 0.5f - ((float)track.x + bar_end) * 0.5f) <= 1.5f &&
                       absf((scene.percent.top + scene.percent.bottom) * 0.5f - ((float)track.y + foot) * 0.5f) <= 1.0f,
-                  "the percent stands behind the bar, at its middle");
+                  "the percent stands on the middle of the bar");
             check(scene.activity.count > 0 && scene.activity.left > (float)track.x && scene.activity.top >= foot &&
                       scene.activity.right <= (float)w - (float)track.x + 0.51f,
                   "the live text stands under the bar, set in and inside the margin");

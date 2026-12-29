@@ -43,17 +43,12 @@ enum {
     PLAYERS_ID_NO = 13,
     PLAYERS_ID_BACK = 14,
     PLAYERS_ID_GAMEPAD = 15,
+    PLAYERS_ID_PAD_TABS = 16,
     PLAYERS_ID_ROW_FIRST = 100 /* row n of a device page is this plus n, cell s of bindings row n is this plus 2 n plus s */
 };
 
 /** The keys a bindings row shows: the primary and the secondary one. */
 enum { PLAYERS_SLOTS = 2 };
-
-/** The widths of the pages in design units. The device pages ask for more room, so their longest slider label, its level
- * and its track stand side by side. */
-#define PLAYERS_HUB_PANEL_W 220.0f
-#define PLAYERS_SELECT_PANEL_W 244.0f
-#define PLAYERS_DEVICE_PANEL_W 300.0f
 
 /** What a device row edits when it is no tuning cvar: the confirm button layout of the seat. */
 enum { PLAYERS_TUNE_LAYOUT = -2 };
@@ -154,6 +149,11 @@ int Players_Category(void);
  * @param delta Minus one or one.
  */
 void Players_CategoryTurn(int delta);
+
+/**
+ * Turns the Gamepad page to its other tab: the sticks, or the triggers and the rumble.
+ */
+void Players_PadTabTurn(void);
 
 /**
  * Names the key a cell of the bindings tab on show holds, for the kind of device the player last used.

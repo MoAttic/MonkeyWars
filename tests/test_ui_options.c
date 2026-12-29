@@ -1061,11 +1061,11 @@ static void check_menus(bool threaded) {
                    "an untabbed options page builds its rows and no invented header");
     }
 
-    /* Video is tabbed (DISPLAY, GRAPHICS, HUD) with no Frame Interpolation row. */
+    /* Video is tabbed (DISPLAY, GRAPHICS, DETAIL, HUD) with no Frame Interpolation row. */
     const OptPage *video = Options_PageFind(20002);
-    Test_Check(video->tab_count == 3 && !strcmp(video->tabs[0], "DISPLAY") && !strcmp(video->tabs[1], "GRAPHICS") &&
-                   !strcmp(video->tabs[2], "HUD"),
-               "video uses the three tabs");
+    Test_Check(video->tab_count == 4 && !strcmp(video->tabs[0], "DISPLAY") && !strcmp(video->tabs[1], "GRAPHICS") &&
+                   !strcmp(video->tabs[2], "DETAIL") && !strcmp(video->tabs[3], "HUD"),
+               "video uses the four tabs");
     Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION:", &id),
                "frame interpolation is removed from video options");
     const MwuiNode *vid_tree = Options_PageBuild(video, &focus);
@@ -1110,7 +1110,7 @@ static void check_menus(bool threaded) {
 
     /* A toggle turns and wraps. */
     const OptRow *fps = row_named(20002, "SHOW FPS:", &id);
-    Test_Check(fps && fps->section == 2 && Options_RowValue(fps, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
+    Test_Check(fps && fps->section == 3 && Options_RowValue(fps, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "the frame counter starts off on the HUD tab");
     Test_Check(!row_named(20002, "ENHANCED MENUS:", &(int){0}) && !row_named(20002, "SMOOTH MENU FILTER:", &(int){0}),
                "the menus have one look");

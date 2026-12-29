@@ -188,8 +188,21 @@ static Size measure_leaf(const MwuiNode *n, const MwuiTheme *theme, float scale)
     return (Size){theme->spacing.slider_w * scale, height * scale};
 }
 
+/* The theme whose rows are as low as a caption, which a compact node gives all it holds. */
+static MwuiTheme compact_theme(const MwuiTheme *theme)
+{
+    MwuiTheme low = *theme;
+    low.spacing.row_h = low.spacing.caption_h;
+    return low;
+}
+
 static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
 {
+    MwuiTheme low;
+    if (n->compact) {
+        low = compact_theme(theme);
+        theme = &low;
+    }
     Size s = {0, 0};
     if (depth > MAX_DEPTH)
         return s;
@@ -491,12 +504,19 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
     box->cut_left = box->cut_right = 0.0f;
     if (!is_container(n))
         return;
+    const MwuiTheme *const outer = s->theme;
+    MwuiTheme low;
+    if (n->compact) {
+        low = compact_theme(outer);
+        s->theme = &low;
+    }
     if (n->kind == MWUI_PAGE)
         place_page(s, n, rect, depth, page);
     else if (n->kind == MWUI_GRID)
         place_grid(s, n, content_box(s, n, rect), depth, page);
     else
         place_line(s, n, content_box(s, n, rect), depth, page);
+    s->theme = outer;
 }
 
 /* Tells whether a scale is a finite number above zero. */

@@ -2957,8 +2957,9 @@ int main(void)
     Test_Check(open_scene(UI_LAYER_MENU, &kinds_plain_scene), "the kinds with no cap set");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the kinds draw");
+    /* The level of a bar is drawn twice, its shadow under it. */
     Test_Check(rec.text_quads == (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
-                                       strlen("ON")),
+                                       2 * strlen("ON")),
                "a literal key draws its own words and the image and the viewport draw none");
     Test_Check(drawn(image_px) == 1, "a contained image draws once");
 

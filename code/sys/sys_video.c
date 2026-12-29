@@ -954,7 +954,7 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, c
 
 /**
  * Submits one frame of the loading screen over whatever the target holds: each line of the log, and the texts of the bar,
- * over a black patch that covers those of the frame before, then the track and the fill.
+ * over a black patch that covers those of the frame before, the bar, and the percent on it.
  */
 static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene, uint32_t w, uint32_t h) {
     static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -969,22 +969,26 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
         ok = boot_submit_quad(commands, erase[i]) && boot_submit_text(commands, &row->name, name, 2 * i, w, h) &&
              boot_submit_text(commands, &row->state, state, 2 * i + 1, w, h);
     }
+    static R_Vertex bar_vertices[SYS_BAR_QUADS][4];
+    SysBarQuad quads[SYS_BAR_QUADS];
+    const uint32_t count = sys_progress_quads(&scene->bar, quads);
     if (ok && scene->percent.count) {
-        uint8_t white[3];
-        sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
         prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->live_patch, w, h, black, black);
         ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]);
+    }
+    for (uint32_t i = 0; ok && i < count; ++i) {
+        const float color[4] = {(float)quads[i].rgb[0] / 255.0f, (float)quads[i].rgb[1] / 255.0f,
+                                (float)quads[i].rgb[2] / 255.0f, 1.0f};
+        prewarm_quad(bar_vertices[i], quads[i].rect, w, h, color, color);
+        ok = boot_submit_quad(commands, bar_vertices[i]);
+    }
+    if (ok && scene->percent.count) { /* the percent stands on the bar, so it is drawn after it */
+        uint8_t white[3];
+        sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
         const SysBootText *const texts[] = {&scene->percent, &scene->activity};
         for (unsigned i = 0; ok && i < sizeof texts / sizeof texts[0]; ++i)
             ok = boot_submit_text(commands, texts[i], white, 2 * SYS_BOOT_LOG_LINES + i, w, h);
     }
-    static R_Vertex track_vertices[4], fill_vertices[4];
-    prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);
-    prewarm_quad(fill_vertices, scene->bar.fill, w, h, sys_progress_silver, sys_progress_silver);
-    if (ok && scene->bar.track.width > 0)
-        ok = boot_submit_quad(commands, track_vertices);
-    if (ok && scene->bar.fill.width > 0)
-        ok = boot_submit_quad(commands, fill_vertices);
     return ok;
 }
 

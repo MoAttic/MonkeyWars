@@ -14,6 +14,7 @@
 #include "motech/viewport.h"
 #include "mwui_flicker.h"
 #include "steel_caps.h"
+#include "sys/sys_progress_bar.h"
 #include "ui_glass.h"
 #include "ui_mark.h"
 
@@ -1749,7 +1750,27 @@ static bool in_focus(const UI_Scene *scene, const MwuiNode *node)
 }
 
 /**
- * Draws the track and the fill of every slider and bar row.
+ * Places the bar of a slider or bar row: the right end of the row less the padding, four fifths as tall as the row.
+ * @return the bar on whole pixels, with no area for a row with no room for one
+ * @param theme the theme
+ * @param scale the window pixels of one design unit
+ * @param row the solved row
+ */
+static SysBarRect bar_rect(const MwuiTheme *theme, float scale, MwuiRect row)
+{
+    const float x1 = row.x1 - theme->spacing.pad * scale;
+    const float x0 = x1 - mwui_slider_track(theme, scale, row.x1 - row.x0);
+    const float bar_h = fminf(row.y1 - row.y0, theme->spacing.row_h * scale) * 0.8f;
+    const float y0 = (row.y0 + row.y1 - bar_h) * 0.5f;
+    const float left = floorf(x0 + 0.5f), right = floorf(x1 + 0.5f), top = floorf(y0 + 0.5f);
+    const float foot = floorf(y0 + bar_h + 0.5f);
+    if (!(right > left) || !(foot > top))
+        return (SysBarRect){0, 0, 0, 0};
+    return (SysBarRect){(int32_t)left, (int32_t)top, (uint32_t)(right - left), (uint32_t)(foot - top)};
+}
+
+/**
+ * Draws the bar of every slider and bar row, the one the loading screen draws.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -1759,32 +1780,24 @@ static bool in_focus(const UI_Scene *scene, const MwuiNode *node)
 static int draw_bars(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     const UI_Scene *scene = paint->scene;
-    const float scale = paint->scale, pad = scene->theme->spacing.pad * scale;
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_SLIDER && boxes[i].node->kind != MWUI_BAR)
             continue;
-        const float track_w = mwui_slider_track(scene->theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
         if (!scene->level)
             return MOTECH_ERR_CONTRACT;
-        float level = scene->level(scene->user, boxes[i].node->id);
-        if (level < 0.0f)
-            level = 0.0f;
-        else if (level > 1.0f)
-            level = 1.0f;
-        const float bar_h = scene->theme->spacing.row_h * scale * 0.62f;
-        const float x1 = boxes[i].rect.x1 - pad, x0 = x1 - track_w;
-        const float y0 = (boxes[i].rect.y0 + boxes[i].rect.y1 - bar_h) * 0.5f;
-        if (!(x1 > x0))
-            continue;
+        const SysBarRect track = bar_rect(scene->theme, paint->scale, boxes[i].rect);
+        const SysProgressBar bar = sys_progress_bar(track, scene->level(scene->user, boxes[i].node->id));
+        SysBarQuad quads[SYS_BAR_QUADS];
+        const uint32_t count = sys_progress_quads(&bar, quads);
         /* the bar of a greyed row is as faint as its words */
         const uint8_t alpha = boxes[i].node->disabled ? color_of(scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
-        int status = draw_skin(paint->assets, r, scene->theme, MWUI_SKIN_SLIDER_TRACK, (MwuiRect){x0, y0, x1, y0 + bar_h},
-                               scale, alpha);
-        if (status == MOTECH_OK && level > 0.0f)
-            status = draw_skin(paint->assets, r, scene->theme, MWUI_SKIN_SLIDER_FILL,
-                               (MwuiRect){x0, y0, x0 + track_w * level, y0 + bar_h}, scale, alpha);
-        if (status != MOTECH_OK)
-            return status;
+        for (uint32_t q = 0; q < count; ++q) {
+            const SysBarRect at = quads[q].rect;
+            const MwuiRect rc = {(float)at.x, (float)at.y, (float)at.x + (float)at.width, (float)at.y + (float)at.height};
+            const int status = draw_solid(r, rc, (MoTechColor){quads[q].rgb[0], quads[q].rgb[1], quads[q].rgb[2], alpha});
+            if (status != MOTECH_OK)
+                return status;
+        }
     }
     return MOTECH_OK;
 }
@@ -2424,7 +2437,6 @@ typedef struct RowWords {
     float x0, x1, y0, y1; /* the room of the words */
     float gutter;
     float mid;     /* where the label ends and the value starts */
-    float meter_w; /* the room a meter's level reads in, left of its track so it never crosses the fill */
     bool glass, meter;
     bool row; /* it has a label and a value apart */
 } RowWords;
@@ -2542,7 +2554,6 @@ static void part_words(RowWords *words, float track_w)
     words->mid = words->x1;
     if (words->meter) {
         words->mid = words->x1 - track_w;
-        words->meter_w = line_width(words, words->value);
         return;
     }
     if (!words->row || !(words->x1 > words->x0))
@@ -2594,7 +2605,7 @@ static UI_TextBox label_box(const RowWords *words, float scale)
 {
     float right = words->x1;
     if (words->meter)
-        right = fmaxf(words->x0 + scale, words->mid - 2.0f * words->gutter - words->meter_w);
+        right = fmaxf(words->x0 + scale, words->mid - 2.0f * words->gutter);
     else if (words->row)
         right = fmaxf(words->x0 + scale, words->mid - words->gutter);
     UI_TextBox box = {words->x0, words->y0, right, words->y1};
@@ -2607,16 +2618,13 @@ static UI_TextBox label_box(const RowWords *words, float scale)
 }
 
 /**
- * Finds the room of the value of a row. The level of a meter reads in the gap before the track, flush against it.
+ * Finds the room of the value of a row that is no meter.
  * @param words the row
  * @param scale the scale
  * @return the box
  */
 static UI_TextBox value_box(const RowWords *words, float scale)
 {
-    if (words->meter)
-        return (UI_TextBox){fmaxf(words->x0 + scale, words->mid - words->gutter - words->meter_w), words->y0,
-                            words->mid - words->gutter, words->y1};
     return (UI_TextBox){fminf(words->x1 - scale, words->mid + words->gutter), words->y0, words->x1, words->y1};
 }
 
@@ -2738,6 +2746,36 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
 }
 
 /**
+ * Draws the level of a meter on the middle of its bar, in Sprite 2 with a black shadow so it reads over the bed and over
+ * the fill.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved row
+ * @param level the words of the level, nullptr for a meter that has none
+ */
+static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, const char *level)
+{
+    if (!level)
+        return MOTECH_OK;
+    const SysBarRect track = bar_rect(paint->scene->theme, paint->scale, box->rect);
+    if (track.width == 0 || track.height == 0)
+        return MOTECH_OK;
+    const UI_Font *font = UI_AssetsHudFont(paint->assets);
+    UI_TextBox at = {(float)track.x, (float)track.y, (float)track.x + (float)track.width,
+                     (float)track.y + (float)track.height};
+    bool draws = false;
+    int status = fit_box(font, level, true, &at, &draws);
+    if (status != MOTECH_OK || !draws)
+        return status;
+    const uint8_t alpha = box->node->disabled ? color_of(paint->scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
+    const float drop = fmaxf(1.0f, floorf(paint->scale * 0.5f));
+    const UI_TextBox shadow = {at.x0 + drop, at.y0 + drop, at.x1 + drop, at.y1 + drop};
+    status = UI_TextEmit(font, r, level, shadow, UI_TEXT_CENTRE, (MoTechColor){0, 0, 0, alpha});
+    return status == MOTECH_OK ? UI_TextEmit(font, r, level, at, UI_TEXT_CENTRE, (MoTechColor){255, 255, 255, alpha}) : status;
+}
+
+/**
  * Draws the words of one row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
  * @param paint the paint
@@ -2769,7 +2807,8 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
     status = draw_line(paint, r, &words, &label, style, color, held);
     if (status == MOTECH_OK)
-        status = draw_line(paint, r, &words, &value, style, color, held);
+        status = words.meter ? draw_level_words(paint, r, box, words.value)
+                             : draw_line(paint, r, &words, &value, style, color, held);
     return status;
 }
 

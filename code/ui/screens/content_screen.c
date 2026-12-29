@@ -151,13 +151,13 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
         count += Expansions_Rows(nodes + count, &lines);
     }
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
-    const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->row_h + spacing->gap) : 0.0f;
+    const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->caption_h + spacing->gap) : 0.0f;
     nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = FOOT_GAP + free};
     if (asks)
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CANCEL, .text_key = "pak.cancel"};
     else
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_BACK, .text_key = "content.back"};
-    panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = 300.0f, .children = nodes, .child_count = count};
+    panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = nodes, .child_count = count};
     if (has_row(nodes, count, s_focus))
         *focus_id = s_focus;
     else if (!has_row(nodes, count, *focus_id))

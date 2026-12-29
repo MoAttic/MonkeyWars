@@ -169,6 +169,8 @@ bool Players_DeviceAdjust(int row, int delta) {
 void Players_CategoryTurn(int delta) {
     (void)delta;
 }
+void Players_PadTabTurn(void) {
+}
 bool Players_Capturing(void) {
     return false;
 }

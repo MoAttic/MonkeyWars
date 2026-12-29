@@ -207,7 +207,7 @@ int main(void)
     UI_ScreensPlayers();
     g_def = Players_ScreenDef(PLAYERS_SCREEN_KEYBOARD);
     Test_Check(g_def != nullptr, "the mouse and keyboard screen is registered");
-    check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
+    check_page(assets, theme, MWUI_SUBPAGE_W);
     Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "it shows the keyboard and mouse of the first player");
     check_margin();
     /* The second player plays on a pad, whose page has the slider and the longest labels. */
@@ -216,7 +216,7 @@ int main(void)
     Test_Check(g_def != nullptr, "the gamepad screen is registered");
     Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, 1);
     Test_Check(Players_Device() == PLAYERS_DEVICE_PAD, "the page shows the pad of the second player");
-    check_page(assets, theme, PLAYERS_DEVICE_PANEL_W);
+    check_page(assets, theme, MWUI_SUBPAGE_W);
     check_margin();
     /* The question of the reset confirmation is as tall as its two answers. */
     g_def = Players_ScreenDef(PLAYERS_SCREEN_RESET);

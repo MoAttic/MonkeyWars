@@ -15,14 +15,15 @@
 extern "C" {
 #endif
 
+/* The one width of every page under Options, in design units of the 426 by 240 design. */
+#define MWUI_SUBPAGE_W 260.0f
+
 /* The skins a node can wear. MWUI_SKIN_NONE draws no texture. */
 typedef enum {
     MWUI_SKIN_NONE = 0,
     MWUI_SKIN_BUTTON,
     MWUI_SKIN_BUTTON_FOCUS,
     MWUI_SKIN_FOCUS_BAR,    /* the highlight bar drawn under a focused row, a 9 rect whose edges tile */
-    MWUI_SKIN_SLIDER_TRACK,
-    MWUI_SKIN_SLIDER_FILL,
     MWUI_SKIN_SCROLL_TRACK,
     MWUI_SKIN_CONSOLE,      /* the console drawer: side edges and a bottom lip, flush with the top of the window */
     MWUI_SKIN_CONSOLE_GRIP, /* the grip bar centred in the console's bottom lip, drawn at its own size */

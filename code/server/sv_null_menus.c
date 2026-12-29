@@ -561,6 +561,12 @@ void Players_CategoryTurn(int delta) {
 }
 
 /**
+ * Turns to the other tab of a gamepad page.
+ */
+void Players_PadTabTurn(void) {
+}
+
+/**
  * Tells that no key is awaited.
  *
  * @return False.

@@ -12,8 +12,8 @@
 
 /* The one loading screen of the start: a left aligned log with one line for each step that has begun, dots that grow behind
  * its name while it runs and Complete or Failed in a column of their own after it, over a single bar from 0 to 100 percent
- * that the whole start fills, with the steps as ranges of it. The whole percent stands behind the bar, and under it the
- * live text of what is being worked on. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to
+ * that the whole start fills, with the steps as ranges of it. The whole percent stands on the middle of the bar, and under
+ * the bar the live text of what is being worked on. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to
  * 127 whose glyphs sit left aligned in their cell, each cell in a clear gutter (r_glyph_atlas.h): Sprite 2, the bold menu
  * font of the ROM, or the built in font of the engine before a pack has given that one (sys_boot_font.h). Everything here
  * is a plain function of the target size, the log and the font, so the video start and the menu overlay place the same bar
@@ -441,7 +441,7 @@ typedef struct {
     SysProgressBar bar;
     uint32_t count;
     SysBootRow rows[SYS_BOOT_LOG_LINES];
-    SysBootText percent;  /* the whole percent, between the right end of the bar and the margin */
+    SysBootText percent;  /* the whole percent, on the middle of the bar */
     SysBootText activity; /* the live text, under the bar and set in a little */
     SysBarRect live_patch; /* the black under the bar, the percent and the live text */
 } SysBootScene;
@@ -475,20 +475,19 @@ static inline void sys_boot_activity_layout(const SysBootFont *font, const char 
     out->right = out->count > 0 ? out->glyphs[out->count - 1u].x + out->glyphs[out->count - 1u].w : left;
 }
 
-/* Lays out the whole percent on the middle of the bar, its right edge at `right`. Its letters keep the size a full bar's
- * "100%" fits the room behind the bar with. */
-static inline bool sys_boot_percent_layout(const SysBootFont *font, float fraction, SysBarRect track, float right,
+/* Lays out the whole percent on the middle of the bar, its letters as tall as the fill and never taller than the capitals
+ * of the log. */
+static inline bool sys_boot_percent_layout(const SysBootFont *font, float fraction, const SysProgressBar *bar,
                                            float capital_h, SysBootText *out) {
-    const float room = fmaxf(right - (float)track.x - (float)track.width - capital_h * 0.5f, 1.0f);
-    SysBootText full;
-    if (!sys_boot_left_layout(font, "100%", 0.0f, 0.0f, capital_h, INFINITY, &full))
-        return false;
-    const float letters = capital_h * fminf(1.0f, room / full.right);
-    const float top = (float)track.y + ((float)track.height - letters) * 0.5f;
+    const SysBarRect track = bar->track;
+    const float letters = fminf(capital_h, fmaxf((float)bar->fill.height, (float)SYS_BOOT_CAPITAL_LEAST));
+    const float top = floorf((float)track.y + ((float)track.height - letters) * 0.5f);
     char percent[8];
     Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(fraction));
-    return sys_boot_left_layout(font, percent, 0.0f, top, letters, INFINITY, &full) &&
-           sys_boot_left_layout(font, percent, floorf(right - full.right), top, letters, INFINITY, out);
+    SysBootText sized;
+    return sys_boot_left_layout(font, percent, 0.0f, top, letters, (float)track.width, &sized) &&
+           sys_boot_left_layout(font, percent, floorf((float)track.x + ((float)track.width - sized.right) * 0.5f), top,
+                                letters, (float)track.width, out);
 }
 
 /* Where the log of a frame stands. */
@@ -525,7 +524,7 @@ static inline float sys_boot_capital_height(const SysBootFont *font, float rows,
 }
 
 /* Lays out a frame on a target: the log from near the top, left aligned with the bar, its states in a second column, the
- * bar of sys_progress_boot_track filled to the log's fraction with its whole percent behind it, and under the bar the live
+ * bar of sys_progress_boot_track filled to the log's fraction with its whole percent on it, and under the bar the live
  * text. Each line keeps its place. The capitals are sys_boot_text_height tall, and in a font of pixel glyphs
  * a whole multiple of their atlas rows so every stroke is scaled alike. A target too low for the log over the bar or the
  * texts under it has no text. False for a target with no track, no font, or a line the font cannot set. */
@@ -556,7 +555,7 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
             return false;
         ++out->count;
     }
-    if (!sys_boot_percent_layout(font, log->fraction, track, right, capital_h, &out->percent))
+    if (!sys_boot_percent_layout(font, log->fraction, &out->bar, capital_h, &out->percent))
         return false;
     sys_boot_activity_layout(font, log->activity, left + capital_h, right, live_top, capital_h, &out->activity);
     const float above = fminf((float)track.y, out->percent.top) - pad;

@@ -50,7 +50,7 @@ static const char *const k_latency_values[] = {"low", "balanced", "safe", nullpt
 /* In the order of UiCursorStyle. */
 static const char *const k_cursor[] = {"VARIANT 1", "VARIANT 2", "OFF", nullptr};
 /* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
-static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
+static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "DETAIL", "HUD"};
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
 /* The first tab of the Cheats page. A tab for each mod follows it. */
 #define BASE_TAB "RAGE WARS"
@@ -218,17 +218,18 @@ static const OptRow k_video_rows[] = {
     SEC_TOGGLE(1, "BUMP MAPPING:", "r_bumpMaps"),
     SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
-    SEC_CHOICE(1, "MODEL DETAIL:", "g_weaponModels", k_weapons),
-    SEC_OUTPUT(1, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
-    SEC_NEEDS(1, OPT_NEEDS_SAMPLES, "AA SAMPLES:", "r_msaa", k_samples, k_samples_values),
-    SEC_CHOICE(1, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
-    SEC_CHOICE(1, "TEXTURE ANIMATION:", "r_texAnimInterp", k_texture_motion),
-    SEC_TOGGLE(1, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
-    SEC_TOGGLE(1, "THREADED RENDERING:", SYS_CVAR_SMP),
-    /* Tab 2: HUD */
-    SEC_TOGGLE(2, "SHOW FPS:", "r_showFps"),
-    SEC_TOGGLE(2, "HUD STYLE:", "r_hudCorners"),
-    SEC_CHOICE(2, "CURSOR STYLE:", "ui_cursorStyle", k_cursor),
+    /* Tab 2: DETAIL */
+    SEC_CHOICE(2, "MODEL DETAIL:", "g_weaponModels", k_weapons),
+    SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
+    SEC_NEEDS(2, OPT_NEEDS_SAMPLES, "AA SAMPLES:", "r_msaa", k_samples, k_samples_values),
+    SEC_CHOICE(2, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
+    SEC_CHOICE(2, "TEXTURE ANIMATION:", "r_texAnimInterp", k_texture_motion),
+    SEC_TOGGLE(2, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
+    SEC_TOGGLE(2, "THREADED RENDERING:", SYS_CVAR_SMP),
+    /* Tab 3: HUD */
+    SEC_TOGGLE(3, "SHOW FPS:", "r_showFps"),
+    SEC_TOGGLE(3, "HUD STYLE:", "r_hudCorners"),
+    SEC_CHOICE(3, "CURSOR STYLE:", "ui_cursorStyle", k_cursor),
     BACK,
 };
 static const OptRow k_game_rows[] = {
@@ -293,35 +294,26 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 #define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
 /* Room in design units that sets the group at the foot of a page apart from the rows above it. */
 #define BACK_GAP 3.8f
-#define PAGE(id, label, width, table)                                                                    \
-    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .back_gap = BACK_GAP}
 /* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words. */
 #define ROOT_PAGE(id, label, table)                                                                      \
     {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
      .letters = 1.15f, .back_gap = BACK_GAP}
-/* A page whose cursor opens on GO BACK. */
-#define BACK_PAGE(id, label, width, table)                                                               \
-    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table),         \
-     .back_gap = BACK_GAP, .start_on_back = true}
-/* A page with a tab for the game and one for each mod. Its cursor opens on GO BACK. */
-#define MOD_PAGE(id, label, width, table)                                                                \
-    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table),         \
-     .back_gap = BACK_GAP, .by_mod = true, .start_on_back = true}
-/* A question whose cursor opens on its last answer. It has no group at its foot. */
-#define ASK_PAGE(id, label, width, table) \
-    {.owner = (id), .name = (label), .min_w = (width), .rows = (table), .count = ENTRIES(table), .start_on_back = true}
-#define TAB_PAGE(id, label, tab_table, width, table)                                                    \
-    {.owner = (id), .name = (label), .tabs = (tab_table), .tab_count = ENTRIES(tab_table), .min_w = (width), \
-     .rows = (table), .count = ENTRIES(table), .back_gap = BACK_GAP}
+/* What every page under the first one shares: its rows and the one width of the sub pages. */
+#define SUB_ROWS(id, label, table) \
+    .owner = (id), .name = (label), .min_w = MWUI_SUBPAGE_W, .rows = (table), .count = ENTRIES(table)
 
 static const OptPage k_pages[] = {
     ROOT_PAGE(20001, "Options", k_options_rows),
-    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
-    TAB_PAGE(20005, "Game options", k_game_tabs, 300.0f, k_game_rows),
-    PAGE(20028, "Audio options", 300.0f, k_audio_rows),
-    MOD_PAGE(20032, "Cheats", 300.0f, k_cheats_rows),
-    BACK_PAGE(OPT_PAGE_CREDITS, "Credits", 260.0f, k_credits_rows),
-    ASK_PAGE(OPT_PAGE_N64_RESET, "N64 reset confirmation", 220.0f, k_n64_reset_rows),
+    {SUB_ROWS(20002, "Video options", k_video_rows), .tabs = k_video_tabs, .tab_count = ENTRIES(k_video_tabs),
+     .back_gap = BACK_GAP},
+    {SUB_ROWS(20005, "Game options", k_game_rows), .tabs = k_game_tabs, .tab_count = ENTRIES(k_game_tabs),
+     .back_gap = BACK_GAP},
+    {SUB_ROWS(20028, "Audio options", k_audio_rows), .back_gap = BACK_GAP},
+    /* A tab for the game and one for each mod. The cursor opens on GO BACK. */
+    {SUB_ROWS(20032, "Cheats", k_cheats_rows), .back_gap = BACK_GAP, .by_mod = true, .start_on_back = true},
+    {SUB_ROWS(OPT_PAGE_CREDITS, "Credits", k_credits_rows), .back_gap = BACK_GAP, .start_on_back = true},
+    /* A question whose cursor opens on its last answer. It has no group at its foot. */
+    {SUB_ROWS(OPT_PAGE_N64_RESET, "N64 reset confirmation", k_n64_reset_rows), .start_on_back = true},
 };
 
 #pragma clang diagnostic pop
@@ -1404,7 +1396,7 @@ static float foot_room(const OptPage *page, int tab) {
         const int rows = tab_rows(page, i);
         longest = rows > longest ? rows : longest;
     }
-    const float row_h = page->row_h > 0.0f ? page->row_h : spacing->row_h;
+    const float row_h = page->row_h > 0.0f ? page->row_h : spacing->caption_h;
     return page->back_gap + (float)(longest - shown) * (row_h + spacing->gap);
 }
 
@@ -1510,7 +1502,8 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         last = node->id;
         keep = keep || node->id == kept;
     }
-    built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids, .child_count = written};
+    built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids, .child_count = written,
+                             .compact = page->row_h <= 0.0f}; /* the first page keeps its larger rows */
     if (focus_id) {
         if (keep)
             *focus_id = kept;

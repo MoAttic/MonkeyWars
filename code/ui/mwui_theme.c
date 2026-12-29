@@ -24,8 +24,6 @@ static const MwuiTheme k_shared = {
             [MWUI_SKIN_BUTTON_FOCUS] = {"textures/ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.5f, 0},
             /* The highlight bar under a focused row: a 12 texel strip, so one texel is half a design unit of the row. */
             [MWUI_SKIN_FOCUS_BAR] = {"textures/ui/focus_bar.png", 48, 12, 8, 8, 4, 4, 0.5f, MWUI_TILE_EDGES},
-            [MWUI_SKIN_SLIDER_TRACK] = {"textures/ui/slider_track.png", 68, 12, 2, 2, 2, 2, 0.5f, 0},
-            [MWUI_SKIN_SLIDER_FILL] = {"textures/ui/slider_fill.png", 64, 12, 2, 2, 2, 2, 0.5f, 0},
             [MWUI_SKIN_SCROLL_TRACK] = {"textures/ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.5f, 0},
             /* The black backing of the pause rows: one texel across, two down, stretched over the rows box and its pad. */
             [MWUI_SKIN_PAUSE_BACKING] = {"textures/ui/pause_backing.png", 1, 2, 0, 0, 0, 0, 0.0f, 0},
@@ -134,7 +132,7 @@ static int not_negative(float v)
 }
 
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
-    "none",    "button",     "button_focus", "focus_bar", "slider_track", "slider_fill",
+    "none",    "button",     "button_focus", "focus_bar",
     "scroll_track", "console",     "console_grip", "frame_inset", "socket",     "sidebar",
     "backdrop", "pause_backing"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",

@@ -179,7 +179,7 @@ static Texel console_texel(int x, int y, int w, int h)
     return t;
 }
 
-/* The bar template of a button, a focus bar, a tab, a slider and a scroll track: a 2 texel bevel of the cartridge gunmetal
+/* The bar template of a button, a focus bar, a tab and a scroll track: a 2 texel bevel of the cartridge gunmetal
  * (light on the top and left, dark on the bottom and right, swapped for a recessed track), an optional gold trim texel
  * just inside the bevel and a body that runs down a Bayer dithered ramp with a brushed streak, so no skin has a flat one
  * texel rim. The corner texel is clear so the bar reads as cut. */
@@ -217,26 +217,6 @@ static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
     const float sy = ty * ty * (3.0f - 2.0f * ty);
     const unsigned a = (unsigned)((float)peak_alpha * sx * sy + 0.5f);
     return (Texel){184, 136, 56, a};
-}
-
-/* Thin amber-outlined slider track with a dark translucent interior. */
-static Texel slider_track_texel(int x, int y, int w, int h)
-{
-    if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
-        return solid(AMBER_INNER, 230);
-    return (Texel){16, 10, 3, 150};
-}
-
-/* Smooth translucent amber fill that keeps a 1-texel clear margin inside the slider track border. */
-static Texel slider_fill_texel(int x, int y, int w, int h)
-{
-    if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
-        return (Texel){0, 0, 0, 0};
-    const unsigned t = h > 3 ? (unsigned)(y - 1) * 255u / (unsigned)(h - 3) : 0u;
-    const unsigned r = (216u * (255u - t) + 143u * t) / 255u;
-    const unsigned g = (152u * (255u - t) + 90u * t) / 255u;
-    const unsigned b = (40u * (255u - t) + 16u * t) / 255u;
-    return (Texel){r, g, b, 192};
 }
 
 /* The brushed streak of a row: a fixed pseudo random shift of the ramp position, the same across the whole row. */
@@ -304,12 +284,6 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 break;
             case MWUI_SKIN_FOCUS_BAR:
                 t = focus_glow_texel(x, y, spec->width, spec->height, 44);
-                break;
-            case MWUI_SKIN_SLIDER_TRACK:
-                t = slider_track_texel(x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_SLIDER_FILL:
-                t = slider_fill_texel(x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_SCROLL_TRACK:
                 t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);

@@ -36,7 +36,8 @@ enum {
     BIND_CELLS = 1 + PLAYERS_SLOTS, /* the caption and the keys of a bindings row */
     BIND_NODES = IN_BINDING_PAGE_ROWS + 6,
     DEVICE_ROWS_MAX = 11,
-    DEVICE_NODES = DEVICE_ROWS_MAX + 5,
+    DEVICE_NODES = DEVICE_ROWS_MAX + 6,
+    PAD_STICK_ROWS = 7, /* the rows of the first gamepad tab, the rest and the vibration test stand on the second */
     SELECT_NODES = 7,
     VIBRATION_TEST_MS = 400,
     SCREEN_COUNT = 6
@@ -44,8 +45,8 @@ enum {
 
 /* The columns of a bindings row. The two outer ones are as wide as each other, so the primary keys stand in the middle of the
  * page and left from them leads nowhere. */
-#define BIND_SIDE_W 112.0f
-#define BIND_MIDDLE_W 78.0f
+#define BIND_SIDE_W 86.0f
+#define BIND_MIDDLE_W 68.0f
 
 /* The room above and under the rows of the short pages, so the hub and Controllers stand equally tall. */
 #define HUB_TOP_H 17.5f
@@ -136,6 +137,7 @@ static const struct {
 
 static int player;
 static int category;
+static int pad_tab;
 static PlayersDevice shown_device = PLAYERS_DEVICE_KEYBOARD;
 static bool roster_fixed;
 static int capture_row = -1;
@@ -489,6 +491,8 @@ static const char *text_of(void *state, const char *key)
         return device_name(shown_device, "NO DEVICE ASSIGNED");
     if (!strcmp(key, "bind.page"))
         return IN_CategoryLabel(category);
+    if (!strcmp(key, "pad.page"))
+        return pad_tab ? "TRIGGERS & RUMBLE" : "STICKS";
     int row = row_of(key, "device.row.");
     if (row >= 0) {
         const DeviceRow *found = device_row(row);
@@ -518,7 +522,7 @@ static float level_of(void *state, int id)
 {
     (void)state;
     const DeviceRow *row = id >= PLAYERS_ID_ROW_FIRST ? device_row(id - PLAYERS_ID_ROW_FIRST) : nullptr;
-    if (!row || row->format != FORMAT_BAR)
+    if (!row || row->format == FORMAT_CHOICE)
         return 0.0f;
     int minimum = 0;
     int maximum = 0;
@@ -536,14 +540,15 @@ static const MwuiNode hub_rows[] = {
     {.kind = MWUI_SPACER, .min_h = HUB_FOOT_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
-static const MwuiNode hub_root = {.kind = MWUI_PANEL, .min_w = PLAYERS_HUB_PANEL_W, MWUI_CHILDREN(hub_rows)};
+static const MwuiNode hub_root = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1,
+                                  MWUI_CHILDREN(hub_rows)};
 
 static const MwuiNode reset_rows[] = {
     {.kind = MWUI_LABEL, .text_key = "reset.title"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_YES, .text_key = "reset.yes"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_NO, .text_key = "reset.no"},
 };
-static const MwuiNode reset_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(reset_rows)};
+static const MwuiNode reset_root = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, MWUI_CHILDREN(reset_rows)};
 
 static const MwuiNode bind_header[BIND_CELLS] = {
     {.kind = MWUI_SPACER, .min_w = BIND_SIDE_W},
@@ -589,7 +594,8 @@ static const MwuiNode *build_select(void)
     select_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_REFRESH, .text_key = "select.refresh"};
     select_nodes[count++] = gap;
     select_nodes[count++] = back_row;
-    select_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_SELECT_PANEL_W, .children = select_nodes, .child_count = count};
+    select_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = select_nodes,
+                             .child_count = count};
     return &select_root;
 }
 
@@ -611,20 +617,34 @@ static const MwuiNode *build_device(int owner)
         device_nodes[count++] = player_row(owner);
         device_nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "device.name"};
     }
-    if (shown_device == PLAYERS_DEVICE_PAD)
-        device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
-    for (int i = 0; i < rows; ++i) {
+    int from = 0;
+    int to = rows;
+    if (shown_device == PLAYERS_DEVICE_PAD) {
+        device_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_PAD_TABS, .text_key = "pad.page"};
+        from = pad_tab ? PAD_STICK_ROWS : 0;
+        to = pad_tab ? rows : PAD_STICK_ROWS;
+        if (pad_tab)
+            device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
+    }
+    for (int i = from; i < to; ++i) {
         if (!Com_Format(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i) ||
             !Com_Format(device_keys[i][1], sizeof device_keys[i][1], "device.value.%d", i))
             return nullptr;
-        device_nodes[count++] = (MwuiNode){.kind = row[i].format == FORMAT_BAR ? MWUI_SLIDER : MWUI_CHOICE,
+        device_nodes[count++] = (MwuiNode){.kind = row[i].format == FORMAT_CHOICE ? MWUI_CHOICE : MWUI_SLIDER,
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
     }
-    device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = DEVICE_BACK_GAP};
+    float room = DEVICE_BACK_GAP;
+    if (shown_device == PLAYERS_DEVICE_PAD) {
+        /* Both tabs are as tall as the longer one, so BACK stays in place. */
+        const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
+        const int shown = to - from + (pad_tab ? 1 : 0);
+        room += (float)(PAD_STICK_ROWS - shown) * (spacing->caption_h + spacing->gap);
+    }
+    device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = room};
     device_nodes[count++] = back_row;
-    device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_DEVICE_PANEL_W,
-                             .children = device_nodes, .child_count = count};
+    device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = device_nodes,
+                             .child_count = count};
     return &device_root;
 }
 
@@ -659,9 +679,10 @@ static const MwuiNode *build_bindings(void)
     const int missing = IN_BINDING_PAGE_ROWS - listed;
     if (missing > 0)
         bind_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER,
-                                         .min_h = (float)missing * (spacing->row_h + spacing->gap) - spacing->gap};
+                                         .min_h = (float)missing * (spacing->caption_h + spacing->gap) - spacing->gap};
     bind_nodes[count++] = back_row;
-    bind_root = (MwuiNode){.kind = MWUI_PANEL, .children = bind_nodes, .child_count = count};
+    bind_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = bind_nodes,
+                           .child_count = count};
     return &bind_root;
 }
 
@@ -761,6 +782,7 @@ const UI_ScreenDef *Players_ScreenDef(int owner)
 void Players_PageEnter(bool in_match)
 {
     category = IN_BIND_MOVEMENT;
+    pad_tab = 0;
     roster_fixed = in_match;
 }
 
@@ -895,6 +917,14 @@ int Players_Category(void)
 void Players_CategoryTurn(int delta)
 {
     category = (category + (delta < 0 ? IN_BIND_CATEGORY_COUNT - 1 : 1)) % IN_BIND_CATEGORY_COUNT;
+}
+
+/**
+ * Turns the Gamepad page to its other tab.
+ */
+void Players_PadTabTurn(void)
+{
+    pad_tab = !pad_tab;
 }
 
 /**

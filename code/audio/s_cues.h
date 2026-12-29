@@ -82,7 +82,7 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id);
  * 1840, the options slider and a held weapon ask for 1120, a weapon's charge asks for 1930, and
  * gameplay capture reported 0 and 1032. The random power pickup asks for 350 to 358 and 360 to 362.
  * Particle effects ask for 420, 454, 513, 552, 905, 2524, 2960 and 2995, model animations ask for
- * 810 and 2510 and a weapon's trigger release asks for 2622. The sound bank of every edition holds
+ * 810 and 2510, a weapon's trigger release asks for 2622 and a thrown Sentry Turret for 3130. The sound bank of every edition holds
  * the same ids and none of these, nor 359 inside the pickup's block, so the cartridge starts
  * nothing for them. The importer never writes a row for one, and a pack may add one.
  * @param id The cue id.

@@ -33,6 +33,8 @@ enum { VERTS = (CELLS_X + 1) * (CELLS_Z + 1) * 2, TRIS = CELLS_X * CELLS_Z * 4 }
 static constexpr float UNITS = 50.0f;
 static constexpr double WAKE_ERROR = 0.002; /* the most a wake up is early or late */
 static constexpr double MOUSE_PER_SECOND = 240.0; /* 6 degrees a second, so the walk stays on the strip */
+static constexpr double RATE_SWING = 0.4; /* how far a variable display leaves its mean rate, as a part of it */
+static constexpr double TURN = 6.283185307179586;
 static constexpr float BODY_RADIUS = 25.6f, BODY_HEIGHT = 91.0f;
 
 typedef enum { GROUND_FLAT, GROUND_SLOPE, GROUND_STAIRS, GROUND_RUBBLE, GROUNDS } Ground;
@@ -146,10 +148,11 @@ static double noise(void) {
     return (double)(s.noise >> 8u) / 8388607.5 - 1.0;
 }
 
-/* The next wake up: the picture before it came on the screen, and the mouse turned by its even speed. */
+/* The next wake up: the picture before it came on the screen, and the mouse turned by its even speed. A variable display
+ * follows the load, so its rate goes down and up again over the run. */
 static void next_picture(void) {
-    const double period = 1.0 / s.hz;
-    const double length = s.vrr ? period * (1.0 + 0.4 * noise()) : period;
+    const double rate = s.vrr ? s.hz * (1.0 + RATE_SWING * sin(s.shown_at * TURN / SECONDS)) : s.hz;
+    const double length = 1.0 / rate;
     s.shown_at += length;
     const double wake = s.shown_at + (s.vrr ? 0.0 : WAKE_ERROR * noise());
     s.now_ns = (uint64_t)llround((10.0 + wake) * 1e9);
@@ -200,6 +203,11 @@ static void mod_tick(void *self, double fixed_dt) {
     p->liftInput = 1.0f;
     Player_CommandLook(p, input.turn.x, 0.0);
     Player_CommandPass(p);
+    /* The view takes its turn as in the camera of the game, which then says that the pictures may turn on from here. */
+    double yaw, pitch;
+    Test_Check(Player_CommandTakeLook(p, &yaw, &pitch), "every step turns the view");
+    body->yaw = (f32)((double)body->yaw + yaw);
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 1.0, .up = 1.0});
     s.before = s.now;
     p->movementTimeScale = step * p->movementRate;
     p->stateTime += step;
@@ -423,6 +431,8 @@ static Uneven measure(void) {
     if (!(speed > 100.0))
         printf("speed %.2f units a second over %.1f units\n", speed, (double)last->along);
     Test_Check(speed > 100.0, "the player walks");
+    const double mouse = IN_LookMouseAngles((NativeMouseLook){.x = MOUSE_PER_SECOND}).x;
+    Test_Check(fabs(turned / mouse - 1.0) < 1e-3, "the view turns at the speed of the mouse");
     return out;
 }
 

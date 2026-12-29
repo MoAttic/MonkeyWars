@@ -130,6 +130,27 @@ static void test_teleporter(void) {
     Test_Check(s_cues == 2 && s_sounds == 1, "the cue of the arena is heard alone");
 }
 
+/** A fighter in the air: a hop on a pad, a jump onto one and a walk on a floor over it. */
+static void test_air(void) {
+    reset();
+    step_to(250, 0, 299);
+    s_grounded = 0;
+    step_to(1250, 400, 250);
+    step_to(1250, 550, 250);
+    step_to(1250, 340, 250);
+    s_grounded = 1;
+    step_to(1250, 300, 250);
+    Test_Check(s_places == 1, "a hop out over the top of the box and back is no way off the pad");
+    step_to(1350, 300, 250);
+    s_grounded = 0;
+    step_to(1290, 450, 250);
+    Test_Check(s_places == 2, "a jump onto the pad takes it");
+
+    reset();
+    s_player.actor.position0 = (CVector3){250, 200, 400};
+    step_to(250, 200, 290);
+    Test_Check(s_places == 0, "a floor over the pad is not the pad");
+}
 static void test_nobody(void) {
     reset();
     s_player.health = 0;
@@ -231,6 +252,7 @@ static void test_approach(void) {
 
 int main(void) {
     test_teleporter();
+    test_air();
     test_nobody();
     test_spring();
     test_flight();

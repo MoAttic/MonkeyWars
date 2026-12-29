@@ -35,7 +35,9 @@ in radians and counts as in `spawns.json`: 0 looks along -z and 1.57 along -x.
 ```
 
 A teleporter takes a fighter who enters its box to `destination`, looking along `yaw` and at the same speed. A fighter who
-arrives or starts in a box has to leave it first, so two teleporters may lead onto each other. The level cue `portal` is
+arrives or starts in a box has to leave it first, so two teleporters may lead onto each other. For a fighter in the air the
+box of a teleporter reaches 5.12 metres higher, the height of a jump: a hop on it does not leave it, and a jump onto it
+takes it. A floor over a teleporter is not part of it. The level cue `portal` is
 its sound, and an arena without that cue has the teleporter sound of the game.
 
 A spring throws a fighter who stands in its box to `landing`. `rise` is how far the top of the flight stands over the

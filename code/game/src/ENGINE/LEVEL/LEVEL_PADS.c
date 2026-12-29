@@ -20,6 +20,8 @@ enum {
     PHASE_FLIGHT = 7 /* linkTraversalPhase of a bot that a spring threw. The links of the cartridge use 0 to 6. */
 };
 
+static constexpr float JUMP_RISE = 256.0f; /* the highest jump of a fighter */
+
 extern CNavData g_navigationGraph;
 extern s32 InstHdr_GetActorMotionState(void *levelActor);
 extern s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
@@ -90,6 +92,24 @@ static void spring(SharedPlayer *player, const Pack_Spring *pad) {
 }
 
 /**
+ * Finds the teleporter that a fighter entered with its step. In the air a teleporter reaches a jump higher, so a hop on it
+ * is no way out and back in, and a jump onto it is a way in. Who stands on a floor over it is not in it.
+ * @param level The pack level in play.
+ * @param player The fighter.
+ * @param before Where the fighter stood before the step.
+ * @return The teleporter, or null.
+ */
+static const Pack_Teleporter *entered(uint32_t level, SharedPlayer *player, const CVector3 *before) {
+    const CVector3 *at = &player->actor.position0;
+    const float from[3] = {before->x, before->y, before->z};
+    const float feet[3] = {at->x, at->y, at->z};
+    const bool stands = InstHdr_GetActorMotionState(player) != 0;
+    const Pack_Teleporter *pad = LevelThings_TeleporterUnder(level, feet, stands ? 0.0f : JUMP_RISE);
+
+    return pad == LevelThings_TeleporterUnder(level, from, JUMP_RISE) ? nullptr : pad;
+}
+
+/**
  * Lets the pads act on a living fighter after its step.
  * @param player The fighter.
  * @param before Where the fighter stood before the step.
@@ -97,14 +117,13 @@ static void spring(SharedPlayer *player, const Pack_Spring *pad) {
 void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
     const uint32_t level = LevelThings_InPlay();
     const CVector3 *at = &player->actor.position0;
-    const float from[3] = {before->x, before->y, before->z};
     const float feet[3] = {at->x, at->y, at->z};
 
     if (level == 0 || player->health <= 0) {
         return;
     }
-    const Pack_Teleporter *teleporter = LevelThings_TeleporterAt(level, feet);
-    if (teleporter != nullptr && teleporter != LevelThings_TeleporterAt(level, from)) {
+    const Pack_Teleporter *teleporter = entered(level, player, before);
+    if (teleporter != nullptr) {
         teleport(player, teleporter);
         return;
     }

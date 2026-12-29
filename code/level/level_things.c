@@ -148,12 +148,18 @@ bool LevelThings_InBoxes(uint32_t level, const float feet[3]) {
     return false;
 }
 
-const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]) {
+const Pack_Teleporter *LevelThings_TeleporterUnder(uint32_t level, const float feet[3], float above) {
     const Things *things = things_of(level);
     for (uint32_t i = 0; things && i < things->teleporter_count; i++) {
-        if (inside(things->teleporters[i].low, things->teleporters[i].high, feet)) return &things->teleporters[i];
+        const Pack_Teleporter *pad = &things->teleporters[i];
+        const float high[3] = {pad->high[0], pad->high[1] + above / LEVEL_UNITS_PER_METRE, pad->high[2]};
+        if (inside(pad->low, high, feet)) return pad;
     }
     return nullptr;
+}
+
+const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]) {
+    return LevelThings_TeleporterUnder(level, feet, 0.0f);
 }
 
 const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]) {

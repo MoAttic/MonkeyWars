@@ -32,6 +32,8 @@ int LevelThings_RegisterPads(uint32_t level, const Pack_ArenaFile *file);
 uint32_t LevelThings_InPlay(void);
 /** The teleporter of the arena of this level id that the feet, in game units, are inside, or null. */
 const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]);
+/** The same for a box that reaches this many game units higher. */
+const Pack_Teleporter *LevelThings_TeleporterUnder(uint32_t level, const float feet[3], float above);
 /** The spring of the arena of this level id that the feet, in game units, are inside, or null. */
 const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]);
 /**

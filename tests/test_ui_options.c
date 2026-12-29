@@ -426,9 +426,9 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     } rows[] = {
         {"INTERNAL RESOLUTION:", "r_renderLines", 0, 5, {"0", "240", "480", "720", "1080"},
          {"NATIVE", "240P (N64)", "480P", "720P", "1080P"}},
-        {"TEXTURE FILTERING:", "r_textureFilter", 1, 3, {"0", "1", "2"}, {"N64 3-POINT", "BILINEAR", "NEAREST"}},
-        {"TEXTURE ANIMATION:", "r_texAnimInterp", 1, 2, {"0", "1"}, {"ORIGINAL", "SMOOTH"}},
-        {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 1, 2, {"0", "1"}, {"OFF", "ON"}},
+        {"TEXTURE FILTERING:", "r_textureFilter", 2, 3, {"0", "1", "2"}, {"N64 3-POINT", "BILINEAR", "NEAREST"}},
+        {"TEXTURE ANIMATION:", "r_texAnimInterp", 2, 2, {"0", "1"}, {"ORIGINAL", "SMOOTH"}},
+        {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
         {"GRAPHICS API:", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
          {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE"}},
         {"ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, 0, 5, {"0", "1", "2", "3", "4"},
@@ -492,8 +492,8 @@ static void check_antialiasing(MoTechCvarRegistry *cvars) {
     int id = 0, samples_id = 0, focus = 0;
     const OptRow *method = row_named(20002, "ANTIALIASING:", &id);
     const OptRow *samples = row_named(20002, "AA SAMPLES:", &samples_id);
-    Test_Check(method && samples && method->section == 1 && samples_id == id + 1, "the samples stand under the method");
-    Test_Check(Options_TabSet(Options_PageFind(20002), 1) == MOTECH_OK, "the Graphics tab shows");
+    Test_Check(method && samples && method->section == 2 && samples_id == id + 1, "the samples stand under the method");
+    Test_Check(Options_TabSet(Options_PageFind(20002), 2) == MOTECH_OK, "the Detail tab shows");
     put(cvars, "r_aaMethod", "0");
     put(cvars, "r_msaa", "0");
     for (int i = 0; i < 8; ++i) {

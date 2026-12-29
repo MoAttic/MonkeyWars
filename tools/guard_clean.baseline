@@ -473,7 +473,6 @@ clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 38
 clean.function-complexity code/ui/screens/options_rows.c 61
-clean.function-complexity code/ui/screens/players_screens.c 5
 clean.function-complexity code/ui/screens/select_screens.c 6
 clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8

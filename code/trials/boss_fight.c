@@ -20,12 +20,34 @@ static_assert(BOSS_WEAK_MOST <= 32 && BOSS_ATTACKS_MOST <= 32, "a set of them is
  * @param bit The entry.
  * @return True when it does.
  */
-static bool in(uint32_t set, int bit) { return (set >> (unsigned)bit & 1u) != 0; }
+static bool in(uint32_t set, int bit) {
+    return (set >> (unsigned)bit & 1u) != 0;
+}
 
-static const BossPhase *phase_of(const BossFight *fight) { return &fight->spec->phase[fight->phase]; }
+/**
+ * Gives the phase that runs.
+ * @param fight The fight.
+ * @return The phase.
+ */
+static const BossPhase *phase_of(const BossFight *fight) {
+    return &fight->spec->phase[fight->phase];
+}
 
-static void copy(float out[3], const float in[3]) { memcpy(out, in, 3 * sizeof out[0]); }
+/**
+ * Copies a point.
+ * @param out Receives the point.
+ * @param in The point.
+ */
+static void copy(float out[3], const float in[3]) {
+    memcpy(out, in, 3 * sizeof out[0]);
+}
 
+/**
+ * Measures the way between two points.
+ * @param a One point.
+ * @param b The other.
+ * @return The distance in units.
+ */
 static float distance(const float a[3], const float b[3]) {
     return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
@@ -392,8 +414,16 @@ bool BossFight_Hunts(const BossFight *fight) {
  * @param fight The fight.
  * @return True when it does.
  */
-bool BossFight_Drives(const BossFight *fight) { return phase_of(fight)->move.kind != BOSS_HUNT; }
+bool BossFight_Drives(const BossFight *fight) {
+    return phase_of(fight)->move.kind != BOSS_HUNT;
+}
 
+/**
+ * Runs the fight for one step.
+ * @param fight The fight.
+ * @param sight What the fight sees.
+ * @param seconds The time of the step.
+ */
 void BossFight_Step(BossFight *fight, const BossSight *sight, float seconds) {
     const uint32_t broken = fight->broken;
     fight->events = 0;

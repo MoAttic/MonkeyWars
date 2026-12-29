@@ -17,7 +17,8 @@ static const char fixture[] = {
 #embed "../../code/trials/tests/fixtures/data/fixture/trials/gauntlet.json"
     , '\0'};
 
-enum { YARD = PACK_LEVEL_FIRST, VAULT = PACK_LEVEL_FIRST + 1, TORN = PACK_LEVEL_FIRST + 2, SCOUT = PACK_CHARACTER_FIRST, HULK };
+enum { YARD = PACK_LEVEL_FIRST, VAULT = PACK_LEVEL_FIRST + 1, TORN = PACK_LEVEL_FIRST + 2, SCOUT = PACK_CHARACTER_FIRST,
+       HULK = PACK_CHARACTER_FIRST + 1 };
 
 /* ---- the pack ---------------------------------------------------------------------------------------------------- */
 

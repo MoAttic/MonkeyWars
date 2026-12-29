@@ -154,8 +154,17 @@ static void text(Reader *r, const Com_Json *object, const char *where, const cha
  * @param id The text.
  * @return True when it is.
  */
-static bool id_valid(const char *id) { return motech_pack_name_valid(id) && id[0] != '_' && id[0] != '-'; }
+static bool id_valid(const char *id) {
+    return motech_pack_name_valid(id) && id[0] != '_' && id[0] != '-';
+}
 
+/**
+ * Reads the id of an object.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param out Receives the id.
+ */
 static void identity(Reader *r, const Com_Json *object, const char *where, char out[PACK_ID_BYTES]) {
     text(r, object, where, "id", out, PACK_ID_BYTES);
     if (!r->bad && !id_valid(out))
@@ -418,9 +427,16 @@ static uint32_t mask(Reader *r, const BossSpec *spec, const Com_Json *object, co
  * @param weak The weak point.
  * @return True when it is.
  */
-static bool breaks_for_good(const BossWeakPoint *weak) { return weak->health != 0.0f && !weak->mends; }
+static bool breaks_for_good(const BossWeakPoint *weak) {
+    return weak->health != 0.0f && !weak->mends;
+}
 
-/** Tells whether a weak point of a set takes hits for as long as the fight lasts. */
+/**
+ * Tells whether a weak point of a set takes hits for as long as the fight lasts.
+ * @param spec The boss.
+ * @param weak The set, one bit for each.
+ * @return True when one does.
+ */
 static bool lasting(const BossSpec *spec, uint32_t weak) {
     for (int i = 0; i < spec->weak_count; ++i)
         if ((weak >> (unsigned)i & 1u) != 0 && !breaks_for_good(&spec->weak[i]))

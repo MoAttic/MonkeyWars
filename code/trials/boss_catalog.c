@@ -129,8 +129,15 @@ void BossCatalog_Close(void) {
  * @param place Its place in the order of the names.
  * @return The boss, or null past the last one.
  */
-const BossSpec *BossCatalog_At(size_t place) { return place < s_count ? s_bosses[place] : nullptr; }
+const BossSpec *BossCatalog_At(size_t place) {
+    return place < s_count ? s_bosses[place] : nullptr;
+}
 
+/**
+ * Finds a boss by its name.
+ * @param name The name, "<pack>:<boss>".
+ * @return The boss, or null.
+ */
 const BossSpec *BossCatalog_Find(const char *name) {
     for (size_t i = 0; name && i < s_count; ++i)
         if (strcmp(s_bosses[i]->name, name) == 0)

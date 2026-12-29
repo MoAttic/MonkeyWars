@@ -36,11 +36,7 @@ ctest --test-dir build/linux-x86_64-release -R '^build_env$' --output-on-failure
 
 The scenario runner plays the game by hand and measures its frame rates ([Runner.md](Runner.md)).
 
-Each `unit` and `install` test takes at most 100 ms of CPU time, setup and teardown included. Longer tests carry `slice` (real frames, crashes, whole installs, long
-sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that
-table, and `ctest -L audit` and `ctest -L slice` run those layers. The C tool `unit_duration_gate <build dir>` (`tools/ci/unit_duration_gate.c`) runs
-every `unit` and `install` test alone and fails one that stays over that bar in three runs. Wall time never fails it: a
-test over 100 ms of wall time only gets a hint.
+Each `unit` and `install` test takes at most 100 ms of CPU time (setup and teardown included). Longer tests carry `slice` or `audit` in `cmake/test_layers.cmake`; run with `ctest -L audit` and `ctest -L slice`. `unit_duration_gate <build dir>` (`tools/ci/unit_duration_gate.c`) fails a test over 100 ms of CPU time in three runs.
 
 ## The CI script
 
@@ -55,18 +51,11 @@ ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `
 
 ## Shared dependency sources
 
-`FETCHCONTENT_BASE_DIR`, set in the CMake cache or the environment, names one folder for the pinned third party sources
-(SDL3, Jolt and the rest). Without it `/mnt/BuildCache/deps` is used when that folder exists. Each source lies there once
-at `<name>-<pin>`, is published by a rename and is then only read, so any number of build folders share it. FetchContent's
-`-build` and `-subbuild` folders stay under `_deps` of each build folder. `-DFETCHCONTENT_BASE_DIR=` makes one build folder
-fetch its own copy. To set up a build machine, make `/mnt/BuildCache/deps` beside the ccache folder, writable by every
-build user.
+`FETCHCONTENT_BASE_DIR` (CMake cache or environment) names one shared folder for pinned third-party sources (`<name>-<pin>`, published by rename, then read-only). Without it, each build folder fetches its own copy under `_deps`.
 
 ## Build folders and the compiler cache
 
-Give each worktree a build folder of its own. Never point two worktrees at one folder: they share compiled objects through
-the compiler cache instead. The cache is ccache when it is installed (`CCACHE_DIR`, or ccache's own default), or the
-launcher that `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` name.
+Give each worktree its own build folder and share objects through ccache (`CCACHE_DIR` or `CMAKE_{C,CXX}_COMPILER_LAUNCHER`).
 
 These rules keep a second worktree and a repeated build warm:
 
@@ -94,17 +83,11 @@ These rules keep a second worktree and a repeated build warm:
 
 ## Windows runtime checks
 
-The Windows builds are cross builds, and no Windows program runs on the build machine. ctest lists every test of such a
-build tree as disabled. After `tools/ci/windows-x64.sh` or `tools/ci/windows-i686.sh`, run these checks on the Windows VM.
-`<build>` is `build/ci/winx64` or `build/ci/win32`. A build with `RAGE_PACKAGE_ONLY=1` makes no test programs.
+Cross builds do not run on Linux, so ctest disables their tests. After `tools/ci/windows-x64.sh` or `tools/ci/windows-i686.sh`, on the Windows VM (`<build>` is `build/ci/winx64` or `build/ci/win32`; `RAGE_PACKAGE_ONLY=1` omits tests):
 
-- Run `monkeywars.exe --version` from `<build>` and `--version` of the Setup `MonkeyWars-<Version>-windows-<Arch>.exe`
-  from `$CI_OUT`. Each must exit 0.
-- Run that Setup and complete an install, then start the installed game.
-- Copy `test_install.exe` and `test_game2.exe` from `<build>/tests/install` and the `install-fixtures` folder from
-  `<build>` into one folder, then run
-  `test_install.exe install-fixtures <empty folder>` and `test_game2.exe install-fixtures <another empty folder>`.
-  Each must exit 0.
+- Run `<build>/monkeywars.exe --version` and `$CI_OUT/MonkeyWars-<Version>-windows-<Arch>.exe --version` (exit 0).
+- Complete the Setup install and launch the game.
+- Copy `<build>/tests/install/test_install.exe`, `<build>/tests/install/test_game2.exe`, and `<build>/install-fixtures` together; run each test with `install-fixtures` and an empty output folder (exit 0).
 
 ## Release (no tests)
 

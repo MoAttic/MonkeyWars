@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Shared dependency sources. FETCHCONTENT_BASE_DIR names the folder, from the CMake cache or the environment. Without it
-# the folder is /mnt/BuildCache/deps when that exists. There each dependency lives once at <folder>/<name>-<pin>, cloned on
-# first use and then only read, so a fresh build tree configures without any clone. The key is the pin, so another pin of
-# the same dependency gets its own directory. With no folder (or -DFETCHCONTENT_BASE_DIR=) each build tree fetches its
-# own copy. FetchContent's build and subbuild folders always stay in the build tree: trees never write the same output.
+# Shared dependency sources. FETCHCONTENT_BASE_DIR names the folder, from the CMake cache or the environment. There each
+# dependency lives once at <folder>/<name>-<pin>, cloned on first use and then only read, so a fresh build tree configures
+# without any clone. The key is the pin, so another pin of the same dependency gets its own directory. With no folder
+# (or -DFETCHCONTENT_BASE_DIR=) each build tree fetches its own copy. FetchContent's build and subbuild folders always
+# stay in the build tree: trees never write the same output.
 if(DEFINED RAGE_DEPS_DIR OR DEFINED ENV{RAGE_DEPS_DIR})
     message(FATAL_ERROR "RAGE_DEPS_DIR is not read: name the shared sources in FETCHCONTENT_BASE_DIR")
 endif()
@@ -15,8 +15,6 @@ elseif(NOT "$ENV{FETCHCONTENT_BASE_DIR}" STREQUAL "")
     set(RAGE_SOURCES_DIR "$ENV{FETCHCONTENT_BASE_DIR}")
     # A later reconfigure may run without the environment.
     set(FETCHCONTENT_BASE_DIR "${RAGE_SOURCES_DIR}" CACHE PATH "Directory of shared dependency sources" FORCE)
-elseif(IS_DIRECTORY /mnt/BuildCache/deps)
-    set(RAGE_SOURCES_DIR /mnt/BuildCache/deps)
 else()
     set(RAGE_SOURCES_DIR "")
 endif()

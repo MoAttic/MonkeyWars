@@ -1,10 +1,10 @@
 #!/bin/sh
 # monkeywars local gate (format 1): format, the class sweep, unit tests, the release iface tests, the game build with install tests, the Windows i686 link.
-# Heavy: run it as a job, never in a desk session. FETCHCONTENT_BASE_DIR (default: /mnt/BuildCache/deps, else a user cache) holds every third-party source, fetched once and pinned, so a primed host gate fetches nothing; the ROM path comes from the environment.
+# Heavy: run it as a job, never in a desk session. FETCHCONTENT_BASE_DIR (default: a user cache folder) holds every third-party source, fetched once and pinned, so a primed host gate fetches nothing; the ROM path comes from the environment.
 set -eu
 : "${JOBS:?JOBS is unset: set JOBS to the build width every build here takes}"
 cd "$(dirname "$0")/../.."
-if [ -z "${FETCHCONTENT_BASE_DIR:-}" ] && [ ! -d /mnt/BuildCache/deps ]; then
+if [ -z "${FETCHCONTENT_BASE_DIR:-}" ]; then
     export FETCHCONTENT_BASE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rage-deps"
 fi
 [ ! -f tools/ci/match_markers.sh ] || sh tools/ci/match_markers.sh

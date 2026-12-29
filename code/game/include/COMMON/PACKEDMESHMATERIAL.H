@@ -71,7 +71,6 @@ typedef struct ObjParticleMarkNearbyObjects ObjParticleMarkNearbyObjects;
 
 
 
-extern float g_particleNearestEffectDistanceTuning[2];
 
 
 

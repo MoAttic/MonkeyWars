@@ -48,7 +48,7 @@ extern void Particle_MarkNearbyObjects(s32 unused, Shared_Particle *center,
                                        Shared_Particle **objects, s32 count);
 extern void Particle_UpdateNearbyObjectFlags(int context, Shared_Particle **objects, int count);
 extern void Particle_ApplyDirectionalAcceleration(Shared_Particle *particle);
-extern void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle);
+extern void Particle_Update(Shared_Particle *particle, f32 frameStep);
 
 enum { POOL = 128, NO_EVENT = 0xFF };
 
@@ -339,12 +339,58 @@ static void test_nearby(void) {
     center.inst.pos.x = 256.0f;
     Particle_MarkNearbyObjects(0, &center, objects, 1);
     Test_Check(other.life == 1, "an object at the range is marked");
+}
+
+/* The armed PFM Mine, its reach in the units of the record, and the effect row its blast has. */
+enum { MINE = 1035, MINE_REACH = 30, MINE_BLAST = 17, BLAST_SLOT = 10 };
+
+typedef struct EffectRow {
+    void *handler;
+    unsigned int flags;
+} EffectRow;
+extern EffectRow g_effectCallbackFlags[37];
+
+static int blasts;
+
+static void count_blast(void) {
+    ++blasts;
+}
+
+/* Steps an armed mine at the origin once beside two fighters, the second one at the first one's side. */
+static Shared_Particle *step_mine(float away) {
+    static SharedPlayer fighters[2];
+    static Resource_u1 body;
+
+    reset_pool();
+    memset(fighters, 0, sizeof fighters);
+    body.kind = 1;
+    for (int i = 0; i < 2; ++i) {
+        fighters[i].actor.definition = &body;
+        fighters[i].actor.position0.x = away;
+    }
+    fighters[0].next = &fighters[1];
+    g_transientPlayerList = (void *)&fighters[0];
+    entry.playerContactRadius = MINE_REACH;
+    pack.events.effects[BLAST_SLOT] = MINE_BLAST;
+    blasts = 0;
+    Shared_Particle *mine = take(MINE);
+    mine->owner = 0;
+    mine->life = 300;
+    Particle_Update(mine, 0.5f);
     g_transientPlayerList = 0;
-    entry.playerContactRadius = SHRT_MIN;
-    center.desc = &entry;
-    Particle_CheckNearbyPlayerContacts(&center);
-    entry.playerContactRadius = SHRT_MAX;
-    Particle_CheckNearbyPlayerContacts(&center);
+    return mine;
+}
+
+static void test_mine_goes_off_once(void) {
+    const EffectRow row = g_effectCallbackFlags[MINE_BLAST];
+    g_effectCallbackFlags[MINE_BLAST].handler = (void *)count_blast;
+    const Shared_Particle *mine = step_mine(400.0f);
+    Test_Check(blasts == 0 && (mine->flags & 0x100) != 0 && owned == 1, "a mine waits for a fighter in reach");
+    mine = step_mine(100.0f);
+    Test_Check(blasts == 1, "two fighters in reach set a mine off once");
+    Test_Check((mine->flags & 0x100) == 0, "and it is gone");
+    check_all_free("its slot is free again");
+    g_effectCallbackFlags[MINE_BLAST] = row;
 }
 
 int main(void) {
@@ -358,6 +404,7 @@ int main(void) {
     test_kinds();
     test_small_reads();
     test_nearby();
+    test_mine_goes_off_once();
     puts("particle_edges: ok");
     return 0;
 }

@@ -388,59 +388,6 @@ finished:
 /* 8028469C_2.CPP */
 
 extern f32 Graphu64_GetSquaredDistance(f32 *firstPosition, f32 *secondPosition);
-extern void Particle_HandlePlayerContact(void *particle, void *player);
-
-const float g_particleTrailSpacingAndOwnerHeightConstants[2] = {
-    10.24f, 0.5f,
-};
-void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
-    CVector3 point;
-    void *node;
-    void *point_ptr;
-    int actor_id;
-    s16 amount;
-    int stop;
-    f32 radius_sq;
-    f32 height_scale;
-
-    amount = ((EffectEntry *)(particle->desc))->playerContactRadius;
-#line 451
-    radius_sq = (f32)amount;
-    if (radius_sq <= 0.0f) {
-        return;
-    }
-    radius_sq *= g_particleNearestEffectDistanceTuning[0];
-    node = ((void *)(g_transientPlayerList));
-#line 457
-    radius_sq *= radius_sq;
-    if (node == 0) {
-        return;
-    }
-
-    point_ptr = &point;
-    actor_id = 1039;
-    height_scale = g_particleNearestEffectDistanceTuning[1];
-    do {
-        point = ((SharedPlayer *)node)->actor.position0;
-        stop = 0;
-        if (particle->inst.type != actor_id) {
-            point.y += Gobjinst_GetActorHeight(node) * height_scale;
-        }
-        if (Graphu64_GetSquaredDistance(&particle->inst.pos.x, point_ptr) < radius_sq) {
-            Particle_HandlePlayerContact(particle, node);
-            if (particle->inst.type == actor_id) {
-                stop = 1;
-            }
-        }
-        if (stop != 0) {
-            node = 0;
-        } else {
-            node = ((void *)(((SharedPlayer *)node)->next));
-#line 481
-        }
-    } while (node != 0);
-}
-
 
 extern ActorInstanceHeader *Gsky_FindScreenMessage(GameplayCamera *messageId);
 extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *, f32);

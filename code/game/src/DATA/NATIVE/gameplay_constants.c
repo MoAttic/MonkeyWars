@@ -453,7 +453,6 @@ unsigned char g_pakStatusPromptAlternate[180] __attribute__((aligned(4))) = {
     0x0E, 0xF4, 0xC2, 0xDC, 0x44, 0xF4, 0xB1, 0xD7, 0x0B, 0x1E, 0xFC, 0xDC,
     0xB1, 0x2E, 0x5D, 0xB2, 0x1D, 0xE1, 0x02, 0xDE, 0x0F, 0x40, 0x21, 0x54,
 };
-float g_particleNearestEffectDistanceTuning[2] = {10.2399998f, 0.5f};
 float g_platformCollisionHeightClearance = 0.40959999f;
 float g_playerActionBlendMinimumRise = 0.00100000005f;
 f32 g_playerActionBlendTargetAndMinimumStep[2] = {66.5599976f, 0.00100000005f};

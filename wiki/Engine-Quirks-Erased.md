@@ -63,3 +63,11 @@ the symbol is still in the source as shipped.
 - Match code now draws from the Shared layer. Sprite frames, ribbon frames and
   the noise alpha compare draw from Local generators, which never move it. See
   [Source Console and Loader](Source-Console-and-Loader).
+
+## A mine that went off twice
+
+- The cartridge let each player in reach set off an armed mine in the same step.
+  The second one dealt the blast again, and its release ended the effect that had
+  taken the free slot.
+- `touch_players` in `code/game/src/ENGINE/PARTICLE/PARTICLE.c` ends at the first
+  contact. The one blast still reaches every player in its radius.

@@ -337,22 +337,22 @@ static bool grow_particle(Shared_Particle *particle, f32 frameStep) {
     return !(particle->size.x < 0.0f || particle->size.y < 0.0f || particle->size.z < 0.0f);
 }
 
-/* Lets the players in reach react to a particle. One of type 1039 reaches the first of them only. */
-static void touch_players(Shared_Particle *particle) {
+/* Lets the first player in reach set a particle off, which ends it. Its blast reaches the others. A second contact would
+ * deal the blast again and end the effect that took the free slot. Tells whether the particle is still there. */
+static bool touch_players(Shared_Particle *particle) {
     f32 influenceRange = particle->desc->playerContactRadius;
     if (influenceRange <= 0.0f) {
-        return;
+        return true;
     }
     influenceRange *= 10.24f;
     influenceRange *= influenceRange;
     for (SharedPlayer *player = (SharedPlayer *)g_transientPlayerList; player != NULL; player = (SharedPlayer *)player->next) {
         if (Particle_GetPlayerTargetDistanceSquared(particle, player) < influenceRange) {
             Particle_HandlePlayerContact(particle, player);
-            if (particle->inst.type == 1039) {
-                return;
-            }
+            return false;
         }
     }
+    return true;
 }
 
 /* Whether a particle that nothing pulls down stands still. */
@@ -503,7 +503,9 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     particle->rot.z += particle->rotSpeed.z * frameStep;
     g_collisionCurrentActor->direction = particle->inst.velocity;
     Particle_DispatchSpatialContactEvents(particle);
-    touch_players(particle);
+    if (!touch_players(particle)) {
+        return;
+    }
     Particle_UpdateTypedMotion(particle, frameStep);
     if (is_at_rest(particle)) {
         return;

@@ -86,7 +86,7 @@ extern f32 g_turretAimSine;
 extern float k_turretTurnAngleScale;
 
 
-typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; TrackerAimActorView actor; LevelActor owner; } NavActor;
+typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; LevelActor owner; } NavActor;
 typedef struct NavVec { CVector3 v; f32 fourth; } NavVec;
 
 

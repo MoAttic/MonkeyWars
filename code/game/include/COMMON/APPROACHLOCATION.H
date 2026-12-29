@@ -23,17 +23,17 @@ extern s32 CCollision_CopyProbePosition(void *,struct Triple,void *,void *);
 struct Node75;
 extern s32 Region_IsPointInTriangleXZ(struct Node75 *,f32,f32);
 /* The definition takes the position as a struct Triple of three integer words, in general registers. */
-extern void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *,struct Triple,CVector3 *,void **,s32,s32);
+extern void InstHdr_CopyActorPositionAndModel(LevelActor *,struct Triple,CVector3 *,void **,s32,s32);
 #define InstHdr_CopyActorPositionAndModel(a, position, c, d, e, f) \
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(position), c, d, e, f)
 #line 21
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *);
 extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
-static inline void approach(TrackerAimActorView *actor,TrackerAimActorView *target,TrackerAimActorView *referenceActor,CVector3 *posp,void **roomp) {
+static inline void approach(LevelActor *actor,LevelActor *target,LevelActor *referenceActor,CVector3 *posp,void **roomp) {
  CVector3 delta,offset; f32 targetRadius;
         if (referenceActor != 0) {
-            Graphu64_SubtractVectors(&delta, &target->pos, &referenceActor->pos);
+            Graphu64_SubtractVectors(&delta, &target->position0, &referenceActor->position0);
             delta.y = 0;
             Graphu64_NormalizeVec3(&delta);
         } else {
@@ -43,7 +43,7 @@ static inline void approach(TrackerAimActorView *actor,TrackerAimActorView *targ
         }
         targetRadius = Gobjinst_GetActorRadius(target);
         Graphu64_ScaleVector(&delta, &delta, targetRadius + Gobjinst_GetActorRadius(actor) + g_actorApproachRadiusMargin);
-        Graphu64_AddVec3(&offset, &target->pos, &delta);
+        Graphu64_AddVec3(&offset, &target->position0, &delta);
         InstHdr_CopyActorPositionAndModel(target, offset, posp, roomp, 0, 0);
 }
 #if defined(__has_include)

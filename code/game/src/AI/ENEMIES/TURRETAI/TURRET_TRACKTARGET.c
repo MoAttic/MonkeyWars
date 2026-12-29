@@ -128,7 +128,7 @@ s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
         Graphu64_AddVec3(&work.destination.v, &work.destination.v, &work.origin.v);
         Graphu64_SubtractVectors(&work.relative.v, &work.destination.v, &work.origin.v);
         desiredSpeed = Graphu64_GetVerticalAngle(&work.relative.v.x);
-        aimError = Barrel_GetSignedAngleToPoint(&actor->actor,work.destination.v);
+        aimError = Barrel_GetSignedAngleToPoint(&actor->owner,work.destination.v);
         if (work.goals[0].m_XZDistFrom <= turret->range) {
             fireCone = turret->m_FireAngle * heightScale;
             if (aimError < 0.0f) {

@@ -133,7 +133,7 @@ static inline void applyShieldReaction(LevelActor *target,SharedPlayer *player, 
         localImpulse.y -= player->view->position.y;
         localImpulse.z -= player->view->position.z;
         rotation = Graphu64_BuildDirectionQuaternion(&localImpulse.x);
-        InstHdr_CopyActorPositionAndModel((TrackerAimActorView *)target, position,
+        InstHdr_CopyActorPositionAndModel((LevelActor *)target, position,
                          &effectPosition, &hit, 0, 1);
         effectPosition = position;
         effectPosition.y += k_damageEffectHeightOffset;
@@ -180,7 +180,7 @@ void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 abso
     if (((DamageDefinition *)(source->definition))->kind == 1 || ((DamageDefinition *)(source->definition))->kind == 11) {
         Graphu64_AddVec3(&source->position1, &source->position1, &impulse);
         if (applyTurn) {
-            angle = Barrel_GetSignedAngleToPoint((TrackerAimActorView *)source, target->position0);
+            angle = Barrel_GetSignedAngleToPoint((LevelActor *)source, target->position0);
             source->yaw += angle * k_damageTurnScale;
         }
     }

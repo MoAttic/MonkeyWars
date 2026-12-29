@@ -135,7 +135,7 @@ CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction) {
     (void)direction;
     return result;
 }
-f32 Barrel_GetSignedAngleToPoint(TrackerAimActorView *actor, CVector3 point) {
+f32 Barrel_GetSignedAngleToPoint(LevelActor *actor, CVector3 point) {
     (void)actor;
     (void)point;
     return 2.0f;
@@ -157,7 +157,7 @@ void Gsky_StartScaledShake(struct GameplayCamera *, f32 level, f32 range, f32, f
 void Player_TransformPointByViewOrOwnerMatrix(void *player, f32 *point) {
     Trace(CALL_TRANSFORM, Who(player), Float_Bits(point[0]), 0);
 }
-void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *actor, struct Triple position,
+void InstHdr_CopyActorPositionAndModel(LevelActor *actor, struct Triple position,
                                        CVector3 *out, void **model, s32 a, s32 b) {
     (void)actor;
     (void)a;

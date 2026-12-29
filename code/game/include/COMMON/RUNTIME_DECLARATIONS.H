@@ -1267,8 +1267,6 @@ struct ALWaveTable_s;
 typedef struct ALWaveTable_s ALWaveTable_s;
 
 
-struct TrackerAimActorView;
-typedef struct TrackerAimActorView TrackerAimActorView;
 
 struct LevelActor;
 
@@ -1399,8 +1397,6 @@ struct ResultsHeadingName;
 typedef struct ResultsHeadingName ResultsHeadingName;
 
 
-struct Runtime;
-typedef struct Runtime Runtime;
 
 
 struct Shared_HudOwner;
@@ -1650,33 +1646,6 @@ union ALSndpEventhandleEvent {
         ALSoundStatehandleEvent * state;
         u8 mix;
     } fx;
-};
-struct TrackerAimActorView;
-struct Runtime;
-struct TrackerAimActorView {
-    char p0[8];
-    CVector3 pos;
-    void *room;
-    void *definition;
-#line 3504
-    char p1C[80];
-    f32 heading;
-    char p70[116];
-    u16 objectId;
-    char pE6[26];
-    s32 flags;
-    char p104[212];
-    void *player;
-#line 3512
-    char p1DC[260];
-    s32 targetFlags;
-};
-struct Runtime {
-    char p0[1928];
-    s32 weaponState;
-    char p78C[8];
-    void *target;
-#line 3520
 };
 struct LevelActor;
 
@@ -1941,7 +1910,6 @@ struct SceneTriggerQueueOwner;
 struct PakNotesMenuItem;
 #include "COMMON/PAK_MENU.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
-struct TrackerAimActorView;
 struct Player1680;
 struct PlayerList;
 struct PlayerList {

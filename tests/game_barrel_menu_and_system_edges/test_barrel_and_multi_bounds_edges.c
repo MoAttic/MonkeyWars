@@ -198,6 +198,34 @@ static void test_empty_target_lists(void) {
                "a locked target wins");
 }
 
+/* The tracker reads the type, the flags and the player of its target from the actor itself. */
+static f32 aim_at(u16 type, s32 lock) {
+    static SharedPlayer actor, target, anchor;
+    memset(&g_world, 0, sizeof g_world);
+    place(&actor, &character, (CVector3){0.0f, 0.0f, 0.0f});
+    place(&target, &character, (CVector3){0.0f, 0.0f, -100.0f});
+    place(&anchor, &character, (CVector3){100.0f, 0.0f, -100.0f});
+    target.actor.type = type;
+    target.actor.flags = lock ? 0x300000 : 0;
+    target.actor.behavior.animation = lock ? &target : nullptr;
+    target.controllerOwner = &actor.actor;
+    target.icons = lock;
+    struct Dest *tracker = &actor.actor.behavior;
+    tracker->lockedTarget = &target.actor;
+    tracker->anchorTarget = &anchor.actor;
+    tracker->height8C = NAN;
+    Test_Check(Cbarrel_SelectCombatTarget(&actor.actor, tracker, 0, 1) == &target.actor, "the locked target stays");
+    Test_Check(isfinite(tracker->height8C), "and the tracker aims at it");
+    return tracker->height8C;
+}
+
+static void test_tracker_aim(void) {
+    const f32 straight = aim_at(1, 0);
+    Test_Check(close_to(aim_at(1, 1), straight) && close_to(aim_at(1, 2), straight),
+               "a player that locks on to the tracker is aimed at where it stands");
+    Test_Check(fabsf(aim_at(1615, 0) - straight) > 0.01f, "beside an object of type 1615 it aims off, away from its anchor");
+}
+
 static void test_track_goal_without_target(void) {
     static SharedPlayer actor;
     static const int health[] = {0, 100};
@@ -308,6 +336,7 @@ int main(void) {
     test_facing_side();
     test_view_cone();
     test_empty_target_lists();
+    test_tracker_aim();
     test_track_goal_without_target();
     test_weighted_picker();
     test_arena_bounds();

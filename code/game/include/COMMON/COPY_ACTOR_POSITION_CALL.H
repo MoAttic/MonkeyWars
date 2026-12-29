@@ -5,8 +5,8 @@
 
 /* On its own, because COMMON/APPROACHLOCATION.H turns this name into a macro. */
 typedef struct Triple Triple;
-typedef struct TrackerAimActorView TrackerAimActorView;
+typedef struct LevelActor LevelActor;
 
-extern void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *levelActor, struct Triple t, CVector3 *positionOut,
+extern void InstHdr_CopyActorPositionAndModel(LevelActor *levelActor, struct Triple t, CVector3 *positionOut,
                                               void **modelOut, s32 unused6, s32 unused7);
 #endif

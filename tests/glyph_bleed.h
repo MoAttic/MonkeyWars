@@ -20,6 +20,7 @@ enum { BLEED_LEVELS = 8, BLEED_CHANNELS = 4, BLEED_ALPHA = 3 };
 /** One level of an atlas. */
 typedef struct BleedLevel {
     float *texels; /* RGBA, 0 to 255 */
+    size_t values;
     uint32_t width, height;
 } BleedLevel;
 
@@ -38,20 +39,22 @@ static inline uint32_t Bleed_Half(uint32_t side) {
     return side > 1u ? side / 2u : 1u;
 }
 
-/** One texel of a level, the nearest one for a place outside. */
-static inline const float *Bleed_Texel(const BleedLevel *level, long x, long y) {
+/** One value of a texel of a level, the nearest texel for a place outside. */
+static inline float Bleed_Texel(const BleedLevel *level, long x, long y, size_t channel) {
     const long last_x = (long)level->width - 1, last_y = (long)level->height - 1;
     const long at_x = x < 0 ? 0 : x, at_y = y < 0 ? 0 : y;
-    return level->texels + ((size_t)(at_y > last_y ? last_y : at_y) * level->width +
-                            (size_t)(at_x > last_x ? last_x : at_x)) * BLEED_CHANNELS;
+    const size_t row = (size_t)(at_y > last_y ? last_y : at_y), column = (size_t)(at_x > last_x ? last_x : at_x);
+    const size_t at = (row * level->width + column) * BLEED_CHANNELS + channel;
+    Test_Check(at < level->values, "a sample lies in its level");
+    return level->texels[at];
 }
 
 /** One value of a level: the mean of the four texels over it in the level above. */
 static inline float Bleed_Mean(const BleedLevel *from, uint32_t width, size_t value) {
     const size_t texel = value / BLEED_CHANNELS, c = value % BLEED_CHANNELS;
     const long x = (long)(texel % width) * 2, y = (long)(texel / width) * 2;
-    return (Bleed_Texel(from, x, y)[c] + Bleed_Texel(from, x + 1, y)[c] + Bleed_Texel(from, x, y + 1)[c] +
-            Bleed_Texel(from, x + 1, y + 1)[c]) * 0.25f;
+    return (Bleed_Texel(from, x, y, c) + Bleed_Texel(from, x + 1, y, c) + Bleed_Texel(from, x, y + 1, c) +
+            Bleed_Texel(from, x + 1, y + 1, c)) * 0.25f;
 }
 
 static inline BleedAtlas Bleed_Open(const uint8_t *rgba, uint32_t width, uint32_t height) {
@@ -62,10 +65,10 @@ static inline BleedAtlas Bleed_Open(const uint8_t *rgba, uint32_t width, uint32_
         const BleedLevel *above = atlas.count > 0 ? level - 1 : nullptr;
         level->width = above ? Bleed_Half(above->width) : width;
         level->height = above ? Bleed_Half(above->height) : height;
-        const size_t values = (size_t)level->width * level->height * BLEED_CHANNELS;
-        level->texels = malloc(values * sizeof *level->texels);
+        level->values = (size_t)level->width * level->height * BLEED_CHANNELS;
+        level->texels = malloc(level->values * sizeof *level->texels);
         Test_Check(level->texels != nullptr, "a level of the atlas allocates");
-        for (size_t i = 0; i < values; ++i)
+        for (size_t i = 0; i < level->values; ++i)
             level->texels[i] = above ? Bleed_Mean(above, level->width, i) : (float)rgba[i];
     }
     return atlas;
@@ -82,10 +85,10 @@ static inline void Bleed_Linear(const BleedLevel *level, float u, float v, float
     const float x = u * (float)level->width - 0.5f, y = v * (float)level->height - 0.5f;
     const long x0 = (long)floorf(x), y0 = (long)floorf(y);
     const float across = x - floorf(x), down = y - floorf(y);
-    for (int c = 0; c < BLEED_CHANNELS; ++c) {
-        const float top = Bleed_Texel(level, x0, y0)[c] * (1.0f - across) + Bleed_Texel(level, x0 + 1, y0)[c] * across;
+    for (size_t c = 0; c < BLEED_CHANNELS; ++c) {
+        const float top = Bleed_Texel(level, x0, y0, c) * (1.0f - across) + Bleed_Texel(level, x0 + 1, y0, c) * across;
         const float foot =
-            Bleed_Texel(level, x0, y0 + 1)[c] * (1.0f - across) + Bleed_Texel(level, x0 + 1, y0 + 1)[c] * across;
+            Bleed_Texel(level, x0, y0 + 1, c) * (1.0f - across) + Bleed_Texel(level, x0 + 1, y0 + 1, c) * across;
         out[c] = top * (1.0f - down) + foot * down;
     }
 }
@@ -101,10 +104,10 @@ static inline float Bleed_Smooth(const BleedLevel *level, float u, float v) {
     const float y = fminf(fmaxf(v, 0.0f), 1.0f) * (float)level->height - 0.5f;
     const long x0 = (long)floorf(x), y0 = (long)floorf(y);
     const float across = Bleed_Step(0.16f, 0.84f, x - floorf(x)), down = Bleed_Step(0.16f, 0.84f, y - floorf(y));
-    const float top = Bleed_Texel(level, x0, y0)[BLEED_ALPHA] * (1.0f - across) +
-                      Bleed_Texel(level, x0 + 1, y0)[BLEED_ALPHA] * across;
-    const float foot = Bleed_Texel(level, x0, y0 + 1)[BLEED_ALPHA] * (1.0f - across) +
-                       Bleed_Texel(level, x0 + 1, y0 + 1)[BLEED_ALPHA] * across;
+    const float top = Bleed_Texel(level, x0, y0, BLEED_ALPHA) * (1.0f - across) +
+                      Bleed_Texel(level, x0 + 1, y0, BLEED_ALPHA) * across;
+    const float foot = Bleed_Texel(level, x0, y0 + 1, BLEED_ALPHA) * (1.0f - across) +
+                       Bleed_Texel(level, x0 + 1, y0 + 1, BLEED_ALPHA) * across;
     return top * (1.0f - down) + foot * down;
 }
 
@@ -115,7 +118,7 @@ static inline bool Bleed_SampleDiffers(const BleedAtlas *marked, const BleedAtla
     Bleed_Linear(&marked->level[0], u, v, a);
     Bleed_Linear(&clear->level[0], u, v, b);
     *ink += b[BLEED_ALPHA];
-    for (int c = 0; c < BLEED_CHANNELS; ++c)
+    for (size_t c = 0; c < BLEED_CHANNELS; ++c)
         if (a[c] != b[c])
             return true;
     /* A gutter has the colour of its own cell, so on the smaller levels the coverage alone tells the cells apart. */

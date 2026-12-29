@@ -50,7 +50,7 @@ static void add(Boxes *bust, uint32_t bone, float middle, float width, float top
 /** Gives a bust as the measure takes it. */
 static PreviewMesh mesh_of(const Boxes *bust)
 {
-    return (PreviewMesh){bust->points, bust->count, bust->indices, bust->index_count};
+    return (PreviewMesh){.points = bust->points, .indices = bust->indices, .count = bust->count, .index_count = bust->index_count};
 }
 
 /** Opens a bay of a shape, for the first seat. */

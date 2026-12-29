@@ -28,9 +28,8 @@ enum { PREVIEW_BONES = 256 };
 /** A bust as the camera sees it. The triangles are the indices, three at a time. */
 typedef struct PreviewMesh {
     const PreviewPoint *points;
-    uint32_t count;
     const uint16_t *indices;
-    uint32_t index_count;
+    uint32_t count, index_count;
 } PreviewMesh;
 
 /** What the framing needs to know of a bust. */

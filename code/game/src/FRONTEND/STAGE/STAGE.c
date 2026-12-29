@@ -83,7 +83,8 @@ static Preset *stage_of(int mode, int character) {
 static void side_fighters(void) {
     enum { CAPTURE_THE_FLAG = 0, TEAM_BLOOD_LUST = 3, NO_TEAM = 0xFF, SPLIT = 2 };
     const int kind = g_currentResultMode.kind;
-    if (g_gameSettings.controllerMode != 0 || (kind != CAPTURE_THE_FLAG && kind != TEAM_BLOOD_LUST)) {
+    const bool sides = kind == CAPTURE_THE_FLAG || kind == TEAM_BLOOD_LUST;
+    if (g_gameSettings.controllerMode != 0 || !sides) {
         return;
     }
     for (u32 i = 0; i < COM_SEAT_MAX; i++) {

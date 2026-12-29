@@ -97,7 +97,8 @@ int PlayerCount_Begin(Headcount count) {
  */
 static int team_choices(int fighters) {
     const MatchState *state = Match_StateGet();
-    const bool own = state->extra.title || (state->category == MATCH_CATEGORY_PACK && state->kind[state->kind_chosen].type >= MODES_KIND_FIRST);
+    const bool listed = state->category == MATCH_CATEGORY_PACK && state->kind[state->kind_chosen].type >= MODES_KIND_FIRST;
+    const bool own = state->extra.title || listed;
     return own && fighters > TEAM_LOOK_CARTRIDGE ? fighters : TEAM_LOOK_CARTRIDGE;
 }
 
@@ -135,13 +136,34 @@ static void seat_bots(SelectionScreenState *menu, int people) {
     }
 }
 
+/**
+ * Stands every seated fighter on its character and on one of the first two teams, until somebody chooses others.
+ * @param menu The page, its fighters seated.
+ * @return MOTECH_OK or the refusal of a preview, which is reported.
+ */
+static int stand_fighters(SelectionScreenState *menu) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        if (menu->players[i].selectionState == 0) {
+            continue;
+        }
+        menu->players[i].team = i % 2;
+        const int status = Menu_LoadCharacterPreview(&menu->players[i], i);
+        if (status != MOTECH_OK) {
+            (void)fprintf(stderr, "character select: no preview model for character %d of fighter %d: status %d\n",
+                          (int)menu->players[i].kind, i + 1, status);
+            return status;
+        }
+    }
+    return MOTECH_OK;
+}
+
 int G_MenuOpenCharacterSelect(void) {
     const int players = mode_players();
     SelectionScreenState *menu;
-    int status;
 
     const bool match = g_gameSettings.controllerMode == PLAY_MODE_CUSTOM;
-    if ((players < 1 && !match) || players > UI_SELECT_PLAYERS || (match && players + Join_CountUsedSlots() < 1)) {
+    const int fighters = match ? players + Join_CountUsedSlots() : players;
+    if (fighters < 1 || players > UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
     seat_players(players);
@@ -163,19 +185,11 @@ int G_MenuOpenCharacterSelect(void) {
     if (match) {
         seat_bots(menu, players);
     }
-    menu->teams = match && Match_HasSides(Match_StateGet()) ? team_choices(players + Join_CountUsedSlots()) : 0;
-    for (int i = 0; i < COM_SEAT_MAX; i++) {
-        if (menu->players[i].selectionState == 0) {
-            continue;
-        }
-        menu->players[i].team = i % 2; /* two teams until somebody chooses another one */
-        status = Menu_LoadCharacterPreview(&menu->players[i], i);
-        if (status != MOTECH_OK) {
-            (void)fprintf(stderr, "character select: no preview model for character %d of fighter %d: status %d\n",
-                          (int)menu->players[i].kind, i + 1, status);
-            Cache_FreeMemory(menu);
-            return status;
-        }
+    menu->teams = match && Match_HasSides(Match_StateGet()) ? team_choices(fighters) : 0;
+    const int stood = stand_fighters(menu);
+    if (stood != MOTECH_OK) {
+        Cache_FreeMemory(menu);
+        return stood;
     }
     g_characterSelectionMenu = menu;
     memset(UI_SelectStateGet()->cursor, 0, sizeof UI_SelectStateGet()->cursor); /* every cursor starts on its character */

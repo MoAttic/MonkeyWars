@@ -123,7 +123,8 @@ int Equip_BeginSelection(void) {
     for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
         /* A bot of a match that was about to start has no rack. The bot of a Trial has one. */
-        if (seat->enabled != 1 || (seat->locked && !seat->partner)) {
+        const bool racked = !seat->locked || seat->partner;
+        if (seat->enabled != 1 || !racked) {
             continue;
         }
         const int status = equip_seat(player);

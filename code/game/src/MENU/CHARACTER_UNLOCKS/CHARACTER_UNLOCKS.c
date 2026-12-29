@@ -293,6 +293,22 @@ static bool stands_in_corner(const SelectionScreenState *menu, int seat) {
 }
 
 /**
+ * Collects the portraits of the set of fighters the character page shows.
+ * @param menu The page.
+ * @param out Receives them, untouched for a free seat and for a fighter whose corner shows the other one.
+ */
+static void collect_fighters(SelectionScreenState *menu, Portrait out[UI_SELECT_SEATS]) {
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
+        SelectionScreenPlayer *entry = &menu->players[menu->first + i];
+        const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
+        if (drawn && stands_in_corner(menu, i)) {
+            const int number = Menu_PackNumber(entry->kind);
+            out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
+        }
+    }
+}
+
+/**
  * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree.
  * @param out Receives one portrait for each seat, with no model for a free one and for a fighter whose corner shows the other one.
  * @return The id of the first player's 3D box on the page that is up, or UI_SELECT_ID_NONE when no page with portraits is up
@@ -306,14 +322,7 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
         out[i] = (Portrait){0};
     }
     if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
-        for (int i = 0; i < UI_SELECT_SEATS; i++) {
-            SelectionScreenPlayer *entry = &menu->players[menu->first + i];
-            const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
-            if (drawn && stands_in_corner(menu, i)) {
-                const int number = Menu_PackNumber(entry->kind);
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
-            }
-        }
+        collect_fighters(menu, out);
         return UI_SELECT_ID_CHARACTER_VIEW;
     }
     if (top == UI_SELECT_OWNER_EQUIPMENT && g_equipmentAndResultsScreen != NULL) {
@@ -972,7 +981,12 @@ void Menu_ReturnToGrid(s32 fighter) {
 
 int Menu_SetFighterTeam(s32 fighter, s32 team) {
     SelectionScreenPlayer *entry = choosing_entry(fighter);
-    if (entry == nullptr || entry->step != SELECT_STEP_TEAM || team < 0 || team >= ((SelectionScreenState *)g_characterSelectionMenu)->teams) {
+    const bool chooses = entry != nullptr && entry->step == SELECT_STEP_TEAM;
+    if (!chooses) {
+        return MOTECH_ERR_INVALID;
+    }
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    if (team < 0 || team >= menu->teams) {
         return MOTECH_ERR_INVALID;
     }
     entry->team = team;

@@ -105,7 +105,7 @@ static void list_maps(void) {
     match->map_first = 0;
     match->map_count = match->map_end = entries[match->category];
     for (int i = 0; i < match->map_count; i++) /* the longest name of a level */
-        (void)snprintf(match->map[i], sizeof match->map[i], "%s", i == 0 ? "GAUNTLET" : "PROVING GROUNDS");
+        Test_Text(match->map[i], sizeof match->map[i], "%s", i == 0 ? "GAUNTLET" : "PROVING GROUNDS");
 }
 
 int Setup_Prepare(void) {
@@ -1588,7 +1588,7 @@ static void check_options(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
     UI_SceneRow start, back, row;
     match->selection = 1;
-    (void)snprintf(match->arena, sizeof match->arena, "GRIM RETREAT");
+    Test_Text(match->arena, sizeof match->arena, "GRIM RETREAT");
     for (int mode = 0; mode < MATCH_CATEGORY_COUNT; mode++) {
         match->options = modes[mode].options;
         for (int i = 0; i < MATCH_LIMIT_COUNT; i++)

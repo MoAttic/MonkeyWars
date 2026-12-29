@@ -169,8 +169,8 @@ static MwuiNode heads_page(void) {
     int count = 0;
     for (int i = 0; i < heads; i++) {
         const MwuiCells at = {(float)(HEAD_X + HEAD_PITCH * i - HEAD_W / 2), HEAD_Y, HEAD_W, HEAD_H};
-        steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0,
-                              .down = MATCH_ROW_MODE};
+        steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .down = MATCH_ROW_MODE};
+        steps[i].right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0;
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .say = MWUI_SAY_TURN,
                                              .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
     }
@@ -265,8 +265,8 @@ static MwuiStep map_step(int at) {
     const int column = at / MATCH_MAP_ROWS, row = at % MATCH_MAP_ROWS;
     const int beside = at + MATCH_MAP_ROWS < count ? at + MATCH_MAP_ROWS : count - 1;
     const bool before = at == 0 && match_state.category == MATCH_CATEGORY_PACK && first > 1;
-    MwuiStep step = {.up = row > 0 ? entry_row(first + at - 1) : MATCH_ROW_MODE,
-                     .down = first + at + 1 < match_state.map_end ? entry_row(first + at + 1) : 0};
+    MwuiStep step = {.up = row > 0 ? entry_row(first + at - 1) : MATCH_ROW_MODE};
+    step.down = first + at + 1 < match_state.map_end ? entry_row(first + at + 1) : 0;
     if (before) {
         step.up = entry_row(first - 1);
     }
@@ -304,8 +304,9 @@ static MwuiNode maps_page(void) {
                                              .letters = letters, .alpha = first + i == match_state.selection ? 0 : MAP_ALPHA_IDLE,
                                              .step = &steps[i], .cells = at}, k_map_hold[column]);
     }
-    const int past[2] = {match_state.category == MATCH_CATEGORY_PACK && first > 1 ? first - 1 : 0,
-                         end < match_state.map_end ? end : 0};
+    const bool before = match_state.category == MATCH_CATEGORY_PACK && first > 1;
+    const bool after = end < match_state.map_end;
+    const int past[2] = {before * (first - 1), after * end}; /* 0 for none */
     for (int i = 0; i < 2; i++) {
         if (past[i] > 0) {
             nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(past[i]), .bare = 1,
@@ -388,9 +389,13 @@ static int is_gauntlet(void) {
  */
 static bool selection_valid(void) {
     const bool pack = match_state.category == MATCH_CATEGORY_PACK;
-    if (pack ? match_state.selection < 1 || match_state.selection > match_state.packs
-             : match_state.category < 0 || match_state.category >= MATCH_CATEGORY_COUNT || match_state.selection < 0 ||
-                   match_state.selection >= entry_count[match_state.category]) {
+    const bool known = pack || (unsigned)match_state.category < MATCH_CATEGORY_COUNT;
+    const int first = pack ? 1 : 0; /* pack arenas have no Gauntlet */
+    int end = 0;
+    if (known) {
+        end = pack ? match_state.packs + 1 : entry_count[match_state.category];
+    }
+    if (match_state.selection < first || match_state.selection >= end) {
         (void)fprintf(stderr, "match: category %d entry %d\n", match_state.category, match_state.selection);
         return false;
     }
@@ -572,8 +577,9 @@ static MwuiNode option_page(const MatchOptions *options) {
             continue;
         }
         const bool ruled = options->rule[i] != nullptr;
-        add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_LIMIT + i, 0), ruled ? options_rules[i] : options_limits[i],
-                    ruled ? NODES_OF(options_rules[i]) : NODES_OF(options_limits[i]), y);
+        const MwuiNode *words = ruled ? options_rules[i] : options_limits[i];
+        const int count = ruled ? NODES_OF(options_rules[i]) : NODES_OF(options_limits[i]);
+        add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_LIMIT + i, 0), words, count, y);
         y += pitch;
     }
     if (!options->friend_off) {
@@ -717,6 +723,20 @@ static const char *prompt_words(bool first) {
 }
 
 /**
+ * Reads the number at the end of a key.
+ * @param digits What stands there.
+ * @param count How many there are.
+ * @return The number, or -1 for other characters or a number past the last one.
+ */
+static int key_number(const char *digits, int count) {
+    char *end = nullptr;
+    const long number = strtol(digits, &end, 10);
+    const bool whole = end != digits && *end == '\0';
+    const bool known = number >= 0 && number < count;
+    return whole && known ? (int)number : -1;
+}
+
+/**
  * Answers the name of a map on show.
  * @param match The state.
  * @param key The text key.
@@ -727,10 +747,8 @@ static const char *map_name(const MatchState *match, const char *key) {
     if (strncmp(key, head, sizeof head - 1) != 0) {
         return nullptr;
     }
-    char *end = nullptr;
-    const long place = strtol(key + sizeof head - 1, &end, 10);
-    const bool shown = *end == '\0' && place >= 0 && place < match->map_count && place < MATCH_MAPS_SHOWN;
-    return shown && memchr(match->map[place], '\0', sizeof match->map[place]) ? match->map[place] : nullptr;
+    const int place = key_number(key + sizeof head - 1, match->map_count < MATCH_MAPS_SHOWN ? match->map_count : MATCH_MAPS_SHOWN);
+    return place >= 0 && memchr(match->map[place], '\0', sizeof match->map[place]) ? match->map[place] : nullptr;
 }
 
 /**
@@ -744,18 +762,17 @@ static const char *kind_words(const MatchState *match, const char *key) {
     if (!name && !goal) {
         return nullptr;
     }
-    char *end = nullptr;
-    const long number = strtol(key + 11, &end, 10);
-    if (end == key + 11 || *end != '\0' || number < 0 || number >= MATCH_KIND_ROWS) {
+    const int number = key_number(key + 11, MATCH_KIND_ROWS);
+    if (number < 0) {
         return nullptr;
     }
-    const int place = name ? (int)number : match->kind_chosen;
+    const int place = name ? number : match->kind_chosen;
     if (place < 0 || place >= match->kind_count) {
         return nullptr;
     }
     const MatchKind *kind = &match->kind[place];
     if (goal) {
-        return ModeGoal(kind->title, (int)number);
+        return ModeGoal(kind->title, number);
     }
     /* The types of the cartridge have a name of their own in teams. */
     static char names[MATCH_KIND_ROWS][MODE_NAME_BYTES];

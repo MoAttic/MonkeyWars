@@ -280,7 +280,6 @@ clean.boolean-chain tools/ci/runtime_overlay_lint.c 6
 clean.boolean-chain tools/ci/tidy_gate.c 4
 clean.boolean-chain tools/gen_prompt_marks.c 3
 clean.boolean-chain tools/pak_fixture.c 1
-clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 129
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 544
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1010
@@ -348,7 +347,7 @@ clean.function-complexity code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 17
-clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 16
+clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 15
 clean.function-complexity code/game/src/AI/DEVICES/ACTIONAI/ACTION_UPDATEBREAKABLEPROXIMITY.c 12
 clean.function-complexity code/game/src/AI/DEVICES/ACTIONHIT/ACTIONHIT.c 2
 clean.function-complexity code/game/src/AI/DEVICES/MOVINGAI/TRIGGERED_UPDATETRIGGEREDMOTION.c 23
@@ -422,7 +421,6 @@ clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
 clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 3
 clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 5
-clean.function-complexity code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c 4
 clean.function-complexity code/game/src/FX/FX_DRAWCOLOREDRIBBON.c 1
 clean.function-complexity code/game/src/FX/FX_RIBBONSEGMENTS.c 23
 clean.function-complexity code/game/src/ITEMMENU/ITEMMENU.c 22

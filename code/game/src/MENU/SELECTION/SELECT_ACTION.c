@@ -81,6 +81,41 @@ static void name_seat(UI_SelectSeat *seat, bool asks, int pack) {
 }
 
 /**
+ * Copies one fighter of the character page.
+ * @param state The select state, which receives the seat.
+ * @param seat The seat of the page.
+ * @param fighter The number of the fighter.
+ * @param slot The fighter, seated.
+ */
+static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const SelectionScreenPlayer *slot) {
+    const bool choosing = Menu_PlayerIsChoosing(fighter);
+    /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
+    const bool asks = choosing && state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
+    const bool plain = asks || slot->leveled;
+    const int costumes = plain ? 1 : Menu_CountCostumes(fighter, slot->kind);
+    const int pack = Menu_PackNumber(slot->kind);
+    const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST : Key_FindCharacterPreviewRow(slot->kind);
+    state->seat[seat] = (UI_SelectSeat){.seated = true,
+                                        .choosing = choosing,
+                                        .idle = Menu_FighterIsIdle(fighter),
+                                        .number = fighter + 1,
+                                        .step = Menu_FighterStep(fighter),
+                                        .team = slot->team,
+                                        .leveled = slot->leveled,
+                                        .level = slot->level,
+                                        .cell = cell,
+                                        .costume = plain ? 0 : slot->choice,
+                                        .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
+    for (int level = 0; slot->leveled && level < UI_SELECT_LEVELS; level++) {
+        state->seat[seat].levels[level] = Join_PlaysTier(Menu_FighterCharacter(fighter), level);
+    }
+    name_seat(&state->seat[seat], asks, pack);
+    /* The seats whose bay the game draws into: a fighter who is chosen and one who is ready. */
+    const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
+    state->waiting[seat] = drawn && Menu_BayWaits(seat);
+}
+
+/**
  * Copies the seats of the character page, the characters that may be chosen and the title of the pack character named. A player
  * whose pack character got hidden or locked is moved off it first.
  * @param state Receives them.
@@ -105,35 +140,9 @@ static void snapshot_characters(UI_SelectState *state) {
     }
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
         const int fighter = menu->first + i;
-        const SelectionScreenPlayer *slot = &menu->players[fighter];
-        if (slot->selectionState <= 0) {
-            continue;
+        if (menu->players[fighter].selectionState > 0) {
+            snapshot_seat(state, i, fighter, &menu->players[fighter]);
         }
-        const bool choosing = Menu_PlayerIsChoosing(fighter);
-        /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
-        const bool asks = choosing && state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
-        const int costumes = asks || slot->leveled ? 1 : Menu_CountCostumes(fighter, slot->kind);
-        const int pack = Menu_PackNumber(slot->kind);
-        const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
-                                   : Key_FindCharacterPreviewRow(slot->kind);
-        state->seat[i] = (UI_SelectSeat){.seated = true,
-                                         .choosing = choosing,
-                                         .idle = Menu_FighterIsIdle(fighter),
-                                         .number = fighter + 1,
-                                         .step = Menu_FighterStep(fighter),
-                                         .team = slot->team,
-                                         .leveled = slot->leveled,
-                                         .level = slot->level,
-                                         .cell = cell,
-                                         .costume = asks || slot->leveled ? 0 : slot->choice,
-                                         .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
-        for (int level = 0; slot->leveled && level < UI_SELECT_LEVELS; level++) {
-            state->seat[i].levels[level] = Join_PlaysTier(Menu_FighterCharacter(fighter), level);
-        }
-        name_seat(&state->seat[i], asks, pack);
-        /* The seats whose bay the game draws into: a fighter who is chosen and one who is ready. */
-        const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
-        state->waiting[i] = drawn && Menu_BayWaits(i);
     }
     keep_named(state);
     if (state->named >= 0) {
@@ -317,9 +326,46 @@ static int press_strap(int seat, bool press) {
 }
 
 /**
- * Answers an action on a plate of the level of a bot or on the emblem of a team. The cursor sets what it stands on and accept takes it.
- * The pointer reaches those of every corner and moves the ones of its own fighter alone. A press on a plate before the level step sets
- * the level and leaves the cursor on the characters.
+ * Answers an action on a plate of the level of a bot. In the level step the cursor sets the level and accept takes it. A press before
+ * that step sets the level and leaves the cursor on the characters.
+ * @param seat The seat the player chooses for.
+ * @param plate The plate, counted through every seat.
+ * @param accept True for a press.
+ * @return MOTECH_OK or the refusal of the confirm.
+ */
+static int press_plate(int seat, int plate, bool accept) {
+    const int fighter = Menu_FirstOnShow() + seat;
+    const SelectStep step = Menu_FighterStep(fighter);
+    const bool turns = step == SELECT_STEP_LEVEL;
+    const bool early = step == SELECT_STEP_FIGHTER && accept;
+    const bool own = plate / UI_SELECT_LEVELS == seat;
+    if (!own || !(turns || early)) {
+        return MOTECH_OK;
+    }
+    const bool set = Menu_SetBotLevel(fighter, plate % UI_SELECT_LEVELS) == MOTECH_OK;
+    const bool takes = accept && turns;
+    return set && takes ? lock_in(fighter) : MOTECH_OK;
+}
+
+/**
+ * Answers an action on the emblem of a team. In the team step the cursor sets the team and accept takes it.
+ * @param seat The seat the player chooses for.
+ * @param emblem The emblem, counted through every corner.
+ * @param accept True for a press.
+ * @return MOTECH_OK or the refusal of the confirm.
+ */
+static int press_emblem(int seat, int emblem, bool accept) {
+    const int fighter = Menu_FirstOnShow() + seat;
+    const bool own = emblem / UI_SELECT_TEAMS == seat % UI_SELECT_PLAYERS;
+    if (!own || Menu_FighterStep(fighter) != SELECT_STEP_TEAM) {
+        return MOTECH_OK;
+    }
+    const bool set = Menu_SetFighterTeam(fighter, emblem % UI_SELECT_TEAMS) == MOTECH_OK;
+    return set && accept ? lock_in(fighter) : MOTECH_OK;
+}
+
+/**
+ * Answers an action on a plate or an emblem. The pointer reaches those of every corner and moves the ones of its own fighter alone.
  * @param seat The seat the player of the action chooses for, or SELECT_NOBODY.
  * @param action Solved menu action.
  * @param status Receives MOTECH_OK or the refusal of the confirm.
@@ -329,25 +375,13 @@ static bool press_step(int seat, const MwuiAction *action, int *status) {
     const int plate = action->id - UI_SELECT_ID_CHARACTER_LEVEL, emblem = action->id - UI_SELECT_ID_CHARACTER_TEAM;
     const bool level = plate >= 0 && plate < UI_SELECT_SEATS * UI_SELECT_LEVELS;
     const bool team = emblem >= 0 && emblem < UI_SELECT_PLAYERS * UI_SELECT_TEAMS;
+    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     *status = MOTECH_OK;
     if (!level && !team) {
         return false;
     }
-    const bool own = seat != SELECT_NOBODY &&
-                     (level ? plate / UI_SELECT_LEVELS == seat : emblem / UI_SELECT_TEAMS == seat % UI_SELECT_PLAYERS);
-    const int fighter = Menu_FirstOnShow() + seat;
-    const SelectStep step = own ? Menu_FighterStep(fighter) : SELECT_STEP_DONE;
-    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
-    if (level && (step == SELECT_STEP_LEVEL || (step == SELECT_STEP_FIGHTER && accept))) {
-        const int set = Menu_SetBotLevel(fighter, plate % UI_SELECT_LEVELS);
-        if (set == MOTECH_OK && accept && step == SELECT_STEP_LEVEL) {
-            *status = lock_in(fighter);
-        }
-    } else if (team && step == SELECT_STEP_TEAM) {
-        const int set = Menu_SetFighterTeam(fighter, emblem % UI_SELECT_TEAMS);
-        if (set == MOTECH_OK && accept) {
-            *status = lock_in(fighter);
-        }
+    if (seat != SELECT_NOBODY) {
+        *status = level ? press_plate(seat, plate, accept) : press_emblem(seat, emblem, accept);
     }
     return true;
 }
@@ -382,6 +416,55 @@ static int choose_character(int seat, int id, bool accept) {
 }
 
 /**
+ * Answers an action on the question mark. The bay runs through every fighter while the cursor is there, and accept locks the one it
+ * shows. A tap accepts with no hover before it, so the first fighter is drawn at once.
+ * @param seat The seat of the page, whose fighter is not ready.
+ * @param accept True for a press.
+ * @return MOTECH_OK, or the refusal of the preview or the confirm.
+ */
+static int ask_random(int seat, bool accept) {
+    UI_SelectState *state = UI_SelectStateGet();
+    if (state->cursor[seat] != UI_SELECT_ID_CHARACTER_RANDOM) {
+        state->cursor[seat] = UI_SELECT_ID_CHARACTER_RANDOM;
+        Menu_RandomizeCharacterPreview(Menu_FirstOnShow() + seat);
+    }
+    state->named = -1;
+    return accept ? lock_random(seat) : MOTECH_OK;
+}
+
+/**
+ * Answers an action on a square of the grid or on the strap. While a level or a team is chosen the pointer passes over the grid, and a
+ * press on a portrait goes back and chooses another fighter.
+ * @param seat The seat of the page, whose fighter is not ready.
+ * @param id The id of the square or the strap.
+ * @param accept True for a press.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a press on an id the screen has not, or the refusal of the choice or the confirm.
+ */
+static int press_square(int seat, int id, bool accept) {
+    const int fighter = Menu_FirstOnShow() + seat;
+    const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
+    /* Any place a cast could have. Menu_ChoosePlayerCharacter refuses one that this cast lacks. */
+    const bool pack = id >= UI_SELECT_ID_PACK_CELL && id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
+    const bool portrait = roster || pack;
+    if (Menu_FighterStep(fighter) != SELECT_STEP_FIGHTER) {
+        if (!accept || !portrait) {
+            return MOTECH_OK;
+        }
+        Menu_ReturnToGrid(fighter);
+    }
+    if (portrait) {
+        return choose_character(seat, id, accept);
+    }
+    if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
+        return ask_random(seat, accept);
+    }
+    if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
+        return press_strap(seat, accept);
+    }
+    return accept ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
+}
+
+/**
  * Handles one character select action on the seat its player chooses for. The cursor chooses the character it stands on and accept
  * goes on to the level of a bot, then to the team where the match plays in teams, and then the fighter is ready. On the question mark
  * the bay runs through every fighter and accept locks the one it shows. The strap turns the costume. Back goes one step back, takes
@@ -391,7 +474,6 @@ static int choose_character(int seat, int id, bool accept) {
  *         of the choice or the confirm.
  */
 static int select_character_action(const MwuiAction *action) {
-    const int id = action->id;
     const int seat = action->seat;
     if (seat < SELECT_NOBODY || seat >= UI_SELECT_SEATS) {
         return MOTECH_ERR_INVALID;
@@ -413,33 +495,7 @@ static int select_character_action(const MwuiAction *action) {
     if (seat == SELECT_NOBODY || !Menu_PlayerIsChoosing(fighter)) {
         return MOTECH_OK;
     }
-    const bool accept = action->kind == MWUI_ACT_ACTIVATE;
-    const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
-    /* Any place a cast could have. Menu_ChoosePlayerCharacter refuses one that this cast lacks. */
-    const bool pack = id >= UI_SELECT_ID_PACK_CELL &&
-                      id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
-    if (Menu_FighterStep(fighter) != SELECT_STEP_FIGHTER) {
-        if (!accept || (!roster && !pack)) {
-            return MOTECH_OK; /* the pointer passes over the grid while a level or a team is chosen */
-        }
-        Menu_ReturnToGrid(fighter); /* a press on a portrait chooses another fighter */
-    }
-    if (roster || pack) {
-        return choose_character(seat, id, accept);
-    }
-    if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
-        int *cursor = &UI_SelectStateGet()->cursor[seat];
-        if (*cursor != id) { /* a tap accepts with no hover before it, so the first fighter is drawn at once */
-            *cursor = id;
-            Menu_RandomizeCharacterPreview(fighter);
-        }
-        UI_SelectStateGet()->named = -1;
-        return accept ? lock_random(seat) : MOTECH_OK;
-    }
-    if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
-        return press_strap(seat, accept);
-    }
-    return action->kind == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    return press_square(seat, action->id, action->kind == MWUI_ACT_ACTIVATE);
 }
 
 /**

@@ -526,12 +526,13 @@ static void follow_window(void) {
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
-    const bool resized = last_w != 0 && (target_w != last_w || target_h != last_h);
+    const bool other = target_w != last_w || target_h != last_h;
+    const bool resized = last_w != 0 && other;
     last_w = target_w;
     last_h = target_h;
     const bool shown = s_view_open || s_flight.camera != nullptr;
-    const bool resized = target_w != s_placed_w || target_h != s_placed_h;
-    if (shown && resized) {
+    const bool moved = target_w != s_placed_w || target_h != s_placed_h;
+    if (shown && moved) {
         place_view();
     }
     if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO) {

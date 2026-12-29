@@ -257,7 +257,10 @@ int Setup_Choose(int row) {
 static int setup_set_mode(MatchState *match, int place, int extras) {
     const bool pack = place >= MATCH_CATEGORY_COUNT + extras;
     const bool own = place < MATCH_CATEGORY_COUNT;
-    const int category = own ? place : pack ? MATCH_CATEGORY_PACK : 0;
+    int category = own ? place : 0; /* a mode past the four plays on the maps of the first head */
+    if (pack) {
+        category = MATCH_CATEGORY_PACK;
+    }
     const int last = match->last[category];
     match->extra = own || pack ? (MatchKind){0} : setup_extra(place - MATCH_CATEGORY_COUNT);
     return setup_go(match, category, last == 0 && !own ? 1 : last);
@@ -283,7 +286,8 @@ int Setup_TurnMode(int delta) {
 int Setup_ChooseHead(int row) {
     MatchState *match = Match_StateGet();
     const int category = row - MATCH_ROW_HEAD;
-    if (category < 0 || category > MATCH_CATEGORY_PACK || (category == MATCH_CATEGORY_PACK && match->packs == 0)) {
+    const int last = match->packs > 0 ? MATCH_CATEGORY_PACK : MATCH_CATEGORY_COUNT - 1;
+    if (category < 0 || category > last) {
         return MOTECH_ERR_NOT_FOUND;
     }
     if (category == MATCH_CATEGORY_PACK) {

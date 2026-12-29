@@ -17,6 +17,7 @@
 #include "qcommon/com_seat.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
+#include "test_text.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
@@ -122,7 +123,7 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
     (void)level;
-    (void)snprintf(name, (size_t)capacity, "map");
+    Test_Text(name, (size_t)capacity, "map");
 }
 int Setup_Prepare(void);
 

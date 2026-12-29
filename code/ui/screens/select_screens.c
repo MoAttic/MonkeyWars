@@ -560,12 +560,12 @@ static void add_emblem(PageNodes *page, int seat, const SeatPart *part, MwuiCell
 
 /** Adds gold corners around a box. */
 static void add_gold_corners(PageNodes *page, int seat, const SeatPart *part, MwuiCells box) {
-    const float x1 = box.x + box.w, y1 = box.y + box.h;
     for (int i = 0; i < 4; i++) {
-        const float x = i % 2 ? x1 : box.x, y = i / 2 ? y1 : box.y;
-        const float across = i % 2 ? x - TEAM_CORNER : x, down = i / 2 ? y - TEAM_CORNER : y;
-        add_part_fill(page, seat, part, (MwuiCells){across, i / 2 ? y - TEAM_CORNER_WIDE : y, TEAM_CORNER, TEAM_CORNER_WIDE}, TEAM_GOLD);
-        add_part_fill(page, seat, part, (MwuiCells){i % 2 ? x - TEAM_CORNER_WIDE : x, down, TEAM_CORNER_WIDE, TEAM_CORNER}, TEAM_GOLD);
+        /* the two strokes of a corner, each from the edge of the box inward */
+        const float right = (float)(i % 2), low = (float)(i / 2);
+        const float x = box.x + right * box.w, y = box.y + low * box.h;
+        add_part_fill(page, seat, part, (MwuiCells){x - right * TEAM_CORNER, y - low * TEAM_CORNER_WIDE, TEAM_CORNER, TEAM_CORNER_WIDE}, TEAM_GOLD);
+        add_part_fill(page, seat, part, (MwuiCells){x - right * TEAM_CORNER_WIDE, y - low * TEAM_CORNER, TEAM_CORNER_WIDE, TEAM_CORNER}, TEAM_GOLD);
     }
 }
 
@@ -589,9 +589,9 @@ static void add_team_choice(PageNodes *page, int seat, const SeatPart *part, int
         const MwuiCells box = {at.x + TEAM_PITCH * (float)(place % columns), at.y + TEAM_PITCH * (float)(place / columns), TEAM_SIDE,
                                TEAM_SIDE};
         MwuiStep *step = &steps[seat_corner(seat)][place];
-        *step = (MwuiStep){.left = team_id(seat, (team + teams - 1) % teams), .right = team_id(seat, (team + 1) % teams),
-                           .up = place >= columns ? team_id(seat, team - columns) : 0,
-                           .down = team + columns < end ? team_id(seat, team + columns) : 0};
+        *step = (MwuiStep){.left = team_id(seat, (team + teams - 1) % teams), .right = team_id(seat, (team + 1) % teams)};
+        step->up = place >= columns ? team_id(seat, team - columns) : 0;
+        step->down = team + columns < end ? team_id(seat, team + columns) : 0;
         add_emblem(page, seat, part, box, team, team == chosen ? 0 : TEAM_ALPHA_IDLE);
         if (team == chosen) {
             add_gold_corners(page, seat, part, (MwuiCells){box.x - 1.2f, box.y - 1.2f, box.w + 2.4f, box.h + 2.4f});
@@ -682,10 +682,10 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_Select
         const bool lit = level == entry->level;
         const uint32_t face = lit ? k_badge.bar[seat_corner(seat)] : k_plate.idle;
         add_metal(page, seat, &part, at, face, k_plate.idle_light);
+        const int alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA;
         add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
                                         .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_STRAP,
-                                        .align = MWUI_ALIGN_CENTRE, .alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA,
-                                        .grow = part.grow, .cells = at});
+                                        .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .grow = part.grow, .cells = at});
         if (entry->levels[level] && !sides) {
             steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
             add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
@@ -1537,8 +1537,30 @@ static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *s
 }
 
 /**
+ * Adds what a fighter who is ready has at the foot of its portrait: the emblem and the stripe of its team, its name and the badge.
+ * @param page The page.
+ * @param state The select state.
+ * @param seat The seat.
+ * @param part The part of the bay its portrait stands in.
+ * @param half Whether that is half of the bay.
+ * @param name The lines of its name.
+ */
+static void add_ready_foot(PageNodes *page, const UI_SelectState *state, int seat, const SeatPart *part, bool half, const NameLines *name) {
+    const UI_SelectSeat *entry = &state->seat[seat];
+    float foot = READY_HIGH;
+    if (state->teams > 0) {
+        foot += TEAM_STRIPE;
+        const int rows = name->count > 0 ? NAME_ROWS * name->count + 2 : 0;
+        add_team_mark(page, seat, part, half, foot + (float)rows, entry->team);
+    }
+    add_nameplate(page, seat, part, foot, name);
+    add_ready_badge(page, seat, part, half, entry->number);
+}
+
+/**
  * Adds a fighter to its corner: its portrait and its name, the plates of the level of a bot, the emblems while its team is chosen,
- * and the READY badge along the foot of its own portrait, with the emblem and the stripe of its team. One who has the corner alone wears the badge of its number too, with a pip for each costume.
+ * and what add_ready_foot adds once it is ready. One who has the corner alone wears the badge of its number too, with a pip for each
+ * costume.
  * @param page The page.
  * @param state The select state.
  * @param seat The seat.
@@ -1556,18 +1578,13 @@ static void add_fighter(PageNodes *page, const UI_SelectState *state, int seat, 
     }
     add_bay(page, seat, !state->waiting[seat], UI_SELECT_ID_CHARACTER_VIEW, part);
     name_lines(&names[seat], entry->name);
-    const bool half = place != SELECT_PLACE_WHOLE, sides = ready && state->teams > 0;
-    const float foot = ready ? READY_HIGH + (sides ? TEAM_STRIPE : 0.0f) : 0.0f;
-    if (sides) {
-        add_team_mark(page, seat, &part, half, foot + (float)(NAME_ROWS * names[seat].count + (names[seat].count > 0 ? 2 : 0)), entry->team);
-    }
-    if (!ready && !half && entry->step == SELECT_STEP_TEAM) {
+    const bool half = place != SELECT_PLACE_WHOLE;
+    if (ready) {
+        add_ready_foot(page, state, seat, &part, half, &names[seat]);
+    } else if (!half && entry->step == SELECT_STEP_TEAM) {
         add_team_panel(page, seat, &part, entry, state->teams);
     } else {
-        add_nameplate(page, seat, &part, foot, &names[seat]);
-    }
-    if (ready) {
-        add_ready_badge(page, seat, &part, half, entry->number);
+        add_nameplate(page, seat, &part, 0.0f, &names[seat]);
     }
     if (alone) {
         add_player_badge(page, seat, bay, entry->number);

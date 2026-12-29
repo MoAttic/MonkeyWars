@@ -73,12 +73,15 @@ static inline int SelectCrew_First(const SelectFighter fighters[COM_SEAT_MAX]) {
  */
 static inline bool SelectCrew_Open(const SelectFighter fighters[COM_SEAT_MAX], int fighter) {
     const int first = SelectCrew_First(fighters);
-    if (fighter < first || fighter >= first + SELECT_SET || fighter >= COM_SEAT_MAX) {
+    const int end = first + SELECT_SET < COM_SEAT_MAX ? first + SELECT_SET : COM_SEAT_MAX;
+    if (fighter < first || fighter >= end) {
         return false;
     }
     const SelectFighter *bot = &fighters[fighter];
     const bool shares = fighter - first >= SELECT_CORNERS;
-    return bot->seated && bot->bot && !bot->ready && (!shares || fighters[fighter - SELECT_CORNERS].ready);
+    const bool free = !shares || fighters[fighter - SELECT_CORNERS].ready;
+    const bool waits = bot->seated && !bot->ready;
+    return bot->bot && waits && free;
 }
 
 /**
@@ -153,8 +156,10 @@ static inline int SelectCrew_Last(const SelectCrew *crew, const SelectFighter fi
                                   int end) {
     int last = SELECT_NOBODY;
     for (int i = first; i < end; i++) {
-        const bool own = fighters[i].seated && fighters[i].ready && crew->turn[i] > 0 && crew->by[i] == player;
-        if (own && (last == SELECT_NOBODY || crew->turn[i] > crew->turn[last])) {
+        const bool ready = fighters[i].seated && fighters[i].ready;
+        const bool own = crew->turn[i] > 0 && crew->by[i] == player;
+        const bool later = last == SELECT_NOBODY || crew->turn[i] > crew->turn[last];
+        if (ready && own && later) {
             last = i;
         }
     }
@@ -225,10 +230,13 @@ typedef struct SelectPair {
  * @param places Receives their places.
  */
 static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace places[2]) {
-    const bool shared = pair[1].seated && (pair[1].ready || pair[1].chosen);
-    const int alone = shared && (!pair[0].seated || pair[0].ready) && !pair[1].ready ? 1 : 0;
+    const bool first_ready = pair[0].seated && pair[0].ready;
+    const bool second_ready = pair[1].seated && pair[1].ready;
+    const bool second_chosen = pair[1].seated && pair[1].chosen;
+    const bool left = !pair[0].seated || first_ready; /* the first fighter leaves the corner */
+    const int alone = left && second_chosen && !second_ready ? 1 : 0;
     places[0] = places[1] = SELECT_PLACE_NONE;
-    if (pair[0].seated && pair[0].ready && pair[1].seated && pair[1].ready) {
+    if (first_ready && second_ready) {
         places[0] = SELECT_PLACE_LEFT;
         places[1] = SELECT_PLACE_RIGHT;
     } else if (pair[alone].seated) {
@@ -246,7 +254,8 @@ static constexpr float SELECT_HALF_GAP = 1.0f;
  * @return True for the right half.
  */
 static inline bool SelectPlace_IsRight(SelectPlace place, bool right) {
-    return place == SELECT_PLACE_RIGHT || (place == SELECT_PLACE_OUTER && right);
+    const bool outer = place == SELECT_PLACE_OUTER && right;
+    return place == SELECT_PLACE_RIGHT || outer;
 }
 
 /** Cuts one half out of a bay. */

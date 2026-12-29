@@ -2503,6 +2503,21 @@ static const UI_Font *font_of(const UI_Assets *assets, const MwuiNode *node, boo
 }
 
 /**
+ * Finds how much smaller the words of a bare row that asks for larger ones have to be. They are as large as its box is wide at most.
+ * @param words the row, its font and size set
+ * @param scale the scale
+ * @param room the width of its box less a pixel, as a line that the rounding makes too wide loses a letter
+ * @return 1 for words that fit and for a row with none
+ */
+static float fit_letters(const RowWords *words, float scale, float room)
+{
+    if (!words->label || !(room > 0.0f))
+        return 1.0f;
+    const float wide = UI_TextMeasure(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
+    return wide > room ? room / wide : 1.0f;
+}
+
+/**
  * Places the lines of a row in its box. Every line draws at the archive's one font scale, as the cartridge draws every page, or in
  * the middle eight tenths of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such
  * middle and takes up to its whole height.
@@ -2522,13 +2537,8 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     const bool lettered = sized && node->letters > 0.0f;
     words->font_px = lettered ? base_px * node->letters : base_px;
     const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
-    if (lettered && node->bare && words->label) {
-        /* A bare row that asks for larger words has them as large as its box is wide at most, less a pixel, as a line that the
-         * rounding makes too wide loses a letter. */
-        const float wide = UI_TextMeasure(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
-        const float room = rc.x1 - rc.x0 - 2.0f * pad - 1.0f;
-        words->font_px *= wide > room && room > 0.0f ? room / wide : 1.0f;
-    }
+    if (lettered && node->bare)
+        words->font_px *= fit_letters(words, scale, rc.x1 - rc.x0 - 2.0f * pad - 1.0f);
     const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;
     const bool low = node->caption || node->bare || words->glass;
     const float inset = fmaxf(over, low ? 0.0f : row_h * 0.20f) * 0.5f;

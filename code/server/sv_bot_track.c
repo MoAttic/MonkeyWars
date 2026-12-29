@@ -23,7 +23,8 @@ static bool moved(const Sv_BotStall *stall, const Sv_BotSample *sample) {
 
 bool Sv_BotTrackStep(Sv_BotTrack *track, const Sv_BotSample *sample, uint32_t least,
                      Sv_BotStall *ended) {
-    const bool ends = track->begun && (!sample->alive || moved(&track->now, sample));
+    const bool left = !sample->alive || moved(&track->now, sample);
+    const bool ends = track->begun && left;
     const bool stalled = ends && track->now.ticks >= least;
     if (stalled)
         *ended = track->now;

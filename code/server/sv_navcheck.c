@@ -92,6 +92,19 @@ static struct Check {
 } check;
 
 /**
+ * Writes a text, cut to the room there is. One that cannot be written is empty.
+ *
+ * @param out Receives the text.
+ * @param size The room.
+ * @param format printf format.
+ * @param args Its arguments.
+ */
+[[gnu::format(printf, 3, 0)]] static void write_text(char *out, size_t size, const char *format, va_list args) {
+    if (vsnprintf(out, size, format, args) < 0)
+        out[0] = 0;
+}
+
+/**
  * Prints one line on the console.
  *
  * @param format printf format.
@@ -100,7 +113,7 @@ static struct Check {
     char line[MOTECH_CONSOLE_LINE_MAX];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(line, sizeof line, format, args);
+    write_text(line, sizeof line, format, args);
     va_end(args);
     motech_console_print(check.console, line);
 }
@@ -115,7 +128,7 @@ static struct Check {
     char text[MOTECH_CONSOLE_LINE_MAX / 2];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(text, sizeof text, format, args);
+    write_text(text, sizeof text, format, args);
     va_end(args);
     ++check.faults;
     say("fault: %s: %s, at %.2f %.2f %.2f, polygon %d", Pack_ArenaName((int)check.levels[check.at]),
@@ -223,6 +236,19 @@ static LevelActor body_at(const Spot *from) {
 }
 
 /**
+ * Lets a swimmer on a leap jump again once the rise before is over.
+ *
+ * @param kind The link kind.
+ * @param swims True in water.
+ * @param risen The time since the last jump.
+ * @return The time since the jump, 0 for a new one.
+ */
+static float jumped(int kind, bool swims, float risen) {
+    const bool leaps = kind == LEAP && swims;
+    return leaps && risen >= g_playerBotJumpAscentLimit ? 0.0F : risen;
+}
+
+/**
  * Sends a body from one place to another as a bot steers: straight at the end, on the ground, in the
  * air or in water.
  *
@@ -240,17 +266,17 @@ static bool travel(const Spot *from, const Spot *to, int kind, MoTechVec3 *stopp
          ++step, ++still) {
         const bool swims = ((uint32_t)body.motionState & (uint32_t)SWIMS) != 0U;
         const bool stands = ((uint32_t)body.motionState & (uint32_t)GROUNDED) != 0U;
-        if (arrived(&body, to) && (stands || swims))
+        const bool held = stands || swims;
+        if (held && arrived(&body, to))
             break;
-        if (kind == LEAP && swims && risen >= g_playerBotJumpAscentLimit)
-            risen = 0.0F;
+        risen = jumped(kind, swims, risen);
         const bool rises = risen >= 0.0F && risen < g_playerBotJumpAscentLimit;
         const float height = body.position0.y;
         const CVector3 aim = {to->at.x, to->at.y - (to->wet ? DIVED : 0.0F), to->at.z};
         step_toward(&body, aim, rises);
         risen += STEP_TIME;
         const float left = hypotf(to->at.x - body.position0.x, to->at.z - body.position0.z);
-        const bool falls = !stands && !swims && body.position0.y < height - GAIN;
+        const bool falls = !held && body.position0.y < height - GAIN;
         if (left < nearest - GAIN || falls)
             still = 0;
         nearest = fminf(nearest, left);
@@ -285,13 +311,27 @@ static Hold hold_of(CVector3 at, CVector3 to) {
         const LevelTriangle *face = LevelMesh_Triangle(mesh, found[i]);
         const float *n = face->normal, *v = face->v[0];
         const float away = n[0] * (at.x - v[0]) + n[2] * (at.z - v[2]);
-        if (fabsf(n[1]) >= g_collisionUpwardNormalThreshold || n[0] * (to.x - at.x) + n[2] * (to.z - at.z) >= 0.0F || away < 0.0F ||
-            away >= out.away)
+        const bool level = fabsf(n[1]) >= g_collisionUpwardNormalThreshold;
+        const bool behind = n[0] * (to.x - at.x) + n[2] * (to.z - at.z) >= 0.0F;
+        const bool nearer = away >= 0.0F && away < out.away;
+        if (level || behind || !nearer)
             continue;
         out = (Hold){face, away, fminf(fminf(v[1], face->v[1][1]), face->v[2][1]) - at.y,
                      fmaxf(fmaxf(v[1], face->v[1][1]), face->v[2][1]) - at.y};
     }
     return out;
+}
+
+/**
+ * Names what holds a body.
+ *
+ * @param hold What stands before it.
+ * @return The words.
+ */
+static const char *hold_name(const Hold *hold) {
+    if (!hold->face)
+        return "before nothing";
+    return hold->face->wall ? "at an open edge" : "at a wall";
 }
 
 /**
@@ -310,7 +350,7 @@ static void try_link(int32_t from, int32_t to, int kind) {
     const Hold hold = hold_of(units(stopped), end.at);
     fault(stopped, "%s from point %d (%.2f %.2f %.2f) to %d (%.2f %.2f %.2f) stops %s, %.1f units away, %.0f to %.0f over the feet",
           KIND_NAMES[kind], from, (double)a.x, (double)a.y, (double)a.z, to, (double)b.x, (double)b.y, (double)b.z,
-          !hold.face ? "before nothing" : hold.face->wall ? "at an open edge" : "at a wall", (double)hold.away, (double)hold.low,
+          hold_name(&hold), (double)hold.away, (double)hold.low,
           (double)hold.high);
 }
 

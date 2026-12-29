@@ -404,7 +404,10 @@ static bool add_lift(Graph *g, const MoTechNavLink *link, const int end[2]) {
         (void)refuse(g, "navmesh.bin", "a lift link has no lift");
         return false;
     }
-    return add_link(g, end[0], end[1], PLATFORM) && (lift->ridden || add_link(g, end[1], end[0], PLATFORM));
+    const bool there = add_link(g, end[0], end[1], PLATFORM);
+    if (!there || lift->ridden)
+        return there;
+    return add_link(g, end[1], end[0], PLATFORM);
 }
 
 /**

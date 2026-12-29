@@ -78,12 +78,44 @@ static s32 stallNearestWater(const SharedPlayer *player) {
         const f32 y = point->position.y - player->actor.position0.y;
         const f32 z = point->position.z - player->actor.position0.z;
         const f32 squared = x * x + y * y + z * z;
-        if (stallIsWet(i) && (nearest < 0 || squared < least)) {
+        if (!stallIsWet(i)) {
+            continue;
+        }
+        if (nearest < 0 || squared < least) {
             nearest = i;
             least = squared;
         }
     }
     return nearest;
+}
+
+/* Whether a bot is on its way between two points: on a link of phases, on a ladder or in the air. */
+static s32 stallIsBetween(const AiController *controller, const SharedPlayer *player) {
+    const u32 motion = (u32)player->actor.motionState;
+
+    if (controller->linkTraversalPhase != 0 || (motion & (u32)CLIMBS) != 0U || player->actionState == STATE_CLIMB) {
+        return 1;
+    }
+    return (motion & ((u32)SWIMS | (u32)ON_GROUND)) == 0U;
+}
+
+/* Whether a point is on the floor a bot stands on, or on the water he swims in. */
+static s32 stallIsAtLevel(const SharedPlayer *player, s32 node, s32 swims) {
+    if (swims && stallIsWet(node)) {
+        return 1;
+    }
+    return stallHeightTo(player, node) < OTHER_FLOOR;
+}
+
+/* Whether a bot may take another point as his own: he stands on its floor or swims to it, and nothing shuts the way. */
+static s32 stallMayTake(const AiController *controller, SharedPlayer *player, s32 node, s32 swims) {
+    if (node < 0 || node == controller->current) {
+        return 0;
+    }
+    if (!swims && stallHeightTo(player, node) >= OTHER_FLOOR) {
+        return 0;
+    }
+    return Portal_IsNodeMovementBlocked(&g_navigationGraph, player, node) != 0;
 }
 
 /* The point of a bot is the nearest one of its links seen from above, so a bot that a fight pushed off a ledge keeps the
@@ -92,19 +124,15 @@ static s32 stallNearestWater(const SharedPlayer *player) {
  * swimmer deep under one of them is where he should be. */
 void Nav_RejoinGraph(AiController *controller) {
     SharedPlayer *player = controller->player;
-    const u32 motion = (u32)player->actor.motionState;
-    const s32 swims = (motion & (u32)SWIMS) != 0U;
+    const s32 swims = ((u32)player->actor.motionState & (u32)SWIMS) != 0U;
     s32 nearest;
     s32 i;
 
-    if (controller->current < 0 || controller->linkTraversalPhase != 0 || (!swims && (motion & (u32)ON_GROUND) == 0U) ||
-        (motion & (u32)CLIMBS) != 0U || player->actionState == STATE_CLIMB ||
-        stallHeightTo(player, controller->current) < OTHER_FLOOR || (swims && stallIsWet(controller->current))) {
+    if (controller->current < 0 || stallIsBetween(controller, player) || stallIsAtLevel(player, controller->current, swims)) {
         return;
     }
     nearest = swims ? stallNearestWater(player) : Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
-    if (nearest < 0 || nearest == controller->current || (!swims && stallHeightTo(player, nearest) >= OTHER_FLOOR) ||
-        Portal_IsNodeMovementBlocked(&g_navigationGraph, player, nearest) == 0) {
+    if (!stallMayTake(controller, player, nearest, swims)) {
         return;
     }
     controller->current = nearest;

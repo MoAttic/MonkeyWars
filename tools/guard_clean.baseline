@@ -373,7 +373,7 @@ clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_MOVE.c 2
 clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c 4
 clean.function-complexity code/game/src/AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.c 9
 clean.function-complexity code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 34
-clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 31
+clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 30
 clean.function-complexity code/game/src/AI/NAV/PLAYERSTATE/PLAYERSTATE.c 22
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL.c 29
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 14
@@ -470,7 +470,7 @@ clean.function-complexity code/input/in_pfs.c 5
 clean.function-complexity code/input/in_plugin.c 4
 clean.function-complexity code/input/in_rig.c 1
 clean.function-complexity code/level/level_mesh.c 2
-clean.function-complexity code/level/level_nav.c 27
+clean.function-complexity code/level/level_nav.c 26
 clean.function-complexity code/level/level_root.c 33
 clean.function-complexity code/level/level_tour.c 1
 clean.function-complexity code/level/level_zone.c 21

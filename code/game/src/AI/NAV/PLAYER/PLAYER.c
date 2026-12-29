@@ -247,10 +247,13 @@ static void navigationTakeLink(AiController *controller) {
     const NavigationPortal *portal = link == -1 ? 0 : Portal_GetStridedTableEntry(graph, link);
     const s32 stands = ((u32)player->actor.motionState & 7U) != 0U;
 
-    if (portal != 0 && portal->kind == 1 && stands) {
+    if (portal == 0 || !stands) {
+        return;
+    }
+    if (portal->kind == 1) {
         navigationKeepToFloor(controller);
     }
-    if (portal != 0 && portal->kind == 3 && stands && player->actor.position0.y - controller->destination.y > leastDrop) {
+    if (portal->kind == 3 && player->actor.position0.y - controller->destination.y > leastDrop) {
         const NavigationPoint *start = Portal_GetGraphPoint(graph, from);
         const f32 x = controller->destination.x - start->position.x;
         const f32 z = controller->destination.z - start->position.z;
@@ -264,7 +267,7 @@ static void navigationTakeLink(AiController *controller) {
 
 /* Whether a bot stands in the way of the deck of a lift of a pack arena, which halts over a body. CPlatformCollision_BuildWorldBounds
  * grows the deck by half the radius of a fighter. */
-static s32 navigationUnderDeck(const AiController *controller, const NavigationSearchNode *node) {
+static s32 navigationIsUnderDeck(const AiController *controller, const NavigationSearchNode *node) {
     static const f32 margin = 10.0f;
     enum { ROUND = 1 };
     SharedPlayer *player = controller->player;
@@ -275,6 +278,25 @@ static s32 navigationUnderDeck(const AiController *controller, const NavigationS
     const f32 z = fabsf(player->actor.position0.z - node->endpoint.z - deck->center.z);
 
     return deck->kind != ROUND && x < (deck->halfWidth + grown) * 0.5f && z < (deck->halfDepth + grown) * 0.5f;
+}
+
+/* Lets a bot wait for a lift. In the way of its deck it walks on to its waiting point. Tells whether it still walks. */
+static s32 navigationWaitForLift(AiController *controller, const NavigationSearchNode *node) {
+    if (Level_InPlay() != 0 && navigationIsUnderDeck(controller, node)) {
+        controller->destination = Portal_GetGraphPoint(&g_navigationGraph, controller->current)->position;
+        return 1;
+    }
+    controller->destination = node->endpoint;
+    controller->holdMovement = 1;
+    return 0;
+}
+
+/* How near a bot comes to the next point before it turns to the one after it. The last point and a tight one it gets to. */
+static f32 navigationReachOf(const AiController *controller, const NavigationPoint *point) {
+    if (controller->queue[1] == -1 || ((u32)navigation_point_flags(point) & 0x100U) != 0U) {
+        return g_routeFinalNodeReach;
+    }
+    return g_routeIntermediateNodeReach;
 }
 
 /* Sets where the bot walks to next on its route, link by link. */
@@ -402,12 +424,9 @@ static void navigationFollowRoute(AiController *controller) {
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
-                            if (Level_InPlay() != 0 && navigationUnderDeck(controller, node)) {
-                                controller->destination = Portal_GetGraphPoint(graph, controller->current)->position;
+                            if (navigationWaitForLift(controller, node)) {
                                 return;
                             }
-                            controller->destination = node->endpoint;
-                            controller->holdMovement = 1;
                         }
                         if (controller->linkTraversalPhase == 2) {
                             riding = 0;
@@ -455,14 +474,7 @@ static void navigationFollowRoute(AiController *controller) {
                 } else {
                     controller->linkTraversalPhase = 0;
                 }
-                if (controller->queue[1] == -1) {
-                    reach = g_routeFinalNodeReach;
-                } else {
-                    reach = g_routeIntermediateNodeReach;
-                    if ((u32)navigation_point_flags(point) & 0x100U) {
-                        reach = g_routeFinalNodeReach;
-                    }
-                }
+                reach = navigationReachOf(controller, point);
                 if (distance < reach && controller->current == controller->queue[0]) {
                     if (Scaled_AdvanceNodeQueue(controller) == 0) {
                         return;

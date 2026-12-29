@@ -1,0 +1,626 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "server/sv_navcheck.h"
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ANIM/RAY180.H"
+#include "COMMON/COLLISION_PROFILES.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/PROBE.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDCALLBACK5.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "assets/pack_additive.h"
+#include "client/cl_runner_match.h"
+#include "level/level_build.h"
+#include "level/level_root.h"
+#include "qcommon/com_format.h"
+#include "server/sv_nav_file.h"
+#include "sys/sys_frame.h"
+
+#define COMMAND "navcheck"
+
+/* The game: its graph, its route search, its collision and what a jump of a bot is made of. */
+extern CNavData g_navigationGraph;
+extern float g_playerJumpAscentSpeedScale, g_playerBotJumpAscentLimit;
+extern void Route_SearchSingleGoalPath(void *graph, s32 start, s32 goal);
+extern s32 Portal_FindNearestPointIndex(CNavData *points, void *point);
+extern void *Portal_FindSearchNode(void *graph, s32 key);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 to, u32 *settings, f32 step);
+
+enum {
+    TICKS_A_SECOND = 60,
+    ASK_AGAIN = 5 * TICKS_A_SECOND,
+    MOST_WAIT = 120 * TICKS_A_SECOND, /* an arena that does not begin until then is a fault */
+    SETTLED = 10,                     /* ticks of a match after which its bots stand */
+    RUN_UP = 3,                       /* steps a bot runs before it jumps */
+    STILL_STEPS = 20,                 /* steps without a gain that end a try */
+    GROUNDED = 7,
+    SWIMS = 0x1000,
+    MEETS_PLAYERS = 0x10000,
+    MEETS_PLATFORMS = 0x200000,
+    LEVELS = 256
+};
+
+/** The link kinds of the game. */
+enum { WALK = 1, WADE, FALL, CLIMB, LIFT, SWIM = 7, LEAP, KINDS = 12 };
+
+static const char *const KIND_NAMES[KINDS] = {
+    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "nine", "ten", "eleven"};
+
+static constexpr float STEP_TIME = 0.5F; /* of the time unit of the game, a fifteenth of a second */
+static constexpr float PACE = 15.36F;    /* units of a running fighter in that time */
+static constexpr float ARRIVED = 30.0F;  /* a bot this near is at a point */
+static constexpr float ARRIVED_HIGH = 75.0F; /* and no further over or under it */
+static constexpr float GAIN = 1.0F;          /* units nearer that count as a gain */
+static constexpr float BODY = 40.96F;        /* the radius of a fighter */
+static constexpr float SLACK = 5.12F;        /* the size of a cell of the navmesh */
+static constexpr float LOST = 4000.0F;       /* a body this far under its start fell out of the arena */
+
+static struct Check {
+    MoTechConsole *console;
+    MoTechVfs *vfs;
+    bool runs, failed;
+    uint32_t levels[LEVELS];
+    size_t count, at;
+    uint32_t settled, waited, pause;
+    unsigned faults, total;
+    const LevelActor *model; /* the bot whose body goes along the links */
+    MoTechNavMesh *nav;
+    int *part; /* for each polygon the first one of its part */
+    int polys;
+} check;
+
+/**
+ * Prints one line on the console.
+ *
+ * @param format printf format.
+ */
+[[gnu::format(printf, 1, 2)]] static void say(const char *format, ...) {
+    char line[MOTECH_CONSOLE_LINE_MAX];
+    va_list args;
+    va_start(args, format);
+    (void)vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    motech_console_print(check.console, line);
+}
+
+/**
+ * Counts a fault of the arena in play and prints it.
+ *
+ * @param at Where it is, in metres.
+ * @param format printf format.
+ */
+[[gnu::format(printf, 2, 3)]] static void fault(MoTechVec3 at, const char *format, ...) {
+    char text[MOTECH_CONSOLE_LINE_MAX / 2];
+    va_list args;
+    va_start(args, format);
+    (void)vsnprintf(text, sizeof text, format, args);
+    va_end(args);
+    ++check.faults;
+    say("fault: %s: %s, at %.2f %.2f %.2f, polygon %d", Pack_ArenaName((int)check.levels[check.at]),
+        text, (double)at.x, (double)at.y, (double)at.z, Sv_NavPolygon(check.nav, at));
+}
+
+/**
+ * Gives the place of a point of the graph.
+ *
+ * @param index Its index, which the graph holds.
+ * @return The place in game units.
+ */
+static CVector3 place_of(int32_t index) {
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, index);
+    return point->position;
+}
+
+/**
+ * Turns a place in metres into game units.
+ *
+ * @param at The place in metres.
+ * @return The place in game units.
+ */
+static CVector3 units(MoTechVec3 at) {
+    const MoTechVec3 scaled = motech_vec3_scale(at, LEVEL_UNITS_PER_METRE);
+    return (CVector3){scaled.x, scaled.y, scaled.z};
+}
+
+/**
+ * Tells whether a body is at the end of its way.
+ *
+ * @param body The body.
+ * @param to The end.
+ * @return True when a bot takes it for its next point.
+ */
+static bool arrived(const LevelActor *body, CVector3 to) {
+    return hypotf(to.x - body->position0.x, to.z - body->position0.z) < ARRIVED &&
+           fabsf(to.y - body->position0.y) < ARRIVED_HIGH;
+}
+
+/**
+ * Makes the body of a fighter that stands or swims at a place.
+ *
+ * @param from The place.
+ * @param swims True for a body in water.
+ * @return The body.
+ */
+static LevelActor body_at(CVector3 from, bool swims) {
+    LevelActor body = *check.model;
+    body.position0 = from;
+    body.position0.y += GAIN;
+    body.position1 = (CVector3){0};
+    body.attached = nullptr;
+    body.model = nullptr;
+    body.floorHeight = from.y;
+    body.floorDirection = (CVector3){0.0F, 1.0F, 0.0F};
+    body.motionState = swims ? SWIMS : GROUNDED;
+    return body;
+}
+
+/**
+ * Moves a body one step toward a place with the collision of the game. Other fighters and platforms
+ * do not stand in its way.
+ *
+ * @param body The body.
+ * @param to The place.
+ * @param rises True while the rise of a jump holds.
+ */
+static void step_toward(LevelActor *body, CVector3 to, bool rises) {
+    const uint32_t motion = (uint32_t)body->motionState;
+    const bool swims = (motion & (uint32_t)SWIMS) != 0U;
+    const float x = to.x - body->position0.x, z = to.z - body->position0.z;
+    const float y = swims && !rises ? to.y - body->position0.y : 0.0F;
+    const float length = hypotf(hypotf(x, y), z);
+    const float part = length > PACE ? PACE / length : 1.0F;
+    const CVector3 next = {body->position0.x + x * part, body->position0.y + y * part,
+                           body->position0.z + z * part};
+    enum CollisionProfile profile = COLLISION_PROFILE_JUMP;
+    if (rises)
+        body->position1.y = g_playerJumpAscentSpeedScale * ((const Resource_u1 *)body->definition)->value20;
+    else if (swims)
+        profile = COLLISION_PROFILE_SWIM;
+    else if ((motion & (uint32_t)GROUNDED) != 0U)
+        profile = COLLISION_PROFILE_GROUND;
+    CCollisionInfo2_t settings = g_collisionProfiles[profile];
+    settings.dwFlags &= ~((uint32_t)MEETS_PLAYERS | (uint32_t)MEETS_PLATFORMS);
+    (void)Unicol_MoveActorWithCollision(body, next, &settings.dwFlags, STEP_TIME);
+}
+
+/**
+ * Sends a body from one place to another as a bot steers: straight at the end, on the ground, in the
+ * air or in water.
+ *
+ * @param from Where it starts.
+ * @param to Where it goes.
+ * @param kind The link kind. A leap jumps after a short run, and out of water again and again.
+ * @param stopped Receives the last place in metres.
+ * @return True when it arrived.
+ */
+static bool travel(CVector3 from, CVector3 to, int kind, MoTechVec3 *stopped) {
+    LevelActor body = body_at(from, kind == SWIM);
+    float nearest = INFINITY;
+    float risen = kind == LEAP ? -STEP_TIME * RUN_UP : INFINITY; /* time since the jump */
+    for (int still = 0; still < STILL_STEPS && body.position0.y > from.y - LOST; ++still) {
+        const bool swims = ((uint32_t)body.motionState & (uint32_t)SWIMS) != 0U;
+        const bool stands = ((uint32_t)body.motionState & (uint32_t)GROUNDED) != 0U;
+        if (arrived(&body, to) && (stands || swims))
+            break;
+        if (kind == LEAP && swims && risen >= g_playerBotJumpAscentLimit)
+            risen = 0.0F;
+        const bool rises = risen >= 0.0F && risen < g_playerBotJumpAscentLimit;
+        const float height = body.position0.y;
+        step_toward(&body, to, rises);
+        risen += STEP_TIME;
+        const float left = hypotf(to.x - body.position0.x, to.z - body.position0.z);
+        const bool falls = !stands && !swims && body.position0.y < height - GAIN;
+        if (left < nearest - GAIN || falls)
+            still = 0;
+        nearest = fminf(nearest, left);
+    }
+    *stopped = Sv_NavMetres(body.position0);
+    return arrived(&body, to);
+}
+
+/**
+ * Tries one way of a link and names it when the body does not arrive.
+ *
+ * @param from The point it starts at.
+ * @param to The point it ends at.
+ * @param kind The link kind.
+ */
+static void try_link(int32_t from, int32_t to, int kind) {
+    MoTechVec3 stopped;
+    if (travel(place_of(from), place_of(to), kind, &stopped))
+        return;
+    const MoTechVec3 a = Sv_NavMetres(place_of(from)), b = Sv_NavMetres(place_of(to));
+    fault(stopped, "%s from point %d (%.2f %.2f %.2f) to %d (%.2f %.2f %.2f) stops", KIND_NAMES[kind],
+          from, (double)a.x, (double)a.y, (double)a.z, to, (double)b.x, (double)b.y, (double)b.z);
+}
+
+/**
+ * Looks whether a bot that waits for a lift stands clear of its deck.
+ *
+ * @param index The point it waits at.
+ */
+static void try_lift_point(int32_t index) {
+    const NavigationSearchNode *node = Portal_FindSearchNode(&g_navigationGraph, index);
+    const CVector3 at = place_of(index);
+    if (!node || !node->platform) {
+        fault(Sv_NavMetres(at), "lift point %d has no lift", index);
+        return;
+    }
+    const ActorDefinitionFlagsView *definition = node->platform->definition;
+    const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
+    const float x = fabsf(at.x - node->endpoint.x - deck->center.x);
+    const float z = fabsf(at.z - node->endpoint.z - deck->center.z);
+    if (x < deck->halfWidth * 0.5F + BODY - SLACK && z < deck->halfDepth * 0.5F + BODY - SLACK)
+        fault(Sv_NavMetres(at), "lift point %d lies under the deck", index);
+}
+
+/**
+ * Takes the body along every link of the graph, both ways where a bot goes both ways. A climb is
+ * counted and not tried.
+ *
+ * @param tried Receives the number of each kind.
+ */
+static void try_links(unsigned tried[KINDS]) {
+    for (int32_t i = 0; i < g_navigationGraph.m_nNavLinks; ++i) {
+        const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
+        const int kind = link->kind % KINDS;
+        ++tried[kind];
+        if (kind == LIFT) {
+            try_lift_point(link->first);
+        } else if (kind != CLIMB) {
+            try_link(link->first, link->second, kind);
+            if (kind == WALK || kind == SWIM)
+                try_link(link->second, link->first, kind);
+        }
+    }
+}
+
+/**
+ * The middle of a polygon.
+ *
+ * @param poly The polygon.
+ * @return The mean of its corners.
+ */
+static MoTechVec3 middle_of(const MoTechNavPoly *poly) {
+    MoTechVec3 sum = {0};
+    for (int i = 0; i < poly->vert_count; ++i)
+        sum = motech_vec3_add(sum, poly->verts[i]);
+    return motech_vec3_scale(sum, 1.0F / (float)poly->vert_count);
+}
+
+/**
+ * The area of a polygon seen from above.
+ *
+ * @param poly The polygon.
+ * @return Square metres.
+ */
+static float area_of(const MoTechNavPoly *poly) {
+    float twice = 0.0F;
+    for (int i = 0; i < poly->vert_count; ++i) {
+        const MoTechVec3 a = poly->verts[i], b = poly->verts[(i + 1) % poly->vert_count];
+        twice += a.x * b.z - b.x * a.z;
+    }
+    return fabsf(twice) / 2.0F;
+}
+
+/**
+ * Gives a polygon the number of a neighbour that has a lower one.
+ *
+ * @param p The polygon.
+ * @return True when its number changed.
+ */
+static bool lower_part(int p) {
+    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    const int before = check.part[p];
+    for (int e = 0; e < poly->vert_count; ++e) {
+        const int next = poly->neighbours[e];
+        if (next >= 0 && check.part[next] < check.part[p])
+            check.part[p] = check.part[next];
+    }
+    return check.part[p] != before;
+}
+
+/**
+ * Numbers the parts of the mesh: the polygons joined over shared edges.
+ *
+ * @return False without memory.
+ */
+static bool find_parts(void) {
+    check.polys = 0;
+    while (motech_nav_poly(check.nav, check.polys))
+        ++check.polys;
+    check.part = malloc(sizeof *check.part * ((size_t)check.polys + 1));
+    if (!check.part)
+        return false;
+    for (int i = 0; i < check.polys; ++i)
+        check.part[i] = i;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (int p = 0; p < check.polys; ++p)
+            grew = lower_part(p) || grew;
+    }
+    return true;
+}
+
+/**
+ * Takes the body through the shared edge of two polygons, from the middle of one to that of the
+ * other. The polygon with the lower number tries it, and a shore has links of its own.
+ *
+ * @param p One polygon.
+ * @param edge The number of the edge.
+ * @return 1 when the edge was tried.
+ */
+static unsigned try_edge(int p, int edge) {
+    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    const int n = poly->neighbours[edge];
+    const MoTechNavPoly *next = motech_nav_poly(check.nav, n);
+    if (n < p || next->area != poly->area)
+        return 0;
+    const int kind = poly->area == MOTECH_NAV_SWIM ? SWIM : WALK;
+    const MoTechVec3 sum =
+        motech_vec3_add(poly->verts[edge], poly->verts[(edge + 1) % poly->vert_count]);
+    const CVector3 gate = units(motech_vec3_scale(sum, 0.5F));
+    MoTechVec3 stopped;
+    if (!travel(units(middle_of(poly)), gate, kind, &stopped) ||
+        !travel(gate, units(middle_of(next)), kind, &stopped))
+        fault(stopped, "the edge from polygon %d to %d stops the body", p, n);
+    return 1;
+}
+
+/**
+ * Marks the parts of the mesh that hold a point of the graph.
+ *
+ * @param used All false, receives the marks.
+ */
+static void mark_used(bool *used) {
+    for (int32_t i = 0; i < g_navigationGraph.m_nNavNodes; ++i) {
+        const int poly = Sv_NavPolygon(check.nav, Sv_NavMetres(place_of(i)));
+        if (poly >= 0)
+            used[check.part[poly]] = true;
+    }
+}
+
+/**
+ * Tries every shared edge that bots use, and names the parts of the mesh no bot gets to.
+ *
+ * @param lost Receives the square metres that no bot gets to.
+ * @return The number of edges.
+ */
+static unsigned try_mesh(float *lost) {
+    unsigned tried = 0;
+    bool *used = calloc((size_t)check.polys + 1, sizeof *used);
+    float *size = calloc((size_t)check.polys + 1, sizeof *size);
+    if (used && size) {
+        mark_used(used);
+        for (int p = 0; p < check.polys; ++p) {
+            const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+            size[check.part[p]] += area_of(poly);
+            for (int e = 0; used[check.part[p]] && e < poly->vert_count; ++e)
+                tried += poly->neighbours[e] >= 0 ? try_edge(p, e) : 0;
+        }
+        for (int p = 0; p < check.polys; ++p) {
+            if (check.part[p] != p || used[p])
+                continue;
+            const MoTechVec3 at = middle_of(motech_nav_poly(check.nav, p));
+            *lost += size[p];
+            say("island: %s: %.1f m2 around %.2f %.2f %.2f, polygon %d",
+                Pack_ArenaName((int)check.levels[check.at]), (double)size[p], (double)at.x,
+                (double)at.y, (double)at.z, p);
+        }
+    } else {
+        fault((MoTechVec3){0}, "there is no memory for the mesh");
+    }
+    free(used);
+    free(size);
+    return tried;
+}
+
+/**
+ * Searches the route between a point and a place both ways.
+ *
+ * @param hub The point.
+ * @param place The place in metres.
+ * @param name What stands there.
+ * @param number Its number.
+ */
+static void try_route(int32_t hub, MoTechVec3 place, const char *name, unsigned number) {
+    CVector3 at = units(place);
+    const int32_t point = Portal_FindNearestPointIndex(&g_navigationGraph, &at);
+    const CVector3 near = place_of(point);
+    if (hypotf(hypotf(near.x - at.x, near.y - at.y), near.z - at.z) > 2.0F * ARRIVED_HIGH) {
+        fault(place, "%s %u has no point of the graph", name, number);
+        return;
+    }
+    Route_SearchSingleGoalPath(&g_navigationGraph, hub, point);
+    if (g_navigationGraph.result < 0)
+        fault(place, "no route leads to %s %u", name, number);
+    Route_SearchSingleGoalPath(&g_navigationGraph, point, hub);
+    if (g_navigationGraph.result < 0)
+        fault(place, "no route leads from %s %u", name, number);
+}
+
+/**
+ * Searches the routes from the first start to every start and pickup and back. Any two of them are
+ * joined when none is missing.
+ *
+ * @param arena The arena.
+ * @return The number of places.
+ */
+static unsigned try_routes(const Pack_Arena *arena) {
+    static LevelSpawns spawns;
+    char why[256];
+    if (LevelRoot_Spawns(check.vfs, arena->directory, &spawns, why, sizeof why) != MOTECH_OK) {
+        fault((MoTechVec3){0}, "%s", why);
+        return 0;
+    }
+    const float *first = spawns.starts[0].position;
+    CVector3 at = units(motech_vec3(first[0], first[1], first[2]));
+    const int32_t hub = Portal_FindNearestPointIndex(&g_navigationGraph, &at);
+    for (uint32_t i = 0; i < spawns.start_count; ++i) {
+        const float *p = spawns.starts[i].position;
+        try_route(hub, motech_vec3(p[0], p[1], p[2]), "start", i);
+    }
+    for (uint32_t i = 0; i < spawns.item_count; ++i) {
+        const float *p = spawns.items[i].position;
+        try_route(hub, motech_vec3(p[0], p[1], p[2]), "pickup", i);
+    }
+    return spawns.start_count + spawns.item_count;
+}
+
+/**
+ * Checks the arena in play and prints its sum.
+ */
+static void check_arena(void) {
+    const Pack_Arena *arena = Pack_ArenaByLevel(check.levels[check.at]);
+    unsigned tried[KINDS] = {0}, edges = 0;
+    float lost = 0.0F;
+    check.faults = 0;
+    check.nav = Sv_NavFileLoad(check.vfs);
+    if (check.nav && find_parts()) {
+        try_links(tried);
+        edges = try_mesh(&lost);
+    } else {
+        fault((MoTechVec3){0}, "the navmesh does not load");
+    }
+    const unsigned places = try_routes(arena);
+    say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u climb %u lift %u swim %u leap %u, "
+        "%u edges, %u places, %.1f m2 in islands",
+        arena->name, check.faults, g_navigationGraph.m_nNavNodes, tried[WALK], tried[WADE], tried[FALL],
+        tried[CLIMB], tried[LIFT], tried[SWIM], tried[LEAP], edges, places, (double)lost);
+    check.total += check.faults;
+    motech_nav_destroy(check.nav);
+    free(check.part);
+    check.nav = nullptr;
+    check.part = nullptr;
+}
+
+/**
+ * Goes on to the next arena, or ends the check after the last.
+ */
+static void next_arena(void) {
+    check.settled = check.waited = check.pause = 0;
+    if (++check.at < check.count)
+        return;
+    say("navcheck: %zu arenas, %u faults", check.count, check.total);
+    check.failed = check.total > 0;
+    check.runs = false;
+    Sys_FrameRequestQuit();
+}
+
+/**
+ * Finds a bot whose body can go along the links.
+ *
+ * @return The bot, or null.
+ */
+static const LevelActor *living_bot(void) {
+    for (const SharedPlayer *player = g_transientPlayerList; player; player = player->next)
+        if (player->computerControlled && player->health > 0)
+            return &player->actor;
+    return nullptr;
+}
+
+/**
+ * Asks for the match on the arena, and again while none begins.
+ */
+static void ask_for_match(void) {
+    if (++check.waited > MOST_WAIT) {
+        fault((MoTechVec3){0}, "the arena does not begin");
+        ++check.total;
+        next_arena();
+        return;
+    }
+    if (check.pause == 0) {
+        char demo[PACK_NAME_BYTES + 32];
+        Com_Text(demo, sizeof demo, "demo 2 1 \"%s\" frag", Pack_ArenaName((int)check.levels[check.at]));
+        (void)motech_console_exec(check.console, demo);
+        check.pause = ASK_AGAIN;
+    }
+    --check.pause;
+}
+
+bool Sv_NavCheckRuns(void) {
+    return check.runs;
+}
+
+bool Sv_NavCheckFailed(void) {
+    return check.failed;
+}
+
+void Sv_NavCheckTick(void) {
+    if (!check.runs)
+        return;
+    if (!Runner_MatchInPlay()) {
+        ask_for_match();
+        return;
+    }
+    if (Runner_LevelInPlay() != (int)check.levels[check.at])
+        return; /* the match before still ends */
+    check.model = living_bot();
+    if (!check.model || ++check.settled < SETTLED)
+        return;
+    check_arena();
+    char why[256];
+    if (!Runner_RequestRoundEnd(true, why, sizeof why))
+        say("navcheck: %s", why);
+    next_arena();
+}
+
+/**
+ * Adds the arenas that a word names: one arena, all of a pack or all there are.
+ *
+ * @param word The word.
+ * @return True when it names any.
+ */
+static bool add_arenas(const char *word) {
+    const size_t before = check.count;
+    for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
+        const Pack_Additive *pack = Pack_AdditiveAt(p);
+        const bool whole = strcmp(word, "all") == 0 || strcmp(word, pack->id) == 0;
+        for (size_t i = 0; i < pack->arena_count && check.count < LEVELS; ++i)
+            if (whole || strcmp(word, pack->arenas[i].name) == 0)
+                check.levels[check.count++] = pack->arenas[i].level;
+    }
+    return check.count > before;
+}
+
+/**
+ * The navcheck command.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv The arenas.
+ */
+static void navcheck_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    check = (struct Check){.console = console, .vfs = check.vfs, .failed = true};
+    bool named = argc > 1;
+    for (int i = 1; i < argc; ++i)
+        named = add_arenas(argv[i]) && named;
+    check.runs = named;
+    if (!named) {
+        motech_console_print(console, "usage: navcheck all|PACK|ARENA...");
+        Sys_FrameRequestQuit();
+    }
+}
+
+int Sv_NavCheckOpen(MoTechConsole *console, MoTechVfs *vfs) {
+    check = (struct Check){.console = console, .vfs = vfs};
+    return motech_console_register(console, COMMAND, navcheck_command, nullptr,
+                                   "navcheck all|PACK|ARENA... : test the navmesh of arenas with the "
+                                   "collision of the game, then end the server");
+}
+
+void Sv_NavCheckClose(void) {
+    if (check.console && motech_console_has_command(check.console, COMMAND))
+        (void)motech_console_unregister(check.console, COMMAND);
+    check.console = nullptr;
+}

@@ -40,9 +40,11 @@
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_plugin.h"
+#include "server/sv_botwatch.h"
 #include "server/sv_console.h"
 #include "server/sv_content.h"
 #include "server/sv_loop.h"
+#include "server/sv_navcheck.h"
 #include "server/sv_quit.h"
 #include "server/sv_results.h"
 #include "sys/sys_commands.h"
@@ -69,6 +71,7 @@ static char user_dir[INST_PATH];
 static char config_dir[INST_PATH];
 static Sv_Console operator_input;
 static Sv_LoopReport progress;
+static uint64_t skipped_ns; /* the waits that a check left out */
 
 /**
  * Writes one line of news for the operator.
@@ -113,8 +116,8 @@ static void print_usage(FILE *out) {
                   "  +quit             exit 0 once the server is up\n"
                   "config/server.cfg of the user folder runs first. Console commands are read from "
                   "the standard input:\n"
-                  "status, demo, map, endmatch, quit and help list the most used ones. SIGTERM and "
-                  "SIGINT end the server.\n"
+                  "status, demo, botwatch, navcheck, map, endmatch, quit and help list the most used "
+                  "ones. SIGTERM and SIGINT end the server.\n"
                   "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or refused\n");
 }
 
@@ -302,25 +305,30 @@ static void run_command(void *user, const char *line) {
  * Reads the clock of the loop.
  *
  * @param user Unused.
- * @return Monotonic nanoseconds.
+ * @return Monotonic nanoseconds, the waits that were left out included.
  */
 static uint64_t loop_now(void *user) {
     (void)user;
-    return Sys_Nanoseconds();
+    return Sys_Nanoseconds() + skipped_ns;
 }
 
 /**
- * Sleeps until the next tick. A command or a quit ends the sleep early.
+ * Sleeps until the next tick. A command or a quit ends the sleep early. A check of the bots
+ * does not sleep.
  *
  * @param user Unused.
  * @param deadline_ns When the next tick starts.
  */
 static void loop_wait(void *user, uint64_t deadline_ns) {
     (void)user;
-    const uint64_t now = Sys_Nanoseconds();
+    const uint64_t now = loop_now(user);
     if (now >= deadline_ns)
         return;
     const uint64_t left = deadline_ns - now;
+    if (Sv_BotWatchRuns() || Sv_NavCheckRuns()) {
+        skipped_ns += left;
+        return;
+    }
     const struct timespec limit = {.tv_sec = (time_t)(left / MOTECH_NS_PER_SECOND),
                                    .tv_nsec = (long)(left % MOTECH_NS_PER_SECOND)};
     /* The poll skips a descriptor of -1, which is an input that ended. The loop reads the clock
@@ -364,6 +372,8 @@ static int loop_tick(void *user) {
         drained < 0 ? drained : motech_engine_advance(engine, motech_engine_fixed_dt(engine));
     if (ran >= 0 && Sv_ResultsLeave())
         say("server: the match is over, the next one may start");
+    Sv_BotWatchTick();
+    Sv_NavCheckTick();
     return ran < 0 ? ran : MOTECH_OK;
 }
 
@@ -481,6 +491,10 @@ static bool commands_start(const SysOptions *options) {
         status = motech_console_register(
             motech_engine_console(engine), SERVER_STATUS, status_command, nullptr,
             "status : the ticks run, their rate and the match in play");
+    if (status == MOTECH_OK)
+        status = Sv_BotWatchOpen(motech_engine_console(engine), vfs);
+    if (status == MOTECH_OK)
+        status = Sv_NavCheckOpen(motech_engine_console(engine), vfs);
     if (status != MOTECH_OK)
         return refused("the console commands were", status);
     char error[512];
@@ -535,7 +549,7 @@ static int serve(bool once) {
     }
     say("server: down after %llu ticks, %llu dropped", (unsigned long long)ticks,
         (unsigned long long)progress.dropped);
-    return EXIT_SUCCESS;
+    return Sv_NavCheckFailed() ? EXIT_RUNTIME : EXIT_SUCCESS;
 }
 
 /**
@@ -545,6 +559,8 @@ static void teardown(void) {
     MoTechConsole *console = motech_engine_console(engine);
     if (motech_console_has_command(console, SERVER_STATUS))
         (void)motech_console_unregister(console, SERVER_STATUS);
+    Sv_BotWatchClose();
+    Sv_NavCheckClose();
     Sys_CommandsUnregister(engine);
     Net_GameClose();
     Com_ThreadsShutdown();

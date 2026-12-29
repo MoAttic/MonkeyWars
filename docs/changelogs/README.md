@@ -34,4 +34,5 @@ The text above the horizontal rule can be pasted into a public release post as i
 
 1. Copy both templates to `docs/changelogs/` and name the files after the release number.
 2. Replace every text in braces.
-3. Add the release at the top of the list above.
+3. Point the link of each file at the other file of the release.
+4. Add the release at the top of the list above.

@@ -12,7 +12,11 @@
 static SelectFighter s_fighters[COM_SEAT_MAX];
 static SelectCrew s_crew;
 
-/** Seats a new match, its people first. */
+/**
+ * Seats a new match, its people first.
+ * @param people How many people fight.
+ * @param bots How many bots fight.
+ */
 static void seat(int people, int bots) {
     memset(s_fighters, 0, sizeof s_fighters);
     memset(&s_crew, 0, sizeof s_crew);
@@ -22,7 +26,10 @@ static void seat(int people, int bots) {
     SelectCrew_Assign(&s_crew, s_fighters);
 }
 
-/** Makes the fighter of a player ready, as an accept does. */
+/**
+ * Makes the fighter of a player ready, as an accept does.
+ * @param player The player.
+ */
 static void confirm(int player) {
     const int fighter = s_crew.picks[player];
     Test_Check(fighter != SELECT_NOBODY && SelectCrew_Player(&s_crew, s_fighters, fighter) == player, "the player has somebody to choose for");
@@ -31,7 +38,11 @@ static void confirm(int player) {
     SelectCrew_Assign(&s_crew, s_fighters);
 }
 
-/** Takes the last choice of a player back, as back does, and gives the fighter, SELECT_NOBODY for none. */
+/**
+ * Takes the last choice of a player back, as back does.
+ * @param player The player.
+ * @return The fighter, SELECT_NOBODY for none.
+ */
 static int take_back(int player) {
     const int last = SelectCrew_Last(&s_crew, s_fighters, player, 0, COM_SEAT_MAX);
     if (last != SELECT_NOBODY) {
@@ -42,7 +53,10 @@ static int take_back(int player) {
     return last;
 }
 
-/** Counts the fighters who are not ready. */
+/**
+ * Counts the fighters who are not ready.
+ * @return The count.
+ */
 static int open_fighters(void) {
     int count = 0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {

@@ -15,6 +15,12 @@ static constexpr s32 JOIN_TABLE_MODELS = 17;
 /** Tiers of the table, the easiest first. */
 static constexpr s32 JOIN_TIERS = 3;
 
+/**
+ * Tells whether a character plays as a bot of a tier.
+ * @param id Character number.
+ * @param tier 0 to 2, the easiest first.
+ * @return True for a character the table or the cast has there.
+ */
 bool Join_PlaysTier(s32 id, s32 tier) {
     if (id < 0 || tier < 0 || tier >= JOIN_TIERS) {
         return false;
@@ -23,6 +29,13 @@ bool Join_PlaysTier(s32 id, s32 tier) {
                                       : g_rewardItemTiers[tier * JOIN_TABLE_MODELS + Join_FindJoinModelIndex(tier, id)].id == id;
 }
 
+/**
+ * Gives a bot of the next match its character and its tier. It keeps its team.
+ * @param row Join request, 0 to JOIN_REQUESTS - 1.
+ * @param id Character number.
+ * @param tier 0 to 2.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a row out of range or a character that does not play on the tier.
+ */
 int Join_SeatBot(s32 row, s32 id, s32 tier) {
     if (row < 0 || row >= JOIN_REQUESTS || !Join_PlaysTier(id, tier)) {
         return MOTECH_ERR_INVALID;

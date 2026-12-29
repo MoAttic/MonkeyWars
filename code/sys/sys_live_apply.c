@@ -178,6 +178,27 @@ typedef struct {
     int mode, weapon, prop, shadow, bump;
 } Lighting;
 
+/** A cvar and where its number goes. */
+typedef struct CvarRow {
+    const char *name;
+    int *value;
+} CvarRow;
+
+/**
+ * Reads the numbers of some cvars.
+ *
+ * @param cvars Registry that holds them.
+ * @param rows The cvars.
+ * @param count Their number.
+ * @return True when every one is registered.
+ */
+static bool read_rows(const MoTechCvarRegistry *cvars, const CvarRow *rows, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (Sys_CvarInt(cvars, rows[i].name, rows[i].value))
+            return false;
+    return true;
+}
+
 /**
  * Reads the lighting cvars.
  *
@@ -186,18 +207,12 @@ typedef struct {
  * @return True when every one is registered.
  */
 static bool read_lighting(const MoTechCvarRegistry *cvars, Lighting *out) {
-    const struct {
-        const char *name;
-        int *value;
-    } rows[] = {{"r_levelDynamicLighting", &out->mode},
-                {"r_weaponDynamicLighting", &out->weapon},
-                {"r_propDynamicLighting", &out->prop},
-                {"r_shadowQuality", &out->shadow},
-                {"r_bumpMaps", &out->bump}};
-    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i)
-        if (Sys_CvarInt(cvars, rows[i].name, rows[i].value))
-            return false;
-    return true;
+    const CvarRow rows[] = {{"r_levelDynamicLighting", &out->mode},
+                            {"r_weaponDynamicLighting", &out->weapon},
+                            {"r_propDynamicLighting", &out->prop},
+                            {"r_shadowQuality", &out->shadow},
+                            {"r_bumpMaps", &out->bump}};
+    return read_rows(cvars, rows, sizeof rows / sizeof *rows);
 }
 
 /**
@@ -234,16 +249,16 @@ static bool apply_lighting(const SysLivePlatform *platform, const Lighting *want
  */
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
-    int brightness, filter, msaa, fov, fog;
+    int brightness, filter, msaa, fov, fog, interp;
     Lighting lighting;
     int player_fov[COM_SEAT_MAX];
     static const char *const player_names[] = {"r_fov1",  "r_fov2",  "r_fov3",  "r_fov4",  "r_fov5",  "r_fov6",
                                                "r_fov7",  "r_fov8",  "r_fov9",  "r_fov10", "r_fov11", "r_fov12",
                                                "r_fov13", "r_fov14", "r_fov15", "r_fov16"};
     static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
-    if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
-        Sys_CvarInt(cvars, "r_msaa", &msaa) || !read_lighting(cvars, &lighting) ||
-        Sys_CvarInt(cvars, "r_fov", &fov) || Sys_CvarInt(cvars, "r_fog", &fog))
+    const CvarRow rows[] = {{"r_brightness", &brightness}, {"r_textureFilter", &filter}, {"r_msaa", &msaa},
+                            {"r_fov", &fov},               {"r_fog", &fog},              {"r_texAnimInterp", &interp}};
+    if (!read_rows(cvars, rows, sizeof rows / sizeof *rows) || !read_lighting(cvars, &lighting))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
     for (int player = 0; player < COM_SEAT_MAX; ++player)
         if (Sys_CvarInt(cvars, player_names[player], &player_fov[player]))
@@ -269,6 +284,7 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     if (!apply_lighting(platform, &lighting, error, capacity))
         return false;
     platform->fog(platform->user, fog);
+    platform->texture_interp(platform->user, interp != 0);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < COM_SEAT_MAX; ++player)
         if (player_fov[player])

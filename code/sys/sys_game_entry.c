@@ -1078,8 +1078,11 @@ static void game_render(void *self, double alpha) {
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
     /* A capture in lockstep compares built frames, so its pictures stand on the frame and never on the way to it. */
+    const double shown = CL_CaptureLockstep() ? 1.0 : alpha;
     if (Hud_FrameIsOpen() && R_FramePhaseSet(CL_CaptureLockstep() ? 1.0 : built) != MOTECH_OK)
         (void)fprintf(stderr, "render: the phase %f was refused\n", built);
+    if (Hud_FrameIsOpen() && R_FrameClockSet(G_FrameClockPassed(shown)) != MOTECH_OK)
+        (void)fprintf(stderr, "render: the clock of the picture at %f was refused\n", shown);
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;
     if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
@@ -1307,6 +1310,11 @@ static void live_fog(void *user, int level) {
         G_Fatal("r_fog level %d is outside the fog levels", level);
 }
 
+static void live_texture_interp(void *user, bool on) {
+    (void)user;
+    R_ModelTextureInterpSet(on);
+}
+
 static void live_fov(void *user, int player, int degrees) {
     (void)user;
     /* The lens of the cartridge is the camera's own, which 0 leaves untouched. */
@@ -1385,6 +1393,7 @@ static bool live_start(void) {
                                       .msaa = live_msaa,
                                       .lighting = live_lighting,
                                       .fog = live_fog,
+                                      .texture_interp = live_texture_interp,
                                       .fov = live_fov,
                                       .mods = live_mods,
                                       .textures_dirty = live_textures_dirty};

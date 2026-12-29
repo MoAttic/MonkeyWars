@@ -422,6 +422,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
         {"INTERNAL RESOLUTION:", "r_renderLines", 0, 5, {"0", "240", "480", "720", "1080"},
          {"NATIVE", "240P (N64)", "480P", "720P", "1080P"}},
         {"TEXTURE FILTERING:", "r_textureFilter", 1, 3, {"0", "1", "2"}, {"N64 3-POINT", "BILINEAR", "NEAREST"}},
+        {"TEXTURE ANIMATION:", "r_texAnimInterp", 1, 2, {"0", "1"}, {"ORIGINAL", "SMOOTH"}},
         {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 1, 2, {"0", "1"}, {"OFF", "ON"}},
         {"GRAPHICS API:", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
          {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE"}},
@@ -573,7 +574,8 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
         const char *name, *value;
     } want[] = {{"r_renderLines", "240"}, {SYS_CVAR_ASPECT_RATIO, "1"}, {"r_fov", "75"}, {SYS_CVAR_FPS_CAP, "30"},
                 {"r_levelDynamicLighting", "0"}, {"r_weaponDynamicLighting", "0"}, {"r_propDynamicLighting", "0"},
-                {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
+                {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"r_texAnimInterp", "0"},
+                {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},

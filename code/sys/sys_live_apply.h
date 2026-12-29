@@ -43,6 +43,8 @@ typedef struct SysLivePlatform {
     bool (*lighting)(void *user, int mode, bool weapon, bool prop, int shadow, bool bump, char *error, size_t capacity);
     /** Sets the distance fog level: 0 Off, 1 On (the cartridge's linear fog), 2 Volumetric. */
     void (*fog)(void *user, int level);
+    /** Sets whether animated textures fade each image into the next. */
+    void (*texture_interp)(void *user, bool on);
     /** Sets a field of view in degrees for one player, or for all when player is -1. Zero is the scene default. */
     void (*fov)(void *user, int player, int degrees);
     /** Remounts the packs, overrides and the mod and flushes the UI, font, texture, model and audio caches. */

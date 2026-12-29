@@ -40,6 +40,7 @@ static const char *const k_renderer[] = {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OP
 static const char *const k_renderer_values[] = {"auto", "vulkan", "opengl", "software", nullptr};
 static const char *const k_lighting[] = {"OFF (N64)", "ON", nullptr};
 static const char *const k_fog[] = {"OFF", "ORIGINAL", "VOLUMETRIC", nullptr};
+static const char *const k_texture_motion[] = {"ORIGINAL", "SMOOTH", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
 static const char *const k_latency[] = {"LOW", "BALANCED", "SAFE", nullptr};
@@ -89,6 +90,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"r_bumpMaps", "0"},
     {"r_shadowQuality", "0"},
     {"r_fog", "1"},
+    {"r_texAnimInterp", "0"},
     {"g_weaponModels", "1"},
     {"r_aaMethod", "0"},
     {"r_msaa", "0"},
@@ -216,6 +218,7 @@ static const OptRow k_video_rows[] = {
     SEC_OUTPUT(1, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
     SEC_NEEDS(1, OPT_NEEDS_SAMPLES, "AA SAMPLES:", "r_msaa", k_samples, k_samples_values),
     SEC_CHOICE(1, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
+    SEC_CHOICE(1, "TEXTURE ANIMATION:", "r_texAnimInterp", k_texture_motion),
     SEC_TOGGLE(1, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
     SEC_TOGGLE(1, "THREADED RENDERING:", SYS_CVAR_SMP),
     /* Tab 2: HUD */

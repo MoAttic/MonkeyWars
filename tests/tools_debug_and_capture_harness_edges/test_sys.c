@@ -268,6 +268,7 @@ static void live_apply(void) {
         "r_shadowQuality",
         "r_fov",
         "r_fog",
+        "r_texAnimInterp",
         "r_fov1",
         "r_fov2",
         "r_fov3",

@@ -28,6 +28,7 @@ typedef struct Platform {
     bool weapon_lights, prop_lights, bump;
     int light_mode, shadow;
     int fog_level;
+    int texture_interp; /* -1 until the setting reaches the platform */
     int fov_all, fov_player[COM_SEAT_MAX];
     char fs_game[64];
     int texture_dirty;
@@ -147,6 +148,10 @@ static void p_fog(void *user, int level) {
     ((Platform *)user)->fog_level = level;
 }
 
+static void p_texture_interp(void *user, bool on) {
+    ((Platform *)user)->texture_interp = on;
+}
+
 static void p_fov(void *user, int player, int degrees) {
     Platform *p = user;
     if (player < 0) {
@@ -183,6 +188,7 @@ static SysLivePlatform table(Platform *p) {
                              .msaa = p_msaa,
                              .lighting = p_lighting,
                              .fog = p_fog,
+                             .texture_interp = p_texture_interp,
                              .fov = p_fov,
                              .mods = p_mods,
                              .textures_dirty = p_textures_dirty};
@@ -197,7 +203,7 @@ typedef struct Rig {
 
 static void rig_open(Rig *rig) {
     *rig = (Rig){0};
-    rig->platform = (Platform){.workers = -1, .fog_level = -1, .msaa = 1, .supported_msaa = 4, .vsync_off_supported = true,
+    rig->platform = (Platform){.workers = -1, .fog_level = -1, .texture_interp = -1, .msaa = 1, .supported_msaa = 4, .vsync_off_supported = true,
                                .vrr_supported = false, .renderer = "auto", .adapter = "auto"};
     rig->table = table(&rig->platform);
     rig->cvars = motech_cvar_registry_create();
@@ -380,6 +386,22 @@ static void test_fog_live(void) {
     Test_Check(motech_cvar_set(rig.cvars, "r_fog", "3") != MOTECH_OK && motech_cvar_set(rig.cvars, "r_fog", "-1") != MOTECH_OK &&
                    !strcmp(motech_cvar_find(rig.cvars, "r_fog")->string, "0"),
                "a fog level outside Off, Original and Volumetric is refused");
+    rig_close(&rig);
+}
+
+/** r_texAnimInterp starts on, and each turn reaches the platform at once, with no restart. */
+static void test_texture_interp_live(void) {
+    Rig rig;
+    rig_open(&rig);
+    const MoTechCvar *interp = motech_cvar_find(rig.cvars, "r_texAnimInterp");
+    Test_Check(interp && !strcmp(interp->string, "1"), "r_texAnimInterp defaults to 1");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.texture_interp == -1, "an unchanged setting applies nothing");
+    for (int turn = 0; turn < 4; ++turn) {
+        set(&rig, "r_texAnimInterp", turn % 2 ? "1" : "0");
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.texture_interp == turn % 2, "a turn applies live");
+    }
+    Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 0, "a turn restarts nothing");
+    Test_Check(motech_cvar_set(rig.cvars, "r_texAnimInterp", "2") != MOTECH_OK, "a value that is no switch is refused");
     rig_close(&rig);
 }
 
@@ -583,6 +605,7 @@ int main(void) {
     test_odd_window_sizes_live();
     test_graphics_live();
     test_fog_live();
+    test_texture_interp_live();
     test_backend_live();
     test_threading_live_smp_both();
     test_mods_live();

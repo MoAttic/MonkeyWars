@@ -1937,7 +1937,6 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
  */
 static void check_registered_screens(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    ui_test_pack_load();
     UI_ScreensSelect();
     UI_ScreensTrials();
     UI_ScreensContent();
@@ -2014,7 +2013,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         UI_ScreenReset();
         UI_SceneClearAll();
     }
-    SteelPack_Unload();
 }
 
 /**
@@ -2027,7 +2025,6 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
 {
     static const float sizes[][2] = {{1440, 1080}, {1680, 1050}, {1920, 1080}, {3344, 2074}};
     const uint8_t *words = UI_AssetsPromptFont(assets)->banks[UI_FONT_STYLE_THIN_STRAP]->rgba;
-    ui_test_pack_load();
     SteelCap cap;
     Test_Check(steel_cap_for_key_name("tab", &cap) == 1, "the TAB cap resolves");
     reset(-1);
@@ -2065,7 +2062,6 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
     }
     UI_ScreenReset();
     UI_SceneClearAll();
-    SteelPack_Unload();
 }
 
 /**
@@ -2722,12 +2718,14 @@ int main(void)
     check_digit_in_tall_label(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
+    ui_test_pack_load(); /* a strap of a registered screen draws a keycap, up to the last results check */
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(assets, &api);
+    SteelPack_Unload();
     check_results_bounds(assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),

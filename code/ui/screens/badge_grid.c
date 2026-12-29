@@ -14,17 +14,33 @@ static constexpr float ALPHA_WHOLE = 255.0f;
 
 /* ---- the slide ------------------------------------------------------------------------------------------------------ */
 
+/**
+ * Finds the column at the left edge of the glass now. It starts fast and settles.
+ * @param slide The slide.
+ * @return The column, counted on past the end of the ring.
+ */
 float GridSlide_At(const GridSlide *slide) {
     const float t = (float)fmin(slide->at / GRID_SLIDE_SECONDS, 1.0), left = 1.0f - t;
     return slide->from + (slide->to - slide->from) * (1.0f - left * left * left);
 }
 
+/**
+ * Sends the columns some further from where they stand.
+ * @param slide The slide.
+ * @param columns How many, below 0 to the left.
+ */
 void GridSlide_Shift(GridSlide *slide, int columns) {
     slide->from = GridSlide_At(slide);
     slide->to += (float)columns;
     slide->at = 0.0;
 }
 
+/**
+ * Moves the slide by a time.
+ * @param slide The slide.
+ * @param seconds The time.
+ * @return True while the picture changes.
+ */
 bool GridSlide_Step(GridSlide *slide, double seconds) {
     const bool moves = slide->at < GRID_SLIDE_SECONDS;
     slide->at += seconds;
@@ -44,6 +60,10 @@ static int wrapped(const BadgeGrid *grid, int column) {
     return rest < 0 ? rest + grid->columns : rest;
 }
 
+/**
+ * Takes every item off the grid.
+ * @param grid The grid.
+ */
 void BadgeGrid_Clear(BadgeGrid *grid) {
     for (int column = 0; column < BADGE_GRID_COLUMNS; column++) {
         for (int row = 0; row < BADGE_GRID_ROWS; row++) {
@@ -53,8 +73,17 @@ void BadgeGrid_Clear(BadgeGrid *grid) {
     grid->columns = 0;
 }
 
+/**
+ * Puts an item on a place.
+ * @param grid The grid.
+ * @param column The column.
+ * @param row The row.
+ * @param item The item.
+ * @return False for a place past the last column or row.
+ */
 bool BadgeGrid_Put(BadgeGrid *grid, int column, int row, int item) {
-    if (column < 0 || column >= BADGE_GRID_COLUMNS || row < 0 || row >= BADGE_GRID_ROWS) {
+    const bool across = column >= 0 && column < BADGE_GRID_COLUMNS, down = row >= 0 && row < BADGE_GRID_ROWS;
+    if (!across || !down) {
         return false;
     }
     grid->item[column][row] = (int16_t)item;
@@ -64,10 +93,22 @@ bool BadgeGrid_Put(BadgeGrid *grid, int column, int row, int item) {
     return true;
 }
 
+/**
+ * Tells whether the glass is too narrow for the grid.
+ * @param grid The grid.
+ * @return True when it scrolls.
+ */
 bool BadgeGrid_Scrolls(const BadgeGrid *grid) {
     return grid->columns > grid->shown;
 }
 
+/**
+ * Finds the item on a place.
+ * @param grid The grid.
+ * @param column The column, any number.
+ * @param row The row.
+ * @return The item, or BADGE_GRID_NONE.
+ */
 int BadgeGrid_At(const BadgeGrid *grid, int column, int row) {
     if (grid->columns < 1 || row < 0 || row >= BADGE_GRID_ROWS) {
         return BADGE_GRID_NONE;
@@ -75,6 +116,11 @@ int BadgeGrid_At(const BadgeGrid *grid, int column, int row) {
     return grid->item[wrapped(grid, column)][row];
 }
 
+/**
+ * Finds the item under the cursor.
+ * @param grid The grid.
+ * @return The item, or BADGE_GRID_NONE.
+ */
 int BadgeGrid_Under(const BadgeGrid *grid) {
     return BadgeGrid_At(grid, grid->column, grid->row);
 }
@@ -98,7 +144,10 @@ static int near_row(const BadgeGrid *grid, int column, int row) {
     return BADGE_GRID_NONE;
 }
 
-/** Shifts a grid that scrolls until the glass shows the column of the cursor, by the shorter way. */
+/**
+ * Shifts a grid that scrolls until the glass shows the column of the cursor, by the shorter way.
+ * @param grid The grid.
+ */
 static void reveal(BadgeGrid *grid) {
     if (!BadgeGrid_Scrolls(grid)) {
         grid->slide = (GridSlide){.at = GRID_SLIDE_SECONDS};
@@ -112,6 +161,11 @@ static void reveal(BadgeGrid *grid) {
     GridSlide_Shift(&grid->slide, right <= left ? right : -left);
 }
 
+/**
+ * Says how many columns the glass has room for and brings the cursor into it.
+ * @param grid The grid.
+ * @param shown The whole columns.
+ */
 void BadgeGrid_Fit(BadgeGrid *grid, int shown) {
     grid->shown = shown > 1 ? shown : 1;
     if (grid->columns < 1) {
@@ -125,6 +179,12 @@ void BadgeGrid_Fit(BadgeGrid *grid, int shown) {
     reveal(grid);
 }
 
+/**
+ * Puts the cursor on an item.
+ * @param grid The grid.
+ * @param item The item.
+ * @return False for an item the grid has not.
+ */
 bool BadgeGrid_Select(BadgeGrid *grid, int item) {
     for (int column = 0; item != BADGE_GRID_NONE && column < grid->columns; column++) {
         for (int row = 0; row < BADGE_GRID_ROWS; row++) {
@@ -155,6 +215,13 @@ static bool move_down(BadgeGrid *grid, int down) {
     return false;
 }
 
+/**
+ * Moves the cursor to the next item in a direction.
+ * @param grid The grid.
+ * @param across -1 for left, 1 for right, else 0.
+ * @param down -1 for up, 1 for down, else 0.
+ * @return Whether it moved.
+ */
 bool BadgeGrid_Move(BadgeGrid *grid, int across, int down) {
     if (down != 0) {
         return move_down(grid, down);
@@ -172,6 +239,12 @@ bool BadgeGrid_Move(BadgeGrid *grid, int across, int down) {
     return false;
 }
 
+/**
+ * Shifts the grid by columns under the cursor.
+ * @param grid The grid.
+ * @param columns How many, below 0 for the previous page.
+ * @return False for a grid the glass holds whole.
+ */
 bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
     if (!BadgeGrid_Scrolls(grid) || columns == 0) {
         return false;
@@ -183,12 +256,24 @@ bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
     return true;
 }
 
+/**
+ * Moves the slide of the grid by a time.
+ * @param grid The grid.
+ * @param seconds The time.
+ * @return True while the picture changes.
+ */
 bool BadgeGrid_Step(BadgeGrid *grid, double seconds) {
     return GridSlide_Step(&grid->slide, seconds);
 }
 
 /* ---- the nodes ------------------------------------------------------------------------------------------------------ */
 
+/**
+ * Counts the columns of a glass.
+ * @param look The layout.
+ * @param width The width of the glass in cells.
+ * @return The whole columns, at least 1.
+ */
 int BadgeGrid_Room(const BadgeGridLook *look, float width) {
     const float gap = look->pitch_x - look->side;
     const int room = (int)floorf((width + gap) / look->pitch_x);
@@ -242,6 +327,17 @@ static float share_of(float along, int shown) {
     return fmaxf(fminf(fminf(left, right), 1.0f), 0.0f);
 }
 
+/**
+ * Builds the nodes of the grid.
+ * @param grid The grid.
+ * @param look Its layout.
+ * @param ids Its ids.
+ * @param left The left end of the glass.
+ * @param width The width of the glass.
+ * @param draw Draws an item.
+ * @param user Handed to draw.
+ * @return A page, valid until the next build.
+ */
 MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const BadgeGridIds *ids, float left, float width,
                          BadgeGridDraw draw, void *user) {
     static GridNodes nodes;

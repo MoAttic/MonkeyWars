@@ -46,6 +46,10 @@ static struct Page {
 
 static HonorsAwards s_awards;
 
+/**
+ * Says where the awards come from.
+ * @param awards The calls, or nullptr for the medals alone.
+ */
 void Honors_SetAwards(const HonorsAwards *awards) {
     s_awards = awards != nullptr ? *awards : (HonorsAwards){0};
 }
@@ -148,7 +152,10 @@ static int read_player(void) {
     return status;
 }
 
-/** Lays the grid of the CAREER CONSOLE out: only what is earned, the medals in their order, the icons and then the awards. */
+/**
+ * Lays the grid of the CAREER CONSOLE out: only what is earned, the medals in their order, the icons and then the awards.
+ * @param rows The rows of the grid.
+ */
 static void fill_career(int rows) {
     int count = 0;
     BadgeGrid_Clear(&s_page.grid);
@@ -376,8 +383,14 @@ static const MwuiNode k_awards_glass[] = {
 };
 
 /**
- * Draws a badge of AWARDS: an earned one in colour, a medal that is not earned as its empty socket, and any other award that is not
- * earned as a faint mark.
+ * Draws a badge of AWARDS: an earned one in colour, a medal that is not earned as its empty socket, and any other award that is
+ * not earned as a faint mark.
+ * @param user Unused.
+ * @param item The item.
+ * @param at The box around the badge.
+ * @param share How far it is on the glass, above 0 to 1.
+ * @param out Receives the nodes.
+ * @return How many nodes there are.
  */
 static int draw_award(void *user, int item, MwuiCells at, float share, MwuiNode *out) {
     bool held = false;
@@ -509,6 +522,12 @@ static float motion_share(const BayMotion *motion) {
 
 /**
  * Draws a tile of the console: its frame, and the badge or the count of the icons in it.
+ * @param user Unused.
+ * @param item The item.
+ * @param at The box around the badge.
+ * @param share How far it is on the glass, above 0 to 1.
+ * @param out Receives the nodes.
+ * @return How many nodes there are.
  */
 static int draw_career(void *user, int item, MwuiCells at, float share, MwuiNode *out) {
     static char icons[16];
@@ -753,6 +772,13 @@ static int press_row(int owner, int id, HonorsWish *wish) {
     return MOTECH_OK;
 }
 
+/**
+ * Handles an action of AWARDS or the CAREER CONSOLE.
+ * @param owner The page.
+ * @param action The action.
+ * @param wish Receives what is left to the program.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or the status of the page.
+ */
 int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
     if (action == nullptr || wish == nullptr) {
         return MOTECH_ERR_INVALID;
@@ -788,6 +814,10 @@ int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
     return status == MOTECH_OK && *wish == HONORS_WISH_NONE ? UI_ScreenRefresh(owner) : status;
 }
 
+/**
+ * Puts a page at its start.
+ * @param owner The page.
+ */
 void Honors_Enter(int owner) {
     s_page = (struct Page){0};
     aim(&s_page.bay, false);
@@ -806,11 +836,16 @@ void Honors_Enter(int owner) {
     (void)BadgeGrid_Select(&s_page.grid, opening_item()); /* a grid with nothing on it has no cursor */
 }
 
+/**
+ * Moves the slide of the grid, the bay and the drawer.
+ * @param seconds Length of the step.
+ * @return MOTECH_OK or the status of the page.
+ */
 int Honors_Step(double seconds) {
     static float s_columns;
     const int top = UI_ScreenTop(UI_LAYER_MENU);
-    const bool career = top == HONORS_OWNER_CAREER;
-    if ((top != HONORS_OWNER_AWARDS && !career) || !UI_SceneSettled(UI_LAYER_MENU)) {
+    const bool career = top == HONORS_OWNER_CAREER, page = career || top == HONORS_OWNER_AWARDS;
+    if (!page || !UI_SceneSettled(UI_LAYER_MENU)) {
         return MOTECH_OK; /* the page moves once its doors have shut */
     }
     const float columns = page_columns(career ? &s_career_widen : &k_awards_widen);
@@ -826,6 +861,16 @@ int Honors_Step(double seconds) {
 
 /* ---- the models ----------------------------------------------------------------------------------------------------- */
 
+/**
+ * Places a model in a bay at the left side of a page.
+ * @param target_w The width of the target.
+ * @param target_h The height of the target.
+ * @param widen How the page widens.
+ * @param stand Where the model stands.
+ * @param bay The middle of the bay.
+ * @param closer How many times larger it is drawn.
+ * @return The box of the picture of the menu camera.
+ */
 MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *widen, HonorsPoint stand, HonorsPoint bay, float closer) {
     /* The picture of the camera is 4:3 and as tall as the page, about the middle of the menu grid. */
     static constexpr float PICTURE_W = MWUI_PAGE_ROWS * 4.0f / 3.0f, PICTURE_X = 0.5f * (MWUI_PAGE_COLUMNS - PICTURE_W);
@@ -834,20 +879,30 @@ MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *wide
     return mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, widen, cells, MWUI_HOLD_LEFT);
 }
 
+/**
+ * Names the model of AWARDS or the CAREER CONSOLE.
+ * @param owner The page.
+ * @param target_w The width of the target.
+ * @param target_h The height of the target.
+ * @param out Receives it.
+ * @return False when the page shows none.
+ */
 bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
     static constexpr float AWARDS_CLOSER = 0.62f, CAREER_CLOSER = 1.25f, ICONS_CLOSER = 0.53f;
     const int item = BadgeGrid_Under(&s_page.grid);
-    const bool career = owner == HONORS_OWNER_CAREER, sized = target_w > 0.0f && target_h > 0.0f;
-    if (out == nullptr || !sized || (owner != HONORS_OWNER_AWARDS && !career) || !item_held(item)) {
+    const bool career = owner == HONORS_OWNER_CAREER, page = career || owner == HONORS_OWNER_AWARDS;
+    const bool sized = target_w > 0.0f && target_h > 0.0f;
+    if (!page || !sized || !item_held(item)) {
         return false;
     }
     const float middle = k_career_bay.x + 0.5f * (k_career_bay.w + (float)s_career_widen.extra);
     const HonorsPoint bay = career ? (HonorsPoint){middle, CAREER_AWARD_Y} : AWARDS_BAY;
     const bool icons = item == HONORS_ITEM_ICONS;
-    const float closer = (career ? CAREER_CLOSER : AWARDS_CLOSER) * (icons ? ICONS_CLOSER : 1.0f);
+    const float page_closer = career ? CAREER_CLOSER : AWARDS_CLOSER, own_closer = icons ? ICONS_CLOSER : 1.0f;
+    const HonorsPoint stand = icons ? HONORS_STAND_ICONS : HONORS_STAND_MEDAL;
+    const MwuiWiden *widen = career ? &s_career_widen : &k_awards_widen;
     out->item = item;
-    out->picture = Honors_BayPicture(target_w, target_h, career ? &s_career_widen : &k_awards_widen,
-                                     icons ? HONORS_STAND_ICONS : HONORS_STAND_MEDAL, bay, closer);
+    out->picture = Honors_BayPicture(target_w, target_h, widen, stand, bay, page_closer * own_closer);
     return true;
 }
 
@@ -872,6 +927,9 @@ static const char *honors_text(void *state, const char *key) {
     return strcmp(key, PAGE_STRAP_CAP_KEY) == 0 ? PageStrapCap() : UI_BadgesWords(key);
 }
 
+/**
+ * Registers the three screens. A refused one stops the program.
+ */
 void UI_ScreensHonors(void) {
     static const UI_ScreenDef defs[] = {
         {.owner = HONORS_OWNER_HUB, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Honors", .build = build_hub,

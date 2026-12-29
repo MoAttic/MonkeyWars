@@ -89,8 +89,10 @@ static void place(int item, bool turns) {
     } else if (item < HONORS_ITEM_AWARD) {
         model = map ? MEDAL_MODEL : MEDAL_FEATS_MODEL + item - MEDAL_MAPS;
     }
-    Menu_PlaceModel(&s_item, model, icons ? ICON_SCALE : MEDAL_SCALE, icons ? k_icon_place : k_medal_place,
-                    turns ? 0.0f : REST_ANGLE, turns ? (icons ? ICON_TURN : MEDAL_TURN) : 0.0f);
+    const f32 scale = icons ? ICON_SCALE : MEDAL_SCALE, turn = icons ? ICON_TURN : MEDAL_TURN;
+    const CVector3 stand = icons ? k_icon_place : k_medal_place;
+    const f32 angle = turns ? 0.0f : REST_ANGLE, speed = turns ? turn : 0.0f;
+    Menu_PlaceModel(&s_item, model, scale, stand, angle, speed);
     s_item.flags = map ? item : 0;
 }
 

@@ -821,8 +821,7 @@ static void badges(void) {
     const MwuiNode *root = def ? def->build(def->state, &focus) : nullptr;
     check(root && focus == BADGES_ID_MEDAL_FIRST && count_nodes(root, MWUI_BUTTON, BADGES_ID_MEDAL_FIRST) == BADGES_MEDAL_TOTAL,
           "Badges opens on the first of its 50 medals");
-    check(def && def->backdrop == UI_BACKDROP_BLACK && count_rock(root) == 1 && strcmp(def->name, "N64 medals") == 0 &&
-              strcmp(badge_words("badges.title"), "N64 MEDALS") == 0,
+    check(def && def->backdrop == UI_BACKDROP_BLACK && count_rock(root) == 1 && strcmp(def->name, "N64 medals") == 0,
           "Badges is a black page with one pane of rock, named N64 MEDALS");
     const int count =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;

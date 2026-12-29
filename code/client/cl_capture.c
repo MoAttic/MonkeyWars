@@ -208,7 +208,10 @@ bool CL_CaptureMenu(uint32_t number) {
     const int length = snprintf(path, sizeof path, "%s/menu_%06u.ppm", capture.directory, number);
     const bool named = capture.directory[0] != '\0' && length > 0 && (size_t)length < sizeof path;
     const bool saved = named && capture.save && capture.save(path);
-    (void)fprintf(stderr, "capture: %s menu %u %s\n", saved ? "wrote" : "FAILED", number, named ? path : "with no cl_shotDir");
+    if (saved)
+        (void)fprintf(stderr, "capture: wrote menu %u %s\n", number, path);
+    else
+        (void)fprintf(stderr, "capture: FAILED menu %u, cannot write it into cl_shotDir \"%s\"\n", number, capture.directory);
     return saved;
 }
 

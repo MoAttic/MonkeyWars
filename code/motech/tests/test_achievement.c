@@ -228,6 +228,11 @@ static int service_progress(void *self, const char *id, uint32_t value, uint32_t
     return MOTECH_ERR_IO;
 }
 
+/**
+ * Tells whether the service draws a banner.
+ * @param self The service.
+ * @return True when it does.
+ */
 static bool service_banner(void *self) {
     return ((const Service *)self)->banner;
 }
@@ -264,6 +269,10 @@ static void sinks(void) {
     motech_achievements_close(all);
 }
 
+/**
+ * Runs the cases.
+ * @return 0.
+ */
 int main(void) {
     data_files();
     counters();

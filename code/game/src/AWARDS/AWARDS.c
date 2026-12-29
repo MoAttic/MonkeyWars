@@ -538,12 +538,11 @@ static void report_match(int player, const Finished *match, bool won) {
     if (all == nullptr) {
         return;
     }
+    const uint32_t kills = record->score > 0 ? (uint32_t)record->score : 0u;
     const struct {
         const char *counter;
         uint32_t by;
-    } counts[] = {{"match.played", 1u},
-                  {"match.wins", won ? 1u : 0u},
-                  {"match.kills", record->score > 0 ? (uint32_t)record->score : 0u}};
+    } counts[] = {{"match.played", 1u}, {"match.wins", (uint32_t)won}, {"match.kills", kills}};
     games_of(record, games);
     motech_achievements_begin(all);
     for (int i = 0; i < 2; i++) {

@@ -191,6 +191,13 @@ static int read_file(MoTechAchievements *all, const char *path) {
     return is_text(Com_JsonMember(all->document, "schema"), MOTECH_ACHIEVEMENT_SCHEMA) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
+/**
+ * Opens a profile. A file that is no profile stays as it is.
+ * @param fs The file system, which outlives the profile.
+ * @param path The file, or nullptr for a profile in memory.
+ * @param out Receives the profile.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or the refusal of the read.
+ */
 int motech_achievements_open(const MoTechFs *fs, const char *path, MoTechAchievements **out) {
     if (fs == nullptr || out == nullptr) {
         return MOTECH_ERR_INVALID;
@@ -224,6 +231,10 @@ static void free_entry(Entry *entry) {
     *entry = (Entry){0};
 }
 
+/**
+ * Frees a profile, nullptr for none.
+ * @param all The profile.
+ */
 void motech_achievements_close(MoTechAchievements *all) {
     if (all == nullptr) {
         return;
@@ -237,6 +248,15 @@ void motech_achievements_close(MoTechAchievements *all) {
 }
 
 /* ---- the data file of a game ---------------------------------------------------------------------------------------- */
+
+/**
+ * Tells whether a name of a game or a counter may stand in the profile.
+ * @param name The name.
+ * @return False for none, an empty one and one that is too long.
+ */
+static bool name_known(const char *name) {
+    return name != nullptr && name[0] != '\0' && strlen(name) < MOTECH_ACHIEVEMENT_ID_BYTES;
+}
 
 /**
  * Tells whether an id belongs to a game.
@@ -441,12 +461,21 @@ static int settle(MoTechAchievements *all, size_t from, bool notice) {
     return status;
 }
 
+/**
+ * Holds the file and the sinks back while a game reports several counters.
+ * @param all The profile.
+ */
 void motech_achievements_begin(MoTechAchievements *all) {
     if (all != nullptr) {
         all->holds = true;
     }
 }
 
+/**
+ * Writes what was held back and then tells the sinks.
+ * @param all The profile.
+ * @return MOTECH_OK or the refusal of the file system.
+ */
 int motech_achievements_commit(MoTechAchievements *all) {
     if (all == nullptr) {
         return MOTECH_ERR_INVALID;
@@ -457,9 +486,17 @@ int motech_achievements_commit(MoTechAchievements *all) {
     return status;
 }
 
+/**
+ * Adds the achievements of one game, all of them or none.
+ * @param all The profile.
+ * @param game The game.
+ * @param json Its data file.
+ * @param bytes The size of the file.
+ * @return MOTECH_OK, or why the file is refused.
+ */
 int motech_achievement_load(MoTechAchievements *all, const char *game, const void *json, size_t bytes) {
     size_t read = 0;
-    if (all == nullptr || game == nullptr || game[0] == '\0' || json == nullptr) {
+    if (all == nullptr || json == nullptr || !name_known(game)) {
         return MOTECH_ERR_INVALID;
     }
     Com_Json *file = Com_JsonParse(json, bytes);
@@ -476,15 +513,6 @@ int motech_achievement_load(MoTechAchievements *all, const char *game, const voi
 }
 
 /* ---- counters ------------------------------------------------------------------------------------------------------- */
-
-/**
- * Tells whether a name of a game or a counter may stand in the profile.
- * @param name The name.
- * @return False for none, an empty one and one that is too long.
- */
-static bool name_known(const char *name) {
-    return name != nullptr && name[0] != '\0' && strlen(name) < MOTECH_ACHIEVEMENT_ID_BYTES;
-}
 
 /**
  * Tells the sinks how far the locked entries of a counter are. A refusal costs nothing: the next value tells it anew.
@@ -537,29 +565,73 @@ static int raise_counter(MoTechAchievements *all, const char *game, const char *
     return status;
 }
 
+/**
+ * Reports a counter. A new unlock raises a notice.
+ * @param all The profile.
+ * @param game The game.
+ * @param counter The counter.
+ * @param value Its value.
+ * @return MOTECH_OK or the refusal of the report.
+ */
 int motech_achievement_report(MoTechAchievements *all, const char *game, const char *counter, uint32_t value) {
     return raise_counter(all, game, counter, value, true);
 }
 
+/**
+ * Takes over what a player had before, with no notice.
+ * @param all The profile.
+ * @param game The game.
+ * @param counter The counter.
+ * @param value Its value.
+ * @return MOTECH_OK or the refusal of the report.
+ */
 int motech_achievement_adopt(MoTechAchievements *all, const char *game, const char *counter, uint32_t value) {
     return raise_counter(all, game, counter, value, false);
 }
 
+/**
+ * Adds to a counter. The sum stops at UINT32_MAX.
+ * @param all The profile.
+ * @param game The game.
+ * @param counter The counter.
+ * @param by What is added.
+ * @return MOTECH_OK or the refusal of the report.
+ */
 int motech_achievement_count(MoTechAchievements *all, const char *game, const char *counter, uint32_t by) {
     const uint32_t held = motech_achievement_counter(all, game, counter);
     return motech_achievement_report(all, game, counter, by > UINT32_MAX - held ? UINT32_MAX : held + by);
 }
 
+/**
+ * Reads a counter.
+ * @param all The profile.
+ * @param game The game.
+ * @param counter The counter.
+ * @return Its value, 0 for one never reported.
+ */
 uint32_t motech_achievement_counter(const MoTechAchievements *all, const char *game, const char *counter) {
     return all != nullptr && name_known(game) && name_known(counter) ? counter_of(all, game, counter) : 0u;
 }
 
 /* ---- the list ------------------------------------------------------------------------------------------------------- */
 
+/**
+ * Counts the loaded achievements.
+ * @param all The profile.
+ * @return How many there are in all games.
+ */
 size_t motech_achievement_total(const MoTechAchievements *all) {
     return all != nullptr ? all->count : 0;
 }
 
+/**
+ * Reads one achievement.
+ * @param all The profile.
+ * @param index Its place in the order of loading.
+ * @param out Receives it, or nullptr.
+ * @param state Receives how far the player is, or nullptr.
+ * @return False past the last one.
+ */
 bool motech_achievement_at(const MoTechAchievements *all, size_t index, MoTechAchievement *out, MoTechAchievementState *state) {
     if (index >= motech_achievement_total(all)) {
         return false;
@@ -603,6 +675,12 @@ static bool sink_draws(const MoTechAchievements *all) {
     return false;
 }
 
+/**
+ * Takes the oldest unlock the player was not told of.
+ * @param all The profile.
+ * @param index Receives it, or nullptr.
+ * @return False when none waits.
+ */
 bool motech_achievement_take_notice(MoTechAchievements *all, size_t *index) {
     for (size_t i = 0; i < motech_achievement_total(all); i++) {
         const bool waits = all->entries[i].notice;
@@ -618,6 +696,12 @@ bool motech_achievement_take_notice(MoTechAchievements *all, size_t *index) {
     return false;
 }
 
+/**
+ * Adds a sink and tells it every unlock there is.
+ * @param all The profile.
+ * @param sink The table, which is copied.
+ * @return MOTECH_OK or why the table is refused.
+ */
 int motech_achievement_add_sink(MoTechAchievements *all, const MoTechAchievementSink *sink) {
     if (all == nullptr || sink == nullptr) {
         return MOTECH_ERR_INVALID;

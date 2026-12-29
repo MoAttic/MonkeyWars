@@ -3,11 +3,11 @@
  * drawer and steps through four players, the CAREER CONSOLE opens with its left console alone and slides a drawer in whose words
  * follow what was pressed, and N64 MEDALS holds the medals of the cartridge and no hint. */
 #include <math.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "game/include/PORT/ACHIEVEMENTS.H"
 #include "game/include/PORT/MENU_SEAM.H"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/trials_screens.h"
@@ -32,7 +32,7 @@ void G_BadgesNext(void) {
 }
 int G_BadgesPlayer(int player, BadgesPlayer *out) {
     *out = (BadgesPlayer){.rank = "ASSASSIN"};
-    (void)snprintf(out->name, sizeof out->name, "SEAT%d", player + 1);
+    Com_Text(out->name, sizeof out->name, "SEAT%d", player + 1);
     memcpy(out->medal, s_medals, sizeof out->medal);
     return MOTECH_OK;
 }
@@ -71,7 +71,7 @@ static void set_player(int medals, int icons, int awards, int held) {
     for (int i = 0; i < awards; i++) {
         s_awards[i] = (HonorsAward){.goal = "PLAY A MATCH ONLINE", .owner = "MONKEY WARS", .picture = "0180", .held = i < held,
                                     .when = i < held ? 1000 + i : 0};
-        (void)snprintf(s_awards[i].name, sizeof s_awards[i].name, "AWARD %d", i);
+        Com_Text(s_awards[i].name, sizeof s_awards[i].name, "AWARD %d", i);
     }
 }
 

@@ -10,7 +10,13 @@
 
 enum { MEDALS = AWARD_SLOTS_MEDALS };
 
-/** The items of a grid from the top left to the bottom right, those of the first six columns. */
+/**
+ * Finds the item on a place.
+ * @param grid The grid.
+ * @param column The column.
+ * @param row The row.
+ * @return The item, or BADGE_GRID_NONE.
+ */
 static int item_at(const BadgeGrid *grid, int column, int row) {
     return BadgeGrid_At(grid, column, row);
 }
@@ -105,6 +111,15 @@ static void pages(void) {
     Test_Check(grid.slide.to == 3.0f, "a narrower glass keeps the cursor in view");
 }
 
+/**
+ * Draws an item as one box.
+ * @param user Unused.
+ * @param item The item.
+ * @param at The box around the badge.
+ * @param share How far it is on the glass, above 0 to 1.
+ * @param out Receives the nodes.
+ * @return One node.
+ */
 static int draw_one(void *user, int item, MwuiCells at, float share, MwuiNode *out) {
     (void)user;
     (void)item;
@@ -147,6 +162,10 @@ static void nodes(void) {
     Test_Check(page.child_count < BADGE_GRID_NODES, "the nodes have room");
 }
 
+/**
+ * Runs the cases.
+ * @return 0.
+ */
 int main(void) {
     slots();
     moves();

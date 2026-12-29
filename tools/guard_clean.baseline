@@ -2,7 +2,7 @@ clean.boolean-chain cmake/tools/deb_record.c 5
 clean.boolean-chain cmake/tools/glow_icon.c 2
 clean.boolean-chain cmake/tools/host_run.c 2
 clean.boolean-chain cmake/tools/pointer_truncation.c 1
-clean.boolean-chain code/assets/builtin_art.c 2
+clean.boolean-chain code/assets/builtin_art.c 1
 clean.boolean-chain code/assets/model_events.c 3
 clean.boolean-chain code/assets/pack_level.c 2
 clean.boolean-chain code/assets/pack_manifest.c 2

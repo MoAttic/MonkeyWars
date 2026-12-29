@@ -2,7 +2,6 @@
 /* A finished match reports to the profile of each human, over files in memory: the medals of the cartridge one to one, the trophy from
  * the medals and the icon count alone, the counters of the port and of a mod, and the badges the results screens show. The profile
  * record is never written. */
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,6 +13,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "motech/pack.h"
 #include "qcommon/com_badge_seed.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "ui/ui_screen.h"
 
@@ -59,7 +59,7 @@ static int fs_write(void *self, const char *path, const void *data, size_t size)
     (void)self;
     file = file != nullptr ? file : file_of("");
     Test_Check(file != nullptr && size < FILE_BYTES, "the disk has room");
-    (void)snprintf(file->path, sizeof file->path, "%s", path);
+    Com_Text(file->path, sizeof file->path, "%s", path);
     memcpy(file->bytes, data, size);
     file->bytes[size] = '\0';
     file->size = size;
@@ -205,7 +205,7 @@ static void a_mod(void) {
                                " \"goal\": \"Win\", \"metal\": \"bronze\", \"counter\": \"match.wins\", \"target\": 1}]}";
     struct File *file = file_of("");
     Test_Check(file != nullptr, "room for the mod");
-    (void)snprintf(file->path, sizeof file->path, "mods/arcade/achievements.json");
+    Com_Text(file->path, sizeof file->path, "mods/arcade/achievements.json");
     memcpy(file->bytes, json, sizeof json);
     file->size = sizeof json - 1;
     Test_Check(motech_vfs_add_layer(s_vfs, "arcade", "mods/arcade") == MOTECH_OK, "the mod mounts");

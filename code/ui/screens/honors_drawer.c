@@ -61,6 +61,14 @@ static void add_words(Drawer *drawer, const char *words, MwuiAlign align, float 
                            .bank = UI_FONT_STYLE_THIN_GOLD, .align = align, .cells = {WORDS_X, y, WORDS_W, LINE_H}});
 }
 
+/**
+ * Cuts words into lines at their spaces.
+ * @param words The words.
+ * @param width The most characters of a line.
+ * @param lines Receives the lines.
+ * @param most The room of lines.
+ * @return How many lines there are.
+ */
 int HonorsDrawer_Wrap(const char *words, int width, char lines[][HONORS_GOAL_BYTES], int most) {
     int count = 0;
     while (*words != '\0' && count < most) {
@@ -224,6 +232,12 @@ static const struct {
 
 /* ---- the console ---------------------------------------------------------------------------------------------------- */
 
+/**
+ * Builds the drawer: its steel, its glass, the word on its strap and what its kind says.
+ * @param view What it says.
+ * @param share How far it is in, above 0 to 1.
+ * @return A page held to the right side, valid until the next build.
+ */
 MwuiNode HonorsDrawer_Build(const HonorsDrawerView *view, float share) {
     static Drawer drawer;
     static const MwuiNode steel[] = {PAGE_PICTURE(UI_ART_CONSOLE_RIGHT, 0, 2, 100, 217), PAGE_BAY_GLASS(16, 15, 66, 80),

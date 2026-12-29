@@ -613,6 +613,18 @@ static MwuiAction press_strap(const MwuiBox *boxes, int count)
 }
 
 /**
+ * Shifts a page that scrolls sideways.
+ * @param nav the navigation
+ * @param boxes the solved boxes, the root of the page first
+ * @param way -1 for the previous page, 1 for the next one
+ * @return the action, none on any other page
+ */
+static MwuiAction turn_page(const MwuiNav *nav, const MwuiBox *boxes, int way)
+{
+    return boxes[0].node->sideways ? act(MWUI_ACT_PAGE, nav->focus, way) : act(MWUI_ACT_NONE, 0, 0);
+}
+
+/**
  * Answers one input. The row bit of the answer is not raised yet.
  * @param nav the navigation
  * @param boxes the solved boxes
@@ -647,9 +659,9 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
     case MWUI_IN_OPTIONS:
         return press_strap(boxes, count);
     case MWUI_IN_PREV_PAGE:
-    case MWUI_IN_NEXT_PAGE: /* the first box is the root of the page */
-        return boxes[0].node->sideways ? act(MWUI_ACT_PAGE, nav->focus, input == MWUI_IN_NEXT_PAGE ? 1 : -1)
-                                       : act(MWUI_ACT_NONE, 0, 0);
+        return turn_page(nav, boxes, -1);
+    case MWUI_IN_NEXT_PAGE:
+        return turn_page(nav, boxes, 1);
     }
     return act(MWUI_ACT_NONE, 0, 0);
 }

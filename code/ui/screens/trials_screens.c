@@ -425,7 +425,7 @@ static const MwuiNode k_badges_empty[] = {
     PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11),
 };
 static const MwuiNode k_badges_medal[] = {
-    PAGE_WORDS("badges.title", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 8, 158, 9),
+    PAGE_WORDS("=N64 MEDALS", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 8, 158, 9),
     PAGE_WORDS("badges.medal", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 204, 158, 9),
 };
 
@@ -461,7 +461,8 @@ bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *pictur
     BadgesPlayer shown;
     int player = 0;
     const bool sized = target_w > 0.0f && target_h > 0.0f;
-    if (!sized || G_BadgesChoices(&player) != MOTECH_OK || G_BadgesPlayer(player, &shown) != MOTECH_OK || !shown.medal[s_medal]) {
+    const bool known = G_BadgesChoices(&player) == MOTECH_OK && G_BadgesPlayer(player, &shown) == MOTECH_OK;
+    if (!sized || !known || !shown.medal[s_medal]) {
         return false;
     }
     *medal = s_medal;
@@ -587,9 +588,6 @@ const char *UI_BadgesWords(const char *key) {
     }
     if (strcmp(key, "badges.strap") == 0) {
         return RomText(ROM_TEXT_PLAYERS);
-    }
-    if (strcmp(key, "badges.title") == 0) {
-        return "N64 MEDALS";
     }
     if (strcmp(key, "badges.medal") == 0) {
         return shown.medal[s_medal] ? G_BadgesMedalName(s_medal) : "";

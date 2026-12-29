@@ -631,7 +631,7 @@ static void medals(void) {
         s_view.seat[2].medals = 1;
         s_view.seat[2].medal[0] = 113;
         s_view.seat[2].awards = 1;
-        (void)snprintf(s_view.seat[2].award[0], sizeof s_view.seat[2].award[0], "award/4");
+        memcpy(s_view.seat[2].award[0], "award/4", sizeof "award/4");
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
         const MwuiNode *rows = &root->children[ROWS];
         const MwuiNode *two = &rows[0].children[MEDALS], *one = &rows[2].children[MEDALS];

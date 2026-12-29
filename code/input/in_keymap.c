@@ -436,7 +436,8 @@ static int names_menu(void *user, const char *statement)
     int player = 0;
     int target = 0;
     const bool menu = IN_CommandParse(statement, &player, &target) && player == IN_PLAYER_MENU;
-    return menu && (*wanted == IN_MENU_COUNT || *wanted == target) ? 1 : 0;
+    const bool named = *wanted == IN_MENU_COUNT || *wanted == target;
+    return menu && named ? 1 : 0;
 }
 
 /**

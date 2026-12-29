@@ -15,7 +15,11 @@ Every platform uses the same folders.
 | `packs/<id>/<id>.rompack` or `.modpak` | additive packs, mounted at start and on **Refresh** |
 | `overrides/ragewars/` | loose files of your own over the game packs |
 | `downloads/` | reserved for modpaks that a server sends. Nothing in it is mounted by itself |
-| `config/`, `saves/`, `cache/`, `logs/`, `crashes/` | settings, profiles, caches and reports |
+| `saves/*.mpk` | the Controller Paks, which hold the progress of *Turok: Rage Wars* alone |
+| `saves/<pak>.<number>.save.json` | the progress of a player in every other game, mod, pack and mode |
+| `config/`, `cache/`, `logs/`, `crashes/` | settings, caches and reports |
+
+[Games on MonkeyWars](Games.md) says which progress goes where.
 
 `packs/` is the only folder that is read for additive packs. An additive pack in `mods/` is refused with a line on stderr.
 

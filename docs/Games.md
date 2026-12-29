@@ -1,0 +1,75 @@
+# Games on MonkeyWars
+
+MonkeyWars is the engine and the port: the window, input, sound, renderer, menus, packs, mods, network play and save files. It
+is no game by itself.
+
+*Turok: Rage Wars* is a game on MonkeyWars. It stands beside *Turok 1*, *Turok 2* and *Turok 3* as an equal.
+`code/qcommon/com_game.c` holds one row for each:
+
+| Id | Game | Campaign in the Trials | Progress |
+|---|---|---|---|
+| `ragewars` | Turok: Rage Wars | THE ARENA | Controller Pak |
+| `turok1` | Turok: Dinosaur Hunter | LOST LAND | save file |
+| `turok2` | Turok 2: Seeds of Evil | SEEDS OF EVIL | save file |
+| `turok3` | Turok 3: Shadow of Oblivion | OBLIVION | save file |
+
+An id with no row is a mod or a pack, and its progress goes to the save file. The Catacombs and the modes of the menus belong to
+MonkeyWars and use the save file too.
+
+`code/game` holds the rules of *Turok: Rage Wars*, which every match runs on. The files of its cartridge are in
+`games/ragewars/`. The other games come as packs in `packs/<id>/`.
+
+## Where progress goes
+
+A player comes from a Controller Pak, which holds the name and the *Turok: Rage Wars* record. Player Select reads and makes
+players there. `code/game/src/PLAYERSTORE/PLAYER_STORE.c` alone decides where the progress of that player goes afterwards.
+
+| What was played | Store |
+|---|---|
+| A trial of the cartridge | the record on the Controller Pak |
+| A match on a cartridge arena, in a cartridge match type, with a cartridge fighter and cartridge weapons | the record on the Controller Pak |
+| A match on a pack arena, or with a pack fighter or a pack weapon in the hands of the player | the counts of those packs in the save file |
+| A match in Golden Arrow, Last Stand, Color Tag or Arsenal of War | the counts of that mode in the save file |
+| A Trials run on the map of a pack or in The Catacombs | the run, the bosses and the scores in the save file |
+| Anything while a mod that changes the rules is active | a record of that mod in the save file |
+
+What decides is what the player used. A bot with a pack fighter does not move a cartridge match to the save file. A match of the
+second group changes nothing in the record on the pak, also in memory, so a later save cannot carry it there.
+
+A mod changes the rules when it holds a file that is not
+[cosmetic](ContentAndNetplayContract.md#the-two-digests-of-a-pack). The first time a player joins such a mod, the mod copies the
+record from the pak. The two are apart from then on. Loose files in `overrides/ragewars/` are changes to *Turok: Rage Wars*
+itself and do not move its progress. When a mod is switched, every player goes back to Player Select.
+
+## The save file
+
+`saves/<pak>.<number>.save.json` belongs to one player. The number is the place of the player on the pak.
+
+| Member | Content |
+|---|---|
+| `packs.<pack>` | `matches`, `wins`, `frags` and the finished unlock `steps` |
+| `modes.<mode>` | `matches`, `wins` and `frags` of a mode of the menus |
+| `mods.<mod>.record` | the record of a player in a mod, two hex digits for each byte |
+| `trials.<map>` | the kept `run`, the beaten `bosses`, the `scores` and `done` |
+
+A guest has neither store.
+
+## Who writes a Controller Pak
+
+The test `controller_pak_writers` fails on any other caller.
+
+| Function | Caller |
+|---|---|
+| `Pak_PlayerSave` | `PLAYER_STORE.c`, for the record of *Turok: Rage Wars* |
+| `Pak_PlayerCreate` | `player_select.c`, for a new player |
+| `Pak_CardWrite` and `Pak_PlayersWrite` | `pak_card.c`, inside the two above |
+| `IN_PakWrite` | `pak_card.c` |
+| `IN_PakImage` and `IN_PakCommit` | `in_pak.c` and `in_pfs.c`, the device itself |
+| `IN_PfsAllocateFile`, `IN_PfsReadWriteFile` and `IN_PfsDeleteFile` | nobody |
+
+The device formats a pak file that does not exist yet, and **Import Pak** copies a file that the player picked.
+
+## Every other file
+
+Settings go to `config/config.cfg`. Caches, logs, crash reports, captures and the packs built from ROMs go to their own folders.
+None of them holds progress and none touches a Controller Pak.

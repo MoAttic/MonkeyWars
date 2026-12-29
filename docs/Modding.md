@@ -10,6 +10,12 @@ run. **Options -> Mods** lists the additive packs and the active mod. It install
 builds the packs of new ROMs in `roms/`, takes the packs added to `packs/` and reads the mod files again, with no
 restart. A pack that was removed stays loaded until the game restarts.
 
+## Progress
+
+A mod that changes the rules keeps the progress of its players in the save files of MonkeyWars and never writes to a Controller
+Pak. It starts from a copy of the player on the pak. A mod with cosmetic files alone plays on with that player. See
+[Games on MonkeyWars](Games.md).
+
 ## Search order
 
 A mod file has the path of the file it replaces. It is a loose file in the mod folder or an entry of a `.pk3` archive

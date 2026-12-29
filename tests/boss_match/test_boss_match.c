@@ -203,7 +203,10 @@ static void launch(void) {
     Test_Check(BossMatch_Begin(&setup) == MOTECH_ERR_FORMAT && !g_gameSettings.playerSettings[BOSS].enabled, "no body, no boss");
     s_ready = true;
     Test_Check(BossMatch_Tour() == nullptr && BossMatch_IntroSeats() == 1, "without a boss the arena keeps its own tour");
+    g_gameSettings.playerSettings[ALLY].rank = 2; /* a bot beside player 1, with the team Quickmatch dealt it */
     Test_Check(BossMatch_Begin(&setup) == MOTECH_OK, "the boss takes a seat");
+    Test_Check(g_gameSettings.playerSettings[0].rank == 0 && g_gameSettings.playerSettings[ALLY].rank == 0,
+               "the bot beside player 1 is on the same side");
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[BOSS];
     Test_Check(Fighter_Number(record) == PACK_CHARACTER_FIRST && record->team == 2 && record->rank == 1, "its body, tier and team");
     Test_Check(BossMatch_Tour() == s_spec->tour && BossMatch_IntroSeats() == BOSS + 1, "its pan takes the place of the tour");

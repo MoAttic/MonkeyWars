@@ -25,7 +25,8 @@ typedef struct BossMatchSetup {
 } BossMatchSetup;
 
 /**
- * Prepares a fight: seats the boss beside the players, who are seated already. Call it before Stage_StartConfiguredMatch.
+ * Prepares a fight: seats the boss against everyone who is seated already, players and their bots. The bots of the boss sit down
+ * after it. Call it before Stage_StartConfiguredMatch.
  * @return MOTECH_OK, or the refusal with its reason on stderr, which seats nobody.
  */
 int BossMatch_Begin(const BossMatchSetup *setup);

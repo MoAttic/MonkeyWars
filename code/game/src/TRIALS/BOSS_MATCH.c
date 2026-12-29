@@ -185,6 +185,11 @@ int BossMatch_Begin(const BossMatchSetup *setup) {
         (void)fprintf(stderr, "boss: %s: its body %s does not load\n", spec->name, spec->body);
         return MOTECH_ERR_FORMAT;
     }
+    /* Who sits here already fights the boss, also a bot that Quickmatch gave a team of its own. */
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
+        record->rank = record->enabled == 1 ? TEAM_PLAYERS : record->rank;
+    }
     /* A request names a cartridge character, so the boss joins as the body of a pack character and then takes its look. */
     u8 request[3] = {FIGHTER_BODY_CHARACTER + 1, (u8)setup->tier, TEAM_BOSS};
     const s32 seat = Random_AddStageOpponent(request);

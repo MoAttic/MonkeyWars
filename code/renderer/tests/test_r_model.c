@@ -1407,24 +1407,28 @@ static void test_solid_preview(void) {
     R_LightsSetShadowQuality(R_SHADOW_LOW);
     for (int solid = 0; solid < 2; ++solid) {
         bay.solid = solid != 0;
+        R_FramePacket body_frame = {0}, glow_frame = {0};
         frame_open();
         Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a blended part of a preview");
+        frame_close(&body_frame);
+        frame_open();
         Test_Check(R_ModelDraw(model, 1, bones, 2, &bay) == MOTECH_OK, "a glowing part of a preview");
-        R_FramePacket packet = {0};
-        frame_close(&packet);
-        const R_Pass *pass = packet.list.passes;
-        const R_DrawState *body = pass[0].draw_states, *glow = pass[1].draw_states;
-        Test_Check(glow->blend_mode == R_BLEND_ADDITIVE, "a part that adds its light keeps doing so");
+        frame_close(&glow_frame);
+        const R_Pass *pass = body_frame.list.passes;
+        const R_DrawState *body = pass->draw_states;
+        Test_Check(glow_frame.list.passes->draw_states->blend_mode == R_BLEND_ADDITIVE,
+                   "a part that adds its light keeps doing so");
         if (solid) {
             Test_Check(body->blend_mode == R_BLEND_NONE && body->depth_write && body->prim_color[3] == 1.0f,
                        "a solid part hides what is behind it");
             Test_Check(body->alpha_compare == R_ALPHA_COMPARE_THRESHOLD && near(body->alpha_cutoff, 1.0f / 255.0f),
                        "its texels with no alpha stay open");
-            Test_Check(pass[0].shadow_caster == 1u && pass[0].own_shadow == 1u, "and it shades itself");
+            Test_Check(pass->shadow_caster == 1u && pass->own_shadow == 1u, "and it shades itself");
         } else {
-            Test_Check(body->blend_mode == R_BLEND_ALPHA && pass[0].shadow_caster == 0, "a clear part casts nothing");
+            Test_Check(body->blend_mode == R_BLEND_ALPHA && pass->shadow_caster == 0, "a clear part casts nothing");
         }
-        R_FramePacketFree(&packet);
+        R_FramePacketFree(&body_frame);
+        R_FramePacketFree(&glow_frame);
     }
     R_LightsReset();
     R_ModelRelease(model);

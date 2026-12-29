@@ -26,7 +26,7 @@
 #include "fighter/fighter_pose.h"
 #include "qcommon/com_seat.h"
 #include "renderer/r_model.h"
-#include "ui/bay_fit.h"
+#include "ui/preview_bay.h"
 #include "fake_jobs.h"
 #include "test_check.h"
 
@@ -228,13 +228,13 @@ void Graphu64_UnpackFixedMatrix(float *matrix, void *record) {
 
 int g_geometryFogEffectEnabled = 1;
 R_ModelState g_selectPreviewState;
-MoTechSubViewportFit g_selectPreviewFit;
+PreviewBay g_selectPreviewBay;
 
-/** Lays the camera of the menu over a target, as the select pages do for a pack character. */
+/** Opens a bay of the menu and shows a pack character in it, as the select pages do. */
 static bool fit(float w, float h, MwuiRect cells, MwuiRect bay) {
-    const MoTechSubViewportCamera camera = bay_camera(cells);
-    return motech_viewport_embed_fit((MoTechViewportSize){(uint32_t)w, (uint32_t)h}, bay_of_box(bay), &camera, &g_selectPreviewFit) ==
-           MOTECH_OK;
+    const MoTechViewportSize target = {(uint32_t)w, (uint32_t)h};
+    return PreviewBay_Open(target, bay, cells, &g_selectPreviewBay) == MOTECH_OK &&
+           PreviewBay_Show(&g_selectPreviewBay, &(PreviewSubject){.aside = 0.0f}) == MOTECH_OK;
 }
 
 static Shared_ParticleLighting s_light;
@@ -297,7 +297,7 @@ static void check_bays(void) {
         const float w = sizes[i / 8][0], h = sizes[i / 8][1], lens = lenses[i / 4 % 2];
         const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
-        const float cell = fminf(w / BAY_GRID_COLUMNS, h / BAY_GRID_ROWS);
+        const float cell = fminf(w / PREVIEW_GRID_COLUMNS, h / PREVIEW_GRID_ROWS);
         const MwuiRect bay = {cells.x0 * cell, cells.y0 * cell, cells.x1 * cell, cells.y1 * cell};
         GameplayCamera *view = &g_gameSession.players->rendering;
         view->fovY = lens;
@@ -332,7 +332,7 @@ static void check_bays(void) {
 
 /* What a pack adds to the crop of its character: a turn, a zoom that keeps the feather in its place, and a move. */
 static void check_preview(void) {
-    const float w = 1920, h = 1080, cell = h / BAY_GRID_ROWS;
+    const float w = 1920, h = 1080, cell = h / PREVIEW_GRID_ROWS;
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[0];
     const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
     const MwuiRect bay = {cells.x0 * cell, cells.y0 * cell, cells.x1 * cell, cells.y1 * cell};
@@ -363,7 +363,7 @@ static void check_preview(void) {
     s_cast[0].preview = shown[0];
     /* The picture of the camera is 4:3 and as wide as the grid, so it is a little lower than the rows of the grid. */
     const float bay_w = bay.x1 - bay.x0;
-    const float bay_h = (bay.y1 - bay.y0) * (0.75f * BAY_GRID_COLUMNS / BAY_GRID_ROWS);
+    const float bay_h = (bay.y1 - bay.y0) * (0.75f * PREVIEW_GRID_COLUMNS / PREVIEW_GRID_ROWS);
     Test_Check(fabsf(top_y[1] - top_y[0]) < 1.0f && fabsf(nose_x[1] - nose_x[0]) < 1.0f, "a zoom keeps the top and the middle");
     Test_Check(fabsf((nose_y[1] - top_y[1]) / (nose_y[0] - top_y[0]) - 1.5f) < 0.02f, "and draws the fighter larger");
     Test_Check(fabsf(nose_x[2] - nose_x[0] - 0.25f * bay_w) < 1.0f, "a move to the right in shares of the width");

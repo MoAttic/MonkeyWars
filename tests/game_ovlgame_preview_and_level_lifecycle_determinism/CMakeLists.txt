@@ -5,7 +5,9 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(preview_lifecycle_units
     "${game}/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c"
     "${game}/FRONTEND/PREVIEW/PREVIEW.c"
-    "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c")
+    "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/preview_bay.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/preview_shape.c")
 set(level_lifecycle_units
     "${game}/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c"
     "${game}/NET/PLAYER_COMMAND.c"

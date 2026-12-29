@@ -17,12 +17,12 @@ extern s32 Graphu64_NextRandom(void);
 #include "ui/ui_screen.h"
 #include "motech/status.h"
 
-#include "ui/bay_fit.h"
+#include "ui/preview_bay.h"
 
 /** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
 R_ModelState g_selectPreviewState;
-/** How the menu camera is laid over the target for that box. */
-MoTechSubViewportFit g_selectPreviewFit;
+/** That box, and how the menu camera is laid over the target for it. */
+PreviewBay g_selectPreviewBay;
 #include "TYPES.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
@@ -140,42 +140,29 @@ static constexpr s32 SELECT_ROSTER = 17;
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
 /**
- * Lays the camera of the menu over the target for the bay of a fighter. A fighter of the cartridge is framed by his own bust. A
- * pack character stands to its own size in the panel of the cartridge (FIGHTER_BODY.c), so the bay shows that panel, and a wide
- * bay the part of it around the head, as much closer as a fighter of the cartridge stands there.
+ * Shows a fighter in the bay of a seat.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
  * @param seat The seat.
  * @param target The target.
- * @param bay The bay, in target pixels.
- * @return True when g_selectPreviewFit holds the fit, false while the model of the fighter is not there or the bay has no pixel.
+ * @param box The box of the bay, in target pixels.
+ * @return True when g_selectPreviewBay shows it, false while the model of the fighter is not there or the bay has no pixel.
  */
-static bool fit_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MoTechViewportRect bay) {
+static bool show_in_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MwuiRect box) {
     const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
-    if (!(bay.w > 0.0f) || !(bay.h > 0.0f)) {
+    const MwuiRect cells = {(f32)panel->left, (f32)panel->top, (f32)panel->right, (f32)panel->bottom};
+    if (!(box.x1 > box.x0) || !(box.y1 > box.y0)) {
         return false;
     }
-    int status = MOTECH_OK;
-    if (pack != 0) {
-        const f32 closer = Portrait_Closer(bay.w / bay.h);
-        const f32 across = (f32)(panel->right - panel->left), half = 0.5f * across / closer;
-        /* The bay moves in about the head, so the head keeps the place across the bay its pack gave it. */
-        const f32 aside = Pack_CastByNumber(pack)->preview.right * across * (1.0f - 1.0f / closer);
-        const f32 middle = 0.5f * (f32)(panel->left + panel->right) + aside;
-        const MwuiRect cells = {middle - half, (f32)panel->top, middle + half,
-                                (f32)panel->top + (f32)(panel->bottom - panel->top) / closer};
-        const MoTechSubViewportCamera camera = bay_camera(cells);
-        status = motech_viewport_embed_fit(target, bay, &camera, &g_selectPreviewFit);
-    } else {
-        const f32 cell = BAY_PICTURE / BAY_GRID_COLUMNS;
-        if (!Preview_Measure(model, 0.5f * (f32)(panel->left + panel->right) * cell, (f32)(panel->right - panel->left) * cell)) {
+    int status = PreviewBay_Open(target, box, cells, &g_selectPreviewBay);
+    if (status == MOTECH_OK) {
+        PreviewSubject subject = {.bust = &model->shape};
+        if (pack != 0) {
+            subject = (PreviewSubject){.aside = Pack_CastByNumber(pack)->preview.right};
+        } else if (!Preview_Measure(model, &g_selectPreviewBay)) {
             return false;
         }
-        PortraitFrame frame;
-        status = Portrait_Place(&model->shape, bay.w / bay.h, &frame);
-        if (status == MOTECH_OK) {
-            status = bay_show(target, bay, &frame, &g_selectPreviewFit);
-        }
+        status = PreviewBay_Show(&g_selectPreviewBay, &subject);
     }
     if (status != MOTECH_OK) {
         G_Fatal("the portrait of player %d has no framing: %s", seat, motech_status_name(status));
@@ -225,8 +212,7 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
 }
 
 /**
- * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree. The tree's
- * two bays are the ones of the first and the third player.
+ * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree.
  * @param out Receives one portrait for each player, with no model for a free seat.
  * @return The id of the first player's 3D box on the page that is up, or UI_SELECT_ID_NONE when no page with portraits is up
  *         and holds its state.
@@ -259,8 +245,8 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
         return UI_SELECT_ID_EQUIP_VIEW;
     }
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
-        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
-        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
+        out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
+        out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
         return UI_SELECT_ID_TREE_VIEW;
     }
     return UI_SELECT_ID_NONE;
@@ -385,8 +371,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         if (portraits[i].model == NULL) {
             continue;
         }
-        if (!fit_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h},
-                     bay_of_box(bays[i]))) {
+        if (!show_in_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h}, bays[i])) {
             continue;
         }
         g_selectPreviewState.scissor =

@@ -235,7 +235,6 @@ clean.boolean-chain code/sys/sys_video_policy.h 3
 clean.boolean-chain code/sys/sys_video_window.h 1
 clean.boolean-chain code/sys/win32/win_posix.c 1
 clean.boolean-chain code/trials/trials_page.c 4
-clean.boolean-chain code/ui/bay_fit.h 1
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
 clean.boolean-chain code/ui/menu_rock.c 2

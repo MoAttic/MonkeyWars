@@ -22,6 +22,7 @@
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
+#include "ui/preview_bay.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/results_screens.h"
@@ -528,10 +529,11 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
 }
 
 /** The seam holds no points of a model, so every bust has one shape, on the line of its bay. */
-bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
+bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
+    const f32 axis = 0.5f * (bay->panel.x0 + bay->panel.x1), panel = bay->panel.x1 - bay->panel.x0;
     Seam_MixFloat(axis);
     Seam_MixFloat(panel);
-    self->shape = (PortraitShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel};
+    self->shape = (PreviewShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel};
     self->measured = true;
     return true;
 }

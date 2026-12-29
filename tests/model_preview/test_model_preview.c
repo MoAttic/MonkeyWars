@@ -13,6 +13,7 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
+#include "ui/preview_bay.h"
 
 #include "../test_check.h"
 
@@ -20,7 +21,7 @@
 enum { OWN_LIGHTS = 0x8, TILT = 20 };
 
 R_ModelState g_selectPreviewState;
-MoTechSubViewportFit g_selectPreviewFit;
+PreviewBay g_selectPreviewBay;
 Shared_World g_world;
 GameSession g_gameSession;
 s32 g_geometryFogEffectEnabled = 1;

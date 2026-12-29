@@ -7,7 +7,7 @@
 #include "motech/status.h"
 #include "ui/binding_menu.h"
 #include "ui/mwui_menu.h"
-#include "ui/portrait_frame.h"
+#include "ui/preview_bay.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
@@ -57,41 +57,63 @@ MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells,
 }
 
 /**
- * Refuses to measure a portrait.
+ * Refuses to measure a bust.
  *
- * @param points Not read.
- * @param count Not read.
- * @param indices Not read.
- * @param index_count Not read.
+ * @param bust Not read.
  * @param axis Not read.
  * @param panel Not read.
  * @param out Not written.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int Portrait_Measure(const PortraitPoint *points, uint32_t count, const uint16_t *indices,
-                     uint32_t index_count, float axis, float panel, PortraitShape *out) {
+int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, PreviewShape *out) {
     return MOTECH_ERR_UNSUPPORTED;
 }
 
 /**
- * Gives how much closer a portrait stands.
+ * Refuses to open a bay.
  *
- * @param aspect Not read.
- * @return 1.
- */
-float Portrait_Closer(float aspect) {
-    return 1.0f;
-}
-
-/**
- * Refuses to place a portrait.
- *
- * @param shape Not read.
- * @param aspect Not read.
+ * @param target Not read.
+ * @param box Not read.
+ * @param panel Not read.
  * @param out Not written.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int Portrait_Place(const PortraitShape *shape, float aspect, PortraitFrame *out) {
+int PreviewBay_Open(MoTechViewportSize target, MwuiRect box, MwuiRect panel, PreviewBay *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to open the bay of a page.
+ *
+ * @param target Not read.
+ * @param box Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PreviewBay_OpenPage(MoTechViewportSize target, MwuiRect box, PreviewBay *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to show a fighter in a bay.
+ *
+ * @param bay Not written.
+ * @param subject Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PreviewBay_Show(PreviewBay *bay, const PreviewSubject *subject) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses to stand a pack character in a bay.
+ *
+ * @param bay Not read.
+ * @param figure Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PreviewBay_Stand(const PreviewBay *bay, const PreviewFigure *figure, PreviewStand *out) {
     return MOTECH_ERR_UNSUPPORTED;
 }
 

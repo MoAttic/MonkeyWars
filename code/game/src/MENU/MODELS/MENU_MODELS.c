@@ -45,6 +45,7 @@
 #include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "motech/viewport.h"
+#include "ui/preview_bay.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
@@ -62,7 +63,7 @@
 #include "ui/ui_screen.h"
 
 extern R_ModelState g_selectPreviewState;
-extern MoTechSubViewportFit g_selectPreviewFit;
+extern PreviewBay g_selectPreviewBay;
 extern s32 g_hudReferenceViewportWidth;
 
 extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,
@@ -176,8 +177,6 @@ static struct Drawing {
     Sys_JobFence fence;
 } s_drawing;
 
-/** The roster placement of each of the two bays of the mission tree. */
-static const s32 k_fighter_placement[TRIALS_FIGHTERS] = {0, 2};
 /** The fighters of the mission tree, and which of them the loaded world has given a model. */
 static ModelPreview s_fighters[TRIALS_FIGHTERS];
 static bool s_fighter_loaded[TRIALS_FIGHTERS];
@@ -230,10 +229,10 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h, 
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
-    g_selectPreviewFit = (MoTechSubViewportFit){.scale_x = (page.x1 - page.x0) / w,
-                                                .scale_y = (page.y1 - page.y0) / h,
-                                                .offset_x = (page.x0 + page.x1) / w - 1.0f,
-                                                .offset_y = 1.0f - (page.y0 + page.y1) / h};
+    const int status = PreviewBay_OpenPage((MoTechViewportSize){(uint32_t)w, (uint32_t)h}, page, &g_selectPreviewBay);
+    if (status != MOTECH_OK) {
+        G_Fatal("a model has no page to stand before: %s", motech_status_name(status));
+    }
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .owner = 1};
     if (pack_key != 0) {
         Preview_DrawMenuPackModel(item, pack_key);
@@ -537,12 +536,12 @@ void Menu_CloseArenaView(void) {
  * @param model The preview.
  * @param loaded Whether the preview holds the fighter. A model the world does not hold yet is asked for again at the next step.
  * @param record The settings of the player.
- * @param placement The roster placement of the bay.
+ * @param bay The seat whose bay it is.
  * @return The fighter, with no model while it is not loaded.
  */
-static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_PlayerSettingsRecord *record, s32 placement) {
+static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
     if (!*loaded) {
-        *loaded = Menu_LoadLoadoutPreview(model, record->character, placement) == MOTECH_OK;
+        *loaded = Menu_LoadLoadoutPreview(model, record->character, bay) == MOTECH_OK;
     }
     const int number = Fighter_Number(record);
     if (!*loaded)
@@ -617,7 +616,7 @@ static void step_pause(int top) {
     } else {
         close_flight();
     }
-    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, k_fighter_placement[0])
+    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, PREVIEW_BAY_UPPER)
                                   : (BayFighter){},
                           (BayFighter){});
 }
@@ -630,7 +629,7 @@ static void show_fighters(void) {
     const int seated = Menu_TrialSeats(seats);
     for (int i = 0; i < seated; i++) {
         fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
-                                    k_fighter_placement[i]);
+                                    i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }

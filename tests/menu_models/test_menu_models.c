@@ -34,6 +34,7 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
+#include "ui/preview_bay.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
@@ -48,7 +49,7 @@
 #include "../test_check.h"
 
 R_ModelState g_selectPreviewState;
-MoTechSubViewportFit g_selectPreviewFit;
+PreviewBay g_selectPreviewBay;
 Shared_Game g_gameSettings;
 Shared_World g_world;
 GameSession g_gameSession;
@@ -308,7 +309,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
         s_reward_alpha = g_menuModelFillEnabled != 0 ? g_menuModelFillColor[3] : -1.0f;
     }
     Test_Check(g_selectPreviewState.preview && g_selectPreviewState.overlay, "a model is drawn in front of the page");
-    Test_Check(motech_viewport_embed_project(&g_selectPreviewFit, identity, m) == MOTECH_OK, "the fit folds into the projection");
+    Test_Check(motech_viewport_embed_project(&g_selectPreviewBay.fit, identity, m) == MOTECH_OK, "the fit folds into the projection");
     const float left = (m[12] - m[0] + 1.0f) * 0.5f * w, right = (m[12] + m[0] + 1.0f) * 0.5f * w;
     const float top = (1.0f - (m[13] + m[5])) * 0.5f * h, bottom = (1.0f - (m[13] - m[5])) * 0.5f * h;
     Test_Check(fabsf(left - page.x0) <= slack && fabsf(right - page.x1) <= slack, "the picture spans the page box across");

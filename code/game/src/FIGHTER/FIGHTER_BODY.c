@@ -43,7 +43,7 @@
 #include "renderer/r_model.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
-#include "ui/bay_fit.h"
+#include "ui/preview_bay.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -51,7 +51,7 @@ extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transf
 extern uint32_t g_gameFrameCounter, g_gameLoopFrameCount;
 extern int g_geometryFogEffectEnabled;
 extern R_ModelState g_selectPreviewState;
-extern MoTechSubViewportFit g_selectPreviewFit;
+extern PreviewBay g_selectPreviewBay;
 
 enum {
     SEATS = COM_SEAT_MAX,
@@ -69,11 +69,6 @@ static constexpr float HALF_TURN = 3.14159265f;
 /* The place of a gun model that the right hand of a base body holds, in the units of the model: the middle of the wrists of
  * the base bodies. Every gun of the game is made for it. The barrel runs from there along -z, and -y of the model is up. */
 static constexpr CVector3 GUN_GRIP = {-12.0f, 0.0f, 72.0f};
-/* A bay shows the bust of a fighter, whatever its size: this share of the height of its head tag, and twice what stands over
- * the tag, so a high feather gets its room. The top of the fighter stands this share of the bay under the top of it. */
-static constexpr float PORTRAIT_BUST = 0.21f;
-static constexpr float PORTRAIT_CROWN = 2.0f;
-static constexpr float PORTRAIT_ROOM = 0.05f;
 static constexpr float PORTRAIT_DEPTH = 100.0f; /* before the camera of the menu, as the portraits of the cartridge stand */
 
 typedef uint32_t Record[16];
@@ -733,24 +728,22 @@ bool Fighter_PlayContact(SharedPlayer *player, const char *cue) {
     return play_cue(player, cue) == HEARD_CUE;
 }
 
-/* The place of a fighter that fills its bay. The bay is a panel of the menu grid, which the fit of the page lays over it, so
- * the place comes from the panel and the lens the camera has now. The cartridge has models of their own for its portraits, and
- * the scales and places of its roster table fit those alone. */
-static void frame_portrait(float world[16], const GameplayCamera *view, int seat, float yaw, const Pack_Preview *preview) {
+/* Stands a fighter where it fills the panel of its bay, before the lens the camera has now. The cartridge has models of their own
+ * for its portraits, and the scales and places of its roster table fit those alone. */
+static void stand_portrait(float world[16], const GameplayCamera *view, int seat, float yaw, const Pack_Preview *preview) {
     const MoTechVec3 head = s_heads[seat];
-    const float shown = PORTRAIT_BUST * head.y + PORTRAIT_CROWN * s_crowns[seat]; /* metres in the height of the bay */
-    const float share = PORTRAIT_ROOM + s_crowns[seat] * preview->zoom / shown - preview->up; /* the head tag, from its top */
-    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
-    const float rows = (float)(panel->bottom - panel->top);
-    const float middle = 0.5f * (float)(panel->left + panel->right) + preview->right * (float)(panel->right - panel->left);
+    const PreviewFigure figure = {.head = head.y, .crown = s_crowns[seat], .zoom = preview->zoom, .right = preview->right,
+                                  .up = preview->up};
+    PreviewStand stand;
+    const int status = PreviewBay_Stand(&g_selectPreviewBay, &figure, &stand);
+    if (status != MOTECH_OK)
+        G_Fatal("Fighter_DrawPortrait: bay %d has no place for its character: %s", seat, motech_status_name(status));
     const float picture = 2.0f * PORTRAIT_DEPTH * tanf(view->fovY * HALF_TURN / 360.0f); /* its height at that depth */
-    const float row = picture / BAY_GRID_ROWS, column = picture * view->aspect / BAY_GRID_COLUMNS;
     /* The camera shows x mirrored. */
-    CVector3 local = {(0.5f * BAY_GRID_COLUMNS - middle) * column,
-                      (0.5f * BAY_GRID_ROWS - ((float)panel->top + share * rows)) * row, -PORTRAIT_DEPTH};
+    CVector3 local = {(0.5f - stand.x / PREVIEW_PICTURE) * picture * view->aspect, (0.5f - stand.y) * picture, -PORTRAIT_DEPTH};
     CVector3 at;
     Graphu64_TransformPoint((void *)view->viewOrient, &local, &at);
-    place_matrix(world, (CVector3){0, 0, 0}, yaw, rows * row * preview->zoom / shown);
+    place_matrix(world, (CVector3){0, 0, 0}, yaw, picture * stand.metre);
     const CVector3 off = apply(world, head);
     world[12] = at.x - off.x;
     world[13] = at.y - off.y;
@@ -791,12 +784,12 @@ void Fighter_DrawPortrait(int number, int seat) {
     const GameplayCamera *view = &g_gameSession.players->rendering;
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float projection[16], world[16];
-    if (motech_viewport_embed_project(&g_selectPreviewFit, view->viewProjection, projection) != MOTECH_OK)
+    if (motech_viewport_embed_project(&g_selectPreviewBay.fit, view->viewProjection, projection) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the fit of bay %d is refused", seat);
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
     const Pack_Preview *preview = &Pack_CastByNumber(number)->preview;
-    frame_portrait(world, view, seat, (row->rotationY[seat] - preview->yaw) * (HALF_TURN / 180.0f), preview);
+    stand_portrait(world, view, seat, (row->rotationY[seat] - preview->yaw) * (HALF_TURN / 180.0f), preview);
     write_body(bay->body, look, FighterPose_Joints(bay->pose), world);
     const int fog = g_geometryFogEffectEnabled;
     g_geometryFogEffectEnabled = 0;

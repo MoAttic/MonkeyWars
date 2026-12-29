@@ -22,14 +22,14 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
-#include "ui/bay_fit.h"
+#include "ui/preview_bay.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
 enum { TARGET_W = 1920, TARGET_H = 1080, GRID_W = 320, GRID_H = 240 };
 
 extern R_ModelState g_selectPreviewState;
-extern MoTechSubViewportFit g_selectPreviewFit;
+extern PreviewBay g_selectPreviewBay;
 
 void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
@@ -116,6 +116,22 @@ void Hud_DepthClear(void) {
 static f32 s_axis, s_panel;
 static bool s_no_shape;
 
+/** Opens the bay of a seat as the page has it, shows a fighter in it and gives how the camera is laid over the target. */
+static PreviewBay bay_with(int seat, const PreviewSubject *subject) {
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
+    const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+    PreviewBay bay;
+    Test_Check(PreviewBay_Open((MoTechViewportSize){TARGET_W, TARGET_H}, bay_of(seat), cells, &bay) == MOTECH_OK &&
+                   PreviewBay_Show(&bay, subject) == MOTECH_OK,
+               "the bay shows the fighter");
+    return bay;
+}
+
+/** Tells whether the camera is laid over the target alike. */
+static bool same_fit(const MoTechSubViewportFit *a, const MoTechSubViewportFit *b) {
+    return a->scale_x == b->scale_x && a->scale_y == b->scale_y && a->offset_x == b->offset_x && a->offset_y == b->offset_y;
+}
+
 /** Three pack characters of the test: the one of the cast and two whose looks load. */
 static Pack_Character s_cast[3];
 
@@ -123,10 +139,10 @@ const Pack_Character *Pack_CastByNumber(int number) {
     return number >= PACK_CHARACTER_FIRST && number < PACK_CHARACTER_FIRST + 3 ? &s_cast[number - PACK_CHARACTER_FIRST] : NULL;
 }
 
-bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel) {
+bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
     (void)self;
-    s_axis = axis;
-    s_panel = panel;
+    s_axis = 0.5f * (bay->panel.x0 + bay->panel.x1);
+    s_panel = bay->panel.x1 - bay->panel.x0;
     return !s_no_shape;
 }
 
@@ -134,7 +150,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     Test_Check(s_portraits < UI_SELECT_PLAYERS, "no more portraits than players");
     s_portrait[s_portraits].model = self;
     s_portrait[s_portraits].state = g_selectPreviewState;
-    s_portrait[s_portraits].fit = g_selectPreviewFit;
+    s_portrait[s_portraits].fit = g_selectPreviewBay.fit;
     s_portrait[s_portraits].fill = g_menuModelFillEnabled;
     s_portrait[s_portraits].clears = s_clears;
     s_portrait[s_portraits].yaw = self->sub190.yaw;
@@ -205,7 +221,7 @@ void Fighter_DrawPortrait(int number, int seat) {
     s_looks.number = number;
     s_looks.seat = seat;
     s_looks.state = g_selectPreviewState;
-    s_looks.fit = g_selectPreviewFit;
+    s_looks.fit = g_selectPreviewBay.fit;
 }
 
 /* The random numbers the question mark draws its walk from, and the fighters the first profile unlocked. */
@@ -269,7 +285,7 @@ static void reset(void) {
 
 /** Gives a model the loader never saw the shape of a bust, with a head of a size. */
 static void frame(ModelPreview *model, float head) {
-    model->shape = (PortraitShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
+    model->shape = (PreviewShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
 }
 
 /** A seat with a pack character draws its look into its bay, on the character page and on the loadout page. */
@@ -387,21 +403,14 @@ static void check_draw(void) {
     for (int i = 0; i < 2; i++) {
         const MwuiRect bay = bay_of(seats[i]);
         const R_Scissor cut = s_portrait[i].state.scissor;
-        MoTechSubViewportFit fit;
-        const MoTechViewportSize target = {(uint32_t)TARGET_W, (uint32_t)TARGET_H};
-        PortraitFrame frame_of_bust;
         Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)seats[i] + 1 && !s_portrait[i].state.view.enabled,
                    "a portrait draws in the whole target as its own player");
         Test_Check(cut.enabled && (float)cut.x == bay.x0 && (float)cut.y == bay.y0 && (float)cut.width == bay.x1 - bay.x0 &&
                        (float)cut.height == bay.y1 - bay.y0,
                    "a portrait is cut to its bay");
-        const MoTechSubViewportFit *drawn = &s_portrait[i].fit;
         const ModelPreview *model = &menu.players[seats[i]].model;
-        Test_Check(Portrait_Place(&model->shape, (bay.x1 - bay.x0) / (bay.y1 - bay.y0), &frame_of_bust) == MOTECH_OK &&
-                       bay_show(target, bay_of_box(bay), &frame_of_bust, &fit) == MOTECH_OK &&
-                       fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y && fit.offset_x == drawn->offset_x &&
-                       fit.offset_y == drawn->offset_y,
-                   "a portrait is framed by its own shape for the shape of its bay");
+        const PreviewBay want = bay_with(seats[i], &(PreviewSubject){.bust = &model->shape});
+        Test_Check(same_fit(&want.fit, &s_portrait[i].fit), "a portrait is framed by its own shape for the shape of its bay");
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
         Test_Check(s_portrait[i].angle == model->angleDegrees, "a fighter who was chosen stands still");
     }
@@ -492,22 +501,15 @@ static MoTechSubViewportFit fit_of(int row) {
 
 /** Every fighter of the roster is framed by the one rule for his own bust, and a pack character moves in as they do. */
 static void check_occupancy(void) {
-    const MwuiRect bay = bay_of(0);
-    const MoTechViewportSize target = {(uint32_t)TARGET_W, (uint32_t)TARGET_H};
-    const float aspect = (bay.x1 - bay.x0) / (bay.y1 - bay.y0);
     static ModelPreview bust;
     frame(&bust, 1.0f);
-    PortraitFrame whole;
-    MoTechSubViewportFit want;
-    Test_Check(Portrait_Place(&bust.shape, aspect, &whole) == MOTECH_OK && bay_show(target, bay_of_box(bay), &whole, &want) == MOTECH_OK,
-               "the bust is placed");
+    const PreviewBay want = bay_with(0, &(PreviewSubject){.bust = &bust.shape});
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
         const MoTechSubViewportFit fit = fit_of(row);
-        Test_Check(fit.scale_x == want.scale_x && fit.scale_y == want.scale_y && fit.offset_x == want.offset_x && fit.offset_y == want.offset_y,
-                   "no fighter has a framing of his own");
+        Test_Check(same_fit(&fit, &want.fit), "no fighter has a framing of his own");
     }
     /* A breathing head rises by 7 percent of the bay at most. */
-    Test_Check(whole.y - 0.5f * whole.height < bust.shape.top - 0.07f * whole.height, "the head stays under the top of the bay");
+    Test_Check(want.frame.y - 0.5f * want.frame.height < bust.shape.top - 0.07f * want.frame.height, "the head stays under the top of the bay");
 
     static SelectionScreenState menu;
     menu.phase = 3;
@@ -517,20 +519,19 @@ static void check_occupancy(void) {
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
     Menu_DrawCharacterPreviews(true);
-    const float closer = Portrait_Closer(aspect);
+    const float closer = PreviewBay_Closer(&want);
     Test_Check(closer > 1.3f && s_looks.count == 1, "the bay under test is wide and holds a pack character");
-    const MenuScissorRect *panel = &g_menuPlayerScissorRects[0];
-    const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
-    const MoTechSubViewportCamera camera = bay_camera(cells);
-    MoTechSubViewportFit plain;
-    Test_Check(motech_viewport_embed_fit(target, bay_of_box(bay), &camera, &plain) == MOTECH_OK &&
-                   fabsf(s_looks.fit.scale_x / plain.scale_x - closer) < 1e-3f && fabsf(s_looks.fit.scale_y / plain.scale_y - closer) < 1e-3f,
+    const PreviewBay pack = bay_with(0, &(PreviewSubject){.aside = 0.0f});
+    const float down = pack.panel.y1 - pack.panel.y0, across = pack.panel.x1 - pack.panel.x0;
+    Test_Check(same_fit(&s_looks.fit, &pack.fit) && fabsf(pack.frame.height * closer - down) < 1e-3f,
                "a pack character is as much larger, alike across and down");
     s_cast[0].preview.right = 0.25f;
     reset();
     Menu_DrawCharacterPreviews(true);
-    const float head = 2.0f * (0.5f * (cells.x0 + cells.x1) + 0.25f * (cells.x1 - cells.x0)) / BAY_GRID_COLUMNS - 1.0f;
-    Test_Check(fabsf((head * s_looks.fit.scale_x + s_looks.fit.offset_x) - (head * plain.scale_x + plain.offset_x)) < 1e-3f,
+    /* Where its head stands from the middle of the bay, in heights of the bay, beside that in a bay that shows the whole panel. */
+    const PreviewBay aside = bay_with(0, &(PreviewSubject){.aside = 0.25f});
+    const float head = 0.5f * (pack.panel.x0 + pack.panel.x1) + 0.25f * across;
+    Test_Check(same_fit(&s_looks.fit, &aside.fit) && fabsf((head - aside.frame.x) / aside.frame.height - 0.25f * across / down) < 1e-3f,
                "and its head keeps the place across the bay its pack gave it");
     s_cast[0].preview.right = 0.0f;
     g_characterSelectionMenu = NULL;

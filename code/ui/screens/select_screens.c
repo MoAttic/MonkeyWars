@@ -31,6 +31,7 @@
 #include "ui/portrait_key.h"
 #include "ui/prompt_line.h"
 #include "ui/ui_scene.h"
+#include "ui/screens/console_frame.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_shade.h"
 #include "ui/prompt_line.h"
@@ -90,7 +91,7 @@ typedef struct PageNodes {
 } PageNodes;
 
 /** The bay of each seat. */
-static const MwuiCells k_bay[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
+static const MwuiCells k_bay[UI_SELECT_PLAYERS] = {CONSOLE_BAY_FIGHTER, {232, 15, 35, 79}, CONSOLE_BAY_SECOND, {232, 128, 35, 79}};
 /** The words of a free seat, in the bay of the cartridge. */
 static const MwuiCells k_free[UI_SELECT_PLAYERS] = {{26, 47, 21, 12}, {241, 47, 21, 12}, {26, 160, 21, 12}, {242, 160, 21, 12}};
 /** The room the item of each seat turns in, above its name. */

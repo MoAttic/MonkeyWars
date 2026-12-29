@@ -5,8 +5,9 @@
 #include "COMMON/LABEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/CALLBACK_TYPES.H"
-#include "ui/portrait_frame.h"
+#include "ui/preview_shape.h"
 struct ModelPreview;
+struct PreviewBay;
 extern void Preview_SelectPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
 extern void Preview_SelectMatchingPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
 typedef struct PreviewActorDefinition {
@@ -35,7 +36,7 @@ typedef struct ModelPreview {
     s32 updatePose;
     s32 pitchDegrees;
     bool measured;       /* the shape below is the one of the model that is loaded */
-    PortraitShape shape; /* what the framing of its bay needs to know of the bust */
+    PreviewShape shape;  /* what the framing of its bay needs to know of the bust */
 } ModelPreview;
 extern void *Preview_InitModelPreview(ModelPreview *, s32, s32, s32, s32, CVector3, CVector3, f32, s32);
 extern void Preview_DrawModelPreview(ModelPreview *self);
@@ -48,11 +49,10 @@ extern void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer);
 /**
  * Measures the bust of a preview once, in the pose it stands in. A new model is measured again.
  * @param self The preview.
- * @param axis The line across the picture of the menu camera the cartridge puts the faces of this bay on, in picture heights.
- * @param panel The width of the cartridge's panel there, in picture heights.
+ * @param bay Its open bay, whose panel says where the cartridge puts the face.
  * @return True when the preview holds its shape, false while its model is not there.
  */
-extern bool Preview_Measure(ModelPreview *self, f32 axis, f32 panel);
+extern bool Preview_Measure(ModelPreview *self, const struct PreviewBay *bay);
 extern void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value);
 #if defined(__has_include)
 #endif

@@ -9,7 +9,8 @@ foreach(part body ground sound)
         INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
         COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
     set(name test_fighter_${part})
-    add_executable(${name} ${name}.c "${unit}" "${lens}")
+    add_executable(${name} ${name}.c "${unit}" "${lens}" "${PROJECT_SOURCE_DIR}/code/ui/preview_bay.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/preview_shape.c")
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${name} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     # The game headers are older C than the test's own unit. What a test does not call is dropped with its section.

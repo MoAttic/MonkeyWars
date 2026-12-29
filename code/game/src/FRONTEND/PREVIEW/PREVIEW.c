@@ -20,10 +20,11 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
+#include "ui/preview_bay.h"
 
 /** The model state and the fit a Create Match page publishes for the model it draws. */
 extern R_ModelState g_selectPreviewState;
-extern MoTechSubViewportFit g_selectPreviewFit;
+extern PreviewBay g_selectPreviewBay;
 
 /** Modelview of a menu model item: its matrices already carry the camera, so the view is the identity. */
 static const float k_item_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
@@ -98,7 +99,7 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
     lens[column * 4 + 2] = projection[column * 4 + 2];
     lens[column * 4 + 3] = projection[column * 4 + 3];
    }
-   const int folded = motech_viewport_embed_project(&g_selectPreviewFit, lens, fitted);
+   const int folded = motech_viewport_embed_project(&g_selectPreviewBay.fit, lens, fitted);
    if (folded != MOTECH_OK) G_Fatal("Preview_DrawMenuModelItem: the fit is refused with status %d", folded);
    projection = fitted;
   }

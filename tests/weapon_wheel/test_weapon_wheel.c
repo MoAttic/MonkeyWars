@@ -357,7 +357,7 @@ static void test_stick_part_of_the_turn(void) {
 
 /* What keeps a view from turning: a stun or a jump lock runs the cooldown, the weapon panel of the cartridge locks the player, and
  * the weapon wheel takes the mouse. */
-enum { HOLD_NONE = 0, HOLD_COOLDOWN = 1, HOLD_LOCK = 2, HOLD_WHEEL = 4, HOLD_ALL = 7 };
+static constexpr unsigned HOLD_NONE = 0U, HOLD_COOLDOWN = 1U, HOLD_LOCK = 2U, HOLD_WHEEL = 4U, HOLD_ALL = 7U;
 
 static void hold_view(unsigned holds) {
     const int wheel = (holds & HOLD_WHEEL) != 0;

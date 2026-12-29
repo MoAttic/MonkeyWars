@@ -4,7 +4,7 @@
 /**
  * @module How the pickups of the match in play look, move and sound, over the registry of assets/pack_pickup.h.
  *
- * The theme is a pack id. In a room of a Trials map it is the one that Pickup_FloorThemeSet was given, and in any other match,
+ * The theme is a pack id. In a room of a Trials map it is the one that TrialsFlow_Theme answers, and in any other match,
  * or for a room without one, the pack of the arena. The mode follows the play mode. No caller asks which game a pack is from.
  */
 #include <stdbool.h>
@@ -22,12 +22,6 @@ typedef struct PickupPose {
     f32 lift;  /* game units over its place */
     f32 scale; /* a factor on the scale of the object */
 } PickupPose;
-
-/**
- * Names the pack that dresses the room of a Trials map. The start of the match of a room calls it.
- * @param pack The pack id, empty for the look of the game or of the arena.
- */
-void Pickup_FloorThemeSet(const char *pack);
 
 /**
  * Names the pack that dresses the pickups of the match in play.

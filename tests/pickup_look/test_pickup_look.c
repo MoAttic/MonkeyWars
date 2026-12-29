@@ -9,6 +9,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/PICKUP_LOOK.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "assets/pack_model.h"
 #include "audio/s_events.h"
@@ -39,6 +40,9 @@ static char loaded[PACK_PICKUP_PATH_BYTES];
 static bool broken;
 static int lights;
 static float light_radius, light_intensity;
+static const char *themed = "";
+
+const char *TrialsFlow_Theme(void) { return themed; }
 
 int InstHdr_GetActorType(void *prop) {
     (void)prop;
@@ -130,7 +134,7 @@ static void add_pack(const char *pack) {
 static void play(u8 mode, const Pack_Arena *in, const char *floor) {
     g_gameSettings.controllerMode = mode;
     arena = in;
-    Pickup_FloorThemeSet(floor);
+    themed = floor;
     placed = flat = 0;
     placed_count = flat_count = 0;
     asked[0] = '\0';

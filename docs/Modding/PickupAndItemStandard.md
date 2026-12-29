@@ -50,7 +50,7 @@ A look is whole. A mode takes nothing from the base look but the base look itsel
 | A room of a Trials map | the pack that themes the floor, else the pack of the arena, else the game | `singleplayer` |
 | A Trial of the game | the pack of the arena, else the game | `singleplayer` |
 
-The start of a room hands the pack id to `Pickup_FloorThemeSet`. The engine compares ids and knows no pack by name.
+A room takes the pack id of its floor from `TrialsFlow_Theme`. The engine compares ids and knows no pack by name.
 
 ## Sounds
 

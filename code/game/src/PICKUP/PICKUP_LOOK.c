@@ -16,6 +16,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/PACK_AUDIO.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "assets/pack_model.h"
@@ -37,25 +38,14 @@ static constexpr f32 FULL_TURN = 6.28318531f;
 static constexpr f32 GROWN = 0.35f;
 enum { NODE_IN_USE = 0x600 /* both use flags of a cache node, so marking it in use does nothing */ };
 
-static char s_floor[PACK_ID_BYTES];
-
-/**
- * Names the pack that dresses the room of a Trials map.
- * @param pack The pack id, empty for the game.
- */
-void Pickup_FloorThemeSet(const char *pack) {
-    if (!Com_Format(s_floor, sizeof s_floor, "%s", pack)) {
-        G_Fatal("Pickup_FloorThemeSet: %s is no pack id", pack);
-    }
-}
-
 /**
  * Names the pack that dresses the match in play.
  * @return The pack id, empty for the game.
  */
 const char *Pickup_Theme(void) {
-    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && s_floor[0] != '\0') {
-        return s_floor;
+    const char *floor = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Theme() : "";
+    if (floor[0] != '\0') {
+        return floor;
     }
     const Level *level = Level_InPlay();
     return level != nullptr ? Level_ArenaOf(level)->pack : "";

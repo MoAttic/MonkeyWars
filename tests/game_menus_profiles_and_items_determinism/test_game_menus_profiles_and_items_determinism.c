@@ -661,6 +661,15 @@ static void case_cup(void) {
 }
 
 static void case_statistics(void) {
+    /* A match of the cartridge, which counts for the record of each player. */
+    g_gameSettings.controllerMode = 0;
+    g_currentResultMode.kind = 0;
+    g_selectedLevelId = 0;
+    for (int i = 0; i < 4; i++) {
+        g_gameSettings.playerSettings[i].look = 0;
+        g_gameSettings.playerSettings[i].character = 0;
+        memset(g_gameSettings.playerSettings[i].packWeapons, 0, sizeof g_gameSettings.playerSettings[i].packWeapons);
+    }
     for (int r = 0; r < RATE_COUNT; r++) {
         memset(&g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
         for (int i = 0; i < 4; i++) {

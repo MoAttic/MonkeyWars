@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -20,6 +21,7 @@
 #include "input/in_pakfmt.h"
 #include "modes/modes.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_game.h"
 #include "test_check.h"
 
@@ -248,7 +250,7 @@ static void the_rest_goes_to_the_file(void)
         int kind = rows[i].kind;
         if (kind < 0) {
             char id[32];
-            (void)snprintf(id, sizeof id, "%.*s", (int)strlen(rows[i].entry) - 2, rows[i].entry + 1);
+            Test_Check(Com_Format(id, sizeof id, "%.*s", (int)strlen(rows[i].entry) - 2, rows[i].entry + 1), "the id fits");
             kind = Modes_KindOf(id);
             Test_Check(kind >= MODES_KIND_FIRST, id);
         }

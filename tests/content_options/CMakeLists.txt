@@ -6,6 +6,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 add_executable(test_content_options test_content_options.c "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
+    "${PROJECT_SOURCE_DIR}/tests/player_store/load_fake.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/PAK/ACTION/PAK_ACTION.c"
     "${PROJECT_SOURCE_DIR}/tests/binding_menu/menu_seam_stub.c")
 target_link_libraries(test_content_options PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>")

@@ -77,8 +77,9 @@ s32 g_selectedLevelId;
 static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";
 void *g_resultsRankTexts[] = {(void *)&s_easy, (void *)&s_medium, (void *)&s_hard};
 
-/** How often the match record added the kills and deaths, counted a win and gave medals. */
-static int s_totals, s_wins, s_awards;
+/** How often the match record counted a win and gave medals, and whether the match counts for the record of its players. */
+static int s_wins, s_awards;
+static bool s_keeps = true;
 
 int Menu_IsQuickmatchMatch(void) {
     return 0;
@@ -122,7 +123,15 @@ bool Achieve_CanSavePlayers(void) {
 }
 
 void Frontend_AccumulatePlayerStatistics(void) {
-    s_totals++;
+}
+
+bool PlayerStore_KeepsRecord(int seat) {
+    (void)seat;
+    return s_keeps;
+}
+
+void PlayerStore_CountMatch(int winner) {
+    (void)winner;
 }
 
 void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
@@ -848,12 +857,11 @@ static void bots_only(void) {
     G_ResultsRecordMatch();
     Test_Check(s_wins == 1, "a human in the first row takes the win");
 
-    enum { PACK_ARENA_LEVEL = 64 };
-    g_selectedLevelId = PACK_ARENA_LEVEL;
+    s_keeps = false;
     s_wins = 0;
     G_ResultsRecordMatch();
-    Test_Check(s_wins == 0, "a win on a pack arena is no win of the record");
-    g_selectedLevelId = 0;
+    Test_Check(s_wins == 0, "a match that does not count for the record gives it no win");
+    s_keeps = true;
 }
 #endif
 

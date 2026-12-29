@@ -242,10 +242,13 @@ static bool add_count(Com_Json *entry, const char *key, int more, int64_t *total
  * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
 static int count_match(Com_Json *entry, int frags, bool won, int64_t total[PACK_NEED_MATCHES + 1]) {
-    const bool counted = entry != nullptr && add_count(entry, "wins", won, &total[PACK_NEED_WINS]) &&
-                         add_count(entry, "frags", frags, &total[PACK_NEED_FRAGS]) &&
-                         add_count(entry, "matches", 1, &total[PACK_NEED_MATCHES]);
-    return counted ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    if (entry == nullptr || !add_count(entry, "wins", won, &total[PACK_NEED_WINS])) {
+        return MOTECH_ERR_NOMEM;
+    }
+    if (!add_count(entry, "frags", frags, &total[PACK_NEED_FRAGS]) || !add_count(entry, "matches", 1, &total[PACK_NEED_MATCHES])) {
+        return MOTECH_ERR_NOMEM;
+    }
+    return MOTECH_OK;
 }
 
 /**

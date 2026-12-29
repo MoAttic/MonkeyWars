@@ -144,6 +144,9 @@ static int record_timed(int seat) {
     if (g_selectedLevelId < 0 || g_selectedLevelId >= levels) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    if (!PlayerStore_KeepsRecord(seat)) {
+        return MOTECH_OK;
+    }
     s32 *best = &g_localPlayerProfiles[seat].times[g_selectedLevelId];
     const Preset *preset = Achieve_CopyPreset(g_selectedLevelId, 3, 0);
 
@@ -205,10 +208,12 @@ int Achieve_RecordTrialResult(void) {
         s_outcome.failed = 1;
         return MOTECH_OK;
     }
-    if (g_gameSettings.controllerMode != TRIAL_TWO_PLAYER && !PlayerStore_KeepsRecord(first_seat())) {
+    const int mode = g_gameSettings.controllerMode;
+    const bool alone = mode == TRIAL_ONE_PLAYER || mode == TRIAL_CAMPAIGN;
+    if (alone && !PlayerStore_KeepsRecord(first_seat())) {
         return MOTECH_OK; /* the match belongs to no trial of the cartridge */
     }
-    switch (g_gameSettings.controllerMode) {
+    switch (mode) {
     case TRIAL_ONE_PLAYER:
         record_one_player(first_seat());
         break;

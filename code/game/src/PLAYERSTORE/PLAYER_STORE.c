@@ -152,8 +152,10 @@ bool PlayerStore_KeepsRecord(int seat) {
         return false;
     }
     /* A trial of the cartridge sets its own match type and weapons. */
-    return g_gameSettings.controllerMode != MODE_MATCH ||
-           (g_currentResultMode.kind < MODES_KIND_FIRST && !carries_pack_weapon(record));
+    if (g_gameSettings.controllerMode != MODE_MATCH) {
+        return true;
+    }
+    return g_currentResultMode.kind < MODES_KIND_FIRST && !carries_pack_weapon(record);
 }
 
 /**

@@ -137,6 +137,7 @@ void Fixture_Match(ResultsGoal goal, int poison) {
     for (int slot = 0; slot < SLOTS; slot++) {
         g_gameSettings.playerSettings[slot].enabled = 0;
         g_gameSettings.playerSettings[slot].look = 0;
+        memset(g_gameSettings.playerSettings[slot].packWeapons, 0, sizeof g_gameSettings.playerSettings[slot].packWeapons);
         g_playerCountedShots[slot] = 0;
         g_playerHitCounts[slot] = 0;
     }

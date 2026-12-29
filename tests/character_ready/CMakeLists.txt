@@ -31,6 +31,7 @@ set(units
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${root}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
     "${root}/code/trials/trials_campaign.c"
+    "${root}/code/qcommon/com_game.c"
     "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_MARKLINKEDTRIALSAVAILABLE.c"
     "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_SELECTSUGGESTEDTRIAL.c"
     "${root}/code/game/src/DATA/ARENA_CATALOGUE/ARENA_CATALOGUE.c"

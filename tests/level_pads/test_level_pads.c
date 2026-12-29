@@ -3,6 +3,7 @@
  * The arena in play, the ground, the sound and the placement are stand ins. */
 #include "PORT/LEVEL_PADS.H"
 
+#include "AI/NAV/BEHAVIOR_STATE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
 #include "level/level_nav.h"
@@ -34,6 +35,11 @@ s32 set_state(SharedPlayer *player, void *body, s32 state) {
     (void)body;
     if (s_round_over) return 0;
     player->actionState = (s16)state;
+    return 1;
+}
+s32 set_behaviour(AiController *controller, s32 state) WRAPS(Scaled_SetBehaviourState);
+s32 set_behaviour(AiController *controller, s32 state) {
+    controller->state = state;
     return 1;
 }
 void place_at(SharedPlayer *player, CVector3 *place, f32 yaw) WRAPS(Player_PlacePlayerAt);
@@ -134,6 +140,20 @@ static void test_teleporter(void) {
     step_to(250, 0, 290);
     Test_Check(s_places == 3 && s_brain.mode == LEDGE && s_brain.goal == LEDGE, "while any other goal stays");
     Test_Check(s_cues == 3 && s_sounds == 1, "the cue of the arena is heard alone");
+}
+
+/** A bot that runs for something. On the teleporter it can not get it, and anywhere else it still can. */
+static void test_chase(void) {
+    for (int beside = 0; beside < 2; ++beside) {
+        reset();
+        s_brain.state = BEHAVIOR_OBJECT_CHASE;
+        s_brain.mode = s_brain.goal = LEDGE;
+        s_brain.destination = (CVector3){250, 0, beside ? 150 : 290};
+        step_to(250, 0, 350);
+        step_to(250, 0, 299);
+        Test_Check(s_places == 1 && s_brain.state == (beside ? BEHAVIOR_OBJECT_CHASE : BEHAVIOR_ROAM),
+                   "a teleporter ends the chase after what lies on it, and no other");
+    }
 }
 
 /** A fighter in the air: a hop on a pad, a jump onto one and a walk on a floor over it. */
@@ -282,6 +302,7 @@ static void test_approach(void) {
 
 int main(void) {
     test_teleporter();
+    test_chase();
     test_air();
     test_nobody();
     test_spring();

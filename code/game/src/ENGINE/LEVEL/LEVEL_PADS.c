@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdint.h>
 
+#include "AI/NAV/BEHAVIOR_STATE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
 #include "PORT/GAME_AUDIO.H"
@@ -30,6 +31,7 @@ extern s32 InstHdr_GetActorMotionState(void *levelActor);
 extern s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
 extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 extern void Scaled_ClearNodeQueue(AiController *controller);
+extern s32 Scaled_SetBehaviourState(AiController *controller, s32 state);
 
 /**
  * Drops the route of a player's controller, which plans the next one from the point nearest to a place.
@@ -59,11 +61,18 @@ static CVector3 units(const float metres[3]) {
 }
 
 /**
- * Drops the goal of a bot that lies on the teleporter it just took. No bot ever stays there, so it would go back for good.
+ * Drops the goal of a bot that lies on the teleporter it just took, and a chase after something there. No bot ever stays there, so it
+ * would go back for good.
  * @param controller The bot, which has its new place.
  * @param pad The teleporter.
  */
 static void drop_goal_on(AiController *controller, const Pack_Teleporter *pad) {
+    const float aim[3] = {controller->destination.x, controller->destination.y, controller->destination.z};
+
+    if (controller->state == BEHAVIOR_OBJECT_CHASE && LevelThings_TeleporterAt(LevelThings_InPlay(), aim) == pad) {
+        (void)Scaled_SetBehaviourState(controller, BEHAVIOR_ROAM);
+        return;
+    }
     if (controller->mode < 0 || controller->mode >= g_navigationGraph.m_nNavNodes) {
         return;
     }

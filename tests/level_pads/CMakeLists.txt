@@ -16,7 +16,7 @@ target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(${target} PRIVATE rw_engine)
 foreach(seam LevelThings_InPlay InstHdr_GetActorMotionState Player_SetPlayerState Player_PlacePlayerAt G_PackLevelCue
-        G_SoundAt)
+        G_SoundAt Scaled_SetBehaviourState)
     target_link_options(${target} PRIVATE "LINKER:--wrap=${seam}")
 endforeach()
 add_test(NAME level_pads COMMAND ${target})

@@ -348,7 +348,7 @@ static void test_stick_part_of_the_turn(void) {
     assert(fabs(staged_stick.x - 8.0 * unit) < 1e-12 && fabs(staged_stick.y + 4.0 * unit) < 1e-12);
     assert(fabs(staged_look.x - staged_stick.x - 0.25) < 1e-12 && fabs(staged_look.y - staged_stick.y - 0.5) < 1e-12);
     fake_modern_input.aim = (IN_Stick){0};
-    g_controllerProfiles[0].buttons = 0x0002 | 0x0004; /* C left and C up */
+    g_controllerProfiles[0].buttons = 0x0006; /* C left and C up */
     step_frame();
     assert(fabs(staged_stick.x + IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12 && fabs(staged_stick.y - IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12);
     g_controllerProfiles[0].buttons = 0;

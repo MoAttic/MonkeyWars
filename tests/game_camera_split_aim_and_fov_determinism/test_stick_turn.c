@@ -82,7 +82,7 @@ static void stand(int count, double sim_hz) {
 }
 
 /** One tick: each stick turns its view by the radians given, on top of the mouse units of the first seat. */
-static void tick(const NativeMouseLook stick[], NativeMouseLook mouse) {
+static void tick(const NativeMouseLook stick[SEATS], NativeMouseLook mouse) {
     R_InterpGlobalBeginTick();
     for (int seat = 0; seat < seats; ++seat) {
         IN_ModernInputSample(seat, (IN_Stick){0}, (IN_Stick){0}, seat == 0 ? mouse : (NativeMouseLook){0});
@@ -98,7 +98,7 @@ static void tick(const NativeMouseLook stick[], NativeMouseLook mouse) {
 
 /** One tick of the first seat with its mouse at rest. */
 static void tick_stick(double yaw, double pitch) {
-    tick(&(NativeMouseLook){yaw, pitch}, (NativeMouseLook){0});
+    tick((const NativeMouseLook[SEATS]){{yaw, pitch}}, (NativeMouseLook){0});
 }
 
 /** Shows the frame up now at a phase and tells where a pass of it looks. */
@@ -237,14 +237,14 @@ static void test_mouse_beside_the_stick(void) {
     tick_stick(0.0, 0.0);
     IN_LookWaiting(0, right);
     expect_way("the mouse before its tick", (Aim){mouse, 0.0}, (Aim){mouse, 0.0});
-    tick(&(NativeMouseLook){0}, right);
+    tick((const NativeMouseLook[SEATS]){{0}}, right);
     expect_way("the mouse alone", (Aim){mouse, 0.0}, (Aim){mouse, 0.0});
     expect_still("the mouse alone");
-    tick(&(NativeMouseLook){0.04, 0.0}, right);
+    tick((const NativeMouseLook[SEATS]){{0.04, 0.0}}, right);
     expect_way("both", (Aim){2.0 * mouse, 0.0}, (Aim){2.0 * mouse + 0.04, 0.0});
     IN_LookWaiting(0, right);
     expect_way("both and the counts since", (Aim){3.0 * mouse, 0.0}, (Aim){3.0 * mouse + 0.04, 0.0});
-    tick(&(NativeMouseLook){-0.04, 0.0}, right);
+    tick((const NativeMouseLook[SEATS]){{-0.04, 0.0}}, right);
     expect_way("the stick against the mouse", (Aim){3.0 * mouse + 0.04, 0.0}, (Aim){3.0 * mouse, 0.0});
 }
 
@@ -266,7 +266,7 @@ static void test_end_of_the_range(void) {
         const double pitch = picture((double)i / PHASES, 0).pitch;
         EXPECT(pitch < end + NEAR_ENOUGH, "the picture looks up to %g past the end at %g", pitch, end);
     }
-    tick(&(NativeMouseLook){0.0, 0.05}, up);
+    tick((const NativeMouseLook[SEATS]){{0.0, 0.05}}, up);
     expect_still("the mouse at the end leaves the stick nothing");
 }
 
@@ -290,7 +290,7 @@ static void test_split_views(void) {
 static void test_eased_layouts(void) {
     for (int mode = 0; mode < 2; ++mode) {
         stand(1, 60.0);
-        view_records[0].profileMode = mode;
+        view_records[0].profileMode = (s8)mode;
         view_records[0].pitchMode = 1;
         view_records[0].sensitivity = view_records[0].yawSensitivity = 128;
         for (int i = 0; i < 4; ++i) {

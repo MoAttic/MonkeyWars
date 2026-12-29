@@ -33,5 +33,5 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(s_test_songs PRIVATE "LINKER:--wrap=S_MidiFree")
     rw_warnings(s_test_songs)
     add_test(NAME s_test_songs COMMAND s_test_songs)
-    set_tests_properties(s_test_songs PROPERTIES LABELS slice TIMEOUT 10) # it waits on a real thread
+    set_tests_properties(s_test_songs PROPERTIES LABELS unit TIMEOUT 10)
 endif()

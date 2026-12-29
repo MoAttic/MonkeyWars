@@ -10,7 +10,6 @@
 #include <string.h>
 
 #include "../game/include/PORT/MENU_SEAM.H"
-#include "ui/mwui_transition.h"
 
 /** Most definitions the registry holds. */
 enum { UI_SCREEN_MAX_DEFS = 96 };
@@ -82,6 +81,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
         if (status != MOTECH_OK)
             return status;
     }
+    const bool in_console = root->chrome != 0 && def->console_type;
     const UI_Scene scene = {.root = root,
                             .theme = theme,
                             .design_w = theme->design_w,
@@ -91,7 +91,7 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .text = def->text,
                             .level = def->level,
                             .user = def->state,
-                            .page = def->type->page};
+                            .type = in_console ? def->console_type : def->type};
     if (how == INSTALL_CUT_OPENING)
         UI_SceneClear(def->layer);
     bool taken;
@@ -264,21 +264,20 @@ int UI_ScreenRefresh(int owner)
 }
 
 /**
- * Steps every layer one menu tick and plays the cue of every act the menus raised, once each however many raised it.
+ * Steps every layer by a time and plays what the menus raised, each sound once however many raised it.
+ * @param seconds the length of the step
  * @param play the seam that plays one cue by id
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no seam, in which case nothing steps, or the first refusal of the seam
  */
-int UI_ScreenTick(int (*play)(uint32_t cue))
+int UI_ScreenStep(double seconds, int (*play)(uint32_t cue))
 {
     if (!play)
         return MOTECH_ERR_INVALID;
-    UI_SceneTick(nullptr);
-    const unsigned acts = UI_SceneTakeActs();
+    UI_SceneStep(seconds, nullptr);
+    const MenuSounds sounds = UI_SceneTakeSounds();
     int status = MOTECH_OK;
-    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_KINDS; ++act) {
-        if ((acts & (1u << (unsigned)act)) == 0)
-            continue;
-        const int played = play(menu_cue((MenuAct)act));
+    for (int i = 0; i < sounds.count; ++i) {
+        const int played = play((uint32_t)sounds.sound[i]);
         if (status == MOTECH_OK)
             status = played;
     }

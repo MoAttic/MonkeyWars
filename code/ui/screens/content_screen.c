@@ -213,6 +213,7 @@ void UI_ScreensContent(void)
         .layer = UI_LAYER_MENU,
         .name = "Content options",
         .type = &UI_SCREEN_OPTIONS,
+        .console_type = &UI_SCREEN_OPTIONS_STEEL,
         .build = Content_Build,
         .text = Content_Words,
         .level = content_level,

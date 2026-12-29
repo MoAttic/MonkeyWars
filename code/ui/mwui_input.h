@@ -10,7 +10,7 @@
 
 #include "motech/pointer.h"
 #include "mwui_menu.h"
-#include "mwui_transition.h"
+#include "menu_transition.h"
 
 #ifdef __cplusplus
 extern "C" {

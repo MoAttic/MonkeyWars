@@ -15,7 +15,6 @@
 #include "mwui_theme.h"
 #include <stdbool.h>
 
-#include "menu_motion.h"
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -125,11 +124,10 @@ struct MwuiNode {
     int bold;             /* 1 draws the words in Sprite 2, the bold menu font of the boot screens */
     float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
-    int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there, and
                              MWUI_WINDOW_ARENA does so while the arena has a picture */
     int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture. Its
-                             words go at once then, and its fills and pictures clear over MWUI_ARENA_TICKS */
+                             words go at once then, and its fills and pictures clear over MENU_ARENA_SECONDS */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
@@ -137,8 +135,6 @@ struct MwuiNode {
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
-    MenuGlassKind glass_kind; /* a pane of glass, or the root page of a screen with no console and no pane: how its glass
-                                 comes and goes */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
                              letters sizes its words too, never past the height of its box */
     MwuiAlign align;      /* a label or button: where its words stand */
@@ -162,6 +158,7 @@ struct MwuiNode {
                              row of pictures runs on to them with a part of one at each end */
     float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
                              stands in several boxes come and go together */
+    int sweep;            /* a fill: 1 past the MenuCover whose sweep to black it draws, 0 for none */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */

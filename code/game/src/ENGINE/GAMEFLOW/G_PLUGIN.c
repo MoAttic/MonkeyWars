@@ -48,7 +48,6 @@ typedef struct GameModule {
     const MoTechHost *host;
     uint64_t renderedFrames;
     double fixedDt;  /* seconds of one engine tick, from the last tick */
-    double menuSeconds; /* seconds ticked since the menus last stepped */
     double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
     bool havePicture;          /* a render call has read the clock */
     bool saidUnlatched;        /* the log names the first turn the renderer refused */
@@ -153,7 +152,6 @@ void G_Tick(void *self, double fixed_dt) {
     }
     Com_RngSharedAdvance();
     module->fixedDt = fixed_dt;
-    module->menuSeconds += fixed_dt;
     /* A tick capture waits for the reads: how many ticks a load lasts would else move every seeded draw after it. */
     if (Capture_FixedStep()) {
         Cache_WaitForResourceLoads();
@@ -166,11 +164,7 @@ void G_Tick(void *self, double fixed_dt) {
     IN_LookFrameBuilt();
     /* The alpha compare noise moves once a built frame, at any render rate. */
     Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
-    /* The frontend steps once an authored frame, never once a simulation step. */
-    if (G_TickAuthoredFrame()) {
-        G_MenuFrameTick(module->menuSeconds);
-        module->menuSeconds = 0.0;
-    }
+    G_MenuFrameTick(fixed_dt, G_TickAuthoredFrame());
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
      * the main menu or the press prompt, once no mode transition runs. */
     const int owner = UI_ScreenTop(UI_LAYER_MENU);

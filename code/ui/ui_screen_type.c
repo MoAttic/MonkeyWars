@@ -24,32 +24,99 @@ static const UI_ScreenSlot console_slots[] = {
     {"right_bezel", MOTECH_UI_REGION_RIGHT, {MOTECH_UI_REGION_FIXED, DESIGN_BEZEL_W, DESIGN_BEZEL_H}}};
 static const UI_ScreenSlot dialog_slots[] = {
     {"question", MOTECH_UI_REGION_CENTER, {MOTECH_UI_REGION_FIXED, 160.0f, 64.0f}}};
-static const UI_ScreenSlot wipe_slots[] = {
+static const UI_ScreenSlot cover_slots[] = {
     {"sweep", MOTECH_UI_REGION_CENTER, {MOTECH_UI_REGION_FILL, DESIGN_MENU_W, DESIGN_MENU_H}}};
 
-/* The frame of every steel console: the slots and the borders are one, the page family differs. */
+/* The frame of every steel console: the slots, the borders and the slide are one, the sounds differ. */
 #define UI_CONSOLE_FRAME                                                                                                \
     .borders = {DESIGN_RAIL_W, DESIGN_ROCK_Y, DESIGN_BEZEL_W, DESIGN_MENU_H - DESIGN_ROCK_Y - DESIGN_ROCK_H},             \
-    UI_SLOTS(console_slots)
+    UI_SLOTS(console_slots), .in_anim = &MENU_ANIM_DOORS_IN, .out_anim = &MENU_ANIM_DOORS_OUT
 
-const UI_ScreenType UI_SCREEN_BOOT = {.name = "boot", UI_SLOTS(boot_slots), .page = MENU_PAGE_SILENT};
-const UI_ScreenType UI_SCREEN_BACKDROP = {.name = "backdrop", UI_SLOTS(backdrop_slots), .page = MENU_PAGE_SILENT};
+/* The slide of a console that is heard both ways. */
+#define UI_CONSOLE_SOUNDS .in_sound = MENU_SOUND_SLIDE, .land_sound = MENU_SOUND_LAND, .out_sound = MENU_SOUND_SLIDE
+
+/* A pane that grows and folds. */
+#define UI_GLASS_FRAME .in_anim = &MENU_ANIM_SPRING_IN, .out_anim = &MENU_ANIM_FOLD_OUT
+
+/* The fold of a pane that is heard both ways. */
+#define UI_GLASS_SOUNDS .in_sound = MENU_SOUND_OPEN, .out_sound = MENU_SOUND_CLOSE
+
+/* The rows of a list. */
+#define UI_LIST_SOUNDS                                                                                                  \
+    .move_sound = MENU_SOUND_TICK, .turn_sound = MENU_SOUND_TURN, .strap_sound = MENU_SOUND_STRAP
+
+const UI_ScreenType UI_SCREEN_BOOT = {.name = "boot", UI_SLOTS(boot_slots), UI_GLASS_FRAME};
+const UI_ScreenType UI_SCREEN_BACKDROP = {.name = "backdrop", UI_SLOTS(backdrop_slots), UI_GLASS_FRAME};
 const UI_ScreenType UI_SCREEN_PROMPT = {
-    .name = "prompt", .borders = {0.0f, 0.0f, 0.0f, 28.0f}, UI_SLOTS(prompt_slots), .page = MENU_PAGE_SILENT};
-const UI_ScreenType UI_SCREEN_MENU = {.name = "menu", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
-const UI_ScreenType UI_SCREEN_OPTIONS = {.name = "options", UI_SLOTS(menu_slots), .page = MENU_PAGE_OPTIONS};
-const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
-const UI_ScreenType UI_SCREEN_PAUSE = {.name = "pause", UI_SLOTS(menu_slots), .page = MENU_PAGE_LIST};
-const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, .page = MENU_PAGE_LIST};
-const UI_ScreenType UI_SCREEN_BOTS = {.name = "bots", UI_CONSOLE_FRAME, .page = MENU_PAGE_BOTS};
-const UI_ScreenType UI_SCREEN_FIGHTERS = {.name = "fighters", UI_CONSOLE_FRAME, .page = MENU_PAGE_FIGHTERS};
-const UI_ScreenType UI_SCREEN_RACKS = {.name = "racks", UI_CONSOLE_FRAME, .page = MENU_PAGE_RACKS};
-const UI_ScreenType UI_SCREEN_MAP = {.name = "map", UI_CONSOLE_FRAME, .page = MENU_PAGE_MAP};
-const UI_ScreenType UI_SCREEN_MEDALS = {.name = "medals", UI_CONSOLE_FRAME, .page = MENU_PAGE_MEDALS};
-const UI_ScreenType UI_SCREEN_DIALOG = {.name = "dialog", UI_SLOTS(dialog_slots), .page = MENU_PAGE_LIST};
-const UI_ScreenType UI_SCREEN_NOTICE = {
-    .name = "notice", UI_SLOTS(dialog_slots), .page = MENU_PAGE_NOTICE};
-const UI_ScreenType UI_SCREEN_WIPE = {.name = "wipe", UI_SLOTS(wipe_slots), .page = MENU_PAGE_SILENT};
+    .name = "prompt", .borders = {0.0f, 0.0f, 0.0f, 28.0f}, UI_SLOTS(prompt_slots), UI_GLASS_FRAME};
+const UI_ScreenType UI_SCREEN_MENU = {
+    .name = "menu", UI_SLOTS(menu_slots), UI_GLASS_FRAME, UI_GLASS_SOUNDS, UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_MAIN = {.name = "main",
+                                      UI_SLOTS(menu_slots),
+                                      .in_anim = &MENU_ANIM_MAIN_IN,
+                                      .out_anim = &MENU_ANIM_MAIN_OUT,
+                                      UI_GLASS_SOUNDS,
+                                      UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_OPTIONS = {
+    .name = "options", UI_SLOTS(menu_slots), UI_GLASS_FRAME, UI_GLASS_SOUNDS, UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_OPTIONS_STEEL = {
+    .name = "options steel", UI_CONSOLE_FRAME, .out_sound = MENU_SOUND_SLIDE, UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results",
+                                         UI_SLOTS(menu_slots),
+                                         .in_anim = &MENU_ANIM_CALM_IN,
+                                         .out_anim = &MENU_ANIM_FOLD_OUT,
+                                         UI_GLASS_SOUNDS,
+                                         UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_PAUSE = {
+    .name = "pause", UI_SLOTS(menu_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
+const UI_ScreenType UI_SCREEN_PAUSE_DIALOG = {
+    .name = "pause dialog", UI_SLOTS(dialog_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
+const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, UI_CONSOLE_SOUNDS, UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_BOTS = {.name = "bots",
+                                      UI_CONSOLE_FRAME,
+                                      UI_CONSOLE_SOUNDS,
+                                      .move_sound = MENU_SOUND_BOT,
+                                      .turn_sound = MENU_SOUND_TURN};
+const UI_ScreenType UI_SCREEN_FIGHTERS = {.name = "fighters",
+                                          UI_CONSOLE_FRAME,
+                                          UI_CONSOLE_SOUNDS,
+                                          .move_sound = MENU_SOUND_FIGHTER,
+                                          .turn_sound = MENU_SOUND_FIGHTER,
+                                          .strap_sound = MENU_SOUND_STRAP};
+const UI_ScreenType UI_SCREEN_RACKS = {.name = "racks",
+                                       UI_CONSOLE_FRAME,
+                                       UI_CONSOLE_SOUNDS,
+                                       .move_sound = MENU_SOUND_ITEM,
+                                       .turn_sound = MENU_SOUND_ITEM,
+                                       .strap_sound = MENU_SOUND_STRAP};
+const UI_ScreenType UI_SCREEN_MAP = {.name = "map",
+                                     UI_CONSOLE_FRAME,
+                                     UI_CONSOLE_SOUNDS,
+                                     .move_sound = MENU_SOUND_PLACE,
+                                     .turn_sound = MENU_SOUND_PLACE,
+                                     .strap_sound = MENU_SOUND_STRAP};
+const UI_ScreenType UI_SCREEN_MEDALS = {.name = "medals",
+                                        UI_CONSOLE_FRAME,
+                                        UI_CONSOLE_SOUNDS,
+                                        .move_sound = MENU_SOUND_MEDAL,
+                                        .turn_sound = MENU_SOUND_TURN,
+                                        .strap_sound = MENU_SOUND_STRAP};
+const UI_ScreenType UI_SCREEN_DIALOG = {
+    .name = "dialog", UI_SLOTS(dialog_slots), UI_GLASS_FRAME, UI_GLASS_SOUNDS, UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_NOTICE = {.name = "notice",
+                                        UI_SLOTS(dialog_slots),
+                                        UI_GLASS_FRAME,
+                                        .in_sound = MENU_SOUND_OPEN,
+                                        .out_sound = MENU_SOUND_WHOOSH,
+                                        UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_NOTICE_STEEL = {.name = "notice steel",
+                                              UI_CONSOLE_FRAME,
+                                              .in_sound = MENU_SOUND_SLIDE,
+                                              .land_sound = MENU_SOUND_LAND,
+                                              .out_sound = MENU_SOUND_WHOOSH,
+                                              UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_COVER = {
+    .name = "cover", UI_SLOTS(cover_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
 
 /**
  * Tells whether every border of a frame has a size that is a number and not negative.
@@ -88,7 +155,9 @@ int UI_ScreenTypeCheck(const UI_ScreenType *type)
     for (size_t i = 0; i < type->slot_count; ++i)
         if (!slot_known(&type->slots[i]))
             return MOTECH_ERR_INVALID;
-    return (unsigned)type->page < MENU_PAGE_KINDS ? MOTECH_OK : MOTECH_ERR_INVALID;
+    if (!type->in_anim || !type->out_anim)
+        return MOTECH_ERR_INVALID;
+    return type->in_anim->frame == type->out_anim->frame ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 
 int UI_ScreenTypeRegions(const UI_ScreenType *type, float width, float height, MoTechRect out[MOTECH_UI_REGION_COUNT])

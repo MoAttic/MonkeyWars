@@ -108,7 +108,7 @@
 #include "sys_public.h"
 #include "trials/boss_catalog.h"
 #include "ui/binding_menu.h"
-#include "ui/menu_cues.h"
+#include "ui/menu_transition.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
 #include "ui/screens/content_screen.h"
@@ -1039,6 +1039,7 @@ static bool assets_bound;
 static bool audio_open;
 static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
+static double tick_seconds; /* the length of the newest tick, 0 before the first */
 
 /**
  * Draws one picture of the held loading bar. The game has built no frame yet, so this one is opened and ended here.
@@ -1060,24 +1061,22 @@ static void unpack_hold_render(void) {
 }
 
 /**
- * Draws the menus at the phase of the authored frame over the frame up now, then runs the game's render.
+ * Draws the menus at the time of the render over the frame up now, then runs the game's render.
  *
  * @param self The game's own state.
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
+    /* The menus step with every tick, and a render stands the rest of the tick behind the newest one. */
+    menu_lag_set((1.0 - alpha) * tick_seconds);
     if (UI_UnpackHoldActive()) {
         unpack_hold_render();
         return;
     }
     /* Every render presents: a render with no built frame open repeats the 3D and HUD of the last one and draws the
-     * menus afresh. The menus step once an authored frame, and the world and its veil once a built frame, so each has its
-     * phase. */
-    const double phase = Game_AuthoredPhase(alpha);
+     * menus afresh. */
     const double built = G_FramePhase(alpha);
-    UI_ScenePhaseSet(phase);
     UI_FadePhaseSet(built);
-    TitlePrompt_PhaseSet(phase);
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();
     /* A capture in lockstep compares built frames, so its pictures stand on the frame and never on the way to it. */
@@ -1100,7 +1099,7 @@ static void game_render(void *self, double alpha) {
 /**
  * Plays one flat menu cue.
  *
- * @param cue The menu_cue of an act.
+ * @param cue The MenuSound.
  * @return MOTECH_OK or the status S_EventPlay refused with.
  */
 static int menu_cue_play(uint32_t cue) {
@@ -1534,7 +1533,7 @@ static void menu_poll_inputs(void);
 
 /** Sounds the cue of the sweep over the held loading bar. */
 static int unpack_hold_cue(void) {
-    return menu_cue_play(menu_cue(menu_transition(MENU_GO_BOOT).act));
+    return menu_cue_play(MENU_SOUND_WHOOSH);
 }
 
 /**
@@ -1559,13 +1558,13 @@ static void note_pause_reasons(void) {
 
 /**
  * Frees the songs that are over, runs the scenario script of the tick, which does nothing without a scenario, and the menu
- * inputs, then the game's tick, then, on a tick that built an authored frame, steps the menus one frame and plays their open
- * and close sounds.
+ * inputs, then the game's tick, then steps the menus by the time of the tick and plays their sounds.
  *
  * @param self The game's own state.
  * @param fixed_dt Length of the tick in seconds.
  */
 static void game_tick(void *self, double fixed_dt) {
+    tick_seconds = fixed_dt;
     S_Frame();
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
@@ -1576,16 +1575,13 @@ static void game_tick(void *self, double fixed_dt) {
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
     S_EventsUpdate(); /* the tick moved the cameras and the sounds */
-    /* the cartridge steps its menu panels once an authored frame */
-    if (!G_TickAuthoredFrame())
-        return;
-    const int status = UI_ScreenTick(menu_cue_play);
+    const int status = UI_ScreenStep(fixed_dt, menu_cue_play);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
-    const int moved = UI_SelectTick();
+    const int moved = UI_SelectStep(fixed_dt);
     if (moved != MOTECH_OK)
         (void)fprintf(stderr, "tick: the fighter bays were refused: %s\n", motech_status_name(moved));
-    const int scrolled = TrialMap_Tick();
+    const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
     const int fitted = PlayerSelect_Tick();

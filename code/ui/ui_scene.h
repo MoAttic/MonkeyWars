@@ -5,10 +5,10 @@
 #include <stdbool.h>
 
 #include "motech/render.h"
-#include "menu_cues.h"
+#include "menu_transition.h"
 #include "mwui_input.h"
-#include "mwui_transition.h"
 #include "ui_assets.h"
+#include "ui_screen_type.h"
 
 /**
  * @module The declarative menu the game has up, one scene per layer.
@@ -19,19 +19,19 @@
  * wallpapers and the font come from UI_Assets, loaded from images/ui through the VFS. Input goes to the topmost layer that
  * holds a scene. Any thread may set and clear.
  *
- * Each layer holds a lifecycle (mwui_transition.h). A set scene opens, a dismissed scene closes and is cleared when its
- * closing ends, and the game steps every layer once a menu tick with UI_SceneTick. The scene picks the motion: a
- * UI_BACKDROP_PAUSE scene is up and gone at once, a root that names its chrome slides its sides as console doors with the
- * middle hidden until they shut, and any other scene scales its panels about their own centre. A page with no console and no
- * panel folds whole by the same curves: its glass as a pane, its rows about the middle of the picture, and the parts that stay
- * stand. The wallpaper never scales.
+ * Each layer runs the animations its scene's type names (ui_screen_type.h, menu_transition.h). A set scene comes in, a dismissed
+ * scene goes out and is cleared when that ends, and the game moves every layer by the length of its tick with UI_SceneStep. A
+ * still screen is up and gone at once, a page in consoles slides its sides as doors with the middle hidden until they shut, and
+ * any other scene scales its panels about their own centre. A page with no console and no panel folds whole by the same curves:
+ * its glass as a pane, its rows about the middle of the picture, and the parts that stay stand. The wallpaper never scales.
  */
 
 /**
  * The scene.
  * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
- * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero. backdrop is one of
- *            UI_BACKDROP_BLACK up to, not including, UI_BACKDROP_COUNT.
+ * @invariant The tree, the theme and the type outlive the scene. design_w and design_h are above zero. backdrop is one of
+ *            UI_BACKDROP_BLACK up to, not including, UI_BACKDROP_COUNT. The tree wears consoles when, and only when, the
+ *            animations of the type move steel.
  */
 typedef struct UI_Scene {
     const MwuiNode *root;
@@ -44,8 +44,8 @@ typedef struct UI_Scene {
     /* The level of a slider or bar row, 0 to 1, or nullptr for a scene with no slider and no bar. */
     float (*level)(void *user, int id);
     void *user;
-    /* The family of the page, which names its sounds in menu_cues.h. */
-    MenuPage page;
+    /* The screen type, which names how the scene comes and goes and what it sounds. */
+    const UI_ScreenType *type;
 } UI_Scene;
 
 /**
@@ -81,9 +81,9 @@ constexpr int UI_SCENE_MAX_BOXES = MWUI_HIT_MAX_BOXES;
 /**
  * Sets the scene of a layer.
  * @behavior Replaces any scene of that layer, starts its focus at focus_id and starts its opening from nothing. The open
- *           sound is reported by the next UI_SceneTick.
- * @invariant False for a layer out of range, a scene with no tree, theme or words, a backdrop out of range or a design
- *            size of zero.
+ *           sound comes with its first picture.
+ * @invariant False for a layer out of range, a scene with no tree, theme, words or known type, consoles the type does not
+ *            move, a backdrop out of range or a design size of zero.
  */
 bool UI_SceneSet(int layer, const UI_Scene *scene);
 
@@ -126,41 +126,33 @@ void UI_SceneClearAll(void);
 int UI_SceneTopLayer(void);
 
 /**
- * Steps every layer once.
- * @behavior Advances the lifecycle of every held scene by one menu tick, the hold and the install of a queued scene. A
- *           scene whose closing ends with nothing queued is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and
- *           the sets, dismissals, queues and focus moves since the last tick raised: the open, close and move sounds,
- *           OPENED and CLOSED. A pane of glass standing open flickers as mwui_flicker.h says, one step a tick, and each
- *           dip raises the static sound. Steel flickers once, as it lands, unless its page lands unheard. A pause panel never
- *           does.
- * @invariant events may be nullptr. Safe when no scene is up.
+ * Steps every layer by a time.
+ * @behavior Moves the run of every held scene, the bare wait of a change and the install of a queued scene. A scene whose
+ *           closing ends with nothing queued is cleared. Writes the OR of the MWUI_EVENT_* bits the step and the sets,
+ *           dismissals, queues and focus moves since the last step raised: the open, close and move sounds, OPENED and
+ *           CLOSED. A pane of glass standing open flickers as mwui_flicker.h says and each dip raises the static sound. Steel
+ *           flickers once, as it lands, unless its page lands unheard. A still panel never does. Every UI_SceneEmit draws the
+ *           scenes menu_lag seconds before the newest step.
+ * @param seconds the length of the step, at or above 0
+ * @param events receives the bits, or nullptr
+ * @invariant The same motion at every length of a step. Safe when no scene is up.
  */
-void UI_SceneTick(int *events);
-
-/**
- * Sets how far through the menu tick up now the next UI_SceneEmit draws.
- * @behavior Every emit draws the panels, the doors, the static, the rising band, the late pictures, the glass over an arena
- *           and the focus pulse at the blend of the tick before and the newest tick at this phase. What changes at once, a
- *           scene shown or swapped in place, has no tick before to blend from. The phase is 1 until it is set.
- * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0
- */
-void UI_ScenePhaseSet(double phase);
+void UI_SceneStep(double seconds, int *events);
 
 /**
  * Starts the closing of a layer.
- * @behavior The scene stays drawn and closes by the cartridge's curve. UI_SceneTick clears it and reports
- *           MWUI_EVENT_CLOSED on the tick the closing ends.
+ * @behavior The scene stays drawn and goes out by the animation of its type. UI_SceneStep clears it and reports
+ *           MWUI_EVENT_CLOSED on the step the closing ends.
  * @invariant False for a layer out of range, with no scene or already closing. Cancels a queued screen change, and a layer
  *            that holds between a close and an open is cleared at once.
  */
 bool UI_SceneDismiss(int layer);
 
 /**
- * Takes what the menus sound since the last take: the 1 << MenuAct bits that menu_cues.h names for the page and the frame of each
- * layer. A sweep silences what goes behind it.
- * @return the bits, each once however many events raised it
+ * Takes what the menus sound since the last take, by the type of the page of each layer. A sweep silences what goes behind it.
+ * @return the sounds in order, each once however many events raised it
  */
-unsigned UI_SceneTakeActs(void);
+MenuSounds UI_SceneTakeSounds(void);
 
 /**
  * Raises input events on a layer, for a cursor the screen keeps itself.
@@ -171,13 +163,13 @@ void UI_SceneRaise(int layer, int events);
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
- * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both events, also
- *           when the closing of the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene
- *           closes (close sound), the layer holds its backdrop for mwui_transition_hold_ticks, then next installs as a
- *           fresh opening (open sound) that takes its first tick in the tick the hold ends. Consoles wait for no hold and
- *           install in the tick the closing ends, but behind a sweep only once it lifts. A layer already closing, queued
- *           or holding takes next behind that with no second close sound, and a scene queued before is replaced. A layer
- *           with a queued scene takes no input until it is installed.
+ * @behavior Copies next. A next still panel, and a page of the shown page's consoles, takes its place with both events, also
+ *           when the closing of the shown scene was asked for since the last step: it is taken back. Otherwise the shown scene
+ *           goes out (close sound), the backdrop stands bare for the wait of next's animation, then next comes in (open
+ *           sound). Consoles have no wait. Behind a sweep every scene waits as long as a pane and installs on the step after,
+ *           so the sweep may lift before it. A layer already closing, queued or holding takes next behind that with no second
+ *           close sound, and a scene queued before is replaced. A layer with a queued scene takes no input until it is
+ *           installed.
  * @invariant False for a layer out of range or with no scene, or a next scene that UI_SceneSet would refuse.
  */
 bool UI_SceneQueue(int layer, const UI_Scene *next);
@@ -191,8 +183,8 @@ bool UI_SceneHeld(int layer);
 
 /**
  * Tells whether a layer still has to take down, or to hold after, the scene that a queued one follows.
- * @behavior True while the closing or the hold runs. False once the next UI_SceneTick opens the queued scene, so a cover lifted
- *           before that tick shows the whole opening.
+ * @behavior True while the closing or the hold runs. False once the next UI_SceneStep opens the queued scene, so a cover lifted
+ *           before that step shows the whole opening.
  * @invariant False for an empty layer or a layer out of range. Changes nothing.
  */
 bool UI_SceneChanging(int layer);
@@ -208,7 +200,7 @@ bool UI_SceneSettled(int layer);
 typedef enum { UI_STAGE_MOVING = 0, UI_STAGE_SHUT, UI_STAGE_COMPLETE } UI_SceneStage;
 
 /**
- * Tells how far a layer is once the next menu tick has run. The game builds the 3D of a frame before it steps the menus, so it
+ * Tells how far a layer is once a step as long as the newest one has run. The game builds the 3D of a frame before it steps the menus, so it
  * asks for the stage the frame will show and no bay is empty on the frame its doors shut.
  * @behavior UI_STAGE_SHUT only for a page with late pictures. UI_STAGE_COMPLETE for a layer with no scene.
  * @invariant UI_STAGE_MOVING for a layer out of range. Changes nothing.
@@ -346,7 +338,7 @@ void UI_SceneSetWorld(bool live);
 /**
  * Tells the scene whether the arena the menu shows has no picture yet.
  * @behavior While it waits, each window on the arena is shut and holds the glass of an empty bay. Once it does not, the arena
- *           comes through the glass over MWUI_ARENA_TICKS. The next drawn frame follows with no change of the screen.
+ *           comes through the glass over MENU_ARENA_SECONDS. The next drawn frame follows with no change of the screen.
  * @invariant Starts false.
  */
 void UI_SceneArenaWaits(bool waits);

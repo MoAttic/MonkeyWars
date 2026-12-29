@@ -66,6 +66,7 @@ void UI_ScreensOptions(void) {
             .layer = UI_LAYER_MENU,
             .name = page->name,
             .type = &UI_SCREEN_OPTIONS,
+            .console_type = &UI_SCREEN_OPTIONS_STEEL,
             .build = options_build,
             .text = options_text,
             .level = options_level,

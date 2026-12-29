@@ -35,7 +35,7 @@ extern "C" {
 /** Lines of the credits shown at once. */
 #define OPT_CREDITS_SHOWN 10
 /** Game frames a credits line stands before the roll moves up by one. */
-#define OPT_CREDITS_TICKS 36
+#define OPT_CREDITS_SECONDS (1.2)
 /** Most monitors the rows list. */
 #define OPT_OUTPUT_MAX 16
 /** Most bytes of a monitor name. */
@@ -291,8 +291,11 @@ void Options_TabReset(const OptPage *page);
 /** Puts the credits roll back to its first line, as when its page opens. */
 void Options_CreditsReset(void);
 
-/** Steps the credits roll by one game frame. It stops with the last line at the bottom. */
-void Options_CreditsTick(void);
+/**
+ * Moves the credits roll by a time. It stops with the last line at the bottom.
+ * @param seconds Length of the step.
+ */
+void Options_CreditsStep(double seconds);
 
 /**
  * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the blood

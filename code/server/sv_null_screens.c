@@ -4,17 +4,17 @@
  * start and the results ask which screen is open, so the stack of open screens is real and tells
  * the game of each screen that opens and closes. No screen has a tree, a picture or a closing
  * motion: a layer stands still at once. The states that the menus share with the game live here
- * too. The sweeps of the title and the match start are the ones of the game (title_whoosh.c).
+ * too. The sweeps are the ones of the game
+ * (menu_transition.c), so a server and its clients leave a screen on the same tick.
  */
 #include <string.h>
 
 #include "game/include/PORT/MENU_SEAM.H"
 #include "motech/status.h"
-#include "ui/menu_motion.h"
 #include "ui/screens.h"
+#include "ui/screens/cover_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
-#include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
@@ -24,18 +24,12 @@
 /** Most screens open at once on one layer, as in ui_screen.c. */
 enum { SCREEN_DEPTH = 8 };
 
-/** The owner of the wipe before the results, which covers the menus from a layer of its own. */
-enum { OWNER_RESULTS_WIPE = 20038 };
-
 static int stack[UI_LAYER_COUNT][SCREEN_DEPTH];
 static int depth[UI_LAYER_COUNT];
 
 static MatchState match_state = {.count = {.humans = 1, .bots = 3}};
 static UI_SelectState select_state = {.named = -1};
 static PlayerSelectState players;
-
-static bool results_sweeping;
-static double results_elapsed;
 
 /**
  * Gives the layer a screen opens on, the one its definition of the game names.
@@ -47,8 +41,8 @@ static int layer_of(int owner) {
     switch (owner) {
     case TITLE_OWNER_BACKDROP:
         return UI_LAYER_HUD;
-    case TITLE_OWNER_MATCH_WIPE:
-    case OWNER_RESULTS_WIPE:
+    case COVER_OWNER_MATCH:
+    case COVER_OWNER_RESULTS:
         return UI_LAYER_COVER;
     case TRIALS_OWNER_NOTICE:
     case TRIALS_OWNER_QUIT:
@@ -268,36 +262,4 @@ UI_SelectState *UI_SelectStateGet(void) {
  */
 PlayerSelectState *PlayerSelect_State(void) {
     return &players;
-}
-
-/**
- * Starts the sweep over the results. It lasts as long as the one of the game, so a server and its
- * clients leave the results on the same tick.
- */
-void ResultsSweep_Start(void) {
-    results_sweeping = true;
-    results_elapsed = 0.0;
-}
-
-/**
- * Steps the sweep over the results.
- *
- * @param seconds Length of the step.
- * @return 1 while the sweep goes on, 0 once it has ended or when none runs.
- */
-int ResultsSweep_Step(double seconds) {
-    if (!results_sweeping)
-        return 0;
-    results_elapsed += seconds;
-    results_sweeping = !menu_sweep_done(MENU_SWEEP_MATCH, results_elapsed);
-    return results_sweeping;
-}
-
-/**
- * Tells whether the sweep over the results runs.
- *
- * @return 1 while it runs.
- */
-int ResultsSweep_Active(void) {
-    return results_sweeping;
 }

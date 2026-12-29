@@ -186,10 +186,11 @@ UI_SelectState *UI_SelectStateGet(void);
 void UI_SelectBaysTake(int owner);
 
 /**
- * Moves the fighter bays by one menu tick once the doors of their menu have shut, and builds the menu again while they move.
+ * Moves the fighter bays by a time once the doors of their menu have shut, and builds the menu again while they move.
+ * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
  */
-int UI_SelectTick(void);
+int UI_SelectStep(double seconds);
 
 /**
  * Copies the game state a select screen shows. The game side defines it and every build of a select tree calls it, so a tree

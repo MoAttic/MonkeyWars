@@ -16,51 +16,47 @@
 #include "steel_caps.h"
 #include "ui_glass.h"
 
-/** Everything of a layer that moves with the menu ticks, as it stands at one tick. */
-typedef struct Stand {
-    MwuiPose pose;
-    double age; /* the ticks its scene has been up */
-    float dip;  /* the depth of the static in its panes of glass, 0 at rest */
-    float late; /* how far its late pictures are in, 0 to 1 */
-} Stand;
-
 /**
- * One layer: its scene, whether it holds one, its focus, its lifecycle and the screen change queued behind its closing.
- * A queued change is the cartridge's own: the scene closes, holds with no panel and the backdrop kept, and the next scene
- * installs as a fresh opening. Each motion (mwui_transition.h) sets its own times. Two scenes that wear the same consoles
- * change in place, and a pause panel takes the place of any scene at once.
+ * One layer: its scene, whether it holds one, its focus, its run and the screen change queued behind its closing.
+ * A queued change is the cartridge's own: the scene goes out, the backdrop stands bare, and the next scene comes in. The type of
+ * each scene names its animations and its sounds. Two scenes that wear the same consoles change in place, and a still panel
+ * takes the place of any scene at once.
  */
 typedef struct Layer {
     MwuiNav nav;
-    MwuiTransition tr;
-    Stand before; /* how the layer stood one menu tick ago, which a render blends toward how it stands now */
+    MenuRun run;
     UI_Scene scene;
-    UI_Scene next;         /* the scene that installs once the closing and the hold end */
-    int hold_left;         /* built frames of hold still to wait */
-    int late_left;         /* built frames until the late pictures are in, counted from the frame the doors have shut */
-    unsigned age;          /* menu ticks its scene has been up, the clock of the rising band */
-    unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
-    unsigned acts;         /* 1 << MenuAct bits raised since the last tick, handed on by the next one */
+    UI_Scene next;     /* the scene that installs once the closing and the wait end */
+    double age;        /* how long its scene has stood open, the clock of the rising band */
+    unsigned pending;  /* MWUI_EVENT_* bits raised since the last step, reported by the next one */
+    MenuSounds sounds; /* what was raised since the last step, handed on by the next one */
     bool have;
-    bool queued;  /* next is waiting behind the closing or the hold */
-    bool holding; /* the closing ended and the hold runs */
-    bool close_unstepped; /* a closing was asked for and no tick has moved it, so no frame has shown it */
+    bool queued;  /* next is waiting behind the closing or the wait */
+    bool holding; /* the closing ended and the wait runs */
+    bool due;     /* the wait ended behind a cover: the next step installs, so a cover lifted before it hides nothing */
+    bool ended;   /* the last closing ended on the newest step. The layer holds nothing, and a render behind that step still
+                     draws the end of it */
 } Layer;
 
 /** What one emit draws a layer from, copied out of the locked state. */
 typedef struct Frame {
     UI_Scene scene;
-    Stand at; /* how the layer stands at the phase of the render */
-    MwuiMotion motion;
-    bool have;
+    MenuView view;
+    MenuFrame moves; /* what its animations move */
+    double age;      /* how long its scene has stood open */
+    float dip;       /* the depth of the static in its panes of glass, 0 at rest */
+    float late;      /* how far its late pictures are in, 0 to 1 */
+    float glass;     /* how much of the glass over an arena that came in is left, 0 to 1 */
+    bool shown;
     bool holding;
-    float glass; /* how much of the glass over an arena that came in is left, 0 to 1 */
 } Frame;
 
 /** The wallpaper keeps this share of the rock's height overflow above the window: the rock is centred. */
 static const float k_wallpaper_bias = 0.5f;
-/** The menu ticks of one second of the focus pulse. */
-enum { PULSE_TICKS = 60 };
+/** The seconds of one focus pulse. */
+static const double k_pulse_seconds = 2.0;
+/** Taken off a time that is compared: far under any step, far over the rounding of a sum of steps. */
+static const double k_rounding_seconds = 1e-6;
 /** The clear columns every glyph of the menu font ends in. A centred line of glass moves right by half of them, so its ink
  * stands in the middle. */
 static const float k_ink_trail = 3.0f;
@@ -71,16 +67,26 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
 static bool g_world_live;
-static _Atomic bool g_arena_waits;                  /* the arena of the menu has no picture yet */
-static _Atomic int g_arena_glass, g_arena_before; /* the ticks its glass still takes to clear, now and one tick ago */
-static unsigned g_acts; /* the 1 << MenuAct bits of the ticks since the last take */
-static unsigned g_pulse_ticks;
-static double g_phase = 1.0;
+static _Atomic bool g_arena_waits;          /* the arena of the menu has no picture yet */
+static _Atomic float g_arena_age = 1000.0f; /* the seconds since it has one, from the start long enough for clear glass */
+static MenuSounds g_sounds;                 /* what the steps since the last take sound */
+static double g_pulse;                      /* the seconds into the focus pulse */
+static double g_step;                       /* the length of the newest step */
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
 static MwuiFlicker g_static[UI_LAYER_COUNT];
 
 /** The random stream the panes of the lowest layer start from, each layer above one further. */
 #define STATIC_SEED 0x9E3779B9u
+
+/**
+ * Tells whether a number names a layer.
+ * @param layer the number
+ * @return true for a layer in range
+ */
+static bool layer_known(int layer)
+{
+    return layer >= 0 && layer < UI_LAYER_COUNT;
+}
 
 /**
  * Finds the topmost layer that holds a scene. The lock is held.
@@ -97,12 +103,20 @@ static int top_locked(void)
 /**
  * Tells whether a scene can be set.
  * @param scene the scene
- * @return true for a scene with a tree, a theme, words, a backdrop in range and a design size
+ * @return true for a scene with a tree, a theme, words, a type, a backdrop in range and a design size
  */
 static bool scene_valid(const UI_Scene *scene)
 {
-    return scene && scene->root && scene->theme && scene->text && scene->backdrop >= UI_BACKDROP_BLACK &&
-           scene->backdrop < UI_BACKDROP_COUNT && scene->design_w > 0.0f && scene->design_h > 0.0f;
+    if (!scene || !scene->root || !scene->theme)
+        return false;
+    if (!scene->text || UI_ScreenTypeCheck(scene->type) != MOTECH_OK)
+        return false;
+    if (scene->backdrop < UI_BACKDROP_BLACK || scene->backdrop >= UI_BACKDROP_COUNT)
+        return false;
+    /* A page in consoles slides them, and no other scene has any. */
+    if ((scene->root->chrome != 0) != (scene->type->in_anim->frame == MENU_FRAME_STEEL))
+        return false;
+    return scene->design_w > 0.0f && scene->design_h > 0.0f;
 }
 
 /**
@@ -113,6 +127,36 @@ static bool scene_valid(const UI_Scene *scene)
 static bool has_area(MwuiRect box)
 {
     return box.x1 > box.x0 && box.y1 > box.y0;
+}
+
+/**
+ * Finds how much of the glass of an empty bay a render draws.
+ * @return 1 while the arena has no picture, then less down to 0
+ */
+static float arena_glass(void)
+{
+    if (g_arena_waits)
+        return 1.0f;
+    const double since = (double)g_arena_age - menu_lag();
+    return (float)fmin(fmax(1.0 - since / MENU_ARENA_SECONDS, 0.0), 1.0);
+}
+
+/**
+ * Drops the boxes of an empty bay that its arena has taken over: the words at once, the glass once it is clear.
+ * @param boxes the solved boxes, packed in place
+ * @param n the box count
+ * @return the count of boxes left
+ */
+static int drop_waited(MwuiBox *boxes, int n)
+{
+    const bool waits = g_arena_waits, glass = arena_glass() > 0.0f;
+    int kept = 0;
+    for (int i = 0; i < n; ++i) {
+        const bool stands = boxes[i].node->kind == MWUI_LABEL ? waits : glass;
+        if (!boxes[i].node->waits || stands)
+            boxes[kept++] = boxes[i];
+    }
+    return kept;
 }
 
 /**
@@ -146,12 +190,7 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     const int n = mwui_layout(scene->root, scene->theme, (MwuiRect){x, y, x + w, y + h}, scale, boxes, UI_SCENE_MAX_BOXES);
     if (n < 0)
         return -1;
-    int kept = 0;
-    const bool waits = g_arena_waits, glass = waits || g_arena_glass > 0 || g_arena_before > 0;
-    for (int i = 0; i < n; ++i)
-        if (!boxes[i].node->waits || (boxes[i].node->kind == MWUI_LABEL ? waits : glass))
-            boxes[kept++] = boxes[i];
-    *count = kept;
+    *count = drop_waited(boxes, n);
     *scale_out = scale;
     return 1;
 }
@@ -199,6 +238,19 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
 }
 
 /**
+ * Tells whether a box slides with a console.
+ * @param node the node of the box
+ * @param hold the hold it stands in
+ * @return true for a part of the steel of a side
+ */
+static bool slides(const MwuiNode *node, MwuiHold hold)
+{
+    if (node->pane || node->kind == MWUI_PAGE)
+        return false;
+    return hold == MWUI_HOLD_LEFT || hold == MWUI_HOLD_RIGHT;
+}
+
+/**
  * Moves every box that stays with a console of a cartridge page out past its side of the screen and drops every other box:
  * the glass between the consoles and what stands on it show once the doors are shut.
  * @param boxes the solved boxes, parents before children
@@ -209,8 +261,9 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
  */
 static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
 {
+    if (!(shown > 0.0f))
+        return 0;
     MwuiHold held[UI_SCENE_MAX_BOXES];
-    MwuiHold side[UI_SCENE_MAX_BOXES];
     int kept = 0;
     /* Each side moves outward by the same share of the 4:3 picture, however wide the window is. */
     const float travel = (1.0f - shown) * MENU_DOOR_TRAVEL * fminf(whole.x1 - whole.x0, (whole.y1 - whole.y0) * 4.0f / 3.0f);
@@ -221,59 +274,18 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
             held[depth] = node->hold;
         else
             held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
-        const bool sided = held[depth] == MWUI_HOLD_LEFT || held[depth] == MWUI_HOLD_RIGHT;
-        const bool door = shown > 0.0f && !node->pane && sided;
-        if (node->kind == MWUI_PAGE || !door)
+        if (!slides(node, held[depth]))
             continue;
-        side[kept] = held[depth];
-        boxes[kept++] = boxes[i];
-    }
-    for (int i = 0; i < kept; ++i) {
-        const float x = side[i] == MWUI_HOLD_RIGHT ? travel : -travel;
-        boxes[i].rect.x0 += x;
-        boxes[i].rect.x1 += x;
+        const float x = held[depth] == MWUI_HOLD_RIGHT ? travel : -travel;
+        boxes[kept] = boxes[i];
+        boxes[kept].rect.x0 += x;
+        boxes[kept++].rect.x1 += x;
     }
     return kept;
 }
 
 /**
- * Gives the kind of the glass of a tree: the first pane, or page that folds as one, that is not a spring one decides.
- * @return the kind
- * @param node the root of the tree
- */
-static MenuGlassKind glass_kind_of(const MwuiNode *node)
-{
-    const bool pane = mwui_node_is_glass(node) || node->kind == MWUI_PAGE;
-    if (pane && node->glass_kind != MENU_GLASS_SPRING)
-        return node->glass_kind;
-    for (int i = 0; i < node->child_count; ++i) {
-        const MenuGlassKind kind = glass_kind_of(&node->children[i]);
-        if (kind != MENU_GLASS_SPRING)
-            return kind;
-    }
-    return MENU_GLASS_SPRING;
-}
-
-/**
- * Names the motion of a scene: a pause panel is put up at once, a page that names its consoles slides them as doors and
- * everything else grows its panels, by the kind of its glass.
- * @param scene a valid scene
- * @return the motion
- */
-static MwuiMotion motion_of(const UI_Scene *scene)
-{
-    if (scene->backdrop == UI_BACKDROP_PAUSE)
-        return MWUI_MOTION_INSTANT;
-    if (scene->root->chrome != 0)
-        return MWUI_MOTION_DOORS;
-    const MenuGlassKind kind = glass_kind_of(scene->root);
-    if (kind == MENU_GLASS_MAIN)
-        return MWUI_MOTION_MAIN;
-    return kind == MENU_GLASS_CALM ? MWUI_MOTION_CALM : MWUI_MOTION_SPRING;
-}
-
-/**
- * Tells whether one scene takes the place of another with no motion: a pause panel follows, which stands at once over
+ * Tells whether one scene takes the place of another with no motion: a still panel follows, which stands at once over
  * the match, or both pages wear the same consoles.
  * @param shown the scene on the layer
  * @param next the scene that follows
@@ -281,10 +293,19 @@ static MwuiMotion motion_of(const UI_Scene *scene)
  */
 static bool changes_in_place(const UI_Scene *shown, const UI_Scene *next)
 {
-    if (motion_of(next) == MWUI_MOTION_INSTANT)
+    if (next->type->in_anim->frame == MENU_FRAME_STILL)
         return true;
-    return motion_of(shown) == MWUI_MOTION_DOORS && motion_of(next) == MWUI_MOTION_DOORS &&
-           shown->root->chrome == next->root->chrome;
+    return next->root->chrome != 0 && shown->root->chrome == next->root->chrome;
+}
+
+/**
+ * Tells whether a run is on its way out or gone.
+ * @param run the run
+ * @return true for a run that leaves
+ */
+static bool run_leaves(const MenuRun *run)
+{
+    return run->phase == MENU_PHASE_EXIT || run->phase == MENU_PHASE_CLOSED;
 }
 
 /**
@@ -294,29 +315,7 @@ static bool changes_in_place(const UI_Scene *shown, const UI_Scene *next)
  */
 static bool leaving_locked(const Layer *l)
 {
-    return l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT || l->tr.page.phase == MOTECH_UI_CLOSED;
-}
-
-/**
- * Gives the bit of an act in a set of acts.
- * @param act the act
- * @return the bit, none for silence
- */
-static unsigned act_bit(MenuAct act)
-{
-    return act == MENU_ACT_NONE ? 0u : 1u << (unsigned)act;
-}
-
-/**
- * Names the frame a motion moves.
- * @param motion the motion
- * @return the frame
- */
-static MenuFrame frame_of(MwuiMotion motion)
-{
-    if (motion == MWUI_MOTION_DOORS)
-        return MENU_FRAME_STEEL;
-    return motion == MWUI_MOTION_INSTANT ? MENU_FRAME_STILL : MENU_FRAME_GLASS;
+    return l->queued || l->holding || run_leaves(&l->run);
 }
 
 /**
@@ -330,74 +329,66 @@ static bool covered_locked(const Layer *l)
 }
 
 /**
- * Names what the page of a layer sounds as it departs: the departure of its own, or that of its frame. A page behind a
- * sweep is not heard. The lock is held.
+ * Names what the page of a layer sounds as it departs. A page behind a sweep is not heard. The lock is held.
  * @param l the layer
- * @return the act
+ * @return the sound
  */
-static MenuAct departure_locked(const Layer *l)
+static MenuSound departure_locked(const Layer *l)
 {
-    const MenuFrame frame = frame_of(l->tr.motion);
-    const MenuCueSheet sheet = menu_cue_sheet(l->scene.page, frame);
-    if ((sheet.hears & (unsigned)MENU_HEARS_OUT) == 0 || covered_locked(l))
-        return MENU_ACT_NONE;
-    return sheet.departs != MENU_ACT_NONE ? sheet.departs : menu_frame_cues(frame).depart;
+    return covered_locked(l) ? MENU_SOUND_NONE : l->scene.type->out_sound;
 }
 
 /**
- * Looks up what the page and the frame of a layer sound for some events. The lock is held.
+ * Adds what the page of a layer sounds for the events of its rows and its static. The lock is held.
  * @param l the layer
  * @param events MWUI_EVENT_* bits
- * @return the acts as 1 << MenuAct bits
+ * @param sounds receives the sounds
  */
-static unsigned acts_locked(const Layer *l, unsigned events)
+static void hear_locked(const Layer *l, unsigned events, MenuSounds *sounds)
 {
-    const MenuFrame frame = frame_of(l->tr.motion);
-    const MenuCueSheet sheet = menu_cue_sheet(l->scene.page, frame);
-    MenuFrameCues cues = menu_frame_cues(frame);
-    const unsigned entry = frame == MENU_FRAME_STEEL ? MENU_HEARS_STEEL_IN : MENU_HEARS_GLASS_IN;
-    if ((sheet.hears & entry) == 0)
-        cues.arrive = cues.land = MENU_ACT_NONE;
-    cues.depart = departure_locked(l);
+    const UI_ScreenType *type = l->scene.type;
     const struct {
         int event;
-        MenuAct act;
-    } heard[] = {{MWUI_EVENT_OPEN_SOUND, cues.arrive},
-                 {MWUI_EVENT_OPENED, cues.land},
-                 {MWUI_EVENT_CLOSE_SOUND, cues.depart},
-                 {MWUI_EVENT_MOVE_SOUND, sheet.move},
-                 {MWUI_EVENT_TURN, sheet.turn},
-                 {MWUI_EVENT_STRAP, sheet.strap},
-                 {MWUI_EVENT_LEVEL, MENU_ACT_LEVEL},
-                 {MWUI_EVENT_REFUSE, MENU_ACT_REFUSE},
-                 {MWUI_EVENT_STATIC_SOUND, MENU_ACT_STATIC}};
-    unsigned acts = 0;
+        MenuSound sound;
+    } heard[] = {{MWUI_EVENT_MOVE_SOUND, type->move_sound}, {MWUI_EVENT_TURN, type->turn_sound},
+                 {MWUI_EVENT_STRAP, type->strap_sound},     {MWUI_EVENT_LEVEL, MENU_SOUND_LEVEL},
+                 {MWUI_EVENT_REFUSE, MENU_SOUND_STRAP},     {MWUI_EVENT_STATIC_SOUND, MENU_SOUND_STATIC}};
     for (size_t i = 0; i < sizeof heard / sizeof heard[0]; ++i)
         if ((events & (unsigned)heard[i].event) != 0)
-            acts |= act_bit(heard[i].act);
-    return acts;
+            menu_sounds_add(sounds, heard[i].sound);
 }
 
 /**
- * Looks up what a queued scene sounds as it installs. One that comes up behind a sweep is not heard. The lock is held.
- * @param l the layer
- * @param events MWUI_EVENT_* bits
- * @return the acts as 1 << MenuAct bits
- */
-static unsigned arrival_locked(const Layer *l, unsigned events)
-{
-    return covered_locked(l) ? 0u : acts_locked(l, events);
-}
-
-/**
- * Raises events on a layer between two ticks, with what they sound. The lock is held.
+ * Raises events on a layer between two steps, with what they sound. The lock is held.
  * @param l the layer
  * @param events MWUI_EVENT_* bits
  */
 static void raise_locked(Layer *l, int events)
 {
     l->pending |= (unsigned)events;
-    l->acts |= acts_locked(l, (unsigned)events);
+    hear_locked(l, (unsigned)events, &l->sounds);
+}
+
+/**
+ * Raises the sound a run still owes, before another run takes its place. The lock is held.
+ * @param l the layer
+ */
+static void settle_due_locked(Layer *l)
+{
+    const unsigned due = menu_run_take_due(&l->run);
+    l->pending |= due;
+    if (due != 0)
+        menu_sounds_add(&l->sounds, l->run.sound);
+}
+
+/**
+ * Starts the scene of a layer out. The lock is held.
+ * @param l the layer
+ */
+static void close_locked(Layer *l)
+{
+    settle_due_locked(l);
+    (void)menu_run_close(&l->run, departure_locked(l));
 }
 
 /**
@@ -411,35 +402,54 @@ static void rest_static_locked(int layer)
 }
 
 /**
- * Reads how a layer stands at the newest tick. The lock is held.
- * @param layer the layer
- * @return the stand
+ * Finds how far the late pictures of a layer are in for a render. The lock is held.
+ * @param l the layer
+ * @param lag how far the render stands behind the newest step
+ * @return the share, 1 for a layer whose pictures wait for nothing
  */
-static Stand stand_locked(int layer)
+static float late_locked(const Layer *l, double lag)
 {
-    const Layer *l = &g_layer[layer];
-    return (Stand){.pose = mwui_transition_pose(&l->tr),
-                   .age = (double)l->age,
-                   .dip = g_static[layer].depth,
-                   .late = menu_late_alpha(MWUI_LATE_TICKS - l->late_left)};
+    if (l->run.in->frame != MENU_FRAME_STEEL || l->run.phase != MENU_PHASE_OPEN)
+        return 1.0f;
+    return menu_late_share(menu_run_after(&l->run) - lag);
 }
 
 /**
- * Finds how a layer stands between two ticks. A pause panel is up or gone at once, so its pose never blends. The lock is
- * held.
- * @param layer the layer
- * @param phase 0 for the tick before to 1 for the newest tick
- * @return the stand
+ * Finds how long the scene of a layer has stood open for a render. The lock is held.
+ * @param l the layer
+ * @param lag how far the render stands behind the newest step
+ * @return the seconds
  */
-static Stand stand_between_locked(int layer, double phase)
+static double age_locked(const Layer *l, double lag)
 {
-    const Stand before = g_layer[layer].before, now = stand_locked(layer);
-    const bool instant = g_layer[layer].tr.motion == MWUI_MOTION_INSTANT;
-    const float share = (float)phase;
-    return (Stand){.pose = mwui_pose_blend(instant ? now.pose : before.pose, now.pose, phase),
-                   .age = before.age + (now.age - before.age) * phase,
-                   .dip = before.dip + (now.dip - before.dip) * share,
-                   .late = before.late + (now.late - before.late) * share};
+    /* A scene that leaves keeps the age it left at, and the render may not have come to that yet. */
+    const double behind = run_leaves(&l->run) ? fmax(lag - (l->run.seconds - l->run.from), 0.0) : lag;
+    return fmax(l->age - behind, 0.0);
+}
+
+/**
+ * Copies out what a render draws of a layer. The lock is held.
+ * @param layer the layer
+ * @return the frame
+ */
+static Frame frame_locked(int layer)
+{
+    const Layer *l = &g_layer[layer];
+    if (!l->have && !l->ended)
+        return (Frame){.shown = false};
+    const double lag = menu_lag();
+    Frame frame = {.scene = l->scene,
+                   .view = menu_run_view(&l->run, lag),
+                   .moves = l->run.in->frame,
+                   .age = age_locked(l, lag),
+                   .dip = mwui_flicker_depth(&g_static[layer], lag),
+                   .late = late_locked(l, lag),
+                   .glass = arena_glass(),
+                   .holding = l->holding};
+    frame.scene.focus_id = l->nav.focus;
+    /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
+    frame.shown = frame.view.visible || frame.holding;
+    return frame;
 }
 
 /**
@@ -458,20 +468,31 @@ static bool has_glass(const MwuiNode *node)
 }
 
 /**
+ * Puts a scene that has not moved yet on a layer, with its focus and its static fresh. The lock is held.
+ * @param layer the layer
+ * @param scene the scene, which may be one the layer holds
+ */
+static void place_locked(int layer, const UI_Scene *scene)
+{
+    Layer *l = &g_layer[layer];
+    l->scene = *scene;
+    l->nav = (MwuiNav){.focus = l->scene.focus_id};
+    l->age = 0.0;
+    rest_static_locked(layer);
+}
+
+/**
  * Replaces the state of a layer with a scene that has not moved yet. The lock is held.
- * @param l the layer
+ * @param layer the layer
  * @param scene the scene
  */
-static void install_locked(Layer *l, const UI_Scene *scene)
+static void install_locked(int layer, const UI_Scene *scene)
 {
+    Layer *l = &g_layer[layer];
     memset(l, 0, sizeof *l);
-    l->scene = *scene;
     l->have = true;
-    l->nav.focus = scene->focus_id;
-    /* motion_of answers only motions the transition takes. */
-    (void)!mwui_transition_init(&l->tr, motion_of(scene));
-    rest_static_locked((int)(l - g_layer));
-    l->before = stand_locked((int)(l - g_layer));
+    place_locked(layer, scene);
+    menu_run_init(&l->run, scene->type->in_anim, scene->type->out_anim);
     g_target_w = scene->design_w;
     g_target_h = scene->design_h;
 }
@@ -492,29 +513,28 @@ void UI_SceneTarget(float *width, float *height)
  */
 bool UI_SceneSet(int layer, const UI_Scene *scene)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT || !scene_valid(scene))
+    if (!layer_known(layer) || !scene_valid(scene))
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const unsigned pending = l->pending, acts = l->acts;
-    install_locked(l, scene);
+    settle_due_locked(l);
+    const unsigned pending = l->pending;
+    const MenuSounds sounds = l->sounds;
+    install_locked(layer, scene);
     l->pending = pending;
-    l->acts = acts;
-    raise_locked(l, mwui_transition_open(&l->tr));
-    l->before = stand_locked(layer);
+    l->sounds = sounds;
+    (void)menu_run_open(&l->run, scene->type->in_sound);
     pthread_mutex_unlock(&g_lock);
     return true;
 }
 
 bool UI_SceneShow(int layer, const UI_Scene *scene)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT || !scene_valid(scene))
+    if (!layer_known(layer) || !scene_valid(scene))
         return false;
     pthread_mutex_lock(&g_lock);
-    Layer *l = &g_layer[layer];
-    install_locked(l, scene);
-    mwui_transition_show(&l->tr);
-    l->before = stand_locked(layer);
+    install_locked(layer, scene);
+    menu_run_show(&g_layer[layer].run);
     pthread_mutex_unlock(&g_lock);
     return true;
 }
@@ -527,19 +547,17 @@ bool UI_SceneShow(int layer, const UI_Scene *scene)
  */
 bool UI_SceneUpdate(int layer, const UI_Scene *scene)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT || !scene_valid(scene))
+    if (!layer_known(layer) || !scene_valid(scene))
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const bool ok =
-        l->have && (l->queued || (l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED));
-    if (ok) {
-        if (l->queued) {
-            l->next = *scene;
-        } else {
-            l->scene = *scene;
-            l->nav.focus = scene->focus_id;
-        }
+    const bool stands = l->queued || !run_leaves(&l->run);
+    const bool ok = l->have && stands;
+    if (ok && l->queued) {
+        l->next = *scene;
+    } else if (ok) {
+        l->scene = *scene;
+        l->nav.focus = scene->focus_id;
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -551,7 +569,7 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
  */
 void UI_SceneClear(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return;
     pthread_mutex_lock(&g_lock);
     memset(&g_layer[layer], 0, sizeof g_layer[layer]);
@@ -566,7 +584,7 @@ void UI_SceneClearAll(void)
     pthread_mutex_lock(&g_lock);
     memset(g_layer, 0, sizeof g_layer);
     memset(g_static, 0, sizeof g_static);
-    g_acts = 0;
+    g_sounds.count = 0;
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -583,122 +601,143 @@ int UI_SceneTopLayer(void)
 }
 
 /**
- * Steps the static of a layer that has taken its tick. A pane of glass crackles while it stands open. Steel crackles once, as it
- * lands, when its page lets the landing sound. A pause panel never does. The lock is held.
+ * Steps the static of a layer that has taken its step. A pane of glass crackles while it stands open. Steel crackles once, as it
+ * lands, when its landing sounds. A still panel never does. The lock is held.
  * @param layer the layer
- * @param landed whether its doors have shut on this tick
+ * @param landed whether its doors have shut on this step
+ * @param seconds the length of the step
  * @return true when a dip starts that sounds
  */
-static bool step_static_locked(int layer, bool landed)
+static bool step_static_locked(int layer, bool landed, double seconds)
 {
     const Layer *l = &g_layer[layer];
     MwuiFlicker *flicker = &g_static[layer];
-    const MenuFrame frame = frame_of(l->tr.motion);
-    if (landed && (menu_cue_sheet(l->scene.page, frame).hears & (unsigned)MENU_HEARS_STEEL_IN) != 0) {
+    if (landed && l->scene.type->land_sound != MENU_SOUND_NONE) {
         mwui_flicker_land(flicker);
-        return false; /* the thud is the sound of this tick */
+        return false; /* the thud is the sound of this step */
     }
-    const bool open = l->tr.page.phase == MOTECH_UI_OPEN;
-    const bool glass = frame == MENU_FRAME_GLASS && has_glass(l->scene.root);
-    if (open && (glass || (frame == MENU_FRAME_STEEL && mwui_flicker_runs(flicker))))
-        return mwui_flicker_step(flicker);
+    const MenuFrame moves = l->run.in->frame;
+    const bool glass = moves == MENU_FRAME_GLASS && has_glass(l->scene.root);
+    const bool steel = moves == MENU_FRAME_STEEL && mwui_flicker_runs(flicker);
+    const bool crackles = glass || steel;
+    if (l->run.phase == MENU_PHASE_OPEN && crackles)
+        return mwui_flicker_step(flicker, seconds);
     rest_static_locked(layer);
     return false;
 }
 
 /**
- * Installs the queued scene of a layer as a fresh opening, which takes its first tick in this one. The lock is held.
+ * Moves the run of a layer and hands on what it sounds: its start with its first picture, its landing, and its static. The lock
+ * is held.
  * @param layer the layer
+ * @param seconds the length of the step
  * @return the MWUI_EVENT_* bits it raised
  */
-static unsigned install_next_locked(int layer)
+static unsigned run_locked(int layer, double seconds)
 {
     Layer *l = &g_layer[layer];
-    l->scene = l->next;
-    memset(&l->nav, 0, sizeof l->nav);
-    l->nav.focus = l->scene.focus_id;
-    l->queued = false;
-    l->holding = false;
-    l->late_left = 0;
-    l->age = 0;
-    (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
-    rest_static_locked(layer);
-    unsigned opened = (unsigned)mwui_transition_open(&l->tr);
-    l->before = stand_locked(layer);
-    opened |= (unsigned)mwui_transition_step(&l->tr);
-    g_acts |= arrival_locked(l, opened);
-    return opened;
-}
-
-void UI_ScenePhaseSet(double phase)
-{
-    if (!(phase > 0.0))
-        phase = 0.0;
-    else if (phase > 1.0)
-        phase = 1.0;
-    pthread_mutex_lock(&g_lock);
-    g_phase = phase;
-    pthread_mutex_unlock(&g_lock);
+    unsigned raised = menu_run_step(&l->run, seconds);
+    if ((raised & ((unsigned)MWUI_EVENT_OPEN_SOUND | (unsigned)MWUI_EVENT_CLOSE_SOUND)) != 0)
+        menu_sounds_add(&g_sounds, l->run.sound);
+    const bool landed = (raised & (unsigned)MWUI_EVENT_OPENED) != 0;
+    if (landed)
+        menu_sounds_add(&g_sounds, l->scene.type->land_sound);
+    if (l->run.phase == MENU_PHASE_OPEN)
+        l->age += fmin(seconds, menu_run_after(&l->run));
+    if (step_static_locked(layer, landed, seconds)) {
+        raised |= (unsigned)MWUI_EVENT_STATIC_SOUND;
+        menu_sounds_add(&g_sounds, MENU_SOUND_STATIC);
+    }
+    return raised;
 }
 
 /**
- * Steps every layer by one menu tick.
+ * Installs the queued scene of a layer, which starts in. The lock is held.
+ * @param layer the layer
+ * @param seconds how far in it stands on this step
+ * @return the MWUI_EVENT_* bits it raised
+ */
+static unsigned install_next_locked(int layer, double seconds)
+{
+    Layer *l = &g_layer[layer];
+    place_locked(layer, &l->next);
+    l->queued = l->holding = l->due = false;
+    menu_run_init(&l->run, l->scene.type->in_anim, l->scene.type->out_anim);
+    /* A scene that comes up behind a sweep is not heard. */
+    (void)menu_run_open(&l->run, covered_locked(l) ? MENU_SOUND_NONE : l->scene.type->in_sound);
+    return run_locked(layer, seconds);
+}
+
+/**
+ * Goes on with a layer whose closing has ended: with nothing queued it holds nothing any more, else the backdrop stands bare for
+ * the wait of the next scene. Behind a sweep every scene waits as long as a pane does, and for one step more. The lock is held.
+ * @param layer the layer
+ * @return the MWUI_EVENT_* bits it raised
+ */
+static unsigned follow_locked(int layer)
+{
+    Layer *l = &g_layer[layer];
+    if (!l->queued) {
+        l->have = false;
+        l->ended = true;
+        l->pending = 0;
+        l->sounds.count = 0;
+        return 0;
+    }
+    l->holding = true;
+    const MenuAnim *in = l->next.type->in_anim;
+    const bool covered = covered_locked(l);
+    const double over = menu_run_after(&l->run) - (covered ? MENU_BARE_SECONDS : in->wait);
+    if (over < -k_rounding_seconds)
+        return 0;
+    if (covered) {
+        l->due = true;
+        return 0;
+    }
+    return install_next_locked(layer, in->head + fmax(over, 0.0));
+}
+
+/**
+ * Steps one layer. The lock is held.
+ * @param layer the layer
+ * @param seconds the length of the step
+ * @return the MWUI_EVENT_* bits it raised
+ */
+static unsigned step_layer_locked(int layer, double seconds)
+{
+    Layer *l = &g_layer[layer];
+    if (!l->have) {
+        l->ended = false;
+        return 0;
+    }
+    if (l->due)
+        return install_next_locked(layer, seconds);
+    const unsigned raised = run_locked(layer, seconds);
+    return l->run.phase == MENU_PHASE_CLOSED ? raised | follow_locked(layer) : raised;
+}
+
+/**
+ * Steps every layer by a time.
+ * @param seconds the length of the step
  * @param events the OR of the MWUI_EVENT_* bits raised, or nullptr
  */
-void UI_SceneTick(int *events)
+void UI_SceneStep(double seconds, int *events)
 {
     pthread_mutex_lock(&g_lock);
     unsigned raised = 0;
     for (int i = 0; i < UI_LAYER_COUNT; ++i) {
         raised |= g_layer[i].pending;
-        g_acts |= g_layer[i].acts;
-        g_layer[i].pending = g_layer[i].acts = 0;
+        for (int s = 0; s < g_layer[i].sounds.count; ++s)
+            menu_sounds_add(&g_sounds, g_layer[i].sounds.sound[s]);
+        g_layer[i].pending = 0;
+        g_layer[i].sounds.count = 0;
     }
-    ++g_pulse_ticks;
-    g_arena_before = g_arena_glass;
-    if (!g_arena_waits && g_arena_glass > 0)
-        --g_arena_glass;
-    for (int i = 0; i < UI_LAYER_COUNT; ++i) {
-        Layer *l = &g_layer[i];
-        if (!l->have)
-            continue;
-        l->close_unstepped = false;
-        l->before = stand_locked(i);
-        if (l->tr.page.phase == MOTECH_UI_OPEN)
-            ++l->age; /* the band's clock runs from the tick after the pane stands */
-        if (l->late_left > 0 && l->tr.page.phase == MOTECH_UI_OPEN)
-            --l->late_left;
-        if (l->holding) {
-            if (l->hold_left > 0) {
-                --l->hold_left;
-                continue;
-            }
-            raised |= install_next_locked(i);
-            continue;
-        }
-        const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
-        raised |= stepped;
-        g_acts |= acts_locked(l, stepped);
-        const bool landed = (stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS;
-        if (landed) {
-            l->late_left = MWUI_LATE_TICKS;
-            l->before.late = 0.0f; /* the late pictures wait from this tick on, there is nothing to fade out of */
-        }
-        if (step_static_locked(i, landed)) {
-            raised |= (unsigned)MWUI_EVENT_STATIC_SOUND;
-            g_acts |= acts_locked(l, (unsigned)MWUI_EVENT_STATIC_SOUND);
-        }
-        if ((stepped & (unsigned)MWUI_EVENT_CLOSED) == 0)
-            continue;
-        if (l->queued && motion_of(&l->next) == MWUI_MOTION_DOORS && !covered_locked(l)) {
-            raised |= install_next_locked(i); /* the slide starts with the end of the closing */
-        } else if (l->queued) {
-            l->holding = true;
-            l->hold_left = mwui_transition_hold_ticks(&l->tr);
-        } else {
-            memset(l, 0, sizeof *l);
-        }
-    }
+    g_step = seconds;
+    g_pulse = fmod(g_pulse + seconds, k_pulse_seconds);
+    if (!g_arena_waits)
+        g_arena_age = g_arena_age + (float)seconds;
+    for (int i = 0; i < UI_LAYER_COUNT; ++i)
+        raised |= step_layer_locked(i, seconds);
     pthread_mutex_unlock(&g_lock);
     if (events)
         *events = (int)raised;
@@ -711,38 +750,34 @@ void UI_SceneTick(int *events)
  */
 bool UI_SceneDismiss(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    bool ok = false;
-    if (l->have && l->holding) {
+    const bool stands = l->queued || !run_leaves(&l->run);
+    const bool ok = l->have && stands;
+    if (ok && l->holding)
         memset(l, 0, sizeof *l); /* nothing is drawn but the hold: the layer ends with it */
-        ok = true;
-    } else if (l->have && l->queued) {
+    else if (ok && l->queued)
         l->queued = false; /* the screen change is cancelled: the closing in flight is the layer's last */
-        ok = true;
-    } else if (l->have && l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED) {
-        raise_locked(l, mwui_transition_close(&l->tr));
-        l->close_unstepped = true;
-        ok = true;
-    }
+    else if (ok)
+        close_locked(l);
     pthread_mutex_unlock(&g_lock);
     return ok;
 }
 
-unsigned UI_SceneTakeActs(void)
+MenuSounds UI_SceneTakeSounds(void)
 {
     pthread_mutex_lock(&g_lock);
-    const unsigned acts = g_acts;
-    g_acts = 0;
+    const MenuSounds sounds = g_sounds;
+    g_sounds.count = 0;
     pthread_mutex_unlock(&g_lock);
-    return acts;
+    return sounds;
 }
 
 void UI_SceneRaise(int layer, int events)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return;
     pthread_mutex_lock(&g_lock);
     if (g_layer[layer].have)
@@ -751,40 +786,38 @@ void UI_SceneRaise(int layer, int events)
 }
 
 /**
- * Puts the next scene where the shown one stands. No frame moves. A scene of the same frame leaves it standing, so only a
- * departure the shown page has of its own sounds. A scene of another frame, a pause panel, ends the shown one, which
- * departs as it would by closing. The lock is held.
+ * Puts the next scene where the shown one stands. No frame moves. A scene of the same frame leaves it standing, so only a page
+ * that departs with the whoosh sounds. A scene of another frame, a still panel, ends the shown one, which departs as it would by
+ * closing. The lock is held.
  * @param layer the layer
  * @param next a valid scene that changes in place with the shown one
  */
 static void swap_in_place_locked(int layer, const UI_Scene *next)
 {
     Layer *l = &g_layer[layer];
+    const MenuAnim *in = next->type->in_anim;
+    const bool unmoved = run_leaves(&l->run);
+    if (unmoved)
+        (void)menu_run_take_due(&l->run); /* that closing never moves, so it never sounds */
     l->pending |= (unsigned)MWUI_EVENT_CLOSE_SOUND | (unsigned)MWUI_EVENT_OPEN_SOUND;
-    const MenuFrame frame = frame_of(l->tr.motion);
-    const MenuAct departure = departure_locked(l);
-    if (l->close_unstepped)
-        l->acts &= ~act_bit(departure); /* that closing never moves */
-    if (frame != frame_of(motion_of(next)) || menu_cue_sheet(l->scene.page, frame).departs != MENU_ACT_NONE)
-        l->acts |= act_bit(departure);
-    if (motion_of(&l->scene) != motion_of(next)) {
-        /* The lifecycle belongs to the motion: the next scene stands open in its own. */
-        (void)!mwui_transition_init(&l->tr, motion_of(next));
-        mwui_transition_show(&l->tr);
+    const MenuSound departs = departure_locked(l);
+    if (l->run.in->frame != in->frame || departs == MENU_SOUND_WHOOSH)
+        menu_sounds_add(&l->sounds, departs);
+    if (unmoved || l->run.in != in) {
+        /* The run belongs to the animations: the next scene stands open in its own. */
+        settle_due_locked(l);
+        menu_run_init(&l->run, in, next->type->out_anim);
+        menu_run_show(&l->run);
     }
-    l->scene = *next;
-    l->age = 0;
-    memset(&l->nav, 0, sizeof l->nav);
-    l->nav.focus = next->focus_id;
-    rest_static_locked(layer);
-    l->before = stand_locked(layer);
+    l->queued = false;
+    place_locked(layer, next);
 }
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the shown scene closes, the layer holds, and the next
  * scene installs as a fresh opening. A layer already closing, or holding, takes the scene behind that and sounds no second
  * close. A scene queued before is replaced, it never shows. A scene that changes in place with the shown one takes its
- * place at once, also when a closing of the shown one was asked for in this tick and has not moved: closing one page of a
+ * place at once, also when a closing of the shown one was asked for since the last step and has not moved: closing one page of a
  * frame and opening another of it never parts the frame.
  * @param layer the layer
  * @param next the scene that follows
@@ -792,31 +825,20 @@ static void swap_in_place_locked(int layer, const UI_Scene *next)
  */
 bool UI_SceneQueue(int layer, const UI_Scene *next)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT || !scene_valid(next))
+    if (!layer_known(layer) || !scene_valid(next))
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
     const bool ok = l->have;
-    if (ok) {
-        const bool leaving = l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT;
-        const bool standing = l->close_unstepped || (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED);
-        if (standing && changes_in_place(&l->scene, next)) {
-            const bool closing = l->close_unstepped;
-            if (closing)
-                mwui_transition_show(&l->tr);
-            swap_in_place_locked(layer, next);
-            if (closing) {
-                l->close_unstepped = false;
-                l->queued = false;
-            }
-        } else {
-            l->next = *next;
-            l->queued = true;
-            if (!leaving) {
-                raise_locked(l, mwui_transition_close(&l->tr));
-                l->close_unstepped = true;
-            }
-        }
+    const bool unmoved = run_leaves(&l->run) && !l->run.stepped;
+    const bool stands = unmoved || !leaving_locked(l);
+    if (ok && stands && changes_in_place(&l->scene, next)) {
+        swap_in_place_locked(layer, next);
+    } else if (ok) {
+        l->next = *next;
+        l->queued = true;
+        if (!run_leaves(&l->run))
+            close_locked(l);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -829,7 +851,7 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
  */
 bool UI_SceneHeld(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return false;
     pthread_mutex_lock(&g_lock);
     const bool have = g_layer[layer].have;
@@ -838,17 +860,16 @@ bool UI_SceneHeld(int layer)
 }
 
 /**
- * Tells whether a queued scene of a layer still waits for more than the next tick.
+ * Tells whether a queued scene of a layer still waits for more than the next step.
  * @param layer the layer
- * @return true while the closing or the hold runs, false once the next tick opens the queued scene
+ * @return true while the closing or the hold runs, false once the next step opens the queued scene
  */
 bool UI_SceneChanging(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return false;
     pthread_mutex_lock(&g_lock);
-    const Layer *l = &g_layer[layer];
-    const bool changing = l->have && (l->holding ? l->hold_left > 0 : l->queued);
+    const bool changing = g_layer[layer].queued && !g_layer[layer].due;
     pthread_mutex_unlock(&g_lock);
     return changing;
 }
@@ -860,11 +881,12 @@ bool UI_SceneChanging(int layer)
  */
 bool UI_SceneSettled(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return false;
     pthread_mutex_lock(&g_lock);
-    const bool settled =
-        !g_layer[layer].have || (g_layer[layer].tr.page.phase == MOTECH_UI_OPEN && !g_layer[layer].queued);
+    const Layer *l = &g_layer[layer];
+    const bool open = l->run.phase == MENU_PHASE_OPEN && !l->queued;
+    const bool settled = !l->have || open;
     pthread_mutex_unlock(&g_lock);
     return settled;
 }
@@ -885,26 +907,33 @@ static bool has_late(const MwuiNode *node)
 }
 
 /**
- * Tells how far a layer is once the next menu tick has run.
+ * Finds how far a layer is once a step as long as the newest one has run. The lock is held.
+ * @param l the layer
+ * @return the stage
+ */
+static UI_SceneStage next_stage_locked(const Layer *l)
+{
+    if (!l->have)
+        return UI_STAGE_COMPLETE;
+    MenuRun next = l->run;
+    (void)menu_run_step(&next, g_step);
+    if (l->queued || l->holding || next.phase != MENU_PHASE_OPEN)
+        return UI_STAGE_MOVING;
+    const bool late = next.in->frame == MENU_FRAME_STEEL && has_late(l->scene.root);
+    return late && menu_run_after(&next) < MENU_LATE_SECONDS - k_rounding_seconds ? UI_STAGE_SHUT : UI_STAGE_COMPLETE;
+}
+
+/**
+ * Tells how far a layer is once the next step has run.
  * @param layer the layer
  * @return the stage
  */
 UI_SceneStage UI_SceneNextStage(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return UI_STAGE_MOVING;
     pthread_mutex_lock(&g_lock);
-    const Layer *l = &g_layer[layer];
-    UI_SceneStage stage = UI_STAGE_COMPLETE;
-    if (l->have) {
-        MwuiTransition next = l->tr;
-        (void)!mwui_transition_step(&next);
-        const bool open = l->tr.page.phase == MOTECH_UI_OPEN;
-        if (l->queued || l->holding || next.page.phase != MOTECH_UI_OPEN)
-            stage = UI_STAGE_MOVING;
-        else if (has_late(l->scene.root) && !(open && l->late_left <= 1))
-            stage = UI_STAGE_SHUT;
-    }
+    const UI_SceneStage stage = next_stage_locked(&g_layer[layer]);
     pthread_mutex_unlock(&g_lock);
     return stage;
 }
@@ -1135,7 +1164,7 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
  */
 int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT || !out || capacity < 0)
+    if (!layer_known(layer) || !out || capacity < 0)
         return -1;
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -1180,7 +1209,7 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
  */
 int UI_SceneFocus(int layer)
 {
-    if (layer < 0 || layer >= UI_LAYER_COUNT)
+    if (!layer_known(layer))
         return 0;
     pthread_mutex_lock(&g_lock);
     const int focus = g_layer[layer].have ? g_layer[layer].nav.focus : 0;
@@ -1218,7 +1247,7 @@ void UI_SceneSetWorld(bool live)
 void UI_SceneArenaWaits(bool waits)
 {
     if (waits)
-        g_arena_glass = g_arena_before = MWUI_ARENA_TICKS;
+        g_arena_age = 0.0f;
     g_arena_waits = waits;
 }
 
@@ -1278,6 +1307,42 @@ static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTec
     return MOTECH_OK;
 }
 
+/** The nine cells of a skin, row by row: the middle one is the centre. */
+enum { SKIN_CELLS = 9, SKIN_TOP = 1, SKIN_LEFT = 3, SKIN_CENTRE = 4, SKIN_RIGHT = 5, SKIN_BOTTOM = 7 };
+
+/**
+ * Tells whether a cell of a skin has something to draw.
+ * @param skin the skin
+ * @param cell the cell
+ * @param dst its box in the target
+ * @param src its box in the picture
+ * @return true for a cell with area, but for the centre of the sidebar, which frames live portraits
+ */
+static bool cell_drawn(MwuiSkin skin, int cell, MoTechRect dst, MoTechRect src)
+{
+    if (!(dst.w > 0.0f) || !(dst.h > 0.0f))
+        return false;
+    if (!(src.w > 0.0f) || !(src.h > 0.0f))
+        return false;
+    return skin != MWUI_SKIN_SIDEBAR || cell != SKIN_CENTRE;
+}
+
+/**
+ * Tells whether a cell of a skin repeats along an axis.
+ * @param tile the MWUI_TILE_* bits of the skin
+ * @param cell the cell
+ * @param edges the two edges that run along the axis
+ * @param centre the bit that repeats the centre along it
+ * @return true for a cell that repeats
+ */
+static bool cell_tiles(unsigned tile, int cell, const int edges[2], unsigned centre)
+{
+    if (cell == SKIN_CENTRE)
+        return (tile & centre) != 0;
+    const bool along = cell == edges[0] || cell == edges[1];
+    return along && (tile & (unsigned)MWUI_TILE_EDGES) != 0;
+}
+
 /**
  * Draws a skin into a rectangle. A plain skin is one draw_9slice. A skin that tiles its edges or leaves its centre open is
  * cut with motech_ui_nine_slice and drawn cell by cell.
@@ -1293,6 +1358,7 @@ static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTec
 static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, MwuiSkin skin,
                      MwuiRect box, float scale, uint8_t alpha)
 {
+    static const int across[2] = {SKIN_TOP, SKIN_BOTTOM}, down[2] = {SKIN_LEFT, SKIN_RIGHT};
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
     const MoTechImage *image = UI_AssetsSkin(assets, skin);
     if (!spec || !image)
@@ -1310,18 +1376,15 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
                                     .color = {255, 255, 255, alpha}};
         return r->draw_9slice(r->self, &slice);
     }
-    MoTechRect dcell[9], scell[9];
+    MoTechRect dcell[SKIN_CELLS], scell[SKIN_CELLS];
     motech_ui_nine_slice(dst, dst_ins, dcell);
     motech_ui_nine_slice((MoTechRect){0.0f, 0.0f, (float)image->width, (float)image->height}, src_ins, scell);
-    for (int c = 0; c < 9; ++c) {
-        if (!(dcell[c].w > 0.0f) || !(dcell[c].h > 0.0f) || !(scell[c].w > 0.0f) || !(scell[c].h > 0.0f))
+    const unsigned tile = (unsigned)spec->tile;
+    for (int c = 0; c < SKIN_CELLS; ++c) {
+        if (!cell_drawn(skin, c, dcell[c], scell[c]))
             continue;
-        if (skin == MWUI_SKIN_SIDEBAR && c == 4) /* the sidebar frames live portraits: its centre stays open */
-            continue;
-        const bool edges = ((unsigned)spec->tile & (unsigned)MWUI_TILE_EDGES) != 0;
-        const bool tile_x = (edges && (c == 1 || c == 7)) || (((unsigned)spec->tile & (unsigned)MWUI_TILE_CENTRE_X) && c == 4);
-        const bool tile_y = (edges && (c == 3 || c == 5)) || (((unsigned)spec->tile & (unsigned)MWUI_TILE_CENTRE_Y) && c == 4);
-        const int status = draw_cell(r, image, dcell[c], scell[c], tile_x, tile_y, texel_px, alpha);
+        const int status = draw_cell(r, image, dcell[c], scell[c], cell_tiles(tile, c, across, MWUI_TILE_CENTRE_X),
+                                     cell_tiles(tile, c, down, MWUI_TILE_CENTRE_Y), texel_px, alpha);
         if (status != MOTECH_OK)
             return status;
     }
@@ -1546,6 +1609,21 @@ static int find_windows(const MwuiBox *boxes, int n, PixelBox target, PixelBox o
 }
 
 /**
+ * Tells whether a window stands in a run of a band.
+ * @param window the window
+ * @param top the top row of the band
+ * @param left the first column of the run
+ * @param right the column past the run
+ * @return true for a window that covers a part of the run
+ */
+static bool window_in_run(PixelBox window, int32_t top, int32_t left, int32_t right)
+{
+    const bool in_band = window.y0 <= top && window.y1 > top;
+    const bool in_run = window.x1 > left && window.x0 < right;
+    return in_band && in_run;
+}
+
+/**
  * Cuts the target into the boxes no window covers: a band between each two window edges, and in each band the runs between
  * its windows.
  * @return the count of boxes written
@@ -1569,7 +1647,7 @@ static int cut_windows(PixelBox target, const PixelBox *windows, int count,
         for (int32_t left = target.x0; left < target.x1;) {
             int32_t right = target.x1, next = target.x1;
             for (int i = 0; i < count; ++i) {
-                if (windows[i].y0 > top || windows[i].y1 <= top || windows[i].x1 <= left || windows[i].x0 >= right)
+                if (!window_in_run(windows[i], top, left, right))
                     continue;
                 right = windows[i].x0 > left ? windows[i].x0 : left;
                 next = windows[i].x1;
@@ -1625,20 +1703,40 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
     return viewport != MOTECH_OK ? viewport : looked;
 }
 
+/** What every part of one scene is drawn with. */
+typedef struct Paint {
+    const UI_Assets *assets;
+    const UI_Scene *scene; /* its focus already set */
+    const Frame *frame;
+    MwuiRect whole; /* the whole target */
+    float scale;
+    uint8_t pulse; /* the opacity of the focus drawing this frame */
+    uint8_t lit;   /* the alpha of a picture that is a part of the focused row */
+} Paint;
+
+/**
+ * Tells whether a node is the focused row or a part of it.
+ * @param scene the scene, its focus already set
+ * @param node the node
+ * @return true for a node with the id of the focused row
+ */
+static bool in_focus(const UI_Scene *scene, const MwuiNode *node)
+{
+    return node->id != 0 && node->id == scene->focus_id;
+}
+
 /**
  * Draws the track and the fill of every slider and bar row.
  * @return a MoTechStatus
- * @param assets the assets
+ * @param paint the paint
  * @param r the r
- * @param scene the scene
  * @param boxes the boxes
  * @param n the n
- * @param scale the scale
  */
-static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                     int n, float scale)
+static int draw_bars(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
-    const float pad = scene->theme->spacing.pad * scale;
+    const UI_Scene *scene = paint->scene;
+    const float scale = paint->scale, pad = scene->theme->spacing.pad * scale;
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_SLIDER && boxes[i].node->kind != MWUI_BAR)
             continue;
@@ -1657,10 +1755,10 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
             continue;
         /* the bar of a greyed row is as faint as its words */
         const uint8_t alpha = boxes[i].node->disabled ? color_of(scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
-        int status = draw_skin(assets, r, scene->theme, MWUI_SKIN_SLIDER_TRACK, (MwuiRect){x0, y0, x1, y0 + bar_h}, scale,
-                               alpha);
+        int status = draw_skin(paint->assets, r, scene->theme, MWUI_SKIN_SLIDER_TRACK, (MwuiRect){x0, y0, x1, y0 + bar_h},
+                               scale, alpha);
         if (status == MOTECH_OK && level > 0.0f)
-            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_SLIDER_FILL,
+            status = draw_skin(paint->assets, r, scene->theme, MWUI_SKIN_SLIDER_FILL,
                                (MwuiRect){x0, y0, x0 + track_w * level, y0 + bar_h}, scale, alpha);
         if (status != MOTECH_OK)
             return status;
@@ -1822,38 +1920,170 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
 }
 
 /**
+ * Draws one picture of a sweep in black through its own alpha, over the whole box with one uniform scale, so no bar shows at any
+ * aspect.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a picture the assets do not hold
+ * @param paint the paint
+ * @param r the r
+ * @param box the box
+ * @param picture the picture, under MENU_SWEEP_SOLID
+ * @param share how much of it is drawn, 0 to 1
+ */
+static int draw_sweep_picture(const Paint *paint, const MoTechRendererApi *r, MwuiRect box, int picture, float share)
+{
+    const MoTechImage *image = UI_AssetsImage(paint->assets, menu_sweep_key(picture));
+    if (!image || image->width == 0 || image->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    const MoTechRect part =
+        cover_part((float)image->width, (float)image->height, box.x1 - box.x0, box.y1 - box.y0, 0.5f);
+    return draw_part(r, image, part, box, (MoTechColor){0, 0, 0, (uint8_t)lroundf(255.0f * share)});
+}
+
+/**
+ * Draws the sweep of a cover as it stands now. The next picture comes in over the one before, which goes only once the next one
+ * is whole, so what is black under both never lightens on the way.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved cover
+ */
+static int draw_sweep(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
+{
+    const MenuSweepLook look = menu_sweep_shown((MenuCover)(box->node->sweep - 1));
+    if (look.picture == MENU_SWEEP_SOLID)
+        return draw_solid(r, box->rect, (MoTechColor){0, 0, 0, 255});
+    const bool last = look.picture + 1 == MENU_SWEEP_SOLID;
+    const float stands = last ? 1.0f : fminf(2.0f - 2.0f * look.next, 1.0f);
+    const float comes = last ? look.next : fminf(2.0f * look.next, 1.0f);
+    const int status = draw_sweep_picture(paint, r, box->rect, look.picture, stands);
+    if (status != MOTECH_OK || !(comes > 0.0f))
+        return status;
+    if (last)
+        return draw_solid(r, box->rect, (MoTechColor){0, 0, 0, (uint8_t)lroundf(255.0f * comes)});
+    return draw_sweep_picture(paint, r, box->rect, look.picture + 1, comes);
+}
+
+/**
+ * Draws a picture in its box by the fit of its node.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param image the picture
+ * @param box the solved image
+ * @param tint the tint, alpha included
+ */
+static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, const MwuiBox *box, MoTechColor tint)
+{
+    const MwuiNode *node = box->node;
+    const float iw = (float)image->width, ih = (float)image->height;
+    const float bw = box->rect.x1 - box->rect.x0, bh = box->rect.y1 - box->rect.y0;
+    if (node->fit == MWUI_FIT_COVER)
+        return draw_part(r, image, cover_part(iw, ih, bw, bh, 0.5f), box->rect, tint);
+    if (node->fit == MWUI_FIT_TILE_DOWN)
+        return draw_tiled_down(r, image, box, tint);
+    if (node->fit == MWUI_FIT_STRETCH) {
+        const MwuiCells part = node->part;
+        const MoTechRect all = {0.0f, 0.0f, 1.0f, 1.0f};
+        return draw_part(r, image, part.w > 0.0f ? (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih} : all,
+                         box->rect, tint);
+    }
+    const float disp_w = iw * (node->pixel_aspect > 0.0f ? node->pixel_aspect : 1.0f);
+    const float fit = fminf(bw / disp_w, bh / ih);
+    const float w = disp_w * fit, h = ih * fit;
+    const MoTechQuad q = {.dst = {box->rect.x0 + (bw - w) * 0.5f, box->rect.y0 + (bh - h) * 0.5f, w, h},
+                          .src = {0.0f, 0.0f, iw, ih},
+                          .image = image,
+                          .color = tint};
+    return r->draw_quad(r->self, &q);
+}
+
+/**
+ * Draws an image node: a keycap or a picture.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a key the assets do not hold
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved image
+ * @param in how much of it is in, above 0 to 1
+ */
+static int draw_image(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
+{
+    const char *key = box->node->text_key;
+    const uint8_t alpha = in_focus(paint->scene, box->node) ? paint->lit : node_alpha(box->node);
+    const MoTechColor tint = {255, 255, 255, (uint8_t)lroundf((float)alpha * in)};
+    if (key && strncmp(key, "cap/", 4) == 0) {
+        SteelCap cap;
+        if (steel_cap_from_key(key, &cap) != 0)
+            return MOTECH_ERR_NOT_FOUND;
+        const MwuiRect rc = box->rect;
+        return has_area(rc) ? steel_cap_emit(&cap, r, (MoTechRect){rc.x0, rc.y0, rc.x1 - rc.x0, rc.y1 - rc.y0}, tint)
+                            : MOTECH_OK;
+    }
+    const MoTechImage *image = UI_AssetsImage(paint->assets, key);
+    if (!image || image->width == 0 || image->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    return has_area(box->rect) ? draw_fitted(r, image, box, tint) : MOTECH_OK;
+}
+
+/**
+ * Draws a fill node: a sweep, a pane of the rock or a rectangle.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved fill
+ * @param in how much of it is in, above 0 to 1
+ */
+static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
+{
+    if (box->node->sweep != 0)
+        return draw_sweep(paint, r, box);
+    MwuiNode node = *box->node;
+    MwuiBox faded = *box;
+    node.alpha = (int)lroundf((float)node_alpha(&node) * in);
+    faded.node = &node;
+    if (node.alpha == 0)
+        return MOTECH_OK; /* an alpha of 0 would name an opaque node */
+    return node.rock ? draw_rock_in(paint->assets, r, paint->whole, faded.rect) : draw_fill(r, paint->scene->theme, &faded);
+}
+
+/**
+ * Finds how much of a picture or a fill is in.
+ * @param frame the scene with its lifecycle
+ * @param node the node
+ * @return the share, 1 for a node that waits for nothing
+ */
+static float node_in(const Frame *frame, const MwuiNode *node)
+{
+    if (node->late)
+        return frame->late;
+    return node->waits ? frame->glass : 1.0f;
+}
+
+/**
  * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
- * as rectangles of the fade color or as a pane of the rock. A silhouette image is drawn black through its own alpha. An image with the id of a row is
- * a part of that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears
- * toward the ends of that pane.
+ * as rectangles of the fade color, as a pane of the rock or as the sweep of a cover. An image with the id of a row is a part of
+ * that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears toward the ends of
+ * that pane.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a key the assets do not hold, or MOTECH_ERR_CONTRACT for a pane that does not
  * fit its two ends
- * @param assets the assets
+ * @param paint the paint
  * @param r the r
- * @param scene the scene, its focus already set
  * @param boxes the boxes
  * @param n the n
- * @param lit the alpha of a lit image this frame
- * @param frame the scene with its lifecycle: how far the late pictures are in and how much of the arena glass is left
- * @param whole the whole target
  */
-static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, uint8_t lit, const Frame *frame, MwuiRect whole)
+static int draw_images(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     for (int i = 0; i < n; ++i) {
-        if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
+        const MwuiNode *node = boxes[i].node;
+        if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE)
             continue;
-        float in = frame->at.late;
-        if (!boxes[i].node->late)
-            in = boxes[i].node->waits ? frame->glass : 1.0f;
+        const float in = node_in(paint->frame, node);
         if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
         SoftPane pane = {.r = r};
         MoTechRendererApi softened = *r;
         const MoTechRendererApi *to = r;
-        if (boxes[i].node->soft.rows > 0.0f) {
+        if (node->soft.rows > 0.0f) {
             const int placed = place_pane(&boxes[i], &pane);
             if (placed != MOTECH_OK)
                 return placed;
@@ -1861,58 +2091,8 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
             softened.draw_quad = draw_softened;
             to = &softened;
         }
-        if (boxes[i].node->kind == MWUI_FILL) {
-            MwuiNode node = *boxes[i].node;
-            MwuiBox box = boxes[i];
-            node.alpha = (int)lroundf((float)node_alpha(&node) * in);
-            box.node = &node;
-            if (node.alpha == 0)
-                continue; /* an alpha of 0 would name an opaque node */
-            const int filled = node.rock ? draw_rock_in(assets, to, whole, box.rect) : draw_fill(to, scene->theme, &box);
-            if (filled != MOTECH_OK)
-                return filled;
-            continue;
-        }
-        const char *key = boxes[i].node->text_key;
-        const bool keycap = key && strncmp(key, "cap/", 4) == 0;
-        SteelCap cap;
-        const MoTechImage *image = keycap ? nullptr : UI_AssetsImage(assets, key);
-        if (keycap ? steel_cap_from_key(key, &cap) != 0 : !image || image->width == 0 || image->height == 0)
-            return MOTECH_ERR_NOT_FOUND;
-        const float bw = boxes[i].rect.x1 - boxes[i].rect.x0, bh = boxes[i].rect.y1 - boxes[i].rect.y0;
-        if (!has_area(boxes[i].rect))
-            continue;
-        const uint8_t tone = boxes[i].node->silhouette ? 0 : 255;
-        const bool focused = boxes[i].node->id != 0 && boxes[i].node->id == scene->focus_id;
-        const uint8_t alpha = focused ? lit : node_alpha(boxes[i].node);
-        const MoTechColor tint = {tone, tone, tone, (uint8_t)lroundf((float)alpha * in)};
-        int status;
-        if (keycap) {
-            status = steel_cap_emit(&cap, to, (MoTechRect){boxes[i].rect.x0, boxes[i].rect.y0, bw, bh}, tint);
-        } else if (boxes[i].node->fit == MWUI_FIT_COVER) {
-            status = draw_part(to, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
-                               tint);
-        } else if (boxes[i].node->fit == MWUI_FIT_STRETCH) {
-            const MwuiCells part = boxes[i].node->part;
-            const float iw = (float)image->width, ih = (float)image->height;
-            status = draw_part(to, image,
-                               part.w > 0.0f ? (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih}
-                                             : (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f},
-                               boxes[i].rect, tint);
-        } else if (boxes[i].node->fit == MWUI_FIT_TILE_DOWN) {
-            status = draw_tiled_down(to, image, &boxes[i], tint);
-        } else {
-            const float px_aspect = boxes[i].node->pixel_aspect > 0.0f ? boxes[i].node->pixel_aspect : 1.0f;
-            const float disp_w = (float)image->width * px_aspect;
-            const float disp_h = (float)image->height;
-            const float fit = fminf(bw / disp_w, bh / disp_h);
-            const float w = disp_w * fit, h = disp_h * fit;
-            const MoTechQuad q = {.dst = {boxes[i].rect.x0 + (bw - w) * 0.5f, boxes[i].rect.y0 + (bh - h) * 0.5f, w, h},
-                                  .src = {0.0f, 0.0f, (float)image->width, (float)image->height},
-                                  .image = image,
-                                  .color = tint};
-            status = to->draw_quad(to->self, &q);
-        }
+        const int status = node->kind == MWUI_FILL ? draw_fill_node(paint, to, &boxes[i], in)
+                                                   : draw_image(paint, to, &boxes[i], in);
         if (status != MOTECH_OK)
             return status;
     }
@@ -2191,176 +2371,359 @@ static void stand_between(const MwuiNode *node, const MwuiRect arrow[2], float s
     box->x1 = arrow[1].x0 - 4.0f * scale;
 }
 
+/** The words of one row and where they stand. */
+typedef struct RowWords {
+    const MwuiNode *node;
+    const UI_Font *font;
+    const char *label, *value; /* nullptr for a row with none */
+    MwuiRect arrow[2];         /* the arrows of a tab selector */
+    float font_px;
+    float x0, x1, y0, y1; /* the room of the words */
+    float gutter;
+    float mid;     /* where the label ends and the value starts */
+    float meter_w; /* the room a meter's level reads in, left of its track so it never crosses the fill */
+    bool glass, meter;
+    bool row; /* it has a label and a value apart */
+} RowWords;
+
+/**
+ * Tells whether a node is a slider or a bar.
+ * @param node the node
+ * @return true for a meter
+ */
+static bool is_meter(const MwuiNode *node)
+{
+    return node->kind == MWUI_SLIDER || node->kind == MWUI_BAR;
+}
+
+/**
+ * Tells whether a node has words of its own.
+ * @param node the node
+ * @return false for a picture, a viewport, a keycap and a fill
+ */
+static bool has_words(const MwuiNode *node)
+{
+    switch (node->kind) {
+    case MWUI_IMAGE:
+    case MWUI_VIEWPORT:
+    case MWUI_CAP:
+    case MWUI_FILL:
+        return false;
+    default:
+        return true;
+    }
+}
+
+/**
+ * Finds the words of a key.
+ * @param scene the scene
+ * @param key the key, nullptr for none
+ * @param words receives the words, nullptr for no key
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a key with no words
+ */
+static int words_of(const UI_Scene *scene, const char *key, const char **words)
+{
+    *words = nullptr;
+    if (!key)
+        return MOTECH_OK;
+    *words = key[0] == MWUI_LITERAL_PREFIX ? key + 1 : scene->text(scene->user, key);
+    return *words ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Finds the font of a row.
+ * @param assets the assets
+ * @param node the row
+ * @param glass whether its words stand in glass
+ * @return the font
+ */
+static const UI_Font *font_of(const UI_Assets *assets, const MwuiNode *node, bool glass)
+{
+    if (glass)
+        return UI_AssetsInkFont(assets);
+    if (node->bold)
+        return UI_AssetsHudFont(assets);
+    return node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
+}
+
+/**
+ * Places the lines of a row in its box. Every line draws at the archive's one font scale, as the cartridge draws every page, or in
+ * the middle eight tenths of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such
+ * middle and takes up to its whole height.
+ * @param paint the paint
+ * @param box the solved row
+ * @param words the words, whose font is set, which receive their room
+ */
+static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
+{
+    const MwuiTheme *theme = paint->scene->theme;
+    const MwuiNode *node = box->node;
+    const MwuiRect rc = box->rect;
+    const float scale = paint->scale, row_h = rc.y1 - rc.y0;
+    const float base_px = words->glass ? theme->spacing.glass_font_px : theme->spacing.font_px;
+    const bool own_size = node->bare || node->plain;
+    const bool lettered = (words->glass || own_size) && node->letters > 0.0f;
+    words->font_px = lettered ? base_px * node->letters : base_px;
+    const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;
+    const bool low = node->caption || node->bare || words->glass;
+    const float inset = fmaxf(over, low ? 0.0f : row_h * 0.20f) * 0.5f;
+    const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
+    words->y0 = rc.y0 + inset;
+    words->y1 = rc.y1 - inset;
+    words->x0 = rc.x0 + pad;
+    words->x1 = rc.x1 - pad;
+    words->gutter = words->row ? 4.0f * scale : 0.0f;
+    for (int right = 0; right < 2; ++right)
+        words->arrow[right] = mwui_tab_arrow(theme, scale, rc, words->y1 - words->y0, right != 0);
+}
+
+/**
+ * Measures a line of a row that may have none.
+ * @param words the row
+ * @param line the line, or nullptr
+ * @return the width, 0 for no line and for one the font cannot measure
+ */
+static float line_width(const RowWords *words, const char *line)
+{
+    return line ? fmaxf(0.0f, UI_TextMeasure(words->font, line, words->y1 - words->y0)) : 0.0f;
+}
+
+/**
+ * Finds where the label of a row ends and its value starts.
+ * @param words the placed row
+ * @param track_w the width of the track of a meter
+ */
+static void part_words(RowWords *words, float track_w)
+{
+    words->mid = words->x1;
+    if (words->meter) {
+        words->mid = words->x1 - track_w;
+        words->meter_w = line_width(words, words->value);
+        return;
+    }
+    if (!words->row || !(words->x1 > words->x0))
+        return;
+    const float room = words->x1 - words->x0 - 2.0f * words->gutter;
+    const float label_w = line_width(words, words->label), value_w = line_width(words, words->value);
+    if (room > 0.0f && label_w + value_w <= room) {
+        words->mid = words->x0 + label_w + (room - label_w - value_w) * 0.5f + words->gutter;
+    } else if (value_w < room * 0.35f) {
+        words->mid = words->x1 - value_w - words->gutter; /* a short value takes what it needs and leaves the rest to the words */
+    } else if (label_w + value_w > 0.0f) {
+        const float share = fminf(fmaxf(label_w / (label_w + value_w), 0.35f), 0.65f);
+        words->mid = words->x0 + (words->x1 - words->x0) * share;
+    } else {
+        words->mid = (words->x0 + words->x1) * 0.5f;
+    }
+}
+
+/**
+ * Finds where the words of a label stand in their room.
+ * @param words the row
+ * @return the alignment
+ */
+static UI_TextAlign label_align(const RowWords *words)
+{
+    const MwuiNode *node = words->node;
+    switch (node->align) {
+    case MWUI_ALIGN_LEFT:
+        return UI_TEXT_LEFT;
+    case MWUI_ALIGN_RIGHT:
+        return UI_TEXT_RIGHT;
+    case MWUI_ALIGN_AUTO:
+        break;
+    default:
+        return UI_TEXT_CENTRE;
+    }
+    const bool centred = node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS;
+    const bool flush = words->row || node->lead;
+    return centred && !flush ? UI_TEXT_CENTRE : UI_TEXT_LEFT;
+}
+
+/**
+ * Finds the room of the label of a row.
+ * @param words the row
+ * @param scale the scale
+ * @return the box
+ */
+static UI_TextBox label_box(const RowWords *words, float scale)
+{
+    float right = words->x1;
+    if (words->meter)
+        right = fmaxf(words->x0 + scale, words->mid - 2.0f * words->gutter - words->meter_w);
+    else if (words->row)
+        right = fmaxf(words->x0 + scale, words->mid - words->gutter);
+    UI_TextBox box = {words->x0, words->y0, right, words->y1};
+    stand_between(words->node, words->arrow, scale, &box);
+    if (words->glass && !words->row) {
+        box.x0 += k_ink_trail * 0.5f * words->font_px * scale;
+        box.x1 += k_ink_trail * 0.5f * words->font_px * scale;
+    }
+    return box;
+}
+
+/**
+ * Finds the room of the value of a row. The level of a meter reads in the gap before the track, flush against it.
+ * @param words the row
+ * @param scale the scale
+ * @return the box
+ */
+static UI_TextBox value_box(const RowWords *words, float scale)
+{
+    if (words->meter)
+        return (UI_TextBox){fmaxf(words->x0 + scale, words->mid - words->gutter - words->meter_w), words->y0,
+                            words->mid - words->gutter, words->y1};
+    return (UI_TextBox){fminf(words->x1 - scale, words->mid + words->gutter), words->y0, words->x1, words->y1};
+}
+
+/**
+ * Finds the colour a row shows its state by. The gold of the menu text is in the normal glyph bank: a row draws that gold at an
+ * alpha of its own, and a caption that is no row is opaque. Every line of a notice is an idle row, the one that takes the press
+ * too. A bare label with the id of a row is a part of that row and lights up with it.
+ * @param scene the scene, its focus already set
+ * @param box the solved row
+ * @param glass whether its words stand in glass
+ * @return the colour of the theme, or MWUI_COLOR_COUNT for the glyphs as they are
+ */
+static int state_color(const UI_Scene *scene, const MwuiBox *box, bool glass)
+{
+    const MwuiNode *node = box->node;
+    const bool focused = in_focus(scene, node);
+    if (glass) {
+        if (node->disabled)
+            return MWUI_COLOR_GLASS_TEXT_DISABLED;
+        return focused ? MWUI_COLOR_GLASS_TEXT_FOCUS : MWUI_COLOR_GLASS_TEXT;
+    }
+    if (node->caption)
+        return MWUI_COLOR_ROW;
+    const bool part = node->bare && node->id != 0;
+    if (!box->focusable && !node->disabled && !part)
+        return MWUI_COLOR_COUNT;
+    if (node->disabled)
+        return node->undimmed ? MWUI_COLOR_ROW : MWUI_COLOR_ROW_DISABLED;
+    return focused ? MWUI_COLOR_ROW_FOCUS : MWUI_COLOR_ROW;
+}
+
+/**
+ * Finds the colour of the subtle words of a plain row, which breathe with its level.
+ * @param scene the scene
+ * @param node the row
+ * @return the colour
+ */
+static MoTechColor plain_color(const UI_Scene *scene, const MwuiNode *node)
+{
+    const float level = scene->level && node->id != 0 ? scene->level(scene->user, node->id) : 1.0f;
+    const bool fades = level > 0.0f && level <= 1.0f;
+    MoTechColor color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
+    color.a = (uint8_t)lroundf((float)color.a * (fades ? level : 1.0f));
+    return color;
+}
+
+/**
+ * Finds the colour and the glyph bank of a row. Every pause row is the white bank at full opacity, focused or not: the focus
+ * shows as a bar under the words. A disabled row keeps the normal glyphs under its own tint. No row of any scene draws a shadow.
+ * @param scene the scene, its focus already set
+ * @param box the solved row
+ * @param glass whether its words stand in glass
+ * @param style receives the glyph bank
+ * @return the colour
+ */
+static MoTechColor words_color(const UI_Scene *scene, const MwuiBox *box, bool glass, UI_FontStyle *style)
+{
+    const MwuiNode *node = box->node;
+    const uint32_t *theme = scene->theme->color;
+    *style = (UI_FontStyle)node->bank;
+    const int state = state_color(scene, box, glass);
+    MoTechColor color = state < MWUI_COLOR_COUNT ? color_of(theme[state]) : (MoTechColor){255, 255, 255, 255};
+    if (node->plain)
+        color = plain_color(scene, node);
+    if (node->refusal)
+        color = color_of(theme[MWUI_COLOR_REFUSAL]);
+    if (scene->backdrop == UI_BACKDROP_PAUSE && !node->plain) {
+        *style = node->disabled ? UI_FONT_STYLE_NORMAL : UI_FONT_STYLE_HIGHLIGHT;
+        color = color_of(theme[node->disabled ? MWUI_COLOR_PAUSE_TEXT_DISABLED : MWUI_COLOR_PAUSE_TEXT]);
+    }
+    color.a = blend_alpha(color.a, node);
+    return color;
+}
+
+/**
+ * Tells whether the box of a row is only a rounding. On a target so small that a row of the page is under a pixel high, it holds
+ * no words. A row that a box of the page places has no cells of its own, only its solved height.
+ * @param box the solved row
+ * @param scale the scale
+ * @return true for a row too low for words
+ */
+static bool too_low(const MwuiBox *box, float scale)
+{
+    const float cells = box->node->cells.h;
+    return box->node->bare && (cells > 0.0f ? cells * scale : box->rect.y1 - box->rect.y0) < 1.0f;
+}
+
+/**
+ * Draws the words of one row.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved row
+ * @param held receives the keycaps of its lines
+ */
+static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, HeldCaps *held)
+{
+    const UI_Scene *scene = paint->scene;
+    const MwuiNode *node = box->node;
+    const float scale = paint->scale;
+    RowWords words = {.node = node, .meter = is_meter(node)};
+    /* A caption keeps the amber and the font scale of a notice's line, and a plain or thin line its own font. */
+    const bool own_font = node->plain || node->thin || node->caption;
+    words.glass = box->glass && !own_font;
+    words.row = words.meter || node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY;
+    words.font = font_of(paint->assets, node, words.glass);
+    int status = words_of(scene, node->text_key, &words.label);
+    if (status == MOTECH_OK)
+        status = words_of(scene, node->value_key, &words.value);
+    if (status != MOTECH_OK || too_low(box, scale))
+        return status;
+    place_words(paint, box, &words);
+    part_words(&words, mwui_slider_track(scene->theme, scale, box->rect.x1 - box->rect.x0));
+    UI_FontStyle style;
+    const MoTechColor color = words_color(scene, box, words.glass, &style);
+    const struct {
+        const char *line;
+        UI_TextBox box;
+        UI_TextAlign align;
+    } parts[] = {{words.label, label_box(&words, scale), label_align(&words)},
+                 {words.value, value_box(&words, scale), UI_TEXT_RIGHT}};
+    for (size_t part = 0; status == MOTECH_OK && part < sizeof parts / sizeof parts[0]; ++part) {
+        if (!parts[part].line)
+            continue;
+        UI_TextBox at = parts[part].box;
+        bool draws = false;
+        status = fit_box(words.font, parts[part].line, &at, &draws);
+        if (status != MOTECH_OK || !draws)
+            continue;
+        status = emit_line(held, words.font, r, parts[part].line, at, parts[part].align, style, color);
+        if (status == MOTECH_OK && node->kind == MWUI_TABS)
+            status = draw_arrows(paint->assets, r, words.arrow, color.a);
+    }
+    return status;
+}
+
 /**
  * Draws the words of every row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
- * @param assets the assets
+ * @param paint the paint
  * @param r the r
- * @param scene the scene
  * @param boxes the boxes
  * @param n the n
- * @param scale the scale
  */
-static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                      int n, float scale)
+static int draw_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
-    const float pad = scene->theme->spacing.pad * scale;
     HeldCaps held = {.count = 0};
     for (int i = 0; i < n; ++i) {
-        const MwuiNode *node = boxes[i].node;
-        const float track_w = mwui_slider_track(scene->theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
-        if (node->kind == MWUI_IMAGE || node->kind == MWUI_VIEWPORT || node->kind == MWUI_CAP || node->kind == MWUI_FILL)
-            continue;
-        const bool meter = node->kind == MWUI_SLIDER || node->kind == MWUI_BAR;
-        const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
-        const MwuiRect rc = boxes[i].rect;
-        const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
-        /* A caption keeps the amber and the font scale of a notice's line, and a plain or thin line its own font. */
-        const bool glass = boxes[i].glass && !node->plain && !node->thin && !node->caption;
-        const UI_Font *font;
-        if (glass)
-            font = UI_AssetsInkFont(assets);
-        else if (node->bold)
-            font = UI_AssetsHudFont(assets);
-        else
-            font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
-        /* Every line draws at the archive's one font scale, as the cartridge draws every page, or in the middle eight tenths
-         * of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such middle and takes
-         * up to its whole height. */
-        const float row_h = rc.y1 - rc.y0;
-        const float letters = node->letters > 0.0f ? node->letters : 1.0f;
-        const float base_px = glass ? scene->theme->spacing.glass_font_px : scene->theme->spacing.font_px;
-        const bool scaled = glass || node->bare || node->plain;
-        const float font_px = scaled ? base_px * letters : base_px;
-        const float over = row_h - (float)font->metrics.line_height * font_px * scale;
-        const float inset_y = fmaxf(over, node->caption || node->bare || glass ? 0.0f : row_h * 0.20f) * 0.5f;
-        const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
-        const float x_left = row ? rc.x0 + pad : rc.x0;
-        const float x_right = row ? rc.x1 - pad : rc.x1;
-        const float gutter = row ? 4.0f * scale : 0.0f;
-        const MwuiRect arrow[2] = {mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, false),
-                                   mwui_tab_arrow(scene->theme, scale, rc, y1 - y0, true)};
-        const char *label_line = nullptr;
-        if (node->text_key)
-            label_line = node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1
-                                                                : scene->text(scene->user, node->text_key);
-        const char *value_line = nullptr;
-        if (node->value_key)
-            value_line = node->value_key[0] == MWUI_LITERAL_PREFIX ? node->value_key + 1
-                                                                 : scene->text(scene->user, node->value_key);
-        if (node->text_key && !label_line)
-            return MOTECH_ERR_NOT_FOUND;
-        if (node->value_key && !value_line)
-            return MOTECH_ERR_NOT_FOUND;
-        /* On a target so small that a row of the page is under a pixel high, its box is a rounding and holds no words. A row
-         * that a box of the page places has no cells of its own, only its solved height. */
-        if (node->bare && (node->cells.h > 0.0f ? node->cells.h * scale : row_h) < 1.0f)
-            continue;
-        float mid = x_right;
-        float meter_vw = 0.0f; /* the room a meter's level reads in, left of its track so it never crosses the fill */
-        if (meter) {
-            mid = x_right - track_w;
-            if (value_line)
-                meter_vw = fmaxf(0.0f, UI_TextMeasure(font, value_line, y1 - y0));
-        } else if (row && x_right > x_left) {
-            const float avail = x_right - x_left - 2.0f * gutter;
-            const float natural_h = y1 - y0;
-            const float lw = label_line ? fmaxf(0.0f, UI_TextMeasure(font, label_line, natural_h)) : 0.0f;
-            const float vw = value_line ? fmaxf(0.0f, UI_TextMeasure(font, value_line, natural_h)) : 0.0f;
-            if (avail > 0.0f && lw + vw <= avail) {
-                mid = x_left + lw + (avail - lw - vw) * 0.5f + gutter;
-            } else if (vw < avail * 0.35f) {
-                mid = x_right - vw - gutter; /* a short value takes what it needs and leaves the rest to the words */
-            } else if (lw + vw > 0.0f) {
-                const float share = fminf(fmaxf(lw / (lw + vw), 0.35f), 0.65f);
-                mid = x_left + (x_right - x_left) * share;
-            } else {
-                mid = (x_left + x_right) * 0.5f;
-            }
-        }
-        /* The gold of the menu text is in the normal glyph bank: a row shows its state by the alpha it draws that gold at, and
-         * a caption that is no row is opaque. Every line of a notice is an idle row, the one that takes the press too. A plain
-         * prompt is the one flat tint of the subtle color. */
-        UI_FontStyle style = (UI_FontStyle)node->bank;
-        MoTechColor color = {255, 255, 255, 255};
-        if (node->caption) {
-            color = color_of(scene->theme->color[MWUI_COLOR_ROW]);
-        } else if (boxes[i].focusable || node->disabled || (node->bare && node->id != 0)) {
-            /* A bare label with the id of a row is a part of that row and lights up with it. */
-            const bool focused = node->id != 0 && node->id == scene->focus_id;
-            int color_index;
-            if (node->disabled && !node->undimmed)
-                color_index = MWUI_COLOR_ROW_DISABLED;
-            else
-                color_index = focused && !node->disabled ? MWUI_COLOR_ROW_FOCUS : MWUI_COLOR_ROW;
-            color = color_of(scene->theme->color[color_index]);
-        }
-        if (glass) {
-            const bool focused = node->id != 0 && node->id == scene->focus_id;
-            int color_index = MWUI_COLOR_GLASS_TEXT_DISABLED;
-            if (!node->disabled)
-                color_index = focused ? MWUI_COLOR_GLASS_TEXT_FOCUS : MWUI_COLOR_GLASS_TEXT;
-            color = color_of(scene->theme->color[color_index]);
-        }
-        if (node->plain) {
-            float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
-            if (!(fade > 0.0f) || fade > 1.0f)
-                fade = 1.0f;
-            color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
-            color.a = (uint8_t)lroundf((float)color.a * fade);
-        }
-        if (node->refusal)
-            color = color_of(scene->theme->color[MWUI_COLOR_REFUSAL]);
-        /* Every pause row is the white bank at full opacity, focused or not: the focus shows as a bar under the words. A
-         * disabled row keeps the normal glyphs under its own tint. No row of any scene draws a shadow. */
-        if (pause) {
-            style = node->disabled ? UI_FONT_STYLE_NORMAL : UI_FONT_STYLE_HIGHLIGHT;
-            color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_PAUSE_TEXT_DISABLED : MWUI_COLOR_PAUSE_TEXT]);
-        }
-        color.a = blend_alpha(color.a, node);
-        for (int part = 0; part < 2; ++part) {
-            const char *line = part == 0 ? label_line : value_line;
-            if (!line)
-                continue;
-            UI_TextBox box;
-            UI_TextAlign align;
-            if (part == 0) {
-                float lx1;
-                if (meter)
-                    lx1 = fmaxf(x_left + scale, mid - 2.0f * gutter - meter_vw);
-                else
-                    lx1 = row ? fmaxf(x_left + scale, mid - gutter) : x_right;
-                box = (UI_TextBox){x_left, y0, lx1, y1};
-                stand_between(node, arrow, scale, &box);
-                align = !row && !node->lead &&
-                                (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
-                            ? UI_TEXT_CENTRE
-                            : UI_TEXT_LEFT;
-                if (glass && !row) {
-                    box.x0 += k_ink_trail * 0.5f * font_px * scale;
-                    box.x1 += k_ink_trail * 0.5f * font_px * scale;
-                }
-                if (node->align == MWUI_ALIGN_LEFT)
-                    align = UI_TEXT_LEFT;
-                else if (node->align != MWUI_ALIGN_AUTO)
-                    align = node->align == MWUI_ALIGN_RIGHT ? UI_TEXT_RIGHT : UI_TEXT_CENTRE;
-            } else if (meter) { /* the level reads in the gap before the track, flush against it */
-                box = (UI_TextBox){fmaxf(x_left + scale, mid - gutter - meter_vw), y0, mid - gutter, y1};
-                align = UI_TEXT_RIGHT;
-            } else {
-                const float rx0 = fminf(x_right - scale, mid + gutter);
-                box = (UI_TextBox){rx0, y0, x_right, y1};
-                align = UI_TEXT_RIGHT;
-            }
-            bool draws = false;
-            int status = fit_box(font, line, &box, &draws);
-            if (status == MOTECH_OK && draws)
-                status = emit_line(&held, font, r, line, box, align, style, color);
-            if (status == MOTECH_OK && draws && node->kind == MWUI_TABS)
-                status = draw_arrows(assets, r, arrow, color.a);
-            if (status != MOTECH_OK)
-                return status;
-        }
+        const int status = has_words(boxes[i].node) ? draw_row_words(paint, r, &boxes[i], &held) : MOTECH_OK;
+        if (status != MOTECH_OK)
+            return status;
     }
     return draw_held(r, &held);
 }
@@ -2376,31 +2739,94 @@ static MwuiRect glass_box(MwuiRect rc)
 }
 
 /**
- * Draws the dark bands of every panel of glass once more over its words, and the rising band of a main or calm pane.
+ * Draws the dark bands of every panel of glass once more over its words, and the rising band where the screen has one.
  * @return a MoTechStatus
+ * @param paint the paint
  * @param r the r
- * @param theme the theme
  * @param boxes the boxes
  * @param rest the same boxes at rest
  * @param n the n
- * @param scale the scale
- * @param age the ticks the scene has been up, a share of a tick included
- * @param picture_h the height of the picture
  */
-static int draw_overs(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *boxes, const MwuiBox *rest, int n,
-                      float scale, double age, float picture_h)
+static int draw_overs(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, const MwuiBox *rest, int n)
 {
+    const MenuAnim *in = paint->scene->type->in_anim;
+    const float picture_h = paint->whole.y1;
     for (int i = 0; i < n; ++i) {
         if (!mwui_node_is_glass(boxes[i].node))
             continue;
         const MwuiRect now = glass_box(boxes[i].rect);
-        int status = UI_GlassOver(r, &theme->glass, now, scale);
-        const MenuGlassKind kind = boxes[i].node->glass_kind;
-        if (status == MOTECH_OK && kind != MENU_GLASS_SPRING) {
+        int status = UI_GlassOver(r, &paint->scene->theme->glass, now, paint->scale);
+        if (status == MOTECH_OK && in->band) {
             const MwuiRect stood = glass_box(rest[i].rect);
-            const float rise = menu_band_rise(kind, (stood.y1 - stood.y0) * 100.0f / picture_h, age);
+            const float rise = menu_band_rise(in, (stood.y1 - stood.y0) * 100.0f / picture_h, paint->frame->age);
             status = UI_GlassBand(r, stood, now, picture_h, rise);
         }
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether a box wears a skin or a focus bar.
+ * @param box the solved box
+ * @return false for a row that shows its focus in the light of its words alone, as one in glass does
+ */
+static bool wears_skin(const MwuiBox *box)
+{
+    const MwuiNode *node = box->node;
+    const bool words_alone = node->plain || node->caption || node->bare;
+    return !words_alone && !box->glass;
+}
+
+/**
+ * Draws the skin of a row and, on the focused one, the focus bar and the focus skin.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved box
+ */
+static int draw_row_skin(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
+{
+    const MwuiTheme *theme = paint->scene->theme;
+    const MwuiNode *node = box->node;
+    const bool focused = box->focusable && in_focus(paint->scene, node);
+    /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */
+    if (paint->scene->backdrop == UI_BACKDROP_PAUSE && node->kind != MWUI_PANEL) {
+        MoTechColor bar = color_of(theme->color[MWUI_COLOR_PAUSE_FOCUS]);
+        bar.a = blend_alpha(bar.a, node);
+        return focused ? draw_solid(r, box->rect, bar) : MOTECH_OK;
+    }
+    const MwuiSkin skin = mwui_node_skin(node);
+    const bool lit = focused && skin == MWUI_SKIN_BUTTON;
+    int status = MOTECH_OK;
+    if (focused)
+        status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, box->rect, paint->scale,
+                           blend_alpha(paint->pulse, node));
+    if (status != MOTECH_OK || skin == MWUI_SKIN_NONE)
+        return status;
+    return draw_skin(paint->assets, r, theme, lit ? MWUI_SKIN_BUTTON_FOCUS : skin, box->rect, paint->scale,
+                     lit ? blend_alpha(paint->pulse, node) : node_alpha(node));
+}
+
+/**
+ * Draws the skins of the boxes and the panels of glass.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param boxes the boxes
+ * @param n the n
+ */
+static int draw_skins(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        if (!has_area(boxes[i].rect))
+            continue;
+        int status = MOTECH_OK;
+        if (mwui_node_is_glass(boxes[i].node))
+            status = UI_GlassDraw(r, &paint->scene->theme->glass, glass_box(boxes[i].rect), paint->scale, paint->frame->dip);
+        if (status == MOTECH_OK && wears_skin(&boxes[i]))
+            status = draw_row_skin(paint, r, &boxes[i]);
         if (status != MOTECH_OK)
             return status;
     }
@@ -2535,21 +2961,15 @@ static void fold_open(FoldedPane *pane, const MoTechRendererApi *r, MenuScale ro
  * Draws the rows of every pane of glass, its bars, pictures, keycaps and words, scaled about the middle of the picture, as
  * the original moves them apart from the glass.
  * @return a MoTechStatus
- * @param assets the assets
+ * @param paint the paint
  * @param r the r
- * @param scene the scene
  * @param boxes the boxes at their full size
  * @param n the n
- * @param scale the scale
- * @param frame the scene with its lifecycle
- * @param lit the alpha of a picture that is a part of the focused row
- * @param whole the whole target
  */
-static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                     int n, float scale, const Frame *frame, uint8_t lit, MwuiRect whole)
+static int draw_rows(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     FoldedPane pane;
-    fold_open(&pane, r, frame->at.pose.rows, whole);
+    fold_open(&pane, r, paint->frame->view.pose.rows, paint->whole);
     for (int i = 0; i < n;) {
         int end = i + 1;
         if (!mwui_node_is_glass(boxes[i].node)) {
@@ -2558,13 +2978,13 @@ static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const 
         }
         while (end < n && boxes[end].depth > boxes[i].depth)
             ++end;
-        int status = draw_bars(assets, &pane.through, scene, &boxes[i], end - i, scale);
+        int status = draw_bars(paint, &pane.through, &boxes[i], end - i);
         if (status == MOTECH_OK)
-            status = draw_images(assets, &pane.through, scene, &boxes[i], end - i, lit, frame, whole);
+            status = draw_images(paint, &pane.through, &boxes[i], end - i);
         if (status == MOTECH_OK)
-            status = draw_caps(&pane.through, &boxes[i], end - i, scale);
+            status = draw_caps(&pane.through, &boxes[i], end - i, paint->scale);
         if (status == MOTECH_OK)
-            status = draw_words(assets, &pane.through, scene, &boxes[i], end - i, scale);
+            status = draw_words(paint, &pane.through, &boxes[i], end - i);
         if (status != MOTECH_OK)
             return status;
         i = end;
@@ -2577,7 +2997,7 @@ static int draw_rows(const UI_Assets *assets, const MoTechRendererApi *r, const 
  * @param pose the pose
  * @return true for rows and glass at their full size
  */
-static bool pose_rests(const MwuiPose *pose)
+static bool pose_rests(const MenuPose *pose)
 {
     const MenuGlass glass = pose->glass;
     const bool rows = pose->rows.x == 1.0f && pose->rows.y == 1.0f;
@@ -2626,115 +3046,117 @@ static int take_part(MwuiBox *out, const MwuiBox *boxes, int n, FoldPart part)
  * Draws a page that folds on its way in or out: the parts that stay stand in their place, its glass takes the rect of the pose
  * and everything else scales about the middle of the picture with the rows.
  * @return a MoTechStatus
- * @param assets the assets
+ * @param paint the paint
  * @param r the renderer
- * @param scene the scene
  * @param boxes the boxes at their full size
  * @param n the box count
- * @param scale the scale
- * @param frame the scene with its lifecycle
- * @param pulse the opacity of the focus drawing this frame
- * @param lit the alpha of a picture that is a part of the focused row
- * @param whole the whole target
  */
-static int draw_folding_page(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene,
-                             const MwuiBox *boxes, int n, float scale, const Frame *frame, uint8_t pulse, uint8_t lit,
-                             MwuiRect whole)
+static int draw_folding_page(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     MwuiBox part[UI_SCENE_MAX_BOXES];
-    const MenuScale rows = frame->at.pose.rows;
+    const MenuPose *pose = &paint->frame->view.pose;
     int count = take_part(part, boxes, n, FOLD_STANDS);
-    int status = draw_images(assets, r, scene, part, count, lit, frame, whole);
-    if (status != MOTECH_OK || !(rows.x > 0.0f))
+    int status = draw_images(paint, r, part, count);
+    if (status != MOTECH_OK || !(pose->rows.x > 0.0f))
         return status;
     count = take_part(part, boxes, n, FOLD_GLASS);
     for (int i = 0; i < count; ++i)
-        part[i].rect = glass_rect(part[i].rect, frame->at.pose.glass);
-    status = draw_images(assets, r, scene, part, count, lit, frame, whole);
+        part[i].rect = glass_rect(part[i].rect, pose->glass);
+    status = draw_images(paint, r, part, count);
     FoldedPane pane;
-    fold_open(&pane, r, rows, whole);
+    fold_open(&pane, r, pose->rows, paint->whole);
     count = take_part(part, boxes, n, FOLD_ROWS);
     if (status == MOTECH_OK)
-        status = draw_images(assets, &pane.through, scene, part, count, lit, frame, whole);
+        status = draw_images(paint, &pane.through, part, count);
     if (status == MOTECH_OK)
-        status = draw_skins(assets, &pane.through, scene, part, count, scale, pulse, frame->at.dip);
+        status = draw_skins(paint, &pane.through, part, count);
     if (status == MOTECH_OK)
-        status = draw_bars(assets, &pane.through, scene, part, count, scale);
+        status = draw_bars(paint, &pane.through, part, count);
     if (status == MOTECH_OK)
-        status = draw_caps(&pane.through, part, count, scale);
+        status = draw_caps(&pane.through, part, count, paint->scale);
     if (status == MOTECH_OK)
-        status = draw_words(assets, &pane.through, scene, part, count, scale);
+        status = draw_words(paint, &pane.through, part, count);
     return status;
 }
 
 /**
- * Draws one scene: the backdrop, the skins, the bars, the images, the keycaps and the words. The pictures of a cartridge page
- * are its steel and its glass, so a page draws them first and the skins and bars of its rows over them.
+ * Draws the parts of a scene whose words are up. The pictures of a cartridge page are its steel and its glass, so a page draws them
+ * first and the skins and bars of its rows over them.
  * @return a MoTechStatus
- * @param assets the assets
- * @param renderer the renderer
- * @param frame the scene with its lifecycle, its focus already set
- * @param target_w the target w
- * @param target_h the target h
- * @param pulse the opacity of the focus drawing this frame
- * @param lit the alpha of a picture that is a part of the focused row
+ * @param paint the paint
+ * @param r the renderer
+ * @param boxes the boxes
+ * @param n the box count
+ */
+static int draw_standing(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    const bool page = paint->scene->root->kind == MWUI_PAGE;
+    int status = page ? draw_images(paint, r, boxes, n) : MOTECH_OK;
+    if (status == MOTECH_OK)
+        status = draw_skins(paint, r, boxes, n);
+    if (status == MOTECH_OK)
+        status = draw_bars(paint, r, boxes, n);
+    if (status == MOTECH_OK && !page)
+        status = draw_images(paint, r, boxes, n);
+    if (status == MOTECH_OK)
+        status = draw_caps(r, boxes, n, paint->scale);
+    if (status == MOTECH_OK)
+        status = draw_words(paint, r, boxes, n);
+    return status;
+}
+
+/**
+ * Draws the panels of a scene on their way in or out. A pane of glass folds with its words on it, and any other panel has its
+ * words once it is at full size.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the renderer
+ * @param boxes the boxes where the glass of the pose puts them
+ * @param rest the same boxes at their full size
+ * @param n the box count
+ */
+static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, const MwuiBox *rest, int n)
+{
+    const int status = draw_skins(paint, r, boxes, n);
+    const bool rows = has_glass(paint->scene->root) && paint->frame->view.pose.rows.x > 0.0f;
+    return status == MOTECH_OK && rows ? draw_rows(paint, r, rest, n) : status;
+}
+
+/**
+ * Draws one scene: the backdrop and then its parts as its run has them.
+ * @return a MoTechStatus
+ * @param given the paint of the scene, whose scale is not set yet
+ * @param r the renderer
  * @param world_live whether a match runs behind the menu
  */
-static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer, const Frame *frame, float target_w,
-                      float target_h, uint8_t pulse, uint8_t lit, bool world_live)
+static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world_live)
 {
-    const bool doors = frame->motion == MWUI_MOTION_DOORS;
-    const bool sliding = doors && (frame->at.pose.moving || frame->holding);
-    UI_Scene drawn = frame->scene;
+    const Frame *frame = given->frame;
+    const bool steel = frame->moves == MENU_FRAME_STEEL, moves = frame->view.moving || frame->holding;
+    const bool sliding = steel && moves;
+    UI_Scene drawn = *given->scene;
     if (sliding && drawn.backdrop == UI_BACKDROP_BLACK)
         drawn.backdrop = UI_BACKDROP_ROCK; /* the cartridge shows its rock between the parted consoles */
-    const UI_Scene *scene = &drawn;
-    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    Paint paint = *given;
+    paint.scene = &drawn;
+    MwuiBox boxes[UI_SCENE_MAX_BOXES], rest[UI_SCENE_MAX_BOXES];
     int n = 0;
-    float scale = 0.0f;
-    if (solve_scene(scene, target_w, target_h, boxes, &n, &scale) < 0)
+    if (solve_scene(&drawn, paint.whole.x1, paint.whole.y1, boxes, &n, &paint.scale) < 0)
         return MOTECH_ERR_CONTRACT;
-    const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
-    const bool rest = pose_rests(&frame->at.pose);
-    if (!rest && page_folds(scene->root)) {
-        const int open = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
-        if (open != MOTECH_OK)
-            return open;
-        return draw_folding_page(assets, renderer, scene, boxes, n, scale, frame, pulse, lit, whole);
-    }
-    /* The consoles carry their own pictures and words through a slide. A pane of glass folds with its words on it, and any
-     * other panel has its words once it is at full size. */
-    MwuiBox flat[UI_SCENE_MAX_BOXES];
-    const MwuiBox *rest_boxes = boxes;
-    bool words_up = true, folded = false;
-    if (sliding) {
-        n = slide_doors(boxes, n, frame->at.pose.doors, whole);
-    } else if (!doors && !rest) {
-        words_up = false;
-        folded = has_glass(scene->root);
-        memcpy(flat, boxes, (size_t)n * sizeof flat[0]);
-        rest_boxes = flat;
-        apply_glass(boxes, n, frame->at.pose.glass);
-    }
-    int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole);
-    const bool page = scene->root->kind == MWUI_PAGE;
-    if (status == MOTECH_OK && page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame, whole);
-    if (status == MOTECH_OK)
-        status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse, frame->at.dip);
-    if (status == MOTECH_OK && folded && frame->at.pose.rows.x > 0.0f)
-        status = draw_rows(assets, renderer, scene, flat, n, scale, frame, lit, whole);
-    if (status == MOTECH_OK && words_up)
-        status = draw_bars(assets, renderer, scene, boxes, n, scale);
-    if (status == MOTECH_OK && !page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit, frame, whole);
-    if (status == MOTECH_OK && words_up)
-        status = draw_caps(renderer, boxes, n, scale);
-    if (status == MOTECH_OK && words_up)
-        status = draw_words(assets, renderer, scene, boxes, n, scale);
-    if (status == MOTECH_OK)
-        status = draw_overs(renderer, scene->theme, boxes, rest_boxes, n, scale, frame->at.age, target_h);
-    return status;
+    const bool folding = !steel && !pose_rests(&frame->view.pose);
+    const bool whole_page = folding && page_folds(drawn.root);
+    if (sliding)
+        n = slide_doors(boxes, n, frame->view.pose.doors, paint.whole);
+    memcpy(rest, boxes, (size_t)n * sizeof rest[0]);
+    if (folding && !whole_page)
+        apply_glass(boxes, n, frame->view.pose.glass);
+    int status = draw_wallpaper_open(paint.assets, r, &drawn, boxes, n, world_live, paint.whole);
+    if (status != MOTECH_OK)
+        return status;
+    if (whole_page)
+        return draw_folding_page(&paint, r, boxes, n);
+    status = folding ? draw_folding(&paint, r, boxes, rest, n) : draw_standing(&paint, r, boxes, n);
+    return status == MOTECH_OK ? draw_overs(&paint, r, boxes, rest, n) : status;
 }
 
 /**
@@ -2763,46 +3185,36 @@ static bool has_window(const MwuiNode *node)
  */
 int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
 {
-    if (!assets || !renderer || !motech_renderer_api_complete(renderer) || !(target_w > 0.0f) || !(target_h > 0.0f))
+    if (!assets || !renderer || !motech_renderer_api_complete(renderer))
+        return MOTECH_ERR_INVALID;
+    if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return MOTECH_ERR_INVALID;
     Frame frame[UI_LAYER_COUNT];
+    int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
     pthread_mutex_lock(&g_lock);
-    const double phase = g_phase;
-    const float glass_was = (float)g_arena_before, glass_is = (float)g_arena_glass;
-    const float glass_left = glass_was + (glass_is - glass_was) * (float)phase;
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        frame[l].glass = glass_left / (float)MWUI_ARENA_TICKS;
-        frame[l].have = g_layer[l].have;
-        frame[l].scene = g_layer[l].scene;
-        frame[l].scene.focus_id = g_layer[l].nav.focus;
-        frame[l].holding = g_layer[l].holding;
-        frame[l].at = stand_between_locked(l, phase);
-        frame[l].motion = g_layer[l].tr.motion;
+        frame[l] = frame_locked(l);
+        if (frame[l].shown && has_window(frame[l].scene.root))
+            first = l;
     }
     const bool world_live = g_world_live;
-    /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */
-    const double smooth_ticks = g_pulse_ticks > 0u ? (double)g_pulse_ticks - 1.0 + phase : 0.0;
-    const float turn = (float)(fmod(smooth_ticks, (double)PULSE_TICKS) / (double)PULSE_TICKS);
+    const double turn = (g_pulse - menu_lag()) / k_pulse_seconds;
     g_target_w = target_w;
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
-    /* The focus drawing pulses once a second between 0.7 and 1.0 of its opacity. */
-    const float wave = sinf(6.2831853f * turn);
-    const uint8_t pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * wave));
-    /* The lit pictures of a row swing between the alphas the cartridge gives the stage under the cursor of its map. */
-    const uint8_t lit = (uint8_t)lroundf(185.0f + 65.0f * wave);
-    /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
-    bool shown[UI_LAYER_COUNT];
-    int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
-    for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        shown[l] = frame[l].have && (frame[l].at.pose.visible || frame[l].holding);
-        if (shown[l] && has_window(frame[l].scene.root))
-            first = l;
-    }
+    /* The focus drawing pulses between 0.7 and 1.0 of its opacity, and the lit pictures of a row between the alphas the
+     * cartridge gives the stage under the cursor of its map. */
+    const float wave = sinf(6.2831853f * (float)turn);
+    Paint paint = {.assets = assets,
+                   .whole = {0.0f, 0.0f, target_w, target_h},
+                   .pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * wave)),
+                   .lit = (uint8_t)lroundf(185.0f + 65.0f * wave)};
     for (int l = first; l < UI_LAYER_COUNT; ++l) {
-        if (!shown[l])
+        if (!frame[l].shown)
             continue;
-        const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, lit, world_live);
+        paint.frame = &frame[l];
+        paint.scene = &frame[l].scene;
+        const int status = emit_scene(&paint, renderer, world_live);
         if (status != MOTECH_OK)
             return status;
     }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (trial results) and the sweep before them.
+ * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (trial results).
  *
  * Screen 17 is the cartridge results page on the menu grid of the archive: a plain rectangle of glass over the rock with the
  * score table, gold lines between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white
@@ -10,8 +10,7 @@
  * table holds one row per player, bots included, best first: the character portrait, the name over the rank or difficulty,
  * FRAGS, DEATHS, two columns the goal of the match picks, HIT% and TAGS in a Quickmatch, and the new medals of the player, up
  * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
- * The image 103 sweep covers the finished match before either screen
- * opens: one node a tick, twelve black pictures and a solid black fill.
+ * A sweep to black covers the finished match before either screen opens (cover_screens.h).
  *
  * Screen 18 is the cartridge results page of a trial on the same grid, over the rock: the glass, the headings, the one row
  * of the player with the badge of a boss among its medals, the line of a lost, unlocking or final trial across the middle,
@@ -27,7 +26,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui/menu_motion.h"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "ui/portrait_key.h"
@@ -109,8 +107,6 @@ static const MwuiNode k_trial_lines[] = {TABLE_LINE(137, TRIAL_LINE_H), TABLE_LI
                                          TABLE_LINE(210, TRIAL_LINE_H), TABLE_LINE(242, TRIAL_LINE_H)};
 
 static ResultsView s_view;
-static int s_sweep_active;
-static double s_sweep_elapsed;
 static char s_level_text[RESULTS_LEVEL_CAPACITY];
 static char s_unlock_text[RESULTS_REWARD_CAPACITY];
 static char s_words[RESULTS_MAX_SEATS][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
@@ -134,69 +130,6 @@ static const char *const k_goal_headings[RESULTS_GOAL_COUNT][2] = {
 int Results_BadgeRecord(int team) {
     static const int records[RESULTS_TEAM_COUNT] = {99, 98, 97, 95, 96};
     return team >= 0 && team < RESULTS_TEAM_COUNT ? records[team] : -1;
-}
-
-void ResultsSweep_Start(void) {
-    s_sweep_active = 1;
-    s_sweep_elapsed = 0.0;
-}
-
-void ResultsSweep_Reset(void) {
-    s_sweep_active = 0;
-    s_sweep_elapsed = 0.0;
-}
-
-int ResultsSweep_Step(double seconds) {
-    if (!s_sweep_active) {
-        return 0;
-    }
-    s_sweep_elapsed += seconds;
-    if (menu_sweep_done(MENU_SWEEP_MATCH, s_sweep_elapsed)) {
-        ResultsSweep_Reset();
-        return 0;
-    }
-    return 1;
-}
-
-int ResultsSweep_Active(void) {
-    return s_sweep_active;
-}
-
-double ResultsSweep_Seconds(void) {
-    return s_sweep_elapsed;
-}
-
-/**
- * Builds the sweep tree: the current frame of the image 103 sweep over the whole target with one uniform scale, in black
- * through its own alpha, or the solid black last frame.
- * @return The constant cover root.
- */
-static const MwuiNode *results_sweep_tree(void) {
-#define SWEEP_FRAME(name) \
-    {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
-    static const MwuiNode sweep[MENU_SWEEP_SOLID + 1] = {
-        SWEEP_FRAME("whoosh_00"), SWEEP_FRAME("whoosh_01"), SWEEP_FRAME("whoosh_02"), SWEEP_FRAME("whoosh_03"),
-        SWEEP_FRAME("whoosh_04"), SWEEP_FRAME("whoosh_05"), SWEEP_FRAME("whoosh_06"), SWEEP_FRAME("whoosh_07"),
-        SWEEP_FRAME("whoosh_08"), SWEEP_FRAME("whoosh_09"), SWEEP_FRAME("whoosh_10"), SWEEP_FRAME("whoosh_11"),
-        {.kind = MWUI_FILL, .weight = 1.0f},
-    };
-#undef SWEEP_FRAME
-    static MwuiNode cover;
-    cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[menu_sweep_picture(MENU_SWEEP_MATCH, s_sweep_elapsed)], .child_count = 1};
-    return &cover;
-}
-
-/**
- * @param state Unused screen state.
- * @param focus_id Receives no row: the sweep takes every press and answers none.
- * @return The sweep frame.
- */
-static const MwuiNode *wipe_build(void *state, int *focus_id) {
-    (void)state;
-    if (focus_id) {
-        *focus_id = 0;
-    }
-    return results_sweep_tree();
 }
 
 /**
@@ -460,7 +393,7 @@ static const MwuiNode *page_finish(MwuiNode *children, int count, const MwuiNode
     children[count++] = level;
     const bool can_save = s_view.can_save && !s_view.quick;
     children[count++] = action_row(can_save);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_results_widen, .glass_kind = MENU_GLASS_CALM, .children = children,
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_results_widen, .children = children,
                       .child_count = count};
     if (*focus_id == 0) {
         *focus_id = can_save ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
@@ -621,7 +554,7 @@ static const char *results_text(void *state, const char *key) {
     return nullptr;
 }
 
-/** Registers the match results, trial results and results sweep screens. */
+/** Registers the match results and trial results screens. */
 void UI_ScreensResults(void) {
     const UI_ScreenDef results = {.owner = RESULTS_OWNER_RESULTS,
                                   .backdrop = UI_BACKDROP_BLACK,
@@ -637,13 +570,6 @@ void UI_ScreensResults(void) {
                                   .type = &UI_SCREEN_RESULTS,
                                   .build = trial_build,
                                   .text = results_text};
-    const UI_ScreenDef wipe = {.owner = RESULTS_OWNER_WIPE,
-                               .backdrop = UI_BACKDROP_CLEAR,
-                               .layer = UI_LAYER_COVER,
-                               .name = "Match results wipe",
-                               .type = &UI_SCREEN_WIPE,
-                               .build = wipe_build,
-                               .text = results_text};
     int status = UI_ScreenRegister(&results);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_RESULTS, status);
@@ -652,11 +578,6 @@ void UI_ScreensResults(void) {
     status = UI_ScreenRegister(&preview);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_PREVIEW, status);
-        abort();
-    }
-    status = UI_ScreenRegister(&wipe);
-    if (status != MOTECH_OK) {
-        (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_WIPE, status);
         abort();
     }
 }

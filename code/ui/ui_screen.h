@@ -37,8 +37,11 @@ typedef struct UI_ScreenDef {
     /* A screen with seat cursors: answers whose cursor the input of a zero based seat moves, -1 for none. nullptr where every
      * seat moves its own. */
     int (*seat_driven)(void *state, int seat);
-    /* The screen type: its 9 rect frame, content slots and sound cues. Required. */
+    /* The screen type: its 9 rect frame, content slots, animations and sounds. Required. */
     const UI_ScreenType *type;
+    /* The type of the same screen when its build answers a page in steel consoles. nullptr for a screen that always stands in
+     * the frame of its type. */
+    const UI_ScreenType *console_type;
 } UI_ScreenDef;
 
 /**
@@ -83,12 +86,13 @@ int UI_ScreenClose(int owner);
 int UI_ScreenRefresh(int owner);
 
 /**
- * Steps every layer one menu tick and plays the cue of every act the menus raised since the last one, once each. menu_cues.h
- * names the acts of each page and its frame. The game calls it once a menu tick.
+ * Steps every layer by a time and plays what the menus raised since the last step, each sound once. The type of each page names
+ * its sounds. The game calls it once an engine tick.
+ * @param seconds Length of the step.
  * @param play Seam that plays one cue by id and answers a MoTechStatus.
  * @return MOTECH_OK or the first refusal of the seam.
  */
-int UI_ScreenTick(int (*play)(uint32_t cue));
+int UI_ScreenStep(double seconds, int (*play)(uint32_t cue));
 
 /**
  * Returns the topmost open screen owner ID on a given layer.
@@ -158,6 +162,9 @@ void UI_ScreensRegisterAll(void);
 
 /** Registers title, boot, legal, and main menu screens. */
 void UI_ScreensTitle(void);
+
+/** Registers the covers of the sweeps to black. */
+void UI_ScreensCovers(void);
 /** Registers pause, match menu and match confirmation screens. */
 void UI_ScreensPause(void);
 /** Registers options, video, audio, game, N64 options, cheats, and credits screens. */

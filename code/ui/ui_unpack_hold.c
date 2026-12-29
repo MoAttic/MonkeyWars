@@ -6,7 +6,7 @@
 #include "ui_unpack_hold.h"
 
 #include "motech/status.h"
-#include "ui/screens/title_state.h"
+#include "ui/screens/cover_screens.h"
 #include "ui_boot.h"
 #include "ui_screen.h"
 
@@ -35,11 +35,11 @@ bool UI_UnpackHoldActive(void)
  */
 static int hold_dismiss(UI_UnpackHoldCue cue)
 {
-    TitleWhoosh_Reset();
-    (void)TitleWhoosh_Start(TITLE_EXIT_BOOT);
-    const int cut = UI_ScreenCut(TITLE_OWNER_UNPACK_WIPE, UI_CUT_SETTLED);
+    menu_sweep_reset(MENU_COVER_BOOT);
+    (void)menu_sweep_start(MENU_COVER_BOOT, MENU_SWEEP_MATCH);
+    const int cut = UI_ScreenCut(COVER_OWNER_BOOT, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) {
-        TitleWhoosh_Reset();
+        menu_sweep_reset(MENU_COVER_BOOT);
         return cut;
     }
     g_phase = HOLD_SWEEP;
@@ -54,8 +54,8 @@ static int hold_end(void)
 {
     g_phase = HOLD_OFF;
     UI_BootHoldSet(false);
-    TitleWhoosh_Reset();
-    return UI_ScreenClose(TITLE_OWNER_UNPACK_WIPE);
+    menu_sweep_reset(MENU_COVER_BOOT);
+    return UI_ScreenClose(COVER_OWNER_BOOT);
 }
 
 int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue, double seconds)
@@ -71,7 +71,5 @@ int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue, double seconds)
     case HOLD_SWEEP:
         break;
     }
-    if (TitleWhoosh_Step(seconds, 0) == TITLE_EXIT_BOOT)
-        return hold_end();
-    return UI_ScreenRefresh(TITLE_OWNER_UNPACK_WIPE);
+    return menu_sweep_step(MENU_COVER_BOOT, seconds) == MENU_SWEEP_OVER ? hold_end() : MOTECH_OK;
 }

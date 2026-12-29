@@ -165,7 +165,7 @@ static int pause_arrive_outside(void) {
  * @return The status of the sweep.
  */
 static int pause_confirm_quit(void) {
-    const int swept = G_PauseSweep(MENU_GO_MATCH_QUIT, pause_arrive_outside);
+    const int swept = G_PauseSweep(MENU_SWEEP_MATCH, pause_arrive_outside);
     if (swept == MOTECH_OK) {
         G_MusicPlay(MUSIC_TRACK_MENU);
     }
@@ -238,7 +238,7 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
         return UI_ScreenClose(owner);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_YES) {
-        return owner == PAUSE_SCREEN_QUIT ? pause_confirm_quit() : G_PauseSweep(MENU_GO_MATCH_SKIP, pause_arrive_next);
+        return owner == PAUSE_SCREEN_QUIT ? pause_confirm_quit() : G_PauseSweep(MENU_SWEEP_MATCH, pause_arrive_next);
     }
     return MOTECH_OK;
 }

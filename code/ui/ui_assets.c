@@ -4,6 +4,7 @@
  * @brief Loads the menu skins, the font atlas and the named images through Pack_ImageLoad.
  */
 #include "ui_assets.h"
+#include "menu_transition.h"
 #include "ui_shade.h"
 #include "archive_art.h"
 #include "assets/pack_arsenal.h"
@@ -809,6 +810,20 @@ static int ready_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
 }
 
 /**
+ * Loads the pictures of the sweeps.
+ * @param assets the assets
+ * @param vfs the vfs
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int ready_sweep(UI_Assets *assets, MoTechVfs *vfs)
+{
+    int status = MOTECH_OK;
+    for (int picture = 0; status == MOTECH_OK && picture < MENU_SWEEP_SOLID; ++picture)
+        status = ready_key(assets, vfs, menu_sweep_key(picture));
+    return status;
+}
+
+/**
  * Walks a tree and loads each image key it names.
  * @param assets the assets
  * @param vfs the vfs
@@ -824,6 +839,11 @@ static int prepare_node(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *node,
         if (!node->text_key)
             return MOTECH_ERR_INVALID;
         const int status = ready_key(assets, vfs, node->text_key);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    if (node->sweep != 0) {
+        const int status = ready_sweep(assets, vfs);
         if (status != MOTECH_OK)
             return status;
     }

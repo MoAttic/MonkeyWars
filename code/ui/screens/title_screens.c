@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
@@ -142,58 +143,6 @@ static const MwuiNode *prompt_lines(void *state, int *focus_id) {
     return &root;
 }
 
-/**
- * Gives one picture of the whoosh sweep. The sweep is one node a picture, thirteen: twelve pictures drawn in black
- * through their own alpha, then a solid black fill. Each picture covers the whole target with one uniform scale
- * (MWUI_FIT_COVER), so no bar shows at any aspect.
- * @param cover Receives a tree that holds the frame alone.
- * @param frame The sweep picture, 0 to MENU_SWEEP_SOLID.
- * @return The cover, or nullptr for a frame outside the sweep.
- */
-static const MwuiNode *sweep_cover(MwuiNode *cover, int frame) {
-#define WHOOSH_FRAME(name) \
-    {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
-    static const MwuiNode sweep[MENU_SWEEP_SOLID + 1] = {
-        WHOOSH_FRAME("whoosh_00"), WHOOSH_FRAME("whoosh_01"), WHOOSH_FRAME("whoosh_02"), WHOOSH_FRAME("whoosh_03"),
-        WHOOSH_FRAME("whoosh_04"), WHOOSH_FRAME("whoosh_05"), WHOOSH_FRAME("whoosh_06"), WHOOSH_FRAME("whoosh_07"),
-        WHOOSH_FRAME("whoosh_08"), WHOOSH_FRAME("whoosh_09"), WHOOSH_FRAME("whoosh_10"), WHOOSH_FRAME("whoosh_11"),
-        {.kind = MWUI_FILL, .weight = 1.0f},
-    };
-#undef WHOOSH_FRAME
-    if (frame < 0 || frame > MENU_SWEEP_SOLID) {
-        (void)fprintf(stderr, "title: sweep frame %d\n", frame);
-        return nullptr;
-    }
-    *cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[frame], .child_count = 1};
-    return cover;
-}
-
-/**
- * Builds the wipe over the match start notice: the current frame of the sweep and nothing else.
- * @param state Unused.
- * @param focus_id Receives zero.
- * @return The root of the tree.
- */
-static const MwuiNode *match_wipe(void *state, int *focus_id) {
-    static MwuiNode cover;
-    (void)state;
-    *focus_id = TITLE_ID_NONE;
-    return sweep_cover(&cover, MatchWipe_Picture());
-}
-
-/**
- * Builds the sweep over the held loading bar: the current frame of the sweep and nothing else.
- * @param state Unused.
- * @param focus_id Receives zero.
- * @return The root of the tree.
- */
-static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
-    static MwuiNode cover;
-    (void)state;
-    *focus_id = TITLE_ID_NONE;
-    return sweep_cover(&cover, TitleWhoosh_Picture());
-}
-
 /* The main menu in design units: a pane of glass 780 by 616 pixels large at 1080 lines, the share of the picture the original
  * gives it, 40 percent of the width and 57 of the height. Its five rows stand 108 pixels apart, in letters 1.18 times larger
  * than those of a page of settings. */
@@ -204,13 +153,12 @@ static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
 #define MAIN_ROW(row, key) {.kind = MWUI_BUTTON, .id = (row), .text_key = (key), .min_h = MAIN_ROW_H, .letters = MAIN_LETTERS}
 
 /**
- * Builds the main menu tree, a pane of scanline glass on the bare rock, or the current whoosh frame while the sweep runs.
+ * Builds the main menu tree, a pane of scanline glass on the bare rock, or its cover while that is up.
  * @param state Unused.
- * @param focus_id Receives the first row, or zero during the sweep.
+ * @param focus_id Receives the first row, or zero under the cover.
  * @return The root of the tree.
  */
 static const MwuiNode *menu_layout(void *state, int *focus_id) {
-    static MwuiNode cover;
     static const MwuiNode rows[] = {
         MAIN_ROW(TITLE_ID_MAIN_TRIALS, "trials"),
         MAIN_ROW(TITLE_ID_MAIN_ARCADE, "arcade_mode"),
@@ -220,14 +168,14 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     };
     static const MwuiNode column[] = {
         TITLE_SPACER,
-        {.kind = MWUI_PANEL, .min_w = MAIN_PANEL_W, .pad_y = MAIN_PAD_Y, .glass_kind = MENU_GLASS_MAIN, MWUI_CHILDREN(rows)},
+        {.kind = MWUI_PANEL, .min_w = MAIN_PANEL_W, .pad_y = MAIN_PAD_Y, MWUI_CHILDREN(rows)},
         TITLE_SPACER,
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
-    if (TitleWhoosh_Phase() != TITLE_WHOOSH_IDLE) {
+    if (menu_sweep_stage(MENU_COVER_MAIN) != MENU_SWEEP_IDLE) {
         *focus_id = TITLE_ID_NONE;
-        return sweep_cover(&cover, TitleWhoosh_Picture());
+        return UI_CoverTree(MENU_COVER_MAIN);
     }
     *focus_id = TITLE_ID_MAIN_TRIALS;
     return &root;
@@ -302,22 +250,18 @@ static void title_register(const UI_ScreenDef *def) {
 /** Registers the title, boot, legal and main menu screens. */
 void UI_ScreensTitle(void) {
     static const UI_ScreenDef defs[] = {
-        {TITLE_OWNER_BOOT, UI_BACKDROP_BLACK, UI_LAYER_MENU, "Boot and legal", legal_notice, title_words, title_level,
-         NULL, NULL, NULL, &UI_SCREEN_BOOT},
-        {TITLE_OWNER_BACKDROP, UI_BACKDROP_TITLE, UI_LAYER_HUD, "Title backdrop", logo_screen, title_words,
-         title_level, NULL, NULL, NULL, &UI_SCREEN_BACKDROP},
-        {TITLE_OWNER_MAIN, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Main menu", menu_layout, title_words, title_level, NULL, NULL, NULL, &UI_SCREEN_MENU},
-        {TITLE_OWNER_NEW_GAME, UI_BACKDROP_ROCK, UI_LAYER_MENU, "New game or continue", new_game_choice, title_words,
-         title_level, NULL, NULL, NULL, &UI_SCREEN_MENU},
-        {TITLE_OWNER_PRESS, UI_BACKDROP_TITLE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
-         title_level, NULL, NULL, NULL, &UI_SCREEN_PROMPT},
-        {TITLE_OWNER_PAIR, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Paired choices", confirm_box, title_words, title_level,
-         NULL, NULL, NULL, &UI_SCREEN_DIALOG},
-        {TITLE_OWNER_MATCH_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Match start wipe", match_wipe, title_words,
-         title_level, NULL, NULL, NULL, &UI_SCREEN_WIPE},
-        /* A boot screen: it sounds no menu cue, the hold plays its own whoosh. */
-        {TITLE_OWNER_UNPACK_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Unpack hold wipe", unpack_wipe, title_words,
-         title_level, NULL, NULL, NULL, &UI_SCREEN_BOOT},
+        {.owner = TITLE_OWNER_BOOT, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Boot and legal",
+         .build = legal_notice, .text = title_words, .level = title_level, .type = &UI_SCREEN_BOOT},
+        {.owner = TITLE_OWNER_BACKDROP, .backdrop = UI_BACKDROP_TITLE, .layer = UI_LAYER_HUD, .name = "Title backdrop",
+         .build = logo_screen, .text = title_words, .level = title_level, .type = &UI_SCREEN_BACKDROP},
+        {.owner = TITLE_OWNER_MAIN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Main menu",
+         .build = menu_layout, .text = title_words, .level = title_level, .type = &UI_SCREEN_MAIN},
+        {.owner = TITLE_OWNER_NEW_GAME, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "New game or continue",
+         .build = new_game_choice, .text = title_words, .level = title_level, .type = &UI_SCREEN_MENU},
+        {.owner = TITLE_OWNER_PRESS, .backdrop = UI_BACKDROP_TITLE, .layer = UI_LAYER_MENU, .name = "Press any button",
+         .build = prompt_lines, .text = title_words, .level = title_level, .type = &UI_SCREEN_PROMPT},
+        {.owner = TITLE_OWNER_PAIR, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Paired choices",
+         .build = confirm_box, .text = title_words, .level = title_level, .type = &UI_SCREEN_DIALOG},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; ++i) {
         title_register(&defs[i]);

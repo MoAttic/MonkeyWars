@@ -1058,7 +1058,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     return &root;
 }
 
-int UI_SelectTick(void) {
+int UI_SelectStep(double seconds) {
     /* A window of another shape holds another part of the ring. */
     if (UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU) && window_sides() != s_sides) {
         const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
@@ -1069,7 +1069,7 @@ int UI_SelectTick(void) {
     if (!bay_motion_moves(&s_bays) || UI_ScreenTop(UI_LAYER_MENU) != s_bays.menu || !UI_SceneSettled(UI_LAYER_MENU)) {
         return MOTECH_OK; /* the bays move once the doors of their menu have shut */
     }
-    return bay_motion_step(&s_bays) ? UI_ScreenRefresh(s_bays.menu) : MOTECH_OK;
+    return bay_motion_step(&s_bays, seconds) ? UI_ScreenRefresh(s_bays.menu) : MOTECH_OK;
 }
 
 /* ---- equipment select, owner 8 ---------------------------------------------------------------------------------- */

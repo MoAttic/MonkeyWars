@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Row ids, the game snapshot and the opening sweep of the match results and trial results screens.
+ * @module Row ids and the game snapshot of the match results and trial results screens.
  */
 #ifndef RESULTS_SCREENS_H
 #define RESULTS_SCREENS_H
@@ -16,8 +16,6 @@ extern "C" {
 #define RESULTS_OWNER_RESULTS 17
 /** Owner id in ui/screens.h of the trial results screen. */
 #define RESULTS_OWNER_PREVIEW 18
-/** The sweep over the finished match before either results screen opens. */
-#define RESULTS_OWNER_WIPE 20038
 
 /** Focusable row ids of both results screens, the ids G_MenuResultsAction receives. */
 enum {
@@ -126,31 +124,6 @@ int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out);
  * @return The menu archive record of the badge, or -1 for a team outside the range.
  */
 int Results_BadgeRecord(int team);
-
-/** Starts the image 103 sweep over the finished match, the match sweep of menu_motion.h, on its first picture. */
-void ResultsSweep_Start(void);
-
-/** Stops the sweep and forgets its time. */
-void ResultsSweep_Reset(void);
-
-/**
- * Advances the sweep by a step of time.
- * @param seconds Length of the step.
- * @return 1 while the sweep still covers the page, 0 on the step that ends it and on every step with no sweep.
- */
-int ResultsSweep_Step(double seconds);
-
-/**
- * Reports whether the sweep covers screen 17.
- * @return 1 while it runs, else 0.
- */
-int ResultsSweep_Active(void);
-
-/**
- * The time the sweep stands at.
- * @return Seconds swept, 0 with no sweep.
- */
-double ResultsSweep_Seconds(void);
 
 #ifdef __cplusplus
 }

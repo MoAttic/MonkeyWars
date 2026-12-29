@@ -48,10 +48,10 @@ knob.
   it the display rate does.
 - The defaults are unlock on, cap `max` and vsync on: the display alone sets the
   pace.
-- The menus step 30 times a second and every render draws them between two steps.
+- The menus step with every tick by its length, and every render draws them at its own time.
 - The renderer interpolates between ticks. `G_FramePhase` gives the fraction of
-  the tick for the world and the fade, and `Game_AuthoredPhase` the fraction of the
-  authored frame for the menus and prompts.
+  the tick for the world and the fade, and `menu_lag_set` tells the menus how far
+  behind the newest tick the render stands.
 - The eye of a walking player, the fighters and the lifts glide between two built
   frames, while the mouse turns the view in every picture.
   Test: `tests/game_camera_split_aim_and_fov_determinism/test_walk_look.c`.

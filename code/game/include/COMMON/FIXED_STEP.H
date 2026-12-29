@@ -60,14 +60,6 @@ void Game_AuthoredClockAdvance(double dt);
 bool Game_AuthoredClockTake(void);
 
 /**
- * Gives how far through the authored frame up now a render stands.
- *
- * @param alpha Interpolation fraction of the render between two ticks, 0 to 1.
- * @return The fraction, 0 to 1.
- */
-double Game_AuthoredPhase(double alpha);
-
-/**
  * Gives the authored frames from the clock the frame up now was built with (g_gameLoopFrameCount) to a render. A render
  * between two ticks shows the way from the tick before to the newest one, so this runs one tick behind. It never jumps from one
  * built frame to the next, at any tick rate.

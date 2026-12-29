@@ -10,8 +10,8 @@
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
- * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, its pictures held
- * as long as the original takes (menu_motion.h). The box of a Quickmatch folds away under the wipe. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
+ * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, which darkens
+ * as long as the original's (menu_transition.h). The box of a Quickmatch folds away under the wipe. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
  * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
  */
 #include "COMMON/ACCESS_S8_10F.H"
@@ -28,9 +28,9 @@
 #include "PORT/MENU_SOUND.H"
 #include "MENU/MENU_MODELS.H"
 #include "motech/status.h"
+#include "ui/screens/cover_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -114,21 +114,17 @@ static PauseArrival *s_arrival;
 /** The page a sweep opens or closes. */
 static int s_page;
 
-/** Set while the screen a sweep covered still gives way, under the black last frame of the sweep, to the one it leads to. */
-static bool s_uncovering;
-
-int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
-    if (MatchWipe_Active() || s_uncovering) {
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) != MENU_SWEEP_IDLE) {
         return MOTECH_OK;
     }
-    const MenuTransition transition = menu_transition(go);
-    const int played = G_MenuGoSound(go, nullptr);
+    const int played = G_MenuWhoosh(nullptr);
     if (played != MOTECH_OK) {
         return played;
     }
     s_arrival = arrival;
-    MatchWipe_Start(transition.sweep);
-    const int cut = UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED);
+    (void)menu_sweep_start(MENU_COVER_MATCH, sweep);
+    const int cut = UI_ScreenCut(COVER_OWNER_MATCH, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) {
         G_Fatal("the menu wipe could not open: status %d", cut);
     }
@@ -151,19 +147,19 @@ static int arrive_behind_page(void) {
 }
 
 /** Sweeps over a page change. A sweep already running keeps its own page. */
-static int sweep_page(MenuGo go, int page, PauseArrival *arrival) {
-    if (!MatchWipe_Active() && !s_uncovering) {
+static int sweep_page(int page, PauseArrival *arrival) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE) {
         s_page = page;
     }
-    return G_PauseSweep(go, arrival);
+    return G_PauseSweep(MENU_SWEEP_PAUSE, arrival);
 }
 
 int G_PauseSweepTo(int page) {
-    return sweep_page(MENU_GO_PAUSE_OPTIONS, page, arrive_at_page);
+    return sweep_page(page, arrive_at_page);
 }
 
 int G_PauseSweepBack(int page) {
-    return sweep_page(MENU_GO_PAUSE_RETURN, page, arrive_behind_page);
+    return sweep_page(page, arrive_behind_page);
 }
 
 /**
@@ -194,33 +190,45 @@ bool G_PauseStartBlack(void) {
     return s_black_mode != NO_MODE && (int)g_gameSession.mode == s_black_mode;
 }
 
+/**
+ * Lifts the black at once, once the screen it covered has given way to the one it leads to. The menus step after this, so the
+ * first step of the doors is in view.
+ * @return MOTECH_OK or the status of the cover's close.
+ */
+static int sweep_lift(void) {
+    if (UI_SceneChanging(UI_LAYER_MENU)) {
+        return MOTECH_OK;
+    }
+    menu_sweep_reset(MENU_COVER_MATCH);
+    const int status = UI_ScreenClose(COVER_OWNER_MATCH);
+    UI_SceneClear(UI_LAYER_COVER);
+    return status;
+}
+
+/**
+ * Runs the arrival of a sweep whose time is up. A match that starts takes the black over with the veil. Else the black stays until
+ * the menu below has changed.
+ * @return MOTECH_OK or the status of the arrival.
+ */
+static int sweep_arrive(void) {
+    PauseArrival *const arrival = s_arrival;
+    s_arrival = nullptr;
+    const int status = arrival();
+    if (status != MOTECH_OK || s_black_mode == NO_MODE) {
+        return status;
+    }
+    menu_sweep_reset(MENU_COVER_MATCH);
+    return UI_ScreenClose(COVER_OWNER_MATCH);
+}
+
 void G_PauseStartTick(double seconds) {
     if (!G_PauseStartBlack()) {
         s_black_mode = NO_MODE;
     }
-    int status;
-    if (s_uncovering) {
-        if (UI_SceneChanging(UI_LAYER_MENU)) {
-            return;
-        }
-        s_uncovering = false;
-        status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
-        UI_SceneClear(UI_LAYER_COVER); /* the black goes at once. The menus step after this, so the first step of the doors is in view */
-    } else if (!MatchWipe_Active()) {
+    if (menu_sweep_step(MENU_COVER_MATCH, seconds) != MENU_SWEEP_OVER) {
         return;
-    } else if (!MatchWipe_Step(seconds)) {
-        status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
-    } else {
-        PauseArrival *const arrival = s_arrival;
-        s_arrival = nullptr;
-        status = arrival();
-        /* A match that starts takes the black over with the veil. Else the last frame stays until the menu below has changed. */
-        if (status == MOTECH_OK && s_black_mode != NO_MODE) {
-            status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
-        } else {
-            s_uncovering = status == MOTECH_OK;
-        }
     }
+    const int status = s_arrival != nullptr ? sweep_arrive() : sweep_lift();
     if (status != MOTECH_OK) {
         G_Fatal("the menu wipe failed: status %d", status);
     }
@@ -232,13 +240,13 @@ void G_PauseStartTick(double seconds) {
  * @return MOTECH_OK or the status of the screen it closed.
  */
 int G_PauseStartAction(const MwuiAction *action) {
-    if (MatchWipe_Active()) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS) {
         return MOTECH_OK;
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
         /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
         const bool trial = !s_quickmatch_start && g_gameSettings.controllerMode != 0;
-        const int swept = G_PauseSweep(trial ? MENU_GO_TRIAL_START : MENU_GO_MATCH_START, pause_start_match);
+        const int swept = G_PauseSweep(trial ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH, pause_start_match);
         if (swept != MOTECH_OK || !s_quickmatch_start) {
             return swept;
         }

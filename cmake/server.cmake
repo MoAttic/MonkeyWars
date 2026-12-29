@@ -35,11 +35,11 @@ set(RAGE_SERVER_SHARED
     code/audio/s_pack_cues.c
     code/client/cl_quick_match.c
     code/client/cl_runner_match.c
-    code/ui/menu_motion.c
+    code/ui/menu_transition.c
     code/ui/screens/headcount.c
     code/ui/screens/mode_words.c
     code/ui/screens/rom_text.c
-    code/ui/screens/title_whoosh.c)
+    code/ui/screens/title_prompt.c)
 list(TRANSFORM RAGE_SERVER_SEAMS PREPEND "${PROJECT_SOURCE_DIR}/")
 list(TRANSFORM RAGE_SERVER_SHARED PREPEND "${PROJECT_SOURCE_DIR}/")
 

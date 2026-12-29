@@ -78,10 +78,11 @@ void TrialMap_Peek(int floors);
 void TrialMap_EndPeek(void);
 
 /**
- * Moves the camera and the fog by one menu tick and builds the map again while they move.
+ * Moves the camera and the fog by a time and builds the map again while they move.
+ * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
  */
-int TrialMap_Tick(void);
+int TrialMap_Step(double seconds);
 
 #ifdef __cplusplus
 }

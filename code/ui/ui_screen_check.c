@@ -19,6 +19,15 @@ static void ui_screen_why(char *why, size_t capacity, const char *message) {
 }
 
 /**
+ * Tells whether a type is one a screen may take in its consoles.
+ * @param type The type.
+ * @return True for a known type whose animations slide steel.
+ */
+static bool ui_screen_steel(const UI_ScreenType *type) {
+    return UI_ScreenTypeCheck(type) == MOTECH_OK && type->in_anim->frame == MENU_FRAME_STEEL;
+}
+
+/**
  * Validates one declarative UI_ScreenDef before registration or screen open.
  * @param def Screen descriptor to validate.
  * @param why Optional error string output buffer.
@@ -56,6 +65,10 @@ int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity) {
     }
     if (UI_ScreenTypeCheck(def->type) != MOTECH_OK) {
         ui_screen_why(why, capacity, "screen type is missing or refused");
+        return MOTECH_ERR_INVALID;
+    }
+    if (def->console_type && !ui_screen_steel(def->console_type)) {
+        ui_screen_why(why, capacity, "console type is refused or moves no steel");
         return MOTECH_ERR_INVALID;
     }
     return MOTECH_OK;

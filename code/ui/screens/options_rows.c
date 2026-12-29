@@ -4,6 +4,7 @@
  */
 #include "ui/screens/options_rows.h"
 
+#include <math.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -343,7 +344,8 @@ static MoTechDisplaySize s_sizes[OPT_MODE_MAX + 1];
 static MoTechFrameLimit s_limits[OPT_MODE_MAX + MOTECH_DISPLAY_MODE_LIMITS_EXTRA];
 static int s_size_count, s_limit_count;
 /* The credits roll: the line at the top and the ticks it has stood there. */
-static int s_credits_top, s_credits_ticks;
+static int s_credits_top;
+static double s_credits_seconds; /* since the roll moved on to its top line */
 
 int Options_Bind(const OptBinding *binding) {
     if (!binding || !binding->cvars || !binding->config)
@@ -1347,12 +1349,18 @@ int Options_Save(void) {
     return motech_config_save(s_bind.config, SYS_CONFIG_FILE);
 }
 
-void Options_CreditsReset(void) { s_credits_top = s_credits_ticks = 0; }
+void Options_CreditsReset(void) {
+    s_credits_top = 0;
+    s_credits_seconds = 0.0;
+}
 
-void Options_CreditsTick(void) {
-    if (!s_bound || ++s_credits_ticks < OPT_CREDITS_TICKS)
+void Options_CreditsStep(double seconds) {
+    if (!s_bound)
         return;
-    s_credits_ticks = 0;
+    s_credits_seconds += seconds;
+    if (s_credits_seconds < OPT_CREDITS_SECONDS - 1e-6)
+        return;
+    s_credits_seconds = fmax(s_credits_seconds - OPT_CREDITS_SECONDS, 0.0);
     if (s_bind.credits_line(s_credits_top + OPT_CREDITS_SHOWN))
         ++s_credits_top;
 }

@@ -1,6 +1,6 @@
 #include <string.h>
 #include "ui/screens/pause_ids.h"
-#include "ui/screens/results_screens.h"
+#include "ui/menu_transition.h"
 #include "PORT/DEATH_STAGE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/NET_SEAM.H"
@@ -169,7 +169,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (g_netSeam == NULL && !G_FrontendActive() && !ResultsSweep_Active() /* no one stops a network match */ && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
+                } else if (g_netSeam == NULL && !G_FrontendActive() && menu_sweep_stage(MENU_COVER_RESULTS) == MENU_SWEEP_IDLE /* no one stops a network match */ && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
                            && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     player->selection = -1;

@@ -47,20 +47,6 @@ bool Game_AuthoredClockTake(void) {
     return pending;
 }
 
-double Game_AuthoredPhase(double alpha) {
-    if (!(alpha > 0.0)) {
-        alpha = 0.0;
-    } else if (alpha > 1.0) {
-        alpha = 1.0;
-    }
-    /* The menus step on the build, so a period that ended before its build holds the picture at its end. */
-    if (s_pending) {
-        return 1.0;
-    }
-    const double phase = s_seconds / GAME_AUTHORED_SECONDS + alpha * (s_tickSeconds / GAME_AUTHORED_SECONDS);
-    return phase > 1.0 ? 1.0 : phase < 0.0 ? 0.0 : phase;
-}
-
 double Game_AuthoredPassed(double alpha) {
     const double share = alpha > 0.0 ? fmin(alpha, 1.0) : 0.0;
     /* The clock counts an authored frame once that frame is built, so on the build itself it is one behind the time. */

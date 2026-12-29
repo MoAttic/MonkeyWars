@@ -362,8 +362,10 @@ void Options_CreditsReset(void) {
 
 /**
  * Steps the credits.
+ *
+ * @param seconds Length of the step.
  */
-void Options_CreditsTick(void) {
+void Options_CreditsStep(double seconds) {
 }
 
 /**

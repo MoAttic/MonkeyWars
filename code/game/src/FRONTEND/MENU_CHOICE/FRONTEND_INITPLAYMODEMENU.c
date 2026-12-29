@@ -25,7 +25,6 @@
 #include "motech/status.h"
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
-extern void TitleWhoosh_Reset(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern void Join_SpreadJoinRequestEntries(s32 count);
@@ -127,6 +126,7 @@ void G_MenuTitleEnter(void) {
 #include "PORT/RUNNER_MATCH.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "assets/pack_cast.h"
+#include "ui/menu_transition.h"
 #include "ui/screens/pause_ids.h"
 extern const Pack_Arena *Setup_PackArena(int index);
 extern void Menu_SetQuickmatchOptionsTransition(s32 active);
@@ -356,7 +356,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     for (i = 0; i < 9; i++) {
         g_gameSettings.menuToggles[i] = setup.weapons[i + 1];
     }
-    TitleWhoosh_Reset();
+    menu_sweep_reset(MENU_COVER_MAIN);
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.kind, setup.arena));
     CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,

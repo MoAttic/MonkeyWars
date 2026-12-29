@@ -21,7 +21,7 @@ static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;
 /** The floors the camera shows under the room it follows. */
 static constexpr float FLOORS_UNDER = 1.0f;
 /** The share of the way the camera goes in a menu tick, and how near it has to come to stand. */
-static constexpr float GLIDE = 0.16f, STANDS = 0.004f;
+static constexpr float GLIDE = 5.2306f, STANDS = 0.004f;
 /** How far a room stands off its place, in cells. A boss stands on it, since its frame fills the room. */
 enum { OFF_X = 2, OFF_Y = 4 };
 /** The nodes of a boss: the picture and the four sides of its frame. */
@@ -386,13 +386,14 @@ void TrialMap_EndPeek(void) {
  * Glides a number towards where it is aimed.
  * @param at The number.
  * @param to Where it goes.
+ * @param share The part of the way left that this step takes.
  * @return True when it moved.
  */
-static bool glide(float *at, float to) {
+static bool glide(float *at, float to, float share) {
     if (*at == to) {
         return false;
     }
-    *at += (to - *at) * GLIDE;
+    *at += (to - *at) * share;
     if (fabsf(to - *at) < STANDS) {
         *at = to;
     }
@@ -400,14 +401,16 @@ static bool glide(float *at, float to) {
 }
 
 /**
- * Moves the camera and the fog by one menu tick and builds the map again while they move.
+ * Moves the camera and the fog by a time and builds the map again while they move.
+ * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
  */
-int TrialMap_Tick(void) {
+int TrialMap_Step(double seconds) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (!s_view.stands || top != TRIALS_OWNER_CATALOG || !UI_SceneSettled(UI_LAYER_MENU)) {
         return MOTECH_OK; /* the strip moves once the doors of the page have shut */
     }
-    const bool camera = glide(&s_view.camera, s_view.camera_aim), fog = glide(&s_view.fog, s_view.fog_aim);
+    const float share = 1.0f - expf(-GLIDE * (float)seconds);
+    const bool camera = glide(&s_view.camera, s_view.camera_aim, share), fog = glide(&s_view.fog, s_view.fog_aim, share);
     return camera || fog ? UI_ScreenRefresh(top) : MOTECH_OK;
 }

@@ -118,17 +118,20 @@ void G_MenuOpened(int owner) {
 }
 
 /**
- * Steps every menu slice that runs on time. The game tick calls it once a built cartridge frame.
- * @param seconds Time the engine ticks passed since the frame before.
+ * Steps every menu slice that runs on time. The game tick calls it once an engine tick.
+ * @param seconds Length of the tick.
+ * @param authored Whether the tick built an authored frame.
  */
-void G_MenuFrameTick(double seconds) {
+void G_MenuFrameTick(double seconds, bool authored) {
     G_MenuTitleTick(seconds);
     G_PauseStartTick(seconds);
     G_ResultsFrameTick(seconds);
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
-        Options_CreditsTick();
+        Options_CreditsStep(seconds);
     }
-    Menu_StepArenaView();
+    if (authored) {
+        Menu_StepArenaView();
+    }
 }
 
 /** Frontend mode flag set by the screens that open and close the frontend. */

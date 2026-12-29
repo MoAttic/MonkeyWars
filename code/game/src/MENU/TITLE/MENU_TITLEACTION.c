@@ -2,7 +2,7 @@
 /**
  * @module Game side of the title screens: boot and legal, title, press any button, main menu with its whoosh, new game or
  *         continue, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
- *         G_MenuTitleTick steps the whoosh by the time of each game frame.
+ *         G_MenuTitleTick steps the sweep by the time of each engine tick.
  */
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/BOOT_SEQUENCE.H"
@@ -37,6 +37,12 @@ enum { TITLE_MODE = 8 };
 /* The voice of the whoosh cue, or zero when none sounds. */
 static uint32_t whoosh_voice;
 
+/* Whether the sweep over the main menu leads to the desktop, else to the title. */
+static bool quits;
+
+/* Whether that sweep has run its exit. Its black stands until the title mode resets the cover. */
+static bool left;
+
 /* Whether the mode 20 fade in flight is the one of the legal Continue, which lands on the press page. */
 static bool landing;
 
@@ -64,19 +70,19 @@ static int title_go(int from, int to) {
 }
 
 /**
- * Starts the whoosh sweep toward an exit and sounds its cue.
- * @param exit TITLE_EXIT_TITLE or TITLE_EXIT_QUIT.
+ * Sweeps the main menu to black toward an exit and sounds the whoosh.
+ * @param to_desktop True to quit the game, false for the title.
  * @return MOTECH_OK, or the status of the cue when it could not start. A failed cue stops the sweep.
  */
-static int title_sweep(TitleExit exit) {
-    int status;
-
-    if (!TitleWhoosh_Start(exit)) {
+static int title_sweep(bool to_desktop) {
+    if (!menu_sweep_start(MENU_COVER_MAIN, MENU_SWEEP_MATCH)) {
         return MOTECH_OK;
     }
-    status = G_MenuGoSound(exit == TITLE_EXIT_QUIT ? MENU_GO_DESKTOP : MENU_GO_TITLE, &whoosh_voice);
+    quits = to_desktop;
+    left = false;
+    const int status = G_MenuWhoosh(&whoosh_voice);
     if (status != MOTECH_OK) {
-        TitleWhoosh_Reset();
+        menu_sweep_reset(MENU_COVER_MAIN);
         return status;
     }
     return UI_ScreenRefresh(TITLE_OWNER_MAIN);
@@ -140,16 +146,16 @@ int G_MenuTitleSkip(void) {
 }
 
 /**
- * Answers an action on the main menu. While the whoosh sweeps, every action is ignored.
+ * Answers an action on the main menu. Under its cover every action is ignored.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_menu(const MwuiAction *action) {
-    if (TitleWhoosh_Phase() != TITLE_WHOOSH_IDLE) {
+    if (menu_sweep_stage(MENU_COVER_MAIN) != MENU_SWEEP_IDLE) {
         return MOTECH_OK;
     }
     if (action->kind == MWUI_ACT_BACK) {
-        return title_sweep(TITLE_EXIT_TITLE);
+        return title_sweep(false);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
@@ -165,7 +171,7 @@ static int title_menu(const MwuiAction *action) {
     case TITLE_ID_MAIN_OPTIONS:
         return UI_ScreenOpen(PAGE_OPTIONS);
     case TITLE_ID_MAIN_QUIT:
-        return title_sweep(TITLE_EXIT_QUIT);
+        return title_sweep(true);
     default:
         return MOTECH_ERR_INVALID;
     }
@@ -272,38 +278,35 @@ int G_MenuTitleAction(int owner, const MwuiAction *action) {
 }
 
 /**
- * Runs the exit the whoosh sweep waited for. Back starts the title fade and leaves the sweep done on its solid last frame,
- * which stands until the title mode cuts to the press page.
- * @param exit The exit that came due.
- * @return MOTECH_OK or the status of the main menu refresh.
+ * Runs the exit the sweep over the main menu led to. The way to the title starts the title fade and leaves the black up, which
+ * stands until the title mode cuts to the press page. A fade or a mode change in flight refuses it before anything changed, and the
+ * next step offers it again.
  */
-static int title_exit(TitleExit exit) {
-    if (exit == TITLE_EXIT_QUIT) {
+static void title_exit(void) {
+    if (quits) {
         Sys_FrameRequestQuit();
-        return MOTECH_OK;
+        left = true;
+        return;
     }
-    if (!Frontend_BeginTitleFade()) {
-        /* A fade or a mode change in flight refused it before anything changed: hold and offer the exit again. */
-        TitleWhoosh_Retry();
-    } else {
+    left = Frontend_BeginTitleFade() != 0;
+    if (left) {
         whoosh_voice = 0;
     }
-    return UI_ScreenRefresh(TITLE_OWNER_MAIN);
 }
 
 /**
- * Steps the whoosh by a step of time: the exit once the sweep has covered the menu and held its black and, for Quit, the
- * cue has ended.
+ * Steps the sweep over the main menu: the exit once it has held its black and, for Quit, the cue has ended, so closing the game
+ * does not cut it.
  * @param seconds Length of the step.
- * @return MOTECH_OK or the status of the refused screen change.
  */
-static int title_tick_whoosh(double seconds) {
-    if (TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE || TitleWhoosh_Phase() == TITLE_WHOOSH_DONE) {
-        return MOTECH_OK;
+static void title_tick_sweep(double seconds) {
+    if (left || menu_sweep_step(MENU_COVER_MAIN, seconds) != MENU_SWEEP_OVER) {
+        return;
     }
-    const int sounding = whoosh_voice != 0 && S_EventState(whoosh_voice) != 0;
-    const TitleExit exit = TitleWhoosh_Step(seconds, sounding);
-    return exit != TITLE_EXIT_NONE ? title_exit(exit) : UI_ScreenRefresh(TITLE_OWNER_MAIN);
+    const bool sounding = whoosh_voice != 0 && S_EventState(whoosh_voice) != 0;
+    if (!quits || !sounding) {
+        title_exit();
+    }
 }
 
 /**
@@ -320,34 +323,30 @@ static int title_tick_landing(void) {
 }
 
 /**
- * Steps the press prompt blink once a game tick while the press page is the top of the menu layer, and rebuilds the page on
- * the tick the prompt turns on or off. A page left idle for the whole wait starts the demo. Off the page the blink and the
- * wait start over.
- * @return MOTECH_OK or the status of the refresh.
+ * Steps the press prompt while the press page is the top of the menu layer. A page left idle for the whole wait starts the demo.
+ * Off the page the prompt and the wait start over.
+ * @param seconds Length of the step.
  */
-static int title_tick_prompt(void) {
+static void title_tick_prompt(double seconds) {
     if (UI_ScreenTop(UI_LAYER_MENU) != TITLE_OWNER_PRESS) {
         TitlePrompt_Reset();
-        return MOTECH_OK;
+        return;
     }
-    const int status = TitlePrompt_Tick() ? UI_ScreenRefresh(TITLE_OWNER_PRESS) : MOTECH_OK;
-    /* A demo refused by a mode change in flight is offered again on the next tick. */
-    if (status == MOTECH_OK && TitlePrompt_Idle() && Frontend_StartAttractDemo()) {
+    TitlePrompt_Step(seconds);
+    /* A demo refused by a mode change in flight is offered again on the next step. */
+    if (TitlePrompt_Idle() && Frontend_StartAttractDemo()) {
         TitlePrompt_Reset();
     }
-    return status;
 }
 
 /**
- * Steps the title once a game tick: the whoosh, the landing of the mode 20 fade, the press prompt blink and the idle wait.
+ * Steps the title once an engine tick: the sweep over the main menu, the landing of the mode 20 fade and the press prompt.
  */
 void G_MenuTitleTick(double seconds) {
-    int status = title_tick_whoosh(seconds);
+    title_tick_sweep(seconds);
+    const int status = title_tick_landing();
     if (status == MOTECH_OK) {
-        status = title_tick_landing();
-    }
-    if (status == MOTECH_OK) {
-        status = title_tick_prompt();
+        title_tick_prompt(seconds);
     }
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "title tick failed: status %d\n", status);

@@ -32,6 +32,7 @@
 #include "TYPES.H"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "ui/screens/cover_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
@@ -402,7 +403,7 @@ static int results_arrive_next(void) {
  * @return The status of the sweep.
  */
 static int results_continue(void) {
-    return G_PauseSweep(MENU_GO_RESULTS_NEXT, results_arrive_next);
+    return G_PauseSweep(MENU_SWEEP_MATCH, results_arrive_next);
 }
 
 /**
@@ -526,29 +527,26 @@ static int s_swept_screen;
  * @param owner RESULTS_OWNER_RESULTS or RESULTS_OWNER_PREVIEW.
  */
 void G_ResultsOpen(int owner) {
-    const int played = G_MenuGoSound(MENU_GO_RESULTS, nullptr);
+    const int played = G_MenuWhoosh(nullptr);
     if (played != MOTECH_OK) {
         G_Fatal("the results whoosh was refused: status %d", played);
     }
     s_swept_screen = owner;
-    ResultsSweep_Start();
-    const int cut = UI_ScreenCut(RESULTS_OWNER_WIPE, UI_CUT_SETTLED);
+    menu_sweep_reset(MENU_COVER_RESULTS);
+    (void)menu_sweep_start(MENU_COVER_RESULTS, MENU_SWEEP_MATCH);
+    const int cut = UI_ScreenCut(COVER_OWNER_RESULTS, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) {
         G_Fatal("the results wipe could not open: status %d", cut);
     }
 }
 
 void G_ResultsFrameTick(double seconds) {
-    if (!ResultsSweep_Active()) {
+    if (menu_sweep_step(MENU_COVER_RESULTS, seconds) != MENU_SWEEP_OVER) {
         return;
     }
-    int status;
-    if (ResultsSweep_Step(seconds)) {
-        status = UI_ScreenRefresh(RESULTS_OWNER_WIPE);
-    } else {
-        G_ScreenSwitch(s_swept_screen);
-        status = UI_ScreenClose(RESULTS_OWNER_WIPE);
-    }
+    menu_sweep_reset(MENU_COVER_RESULTS);
+    G_ScreenSwitch(s_swept_screen);
+    const int status = UI_ScreenClose(COVER_OWNER_RESULTS);
     if (status != MOTECH_OK) {
         G_Fatal("the results wipe failed: status %d", status);
     }

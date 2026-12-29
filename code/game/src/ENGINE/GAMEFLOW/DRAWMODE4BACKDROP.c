@@ -18,6 +18,7 @@
 #include "RENDER/TIMED_SESSION_TRANSITIONS.H"
 #include "RENDER/DRAWMODE4BACKDROP.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "ui/menu_transition.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
@@ -134,7 +135,7 @@ void Session_InitializeMode8Scene(struct GameSession *owner) {
     /* The veil is opaque on this tick, so the press page replaces whatever stands with no screen change of its own. */
     const int cut = UI_ScreenCut(TITLE_OWNER_PRESS, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) G_Fatal("the title mode could not cut to the press page: status %d", cut);
-    TitleWhoosh_Reset();
+    menu_sweep_reset(MENU_COVER_MAIN);
     if (skipped) {
         /* A skipped intro takes the title's press itself and lands on the main menu. */
         const int status = G_MenuTitleSkip();

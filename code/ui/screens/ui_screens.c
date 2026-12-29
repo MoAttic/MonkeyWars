@@ -10,6 +10,7 @@
  */
 void UI_ScreensRegisterAll(void) {
     UI_ScreensTitle();
+    UI_ScreensCovers();
     UI_ScreensPause();
     UI_ScreensOptions();
     UI_ScreensPlayers();

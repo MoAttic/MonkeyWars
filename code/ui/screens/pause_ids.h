@@ -8,7 +8,7 @@
 #ifndef UI_SCREENS_PAUSE_IDS_H
 #define UI_SCREENS_PAUSE_IDS_H
 
-#include "ui/menu_cues.h"
+#include "ui/menu_transition.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/console_frame.h"
 
@@ -148,13 +148,13 @@ bool G_PauseNoticeLeaves(void);
 typedef int PauseArrival(void);
 
 /**
- * Sounds the act of a change and sweeps the screen to black, then runs its arrival. The black lifts once the screen the arrival
+ * Sounds the whoosh and sweeps the screen to black, then runs its arrival. The black lifts once the screen the arrival
  * opened has taken the place of the one before. A sweep already running takes no second one.
- * @param go The change.
+ * @param sweep The sweep.
  * @param arrival Runs behind the black. Any status but MOTECH_OK stops the game.
  * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
  */
-int G_PauseSweep(MenuGo go, PauseArrival *arrival);
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival);
 
 /** Holds the screen black from an arrival that starts a match until the session leaves its mode. */
 void G_PauseHoldBlack(void);

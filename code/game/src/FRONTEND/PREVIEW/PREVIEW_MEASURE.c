@@ -46,25 +46,6 @@ static void see(const float camera[16], const float bone[16], const float at[3],
 }
 
 /**
- * Reads which bone each bone of a model hangs from. A bone whose record names none before it hangs from the actor, as it is posed.
- * @param key The key of the model.
- * @param parents Receives the bones.
- * @return How many bones there are, 0 for a model without a table.
- */
-static uint32_t read_parents(uint32_t key, int16_t parents[PREVIEW_BONES]) {
-    const Shared_PosePartTable *table = Geometry_ModelHitboxes(key);
-    if (table == NULL || table->count <= 0 || table->count > PREVIEW_BONES) {
-        return 0;
-    }
-    for (s32 i = 0; i < table->count; i++) {
-        const Shared_PosePartEntry *entry = (const Shared_PosePartEntry *)&table->data[i * table->stride];
-        const s32 parent = entry->u.b.parent;
-        parents[i] = (int16_t)(parent >= 0 && parent < i ? parent : -1);
-    }
-    return (uint32_t)table->count;
-}
-
-/**
  * Takes the place of the drawer of a bust: it measures the points and draws nothing.
  * @param actor The actor of the bust, posed.
  * @param behavior Its behavior.
@@ -74,8 +55,7 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
     static PreviewPoint *points;
     static uint32_t capacity;
     (void)behavior;
-    const uint32_t key = Geometry_ModelBlockKey(*settings->view);
-    const Pack_Model *model = Geometry_ModelPack(key);
+    const Pack_Model *model = Geometry_ModelPack(Geometry_ModelBlockKey(*settings->view));
     const uint8_t *records = actor->animationMatrices;
     if (records == NULL || model->vertex_count == 0) {
         return;
@@ -99,9 +79,8 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
         see(g_gameSession.players->rendering.viewProjection, bone, model->vertices[i].position, &points[i]);
         points[i].bone = carries;
     }
-    int16_t parents[PREVIEW_BONES];
     const PreviewMesh bust = {.points = points, .count = model->vertex_count, .indices = model->indices,
-                              .index_count = model->index_count, .parents = parents, .bones = read_parents(key, parents)};
+                              .index_count = model->index_count};
     s_measure.measured = PreviewShape_Measure(&bust, s_measure.axis, s_measure.panel, &s_measure.shape) == MOTECH_OK;
 }
 

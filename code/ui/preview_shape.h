@@ -31,8 +31,6 @@ typedef struct PreviewMesh {
     uint32_t count;
     const uint16_t *indices;
     uint32_t index_count;
-    const int16_t *parents; /* the bone each bone hangs from, one before it, or -1 */
-    uint32_t bones;
 } PreviewMesh;
 
 /** What the framing needs to know of a bust. */
@@ -52,8 +50,8 @@ typedef struct PreviewShape {
  * @param axis The line across the picture the cartridge puts the faces of this bay on.
  * @param panel The width of its panel there.
  * @param out Receives the shape. A refusal leaves it unchanged.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, no triangle, an index or a bone out of range, a bone that hangs
- *         from none before it or a point that is not finite, or MOTECH_ERR_NOT_FOUND for a bust with nothing near the axis.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, no triangle, an index or a bone out of range or
+ *         a point that is not finite, or MOTECH_ERR_NOT_FOUND for a bust with nothing near the axis.
  */
 [[nodiscard]] int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, PreviewShape *out);
 

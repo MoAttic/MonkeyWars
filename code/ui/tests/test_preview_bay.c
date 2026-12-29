@@ -105,7 +105,7 @@ static void check_page(void)
 static void check_stand(void)
 {
     static const float shares[] = {0.15f, 0.30f};
-    for (size_t i = 0; i < 2 * 4; ++i) {
+    for (size_t i = 0; i < 8; ++i) {
         const MwuiRect box = {100.0f, 100.0f, 100.0f + 1080.0f * shares[i / 4], 478.0f};
         PreviewBay bay;
         PreviewStand small, large, moved, near_by;

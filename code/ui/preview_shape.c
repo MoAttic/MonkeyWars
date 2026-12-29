@@ -8,8 +8,10 @@
 
 #include "motech/status.h"
 
-/* The share of the surface of a bust its head has at least, and how far from the axis its middle is at most, in panels. */
-static constexpr float HEAD_SHARE = 0.04f, HEAD_REACH = 1.0f / 3.0f;
+/* The share of the surface of a model its head has at least. A lower bay tilts its fighter, so long legs stand in the picture
+ * too, and the head of the Mantid Drone falls under 4 percent there. Its middle is at most the reach from the
+ * axis, in panels. */
+static constexpr float HEAD_SHARE = 0.03f, HEAD_REACH = 1.0f / 3.0f;
 /* A bust that stands higher than its head by this share of its own height has no head of its own. Then this upper share of it
  * counts as the head, as far to the sides as these panels. */
 static constexpr float OVER = 0.1f, BAND = 0.38f, BAND_REACH = 1.2f;
@@ -37,17 +39,13 @@ bool PreviewShape_HasSize(const PreviewShape *shape) {
 /**
  * Tells whether a bust can be read.
  * @param bust The bust.
- * @return True when every point is finite, every index and bone is in range and every bone hangs from one before it.
+ * @return True when every point is finite and every index and bone is in range.
  */
 static bool readable(const PreviewMesh *bust) {
-    const bool there = bust->points && bust->indices && bust->parents;
-    if (!there || bust->index_count < 3 || bust->bones > PREVIEW_BONES)
+    if (!bust->points || !bust->indices || bust->index_count < 3)
         return false;
-    for (uint32_t i = 0; i < bust->bones; ++i)
-        if (bust->parents[i] < -1 || bust->parents[i] >= (int)i)
-            return false;
     for (uint32_t i = 0; i < bust->count; ++i)
-        if (!isfinite(bust->points[i].x) || !isfinite(bust->points[i].y) || bust->points[i].bone >= bust->bones)
+        if (!isfinite(bust->points[i].x) || !isfinite(bust->points[i].y) || bust->points[i].bone >= PREVIEW_BONES)
             return false;
     for (uint32_t i = 0; i < bust->index_count; ++i)
         if (bust->indices[i] >= bust->count)
@@ -125,31 +123,6 @@ static bool sits_on(const Part *part, const Part *head) {
     const bool across = part->x >= head->x0 && part->x <= head->x1;
     const bool down = part->y <= head->y1 && part->y >= head->y0 - 0.5f * (head->y1 - head->y0);
     return smaller && across && down;
-}
-
-/** Tells whether a bone hangs from another one, over any bones between them. */
-static bool hangs_from(const PreviewMesh *bust, int bone, int from) {
-    while (bone > from)
-        bone = bust->parents[bone];
-    return bone == from;
-}
-
-/**
- * Tells whether a part counts as the head: the head itself and what sits on it. A part wider than the head sits there only when
- * its bone hangs from the head, as wide horns do. A collar with blades hangs from the shoulders, and where a bay tilts its
- * fighter the middle of it lies over the head too.
- * @param bust The bust.
- * @param parts The parts.
- * @param part The bone of the part.
- * @param head The bone of the head.
- * @return True when it does.
- */
-static bool is_head(const PreviewMesh *bust, const Part parts[PREVIEW_BONES], int part, int head) {
-    if (part == head)
-        return true;
-    const bool narrow = parts[part].x1 - parts[part].x0 <= parts[head].x1 - parts[head].x0;
-    const bool belongs = narrow || hangs_from(bust, part, head);
-    return belongs && sits_on(&parts[part], &parts[head]);
 }
 
 /** Orders two floats for qsort. */
@@ -257,7 +230,7 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
     float left = INFINITY, right = -INFINITY;
     PreviewShape shape = {.top = INFINITY, .chin = parts[head].y1};
     for (int i = 0; i < PREVIEW_BONES; ++i) {
-        if (!is_head(bust, parts, i, head))
+        if (i != head && !sits_on(&parts[i], &parts[head]))
             continue;
         left = fminf(left, parts[i].x0);
         right = fmaxf(right, parts[i].x1);

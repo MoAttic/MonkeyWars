@@ -2,7 +2,7 @@
 /**
  * @file test_preview_shape.c
  * @brief The bust of any fighter is framed by its head: a common build, a short bust, a head wider than the bay, a head under a
- * raised weapon, a head over a collar with blades, a body with no head of its own and a whole body with legs, in the narrow bay
+ * raised weapon, a small head over long legs, a body with no head of its own and a whole body with legs, in the narrow bay
  * of the cartridge, in the wide one and between them.
  */
 #include <math.h>
@@ -16,10 +16,9 @@
 static constexpr float AXIS = 0.164f, PANEL = 0.16f, NARROW = 0.444f;
 /** The free room over a head, and the share of a bust that stays under the floor of the bay. */
 static constexpr float SKY = 0.09f, RIM = 0.04f;
-/** The bones of the busts. */
-enum { TORSO, HEAD, JAW, WEAPON, COLLAR, HORNS, BONES, BOXES_MAX = 8 };
-/** The bone each of them hangs from. */
-static const int16_t k_parents[BONES] = {[TORSO] = -1, [HEAD] = TORSO, [JAW] = HEAD, [WEAPON] = TORSO, [COLLAR] = TORSO, [HORNS] = HEAD};
+/** The bones of the busts, and the most boxes of one. */
+enum { TORSO, HEAD, JAW, WEAPON, LEGS, HORNS, BONES };
+enum { BOXES_MAX = 8 };
 
 /** A bust made of upright boxes, each on a bone. */
 typedef struct Boxes {
@@ -51,7 +50,7 @@ static void add(Boxes *bust, uint32_t bone, float middle, float width, float top
 /** Gives a bust as the measure takes it. */
 static PreviewMesh mesh_of(const Boxes *bust)
 {
-    return (PreviewMesh){bust->points, bust->count, bust->indices, bust->index_count, k_parents, BONES};
+    return (PreviewMesh){bust->points, bust->count, bust->indices, bust->index_count};
 }
 
 /** Opens a bay of a shape, for the first seat. */
@@ -217,37 +216,40 @@ static void check_weapon(void)
     Test_Check(near(shape.top, 0.18f) && near(shape.width, 0.08f), "the weapon beside it does not count");
 }
 
-/**
- * The second player of a Trial stands in the lower bay, whose seat tilts its fighter. The middle of a collar with two blades then
- * lies over the head. The blades reach out of the bay and over the head, and they still are no part of it: a head that wide would
- * stand small under a bay left a third empty. The lengths are those of the bay of a Mantid Drone.
- */
-static void check_collar(void)
+/** Adds a Mantid Drone: a head before a torso whose two blades stand higher than it. */
+static void add_drone(Boxes *bust)
 {
-    Boxes bust = {0};
+    add(bust, TORSO, 0.0f, 0.22f, 0.740f, 1.045f);
+    add(bust, TORSO, -0.15f, 0.06f, 0.531f, 0.740f);
+    add(bust, TORSO, 0.15f, 0.06f, 0.531f, 0.740f);
+    add(bust, HEAD, 0.0f, 0.135f, 0.570f, 0.716f);
+}
+
+/**
+ * The second player of a Trial stands in the lower bay, whose seat tilts its fighter, so his long legs are in the picture too and
+ * his head is 3.5 percent of all that shows. It is the head all the same. With the torso and its blades taken for one he stood
+ * small under a bay left a third empty.
+ */
+static void check_legs(void)
+{
+    Boxes lower = {0}, upper = {0};
     PreviewShape shape;
-    add(&bust, TORSO, 0.0f, 0.22f, 0.740f, 1.045f);
-    add(&bust, HEAD, 0.0f, 0.135f, 0.570f, 0.716f);
-    add(&bust, COLLAR, -0.15f, 0.008f, 0.526f, 0.740f);
-    add(&bust, COLLAR, 0.15f, 0.008f, 0.526f, 0.740f);
-    const PreviewFrame narrow = frame_of(&bust, CELLS, &shape), wide = frame_of(&bust, 2.0f * CELLS, &shape);
+    add_drone(&lower);
+    add(&lower, LEGS, -0.30f, 0.28f, 1.045f, 1.855f);
+    add(&lower, LEGS, 0.30f, 0.28f, 1.045f, 1.855f);
+    const PreviewFrame narrow = frame_of(&lower, CELLS, &shape), wide = frame_of(&lower, 2.0f * CELLS, &shape);
     Test_Check(near(shape.top, 0.570f) && near(shape.width, 0.135f) && near(shape.chin, 0.716f), "the head ends where it does");
     Test_Check(near(shape.top - (narrow.y - 0.5f * narrow.height), SKY * narrow.height), "the lower bay keeps the room over the head and no more");
     Test_Check(shape.width > 0.8f * narrow.height * CELLS, "and the head fills it from side to side");
-    check_always(&shape, narrow, CELLS, "a collar keeps the rules");
+    check_always(&shape, narrow, CELLS, "long legs keep the rules");
     check_always(&shape, wide, 2.0f * CELLS, "and in a wide bay");
 
-    /* The upper bay does not tilt him: the middle of the collar is under the chin there. Both bays show the head as large. */
-    Boxes upper = {0};
-    add(&upper, TORSO, 0.0f, 0.22f, 0.740f, 1.045f);
-    add(&upper, HEAD, 0.0f, 0.135f, 0.570f, 0.716f);
-    add(&upper, COLLAR, -0.15f, 0.008f, 0.650f, 0.864f);
-    add(&upper, COLLAR, 0.15f, 0.008f, 0.650f, 0.864f);
+    add_drone(&upper);
     const PreviewFrame first = frame_of(&upper, CELLS, &shape);
     Test_Check(near(first.height, narrow.height) && near(first.y, narrow.y), "the two players of a Trial are framed alike");
 }
 
-/** Horns wider than the head hang from it, so they are a part of it. */
+/** Horns or a crest wider than the head sit on it, so they are a part of it. */
 static void check_horns(void)
 {
     Boxes bust = {0};
@@ -342,16 +344,13 @@ static void check_refusals(void)
     memset(&shape, 7, sizeof shape);
     memcpy(&kept, &shape, sizeof kept);
     const PreviewMesh good_mesh = mesh_of(&bust);
-    PreviewMesh bad[6];
+    PreviewMesh bad[4];
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         bad[i] = good_mesh;
-    static const int16_t loop[BONES] = {[TORSO] = HEAD, [HEAD] = TORSO};
     bad[0].points = nullptr;
     bad[1].indices = nullptr;
     bad[2].index_count = 2;
     bad[3].count = 3;
-    bad[4].parents = nullptr;
-    bad[5].parents = loop;
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         Test_Check(PreviewShape_Measure(&bad[i], AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a bust that cannot be read is refused");
     Test_Check(PreviewShape_Measure(nullptr, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID &&
@@ -360,7 +359,7 @@ static void check_refusals(void)
                    PreviewShape_Measure(&good_mesh, AXIS, PANEL, nullptr) == MOTECH_ERR_INVALID,
                "and so is a bay with no line");
     Test_Check(PreviewShape_Measure(&good_mesh, 9.0f, PANEL, &shape) == MOTECH_ERR_NOT_FOUND, "nothing near the axis is no bust");
-    bust.points[1].bone = BONES;
+    bust.points[1].bone = PREVIEW_BONES;
     Test_Check(PreviewShape_Measure(&good_mesh, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a bone out of range is refused");
     bust.points[1] = (PreviewPoint){.x = INFINITY, .bone = HEAD};
     Test_Check(PreviewShape_Measure(&good_mesh, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a point at no place is refused");
@@ -387,7 +386,7 @@ int main(void)
     check_fighters();
     check_slide();
     check_weapon();
-    check_collar();
+    check_legs();
     check_horns();
     check_lean();
     check_headless();

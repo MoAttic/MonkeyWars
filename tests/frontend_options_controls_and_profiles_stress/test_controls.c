@@ -315,7 +315,7 @@ static void look_refuses_non_numbers(void) {
     static const double bad[] = {(double)NAN, (double)INFINITY, -(double)INFINITY};
     TEST_CHECK(IN_LookScheme(0, 2) == 1);
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
-        IN_LookStage(0, (NativeMouseLook){bad[i], 0.0});
+        IN_LookStage(0, (NativeMouseLook){bad[i], 0.0}, (NativeMouseLook){0});
         IN_LookDeferMouse(0, (NativeMouseLook){0.0, bad[i]});
         const IN_Stick stick = {(float)bad[i], 0.5f};
         IN_ModernInputSample(0, stick, stick, (NativeMouseLook){bad[i], bad[i]});

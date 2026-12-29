@@ -57,6 +57,7 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_present.h"
 #include "sys/sys_public.h"
+#include "input/in_look.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "CAMERA/CAMERA_LENS.H"
 #include "PORT/GAME_FAIL.H"
@@ -1326,8 +1327,10 @@ static inline u8 Camera_WidenFiveBits(u8 channel) {
 void Camera_WorldViewSet(int player, const void *camera) {
     float step[3];
     (void)R_InterpGlobalStep((uint64_t)(uintptr_t)camera, step);
+    const NativeMouseLook look = IN_LookViewStep(player);
+    const float turn[2] = {(float)look.x, (float)look.y};
     const int set = R_ViewSet(player, ((const GameplayCamera *)camera)->viewProjection, k_identityModelview);
-    const int status = set == MOTECH_OK ? R_ViewStepSet(player, step) : set;
+    const int status = set == MOTECH_OK ? R_ViewStepSet(player, step, turn) : set;
     if (status != MOTECH_OK) {
         G_Fatal("the world view of player %d was refused with status %d", player, status);
     }

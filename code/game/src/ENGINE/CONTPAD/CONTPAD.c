@@ -489,10 +489,9 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                     const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
                     const double digital_x = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 1U) - has_bits(buttons, 2U));
                     const double digital_y = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 4U) - has_bits(buttons, 8U));
-                    IN_LookStage(nativePort, (NativeMouseLook){
-                        turn.x + (modern.aim.x + digital_x) * stick_step,
-                        turn.y + (modern.aim.y + digital_y) * stick_step,
-                    });
+                    const NativeMouseLook stick = {(modern.aim.x + digital_x) * stick_step,
+                                                   (modern.aim.y + digital_y) * stick_step};
+                    IN_LookStage(nativePort, (NativeMouseLook){turn.x + stick.x, turn.y + stick.y}, stick);
                 } else {
                     IN_LookDeferMouse(nativePort, modern.mouse);
                 }

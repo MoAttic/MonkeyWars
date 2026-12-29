@@ -100,7 +100,7 @@ static Look mouse_tick(bool invert, double dx, double dy, float start_pitch) {
     view_world(1, (ViewSurface){320, 240}, 1.0f);
     const IN_MouseTune tune = {.vertical_ratio = 100};
     const NativeMouseLook units = IN_MouseUnits(&tune, 50, invert, dx, dy);
-    IN_LookStage(0, IN_LookMouseAngles(units));
+    IN_LookStage(0, IN_LookMouseAngles(units), (NativeMouseLook){0});
     SharedPlayer *player = &view_players[0];
     LevelActor body = {0};
     ViewTuning tuning = k_tuning;

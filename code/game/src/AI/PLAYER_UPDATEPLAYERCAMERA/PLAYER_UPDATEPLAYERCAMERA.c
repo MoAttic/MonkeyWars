@@ -2064,6 +2064,15 @@ f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
     return heading;
 }
 
+/* Says how far a stick turned the view of a player on this machine in the tick, for the pictures on the way to it. Only the
+   view through the eyes of the player turns with these angles. */
+static void Player_StepView(const SharedPlayer *player, NativeMouseLook step) {
+    const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
+    if (port >= 0 && player->controlKind == 1) {
+        IN_LookViewStepSet(port, step);
+    }
+}
+
 void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
@@ -2085,23 +2094,30 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
         const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
         const f32 low = full_pitch * tuning->downScale;
         const f32 high = full_pitch * tuning->upScale;
+        const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
+        const NativeMouseLook stick = IN_LookStagedStick(port);
         /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
         const double want = (double)player->pitch + rise;
+        /* Where the mouse alone would leave the view. The last pictures stood there, and the stick turns it on from there. */
+        const double moused = fmax((double)low, fmin((double)high, want - stick.y));
         if (want < (double)low)
             player->pitch = low;
         else
             player->pitch = (f32)(want > (double)high ? (double)high : want);
         const f32 limit = player->pitch < 0.0f ? -low : high;
         player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
-        /* The pictures until the next built frame turn on from here, and only as far as the view itself can. */
-        const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
+        Player_StepView(player, (NativeMouseLook){turns ? stick.x : 0.0, (double)player->pitch - moused});
+        /* The pictures until the next built frame turn on from here, and only as far as the view itself can from any place on
+           the way of the stick. */
         if (port >= 0) {
             IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
-                                                  .down = (double)player->pitch - (double)low,
-                                                  .up = (double)high - (double)player->pitch});
+                                                  .down = fmin((double)player->pitch, moused) - (double)low,
+                                                  .up = (double)high - fmax((double)player->pitch, moused)});
         }
         return;
     }
+    const f32 fromYaw = body->yaw;
+    const f32 fromPitch = player->pitch;
     sens = (f32)profile->yawSensitivity * 0.0078125f - 1.0f;
     yawSens = sens * 0.5f;
     damp = 1.0f - decay;
@@ -2131,6 +2147,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     else value = input * 0.71619713f * tuning->upScale;
     value = value * 0.017453294f;
     Graphu64_EaseValueToward(&player->pitch, value, pitchRate, frameStep);
+    Player_StepView(player, (NativeMouseLook){(double)body->yaw - (double)fromYaw, (double)player->pitch - (double)fromPitch});
 }
 
 /* 8021CD70_11.CPP */

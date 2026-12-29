@@ -2663,7 +2663,7 @@ static void test_picture_phase(void) {
  */
 static void test_picture_eye(void) {
     static const float walk[3] = {6.0f, 0.0f, -8.0f};
-    static const float phases[] = {0.0f, 0.25f, 1.0f};
+    static const float phases[] = {0.0f, 0.25f, 1.0f}, ahead[2] = {0.0f, 0.0f}, lost[2] = {0.0f, NAN};
     const R_Vertex corners[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}},
                                  {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const R_MaterialSpec spec = R_MaterialDefault(R_TEXTURE_NONE);
@@ -2678,7 +2678,7 @@ static void test_picture_eye(void) {
         R_FramePacket packet = {0};
         frame_open();
         view_with(0, 0.25f, 0.0f);
-        Test_Check(R_ViewStepSet(0, walk) == MOTECH_OK, "a view has a step");
+        Test_Check(R_ViewStepSet(0, walk, ahead) == MOTECH_OK, "a view has a step");
         Test_Check(R_RibbonDraw(corners, 3, plain, &still) == MOTECH_OK && R_RibbonDraw(corners, 3, plain, &along) == MOTECH_OK &&
                        R_RibbonDraw(corners, 3, plain, &slower) == MOTECH_OK,
                    "the world and two things that move");
@@ -2702,9 +2702,11 @@ static void test_picture_eye(void) {
         }
         R_FramePacketFree(&packet);
     }
-    Test_Check(R_ViewStepSet(0, broken.step) == MOTECH_ERR_INVALID && R_ViewStepSet(0, nullptr) == MOTECH_ERR_INVALID &&
-                   R_ViewStepSet(30000, walk) == MOTECH_ERR_NOT_FOUND,
-               "a step needs three numbers and a view");
+    Test_Check(R_ViewStepSet(0, broken.step, ahead) == MOTECH_ERR_INVALID &&
+                   R_ViewStepSet(0, nullptr, ahead) == MOTECH_ERR_INVALID && R_ViewStepSet(0, walk, lost) == MOTECH_ERR_INVALID &&
+                   R_ViewStepSet(0, walk, nullptr) == MOTECH_ERR_INVALID &&
+                   R_ViewStepSet(30000, walk, ahead) == MOTECH_ERR_NOT_FOUND,
+               "a step needs three numbers, a turn of two and a view");
 }
 
 /**

@@ -90,6 +90,7 @@ typedef struct View {
     float clip[16]; /* projection by modelview, with the depth range of the GPU */
     bool mirrored;  /* clip shows the world as in a mirror, as the camera of the game does */
     float step[3];  /* see R_ViewStepSet */
+    float turn[2];
     /* The matrix that the walls of the level were last drawn with in this frame. The game sets the view of a player again for
      * the display, so the two above say at the end of a frame nothing about where the player stands. */
     float world[16];
@@ -1384,18 +1385,21 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
     view_fold(projection, modelview, view->clip);
     view->mirrored = view_mirrors(view->clip);
     memset(view->step, 0, sizeof view->step);
+    memset(view->turn, 0, sizeof view->turn);
     active_player = player;
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
 }
 
-int R_ViewStepSet(int player, const float step[3]) {
-    if (!step || !all_finite(step, 3))
+int R_ViewStepSet(int player, const float step[3], const float turn[2]) {
+    if (!step || !turn || !all_finite(step, 3) || !all_finite(turn, 2))
         return fail(MOTECH_ERR_INVALID, "the step of a view is not finite");
     pthread_mutex_lock(&lock);
     View *view = view_of(player);
-    if (view)
+    if (view) {
         memcpy(view->step, step, sizeof view->step);
+        memcpy(view->turn, turn, sizeof view->turn);
+    }
     pthread_mutex_unlock(&lock);
     return view ? MOTECH_OK : fail(MOTECH_ERR_NOT_FOUND, "the view of a step was never set");
 }
@@ -2812,6 +2816,8 @@ static void pass_project(const View *view, const DrawArgs *args, R_Pass *pass) {
     /* The sky is as far as ever wherever the eye stands, and what the hand holds goes with the eye. */
     for (int k = 0; k < 3 && !pass->held && !args->sky; ++k)
         pass->step[k] = view->step[k] - args->state->step[k];
+    if (!pass->held)
+        memcpy(pass->turn, view->turn, sizeof pass->turn);
 }
 
 /**

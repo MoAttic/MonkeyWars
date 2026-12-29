@@ -69,12 +69,14 @@ static void look_players_out_of_range(void)
         const int player = players[i];
         IN_ModernInputSample(player, (IN_Stick){1.0f, 1.0f}, (IN_Stick){1.0f, 1.0f}, (NativeMouseLook){5.0, 5.0});
         IN_LookDeferMouse(player, (NativeMouseLook){5.0, 5.0});
-        IN_LookStage(player, (NativeMouseLook){1.0, 1.0});
+        IN_LookStage(player, (NativeMouseLook){1.0, 1.0}, (NativeMouseLook){1.0, 1.0});
+        IN_LookViewStepSet(player, (NativeMouseLook){1.0, 1.0});
         IN_LookClear(player);
         const IN_ModernInput input = IN_ModernInputRead(player);
         const NativeMouseLook step = IN_LookTakeStep(player);
         const NativeMouseLook late = IN_LookLateOffset(player);
         Test_Check(!input.has_sample && input.mouse.x == 0.0 && input.move.x == 0.0f, "no input");
+        Test_Check(IN_LookStagedStick(player).x == 0.0 && IN_LookViewStep(player).x == 0.0, "no stick turn");
         Test_Check(step.x == 0.0 && step.y == 0.0 && late.x == 0.0 && late.y == 0.0, "no angles");
         Test_Check(!IN_LookScheme(player, 2) && IN_LookCurrentScheme(player) == 0, "no scheme");
     }
@@ -133,16 +135,26 @@ static void look_refuses_without_losing(void)
     Test_Check(input.mouse.x == DBL_MAX && input.mouse.y == 1.0 && isfinite(input.turn.x),
                "a deferred sum that overflows is refused");
 
-    IN_LookStage(0, (NativeMouseLook){0.25, -0.5});
-    IN_LookStage(0, (NativeMouseLook){NAN, 0.0});
+    IN_LookStage(0, (NativeMouseLook){0.25, -0.5}, (NativeMouseLook){0.125, 0.0});
+    IN_LookStage(0, (NativeMouseLook){NAN, 0.0}, (NativeMouseLook){0});
+    IN_LookStage(0, (NativeMouseLook){0}, (NativeMouseLook){0.0, INFINITY});
     NativeMouseLook step = IN_LookTakeStep(0);
+    Test_Check(IN_LookStagedStick(0).x == 0.125, "the part of the stick outlives the step");
     Test_Check(step.x == 0.25 && step.y == -0.5, "a refused stage keeps the step before it");
     step = IN_LookTakeStep(0);
     Test_Check(step.x == 0.0 && step.y == 0.0, "a step is taken once");
-    IN_LookStage(0, (NativeMouseLook){1.0, 1.0});
+    IN_LookStage(0, (NativeMouseLook){1.0, 1.0}, (NativeMouseLook){1.0, 1.0});
     (void)IN_ModernInputRead(0);
     step = IN_LookTakeStep(0);
     Test_Check(step.x == 0.0 && step.y == 0.0, "the next tick drops a step nobody took");
+    Test_Check(IN_LookStagedStick(0).x == 0.0, "and the part of the stick with it");
+    IN_LookViewStepSet(0, (NativeMouseLook){0.5, -0.25});
+    IN_LookViewStepSet(0, (NativeMouseLook){NAN, 0.0});
+    step = IN_LookViewStep(0);
+    Test_Check(step.x == 0.5 && step.y == -0.25, "a refused view step keeps the one before it");
+    IN_LookFrameBuilt();
+    step = IN_LookViewStep(0);
+    Test_Check(step.x == 0.0 && step.y == 0.0, "a built frame ends the view step");
 }
 
 /** The late offset is every count since the tick, and the primary offset is the first player who moved. */

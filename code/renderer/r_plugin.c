@@ -773,15 +773,21 @@ static void pass_axes_store(const double shown[16], float m[16]) {
 }
 
 /**
- * Turns the camera of a perspective pass in place by the late latch offset of the frame. The pass is the caller's copy: the
- * recorded pass that a replay keeps is never written.
+ * Turns the camera of a perspective pass in place: back along the turn its eye made since the frame before, to where the phase
+ * of the picture stands, and on by the late latch offset of the frame. The pass is the caller's copy: the recorded pass that a
+ * replay keeps is never written.
  *
  * @param pass Copy of a recorded pass.
  */
 static void latch_pass(R_Pass *pass) {
     static const Axis up = {0.0, 1.0, 0.0};
     float *m = pass->projection.matrix;
-    if (!frame.latched || pass->held || !pass->has_mesh)
+    if (pass->held || !pass->has_mesh)
+        return;
+    const double rest = 1.0 - (double)frame.phase;
+    const double yaw = (frame.latched ? frame.latch_yaw : 0.0) - rest * (double)pass->turn[0];
+    const double pitch = (frame.latched ? frame.latch_pitch : 0.0) - rest * (double)pass->turn[1];
+    if (yaw == 0.0 && pitch == 0.0)
         return;
     Axis axis[3];
     double scale[3];
@@ -799,7 +805,7 @@ static void latch_pass(R_Pass *pass) {
         shown[i] = m[i];
     const double depth = m[2] * axis[2].x + m[6] * axis[2].y + m[10] * axis[2].z; /* clip z for one unit into the screen */
     for (size_t k = 0; k < 3; ++k) {
-        const Axis turned = axis_turn(axis_turn(axis[k], level, frame.latch_pitch), up, -hand * frame.latch_yaw);
+        const Axis turned = axis_turn(axis_turn(axis[k], level, pitch), up, -hand * yaw);
         for (size_t column = 0; column < 4; ++column) {
             const float *const entry = &m[column * 4];
             double along = 0.0;

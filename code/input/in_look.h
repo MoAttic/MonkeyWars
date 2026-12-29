@@ -44,10 +44,13 @@ typedef struct {
 
 /* Read the latest levels and consume the accumulated mouse displacement. */
 IN_ModernInput IN_ModernInputRead(int player);
-void IN_LookStage(int player, NativeMouseLook angles);
+/* Stages the whole turn of a tick, in radians. stick is the part of it that a stick or a held look button gave. */
+void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick);
 
 /* Read and consume yaw and pitch displacement in radians. */
 NativeMouseLook IN_LookTakeStep(int player);
+/* The stick's part of the turn staged since the game last read the input. The view reads it after the step is taken. */
+NativeMouseLook IN_LookStagedStick(int player);
 
 /* Gives back a mouse delta the game could not apply this tick (a cooldown, the weapon wheel), so the next tick that can turn
  * the view applies it instead of dropping it. */
@@ -71,6 +74,13 @@ typedef struct {
 /* The view of a player took the mouse for the frame that is being built, and this is the room it has left. A frame built
  * with no such call has a view that holds still, as in a cooldown or a ride, so no late offset turns its pictures. */
 void IN_LookViewTurned(int player, IN_LookRoom room);
+
+/* How far a stick or a look button turned the view of a player in the tick, in radians as the view moved: yaw (right is
+ * positive) in x, pitch (up is positive) in y. A stick turns the view in ticks alone, so the pictures until the next frame
+ * show this turn on the way (R_ViewStepSet). The mouse is no part of it: every picture has the whole mouse turn already. The
+ * end of the built frame (IN_LookFrameBuilt) drops it, so a view that no stick turned has none. */
+void IN_LookViewStepSet(int player, NativeMouseLook step);
+NativeMouseLook IN_LookViewStep(int player);
 
 /* The mouse units polled since the last tick, which the next tick samples. Each poll replaces what the poll before gave. */
 void IN_LookWaiting(int player, NativeMouseLook mouse);

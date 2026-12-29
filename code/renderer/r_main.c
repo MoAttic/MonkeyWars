@@ -384,7 +384,8 @@ static bool pass_target_ok(const R_Pass *pass) {
         return false;
     if (!finite_array(pass->clear_color, 4) || !in_unit(pass->clear_depth))
         return false;
-    if (!finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3))
+    if (!finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3) ||
+        !finite_array(pass->turn, 2))
         return false;
     return R_ValidateViewport(&pass->viewport) && R_ValidateScissor(&pass->scissor);
 }
@@ -593,7 +594,8 @@ static bool same_table(const R_Mesh *last, const R_Mesh *next) {
 
 /* True when both passes are placed on the same part of the target, in the same fog. */
 static bool same_place(const R_Pass *last, const R_Pass *next) {
-    if (!floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3))
+    if (!floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3) ||
+        !floats_equal(last->turn, next->turn, 2))
         return false;
     return viewport_equal(&last->viewport, &next->viewport) && scissor_equal(&last->scissor, &next->scissor) &&
            fog_equal(&last->fog, &next->fog);

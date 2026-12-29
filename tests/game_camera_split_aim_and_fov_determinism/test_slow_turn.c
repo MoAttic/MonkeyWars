@@ -63,7 +63,7 @@ static void tick(void) {
     IN_PadFrame pad;
     EXPECT(IN_PadRead(0, &pad) == MOTECH_OK, "the pad was not read");
     ViewTuning tuning = k_tuning;
-    IN_LookStage(0, IN_ModernInputRead(0).turn);
+    IN_LookStage(0, IN_ModernInputRead(0).turn, (NativeMouseLook){0});
     view_pass_look(0);
     Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     Player_UpdatePlayerCamera(&view_players[0], &body);
@@ -116,20 +116,6 @@ static double picture_error(const float want[16], double yaw, double pitch) {
     }
     EXPECT(seen > 12, "only %d points are in the picture", seen);
     return worst;
-}
-
-/** Where the middle of the last picture looks: the heading in radians, right is positive, and how far up. It is the one
- * direction with no clip x and no clip y, so it holds whatever way the picture was turned. */
-static void shown_middle(double *yaw, double *pitch) {
-    const double x[3] = {shown[0], shown[4], shown[8]}, y[3] = {shown[1], shown[5], shown[9]};
-    double ahead[3];
-    for (size_t i = 0; i < 3; ++i) {
-        const size_t j = (i + 1) % 3, k = (i + 2) % 3;
-        ahead[i] = x[j] * y[k] - x[k] * y[j];
-    }
-    const double side = ahead[0] * shown[3] + ahead[1] * shown[7] + ahead[2] * shown[11] < 0.0 ? -1.0 : 1.0;
-    *yaw = atan2(-side * ahead[0], -side * ahead[2]);
-    *pitch = atan2(side * ahead[1], hypot(ahead[0], ahead[2]));
 }
 
 /** Puts the player in a world far from its origin, where a camera loses the most precision, with a view at rest. */
@@ -189,7 +175,7 @@ static Seen run(const Turn *turn, int hz) {
         float want[16];
         camera_at(yaw, pitch, want);
         double now_yaw, now_pitch;
-        shown_middle(&now_yaw, &now_pitch);
+        picture_middle(shown, &now_yaw, &now_pitch);
         const double turned = (now_yaw - last_yaw) * turn->dx - (now_pitch - last_pitch) * turn->dy;
         const double least = (double)(sent - before) * count * (turn->dx * turn->dx + turn->dy * turn->dy);
         seen.steps_back += turned < -1e-6;

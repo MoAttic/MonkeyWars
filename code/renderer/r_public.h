@@ -304,6 +304,9 @@ typedef struct R_Pass {
      * built at the newest eye, and a picture between two frames stands that much of the way (R_FramePhaseSet). Zero for a pass
      * whose place on screen does not follow a moving eye. */
     float step[3];
+    /* How far the eye turned to the right and up since the frame before, in radians, by what turns it in ticks alone. A picture
+     * between two frames looks that much of the way. Zero for a pass of something held to the camera. */
+    float turn[2];
     /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */

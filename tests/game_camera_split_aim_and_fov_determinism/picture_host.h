@@ -85,6 +85,20 @@ static inline void picture_start(void) {
     EXPECT(R_PluginBind(&platform, false) == MOTECH_OK, "the fake platform does not bind");
 }
 
+/** Where the middle of a picture looks: the heading in radians, right is positive, and how far up. It is the one
+ * direction with no clip x and no clip y, so it holds whatever way the picture was turned. */
+static inline void picture_middle(const float shown[16], double *yaw, double *pitch) {
+    const double x[3] = {shown[0], shown[4], shown[8]}, y[3] = {shown[1], shown[5], shown[9]};
+    double ahead[3];
+    for (size_t i = 0; i < 3; ++i) {
+        const size_t j = (i + 1) % 3, k = (i + 2) % 3;
+        ahead[i] = x[j] * y[k] - x[k] * y[j];
+    }
+    const double side = ahead[0] * shown[3] + ahead[1] * shown[7] + ahead[2] * shown[11] < 0.0 ? -1.0 : 1.0;
+    *yaw = atan2(-side * ahead[0], -side * ahead[2]);
+    *pitch = atan2(side * ahead[1], hypot(ahead[0], ahead[2]));
+}
+
 /** Ends what picture_start began and gives the exit code of the test. */
 static inline int picture_finish(const char *name) {
     R_PluginShutdown();

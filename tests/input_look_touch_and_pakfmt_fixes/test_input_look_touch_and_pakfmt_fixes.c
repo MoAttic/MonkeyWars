@@ -54,7 +54,7 @@ static void look_refuses_bad_values(void) {
         const NativeMouseLook angles = IN_LookMouseAngles(value);
         TEST_CHECK(angles.x == 0.0 && angles.y == 0.0);
         IN_LookDeferMouse(0, value);
-        IN_LookStage(0, value);
+        IN_LookStage(0, value, (NativeMouseLook){0});
         IN_ModernInputSample(0, (IN_Stick){(float)bad[i], 0}, (IN_Stick){0, (float)bad[i]}, value);
         const NativeMouseLook late = IN_LookLateOffset(0);
         TEST_CHECK(late.x == 0.0 && late.y == 0.0);
@@ -70,7 +70,7 @@ static void look_refuses_bad_values(void) {
     for (size_t i = 0; i < BAD_INDEXES; ++i) {
         const int player = bad_index[i];
         IN_LookDeferMouse(player, (NativeMouseLook){1, 1});
-        IN_LookStage(player, (NativeMouseLook){1, 1});
+        IN_LookStage(player, (NativeMouseLook){1, 1}, (NativeMouseLook){0});
         IN_ModernInputSample(player, (IN_Stick){1, 1}, (IN_Stick){1, 1}, (NativeMouseLook){1, 1});
         IN_LookClear(player);
         TEST_CHECK(!IN_LookScheme(player, 0) && !IN_LookScheme(0, player) &&

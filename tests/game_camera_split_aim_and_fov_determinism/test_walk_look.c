@@ -61,7 +61,7 @@ static void tick(void) {
     EXPECT(IN_PadRead(0, &pad) == MOTECH_OK, "the pad was not read");
     ViewTuning tuning = k_tuning;
     R_InterpGlobalBeginTick();
-    IN_LookStage(0, IN_ModernInputRead(0).turn);
+    IN_LookStage(0, IN_ModernInputRead(0).turn, (NativeMouseLook){0});
     view_pass_look(0);
     Player_UpdateViewAngles(&view_players[0], &body, &tuning, g_frameElapsedTime);
     /* The way is the same whatever the heading, so an uneven eye is never the turn's doing. */

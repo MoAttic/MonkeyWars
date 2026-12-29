@@ -31,7 +31,8 @@ with an owner are placed and lit there, in the first picture and in every replay
 
 The eye stands on the way too. The mouse turns the view in every picture (`R_FrameLatch`), so an eye that jumped with each
 built frame would judder under the turn of a player who walks. `R_ViewStepSet` says how far the eye moved since the frame
-before, and `state.step` how far a thing drawn did. A pass holds the difference, and each picture places its camera that part
+before and how far a stick turned it, and `state.step` how far a thing drawn moved. A stick turns the view in ticks alone, so
+its turn is shown on the way as well, and the turn of the mouse is no part of it. A pass holds the difference, and each picture places its camera that part
 of the way. The game publishes places with `R_InterpGlobalRecordPlace` and reads the step with `R_InterpGlobalStep`, which is
 zero after a cut.
 

@@ -374,9 +374,10 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
  *
  * @param player Not read.
  * @param step Not read.
+ * @param turn Not read.
  * @return MOTECH_OK.
  */
-int R_ViewStepSet(int player, const float step[3]) {
+int R_ViewStepSet(int player, const float step[3], const float turn[2]) {
     return MOTECH_OK;
 }
 

@@ -50,13 +50,19 @@ int UI_ScreenTop(int layer) { (void)layer; return -1; }
 static WeaponWheelInput fake_weapon_input;
 static IN_ModernInput fake_modern_input;
 static int staged_look_calls;
+static NativeMouseLook staged_look, staged_stick;
 
 int mwui_control_scheme(void) { return 2; }
 int IN_LookCurrentScheme(int port) { (void)port; return 2; }
 int IN_LookScheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
 unsigned UI_MenuCurrent(void) { return 0; }
 IN_ModernInput IN_ModernInputRead(int port) { (void)port; return fake_modern_input; }
-void IN_LookStage(int port, NativeMouseLook look) { (void)port; (void)look; staged_look_calls++; }
+void IN_LookStage(int port, NativeMouseLook look, NativeMouseLook stick) {
+    (void)port;
+    staged_look = look;
+    staged_stick = stick;
+    staged_look_calls++;
+}
 void IN_LookDeferMouse(int port, NativeMouseLook mouse) { (void)port; (void)mouse; }
 WeaponWheelInput IN_TakeWeaponInput(int port) {
     WeaponWheelInput out = fake_weapon_input;
@@ -331,6 +337,25 @@ static void test_cycle_walks_from_pending_switch(void) {
     assert(actor->requestedWeapon == 3);
 }
 
+/* The stick and the look buttons are named as their own part of the staged turn, and the mouse is not in it. */
+static void test_stick_part_of_the_turn(void) {
+    const double unit = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * (double)g_frameElapsedTime;
+    setup_player(20);
+    fake_modern_input.aim = (IN_Stick){8.0f, -4.0f};
+    fake_modern_input.turn = (NativeMouseLook){0.25, 0.5};
+    step_frame();
+    assert(staged_look_calls == 1);
+    assert(fabs(staged_stick.x - 8.0 * unit) < 1e-12 && fabs(staged_stick.y + 4.0 * unit) < 1e-12);
+    assert(fabs(staged_look.x - staged_stick.x - 0.25) < 1e-12 && fabs(staged_look.y - staged_stick.y - 0.5) < 1e-12);
+    fake_modern_input.aim = (IN_Stick){0};
+    g_controllerProfiles[0].buttons = 0x0002 | 0x0004; /* C left and C up */
+    step_frame();
+    assert(fabs(staged_stick.x + IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12 && fabs(staged_stick.y - IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12);
+    g_controllerProfiles[0].buttons = 0;
+    step_frame();
+    assert(staged_stick.x == 0.0 && staged_stick.y == 0.0 && staged_look.x == 0.25);
+}
+
 static void open_wheel(void) {
     fake_weapon_input.held = 1;
     fake_weapon_input.pressed = 1;
@@ -490,6 +515,7 @@ int main(void) {
     test_hold_before_gesture_is_blocked();
     test_wheel_closes_when_play_stops();
     test_cycle_walks_from_pending_switch();
+    test_stick_part_of_the_turn();
     test_tab_hold_mouse_select_and_release();
     test_stick_highlight_and_cancel();
     test_dpad_left_right_cycle_weapons();

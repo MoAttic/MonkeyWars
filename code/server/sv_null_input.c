@@ -106,8 +106,38 @@ IN_ModernInput IN_ModernInputRead(int player) {
  *
  * @param player Not read.
  * @param angles Not read.
+ * @param stick Not read.
  */
-void IN_LookStage(int player, NativeMouseLook angles) {
+void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick) {
+}
+
+/**
+ * Gives the stick's part of the turn staged for a view.
+ *
+ * @param player Not read.
+ * @return No turn.
+ */
+NativeMouseLook IN_LookStagedStick(int player) {
+    return (NativeMouseLook){0};
+}
+
+/**
+ * Takes how far a stick turned a view.
+ *
+ * @param player Not read.
+ * @param step Not read.
+ */
+void IN_LookViewStepSet(int player, NativeMouseLook step) {
+}
+
+/**
+ * Gives how far a stick turned a view.
+ *
+ * @param player Not read.
+ * @return No turn.
+ */
+NativeMouseLook IN_LookViewStep(int player) {
+    return (NativeMouseLook){0};
 }
 
 /**

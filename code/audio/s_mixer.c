@@ -591,6 +591,41 @@ static int claim_slot(const S_Mixer *m, const Claim *next)
 }
 
 /**
+ * Tells whether a voice can start.
+ *
+ * @param d The voice description, or null.
+ * @param start The rest of the start, or null.
+ * @return True for a sound in range, a class, finite controls, a pitch above 0 and, for a loop, frames of the sound.
+ */
+static bool start_valid(const MoTechPlayDesc *d, const S_VoiceStart *start)
+{
+    if (!d || !start || !pcm_valid(d->pcm))
+        return false;
+    const bool placed = isfinite(d->gain) && isfinite(d->pan);
+    const bool pitched = isfinite(start->pitch) && start->pitch > 0.0f;
+    const bool ranged = start->loop_start < start->loop_end && start->loop_end <= d->pcm->frames;
+    const bool looped = !d->loop || ranged;
+    return d->audio_class <= MOTECH_AUDIO_UI && placed && pitched && looped;
+}
+
+/**
+ * Tells whether nobody would hear a one shot: a silent one, one that starts during a hold, so a release plays no burst of
+ * old sounds, and one that its emitter started a moment ago.
+ *
+ * @param m The mixer.
+ * @param d The voice description.
+ * @param emitter Who starts it.
+ * @return True when the start takes an id and no voice. Never for a loop.
+ */
+static bool unheard(const S_Mixer *m, const MoTechPlayDesc *d, const S_Emitter *emitter)
+{
+    if (d->loop)
+        return false;
+    const bool held = m->hold_asked && gameplay_class(d->audio_class);
+    return held || !(d->gain > 0.0f) || guarded(m, d->pcm, emitter);
+}
+
+/**
  * Starts a voice with its loop, pitch, priority, release time and emitter.
  *
  * @param mixer The mixer.
@@ -600,24 +635,13 @@ static int claim_slot(const S_Mixer *m, const Claim *next)
  */
 int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *d, const S_VoiceStart *start)
 {
-    if (!mixer || !d || !start || !pcm_valid(d->pcm))
-        return MOTECH_ERR_INVALID;
-    if (d->audio_class > MOTECH_AUDIO_UI || !isfinite(d->gain) || !isfinite(d->pan))
-        return MOTECH_ERR_INVALID;
-    if (!isfinite(start->pitch) || !(start->pitch > 0.0f))
-        return MOTECH_ERR_INVALID;
-    const bool loops = start->loop_start < start->loop_end && start->loop_end <= d->pcm->frames;
-    if (d->loop && !loops)
+    if (!mixer || !start_valid(d, start))
         return MOTECH_ERR_INVALID;
     const int last = atomic_load_explicit(&mixer->next_id, memory_order_relaxed);
     if (last == INT_MAX)
         return MOTECH_ERR_FULL;
     const int id = last + 1;
-    /* A one shot that nobody would hear takes an id and no voice: a silent one, one that starts during a hold, so a release
-     * plays no burst of old sounds, and one that its emitter started a moment ago. */
-    const bool unheard = !d->loop && (!(d->gain > 0.0f) || (mixer->hold_asked && gameplay_class(d->audio_class)) ||
-                                      guarded(mixer, d->pcm, &start->emitter));
-    if (unheard) {
+    if (unheard(mixer, d, &start->emitter)) {
         atomic_store_explicit(&mixer->next_id, id, memory_order_relaxed);
         return id;
     }

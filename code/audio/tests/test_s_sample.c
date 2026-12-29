@@ -44,26 +44,26 @@ static int peak(const MoTechPcm *pcm)
  */
 static void check_final_stage(void)
 {
-    enum { COUNT = 441 };
+    constexpr size_t COUNT = 441;
     S_FinalStage stage;
     CHECK(S_FinalStageOpen(&stage, 2, 0) == MOTECH_ERR_INVALID && S_FinalStageOpen(&stage, 9, 22050) == MOTECH_ERR_INVALID);
     CHECK(S_FinalStageOpen(&stage, 2, 22050) == MOTECH_OK);
     float mix[2 * COUNT];
     int16_t out[2 * COUNT];
-    for (int i = 0; i < 2 * COUNT; i++)
-        mix[i] = (float)(i * 70 - 31000) / 32768.0f;
-    CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == 2 * COUNT);
-    for (int i = 0; i < 2 * COUNT; i++)
-        CHECK(out[i] == i * 70 - 31000);
+    for (size_t i = 0; i < 2 * COUNT; i++)
+        mix[i] = (float)((int)i * 70 - 31000) / 32768.0f;
+    CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == (int)(2 * COUNT));
+    for (size_t i = 0; i < 2 * COUNT; i++)
+        CHECK(out[i] == (int)i * 70 - 31000);
     CHECK(stage.stats.limiter_touches == 0);
 
     /* the crossfeed adds up to 1.08 of a full scale mix */
-    for (int i = 0; i < COUNT; i++) {
+    for (size_t i = 0; i < COUNT; i++) {
         mix[2 * i] = 1.08f;
         mix[2 * i + 1] = -0.54f;
     }
-    CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == 2 * COUNT);
-    for (int i = 0; i < COUNT; i++)
+    CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == (int)(2 * COUNT));
+    for (size_t i = 0; i < COUNT; i++)
         CHECK(out[2 * i] == 31655 && abs(2 * out[2 * i + 1] + out[2 * i]) <= 1);
     CHECK(stage.stats.limiter_touches == COUNT && stage.stats.mix_clipped.channel[0] == 0);
     mix[0] = NAN;

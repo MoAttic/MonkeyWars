@@ -17,7 +17,7 @@ clean.boolean-chain code/audio/s_cues.c 2
 clean.boolean-chain code/audio/s_events.c 7
 clean.boolean-chain code/audio/s_output.c 2
 clean.boolean-chain code/audio/s_pack_cues.c 4
-clean.boolean-chain code/audio/s_plugin.c 6
+clean.boolean-chain code/audio/s_plugin.c 5
 clean.boolean-chain code/audio/s_thread.c 1
 clean.boolean-chain code/client/cl_framerate.c 5
 clean.boolean-chain code/client/cl_quick_match.c 3
@@ -351,7 +351,7 @@ clean.function-complexity code/assets/pack_sky.c 3
 clean.function-complexity code/assets/particle_sounds.c 19
 clean.function-complexity code/assets/ui/gen/skin_pixels.c 20
 clean.function-complexity code/audio/s_cues.c 6
-clean.function-complexity code/audio/s_events.c 7
+clean.function-complexity code/audio/s_events.c 6
 clean.function-complexity code/audio/s_pack_cues.c 8
 clean.function-complexity code/audio/s_plugin.c 3
 clean.function-complexity code/client/cl_runner_catalog.c 4

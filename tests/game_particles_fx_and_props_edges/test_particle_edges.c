@@ -6,6 +6,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PARTICLE_ATTACHMENT_AND_OWNER_VIEWS.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
+#include "COMMON/PROBE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/S1.H"
@@ -344,12 +345,6 @@ static void test_nearby(void) {
 /* The armed PFM Mine, its reach in the units of the record, and the effect row its blast has. */
 enum { MINE = 1035, MINE_REACH = 30, MINE_BLAST = 17, BLAST_SLOT = 10 };
 
-typedef struct EffectRow {
-    void *handler;
-    unsigned int flags;
-} EffectRow;
-extern EffectRow g_effectCallbackFlags[37];
-
 static int blasts;
 
 static void count_blast(void) {
@@ -382,7 +377,7 @@ static Shared_Particle *step_mine(float away) {
 }
 
 static void test_mine_goes_off_once(void) {
-    const EffectRow row = g_effectCallbackFlags[MINE_BLAST];
+    const EffectCallbackRow row = g_effectCallbackFlags[MINE_BLAST];
     g_effectCallbackFlags[MINE_BLAST].handler = (void *)count_blast;
     const Shared_Particle *mine = step_mine(400.0f);
     Test_Check(blasts == 0 && (mine->flags & 0x100) != 0 && owned == 1, "a mine waits for a fighter in reach");

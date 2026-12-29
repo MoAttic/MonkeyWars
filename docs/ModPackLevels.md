@@ -50,8 +50,10 @@ number means.
 `motech.level/1` has no surface for a ladder, and a surface with another field is refused. Where the source has a ladder,
 give the place a lift, a ramp or a jump of at most 2 m, so that people and bots both get there.
 
-A lift has a root `node` of the geometry named `lift<n>`, its own `MTLM` in `collision`, two `stops`, a `speed` and the two
-times it `rest`s.
+A lift has a root `node` of the geometry named `lift<n>`, its own `MTLM` in `collision`, two `stops`, a `speed`, the two
+times it `rest`s and why it `leaves` each stop. It leaves the first one `timed`, on its own, or `ridden`, once a fighter
+stands on it. It leaves the second one `timed`, or `empty`, once nobody stands on it. A lift with a rest of 0 that is `timed`
+at both stops never stands still.
 
 ## Navigation
 

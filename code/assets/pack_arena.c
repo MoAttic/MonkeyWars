@@ -180,6 +180,23 @@ static int read_surfaces(const Com_Json *list, Pack_ArenaFile *out)
 }
 
 /**
+ * Reads why a lift leaves its two stops.
+ * @param leaves The field: "timed" or "ridden" at the place of rest, then "timed" or "empty" at the other stop.
+ * @param lift The lift being filled.
+ * @return true when both are known.
+ */
+static bool read_leaves(const Com_Json *leaves, Pack_Lift *lift)
+{
+    if (!Com_JsonIsArray(leaves) || Com_JsonSize(leaves) != 2) return false;
+    const char *first = Com_JsonGetString(Com_JsonAt(leaves, 0), nullptr);
+    const char *second = Com_JsonGetString(Com_JsonAt(leaves, 1), nullptr);
+    if (!first || !second) return false;
+    lift->ridden = strcmp(first, "ridden") == 0;
+    lift->empty = strcmp(second, "empty") == 0;
+    return (lift->ridden || strcmp(first, "timed") == 0) && (lift->empty || strcmp(second, "timed") == 0);
+}
+
+/**
  * Reads one lift and its mesh.
  * @param vfs The file system.
  * @param json level.json, for the refusals.
@@ -196,7 +213,7 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
     const char *node = Com_JsonGetString(Com_JsonMember(entry, "node"), nullptr);
     const char *mesh = path_member(entry, "collision");
     const Com_Json *stops = Com_JsonMember(entry, "stops");
-    if (!members_within(entry, "object actor instance node collision stops speed rest ") || !node || !mesh)
+    if (!members_within(entry, "object actor instance node collision stops speed rest leaves ") || !node || !mesh)
         return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
     const bool paired = node[0] && Com_JsonIsArray(stops) && Com_JsonSize(stops) == 2;
     const bool placed = paired && numbers(Com_JsonAt(stops, 0), lift->stops[0], 3) &&
@@ -205,6 +222,10 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
     const bool rested = numbers(Com_JsonMember(entry, "rest"), lift->rest, 2) && lift->rest[0] >= 0.0f && lift->rest[1] >= 0.0f;
     if (!placed || !paced || !rested)
         return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
+    if (!read_leaves(Com_JsonMember(entry, "leaves"), lift))
+        return refuse(why, capacity, json,
+                      "a lift does not say why it leaves its stops. Make the pack again with the current ModInstaller",
+                      MOTECH_ERR_FORMAT);
     while (lift->node < out->scene.node_count && strcmp(out->scene.nodes[lift->node].name, node) != 0) ++lift->node;
     if (lift->node == out->scene.node_count)
         return refuse(why, capacity, json, "a lift names a node the geometry lacks", MOTECH_ERR_FORMAT);

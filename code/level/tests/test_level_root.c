@@ -39,7 +39,7 @@ void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char
 }
 
 int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
-    static Pack_Lift lift = {.stops = {{0, 0, 0}, {3, 4, 0}}, .speed = 1, .rest = {2, 4}};
+    static Pack_Lift lift = {.stops = {{0, 0, 0}, {3, 4, 0}}, .speed = 1, .rest = {2, 4}, .ridden = true, .empty = true};
     (void)vfs; (void)directory; (void)why; (void)capacity;
     lift.mesh.verts = s_deck;
     lift.mesh.vert_count = 2;
@@ -150,6 +150,11 @@ static void test_definitions(MoTechVfs *vfs) {
     /* PLAYERMATRIX.c, PlayerMatrix_AdvanceOpening divides the frame time by 0x4C, the trip in time units.
      * PlayerMatrix_UpdateOpeningDelay and UpdateClosingDelay wait for 0x60 and 0x64. */
     CHECK(near(real(lift + 0x4C), 75) && near(real(lift + 0x60), 30) && near(real(lift + 0x64), 60));
+    /* PLAYERMATRIX.c: 0x100 waits for a rider, 0x800 until nobody rides, and 0x20000 stops the way back under a rider.
+     * TRIGGERED_UPDATETRIGGEREDMOTION.c moves softly with 0 at 0x3D. */
+    uint32_t moves;
+    memcpy(&moves, lift + 0x38, sizeof moves);
+    CHECK(moves == 0x4020900 && lift[0x3D] == 0);
     free(out);
 }
 

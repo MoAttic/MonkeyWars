@@ -18,6 +18,10 @@ constexpr float TIME_UNITS_PER_SECOND = 15.0f; /* GAME_TIME_UNITS_PER_SECOND, th
 enum {
     LIFT_DEFINITION = 151,
     LIFT_BYTES = 120,
+    LIFT_MOVES = 0x4000000,    /* the bit of every platform that goes and returns */
+    LIFT_RIDDEN = 0x100,       /* PlayerMatrix_UpdateOpeningDelay waits for a rider */
+    LIFT_EMPTY = 0x800,        /* PlayerMatrix_UpdateClosingDelay waits until nobody rides */
+    LIFT_HALTS = 0x20000,      /* PlayerMatrix_AdvanceClosing stops while somebody rides */
     ITEM_BYTES = 40,
     WARP_BYTES = 20
 };
@@ -25,6 +29,8 @@ enum {
 /* The values of one lift definition, in game units. */
 typedef struct Lift {
     float radius, width, height, depth, centre[3], rise, swing, angle, trip, rest[2];
+    uint32_t moves;
+    uint8_t even; /* 1 for one speed all the way, 0 to start and stop softly */
 } Lift;
 
 typedef struct Arena {
@@ -169,6 +175,9 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
     out->trip = length / lift->speed * TIME_UNITS_PER_SECOND;
     out->rest[0] = lift->rest[0] * TIME_UNITS_PER_SECOND;
     out->rest[1] = lift->rest[1] * TIME_UNITS_PER_SECOND;
+    out->moves = (uint32_t)LIFT_MOVES | (lift->ridden ? (uint32_t)LIFT_RIDDEN : 0U) |
+                 (lift->empty ? (uint32_t)LIFT_EMPTY | (uint32_t)LIFT_HALTS : 0U);
+    out->even = lift->ridden ? 0 : 1; /* as the platforms of the cartridges have it */
     return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
 }
 
@@ -287,6 +296,8 @@ static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t s
                 put_floats(copy, 0x24, &lift->height, 1);
                 put_floats(copy, 0x28, &lift->depth, 1);
                 put_floats(copy, 0x2C, lift->centre, 3);
+                memcpy(copy + 0x38, &lift->moves, sizeof lift->moves);
+                copy[0x3D] = lift->even;
                 put_floats(copy, 0x40, &lift->rise, 1);
                 put_floats(copy, 0x44, &lift->swing, 1);
                 put_floats(copy, 0x48, &lift->angle, 1);

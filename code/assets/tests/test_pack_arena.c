@@ -5,9 +5,10 @@
 #include "pack_fixture.h"
 
 #define ARENA "levels/fixture/yard"
-#define LIFT                                                                                                       \
+#define LIFT_OF(leaves)                                                                                            \
     "{\"object\":1,\"actor\":2,\"instance\":0,\"node\":\"lift1\",\"collision\":\"" ARENA "/lift1.bin\","           \
-    "\"stops\":[[0,0,0],[0,3,0]],\"speed\":1.5,\"rest\":[2,4]}"
+    "\"stops\":[[0,0,0],[0,3,0]],\"speed\":1.5,\"rest\":[2,4]" leaves "}"
+#define LIFT LIFT_OF(",\"leaves\":[\"ridden\",\"timed\"]")
 #define LEVEL(surfaces, lifts, more)                                                                               \
     "{\"schema\":\"motech.level/1\",\"name\":\"yard\",\"geometry\":\"" ARENA "/level.glb\","                       \
     "\"collision\":\"" ARENA "/collision.bin\",\"surfaces\":[" surfaces "],\"starts\":[],\"instances\":[],"        \
@@ -90,6 +91,7 @@ static void test_load(void)
     const Pack_Lift *lift = &file.lifts[0];
     CHECK(lift->node == 1 && lift->stops[1][1] == 3.0f && lift->speed == 1.5f);
     CHECK(lift->rest[0] == 2.0f && lift->rest[1] == 4.0f && lift->mesh.tri_count == 1);
+    CHECK(lift->ridden && !lift->empty);
     CHECK(file.scene.model_count == 1 && file.scene.node_count == 2);
     Pack_ArenaFree(&file);
     CHECK(file.surfaces == nullptr && file.lifts == nullptr && file.solid.bytes == nullptr);
@@ -144,6 +146,10 @@ static void test_refusals(void)
         {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,2,0],\"head\":[0,2,1]}]"), 2, 0},
         {LEVEL(SURFACES, "", ",\"ladders\":[{\"foot\":[0,0,0],\"head\":[0,2,1],\"rungs\":4}]"), 2, 0},
         {LEVEL(SURFACES, "{\"node\":\"lift1\"}", ""), 2, 0},
+        {LEVEL(SURFACES, LIFT_OF(""), ""), 2, 0},
+        {LEVEL(SURFACES, LIFT_OF(",\"leaves\":[\"timed\"]"), ""), 2, 0},
+        {LEVEL(SURFACES, LIFT_OF(",\"leaves\":[\"empty\",\"timed\"]"), ""), 2, 0},
+        {LEVEL(SURFACES, LIFT_OF(",\"leaves\":[\"timed\",\"ridden\"]"), ""), 2, 0},
         {LEVEL(SURFACES, LIFT, ""), 3, 0},
         {LEVEL(SURFACES, LIFT, ""), 2, 2},
         {"{\"schema\":\"motech.level/2\"}", 2, 0},

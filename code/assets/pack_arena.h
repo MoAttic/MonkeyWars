@@ -34,6 +34,8 @@ typedef struct Pack_Lift {
     float stops[2][3]; /* the middle of the top of the deck, the place at rest first */
     float speed;       /* metres in a second */
     float rest[2];     /* seconds before it leaves and before it returns */
+    bool ridden;       /* it leaves its place of rest only under a rider, and else on time alone */
+    bool empty;        /* it returns only once nobody rides it, and else on time alone */
     Pack_CollisionMesh mesh;
 } Pack_Lift;
 

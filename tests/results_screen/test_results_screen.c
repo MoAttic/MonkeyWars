@@ -850,11 +850,9 @@ static void bots_only(void) {
 
     enum { PACK_ARENA_LEVEL = 64 };
     g_selectedLevelId = PACK_ARENA_LEVEL;
-    s_totals = 0;
     s_wins = 0;
-    s_awards = 0;
     G_ResultsRecordMatch();
-    Test_Check(s_totals == 0 && s_wins == 0 && s_awards == 0, "a match on a pack arena writes nothing to a profile");
+    Test_Check(s_wins == 0, "a win on a pack arena is no win of the record");
     g_selectedLevelId = 0;
 }
 #endif

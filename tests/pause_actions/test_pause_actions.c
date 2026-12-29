@@ -426,6 +426,8 @@ static void check_glass_ends(const MwuiNode *glass) {
     Test_Check(glass->child_count == layers && glass->children[0].rock == 1, "the glass has the layers of a setup page, the rock first");
     for (int i = 0; i < layers; i++) {
         const MwuiSoft ends = glass->children[i].soft;
+        Test_Check(glass->children[i].hold == setup[i].hold && (glass->children[i].grow.x > 0.0f) == (setup[i].hold != MWUI_HOLD_RIGHT),
+                   "the left end of the glass gives way to a wider bay and the right end stays");
         Test_Check(ends.rows == (float)PAGE_SOFT_ROWS && ends.top == setup[i].soft.top && ends.bottom == setup[i].soft.bottom,
                    "a layer is soft at both ends over the rows of the other consoles");
         Test_Check(glass->children[i].cells.y >= ends.top && glass->children[i].cells.y + glass->children[i].cells.h <= ends.bottom,

@@ -8,6 +8,7 @@
 #define UI_SCREENS_CONSOLE_PAGE_H
 
 #include "ui/archive_art.h"
+#include "ui/bay_extra.h"
 #include "ui/mwui_menu.h"
 #include "ui/prompt_line.h"
 #include "ui/ui_text.h"
@@ -22,9 +23,37 @@
 enum { PAGE_SPARE_RIGHT = 12 };
 
 /** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
- * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. */
+ * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. The
+ * bays of its one console widen with it where a rack stands beside them (console_frame.h). */
 [[maybe_unused]] static const MwuiWiden k_console_widen = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
-                                                          .right = PAGE_SPARE_RIGHT};
+                                                          .right = PAGE_SPARE_RIGHT,
+                                                          .consoles = 1,
+                                                          .extra = BAY_EXTRA_MOST};
+
+/** What the bays beside a rack do with the cells they gain, and what stands in the middle of the glass: its left end moves by all
+ * of them and its right end stays, so the middle moves by half. */
+#define PAGE_BAY_GROWS {.w = 1.0f}
+#define PAGE_MIDDLE_GROWS {.x = 0.5f}
+
+/** The two columns of the steel beside the round socket of its strap, which are alike from the top to the foot. A console with
+ * wider bays draws them wider and the rest of its picture as it is. */
+enum { PAGE_SEAM_LEFT = 80, PAGE_SEAM_RIGHT = 202, PAGE_SEAM_COLUMNS = 2 };
+
+/**
+ * Makes a layer of the glass give way to the bays beside it.
+ * @param layer The layer, held to a side of the glass or to both.
+ * @param left How many cells the left edge moves in for each one a bay gains.
+ * @param right The same for the right edge.
+ * @return The layer.
+ */
+static inline MwuiNode PageGlassGives(MwuiNode layer, float left, float right) {
+    if (layer.hold == MWUI_HOLD_RIGHT) {
+        layer.grow = (MwuiGrow){.x = -right};
+    } else {
+        layer.grow = (MwuiGrow){.x = left, .w = layer.hold == MWUI_HOLD_SPAN ? -left - right : 0.0f};
+    }
+    return layer;
+}
 
 /** The cell rows over which each end of a pane of glass clears into what is behind it. */
 #define PAGE_SOFT_ROWS 10
@@ -154,11 +183,7 @@ static inline const char *PageStrapCap(void) {
 }
 
 /** The left side of the match setup pages, for a page held left: the upper bay, the console and the words of its strap. */
-#define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_SETUP_STEEL(strap_key)
-
-/** PAGE_SETUP_LEFT without the glass of its upper bay, for a page with a window there. */
-#define PAGE_SETUP_STEEL(strap_key)                                                                                     \
-    PAGE_CONSOLE_LEFT, PAGE_STRAP_WORDS(strap_key)
+#define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT, PAGE_STRAP_WORDS(strap_key)
 
 /** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
 #define PAGE_SETUP_GLASS                                                                                                \

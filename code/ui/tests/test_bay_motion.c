@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "../../../tests/test_check.h"
+#include "../bay_extra.h"
 #include "../bay_motion.h"
 
 /** The step of most checks, fine enough for every rate the game ticks at. */
@@ -97,12 +98,37 @@ static void check_fade_and_snap(void)
     Test_Check(!bay_motion_moves(&bay) && bay_motion_width(&bay) == BAY_WIDTH_WIDE && bay_motion_black(&bay) == 0, "a snap is at once");
 }
 
+/** At every point of a slide the bay ends where its rack starts to show, and in a window with all the extra cells it stands still
+ * while the rack comes out from under it. */
+static void check_gives(void)
+{
+    static constexpr float NARROW = 34.0f, RACK = 33.0f;
+    Test_Check(bay_motion_gives(BAY_WIDTH_CLASSIC) == 1.0f && bay_motion_gives(BAY_WIDTH_WIDE) == 0.0f,
+               "bays with a rack beside them take every extra cell and bays over their racks none");
+    for (int extra = 0; extra <= BAY_EXTRA_MOST; ++extra) {
+        BayMotion bay = {0};
+        bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_SNAP);
+        bay_motion_aim(&bay, MENU_NARROW, BAY_WIDTH_CLASSIC, BAY_DOOR_SLIDE);
+        float covered = RACK + 1.0f;
+        do {
+            const int percent = bay_motion_width(&bay);
+            const float gives = bay_motion_gives(percent) * (float)extra;
+            const float width = NARROW * (float)percent / 100.0f + gives, rack = NARROW + gives;
+            Test_Check(width >= rack - 1e-3f && width - rack <= covered + 1e-3f, "a rack only comes out from under its bay");
+            Test_Check(extra < BAY_EXTRA_MOST || fabsf(width - 2.0f * NARROW) < 1e-3f, "a bay that stays as wide stands still");
+            covered = width - rack;
+        } while (bay_motion_step(&bay, STEP));
+        Test_Check(fabsf(covered) < 1e-3f, "and stands whole beside it at the end");
+    }
+}
+
 /**
  * Runs the checks.
  * @return 0 when every check passed
  */
 int main(void)
 {
+    check_gives();
     check_slides();
     check_turn();
     check_fade_and_snap();

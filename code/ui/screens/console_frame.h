@@ -35,8 +35,9 @@ typedef struct ConsoleFrame {
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
 } ConsoleFrame;
 
-/** The boxes of the bays, in cells of the menu grid: the first fighter above, and below the arena or the second fighter. The
- * game draws them in these. */
+/** The boxes of the bays at 4:3, in cells of the menu grid: the first fighter above, and below the arena or the second fighter.
+ * On a wider window every one of them gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
+ * move to the right by as many. The game draws its 3D in the same boxes. */
 #define CONSOLE_BAY_FIGHTER {18, 15, 34, 79}
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
@@ -60,6 +61,33 @@ const ConsoleFrame *ConsoleFrame_Get(void);
  *         nullptr for a missing page, more pages than the console keeps or a count of fighters it has no bays for.
  */
 const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page);
+
+/** The pages of the glass and the steel around it, and the nodes of each. */
+enum { CONSOLE_FRAME_PAGES = 2 };
+
+/**
+ * Builds the glass and the steel of a console whose bays have a rack beside them.
+ * @param pages Receives the page of the glass and the page of the steel, whose nodes are the same at every call.
+ */
+void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]);
+
+/**
+ * Builds the window on what the game draws in a bay beside a rack.
+ * @param id The id of the node, 0 for none.
+ * @param cells The box of the bay.
+ * @return The node.
+ */
+MwuiNode ConsoleFrame_Bay(int id, MwuiCells cells);
+
+/**
+ * Adds the parts of a bay that is no fighter, each as wide as the bay.
+ * @param out The nodes, with room for all of them.
+ * @param count How many nodes it holds.
+ * @param parts The parts.
+ * @param part_count How many there are.
+ * @return The new count.
+ */
+int ConsoleFrame_BayParts(MwuiNode *out, int count, const MwuiNode *parts, int part_count);
 
 /**
  * Adds the rack of a turning fighter: a badge for each item of the loadout and a steel plate over every other slot.

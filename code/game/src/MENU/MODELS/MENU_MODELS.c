@@ -461,20 +461,40 @@ void Menu_DrawModels(void) {
     draw_mark();
 }
 
-/** Puts the arena view over the lower bay. The camera takes its box on the reference screen the target stretches. */
+/** The target the arena view was last placed on. */
+static uint32_t s_placed_w, s_placed_h;
+
+/** Puts the arena view over the lower bay, which is wider on the pages with a rack: the mission tree, its notice and the options
+ * over it and over a match. The camera takes its box on the reference screen the target stretches. */
 static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
+    s_placed_w = target_w;
+    s_placed_h = target_h;
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
-    const MwuiRect bay = mwui_square_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h}, &k_console_widen,
-                                         k_arena_bay, MWUI_HOLD_LEFT);
+    const MwuiRect target = {0.0f, 0.0f, (float)target_w, (float)target_h};
+    const bool racked = s_view_trial || s_flight.camera != nullptr;
+    const MwuiCells cells =
+        racked ? bay_extra_cells(target, &k_console_widen, k_arena_bay, (MwuiGrow)PAGE_BAY_GROWS) : k_arena_bay;
+    const MwuiRect bay = mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT);
     const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),
                        (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
+}
+
+/** Puts the arena view back over its bay once the window has another size. */
+static void follow_window(void) {
+    uint32_t target_w = 0, target_h = 0;
+
+    Hud_TargetSize(&target_w, &target_h);
+    const bool shown = s_view_open || s_flight.camera != nullptr;
+    if (shown && (target_w != s_placed_w || target_h != s_placed_h)) {
+        place_view();
+    }
 }
 
 /**
@@ -828,6 +848,7 @@ bool Menu_ArenaShown(void) {
 
 void Menu_StepArenaView(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
+    follow_window();
     if (s_paused) {
         step_pause(top);
         return;
@@ -854,8 +875,8 @@ void Menu_StepArenaView(void) {
         Menu_CloseArenaView();
     }
     if (!s_view_open) {
+        s_view_trial = trial; /* the pages of a trial have the wider bay */
         open_view();
-        s_view_trial = trial;
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
     if (trial) {

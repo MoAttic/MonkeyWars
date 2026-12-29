@@ -341,8 +341,7 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_trial_left[] = {PAGE_SETUP_STEEL("rumble.strap")};
-static const MwuiNode notice_trial_console[] = {PAGE_SETUP_CONSOLE(notice_trial_left)};
+static const MwuiNode notice_trial_strap[] = {PAGE_STRAP_WORDS("rumble.strap")};
 static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_arena_pages));
 static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
 
@@ -353,23 +352,22 @@ static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notic
  * @return The root.
  */
 static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
-    static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[3], root;
+    static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
     static_assert(sizeof notice_arena / sizeof notice_arena[0] == PAGE_ARENA_BAY_NODES);
     int count = 0;
-    bays[count++] =
-        (MwuiNode){.kind = MWUI_VIEWPORT, .id = PAUSE_VIEW_NOTICE_FIGHTER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
+    bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_FIGHTER, (MwuiCells)CONSOLE_BAY_FIGHTER);
     count = ConsoleFrame_Rack(bays, count, false, view->loadout[0].badge, view->loadout[0].badges);
     if (view->fighters == CONSOLE_FRAME_FIGHTERS) {
-        bays[count++] =
-            (MwuiNode){.kind = MWUI_VIEWPORT, .id = PAUSE_VIEW_NOTICE_SECOND, .window = 1, .cells = CONSOLE_BAY_SECOND};
+        bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_SECOND, (MwuiCells)CONSOLE_BAY_SECOND);
         count = ConsoleFrame_Rack(bays, count, true, view->loadout[1].badge, view->loadout[1].badges);
     } else {
-        memcpy(&bays[count], notice_arena, sizeof notice_arena);
-        count += PAGE_ARENA_BAY_NODES;
+        count = ConsoleFrame_BayParts(bays, count, notice_arena, PAGE_ARENA_BAY_NODES);
     }
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(notice_trial_console)};
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)};
+    MwuiNode *page = pages + CONSOLE_FRAME_PAGES;
+    ConsoleFrame_Console(pages);
+    page[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_trial_strap)};
+    page[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
+    page[2] = (MwuiNode){.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(notice_lines)};
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }

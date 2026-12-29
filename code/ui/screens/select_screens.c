@@ -88,7 +88,28 @@ static bool seat_is_lower(int seat) {
 typedef struct PageNodes {
     MwuiNode node[PAGE_NODES_MAX];
     int count;
+    float gives; /* the share of the cells of bay_extra.h its bays take, 0 for a page whose bays are as wide in every window */
 } PageNodes;
+
+/**
+ * Finds what the bay of a seat does with the extra cells: it widens inward from its edge of the page.
+ * @param seat The seat.
+ * @param gives The share it takes.
+ * @return The move and the growth.
+ */
+static MwuiGrow bay_grow(int seat, float gives) {
+    return (MwuiGrow){.x = seat_is_right(seat) ? -gives : 0.0f, .w = gives};
+}
+
+/**
+ * Finds what the parts at the inner edge of a bay do with the extra cells: they move inward with that edge.
+ * @param seat The seat.
+ * @param gives The share the bay takes.
+ * @return The move.
+ */
+static MwuiGrow inner_grow(int seat, float gives) {
+    return (MwuiGrow){.x = seat_is_right(seat) ? -gives : gives};
+}
 
 /** The bay of each seat. */
 static const MwuiCells k_bay[UI_SELECT_PLAYERS] = {CONSOLE_BAY_FIGHTER, {232, 15, 35, 79}, CONSOLE_BAY_SECOND, {232, 128, 35, 79}};
@@ -104,7 +125,8 @@ enum { PAGE_THREE_COLUMNS = 306, PAGE_STEP = 2 * GRID_CELL };
 enum { GLASS_LEFT = 90, GLASS_RIGHT = 195 };
 /** The squares beside the grid are cut where the glass ends: past it a bay stands open on what is behind the menu. */
 static const MwuiWiden k_widen = {.most = PAGE_THREE_COLUMNS + PAGE_STEP * RINGS_MAX,
-                                  .left = GLASS_LEFT, .right = MWUI_PAGE_COLUMNS - GLASS_RIGHT};
+                                  .left = GLASS_LEFT, .right = MWUI_PAGE_COLUMNS - GLASS_RIGHT,
+                                  .consoles = 2, .extra = BAY_EXTRA_MOST};
 static const float k_item_name_y[UI_SELECT_PLAYERS] = {53, 96, 137, 177};
 static const float k_dot_y[UI_SELECT_PLAYERS] = {46, 88, 130, 170};
 
@@ -173,6 +195,17 @@ static void add_seat(PageNodes *page, int seat, MwuiNode node) {
 }
 
 /**
+ * Adds a node that stays with the inner edge of the bay of a seat.
+ * @param page The page.
+ * @param seat The seat.
+ * @param node The node.
+ */
+static void add_inner(PageNodes *page, int seat, MwuiNode node) {
+    node.grow = inner_grow(seat, page->gives);
+    add_seat(page, seat, node);
+}
+
+/**
  * Builds a stretched picture.
  * @param key The archive picture.
  * @param cells Its box.
@@ -215,7 +248,7 @@ static MwuiCells badge_cells(int seat, int slot) {
 static void add_plate(PageNodes *page, int seat, int slot) {
     static const char *const plates[UI_SELECT_PLAYERS][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_RIGHT_UPPER,
                                                                       UI_ART_PLATES_LEFT_LOWER, UI_ART_PLATES_RIGHT_LOWER};
-    add_seat(page, seat, picture(plates[seat][slot], slot_cells(seat, slot), 0));
+    add_inner(page, seat, picture(plates[seat][slot], slot_cells(seat, slot), 0));
 }
 
 /**
@@ -264,7 +297,7 @@ static MwuiCells player_badge_cells(int seat, MwuiCells bay) {
 }
 
 /**
- * Adds a solid box of one colour to a seat.
+ * Adds a solid box of one colour at the inner edge of the bay of a seat.
  * @param page The page.
  * @param seat The seat.
  * @param cells The box.
@@ -272,7 +305,7 @@ static MwuiCells player_badge_cells(int seat, MwuiCells bay) {
  * @param alpha The draw alpha.
  */
 static void add_colour(PageNodes *page, int seat, MwuiCells cells, uint32_t rgb, int alpha) {
-    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = alpha, .cells = cells});
+    add_inner(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = alpha, .cells = cells});
 }
 
 /**
@@ -298,8 +331,8 @@ static void add_player_badge(PageNodes *page, int seat, MwuiCells bay) {
     add_colour(page, seat, at, k_badge.rim, BADGE_ALPHA_CHOSEN);
     add_colour(page, seat, plate, k_badge.plate, BADGE_ALPHA_CHOSEN);
     add_colour(page, seat, bar, k_badge.bar[seat], BADGE_ALPHA_CHOSEN);
-    add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[seat], .bare = 1, .thin = 1,
-                                    .bank = k_badge.number, .align = MWUI_ALIGN_CENTRE, .cells = number});
+    add_inner(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[seat], .bare = 1, .thin = 1,
+                                     .bank = k_badge.number, .align = MWUI_ALIGN_CENTRE, .cells = number});
 }
 
 /**
@@ -323,7 +356,8 @@ static void add_costume_pips(PageNodes *page, int seat, MwuiCells bay, int worn,
 }
 
 /**
- * Adds the part of the racks of a side that the bays beside them leave free, while the bays slide over them.
+ * Adds the part of the racks of a side that the bays beside them leave free: the whole racks beside bays as wide as the
+ * cartridge's, and less of them while the bays slide over them.
  * @param page The page.
  * @param side The seat of the upper bay of the side.
  * @param percent The width of the bays.
@@ -344,7 +378,51 @@ static void add_cut_racks(PageNodes *page, int side, int percent) {
         }
         MwuiNode piece = picture(art[seat], (MwuiCells){from, rack.y, to - from, rack.h}, 0);
         piece.part = (MwuiCells){from - rack.x, 0, to - from, rack.h};
-        add_seat(page, side, piece);
+        add_inner(page, side, piece);
+    }
+}
+
+/** The boxes of the steel of the left and of the right side. */
+static const MwuiCells k_steel[2] = {{2, 2, 100, 217}, {182, 2, 100, 217}};
+
+/**
+ * Cuts a piece out of the steel of a side.
+ * @param side The seat of the upper bay of the side.
+ * @param cells The box of the piece.
+ * @return The node, which stays where it is in every window.
+ */
+static MwuiNode steel(int side, MwuiCells cells) {
+    const MwuiCells whole = k_steel[seat_is_right(side)];
+    MwuiNode piece = picture(seat_is_right(side) ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT, cells, 0);
+    piece.part = (MwuiCells){cells.x - whole.x, cells.y - whole.y, cells.w, cells.h};
+    return piece;
+}
+
+/**
+ * Adds a piece of the steel of a side that runs past both edges of a bay. Beside a bay that takes extra cells the seam of the
+ * picture is drawn wider by as many, and what lies on the inner side of it moves inward.
+ * @param page The page.
+ * @param side The seat of the upper bay of the side.
+ * @param cells The box of the piece, which holds the seam.
+ */
+static void add_seamed(PageNodes *page, int side, MwuiCells cells) {
+    if (!(page->gives > 0.0f)) {
+        add_seat(page, side, steel(side, cells));
+        return;
+    }
+    const float seam = seat_is_right(side) ? (float)PAGE_SEAM_RIGHT : (float)PAGE_SEAM_LEFT;
+    const float seam_end = seam + (float)PAGE_SEAM_COLUMNS, end = cells.x + cells.w;
+    const MwuiNode before = steel(side, (MwuiCells){cells.x, cells.y, seam - cells.x, cells.h});
+    const MwuiNode after = steel(side, (MwuiCells){seam_end, cells.y, end - seam_end, cells.h});
+    MwuiNode middle = steel(side, (MwuiCells){seam, cells.y, seam_end - seam, cells.h});
+    middle.grow = bay_grow(side, page->gives);
+    add_seat(page, side, middle);
+    if (seat_is_right(side)) {
+        add_inner(page, side, before);
+        add_seat(page, side, after);
+    } else {
+        add_seat(page, side, before);
+        add_inner(page, side, after);
     }
 }
 
@@ -355,19 +433,21 @@ static void add_cut_racks(PageNodes *page, int side, int percent) {
  * @param percent The width of the bays.
  */
 static void add_cut_console(PageNodes *page, int side, int percent) {
-    const float left = seat_is_right(side) ? 182.0f : 2.0f, top = 2.0f, width = 100.0f, height = 217.0f;
-    const MwuiCells upper = wide_bay(side, percent), lower = wide_bay(side + 2, percent);
-    const float over = upper.y + upper.h, under = lower.y + lower.h, end = upper.x + upper.w;
-    const MwuiCells pieces[] = {
-        {left, top, upper.x - left, height},          {end, top, left + width - end, height},
-        {upper.x, top, upper.w, upper.y - top},       {upper.x, over, upper.w, lower.y - over},
-        {upper.x, under, upper.w, top + height - under},
-    };
-    for (size_t i = 0; i < sizeof pieces / sizeof pieces[0]; i++) {
-        MwuiNode piece = picture(seat_is_right(side) ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT, pieces[i], 0);
-        piece.part = (MwuiCells){pieces[i].x - left, pieces[i].y - top, pieces[i].w, pieces[i].h};
-        add_seat(page, side, piece);
-    }
+    const bool right = seat_is_right(side);
+    const MwuiCells whole = k_steel[right], upper = wide_bay(side, percent), lower = wide_bay(side + 2, percent);
+    const float left = whole.x, top = whole.y, end = whole.x + whole.w, foot = whole.y + whole.h;
+    const float bay_end = upper.x + upper.w, over = upper.y + upper.h, under = lower.y + lower.h;
+    /* the steel on the outer side of the bays, what lies on their inner side and what runs over, between and under them */
+    const float outer = right ? bay_end : left, outer_end = right ? end : upper.x;
+    const float inner = right ? left : bay_end, inner_end = right ? upper.x : end;
+    const float across = right ? left : upper.x, across_end = right ? bay_end : end;
+
+    add_seat(page, side, steel(side, (MwuiCells){outer, top, outer_end - outer, whole.h}));
+    add_inner(page, side, steel(side, (MwuiCells){inner, upper.y, inner_end - inner, upper.h}));
+    add_inner(page, side, steel(side, (MwuiCells){inner, lower.y, inner_end - inner, lower.h}));
+    add_seamed(page, side, (MwuiCells){across, top, across_end - across, upper.y - top});
+    add_seamed(page, side, (MwuiCells){across, over, across_end - across, lower.y - over});
+    add_seamed(page, side, (MwuiCells){across, under, across_end - across, foot - under});
 }
 
 /**
@@ -380,20 +460,23 @@ static void add_cut_console(PageNodes *page, int side, int percent) {
  * @param bay The box of the bay.
  */
 static void add_bay(PageNodes *page, int seat, bool drawn, int view, MwuiCells bay) {
+    const MwuiGrow grow = bay_grow(seat, page->gives);
     if (drawn) {
         const int black = bay_motion_black(&s_bays);
-        add_seat(page, seat, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view + seat, .window = 1, .cells = bay});
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view + seat, .window = 1, .grow = grow, .cells = bay});
         if (black > 0) {
-            add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .alpha = black, .cells = bay});
+            add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .alpha = black, .grow = grow, .cells = bay});
         }
         return;
     }
-    const MwuiNode glass[] = {PAGE_BAY_GLASS(bay.x, bay.y, bay.w, bay.h)};
+    MwuiNode glass[] = {PAGE_BAY_GLASS(bay.x, bay.y, bay.w, bay.h)};
     for (size_t i = 0; i < sizeof glass / sizeof glass[0]; i++) {
+        glass[i].grow = grow;
         add_seat(page, seat, glass[i]);
     }
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.free", .bare = 1, .thin = 1,
                                     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT,
+                                    .grow = {.x = grow.x + 0.5f * grow.w}, /* with the middle of the bay */
                                     .cells = {k_free[seat].x + bay.x - k_bay[seat].x + floorf(0.5f * (bay.w - k_bay[seat].w)),
                                               k_free[seat].y, k_free[seat].w, k_free[seat].h}});
 }
@@ -418,14 +501,32 @@ static MwuiNode page_of(const PageNodes *page) {
  */
 static void build_consoles(int percent, MwuiNode pages[2]) {
     static PageNodes sides[2];
-    pages[0] = (MwuiNode)SELECT_LEFT(k_console_left);
-    pages[1] = (MwuiNode)SELECT_RIGHT(k_console_right);
-    for (int side = 0; percent > BAY_WIDTH_CLASSIC && side < 2; side++) {
+    for (int side = 0; side < 2; side++) {
         sides[side].count = 0;
-        add_cut_console(&sides[side], side, percent);
+        sides[side].gives = bay_motion_gives(percent);
+        if (percent > BAY_WIDTH_CLASSIC) {
+            add_cut_console(&sides[side], side, percent);
+        } else {
+            add_seamed(&sides[side], side, k_steel[side]);
+        }
         add_cut_racks(&sides[side], side, percent);
         pages[side] = page_of(&sides[side]);
     }
+}
+
+/**
+ * Builds the glass between bays of a width, whose two edges give way to them.
+ * @param percent The width.
+ * @return The page.
+ */
+static MwuiNode build_glass(int percent) {
+    enum { LAYERS = sizeof k_glass / sizeof k_glass[0] };
+    static MwuiNode layers[LAYERS];
+    const float gives = bay_motion_gives(percent);
+    for (int i = 0; i < LAYERS; i++) {
+        layers[i] = PageGlassGives(k_glass[i], gives, gives);
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(layers)};
 }
 
 /* ---- character select, owner 7 ---------------------------------------------------------------------------------- */
@@ -1006,6 +1107,7 @@ static MwuiNode build_seats(const UI_SelectState *state) {
     static PageNodes page;
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
+    page.gives = bay_motion_gives(width);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectSeat *seat = &state->seat[i];
         const MwuiCells bay = wide_bay(i, width);
@@ -1016,8 +1118,8 @@ static MwuiNode build_seats(const UI_SelectState *state) {
                 add_plate(&page, i, slot);
                 continue;
             }
-            add_seat(&page, i, picture(badges[i][costume], badge_cells(i, slot),
-                                       costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
+            add_inner(&page, i, picture(badges[i][costume], badge_cells(i, slot),
+                                        costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
         }
         if (!seat->seated) {
             continue;
@@ -1046,7 +1148,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     *focus_id = character_focus(select, character_driven(select, 0));
     s_sides = window_sides();
     const SelectWindow window = follow_cursors(select, s_sides);
-    pages[0] = (MwuiNode)SELECT_GLASS;
+    pages[0] = build_glass(bay_motion_width(&s_bays));
     pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0);
     pages[2] = build_ring(select, window);
     build_consoles(bay_motion_width(&s_bays), &pages[3]);
@@ -1125,6 +1227,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     static PageNodes page;
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
+    page.gives = bay_motion_gives(width);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
         const MwuiCells bay = wide_bay(i, width);
@@ -1150,13 +1253,13 @@ static MwuiNode build_racks(const UI_SelectState *state) {
             }
             const MwuiCells at = badge_cells(i, slot);
             if (width <= BAY_WIDTH_CLASSIC && !free) {
-                add_seat(&page, i, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
-                add_seat(&page, i, picture(key, at, slot == loadout->column || !loadout->choosing ? BADGE_ALPHA_CHOSEN
-                                                                                                  : BADGE_ALPHA_IDLE));
+                add_inner(&page, i, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
+                add_inner(&page, i, picture(key, at, slot == loadout->column || !loadout->choosing ? BADGE_ALPHA_CHOSEN
+                                                                                                   : BADGE_ALPHA_IDLE));
             }
             if (loadout->choosing) {
-                add_seat(&page, i, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(i, slot),
-                                              .bare = 1, .seat = i + 1, .cells = slot_cells(i, slot)});
+                add_inner(&page, i, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(i, slot),
+                                               .bare = 1, .seat = i + 1, .cells = slot_cells(i, slot)});
             }
         }
     }
@@ -1166,7 +1269,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
 /**
  * Builds what stands between the consoles: the anchor dot of every seat, and for a player who chooses the wire from the
  * slot under the cursor to the dot, the room of the 3D item and its name. A wire bends beside its rack at every window
- * width: the straight piece stays with the console and the slope widens from the elbow to the middle. A wire with no
+ * width: the straight piece stays with the rack and the slope widens from the elbow to the middle. A wire with no
  * slope widens as a whole.
  * @param state The select state.
  * @return The page.
@@ -1175,6 +1278,7 @@ static MwuiNode build_items(const UI_SelectState *state) {
     static const char *const names[UI_SELECT_PLAYERS] = {"select.item.0", "select.item.1", "select.item.2", "select.item.3"};
     static PageNodes page;
     page.count = 0;
+    page.gives = bay_motion_gives(bay_motion_width(&s_bays));
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
         add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
@@ -1182,15 +1286,15 @@ static MwuiNode build_items(const UI_SelectState *state) {
             continue;
         }
         const Wire *wire = &k_wires[i][loadout->column];
-        const MwuiHold to_middle = seat_is_right(i) ? MWUI_HOLD_CENTRE_RIGHT : MWUI_HOLD_LEFT_CENTRE;
-        MwuiNode straight = picture(UI_ART_WIRE, wire->straight, ITEM_NAME_ALPHA);
-        straight.hold = wire->slope ? seat_hold(i) : to_middle;
-        add(&page, straight);
+        const MwuiNode straight = picture(UI_ART_WIRE, wire->straight, ITEM_NAME_ALPHA);
+        MwuiNode to_middle = wire->slope ? picture(wire->slope, wire->bent, ITEM_NAME_ALPHA) : straight;
+        to_middle.hold = seat_is_right(i) ? MWUI_HOLD_CENTRE_RIGHT : MWUI_HOLD_LEFT_CENTRE;
+        /* its end at the rack moves inward and its end in the middle stays */
+        to_middle.grow = (MwuiGrow){.x = seat_is_right(i) ? 0.0f : page.gives, .w = -page.gives};
         if (wire->slope) {
-            MwuiNode slope = picture(wire->slope, wire->bent, ITEM_NAME_ALPHA);
-            slope.hold = to_middle;
-            add(&page, slope);
+            add_inner(&page, i, straight);
         }
+        add(&page, to_middle);
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                               .align = MWUI_ALIGN_CENTRE, .alpha = ITEM_NAME_ALPHA, .cells = {103, k_item_name_y[i], 79, 13}});
         add(&page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_ITEM_VIEW + i, .cells = k_item[i]});
@@ -1233,7 +1337,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     G_SelectSnapshot(UI_SELECT_OWNER_EQUIPMENT, select);
     UI_SelectBaysTake(UI_SELECT_OWNER_EQUIPMENT);
     *focus_id = equipment_focus(select, equipment_driven(select, 0));
-    pages[0] = (MwuiNode)SELECT_GLASS;
+    pages[0] = build_glass(bay_motion_width(&s_bays));
     build_consoles(bay_motion_width(&s_bays), &pages[1]);
     pages[3] = build_racks(select);
     pages[4] = build_items(select);
@@ -1592,14 +1696,23 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         }
         const int player = node_id - views[i].first;
         const MwuiRect target = {0.0f, 0.0f, target_w, target_h};
-        const bool character = views[i].first == UI_SELECT_ID_CHARACTER_VIEW;
-        const bool moves = character || views[i].first == UI_SELECT_ID_EQUIP_VIEW;
-        const MwuiCells cells = moves ? wide_bay(player, bay_motion_width(&s_bays)) : views[i].cells[player];
-        if (views[i].first == UI_SELECT_ID_TREE_VIEW)
+        const int percent = bay_motion_width(&s_bays);
+        MwuiCells cells = views[i].cells[player];
+        switch (views[i].first) {
+        case UI_SELECT_ID_TREE_VIEW: /* its console has the two bays of the left side alone */
+            if (!seat_is_right(player)) {
+                cells = bay_extra_cells(target, &k_console_widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
+            }
             *out = mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT);
-        else
-            *out = mwui_square_box(target, &k_widen, cells, views[i].first == UI_SELECT_ID_EQUIP_ITEM_VIEW
-                                                           ? MWUI_HOLD_CENTRE : seat_hold(player));
+            break;
+        case UI_SELECT_ID_EQUIP_ITEM_VIEW:
+            *out = mwui_square_box(target, &k_widen, cells, MWUI_HOLD_CENTRE);
+            break;
+        default:
+            cells = bay_extra_cells(target, &k_widen, wide_bay(player, percent), bay_grow(player, bay_motion_gives(percent)));
+            *out = mwui_square_box(target, &k_widen, cells, seat_hold(player));
+            break;
+        }
         return MOTECH_OK;
     }
     return MOTECH_ERR_NOT_FOUND;

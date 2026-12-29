@@ -50,6 +50,14 @@ static inline int bay_motion_width(const BayMotion *bay)
     return from + (int)((float)(to - from) * eased + (to > from ? 0.5f : -0.5f));
 }
 
+/* The share of the extra cells of a wide window (bay_extra.h) that bays of a width in percent take, 0 to 1. Bays that show their
+ * racks take them all. Those of character select cover their racks and take none, and a bay on its way between the two takes
+ * more as it uncovers its rack, so the rack slides out from under it. */
+static inline float bay_motion_gives(int percent)
+{
+    return (float)(BAY_WIDTH_WIDE - percent) / (float)(BAY_WIDTH_WIDE - BAY_WIDTH_CLASSIC);
+}
+
 /* The black over the picture, 255 for none of the picture and 0 for all of it. */
 static inline int bay_motion_black(const BayMotion *bay)
 {

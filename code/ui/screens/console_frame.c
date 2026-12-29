@@ -10,7 +10,7 @@
 #include "ui/screens/console_page.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = 4 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = CONSOLE_FRAME_PAGES + 2 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -30,7 +30,9 @@ static char s_keys[256][8];
 static char s_arms_keys[2][RACK_SLOTS][16];
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SETUP_GLASS};
-static const MwuiNode k_steel[] = {PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
+/** The picture of the left console and its box, and the narrow bar. */
+static const MwuiCells k_console = {2, 2, 100, 217};
+static const MwuiNode k_bar = PAGE_CONSOLE_BAR;
 /** The room of the rows: the glass less the gold of its edges. */
 static const MwuiCells k_rows_room = {99, 22, 166, 176};
 
@@ -57,13 +59,67 @@ static MwuiNode picture(const char *key, MwuiCells cells) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .cells = cells};
 }
 
+/**
+ * Builds a picture of the rack, which stands at the inner edge of its bay.
+ * @param key The image key.
+ * @param cells Its box at 4:3.
+ * @return The node.
+ */
+static MwuiNode rack_picture(const char *key, MwuiCells cells) {
+    MwuiNode node = picture(key, cells);
+    node.grow.x = 1.0f;
+    return node;
+}
+
+/**
+ * Builds some columns of the steel of the left console.
+ * @param from The cell they start at.
+ * @param to The cell they end at.
+ * @param grow What they do with the cells the bays gain.
+ * @return The node.
+ */
+static MwuiNode steel(float from, float to, MwuiGrow grow) {
+    MwuiNode node = picture(UI_ART_CONSOLE_LEFT, (MwuiCells){from, k_console.y, to - from, k_console.h});
+    node.part = (MwuiCells){from - k_console.x, 0, to - from, k_console.h};
+    node.hold = MWUI_HOLD_LEFT;
+    node.grow = grow;
+    return node;
+}
+
+void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]) {
+    enum { GLASS_LAYERS = sizeof k_glass / sizeof k_glass[0] };
+    static MwuiNode glass[GLASS_LAYERS], sides[4];
+    for (int i = 0; i < GLASS_LAYERS; i++) {
+        glass[i] = PageGlassGives(k_glass[i], 1.0f, 0.0f);
+    }
+    const float seam = PAGE_SEAM_LEFT, seam_end = PAGE_SEAM_LEFT + PAGE_SEAM_COLUMNS;
+    sides[0] = steel(k_console.x, seam, (MwuiGrow){0});
+    sides[1] = steel(seam, seam_end, (MwuiGrow){.w = 1.0f});
+    sides[2] = steel(seam_end, k_console.x + k_console.w, (MwuiGrow){.x = 1.0f});
+    sides[3] = k_bar;
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(glass)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(sides)};
+}
+
+MwuiNode ConsoleFrame_Bay(int id, MwuiCells cells) {
+    return (MwuiNode){.kind = MWUI_VIEWPORT, .id = id, .window = 1, .grow = PAGE_BAY_GROWS, .cells = cells};
+}
+
+int ConsoleFrame_BayParts(MwuiNode *out, int count, const MwuiNode *parts, int part_count) {
+    for (int i = 0; i < part_count; i++) {
+        out[count] = parts[i];
+        out[count++].grow = (MwuiGrow)PAGE_BAY_GROWS;
+    }
+    return count;
+}
+
 int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, int badges) {
     static const char *const plates[2][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_LEFT_LOWER};
     static const float edges[2][RACK_SLOTS + 1] = {{13, 27, 40, 53, 67, 81, 95}, {126, 139, 153, 166, 180, 194, 208}};
     const float *edge = edges[lower];
 
     const MwuiCells rack = lower ? (MwuiCells){52, 126, 33, 81} : (MwuiCells){52, 13, 33, 83};
-    out[count++] = picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER, rack);
+    out[count++] = rack_picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER, rack);
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
         const char *key = item ? record_key(badge[slot]) : nullptr;
@@ -71,8 +127,8 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
             UI_BadgeKey(badge[slot], s_arms_keys[lower][slot]);
             key = s_arms_keys[lower][slot];
         }
-        out[count++] = item ? picture(key, (MwuiCells){57, edge[slot] + 2, 26, 10})
-                            : picture(plates[lower][slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
+        out[count++] = item ? rack_picture(key, (MwuiCells){57, edge[slot] + 2, 26, 10})
+                            : rack_picture(plates[lower][slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
     }
     return count;
 }
@@ -85,13 +141,13 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
  */
 static int build_bays(MwuiNode out[BAY_NODES]) {
     int count = 0;
-    out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
+    out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_FIGHTER);
     count = ConsoleFrame_Rack(out, count, false, s_frame.loadout[0].badge, s_frame.loadout[0].badges);
     if (s_frame.fighters == 1) {
-        out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_ARENA};
+        out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_ARENA);
         return count;
     }
-    out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_SECOND};
+    out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_SECOND);
     return ConsoleFrame_Rack(out, count, true, s_frame.loadout[1].badge, s_frame.loadout[1].badges);
 }
 
@@ -126,9 +182,9 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->column[0] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
     wrapped->column[1] = wrapped->rows;
     wrapped->column[2] = wrapped->column[0];
-    wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .cells = k_rows_room};
-    wrapped->pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
-    wrapped->pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_steel)};
+    wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .grow = PAGE_MIDDLE_GROWS,
+                                .cells = k_rows_room};
+    ConsoleFrame_Console(wrapped->pages);
     wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
                                    .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};

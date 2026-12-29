@@ -8,6 +8,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../bay_extra.h"
 #include "../preview_bay.h"
 #include "motech/status.h"
 
@@ -171,6 +172,40 @@ static void check_show(void)
                "and so is a bay with no size");
 }
 
+/** The cells a bay beside a rack gains in windows of every shape, with one console and with two. */
+static void check_extra(void)
+{
+    static const struct {
+        float w, h;
+        int one, two;
+    } shapes[] = {
+        {1080, 1920, 0, 0},   {1000, 1000, 0, 0},   {1280, 1024, 0, 0},   {640, 480, 0, 0},     {1024, 768, 0, 0},
+        {1440, 1080, 0, 0},   {1600, 1200, 0, 0},   {1420, 1000, 19, 9},  {1620, 1080, 34, 18}, {1920, 1200, 34, 29},
+        {2560, 1600, 34, 29}, {1920, 1080, 34, 34}, {3840, 2160, 34, 34}, {2520, 1080, 34, 34}, {3440, 1440, 34, 34},
+        {20000, 10984, 34, 34},
+    };
+    static const MwuiWiden any = {0}, console = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f}, slim = {.most = 300.0f};
+    for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
+        const float w = shapes[i].w, h = shapes[i].h;
+        Test_Check(bay_extra_columns(w, h, &any, 1, BAY_EXTRA_MOST) == shapes[i].one &&
+                       bay_extra_columns(w, h, &console, 1, BAY_EXTRA_MOST) == shapes[i].one,
+                   "one console takes every whole column past 4:3");
+        Test_Check(bay_extra_columns(w, h, &any, 2, BAY_EXTRA_MOST) == shapes[i].two, "two consoles share them");
+    }
+    int before = 0;
+    for (int w = 300; w < 3000; ++w) {
+        const int now = bay_extra_columns((float)w, 1000.0f, &any, 2, BAY_EXTRA_MOST);
+        Test_Check(now >= before && now - before <= 1, "a bay widens by one column at a time as the window does");
+        before = now;
+    }
+    Test_Check(before == BAY_EXTRA_MOST, "up to its most");
+    Test_Check(bay_extra_columns(1920, 1080, &slim, 1, BAY_EXTRA_MOST) == 4, "a page that stops widening gives what it has");
+    Test_Check(bay_extra_columns(1920, 1080, &any, 0, BAY_EXTRA_MOST) == 0 && bay_extra_columns(1920, 1080, &any, 1, 0) == 0 &&
+                   bay_extra_columns(0, 1080, &any, 1, BAY_EXTRA_MOST) == 0 && bay_extra_columns(1920, 0, &any, 1, BAY_EXTRA_MOST) == 0 &&
+                   bay_extra_columns(NAN, 1080, &any, 1, BAY_EXTRA_MOST) == 0,
+               "a page with no console and a window with no size give nothing");
+}
+
 /**
  * Runs the checks over the size matrix, for a bay as wide as the cartridge's and for one twice as wide.
  * @return 0 when every check passed
@@ -181,6 +216,7 @@ int main(void)
         check_size((uint32_t)test_matrix_sizes[i].width, (uint32_t)test_matrix_sizes[i].height, 0.15f);
         check_size((uint32_t)test_matrix_sizes[i].width, (uint32_t)test_matrix_sizes[i].height, 0.30f);
     }
+    check_extra();
     check_show();
     check_page();
     check_stand();

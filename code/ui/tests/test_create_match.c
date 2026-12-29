@@ -461,6 +461,12 @@ static MwuiRect square_of(MwuiCells cells, Side side, float w, float h) {
     return (MwuiRect){x, y, x + cells.w * cell, y + cells.h * cell};
 }
 
+/** The cells the racks of weapon select stand further in than at 4:3, which its two consoles share. */
+static float racks_in(float w, float h) {
+    const float columns = w / fminf(w / 284.0f, h / 222.0f);
+    return fminf(floorf(fmaxf(columns - 296.0f, 0.0f) / 2.0f), 34.0f);
+}
+
 /** Tells whether two boxes agree to some pixels. */
 static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
     return fabsf(a.x0 - b.x0) <= tolerance && fabsf(a.y0 - b.y0) <= tolerance && fabsf(a.x1 - b.x1) <= tolerance &&
@@ -470,7 +476,7 @@ static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
 /**
  * At every size the bay of a seat, which is the scissor of its portrait, is whole pixels on the target, covers the rack beside
  * it from the edge of its console, and the portrait fitted into it keeps the shape the camera draws. The bay of the
- * mission tree stretches with the window.
+ * mission tree widens with the window.
  */
 static void check_bay_crop(void) {
     static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
@@ -491,8 +497,9 @@ static void check_bay_crop(void) {
             Test_Check(bay.x0 <= rack.x0 + 0.51f && bay.x1 >= rack.x1 - 0.51f, "a bay covers its rack");
             Test_Check(same_box(bay, square_of(wide, side, w, h), 0.51f), "a bay grows from the edge of its console");
             MwuiRect tree;
-            const MwuiRect held =
-                mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, panels[i], MWUI_HOLD_LEFT);
+            MwuiCells beside = panels[i];
+            beside.w += i % 2 ? 0.0f : (float)bay_extra_columns(w, h, &k_console_widen, 1, BAY_EXTRA_MOST);
+            const MwuiRect held = mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, beside, MWUI_HOLD_LEFT);
             Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, w, h, &tree) == MOTECH_OK && same_box(tree, held, 0.51f),
                        "a bay of the mission tree keeps its shape with the left console");
             const MwuiRect panel = {wide.x, wide.y, wide.x + wide.w, wide.y + wide.h};
@@ -592,8 +599,8 @@ static void check_wide_bays(const UI_Assets *assets) {
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         MwuiRect bay, tree;
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
-                       UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, 1920.0f, 1080.0f, &tree) == MOTECH_OK,
-                   "both pages have their bays");
+                       UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, 1440.0f, 1080.0f, &tree) == MOTECH_OK,
+                   "both pages have their bays"); /* the one of the tree at 4:3, where it is the cartridge's */
         Test_Check(bay.y0 == tree.y0 && bay.y1 == tree.y1, "a bay is as tall as it was");
         Test_Check(fabsf((bay.x1 - bay.x0) / (tree.x1 - tree.x0) - (float)BAY_WIDTH_WIDE / 100.0f) < 0.02f,
                    "and is as wide as asked");
@@ -618,11 +625,11 @@ static void check_wide_bays(const UI_Assets *assets) {
     }
     open_page(UI_SELECT_OWNER_EQUIPMENT);
     MwuiRect before, now;
-    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1920.0f, 1080.0f, &before) == MOTECH_OK, "weapon select has its bays");
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1440.0f, 1080.0f, &before) == MOTECH_OK, "weapon select has its bays");
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectStep(MENU_STEP) == MOTECH_OK &&
-                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
+                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &now) == MOTECH_OK &&
                    now.x1 - now.x0 == before.x1 - before.x0,
                "the bays wait for the doors");
     for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++)
@@ -630,17 +637,116 @@ static void check_wide_bays(const UI_Assets *assets) {
     int slid = 0;
     for (int i = 0; i < 2 * STEPS_BAY_IN; i++) {
         const float width = now.x1 - now.x0;
-        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &now) == MOTECH_OK &&
                        now.x1 - now.x0 >= width,
                    "a bay only opens");
         slid += now.x1 - now.x0 > width;
         memset(&s_drawn, 0, sizeof s_drawn);
-        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
+        Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
         MwuiRect badge = {0};
         Test_Check(fills_in(now, BADGE_RIM, &badge) == 1, "the sliding bay has its badge");
         Test_Check(badge.x1 < now.x1 && badge.x1 > now.x1 - 6.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
+    s_game = (UI_SelectState){0};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+}
+
+/** The window shapes the bays of the select pages are checked in, and the cells those of weapon select gain in each. */
+static const struct {
+    float w, h, extra;
+} k_shapes[] = {{1080, 1920, 0}, {1280, 1024, 0}, {1440, 1080, 0}, {1620, 1080, 18}, {1920, 1200, 29}, {1920, 1080, 34}, {2520, 1080, 34}};
+enum { SHAPES = sizeof k_shapes / sizeof k_shapes[0] };
+
+/**
+ * Checks the two consoles of weapon select in the last drawn window, from the edges of the window inward: the bays, the racks
+ * against them and the glass past both.
+ * @param shape The shape of the window.
+ */
+static void check_rack_shape(int shape) {
+    static const char *const racks[UI_SELECT_PLAYERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
+                                                         UI_ART_RACK_RIGHT_LOWER};
+    const float w = k_shapes[shape].w, h = k_shapes[shape].h, extra = k_shapes[shape].extra;
+    const float cell = fminf(w / 284.0f, h / 222.0f);
+    Test_Check(racks_in(w, h) == extra, "the consoles share what the window has past 4:3");
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const bool right = i % 2 != 0;
+        const MwuiRect rack = s_drawn.span[picture_of(racks[i])];
+        MwuiRect bay, item;
+        check_view_at(UI_SELECT_ID_EQUIP_VIEW + i, w, h);
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW + i, w, h, &bay) == MOTECH_OK &&
+                       UI_SelectViewportRect(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, w, h, &item) == MOTECH_OK,
+                   "every seat has its bay and its item");
+        Test_Check(fabsf(bay.x1 - bay.x0 - ((right ? 35.0f : 34.0f) + extra) * cell) <= 1.0f, "a bay is as wide as the window has room for");
+        const float gap = right ? bay.x0 - rack.x1 : rack.x0 - bay.x1;
+        Test_Check(fabsf(gap) <= 0.01f && fabsf(rack.x1 - rack.x0 - 33.0f * cell) <= 1.0f, "its rack stands whole against it");
+        Test_Check(right ? s_drawn.rock.x1 < rack.x0 : s_drawn.rock.x0 > rack.x1, "the glass ends short of the rack");
+        Test_Check(item.x0 >= s_drawn.rock.x0 && item.x1 <= s_drawn.rock.x1, "and the item turns on the glass");
+        for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+            UI_SceneRow row;
+            Test_Check(row_of(UI_SelectEquipRow(i, slot), &row) && fabsf(row.x0 * w - rack.x0) <= 1.0f && fabsf(row.x1 * w - rack.x1) <= 1.0f,
+                       "the slots lie on the rack");
+        }
+    }
+}
+
+/**
+ * Weapon select and character select in every shape of window, one after the other with no rebuild between them: the bays of
+ * weapon select have the cartridge's width up to 4:3 and grow with the window past it, and those of character select are twice
+ * the cartridge's in every one. In a wide window a bay stands still from one page to the other and its rack slides from under it.
+ * @param assets The assets.
+ */
+static void check_shapes(const UI_Assets *assets) {
+    s_game = (UI_SelectState){0};
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
+    }
+    for (int page = 0; page < 2; page++) {
+        open_page(page == 0 ? UI_SELECT_OWNER_EQUIPMENT : UI_SELECT_OWNER_CHARACTER);
+        for (int s = 0; s < 2 * SHAPES; s++) {
+            const int shape = s < SHAPES ? s : 2 * SHAPES - 1 - s; /* up through the shapes and back down */
+            const float w = k_shapes[shape].w, h = k_shapes[shape].h;
+            memset(&s_drawn, 0, sizeof s_drawn);
+            Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws in the new window");
+            if (page == 0) {
+                check_rack_shape(shape);
+                continue;
+            }
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                MwuiRect bay;
+                check_view_at(UI_SELECT_ID_CHARACTER_VIEW + i, w, h);
+                Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, w, h, &bay) == MOTECH_OK &&
+                               fabsf(bay.x1 - bay.x0 - (i % 2 ? 70.0f : 68.0f) * fminf(w / 284.0f, h / 222.0f)) <= 1.0f,
+                           "a bay of character select is twice as wide in every window");
+            }
+            Test_Check(!shows(UI_ART_RACK_LEFT_UPPER) && !shows(UI_ART_RACK_RIGHT_LOWER), "and covers its rack");
+        }
+    }
+    /* From character select, which is open, to weapon select at 16:9. */
+    MwuiRect stood, now;
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &stood) == MOTECH_OK &&
+                   UI_ScreenClose(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK,
+               "weapon select follows");
+    float shown = 0.0f;
+    int slid = 0;
+    for (int i = 0; i < 2 * STEPS_BAY_IN; i++) {
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
+                       UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK,
+                   "the page draws while the rack slides");
+        check_view_at(UI_SELECT_ID_EQUIP_VIEW, 1920.0f, 1080.0f);
+        /* the width in percent is a whole number of cells, so half a cell is the most it is off on the way */
+        Test_Check(fabsf(now.x1 - stood.x1) <= 0.5f * 1080.0f / 222.0f + 1.0f && now.x0 == stood.x0, "the bay stands still");
+        if (!shows(UI_ART_RACK_LEFT_UPPER))
+            continue;
+        const MwuiRect rack = s_drawn.span[picture_of(UI_ART_RACK_LEFT_UPPER)];
+        Test_Check(fabsf(rack.x0 - now.x1) <= 1.0f && rack.x1 - rack.x0 >= shown - 1.0f, "and the rack comes out from under it");
+        slid += rack.x1 - rack.x0 > shown;
+        shown = rack.x1 - rack.x0;
+    }
+    Test_Check(slid >= 3 && fabsf(shown - 33.0f * 1080.0f / 222.0f) <= 1.0f, "until all of it shows");
+    check_rack_shape(SHAPES - 2);
     s_game = (UI_SelectState){0};
     open_page(UI_SELECT_OWNER_CHARACTER);
 }
@@ -762,14 +868,15 @@ static void check_widescreen(const UI_Assets *assets) {
         open_page(owners[p]);
         for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
             const float w = sizes[s][0], h = sizes[s][1];
+            const float extra = owners[p] == UI_SELECT_OWNER_EQUIPMENT ? racks_in(w, h) : 0.0f;
             memset(&s_drawn, 0, sizeof s_drawn);
             Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
-            const MwuiRect pane_left = square_of((MwuiCells){90, 8, 0, 204}, SIDE_LEFT, w, h);
-            const MwuiRect pane_right = square_of((MwuiCells){195, 8, 0, 204}, SIDE_RIGHT, w, h);
+            const MwuiRect pane_left = square_of((MwuiCells){90 + extra, 8, 0, 204}, SIDE_LEFT, w, h);
+            const MwuiRect pane_right = square_of((MwuiCells){195 - extra, 8, 0, 204}, SIDE_RIGHT, w, h);
             Test_Check(same_box(s_drawn.rock, (MwuiRect){pane_left.x0, pane_left.y0, pane_right.x0, pane_right.y1}, 1.0f),
                        "the rock shows between the consoles alone");
-            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, SIDE_LEFT, w, h);
-            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
+            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100 + extra, 217}, SIDE_LEFT, w, h);
+            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182 - extra, 2, 100 + extra, 217}, SIDE_RIGHT, w, h);
             Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x1 < s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x0,
                        "the consoles do not meet");
             /* The picture of a console starts two cells in from the edge of its page, so more than that is an unused bar. */
@@ -778,8 +885,8 @@ static void check_widescreen(const UI_Assets *assets) {
                            s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x1 >= w - edge,
                        "the consoles stand at the two edges of the window");
             /* the racks end at cell 85 on the left and start at cell 199 on the right */
-            const float inner_left = square_of((MwuiCells){85, 0, 0, 0}, SIDE_LEFT, w, h).x0;
-            const float inner_right = square_of((MwuiCells){199, 0, 0, 0}, SIDE_RIGHT, w, h).x0;
+            const float inner_left = square_of((MwuiCells){85 + extra, 0, 0, 0}, SIDE_LEFT, w, h).x0;
+            const float inner_right = square_of((MwuiCells){199 - extra, 0, 0, 0}, SIDE_RIGHT, w, h).x0;
             if (owners[p] == UI_SELECT_OWNER_CHARACTER) {
                 const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
                 Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
@@ -1237,8 +1344,9 @@ static void check_wire(int seat, float w, float h) {
     /* The longest straight piece of a bent wire is 23 cells, and a slope ends within 2 cells of the middle column 142. */
     const float cell = fminf(w / 284.0f, h / 222.0f);
     const bool right = seat % 2 != 0;
-    const float rack = right ? square_of((MwuiCells){199, 0, 0, 0}, SIDE_RIGHT, w, h).x0
-                             : square_of((MwuiCells){85, 0, 0, 0}, SIDE_LEFT, w, h).x0;
+    const float extra = racks_in(w, h);
+    const float rack = right ? square_of((MwuiCells){199 - extra, 0, 0, 0}, SIDE_RIGHT, w, h).x0
+                             : square_of((MwuiCells){85 + extra, 0, 0, 0}, SIDE_LEFT, w, h).x0;
     const float middle = square_of((MwuiCells){142, 0, 0, 0}, SIDE_MIDDLE, w, h).x0;
     const MwuiRect straight = s_drawn.span[picture_of(UI_ART_WIRE)];
     const float leaves = right ? straight.x1 : straight.x0;
@@ -1529,7 +1637,9 @@ static void check_notice(const UI_Assets *assets) {
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                    "the notice stands in the steel frame");
         /* The notice takes the page's place in its frame, so one console is drawn. */
-        Test_Check(s_drawn.picture[strtol(UI_ART_CONSOLE_LEFT, nullptr, 10)] == 1, "the page it replaced is not drawn");
+        /* The steel beside a rack is drawn in three parts, which make one picture. */
+        Test_Check(s_drawn.picture[picture_of(UI_ART_CONSOLE_LEFT)] == (s_notice == PAUSE_NOTICE_TRIAL ? 3 : 1),
+                   "the page it replaced is not drawn");
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
         int views = 0, presses = 0;
         for (int i = 0; i < count; i++) {
@@ -1793,6 +1903,7 @@ int main(int argc, char **argv) {
         } else {
             check_loadouts(assets);
             check_wires(assets);
+            check_shapes(assets);
         }
         UI_ScreenReset();
         UI_SceneClearAll();

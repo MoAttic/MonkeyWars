@@ -564,6 +564,37 @@ static void square_page(void)
     Test_Check(near(free_width.x1, 4000), "a page with no most takes every width");
 }
 
+/** The cells the bays of a page gain move and widen each child as it says, a page moves its own by as many, and a page of 4:3 or
+ * one with no console keeps every box. */
+static void growing_page(void)
+{
+    static const MwuiWiden one = {.consoles = 1, .extra = 34}, none = {0};
+    static const MwuiNode inner[] = {{.kind = MWUI_IMAGE, .cells = {100, 8, 20, 20}},
+                                     {.kind = MWUI_IMAGE, .grow = {.x = 0.5f}, .cells = {100, 8, 20, 20}}};
+    static const MwuiNode nodes[] = {
+        {.kind = MWUI_IMAGE, .hold = MWUI_HOLD_LEFT, .grow = {.w = 1.0f}, .cells = {18, 15, 34, 79}},
+        {.kind = MWUI_IMAGE, .hold = MWUI_HOLD_LEFT, .grow = {.x = 1.0f}, .cells = {52, 13, 33, 83}},
+        {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .grow = {.x = 0.5f}, MWUI_CHILDREN(inner)},
+    };
+    MwuiNode page = {.kind = MWUI_PAGE, .square = &one, MWUI_CHILDREN(nodes)};
+    MwuiBox b[6];
+    /* ten pixels to a cell: 316 columns are 20 past 4:3 */
+    Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 3160, 2220}, 1.0f, b, 6) == 6, "the page lays out");
+    Test_Check(near(b[1].rect.x0, 180) && near(b[1].rect.x1, 720), "a bay widens by what it gains");
+    Test_Check(near(b[2].rect.x0, b[1].rect.x1) && near(b[2].rect.x1, 1050), "and the rack beside it moves by as much");
+    Test_Check(near(b[4].rect.x0, 1100) && near(b[4].rect.x1, 1300) && near(b[5].rect.x0, 1200), "a page moves what stands in it");
+    static const float windows[][2] = {{2960, 2220}, {2840, 4000}};
+    for (size_t i = 0; i < 2; i++) {
+        Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, windows[i][0], windows[i][1]}, 1.0f, b, 6) == 6 &&
+                       near(b[1].rect.x1, 520) && near(b[2].rect.x0, 520) && near(b[4].rect.x0, 1000) && near(b[5].rect.x0, 1000),
+                   "no bay gains anything at 4:3 or in a slimmer window");
+    }
+    page.square = &none;
+    Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 3940, 2220}, 1.0f, b, 6) == 6 && near(b[1].rect.x1, 520) &&
+                   near(b[2].rect.x0, 520),
+               "nor on a page with no such console");
+}
+
 /** A page takes as many children as the caller has boxes for, and a stack no more than it measures. */
 static void crowded_page(void)
 {
@@ -606,6 +637,7 @@ int main(void)
 {
     page_cells();
     square_page();
+    growing_page();
     crowded_page();
     glass_panel();
     caption_lines_and_pad();

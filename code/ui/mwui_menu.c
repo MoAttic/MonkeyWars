@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The declarative menu framework: tree layout, 9 rect slices, hit test and focus steps. See mwui_menu.h. */
 #include "mwui_menu.h"
+#include "bay_extra.h"
 #include <float.h>
 #include <math.h>
 
@@ -252,12 +253,7 @@ typedef struct {
 static SquarePage square_page(MwuiRect page, const MwuiWiden *widen)
 {
     const float w = page.x1 - page.x0, h = page.y1 - page.y0;
-    const float cell = fminf(w / fmaxf((float)MWUI_PAGE_COLUMNS, widen->least), h / (float)MWUI_PAGE_ROWS);
-    float columns = cell > 0.0f ? w / cell : (float)MWUI_PAGE_COLUMNS;
-    if (widen->most > 0.0f && columns > widen->most)
-        columns = widen->most;
-    /* w / (w / least) can round to under least. */
-    columns = fmaxf(columns, widen->least);
+    const float cell = mwui_square_cell(w, h, widen), columns = mwui_square_columns(w, h, widen);
     return (SquarePage){page.x0 + (w - columns * cell) * 0.5f, page.y0 + (h - (float)MWUI_PAGE_ROWS * cell) * 0.5f, cell,
                         columns};
 }
@@ -290,11 +286,22 @@ MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells,
     return square_rect(&at, held_cells(at.columns, cells, hold));
 }
 
+/* The square page a node stands in: how it widens, NULL outside one, the hold its children take and how far they move for each
+ * cell a bay gains. */
+typedef struct {
+    const MwuiWiden *square;
+    MwuiHold hold;
+    float shift;
+} PageHold;
+
 /* The box of a child of a square page. A spare one that does not fit between the edges has no area. */
-static MwuiRect square_child(MwuiRect page, const MwuiWiden *widen, const MwuiNode *child, MwuiHold hold)
+static MwuiRect square_child(MwuiRect page, PageHold in, const MwuiNode *child)
 {
+    const MwuiWiden *widen = in.square;
     const SquarePage at = square_page(page, widen);
-    MwuiCells cells = held_cells(at.columns, child->cells, child->hold != MWUI_HOLD_PAGE ? child->hold : hold);
+    const MwuiGrow grow = {in.shift + child->grow.x, child->grow.w};
+    MwuiCells cells = held_cells(at.columns, bay_extra_cells(page, widen, child->cells, grow),
+                                 child->hold != MWUI_HOLD_PAGE ? child->hold : in.hold);
     if (child->spare && (cells.x < widen->left - SPARE_SLACK || cells.x + cells.w + child->reach > at.columns - widen->right + SPARE_SLACK))
         cells.w = cells.h = 0.0f;
     return square_rect(&at, cells);
@@ -318,12 +325,6 @@ static void cut_box(MwuiRect page, const MwuiWiden *widen, MwuiBox *box)
     box->cut_right = (whole.x1 - box->rect.x1) / width;
 }
 
-/* The square page a node stands in: how it widens, NULL outside one, and the hold its children take. */
-typedef struct {
-    const MwuiWiden *square;
-    MwuiHold hold;
-} PageHold;
-
 static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHold page);
 
 /* Places the children of a page, each by its own cells. */
@@ -334,11 +335,12 @@ static void place_page(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, Pa
         here.square = n->square;
     if (n->hold != MWUI_HOLD_PAGE)
         here.hold = n->hold;
+    here.shift += n->grow.x;
     for (int i = 0; i < n->child_count; i++) {
         const MwuiNode *child = &n->children[i];
         MwuiRect child_rect = rect;
         if (child->kind != MWUI_PAGE)
-            child_rect = here.square ? square_child(rect, here.square, child, here.hold)
+            child_rect = here.square ? square_child(rect, here, child)
                                      : mwui_page_box(rect, child->cells);
         MwuiBox *placed = &s->out[s->written];
         place(s, child, child_rect, depth + 1, here);
@@ -540,7 +542,7 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
     if (need < 0 || need > capacity)
         return -1;
     Solve s = {theme, scale, out, 0};
-    place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE});
+    place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE, 0.0f});
     mark_glass(out, s.written);
     return s.written;
 }

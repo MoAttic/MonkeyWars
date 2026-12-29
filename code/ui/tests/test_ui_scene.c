@@ -1941,6 +1941,20 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
 }
 
 /**
+ * Finds a bay beside a rack on the console of the left side.
+ * @param cells its box at 4:3
+ * @param w the width of the window
+ * @param h the height of the window
+ * @return its box in a window of that size, in pixels
+ */
+static MwuiRect bay_at(MwuiCells cells, float w, float h)
+{
+    const MwuiRect window = {0, 0, w, h};
+    cells.w += (float)bay_extra_columns(w, h, &k_console_widen, 1, BAY_EXTRA_MOST);
+    return mwui_square_box(window, &k_console_widen, cells, MWUI_HOLD_LEFT);
+}
+
+/**
  * Opens every screen of the slices this test links and draws it at every matrix size. A text key that answers nullptr is the
  * error of the draw, so a draw that succeeds means no registered key was left without words. The mission tree must place its
  * two bays on the menu grid.
@@ -1986,8 +2000,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             int found = 0;
             for (int i = 0; i < count; ++i) {
                 for (int v = 0; v < screens[k].views; ++v) {
-                    const MwuiRect bay =
-                        mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, bays[v], MWUI_HOLD_LEFT);
+                    const MwuiRect bay = bay_at(bays[v], w, h);
                     if (rows[i].id != screens[k].first_view + v)
                         continue;
                     Test_Check(rows[i].kind == MWUI_VIEWPORT &&
@@ -2049,8 +2062,7 @@ static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, i
     for (int i = 0; i < count; ++i) {
         if (rows[i].id != upper && rows[i].id != lower)
             continue;
-        const MwuiRect bay = mwui_square_box((MwuiRect){0, 0, 1920.0f, 1080.0f}, &k_console_widen,
-                                             rows[i].id == upper ? first : lower_bay, MWUI_HOLD_LEFT);
+        const MwuiRect bay = bay_at(rows[i].id == upper ? first : lower_bay, 1920.0f, 1080.0f);
         Test_Check(rows[i].kind == MWUI_VIEWPORT && near(rows[i].x0 * 1920.0f, bay.x0, 0.5f) &&
                        near(rows[i].y0 * 1080.0f, bay.y0, 0.5f) && near(rows[i].x1 * 1920.0f, bay.x1, 0.5f) &&
                        near(rows[i].y1 * 1080.0f, bay.y1, 0.5f),
@@ -2091,6 +2103,126 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
         ConsoleFrame_Set(nullptr);
     }
     s_trial_fighters = 1;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/** The window shapes a bay beside a rack is checked in and the cells it is wider than at 4:3 in each. */
+static const struct {
+    float w, h;
+    float extra;
+} g_shapes[] = {{1080, 1920, 0}, {1280, 1024, 0}, {1440, 1080, 0},  {1420, 1000, 19},
+                {1620, 1080, 34}, {1920, 1200, 34}, {1920, 1080, 34}, {2520, 1080, 34}};
+enum { SHAPES = sizeof g_shapes / sizeof g_shapes[0] };
+
+/** The box around every draw of an archive picture in the last frame. */
+static MwuiRect drawn_box(const uint8_t *pixels)
+{
+    MwuiRect box = {INFINITY, INFINITY, -INFINITY, -INFINITY};
+    for (int i = 0; i < rec.count; ++i) {
+        const MoTechRect at = rec.log[i].dst;
+        if (rec.log[i].pixels != pixels)
+            continue;
+        box = (MwuiRect){fminf(box.x0, at.x), fminf(box.y0, at.y), fmaxf(box.x1, at.x + at.w), fmaxf(box.y1, at.y + at.h)};
+    }
+    return box;
+}
+
+/**
+ * Draws the open page at every shape of window with no rebuild between them and checks its left console from the edge of the
+ * window inward: the bay, the rack against it, the steel past the rack, the glass past that and between the glass and the bar
+ * every row the cursor stands on.
+ * @param assets the assets
+ * @param api the renderer
+ * @param upper the id of the view on the first fighter, 0 for one the page does not name
+ * @param first_row the first id of the rows on the glass
+ */
+static void check_console_shapes(const UI_Assets *assets, const MoTechRendererApi *api, int upper, int first_row)
+{
+    const uint8_t *rack = UI_AssetsImage(assets, UI_ART_RACK_LEFT_UPPER)->rgba;
+    const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
+    const uint8_t *bar = UI_AssetsImage(assets, UI_ART_CONSOLE_BAR)->rgba, *rock = UI_AssetsRock(assets)->rgba;
+    for (int s = 0; s < 2 * SHAPES; ++s) {
+        /* up through the shapes and back down */
+        const int at = s < SHAPES ? s : 2 * SHAPES - 1 - s;
+        const float w = g_shapes[at].w, h = g_shapes[at].h, extra = g_shapes[at].extra;
+        const float cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the page draws in the new window");
+        MwuiRect game;
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, w, h, &game) == MOTECH_OK, "the game has a box for the fighter");
+        Test_Check(near(game.x1 - game.x0, (34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
+        const MwuiRect racked = drawn_box(rack), console = drawn_box(steel), right = drawn_box(bar), glass = drawn_box(rock);
+        Test_Check(near(racked.x0, game.x1, 0.01f) && near(racked.x1 - racked.x0, 33.0f * cell, 1.0f), "the rack stands against the bay");
+        Test_Check(near(console.x1 - console.x0, (100.0f + extra) * cell, 1.0f) && racked.x1 < console.x1, "in the steel around both");
+        Test_Check(glass.x0 > racked.x1 && near(glass.x0 - racked.x1, 5.0f * cell, 1.0f), "the glass starts past the rack");
+        Test_Check(glass.x1 - glass.x0 >= 187.0f * cell - 1.0f, "and is never narrower than at 4:3");
+        UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+        int found = 0, views = 0;
+        for (int i = 0; i < count; ++i) {
+            if (upper != 0 && rows[i].id == upper) {
+                Test_Check(near(rows[i].x0 * w, game.x0, 0.5f) && near(rows[i].x1 * w, game.x1, 0.5f) &&
+                               near(rows[i].y0 * h, game.y0, 0.5f) && near(rows[i].y1 * h, game.y1, 0.5f),
+                           "which is the window of the page on him");
+                ++views;
+            }
+            if (!rows[i].focusable || rows[i].id < first_row)
+                continue;
+            /* The room of the options reaches one cell under the bar where the page is as slim as its grid. */
+            Test_Check(rows[i].x0 * w >= glass.x0 && rows[i].x1 * w <= right.x0 + cell + 1.0f, "every row stands clear on the glass");
+            ++found;
+        }
+        Test_Check(found > 0 && views == (upper != 0), "there are rows on it");
+    }
+}
+
+/** The page of rows the options of the check show. */
+static const MwuiNode *build_framed(void *state, int *focus_id)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "=ROW"}, {.kind = MWUI_BUTTON, .id = 2, .text_key = "=BACK"}};
+    static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    (void)state;
+    *focus_id = 1;
+    return ConsoleFrame_Wrap(&panel);
+}
+
+/** Answers no key, since the rows of build_framed are literal words. */
+static const char *no_words(void *state, const char *key)
+{
+    (void)state, (void)key;
+    return nullptr;
+}
+
+/**
+ * Checks the console of the mission tree, of the notice of a trial and of the options at every shape of window.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { FRAMED_OWNER = 902 };
+    const UI_ScreenDef framed = {.owner = FRAMED_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "framed",
+                                 .build = build_framed, .text = no_words, .type = &UI_SCREEN_MENU, .console_type = &UI_SCREEN_OPTIONS_STEEL};
+    static const struct {
+        int owner, view, first_row;
+    } pages[] = {{TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_LEVEL_FIRST},
+                 {PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER, 1},
+                 {FRAMED_OWNER, 0, 1}};
+    Test_Check(UI_ScreenRegister(&framed) == MOTECH_OK, "the options page registers");
+    for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
+        for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p) {
+            ConsoleFrame_Set(&(ConsoleFrame){.up = pages[p].owner == FRAMED_OWNER, .fighters = s_trial_fighters});
+            UI_ScreenReset();
+            UI_SceneClearAll();
+            Test_Check(UI_ScreenOpen(pages[p].owner) == MOTECH_OK, "a page with a rack opens");
+            for (int step = 0; step < 2 * STEPS_IN; ++step)
+                UI_SceneStep(MENU_STEP, nullptr);
+            check_console_shapes(assets, api, pages[p].view, pages[p].first_row);
+        }
+    }
+    s_trial_fighters = 1;
+    ConsoleFrame_Set(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -2802,6 +2934,7 @@ int main(void)
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);
     check_trial_bays(assets, &api);
+    check_wide_consoles(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);

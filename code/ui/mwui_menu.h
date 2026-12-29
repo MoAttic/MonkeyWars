@@ -13,6 +13,7 @@
 
 #include "motech/pointer.h"
 #include "mwui_theme.h"
+#include <math.h>
 #include <stdbool.h>
 
 #include <stddef.h>
@@ -75,7 +76,15 @@ typedef struct {
     float most; /* the page is never wider than so many cells and the rest stays free on both sides. 0 for every width */
     float left, right;    /* the cells at the two edges a spare box keeps clear of and a cut picture ends at */
     float least; /* the page is never narrower than so many cells. A window with less room gets smaller cells. 0 for none */
+    int consoles; /* the consoles whose bays widen with the page, 0 for none, and */
+    int extra;    /* the most cells each of those bays gains (bay_extra.h) */
 } MwuiWiden;
+
+/* What a box of a square page does with the cells a bay gains: how far it moves to the right and how much wider it gets for
+ * each of them. A page moves its children and gets no wider. */
+typedef struct {
+    float x, w;
+} MwuiGrow;
 
 /* The rows the four directions lead to from a row, 0 for a direction that leads nowhere. */
 typedef struct {
@@ -170,6 +179,7 @@ struct MwuiNode {
                              also when it is held to the side of one, and folds as a pane on a page that folds whole */
     int stays;           /* a child of a page that folds whole: 1 stands in its place from the first picture of the page to the
                              last, as the steel of the Controller Pak page does */
+    MwuiGrow grow;        /* a child of a square page: what it does with the cells the bays of the page gain */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */
@@ -197,6 +207,23 @@ typedef struct {
  * edge is on a whole pixel, so two boxes that share a cell edge share the pixel edge. The game draws its 3D where this puts
  * it. */
 MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells);
+
+/* The side of a cell of a square page in a box of w by h, in the units of the box. */
+static inline float mwui_square_cell(float w, float h, const MwuiWiden *widen)
+{
+    return fminf(w / fmaxf((float)MWUI_PAGE_COLUMNS, widen->least), h / (float)MWUI_PAGE_ROWS);
+}
+
+/* The columns of a square page in a box of w by h. */
+static inline float mwui_square_columns(float w, float h, const MwuiWiden *widen)
+{
+    const float cell = mwui_square_cell(w, h, widen);
+    float columns = cell > 0.0f ? w / cell : (float)MWUI_PAGE_COLUMNS;
+    if (widen->most > 0.0f && columns > widen->most)
+        columns = widen->most;
+    /* w / (w / least) can round to under least. */
+    return fmaxf(columns, widen->least);
+}
 
 /* The box of some cells of a square page that fills a box, on whole pixels: the cells are as large as the box allows and square,
  * the page stands in the middle of the box, and the sides of the cells stay where hold says. */

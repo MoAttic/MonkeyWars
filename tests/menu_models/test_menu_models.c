@@ -365,6 +365,7 @@ void *g_cinemaSequenceState = &s_context;
 static s32 s_track;
 static int s_loop;
 static float s_lens;
+static int s_view_width; /* the width of that box on the reference screen */
 static bool s_lower_bay; /* the camera shows in a box of the lower half of the picture, beside its right side */
 
 void Cinema_SetLoopMode(int loopMode) {
@@ -380,6 +381,7 @@ void Cinema_ClearResponse(void) {
 }
 
 void Cinema_SetViewport(int width, int height, int left, int top) {
+    s_view_width = width;
     s_lower_bay = width > 0 && height > 0 && left >= 0 && left + width < g_hudReferenceViewportWidth &&
                   top > g_hudReferenceViewportHeight / 2 && top + height <= g_hudReferenceViewportHeight;
 }
@@ -620,6 +622,19 @@ static void check_arena(void) {
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(2) == 1, "the mission tree asks for its arena at once");
     Test_Check(s_upper.model != nullptr && s_lower.model == nullptr, "with its fighter in the upper bay alone");
+    /* The arena follows its bay, which is 66 cells wide at 4:3 and 34 wider at 16:9, while the window changes. */
+    static const struct {
+        uint32_t w, h;
+        int cells;
+    } windows[] = {{1440, 1080, 66}, {1920, 1080, 100}, {1080, 1920, 66}, {1920, 1080, 100}};
+    for (size_t i = 0; i < sizeof windows / sizeof windows[0]; i++) {
+        s_width = windows[i].w;
+        s_height = windows[i].h;
+        const MwuiRect page = page_of_window();
+        const float share = (page.x1 - page.x0) / (float)s_width * (float)windows[i].cells / (float)MWUI_PAGE_COLUMNS;
+        Test_Check(arenas_in(1) == 0 && fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f,
+                   "the arena fills its bay in the frame after a change of the window");
+    }
     s_resets = 0;
     s_top = PAUSE_SCREEN_START;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "the notice of the trial keeps the arena of the tree");

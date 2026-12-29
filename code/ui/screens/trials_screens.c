@@ -25,10 +25,6 @@
 constexpr int TRIALS_TEXT_SLOTS = 12;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
-/** The glass and the steel of the mission tree, with a narrow bar on its right. */
-static const MwuiNode k_console[] = {PAGE_SETUP_GLASS, PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
-static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
-
 /** The strap: its words, its keycap and the button the options input presses. */
 #define STRAP(key, row)                                                                                                 \
     PAGE_STRAP_WORDS(key), PAGE_STRAP_KEYCAP,                                                                           \
@@ -46,8 +42,8 @@ static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)
 
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
 enum {
-    TREE_BAYS = 1,
-    TREE_FIRST = 2,
+    TREE_BAYS = CONSOLE_FRAME_PAGES,
+    TREE_FIRST = TREE_BAYS + 1,
     TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES,
     TREE_STRAP = TREE_WORDS + 1,
     TREE_PAGES = TREE_STRAP + 1
@@ -72,18 +68,17 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         (void)fprintf(stderr, "trials: focus on trial %d\n", catalog.focus);
         return nullptr;
     }
-    bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
+    bays[count++] = ConsoleFrame_Bay(TRIALS_ID_VIEW_UPPER, (MwuiCells)CONSOLE_BAY_FIGHTER);
     count = ConsoleFrame_Rack(bays, count, false, catalog.loadout[0].badge, catalog.loadout[0].badges);
     if (catalog.fighters == TRIALS_FIGHTERS) {
-        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = CONSOLE_BAY_SECOND};
+        bays[count++] = ConsoleFrame_Bay(TRIALS_ID_VIEW_LOWER, (MwuiCells)CONSOLE_BAY_SECOND);
         count = ConsoleFrame_Rack(bays, count, true, catalog.loadout[1].badge, catalog.loadout[1].badges);
     } else {
         static const MwuiNode arena[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};
         static_assert(sizeof arena / sizeof arena[0] == PAGE_ARENA_BAY_NODES);
-        memcpy(&bays[count], arena, sizeof arena);
-        count += PAGE_ARENA_BAY_NODES;
+        count = ConsoleFrame_BayParts(bays, count, arena, PAGE_ARENA_BAY_NODES);
     }
-    pages[0] = k_console_page;
+    ConsoleFrame_Console(pages);
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
     if (catalog.map != nullptr) {
@@ -93,6 +88,9 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     }
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
+    for (int i = TREE_FIRST; i <= TREE_WORDS; i++) {
+        pages[i].grow = (MwuiGrow)PAGE_MIDDLE_GROWS;
+    }
     pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;

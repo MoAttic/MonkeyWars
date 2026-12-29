@@ -67,6 +67,7 @@ void G_MenuClosed(int owner) {
 static constexpr float MODE_TOP = 60.0f, MODE_END = 82.0f, CONSOLE_END = 90.0f;
 /* The height of every frame here. Drawing a scene begins no frame, so the renderer never hears it. */
 static constexpr float FRAME_H = 1080.0f;
+static float s_page_left; /* where the page starts in the window, which has bars beside it past 16:9 */
 
 static int r_begin(void *self, uint32_t w, uint32_t h) {
     (void)self, (void)w, (void)h;
@@ -89,7 +90,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
     const float cell = FRAME_H / 222.0f;
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
-    if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > CONSOLE_END * cell) {
+    if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > s_page_left + CONSOLE_END * cell) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
@@ -390,6 +391,7 @@ static void draw_over_glass(const UI_Assets *assets, int owner, float w) {
     s_mode_left = 1e9f;
     s_mode_right = -1e9f;
     s_mode_glyphs = 0;
+    s_page_left = fmaxf(0.0f, 0.5f * (w - 1920.0f));
     Test_Check(UI_SceneEmit(assets, &k_api, w, 1080.0f) == MOTECH_OK, "the page draws");
 }
 
@@ -418,14 +420,14 @@ static void check_mode_names(const UI_Assets *assets) {
         for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
             *match = cases[c].state;
             draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
-            if (s_mode_glyphs < letters(cases[c].name)) {
-                (void)fprintf(stderr, "%s has %d letters at %.0f wide, from %.0f to %.0f\n", cases[c].name, s_mode_glyphs, (double)widths[i],
-                              (double)s_mode_left, (double)s_mode_right);
-            }
             Test_Check(s_mode_glyphs >= letters(cases[c].name), "the name of the mode is drawn whole");
             const float middle = 0.5f * widths[i]; /* the arrows keep their place beside the middle of the window */
-            Test_Check(s_mode_left >= middle + (102.0f - 142.0f) * CELL - 1.0f && s_mode_right <= middle + (268.0f - 142.0f) * CELL + 1.0f,
-                       "between its arrows");
+            const bool between = s_mode_left >= middle + (102.0f - 142.0f) * CELL - 1.0f && s_mode_right <= middle + (268.0f - 142.0f) * CELL + 1.0f;
+            if (!between) {
+                (void)fprintf(stderr, "%s at %.0f wide goes from %.0f to %.0f\n", cases[c].name, (double)widths[i], (double)s_mode_left,
+                              (double)s_mode_right);
+            }
+            Test_Check(between, "between its arrows");
         }
     }
     *match = (MatchState){.count = {1, 0}};

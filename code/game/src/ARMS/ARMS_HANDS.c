@@ -89,8 +89,11 @@ ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm) {
     seat->player = player;
     seat->number = player->selectedWeapon;
     seat->clip = PACK_VIEW_RAISE;
-    seat->joints = calloc((*arm)->spec->joint_count, sizeof *seat->joints);
-    seat->records = calloc((*arm)->spec->joint_count, sizeof *seat->records);
+    const Pack_WeaponView *views = (*arm)->spec->views;
+    const uint32_t high = views[PACK_DETAIL_HIGH].joint_count, low = views[PACK_DETAIL_LOW].joint_count;
+    const uint32_t joints = high > low ? high : low; /* the detail may change while the weapon is held */
+    seat->joints = calloc(joints, sizeof *seat->joints);
+    seat->records = calloc(joints, sizeof *seat->records);
     if (seat->joints == NULL || seat->records == NULL)
         G_Fatal("Arms: no memory for the hands of player %d", player->playerIndex);
     (void)Arms_Cue(*arm, "raise", player->actor.position0);
@@ -230,7 +233,7 @@ static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 be
 static void discharge(SharedPlayer *player, Arm *arm, ArmsSeat *seat, uint32_t m, float power) {
     Arms_Fire(player, arm, m, power);
     recoil(player, seat, &arm->spec->modes[m]);
-    seat->clip = m == 1 && arm->spec->clips[PACK_VIEW_ALT_FIRE].frames != 0 ? PACK_VIEW_ALT_FIRE : PACK_VIEW_FIRE;
+    seat->clip = m == 1 && arm->spec->views[PACK_DETAIL_HIGH].clips[PACK_VIEW_ALT_FIRE].frames != 0 ? PACK_VIEW_ALT_FIRE : PACK_VIEW_FIRE;
     seat->clock = 0.0f;
     player->actor.currentTrack.blending = 0;
     g_playerCountedShots[player->playerIndex]++;

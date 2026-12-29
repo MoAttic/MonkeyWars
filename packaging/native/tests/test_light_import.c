@@ -62,13 +62,13 @@ static void override_ceiling(const char *user, const char *light)
     void *bytes = nullptr;
     size_t size = 0;
     Pack_Pk3 *pack = Pack_Pk3Open(light, why, sizeof why);
-    Test_Check(pack && Pack_Pk3Read(pack, "levels/ragewars-light/0000/baked_light.json", FILE_LIMIT, &bytes, &size) == MOTECH_OK, why);
+    Test_Check(pack && Pack_Pk3Read(pack, "levels/ragewars-light/0000/baked-light.json", FILE_LIMIT, &bytes, &size) == MOTECH_OK, why);
     Pack_Pk3Close(pack);
     char *at = strstr(bytes, "\"ceiling\":0.9");
     Test_Check(at != nullptr, "the document states the ceiling");
     at[strlen("\"ceiling\":0.")] = '5';
     Test_Text(path, sizeof path, "%s/overrides/%s", user, inst_game.game_id);
-    Test_Check(motech_fs_write_file(motech_fs_host(), path, "levels/ragewars-light/0000/baked_light.json", bytes, size) == MOTECH_OK,
+    Test_Check(motech_fs_write_file(motech_fs_host(), path, "levels/ragewars-light/0000/baked-light.json", bytes, size) == MOTECH_OK,
                "the override is written");
     free(bytes);
 }

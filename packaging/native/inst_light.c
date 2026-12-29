@@ -28,7 +28,7 @@ enum {
     FILE_LIMIT = 64 << 20,
     PIECE_BYTES = 24,
     CORNERS_HEAD = 16,
-    AIR_START = 8 /* bytes of light_probes.bin before the origin */
+    AIR_START = 8 /* bytes of light-probes.bin before the origin */
 };
 static const double DIMMEST = 1e-6; /* the scale of a black image */
 static const char STAMP[] = "levels/ragewars-light/made.json";
@@ -132,7 +132,7 @@ static bool make_corners(Level *level)
         }
         held += piece->corners;
     }
-    return keep(level, file, size, "levels", "baked_light.bin");
+    return keep(level, file, size, "levels", "baked-light.bin");
 }
 
 /** Makes both images of the texels, and the black one. */
@@ -179,7 +179,7 @@ static bool make_air(Level *level)
     const InstLightFiles *files = &inst_light_files[level->level];
     InstLightAir air;
     if (!inst_light_air_open(files->air, files->air_size, &air) || air.build_count != level->tiles.build_count)
-        return refuse(level, "the file is no motech.light-air/1");
+        return refuse(level, "the file is no monkeywars.light-air/1");
     uint8_t *probes = inst_light_air_unpack(&air, level->build);
     if (!probes) return refuse(level, "the light in the air does not come out as it was baked");
     const size_t size = air.probe_count * INST_LIGHT_PROBE, head = AIR_START + INST_LIGHT_AIR_HEAD;
@@ -191,7 +191,7 @@ static bool make_air(Level *level)
         memcpy(file + head, probes, size);
     }
     free(probes);
-    return keep(level, file, head + size, "levels", "light_probes.bin");
+    return keep(level, file, head + size, "levels", "light-probes.bin");
 }
 
 /** Makes the member of the document that names an image of the level. scale 0 leaves its scale out. */
@@ -241,8 +241,8 @@ static bool make_document(Level *level)
     good = Com_JsonSet(doc, "width", Com_JsonInteger(INST_LIGHT_WIDTH)) && good;
     good = Com_JsonSet(doc, "height", Com_JsonInteger((long long)level->walls.height)) && good;
     good = Com_JsonSet(doc, "texels_per_metre", Com_JsonFloat(tiles->density)) && good;
-    good = Com_JsonSet(doc, "corners", name_of(level, "levels/ragewars-light/%04u/baked_light.bin")) && good;
-    good = Com_JsonSet(doc, "probes", name_of(level, "levels/ragewars-light/%04u/light_probes.bin")) && good;
+    good = Com_JsonSet(doc, "corners", name_of(level, "levels/ragewars-light/%04u/baked-light.bin")) && good;
+    good = Com_JsonSet(doc, "probes", name_of(level, "levels/ragewars-light/%04u/light-probes.bin")) && good;
     good = Com_JsonSet(doc, "parts", parts) && good;
     good = Com_JsonSet(doc, "visibility", visibility) && good;
     good = Com_JsonSet(doc, "exposure", Com_JsonFloat(tiles->builds[level->build].exposure)) && good;
@@ -250,7 +250,7 @@ static bool make_document(Level *level)
     size_t size = 0;
     char *text = good ? Com_JsonDump(doc, -1, &size) : nullptr;
     Com_JsonFree(doc);
-    return keep(level, (uint8_t *)text, size, "levels", "baked_light.json");
+    return keep(level, (uint8_t *)text, size, "levels", "baked-light.json");
 }
 
 /** Finds the light that was baked from the build of the level that the pack holds. */
@@ -273,13 +273,13 @@ static bool make_level(Level *level, const Pack_Pk3 *pack, InstLightShelf *shelf
 {
     const InstLightFiles *files = &inst_light_files[level->level];
     char why[WHY_BYTES - 32] = "";
-    if (!inst_light_tiles_open(files->tiles, files->tiles_size, &level->tiles)) return refuse(level, "the file is no motech.light-tiles/1");
+    if (!inst_light_tiles_open(files->tiles, files->tiles_size, &level->tiles)) return refuse(level, "the file is no monkeywars.light-tiles/1");
     if (!find_build(level, pack)) return false;
     if (!inst_light_scene_read(shelf, level->level, &level->scene, why, sizeof why)) return refuse(level, why);
     const bool laid = inst_light_walls_make(level->scene.faces, level->scene.face_count, level->tiles.density, &level->walls);
     if (!laid || level->walls.height != level->tiles.rows || inst_light_walls_check(&level->walls) != level->tiles.walls)
         return refuse(level, "the level has other walls than the light");
-    bool good = keep(level, copy_of(files->profile, files->profile_size), files->profile_size, "levels", "light_profile.json");
+    bool good = keep(level, copy_of(files->profile, files->profile_size), files->profile_size, "levels", "light-profile.json");
     good = good && make_corners(level) && make_document(level);
     good = good && make_air(level) && make_images(level);
     if (!good && !level->why[0]) refuse(level, "no memory for its files");

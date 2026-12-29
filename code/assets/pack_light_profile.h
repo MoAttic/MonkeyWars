@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The light profile of a level, motech.light-profile/2: what the artist chose for its suns, lamps, sky, ground,
+ * @module The light profile of a level, motech.light-profile/1: what the artist chose for its suns, lamps, sky, ground,
  * shadow tint, rim light and style. The baker reads the whole of it. The running game takes the suns, the live lamps and
  * the light from all sides, as MoTech lights in world units.
  *
@@ -52,7 +52,7 @@ int Pack_LightProfileParse(const void *text, size_t size, const char *level, Pac
                            size_t capacity);
 
 /**
- * Loads the light profile of a level, light_profile.json beside its baked light.
+ * Loads the light profile of a level, light-profile.json beside its baked light.
  * @param vfs Mounted MoTech virtual file system.
  * @param level Level id.
  * @param out Receives the profile, zero on failure.

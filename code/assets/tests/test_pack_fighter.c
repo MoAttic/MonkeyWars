@@ -14,12 +14,12 @@
 #define BONE(name, parent, anatomy)                                                                                    \
     "{\"bone\":\"" name "\",\"parent\":" parent ",\"anatomy\":\"" anatomy "\",\"mass\":1,\"strength\":0.5}"
 
-static const char RIG[] = "{\"schema\":\"motech.rig/2\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
+static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
     "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":["
     "{\"tag\":\"tag_weapon\",\"joint\":\"head\",\"position\":[0.1,0.2,0.3],\"rotation\":[0.5,0.5,0.5,0.5]},"
     TAG("tag_muzzle", "head") "," TAG("tag_head", "head") "," TAG("tag_chest", "spine") "," TAG("tag_flag", "spine")
     "],\"upper\":[\"spine\",\"head\"],\"lower\":[\"hips\"]}";
-static const char DOLL[] = "{\"schema\":\"motech.ragdoll/3\",\"joints\":[" BONE("hips", "-1", "root") ","
+static const char DOLL[] = "{\"schema\":\"motech.ragdoll/1\",\"joints\":[" BONE("hips", "-1", "root") ","
     BONE("spine", "0", "spine") "," BONE("head", "1", "neck") "]}";
 static const char MODEL[] =
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":312}],"
@@ -238,7 +238,7 @@ int main(int argc, char **argv)
     if (argc > 1) return check_real(argc - 2, argv + 2, argv[1]);
     fx_tree(root, sizeof root);
     check_good();
-    refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/2");
+    refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/1");
     refused(EDITED("rig", "\"parent\":0", "\"parent\":2"), "comes before its parent");
     refused(EDITED("rig", "tag_muzzle", "tag_weapon"), "tag_weapon stands twice");
     refused(EDITED("clips", "\"death\"", "\"pain\""), "clip pain stands twice");
@@ -258,8 +258,8 @@ int main(int argc, char **argv)
     refused(EDITED("model", "[0,1,2]", "[0,1]  "), "not a readable model");
     refused(EDITED("doll", "\"hips\"", "\"a_bone_name_of_thirty_two_bytes_\""), "bytes or more");
     refused(EDITED("doll", "\"parent\":0", "\"parent\":-1"), "two roots");
-    refused(EDITED("doll", "motech.ragdoll/3", "motech.ragdoll/2"),
-            "ragdoll.json: is motech.ragdoll/2 and the game reads motech.ragdoll/3, install the pack again");
+    refused(EDITED("doll", "motech.ragdoll/1", "motech.ragdoll/2"),
+            "ragdoll.json: is motech.ragdoll/2 and the game reads motech.ragdoll/1, install the pack again");
     refused(EDITED("doll", "\"mass\":1", "\"radius\":0.1,\"mass\":1"), "bone 0 is malformed");
     refused(EDITED("doll", "\"anatomy\":\"root\"", "\"anatomy\":\"spine\""), "spine is no anatomy of bone hips");
     refused(EDITED("doll", "\"anatomy\":\"neck\"", "\"anatomy\":\"wing\""), "wing is no anatomy of bone head");

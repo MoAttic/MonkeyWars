@@ -725,7 +725,7 @@ static void world_edges(void) {
 /* ---- pack.json ---- */
 
 #define HEX "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-#define HEAD "{\"format\":4,\"game\":\"g\",\"dump\":{\"id\":\"d\",\"sha256\":\"" HEX "\"}"
+#define HEAD "{\"format\":1,\"game\":\"g\",\"dump\":{\"id\":\"d\",\"sha256\":\"" HEX "\"}"
 #define ENTRY(path, size) "{\"path\":\"" path "\",\"size\":" size ",\"sha256\":\"" HEX "\"}"
 #define SPRITE(index, start, size, id, tags)                                                       \
     "{\"index\":" index ",\"start\":" start ",\"size\":" size ",\"id\":" id ",\"tags\":\"" tags    \
@@ -775,7 +775,7 @@ static void manifest_edges(void) {
         "{\"format\":02}",
         "{\"format\":-2}",
         "{\"format\":9999999999999999999999}",
-        "{\"game\":\"g\",\"format\":4}",
+        "{\"game\":\"g\",\"format\":1}",
         HEAD "}x",
         HEAD ",}",
         HEAD ",\"game\":\"g\"}",

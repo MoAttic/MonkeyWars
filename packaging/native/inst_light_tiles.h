@@ -2,7 +2,7 @@
 #ifndef INST_LIGHT_TILES_H
 #define INST_LIGHT_TILES_H
 /**
- * @module The reader of the tracked light files: motech.light-tiles/1 for the walls and motech.light-air/1 for the light in the air. Both
+ * @module The reader of the tracked light files: monkeywars.light-tiles/1 for the walls and monkeywars.light-air/1 for the light in the air. Both
  * give back every byte of the bake. The files state no wall. The caller makes the walls from the ROM of the player (inst_light_walls.h) and
  * gives their sizes here, in the order of inst_light_walls.
  *
@@ -14,7 +14,7 @@
  * scale of the light, and the crc32 of its texels. Then the size of the stream, and the stream.
  *
  * NNNN.air: MTLA and the version 1. A byte with the count of the builds, in the order of the tiles, each as the head of its
- * light_probes.bin from the origin to the scales, and the crc32 of its probes. Then the size of the stream, and the stream.
+ * light-probes.bin from the origin to the scales, and the crc32 of its probes. Then the size of the stream, and the stream.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -26,8 +26,8 @@ enum {
     INST_LIGHT_NAME_BYTES = 64,
     INST_LIGHT_CHANNELS = 4,
     INST_LIGHT_TEXEL = 3 + INST_LIGHT_CHANNELS, /* bytes of a texel: red, green, blue and the visibility of four lamps */
-    INST_LIGHT_PROBE = 37,                      /* bytes of a probe of light_probes.bin */
-    INST_LIGHT_AIR_HEAD = 44                    /* bytes of light_probes.bin from the origin to the scales */
+    INST_LIGHT_PROBE = 37,                      /* bytes of a probe of light-probes.bin */
+    INST_LIGHT_AIR_HEAD = 44                    /* bytes of light-probes.bin from the origin to the scales */
 };
 
 /** What stands before the stream of a tiles file. */
@@ -88,7 +88,7 @@ uint8_t *inst_light_tiles_unpack(const InstLightTiles *tiles, const int (*walls)
  * Unpacks the light in the air for one build.
  * @param air The head.
  * @param build Number of the build.
- * @return The probes of light_probes.bin, freed by the caller, or nullptr as above.
+ * @return The probes of light-probes.bin, freed by the caller, or nullptr as above.
  */
 uint8_t *inst_light_air_unpack(const InstLightAir *air, size_t build);
 #endif

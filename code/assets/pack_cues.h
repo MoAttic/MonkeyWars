@@ -21,7 +21,7 @@
 S_PackOwner *Pack_CueOwners(const Pack_Additive *pack, const Pack_PickupSet *pickups, S_PackSource *out);
 
 /**
- * Hides each owner that data/<pack>/cue-table.json does not answer for and each character that misses a document. A table
+ * Hides each owner that data/<pack>/cues.json does not answer for and each character that misses a document. A table
  * that is wrong as a whole refuses the pack, and so does data/<pack>/pickups.json or a pickup without its sounds. No
  * character is loaded here: its first use does that. It is a Pack_AdditiveCheckFn.
  * @param user Unused.

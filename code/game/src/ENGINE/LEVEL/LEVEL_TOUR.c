@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The intro of a pack arena. A cartridge level plays a camera track before the match. A pack arena has none and
- * flies the camera through its camera_tour.json once, or goes straight to the match when it has no such file. The arena of a pack
+ * flies the camera through its camera-tour.json once, or goes straight to the match when it has no such file. The arena of a pack
  * boss flies the pan of the boss instead, around the boss and the fighter of player 1.
  */
 #include "assets/pack_additive.h"

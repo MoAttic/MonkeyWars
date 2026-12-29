@@ -8,7 +8,7 @@ A pack says how a pickup shows and never what it does. The 25 health of every pa
 ## The file
 
 `data/<pack>/pickups.json` is optional. A pack without it keeps the look of the game. Its JSON Schema, with the span of every
-number, is [motech.pickup.v1.schema.json](../../code/assets/schemas/motech.pickup.v1.schema.json).
+number, is [motech.pickup.1.schema.json](../../code/assets/schemas/motech.pickup.1.schema.json).
 
 ```json
 {
@@ -54,7 +54,7 @@ The start of a room hands the pack id to `Pickup_FloorThemeSet`. The engine comp
 
 ## Sounds
 
-Each look is an owner of the kind `pickup` in `data/<pack>/cue-table.json`. The id of the base look is that of the pickup. The
+Each look is an owner of the kind `pickup` in `data/<pack>/cues.json`. The id of the base look is that of the pickup. The
 other two end in `.singleplayer` and `.multiplayer`. An owner answers for three cues, in `cues` or in `missing`.
 
 | Cue | Plays |

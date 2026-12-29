@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The camera tour of a pack arena: levels/<pack>/<arena>/camera_tour.json (motech.camera-tour/1). The camera
+ * @module The camera tour of a pack arena: levels/<pack>/<arena>/camera-tour.json (motech.camera-tour/1). The camera
  * flies straight from key to key. A key with cut keeps the seconds of the key before it and the camera jumps there.
  */
 #ifndef LEVEL_TOUR_H
@@ -16,7 +16,7 @@ typedef struct LevelTour LevelTour;
  * Reads the tour of one arena.
  * @param vfs The mounted VFS.
  * @param directory The arena directory, levels/<pack>/<arena>.
- * @param out Receives the tour, or null when the arena has no camera_tour.json or the read fails.
+ * @param out Receives the tour, or null when the arena has no camera-tour.json or the read fails.
  * @param why Receives one line with the file and the reason on failure.
  * @param capacity Size of why.
  * @return MOTECH_OK, also for an arena without a tour, or a negative MoTechStatus.

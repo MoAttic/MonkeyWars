@@ -185,8 +185,8 @@ static int ensure_packs(void)
     for (size_t i = 0; i < pack_count; i++) {
         if (packs[i].owner_count == 0)
             continue; /* nothing can ask for a cue of this pack */
-        char path[sizeof "data//cue-table.json" + S_CUE_PACK_ID];
-        (void)snprintf(path, sizeof path, "data/%s/cue-table.json", packs[i].id);
+        char path[sizeof "data//cues.json" + S_CUE_PACK_ID];
+        (void)snprintf(path, sizeof path, "data/%s/cues.json", packs[i].id);
         void *data = nullptr;
         size_t size = 0;
         char why[320] = "";

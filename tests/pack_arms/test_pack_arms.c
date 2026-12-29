@@ -19,6 +19,7 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
@@ -109,9 +110,13 @@ MoTechVfs *Geometry_ModelsVfs(void) { return s_vfs; }
 /* ---- the renderer, the sounds and the match, faked ---- */
 
 static struct { uint32_t keys[64]; size_t count; } s_models;
+static uint32_t s_drawn_key; /* of the model that was drawn last */
 static int s_drawn, s_queued, s_lines, s_lights, s_sounds, s_supplied;
 static char s_cues[512];
 static uint32_t s_random;
+static int s_high = 1; /* the option for the detail of the weapons */
+
+int use_hd_weapon_models(int mode) { return (void)mode, s_high; }
 
 bool Geometry_ModelHeld(uint32_t key) {
     for (size_t i = 0; i < s_models.count; i++) {
@@ -166,6 +171,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     (void)lit;
     (void)variation;
     Test_Check(*resource != NULL && matrix != NULL && segment == 1 && lights != NULL, "a drawn weapon has its model, its place and its light");
+    memcpy(&s_drawn_key, (const uint8_t *)*resource + 4, sizeof s_drawn_key);
     s_drawn++;
 }
 void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation) { Geometry_DrawModelResource(resource, matrix, 1, lights, NULL, variation); }
@@ -293,6 +299,10 @@ void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, 
 
 /* ---- the bench ---- */
 
+/* The weapon with a view in low detail too. */
+static const char s_document[] = "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_VIEW("low", "models/zest/view_low.glb") FX_ARMS_FILES
+    FX_ARMS_HIGH FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}";
+
 static void fill_pack(void) {
     static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken", "twin", "razor"};
     static const Pack_WeaponSource source = {.has = named, .pools = s_pools, .pool_count = 1};
@@ -307,7 +317,7 @@ static void fill_pack(void) {
     for (size_t i = 0; i < WEAPONS; i++) {
         char why[256];
         Pack_Weapon *weapon = &s_weapons[i];
-        Test_Check(Pack_WeaponParse(FX_ARMS, strlen(FX_ARMS), "zapper", &source, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
+        Test_Check(Pack_WeaponParse(i == 0 ? s_document : FX_ARMS, strlen(i == 0 ? s_document : FX_ARMS), "zapper", &source, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
         Com_Text(weapon->id, sizeof weapon->id, "%s", ids[i]);
         Com_Text(weapon->pack, sizeof weapon->pack, "zest");
         Com_Text(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
@@ -322,12 +332,11 @@ static void fill_pack(void) {
     Com_Text(razor->slot_group, sizeof razor->slot_group, "thrown");
     razor->rank = PACK_RANK_THROWN;
     razor->keys = PACK_KEYS_ENERGY;
-    razor->archetype = PACK_ARCHETYPE_BOOMERANG;
     razor->ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_NONE};
     razor->mode_count = 1;
     razor->modes[0] = (Pack_WeaponMode){.kind = PACK_FIRE_PROJECTILE, .damage = 12.0f, .head = 1.0f, .limb = 1.0f, .interval = 0.5f, .range = 80.0f, .pellets = 1,
                                         .projectile = {.model = "models/zest/shot.glb", .scale = 1.0f, .speed = 30.0f, .life = 1.0f, .turn_rate = 720.0f}};
-    Com_Text(s_weapons[2].spec.model_3p, sizeof s_weapons[2].spec.model_3p, "models/zest/gone.glb");
+    Com_Text(s_weapons[2].spec.model_world, sizeof s_weapons[2].spec.model_world, "models/zest/gone.glb");
     static const MoTechFs fs = {.kind = kind_of, .read = read_file};
     s_vfs = motech_vfs_create();
     motech_vfs_set_fs(s_vfs, &fs);
@@ -595,6 +604,24 @@ static void draws(void) {
     Test_Check(PackArms_MenuModel(BROKEN, &size) == 0 && PackArms_MenuModel(5, &size) == 0, "a hidden weapon and one of the cartridge have none");
 }
 
+/** The option for the detail of the weapons picks the view. A weapon without a low one shows its high one. */
+static void draws_in_low_detail(void) {
+    SharedPlayer *player = stand(500.0f);
+    const WeaponOperations *operations = Weapon_Info(player, ZAPPER)->operations;
+    Arm *arm = Arms_Of(ZAPPER);
+    operations->drawView(player, &g_defaultParticleLighting);
+    Test_Check(s_drawn == 1 && s_drawn_key == Arms_Model(arm, ARMS_PART_VIEW), "the high detail");
+    s_high = 0;
+    operations->drawView(player, &g_defaultParticleLighting);
+    Test_Check(s_drawn == 2 && s_drawn_key == Arms_Model(arm, ARMS_PART_VIEW_LOW) && s_drawn_key != Arms_Model(arm, ARMS_PART_VIEW),
+               "the low detail in the middle of a clip");
+    const CVector3 muzzle = Arms_Muzzle(player, arm);
+    Test_Check(isfinite(muzzle.x + muzzle.y + muzzle.z), "its muzzle has a place");
+    const Arm *bolt = Arms_Of(BOLT);
+    Test_Check(bolt != NULL && Arms_Detail(bolt) == PACK_DETAIL_HIGH && Arms_Detail(arm) == PACK_DETAIL_LOW, "a weapon without a low view keeps the high one");
+    s_high = 1;
+}
+
 /** The weapon check of the runner counts each mode by its shots and rations the rounds. */
 static void passes_a_check(void) {
     SharedPlayer *player = stand(500.0f);
@@ -662,6 +689,7 @@ int main(void) {
     comes_back();
     stands_in_the_loadout();
     draws();
+    draws_in_low_detail();
     passes_a_check();
     bots_use_them();
     PackArms_Shutdown();

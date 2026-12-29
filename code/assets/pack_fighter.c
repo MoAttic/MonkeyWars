@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks, ragdoll.json and gibs.json beside the
- * model. The forms are those of motech.rig/2, motech.clips/1, motech.ragdoll/3 and motech.gibs/1. A character without a
+ * model. The forms are those of motech.rig/1, motech.clips/1, motech.ragdoll/1 and motech.gibs/1. A character without a
  * gibs.json never comes apart. Every other defect refuses the character.
  *
  * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
@@ -488,7 +488,7 @@ static int read_doll(Reader *r, const char *directory)
 {
     static const char *const keys[] = {"schema", "joints"};
     Com_Json *doll = nullptr;
-    int status = document(r, directory, "ragdoll.json", "motech.ragdoll/3", keys, 2, nullptr, &doll);
+    int status = document(r, directory, "ragdoll.json", "motech.ragdoll/1", keys, 2, nullptr, &doll);
     if (status == MOTECH_OK) status = read_bones(r, Com_JsonMember(doll, "joints"));
     Com_JsonFree(doll);
     return status;
@@ -799,7 +799,7 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     char directory[2 * PACK_ID_BYTES + 8];
     format_text(directory, sizeof directory, "data/%s/%s", character->pack, character->id);
     Com_Json *rig = nullptr, *clips = nullptr;
-    int status = document(&r, directory, "rig.json", "motech.rig/2", rig_keys, 5, nullptr, &rig);
+    int status = document(&r, directory, "rig.json", "motech.rig/1", rig_keys, 5, nullptr, &rig);
     if (status == MOTECH_OK) status = read_rig(&r, rig);
     if (status == MOTECH_OK) status = document(&r, directory, "clips.json", "motech.clips/1", clip_keys, 4, nullptr, &clips);
     if (status == MOTECH_OK) status = read_clips(&r, clips);

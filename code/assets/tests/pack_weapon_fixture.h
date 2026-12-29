@@ -13,11 +13,11 @@
 #define FX_ARMS_POOL                                                                                                   \
     {.id = "cells", .title = "Cells", .kind = PACK_POOL_SHARED, .max = 60, .start = 24, .pickup_amount = 12, .fallback = PACK_AMMO_BULLETS}
 #define FX_ARMS_USE(group)                                                                                             \
-    "\"ammo_pool\":\"cells\",\"slot_group\":\"" group "\",\"archetype\":\"hitscan\",\"suppressed\":false,"
+    "\"ammo_pool\":\"cells\",\"slot_group\":\"" group "\",\"suppressed\":false,"
 #define FX_ARMS_FILES                                                                                                  \
-    "\"model_1p\":\"models/zest/view.glb\",\"model_3p\":\"models/zest/held.glb\",\"icon\":\"images/zest/icon.png\","
+    "\"model_world\":\"models/zest/held.glb\",\"icon\":\"images/zest/icon.png\","
 #define FX_ARMS_RIG                                                                                                    \
-    "\"rig_1p\":{\"joints\":[{\"name\":\"root\",\"parent\":-1},{\"name\":\"barrel\",\"parent\":0}],"                    \
+    "\"rig\":{\"joints\":[{\"name\":\"root\",\"parent\":-1},{\"name\":\"barrel\",\"parent\":0}],"                    \
     "\"tags\":[{\"tag\":\"tag_muzzle\",\"joint\":\"barrel\",\"position\":[0,0,0.5],\"rotation\":[0,0,0,1]},"            \
     "{\"tag\":\"tag_eject\",\"joint\":\"root\",\"position\":[0.1,0,0],\"rotation\":[0,0,0,1]}],"                        \
     "\"position\":[0,0,0],\"rotation\":[0,0,0,1],\"scale\":1},"
@@ -25,12 +25,15 @@
     "{\"name\":\"" name "\",\"frames\":" frames ",\"rate\":10,\"loop\":" loop ",\"offset\":" offset "}"
 /* Two joints of 28 bytes a frame: idle has two frames from byte 16 on, and the others share its first frame. */
 #define FX_ARMS_CLIPS                                                                                                  \
-    "\"clips_1p\":{\"tracks\":\"data/zest/zapper/view.bin\",\"clips\":[" FX_ARMS_CLIP("idle", "2", "true", "16") ","    \
+    "\"clips\":{\"tracks\":\"data/zest/zapper/view.bin\",\"clips\":[" FX_ARMS_CLIP("idle", "2", "true", "16") ","    \
     FX_ARMS_CLIP("raise", "1", "false", "16") "," FX_ARMS_CLIP("lower", "1", "false", "16") ","                         \
     FX_ARMS_CLIP("fire", "2", "false", "16") "," FX_ARMS_CLIP("reload", "1", "false", "16") ","                         \
-    FX_ARMS_CLIP("empty", "1", "true", "16") "]},"
+    FX_ARMS_CLIP("empty", "1", "true", "16") "]}"
+/* The weapon before the eye in one detail, high or low. */
+#define FX_ARMS_VIEW(detail, model) "\"" detail "\":{\"model\":\"" model "\"," FX_ARMS_RIG FX_ARMS_CLIPS "},"
+#define FX_ARMS_HIGH FX_ARMS_VIEW("high", "models/zest/view.glb")
 #define FX_ARMS_PLACES                                                                                                 \
-    "\"muzzle_3p\":[0,0.1,0.6],\"pickup_pose\":{\"position\":[0,0.2,0],\"rotation\":[0,0,0,1],\"scale\":1},"            \
+    "\"muzzle_world\":[0,0.1,0.6],\"pickup_pose\":{\"position\":[0,0.2,0],\"rotation\":[0,0,0,1],\"scale\":1},"            \
     "\"menu_preview\":{\"scale\":1.5,\"yaw\":30,\"pitch\":-10,\"y_offset\":0.1,\"spin_speed\":90},"
 #define FX_ARMS_AMMO                                                                                                   \
     "\"ammo\":{\"magazine\":12,\"reload_seconds\":1.5},"
@@ -52,11 +55,11 @@
 
 /** The document of the weapon zapper of the pack zest. */
 #define FX_ARMS                                                                                                        \
-    "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO \
+    "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_HIGH FX_ARMS_PLACES FX_ARMS_AMMO \
     FX_ARMS_MODES FX_ARMS_BOT "}"
 
 /** The files the document names. */
 #define FX_ARMS_NAMED                                                                                                  \
-    {"models/zest/view.glb", "models/zest/held.glb", "models/zest/shot.glb", "images/zest/icon.png", "data/zest/zapper/view.bin"}
+    {"models/zest/view.glb", "models/zest/view_low.glb", "models/zest/held.glb", "models/zest/shot.glb", "images/zest/icon.png", "data/zest/zapper/view.bin"}
 
 #endif

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The reader of motech.light-profile/2: what the running game takes from a profile, in its own units, and every refusal. */
+/* The reader of motech.light-profile/1: what the running game takes from a profile, in its own units, and every refusal. */
 #include "assets/pack_light_profile.h"
 
 #include <math.h>
@@ -21,7 +21,7 @@ const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
     "\"radius\":0.5,\"range\":20,\"shadow\":false,\"live\":true,\"direction\":[0,-1,0],\"inner\":30,\"outer\":60}"
 
 static const char document[] =
-    "{\"schema\":\"motech.light-profile/2\",\"level\":\"ragewars:0000\",\"scene\":{\"suns\":[{\"name\":\"sun\","
+    "{\"schema\":\"motech.light-profile/1\",\"level\":\"ragewars:0000\",\"scene\":{\"suns\":[{\"name\":\"sun\","
     "\"color\":[1,1,0.5],\"intensity\":2,\"direction\":[0,-1,0],\"angle\":0.5}],"
     "\"sky\":{\"color\":[0.5,0.5,1],\"intensity\":0.1,\"reach\":6,\"contact\":1},"
     "\"ground\":{\"color\":[1,0.5,0],\"intensity\":0.02},\"shadow_tint\":{\"color\":[0,0,1],\"intensity\":0.5},"
@@ -68,7 +68,7 @@ static void test_whole_profile(void) {
 static void test_refusals(void) {
     static const struct {
         const char *from, *to;
-    } rows[] = {{"light-profile/2", "light-profile/1"},
+    } rows[] = {{"light-profile/1", "light-profile/2"},
                 {"ragewars:0000", "ragewars:0001"},
                 {"\"ground\":{", "\"floor\":{"},
                 {"\"rim\":{\"color\":[1,1,1]", "\"rim\":{\"color\":[0,0,0]"},
@@ -137,7 +137,7 @@ static void test_live_limit(void) {
 static void test_file(void) {
     char root[64], why[200];
     fx_tree(root, sizeof root);
-    fx_write(root, "base", "levels/ragewars-light/0000/light_profile.json", document, strlen(document));
+    fx_write(root, "base", "levels/ragewars-light/0000/light-profile.json", document, strlen(document));
     MoTechVfs *vfs = fx_mount(root, nullptr);
     Pack_LightProfile p;
     CHECK(Pack_LightProfileLoad(vfs, 0, &p, why, sizeof why) == MOTECH_OK && p.light_count == 3);

@@ -53,7 +53,7 @@ static void write_rig(void)
 {
     static const char *const tags[] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
     char text[4096];
-    int n = snprintf(text, sizeof text, "{\"schema\":\"motech.rig/2\",\"upper\":[\"head\"],\"lower\":[\"hips\"],\"joints\":[");
+    int n = snprintf(text, sizeof text, "{\"schema\":\"motech.rig/1\",\"upper\":[\"head\"],\"lower\":[\"hips\"],\"joints\":[");
     for (int j = 0; j < JOINTS; ++j) {
         const float *hips = PLACES[0], *at = PLACES[j];
         n += snprintf(text + n, sizeof text - (size_t)n,
@@ -66,7 +66,7 @@ static void write_rig(void)
                       "%s{\"tag\":\"%s\",\"joint\":\"head\",\"position\":[0,0,0],\"rotation\":[0,0,0,1]}", t ? "," : "", tags[t]);
     format_text(text + n, sizeof text - (size_t)n, "]}");
     write_text("rig.json", text);
-    write_text("ragdoll.json", "{\"schema\":\"motech.ragdoll/3\",\"joints\":[{\"bone\":\"hips\",\"parent\":-1,\"anatomy\":\"root\","
+    write_text("ragdoll.json", "{\"schema\":\"motech.ragdoll/1\",\"joints\":[{\"bone\":\"hips\",\"parent\":-1,\"anatomy\":\"root\","
                                "\"mass\":1,\"strength\":0.5}]}");
 }
 

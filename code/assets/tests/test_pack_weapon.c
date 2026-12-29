@@ -56,20 +56,24 @@ static void whole(void) {
     const int status = parse(FX_ARMS, &spec, why);
     Test_Check(status == MOTECH_OK, why);
     Test_Check(strcmp(spec.slot_group, "cells") == 0 && spec.rank == PACK_RANK_POOL && spec.keys == PACK_KEYS_BULLETS &&
-                   spec.archetype == PACK_ARCHETYPE_HITSCAN && !spec.suppressed,
-               "the group with the keys of the fallback of its pool, and the archetype");
-    Test_Check(spec.joint_count == 2 && spec.joints[1].parent == 0 &&
-                   strcmp(spec.joints[1].name, "barrel") == 0,
+                   !spec.suppressed && !Pack_WeaponReturns(&spec),
+               "the group with the keys of the fallback of its pool");
+    const Pack_WeaponView *high = &spec.views[PACK_DETAIL_HIGH];
+    Test_Check(high->joint_count == 2 && high->joints[1].parent == 0 && strcmp(high->joints[1].name, "barrel") == 0,
                "the joints");
-    Test_Check(spec.tags[PACK_VIEW_MUZZLE].joint == 1 && spec.tags[PACK_VIEW_MUZZLE].position[2] == 0.5f &&
-                   spec.tags[PACK_VIEW_EJECT].joint == 0,
+    Test_Check(high->tags[PACK_VIEW_MUZZLE].joint == 1 && high->tags[PACK_VIEW_MUZZLE].position[2] == 0.5f &&
+                   high->tags[PACK_VIEW_EJECT].joint == 0,
                "the tags stand on their joints");
+    Test_Check(strcmp(high->model, "models/zest/view.glb") == 0 && strcmp(spec.model_world, "models/zest/held.glb") == 0 &&
+                   spec.muzzle_world[2] == 0.6f && spec.views[PACK_DETAIL_LOW].joint_count == 0 &&
+                   Pack_WeaponDetail(&spec, false) == PACK_DETAIL_HIGH,
+               "the models, and the high detail alone");
     Test_Check(strcmp(spec.menu_model, "models/zest/held.glb") == 0 && strcmp(spec.alt_icon, "images/zest/icon.png") == 0 &&
                    strcmp(spec.ammo_icon, "images/zest/icon.png") == 0 && spec.crosshair[0] == '\0',
                "the named stand-ins of the missing files");
     Test_Check(spec.preview.scale == 1.5f && spec.preview.yaw == 30 && spec.preview.pitch == -10 && spec.preview.spin_speed == 90,
                "the menu preview");
-    Test_Check(spec.clips[PACK_VIEW_IDLE].frames == 2 && spec.clips[PACK_VIEW_IDLE].loop && spec.clips[PACK_VIEW_ALT_FIRE].frames == 0,
+    Test_Check(high->clips[PACK_VIEW_IDLE].frames == 2 && high->clips[PACK_VIEW_IDLE].loop && high->clips[PACK_VIEW_ALT_FIRE].frames == 0,
                "the clips, and none for a name that is not there");
     Test_Check(spec.ammo.store == PACK_AMMO_POOL && strcmp(spec.ammo.pool->id, "cells") == 0 && spec.ammo.pool->max == 60 &&
                    spec.ammo.magazine == 12 && spec.ammo.start == 0,
@@ -83,7 +87,7 @@ static void whole(void) {
                "the second mode");
     Test_Check(spec.bot.range_max == 60 && spec.bot.lead == 0.8f, "the bot");
     Pack_WeaponFree(&spec);
-    Test_Check(spec.joints == nullptr, "a freed weapon is empty");
+    Test_Check(high->joints == nullptr, "a freed weapon is empty");
 }
 
 /**
@@ -100,13 +104,13 @@ static void swap(char out[TEXT], const char *old, const char *new) {
 }
 
 #define USE FX_ARMS_USE("cells")
-#define USED(pool, group, archetype, suppressed)                                                                       \
-    "\"ammo_pool\":\"" pool "\",\"slot_group\":\"" group "\",\"archetype\":\"" archetype "\",\"suppressed\":" suppressed ","
+#define USED(pool, group, suppressed)                                                                       \
+    "\"ammo_pool\":\"" pool "\",\"slot_group\":\"" group "\",\"suppressed\":" suppressed ","
 #define FREE "\"ammo\":{\"magazine\":0,\"reload_seconds\":0},"
 
 /**
  * Reads the document with another use and one mode that costs nothing.
- * @param use The fields from ammo_pool to suppressed.
+ * @param use The fields ammo_pool, slot_group and suppressed.
  * @param ammo The field ammo.
  * @param mode The mode.
  * @param spec Receives the weapon.
@@ -116,7 +120,7 @@ static void swap(char out[TEXT], const char *old, const char *new) {
 static int parse_use(const char *use, const char *ammo, const char *mode, Pack_WeaponSpec *spec, char why[256]) {
     char text[TEXT];
     Test_Check(Com_Format(text, sizeof text, "{%s%s%s%s\"modes\":[%s],%s}", FX_ARMS_HEAD("zapper"), use,
-                          FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES, ammo, mode, FX_ARMS_BOT),
+                          FX_ARMS_FILES FX_ARMS_HIGH FX_ARMS_PLACES, ammo, mode, FX_ARMS_BOT),
                "the document fits");
     return parse(text, spec, why);
 }
@@ -131,37 +135,37 @@ static int parse_use(const char *use, const char *ammo, const char *mode, Pack_W
 #define FED "\"ammo\":{\"magazine\":0,\"reload_seconds\":0,\"start\":50,\"pickup\":25},"
 
 /**
- * Each group gives its keys, and every archetype and group takes what fits it alone.
+ * Each group gives its keys and takes the first modes that fit it alone.
  */
 static void uses(void) {
     static const struct { const char *use, *ammo, *mode; Pack_Keys keys; Pack_GroupRank rank; Pack_AmmoStore store; } good[] = {
-        {USED("none", "melee", "melee_swing", "false"), FREE, SWING, PACK_KEYS_ENERGY, PACK_RANK_MELEE, PACK_AMMO_NONE},
-        {USED("none", "thrown", "boomerang", "false"), FREE, THROW, PACK_KEYS_ENERGY, PACK_RANK_THROWN, PACK_AMMO_NONE},
-        {USED("bullets", "bullets", "hitscan", "true"), FED, SHOOT, PACK_KEYS_BULLETS, PACK_RANK_GAME, PACK_AMMO_BULLETS},
-        {USED("energy", "explosives", "hitscan", "false"), FED, SHOOT, PACK_KEYS_EXPLOSIVES, PACK_RANK_GAME, PACK_AMMO_ENERGY},
-        {USED("cells", "power", "hitscan", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_GAME, PACK_AMMO_POOL},
-        {USED("sun", "sun", "hitscan", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_POOL, PACK_AMMO_POOL},
+        {USED("none", "melee", "false"), FREE, SWING, PACK_KEYS_ENERGY, PACK_RANK_MELEE, PACK_AMMO_NONE},
+        {USED("none", "thrown", "false"), FREE, THROW, PACK_KEYS_ENERGY, PACK_RANK_THROWN, PACK_AMMO_NONE},
+        {USED("bullets", "bullets", "true"), FED, SHOOT, PACK_KEYS_BULLETS, PACK_RANK_GAME, PACK_AMMO_BULLETS},
+        {USED("energy", "explosives", "false"), FED, SHOOT, PACK_KEYS_EXPLOSIVES, PACK_RANK_GAME, PACK_AMMO_ENERGY},
+        {USED("cells", "power", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_GAME, PACK_AMMO_POOL},
+        {USED("sun", "sun", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_POOL, PACK_AMMO_POOL},
     };
     static const struct { const char *use, *ammo, *mode, *why; } bad[] = {
-        {USED("none", "melee", "hitscan", "false"), FREE, COSTS("hitscan", "0", ""), "melee_swing"},
-        {USED("none", "thrown", "melee_swing", "false"), FREE, SWING, "thrown"},
-        {USED("none", "melee", "melee_swing", "false"), FREE, COSTS("hitscan", "0", ""), "archetype melee_swing"},
-        {USED("none", "thrown", "boomerang", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("0")), "turn_rate"},
-        {USED("none", "melee", "melee_swing", "true"), FREE, SWING, "suppressed"},
-        {USED("bullets", "bullets", "beam", "false"), FED, SHOOT, "archetype beam"},
-        {USED("bullets", "bullets", "projectile", "false"), FED, SHOOT, "archetype projectile"},
-        {USED("none", "melee", "melee_swing", "false"), FED, SWING, "ammo holds an unknown field"},
-        {USED("cells", "cells", "hitscan", "false"), FED, SHOOT, "ammo holds an unknown field"},
-        {USED("bullets", "bullets", "hitscan", "false"), FREE, SHOOT, "ammo has no start"},
-        {USED("sun", "energy", "hitscan", "false"), FREE, SHOOT, "power_pickup"},
-        {USED("sun", "sun", "hitscan", "false"), FREE, COSTS("hitscan", "4", ""), "ammo_pool holds"},
-        {USED("none", "melee", "melee_swing", "false"), FREE, COSTS("melee", "1", ""), "without ammunition"},
+        {USED("none", "melee", "false"), FREE, COSTS("hitscan", "0", ""), "of the kind melee"},
+        {USED("none", "thrown", "false"), FREE, SWING, "thrown"},
+        {USED("none", "melee", "false"), FREE, SWING "," COSTS("hitscan", "0", ""), "all melee"},
+        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720")), "all projectile"},
+        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("projectile", "0", FX_ARMS_SHOT("0")), "turn_rate"},
+        {USED("none", "melee", "true"), FREE, SWING, "suppressed"},
+        {USED("none", "melee", "false"), FED, SWING, "ammo holds an unknown field"},
+        {USED("cells", "cells", "false"), FED, SHOOT, "ammo holds an unknown field"},
+        {USED("bullets", "bullets", "false"), FREE, SHOOT, "ammo has no start"},
+        {USED("sun", "energy", "false"), FREE, SHOOT, "power_pickup"},
+        {USED("sun", "sun", "false"), FREE, COSTS("hitscan", "4", ""), "ammo_pool holds"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "1", ""), "without ammunition"},
     };
     Pack_WeaponSpec spec;
     char why[256];
     for (size_t i = 0; i < sizeof good / sizeof *good; ++i) {
         Test_Check(parse_use(good[i].use, good[i].ammo, good[i].mode, &spec, why) == MOTECH_OK, why);
         Test_Check(spec.keys == good[i].keys && spec.rank == good[i].rank && spec.ammo.store == good[i].store, good[i].use);
+        Test_Check(Pack_WeaponReturns(&spec) == (spec.rank == PACK_RANK_THROWN), "what turns comes back");
         Test_Check(spec.suppressed == (i == 2) && spec.ammo.start == (strcmp(good[i].ammo, FED) == 0 ? 50 : 0), good[i].use);
         Pack_WeaponFree(&spec);
     }
@@ -192,7 +196,13 @@ static void refused(void) {
         {USE, USE "\"menu_model\":null,", "menu_model"},
         {USE, USE "\"crosshair\":null,", "crosshair"},
         {"\"ammo_pool\":\"cells\"", "\"ammo_pool\":\"water\"", "ammo_pool"},
-        {"\"archetype\":\"hitscan\"", "\"archetype\":\"lob\"", "archetype"},
+        {USE, USE "\"archetype\":\"hitscan\",", "unknown"},
+        {USE, USE "\"model_1p\":\"models/zest/view.glb\",", "unknown"},
+        {"\"high\":", "\"low\":", "has no high"},
+        {"\"model_world\":", "\"held\":", "has no model_world"},
+        {USE, USE "\"low\":null,", "low is missing or no object"},
+        {USE, USE FX_ARMS_VIEW("low", "models/zest/gone.glb"), "gone.glb"},
+        {USE, USE "\"low\":{\"model\":\"models/zest/view_low.glb\"},", "low has no rig"},
         {"\"suppressed\":false", "\"suppressed\":true", "muzzle_light"},
         {"\"suppressed\":false", "\"suppressed\":0", "suppressed"},
         {FX_ARMS_AMMO, "\"ammo\":null,", "ammo is missing or no object"},
@@ -203,7 +213,7 @@ static void refused(void) {
         {"\"name\":\"barrel\"", "\"name\":\"root\"", "joints[1]"},
         {"tag_eject", "tag_muzzle", "tags[1]"},
         {"\"joint\":\"barrel\"", "\"joint\":\"stock\"", "tags[0]"},
-        {"\"rotation\":[0,0,0,1],\"scale\":1}", "\"rotation\":[0,0,0,0.5],\"scale\":1}", "rig_1p"},
+        {"\"rotation\":[0,0,0,1],\"scale\":1}", "\"rotation\":[0,0,0,0.5],\"scale\":1}", "high.rig"},
         {"\"name\":\"empty\"", "\"name\":\"charge\"", "empty"},
         {"\"name\":\"empty\"", "\"name\":\"idle\"", "clips[5]"},
         {"\"rate\":10", "\"rate\":0", "rate"},
@@ -230,12 +240,36 @@ static void refused(void) {
         if (!strstr(why, bad[i].why))
             (void)fprintf(stderr, "the reason is: %s\n", why);
         Test_Check(strstr(why, bad[i].why) != nullptr, bad[i].why);
-        Test_Check(spec.joints == nullptr && spec.mode_count == 0, "a refused weapon is empty");
+        Test_Check(spec.views[PACK_DETAIL_HIGH].joints == nullptr && spec.views[PACK_DETAIL_LOW].joints == nullptr && spec.mode_count == 0,
+                   "a refused weapon is empty");
     }
     Pack_WeaponSpec spec;
     char why[256];
     Test_Check(parse("[", &spec, why) == MOTECH_ERR_FORMAT, "a text that is no JSON");
     Test_Check(Pack_WeaponParse("{}", 2, "zapper", nullptr, &spec, why, sizeof why) == MOTECH_ERR_INVALID, "no source");
+}
+
+/**
+ * A weapon may bring a view in low detail beside the high one, with the same clips.
+ */
+static void low_detail(void) {
+    static const char low[] = FX_ARMS_VIEW("low", "models/zest/view_low.glb");
+    static const char last[] = FX_ARMS_CLIP("empty", "1", "true", "16");
+    char text[TEXT], uneven[TEXT], why[256];
+    Pack_WeaponSpec spec;
+    swap(text, USE, USE FX_ARMS_VIEW("low", "models/zest/view_low.glb"));
+    Test_Check(parse(text, &spec, why) == MOTECH_OK, why);
+    Test_Check(strcmp(spec.views[PACK_DETAIL_LOW].model, "models/zest/view_low.glb") == 0 && spec.views[PACK_DETAIL_LOW].joint_count == 2 &&
+                   strcmp(spec.views[PACK_DETAIL_HIGH].model, "models/zest/view.glb") == 0,
+               "both details");
+    Test_Check(Pack_WeaponDetail(&spec, false) == PACK_DETAIL_LOW && Pack_WeaponDetail(&spec, true) == PACK_DETAIL_HIGH, "each when it is asked for");
+    Pack_WeaponFree(&spec);
+    Test_Check(spec.views[PACK_DETAIL_LOW].joints == nullptr, "and both are freed");
+    const char *start = strstr(text, low), *at = start ? strstr(start, last) : nullptr; /* one more clip in the low detail alone */
+    Test_Check(at != nullptr, "the last clip of the low detail");
+    Test_Check(Com_Format(uneven, sizeof uneven, "%.*s%s,%s", (int)(at - text), text, FX_ARMS_CLIP("charge", "1", "true", "16"), at),
+               "the document fits");
+    Test_Check(parse(uneven, &spec, why) == MOTECH_ERR_FORMAT && strstr(why, "the clip charge is not in both"), why);
 }
 
 /* ---- the tracks, from a file system in memory ---- */
@@ -330,29 +364,30 @@ static void poses(void) {
     motech_vfs_set_fs(vfs, &fs);
     Test_Check(motech_vfs_add_layer(vfs, "test", "@test") == MOTECH_OK, "the layer in memory");
     Test_Check(parse(FX_ARMS, &spec, why) == MOTECH_OK, why);
+    const Pack_WeaponView *view = &spec.views[PACK_DETAIL_HIGH];
     fill_track();
-    Test_Check(Pack_WeaponTracksLoad(vfs, &spec, &tracks, why, sizeof why) == MOTECH_OK, why);
+    Test_Check(Pack_WeaponTracksLoad(vfs, view, &tracks, why, sizeof why) == MOTECH_OK, why);
     Test_Check(tracks.keys[PACK_VIEW_IDLE] && !tracks.keys[PACK_VIEW_CHARGE], "keys for each clip that is there");
     float at[2][16];
-    Pack_WeaponPoseAt(&spec, &tracks, PACK_VIEW_IDLE, 0.05f, at); /* half a frame of a loop */
+    Pack_WeaponPoseAt(view, &tracks, PACK_VIEW_IDLE, 0.05f, at); /* half a frame of a loop */
     Test_Check(close_to(at[0][12], 1) && close_to(at[1][12], 1) && close_to(at[1][13], 1), "the joints between two frames");
     Test_Check(close_to(at[1][0], cosf(0.785398f)) && close_to(at[1][1], sinf(0.785398f)), "and their turn");
-    Pack_WeaponPoseAt(&spec, &tracks, PACK_VIEW_IDLE, 0.15f, at);
+    Pack_WeaponPoseAt(view, &tracks, PACK_VIEW_IDLE, 0.15f, at);
     Test_Check(close_to(at[0][12], 1), "a loop runs back to its first frame");
-    Pack_WeaponPoseAt(&spec, &tracks, PACK_VIEW_FIRE, 9, at);
+    Pack_WeaponPoseAt(view, &tracks, PACK_VIEW_FIRE, 9, at);
     Test_Check(close_to(at[0][12], 2), "any other clip holds its last frame");
-    Test_Check(close_to(Pack_WeaponClipSeconds(&spec, PACK_VIEW_IDLE), 0.2f) && Pack_WeaponClipSeconds(&spec, PACK_VIEW_CHARGE) == 0,
+    Test_Check(close_to(Pack_WeaponClipSeconds(view, PACK_VIEW_IDLE), 0.2f) && Pack_WeaponClipSeconds(view, PACK_VIEW_CHARGE) == 0,
                "the length of a clip");
     Pack_WeaponTracksFree(&tracks);
 
     track_size = TRACK_BYTES - 1;
-    Test_Check(Pack_WeaponTracksLoad(vfs, &spec, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "past the file"), why);
+    Test_Check(Pack_WeaponTracksLoad(vfs, view, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "past the file"), why);
     track_size = TRACK_BYTES;
     track[8] = 3;
-    Test_Check(Pack_WeaponTracksLoad(vfs, &spec, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "MTCL"), why);
+    Test_Check(Pack_WeaponTracksLoad(vfs, view, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "MTCL"), why);
     fill_track();
     memset(track + 16 + 12, 0, 16);
-    Test_Check(Pack_WeaponTracksLoad(vfs, &spec, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "unit length"), why);
+    Test_Check(Pack_WeaponTracksLoad(vfs, view, &tracks, why, sizeof why) == MOTECH_ERR_FORMAT && strstr(why, "unit length"), why);
     Test_Check(tracks.storage == nullptr, "refused tracks are empty");
     Pack_WeaponFree(&spec);
     motech_vfs_destroy(vfs);
@@ -366,6 +401,7 @@ int main(void) {
     whole();
     uses();
     refused();
+    low_detail();
     poses();
     return 0;
 }

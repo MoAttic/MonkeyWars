@@ -14,7 +14,7 @@
     "{\"owner\":" YARD ",\"cue\":\"" cue "\",\"pick\":\"" pick "\",\"path\":\"" path "\",\"gain\":1,\"falloff\":0,"     \
     "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
 #define TABLE(missing, rows)                                                                                          \
-    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" YARD ",\"missing\":[" missing "]}],"   \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" YARD ",\"missing\":[" missing "]}],"   \
     "\"cues\":[" rows "]}"
 /* every level cue but pickup and lift */
 #define REST "\"ambient\",\"water\",\"door\",\"portal\",\"hazard\""
@@ -39,7 +39,7 @@ static bool refused(const char *json, const S_PackSource *pack, const char *word
     int fault = 0;
     return S_PackCuesCheck(json, strlen(json), pack, has, "audio/fixture/gone.wav", why, sizeof why, &fault) ==
                MOTECH_ERR_FORMAT &&
-           strstr(why, "data/fixture/cue-table.json") && strstr(why, word);
+           strstr(why, "data/fixture/cues.json") && strstr(why, word);
 }
 
 /** Serves the good table. */
@@ -47,7 +47,7 @@ static int read_good(const MoTechHost *host, const char *path, void **data, size
 {
     static char table[sizeof good];
     (void)host;
-    CHECK(strcmp(path, "data/fixture/cue-table.json") == 0);
+    CHECK(strcmp(path, "data/fixture/cues.json") == 0);
     memcpy(table, good, sizeof good);
     *data = table;
     *size = sizeof good - 1;
@@ -76,7 +76,7 @@ static void check_weapon_owner(void)
 {
 #define GUN "{\"kind\":\"weapon\",\"id\":\"zapper\"}"
 #define GUN_TABLE(missing, cue)                                                                                        \
-    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" GUN ",\"missing\":[" missing "]}],"   \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" GUN ",\"missing\":[" missing "]}],"   \
     "\"cues\":[{\"owner\":" GUN ",\"cue\":\"" cue "\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,"   \
     "\"falloff\":0,\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}]}"
 #define SILENT "\"raise\",\"lower\",\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\",\"explode\""
@@ -102,7 +102,7 @@ static void check_refusals(void)
     int fault = 0;
     CHECK(S_PackCuesCheck(good, strlen(good), &fixture, has, nullptr, why, sizeof why, &fault) == MOTECH_OK && fault == -1);
     CHECK(S_PackCuesCheck(good, strlen(good), &fixture, nullptr, nullptr, why, sizeof why, &fault) == MOTECH_ERR_INVALID);
-    CHECK(refused("[]", &fixture, "motech.cues/2"));
+    CHECK(refused("[]", &fixture, "motech.cues/1"));
     CHECK(refused(TABLE(REST ",\"lift\"", ""), &fixture, "cue pickup is in neither"));
     CHECK(refused(TABLE(REST ",\"lift\",\"pickup\"", ROW("lift", "random", "audio/fixture/a.wav")), &fixture,
                   "cue lift is in cues and in missing"));
@@ -149,7 +149,7 @@ static void check_pickups(void)
 {
 #define SOLO "{\"kind\":\"pickup\",\"id\":\"health_25.singleplayer\"}"
 #define SOLO_TABLE(missing)                                                                                            \
-    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SOLO ",\"missing\":[" missing "]}],\"cues\":[]}"
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SOLO ",\"missing\":[" missing "]}],\"cues\":[]}"
     static const S_PackOwner looks[] = {{S_OWNER_PICKUP, "health_25.singleplayer", false}};
     const S_PackSource pack = {.id = "fixture", .owners = looks, .owner_count = 1};
     char why[320];
@@ -170,7 +170,7 @@ static void check_quip(void)
     "{\"owner\":" SCOUT ",\"cue\":\"quip\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,\"falloff\":0,"      \
     "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
 #define SPEECH(missing, quip, rows)                                                                                    \
-    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SCOUT ",\"missing\":[" missing "]" quip        \
+    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SCOUT ",\"missing\":[" missing "]" quip        \
     "}],\"cues\":[" rows "]}"
     static const S_PackOwner scouts[] = {{S_OWNER_CHARACTER, "scout", false}};
     const S_PackSource pack = {.id = "fixture", .owners = scouts, .owner_count = 1};

@@ -430,7 +430,7 @@ static void place_shot(Shot *shot) {
 static void turn_back(Shot *shot) {
     const Pack_WeaponSpec *spec = shot->arm->spec;
     const float life = spec->modes[shot->mode].projectile.life;
-    if (spec->archetype != PACK_ARCHETYPE_BOOMERANG || shot->returns || shot->flight.left > 0.5f * life)
+    if (!Pack_WeaponReturns(spec) || shot->returns || shot->flight.left > 0.5f * life)
         return;
     shot->returns = true;
     shot->target = shot->owner;

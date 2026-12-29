@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The strict reader of camera_tour.json and the flight between its keys. */
+/* The strict reader of camera-tour.json and the flight between its keys. */
 #include "level/level_tour.h"
 
 #include <math.h>
@@ -98,7 +98,7 @@ const char *LevelTour_Read(const Com_Json *doc, LevelTour **out, int *status) {
 int LevelTour_Load(MoTechVfs *vfs, const char *directory, LevelTour **out, char *why, size_t capacity) {
     char path[192];
     *out = nullptr;
-    if (snprintf(path, sizeof path, "%s/camera_tour.json", directory) >= (int)sizeof path) {
+    if (snprintf(path, sizeof path, "%s/camera-tour.json", directory) >= (int)sizeof path) {
         (void)snprintf(why, capacity, "%s: the path is too long", directory);
         return MOTECH_ERR_INVALID;
     }

@@ -2,7 +2,7 @@
 /**
  * @module The extended save of one player. The document in memory is the save, so what another build added to it stays.
  *
- *   {"schema": "motech.save/1",
+ *   {"schema": "monkeywars.save/1",
  *    "packs": {"<pack>": {"matches": 3, "wins": 2, "frags": 31, "steps": ["<step>"]}},
  *    "trials": {"<map>": {"done": true, "bosses": ["<boss>"], "run": {...}, "scores": [...]}}}
  */
@@ -112,7 +112,7 @@ static int add_once(Com_Json *object, const char *key, const char *text) {
  * @param fs The file seam. It outlives the save.
  * @param path The file, or nullptr for a save in memory alone. A missing file is an empty save.
  * @param out Receives the save, which PlayerSave_Close frees.
- * @return MOTECH_OK, MOTECH_ERR_FORMAT for a file that is no motech.save/1 document, or the error of the read. A refused file
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT for a file that is no monkeywars.save/1 document, or the error of the read. A refused file
  *        is left as it is, with the reason on stderr.
  */
 int PlayerSave_Open(const MoTechFs *fs, const char *path, PlayerSave **out) {

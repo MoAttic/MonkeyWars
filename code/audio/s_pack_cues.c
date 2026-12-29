@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The reader of data/<pack>/cue-table.json (motech.cues/2). A table is taken whole or refused whole. What it says
+ * @module The reader of data/<pack>/cues.json (motech.cues/1). A table is taken whole or refused whole. What it says
  * about a hidden owner is read over.
  */
 #include <stdarg.h>
@@ -46,7 +46,7 @@ typedef struct Reader {
 [[gnu::format(printf, 2, 3)]] static int refuse(const Reader *reader, const char *format, ...)
 {
     if (reader->why && reader->capacity) {
-        const int used = snprintf(reader->why, reader->capacity, "data/%s/cue-table.json: ", reader->pack->id);
+        const int used = snprintf(reader->why, reader->capacity, "data/%s/cues.json: ", reader->pack->id);
         if (used >= 0 && (size_t)used < reader->capacity) {
             va_list arguments;
             va_start(arguments, format);
@@ -278,9 +278,9 @@ static int read_table(Reader *reader, const Com_Json *doc, S_PackTable *table)
     const char *id = text_of(doc, "pack");
     const Com_Json *owners = Com_JsonMember(doc, "owners");
     const Com_Json *cues = Com_JsonMember(doc, "cues");
-    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/2") != 0 || !id ||
+    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/1") != 0 || !id ||
         strcmp(id, reader->pack->id) != 0 || !Com_JsonIsArray(owners) || !Com_JsonIsArray(cues))
-        return refuse(reader, "not a motech.cues/2 table of this pack. Make the pack again");
+        return refuse(reader, "not a motech.cues/1 table of this pack. Make the pack again");
     int status = read_owners(reader, owners);
     if (status != MOTECH_OK)
         return status;

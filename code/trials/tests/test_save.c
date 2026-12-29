@@ -186,7 +186,7 @@ static void bad_runs_are_refused(void) {
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         char text[256];
         TrialsRun run;
-        Com_Text(text, sizeof text, "{\"schema\": \"motech.save/1\", \"trials\": {\"catacombs\": {\"run\": %s}}}", bad[i].run);
+        Com_Text(text, sizeof text, "{\"schema\": \"monkeywars.save/1\", \"trials\": {\"catacombs\": {\"run\": %s}}}", bad[i].run);
         set_file(text);
         PlayerSave *save = open_save();
         Test_Check(PlayerSave_GetRun(save, Trials_Endless(), &run) == bad[i].status && run.phase == TRIALS_PHASE_NONE, bad[i].run);
@@ -196,7 +196,7 @@ static void bad_runs_are_refused(void) {
 
 /** A file that is no save, or that cannot be read, is refused and stays. A member of another build stays in the file. */
 static void files_are_kept(void) {
-    static const char *const bad[] = {"{", "[]", "{\"schema\": \"motech.save/2\"}", "{\"schema\": 1}"};
+    static const char *const bad[] = {"{", "[]", "{\"schema\": \"monkeywars.save/2\"}", "{\"schema\": 1}"};
     PlayerSave *save = nullptr;
     const int writes = s_writes;
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
@@ -208,7 +208,7 @@ static void files_are_kept(void) {
     s_read = MOTECH_OK;
     Test_Check(s_writes == writes, "no refused file is written");
 
-    set_file("{\"schema\": \"motech.save/1\", \"later\": 7}");
+    set_file("{\"schema\": \"monkeywars.save/1\", \"later\": 7}");
     save = again(open_save());
     s_file[s_size] = '\0';
     Test_Check(strstr(s_file, "\"later\": 7") != nullptr && s_folders > 0, "an unknown member stays");

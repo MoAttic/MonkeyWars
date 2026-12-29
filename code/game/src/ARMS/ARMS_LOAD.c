@@ -8,9 +8,11 @@
 #include <string.h>
 
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "RENDER/GEOMETRY_MODEL.H"
@@ -48,8 +50,9 @@ static uint32_t key_of(int number, ArmsPart part) {
  */
 static const char *path_of(const Pack_WeaponSpec *spec, ArmsPart part) {
     switch (part) {
-    case ARMS_PART_VIEW: return spec->model_1p;
-    case ARMS_PART_HELD: return spec->model_3p;
+    case ARMS_PART_VIEW: return spec->views[PACK_DETAIL_HIGH].model;
+    case ARMS_PART_VIEW_LOW: return spec->views[PACK_DETAIL_LOW].model;
+    case ARMS_PART_HELD: return spec->model_world;
     case ARMS_PART_MENU: return spec->menu_model;
     case ARMS_PART_SHOT: return spec->modes[0].projectile.model;
     case ARMS_PART_SHOT_ALT: return spec->modes[1].projectile.model;
@@ -102,16 +105,19 @@ static float centre(Pack_Model *model) {
  * @return NULL for a good one, else the reason.
  */
 static const char *fit(Arm *arm, ArmsPart part, Pack_Model *model) {
-    if (part != ARMS_PART_VIEW && model->bone_count != 0)
+    const bool viewed = part == ARMS_PART_VIEW || part == ARMS_PART_VIEW_LOW;
+    if (!viewed && model->bone_count != 0)
         return "has a skin and is no first person model";
-    if (part == ARMS_PART_VIEW) {
-        if (model->bone_count != arm->spec->joint_count)
-            return "has another number of joints than rig_1p";
-        if (arm->inverse == NULL) {
-            arm->inverse = malloc((size_t)model->bone_count * sizeof *arm->inverse);
-            if (arm->inverse == NULL)
+    if (viewed) {
+        const Pack_ViewDetail detail = part == ARMS_PART_VIEW ? PACK_DETAIL_HIGH : PACK_DETAIL_LOW;
+        float (**inverse)[16] = &arm->inverse[detail];
+        if (model->bone_count != arm->spec->views[detail].joint_count)
+            return "has another number of joints than its rig";
+        if (*inverse == NULL) {
+            *inverse = malloc((size_t)model->bone_count * sizeof **inverse);
+            if (*inverse == NULL)
                 G_Fatal("Arms: no memory for %s", arm->weapon->name);
-            memcpy(arm->inverse, model->bind, (size_t)model->bone_count * sizeof *arm->inverse);
+            memcpy(*inverse, model->bind, (size_t)model->bone_count * sizeof **inverse);
         }
     }
     if (part == ARMS_PART_MENU) {
@@ -120,6 +126,15 @@ static const char *fit(Arm *arm, ArmsPart part, Pack_Model *model) {
             return "has no size";
     }
     return NULL;
+}
+
+/**
+ * Finds the detail that the game draws the weapon before the eye in now, by the option and the number of views.
+ * @param arm The weapon.
+ * @return The detail.
+ */
+Pack_ViewDetail Arms_Detail(const Arm *arm) {
+    return Pack_WeaponDetail(arm->spec, use_hd_weapon_models(g_gameSession.players->active.count) != 0);
 }
 
 /**
@@ -301,9 +316,12 @@ Arm *Arms_Of(int number) {
         make_record(arm);
         s_arms[place] = arm;
     }
-    if (arm->tracks.storage == NULL) {
+    for (size_t detail = 0; detail < PACK_DETAILS; ++detail) {
+        const Pack_WeaponView *view = &arm->spec->views[detail];
+        if (view->joint_count == 0 || arm->tracks[detail].storage != NULL)
+            continue;
         char why[WHY_BYTES];
-        const int status = Pack_WeaponTracksLoad(Geometry_ModelsVfs(), arm->spec, &arm->tracks, why, sizeof why);
+        const int status = Pack_WeaponTracksLoad(Geometry_ModelsVfs(), view, &arm->tracks[detail], why, sizeof why);
         if (status == MOTECH_ERR_NOMEM)
             G_Fatal("Arms: no memory for %s", weapon->name);
         if (status != MOTECH_OK) {
@@ -505,8 +523,10 @@ void PackArms_Shutdown(void) {
             continue;
         for (int part = 0; part < ARMS_PARTS; ++part)
             Geometry_ModelDrop(key_of(arm->number, (ArmsPart)part));
-        Pack_WeaponTracksFree(&arm->tracks);
-        free(arm->inverse);
+        for (size_t detail = 0; detail < PACK_DETAILS; ++detail) {
+            Pack_WeaponTracksFree(&arm->tracks[detail]);
+            free(arm->inverse[detail]);
+        }
         free(arm);
     }
     free((void *)s_arms);

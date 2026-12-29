@@ -60,7 +60,7 @@ is refused. The archive is a stored (uncompressed) ZIP, alone in its folder. Fol
 Packs are read at start, in order of their id, and mounted over the game editions. **Refresh** reads those added
 since and puts them after the ones already held. A pack is refused, with its
 name, the file and the reason on stderr, when it holds a path that the game or another pack holds, or when `pack.json`
-(`motech.pack/2`) or `data/<pack>/cue-table.json` is missing or wrong as a whole. One entry that does not fit is hidden
+(`motech.pack/1`) or `data/<pack>/cues.json` is missing or wrong as a whole. One entry that does not fit is hidden
 alone, with its reason on stderr: it is malformed, misses a file, shares its id or order with an earlier one, is not
 answered for by the cue table or does not load. An unlock step skips a hidden entry, and a list whose open entries are
 all hidden opens its first one. Arenas have no fixed limit. An arena is named `<pack>:<arena>`, such as `fixture:yard`.
@@ -94,7 +94,7 @@ must lie on the navmesh, or the arena is refused.
 
 ### Camera tour
 
-`camera_tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the
+`camera-tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the
 camera of a cartridge level. A stick or any other button does not end it. The log names its start, `showcase: intro started`.
 
 ### Music, characters and pickups
@@ -133,7 +133,7 @@ folder name. A mod whose `mod.json` is not valid is left out of the menu, and th
 
 Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `atmosphere.json` beside it. The game
 holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its
-place. Ship both files or neither. `code/assets/overlays/schemas` states the formats. Lengths are in metres, at 50 world
+place. Ship both files or neither. `code/assets/schemas` states the formats. Lengths are in metres, at 50 world
 units a metre.
 
 The shipped pairs hold a sun and a fill and no lamp. A lamp of yours should stand at a source that the level shows. The
@@ -144,7 +144,7 @@ the sky, and a lamp shines 12 metres at most. A self lit surface, whose colour h
 atmosphere.
 
 A level with a light profile and baked light takes these in place of `lights.json`: `levels/ragewars-light/NNNN/` holds
-`light_profile.json`, `baked_light.json`, `baked_light.bin` and `light_probes.bin`, and `textures/ragewars-light/` the
+`light-profile.json`, `baked-light.json`, `baked-light.bin` and `light-probes.bin`, and `textures/ragewars-light/` the
 images they name. The bake belongs to one profile by its sha256, and a level whose two files do not fit stops the game
 at load. No lamp is drawn.
 

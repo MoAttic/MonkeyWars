@@ -81,10 +81,7 @@ static void damaged_packs(void) {
 
     const InstDump *d = &dumps[0];
     verify_manifest("ok.pk3", manifest(INST_FORMAT, d, d->sha256, "x"), INST_ASSETS_OK, "verified");
-    verify_manifest("newer.pk3", manifest(INST_FORMAT + 1, d, d->sha256, "x"), INST_ASSETS_NEWER,
-                    "newer version");
-    verify_manifest("older.pk3", manifest(INST_FORMAT - 1, d, d->sha256, "x"), INST_ASSETS_OLDER,
-                    "older version");
+    verify_manifest("four.pk3", manifest(4, d, d->sha256, "x"), INST_ASSETS_OLDER, "another version");
     verify_manifest("sha.pk3", manifest(INST_FORMAT, d, dumps[1].sha256, "x"), INST_ASSETS_DAMAGED,
                     "cannot run");
     verify_manifest("unsupported.pk3", manifest(INST_FORMAT, &dumps[2], dumps[2].sha256, "x"),
@@ -147,7 +144,6 @@ static void launch_checks(void) {
     const char *second = path_of("%s/games/ragewars/us-rev1.pk3", user);
     const InstDump *d = &dumps[0], *laid = &dumps[1];
     char *good = manifest(INST_FORMAT, d, d->sha256, "x");
-    char *newer = manifest(INST_FORMAT + 1, d, d->sha256, "x");
     char *hollow = manifest(INST_FORMAT, laid, laid->sha256, "ragewars-us-rev1-pack-10 x");
 
     /* A payload that no longer matches its CRC-32 is not read at launch, and an import still refuses it. */
@@ -158,12 +154,9 @@ static void launch_checks(void) {
     CHECK(assets.dump == d && !strcmp(assets.cart, first));
     verify(first, INST_ASSETS_DAMAGED, "checksum mismatch");
 
-    /* A newer pack later in catalog order would decide the result if the check opened it. */
-    install(second, "launch-newer.pk3", newer);
-    CHECK(inst_assets_check(&assets, &game, user, NULL) == INST_ASSETS_OK && assets.dump == d);
-    install(first, "launch-newer-first.pk3", newer);
+    /* The first usable pack in catalog order decides, whatever stands behind it. */
     install(second, "launch-hollow.pk3", hollow);
-    launch_refuses(user, INST_ASSETS_NEWER, "newer version");
+    CHECK(inst_assets_check(&assets, &game, user, NULL) == INST_ASSETS_OK && assets.dump == d);
 
     CHECK(remove(first) == 0);
     launch_refuses(user, INST_ASSETS_DAMAGED, "lacks its audio");
@@ -175,7 +168,6 @@ static void launch_checks(void) {
     spill_text(first, "no central directory");
     launch_refuses(user, INST_ASSETS_DAMAGED, "unreadable");
     free(good);
-    free(newer);
     free(hollow);
 }
 

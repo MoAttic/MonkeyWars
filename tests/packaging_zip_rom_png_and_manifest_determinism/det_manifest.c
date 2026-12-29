@@ -9,7 +9,7 @@
 
 #define HEX "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 #define HEAD                                                                                       \
-    "{\"format\": 4, \"game\": \"syn\", \"dump\": {\"id\": \"one\", \"sha256\": \"" HEX "\"}"
+    "{\"format\": 1, \"game\": \"syn\", \"dump\": {\"id\": \"one\", \"sha256\": \"" HEX "\"}"
 #define ITEM "{\"path\": \"a\", \"size\": 1, \"sha256\": \"" HEX "\"}"
 #define WORLD ", \"world\": {\"overlay\": 1, \"pristine\": \"" HEX "\""
 #define SPRITE(index, start)                                                                       \
@@ -126,7 +126,7 @@ static void refusals(void) {
         "{\"game\": \"syn\"}",
         "{\"format\": 0}",
         "{\"format\": 02}",
-        "{\"format\": 4}",
+        "{\"format\": 1}",
         HEAD "} x",
         HEAD ",}",
         HEAD ", \"game\": \"syn\"}",

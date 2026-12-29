@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "motech.pickup.v1",
   "title": "Pickups",
-  "description": "How the pickups of an additive pack look, move and shine. The file is data/<pack>/pickups.json and is optional. A member is required unless its description says optional, and no other member is allowed. The sounds stand in cue-table.json. The rules a schema cannot state are in pack_pickup.h.",
+  "description": "How the pickups of an additive pack look, move and shine. The file is data/<pack>/pickups.json and is optional. A member is required unless its description says optional, and no other member is allowed. The sounds stand in cues.json. The rules a schema cannot state are in pack_pickup.h.",
   "type": "object",
   "required": ["schema", "pack", "pickups"],
   "additionalProperties": false,

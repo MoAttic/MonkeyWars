@@ -20,7 +20,7 @@ static int load(const char *text, LevelTour **tour, char *why, size_t capacity) 
     char root[64];
     fx_tree(root, sizeof root);
     if (text)
-        fx_write(root, "base", YARD "/camera_tour.json", text, strlen(text));
+        fx_write(root, "base", YARD "/camera-tour.json", text, strlen(text));
     MoTechVfs *vfs = fx_mount(root, nullptr);
     const int status = LevelTour_Load(vfs, YARD, tour, why, capacity);
     motech_vfs_destroy(vfs);
@@ -79,7 +79,7 @@ static void test_refusals(void) {
         LevelTour *tour = nullptr;
         char why[256] = "";
         CHECK(load(bad[i], &tour, why, sizeof why) == MOTECH_ERR_FORMAT && !tour);
-        CHECK(strstr(why, YARD "/camera_tour.json: ") == why);
+        CHECK(strstr(why, YARD "/camera-tour.json: ") == why);
     }
 }
 

@@ -25,7 +25,7 @@ static uint32_t word(const uint8_t *p) {
 
 /**
  * Copies the keys of the clips and checks each.
- * @param spec The weapon.
+ * @param view The view.
  * @param bytes The file.
  * @param size Its length.
  * @param out The tracks, whose storage holds room for all keys.
@@ -33,16 +33,16 @@ static uint32_t word(const uint8_t *p) {
  * @param capacity The size of why.
  * @return MOTECH_OK or MOTECH_ERR_FORMAT.
  */
-static int copy_keys(const Pack_WeaponSpec *spec, const uint8_t *bytes, size_t size, Pack_WeaponTracks *out, char *why,
+static int copy_keys(const Pack_WeaponView *view, const uint8_t *bytes, size_t size, Pack_WeaponTracks *out, char *why,
                      size_t capacity) {
     float (*next)[KEY_FLOATS] = out->storage;
     for (size_t c = 0; c < PACK_VIEW_CLIPS; ++c) {
-        const Pack_ViewClip *clip = &spec->clips[c];
-        const size_t rows = (size_t)clip->frames * spec->joint_count;
+        const Pack_ViewClip *clip = &view->clips[c];
+        const size_t rows = (size_t)clip->frames * view->joint_count;
         if (rows == 0)
             continue;
         if (clip->offset > size || rows > (size - clip->offset) / KEY_BYTES) {
-            Com_Text(why, capacity, "%s: a clip has keys past the file", spec->tracks);
+            Com_Text(why, capacity, "%s: a clip has keys past the file", view->tracks);
             return MOTECH_ERR_FORMAT;
         }
         out->keys[c] = next;
@@ -51,7 +51,7 @@ static int copy_keys(const Pack_WeaponSpec *spec, const uint8_t *bytes, size_t s
             memcpy(key, bytes + clip->offset + k * KEY_BYTES, KEY_BYTES);
             const float length = sqrtf(key[3] * key[3] + key[4] * key[4] + key[5] * key[5] + key[6] * key[6]);
             if (!isfinite(key[0] + key[1] + key[2]) || !(fabsf(length - 1.0f) <= UNIT_SLACK)) {
-                Com_Text(why, capacity, "%s: a key has no place or a turn off unit length", spec->tracks);
+                Com_Text(why, capacity, "%s: a key has no place or a turn off unit length", view->tracks);
                 return MOTECH_ERR_FORMAT;
             }
         }
@@ -60,36 +60,36 @@ static int copy_keys(const Pack_WeaponSpec *spec, const uint8_t *bytes, size_t s
 }
 
 /**
- * Loads the tracks a weapon names.
+ * Loads the tracks a view names.
  * @param vfs The files.
- * @param spec The weapon.
+ * @param view The view.
  * @param out Receives the keys, empty on failure.
  * @param why Receives the reason of a refusal.
  * @param capacity The size of why.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT, MOTECH_ERR_NOMEM or the status of the read.
  */
-int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponSpec *spec, Pack_WeaponTracks *out, char *why, size_t capacity) {
+int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponView *view, Pack_WeaponTracks *out, char *why, size_t capacity) {
     *out = (Pack_WeaponTracks){};
     void *bytes = nullptr;
     size_t size = 0, rows = 0;
     uint32_t clips = 0;
-    int status = motech_vfs_read(vfs, spec->tracks, &bytes, &size);
+    int status = motech_vfs_read(vfs, view->tracks, &bytes, &size);
     if (status != MOTECH_OK) {
-        Com_Text(why, capacity, "%s: cannot be read (%s)", spec->tracks, motech_status_name(status));
+        Com_Text(why, capacity, "%s: cannot be read (%s)", view->tracks, motech_status_name(status));
         return status;
     }
     for (size_t c = 0; c < PACK_VIEW_CLIPS; ++c) {
-        rows += (size_t)spec->clips[c].frames * spec->joint_count;
-        clips += spec->clips[c].frames != 0;
+        rows += (size_t)view->clips[c].frames * view->joint_count;
+        clips += view->clips[c].frames != 0;
     }
     const uint8_t *file = bytes;
     const bool tracks = size >= HEADER_BYTES && memcmp(file, "MTCL", 4) == 0 && word(file + 4) == 1;
-    if (!tracks || word(file + 8) != spec->joint_count || word(file + 12) != clips) {
-        Com_Text(why, capacity, "%s: no MTCL version 1 file of these joints and clips", spec->tracks);
+    if (!tracks || word(file + 8) != view->joint_count || word(file + 12) != clips) {
+        Com_Text(why, capacity, "%s: no MTCL version 1 file of these joints and clips", view->tracks);
         status = MOTECH_ERR_FORMAT;
     } else {
         out->storage = malloc(rows * KEY_BYTES);
-        status = out->storage ? copy_keys(spec, file, size, out, why, capacity) : MOTECH_ERR_NOMEM;
+        status = out->storage ? copy_keys(view, file, size, out, why, capacity) : MOTECH_ERR_NOMEM;
     }
     motech_vfs_free(bytes);
     if (status != MOTECH_OK)
@@ -108,12 +108,12 @@ void Pack_WeaponTracksFree(Pack_WeaponTracks *tracks) {
 
 /**
  * Gives the length of a clip.
- * @param spec The weapon.
+ * @param view The view.
  * @param clip The clip.
- * @return Seconds, 0 for a clip the weapon does not bring.
+ * @return Seconds, 0 for a clip the view does not bring.
  */
-float Pack_WeaponClipSeconds(const Pack_WeaponSpec *spec, Pack_ViewClipId clip) {
-    const Pack_ViewClip *row = &spec->clips[clip];
+float Pack_WeaponClipSeconds(const Pack_WeaponView *view, Pack_ViewClipId clip) {
+    const Pack_ViewClip *row = &view->clips[clip];
     return row->frames == 0 ? 0.0f : (float)row->frames / row->rate;
 }
 
@@ -174,15 +174,15 @@ static void blend(const float from[KEY_FLOATS], const float to[KEY_FLOATS], floa
 
 /**
  * Poses the joints at a time of a clip.
- * @param spec The weapon.
+ * @param view The view.
  * @param tracks Its keys.
- * @param clip A clip the weapon brings.
+ * @param clip A clip the view brings.
  * @param seconds The time from the start of the clip.
  * @param out Receives a column major matrix for each joint, in the space of the model.
  */
-void Pack_WeaponPoseAt(const Pack_WeaponSpec *spec, const Pack_WeaponTracks *tracks, Pack_ViewClipId clip, float seconds,
+void Pack_WeaponPoseAt(const Pack_WeaponView *view, const Pack_WeaponTracks *tracks, Pack_ViewClipId clip, float seconds,
                        float (*out)[16]) {
-    const Pack_ViewClip *row = &spec->clips[clip];
+    const Pack_ViewClip *row = &view->clips[clip];
     const float frames = (float)row->frames, last = frames - 1.0f;
     float at = fmaxf(seconds, 0.0f) * row->rate;
     at = row->loop ? fmodf(at, frames) : fminf(at, last);
@@ -191,11 +191,11 @@ void Pack_WeaponPoseAt(const Pack_WeaponSpec *spec, const Pack_WeaponTracks *tra
     if (second == row->frames)
         second = row->loop ? 0 : first;
     const float (*keys)[KEY_FLOATS] = (const float (*)[KEY_FLOATS])tracks->keys[clip];
-    for (uint32_t j = 0; j < spec->joint_count; ++j) {
+    for (uint32_t j = 0; j < view->joint_count; ++j) {
         float key[KEY_FLOATS], local[16];
-        blend(keys[(size_t)first * spec->joint_count + j], keys[(size_t)second * spec->joint_count + j], at - (float)first, key);
+        blend(keys[(size_t)first * view->joint_count + j], keys[(size_t)second * view->joint_count + j], at - (float)first, key);
         Pack_WeaponMatrix(key, key + 3, 1.0f, local);
-        const int32_t parent = spec->joints[j].parent;
+        const int32_t parent = view->joints[j].parent;
         if (parent < 0)
             memcpy(out[j], local, sizeof local);
         else

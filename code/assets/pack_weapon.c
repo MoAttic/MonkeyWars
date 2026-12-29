@@ -23,13 +23,11 @@ enum { ROUNDS_MOST = 9999, TRACK_HEADER = 16 };
 static const char *const CLIPS[] = {"idle", "raise", "lower", "fire", "reload", "empty", "alt_fire", "spin_up", "charge", nullptr};
 static const char *const TAGS[] = {"tag_muzzle", "tag_eject", nullptr};
 static const char *const STORES[] = {"none", "bullets", "energy", "explosives", nullptr};
-static const char *const ARCHETYPES[] = {"melee_swing", "boomerang", "hitscan", "projectile", "beam", nullptr};
 static const char *const KINDS[] = {"hitscan", "projectile", "beam", "melee", "homing", "explosive", nullptr};
 static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", nullptr};
 static_assert(sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1, "a word for each clip");
 static_assert(sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1, "a word for each tag");
 static_assert(sizeof STORES / sizeof *STORES == PACK_AMMO_POOL + 1, "a word for each store that is no pool");
-static_assert(sizeof ARCHETYPES / sizeof *ARCHETYPES == PACK_ARCHETYPE_COUNT + 1, "a word for each archetype");
 static_assert(sizeof KINDS / sizeof *KINDS == PACK_FIRE_COUNT + 1, "a word for each kind");
 static_assert(sizeof TRIGGERS / sizeof *TRIGGERS == PACK_TRIGGER_COUNT + 1, "a word for each trigger");
 
@@ -41,6 +39,12 @@ static const struct {
 } GROUPS[] = {{"bullets", PACK_RANK_GAME, PACK_KEYS_BULLETS}, {"energy", PACK_RANK_GAME, PACK_KEYS_ENERGY},
               {"explosives", PACK_RANK_GAME, PACK_KEYS_EXPLOSIVES}, {"power", PACK_RANK_GAME, PACK_KEYS_POWER},
               {"thrown", PACK_RANK_THROWN, PACK_KEYS_ENERGY}, {"melee", PACK_RANK_MELEE, PACK_KEYS_ENERGY}};
+
+/** What a refusal calls the parts of a view. */
+static const struct ViewNames {
+    const char *view, *rig, *clips;
+} VIEWS[] = {{"high", "high.rig", "high.clips"}, {"low", "low.rig", "low.clips"}};
+static_assert(sizeof VIEWS / sizeof *VIEWS == PACK_DETAILS, "a name for each detail");
 
 typedef struct Reader {
     const Pack_WeaponSource *source;
@@ -238,13 +242,13 @@ static bool pose(const Reader *reader, const Com_Json *object, const char *at, P
 
 /**
  * Finds a joint.
- * @param spec The weapon.
+ * @param view The view.
  * @param name The name.
  * @return Its place, or -1.
  */
-static int joint_of(const Pack_WeaponSpec *spec, const Com_Json *name) {
-    for (uint32_t i = 0; i < spec->joint_count; ++i) {
-        if (Pack_JsonIs(name, spec->joints[i].name))
+static int joint_of(const Pack_WeaponView *view, const Com_Json *name) {
+    for (uint32_t i = 0; i < view->joint_count; ++i) {
+        if (Pack_JsonIs(name, view->joints[i].name))
             return (int)i;
     }
     return -1;
@@ -252,23 +256,23 @@ static int joint_of(const Pack_WeaponSpec *spec, const Com_Json *name) {
 
 /**
  * Reads one joint behind the ones before it.
- * @param spec The weapon, whose joint_count is the place of the joint.
+ * @param view The view, whose joint_count is the place of the joint.
  * @param item The joint.
  * @return True for a new name with an earlier parent.
  */
-static bool joint(Pack_WeaponSpec *spec, const Com_Json *item) {
+static bool joint(Pack_WeaponView *view, const Com_Json *item) {
     static const char *const keys[] = {"name", "parent", nullptr};
     const Com_Json *parent = Com_JsonMember(item, "parent");
     const char *name = Com_JsonGetString(Com_JsonMember(item, "name"), nullptr);
     const bool named = Pack_JsonOnly(item, keys) && name && motech_pack_name_valid(name);
     if (!named || name[0] == '_' || name[0] == '-')
         return false;
-    if (!Com_JsonIsInteger(parent) || joint_of(spec, Com_JsonMember(item, "name")) >= 0)
+    if (!Com_JsonIsInteger(parent) || joint_of(view, Com_JsonMember(item, "name")) >= 0)
         return false;
     const long long above = Com_JsonGetInteger(parent);
-    if (above < -1 || above >= (long long)spec->joint_count)
+    if (above < -1 || above >= (long long)view->joint_count)
         return false;
-    Pack_WeaponJoint *out = &spec->joints[spec->joint_count++];
+    Pack_WeaponJoint *out = &view->joints[view->joint_count++];
     memcpy(out->name, name, strlen(name) + 1); /* a valid name fits these bytes */
     out->parent = (int32_t)above;
     return true;
@@ -278,80 +282,83 @@ static bool joint(Pack_WeaponSpec *spec, const Com_Json *item) {
  * Reads the two tags of the first person model.
  * @param reader The reader.
  * @param list The list.
- * @param spec The weapon with its joints.
+ * @param at What a refusal calls the rig.
+ * @param view The view with its joints.
  * @return True when each tag stands once on a joint.
  */
-static bool tags(const Reader *reader, const Com_Json *list, Pack_WeaponSpec *spec) {
+static bool tags(const Reader *reader, const Com_Json *list, const char *at, Pack_WeaponView *view) {
     static const char *const keys[] = {"tag", "joint", "position", "rotation", nullptr};
     bool held[PACK_VIEW_TAGS] = {};
     if (!Com_JsonIsArray(list) || Com_JsonSize(list) != PACK_VIEW_TAGS)
-        return wrong(reader, "rig_1p.tags does not hold tag_muzzle and tag_eject");
+        return wrong(reader, "%s.tags does not hold tag_muzzle and tag_eject", at);
     for (size_t i = 0; i < PACK_VIEW_TAGS; ++i) {
         const Com_Json *item = Com_JsonAt(list, i);
         const int tag = word(TAGS, Com_JsonMember(item, "tag"));
-        const int on = joint_of(spec, Com_JsonMember(item, "joint"));
+        const int on = joint_of(view, Com_JsonMember(item, "joint"));
         const bool known = Pack_JsonOnly(item, keys) && tag >= 0 && on >= 0;
         const bool placed = known && !held[tag] &&
-                            row(Com_JsonMember(item, "position"), 3, -PLACE_MOST, PLACE_MOST, spec->tags[tag].position);
-        if (!placed || !turn(Com_JsonMember(item, "rotation"), spec->tags[tag].rotation))
-            return wrong(reader, "rig_1p.tags[%zu] is malformed, stands twice or names no joint", i);
+                            row(Com_JsonMember(item, "position"), 3, -PLACE_MOST, PLACE_MOST, view->tags[tag].position);
+        if (!placed || !turn(Com_JsonMember(item, "rotation"), view->tags[tag].rotation))
+            return wrong(reader, "%s.tags[%zu] is malformed, stands twice or names no joint", at, i);
         held[tag] = true;
-        spec->tags[tag].joint = (uint32_t)on;
+        view->tags[tag].joint = (uint32_t)on;
     }
     return true;
 }
 
 /**
- * Reads rig_1p.
+ * Reads the rig of a view.
  * @param reader The reader.
  * @param rig The object.
- * @param spec Receives the joints, the tags and the place before the eye.
+ * @param at What a refusal calls it.
+ * @param view Receives the joints, the tags and the place before the eye.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-static int read_rig(const Reader *reader, const Com_Json *rig, Pack_WeaponSpec *spec) {
+static int read_rig(const Reader *reader, const Com_Json *rig, const char *at, Pack_WeaponView *view) {
     static const char *const keys[] = {"joints", "tags", "position", "rotation", "scale", nullptr};
-    if (!members(reader, rig, "rig_1p", keys, 5))
+    if (!members(reader, rig, at, keys, 5))
         return MOTECH_ERR_FORMAT;
     const Com_Json *list = Com_JsonMember(rig, "joints");
     const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
     if (count == 0 || count > PACK_WEAPON_JOINTS) {
-        (void)wrong(reader, "rig_1p.joints needs 1 to %d joints", PACK_WEAPON_JOINTS);
+        (void)wrong(reader, "%s.joints needs 1 to %d joints", at, PACK_WEAPON_JOINTS);
         return MOTECH_ERR_FORMAT;
     }
-    spec->joints = calloc(count, sizeof *spec->joints);
-    if (!spec->joints)
+    view->joints = calloc(count, sizeof *view->joints);
+    if (!view->joints)
         return MOTECH_ERR_NOMEM;
     for (size_t i = 0; i < count; ++i) {
-        if (!joint(spec, Com_JsonAt(list, i))) {
-            (void)wrong(reader, "rig_1p.joints[%zu] is malformed, has a taken name or no earlier parent", i);
+        if (!joint(view, Com_JsonAt(list, i))) {
+            (void)wrong(reader, "%s.joints[%zu] is malformed, has a taken name or no earlier parent", at, i);
             return MOTECH_ERR_FORMAT;
         }
     }
-    return tags(reader, Com_JsonMember(rig, "tags"), spec) && pose(reader, rig, "rig_1p", &spec->view) ? MOTECH_OK
-                                                                                                      : MOTECH_ERR_FORMAT;
+    const bool good = tags(reader, Com_JsonMember(rig, "tags"), at, view) && pose(reader, rig, at, &view->place);
+    return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
 /**
- * Reads clips_1p.
+ * Reads the clips of a view.
  * @param reader The reader.
  * @param clips The object.
- * @param spec Receives the tracks and the clips.
+ * @param at What a refusal calls it.
+ * @param view Receives the tracks and the clips.
  * @return True when every required clip is there and each stands once.
  */
-static bool read_clips(const Reader *reader, const Com_Json *clips, Pack_WeaponSpec *spec) {
+static bool read_clips(const Reader *reader, const Com_Json *clips, const char *at, Pack_WeaponView *view) {
     static const char *const keys[] = {"tracks", "clips", nullptr};
     static const char *const fields[] = {"name", "frames", "rate", "loop", "offset", nullptr};
-    if (!members(reader, clips, "clips_1p", keys, 2) || !file(reader, clips, "tracks", MOTECH_ASSET_BINARY, spec->tracks))
+    if (!members(reader, clips, at, keys, 2) || !file(reader, clips, "tracks", MOTECH_ASSET_BINARY, view->tracks))
         return false;
     const Com_Json *list = Com_JsonMember(clips, "clips");
     for (size_t i = 0; i < Com_JsonSize(list); ++i) {
         const Com_Json *item = Com_JsonAt(list, i);
         const int name = word(CLIPS, Com_JsonMember(item, "name"));
-        if (!members(reader, item, "a clip of clips_1p", fields, 5))
+        if (!members(reader, item, "a clip", fields, 5))
             return false;
-        if (name < 0 || spec->clips[name].frames != 0 || !Com_JsonIsBool(Com_JsonMember(item, "loop")))
-            return wrong(reader, "clips_1p.clips[%zu] has no good name and loop or stands twice", i);
-        Pack_ViewClip *clip = &spec->clips[name];
+        if (name < 0 || view->clips[name].frames != 0 || !Com_JsonIsBool(Com_JsonMember(item, "loop")))
+            return wrong(reader, "%s.clips[%zu] has no good name and loop or stands twice", at, i);
+        Pack_ViewClip *clip = &view->clips[name];
         const Whole rows[] = {{"frames", 1, 8192, &clip->frames}, {"offset", TRACK_HEADER, INT32_MAX, &clip->offset}};
         const Number rate = {"rate", 1, 240, &clip->rate};
         if (!wholes(reader, item, CLIPS[name], rows, 2) || !numbers(reader, item, CLIPS[name], &rate, 1))
@@ -359,10 +366,55 @@ static bool read_clips(const Reader *reader, const Com_Json *clips, Pack_WeaponS
         clip->loop = Com_JsonGetBool(Com_JsonMember(item, "loop"));
     }
     for (int name = 0; name < PACK_VIEW_REQUIRED; ++name) {
-        if (spec->clips[name].frames == 0)
-            return wrong(reader, "clips_1p has no clip %s", CLIPS[name]);
+        if (view->clips[name].frames == 0)
+            return wrong(reader, "%s has no clip %s", at, CLIPS[name]);
     }
     return true;
+}
+
+/**
+ * Reads the weapon before the eye in one detail.
+ * @param reader The reader.
+ * @param doc The document.
+ * @param detail The detail.
+ * @param view Receives it.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_view(const Reader *reader, const Com_Json *doc, Pack_ViewDetail detail, Pack_WeaponView *view) {
+    static const char *const keys[] = {"model", "rig", "clips", nullptr};
+    const struct ViewNames *names = &VIEWS[detail];
+    const Com_Json *value = Com_JsonMember(doc, names->view);
+    if (!members(reader, value, names->view, keys, 3))
+        return MOTECH_ERR_FORMAT;
+    const int status = read_rig(reader, Com_JsonMember(value, "rig"), names->rig, view);
+    if (status != MOTECH_OK)
+        return status;
+    const bool good = file(reader, value, "model", MOTECH_ASSET_MODEL, view->model) &&
+                      read_clips(reader, Com_JsonMember(value, "clips"), names->clips, view);
+    return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Reads the view in high detail and the optional one in low detail. The hands may turn from one to the other in the middle of a clip,
+ * so both bring the same clips.
+ * @param reader The reader.
+ * @param doc The document.
+ * @param spec Receives them.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_views(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
+    Pack_WeaponView *high = &spec->views[PACK_DETAIL_HIGH], *low = &spec->views[PACK_DETAIL_LOW];
+    int status = read_view(reader, doc, PACK_DETAIL_HIGH, high);
+    if (status != MOTECH_OK || !Com_JsonContains(doc, VIEWS[PACK_DETAIL_LOW].view))
+        return status;
+    status = read_view(reader, doc, PACK_DETAIL_LOW, low);
+    for (size_t i = 0; status == MOTECH_OK && i < PACK_VIEW_CLIPS; ++i) {
+        if ((high->clips[i].frames != 0) == (low->clips[i].frames != 0))
+            continue;
+        (void)wrong(reader, "the clip %s is not in both high.clips and low.clips", CLIPS[i]);
+        status = MOTECH_ERR_FORMAT;
+    }
+    return status;
 }
 
 /**
@@ -458,13 +510,13 @@ static bool throws(Pack_FireKind kind) {
 /**
  * Checks what the kind and the trigger of a mode ask of its other fields.
  * @param reader The reader.
- * @param mode The mode.
- * @param spec The weapon with its archetype and its ammunition.
+ * @param mode The mode, which stands in the weapon.
+ * @param spec The weapon with its first mode and its ammunition.
  * @return True when they fit.
  */
 static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const Pack_WeaponSpec *spec) {
     const bool flies = throws(mode->kind);
-    const bool turns = mode->kind == PACK_FIRE_HOMING || spec->archetype == PACK_ARCHETYPE_BOOMERANG;
+    const bool turns = mode->kind == PACK_FIRE_HOMING || Pack_WeaponReturns(spec);
     const bool waits = mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
     if (flies != (mode->projectile.model[0] != '\0'))
         return wrong(reader, "%s and projectile do not fit", KINDS[mode->kind]);
@@ -496,25 +548,16 @@ static bool all_are(const Pack_WeaponSpec *spec, Pack_FireKind kind) {
 }
 
 /**
- * Checks the archetype against the kinds of the modes. The first mode decides, and all modes of a melee weapon and of a boomerang
- * are of its kind.
+ * Checks the modes against the first one, which says how the weapon is used. What is swung and what comes back to the hand has no mode
+ * of another kind.
  * @param reader The reader.
  * @param spec The weapon with its modes.
  * @return True when they fit.
  */
-static bool archetype_fits(const Reader *reader, const Pack_WeaponSpec *spec) {
+static bool kinds_fit(const Reader *reader, const Pack_WeaponSpec *spec) {
     const Pack_FireKind first = spec->modes[0].kind;
-    bool fits = false;
-    switch (spec->archetype) {
-    case PACK_ARCHETYPE_MELEE_SWING: fits = all_are(spec, PACK_FIRE_MELEE); break;
-    case PACK_ARCHETYPE_BOOMERANG: fits = all_are(spec, PACK_FIRE_PROJECTILE); break;
-    case PACK_ARCHETYPE_HITSCAN: fits = first == PACK_FIRE_HITSCAN; break;
-    case PACK_ARCHETYPE_PROJECTILE: fits = throws(first); break;
-    case PACK_ARCHETYPE_BEAM: fits = first == PACK_FIRE_BEAM; break;
-    case PACK_ARCHETYPE_COUNT:
-    default: break;
-    }
-    return fits || wrong(reader, "the modes do not fit the archetype %s", ARCHETYPES[spec->archetype]);
+    const bool alone = first == PACK_FIRE_MELEE || Pack_WeaponReturns(spec);
+    return !alone || all_are(spec, first) || wrong(reader, "the modes are not all %s as the first one is", KINDS[first]);
 }
 
 /**
@@ -553,8 +596,8 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
  * Reads one mode.
  * @param reader The reader.
  * @param item The mode.
- * @param spec The weapon with its archetype and its ammunition.
- * @param out Receives it.
+ * @param spec The weapon with its first mode and its ammunition.
+ * @param out Receives it, in its place in the weapon.
  * @return True when it is good.
  */
 static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_WeaponSpec *spec, Pack_WeaponMode *out) {
@@ -669,48 +712,43 @@ static bool find_group(const Reader *reader, const Com_Json *id, Pack_WeaponSpec
 }
 
 /**
- * Checks what a group asks of the weapon.
+ * Checks what a suppressed weapon and a group ask of the first mode.
  * @param reader The reader.
- * @param spec The weapon with its group, its archetype and its ammunition.
+ * @param spec The whole weapon.
  * @return True when it may stand there.
  */
-static bool group_fits(const Reader *reader, const Pack_WeaponSpec *spec) {
-    const bool swung = spec->archetype == PACK_ARCHETYPE_MELEE_SWING;
-    const bool thrown = spec->archetype == PACK_ARCHETYPE_BOOMERANG || spec->archetype == PACK_ARCHETYPE_PROJECTILE;
+static bool use_fits(const Reader *reader, const Pack_WeaponSpec *spec) {
+    const Pack_FireKind first = spec->modes[0].kind;
     const bool power = spec->ammo.pool && spec->ammo.pool->kind == PACK_POOL_POWER_PICKUP;
-    if (spec->rank == PACK_RANK_MELEE && !swung)
-        return wrong(reader, "slot_group melee is for the archetype melee_swing");
-    if (spec->rank == PACK_RANK_THROWN && !thrown)
-        return wrong(reader, "slot_group thrown is for the archetypes boomerang and projectile");
+    if (spec->suppressed && first != PACK_FIRE_HITSCAN)
+        return wrong(reader, "suppressed is for a first mode of the kind hitscan");
+    if (spec->rank == PACK_RANK_MELEE && first != PACK_FIRE_MELEE)
+        return wrong(reader, "slot_group melee is for a first mode of the kind melee");
+    if (spec->rank == PACK_RANK_THROWN && !throws(first))
+        return wrong(reader, "slot_group thrown is for a first mode that throws a projectile");
     return !power || spec->keys == PACK_KEYS_POWER || wrong(reader, "slot_group puts a weapon of a power_pickup pool into a loadout");
 }
 
 /**
- * Reads how the weapon is used, what feeds it and where it stands.
+ * Reads whether the weapon is suppressed, what feeds it and where it stands.
  * @param reader The reader.
  * @param doc The document.
  * @param spec Receives them.
  * @return True when they are good.
  */
 static bool read_use(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
-    const int archetype = word(ARCHETYPES, Com_JsonMember(doc, "archetype"));
     const Com_Json *suppressed = Com_JsonMember(doc, "suppressed");
-    if (archetype < 0)
-        return wrong(reader, "archetype is no known one");
     if (!Com_JsonIsBool(suppressed))
         return wrong(reader, "suppressed is not true or false");
-    spec->archetype = (Pack_Archetype)archetype;
     spec->suppressed = Com_JsonGetBool(suppressed);
-    if (spec->suppressed && spec->archetype != PACK_ARCHETYPE_HITSCAN)
-        return wrong(reader, "suppressed is for the archetype hitscan");
-    return read_ammo(reader, doc, &spec->ammo) && find_group(reader, Com_JsonMember(doc, "slot_group"), spec) && group_fits(reader, spec);
+    return read_ammo(reader, doc, &spec->ammo) && find_group(reader, Com_JsonMember(doc, "slot_group"), spec);
 }
 
 /**
  * Reads the modes.
  * @param reader The reader.
  * @param list The list.
- * @param spec The weapon with its archetype and its ammunition.
+ * @param spec The weapon with its ammunition. Receives the modes.
  * @return True when one or two good modes stand there.
  */
 static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSpec *spec) {
@@ -726,7 +764,7 @@ static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSp
             return wrong(reader, "the cost of a mode is over what the ammo_pool holds");
     }
     spec->mode_count = (uint32_t)count;
-    return archetype_fits(reader, spec);
+    return kinds_fit(reader, spec);
 }
 
 /**
@@ -737,9 +775,8 @@ static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSp
  * @return True when every one is there.
  */
 static bool read_files(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
-    const bool modelled = file(reader, doc, "model_1p", MOTECH_ASSET_MODEL, spec->model_1p) &&
-                          file(reader, doc, "model_3p", MOTECH_ASSET_MODEL, spec->model_3p) &&
-                          file_or(reader, doc, "menu_model", MOTECH_ASSET_MODEL, spec->model_3p, spec->menu_model);
+    const bool modelled = file(reader, doc, "model_world", MOTECH_ASSET_MODEL, spec->model_world) &&
+                          file_or(reader, doc, "menu_model", MOTECH_ASSET_MODEL, spec->model_world, spec->menu_model);
     if (!modelled || !file(reader, doc, "icon", MOTECH_ASSET_IMAGE, spec->icon))
         return false;
     return file_or(reader, doc, "alt_icon", MOTECH_ASSET_IMAGE, spec->icon, spec->alt_icon) &&
@@ -765,8 +802,8 @@ static bool read_placement(const Reader *reader, const Com_Json *doc, Pack_Weapo
                               {"spin_speed", -720, 720, &spec->preview.spin_speed}};
     const Number tuning[] = {{"range_min", 0, 1000, &spec->bot.range_min}, {"range_max", 0.1, 1000, &spec->bot.range_max},
                              {"weight", 0, 100, &spec->bot.weight}, {"lead", 0, 1, &spec->bot.lead}};
-    if (!row(Com_JsonMember(doc, "muzzle_3p"), 3, -PLACE_MOST, PLACE_MOST, spec->muzzle_3p))
-        return wrong(reader, "muzzle_3p is no place");
+    if (!row(Com_JsonMember(doc, "muzzle_world"), 3, -PLACE_MOST, PLACE_MOST, spec->muzzle_world))
+        return wrong(reader, "muzzle_world is no place");
     if (!members(reader, pickup, "pickup_pose", pose_keys, 3) || !pose(reader, pickup, "pickup_pose", &spec->pickup))
         return false;
     if (!members(reader, preview, "menu_preview", preview_keys, 5) || !numbers(reader, preview, "menu_preview", turning, 5))
@@ -785,21 +822,21 @@ static bool read_placement(const Reader *reader, const Com_Json *doc, Pack_Weapo
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
 static int read_document(const Reader *reader, const Com_Json *doc, const char *id, Pack_WeaponSpec *spec) {
-    static const char *const keys[] = {"schema", "id", "ammo_pool", "slot_group", "archetype", "suppressed", "model_1p", "rig_1p",
-                                       "clips_1p", "model_3p", "muzzle_3p", "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot", "menu_model", "alt_icon",
+    static const char *const keys[] = {"schema", "id", "ammo_pool", "slot_group", "suppressed", "high", "model_world", "muzzle_world",
+                                       "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot", "low", "menu_model", "alt_icon",
                                        "ammo_icon", "crosshair", nullptr};
-    if (!members(reader, doc, "the document", keys, 17))
+    if (!members(reader, doc, "the document", keys, 14))
         return MOTECH_ERR_FORMAT;
     if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id)) {
         (void)wrong(reader, "not a motech.weapon/1 document of %s", id);
         return MOTECH_ERR_FORMAT;
     }
-    const int status = read_rig(reader, Com_JsonMember(doc, "rig_1p"), spec);
+    const int status = read_views(reader, doc, spec);
     if (status != MOTECH_OK)
         return status;
-    const bool shown = read_files(reader, doc, spec) && read_clips(reader, Com_JsonMember(doc, "clips_1p"), spec) &&
-                       read_placement(reader, doc, spec);
-    const bool good = shown && read_use(reader, doc, spec) && read_modes(reader, Com_JsonMember(doc, "modes"), spec);
+    const bool shown = read_files(reader, doc, spec) && read_placement(reader, doc, spec);
+    const bool fires = shown && read_use(reader, doc, spec) && read_modes(reader, Com_JsonMember(doc, "modes"), spec);
+    const bool good = fires && use_fits(reader, spec);
     return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
@@ -864,6 +901,7 @@ int Pack_WeaponParse(const void *json, size_t size, const char *id, const Pack_W
 void Pack_WeaponFree(Pack_WeaponSpec *spec) {
     if (!spec)
         return;
-    free(spec->joints);
+    for (size_t i = 0; i < PACK_DETAILS; ++i)
+        free(spec->views[i].joints);
     *spec = (Pack_WeaponSpec){};
 }

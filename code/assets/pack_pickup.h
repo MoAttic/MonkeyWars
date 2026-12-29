@@ -82,7 +82,7 @@ typedef struct Pack_PickupLook {
     bool there;
     char model[PACK_PICKUP_PATH_BYTES]; /* empty in the set of the game */
     char icon[PACK_PICKUP_PATH_BYTES];  /* empty when it has none */
-    char voice[PACK_ID_BYTES];          /* the owner of its cues in cue-table.json, empty in the set of the game */
+    char voice[PACK_ID_BYTES];          /* the owner of its cues in cues.json, empty in the set of the game */
     uint32_t number;                    /* counts the looks of all sets, for the key of the loaded model */
     Pack_PickupMotion motion;
     Pack_PickupLight light;

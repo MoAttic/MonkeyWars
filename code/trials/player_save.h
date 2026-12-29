@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The extended save of one player: <user>/saves/<pak>.<number>.save.json, a motech.save/1 document beside the Controller
+ * @module The extended save of one player: <user>/saves/<pak>.<number>.save.json, a monkeywars.save/1 document beside the Controller
  * Pak. The pak keeps the note of the cartridge byte for byte. This file keeps what the note has no place for: the counts and the
  * finished unlock steps of the packs, and for each Trials map the run to go on with, the beaten bosses and the best scores.
  *
@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 /** The schema member of the document. */
-#define PLAYER_SAVE_SCHEMA "motech.save/1"
+#define PLAYER_SAVE_SCHEMA "monkeywars.save/1"
 
 typedef struct PlayerSave PlayerSave;
 
@@ -40,7 +40,7 @@ enum { TRIALS_BOARD_ROWS = 10 };
  * @param fs The file seam. It outlives the save.
  * @param path The file, or nullptr for a save in memory alone. A missing file is an empty save.
  * @param out Receives the save, which PlayerSave_Close frees.
- * @return MOTECH_OK, MOTECH_ERR_FORMAT for a file that is no motech.save/1 document, or the error of the read. A refused file is
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT for a file that is no monkeywars.save/1 document, or the error of the read. A refused file is
  *         left as it is, with the reason on stderr.
  */
 int PlayerSave_Open(const MoTechFs *fs, const char *path, PlayerSave **out);

@@ -14,20 +14,20 @@ extern "C" {
 
 /** The keys of every clip, in one block. A key is the place x y z and the turn x y z w of a joint in the space of its parent. */
 typedef struct Pack_WeaponTracks {
-    float (*keys[PACK_VIEW_CLIPS])[7]; /* frames * joint_count rows, nullptr for a clip the weapon does not bring */
+    float (*keys[PACK_VIEW_CLIPS])[7]; /* frames * joint_count rows, nullptr for a clip the view does not bring */
     void *storage;
 } Pack_WeaponTracks;
 
 /**
- * Loads the tracks a weapon names. The file is MTCL version 1, the form of the tracks of a character.
+ * Loads the tracks a view names. The file is MTCL version 1, the form of the tracks of a character.
  * @param vfs The files.
- * @param spec The weapon.
+ * @param view The view.
  * @param out Receives the keys, empty on failure.
  * @param why Receives the reason of a refusal.
  * @param capacity The size of why.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT, MOTECH_ERR_NOMEM or the status of the read.
  */
-int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponSpec *spec, Pack_WeaponTracks *out, char *why, size_t capacity);
+int Pack_WeaponTracksLoad(const MoTechVfs *vfs, const Pack_WeaponView *view, Pack_WeaponTracks *out, char *why, size_t capacity);
 
 /**
  * Releases the keys.
@@ -37,21 +37,21 @@ void Pack_WeaponTracksFree(Pack_WeaponTracks *tracks);
 
 /**
  * Gives the length of a clip.
- * @param spec The weapon.
+ * @param view The view.
  * @param clip The clip.
- * @return Seconds, 0 for a clip the weapon does not bring.
+ * @return Seconds, 0 for a clip the view does not bring.
  */
-float Pack_WeaponClipSeconds(const Pack_WeaponSpec *spec, Pack_ViewClipId clip);
+float Pack_WeaponClipSeconds(const Pack_WeaponView *view, Pack_ViewClipId clip);
 
 /**
  * Poses the joints at a time of a clip, between its two nearest frames. A clip that does not loop holds its last frame.
- * @param spec The weapon.
+ * @param view The view.
  * @param tracks Its keys.
- * @param clip A clip the weapon brings.
+ * @param clip A clip the view brings.
  * @param seconds The time from the start of the clip.
  * @param out Receives a column major matrix for each joint, in the space of the model.
  */
-void Pack_WeaponPoseAt(const Pack_WeaponSpec *spec, const Pack_WeaponTracks *tracks, Pack_ViewClipId clip, float seconds,
+void Pack_WeaponPoseAt(const Pack_WeaponView *view, const Pack_WeaponTracks *tracks, Pack_ViewClipId clip, float seconds,
                        float (*out)[16]);
 
 /**

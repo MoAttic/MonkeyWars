@@ -119,7 +119,7 @@ static void write_bake(const char *root, const char *folder, const char *name, c
     }
     const Bytes corners = corners_file(), probes = probes_file();
     fx_write(root, "base", source, scene, scene_size);
-    CHECK(snprintf(path, sizeof path, "%s/baked_light.json", folder) < (int)sizeof path);
+    CHECK(snprintf(path, sizeof path, "%s/baked-light.json", folder) < (int)sizeof path);
     fx_write(root, "base", path, changed, strlen(changed));
     fx_write(root, "base", "levels/room/corners.bin", corners.data, corners.size);
     fx_write(root, "base", "levels/room/probes.bin", probes.data, probes.size);

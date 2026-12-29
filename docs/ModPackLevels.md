@@ -24,8 +24,8 @@ An entry of `arenas` in `pack.json`:
 | `waypoints.json` | `motech.waypoints/1` | what the bots go for |
 | `atmosphere.json`, `lights.json` | `motech.atmosphere/1`, `motech.lights/1` | fog, sky colours, lights |
 | `sky.json` | `motech.sky/1` | optional, the sky |
-| `light_profile.json`, `baked_light.json`, `baked_light.bin`, `light_probes.bin` | `motech.light-profile/2` and its bake | optional, baked light in place of `lights.json` |
-| `camera_tour.json` | `motech.camera-tour/1` | optional, the flight before the match |
+| `light-profile.json`, `baked-light.json`, `baked-light.bin`, `light-probes.bin` | `motech.light-profile/1` and its bake | optional, baked light in place of `lights.json` |
+| `camera-tour.json` | `motech.camera-tour/1` | optional, the flight before the match |
 
 ## Geometry and scale
 
@@ -73,5 +73,5 @@ water must have. [Modding.md](Modding.md#level-lighting-overlays) says how the g
 
 ## Flyover tour
 
-`camera_tour.json` holds `loop` and two or more `keys`, each with `seconds`, `position` and `target`. A key with `"cut": true`
+`camera-tour.json` holds `loop` and two or more `keys`, each with `seconds`, `position` and `target`. A key with `"cut": true`
 starts there without a flight. A level without the file goes straight to the match.

@@ -99,7 +99,7 @@ static bool settle_owners(const MoTechVfs *packed, const S_PackSource *source, S
  */
 static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
     char path[PACK_DIR_BYTES];
-    Com_Text(path, sizeof path, "data/%s/cue-table.json", pack->id);
+    Com_Text(path, sizeof path, "data/%s/cues.json", pack->id);
     void *json = nullptr;
     size_t size = 0;
     if (motech_vfs_read(packed, path, &json, &size) != MOTECH_OK) {

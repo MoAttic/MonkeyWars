@@ -12,7 +12,7 @@
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
-#define INST_FORMAT 4
+#define INST_FORMAT 1
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 
@@ -174,8 +174,7 @@ typedef enum {
     INST_ASSETS_OK,
     INST_ASSETS_MISSING,
     INST_ASSETS_DAMAGED,
-    INST_ASSETS_NEWER,
-    INST_ASSETS_OLDER, /* extracted by an older build: it is extracted again from a ROM */
+    INST_ASSETS_OLDER, /* of another format, or extracted by an older build: it is extracted again from a ROM */
     INST_ASSETS_BESIDE, /* a sound pack of only what differs from a whole one, beside which it is mounted */
     INST_ASSETS_IO
 } InstAssetsStatus;
@@ -190,7 +189,7 @@ typedef struct {
 } InstAssets;
 /* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, takes the first usable pack in catalog
  * order by its central directory and pack.json alone (no payload checksum), and falls back to <prog>.
- * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
+ * Data of another pack format is reported as INST_ASSETS_OLDER.
  * prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog);
@@ -225,8 +224,8 @@ int inst_assets_light(const InstGame *game, const char *user, InstExtractProgres
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap);
 
-/* True when the ROM of an edition needs no extraction: its pack is whole and current, or a newer pack format made it, or it
- * stands beside a whole pack that is still installed. An edition without a pack that a later revision supersedes needs none
+/* True when the ROM of an edition needs no extraction: its pack is whole and current, or it stands beside a whole
+ * pack that is still installed. An edition without a pack that a later revision supersedes needs none
  * either while the whole pack of that revision is installed. Reads the central directories and pack.json only. */
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id);
 

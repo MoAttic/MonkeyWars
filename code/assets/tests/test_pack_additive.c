@@ -17,7 +17,7 @@
 
 static char root[512];
 static size_t taken_at_check = 99;
-static const char *schema = "motech.pack/2";
+static const char *schema = "motech.pack/1";
 
 static void add(InstZipWriter *zip, const char *path, const char *text)
 {
@@ -90,7 +90,7 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
 static void patchy_pack(const char *user)
 {
     static const char json[] =
-        "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
+        "{\"schema\":\"motech.pack/1\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
         HAND("scout", "1", "scout") "," HAND("brute", "2", "gone") "," HAND("scout", "3", "scout") ","
         HAND("late", "1", "scout") ","
         SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1},\"boss\":true") ","
@@ -181,7 +181,7 @@ static void tuned_pack(const char *user, const char *id, const char *music, bool
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-                   "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"characters\":[],"
+                   "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"characters\":[],"
                    "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[{\"id\":\"yard\",\"title\":\"Yard\",\"order\":1,"
                    "\"level\":\"levels/%s/yard/level.json\",\"modes\":[\"frag\"],\"music\":%s},"
                    "{\"id\":\"quiet\",\"title\":\"Quiet\",\"order\":2,\"level\":\"levels/%s/quiet/level.json\","
@@ -272,7 +272,7 @@ static void armed_pack(const char *user, const char *id, const char *pools, cons
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-        "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"characters\":[],\"arenas\":[],"
+        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"characters\":[],\"arenas\":[],"
         "%s,\"weapons\":[" ARMS("bolt", "2") "," ARMS("zapper", "1") "%s",
         id, pools, id, id, twin ? "" : "]}");
     const size_t length = strlen(json);
@@ -293,14 +293,14 @@ static void armed_pack(const char *user, const char *id, const char *pools, cons
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
 }
 
-#define BODY FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}"
+#define BODY FX_ARMS_FILES FX_ARMS_HIGH FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}"
 static const char zapper[] = "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") BODY;
 static const char bolt[] = "{" FX_ARMS_HEAD("bolt") FX_ARMS_USE("power") BODY;
 static const char twin[] = "{" FX_ARMS_HEAD("twin") FX_ARMS_USE("cells") BODY;
 #undef BODY
 #define FED_BOLT                                                                                                       \
-    "{" FX_ARMS_HEAD("bolt") "\"ammo_pool\":\"energy\",\"slot_group\":\"energy\",\"archetype\":\"hitscan\",\"suppressed\":false,"  \
-    FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES                                                               \
+    "{" FX_ARMS_HEAD("bolt") "\"ammo_pool\":\"energy\",\"slot_group\":\"energy\",\"suppressed\":false,"  \
+    FX_ARMS_FILES FX_ARMS_HIGH FX_ARMS_PLACES                                                               \
     "\"ammo\":{\"magazine\":0,\"reload_seconds\":0,\"start\":10,\"pickup\":10}," FX_ARMS_MODES FX_ARMS_BOT "}"
 
 /** The pools of a pack: a wrong one, one with too few weapons and one that an accepted pack describes otherwise refuse the pack. */
@@ -437,7 +437,7 @@ static void earned_pack(const char *user, const char *id, const char *earned)
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-        "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"characters\":[],"
+        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"characters\":[],"
         "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[],\"earned_only\":%s}",
         id, earned);
     put(name, sizeof name, "data/%s/pack.json", id);
@@ -475,7 +475,7 @@ static void moded_pack(const char *user, const char *const *modes, int count)
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     int n = put(json, sizeof json,
-                "{\"schema\":\"motech.pack/2\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"characters\":[],"
+                "{\"schema\":\"motech.pack/1\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"characters\":[],"
                 "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[");
     for (int i = 0; i < count; ++i) {
         char level[64];
@@ -544,9 +544,9 @@ int main(void)
     pack(root, "mods/hidden/hidden.rompack", "hidden", 1, nullptr); /* packs/ is the one folder that is read */
     pack(root, "downloads/sent/sent.modpak", "sent", 1, nullptr);
     patchy_pack(root);
-    schema = "motech.pack/1"; /* the version before is refused, never read as it was */
+    schema = "motech.pack/2"; /* any other version is refused, never read as this one */
     pack(root, "packs/old/old.rompack", "old", 1, nullptr);
-    schema = "motech.pack/2";
+    schema = "motech.pack/1";
 
     char path[1024], error[160] = "";
     put(path, sizeof path, "%s/base.pk3", root);

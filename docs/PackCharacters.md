@@ -23,7 +23,7 @@ own pack that it opens. A pack without steps is open as a whole. With steps,
 player turns them off. `"earned_only": ["characters"]` beside `unlocks` takes that switch away for a list, so only its steps
 open it.
 
-Beside the model a character has a rig (`motech.rig/2`), clips (`motech.clips/1`), a ragdoll (`motech.ragdoll/3`) and, if it
+Beside the model a character has a rig (`motech.rig/1`), clips (`motech.clips/1`), a ragdoll (`motech.ragdoll/1`) and, if it
 may come apart, a gib sheet (`motech.gibs/1`).
 The joints of the rig stand straight, with the head up and the face to +z. Each ragdoll bone names its joint of a body, such as
 `knee`, and gets a box around the skin it carries. [Ragdolls](Ragdolls.md) says how a body falls. The named

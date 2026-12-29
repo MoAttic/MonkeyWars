@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The strict reader of motech.light-profile/2. */
+/* The strict reader of motech.light-profile/1. */
 #include "assets/pack_light_profile.h"
 
 #include <inttypes.h>
@@ -322,9 +322,9 @@ static bool read_profile(Reading *in, const Com_Json *doc, const char *level) {
     static const char *const names[] = {"schema", "level", "scene", "baked", "look", nullptr};
     if (!doc)
         return fault(in, "document", "it is no JSON");
-    if (!Pack_JsonOnly(doc, names) || !Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.light-profile/2") ||
+    if (!Pack_JsonOnly(doc, names) || !Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.light-profile/1") ||
         !Pack_JsonIs(Com_JsonMember(doc, "level"), level))
-        return fault(in, "document", "it is no motech.light-profile/2 of this level");
+        return fault(in, "document", "it is no motech.light-profile/1 of this level");
     return read_scene(in, Com_JsonMember(doc, "scene"), strncmp(level, "ragewars:", 9) == 0) &&
            read_baked(in, Com_JsonMember(doc, "baked")) && read_look(in, Com_JsonMember(doc, "look"));
 }
@@ -377,14 +377,14 @@ int Pack_LightProfileLoad(MoTechVfs *vfs, uint32_t level, Pack_LightProfile *out
     char path[PACK_DIR_BYTES + 32], name[PACK_NAME_BYTES];
     bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        fits = snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/light_profile.json", level) <
+        fits = snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/light-profile.json", level) <
                    (int)sizeof path &&
                snprintf(name, sizeof name, "ragewars:%04" PRIu32, level) < (int)sizeof name;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)
             return MOTECH_ERR_NOT_FOUND;
-        fits = snprintf(path, sizeof path, "%s/light_profile.json", arena->directory) < (int)sizeof path &&
+        fits = snprintf(path, sizeof path, "%s/light-profile.json", arena->directory) < (int)sizeof path &&
                snprintf(name, sizeof name, "%s", arena->name) < (int)sizeof name;
     }
     if (!fits)

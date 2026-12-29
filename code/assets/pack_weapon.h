@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The document of one pack weapon, data/<pack>/<weapon>/weapon.json (motech.weapon/1). The schema is
- * code/assets/schemas/motech.weapon.v1.schema.json. Lengths are metres, times seconds, angles degrees and damage health points.
+ * code/assets/schemas/motech.weapon.1.schema.json. Lengths are metres, times seconds, angles degrees and damage health points.
  */
 #ifndef PACK_WEAPON_H
 #define PACK_WEAPON_H
@@ -46,11 +46,8 @@ typedef struct Pack_AmmoPool {
     Pack_AmmoStore fallback; /* the store of the game whose ammunition fills a shared pool, PACK_AMMO_NONE for a power pool */
 } Pack_AmmoPool;
 
-/** How a weapon is used. Its modes fit it. */
-typedef enum Pack_Archetype {
-    PACK_ARCHETYPE_MELEE_SWING, PACK_ARCHETYPE_BOOMERANG, PACK_ARCHETYPE_HITSCAN, PACK_ARCHETYPE_PROJECTILE, PACK_ARCHETYPE_BEAM,
-    PACK_ARCHETYPE_COUNT
-} Pack_Archetype;
+/** The details a first person view is drawn in, as the option g_weaponModels names them. */
+typedef enum Pack_ViewDetail { PACK_DETAIL_HIGH, PACK_DETAIL_LOW, PACK_DETAILS } Pack_ViewDetail;
 
 typedef enum Pack_FireKind {
     PACK_FIRE_HITSCAN, PACK_FIRE_PROJECTILE, PACK_FIRE_BEAM, PACK_FIRE_MELEE, PACK_FIRE_HOMING, PACK_FIRE_EXPLOSIVE,
@@ -136,22 +133,28 @@ typedef struct Pack_WeaponBot {
     float range_min, range_max, weight, lead;
 } Pack_WeaponBot;
 
+/** The weapon before the eye in one detail: its model, the rig that carries it and the clips that move it. */
+typedef struct Pack_WeaponView {
+    char model[PACK_WEAPON_PATH_BYTES], tracks[PACK_WEAPON_PATH_BYTES];
+    Pack_WeaponJoint *joints;
+    uint32_t joint_count; /* 0 for a detail the weapon does not bring */
+    Pack_ViewTag tags[PACK_VIEW_TAGS];
+    Pack_WeaponPose place; /* before the eye */
+    Pack_ViewClip clips[PACK_VIEW_CLIPS];
+} Pack_WeaponView;
+
+/** A weapon. How it is used follows from the kind of its first mode. */
 typedef struct Pack_WeaponSpec {
     char slot_group[PACK_WEAPON_NAME_BYTES]; /* the weapons of a group stand together in a menu */
     Pack_GroupRank rank;
     Pack_Keys keys;
-    Pack_Archetype archetype;
     bool suppressed; /* no flash and no tracer gives its shot away */
-    char model_1p[PACK_WEAPON_PATH_BYTES], tracks[PACK_WEAPON_PATH_BYTES], model_3p[PACK_WEAPON_PATH_BYTES];
-    char menu_model[PACK_WEAPON_PATH_BYTES]; /* model_3p when the document names none */
+    Pack_WeaponView views[PACK_DETAILS]; /* both bring the same clips */
+    char model_world[PACK_WEAPON_PATH_BYTES]; /* in the hand of a body and at a pickup */
+    char menu_model[PACK_WEAPON_PATH_BYTES]; /* model_world when the document names none */
     char icon[PACK_WEAPON_PATH_BYTES], alt_icon[PACK_WEAPON_PATH_BYTES], ammo_icon[PACK_WEAPON_PATH_BYTES]; /* the last two are icon when it names none */
     char crosshair[PACK_WEAPON_PATH_BYTES]; /* empty for the crosshair of the game */
-    Pack_WeaponJoint *joints;
-    uint32_t joint_count;
-    Pack_ViewTag tags[PACK_VIEW_TAGS];
-    Pack_WeaponPose view;
-    Pack_ViewClip clips[PACK_VIEW_CLIPS];
-    float muzzle_3p[3];
+    float muzzle_world[3];
     Pack_WeaponPose pickup;
     Pack_MenuPreview preview;
     Pack_WeaponAmmo ammo;
@@ -159,6 +162,25 @@ typedef struct Pack_WeaponSpec {
     uint32_t mode_count;
     Pack_WeaponBot bot;
 } Pack_WeaponSpec;
+
+/**
+ * Chooses the detail of the first person view.
+ * @param spec The weapon.
+ * @param high Whether the game draws its weapons in high detail.
+ * @return The low detail when it is asked for and the weapon brings it, else the high one.
+ */
+static inline Pack_ViewDetail Pack_WeaponDetail(const Pack_WeaponSpec *spec, bool high) {
+    return !high && spec->views[PACK_DETAIL_LOW].joint_count != 0 ? PACK_DETAIL_LOW : PACK_DETAIL_HIGH;
+}
+
+/**
+ * Tells whether what the weapon throws comes back to the hand.
+ * @param spec The weapon.
+ * @return True for a first mode of the kind projectile that turns.
+ */
+static inline bool Pack_WeaponReturns(const Pack_WeaponSpec *spec) {
+    return spec->modes[0].kind == PACK_FIRE_PROJECTILE && spec->modes[0].projectile.turn_rate > 0.0f;
+}
 
 /** Tells whether the pack holds a file. */
 typedef bool (*Pack_WeaponHasFn)(void *user, const char *path);

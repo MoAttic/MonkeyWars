@@ -15,8 +15,8 @@ archive is the pack id.
 
 | File | Content |
 |---|---|
-| `data/<pack>/pack.json` | the envelope, `motech.pack/2` |
-| `data/<pack>/cue-table.json` | the sounds of every character, level and weapon, `motech.cues/2` |
+| `data/<pack>/pack.json` | the envelope, `motech.pack/1` |
+| `data/<pack>/cues.json` | the sounds of every character, level and weapon, `motech.cues/1` |
 | `data/<pack>/music.bin` | optional, the instruments of the level music |
 | `data/<pack>/trials/<id>.json` | optional, a campaign, `monkeywars.trials/1` |
 | `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
@@ -46,7 +46,7 @@ The cue table answers for every character, level and weapon. A cue has one or mo
 
 ```json
 {
-  "schema": "motech.cues/2", "pack": "fixture",
+  "schema": "motech.cues/1", "pack": "fixture",
   "owners": [{"owner": {"kind": "weapon", "id": "zapper"},
               "missing": ["raise", "lower", "alt_fire", "reload", "empty", "charge", "spin_up", "flight", "explode", "pickup"]}],
   "cues": [
@@ -118,7 +118,7 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 | `models/<pack>/<character>.glb` | glTF | mesh, skin and materials |
 | `data/<pack>/<character>/rig.json` | `motech.rig/1` | joints, tags, the upper and the lower body |
 | `data/<pack>/<character>/clips.json` | `motech.clips/1` | the rows of the clips, whose `tracks` hold the keys |
-| `data/<pack>/<character>/ragdoll.json` | `motech.ragdoll/2` | the bones that fall, see [Ragdolls.md](Ragdolls.md) |
+| `data/<pack>/<character>/ragdoll.json` | `motech.ragdoll/1` | the bones that fall, see [Ragdolls.md](Ragdolls.md) |
 
 - Tags, all required: `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest`, `tag_flag`. `tag_weapon` lies in the right palm with
   +z along the barrel and +y up. Every weapon is held there.

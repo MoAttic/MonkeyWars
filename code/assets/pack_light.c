@@ -122,7 +122,7 @@ static int piece_order(const void *left, const void *right) {
 /**
  * Reads the pieces.
  * @param load The load.
- * @param path Pack path of baked_light.bin.
+ * @param path Pack path of baked-light.bin.
  * @param at The first piece in the file.
  * @param out Receives them, with its counts set and its room made.
  * @return MOTECH_OK or MOTECH_ERR_FORMAT.
@@ -148,7 +148,7 @@ static int read_pieces(const Load *load, const char *path, const uint8_t *at, Pa
 /**
  * Reads the places of the corners in the image.
  * @param load The load.
- * @param path Pack path of baked_light.bin.
+ * @param path Pack path of baked-light.bin.
  * @param at The first corner in the file.
  * @param out Receives them, with its counts set and its room made.
  * @return MOTECH_OK or MOTECH_ERR_FORMAT.
@@ -167,7 +167,7 @@ static int read_places(const Load *load, const char *path, const uint8_t *at, Pa
 /**
  * Orders the pieces for the lookup and checks that none is there twice.
  * @param load The load.
- * @param path Pack path of baked_light.bin.
+ * @param path Pack path of baked-light.bin.
  * @param out The pieces.
  * @return MOTECH_OK or MOTECH_ERR_FORMAT.
  */
@@ -183,7 +183,7 @@ static int order_pieces(const Load *load, const char *path, Pack_BakedLight *out
 /**
  * Reads the pieces and their corners.
  * @param load The load.
- * @param path Pack path of baked_light.bin.
+ * @param path Pack path of baked-light.bin.
  * @param out Receives them.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -275,7 +275,7 @@ static bool probes_valid(const uint8_t *probes, uint64_t total, bool *open) {
 /**
  * Reads the grid of weak light.
  * @param load The load.
- * @param path Pack path of light_probes.bin.
+ * @param path Pack path of light-probes.bin.
  * @param out Receives it.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -313,7 +313,7 @@ static int read_probes(const Load *load, const char *path, Pack_LightProbes *out
 static int read_image(const Load *load, const Com_Json *value, uint32_t width, uint32_t height, Pack_Image *out) {
     const char *path = path_of(value);
     if (!path)
-        return refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: an image has no path");
+        return refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: an image has no path");
     const int status = Pack_ImageLoad(load->vfs, path, out);
     if (status != MOTECH_OK)
         return refuse(load, status == MOTECH_ERR_NOT_FOUND ? MOTECH_ERR_FORMAT : status, "%s: the image cannot be read", path);
@@ -360,7 +360,7 @@ static int mix(const Load *load, const Pack_Image parts[PARTS], const float scal
     const size_t texels = (size_t)parts[0].width * parts[0].height;
     out->light.rgba = malloc(texels * 4u);
     if (!out->light.rgba)
-        return refuse(load, MOTECH_ERR_NOMEM, "baked_light.json: no memory for the mixed light");
+        return refuse(load, MOTECH_ERR_NOMEM, "baked-light.json: no memory for the mixed light");
     out->light.width = parts[0].width;
     out->light.height = parts[0].height;
     float most = 0.0f;
@@ -390,7 +390,7 @@ static int mix(const Load *load, const Pack_Image parts[PARTS], const float scal
 static int read_channels(const Load *load, const Com_Json *value, Pack_BakedLight *out) {
     static const char *const letters[] = {"r", "g", "b", "a"};
     if (!Com_JsonIsObject(value) || Com_JsonSize(value) > PACK_LIGHT_NAMED_MAX)
-        return refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: visibility names no channels or more than %d",
+        return refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: visibility names no channels or more than %d",
                       PACK_LIGHT_NAMED_MAX);
     for (size_t i = 0; i < Com_JsonSize(value); ++i) {
         const char *name = Com_JsonKeyAt(value, i, nullptr);
@@ -400,7 +400,7 @@ static int read_channels(const Load *load, const Com_Json *value, Pack_BakedLigh
             ++letter;
         const size_t length = strlen(name);
         if (letter == 4 || length == 0 || length >= sizeof channel->name)
-            return refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: the light %.63s has no channel r, g, b or a", name);
+            return refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: the light %.63s has no channel r, g, b or a", name);
         memcpy(channel->name, name, length + 1);
         channel->channel = letter;
         ++out->channel_count;
@@ -418,7 +418,7 @@ static int read_channels(const Load *load, const Com_Json *value, Pack_BakedLigh
 static int check_source(const Load *load, const Com_Json *source, const char *path) {
     const char *wanted = Com_JsonIsObject(source) ? Com_JsonGetString(Com_JsonMember(source, path), nullptr) : nullptr;
     if (!wanted)
-        return refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: source does not name %s", path);
+        return refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: source does not name %s", path);
     void *bytes = nullptr;
     size_t size = 0;
     const int status = read_named(load, path, &bytes, &size);
@@ -512,7 +512,7 @@ static int read_parts(const Load *load, const Com_Json *parts, const Form *form,
     for (size_t p = 0; p < PARTS && status == MOTECH_OK; ++p) {
         const Com_Json *part = Com_JsonMember(parts, k_parts[p].name);
         if (!Pack_JsonOnly(part, image_names) || !Pack_JsonFloat(Com_JsonMember(part, "scale"), 0.0, &scales[p]))
-            status = refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: the part %s has no image and scale", k_parts[p].name);
+            status = refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: the part %s has no image and scale", k_parts[p].name);
         else
             status = read_image(load, Com_JsonMember(part, "image"), form->width, form->height, &images[p]);
     }
@@ -537,7 +537,7 @@ static int read_document(const Load *load, const Com_Json *doc, const Files *fil
     const Com_Json *visibility = Com_JsonMember(doc, "visibility");
     Form form = {0};
     if (!read_form(doc, files->level, &form, out))
-        return refuse(load, MOTECH_ERR_FORMAT, "baked_light.json: it is no whole motech.baked-light/1 of %s", files->level);
+        return refuse(load, MOTECH_ERR_FORMAT, "baked-light.json: it is no whole motech.baked-light/1 of %s", files->level);
     int status = check_source(load, Com_JsonMember(doc, "source"), files->source);
     if (status == MOTECH_OK)
         status = read_channels(load, Com_JsonMember(visibility, "channels"), out);
@@ -560,14 +560,14 @@ static int read_document(const Load *load, const Com_Json *doc, const Files *fil
 static int name_files(const Load *load, uint32_t level, Files *files) {
     bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        fits = snprintf(files->path, PATH_BYTES, "levels/ragewars-light/%04" PRIu32 "/baked_light.json", level) < PATH_BYTES &&
+        fits = snprintf(files->path, PATH_BYTES, "levels/ragewars-light/%04" PRIu32 "/baked-light.json", level) < PATH_BYTES &&
                snprintf(files->source, PATH_BYTES, "levels/%04" PRIu32 "/scene_index.bin", level) < PATH_BYTES &&
                snprintf(files->level, PATH_BYTES, "ragewars:%04" PRIu32, level) < PATH_BYTES;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)
             return refuse(load, MOTECH_ERR_NOT_FOUND, "level %" PRIu32 " is no arena of a pack", level);
-        fits = snprintf(files->path, PATH_BYTES, "%s/baked_light.json", arena->directory) < PATH_BYTES &&
+        fits = snprintf(files->path, PATH_BYTES, "%s/baked-light.json", arena->directory) < PATH_BYTES &&
                snprintf(files->source, PATH_BYTES, "%s/level.glb", arena->directory) < PATH_BYTES &&
                snprintf(files->level, PATH_BYTES, "%s", arena->name) < PATH_BYTES;
     }

@@ -205,26 +205,18 @@ static const char *supported_label(void) {
 }
 
 /**
- * Says the game data is missing, stale or newer, and how to cure it. Stale data reads as missing.
+ * Says the game data is missing and how to cure it. Data of another version reads as missing.
  *
  * @param dialogs True when a message box may open.
  * @param user The user folder.
- * @param assets The failed check.
  * @return EXIT_USER.
  */
-static int missing_data(bool dialogs, const char *user, const InstAssets *assets) {
+static int missing_data(bool dialogs, const char *user) {
     char title[256], text[2048];
-    if (assets->status == INST_ASSETS_NEWER) {
-        Com_Text(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
-        Com_Text(text, sizeof text,
-                 "The game packs in %s/games/%s were made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
-                 user, inst_game.game_id, inst_game.product, inst_game.product);
-    } else {
-        Com_Text(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
-        Com_Text(text, sizeof text,
-                 "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
-                 inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.game);
-    }
+    Com_Text(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
+    Com_Text(text, sizeof text,
+             "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
+             inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.game);
     message(dialogs, true, title, text);
     return EXIT_USER;
 }
@@ -507,14 +499,9 @@ static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
 static Sys_StartupResult startup_first_run(StartupInboxCtx *s, InstAssetsStatus st, const InstAssets *assets,
                                            const InstInboxResult *res) {
     refuse_broken_data(st, assets);
-    if (st == INST_ASSETS_NEWER) {
-        s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, assets);
-        return SYS_STARTUP_ENDED;
-    }
-
     /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
     if (Sys_CrashDetectHeadless()) {
-        s->exit_code = missing_data(false, user_dir, assets);
+        s->exit_code = missing_data(false, user_dir);
         return SYS_STARTUP_ENDED;
     }
     /* A refused file says why. Else stale data says why the screen of a first run is back. */
@@ -751,7 +738,7 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
-    if (options->rom && status != INST_ASSETS_NEWER) {
+    if (options->rom) {
         const int rc = stage_cli_rom(options, user);
         if (rc) {
             *exit_code = rc;
@@ -765,7 +752,7 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     if (missing)
         refuse_broken_data(status, &assets);
     if (headless && missing) {
-        *exit_code = missing_data(false, user, &assets);
+        *exit_code = missing_data(false, user);
         return false;
     }
 #ifndef SDL_PLATFORM_ANDROID

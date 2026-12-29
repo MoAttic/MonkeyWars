@@ -7,7 +7,7 @@ The weapon part of the [mod pack standard](ModPackStandard.md). An entry of `wea
 ```
 
 `weapon.json` is `motech.weapon/1`. Its JSON Schema, with the span of every number, is
-[motech.weapon.v1.schema.json](../code/assets/schemas/motech.weapon.v1.schema.json). The weapon is offered on the Weapon
+[motech.weapon.1.schema.json](../code/assets/schemas/motech.weapon.1.schema.json). The weapon is offered on the Weapon
 Loadout page, drawn by Quickmatch and carried by bots. Its sounds stand in the cue table under the owner kind `weapon`.
 
 An optional field without a value is left out. `null` stands for nothing and is refused. A weapon without rounds has the
@@ -17,28 +17,32 @@ An optional field without a value is left out. `null` stands for nothing and is 
 
 | Field | Content |
 |---|---|
-| `model_1p` | the first person model, skinned to the joints of `rig_1p` in their order |
-| `model_3p` | the model in the hand and at a pickup, without a skin. Its origin is the grip on `tag_weapon`, its barrel points along +z and its top along +y |
-| `muzzle_3p` | the end of the barrel of `model_3p` |
-| `pickup_pose` | how `model_3p` lies at a pickup |
-| `menu_model` | optional, the turning model of the menus, without a skin, else `model_3p` |
+| `high` | the weapon before the eye, see [First person](#first-person) |
+| `low` | optional, the same in low detail, else `high` |
+| `model_world` | the model in the hand and at a pickup, without a skin. Its origin is the grip on `tag_weapon`, its barrel points along +z and its top along +y |
+| `muzzle_world` | the end of the barrel of `model_world` |
+| `pickup_pose` | how `model_world` lies at a pickup |
+| `menu_model` | optional, the turning model of the menus, without a skin, else `model_world` |
 | `icon` | the picture of the loadout slot, the weapon wheel, the pause page and the ammunition counter |
 | `alt_icon`, `ammo_icon` | optional, the wheel in the second mode and the picture beside the count, else `icon` |
 | `crosshair` | optional, else the crosshair of the game |
 
 The HUD draws a picture 32 units long on its longer side, whatever its texels.
 
-Lengths of `model_1p`, `rig_1p`, the tracks, `model_3p`, `muzzle_3p`, `pickup_pose` and `recoil.kick` are metres of a character.
+Lengths of `high`, `low`, `model_world`, `muzzle_world`, `pickup_pose` and `recoil.kick` are metres of a character.
 All others are metres of a level: `range`, `splash.radius`, all of `projectile`, `beam.width`, the effect models, the radius of
 each light and the ranges of `bot`.
 
 ## First person
 
-`rig_1p` lists the `joints`, each with the place of its `parent` earlier in the list or -1. `position`, `rotation` and `scale`
-place the model before the eye, which looks along +z with +x to its left. The shot and its flash leave at `tag_muzzle` along
+`high` holds a `model`, a `rig` and `clips`. `low` holds the same three for a lighter model, with a rig of its own and the same
+clips by name. The game draws `low` when its weapon models are set to low detail, or to the original rule in a split screen.
+
+The `model` is skinned to the joints of its `rig` in their order. `rig` lists the `joints`, each with the place of its `parent`
+earlier in the list or -1. `position`, `rotation` and `scale` place the model before the eye, which looks along +z with +x to its left. The shot and its flash leave at `tag_muzzle` along
 +z. `tag_eject` is the place and the way (+x) of a case. The game checks it and ejects no case yet.
 
-`clips_1p` names the `tracks`, an `MTCL` file as for a character, and has a row for each clip.
+`clips` names the `tracks`, an `MTCL` file as for a character, and has a row for each clip.
 
 | Clip | Plays |
 |---|---|
@@ -59,14 +63,10 @@ heights of the row and `spin_speed` is in degrees a second.
 
 ## Use
 
-| Field | Value |
-|---|---|
-| `archetype` | `melee_swing`, `boomerang`, `hitscan`, `projectile` or `beam` |
-| `suppressed` | `true` for a `hitscan` weapon whose modes have no `muzzle_fx`, `muzzle_light` or `beam` |
+The `kind` of the first mode says how a weapon is used. With `melee`, every mode is `melee`. A `projectile` with a `turn_rate` over 0
+is a boomerang: it flies out for half of its `life`, turns back to the one who threw it and is caught. Every mode of it is one.
 
-The first mode of a weapon fits its archetype, where `homing` and `explosive` count as `projectile`. Every mode of a
-`melee_swing` is `melee`. Every mode of a `boomerang` is a `projectile` with a `turn_rate`. It flies out for half of its `life`,
-turns back to the one who threw it and is caught.
+`suppressed` is `true` for a weapon whose first mode is `hitscan` and whose modes have no `muzzle_fx`, `muzzle_light` or `beam`.
 
 ## Ammunition pools
 
@@ -119,8 +119,8 @@ The packs of Turok 1, 2 and 3 use these pools. Name one with the same values to 
 | the id of a `power_pickup` pool | 3 and 7 |
 
 A column of the page shows the weapons of the game first. Those of the packs follow: the group of the game, each pool, `thrown` and
-`melee`. The next and the previous weapon walk the keys in their order. `melee` is for the archetype `melee_swing`, and `thrown` for
-`boomerang` and `projectile`.
+`melee`. The next and the previous weapon walk the keys in their order. `melee` is for a first mode of the kind `melee`,
+and `thrown` for `projectile`, `homing` and `explosive`.
 
 A weapon of keys 3 and 7 is in no loadout. It takes turns with the weapon of the game at each weapon pickup of an arena and
 leaves when its rounds are too few for a shot. A weapon of a `power_pickup` pool always takes these keys.

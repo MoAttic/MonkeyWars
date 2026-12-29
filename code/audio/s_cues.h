@@ -185,7 +185,7 @@ typedef struct S_PackTable {
 } S_PackTable;
 
 /**
- * Checks one cue-table.json against the owners that pack.json names and drops the rows.
+ * Checks one cues.json against the owners that pack.json names and drops the rows.
  * @param json The document bytes.
  * @param size The byte count.
  * @param pack The pack and its owners.
@@ -200,7 +200,7 @@ int S_PackCuesCheck(const char *json, size_t size, const S_PackSource *pack, S_P
                     size_t capacity, int *fault);
 
 /**
- * Checks one cue-table.json and appends its rows in file order.
+ * Checks one cues.json and appends its rows in file order.
  * @param has As for S_PackCuesCheck, or null when the files were checked at the mount.
  * @param table The table, unchanged on failure.
  * @return The codes of S_PackCuesCheck.

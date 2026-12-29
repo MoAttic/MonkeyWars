@@ -574,16 +574,10 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
         return INST_ASSETS_DAMAGED;
     }
     inst_manifest_release(&m);
-    if (m.format > INST_FORMAT) {
+    if (m.format != INST_FORMAT) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
-            snprintf(err, err_cap, "the game pack was made by a newer version");
-        return INST_ASSETS_NEWER;
-    }
-    if (m.format < INST_FORMAT) {
-        Pack_Pk3Close(pk3);
-        if (err && err_cap)
-            snprintf(err, err_cap, "%s", PACK_OLDER);
+            snprintf(err, err_cap, "the game pack has the format of another version. Supply your ROM again to extract it fresh");
         return INST_ASSETS_OLDER;
     }
     const char *gid = game_id_of(game);
@@ -639,16 +633,15 @@ static InstAssetsStatus check_edition(const InstGame *game, const char *user, co
     return check_pk3(game, pk3, false, found, NULL, 0);
 }
 
-/* True when an edition has a pack that plays on its own, in this version or in a newer one. */
+/* True when an edition has a pack that plays on its own. */
 static bool edition_whole(const InstGame *game, const char *user, const char *edition_id) {
-    const InstAssetsStatus status = check_edition(game, user, edition_id, NULL);
-    return status == INST_ASSETS_OK || status == INST_ASSETS_NEWER;
+    return check_edition(game, user, edition_id, NULL) == INST_ASSETS_OK;
 }
 
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id) {
     PackFound found = {0};
     const InstAssetsStatus status = check_edition(game, user, edition_id, &found);
-    if (status == INST_ASSETS_OK || status == INST_ASSETS_NEWER)
+    if (status == INST_ASSETS_OK)
         return true;
     if (status == INST_ASSETS_BESIDE)
         return edition_whole(game, user, found.beside);
@@ -703,8 +696,7 @@ static void take_pack(InstAssets *a, const char *pk3, const InstDump *dump) {
     snprintf(a->cart, sizeof a->cart, "%s", pk3);
 }
 
-/* Checks <root>/games/<game_id>/ .pk3 packs in catalog order (then any stray .pk3) and stops at the first usable one. A
- * newer pack met before it ends the check too, so it is never extracted over. */
+/* Checks <root>/games/<game_id>/ .pk3 packs in catalog order (then any stray .pk3) and stops at the first usable one. */
 static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, const char *root) {
     *a = (InstAssets){0};
     char games_dir[INST_PATH];
@@ -736,8 +728,6 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
             take_pack(a, pk3, found.dump);
             return set(a, INST_ASSETS_OK, "verified");
         }
-        if (st_pk3 == INST_ASSETS_NEWER)
-            return set(a, st_pk3, msg);
         if (st_pk3 == INST_ASSETS_BESIDE)
             continue; /* it adds to the pack it stands beside and never plays alone */
         if (st_pk3 == INST_ASSETS_OLDER || worst_non_ok == INST_ASSETS_MISSING) {
@@ -770,8 +760,6 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
             if (st_pk3 != INST_ASSETS_BESIDE && worst_non_ok == INST_ASSETS_MISSING) {
                 worst_non_ok = st_pk3;
                 snprintf(worst_msg, sizeof worst_msg, "%s", msg);
-                if (st_pk3 == INST_ASSETS_NEWER)
-                    break;
             }
         }
         closedir(dir);

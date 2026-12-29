@@ -63,7 +63,7 @@ static void additive(const char *folder, const char *id, const char *kind)
     char rel[256], manifest[256], rules[128], picture[128];
     FORMAT(rel, "%s/%s/%s.%s", folder, id, id, kind);
     FORMAT(manifest,
-           "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"%s\",\"title\":\"The %s\",\"characters\":[],"
+           "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"%s\",\"title\":\"The %s\",\"characters\":[],"
            "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}",
            id, kind, id);
     char document[128];
@@ -135,7 +135,7 @@ static void cosmetic_paths(void)
                 {"data/ui_menu_font.bin", nullptr, true},
                 {"data/audio/cues.json", nullptr, true},
                 {"levels/0003/lights.json", nullptr, true},
-                {"levels/ragewars-light/0003/baked_light.bin", nullptr, true},
+                {"levels/ragewars-light/0003/baked-light.bin", nullptr, true},
                 {"data/fixture/music.bin", "fixture", true},
                 {"data/fixture/pickups.json", "fixture", true},
                 {"data/fixture/extract-manifest.json", "fixture", true},

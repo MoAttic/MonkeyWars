@@ -1,7 +1,7 @@
 #ifndef PORT_LEVEL_TOUR_H
 #define PORT_LEVEL_TOUR_H
 /**
- * @module The intro of a pack arena, which flies its camera_tour.json before the match. A cartridge level flies a camera
+ * @module The intro of a pack arena, which flies its camera-tour.json before the match. A cartridge level flies a camera
  * track in the match itself.
  */
 #include "COMMON/GAME_SESSION.H"

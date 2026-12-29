@@ -1,44 +1,69 @@
 {"type": "object", "additionalProperties": false,
- "description": "One weapon of an additive pack, data/<pack>/<weapon>/weapon.json. Lengths are metres, times seconds, angles degrees and damage health points, where a fighter has 100. Space is right handed with y up, as glTF is. A pattern fits the whole value. Its sounds stand in cue-table.json under the owner kind weapon.",
- "required": ["schema", "id", "ammo_pool", "slot_group", "archetype", "suppressed", "model_1p", "rig_1p", "clips_1p", "model_3p", "muzzle_3p", "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot"],
+ "description": "One weapon of an additive pack, data/<pack>/<weapon>/weapon.json. Lengths are metres, times seconds, angles degrees and damage health points, where a fighter has 100. Space is right handed with y up, as glTF is. A pattern fits the whole value. Its sounds stand in cues.json under the owner kind weapon.",
+ "required": ["schema", "id", "ammo_pool", "slot_group", "suppressed", "high", "model_world", "muzzle_world", "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot"],
  "properties": {
  "schema": {"const": "motech.weapon/1"},
  "id": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}", "description": "The id of the entry in pack.json and the name of the folder."},
  "ammo_pool": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}", "description": "The value none, a store of the game or the id of an ammo_pools entry in pack.json."},
  "slot_group": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}", "description": "A group of docs/ModPackWeapons.md or the id of a pool, which gives the keys."},
- "archetype": {"type": "string", "enum": ["melee_swing", "boomerang", "hitscan", "projectile", "beam"], "description": "The kind of the first mode."},
  "suppressed": {"type": "boolean", "description": "Only a hitscan weapon without muzzle_fx, muzzle_light and beam may be suppressed."},
- "model_1p": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The first person model, skinned to the joints of rig_1p in their order."},
- "rig_1p": {"type": "object", "additionalProperties": false, "required": ["joints", "tags", "position", "rotation", "scale"], "properties": {
-  "joints": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "object", "additionalProperties": false,
-   "required": ["name", "parent"], "properties": {
-   "name": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
-   "parent": {"type": "integer", "minimum": -1, "maximum": 255, "description": "The place of an earlier joint, -1 for a root."}}}},
-  "tags": {"type": "array", "minItems": 2, "maxItems": 2, "description": "Each tag once. The shot leaves along +z of tag_muzzle and the case along +x of tag_eject.",
-   "items": {"type": "object", "additionalProperties": false, "required": ["tag", "joint", "position", "rotation"], "properties": {
-   "tag": {"type": "string", "enum": ["tag_muzzle", "tag_eject"]},
-   "joint": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
-   "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
-   "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}}}}},
-  "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "The origin of the model before the eye, which looks along +z with +x to its left."},
-  "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}, "description": "A unit quaternion x y z w."},
-  "scale": {"type": "number", "minimum": 0.001, "maximum": 1000}}},
- "clips_1p": {"type": "object", "additionalProperties": false, "required": ["tracks", "clips"], "properties": {
-  "tracks": {"type": "string", "pattern": "data/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)+\\.bin", "description": "An MTCL version 1 file, the form of the tracks of a character: seven 32 bit floats for each joint of each frame."},
-  "clips": {"type": "array", "minItems": 6, "maxItems": 9, "description": "Each name once. idle, raise, lower, fire, reload and empty are required.",
-   "items": {"type": "object", "additionalProperties": false, "required": ["name", "frames", "rate", "loop", "offset"], "properties": {
-   "name": {"type": "string", "enum": ["idle", "raise", "lower", "fire", "reload", "empty", "alt_fire", "spin_up", "charge"]},
-   "frames": {"type": "integer", "minimum": 1, "maximum": 8192},
-   "rate": {"type": "number", "minimum": 1, "maximum": 240, "description": "Frames in a second."},
-   "loop": {"type": "boolean"},
-   "offset": {"type": "integer", "minimum": 16, "description": "The first byte of its keys in tracks."}}}}}},
- "model_3p": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The held and pickup model without a skin. Its origin is the grip on tag_weapon, the barrel points along +z and the top along +y."},
- "muzzle_3p": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "The end of the barrel in the space of model_3p."},
- "pickup_pose": {"type": "object", "additionalProperties": false, "required": ["position", "rotation", "scale"], "description": "How model_3p rests at a pickup place.", "properties": {
+ "high": {"type": "object", "additionalProperties": false, "required": ["model", "rig", "clips"], "description": "The first person view of the weapon in high detail.", "properties": {
+  "model": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The first person model, skinned to the joints of rig in their order."},
+  "rig": {"type": "object", "additionalProperties": false, "required": ["joints", "tags", "position", "rotation", "scale"], "properties": {
+   "joints": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "object", "additionalProperties": false,
+    "required": ["name", "parent"], "properties": {
+    "name": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
+    "parent": {"type": "integer", "minimum": -1, "maximum": 255, "description": "The place of an earlier joint, -1 for a root."}}}},
+   "tags": {"type": "array", "minItems": 2, "maxItems": 2, "description": "Each tag once. The shot leaves along +z of tag_muzzle and the case along +x of tag_eject.",
+    "items": {"type": "object", "additionalProperties": false, "required": ["tag", "joint", "position", "rotation"], "properties": {
+    "tag": {"type": "string", "enum": ["tag_muzzle", "tag_eject"]},
+    "joint": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
+    "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}}}}},
+   "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "The origin of the model before the eye, which looks along +z with +x to its left."},
+   "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}, "description": "A unit quaternion x y z w."},
+   "scale": {"type": "number", "minimum": 0.001, "maximum": 1000}}},
+  "clips": {"type": "object", "additionalProperties": false, "required": ["tracks", "clips"], "properties": {
+   "tracks": {"type": "string", "pattern": "data/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)+\\.bin", "description": "An MTCL version 1 file, the form of the tracks of a character: seven 32 bit floats for each joint of each frame."},
+   "clips": {"type": "array", "minItems": 6, "maxItems": 9, "description": "Each name once. idle, raise, lower, fire, reload and empty are required.",
+    "items": {"type": "object", "additionalProperties": false, "required": ["name", "frames", "rate", "loop", "offset"], "properties": {
+    "name": {"type": "string", "enum": ["idle", "raise", "lower", "fire", "reload", "empty", "alt_fire", "spin_up", "charge"]},
+    "frames": {"type": "integer", "minimum": 1, "maximum": 8192},
+    "rate": {"type": "number", "minimum": 1, "maximum": 240, "description": "Frames in a second."},
+    "loop": {"type": "boolean"},
+    "offset": {"type": "integer", "minimum": 16, "description": "The first byte of its keys in tracks."}}}}}}}},
+ "low": {"type": "object", "additionalProperties": false, "required": ["model", "rig", "clips"], "description": "The first person view in low detail, whole in itself, with the clips of high by name. A weapon without this field shows high at every detail.", "properties": {
+  "model": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The first person model, skinned to the joints of rig in their order."},
+  "rig": {"type": "object", "additionalProperties": false, "required": ["joints", "tags", "position", "rotation", "scale"], "properties": {
+   "joints": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "object", "additionalProperties": false,
+    "required": ["name", "parent"], "properties": {
+    "name": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
+    "parent": {"type": "integer", "minimum": -1, "maximum": 255, "description": "The place of an earlier joint, -1 for a root."}}}},
+   "tags": {"type": "array", "minItems": 2, "maxItems": 2, "description": "Each tag once. The shot leaves along +z of tag_muzzle and the case along +x of tag_eject.",
+    "items": {"type": "object", "additionalProperties": false, "required": ["tag", "joint", "position", "rotation"], "properties": {
+    "tag": {"type": "string", "enum": ["tag_muzzle", "tag_eject"]},
+    "joint": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}"},
+    "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}}}}},
+   "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "The origin of the model before the eye, which looks along +z with +x to its left."},
+   "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}, "description": "A unit quaternion x y z w."},
+   "scale": {"type": "number", "minimum": 0.001, "maximum": 1000}}},
+  "clips": {"type": "object", "additionalProperties": false, "required": ["tracks", "clips"], "properties": {
+   "tracks": {"type": "string", "pattern": "data/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)+\\.bin", "description": "An MTCL version 1 file, the form of the tracks of a character: seven 32 bit floats for each joint of each frame."},
+   "clips": {"type": "array", "minItems": 6, "maxItems": 9, "description": "Each name once. idle, raise, lower, fire, reload and empty are required.",
+    "items": {"type": "object", "additionalProperties": false, "required": ["name", "frames", "rate", "loop", "offset"], "properties": {
+    "name": {"type": "string", "enum": ["idle", "raise", "lower", "fire", "reload", "empty", "alt_fire", "spin_up", "charge"]},
+    "frames": {"type": "integer", "minimum": 1, "maximum": 8192},
+    "rate": {"type": "number", "minimum": 1, "maximum": 240, "description": "Frames in a second."},
+    "loop": {"type": "boolean"},
+    "offset": {"type": "integer", "minimum": 16, "description": "The first byte of its keys in tracks."}}}}}}}},
+ "model_world": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The held and pickup model without a skin. Its origin is the grip on tag_weapon, the barrel points along +z and the top along +y."},
+ "muzzle_world": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "The end of the barrel in the space of model_world."},
+ "pickup_pose": {"type": "object", "additionalProperties": false, "required": ["position", "rotation", "scale"], "description": "How model_world rests at a pickup place.", "properties": {
   "position": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
   "rotation": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -1, "maximum": 1}},
   "scale": {"type": "number", "minimum": 0.001, "maximum": 1000}}},
- "menu_model": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The turning model of the menus without a skin. A weapon without this field shows model_3p."},
+ "menu_model": {"type": "string", "pattern": "models/[a-z0-9_-]+(/[a-z0-9_-][a-z0-9_.-]*)*\\.glb", "description": "The turning model of the menus without a skin. A weapon without this field shows model_world."},
  "menu_preview": {"type": "object", "additionalProperties": false, "required": ["scale", "yaw", "pitch", "y_offset", "spin_speed"], "properties": {
   "scale": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "1 fits the longest side of the model to the bay."},
   "yaw": {"type": "number", "minimum": -180, "maximum": 180, "description": "The turn the spin starts from."},

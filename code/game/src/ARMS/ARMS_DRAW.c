@@ -30,6 +30,7 @@ static const float k_grip[3] = {-12.0f, 0.0f, 72.0f};
  */
 static Pack_ViewClipId clip_of(const ArmsSeat *seat, const Arm *arm) {
     const Pack_WeaponSpec *spec = arm->spec;
+    const Pack_WeaponView *view = &spec->views[Arms_Detail(arm)];
     const SharedPlayer *player = seat->player;
     const s32 state = (u8)player->weapon.behavior.state;
     if (state == STATE_RAISE)
@@ -39,13 +40,13 @@ static Pack_ViewClipId clip_of(const ArmsSeat *seat, const Arm *arm) {
     if (seat->hands.phase == ARMS_RELOADING)
         return PACK_VIEW_RELOAD;
     const bool fires = seat->clip == PACK_VIEW_FIRE || seat->clip == PACK_VIEW_ALT_FIRE;
-    if (fires && seat->clock < Pack_WeaponClipSeconds(spec, seat->clip))
+    if (fires && seat->clock < Pack_WeaponClipSeconds(view, seat->clip))
         return seat->clip;
     const s32 mode = player->weapon.behavior.fireMode == 2 ? 2 : 1;
     if (seat->hands.phase == ARMS_WINDING) {
         const bool spins = spec->modes[mode - 1].trigger == PACK_TRIGGER_SPIN;
         const Pack_ViewClipId winds = spins ? PACK_VIEW_SPIN_UP : PACK_VIEW_CHARGE;
-        if (spec->clips[winds].frames != 0)
+        if (view->clips[winds].frames != 0)
             return winds;
     }
     return arm->operations.armed(player, &arm->record, mode) ? PACK_VIEW_IDLE : PACK_VIEW_EMPTY;
@@ -89,7 +90,7 @@ static void view_matrix(SharedPlayer *player, const ArmsSeat *seat, const Arm *a
         eye[4 + row] *= (float)FIGHTER_UNITS_PER_METRE;
         eye[8 + row] *= (float)FIGHTER_UNITS_PER_METRE;
     }
-    Pack_WeaponPose pose = arm->spec->view;
+    Pack_WeaponPose pose = arm->spec->views[Arms_Detail(arm)].place;
     pose.position[2] -= seat->kick;
     Pack_WeaponMatrix(pose.position, pose.rotation, pose.scale, model);
     Pack_WeaponMultiply(eye, model, out);
@@ -101,11 +102,13 @@ static void view_matrix(SharedPlayer *player, const ArmsSeat *seat, const Arm *a
  * @param arm The weapon.
  */
 static void pose_joints(ArmsSeat *seat, const Arm *arm) {
-    const Pack_WeaponSpec *spec = arm->spec;
+    const Pack_ViewDetail detail = Arms_Detail(arm);
+    const Pack_WeaponView *view = &arm->spec->views[detail];
+    const float reload = arm->spec->ammo.reload_seconds;
     float seconds = seat->clock;
-    if (seat->clip == PACK_VIEW_RELOAD && spec->ammo.reload_seconds > 0.0f) /* fitted to the reload */
-        seconds = (1.0f - seat->hands.reload / spec->ammo.reload_seconds) * Pack_WeaponClipSeconds(spec, PACK_VIEW_RELOAD);
-    Pack_WeaponPoseAt(spec, &arm->tracks, seat->clip, seconds, seat->joints);
+    if (seat->clip == PACK_VIEW_RELOAD && reload > 0.0f) /* fitted to the reload */
+        seconds = (1.0f - seat->hands.reload / reload) * Pack_WeaponClipSeconds(view, PACK_VIEW_RELOAD);
+    Pack_WeaponPoseAt(view, &arm->tracks[detail], seat->clip, seconds, seat->joints);
 }
 
 /**
@@ -116,15 +119,18 @@ static void pose_joints(ArmsSeat *seat, const Arm *arm) {
 void Arms_DrawView(SharedPlayer *player, const void *lights) {
     Arm *arm;
     ArmsSeat *seat = Arms_SeatOf(player, &arm);
-    const uint32_t key = seat == NULL ? 0 : Arms_Model(arm, ARMS_PART_VIEW);
+    if (seat == NULL)
+        return;
+    const Pack_ViewDetail detail = Arms_Detail(arm);
+    const uint32_t key = Arms_Model(arm, detail == PACK_DETAIL_HIGH ? ARMS_PART_VIEW : ARMS_PART_VIEW_LOW);
     if (key == 0)
         return;
     float world[16];
     view_matrix(player, seat, arm, world);
     pose_joints(seat, arm);
-    for (uint32_t j = 0; j < arm->spec->joint_count; ++j) {
+    for (uint32_t j = 0; j < arm->spec->views[detail].joint_count; ++j) {
         float skin[16], out[16];
-        Pack_WeaponMultiply(seat->joints[j], arm->inverse[j], skin);
+        Pack_WeaponMultiply(seat->joints[j], arm->inverse[detail][j], skin);
         Pack_WeaponMultiply(world, skin, out);
         GraphU64_PackFixedMatrix(out, seat->records[j]);
     }
@@ -171,7 +177,7 @@ CVector3 Arms_Muzzle(SharedPlayer *player, const Arm *arm) {
     const GameplayCamera *view = (const GameplayCamera *)player->view;
     seat = Arms_SeatOf(player, &held);
     if (seat != NULL && view != NULL && view->bobSuppressed != 1) {
-        const Pack_ViewTag *tag = &arm->spec->tags[PACK_VIEW_MUZZLE];
+        const Pack_ViewTag *tag = &arm->spec->views[Arms_Detail(arm)].tags[PACK_VIEW_MUZZLE];
         float world[16], joint[16], mounted[16];
         view_matrix(player, seat, arm, world);
         pose_joints(seat, arm);
@@ -184,7 +190,7 @@ CVector3 Arms_Muzzle(SharedPlayer *player, const Arm *arm) {
         const float still[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         float body[16], mounted[16];
         Graphu64_UnpackFixedMatrix(body, seat->held);
-        Pack_WeaponMatrix(arm->spec->muzzle_3p, still, 1.0f, mounted);
+        Pack_WeaponMatrix(arm->spec->muzzle_world, still, 1.0f, mounted);
         Pack_WeaponMultiply(body, mounted, place);
         const CVector3 muzzle = {place[12], place[13], place[14]};
         const CVector3 at = player->actor.position0;

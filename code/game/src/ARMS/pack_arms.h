@@ -27,7 +27,7 @@ enum { ARMS_SEATS = COM_SEAT_MAX, ARMS_NODE_IN_USE = 0x600 };
 
 /** The models of one weapon, each under a key of its own. */
 typedef enum ArmsPart {
-    ARMS_PART_VIEW, ARMS_PART_HELD, ARMS_PART_MENU, ARMS_PART_SHOT, ARMS_PART_SHOT_ALT, ARMS_PART_MUZZLE, ARMS_PART_MUZZLE_ALT,
+    ARMS_PART_VIEW, ARMS_PART_VIEW_LOW, ARMS_PART_HELD, ARMS_PART_MENU, ARMS_PART_SHOT, ARMS_PART_SHOT_ALT, ARMS_PART_MUZZLE, ARMS_PART_MUZZLE_ALT,
     ARMS_PART_IMPACT, ARMS_PART_IMPACT_ALT, ARMS_PARTS
 } ArmsPart;
 
@@ -36,9 +36,9 @@ typedef struct Arm {
     int number;
     const Pack_Weapon *weapon;
     const Pack_WeaponSpec *spec;
-    Pack_WeaponTracks tracks;
-    float (*inverse)[16]; /* the inverse bind matrix of each joint */
-    float menu_size;      /* the longest side of the turning model */
+    Pack_WeaponTracks tracks[PACK_DETAILS]; /* empty for a detail the weapon does not bring */
+    float (*inverse[PACK_DETAILS])[16];     /* the inverse bind matrix of each joint */
+    float menu_size; /* the longest side of the turning model */
     WeaponRecord record;
     WeaponOperations operations;
     const char *title;      /* the name list of the record points here */
@@ -69,6 +69,8 @@ typedef struct ArmsSeat {
 
 /** Finds a weapon and loads what a match needs of it. @return The weapon, NULL when it does not load. */
 Arm *Arms_Of(int number);
+/** The detail that the game draws the weapon before the eye in now. */
+Pack_ViewDetail Arms_Detail(const Arm *arm);
 /** Loads a model of a weapon unless it is held. @return Its key, 0 when the weapon has no such model or it does not load. */
 uint32_t Arms_Model(Arm *arm, ArmsPart part);
 /** Points a node at the model of a key. */

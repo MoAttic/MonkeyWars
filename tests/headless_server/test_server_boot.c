@@ -410,19 +410,19 @@ static void check_signal(int number) {
  * cue table. */
 static void write_weapons(void) {
     static const char manifest[] =
-        "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"modpak\",\"title\":\"Zest\","
+        "{\"schema\":\"motech.pack/1\",\"id\":\"zest\",\"kind\":\"modpak\",\"title\":\"Zest\","
         "\"characters\":[],\"arenas\":[]," FX_ARMS_POOLS ",\"weapons\":["
         "{\"id\":\"zapper\",\"title\":\"Zapper\",\"order\":1,"
         "\"weapon\":\"data/zest/zapper/weapon.json\"},"
         "{\"id\":\"mute\",\"title\":\"Mute\",\"order\":2,"
         "\"weapon\":\"data/zest/mute/weapon.json\"}]}";
     static const char cues[] =
-        "{\"schema\":\"motech.cues/2\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
+        "{\"schema\":\"motech.cues/1\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
         "{\"kind\":\"weapon\",\"id\":\"zapper\"},\"missing\":[\"raise\",\"lower\",\"fire\","
         "\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\","
         "\"explode\",\"pickup\"]}],\"cues\":[]}";
     static const char mute[] =
-        "{" FX_ARMS_HEAD("mute") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS
+        "{" FX_ARMS_HEAD("mute") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_HIGH
             FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}";
     static const char *const named[] = FX_ARMS_NAMED;
     char path[1200], error[256] = "";
@@ -432,7 +432,7 @@ static void write_weapons(void) {
     InstZipWriter *pack = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(pack != nullptr, error);
     add(pack, "data/zest/pack.json", manifest, sizeof manifest - 1);
-    add(pack, "data/zest/cue-table.json", cues, sizeof cues - 1);
+    add(pack, "data/zest/cues.json", cues, sizeof cues - 1);
     add(pack, "data/zest/zapper/weapon.json", FX_ARMS, sizeof FX_ARMS - 1);
     add(pack, "data/zest/mute/weapon.json", mute, sizeof mute - 1);
     for (size_t i = 0; i < sizeof named / sizeof named[0]; ++i)

@@ -762,10 +762,10 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
     const Com_Json *weapons = Com_JsonMember(root, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!members(root, keys, 8, may, 2) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
+    if (!members(root, keys, 8, may, 2) || !is_text(root, "schema", "motech.pack/1") || !is_text(root, "id", info->id) ||
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
         !lists_there(root))
-        return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
+        return refuse(why, capacity, "%s: not a motech.pack/1 %s named %s", path, kind, info->id);
     const size_t most[PACK_LIST_COUNT] = {Com_JsonSize(characters), Com_JsonSize(arenas), Com_JsonSize(weapons)};
     const size_t numbers = PACK_LEVEL_LAST - PACK_LEVEL_FIRST + 1;
     if (most[PACK_LIST_ARENAS] > numbers - arena_total)

@@ -234,8 +234,7 @@ static void pack(const char *user, const char *name, const char *manifest) {
     Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
 }
 
-static const char newer_manifest[] = "{\n  \"format\": 5\n}\n";
-static const char older_manifest[] = "{\n  \"format\": 1\n}\n";
+static const char older_manifest[] = "{\n  \"format\": 4\n}\n";
 
 static void command_line(void) {
     expect(ARGS("--no-such-option"), 2, "--no-such-option", "an unknown option is a usage error");
@@ -295,16 +294,6 @@ static void pack_states(void) {
                    !strstr(output, "Setup"),
                "the missing data message names --rom and never Setup");
 
-    user = user_folder("newer");
-    pack(user, "us-rev1.pk3", newer_manifest);
-    expect(ARGS("--user-dir", user), 3, "made by a newer", "a newer pack");
-    char rom[EDGE_PATH];
-    edge_write(edge_root, "kept.z64", "not a cartridge");
-    edge_path(rom, sizeof rom, edge_root, "kept.z64");
-    expect(ARGS("--user-dir", user, "--rom", rom), 3, "made by a newer",
-           "a newer pack is never replaced by --rom");
-    Test_Check(!edge_exists(user, "roms/kept.z64"), "nothing is staged over a newer pack");
-
     user = user_folder("older");
     pack(user, "us-rev1.pk3", older_manifest);
     expect(ARGS("--user-dir", user), 3, "needs your game cartridge data", "stale data reads as missing");
@@ -333,7 +322,7 @@ static void pack_states(void) {
 
     user = user_folder("unrecognized");
     pack(user, "stray.pk3",
-         "{\n  \"format\": 4,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
+         "{\n  \"format\": 1,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
          "\"dumpSha256\": \"0\"\n}\n");
     expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a pack of an unrecognized dump");
 }
@@ -479,17 +468,12 @@ static int inbox_step(void *context) {
     stub_prompt_pick = step->file;
     Test_Check(inbox_task(step->user) == EXIT_USER, "a picked file that is no ROM");
 
-    /* A newer pack says so in a dialog, and an older one opens the first run screen as a missing ROM does. */
+    /* A pack of another format opens the first run screen as a missing ROM does. */
     stub_prompt_pick = nullptr;
     edge_path(path, sizeof path, step->user, "old");
     pack(path, "us-rev1.pk3", older_manifest);
-    Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "extracted by an older version"),
+    Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "the format of another version"),
                "an older pack says why the screen is back");
-    edge_path(path, sizeof path, step->user, "new");
-    pack(path, "us-rev1.pk3", newer_manifest);
-    Test_Check(inbox_task(path) == EXIT_USER && stub_notices == 1 &&
-                   strstr(stub_notice_title, "newer"),
-               "a newer pack opens a dialog");
 
     /* A damaged pack never reaches a screen. */
     edge_path(path, sizeof path, step->user, "broken");
@@ -502,13 +486,13 @@ static int inbox_step(void *context) {
     edge_path(path, sizeof path, step->user, "blocked");
     roms_file(path, "junk.z64");
     edge_write(path, "games", "a file");
-    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 2, "a staging failure of the inbox");
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 1, "a staging failure of the inbox");
 
     /* A supported dump whose extraction fails ends the run and keeps the ROM. */
     edge_path(path, sizeof path, step->user, "extract");
     roms_file(path, "dump.z64");
     stub_rom_loads = 100;
-    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 3 && strstr(stub_notice_title, "extracted"),
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 2 && strstr(stub_notice_title, "extracted"),
                "a failed extraction says so");
     Test_Check(edge_exists(path, "roms/dump.z64"), "the ROM is kept after a failed extraction");
 
@@ -516,7 +500,7 @@ static int inbox_step(void *context) {
     stub_prompt_fails = true;
     edge_path(path, sizeof path, step->user, "unshown");
     edge_mkdirs(path);
-    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 3, "a screen that cannot show is a failure");
+    Test_Check(inbox_task(path) == EXIT_RUNTIME && stub_notices == 2, "a screen that cannot show is a failure");
     return 0;
 }
 

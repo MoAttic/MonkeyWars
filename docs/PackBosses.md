@@ -25,7 +25,7 @@ large boss needs a large one. `health` is in points, and a fighter of Rage Wars 
 
 ## Intro
 
-`intro.tour` is a `motech.camera-tour/1` document, the same as `camera_tour.json` of an arena, that does not loop. It flies
+`intro.tour` is a `motech.camera-tour/1` document, the same as `camera-tour.json` of an arena, that does not loop. It flies
 in place of the tour of the arena. The original game stood its own hero in such a pan. This file has only the place of that
 hero, `intro.hero`: the fighter that player 1 chose stands there, and a file that names a model for it is refused.
 `intro.boss` is the place of the boss. The match starts after the pan, or on the confirm that ends it.

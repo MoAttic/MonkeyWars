@@ -301,7 +301,7 @@ static void media_pk3(const InstGame *game, const char *pk3, int format, const c
     Test_Check(!inst_zip_writer_finish(writer, error, sizeof error), error);
 }
 
-/* An older pack never plays, a newer format is never extracted over and every other pack is extracted again. */
+/* An older pack and a pack of another format never play. Both are extracted again. */
 static void older_pack_refused(const InstGame *real) {
     InstGame game = *real;
     game.dump_count = 1;
@@ -320,9 +320,9 @@ static void older_pack_refused(const InstGame *real) {
     media_pk3(&game, pk3, INST_FORMAT, "ragewars-us-rev1-pack-10 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK, "the current pack is current");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
-    media_pk3(&game, pk3, INST_FORMAT + 1, "ragewars-us-rev1-pack-10 2026-12-23T00:00:00Z monkeywars 9.0.0");
-    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_NEWER, "a newer format");
-    Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a newer format is never extracted over");
+    media_pk3(&game, pk3, 4, "ragewars-us-rev1-pack-10 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER, "another format never plays, however high its number");
+    Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "it is extracted again");
     Test_Check(!remove(pk3), "drop the fallback pack");
 }
 
@@ -577,7 +577,7 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "{\n  \"format\": 4,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
+    const char *text = "{\n  \"format\": 1,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
                        "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"},\n"
                        "  \"source_order\": \"v64\",\n  \"extracted\": \"2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\",\n"
                        "  \"files\": [\n    {\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": "
@@ -590,14 +590,14 @@ static void manifest(void) {
     Test_Check(inst_manifest_format(&m, out, sizeof out) && !strcmp(out, text), "round trip");
     Test_Check(!inst_manifest_parse("{\"format\": 99, \"anything\": at all}", &m) && m.format == 99,
                "newer format is reported, not parsed");
-    Test_Check(!inst_manifest_parse("{\"format\": 1, \"anything\": at all}", &m) && m.format == 1 &&!m.file_count,
+    Test_Check(!inst_manifest_parse("{\"format\": 4, \"anything\": at all}", &m) && m.format == 4 &&!m.file_count,
                "other format is reported, not parsed");
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "{\"format\": 4, \"game\": \"monkeywars\"}",
-        "{\"format\": 4, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
-        "{\"format\": 4, \"mystery\": 1}",
+        "{\"format\": 1, \"game\": \"monkeywars\"}",
+        "{\"format\": 1, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
+        "{\"format\": 1, \"mystery\": 1}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed pack.json refused");

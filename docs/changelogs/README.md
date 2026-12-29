@@ -1,40 +1,37 @@
 # MonkeyWars Changelogs
 
-Each release has one page here, newest first.
+The changelog of a release tells players what is new and what is fixed. The audit beside it holds the technical record. The newest release comes first.
 
-- [MonkeyWars 1.1](1.1.md)
-- [MonkeyWars 1.0](1.0.md)
+- MonkeyWars 1.1: [changelog](1.1.md), [audit](1.1-audit.md)
+- MonkeyWars 1.0: [changelog](1.0.md), [audit](1.0-audit.md)
 
-## Template
+## Templates
 
-Every page follows the MoTech changelog standard.
+Both files follow the MoTech changelog standard.
 
 - [Changelog standard](https://github.com/MoAttic/MoTech/blob/main/docs/ChangelogStandard.md)
 - [Changelog template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/CHANGELOG.template.md)
+- [Audit template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/CHANGELOG-AUDIT.template.md)
 
-## Sections
-
-Every page has these headings in this order. A section or subsection with no entry holds the one line `None in this release.`
+## Changelog Sections
 
 1. Highlights
-2. Engine and Rendering: Engine, Rendering
-3. Gameplay and Modding: Gameplay, Modding
-4. Bug Fixes
-5. Decomp Backport Findings: True Game Bugs, N64 Hardware Masking Tricks, Port-Only Fixes
-6. Clean-Code Audit
-7. Breaking Changes
-8. Verification
+2. Features
+3. Performance, when a player notices a change
+4. Balance, when a weapon, character or mode plays differently
+5. Bug Fixes
+6. Breaking Changes, when something no longer works
 
-## Decomp Backport Findings
+The text above the horizontal rule can be pasted into a public release post as it is.
 
-- True Game Bugs are faults of the original game code that show on the console too.
-- N64 Hardware Masking Tricks are faults of the original game code that the console hid and a native build exposes.
-- Port-Only Fixes are faults that the native port introduced. The original code is correct.
+## Audit Sections
 
-Each finding stands in one of the three subsections and names the evidence that placed it there.
+1. Decomp Backport Ledger: True Game Bugs, N64 Hardware Masking Tricks, Port-Only Fixes
+2. Holistic Clean-Code Audit
+3. Verification
 
-## Adding a Page
+## Adding a Release
 
-1. Copy the template to `docs/changelogs/` and name the file after the release number.
+1. Copy both templates to `docs/changelogs/` and name the files after the release number.
 2. Replace every text in braces.
-3. Add the page at the top of the list above.
+3. Add the release at the top of the list above.

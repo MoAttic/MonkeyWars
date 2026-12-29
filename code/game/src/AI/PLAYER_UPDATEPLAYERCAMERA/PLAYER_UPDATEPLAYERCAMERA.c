@@ -2073,11 +2073,48 @@ static void Player_StepView(const SharedPlayer *player, NativeMouseLook step) {
     }
 }
 
+/* Says whether a look turns the heading of a player: a tuning with no yaw and some bodies hold it. */
+static bool Player_ViewYawTurns(LevelActor *body, const ViewTuning *tuning) {
+    const struct Shared_Surface *surface = (void *)InstHdr_FindActorModelEntry(body);
+    return tuning->yawScale != 0.0f && (surface == 0 || (surface->flags52 & 0x6000) != 0x2000);
+}
+
+/* Turns the view by the raw look of the tick, the radians to the right and up that a mouse and a stick staged. */
+static void Player_TakeRawLook(SharedPlayer *player, LevelActor *body, const ViewTuning *tuning, double turn, double rise) {
+    const bool turns = Player_ViewYawTurns(body, tuning);
+    if (turn != 0.0 && turns)
+        body->yaw = (f32)(body->yaw + turn);
+    /* Convert the arena's full-stick limits to radians. The device
+       rates are angular deltas and do not use the legacy view gains. */
+    const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
+    const f32 low = full_pitch * tuning->downScale;
+    const f32 high = full_pitch * tuning->upScale;
+    const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
+    const NativeMouseLook stick = IN_LookStagedStick(port);
+    /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
+    const double want = (double)player->pitch + rise;
+    /* Where the mouse alone would leave the view. The last pictures stood there, and the stick turns it on from there. */
+    const double moused = fmax((double)low, fmin((double)high, want - stick.y));
+    if (want < (double)low)
+        player->pitch = low;
+    else
+        player->pitch = (f32)(want > (double)high ? (double)high : want);
+    const f32 limit = player->pitch < 0.0f ? -low : high;
+    player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
+    Player_StepView(player, (NativeMouseLook){turns ? stick.x : 0.0, (double)player->pitch - moused});
+    /* The pictures until the next built frame turn on from here, and only as far as the view itself can from any place on
+       the way of the stick. */
+    if (port >= 0) {
+        IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
+                                              .down = fmin((double)player->pitch, moused) - (double)low,
+                                              .up = (double)high - fmax((double)player->pitch, moused)});
+    }
+}
+
 void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
     Shared_PlayerSettingsRecord *profile;
-    struct Shared_Surface *surface;
     if (player->locked != 0 || 0.0f < player->jumpCooldown) return;
     decay = player->smoothedZoom * 0.99f;
     profile = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record));
@@ -2085,35 +2122,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     double turn = 0.0;
     double rise = 0.0;
     if (Player_CommandTakeLook(player, &turn, &rise)) {
-        surface = InstHdr_FindActorModelEntry(body);
-        const bool turns = tuning->yawScale != 0.0f && (surface == 0 || (surface->flags52 & 0x6000) != 0x2000);
-        if (turn != 0.0 && turns)
-            body->yaw = (f32)(body->yaw + turn);
-        /* Convert the arena's full-stick limits to radians. The device
-           rates are angular deltas and do not use the legacy view gains. */
-        const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
-        const f32 low = full_pitch * tuning->downScale;
-        const f32 high = full_pitch * tuning->upScale;
-        const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
-        const NativeMouseLook stick = IN_LookStagedStick(port);
-        /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
-        const double want = (double)player->pitch + rise;
-        /* Where the mouse alone would leave the view. The last pictures stood there, and the stick turns it on from there. */
-        const double moused = fmax((double)low, fmin((double)high, want - stick.y));
-        if (want < (double)low)
-            player->pitch = low;
-        else
-            player->pitch = (f32)(want > (double)high ? (double)high : want);
-        const f32 limit = player->pitch < 0.0f ? -low : high;
-        player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
-        Player_StepView(player, (NativeMouseLook){turns ? stick.x : 0.0, (double)player->pitch - moused});
-        /* The pictures until the next built frame turn on from here, and only as far as the view itself can from any place on
-           the way of the stick. */
-        if (port >= 0) {
-            IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
-                                                  .down = fmin((double)player->pitch, moused) - (double)low,
-                                                  .up = (double)high - fmax((double)player->pitch, moused)});
-        }
+        Player_TakeRawLook(player, body, tuning, turn, rise);
         return;
     }
     const f32 fromYaw = body->yaw;
@@ -2132,15 +2141,12 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     if (profile->profileMode != 0) {
         if (profile->profileMode == 1) pitchRate = 0.5f;
     } else if (profile->pitchMode == 0) pitchRate = 0.8f;
-    surface = ((void *)(InstHdr_FindActorModelEntry(body)));
-    if (surface == 0 || (surface->flags52 & 0x6000) != 0x2000) {
-        if (tuning->yawScale != 0.0f) {
-            yawDelta = player->stick;
-            yawDelta *= 80.0f;
-            yawDelta = yawDelta * tuning->yawScale;
-            yawDelta = yawDelta * 0.017453294f;
-            Graphu64_EaseValueToward(&body->yaw, body->yaw + yawDelta, yawRate, frameStep);
-        }
+    if (Player_ViewYawTurns(body, tuning)) {
+        yawDelta = player->stick;
+        yawDelta *= 80.0f;
+        yawDelta = yawDelta * tuning->yawScale;
+        yawDelta = yawDelta * 0.017453294f;
+        Graphu64_EaseValueToward(&body->yaw, body->yaw + yawDelta, yawRate, frameStep);
     }
     input = -player->pitchInput * 80.0f;
     if (input < 0.0f) value = input * -0.71619713f * tuning->downScale;

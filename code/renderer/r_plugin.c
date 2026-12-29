@@ -784,6 +784,22 @@ static void pass_axes_store(const double shown[16], float m[16]) {
 }
 
 /**
+ * Says how far the camera of a pass turns from where the pass recorded it: back along the turn its eye made since the frame
+ * before, to where the phase of the picture stands, and on by the late latch offset of the frame.
+ *
+ * @param pass Recorded pass.
+ * @param yaw Receives the radians to the right.
+ * @param pitch Receives the radians up.
+ * @return True when the camera turns at all.
+ */
+static bool pass_turned(const R_Pass *pass, double *yaw, double *pitch) {
+    const double rest = 1.0 - (double)frame.phase;
+    *yaw = (frame.latched ? frame.latch_yaw : 0.0) - rest * (double)pass->turn[0];
+    *pitch = (frame.latched ? frame.latch_pitch : 0.0) - rest * (double)pass->turn[1];
+    return *yaw != 0.0 || *pitch != 0.0;
+}
+
+/**
  * Turns the camera of a perspective pass in place: back along the turn its eye made since the frame before, to where the phase
  * of the picture stands, and on by the late latch offset of the frame. The pass is the caller's copy: the recorded pass that a
  * replay keeps is never written.
@@ -793,12 +809,9 @@ static void pass_axes_store(const double shown[16], float m[16]) {
 static void latch_pass(R_Pass *pass) {
     static const Axis up = {0.0, 1.0, 0.0};
     float *m = pass->projection.matrix;
-    if (pass->held || !pass->has_mesh)
-        return;
-    const double rest = 1.0 - (double)frame.phase;
-    const double yaw = (frame.latched ? frame.latch_yaw : 0.0) - rest * (double)pass->turn[0];
-    const double pitch = (frame.latched ? frame.latch_pitch : 0.0) - rest * (double)pass->turn[1];
-    if (yaw == 0.0 && pitch == 0.0)
+    double yaw = 0.0;
+    double pitch = 0.0;
+    if (pass->held || !pass->has_mesh || !pass_turned(pass, &yaw, &pitch))
         return;
     Axis axis[3];
     double scale[3];

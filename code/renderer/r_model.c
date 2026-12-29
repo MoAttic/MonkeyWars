@@ -341,6 +341,17 @@ static bool all_finite(const float *values, size_t count) {
 }
 
 /**
+ * Checks that an array was given and that every float of it is finite.
+ *
+ * @param values First float, or NULL.
+ * @param count Number of floats.
+ * @return True when the array is there and all are finite.
+ */
+static bool finite_given(const float *values, size_t count) {
+    return values && all_finite(values, count);
+}
+
+/**
  * Takes bytes from the frame arena, which lives until the next R_FrameBegin. The arena keeps its blocks between frames.
  *
  * @param bytes Size wanted.
@@ -1444,7 +1455,7 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
 }
 
 int R_ViewStepSet(int player, const float step[3], const float turn[2]) {
-    if (!step || !turn || !all_finite(step, 3) || !all_finite(turn, 2))
+    if (!finite_given(step, 3) || !finite_given(turn, 2))
         return fail(MOTECH_ERR_INVALID, "the step of a view is not finite");
     pthread_mutex_lock(&lock);
     View *view = view_of(player);

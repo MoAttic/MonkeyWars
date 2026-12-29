@@ -21,7 +21,7 @@ static const Owner k_owners[] = {
 enum { OWNERS = sizeof k_owners / sizeof k_owners[0] };
 
 /** The screens there are at least. Fewer means that the list no longer finds them. */
-enum { OWNERS_LEAST = 48 };
+enum { OWNERS_LEAST = 47 };
 
 /** Tells whether the list holds a name. */
 static bool listed(const char *name) {

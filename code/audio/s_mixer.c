@@ -605,7 +605,8 @@ static bool start_valid(const MoTechPlayDesc *d, const S_VoiceStart *start)
     const bool pitched = isfinite(start->pitch) && start->pitch > 0.0f;
     const bool ranged = start->loop_start < start->loop_end && start->loop_end <= d->pcm->frames;
     const bool looped = !d->loop || ranged;
-    return d->audio_class <= MOTECH_AUDIO_UI && placed && pitched && looped;
+    const bool controlled = placed && pitched;
+    return d->audio_class <= MOTECH_AUDIO_UI && controlled && looped;
 }
 
 /**

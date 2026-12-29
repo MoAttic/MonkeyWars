@@ -4,8 +4,9 @@
  *
  * Screen 17 is the cartridge results page on the menu grid of the archive: a plain rectangle of glass over the rock with the
  * score table, gold lines between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white
- * under its right corner. Everything around the glass is black. The page keeps its cells square and is as wide as the 4:3
- * picture of the cartridge, so a wider window shows more black and never a wider or narrower table. The
+ * under its right corner. The rows over and under the glass are black. The page keeps its cells square and is as wide as the
+ * window: the glass runs from edge to edge, the level name keeps to its right corner, and the table, its lines and the actions
+ * stand in the middle at one size, so a wider window shows more glass and never a wider or narrower table. The
  * table holds one row per player, bots included, best first: the character portrait, the name over the rank or difficulty,
  * FRAGS, DEATHS, two columns the goal of the match picks, HIT% and TAGS in a Quickmatch, and the new medals of the player, up
  * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
@@ -52,8 +53,8 @@ enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY
 /** The rows the table has room for at the spacing of the cartridge. */
 enum { TABLE_ROWS = 4 };
 
-/** The page is as wide as the 4:3 picture of the cartridge at the most, whatever the window. */
-static const MwuiWiden k_picture_widen = {.most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+/** The page is as wide as the window, whatever its shape. */
+static const MwuiWiden k_results_widen = {.most = 0.0f};
 
 /** The rows of the glass, the heading line, the table, the save line, the actions and the level name, and the height of a line
  * of each font, in cells of the menu grid. */
@@ -459,7 +460,7 @@ static const MwuiNode *page_finish(MwuiNode *children, int count, const MwuiNode
     children[count++] = level;
     const bool can_save = s_view.can_save && !s_view.quick;
     children[count++] = action_row(can_save);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_picture_widen, .glass_kind = MENU_GLASS_CALM, .children = children,
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_results_widen, .glass_kind = MENU_GLASS_CALM, .children = children,
                       .child_count = count};
     if (*focus_id == 0) {
         *focus_id = can_save ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
@@ -569,7 +570,7 @@ int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
-    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_picture_widen, picture, MWUI_HOLD_CENTRE);
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_results_widen, picture, MWUI_HOLD_CENTRE);
     return MOTECH_OK;
 }
 

@@ -1713,8 +1713,75 @@ void G_ResultsTrialSnapshot(ResultsView *view)
     view->seats = 1;
 }
 
-/** The page of the match results: square cells, as wide as a 4:3 picture at the most. */
-static const MwuiWiden g_results_page = {.most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+/** The page of the match results: square cells, as wide as the window. */
+static const MwuiWiden g_results_page = {.most = 0.0f};
+
+/**
+ * Draws both results pages in 4:3 windows and in wide ones and checks their bounds against the side of a cell, which is one
+ * of the page's rows of the height in all of them. The glass runs from edge to edge between the same rows, the gold lines
+ * stand one cell wide at their columns about the middle, the actions keep to the grid in the middle and the level name ends
+ * at the right corner of the glass.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_results_bounds(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float sizes[][2] = {{640, 480},   {1024, 768},  {1280, 800}, {3344, 2074},
+                                     {1920, 1080}, {2560, 1080}, {3440, 1440}};
+    static const int owners[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
+    static const float columns[] = {137.0f, 176.0f, 210.0f, 242.0f};
+    static const uint8_t gold[3] = {0xEE, 0x9C, 0x00};
+    enum { SIZES = sizeof sizes / sizeof sizes[0], OWNERS = sizeof owners / sizeof owners[0],
+           LINES = sizeof columns / sizeof columns[0] };
+    const UI_Font *font = UI_AssetsFont(assets);
+    const uint8_t *rock = UI_AssetsRock(assets)->rgba, *white = font->banks[UI_FONT_STYLE_THIN_WHITE]->rgba;
+    const uint8_t *lit = font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba;
+    for (int c = 0; c < (int)SIZES * (int)OWNERS; ++c) {
+        const float w = sizes[c % SIZES][0], h = sizes[c % SIZES][1], cell = h / (float)MWUI_PAGE_ROWS;
+        const float grid_x = (w - (float)MWUI_PAGE_COLUMNS * cell) * 0.5f, grid_w = (float)MWUI_PAGE_COLUMNS * cell;
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(owners[c / SIZES]) == MOTECH_OK, "the results open");
+        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+            UI_SceneTick(nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the results draw");
+        /* The rock behind a trial result draws first, so the glass is the last draw of the rock. */
+        MoTechRect glass = {0};
+        for (int i = 0; i < rec.count; ++i)
+            if (rec.log[i].pixels == rock)
+                glass = rec.log[i].dst;
+        Test_Check(near(glass.x, 0.0f, 1e-3f) && near(glass.w, w, 1e-3f), "the glass runs from edge to edge");
+        Test_Check(near(glass.y, 13.0f * cell, 1.0f) && near(glass.h, 195.0f * cell, 1.0f),
+                   "the glass keeps its rows in every window");
+        int lines[LINES] = {0}, actions = 0;
+        float level = 0.0f;
+        for (int i = 0; i < rec.count; ++i) {
+            const Draw *d = &rec.log[i];
+            const float right = d->dst.x + d->dst.w;
+            if (d->pixels == lit) {
+                ++actions;
+                Test_Check(d->dst.x >= grid_x && right <= grid_x + grid_w, "the actions keep to the middle of the glass");
+            }
+            if (d->pixels == white && d->dst.y > glass.y + glass.h)
+                level = fmaxf(level, right);
+            if (d->pixels != nullptr || memcmp(d->color, gold, sizeof gold) != 0)
+                continue;
+            int at = 0;
+            while (at < LINES && !near(d->dst.x, grid_x + columns[at] * cell, 1.0f))
+                ++at;
+            Test_Check(at < LINES && near(d->dst.w, cell, 1.0f), "a gold line is one square cell wide at its column");
+            if (at < LINES)
+                ++lines[at];
+        }
+        for (int i = 0; i < LINES; ++i)
+            Test_Check(lines[i] > 0, "every gold line draws");
+        Test_Check(actions == (int)strlen("SAVECONTINUEQUIT"), "every action draws");
+        Test_Check(level <= w - 5.0f * cell && level >= w - 9.0f * cell, "the level name ends at the right corner of the glass");
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
 
 /**
  * Draws the match results and checks the frame of the page: black over the whole window, the rock in the plain glass alone,
@@ -2588,6 +2655,7 @@ int main(void)
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(assets, &api);
+    check_results_bounds(assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),
                "the cartridge strings of the sweep resolve and an unknown id answers nullptr");

@@ -474,8 +474,8 @@ static void column_lines(void) {
 }
 
 /**
- * The glass is a plain rectangle of rock, shade and scanlines with square ends, as wide as the 4:3 picture of the cartridge
- * and never cut by the window. The portraits, the headings and the actions keep clear of its edges.
+ * The glass is a plain rectangle of rock, shade and scanlines with square ends, from one edge of the window to the other
+ * and never cut by it. The portraits, the headings and the actions keep clear of its edges.
  */
 static void plain_glass(void) {
     enum { LAYERS = 3 };
@@ -503,8 +503,7 @@ static void plain_glass(void) {
                            layer->y0 == glass->y0 && layer->y1 == glass->y1,
                        "every layer fills one rectangle with square ends");
         }
-        Test_Check(glass->x0 >= 0.0f && glass->x1 <= w && fabsf(glass->x1 - glass->x0 - 4.0f * unit) <= 1.0f,
-                   "the glass is as wide as a 4:3 picture in the window");
+        Test_Check(glass->x0 == 0.0f && glass->x1 == w, "the glass is as wide as the window");
         const float edge = 4.0f * unit / (float)MWUI_PAGE_COLUMNS;
         Test_Check(box_of(boxes, count, &root->children[ROWS].children[PORTRAIT])->x0 >= glass->x0 + 4.0f * edge,
                    "the portraits keep clear of the left edge");

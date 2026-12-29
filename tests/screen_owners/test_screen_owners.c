@@ -46,10 +46,10 @@ int main(void) {
         }
     }
     Test_Check(OWNERS >= OWNERS_LEAST, "the list holds the screens of every header");
-    Test_Check(listed("TITLE_OWNER_UNPACK_WIPE") && listed("CLIMB_OWNER_OFFER") && listed("RESULTS_OWNER_WIPE") &&
+    Test_Check(listed("TITLE_OWNER_UNPACK_WIPE") && listed("UI_SELECT_OWNER_BAG") && listed("RESULTS_OWNER_WIPE") &&
                    listed("PAK_BOOT_OWNER") && listed("BADGES_OWNER") && listed("MATCH_SCREEN_OPTIONS") &&
                    listed("OPT_PAGE_CREDITS") && listed("Video options") && listed("TEAM_SELECT_OWNER"),
-               "sweeps, climb pages, enums, defines and option pages are all in it");
+               "sweeps, pages of a run, enums, defines and option pages are all in it");
     Test_Check(shared == 0, "every owner number is used once");
     return 0;
 }

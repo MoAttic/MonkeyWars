@@ -148,18 +148,19 @@ static void control_scenario(Digest *digest) {
     }
 }
 
-/* Bit arrays of one bit up to 20000 x 10984. Every bit is written before it is read, and the guard
- * byte stays. */
+/* Bit arrays of one bit up to 20000 x 10984. The byte of a bit is poison until the bit is written,
+ * and the guard byte stays. Only the bytes in use are filled, so the largest array costs few pages. */
 static void bit_scenario(Digest *digest) {
     for (int s = 0; s < COUNT_OF(k_sizes); s++) {
         const int bits = k_sizes[s].width * k_sizes[s].height;
         const int bytes = Defs_GetBitArrayByteCount(bits);
         u8 *array = malloc((size_t)bytes + 1u);
         Test_Check(array != NULL, "a bit array is allocated");
-        memset(array, digest->poison, (size_t)bytes + 1u);
+        array[bytes] = (u8)digest->poison;
         digest_int(digest, bytes);
         for (int step = 0; step < 2000; step++) {
             const s32 index = step == 0 ? bits - 1 : (s32)(next_input(digest) % (u32)bits);
+            array[index / 8] = (u8)digest->poison;
             Defs_SetBitValue(array, index, (s32)(next_input(digest) & 1u));
             digest_int(digest, Defs_TestBit(array, index));
             Defs_ToggleBit(array, index);

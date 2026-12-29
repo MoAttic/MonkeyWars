@@ -24,6 +24,7 @@ static int started;
 static int commands; /* gain, pan and pitch commands posted */
 static bool ring_full;
 static S_VoiceStart asked; /* the start of the last voice */
+static uint32_t asked_class; /* and its class */
 
 static const float ORIGIN[3] = {0.0f, 0.0f, 0.0f};
 static const float NORTH[3] = {0.0f, 0.0f, 1.0f};
@@ -41,11 +42,11 @@ static int start(float gain, float pan)
 int S_PlayCue(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop, const S_VoiceStart *how)
 {
     (void)wav_path;
-    (void)audio_class;
     (void)loop;
     const int voice = start(gain, pan);
     told[voice].pitch = how->pitch;
     asked = *how;
+    asked_class = audio_class;
     return voice;
 }
 
@@ -176,6 +177,18 @@ static void check_start_traits(void)
     CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && voice != 0);
     CHECK(asked.priority == 9 && asked.emitter.owner == 42 && asked.emitter.placed);
     CHECK(asked.emitter.position[0] == 1.0f && asked.emitter.position[1] == 2.0f && asked.emitter.position[2] == 500.0f);
+    S_EventsDetach();
+}
+
+/** A loop in the world starts in a class that a pause holds, and only a menu cue plays through the pause. */
+static void check_pause_class(void)
+{
+    open_layer();
+    (void)play_at(500.0f, 0.0f, 0.0f);
+    CHECK(asked_class == MOTECH_AUDIO_SFX);
+    const S_EventSource menu = {.gain = 1.0f, .pitch = 1.0f, .ui = true};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &menu, &voice) == MOTECH_OK && asked_class == MOTECH_AUDIO_UI);
     S_EventsDetach();
 }
 
@@ -361,6 +374,7 @@ static void check_body_radius(void)
 int main(void)
 {
     check_start_traits();
+    check_pause_class();
     check_camera_turn();
     check_moving_source();
     check_posts_deltas();

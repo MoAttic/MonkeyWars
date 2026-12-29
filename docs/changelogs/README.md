@@ -10,8 +10,8 @@ The changelog of a release tells players what is new and what is fixed. The audi
 Both files follow the MoTech changelog standard.
 
 - [Changelog standard](https://github.com/MoAttic/MoTech/blob/main/docs/ChangelogStandard.md)
-- [Changelog template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/CHANGELOG.template.md)
-- [Audit template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/CHANGELOG-AUDIT.template.md)
+- [Changelog template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/ChangelogTemplate.md)
+- [Audit template](https://github.com/MoAttic/MoTech/blob/main/docs/templates/ChangelogAuditTemplate.md)
 
 ## Changelog Sections
 

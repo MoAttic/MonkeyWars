@@ -110,21 +110,6 @@ static bool can_load(int player, int place)
     return state.panel[player].pak.name[place][0] != 0 && !taken(player, place);
 }
 
-/**
- * Tells whether a player can go on as a guest, which takes a pak that offers nothing else.
- * @param player Zero based player.
- * @return True for a guest.
- */
-static bool can_guest(int player)
-{
-    if (can_create(player))
-        return false;
-    for (int place = 0; place < PAK_PLAYERS; ++place)
-        if (can_load(player, place))
-            return false;
-    return true;
-}
-
 bool PlayerSelect_Can(int player, int row)
 {
     if (!has_corner(player))
@@ -138,7 +123,7 @@ bool PlayerSelect_Can(int player, int row)
         return false;
     if (row == PLAYER_ROW_CREATE)
         return can_create(player);
-    return row == PLAYER_ROW_GUEST ? can_guest(player) : can_load(player, row);
+    return row == PLAYER_ROW_GUEST || can_load(player, row);
 }
 
 int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT])
@@ -151,8 +136,7 @@ int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT])
             rows[count++] = place;
     if (can_create(player))
         rows[count++] = PLAYER_ROW_CREATE;
-    if (can_guest(player))
-        rows[count++] = PLAYER_ROW_GUEST;
+    rows[count++] = PLAYER_ROW_GUEST;
     return count;
 }
 

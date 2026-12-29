@@ -6,7 +6,7 @@
  * One player has the steel square in the middle. Two to four players have a corner each and the square tells how far everyone
  * is. With five to eight, player 5 takes the corner of player 1 once player 1 is ready, player 6 the one of player 2 and so on,
  * and waits until then. Every player has a cursor of the own. A player somebody took from a shared pak is greyed for the
- * others. A player with no pak that can be used goes on as a guest, for whom nothing is saved.
+ * others. Every player who picks can go on as a guest, whatever the pak holds, and nothing is saved for a guest.
  *
  * The state here loads no player into the game and opens no page: PlayerSelect_Act answers what the game has to do.
  */

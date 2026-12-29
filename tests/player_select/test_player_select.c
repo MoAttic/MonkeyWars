@@ -389,9 +389,10 @@ static void one_player_has_the_square(void)
     plug(2, "one.mpk", card);
     open_page(2, 1, 2);
     TEST_CHECK(is_up() && shows("PLAYERS") == 1 && shows("ALPHA") == 1 && shows("BETA") == 1);
-    TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("BACK") == 1 && shows("GUEST") == 0 && shows("PLAYER 1") == 0);
+    TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("BACK") == 1 && shows("GUEST") == 1 && shows("PLAYER 1") == 0);
     TEST_CHECK(row_of(0) == 0 && step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE);
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK);
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK);
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(0, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
     TEST_CHECK(PlayerSelect_Focus(3) == PlayerSelect_Focus(0)); /* every controller moves the one cursor */
     /* The steel is as large as on the pages of the cartridge. */
@@ -409,6 +410,25 @@ static void one_player_has_the_square(void)
                g_localPlayerProfiles[0].owner == 1);
     TEST_CHECK(G_MenuPakAction(7, &(MwuiAction){.id = 1}) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(G_MenuPakAction(PLAYER_SELECT_OWNER, nullptr) == MOTECH_ERR_INVALID);
+}
+
+/** A guest is picked beside a pak with free places and saved players, by several players at once, and the pak stays as it was. */
+static void guest_beside_a_working_pak(void)
+{
+    share("shared.mpk", card);
+    open_page(0, 1, 0);
+    const PakPlayers *pak = &PlayerSelect_State()->panel[0].pak;
+    TEST_CHECK(pak->room && pak->count == 2 && PlayerSelect_Can(0, PLAYER_ROW_CREATE) && PlayerSelect_Can(0, PLAYER_ROW_GUEST));
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && selections == 1 && g_localPlayerProfiles[0].player == -1);
+
+    open_page(0, 2, 0);
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && shows("PLAYER 1  READY") == 1);
+    TEST_CHECK(PlayerSelect_Can(1, 0) && PlayerSelect_Can(1, PLAYER_ROW_GUEST)); /* a guest takes no place from anyone */
+    TEST_CHECK(press(1, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && selections == 1);
+    TEST_CHECK(g_localPlayerProfiles[0].player == -1 && g_localPlayerProfiles[1].player == -1);
+    size_t size = 0;
+    const uint8_t *file = InTest_File("shared.mpk", &size);
+    TEST_CHECK(file && size == IN_CPAK_BYTES && !memcmp(file, card, sizeof card));
 }
 
 /** A saved player of a one player trial is asked for a new game. A page that refuses brings the players back. */
@@ -488,7 +508,7 @@ static void writes_go_to_their_own_place(void)
     TEST_CHECK(Pak_CardRead(0, after) == MOTECH_OK && !memcmp(before, after, sizeof before));
 }
 
-/** A player with no pak, a damaged one or a full one goes on as a guest. */
+/** A player with no pak or a damaged one has the guest row alone, beside a player of a working pak. */
 static void guests_have_no_pak(void)
 {
     static uint8_t noise[IN_CPAK_BYTES];
@@ -498,7 +518,7 @@ static void guests_have_no_pak(void)
     plug(2, "noise.mpk", noise);
     open_page(0, 3, 0);
     TEST_CHECK(shows("UNPLUGGED") == 1 && shows("DAMAGED CONTROLLER PAK") == 1 && shows("GUEST") == 2 && shows("CREATE PLAYER") == 1);
-    TEST_CHECK(!PlayerSelect_Can(0, PLAYER_ROW_GUEST) && row_of(1) == PLAYER_ROW_GUEST && PlayerSelect_Corner(3) == -1);
+    TEST_CHECK(PlayerSelect_Can(0, PLAYER_ROW_GUEST) && row_of(1) == PLAYER_ROW_GUEST && PlayerSelect_Corner(3) == -1);
     TEST_CHECK(press(0, 0) == MOTECH_OK && press(1, PLAYER_ROW_GUEST) == MOTECH_OK && press(2, PLAYER_ROW_GUEST) == MOTECH_OK);
     TEST_CHECK(!is_up() && selections == 1 && g_localPlayerProfiles[0].player == 0);
     TEST_CHECK(g_localPlayerProfiles[1].player == -1 && g_localPlayerProfiles[2].player == -1);
@@ -557,7 +577,8 @@ static void long_list_scrolls(void)
     TEST_CHECK(press(1, 3) == MOTECH_OK);
     TEST_CHECK(step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_DOWN) == 2 && step(0, MWUI_DIR_DOWN) == 4);
     TEST_CHECK(PlayerSelect_State()->panel[0].top == 2 && shows("E") >= 1);
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == 5 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK);
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == 5 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST);
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(0, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
     for (int i = 0; i < 5; ++i)
         (void)step(0, MWUI_DIR_UP);
@@ -918,6 +939,7 @@ int main(void)
     first_note_takes_any_extension();
     pak_holds_sixteen();
     one_player_has_the_square();
+    guest_beside_a_working_pak();
     trial_asks_for_a_new_game();
     run_goes_on_with_anyone();
     four_players_have_corners();

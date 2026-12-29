@@ -219,7 +219,10 @@ s32 Graphu64_NextRandom(void) {
     s_random = s_random * 1103515245u + 12345u;
     return (s32)(s_random >> 16u & 0x7fffu);
 }
-int Player_GetAmmoCapacity(SharedPlayer *player, int slot) { return (void)player, slot == 0 ? 200 : 100; }
+int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
+    Test_Check(player->actor.definition != NULL, "the capacity is asked of a player with a character alone");
+    return slot == 0 ? 200 : 100;
+}
 int Player_AddAmmo(void *player, int store, int rounds) {
     ((SharedPlayer *)player)->ammo[store] = (s16)(((SharedPlayer *)player)->ammo[store] + rounds);
     s_supplied++;
@@ -344,6 +347,7 @@ static SharedPlayer *stand(float foe_z) {
         player->playerIndex = (s32)i;
         player->record = &s_records[i];
         player->health = 100 * 256;
+        player->actor.definition = &s_pack; /* any character: the fakes read none of it */
         player->actor.kind = 1;
         player->actor.flags = 0x100000;
         player->actor.behavior.animation = player;
@@ -398,6 +402,23 @@ static void arms_a_seat(void) {
     Test_Check(!PackArms_Give(player, BOLT, 1) && Weapon_InPlace(player, 1) == ZAPPER, "the weapon in hand keeps its key");
     PackArms_Arm(player);
     Test_Check(rounds_of(player, ZAPPER) == 24, "a new round starts afresh");
+}
+
+/** The first reset of a round arms a player who has no character yet. The rounds of the spawn stay as they are then. */
+static void arms_before_the_character(void) {
+    SharedPlayer *player = stand(500.0f);
+    s_records[0].packWeapons[1] = 0;
+    s_records[0].packWeapons[5] = BOLT;
+    player->actor.definition = NULL;
+    player->ammo[1] = 7;
+    PackArms_Arm(player);
+    PackArms_Supply(player, BOLT);
+    Test_Check(Weapon_InPlace(player, 5) == BOLT && player->ammo[1] == 7, "without a character the store keeps the rounds of the spawn");
+    player->actor.definition = &s_pack;
+    PackArms_Arm(player);
+    Test_Check(player->ammo[1] == 10, "with one the weapon brings its own");
+    PackArms_Supply(player, BOLT);
+    Test_Check(player->ammo[1] == 100, "up to what the character carries");
 }
 
 static void fires_at_once(void) {
@@ -632,6 +653,7 @@ int main(void) {
     }
     fill_pack();
     arms_a_seat();
+    arms_before_the_character();
     fires_at_once();
     runs_dry();
     throws_and_bursts();

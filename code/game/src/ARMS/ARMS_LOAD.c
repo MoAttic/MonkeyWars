@@ -390,16 +390,27 @@ void PackArms_Show(SharedPlayer *player, s32 number) {
 }
 
 /**
+ * Counts the rounds of a store that a player carries at most. The first reset of a round runs before the body has its character.
+ * Its spawn has filled the stores already, so what is there is the most.
+ * @param player The player.
+ * @param store The store of the game.
+ * @return The rounds.
+ */
+static s32 most_rounds(SharedPlayer *player, s32 store) {
+    extern int Player_GetAmmoCapacity(SharedPlayer *, int);
+    return player->actor.definition == NULL ? player->ammo[store] : Player_GetAmmoCapacity(player, store);
+}
+
+/**
  * Adds the rounds a spawn brings to a shared store, up to what the character carries.
  * @param player The player.
  * @param arm The weapon.
  */
 static void supply_shared(SharedPlayer *player, const Arm *arm) {
-    extern int Player_GetAmmoCapacity(SharedPlayer *, int);
     const s32 store = shared_store(arm->spec->ammo.store);
     if (store < 0)
         return;
-    const s32 most = Player_GetAmmoCapacity(player, store), start = (s32)arm->spec->ammo.start;
+    const s32 most = most_rounds(player, store), start = (s32)arm->spec->ammo.start;
     const s32 wanted = start < most ? start : most;
     if (player->ammo[store] < wanted)
         player->ammo[store] = (s16)wanted;
@@ -411,7 +422,6 @@ static void supply_shared(SharedPlayer *player, const Arm *arm) {
  * @param number The weapon number.
  */
 void PackArms_Supply(SharedPlayer *player, s32 number) {
-    extern int Player_GetAmmoCapacity(SharedPlayer *, int);
     const WeaponHeld *held = Weapon_Held(player, number);
     if (held == NULL)
         return;
@@ -420,7 +430,7 @@ void PackArms_Supply(SharedPlayer *player, s32 number) {
     const Pack_AmmoPool *pool = arm->spec->ammo.pool;
     const s32 place = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
     if (store >= 0)
-        player->ammo[store] = (s16)Player_GetAmmoCapacity(player, store);
+        player->ammo[store] = (s16)most_rounds(player, store);
     else if (place >= 0)
         player->pools[place].rounds = (s16)pool->max;
 }

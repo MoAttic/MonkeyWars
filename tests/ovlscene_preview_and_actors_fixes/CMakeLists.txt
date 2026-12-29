@@ -7,7 +7,9 @@ set(ovlscene_fixes_units
     "${game}/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c"
     "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c"
     "${game}/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c"
-    "${game}/ENGINE/CACHE/LIST/LIST.c")
+    "${game}/ENGINE/CACHE/LIST/LIST.c"
+    "${game}/FIGHTER/SPAWN_CROWD.c"
+    "${game}/FIGHTER/SPAWN_SPACING.c")
 set_source_files_properties(${ovlscene_fixes_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

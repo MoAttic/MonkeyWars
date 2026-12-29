@@ -3,7 +3,7 @@
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(option_notice_units "${game}/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c"
     "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c" "${game}/DATA/ENEMY/ENEMY/G_EMACTEXT.c"
-    "${game}/DATA/NATIVE/game_values.c")
+    "${game}/DATA/NATIVE/game_values.c" "${game}/FIGHTER/SPAWN_CROWD.c" "${game}/FIGHTER/SPAWN_SPACING.c")
 set_source_files_properties(${option_notice_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

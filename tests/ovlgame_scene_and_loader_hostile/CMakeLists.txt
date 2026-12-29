@@ -11,9 +11,12 @@ set(visibility_units "${scene}/SCENE_UNPACKVISIBILITYGEOMETRY.c" "${scene}/SCENE
     "${pack_reader}" "${lists}")
 set(collision_units "${scene}/SCENE_BUILDCOLLISIONGEOMETRY.c" "${pack_reader}")
 set(relocation_units "${scene}/SCENE_RELOCATEPARTICLEEFFECTDATA.c" "${pack_reader}" "${lists}")
+set(crowd_units "${game}/FIGHTER/SPAWN_CROWD.c" "${game}/FIGHTER/SPAWN_SPACING.c")
 set(placed_actors_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
-    "${game}/ENGINE/DEFS/DEFS.c" "${pack_reader}" "${lists}")
-set(preview_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c")
+    "${game}/ENGINE/DEFS/DEFS.c" "${pack_reader}" "${lists}"
+    ${crowd_units})
+set(preview_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
+    ${crowd_units})
 set(session_modes_units "${game}/OVLGAME/CONTROLLER/CONTROLLER.c"
     "${game}/OVLGAME/DIRECTION/DIRECTION.c" "${game}/OVLGAME/DYNLIGHT/DYNLIGHT.c" "${game}/OVLGAME/EFFECT/EFFECT.c"
     "${game}/OVLGAME/OVLGAME/OVLGAME.c" "${lists}")

@@ -237,6 +237,7 @@ static const OptRow k_game_rows[] = {
     /* Tab 1: MULTIPLAYER */
     SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
     SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
+    SEC_TOGGLE(1, "TRIAL BOT SPLIT SCREEN:", "g_trialBotSplit"),
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),

@@ -180,6 +180,8 @@ static const SysCvarRow table[] = {
     RANGE("g_threePlayerLayout", "1", 0, 2),
     RANGE("g_bloodColor", "0", 0, 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
+    /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
+    TOGGLE("g_trialBotSplit", "1"),
     {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_FS_GAME, "", ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),

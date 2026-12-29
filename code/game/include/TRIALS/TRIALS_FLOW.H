@@ -65,6 +65,12 @@ int TrialsFlow_Begin(void);
  */
 int TrialsFlow_Resume(void);
 
+/**
+ * Gives the bot chosen for Player 2 a view of its own or takes it away, as the g_trialBotSplit option says. The match start
+ * calls it before it counts the views. People, the ally of a run and a mark left from another play mode keep what they have.
+ */
+void TrialsFlow_ViewPartners(void);
+
 /** Fills the map page from the run. @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run. */
 int TrialsFlow_Catalog(TrialsCatalog *catalog);
 

@@ -253,6 +253,23 @@ static int fighter_number(const char *fighter) {
 }
 
 /**
+ * Tells whether the bot chosen for Player 2 is shown beside the human, as the g_trialBotSplit option says.
+ * @return True for a split screen.
+ */
+static bool partner_shown(void) {
+    return G_OptionToggle("g_trialBotSplit");
+}
+
+void TrialsFlow_ViewPartners(void) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
+        if (record->partner == PARTNER_CHOSEN && Seat_IsTrialPartner(record)) {
+            record->watched = partner_shown();
+        }
+    }
+}
+
+/**
  * Seats a fighter of a kept run as character select would.
  * @param seat The seat of the match.
  * @param number The fighter.
@@ -263,7 +280,7 @@ static void seat_fighter(int seat, int number, bool bot) {
     record->enabled = 1;
     record->locked = bot;
     record->partner = bot ? PARTNER_CHOSEN : PARTNER_NONE;
-    record->watched = 0;
+    record->watched = bot && partner_shown();
     record->slot = (u8)seat;
     record->variant = 0;
     Fighter_Seat(record, number);

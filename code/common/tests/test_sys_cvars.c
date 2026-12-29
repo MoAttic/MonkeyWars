@@ -125,6 +125,11 @@ int main(void) {
                    takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&
                    !takes(registry, "g_twoPlayerLayout", ""),
                "the two player layout always holds side by side (0) or stacked (1)");
+    int partner = -1;
+    Test_Check(Sys_CvarInt(registry, "g_trialBotSplit", &partner) == MOTECH_OK && partner == 1 &&
+                   takes(registry, "g_trialBotSplit", "0") && takes(registry, "g_trialBotSplit", "1") &&
+                   !takes(registry, "g_trialBotSplit", "2") && !takes(registry, "g_trialBotSplit", ""),
+               "the Trial bot split screen is a toggle that starts on");
     int gibs = -1;
     Test_Check(Sys_CvarInt(registry, "g_gibs", &gibs) == MOTECH_OK && gibs == 3 && takes(registry, "g_gibs", "0") &&
                    takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&

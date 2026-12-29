@@ -25,6 +25,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 
 /** Owner id of the in match screen the stage start opens. */
@@ -87,6 +88,7 @@ void Stage_StartConfiguredMatch(void) {
     G_MatchReseed();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
+    TrialsFlow_ViewPartners();
     views = 0;
     settings = (u8 *)&g_gameSettings;
     for (i = 0; i < COM_SEAT_MAX; i++) {

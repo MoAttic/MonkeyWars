@@ -20,6 +20,7 @@ int TrialsFlow_Begin(void) {
 int TrialsFlow_Resume(void) {
     return MOTECH_ERR_NOT_FOUND;
 }
+void TrialsFlow_ViewPartners(void) {}
 int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     (void)catalog;
     return MOTECH_ERR_NOT_FOUND;

@@ -882,7 +882,7 @@ static void check_game_tabs(void) {
         int tab;
         const char *caption;
     } rows[] = {{0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
-                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"},
+                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "TRIAL BOT SPLIT SCREEN:"},
                 {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"}, {2, "CENSORED MODELS:"},
                 {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
@@ -896,6 +896,8 @@ static void check_game_tabs(void) {
         Test_Check(!strcmp(game->tabs[t], tabs[t]), tabs[t]);
     Test_Check(game->rows[ROWS - 2].kind == OPT_ROW_LINK && game->rows[ROWS - 2].target == OPT_PAGE_N64_RESET,
                "the reset opens its question");
+    const OptRow *partner = Options_RowFind("g_trialBotSplit");
+    Test_Check(partner && partner->kind == OPT_ROW_TOGGLE, "a toggle turns the split screen of the Trial bot");
     Test_Check(Options_RowFind("g_footik") == nullptr, "no row turns the retired foot placement");
 }
 

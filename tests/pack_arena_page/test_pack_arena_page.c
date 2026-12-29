@@ -34,7 +34,7 @@ static constexpr uint32_t FLAG = 1u << PACK_MODE_FLAG;
 static Pack_Arena s_yard[] = {{.level = 64, .title = "yard", .modes = FRAG},
                               {.level = 65, .title = "Back Yard", .modes = FRAG | TEAM | TAG | FLAG}};
 static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed", .modes = TAG},
-                                     {.level = 67, .title = "lair", .modes = FLAG | 1u << PACK_MODE_BOSS}};
+                                     {.level = 67, .title = "lair", .modes = 1u << PACK_MODE_BOSS}};
 static const Pack_Additive s_additive[] = {{.id = "fixture", .arenas = s_yard, .arena_count = 2},
                                            {.id = "spare", .arenas = s_spare, .arena_count = 2}};
 
@@ -122,14 +122,14 @@ static void check_kinds(const int *types, int count) {
 
 /** An arena starts in the mode chosen on its page, and only in one that it plays. */
 static void check_modes(void) {
-    static const int one[] = {PACK_MODE_FRAG}, three[] = {PACK_MODE_FRAG, PACK_MODE_TEAM, PACK_MODE_TAG};
+    static const int one[] = {PACK_MODE_FRAG}, four[] = {PACK_MODE_FRAG, PACK_MODE_TEAM, PACK_MODE_TAG, PACK_MODE_FLAG};
     static const int tag[] = {PACK_MODE_TAG};
     Test_Check(Setup_Choose(MATCH_ROW_PACK) == MOTECH_OK, "the first arena");
     check_kinds(one, 1);
     Test_Check(Setup_Choose(MATCH_ROW_PACK + 2) == MOTECH_OK, "the arena of Frag Tag");
     check_kinds(tag, 1);
     Test_Check(Setup_Choose(MATCH_ROW_PACK + 1) == MOTECH_OK, "the arena that lists the most");
-    check_kinds(three, 3);
+    check_kinds(four, 4);
     for (int place = 0; place < s_match.kind_count; place++) {
         Test_Check(Setup_ChooseKind(MATCH_ROW_KIND + place) == MOTECH_OK && s_match.kind_chosen == place &&
                        Setup_Confirm() == MOTECH_OK && s_kind == s_match.kind[place].type && s_level == 65,

@@ -36,9 +36,9 @@ typedef enum Pack_Mode : uint32_t {
     PACK_MODE_COUNT
 } Pack_Mode;
 
-/** The modes a menu can start on a pack arena, as bits. Capture the Flag needs a flag and a base, which spawns.json cannot
- * place, and the game has no Ape Tag and no boss match to choose. */
-constexpr uint32_t PACK_MODES_OFFERED = 1u << PACK_MODE_TAG | 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;
+/** The modes a menu can start on a pack arena, as bits. The game has no Ape Tag and no boss match to choose. */
+constexpr uint32_t PACK_MODES_OFFERED =
+    1u << PACK_MODE_FLAG | 1u << PACK_MODE_TAG | 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;
 
 /** One arena of a pack. */
 typedef struct Pack_Arena {

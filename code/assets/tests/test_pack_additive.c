@@ -518,7 +518,8 @@ static void check_modes(void)
                    Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TEAM) && Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TAG),
                "an arena plays what it lists");
     for (uint32_t mode = 0; mode < PACK_MODE_COUNT; ++mode)
-        Test_Check(!Pack_ArenaPlays(&pack->arenas[2], (Pack_Mode)mode), "a mode with no place on a pack arena is not offered");
+        Test_Check(Pack_ArenaPlays(&pack->arenas[2], (Pack_Mode)mode) == (mode == PACK_MODE_FLAG),
+                   "Capture the Flag is offered, Ape Tag and a boss match are not");
     Pack_AdditiveClose();
 }
 

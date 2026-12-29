@@ -220,7 +220,7 @@ static bool pack_is_edition(const char *edition, void *ctx)
     char path[INST_PATH], err[512] = "";
     pack_path(path, packs->user, edition);
     const InstDump *dump = nullptr;
-    const InstAssetsState state = inst_assets_verify_pk3(&inst_game, path, &dump, err, sizeof err);
+    const InstAssetsStatus state =inst_assets_verify_pk3(&inst_game, path, &dump, err, sizeof err);
     const bool sound = state == INST_ASSETS_OK || state == INST_ASSETS_BESIDE;
     if (!sound || !dump || strcmp(dump->id, edition) != 0) {
         (void)fprintf(stderr, "%s.pk3: not a sound pack of %s: %s\n", edition, edition, err);

@@ -72,8 +72,7 @@ rage_test_layer(slice tests/gles2_device device_pictures_desktop device_pictures
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
-rage_test_layer(slice tests/install install_game2 install_module install_world_pack install_media_pack
-    install_catalog_real install_layout)
+rage_test_layer(slice tests/install install_game2 install_module install_catalog_real)
 rage_test_layer(slice packaging/native/tests pack_world pack_export_rom pack_multi_rom_real)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
 rage_test_layer(slice code/fighter/tests fighter_unit_gib_cast_rom)
@@ -93,8 +92,6 @@ rage_test_layer(slice tests/audio_music_mixer_and_cues_stress audio_stress_mixer
 rage_test_layer(slice tests/client_runner_capture_and_update_stress client_stress_update)
 rage_test_layer(slice tests/packaging_cues_midi_model_and_sprites_determinism packaging_codec_determinism_model_glb)
 rage_test_layer(slice tests/sys_game_entry_and_startup_error_edges sys_edges_entry_cli)
-rage_test_layer(slice tests/ui_menus_options_and_hud_determinism ui_det_emission_20000x10984 ui_det_emission_1337x777
-    ui_det_emission_640x480)
 rage_test_layer(slice tests/ui_navigation_focus_and_layout_exhaustive ui_nav_graph)
 rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widgets ui_stress_screens)
 # A sweep of the reach of every joint, and an arena walked through the real loop at four rates.
@@ -110,7 +107,6 @@ rage_test_layer("slice;sanitize" tests/fighter_body fighter_fallen)
 # Forked runs side by side, over 100 ms of CPU: quick only on idle cores.
 rage_test_layer("slice;sanitize" tests/input_controllers_pak_and_keymap_determinism input_determinism_keymap
     input_determinism_pak input_determinism_touch input_determinism_seats)
-rage_test_layer("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism frontend_options_determinism)
 # Whole program runs in forked or spawned processes, 90 ms of CPU and more on a busy runner.
 rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sys_edges_entry_rom sys_edges_entry_packs
     sys_edges_entry_engine sys_edges_entry_task sys_edges_entry_steps sys_edges_entry_inbox sys_edges_entry_determinism)
@@ -123,6 +119,10 @@ rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive
 # 22 weapons tapped at every phase of a game frame: 594 runs of several simulated seconds.
 rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_every_weapon_30 weapon_trigger_every_weapon_60
     weapon_trigger_every_weapon_120 weapon_trigger_every_weapon_240)
+# 80 taps of three lengths on every gun at the finest tick: 29 simulated seconds a gun.
+rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_mash_240)
+# The menu screens drawn at every size of the matrix, their changes tick by tick.
+rage_test_layer("slice;sanitize" code/ui/tests ui_test_scene)
 rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism
     uco_ui_overlay_determinism_a5 uco_ui_overlay_determinism_5a)
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.

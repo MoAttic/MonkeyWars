@@ -106,6 +106,32 @@ static bool pack_level_fits(int kind, int level) {
     return level == PACK_LEVEL_FIRST + 2 && (SHED_MODES & 1u << (unsigned)kind) != 0;
 }
 
+/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with those of the packs that
+ * list the type. */
+static bool demo_level_fits(int kind, int level) {
+    if (level >= PACK_LEVEL_FIRST) {
+        return pack_level_fits(kind, level);
+    }
+    if (kind == QUICK_MATCH_KIND_INDIVIDUAL || kind == QUICK_MATCH_KIND_TEAM) {
+        return level >= 0 && level < LEVELS;
+    }
+    for (int entry = 1; entry < ScenarioSetup_GetCategoryEntryCount(kind); ++entry) {
+        if (ScenarioSetup_ResolveArenaFromSelection(kind, entry) == level) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Tells whether Quickmatch may play a type on a level. Frag Tag keeps to the levels of the cartridge that list it, for those
+ * alone have tag platforms. */
+static bool quickmatch_level_fits(int kind, int level) {
+    if (kind == QUICK_MATCH_KIND_FRAG_TAG) {
+        return level < LEVELS && demo_level_fits(kind, level);
+    }
+    return level < LEVELS || pack_level_fits(kind, level);
+}
+
 /* Counts the level and the fighters of the seated match, which has so many. */
 static void count_match(int expected) {
     const int level = (int)g_currentResultMode.goal;
@@ -175,8 +201,8 @@ static void check_rotation(void) {
 
     for (int kind = QUICK_MATCH_KIND_FRAG_TAG; kind <= QUICK_MATCH_KIND_INDIVIDUAL; ++kind) {
         for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
-            const bool there = level < LEVELS || pack_level_fits(kind, level);
-            Test_Check((s_levels[kind][level] > 0) == there, "every level that plays the type and no other");
+            Test_Check((s_levels[kind][level] > 0) == quickmatch_level_fits(kind, level),
+                       "every level that plays the type and no other");
         }
     }
     for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
@@ -215,23 +241,6 @@ static void check_bots_alone(void) {
             bots > 3 && Fighter_Number(&g_gameSettings.playerSettings[SEATS - 4]) >= PACK_CHARACTER_FIRST;
     }
     Test_Check(last_seat_packs > 0, "the fourth bot is a pack fighter at times");
-}
-
-/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with those of the packs that
- * list the type. */
-static bool demo_level_fits(int kind, int level) {
-    if (level >= PACK_LEVEL_FIRST) {
-        return pack_level_fits(kind, level);
-    }
-    if (kind == QUICK_MATCH_KIND_INDIVIDUAL || kind == QUICK_MATCH_KIND_TEAM) {
-        return level >= 0 && level < LEVELS;
-    }
-    for (int entry = 1; entry < ScenarioSetup_GetCategoryEntryCount(kind); ++entry) {
-        if (ScenarioSetup_ResolveArenaFromSelection(kind, entry) == level) {
-            return true;
-        }
-    }
-    return false;
 }
 
 /* The matches that started under a black screen. */

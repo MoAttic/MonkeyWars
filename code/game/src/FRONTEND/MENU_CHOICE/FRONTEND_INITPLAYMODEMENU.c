@@ -133,8 +133,12 @@ extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
-/* The arena lists of the four match types. Together they name every level of the cartridge once. */
+/* The arena lists of the four match types. Together they name every level of the cartridge once. The arenas of Frag Tag come
+ * first, so an arena has one number in every type, and a draw that bars the number of the match before never gives its level
+ * again. */
 enum { QUICKMATCH_ARENA_LISTS = 4 };
+static const int s_quickmatchLists[QUICKMATCH_ARENA_LISTS] = {QUICK_MATCH_KIND_FRAG_TAG, QUICK_MATCH_KIND_CTF,
+                                                              QUICK_MATCH_KIND_INDIVIDUAL, QUICK_MATCH_KIND_TEAM};
 
 static_assert((int)EQUIP_ITEMS == (int)CL_QUICK_RACK_POOL && (int)EQUIP_ITEM_COLUMNS == (int)CL_QUICK_RACK_WEAPONS,
               "a drawn rack names the items of the loadout page");
@@ -161,30 +165,30 @@ static int pack_arena_count(int kind) {
     return count;
 }
 
-/* The level id of a one based entry of them. The arenas that play both types of Quickmatch come first, so each has one number
- * in both, and a draw that bars the number of the match before never gives its level again. */
+/* The level id of a one based entry of them. */
 static s32 pack_arena_level(int kind, int entry) {
     const Pack_Arena *pack;
     int left = entry;
 
-    for (int turn = 0; turn < 2; turn++) {
-        for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
-            const bool both = Pack_ArenaPlays(pack, PACK_MODE_FRAG) && Pack_ArenaPlays(pack, PACK_MODE_TAG);
-            if (both == (turn == 0) && Pack_ArenaPlays(pack, (Pack_Mode)kind) && --left == 0) {
-                return (s32)pack->level;
-            }
+    for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
+        if (Pack_ArenaPlays(pack, (Pack_Mode)kind) && --left == 0) {
+            return (s32)pack->level;
         }
     }
     G_Fatal("no pack arena is entry %d of match type %d", entry, kind);
 }
 
 /* The arenas Quickmatch draws from: every level of the cartridge, whichever type lists it, then every pack arena that
- * lists the type. */
+ * lists the type. Frag Tag draws from its own list alone. Those are the levels with the platforms that free the monkey, which
+ * no other level and no pack arena has. The custom game still offers the type on each arena that lists it. */
 static int quickmatch_arena_count(int kind) {
     int count = 0;
 
-    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
-        count += quickmatch_list_entries(list);
+    if (kind == QUICK_MATCH_KIND_FRAG_TAG) {
+        return quickmatch_list_entries(QUICK_MATCH_KIND_FRAG_TAG);
+    }
+    for (int i = 0; i < QUICKMATCH_ARENA_LISTS; i++) {
+        count += quickmatch_list_entries(s_quickmatchLists[i]);
     }
     return count + pack_arena_count(kind);
 }
@@ -193,10 +197,10 @@ static int quickmatch_arena_count(int kind) {
 static s32 quickmatch_arena_level(int kind, int arena) {
     int entry = arena;
 
-    for (int list = 0; list < QUICKMATCH_ARENA_LISTS; list++) {
-        const int entries = quickmatch_list_entries(list);
+    for (int i = 0; i < QUICKMATCH_ARENA_LISTS; i++) {
+        const int entries = quickmatch_list_entries(s_quickmatchLists[i]);
         if (entry <= entries) {
-            return ScenarioSetup_ResolveArenaFromSelection(list, entry);
+            return ScenarioSetup_ResolveArenaFromSelection(s_quickmatchLists[i], entry);
         }
         entry -= entries;
     }

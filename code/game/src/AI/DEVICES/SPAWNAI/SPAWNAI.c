@@ -117,7 +117,7 @@ done:
 static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
     SceneEffect *effect;
-    if (id == 3031 && G_FlagIsCarried()) {
+    if (id == 3031 && !G_FlagIsFree()) {
         return;
     }
     if (id == 5000 && g_gameSettings.controllerMode == 1) {

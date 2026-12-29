@@ -37,6 +37,9 @@ bool G_IsHunted(const struct Shared_PlayerSettingsRecord *record);
 /** Tells whether any player carries the flag. */
 bool G_FlagIsCarried(void);
 
+/** Tells whether the flag waits for a player. A match without a flag never has a free one. */
+bool G_FlagIsFree(void);
+
 /** Makes a player of Frag Tag a monkey. */
 void G_MonkeyMark(const struct Shared_PlayerSettingsRecord *record);
 

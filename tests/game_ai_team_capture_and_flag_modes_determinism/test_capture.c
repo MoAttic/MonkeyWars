@@ -80,6 +80,11 @@ static void check_drop(void) {
     Test_Check(World_Events(EVENT_SPAWN) == 1, "the spawner offers the flag again");
     Test_Check(World_Rules()->counts[1] == 0 && World_Record(1)->resultAlternate == 0,
                "a drop is no capture");
+
+    G_RolesEnd();
+    World_ForgetEvents();
+    World_SpawnFlag();
+    Test_Check(World_Events(EVENT_SPAWN) == 0, "a match without a flag offers none, where bots would wait for it");
 }
 
 static void check_capture_touch(void) {

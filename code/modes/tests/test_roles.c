@@ -32,7 +32,7 @@ static int hunted(void) {
 
 /** Checks that a match without roles, or no match, answers no to everything and gives no flag. */
 static void check_nothing(const char *what) {
-    Test_Check(!G_FragTagRuns() && !G_CaptureRuns() && !G_FlagIsCarried() && hunted() == 0, what);
+    Test_Check(!G_FragTagRuns() && !G_CaptureRuns() && !G_FlagIsCarried() && !G_FlagIsFree() && hunted() == 0, what);
     Test_Check(!G_FlagClaim(seat(0)) && hunted() == 0, "no flag is given where none is");
     G_RolesClear(seat(0));
     G_FlagCapture(seat(0));
@@ -71,7 +71,7 @@ static void check_monkeys(void) {
     Test_Check(!G_IsMonkey(seat(3)) && hunted() == SEATS - 1, "one monkey is freed alone");
     G_RolesClear(seat(4));
     Test_Check(!G_IsMonkey(seat(4)) && hunted() == SEATS - 2, "a new round frees a monkey");
-    Test_Check(!G_FlagClaim(seat(3)), "Frag Tag has no flag");
+    Test_Check(!G_FlagClaim(seat(3)) && !G_FlagIsFree(), "Frag Tag has no flag");
     start(MODES_KIND_FRAG_TAG, 2);
     Test_Check(hunted() == 0, "the next match has no monkey of the last one");
 }
@@ -89,13 +89,13 @@ static void check_flag(void) {
                 G_RolesClear(seat(other));
             }
         }
-        Test_Check(G_FlagIsCarried() && hunted() == 1 && !G_IsMonkey(seat(carrier)), "what the others do does not free it");
+        Test_Check(G_FlagIsCarried() && !G_FlagIsFree() && hunted() == 1 && !G_IsMonkey(seat(carrier)), "what the others do does not free it");
         if (carrier % 2 == 0) {
             G_FlagCapture(seat(carrier));
         } else {
             G_RolesClear(seat(carrier));
         }
-        Test_Check(!G_FlagIsCarried() && hunted() == 0, "a capture and a fall free it");
+        Test_Check(!G_FlagIsCarried() && G_FlagIsFree() && hunted() == 0, "a capture and a fall free it");
     }
     Test_Check(G_FlagClaim(seat(0)), "a player that captured carries it again");
     G_RolesClear(seat(0));

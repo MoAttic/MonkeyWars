@@ -165,6 +165,14 @@ bool G_FlagIsCarried(void) {
 }
 
 /**
+ * Tells whether the flag waits for a player.
+ * @return True in Capture the Flag while no player carries it.
+ */
+bool G_FlagIsFree(void) {
+    return G_CaptureRuns() && !G_FlagIsCarried();
+}
+
+/**
  * Makes a player a monkey.
  * @param record The record of the player.
  */
@@ -189,7 +197,7 @@ void G_MonkeyFree(const Shared_PlayerSettingsRecord *record) {
  * @return True when the player carries it now and did not before.
  */
 bool G_FlagClaim(const Shared_PlayerSettingsRecord *record) {
-    if (!G_CaptureRuns() || G_FlagIsCarried()) {
+    if (!G_FlagIsFree()) {
         return false;
     }
     const uint32_t seat = seat_for_role(record);

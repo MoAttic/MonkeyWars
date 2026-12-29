@@ -365,6 +365,7 @@ static Shared_Particle *step_mine(float away) {
     }
     fighters[0].next = &fighters[1];
     g_transientPlayerList = (void *)&fighters[0];
+    g_collisionCurrentActor = &g_currentActorInstance;
     entry.playerContactRadius = MINE_REACH;
     pack.events.effects[BLAST_SLOT] = MINE_BLAST;
     blasts = 0;

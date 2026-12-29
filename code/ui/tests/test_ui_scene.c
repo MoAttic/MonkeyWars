@@ -2044,32 +2044,49 @@ static bool same_cells(MwuiCells a, MwuiCells b)
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
 }
 
-/** Opens a screen and checks that its two views lie on the upper bay and on the lower box given. */
+/** Tells whether the game clips the fighter of a seat on the mission tree to a box of a window, pixel for pixel. */
+static bool fighter_fills(int seat, float w, float h, MwuiRect box)
+{
+    MwuiRect game;
+    return UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + seat, w, h, &game) == MOTECH_OK && near(game.x0, box.x0, 0.5f) &&
+           near(game.y0, box.y0, 0.5f) && near(game.x1, box.x1, 0.5f) && near(game.y1, box.y1, 0.5f);
+}
+
+/**
+ * Opens a screen and checks at 16:9 and at 3344x2074 that its two views lie on the upper bay and on the lower box given. On the
+ * mission tree the game must clip each fighter to the very box of its window, or a rim shows between the two.
+ */
 static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, int owner, int upper, int lower,
                         MwuiCells lower_bay)
 {
+    static const float sizes[][2] = {{1920.0f, 1080.0f}, {3344.0f, 2074.0f}};
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a trial screen opens");
     for (int step = 0; step < 2 * STEPS_IN; ++step)
         UI_SceneStep(MENU_STEP, nullptr);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "a trial screen draws");
-    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
-    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
-    const MwuiCells first = CONSOLE_BAY_FIGHTER;
-    int found = 0;
-    for (int i = 0; i < count; ++i) {
-        if (rows[i].id != upper && rows[i].id != lower)
-            continue;
-        const MwuiRect bay = bay_at(rows[i].id == upper ? first : lower_bay, 1920.0f, 1080.0f);
-        Test_Check(rows[i].kind == MWUI_VIEWPORT && near(rows[i].x0 * 1920.0f, bay.x0, 0.5f) &&
-                       near(rows[i].y0 * 1080.0f, bay.y0, 0.5f) && near(rows[i].x1 * 1920.0f, bay.x1, 0.5f) &&
-                       near(rows[i].y1 * 1080.0f, bay.y1, 0.5f),
-                   "a view lies on its bay");
-        ++found;
+    const MwuiCells first = CONSOLE_BAY_FIGHTER, second = CONSOLE_BAY_SECOND;
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a trial screen draws");
+        UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+        int found = 0;
+        for (int i = 0; i < count; ++i) {
+            if (rows[i].id != upper && rows[i].id != lower)
+                continue;
+            const bool top = rows[i].id == upper;
+            const MwuiRect bay = bay_at(top ? first : lower_bay, w, h);
+            Test_Check(rows[i].kind == MWUI_VIEWPORT && near(rows[i].x0 * w, bay.x0, 0.5f) && near(rows[i].y0 * h, bay.y0, 0.5f) &&
+                           near(rows[i].x1 * w, bay.x1, 0.5f) && near(rows[i].y1 * h, bay.y1, 0.5f),
+                       "a view lies on its bay");
+            if (owner == TRIALS_OWNER_CATALOG && (top || same_cells(lower_bay, second)))
+                Test_Check(fighter_fills(top ? 0 : 2, w, h, bay), "the fighter fills the window of its bay");
+            ++found;
+        }
+        Test_Check(found == 2, "both bays have their view");
     }
-    Test_Check(found == 2, "both bays have their view");
 }
 
 /**

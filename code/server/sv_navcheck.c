@@ -35,6 +35,7 @@ extern s32 Portal_FindNearestPointIndex(CNavData *points, void *point);
 extern void *Portal_FindSearchNode(void *graph, s32 key);
 extern s32 Rumble_TestActorStateBit(void *world, void *actor);
 extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 to, u32 *settings, f32 step);
+extern f32 InstHdr_GetActorReach(void *actor), Gobjinst_GetActorRadius(void *actor), Gobjinst_GetActorHeight(void *actor);
 
 enum {
     TICKS_A_SECOND = 60,
@@ -43,6 +44,7 @@ enum {
     SETTLED = 10,                     /* ticks of a match after which its bots stand */
     RUN_UP = 3,                       /* steps a bot runs before it jumps */
     STILL_STEPS = 20,                 /* steps without a gain that end a try */
+    MOST_STEPS = 2000,                /* steps that end any try, as of a body that sinks and rises for good */
     SETTLE_STEPS = 20,                /* steps in which a body comes to stand or swim */
     GROUNDED = 7,
     SWIMS = 0x1000,
@@ -232,7 +234,8 @@ static bool travel(const Spot *from, const Spot *to, int kind, MoTechVec3 *stopp
     LevelActor body = body_at(from);
     float nearest = INFINITY;
     float risen = kind == LEAP ? -STEP_TIME * RUN_UP : INFINITY; /* time since the jump */
-    for (int still = 0; still < STILL_STEPS && body.position0.y > from->at.y - LOST; ++still) {
+    for (int step = 0, still = 0; step < MOST_STEPS && still < STILL_STEPS && body.position0.y > from->at.y - LOST;
+         ++step, ++still) {
         const bool swims = ((uint32_t)body.motionState & (uint32_t)SWIMS) != 0U;
         const bool stands = ((uint32_t)body.motionState & (uint32_t)GROUNDED) != 0U;
         if (arrived(&body, to) && (stands || swims))
@@ -599,6 +602,9 @@ void Sv_NavCheckTick(void) {
     check.model = living_bot();
     if (!check.model || ++check.settled < SETTLED)
         return;
+    if (check.at == 0)
+        say("navcheck: the body has the radius %.2f, the reach %.2f and the height %.2f", (double)Gobjinst_GetActorRadius((void *)check.model),
+            (double)InstHdr_GetActorReach((void *)check.model), (double)Gobjinst_GetActorHeight((void *)check.model));
     check_arena();
     char why[256];
     if (!Runner_RequestRoundEnd(true, why, sizeof why))

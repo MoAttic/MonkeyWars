@@ -224,7 +224,7 @@ static void load_players(int count, int level) {
         CPlayerOptions *options = (CPlayerOptions *)&g_gameSettings.playerSettings[i];
 
         options->active = i != 1;
-        options->isBot = i == 2;
+        options->locked = i == 2;
         options->controller = (s8)i;
         options->characterSkin = (s8)(level + i);
         options->character = (s8)(level % 5 + i);

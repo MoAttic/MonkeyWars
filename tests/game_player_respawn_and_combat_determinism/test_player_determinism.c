@@ -380,7 +380,7 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
         options->talsetPosse = 0;
         options->active = 1;
-        options->isBot = i % 2;
+        options->locked = i % 2;
         options->controller = (s8)i;
         options->character = (s8)i;
         options->characterSkin = (s8)i;

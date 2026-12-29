@@ -233,6 +233,11 @@ struct SharedPlayer {
     s32 messageIndex;
     s32 extraUses; /* extra uses spent by the owner of a special effect */
     u8 effectPayload[100];
+    u8 participant; /* its id, and what G_ParticipantSeat of game/g_participant.h gave it */
+    u8 side;
+    u8 skill;
+    s16 respawnFrames;
+    struct Profile *profile;
     s32 computerControlled;
     struct AiController *aiController;
     PlayerDamageTimer damageTimers[5];

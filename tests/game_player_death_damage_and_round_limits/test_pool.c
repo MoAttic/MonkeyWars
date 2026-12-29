@@ -105,7 +105,7 @@ static void Settings(int poison, int humans, int local) {
             seat < 0 ? (CPlayerOptions *)&g_gameSettings.defaults : Options(seat);
         options->talsetPosse = 0;
         options->active = 1;
-        options->isBot = seat >= humans;
+        options->locked = seat >= humans;
         options->controller = (s8)(seat < 0 ? 0 : seat);
         options->characterSkin = (s8)(seat < 0 ? 0 : seat % 3);
         options->character = (s8)(seat < 0 ? 1 : seat + 1);

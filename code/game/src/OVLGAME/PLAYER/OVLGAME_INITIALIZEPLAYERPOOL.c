@@ -89,7 +89,7 @@ extern void ItemMenu_ResetEntries(CItemMenu *);
 /* Gives a player the controller of its seat. A computer player and one past the seats take the profile of the computer
  * and the index their options name. */
 static void give_controller(SharedPlayer *player, s32 slot, const CPlayerOptions *options) {
-    player->computerControlled = options->isBot;
+    player->computerControlled = options->locked;
     player->controlKind = 0;
     if (player->computerControlled != 0 || slot < 0 || slot >= IN_PLAYERS) {
         ContPad_InitControllerInput(player->tuning, &g_botControllerProfile);

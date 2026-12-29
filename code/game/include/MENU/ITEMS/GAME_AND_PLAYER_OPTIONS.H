@@ -33,7 +33,7 @@ typedef struct CPlayerOptions {
     u8 statsChanged;
     u8 deathmatchDone;
     u8 fragTagWasIt;
-    u8 isBot;
+    u8 locked; /* no person holds the seat */
     u8 team;
     u8 botSkill;
     u8 isBoss; /* 0x94 */
@@ -55,7 +55,7 @@ PLAYER_FIELD_AT(active, enabled);
 PLAYER_FIELD_AT(controller, slot);
 PLAYER_FIELD_AT(name, name);
 PLAYER_FIELD_AT(statsChanged, counted);
-PLAYER_FIELD_AT(isBot, locked);
+PLAYER_FIELD_AT(locked, locked);
 PLAYER_FIELD_AT(talsetPosse, active);
 PLAYER_FIELD_AT(drawnRack, drawnRack);
 PLAYER_FIELD_AT(look, look);

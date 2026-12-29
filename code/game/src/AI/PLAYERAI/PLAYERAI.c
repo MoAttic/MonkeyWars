@@ -47,6 +47,7 @@
 #include "COMMON/OBJRECV5.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
+#include "PORT/SPAWN_SPACING.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
@@ -1158,8 +1159,24 @@ void Player_PlacePlayerAt(SharedPlayer *player, CVector3 *place, f32 yaw) {
     placed_player(player);
 }
 
-/* Places the player at the matching level spawn. In multiplayer, choose the last
- * point tied for the greatest distance to its nearest player. Fall back when no
+/** Stands a player of a crowded match on a free place. False when the arena has no start place of the model. */
+static bool place_in_crowd(SharedPlayer *player, s32 model) {
+    Shared_Placed points[SPAWN_PADS_MAX];
+    CVector3 pads[SPAWN_PADS_MAX];
+    const s32 count = Scene_FindPlacedObjectsByKey(&g_world, -1, model, points, SPAWN_PADS_MAX);
+    if (count <= 0) {
+        return false;
+    }
+    for (s32 i = 0; i < count; i++) {
+        pads[i] = points[i].pos;
+    }
+    SpawnSpot spot = G_SpawnRespawnSpot(player, pads, count);
+    stand_player(player, &spot.position, points[spot.pad].heading, Scene_FindFloorPolygon(&g_world, &spot.position));
+    return true;
+}
+
+/* Places the player at the matching level spawn. A crowded match takes a free place (PORT/SPAWN_SPACING.H). A smaller
+ * multiplayer match chooses the last point tied for the greatest distance to its nearest player. Fall back when no
  * point is available, then update the controller's current cell. The single-player arm opens with a dead
  * conditional store: its join label ends cse's path, so the mismatch call keeps passing world (s1) instead
  * of being cross-jumped into the fallback's &g_world_AchieveUpdateresultsscreen call; flow and jump2 remove it. */
@@ -1179,7 +1196,9 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
     world = &g_world;
     if (reset) {
     }
-    if (g_gameSettings.local) {
+    if (G_SpawnCrowded()) {
+        if (!place_in_crowd(player, model)) goto fallback;
+    } else if (g_gameSettings.local) {
         count = Scene_FindPlacedObjectsByKey(world, -1, model, points, 32);
         best = -1;
         bestDistance = 0.0f;

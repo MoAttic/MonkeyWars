@@ -10,7 +10,7 @@ target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGU
 target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 set(wraps
-    Actor_RequestActorState Cache_RequestResource Cache_UnlockResource ContPad_InitControllerInput
+    Actor_RequestActorState CCollision_SweepPoint Cache_RequestResource Cache_UnlockResource ContPad_InitControllerInput
     Control_SetProfileMode Events_DeliverContactEffect G_SoundFlat Gobjinst_GetActorHeight
     InstHdr_GetActorBaseOffset Nav_ResetPlayerState
     Player_InitActorHudState Player_ReleaseObjectHandles Player_ResetPlayerWeapons Player_SetPlayerState

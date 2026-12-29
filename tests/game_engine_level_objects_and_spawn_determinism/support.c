@@ -91,6 +91,12 @@ void releaseHandles(SharedPlayer *) {
     g_recorder.released++;
 }
 
+/* No wall stands in this level. */
+s32 sweep(void *actor, CVector3 from, CVector3 to, void *settings) WRAPS(CCollision_SweepPoint);
+s32 sweep(void *, CVector3, CVector3, void *) {
+    return 0;
+}
+
 void setProfileMode(void *profile, s32 mode) WRAPS(Control_SetProfileMode);
 void setProfileMode(void *, s32) {}
 

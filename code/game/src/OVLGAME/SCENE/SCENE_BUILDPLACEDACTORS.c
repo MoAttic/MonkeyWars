@@ -14,6 +14,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/LEVEL_SPAWN.H"
+#include "PORT/SPAWN_SPACING.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/WORLD.H"
@@ -100,10 +101,29 @@ static s16 Scene_SpawnHeading(f32 *heading) {
     return (s16)(angle * 10430.06f);
 }
 
+/* Writes the place of a fighter of a crowded match into the record it is built from. Round robin would stand two fighters
+   in one start place once they outnumber the places. */
+static void place_in_crowd(LevelPlacedActorRecord *rec, SharedPlayer *const *seated, CVector3 *places, s32 index,
+                           Shared_Placed *spawns, s32 nspawns) {
+    CVector3 pads[COM_SEAT_MAX];
+    for (s32 i = 0; i < nspawns; i++) {
+        pads[i] = spawns[i].pos;
+    }
+    const SpawnSpot spot =
+        G_SpawnStartSpot(seated[index], pads, nspawns, (const SharedPlayer *const *)seated, places, index);
+    places[index] = spot.position;
+    /* Beside a start place its floor polygon does not hold, so the movement code finds the floor. */
+    rec->resource20 = spot.beside ? 0xFFFF : (u16)spawns[spot.pad].pad12;
+    rec->amount24 = Scene_SpawnHeading(&spawns[spot.pad].heading);
+    memcpy(rec->vec4, &spot.position, sizeof(CVector3));
+}
+
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     Shared_Placed spawns[COM_SEAT_MAX];
+    SharedPlayer *seated[COM_SEAT_MAX];
+    CVector3 places[COM_SEAT_MAX];
     Shared_Placed extra;
     s32 n;
     LevelActor *objects;
@@ -193,22 +213,28 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                     slot = g_gameSettings.playerSettings;
                     do {
                         player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
+                        seated[playerIndex] = player;
                         if (nspawns != 0) {
-                            spawn = &spawns[spawnIndex];
-                            if (slot->character == 12 && !Player_IsHumanSeat((SharedPlayer *)player) && world->level == 9 &&
-                                Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
-                                spawn = &extra;
+                            /* One computer fighter of level nine has a start place of its own. */
+                            const s32 ownStart = slot->character == 12 && !Player_IsHumanSeat((SharedPlayer *)player) &&
+                                                 world->level == 9 &&
+                                                 Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0;
+                            if (G_SpawnCrowded()) {
+                                place_in_crowd(rec, seated, places, playerIndex, ownStart ? &extra : spawns,
+                                               ownStart ? 1 : nspawns);
+                            } else {
+                                spawn = ownStart ? &extra : &spawns[spawnIndex];
+                                rec->resource20 = (u16)spawn->pad12;
+                                rec->amount24 = Scene_SpawnHeading(&spawn->heading);
+                                memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
+                                spawnIndex++;
+                                if (spawnIndex >= nspawns) {
+                                    spawnIndex = 0;
+                                }
                             }
-                            rec->resource20 = (u16)spawn->pad12;
-                            rec->amount24 = Scene_SpawnHeading(&spawn->heading);
-                            memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
                             world->offset.x = 0;
                             world->offset.y = 0;
                             world->offset.z = 0;
-                            spawnIndex++;
-                            if (spawnIndex >= nspawns) {
-                                spawnIndex = 0;
-                            }
                         }
                         Player_InitActorParts(player, rec, mode, i);
                         slot++;

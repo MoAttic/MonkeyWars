@@ -11,6 +11,8 @@
 #include "COMMON/WORLD.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "OVLGAME/SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS.H"
+#include "PORT/SPAWN_SPACING.H"
+#include "qcommon/com_seat.h"
 #include "stubs.h"
 #include "test_check.h"
 
@@ -28,6 +30,9 @@ extern void Scene_ScaleDefinitionFields(uintptr_t argument,
 float k_sceneDefinitionFieldScale_de;
 
 static Shared_World s_world;
+/* A crowded match is set up over one flat floor, and its places are kept. */
+static bool s_crowd;
+static CVector3 s_stood[COM_SEAT_MAX];
 /* Kind 11 spawns first, then two kinds of other actors. */
 static struct ActorDefinitionFlagsView s_definitions[DEFINITIONS];
 
@@ -53,9 +58,11 @@ void Gobjinst_InitializePlacedActor(LevelActor *actor, LevelPlacedActorRecord *r
 }
 
 void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *position) {
+    static CVector3 corners[3] = {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    static Node75 floor = {.prev = &corners[0], .cur = &corners[1], .next = &corners[2]};
     (void)world;
     (void)position;
-    return NULL;
+    return s_crowd ? &floor : NULL;
 }
 
 void Graphu64_WrapPeriodicValue(f32 *value) {
@@ -64,7 +71,11 @@ void Graphu64_WrapPeriodicValue(f32 *value) {
 
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, void *mode,
                            s32 index) {
-    Run_Offset(g_stubRun, player, g_gameSession.menu[0].m_Players, PLAYERS * sizeof *player);
+    if (s_crowd) {
+        memcpy(&s_stood[player - (SharedPlayer *)g_gameSession.menu[0].m_Players], record->vec4, sizeof(CVector3));
+    }
+    Run_Offset(g_stubRun, player, g_gameSession.menu[0].m_Players,
+               (size_t)g_gameSession.menu[0].count * sizeof *player);
     Run_Bytes(g_stubRun, record, sizeof *record);
     Run_Value(g_stubRun, mode != NULL);
     Run_Value(g_stubRun, index);
@@ -138,14 +149,14 @@ static void *placed_table(Run *run, int level) {
     return Run_Pack(run, 2, sections, sizes);
 }
 
-static void placed_actors(Run *run) {
+static void placed_actors(Run *run, int fighters) {
     static LevelPlacedActorRecord records[MAX_ACTORS];
     const Variant *variant = &run->variant;
     const int count = Variant_Count(variant, MAX_ACTORS);
     const int spawners = 1 + count / 3;
     const int level = variant->height % 2 != 0 ? 4 : 9;
     const size_t stride = sizeof records[0];
-    SharedPlayer *pool = Run_Alloc(run, PLAYERS * sizeof *pool);
+    SharedPlayer *pool = Run_Alloc(run, (size_t)fighters * sizeof *pool);
     s32 *node;
     u8 *planes;
     void *request;
@@ -183,8 +194,11 @@ static void placed_actors(Run *run) {
     s_world.selectionFlags = 0;
     s_world.placedObjectTable = placed_table(run, level);
     g_gameSession.menu[0].m_Players = pool;
-    g_gameSession.menu[0].count = PLAYERS;
-    for (i = 0; i < PLAYERS; i++) {
+    g_gameSession.menu[0].count = fighters;
+    g_gameSettings.local = s_crowd;
+    g_gameSettings.counters.teams = 0;
+    for (i = 0; i < fighters; i++) {
+        pool[i].record = &g_gameSettings.playerSettings[i];
         pool[i].computerControlled = i % 2;
         g_gameSettings.playerSettings[i].character = (s8)(i == 1 ? 12 : i);
     }
@@ -282,9 +296,28 @@ static void object_definitions(Run *run) {
     Run_Bytes(run, Run_ResourceData(request), ((uint32_t *)pack)[1 + ENTITIES]);
 }
 
+/* Every crowded size on the four places of one key, so most fighters find all of them taken. */
+static void crowded_start(Run *run) {
+    s_crowd = true;
+    for (int fighters = SPAWN_CROWD_FIGHTERS + 1; fighters <= COM_SEAT_MAX; fighters++) {
+        memset(s_stood, 0, sizeof s_stood);
+        placed_actors(run, fighters);
+        for (int i = 0; i < fighters; i++) {
+            for (int j = 0; j < i; j++) {
+                const float across = hypotf(s_stood[i].x - s_stood[j].x, s_stood[i].z - s_stood[j].z);
+                Test_Check(across >= SPAWN_CLEAR_DISTANCE || fabsf(s_stood[i].y - s_stood[j].y) >= SPAWN_CLEAR_HEIGHT,
+                           "no two fighters of a crowded match start in each other");
+            }
+        }
+    }
+    s_crowd = false;
+    g_gameSettings.local = 0;
+}
+
 void Actor_Scenario(Run *run) {
     g_stubRun = run;
-    placed_actors(run);
+    placed_actors(run, PLAYERS);
+    crowded_start(run);
     particle_effects(run);
     object_definitions(run);
 }

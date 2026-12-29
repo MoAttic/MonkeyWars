@@ -2,6 +2,7 @@
 /* Multiplayer spawn selection: the point whose nearest living player is farthest wins. */
 #include <math.h>
 
+#include "PORT/SPAWN_SPACING.H"
 #include "support.h"
 
 enum { FFA_KEY = 100, RED_KEY = 201, BLUE_KEY = 202, BOT_KEY = 3101, MISSING_KEY = 555 };
@@ -77,17 +78,23 @@ static void free_for_all_with_humans_and_bots(void) {
             World_Reset();
             load_level();
             World_SetPlayers(players);
+            const int crowded = players > SPAWN_CROWD_FIGHTERS;
             for (int i = 0; i < players; i++) {
                 g_players[i].computerControlled = i >= humans;
+                g_players[i].health = 100;
             }
             for (int i = 0; i < players; i++) {
                 const int expected = expected_point(0, FFA_POINTS, players);
                 Player_PlacePlayerAtSpawnPoint(&g_players[i], FFA_KEY, 0, 1);
-                check_placed_at(&g_players[i], expected);
+                if (!crowded) {
+                    check_placed_at(&g_players[i], expected);
+                }
+                /* The players of a crowded match still to be placed stand at the origin, away from every point. */
                 for (int j = 0; j < i; j++) {
-                    Test_Check(
-                        !same_point(&g_players[i].actor.position0, &g_players[j].actor.position0),
-                        "no two players share a point while points are free");
+                    const CVector3 *one = &g_players[i].actor.position0, *other = &g_players[j].actor.position0;
+                    Test_Check(crowded ? hypotf(one->x - other->x, one->z - other->z) >= SPAWN_CLEAR_DISTANCE
+                                       : !same_point(one, other),
+                               "no two players share a point while points are free");
                 }
             }
             Test_Check(g_recorder.released == players && g_recorder.hudStarted == players,

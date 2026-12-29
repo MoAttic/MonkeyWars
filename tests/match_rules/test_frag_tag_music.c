@@ -191,7 +191,12 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
     (void)control_mode;
     (void)shield;
 }
+/* The bridge starts the roles. No mode runs here. */
 void G_GameModeStart(int kind) { G_RolesStart(kind); }
+bool G_GameModeFrame(struct CPlayerPool_t *world) {
+    (void)world;
+    return false;
+}
 void G_FrontendRequestClose(void);
 void G_FrontendRequestClose(void) {}
 void Frontend_RequestScreenMode(s32 value) { (void)value; }

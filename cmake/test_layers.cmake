@@ -146,8 +146,9 @@ rage_test_layer_runs("slice;sanitize" tests/game_character_skins_models_and_bays
     character_determinism_bays-wide character_determinism_bays-small)
 rage_test_layer_runs("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism
     frontend_options_determinism frontend_pak_determinism)
-# Three runs of the menus at every rate.
-rage_test_layer_runs("slice;sanitize" tests/ui_console_keycaps_and_binding_determinism ui_determinism_rates)
+# Three runs each of the menus at every rate, of the steel and of all screens.
+rage_test_layer_runs("slice;sanitize" tests/ui_console_keycaps_and_binding_determinism ui_determinism_rates
+    ui_determinism_steel ui_determinism_screens)
 # 6250 loadouts for each fighter of a match, so that the shares of all weapons can be judged.
 rage_test_layer("slice;sanitize" code/client/tests client_test_quick_match)
 # A quarter of a second of sound at 48 kHz, mixed at four tick rates in three block sizes.
@@ -158,8 +159,9 @@ rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive
 # 22 weapons tapped at every phase of a game frame: 594 runs of several simulated seconds.
 rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_every_weapon_30 weapon_trigger_every_weapon_60
     weapon_trigger_every_weapon_120 weapon_trigger_every_weapon_240)
-# 80 taps of three lengths on every gun at the finest tick: 29 simulated seconds a gun.
-rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_mash_240)
+# Every gun tapped at all phases of a frame, and 80 times at three lengths: up to 29 simulated seconds a gun.
+rage_test_layer("slice;sanitize" tests/weapon_trigger weapon_trigger_tap_30 weapon_trigger_tap_60 weapon_trigger_tap_120
+    weapon_trigger_tap_240 weapon_trigger_mash_30 weapon_trigger_mash_60 weapon_trigger_mash_120 weapon_trigger_mash_240)
 # The menu screens drawn at every size of the matrix, their changes tick by tick.
 rage_test_layer("slice;sanitize" code/ui/tests ui_test_scene)
 rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determinism uco_ui_overlay_determinism

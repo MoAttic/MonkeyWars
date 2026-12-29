@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "../test_menu_steps.h"
+#include "../test_text.h"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -120,7 +121,7 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
 /* The goal line of a match start, in small letters as the pack holds it. */
 void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32 playMode, char *goal, size_t size) {
     assert(preset != nullptr);
-    (void)snprintf(goal, size, "goal %d of %d in %d", (int)levelGoal->kind, (int)levelGoal->goal, (int)playMode);
+    Test_Text(goal, size, "goal %d of %d in %d", (int)levelGoal->kind, (int)levelGoal->goal, (int)playMode);
 }
 
 /* The one opener of character select, which creates the state its rows act on. */

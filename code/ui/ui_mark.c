@@ -148,7 +148,8 @@ static void brackets(Pen *pen, MwuiRect stage) {
     const MwuiRect flat = {notch, 0.0f, across, thick}, upright = {0.0f, notch, thick, down};
     for (int i = 0; i < 4; i++) {
         const bool right = i % 2 != 0, low = i > 1;
-        const MoTechPointerPoint corner = {right ? at.x1 : at.x0, low ? at.y1 : at.y0}, way = {right ? -1.0f : 1.0f, low ? -1.0f : 1.0f};
+        const float corner_x[2] = {at.x0, at.x1}, corner_y[2] = {at.y0, at.y1}, inward[2] = {1.0f, -1.0f};
+        const MoTechPointerPoint corner = {corner_x[right], corner_y[low]}, way = {inward[right], inward[low]};
         arm_at(pen, corner, way, inset(flat, -line), k_black);
         arm_at(pen, corner, way, inset(upright, -line), k_black);
         arm_at(pen, corner, way, flat, k_gold.body);
@@ -202,12 +203,13 @@ int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState sta
     const MwuiNode *node = box->node;
     const MwuiRect at = box->rect;
     const bool shown = node->cells.h > 0.0f && at.x1 > at.x0 && at.y1 > at.y0;
-    const bool lit = state.focused || state.hovered || (node->done && node->mark == MWUI_MARK_RING);
+    const bool round = node->mark == MWUI_MARK_RING, solid = node->done && round;
+    const bool lit = state.focused || state.hovered || solid;
     if (!shown || !lit) {
         return MOTECH_OK;
     }
     Pen pen = {.r = r, .cell = (at.y1 - at.y0) / node->cells.h, .glow = 1.0f, .alpha = HALO_ALPHA, .status = MOTECH_OK};
-    const bool round = node->mark == MWUI_MARK_RING; /* a light over a portrait would tint its picture */
+    /* A light over a portrait would tint its picture. */
     for (int i = HALOS; state.focused && round && i > 0; i--) {
         pill(&pen, inset(at, -(float)i * UI_MARK_REACH_X / (float)HALOS * pen.cell), k_done.body);
     }

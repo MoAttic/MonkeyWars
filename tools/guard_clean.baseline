@@ -414,7 +414,7 @@ clean.function-complexity code/game/src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORST
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 7
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 77
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c 1
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 56
+clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 42
 clean.function-complexity code/game/src/ENGINE/TENGINE/TENGINE.c 7
 clean.function-complexity code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAME.c 4
 clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 16

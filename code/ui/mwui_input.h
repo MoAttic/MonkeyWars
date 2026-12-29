@@ -76,7 +76,8 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 /* Applies one input. (x, y) is the pointer in window pixels and is read for the pointer inputs only. Left and right on a
  * focused slider adjust it by one step and leave the focus. Left and right elsewhere, and up and down, move the focus to the
  * nearest focusable box that way and answer NONE at the edge. A pointer press on nothing answers NONE. A focus that is no
- * longer in the tree is replaced by the first focusable box before the input is read. A press on a row does what its MwuiPress says. A focus that moves to another id, by
+ * longer in the tree is replaced by the first focusable box before the input is read, and an accept then shows that focus and
+ * activates nothing. A press on a row does what its MwuiPress says. A focus that moves to another id, by
  * a direction or by the pointer, raises MWUI_EVENT_MOVE_SOUND in nav->events once, and an input that leaves the id as it
  * is raises none. A press or a turn raises the one bit MwuiSay gives it, or none. */
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);

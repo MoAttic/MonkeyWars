@@ -167,7 +167,10 @@ static void refusals_and_stale_focus(void)
     MwuiNav nav = {.focus = NO};
     const int n = solve(&k_options, b);
     MwuiAction a = mwui_nav_input(&nav, b, n, MWUI_IN_ACCEPT, 0, 0);
-    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == VOLUME, "a focus that left the tree is replaced by the first focusable box");
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == VOLUME && nav.focus == VOLUME,
+               "with a focus that left the tree, accept shows the first focusable box and activates nothing");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_ACCEPT, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == VOLUME, "the next accept activates it");
     nav.focus = 0;
     a = mwui_nav_input(&nav, NULL, 0, MWUI_IN_ACCEPT, 0, 0);
     Test_Check(a.kind == MWUI_ACT_NONE, "no boxes answer nothing");

@@ -467,6 +467,29 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
 }
 
 /**
+ * Gives a focus that is on no row to the first focusable one. No row was lit, so an accept only shows where it would land.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param input the input
+ * @param shown receives the answer to such an accept
+ * @return true when the input is answered by that
+ */
+static bool light_first(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, MwuiAction *shown)
+{
+    if (find(boxes, count, nav->focus))
+        return false;
+    const int first = mwui_focus_first(boxes, count);
+    if (input != MWUI_IN_ACCEPT) {
+        nav->focus = first;
+        return false;
+    }
+    focus_to(nav, first);
+    *shown = act(first != 0 ? MWUI_ACT_FOCUS : MWUI_ACT_NONE, first, 0);
+    return true;
+}
+
+/**
  * Answers one input. The row bit of the answer is not raised yet.
  * @param nav the navigation
  * @param boxes the solved boxes
@@ -478,8 +501,9 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
  */
 static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y)
 {
-    if (!find(boxes, count, nav->focus))
-        nav->focus = mwui_focus_first(boxes, count);
+    MwuiAction shown;
+    if (light_first(nav, boxes, count, input, &shown))
+        return shown;
     const MwuiBox *focused = find(boxes, count, nav->focus);
     if ((input == MWUI_IN_LEFT || input == MWUI_IN_RIGHT) && focused &&
         (focused->node->kind == MWUI_SLIDER || focused->node->kind == MWUI_CHOICE || focused->node->kind == MWUI_TABS))

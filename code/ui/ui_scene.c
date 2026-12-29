@@ -1039,7 +1039,7 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
     const bool ok = top >= 0 && solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1;
     if (ok) {
         MwuiNav *nav = &g_layer[top].nav;
-        if (nav->focus == 0)
+        if (nav->focus == 0 && input != MWUI_IN_ACCEPT)
             mwui_nav_init(nav, boxes, n);
         const MwuiAction action = mwui_nav_input(nav, boxes, n, input, x, y);
         raise_locked(&g_layer[top], mwui_nav_take_events(nav));

@@ -15,6 +15,7 @@
 #include "COMMON/PROBE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/WORLD.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "assets/pack_additive.h"
 #include "client/cl_runner_match.h"
@@ -32,6 +33,7 @@ extern float g_playerJumpAscentSpeedScale, g_playerBotJumpAscentLimit;
 extern void Route_SearchSingleGoalPath(void *graph, s32 start, s32 goal);
 extern s32 Portal_FindNearestPointIndex(CNavData *points, void *point);
 extern void *Portal_FindSearchNode(void *graph, s32 key);
+extern s32 Rumble_TestActorStateBit(void *world, void *actor);
 extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 to, u32 *settings, f32 step);
 
 enum {
@@ -243,7 +245,7 @@ static void try_link(int32_t from, int32_t to, int kind) {
 }
 
 /**
- * Looks whether a bot that waits for a lift stands clear of its deck.
+ * Looks whether a lift runs and a bot that waits for it stands clear of its deck.
  *
  * @param index The point it waits at.
  */
@@ -254,6 +256,8 @@ static void try_lift_point(int32_t index) {
         fault(Sv_NavMetres(at), "lift point %d has no lift", index);
         return;
     }
+    if (Rumble_TestActorStateBit(&g_world, node->platform) == 0)
+        fault(Sv_NavMetres(node->platform->position0), "the lift of point %d is switched off", index);
     const ActorDefinitionFlagsView *definition = node->platform->definition;
     const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
     const float x = fabsf(at.x - node->endpoint.x - deck->center.x);

@@ -62,7 +62,6 @@ static constexpr float ARRIVED = 30.0F;  /* a bot this near is at a point */
 static constexpr float ARRIVED_HIGH = 75.0F; /* and no further over or under it */
 static constexpr float GAIN = 1.0F;          /* units nearer that count as a gain */
 static constexpr float BODY = 40.96F;        /* the radius of a fighter */
-static constexpr float SLACK = 5.12F;        /* the size of a cell of the navmesh */
 static constexpr float LOST = 4000.0F;       /* a body this far under its start fell out of the arena */
 
 static struct Check {
@@ -262,7 +261,8 @@ static void try_lift_point(int32_t index) {
     const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
     const float x = fabsf(at.x - node->endpoint.x - deck->center.x);
     const float z = fabsf(at.z - node->endpoint.z - deck->center.z);
-    if (x < deck->halfWidth * 0.5F + BODY - SLACK && z < deck->halfDepth * 0.5F + BODY - SLACK)
+    /* CPlatformCollision_BuildWorldBounds grows the box of a deck by half the radius of a fighter. */
+    if (x < (deck->halfWidth + BODY) * 0.5F && z < (deck->halfDepth + BODY) * 0.5F)
         fault(Sv_NavMetres(at), "lift point %d lies under the deck", index);
 }
 

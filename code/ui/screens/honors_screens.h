@@ -116,8 +116,9 @@ typedef struct HonorsPoint {
 /** Where the camera of the menus sees the medal of the cartridge: in the middle of the lower bay. The plate of an award stands in
  * the same place. */
 constexpr HonorsPoint HONORS_STAND_MEDAL = {50.4f, 162.9f};
-/** Where it sees the minigame icon: the reward of a trial is in the middle of its page. */
-constexpr HonorsPoint HONORS_STAND_ICONS = {142.0f, 122.5f};
+/** Where it sees the middle of the minigame icon: the reward of a trial is in the middle of its page, and the emblem stands over its
+ * own origin. */
+constexpr HonorsPoint HONORS_STAND_ICONS = {142.0f, 84.0f};
 
 /**
  * Places a model in a bay at the left side of a page. The camera shows its picture over the menu grid, and the box moves that

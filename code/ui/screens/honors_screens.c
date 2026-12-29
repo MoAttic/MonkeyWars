@@ -892,7 +892,7 @@ MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *wide
  * @return False when the page shows none.
  */
 bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
-    static constexpr float AWARDS_CLOSER = 0.62f, CAREER_CLOSER = 1.25f, ICONS_CLOSER = 0.53f;
+    static constexpr float AWARDS_CLOSER = 0.62f, CAREER_CLOSER = 1.25f, ICONS_CLOSER = 0.27f; /* the emblem is large */
     const int item = BadgeGrid_Under(&s_page.grid);
     const bool career = owner == HONORS_OWNER_CAREER, page = career || owner == HONORS_OWNER_AWARDS;
     const bool sized = target_w > 0.0f && target_h > 0.0f;

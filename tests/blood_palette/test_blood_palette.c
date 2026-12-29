@@ -127,7 +127,7 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
 {
     (void)unused, (void)mode, (void)spare;
     for (int i = 0; i < kept; ++i) {
-        if (entries[i].key == key) return &entries[i].data;
+        if (entries[i].key == key) return (void *)&entries[i].data;
     }
     if (source < SECTION_ADDRESS || source + size > SECTION_ADDRESS + SECTION_BYTES) {
         (void)fprintf(stderr, "read of %u bytes at resource 0x%x\n", (unsigned)size, (unsigned)source);
@@ -140,9 +140,9 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
     memcpy(entries[kept].block, stored, sizeof stored);
     const u8 colours[4] = {0xF8, 0x01, 0x07, 0xC0}; /* opaque red and clear green */
     memcpy(&entries[kept].block[COLOUR_WORD], colours, sizeof colours);
-    struct ResourceLoadRequest request = {.node = &entries[kept].data, .key = (s32)key};
+    struct ResourceLoadRequest request = {.node = (void *)&entries[kept].data, .key = (s32)key};
     ((void (*)(uintptr_t, struct ResourceLoadRequest *))tag)(owner, &request);
-    return &entries[kept++].data;
+    return (void *)&entries[kept++].data;
 }
 
 /** Attaches a ribbon to a particle, asks for its texture and gives the first colour of its palette. */

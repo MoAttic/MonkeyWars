@@ -111,7 +111,8 @@ static int api_set_gain(void *self, int voice, float gain)
 }
 
 /**
- * MoTechAudioApi mix_frames, for a host that drives the clock itself. The device pulls through pull_mix.
+ * MoTechAudioApi mix_frames, for a host that drives the clock itself. The device pulls through pull_mix. Such a host
+ * sets the volume cvars on the thread that mixes, so they are read here and the block has them as they are now.
  *
  * @param self The plugin state.
  * @param out Receives 2 * frames samples.
@@ -121,7 +122,10 @@ static int api_set_gain(void *self, int voice, float gain)
 static int api_mix_frames(void *self, int16_t *out, size_t frames)
 {
     S_Mixer *m = mixer_of(self);
-    return m ? S_MixerMix(m, out, frames) : MOTECH_ERR_CONTRACT;
+    if (!m)
+        return MOTECH_ERR_CONTRACT;
+    S_MixerReadVolumes(m);
+    return S_MixerMix(m, out, frames);
 }
 
 /**

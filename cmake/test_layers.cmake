@@ -139,7 +139,8 @@ rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive
 rage_test_layer_runs("slice;sanitize" tests/ui_menus_options_and_hud_determinism ui_det_emission_20000x10984
     ui_det_emission_1337x777 ui_det_emission_419x1999 ui_det_emission_640x480)
 # Comparisons of 8 to 40 runs, each a process of its own: over 100 ms of CPU together.
-rage_test_layer_runs("slice;sanitize" tests/client_quickmatch_runner_and_capture_determinism client_determinism_runner)
+rage_test_layer_runs("slice;sanitize" tests/client_quickmatch_runner_and_capture_determinism client_determinism_runner
+    client_determinism_quick_match)
 rage_test_layer_runs("slice;sanitize" tests/client_input_to_game_tick_pipeline_determinism input_tick_determinism_inputs
     input_tick_determinism_984hz)
 rage_test_layer_runs("slice;sanitize" tests/game_character_skins_models_and_bays_determinism

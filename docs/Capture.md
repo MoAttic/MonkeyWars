@@ -26,6 +26,15 @@ capture: complete, 6 written, 0 failed, 0 missed
 A still that could not be written or was never reached makes that line `INCOMPLETE` and the exit code 1. The settings are
 read once at the start and are never saved. The stills are the same at `r_smp` 0 and 1.
 
+## Stills of a menu
+
+A scenario of the runner ([Runner](Runner.md)) leaves a still of the picture on the screen with the step `shot=<number>`, as
+`menu_000003.ppm` in `cl_shotDir`:
+
+```sh
+monkeywars_runner --runner menus --runner-steps "owner=3 press=DD press=DD press=A owner=20053 idle=60 shot=1" +set cl_shotDir /tmp/shots
+```
+
 ## Seeded badges
 
 `+set g_badgeSeed 7` fills every new player profile with the badges, medals, trials, character unlocks and statistics of

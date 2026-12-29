@@ -60,9 +60,11 @@ bool CL_CaptureOpen(const CL_CaptureSetup *setup, char *error, size_t capacity) 
                            "capture: a tick list needs the folder of its stills in cl_shotDir");
             return false;
         }
-        memcpy(capture.directory, setup->directory, length + 1);
-        capture.save = setup->save;
         capture.lockstep = true;
+    }
+    if (setup->directory && strlen(setup->directory) < sizeof capture.directory) {
+        memcpy(capture.directory, setup->directory, strlen(setup->directory) + 1);
+        capture.save = setup->save;
     }
     capture.flyover = flyover;
     capture.match = match;
@@ -199,6 +201,15 @@ static bool report(void) {
                       whole ? "complete" : "INCOMPLETE", capture.saved, capture.failed, missed);
     capture.reported = true;
     return whole;
+}
+
+bool CL_CaptureMenu(uint32_t number) {
+    char path[PATH_BYTES];
+    const int length = snprintf(path, sizeof path, "%s/menu_%06u.ppm", capture.directory, number);
+    const bool named = capture.directory[0] != '\0' && length > 0 && (size_t)length < sizeof path;
+    const bool saved = named && capture.save && capture.save(path);
+    (void)fprintf(stderr, "capture: %s menu %u %s\n", saved ? "wrote" : "FAILED", number, named ? path : "with no cl_shotDir");
+    return saved;
 }
 
 /**

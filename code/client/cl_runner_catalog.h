@@ -131,6 +131,7 @@ typedef enum {
     RUNNER_STEP_ARMS_PRIMARY,   /* require of every seat what the primary mode of its weapon does in the check's condition */
     RUNNER_STEP_ARMS_ALTERNATE, /* the same of its alternate mode */
     RUNNER_STEP_BOTS,      /* require the running match to seat arg bots */
+    RUNNER_STEP_SHOT,      /* leave the picture on the screen as still number arg in cl_shotDir, and wait until it is taken */
 } RunnerStepKind;
 
 typedef struct {

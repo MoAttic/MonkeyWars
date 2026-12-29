@@ -845,6 +845,14 @@ int Runner_BotPilot(void)
     return run.scenario && runner_match_bot_pilot(&run.scenario->match);
 }
 
+int RageRunner_TakeShot(uint32_t *number)
+{
+    if (!run.scenario || run.script.shot_requested == 0) return 0;
+    *number = (uint32_t)run.script.shot_requested - 1u;
+    run.script.shot_requested = 0;
+    return 1;
+}
+
 int Runner_TakeCheats(void)
 {
     if (!run.scenario || !run.script.cheats_requested) return 0;

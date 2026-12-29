@@ -44,6 +44,9 @@ void RageRunner_Interval(void);
 /** After each presented picture: times it and records it. */
 void RageRunner_Picture(void);
 
+/** 1 when a step asked for a still of the picture on the screen, with its number, once for each step. */
+int RageRunner_TakeShot(uint32_t *number);
+
 /**
  * After each frame: counts the simulation frames.
  * @param live Nonzero when the frame ran the simulation.

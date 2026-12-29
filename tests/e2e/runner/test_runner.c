@@ -243,6 +243,34 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     }
 }
 
+/* The shot step asks for one still and goes on once it is taken. */
+static void test_shot_step(void)
+{
+    static const RunnerStep steps[] = {
+        {RUNNER_STEP_SHOT, 1, 0, 7, 0, "a still"},
+        {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    static const RunnerScenario scenario = {.id = "shot", .steps = steps};
+    RunnerStep words[2];
+    int bad = 0;
+    CHECK(runner_steps_parse("shot=7", words, 2, &bad) == 1 && words[0].kind == RUNNER_STEP_SHOT && words[0].arg == 7 && words[0].polls > 0,
+          "the shot word parses");
+    RunnerScript script;
+    RunnerPad pads[RUNNER_PADS];
+    const RunnerView view = {.owner = RUNNER_OWNER_HONORS};
+    runner_script_begin(&script, &(RunnerScenario){.id = "shot", .steps = words});
+    runner_script_poll(&script, &view, pads);
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.shot_requested == 8 && script.status == RUNNER_RUNNING, "it waits for the picture");
+    script.shot_requested = 0;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_PASSED, "and goes on: %s", script.failure);
+    runner_script_begin(&script, &scenario);
+    runner_script_poll(&script, &view, pads);
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_FAILED, "a picture that never comes fails the run");
+}
+
 /* The bots step passes on the count it names and fails at once on another one, or with no match. */
 static void test_bots_step(void)
 {
@@ -968,6 +996,7 @@ int main(int argc, char **argv)
     test_match_spec();
     test_console_steps();
     test_stats();
+    test_shot_step();
     test_bots_step();
     test_script();
     test_screen_size_steps();

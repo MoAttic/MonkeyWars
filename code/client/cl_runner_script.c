@@ -98,6 +98,7 @@ static const struct {
     {"level", RUNNER_STEP_LEVEL, 0, RUNNER_LEVELS - 1, false, 6000, 1},
     {"boss", RUNNER_STEP_BOSS, RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, false, 6000, 1},
     {"bots", RUNNER_STEP_BOTS, 0, RUNNER_SLOTS, false, 0, 1},
+    {"shot", RUNNER_STEP_SHOT, 0, 999999, false, 240, 1},
     {"idle", RUNNER_STEP_IDLE, 1, INT32_MAX, true, 0, 1},
     {"combat", RUNNER_STEP_COMBAT, 1, INT32_MAX, true, 0, EVERY_PAD},
     {"measure", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, 1, EVERY_PAD},
@@ -507,6 +508,16 @@ static bool poll_bots(RunnerScript *script, const RunnerStep *step, const Runner
     return false;
 }
 
+static bool poll_shot(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (script->step_poll == 0) script->shot_requested = 1 + (int)step->arg;
+    if (script->step_poll > 0 && script->shot_requested == 0) return pass_step(script);
+    if (++script->step_poll <= step->polls) return false;
+    fail(script, step, view, "no picture was taken,");
+    return false;
+}
+
 static bool poll_screen_mark(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
     (void)step, (void)pads;
@@ -665,6 +676,7 @@ static const StepFn step_polls[] = {
     [RUNNER_STEP_LEVEL] = poll_level,
     [RUNNER_STEP_BOSS] = poll_boss,
     [RUNNER_STEP_BOTS] = poll_bots,
+    [RUNNER_STEP_SHOT] = poll_shot,
     [RUNNER_STEP_SCREEN_MARK] = poll_screen_mark,
     [RUNNER_STEP_SCREEN_SAME] = poll_screen_same,
     [RUNNER_STEP_CONSOLE] = poll_console,

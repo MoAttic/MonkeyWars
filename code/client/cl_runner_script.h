@@ -48,6 +48,7 @@ typedef struct {
     RunnerStatus status;
     int match_requested, cheats_requested; /* raised by a step, cleared by the taker */
     int round_end_requested;               /* RUNNER_END_*, cleared by the taker */
+    int shot_requested;                    /* 1 plus the number of a still, cleared by the taker */
     int console_requested;                 /* 1 while a console step waits; console_text is the line. Cleared by the taker */
     const char *console_text;
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
@@ -77,6 +78,7 @@ int runner_script_visited(const RunnerScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--runner-steps). Each word is one step:
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
  *   flick=N  show=N (a sweep of the previews of the page, at most N polls)
+ *   shot=N (the picture on the screen becomes menu_N.ppm in cl_shotDir)
  *   mark  same  seated  bots=N  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask in hex (1 pad 1, F the first four, FF all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */

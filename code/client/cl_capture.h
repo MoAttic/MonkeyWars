@@ -42,6 +42,14 @@ typedef struct CL_CaptureSetup {
  */
 bool CL_CaptureLockstep(void);
 
+/**
+ * Writes the last picture drawn as menu_<number>.ppm in cl_shotDir. The shot step of a scenario asks for it, so a menu can be looked
+ * at with no tick list set.
+ * @param number The number in the name, from 0.
+ * @return True when the still was written. A refusal is named on stderr.
+ */
+bool CL_CaptureMenu(uint32_t number);
+
 /** Writes the still the last tick asked for. The frame loop calls it after each picture. */
 void CL_CapturePicture(void);
 

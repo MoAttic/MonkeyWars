@@ -18,6 +18,7 @@ extern void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
 
 enum {
     STALL_FRAMES = 60, /* two seconds of think frames in one place */
+    WAIT_FRAMES = 900, /* thirty seconds: the slowest lift of the packs goes and comes back in twenty */
     ESCAPE_FRAMES = 30,
     AVOID_FRAMES = 300,
     NEW_GOAL_ATTEMPT = 2, /* the first stall looks for another way, the next one for another goal */
@@ -41,6 +42,7 @@ void Nav_ResetStall(AiController *controller) {
     controller->stallFrames = 0;
     controller->stallEscapeFrames = 0;
     controller->stallAvoidFrames = 0;
+    controller->stallWaitFrames = 0;
     controller->stallAttempts = 0;
     controller->stalledFrom = -1;
     controller->stalledTo = -1;
@@ -125,12 +127,13 @@ s32 Nav_SteerStallEscape(AiController *controller) {
     return 1;
 }
 
-/* Whether standing still is right: the bot is at its goal, waits for a platform, is stunned or is dead. */
-static s32 stallMayStand(const AiController *controller, const SharedPlayer *player) {
+/* Whether standing still is right: the bot is at its goal, waits for a platform, is stunned or is dead. A wait ends after a
+ * while, for a platform that never comes would hold the bot for the whole match. */
+static s32 stallMayStand(AiController *controller, const SharedPlayer *player) {
     if (controller->routeComplete != 0 && (controller->mode == -1 || controller->mode == controller->current)) {
         return 1;
     }
-    if (controller->holdMovement != 0 && controller->jumpLinkActive == 0) {
+    if (controller->holdMovement != 0 && controller->jumpLinkActive == 0 && ++controller->stallWaitFrames < WAIT_FRAMES) {
         return 1;
     }
     return player->jumpCooldown > 0.0f || player->actionState == STATE_DEAD;
@@ -148,6 +151,7 @@ void Nav_WatchRouteProgress(AiController *controller) {
     if (stallHasMoved(controller, player)) {
         controller->stallAnchor = player->actor.position0;
         controller->stallFrames = 0;
+        controller->stallWaitFrames = 0;
         controller->stallEscapeFrames = 0;
         controller->stalled = 0;
         return;

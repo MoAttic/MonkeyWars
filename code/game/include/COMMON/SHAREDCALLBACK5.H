@@ -163,6 +163,7 @@ typedef struct AiController {
     s32 stallFrames; /* routed frames spent at the anchor */
     s32 stallEscapeFrames; /* frames left to step away */
     s32 stallAvoidFrames; /* frames left in which routes go round the stalled link */
+    s32 stallWaitFrames; /* frames that its route held it in one place, as for a lift */
     s32 stallAttempts; /* times the bot stepped away without a calm spell between */
     s32 stalledFrom; /* the link the bot stalled on, from node to node */
     s32 stalledTo;

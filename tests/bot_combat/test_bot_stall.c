@@ -11,7 +11,7 @@
 #include <string.h>
 
 enum { NODES = 4, LINKS = 5, WALK = 1, JUMP_LINK = 8, PLATFORM = 5, JUMP = 0x10, CLIMBING = 0x2000, HOP_FRAMES = 21,
-    STALL_LIMIT = 60, SECTORS = 8 };
+    STALL_LIMIT = 60, WAIT_LIMIT = 1000, SECTORS = 8 };
 
 extern void Nav_SteerAlongRoute(AiController *controller);
 extern void Nav_UpdatePlayerSteering(AiController *controller);
@@ -212,6 +212,9 @@ static void test_leaves_alone(void)
     player.actor.position0 = (CVector3){0, 0, 0};
     for (int i = 0; i < 4 * STALL_LIMIT; ++i) frame(false);
     Test_Check(brain.holdMovement && brain.stallAttempts == 0, "a bot may wait for a platform");
+    for (int i = 0; i < WAIT_LIMIT && brain.stallAttempts == 0; ++i) frame(false);
+    Test_Check(brain.stallAttempts == 1 && brain.stallAvoidFrames > 0 && brain.stalledFrom == 0 && brain.stalledTo == 1,
+               "but not for one that never comes, and then it goes round that link");
 
     reset(WALK);
     player.jumpCooldown = 1.0f;

@@ -142,8 +142,11 @@ static void check_stolen_release(const MoTechCvar *full)
     CHECK(falling > 0 && falling < 8000);
     CHECK(mix_to(m, RATE / 10) == 0);
 
+    S_VoiceStart higher = how;
     for (size_t i = 0; i < 3 * MOTECH_AUDIO_MAX_VOICES; i++) {
-        CHECK(S_MixerStart(m, &desc, &how) > 0);
+        higher.priority = 6 + (uint32_t)i; /* above every voice, so each start steals one */
+        higher.release_us = 1'000'000;
+        CHECK(S_MixerStart(m, &desc, &higher) > 0);
         CHECK(mix_to(m, 16) >= 0);
     }
     CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);

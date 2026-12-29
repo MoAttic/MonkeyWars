@@ -990,7 +990,8 @@ int main(void)
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
         CHECK(S_MixerPlay(mixer, &desc) > 0);
-    CHECK(S_MixerPlay(mixer, &desc) == MOTECH_ERR_FULL);
+    const MoTechPlayDesc fainter = {&pcm, MOTECH_AUDIO_SFX, 0.5f, 0.0f, true};
+    CHECK(S_MixerPlay(mixer, &fainter) == MOTECH_ERR_FULL);
     CHECK(S_MixerActiveVoices(mixer) == MOTECH_AUDIO_MAX_VOICES);
 
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);

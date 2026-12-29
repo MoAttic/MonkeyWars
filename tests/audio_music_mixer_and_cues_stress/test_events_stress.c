@@ -493,8 +493,9 @@ static void check_churn(void) {
             CHECK(S_EventPlay(10, &flat, &ids[i]) == MOTECH_OK && S_EventState(ids[i]));
         uint32_t extra = 0;
         errors = 0;
-        CHECK(S_EventPlay(10, &flat, &extra) == MOTECH_ERR_FULL && extra == 0 && errors == 1);
-        CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 1, 0, true) == MOTECH_ERR_FULL);
+        const S_EventSource fainter = {.gain = 0.5f, .pitch = 1.0f};
+        CHECK(S_EventPlay(10, &fainter, &extra) == MOTECH_ERR_FULL && extra == 0 && errors == 1);
+        CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 0.1f, 0, true) == MOTECH_ERR_FULL);
         for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
             cut(ids[i]);
         for (int i = 0; i < 100; i++) {

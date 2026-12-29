@@ -40,7 +40,7 @@ static void identity(void) {
     Test_Check(inst_manifest_format(&m, again, sizeof again) > 0 && strstr(again, "\"beside\": \"ragewars-us-rev1-pack-10\""),
                "and written");
     refuses(HEAD ", \"beside\": \"\"}", "an empty name of it is refused");
-    accepts("  {\n \"format\" :\t3 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
+    accepts("  {\n \"format\" :\t4 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
             "white space is free and the dump members come in any order");
     accepts(HEAD ", \"files\": []}", "an empty file list parses");
     accepts(HEAD ", \"source_order\": \"z64\"}", "z64 is a source order");

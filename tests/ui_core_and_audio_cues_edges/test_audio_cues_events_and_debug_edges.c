@@ -318,15 +318,17 @@ static void check_capacity(void) {
     uint32_t voices[128] = {0};
     size_t playing = 0;
     int rc = MOTECH_OK;
-    while (playing < COUNT(voices)) {
+    while (playing < MOTECH_AUDIO_MAX_VOICES) {
         rc = S_EventPlay(playing % 2 ? 9 : 7, &k_flat, &voices[playing]);
         if (rc != MOTECH_OK)
             break;
         CHECK(voices[playing] != 0 && S_EventState(voices[playing]));
         playing++;
     }
-    CHECK(rc == MOTECH_ERR_FULL && playing > 1 && playing < COUNT(voices) && voices[playing] == 0);
-    CHECK(S_EventPlay(7, &k_flat, nullptr) == MOTECH_ERR_FULL);
+    CHECK(rc == MOTECH_OK && playing == MOTECH_AUDIO_MAX_VOICES);
+    const S_EventSource faint = {.gain = 0.01f, .pitch = 1.0f};
+    CHECK(S_EventPlay(7, &faint, &voices[playing]) == MOTECH_ERR_FULL && voices[playing] == 0);
+    CHECK(S_EventPlay(7, &faint, nullptr) == MOTECH_ERR_FULL);
     CHECK(S_EventPlay(0, &k_flat, nullptr) == MOTECH_OK); /* an absent cue needs no voice */
 
     CHECK(S_EventStop(voices[0]) == MOTECH_OK);

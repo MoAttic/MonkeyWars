@@ -128,7 +128,7 @@ static void check_slots_and_ring(void) {
         voices[i] = S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 0.1f, 0.0f, true, &(S_VoiceStart){.loop_start = 100, .loop_end = 200, .pitch = 1.0f});
         CHECK(voices[i] > 0 && (i == 0 || voices[i] > voices[i - 1]));
     }
-    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
+    CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 0.05f, 0.0f, true) == MOTECH_ERR_FULL);
     for (int b = 0; b < 16; b++)
         mix(BLOCK); /* past the sound's end, the loop keeps every voice */
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)

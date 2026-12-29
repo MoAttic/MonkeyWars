@@ -163,8 +163,11 @@ static void voice_slots_and_the_command_ring_fill_and_recover(MoTechCvar const *
         while (started < MOTECH_AUDIO_MAX_VOICES && (rc = S_MixerPlay(mixer, &desc)) > 0)
             ids[started++] = rc;
         CHECK(started > 0);
-        if (started == MOTECH_AUDIO_MAX_VOICES)
-            CHECK(S_MixerPlay(mixer, &desc) == MOTECH_ERR_FULL);
+        if (started == MOTECH_AUDIO_MAX_VOICES) {
+            MoTechPlayDesc fainter = desc;
+            fainter.gain = 0.5f;
+            CHECK(S_MixerPlay(mixer, &fainter) == MOTECH_ERR_FULL);
+        }
         CHECK(S_MixerActiveVoices(mixer) == started);
         CHECK(S_MixerMix(mixer, out, 32) == 32);
         for (size_t i = 0; i < started; ++i) {

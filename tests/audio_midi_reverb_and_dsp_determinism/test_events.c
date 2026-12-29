@@ -177,9 +177,10 @@ static void play_session(const Session *session, uint64_t *hash) {
             det_digest(hash, &voice, sizeof voice);
             CHECK(rc == MOTECH_OK || rc == MOTECH_ERR_FULL);
             if (rc == MOTECH_OK) {
-                CHECK(voice > last && S_EventState(voice));
+                /* a repeat inside the restart guard takes a handle and no voice */
+                CHECK(voice > last);
                 last = voice;
-                held = voice;
+                held = S_EventState(voice) ? voice : held;
             } else {
                 refused++;
             }

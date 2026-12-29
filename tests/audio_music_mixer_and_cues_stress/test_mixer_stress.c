@@ -237,7 +237,9 @@ static void check_polyphony(void) {
             ids[i] = S_MixerPlay(m, &desc);
             CHECK(ids[i] > 0);
         }
-        CHECK(S_MixerPlay(m, &desc) == MOTECH_ERR_FULL);
+        MoTechPlayDesc fainter = desc;
+        fainter.gain = 0.5f;
+        CHECK(S_MixerPlay(m, &fainter) == MOTECH_ERR_FULL);
         CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);
         int16_t out[2 * 128];
         CHECK(S_MixerMix(m, out, 128) == 128);

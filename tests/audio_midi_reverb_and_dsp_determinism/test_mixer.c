@@ -131,9 +131,11 @@ static void check_slot_order(void) {
         desc.pcm = &sounds[i].pcm;
         CHECK(S_MixerPlay(m, &desc) == (int)i + 1);
     }
-    /* a full mixer steals nothing: the newcomer is refused and takes no id */
+    /* a newcomer quieter than every voice of its priority is refused and takes no id */
     desc.pcm = &sounds[32].pcm;
+    desc.gain = 0.25f;
     CHECK(S_MixerPlay(m, &desc) == MOTECH_ERR_FULL);
+    desc.gain = 0.5f;
     CHECK(S_MixerActiveVoices(m) == 32);
     CHECK(S_MixerStop(m, 7) == MOTECH_OK);
     CHECK(S_MixerPlay(m, &desc) == 33);

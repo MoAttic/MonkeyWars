@@ -267,9 +267,27 @@ static void test_fell(void)
     way_shut = false;
 }
 
+/** A bot at the top of a drop aims past the point it drops to while the edge holds it, and at that point once it falls. */
+static void test_drops(void)
+{
+    enum { FALL_LINK = 3, GROUND = 4 };
+    for (int kind = 0; kind < 4; ++kind) {
+        reset(kind == 2 ? WALK : FALL_LINK);
+        points.records[0].position.y = kind == 3 ? 30.0f : 600.0f;
+        player.actor.position0 = (CVector3){385, points.records[0].position.y, 0};
+        player.actor.motionState = kind == 1 ? 0 : GROUND;
+        brain.current = brain.previous = 0;
+        brain.queue[0] = 1;
+        Nav_SteerAlongRoute(&brain);
+        Test_Check(brain.destination.x == (kind == 0 ? 500.0f : 400.0f) && brain.destination.z == 0.0f,
+                   "only a bot that stands high over the end of a drop goes on past it");
+    }
+}
+
 int main(void)
 {
     test_fell();
+    test_drops();
     test_recovers(WALK);
     test_recovers(JUMP_LINK);
     test_shut_in();

@@ -215,6 +215,31 @@ extern f32 g_platformRiderHorizontalTolerance;
 extern f32 g_platformExitEndpointDistance;
 extern f32 g_routeIntermediateNodeReach;
 extern f32 g_routeFinalNodeReach;
+/* Sends a bot that still stands at the top of a drop on past the point it drops to. The edge holds his body up to its reach past it, so he
+ * would come to stand right over that point and never fall. In the air he goes to the point itself. */
+static void navigationPassLedge(AiController *controller) {
+    static const f32 leastDrop = 61.44f; /* two steps. A lower ledge is walked down */
+    static const f32 further = 100.0f;
+    CNavData *graph = &g_navigationGraph;
+    const SharedPlayer *player = controller->player;
+    const s32 to = controller->queue[0];
+    const s32 from = controller->current == to ? controller->previous : controller->current;
+    const s32 link = from == -1 ? -1 : Portal_FindLinkIndex(graph, from, to);
+    const NavigationPortal *portal = link == -1 ? 0 : Portal_GetStridedTableEntry(graph, link);
+    const s32 stands = ((u32)player->actor.motionState & 7U) != 0U;
+
+    if (portal != 0 && portal->kind == 3 && stands && player->actor.position0.y - controller->destination.y > leastDrop) {
+        const NavigationPoint *start = Portal_GetGraphPoint(graph, from);
+        const f32 x = controller->destination.x - start->position.x;
+        const f32 z = controller->destination.z - start->position.z;
+        const f32 length = sqrtf(x * x + z * z);
+        if (length > 1.0f) {
+            controller->destination.x += x / length * further;
+            controller->destination.z += z / length * further;
+        }
+    }
+}
+
 /* Sets where the bot walks to next on its route, link by link. */
 static void navigationFollowRoute(AiController *controller) {
     CNavData *graph = &g_navigationGraph;
@@ -417,6 +442,7 @@ static void navigationFollowRoute(AiController *controller) {
             return;
         }
         controller->destination = point->position;
+        navigationPassLedge(controller);
     }
 }
 

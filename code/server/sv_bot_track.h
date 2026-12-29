@@ -22,6 +22,7 @@ typedef enum Sv_BotDeed : uint32_t {
 typedef struct Sv_BotSample {
     bool alive;
     bool rises; /* it climbs, swims or rides, so its height counts as a move */
+    bool airborne; /* it stands on nothing and neither climbs nor swims */
     Sv_BotDeed deed;
     float at[3]; /* game units */
     int32_t from, to, goal; /* the points of its link and of its goal, -1 for none */
@@ -33,12 +34,13 @@ typedef struct Sv_BotStall {
     float at[3];
     uint32_t ticks;
     uint32_t deeds[SV_BOT_DEEDS];
+    uint32_t hops; /* how often it left the ground */
     int32_t from, to, goal, link; /* of the last sample in it */
 } Sv_BotStall;
 
 /** The spell a bot is in. */
 typedef struct Sv_BotTrack {
-    bool begun;
+    bool begun, airborne;
     Sv_BotStall now;
 } Sv_BotTrack;
 

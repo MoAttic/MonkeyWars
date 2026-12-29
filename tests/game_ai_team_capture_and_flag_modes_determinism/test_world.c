@@ -433,6 +433,15 @@ s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target) {
     (void)target;
     return 1;
 }
+/* No seat of this world is on a tag platform. */
+void *Portal_FindSearchNode(void *graph, s32 key) {
+    (void)graph;
+    (void)key;
+    return NULL;
+}
+void Nav_ChooseNewRoamingGoal(void *brain) {
+    (void)brain;
+}
 void Nav_RunBehaviorHandler(void *brain) {
     (void)brain;
 }

@@ -235,7 +235,7 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
 void Com_MatchSpecDefault(Com_MatchSpec *spec) {
     if (!spec)
         return;
-    *spec = (Com_MatchSpec){.map = 0, .mode = COM_MATCH_MODE_FRAG_TAG, .players = 1, .bots = 3, .difficulty = 2};
+    *spec = (Com_MatchSpec){.map = 0, .mode = COM_MATCH_MODE_INDIVIDUAL, .players = 1, .bots = 3, .difficulty = 2};
     for (int i = 0; i < COM_MATCH_SEATS; ++i)
         spec->characters[i] = spec->weapons[i] = -1;
 }

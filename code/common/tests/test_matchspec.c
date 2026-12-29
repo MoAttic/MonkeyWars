@@ -63,6 +63,7 @@ static void setting(void) {
     char err[128];
     Com_MatchSpecDefault(&spec);
     Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "the default is valid");
+    Test_Check(spec.mode == COM_MATCH_MODE_INDIVIDUAL, "and plays Blood Lust, the one type that every arena has");
     before = spec;
     Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_MAP, "hopeless", err, sizeof err) && spec.map == 27,
                "arena by name");
@@ -304,7 +305,7 @@ static void serialization(void) {
     Com_MatchSpec spec, parsed;
     Com_MatchSpecDefault(&spec);
     Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) &&
-                   !strcmp(text, "map=0 mode=1 players=1 bots=3 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-"),
+                   !strcmp(text, "map=0 mode=2 players=1 bots=3 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-"),
                "the default's exact bytes");
     Test_Check(Com_MatchSpecDemo(10, &spec) && Com_MatchSpecFormat(&spec, text, sizeof text) &&
                    !strcmp(text, "map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-"),

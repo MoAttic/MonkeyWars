@@ -34,7 +34,8 @@ enum {
     LINK_LIFT = 5,
     STATE_CLIMB = 15,
     STATE_DEAD = 18,
-    MOTION_CLIMB_OR_SWIM = 0x3000
+    MOTION_CLIMB_OR_SWIM = 0x3000,
+    MOTION_ON_GROUND = 7
 };
 
 extern CNavData g_navigationGraph;
@@ -46,7 +47,7 @@ static const char *const LINK_NAMES[LINK_KINDS] = {
 
 /** The sum over all stalls of one deed. */
 typedef struct Sum {
-    uint32_t stalls, longest;
+    uint32_t stalls, longest, hops;
     uint64_t ticks;
 } Sum;
 
@@ -154,6 +155,7 @@ static void take_stall(int bot, const Sv_BotStall *stall) {
     Sum *sum = &watch.sums[deed];
     ++sum->stalls;
     sum->ticks += stall->ticks;
+    sum->hops += stall->hops;
     if (stall->ticks > sum->longest)
         sum->longest = stall->ticks;
     const MoTechVec3 at = Sv_NavMetres((CVector3){stall->at[0], stall->at[1], stall->at[2]});
@@ -162,9 +164,9 @@ static void take_stall(int bot, const Sv_BotStall *stall) {
     (void)point_at(stall->to, &to);
     char line[MOTECH_CONSOLE_LINE_MAX];
     Com_Text(line, sizeof line,
-             "stall: %.1f s, bot %d %s at %.2f %.2f %.2f, polygon %d, point %d (%.2f %.2f %.2f) to "
+             "stall: %.1f s, %u hops, bot %d %s at %.2f %.2f %.2f, polygon %d, point %d (%.2f %.2f %.2f) to "
              "%d (%.2f %.2f %.2f), %s, off mesh link %d, goal %d",
-             (double)stall->ticks / TICKS_A_SECOND, bot, DEED_NAMES[deed], (double)at.x,
+             (double)stall->ticks / TICKS_A_SECOND, stall->hops, bot, DEED_NAMES[deed], (double)at.x,
              (double)at.y, (double)at.z, Sv_NavPolygon(watch.nav, at), stall->from, (double)from.x,
              (double)from.y, (double)from.z, stall->to, (double)to.x, (double)to.y, (double)to.z,
              LINK_NAMES[stall->link], mesh_link(stall->from, stall->to), stall->goal);
@@ -205,6 +207,7 @@ static Sv_BotSample sample_of(const SharedPlayer *player) {
     const uint32_t motion = (uint32_t)player->actor.motionState;
     out.rises = (motion & (uint32_t)MOTION_CLIMB_OR_SWIM) != 0U ||
                 player->actionState == STATE_CLIMB || out.link == LINK_LIFT;
+    out.airborne = !out.rises && (motion & (uint32_t)MOTION_ON_GROUND) == 0U;
     if (fights(brain))
         out.deed = SV_BOT_FIGHTS;
     else if (brain->routeComplete != 0)
@@ -231,8 +234,8 @@ static void print_sums(void) {
         const Sum *sum = &watch.sums[i];
         const double seconds = (double)sum->ticks / TICKS_A_SECOND;
         Com_Text(line, sizeof line,
-                 "botwatch: %s: %u stalls, %.1f s, longest %.1f s, %.2f%% of the time alive",
-                 DEED_NAMES[i], sum->stalls, seconds, (double)sum->longest / TICKS_A_SECOND,
+                 "botwatch: %s: %u stalls, %u hops, %.1f s, longest %.1f s, %.2f%% of the time alive",
+                 DEED_NAMES[i], sum->stalls, sum->hops, seconds, (double)sum->longest / TICKS_A_SECOND,
                  alive > 0.0 ? 100.0 * seconds / alive : 0.0);
         motech_console_print(watch.console, line);
     }
@@ -403,21 +406,22 @@ static void forget(void) {
  * @param console Console that ran it.
  * @param user Unused.
  * @param argc Argument count.
- * @param argv Seconds, bots and arena.
+ * @param argv Seconds, bots, arena and mode, Blood Lust without one.
  */
 static void botwatch_command(MoTechConsole *console, void *user, int argc,
                              const char *const *argv) {
     (void)user;
     int seconds = 0, bots = 0;
-    const bool timed = argc == 4 && Com_MatchParseInt(argv[1], 1, MOST_SECONDS, &seconds);
+    const bool timed = (argc == 4 || argc == 5) && Com_MatchParseInt(argv[1], 1, MOST_SECONDS, &seconds);
     const bool manned = timed && Com_MatchParseInt(argv[2], 2, COM_SEAT_MAX, &bots);
-    if (!manned || Com_MatchLevelFind(argv[3]) < 0) {
-        motech_console_print(console, "usage: botwatch SECONDS BOTS ARENA");
+    const int mode = argc == 5 ? Com_MatchModeFind(argv[4]) : COM_MATCH_MODE_INDIVIDUAL;
+    if (!manned || Com_MatchLevelFind(argv[3]) < 0 || mode == 0) {
+        motech_console_print(console, "usage: botwatch SECONDS BOTS ARENA [MODE]");
         return;
     }
     forget();
     Com_Text(watch.arena, sizeof watch.arena, "%s", argv[3]);
-    Com_Text(watch.demo, sizeof watch.demo, "demo %d 1 \"%s\" bloodlust", bots, argv[3]);
+    Com_Text(watch.demo, sizeof watch.demo, "demo %d 1 \"%s\" %d", bots, argv[3], mode);
     watch.wanted = (uint32_t)seconds * TICKS_A_SECOND;
     watch.runs = true;
 }
@@ -427,7 +431,7 @@ int Sv_BotWatchOpen(MoTechConsole *console, MoTechVfs *vfs) {
     watch.vfs = vfs;
     return motech_console_register(
         console, COMMAND, botwatch_command, nullptr,
-        "botwatch SECONDS BOTS ARENA : log every stall of the bots, then end the server");
+        "botwatch SECONDS BOTS ARENA [MODE] : log every stall of the bots, then end the server");
 }
 
 void Sv_BotWatchClose(void) {

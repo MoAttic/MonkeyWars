@@ -29,12 +29,14 @@ bool Sv_BotTrackStep(Sv_BotTrack *track, const Sv_BotSample *sample, uint32_t le
     if (stalled)
         *ended = track->now;
     if (ends || !track->begun) {
-        *track = (Sv_BotTrack){.begun = sample->alive};
+        *track = (Sv_BotTrack){.begun = sample->alive, .airborne = sample->airborne};
         memcpy(track->now.at, sample->at, sizeof track->now.at);
     }
     if (track->begun) {
         ++track->now.ticks;
         ++track->now.deeds[sample->deed];
+        track->now.hops += sample->airborne && !track->airborne;
+        track->airborne = sample->airborne;
         track->now.from = sample->from;
         track->now.to = sample->to;
         track->now.goal = sample->goal;

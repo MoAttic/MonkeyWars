@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What a bot needs to fight: it reaches its target, keeps its fire mode, hurts what it hits and owns its explosions.
 foreach(name bot_direct_hit bot_kill_credit bot_weapon_state bot_routes bot_actor_step bot_clip_end bot_climb_wall bot_climb_arena bot_shot_trail bot_child_effect bot_close_combat bot_fire_aim bot_aim_bounds
-    bot_barrel_actors bot_stall)
+    bot_barrel_actors bot_stall bot_monkey_route)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -37,6 +37,9 @@ target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${gam
     "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")
 target_link_libraries(test_bot_fire_aim PRIVATE motech_core rw_modes)
 target_link_libraries(test_bot_stall PRIVATE rw_modes)
+set_source_files_properties("${game}/AI/NAV/JUMPROUTE/JUMPROUTE.c" "${game}/AI/NAV/ROAM/ROAM.c" PROPERTIES
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+target_sources(test_bot_monkey_route PRIVATE "${game}/AI/NAV/JUMPROUTE/JUMPROUTE.c" "${game}/AI/NAV/ROAM/ROAM.c")
 set(stall_units "${game}/AI/NAV/STALL/STALL.c" "${game}/AI/NAV/PLAYER/PLAYER.c"
     "${game}/AI/NAV/PLAYER/SCALED_UPDATETARGETPITCH.c" "${game}/AI/NAV/PICKUPGOAL/PICKUPGOAL.c"
     "${game}/AI/NAV/ROUTE/ROUTE.c" "${game}/AI/NAV/SEARCHNODE/SEARCHNODE.c" "${game}/AI/NAV/WHEEL/WHEEL.c"
@@ -51,7 +54,8 @@ target_sources(test_bot_stall PRIVATE ${stall_units}
 foreach(target test_bot_stall test_bot_close_combat)
     target_include_directories(${target} PRIVATE "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
 endforeach()
-foreach(target test_bot_child_effect test_bot_close_combat test_bot_fire_aim test_bot_barrel_actors test_bot_stall)
+foreach(target test_bot_child_effect test_bot_close_combat test_bot_fire_aim test_bot_barrel_actors test_bot_stall
+    test_bot_monkey_route)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)

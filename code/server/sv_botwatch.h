@@ -2,8 +2,8 @@
 /**
  * @module The botwatch command: matches of bots on one arena, played as fast as the machine runs
  * them, with a line for each stall of a bot and a sum at the end. A line names the place, the
- * polygon of the navmesh, the two points of the graph with their link and the off mesh link of the
- * file. It reads the game and changes nothing in it.
+ * hops on it, the polygon of the navmesh, the two points of the graph with their link and the off
+ * mesh link of the file. It reads the game and changes nothing in it.
  */
 #ifndef SV_BOTWATCH_H
 #define SV_BOTWATCH_H

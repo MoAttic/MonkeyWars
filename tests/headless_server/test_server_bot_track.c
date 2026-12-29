@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The stalls of a bot: a spell in one place counts from the least length on, a move or a
- * death ends it, a hop does not, and height counts for a bot that climbs, swims or rides.
+ * death ends it, a hop does not but is counted, and height counts for a bot that climbs, swims or rides.
  */
 #include "server/sv_bot_track.h"
 #include "test_check.h"
@@ -53,5 +53,12 @@ int main(void) {
     Test_Check(stay(here, 4) == 0 && stay(held, 7) == 0 && stay(there, 1) == 1 &&
                    Sv_BotStallDeed(&stall) == SV_BOT_WAITS,
                "the longest deed names the stall");
+
+    Sv_BotSample jumps = here;
+    jumps.airborne = true;
+    Test_Check(stay(dead, 1) == 0 && stay(here, 3) == 0 && stay(jumps, 4) == 0 && stay(here, 3) == 0 &&
+                   stay(jumps, 4) == 0 && stay(there, 1) == 1 && stall.hops == 2,
+               "each time it leaves the ground is one hop");
+    Test_Check(stay(there, LEAST) == 0 && stay(dead, 1) == 1 && stall.hops == 0, "the next stall starts at none");
     return 0;
 }

@@ -233,6 +233,9 @@ static bool demo_level_fits(int kind, int level) {
     return false;
 }
 
+/* The matches that started under a black screen. */
+static int s_black_starts;
+
 /* What one demo seated. */
 struct Demo {
     int kind, level, bots, views;
@@ -250,7 +253,9 @@ static struct Demo run_demo(void) {
     g_gameSettings.trialScore = 10;
     g_gameSettings.trialOther = 3;
     g_gameSession.mode = 8; /* the title */
+    const int black = s_black_starts;
     Test_Check(Frontend_StartAttractDemo() == 1, "the demo starts");
+    Test_Check(s_black_starts == black + 1, "the title is black before the start closes it");
     demo.kind = (int)g_currentResultMode.kind;
     demo.level = (int)g_currentResultMode.goal;
     Test_Check(demo_level_fits(demo.kind, demo.level), "a level the type may play");
@@ -360,7 +365,15 @@ uint64_t Fake_EngineRngSeed(const MoTechEngine *engine) {
     (void)engine;
     return s_engine_seed;
 }
+/** Whether the screen was turned black since the last match start. */
+static bool s_black;
+
+void G_PauseHoldBlack(void) {
+    s_black = true;
+}
 void Stage_StartConfiguredMatch(void) {
+    s_black_starts += s_black;
+    s_black = false;
     Com_RngReseed(s_engine_seed);
 }
 void G_SequenceBegin(void) {}

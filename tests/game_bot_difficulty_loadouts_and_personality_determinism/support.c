@@ -233,6 +233,7 @@ unsigned char *ProfileStorage(void) {
 void TitleWhoosh_Reset(void) {}
 void G_BootPress(void) {}
 void G_SequenceBegin(void) {}
+void G_PauseHoldBlack(void) {}
 _Noreturn void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "the units stopped the game: %s\n", format);
     abort();

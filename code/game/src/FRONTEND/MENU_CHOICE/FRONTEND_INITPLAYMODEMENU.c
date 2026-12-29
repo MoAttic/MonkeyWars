@@ -127,6 +127,7 @@ void G_MenuTitleEnter(void) {
 #include "PORT/RUNNER_MATCH.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "assets/pack_cast.h"
+#include "ui/screens/pause_ids.h"
 extern const Pack_Arena *Setup_PackArena(int index);
 extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
@@ -597,8 +598,8 @@ static int attract_arena_level(int kind, int arena) {
 
 /* Starts the idle demo from the title: bots alone, on a type, level, fighters and weapon set drawn apart from the demo
  * before (CL_Attract_Roll). The draw follows the seed of the run, so a pinned g_rngSeed repeats the same demos in the
- * same order. A press returns to the title and so does the round timeout. Returns 1 when it started, 0 while the title
- * mode is not standing. */
+ * same order. The title cuts to black, which stands until the fade in of the demo, so the rock under it never shows. A press
+ * returns to the title and so does the round timeout. Returns 1 when it started, 0 while the title mode is not standing. */
 int Frontend_StartAttractDemo(void) {
     enum { TITLE_MODE = 8, FADE_OUT = 2 };
     CL_AttractDraw draw;
@@ -623,6 +624,7 @@ int Frontend_StartAttractDemo(void) {
     CL_QuickMatch_ClearIntroOverlay();
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(draw.kind, draw.level);
+    G_PauseHoldBlack(); /* before the start closes the title */
     Stage_StartConfiguredMatch();
     /* Opens the sequence that takes the press which ends the demo. */
     G_SequenceBegin();

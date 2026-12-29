@@ -58,7 +58,7 @@ extern float g_random_between;
 enum : uint32_t { OBJECT_SHOWN = 0x2100U };
 /** Starts an object of a level as the arena does, and gives its flags. */
 uint32_t World_StartObject(uint16_t kind);
-/** Lets the links of an arena switch an object on and off, and gives how many of the two requests reach its state. */
+/** Lets the links of an arena switch an object on and off. Gives how many requests got through. */
 int World_LinkObject(uint16_t kind);
 /** Tells whether an object takes the touch of the first player. */
 bool World_ObjectTakesTouch(uint16_t kind);

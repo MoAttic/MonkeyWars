@@ -470,12 +470,14 @@ enum { READY_HIGH = 12, READY_NUMBER = 10 };
 /** The rim of a plate of the bays and the light along its top edge, in cells. */
 static constexpr float PLATE_RIM = 0.5f, PLATE_LIGHT = 1.0f;
 /** How much larger than the words of a page the words of a badge are, across a whole bay and across half of one. */
-static constexpr float READY_LETTERS = 1.5f, READY_LETTERS_HALF = 0.85f;
+static constexpr float READY_LETTERS = 1.5f, READY_LETTERS_HALF = 0.85f, LEVEL_LETTERS = 0.85f;
 
 /** The colours of the READY badge and of the plates of a level, as 0xRRGGBB. */
 static const struct {
     uint32_t rim, ready, ready_light, idle, idle_light;
-} k_plate = {.rim = 0x0E0F12, .ready = 0x17784F, .ready_light = 0x45A67C, .idle = 0x2C0F17, .idle_light = 0x8A7A52};
+    uint32_t seat[UI_SELECT_PLAYERS]; /* the colour of a corner behind words, deep enough for the white of the archive */
+} k_plate = {.rim = 0x0E0F12, .ready = 0x17784F, .ready_light = 0x45A67C, .idle = 0x2C0F17, .idle_light = 0x8A7A52,
+             .seat = {0xC20026, 0x12835A, 0x4259C3, 0xA09800}};
 
 /**
  * Adds a plate: a dark rim, its face and the light along its top edge.
@@ -509,7 +511,7 @@ static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, boo
     const float words = field.x + field.w;
     const float letters = half ? READY_LETTERS_HALF : READY_LETTERS;
     add_metal(page, seat, part, plate, k_plate.ready, k_plate.ready_light);
-    add_part_fill(page, seat, part, field, k_badge.bar[seat_corner(seat)]);
+    add_part_fill(page, seat, part, field, k_plate.seat[seat_corner(seat)]);
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .thin = 1,
                                     .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = part->grow, .cells = field});
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "=READY", .bare = 1, .thin = 1, .letters = letters,
@@ -680,12 +682,13 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_Select
         const float y = part.cells.y + part.cells.h - LEVEL_HIGH - (sides ? 0.0f : LEVEL_PITCH * (float)level);
         const MwuiCells at = {part.cells.x, y, part.cells.w, LEVEL_HIGH};
         const bool lit = level == entry->level;
-        const uint32_t face = lit ? k_badge.bar[seat_corner(seat)] : k_plate.idle;
+        const uint32_t face = lit ? k_plate.seat[seat_corner(seat)] : k_plate.idle;
         add_metal(page, seat, &part, at, face, k_plate.idle_light);
         const int alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA;
         add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
                                         .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_STRAP,
-                                        .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .grow = part.grow, .cells = at});
+                                        .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .letters = LEVEL_LETTERS,
+                                        .grow = part.grow, .cells = at});
         if (entry->levels[level] && !sides) {
             steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
             add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
@@ -695,20 +698,19 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_Select
 }
 
 /**
- * Adds the nameplate of a seat along the foot of its portrait, or on the READY badge that stands there.
+ * Adds the nameplate of a fighter who is chosen now along the foot of its portrait.
  * @param page The page.
  * @param seat The seat.
  * @param part The part of the bay the portrait stands in.
- * @param foot The cells of the badge under it, 0 for none.
  * @param lines The words.
  */
-static void add_nameplate(PageNodes *page, int seat, const SeatPart *part, float foot, const NameLines *lines) {
+static void add_nameplate(PageNodes *page, int seat, const SeatPart *part, const NameLines *lines) {
     if (lines->count == 0) {
         return;
     }
     const float high = (float)(NAME_ROWS * lines->count + 2);
     const MwuiCells bay = part->cells;
-    const MwuiCells plate = {bay.x, bay.y + bay.h - high - foot, bay.w, high};
+    const MwuiCells plate = {bay.x, bay.y + bay.h - high, bay.w, high};
     const MwuiGrow grow = part->grow;
     add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = NAME_PLATE, .alpha = NAME_PLATE_ALPHA, .grow = grow, .cells = plate});
     for (int i = 0; i < lines->count; i++) {
@@ -1537,23 +1539,19 @@ static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *s
 }
 
 /**
- * Adds what a fighter who is ready has at the foot of its portrait: the emblem and the stripe of its team, its name and the badge.
+ * Adds what a fighter who is ready has at the foot of its portrait: the badge, which takes the place of its name, and over it the
+ * stripe and the emblem of its team.
  * @param page The page.
  * @param state The select state.
  * @param seat The seat.
  * @param part The part of the bay its portrait stands in.
  * @param half Whether that is half of the bay.
- * @param name The lines of its name.
  */
-static void add_ready_foot(PageNodes *page, const UI_SelectState *state, int seat, const SeatPart *part, bool half, const NameLines *name) {
+static void add_ready_foot(PageNodes *page, const UI_SelectState *state, int seat, const SeatPart *part, bool half) {
     const UI_SelectSeat *entry = &state->seat[seat];
-    float foot = READY_HIGH;
     if (state->teams > 0) {
-        foot += TEAM_STRIPE;
-        const int rows = name->count > 0 ? NAME_ROWS * name->count + 2 : 0;
-        add_team_mark(page, seat, part, half, foot + (float)rows, entry->team);
+        add_team_mark(page, seat, part, half, READY_HIGH + TEAM_STRIPE, entry->team);
     }
-    add_nameplate(page, seat, part, foot, name);
     add_ready_badge(page, seat, part, half, entry->number);
 }
 
@@ -1577,14 +1575,14 @@ static void add_fighter(PageNodes *page, const UI_SelectState *state, int seat, 
         add_levels(page, seat, bay, entry, state->teams);
     }
     add_bay(page, seat, !state->waiting[seat], UI_SELECT_ID_CHARACTER_VIEW, part);
-    name_lines(&names[seat], entry->name);
     const bool half = place != SELECT_PLACE_WHOLE;
     if (ready) {
-        add_ready_foot(page, state, seat, &part, half, &names[seat]);
+        add_ready_foot(page, state, seat, &part, half);
     } else if (!half && entry->step == SELECT_STEP_TEAM) {
         add_team_panel(page, seat, &part, entry, state->teams);
     } else {
-        add_nameplate(page, seat, &part, 0.0f, &names[seat]);
+        name_lines(&names[seat], entry->name);
+        add_nameplate(page, seat, &part, &names[seat]);
     }
     if (alone) {
         add_player_badge(page, seat, bay, entry->number);

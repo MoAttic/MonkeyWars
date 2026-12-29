@@ -1811,6 +1811,7 @@ static void check_corners(const UI_Assets *assets) {
                    "a fighter who is ready has one badge along the foot of the own portrait");
     }
     Test_Check(fills_in(bay[5], READY_FACE, &found) == 0, "and one who is not has none");
+    Test_Check(fills_of(NAME_PLATE) == 1, "whose portrait alone has a name, as the badge takes its place");
     for (int level = 0; level < UI_SELECT_LEVELS; level++) {
         const int plate = UI_SELECT_ID_CHARACTER_LEVEL + level;
         Test_Check(row_of(plate + UI_SELECT_LEVELS * 5, &row) && row.x1 * 1920.0f <= bay[5].x0, "a bot alone has its plates beside it");

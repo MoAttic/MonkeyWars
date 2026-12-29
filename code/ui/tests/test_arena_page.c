@@ -237,8 +237,10 @@ static MwuiRect row_box(int id) {
 /** The pixels of a cell on a frame 1080 lines high. */
 static constexpr float CELL = 1080.0f / 222.0f;
 
-/** Draws the page at a size and counts the veiled totems it shows. */
+/** Draws the page at a size, builds it again for that window as the game does, and counts the veiled totems it shows. */
 static int totems_at(const UI_Assets *assets, float w, float h) {
+    Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK && UI_ScreenRefresh(MATCH_SCREEN_SCENARIO) == MOTECH_OK,
+               "the page follows the window");
     s_bar_drawn = false;
     s_totems = 0;
     s_totem_misplaced = false;
@@ -255,7 +257,7 @@ static void check_totems(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
     *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
     draw_page(assets);
-    static const float middles[PAGE_TOTEMS] = {258.0f, 294.0f, 330.0f};
+    static const float middles[PAGE_TOTEMS] = {274.0f, 310.0f, 346.0f};
     static const int alphas[PAGE_TOTEMS] = {66, 41, 23};
     Test_Check(totems_at(assets, 1920.0f, 1080.0f) == PAGE_TOTEMS, "three totems stand with no pack arena");
     for (int i = 0; i < PAGE_TOTEMS; i++) {

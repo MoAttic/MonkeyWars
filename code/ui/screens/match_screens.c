@@ -39,8 +39,8 @@ static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(mult
 
 /** The entries of each category, its Gauntlet included. */
 static const int entry_count[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
-/** The alpha of a map out of the choice, and of the corners around the chosen head. */
-enum { MAP_ALPHA_IDLE = 165, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
+/** The alpha of a map out of the choice, of an arrow beside the mode without the cursor, and of the corners around the chosen head. */
+enum { MAP_ALPHA_IDLE = 172, ARROW_ALPHA_IDLE = 170, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
 /** The heads: the middle of the first, the cells from one to the next, their box and the row of its top. */
 enum { HEAD_X = 114, HEAD_PITCH = 36, HEAD_W = 34, HEAD_H = 35, HEAD_Y = 21 };
 /** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */
@@ -55,6 +55,8 @@ static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_R
 static constexpr float MAP_PITCH = 12.3f;
 /** How much larger the maps may be written on a 16:9 page and the name of a mode at most. Longer words are as large as fits. */
 static constexpr float MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f;
+/** How far the heads and the two columns of the maps stand from the left console on a 16:9 page, more than on a 4:3 page. */
+static constexpr float HEAD_IN = 16.0f, MAP_IN[2] = {19.0f, 5.0f};
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
@@ -98,12 +100,12 @@ static const MwuiNode words_gauntlet[] = {
 static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
                                         {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
 /**
- * Tells how far the window is on the way from 4:3 to 16:9, which gives the maps larger letters.
- * @return 0 to 1, 0 before there is a target.
+ * Tells how far a window is on the way from 4:3 to 16:9, which gives the map page more room.
+ * @param w Its width in pixels.
+ * @param h Its height in pixels.
+ * @return 0 to 1, 0 for a window with no pixels.
  */
-static float page_opens(void) {
-    float w = 0.0f, h = 0.0f;
-    UI_SceneTarget(&w, &h);
+static float window_opens(float w, float h) {
     if (!(w > 0.0f) || !(h > 0.0f)) {
         return 0.0f;
     }
@@ -111,6 +113,23 @@ static float page_opens(void) {
     const float columns = mwui_square_columns(w, h, &k_console_widen);
     const float open = (columns - (float)PICTURE_W) / (most - (float)PICTURE_W);
     return open < 0.0f ? 0.0f : open;
+}
+
+/** Tells the same of the window the pages stand in, 0 before there is a target. */
+static float page_opens(void) {
+    float w = 0.0f, h = 0.0f;
+    UI_SceneTarget(&w, &h);
+    return window_opens(w, h);
+}
+
+/**
+ * Finds the middle of a head in cells of the page.
+ * @param place Its place in the row, from 0.
+ * @param opens What window_opens tells.
+ * @return The column.
+ */
+static float head_middle(int place, float opens) {
+    return (float)(HEAD_X + HEAD_PITCH * place) + HEAD_IN * opens;
 }
 
 /** Marks a node of the glass between the consoles, which is hidden while the doors move. */
@@ -163,26 +182,27 @@ static MwuiNode heads_page(void) {
     static MwuiNode nodes[MATCH_CATEGORY_COUNT + 1 + PAGE_TOTEMS + HEAD_PARTS];
     static MwuiStep steps[MATCH_CATEGORY_COUNT + 1];
     /* The two strokes of each corner, from the corner of the box of the head. */
-    static const MwuiCells marks[HEAD_PARTS] = {{0, 0, 1, 5},  {1, 0, 4, 1},  {33, 0, 1, 5},  {29, 0, 4, 1},
-                                                {0, 30, 1, 5}, {1, 34, 4, 1}, {33, 30, 1, 5}, {29, 34, 4, 1}};
+    static const MwuiCells marks[HEAD_PARTS] = {{0, 0, 1.5f, 7},      {1.5f, 0, 5.5f, 1.5f},     {32.5f, 0, 1.5f, 7},  {27, 0, 5.5f, 1.5f},
+                                                {0, 28, 1.5f, 7},     {1.5f, 33.5f, 5.5f, 1.5f}, {32.5f, 28, 1.5f, 7}, {27, 33.5f, 5.5f, 1.5f}};
     const int heads = head_count(), chosen = chosen_head();
+    const float opens = page_opens();
     int count = 0;
     for (int i = 0; i < heads; i++) {
-        const MwuiCells at = {(float)(HEAD_X + HEAD_PITCH * i - HEAD_W / 2), HEAD_Y, HEAD_W, HEAD_H};
+        const MwuiCells at = {head_middle(i, opens) - 0.5f * (float)HEAD_W, HEAD_Y, HEAD_W, HEAD_H};
         steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .down = MATCH_ROW_MODE};
         steps[i].right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0;
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .say = MWUI_SAY_TURN,
                                              .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
     }
     for (int i = 0; i < PAGE_TOTEMS; i++) {
-        const float x = (float)(HEAD_X + HEAD_PITCH * (heads + i)) - 0.5f * k_page_totem_side;
+        const float x = head_middle(heads + i, opens) - 0.5f * k_page_totem_side;
         const bool named = chosen == heads + i;
         MwuiNode totem = page_picture(UI_ASSETS_TOTEM_KEY, (MwuiCells){x, k_page_totem_top, k_page_totem_side, k_page_totem_side},
                                       named ? HEAD_ALPHA : k_page_totem_alpha[i]);
         totem.spare = 1;
         nodes[count++] = on_glass(totem, MWUI_HOLD_LEFT);
     }
-    const float x = (float)(HEAD_X + HEAD_PITCH * chosen - HEAD_W / 2);
+    const float x = head_middle(chosen, opens) - 0.5f * (float)HEAD_W;
     for (int i = 0; chosen < heads + PAGE_TOTEMS && i < HEAD_PARTS; i++) {
         MwuiNode mark = page_picture(UI_ART_LINK_BAR, (MwuiCells){x + marks[i].x, HEAD_Y + marks[i].y, marks[i].w, marks[i].h},
                                      HEAD_ALPHA);
@@ -230,7 +250,7 @@ static const char *mode_name(const MatchState *match) {
 }
 
 /**
- * Builds the name of the mode in big letters between its two arrows, and the button on the strap.
+ * Builds the name of the mode in big letters between its two arrows, which light up with the cursor, and the button on the strap.
  * @return The page that holds them.
  */
 static MwuiNode mode_page(void) {
@@ -242,13 +262,15 @@ static MwuiNode mode_page(void) {
     strap = (MwuiStep){.right = chosen, .up = MATCH_ROW_MODE};
     nodes[0] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .step = &turn,
                                    .cells = {93, MODE_Y, 180, MODE_H}}, MWUI_HOLD_CENTRE);
-    nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
+    nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
                                    .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
                                    .letters = MODE_LETTERS, .cells = {105, MODE_Y, 160, MODE_H}},
                         MWUI_HOLD_CENTRE);
-    nodes[2] = on_glass(page_picture(UI_ART_ARROW_LEFT, (MwuiCells){MODE_ARROW_LEFT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
+    nodes[2] = on_glass(page_picture(UI_ART_ARROW_LEFT, (MwuiCells){MODE_ARROW_LEFT, MODE_Y + 4, 5, 10}, ARROW_ALPHA_IDLE), MWUI_HOLD_CENTRE);
+    nodes[2].id = MATCH_ROW_MODE;
     nodes[2].turns_back = MATCH_ROW_MODE;
-    nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
+    nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, ARROW_ALPHA_IDLE), MWUI_HOLD_CENTRE);
+    nodes[3].id = MATCH_ROW_MODE;
     nodes[4] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP,
                           .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
@@ -280,7 +302,7 @@ static MwuiStep map_step(int at) {
 }
 
 /**
- * Builds the maps of the mode in two columns, the chosen one bright. A list longer than the page has a button with no area for the
+ * Builds the maps of the mode in two columns, the chosen one bright wherever the cursor is, so its words are no part of the row. A list longer than the page has a button with no area for the
  * map before the first one on show and for the one after the last, so a cursor steps on to it.
  * @return The page that holds them.
  */
@@ -289,20 +311,24 @@ static MwuiNode maps_page(void) {
         "match.map.0",  "match.map.1",  "match.map.2",  "match.map.3",  "match.map.4",  "match.map.5",
         "match.map.6",  "match.map.7",  "match.map.8",  "match.map.9",  "match.map.10", "match.map.11",
         "match.map.12", "match.map.13", "match.map.14", "match.map.15", "match.map.16", "match.map.17"};
-    static MwuiNode nodes[MATCH_MAPS_SHOWN + 2];
+    static MwuiNode nodes[2 * MATCH_MAPS_SHOWN + 2];
     static MwuiStep steps[MATCH_MAPS_SHOWN];
-    const float letters = 1.0f + (MAP_LETTERS - 1.0f) * page_opens();
+    const float opens = page_opens(), letters = 1.0f + (MAP_LETTERS - 1.0f) * opens;
     const int first = match_state.map_first, end = first + match_state.map_count;
     int count = 0;
     for (int i = 0; i < match_state.map_count; i++) {
         const int column = i / MATCH_MAP_ROWS;
         MwuiCells at = k_map_column[column];
         at.y += MAP_PITCH * (float)(i % MATCH_MAP_ROWS);
+        at.x += MAP_IN[column] * opens;
+        at.w -= MAP_IN[column] * opens;
         steps[i] = map_step(i);
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .text_key = names[i], .bare = 1,
-                                             .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT,
-                                             .letters = letters, .alpha = first + i == match_state.selection ? 0 : MAP_ALPHA_IDLE,
-                                             .step = &steps[i], .cells = at}, k_map_hold[column]);
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .bare = 1, .step = &steps[i], .cells = at},
+                                  k_map_hold[column]);
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+                                             .align = MWUI_ALIGN_LEFT, .letters = letters,
+                                             .alpha = first + i == match_state.selection ? 0 : MAP_ALPHA_IDLE, .cells = at},
+                                  k_map_hold[column]);
     }
     const bool before = match_state.category == MATCH_CATEGORY_PACK && first > 1;
     const bool after = end < match_state.map_end;
@@ -929,7 +955,7 @@ int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *
     if (category < 0 || category >= MATCH_CATEGORY_COUNT) {
         return MOTECH_ERR_INVALID;
     }
-    return model_picture(target_w, target_h, (float)(HEAD_X + HEAD_PITCH * category), 0.0f, out);
+    return model_picture(target_w, target_h, head_middle(category, window_opens(target_w, target_h)), 0.0f, out);
 }
 
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
@@ -938,7 +964,7 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
 }
 
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return model_picture(target_w, target_h, (float)(HEAD_X + HEAD_PITCH * MATCH_CATEGORY_COUNT), 0.0f, out);
+    return model_picture(target_w, target_h, head_middle(MATCH_CATEGORY_COUNT, window_opens(target_w, target_h)), 0.0f, out);
 }
 
 /**

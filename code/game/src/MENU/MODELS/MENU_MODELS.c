@@ -644,7 +644,8 @@ static void show_fighters(void) {
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
-    if ((framed || tree || notice) && Menu_TrialPair()) {
+    const bool on_trial = framed || tree || notice;
+    if (on_trial && Menu_TrialPair()) {
         return -1;
     }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {

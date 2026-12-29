@@ -446,7 +446,7 @@ clean.function-complexity code/game/src/FX/FX_RIBBONSEGMENTS.c 23
 clean.function-complexity code/game/src/ITEMMENU/ITEMMENU.c 22
 clean.function-complexity code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 6
 clean.function-complexity code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 4
-clean.function-complexity code/game/src/MENU/MODELS/MENU_MODELS.c 12
+clean.function-complexity code/game/src/MENU/MODELS/MENU_MODELS.c 11
 clean.function-complexity code/game/src/MENU/OPTIONS/OPTIONS.c 6
 clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c 3
 clean.function-complexity code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c 15

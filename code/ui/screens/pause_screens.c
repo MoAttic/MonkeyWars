@@ -169,8 +169,8 @@ static bool pause_snapshot(PauseTree *tree) {
     G_PauseSnapshot(&view);
     const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_MAP;
     const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_TRIAL;
-    const bool fighters_known =
-        view.notice != PAUSE_NOTICE_TRIAL || (view.fighters >= 1 && view.fighters <= CONSOLE_FRAME_FIGHTERS);
+    const bool fighters_in_range = view.fighters >= 1 && view.fighters <= CONSOLE_FRAME_FIGHTERS;
+    const bool fighters_known = view.notice != PAUSE_NOTICE_TRIAL || fighters_in_range;
     if (!skip_known || !notice_known || !fighters_known) {
         (void)fprintf(stderr, "pause: snapshot skip %d notice %d fighters %d\n", view.skip_row, view.notice, view.fighters);
         return false;

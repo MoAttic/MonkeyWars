@@ -37,7 +37,8 @@ enum { MENU_TRIAL_FIGHTERS = 2 };
  */
 static inline bool Menu_TrialPair(void) {
     const TrialsRun *run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Run() : nullptr;
-    return g_gameSettings.controllerMode == 2 || (run != nullptr && run->seats == MENU_TRIAL_FIGHTERS);
+    const bool climbs = run != nullptr && run->seats == MENU_TRIAL_FIGHTERS;
+    return g_gameSettings.controllerMode == 2 || climbs;
 }
 
 /**
@@ -48,7 +49,7 @@ static inline bool Menu_TrialPair(void) {
 static inline int Menu_TrialSeats(int seats[MENU_TRIAL_FIGHTERS]) {
     const int wanted = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
     int count = 0;
-    for (int i = 0; i < 4 && count < wanted; i++) {
+    for (int i = 0; i < COM_SEAT_MAX && count < wanted; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1) {
             seats[count++] = i;
         }

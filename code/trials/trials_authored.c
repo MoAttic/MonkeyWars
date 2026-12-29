@@ -585,6 +585,17 @@ static int give_page(void *self, uint64_t seed, int number, const TrialsRerolls 
     return MOTECH_OK;
 }
 
+/**
+ * Reads one graph. For the loader and its test.
+ * @param pack The pack that holds the file, for rule 9 and the key. Its archive is not read.
+ * @param stem The file name without .json, which the id must equal.
+ * @param text The words of the file.
+ * @param length How many bytes it has.
+ * @param out Receives the graph, which Trials_GraphFree frees.
+ * @param why Receives why a map is refused.
+ * @param capacity The room of why.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT with the reason in why, or MOTECH_ERR_NOMEM.
+ */
 int Trials_GraphRead(const Pack_Additive *pack, const char *stem, const char *text, size_t length, TrialsProvider **out,
                      char *why, size_t capacity) {
     *out = nullptr;
@@ -615,6 +626,10 @@ int Trials_GraphRead(const Pack_Additive *pack, const char *stem, const char *te
     return MOTECH_OK;
 }
 
+/**
+ * Lets a map go.
+ * @param graph The map, or nullptr.
+ */
 void Trials_GraphFree(TrialsProvider *graph) {
     if (graph != nullptr) {
         free(graph->self);
@@ -686,6 +701,11 @@ static int read_file(void *user, const char *name) {
     return keep(graph);
 }
 
+/**
+ * Reads every graph of the additive packs, after Pack_AdditiveOpen. A graph that breaks a rule is left out with its pack, its
+ * file and the reason on stderr. The rest of its pack still loads.
+ * @return MOTECH_OK, MOTECH_ERR_EXISTS when they are read already or MOTECH_ERR_NOMEM.
+ */
 int Trials_AuthoredOpen(void) {
     if (s_open) {
         return MOTECH_ERR_EXISTS;
@@ -704,6 +724,7 @@ int Trials_AuthoredOpen(void) {
     return MOTECH_OK;
 }
 
+/** Lets every map of the packs go. */
 void Trials_AuthoredClose(void) {
     for (size_t i = 0; i < s_count; i++) {
         free(s_graphs[i]);
@@ -714,14 +735,28 @@ void Trials_AuthoredClose(void) {
     s_open = false;
 }
 
+/**
+ * Counts the maps of the packs.
+ * @return How many.
+ */
 size_t Trials_AuthoredCount(void) {
     return s_count;
 }
 
+/**
+ * Finds a map of the packs by its place.
+ * @param index Its place.
+ * @return The graph, by pack id and then by graph id, or nullptr past the end.
+ */
 const TrialsProvider *Trials_AuthoredAt(size_t index) {
     return index < s_count ? &s_graphs[index]->provider : nullptr;
 }
 
+/**
+ * Finds a map of the packs by its key.
+ * @param key The key.
+ * @return The graph of a key, or nullptr for a pack or a graph that is gone.
+ */
 const TrialsProvider *Trials_AuthoredFind(const char *key) {
     for (size_t i = 0; i < s_count; i++) {
         if (strcmp(s_graphs[i]->key, key) == 0) {

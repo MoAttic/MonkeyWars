@@ -110,7 +110,7 @@ static int take(MoTechRng *rng, Pool *pool) {
  * @return The number.
  */
 static int card(const Pool *deck, int64_t at) {
-    return deck->count > 0 ? deck->value[at % deck->count] : deck->value[0];
+    return deck->count > 0 ? deck->value[at % deck->count] : 0;
 }
 
 /**
@@ -129,20 +129,42 @@ static void shuffle(MoTechRng *rng, int *value, int count) {
 
 /* ---- the layout -------------------------------------------------------------------------------------------------- */
 
+/**
+ * Finds the row of a cell.
+ * @param cell The cell.
+ * @return The row.
+ */
 static int row_of(int cell) {
     return cell / TRIALS_COLUMNS;
 }
 
+/**
+ * Finds the column of a cell.
+ * @param cell The cell.
+ * @return The column.
+ */
 static int column_of(int cell) {
     return cell % TRIALS_COLUMNS;
 }
 
-/** Tells on which side of the line through two cells a third one lies: below 0, above 0 or 0 for on it. */
+/**
+ * Tells on which side of the line through two cells a third one lies: below 0, above 0 or 0 for on it.
+ * @param a One cell.
+ * @param b Another cell.
+ * @param cell The cell.
+ * @return The side.
+ */
 static int side_of(int a, int b, int cell) {
     return (column_of(b) - column_of(a)) * (row_of(cell) - row_of(a)) - (row_of(b) - row_of(a)) * (column_of(cell) - column_of(a));
 }
 
-/** Tells whether a cell lies on the line between two others. */
+/**
+ * Tells whether a cell lies on the line between two others.
+ * @param a One cell.
+ * @param b Another cell.
+ * @param cell The cell.
+ * @return True when it is so.
+ */
 static bool lies_between(int a, int b, int cell) {
     if (cell == a || cell == b || side_of(a, b, cell) != 0) {
         return false;
@@ -152,7 +174,14 @@ static bool lies_between(int a, int b, int cell) {
     return across <= 0 && up <= 0;
 }
 
-/** Tells whether two links cross. Links that share a room do not. */
+/**
+ * Tells whether two links cross. Links that share a room do not.
+ * @param a The start of one link.
+ * @param b Its end.
+ * @param c The start of the other link.
+ * @param d Its end.
+ * @return True when it is so.
+ */
 static bool cross(int a, int b, int c, int d) {
     const bool same_start = a == c || a == d, same_end = b == c || b == d;
     if (same_start || same_end) {
@@ -578,7 +607,7 @@ static void fighters_of(const Pack_Additive *pack, int wanted, Pool *out) {
  * @param room Receives them. Its boss is none of them.
  */
 static void add_bots(MoTechRng *rng, const Pack_Additive *pack, int count, int tier, TrialsRoom *room) {
-    Pool pool;
+    Pool pool = {.count = 0};
     fighters_of(pack, count + 1, &pool);
     for (int i = 0; i < pool.count; i++) {
         if (pool.value[i] == TrialsBoss_Champion(room->boss)) {
@@ -612,7 +641,7 @@ static void story_bosses(Pool *out) {
  * @return The place of the boss in TrialsBoss_At.
  */
 static int gate_boss(uint64_t seed, int number, int gate) {
-    Pool deck;
+    Pool deck = {.count = 0};
     story_bosses(&deck);
     const int64_t turn = (int64_t)number * GATES_MOST + gate;
     const int64_t used = deck.count > 0 ? turn / deck.count : 0; /* the cartridge has bosses, so the deck is never empty */
@@ -633,7 +662,7 @@ static int gate_boss(uint64_t seed, int number, int gate) {
  */
 static void add_story_boss(uint64_t seed, TrialsRoom *room, int place) {
     const int number = TrialsRoom_Page(room->id);
-    Pool deck, kept = {.count = 0};
+    Pool deck = {.count = 0}, kept = {.count = 0};
     MoTechRng rng = stream(seed, "monkeywars.trials.warden.1", (uint64_t)number);
     story_bosses(&deck);
     for (int i = 0; i < deck.count; i++) {
@@ -653,7 +682,7 @@ static void add_story_boss(uint64_t seed, TrialsRoom *room, int place) {
  * @param place The place of the room among those of its page with a boss that is no gate, moved on by each reroll.
  */
 static void add_mini_boss(MoTechRng *rng, uint64_t seed, TrialsRoom *room, int place) {
-    const char *names[2][POOL_MOST], *name;
+    const char *names[2][POOL_MOST] = {{nullptr}}, *name;
     Pool side[2] = {{.count = 0}, {.count = 0}};
     MoTechRng order = stream(seed, "monkeywars.trials.mini.1", (uint64_t)TrialsRoom_Page(room->id));
 
@@ -677,7 +706,8 @@ static void add_mini_boss(MoTechRng *rng, uint64_t seed, TrialsRoom *room, int p
         shuffle(&order, side[mod].value, side[mod].count);
     }
     const int mod = side[1].count > 0 && chance(rng, 1, 2);
-    Com_Text(room->boss, sizeof room->boss, "%s", names[mod][card(&side[mod], place)]);
+    name = names[mod][card(&side[mod], place)];
+    Com_Text(room->boss, sizeof room->boss, "%s", name != nullptr ? name : ""); /* the cartridge has champions, so there is one */
 }
 
 /**
@@ -749,12 +779,21 @@ static TrialsReward pick_reward(TrialsKind kind, int roll) {
     return kind == TRIALS_CHALLENGE && roll >= 16 ? TRIALS_REWARD_LIFE : TRIALS_REWARD_WEAPON;
 }
 
-/** The smaller of two numbers. */
+/**
+ * The smaller of two numbers.
+ * @param a One number.
+ * @param b The other.
+ * @return The smaller one.
+ */
 static int least(int a, int b) {
     return a < b ? a : b;
 }
 
-/** The TrialsTier of the bots of a plain room of a page. */
+/**
+ * The TrialsTier of the bots of a plain room of a page.
+ * @param number The number of the page.
+ * @return The tier.
+ */
 static int tier_of(int number) {
     if (number == 0) {
         return TRIALS_EASY;
@@ -892,6 +931,12 @@ static int give_page(void *self, uint64_t seed, int number, const TrialsRerolls 
     return MOTECH_OK;
 }
 
+/**
+ * The Catacombs, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
+ * nine of its pages with no pack installed. Every gate of a page opens every door of the next one, so its links name rooms of
+ * that page.
+ * @return The provider, which lives as long as the program.
+ */
 const TrialsProvider *Trials_Endless(void) {
     static const TrialsProvider provider = {
         .key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS", .lives = LIVES, .rerolls = true, .endless = true, .page = give_page};

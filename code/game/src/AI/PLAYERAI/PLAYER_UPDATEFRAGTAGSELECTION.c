@@ -73,6 +73,15 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
+/**
+ * Finds the health a fighter comes back with.
+ * @param player The fighter.
+ * @return The health in 256ths, twice as much for a champion.
+ */
+static s32 full_health(const SharedPlayer *player) {
+    return ((const ActorHealthDefinition *)player->actor.definition)->health * 256 * (1 + player->record->stamina);
+}
+
  /* MIXED Player_UpdateFragTagSelection */
 
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
@@ -270,7 +279,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (initialCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health * 256 * (1 + player->record->stamina);
+                                        restoredHealth = full_health(player);
 #line 255
                                     }
                                 } else {
@@ -351,7 +360,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health * 256 * (1 + rotatingPlayer->record->stamina);
+                                        restoredHealth = full_health(rotatingPlayer);
 #line 337
                                     }
                             } else {
@@ -431,7 +440,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health * 256 * (1 + chosenPlayer->record->stamina);
+                                        restoredHealth = full_health(chosenPlayer);
 #line 418
                                     }
                             } else {
@@ -513,7 +522,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (flippedCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health * 256 * (1 + flippedPlayer->record->stamina);
+                                        restoredHealth = full_health(flippedPlayer);
 #line 502
                                     }
                                 } else {

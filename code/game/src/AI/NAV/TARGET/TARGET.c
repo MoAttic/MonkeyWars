@@ -19,6 +19,18 @@ static inline LevelActor *setSelectedTarget(AiController *controller, LevelActor
     return target;
 }
 
+/**
+ * Tells whether a player is on the side of a bot: the partner of its Trial, or a member of its team.
+ * @param controller The AI of the bot.
+ * @param other The player.
+ * @return True for one it does not fight.
+ */
+static bool isOnSide(const AiController *controller, SharedPlayer *other) {
+    SharedPlayer *own = controller->player;
+    const bool team = g_gameSettings.counters.teams != 0 && own->record->rank == other->record->rank;
+    return team || Player_AreTrialPair(own, other);
+}
+
 /* Drops the current target when its player is dead, stunned or (in team play) on our team, then picks the
    preferred candidate, the nearest candidate or keeps the current one, and copies its position. The partner of a Trial and
    its human count as one team in every match. */
@@ -45,15 +57,9 @@ s32 Target_UpdateTargetSelection(void *object) {
             ((controller->target) = (void *)(0));
 #line 37
         }
-        if (Player_AreTrialPair(controller->player, linked)) {
+        if (isOnSide(controller, linked)) {
             controller->target = NULL;
-        }
-        if (g_gameSettings.counters.teams != 0) {
-            if (((SharedPlayer *)(controller->player))->record->rank == linked->record->rank) {
-#line 40
-                ((controller->target) = (void *)(0));
 #line 41
-            }
         }
         if (((void *)(controller->target))!= NULL) {
 #line 44

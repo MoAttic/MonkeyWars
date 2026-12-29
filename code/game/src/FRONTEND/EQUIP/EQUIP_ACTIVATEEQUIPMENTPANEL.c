@@ -69,6 +69,21 @@ static bool weapon_locked(s32 player, s32 value) {
 }
 
 /**
+ * Tells whether an item is shut for a player: a weapon a run has not found, or outside a run the locked weapon.
+ * @param player Player slot.
+ * @param category Equipment column.
+ * @param value Index of the item in its column.
+ * @return True for one the player may not take.
+ */
+static bool item_shut(s32 player, s32 category, s32 value) {
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return !TrialsFlow_WeaponOpen(player, Equip_ColumnItem(category, value)->kind);
+    }
+    const bool weapon = category == 2 || category == 3;
+    return weapon && weapon_locked(player, value);
+}
+
+/**
  * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
  * take.
  * @param player Player slot.
@@ -105,7 +120,6 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     default:
         return;
     }
-    const bool weapon = category == 2 || category == 3;
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     if (value < 0 || value >= count) {
@@ -118,10 +132,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         for (s32 i = low; i <= high; i++) {
             taken = taken || panel->values[i] == value;
         }
-        const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-        const bool shut = run ? !TrialsFlow_WeaponOpen(player, Equip_ColumnItem(category, value)->kind)
-                              : weapon && weapon_locked(player, value);
-        if (!taken && !shut) {
+        if (!taken && !item_shut(player, category, value)) {
             Equip_ShowEquipChoice(player, category, value);
             panel->values[category] = value;
             return;

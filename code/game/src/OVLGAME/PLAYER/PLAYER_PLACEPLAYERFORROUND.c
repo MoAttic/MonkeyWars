@@ -35,6 +35,16 @@ extern void Playerai_EndRound(void *);
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/TRIAL_FALLS.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
+/**
+ * Gives a human the falls the stage allows.
+ * @param player The player.
+ */
+static void give_falls(SharedPlayer *player) {
+    if (Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
+        player->laps = g_currentStagePreset->lives;
+    }
+}
+
  /* MIXED Player_PlacePlayerForRound */
 void Player_PlacePlayerForRound(SharedPlayer *player) {
     s32 scale;
@@ -53,9 +63,8 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
         if (g_gameControllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
             player->laps = g_currentStagePreset->laps;
         }
-        const bool falls = g_gameControllerMode == FALLS_MODE_RUN && Trial_CountsFalls();
-        if (falls && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
-            player->laps = g_currentStagePreset->lives;
+        if (g_gameControllerMode == FALLS_MODE_RUN && Trial_CountsFalls()) {
+            give_falls(player);
         }
         player->runType = 1;
     } else {

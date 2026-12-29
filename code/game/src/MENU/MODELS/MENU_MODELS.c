@@ -589,12 +589,16 @@ static void show_fighters(bool alone) {
 
 /**
  * Finds the arena the page on top shows.
+ * @param framed True under the options over the mission tree, where the arena shows for two players too.
  * @param tree True on the mission tree.
  * @param notice True under the match start notice of a trial.
  * @return The level, or -1 for a page that shows none: a Gauntlet, or a two player trial with a fighter in each bay.
  */
-static int view_level(bool tree, bool notice) {
+static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
+    if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
+        return g_trialCatalogue.selection;
+    }
     if (notice) {
         return g_selectedLevelId;
     }
@@ -768,7 +772,7 @@ bool Menu_ArenaShown(void) {
     if (match->selection == 0) {
         return true;
     }
-    return s_view_level == view_level(false, false) && s_arena_bay.phase == MOTECH_BAY_LIVE;
+    return s_view_level == view_level(false, false, false) && s_arena_bay.phase == MOTECH_BAY_LIVE;
 }
 
 void Menu_StepArenaView(void) {
@@ -810,8 +814,7 @@ void Menu_StepArenaView(void) {
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-    const int level = framed && !run ? g_trialCatalogue.selection : view_level(tree, notice);
+    const int level = view_level(framed, tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */

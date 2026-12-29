@@ -142,13 +142,26 @@ static void keep_run(void) {
     write_save(save);
 }
 
-/** Answers whether the first player finished an unlock step of a pack. */
+/**
+ * Answers whether the first player finished an unlock step of a pack.
+ * @param user Unused.
+ * @param pack The id of the pack.
+ * @param step The id of the step.
+ * @return True when it is so.
+ */
 static bool step_done(void *user, const char *pack, const char *step) {
     (void)user;
     const PlayerSave *save = save_of(0);
     return save != nullptr && PlayerSave_StepDone(save, pack, step);
 }
 
+/**
+ * Reads the Trials of the packs and says where the saves are. The boot calls it once, after the packs are mounted and the
+ * fights of the packs have their source (TrialsBoss_SetSource).
+ * @param folder The folder of the saves, <user>/saves.
+ * @param fs The file seam, which outlives the game.
+ * @return MOTECH_OK or the refusal of the maps.
+ */
 int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
     s_fs = fs;
     Com_Text(s_folder, sizeof s_folder, "%s", folder);
@@ -157,6 +170,7 @@ int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
     return Trials_AuthoredOpen();
 }
 
+/** Lets go of the maps and the saves. */
 void TrialsFlow_Shutdown(void) {
     for (int i = 0; i < PROFILES; i++) {
         PlayerSave_Close(s_saves[i].save);
@@ -168,10 +182,19 @@ void TrialsFlow_Shutdown(void) {
 
 /* ---- the players ------------------------------------------------------------------------------------------------------- */
 
+/**
+ * The run in play, or nullptr.
+ * @return The run in play, or nullptr.
+ */
 TrialsRun *TrialsFlow_Run(void) {
     return s_run.phase != TRIALS_PHASE_NONE ? &s_run : nullptr;
 }
 
+/**
+ * Finds the settings of a player of the run.
+ * @param seat The seat of the run, 0 or 1.
+ * @return The settings record.
+ */
 Shared_PlayerSettingsRecord *TrialsFlow_Seat(int seat) {
     return &g_gameSettings.playerSettings[s_seat[seat]];
 }
@@ -251,6 +274,11 @@ static void seat_fighter(int seat, int number, bool bot) {
 
 /* ---- the start --------------------------------------------------------------------------------------------------------- */
 
+/**
+ * Tells whether the first player has a run to go on with on the map of a Trial.
+ * @param campaign The Trial.
+ * @return True when it is so.
+ */
 bool TrialsFlow_HasRun(const TrialsCampaign *campaign) {
     const TrialsProvider *map = map_of(campaign);
     PlayerSave *save = map != nullptr ? save_of(0) : nullptr;
@@ -268,11 +296,19 @@ bool TrialsFlow_HasRun(const TrialsCampaign *campaign) {
     return status == MOTECH_OK;
 }
 
+/**
+ * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or character select with
+ * none.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 int TrialsFlow_Enter(void) {
     return TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign) ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : G_MenuOpenCharacterSelect();
 }
 
-/** Draws the seed of a new run: the pinned one, else one that no run before had. */
+/**
+ * Draws the seed of a new run: the pinned one, else one that no run before had.
+ * @return The seed.
+ */
 static uint64_t draw_seed(void) {
     const uint64_t pinned = G_PinnedSeed();
     static uint32_t runs;
@@ -286,6 +322,11 @@ static uint64_t draw_seed(void) {
     return high << 32U | motech_rng_next_u32(&rng);
 }
 
+/**
+ * Starts a run on the map of the chosen Trial with the players that character select seated. It takes the place of the one
+ * before.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a map that is gone or the refusal of the map.
+ */
 int TrialsFlow_Begin(void) {
     const TrialsCampaign *campaign = &UI_SelectStateGet()->trial.campaign;
     const TrialsProvider *map = map_of(campaign);
@@ -311,6 +352,11 @@ int TrialsFlow_Begin(void) {
     return MOTECH_OK;
 }
 
+/**
+ * Goes on with the run of the chosen Trial: seats its fighters and opens the map.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no run or for a fighter whose pack is gone, or the refusal of the run or the
+ *        page.
+ */
 int TrialsFlow_Resume(void) {
     UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
     const TrialsProvider *map = map_of(&trial->campaign);
@@ -379,10 +425,18 @@ static void name_room(const TrialsRoom *room, char out[NAME_BYTES]) {
     raise(out);
 }
 
+/**
+ * The words over the map: the title of the Trial.
+ * @return The words.
+ */
 const char *TrialsFlow_Heading(void) {
     return s_campaign.title;
 }
 
+/**
+ * The words under the map: the arena or the boss of the room under the cursor.
+ * @return The words.
+ */
 const char *TrialsFlow_Name(void) {
     static char name[NAME_BYTES];
     const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
@@ -393,11 +447,20 @@ const char *TrialsFlow_Name(void) {
     return name;
 }
 
+/**
+ * The arena of the room under the cursor, -1 with no run.
+ * @return The level.
+ */
 int TrialsFlow_Level(void) {
     const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
     return room != nullptr ? room->level : -1;
 }
 
+/**
+ * Tells which pack themes the floor of the room under the cursor, which is the one in play during a match. Whoever dresses a
+ * floor asks this alone.
+ * @return The id of the pack, empty for the cartridge and with no run.
+ */
 const char *TrialsFlow_Theme(void) {
     const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
     return room != nullptr ? room->theme : "";
@@ -508,6 +571,11 @@ static void join_strip(TrialMap *map) {
     }
 }
 
+/**
+ * Fills the map page from the run.
+ * @param catalog Receives the page.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run.
+ */
 int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     static TrialMap map;
     static_assert((int)TRIAL_MAP_ROOMS == (int)STRIP_PAGES * (int)TRIALS_PAGE_ROOMS && (int)TRIAL_MAP_LINKS == (int)STRIP_PAGES * (int)TRIALS_PAGE_LINKS,
@@ -528,7 +596,10 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     return MOTECH_OK;
 }
 
-/** Opens the notice of the match of the room under the cursor, over the page that stands. */
+/**
+ * Opens the notice of the match of the room under the cursor, over the page that stands.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 static int open_notice(void) {
     const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
     if (room == nullptr) {
@@ -540,7 +611,10 @@ static int open_notice(void) {
     return UI_ScreenOpen(TRIALS_NEXT_MATCH_START);
 }
 
-/** Opens the items when the bag holds any that work, else the notice of the match. */
+/**
+ * Opens the items when the bag holds any that work, else the notice of the match.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 static int open_bag(void) {
     for (int i = 0; i < TRIALS_ITEMS; i++) {
         if (s_run.bag[i] > 0) {
@@ -551,11 +625,44 @@ static int open_bag(void) {
     return open_notice();
 }
 
+/**
+ * Finds how an action moves the camera of the map.
+ * @param action The action.
+ * @return The floors to rise, below 0 to sink, 0 for an action that is no peek.
+ */
+static int peek_of(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_ADJUST) {
+        return action->delta > 0 ? 1 : -1;
+    }
+    return (action->id == TRIALS_ID_PEEK_UP) - (action->id == TRIALS_ID_PEEK_DOWN);
+}
+
+/**
+ * Opens the weapon chooser, or what comes after it when there is nothing to choose.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+static int open_racks(void) {
+    bool chooses = false;
+    for (int i = 0; i < s_run.seats; i++) {
+        chooses = chooses || !s_run.seat[i].kit.fixed;
+    }
+    if (s_run.arsenal == 0 || !chooses) {
+        return open_bag(); /* with the own weapon alone there is nothing to choose */
+    }
+    const int begun = Equip_BeginSelection();
+    return begun == MOTECH_OK ? UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) : begun;
+}
+
+/**
+ * Answers the map of a run. The cursor moves to a room, a step past the last one or the wheel peeks, and a chosen room leads
+ * to the weapon chooser, the items or the notice of the match, whichever has something to show first.
+ * @param action The action.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
+ */
 int TrialsFlow_MapAction(const MwuiAction *action) {
-    const bool up = action->id == TRIALS_ID_PEEK_UP;
-    if (up || action->id == TRIALS_ID_PEEK_DOWN || action->kind == MWUI_ACT_ADJUST) {
-        const bool rises = action->kind == MWUI_ACT_ADJUST ? action->delta > 0 : up;
-        TrialMap_Peek(rises ? 1 : -1);
+    const int peek = peek_of(action);
+    if (peek != 0) {
+        TrialMap_Peek(peek);
         return UI_ScreenRefresh(TRIALS_OWNER_CATALOG); /* the cursor goes back to its room */
     }
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
@@ -569,15 +676,7 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (status != MOTECH_OK || action->kind != MWUI_ACT_ACTIVATE) {
         return status == MOTECH_OK ? UI_ScreenRefresh(TRIALS_OWNER_CATALOG) : status;
     }
-    bool chooses = false;
-    for (int i = 0; i < s_run.seats; i++) {
-        chooses = chooses || !s_run.seat[i].kit.fixed;
-    }
-    if (s_run.arsenal == 0 || !chooses) {
-        return open_bag(); /* with the own weapon alone there is nothing to choose */
-    }
-    const int begun = Equip_BeginSelection();
-    return begun == MOTECH_OK ? UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) : begun;
+    return open_racks();
 }
 
 /* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */
@@ -596,11 +695,22 @@ static int run_seat(s32 player) {
     return -1;
 }
 
+/**
+ * Tells whether a player may carry a weapon in the chooser. Outside a run every weapon goes.
+ * @param player The player.
+ * @param weapon The weapon.
+ * @return True when it is so.
+ */
 bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
     const int seat = run_seat(player);
     return seat < 0 || TrialsRun_Owns(&s_run, seat, weapon);
 }
 
+/**
+ * Shows in the chooser what a player carries.
+ * @param player The player.
+ * @param values Receives the entry of each column, -1 for an empty one.
+ */
 void TrialsFlow_ReadRack(s32 player, s32 values[EQUIP_ITEM_COLUMNS]) {
     const int seat = run_seat(player);
     for (int column = 0; seat >= 0 && column < EQUIP_ITEM_COLUMNS; column++) {
@@ -608,6 +718,12 @@ void TrialsFlow_ReadRack(s32 player, s32 values[EQUIP_ITEM_COLUMNS]) {
     }
 }
 
+/**
+ * Takes the rack a player chose.
+ * @param player The player.
+ * @param values The item of each column.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ */
 int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
     const int seat = run_seat(player);
     int8_t weapon[TRIALS_WEAPON_SLOTS];
@@ -623,6 +739,10 @@ int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
     return TrialsRun_Arm(&s_run, seat, weapon);
 }
 
+/**
+ * Leaves the weapon chooser for the page that follows.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 int TrialsFlow_AfterRacks(void) {
     const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
     return closed == MOTECH_OK ? open_bag() : closed;
@@ -630,6 +750,10 @@ int TrialsFlow_AfterRacks(void) {
 
 /* ---- the items ---------------------------------------------------------------------------------------------------------- */
 
+/**
+ * Fills the page of the items.
+ * @param bag Receives the items.
+ */
 void TrialsFlow_ReadBag(UI_SelectBag *bag) {
     static_assert((int)TRIALS_ITEMS == (int)UI_SELECT_BAG_ITEMS, "the page has a square for every kind of item");
     for (int i = 0; i < TRIALS_ITEMS; i++) {
@@ -638,6 +762,11 @@ void TrialsFlow_ReadBag(UI_SelectBag *bag) {
     }
 }
 
+/**
+ * Answers the page of the items: a square uses its item, the strap goes on to the match and back returns to the map.
+ * @param action The action.
+ * @return MOTECH_OK or the refusal of the page or the run.
+ */
 int TrialsFlow_BagAction(const MwuiAction *action) {
     const int item = action->id - UI_SELECT_ID_BAG_CELL;
     if (action->kind == MWUI_ACT_BACK) {
@@ -664,6 +793,10 @@ int TrialsFlow_BagAction(const MwuiAction *action) {
 
 /* ---- the match ---------------------------------------------------------------------------------------------------------- */
 
+/**
+ * Enters the room under the cursor and keeps the run.
+ * @return MOTECH_OK or the refusal of the run.
+ */
 int TrialsFlow_EnterMatch(void) {
     const int status = TrialsRun_Enter(&s_run);
     if (status == MOTECH_OK) {
@@ -784,6 +917,7 @@ static void show_spoils(void) {
     }
 }
 
+/** Takes the result of the round, credits the players and opens the trial results. */
 void TrialsFlow_EndMatch(void) {
     const CGameStatus *counters = &g_gameSettings.counters;
     const TrialsResult result = {.won = counters->humanWon == 1,
@@ -795,11 +929,19 @@ void TrialsFlow_EndMatch(void) {
     show_spoils();
 }
 
+/**
+ * Finds the page after the results: the map, or the list for a run that is over.
+ * @return The owner of the page.
+ */
 int TrialsFlow_NextPage(void) {
     TrialsBoss_End();
     return s_run.phase == TRIALS_PHASE_MAP ? TRIALS_OWNER_CATALOG : TRIALS_OWNER_SUBMENU;
 }
 
+/**
+ * Leaves the match from the pause menu, which costs a life as a loss does.
+ * @return The page that follows.
+ */
 int TrialsFlow_LeaveMatch(void) {
     if (s_run.phase == TRIALS_PHASE_MATCH) {
         const TrialsResult result = {.won = false};

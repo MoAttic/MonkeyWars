@@ -50,6 +50,29 @@ extern s32 g_selectedLevelId;
 extern s32 Graphu64_NextRandom(void);
 
 
+/**
+ * Finds the opponents and the goal of the match.
+ * @param mode The play mode, not that of a match set up by hand.
+ * @param character The fighter of the first player.
+ * @return The stage, or nullptr for a level that has none in the mode.
+ */
+static Preset *stage_of(int mode, int character) {
+    switch (mode) {
+    case 1:
+        return Achieve_CopyPreset(g_selectedLevelId, 0, character);
+    case 2:
+        return Achieve_CopyPreset(g_selectedLevelId, 1, 0);
+    case 3:
+        return Achieve_CopyPreset(g_selectedLevelId, 3, 0);
+    case 4:
+        return Achieve_CopyPreset(g_selectedLevelId, 2, 0);
+    case PLAY_MODE_TRIALS_GRAPH:
+        return TrialsMatch_Start();
+    default:
+        return nullptr;
+    }
+}
+
 void Stage_StartConfiguredMatch(void) {
     u8 *settings;
     Shared_PlayerSettingsRecord *status;
@@ -90,25 +113,7 @@ void Stage_StartConfiguredMatch(void) {
             G_Fatal("stage start: no player is seated for play mode %d", (int)settings[13]);
         }
         status = &g_gameSettings.playerSettings[first];
-        switch (settings[13]) {
-        case 1:
-            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 0, status->character)));
-            break;
-        case 2:
-            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 1, 0)));
-            break;
-        case 3:
-            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 3, 0)));
-            break;
-        case 4:
-            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 2, 0)));
-            break;
-        case PLAY_MODE_TRIALS_GRAPH:
-            g_currentStagePreset = TrialsMatch_Start();
-            break;
-        default:
-            break;
-        }
+        g_currentStagePreset = stage_of(settings[13], status->character);
         /* The rule setup below reads the preset. */
         if (g_currentStagePreset == nullptr) {
             G_Fatal("stage start: level %d has no preset for play mode %d", (int)g_selectedLevelId, (int)settings[13]);
@@ -182,33 +187,14 @@ static void ready_partner(Shared_PlayerSettingsRecord *partner) {
     }
 }
 
-/* Places the computer opponents of the stage entry g_currentStagePreset: first frees the player settings
-   records still marked joined and locked, less the partner of a Trial, then for each of the entry's seven opponent records with a
-   nonzero kind places it through Random_AddStageOpponent and, by kind, sets the returned slot's controlMode
-   and the match counters: kind 12 sets 2 with enabled, timer 100 and cooldown -1; 13 sets 1 with
-   enabled; 16 sets 2; 14 sets 1 with enabled for the first such opponent and 0 afterwards; 15 sets 1
-   with enabled and clears m_nTalsetLives; any other kind sets 0 and, once a kind 15 opponent was placed,
-   marks the slot active. */
-extern s32 Random_AddStageOpponent(u8 *);
-void Stage_PlaceStageOpponents(void) {
-    CGameStatus *match;
-    Shared_PlayerSettingsRecord *player;
-    s32 boss;
-    s32 escorted;
-    s32 i;
-    s32 slot;
-    s32 on;
+/**
+ * Frees the seats of the opponents of the match before, readies the partner of a Trial and seats who else fights in a run.
+ * @return The seats taken.
+ */
+static s32 free_seats(void) {
     s32 seated = 0;
-    Shared_Game *game;
-
-    if (g_currentStagePreset == nullptr) {
-        return;
-    }
-    boss = 0;
-    escorted = 0;
-    match = &g_gameSettings.counters;
-    for (i = 0; i < COM_SEAT_MAX; i++) {
-        player = &g_gameSettings.playerSettings[i];
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[i];
         if (Seat_IsTrialPartner(player)) {
             ready_partner(player);
         } else if (player->enabled == 1 && player->locked == player->enabled) {
@@ -219,9 +205,36 @@ void Stage_PlaceStageOpponents(void) {
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         TrialsMatch_SeatOthers();
     }
-    for (i = 0; i < COM_SEAT_MAX; i++) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
         seated += g_gameSettings.playerSettings[i].enabled == 1;
     }
+    return seated;
+}
+
+/* Places the computer opponents of the stage entry g_currentStagePreset: first frees the player settings
+   records still marked joined and locked, less the partner of a Trial, then for each of the entry's seven opponent records with a
+   nonzero kind places it through Random_AddStageOpponent and, by kind, sets the returned slot's controlMode
+   and the match counters: kind 12 sets 2 with enabled, timer 100 and cooldown -1; 13 sets 1 with
+   enabled; 16 sets 2; 14 sets 1 with enabled for the first such opponent and 0 afterwards; 15 sets 1
+   with enabled and clears m_nTalsetLives; any other kind sets 0 and, once a kind 15 opponent was placed,
+   marks the slot active. */
+extern s32 Random_AddStageOpponent(u8 *);
+void Stage_PlaceStageOpponents(void) {
+    CGameStatus *match;
+    s32 boss;
+    s32 escorted;
+    s32 i;
+    s32 slot;
+    s32 on;
+    Shared_Game *game;
+
+    if (g_currentStagePreset == nullptr) {
+        return;
+    }
+    boss = 0;
+    escorted = 0;
+    match = &g_gameSettings.counters;
+    s32 seated = free_seats();
     for (i = 0; i < 7; i++) {
         on = 1;
         game = &g_gameSettings;

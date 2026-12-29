@@ -246,13 +246,10 @@ static int trials_quit(const MwuiAction *action) {
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
  */
 static int trials_catalog(int owner, const MwuiAction *action) {
+    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     if (action->kind == MWUI_ACT_BACK) {
         /* A run is kept and goes on from the list. The question stands over the tree, which stays as it is under it. */
-        const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
         return run ? trials_go(owner, TRIALS_OWNER_SUBMENU) : UI_ScreenOpen(TRIALS_OWNER_QUIT);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
-        return MOTECH_OK;
     }
     if (action->id == TRIALS_ID_OPTIONS) {
         return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;

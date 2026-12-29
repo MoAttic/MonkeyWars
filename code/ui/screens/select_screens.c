@@ -801,6 +801,25 @@ static void add_unseen(PageNodes *page, Unseen *unseen, const UI_SelectState *st
 }
 
 /**
+ * Finds the line under the grid: the pack character a cursor moved to last, whose choice it is, or why some are faded.
+ * @param state The select state.
+ * @param faded Whether a faded character is in the window.
+ * @return Its text key, or nullptr for none.
+ */
+static const char *ring_line(const UI_SelectState *state, bool faded) {
+    if (state->named >= 0 && state->named < state->packs) {
+        return "select.named";
+    }
+    if (character_driven((void *)state, 0) == UI_SELECT_SECOND) {
+        return "select.for.bot";
+    }
+    if (!faded) {
+        return nullptr;
+    }
+    return state->trial.campaign.roster == TRIALS_ROSTER_CARTRIDGE ? "select.shut.arena" : "select.shut";
+}
+
+/**
  * Builds the ring: a portrait and a button for each character in the window, a button with no area for each square past it
  * that a cursor needs, the cursor of each seat whose character is in the window and the title of the pack character a cursor
  * moved to last. A character that is shut here is faded, and the line under the grid says why.
@@ -867,14 +886,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
             add(&page, grid_picture(cursors[i], square_cells(slot, cell_square(cell).row)));
         }
     }
-    const char *line = nullptr;
-    if (state->named >= 0 && state->named < state->packs) {
-        line = "select.named";
-    } else if (character_driven((void *)state, 0) == UI_SELECT_SECOND) {
-        line = "select.for.bot";
-    } else if (faded) {
-        line = state->trial.campaign.roster == TRIALS_ROSTER_CARTRIDGE ? "select.shut.arena" : "select.shut";
-    }
+    const char *line = ring_line(state, faded);
     if (line != nullptr) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = line, .bare = 1, .thin = 1,
                               .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_SPAN,
@@ -1464,6 +1476,36 @@ static const char *join_prompt(const char *key) {
 }
 
 /**
+ * Finds the item a player chooses.
+ * @param state The select state.
+ * @param digit The end of the key: the seat of the player.
+ * @return Its name, or nullptr for no such player.
+ */
+static const char *item_text(const UI_SelectState *state, const char *digit) {
+    const int seat = digit[0] - '0';
+    return seat >= 0 && seat < UI_SELECT_PLAYERS && digit[1] == '\0' ? ended(state->loadout[seat].item) : nullptr;
+}
+
+/**
+ * Finds the name or the tier of a bot.
+ * @param state The select state.
+ * @param key Text key a node names.
+ * @return The text, or nullptr for any other key and for no such bot.
+ */
+static const char *bot_text(const UI_SelectState *state, const char *key) {
+    static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
+    const bool named = strncmp(key, name, sizeof name - 1) == 0;
+    if (!named && strncmp(key, tier, sizeof tier - 1) != 0) {
+        return nullptr;
+    }
+    const int bot = key[sizeof name - 1] - '0';
+    if (bot < 0 || bot >= UI_SELECT_BOTS || bot >= state->bots || key[sizeof name] != '\0') {
+        return nullptr;
+    }
+    return named ? ended(state->join[bot].name) : ended(state->join[bot].tier);
+}
+
+/**
  * Answers the words of a select text key.
  * @param user The select state.
  * @param key Text key a node names.
@@ -1481,8 +1523,7 @@ static const char *select_text(void *user, const char *key) {
         }
     }
     if (strncmp(key, item, sizeof item - 1) == 0) {
-        const int seat = key[sizeof item - 1] - '0';
-        return seat >= 0 && seat < UI_SELECT_PLAYERS && key[sizeof item] == '\0' ? ended(state->loadout[seat].item) : nullptr;
+        return item_text(state, key + sizeof item - 1);
     }
     const char *prompt = join_prompt(key);
     if (prompt) {
@@ -1495,16 +1536,7 @@ static const char *select_text(void *user, const char *key) {
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;
     }
-    static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
-    const bool named = strncmp(key, name, sizeof name - 1) == 0;
-    if (named || strncmp(key, tier, sizeof tier - 1) == 0) {
-        const int bot = key[sizeof name - 1] - '0';
-        if (bot < 0 || bot >= UI_SELECT_BOTS || bot >= state->bots || key[sizeof name] != '\0') {
-            return nullptr;
-        }
-        return named ? ended(state->join[bot].name) : ended(state->join[bot].tier);
-    }
-    return nullptr;
+    return bot_text(state, key);
 }
 
 UI_SelectState *UI_SelectStateGet(void) {

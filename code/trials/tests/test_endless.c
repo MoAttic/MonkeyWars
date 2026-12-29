@@ -12,7 +12,13 @@
 /** The seeds and the pages of the sweep, and the pages of the golden document. */
 enum { SEEDS = 200, PAGES = 6, GOLDEN = 9 };
 
-/** Gives a page of the climb. */
+/**
+ * Gives a page of the climb.
+ * @param seed The seed of the climb.
+ * @param number The number of the page.
+ * @param rerolls How often each of its rooms was rerolled, or nullptr.
+ * @return The page.
+ */
 static TrialsPage climb_page(uint64_t seed, int number, const TrialsRerolls *rerolls) {
     const TrialsProvider *climb = Trials_Endless();
     TrialsPage page;
@@ -20,7 +26,11 @@ static TrialsPage climb_page(uint64_t seed, int number, const TrialsRerolls *rer
     return page;
 }
 
-/** Reads the seed of a golden page, which stands as text. */
+/**
+ * Reads the seed of a golden page, which stands as text.
+ * @param item The golden page.
+ * @return The seed.
+ */
 static uint64_t seed_of(const Com_Json *item) {
     const char *text = Com_JsonGetString(Com_JsonMember(item, "seed"), nullptr);
     char *end = nullptr;
@@ -30,7 +40,11 @@ static uint64_t seed_of(const Com_Json *item) {
     return seed;
 }
 
-/** Compares two rooms member by member. */
+/**
+ * Compares two rooms member by member.
+ * @param a One room.
+ * @param b The other room.
+ */
 static void same_room(const TrialsRoom *a, const TrialsRoom *b) {
     Test_Check(a->id == b->id && a->kind == b->kind, "the rooms stand where they should");
     Test_Check(a->level == b->level && a->mode == b->mode, "the arena and the mode");
@@ -72,7 +86,12 @@ static void golden_pages_come_out(void) {
     Com_JsonFree(root);
 }
 
-/** Counts the rooms of a page that its doors lead to. */
+/**
+ * Counts the rooms of a page that its doors lead to.
+ * @param page The page.
+ * @param doors The rooms its first floor opens, one bit each.
+ * @return How many.
+ */
 static int in_reach(const TrialsPage *page, uint64_t doors) {
     uint64_t seen = doors;
     int count = 0;
@@ -123,13 +142,23 @@ typedef struct Tally {
     unsigned gates, bosses;          /* one bit for each column of a gate, and for each story boss */
 } Tally;
 
-/** Tells on which side of a line a cell lies. */
+/**
+ * Tells on which side of a line a cell lies.
+ * @param a The start of the line.
+ * @param b The end of the line.
+ * @param c The cell.
+ * @return Below 0, above 0, or 0 on the line.
+ */
 static int side(TrialsRoomId a, TrialsRoomId b, TrialsRoomId c) {
     const int across = TrialsRoom_Column(b) - TrialsRoom_Column(a), up = TrialsRoom_Floor(b) - TrialsRoom_Floor(a);
     return across * (TrialsRoom_Floor(c) - TrialsRoom_Floor(a)) - up * (TrialsRoom_Column(c) - TrialsRoom_Column(a));
 }
 
-/** Checks that no two links inside a page cross, and counts how they lean. */
+/**
+ * Checks that no two links inside a page cross, and counts how they lean.
+ * @param page The page.
+ * @param tally The counts, which grow.
+ */
 static void count_links(const TrialsPage *page, Tally *tally) {
     TrialsRoomId from[TRIALS_PAGE_LINKS], to[TRIALS_PAGE_LINKS];
     int count = 0;
@@ -157,7 +186,12 @@ static void count_links(const TrialsPage *page, Tally *tally) {
     }
 }
 
-/** Counts the bosses of a page and the doors its gates open. @return The doors, one bit each. */
+/**
+ * Counts the bosses of a page and the doors its gates open.
+ * @param page The page.
+ * @param tally The counts, which grow.
+ * @return The doors, one bit each.
+ */
 static uint64_t count_bosses(const TrialsPage *page, Tally *tally) {
     uint64_t doors = 0;
     int gates = 0;
@@ -221,7 +255,10 @@ static void many_climbs_keep_the_rules(void) {
 
 /* ---- the golden document ------------------------------------------------------------------------------------------- */
 
-/** Prints a room. */
+/**
+ * Prints a room.
+ * @param room The room.
+ */
 static void write_room(const TrialsRoom *room) {
     static const char *const kinds[] = {"match", "bonus", "challenge", "boss", "mini-boss"};
     static const char *const modes[] = {"", "frag-tag", "bloodlust", "team"};
@@ -239,7 +276,12 @@ static void write_room(const TrialsRoom *room) {
     (void)printf("]}");
 }
 
-/** Prints a page. */
+/**
+ * Prints a page.
+ * @param seed The seed of the climb.
+ * @param number The number of the page.
+ * @param rerolled The cell of a room to reroll once, or -1.
+ */
 static void write_page(uint64_t seed, int number, int rerolled) {
     TrialsRerolls rerolls = {0};
     if (rerolled >= 0) {
@@ -284,6 +326,12 @@ static void write_golden(void) {
     (void)printf(" ]\n}\n");
 }
 
+/**
+ * Runs the tests, or with the word write prints the golden pages.
+ * @param argc The count of the words.
+ * @param argv The words.
+ * @return 0 when every test passes.
+ */
 int main(int argc, char **argv) {
     if (argc > 1 && strcmp(argv[1], "write") == 0) {
         write_golden();

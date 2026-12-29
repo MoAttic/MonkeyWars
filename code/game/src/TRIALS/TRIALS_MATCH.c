@@ -58,11 +58,22 @@ static int lead_of(const TrialsRoom *room) {
     return champion >= 0 ? champion : TrialsBoss_Character(room->boss);
 }
 
-/** Finds the character whose place in the preset a fighter takes. A byte cannot hold the number of a pack fighter. */
+/**
+ * Finds the character whose place in the preset a fighter takes. A byte cannot hold the number of a pack fighter.
+ * @param character The fighter.
+ * @return The character.
+ */
 static u8 row_character(int character) {
     return (u8)((character < PACK_CHARACTER_FIRST ? character : FIGHTER_BODY_CHARACTER) + 1);
 }
 
+/**
+ * Fills a preset from a room. A boss of the cartridge or a champion comes first, then the bots, as Stage_PlaceStageOpponents
+ * needs them. A boss of a pack has no row, since its source seats it.
+ * @param room The room.
+ * @param preset Receives the preset.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID for a room with more fighters than a preset holds.
+ */
 int TrialsMatch_FillPreset(const TrialsRoom *room, Preset *preset) {
     int rows = 0;
 
@@ -87,6 +98,10 @@ int TrialsMatch_FillPreset(const TrialsRoom *room, Preset *preset) {
     return MOTECH_OK;
 }
 
+/**
+ * Arms a seat with the weapons its fighter owns.
+ * @param record The seat.
+ */
 void TrialsMatch_ArmOwn(Shared_PlayerSettingsRecord *record) {
     const struct Model *model = Scene_FindActorDefinition(&g_world, CHARACTER_CLASS, record->character);
 
@@ -123,6 +138,10 @@ static void arm_players(const TrialsRun *run) {
     }
 }
 
+/**
+ * Enters the room under the cursor of the run in play: keeps the run, seeds the match, arms the players and fills the preset.
+ * @return The preset, or nullptr when there is no room to enter.
+ */
 Preset *TrialsMatch_Start(void) {
     static Preset preset;
     TrialsRun *run = TrialsFlow_Run();
@@ -205,6 +224,7 @@ static void seat_ally(const TrialsRun *run, const TrialsRoom *room) {
     TrialsMatch_ArmOwn(ally);
 }
 
+/** Seats the ally and a boss of a pack, after the bots of the match before left and before those of this one sit down. */
 void TrialsMatch_SeatOthers(void) {
     const TrialsRun *run = TrialsFlow_Run();
     const TrialsRoom *room = run != nullptr ? TrialsPage_Room(&run->page, run->at) : nullptr;
@@ -228,6 +248,10 @@ void TrialsMatch_SeatOthers(void) {
     }
 }
 
+/**
+ * Gives the pack fighters of the room their looks, since a byte of the preset cannot hold their numbers, and a champion its
+ * health.
+ */
 void TrialsMatch_SeatLooks(void) {
     const TrialsRun *run = TrialsFlow_Run();
     const TrialsRoom *room = run != nullptr ? TrialsPage_Room(&run->page, run->at) : nullptr;
@@ -278,8 +302,9 @@ static void supply(SharedPlayer *player, const TrialsRun *run) {
     }
 }
 
+/** Hands what was brought to the players, once, in the first frame they stand in the arena. */
 void TrialsMatch_Frame(void) {
-    const TrialsRun *run = TrialsFlow_Run();
+    const TrialsRun *run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Run() : nullptr;
     SharedPlayer *const players = (SharedPlayer *)g_gameSession.menu[0].m_Players;
 
     if (s_supplied || run == nullptr || players == nullptr) {

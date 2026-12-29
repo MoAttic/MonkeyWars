@@ -29,6 +29,16 @@ enum {
     DIALOG_GROUPS = 8                /* g_playerStateDialogGroups */
 };
 
+/**
+ * Gives a human the falls the stage allows.
+ * @param player The player.
+ */
+static void give_falls(SharedPlayer *player) {
+    if (Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
+        player->laps = g_currentStagePreset->lives;
+    }
+}
+
 static inline int hasLocalProfile(const SharedPlayer *player) {
     return (u32)player->playerIndex < LOCAL_PROFILES;
 }
@@ -218,9 +228,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
             const u32 value = (u32)Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
             ((SharedPlayer *)actor)->laps = (s32)((value & 0xFFU) >> 1U) + 1;
         }
-        const bool falls = g_gameControllerMode != 1 && Trial_CountsFalls();
-        if (falls && Player_IsHumanSeat((SharedPlayer *)actor) && g_currentStagePreset != 0) {
-            ((SharedPlayer *)actor)->laps = g_currentStagePreset->lives;
+        if (g_gameControllerMode != 1 && Trial_CountsFalls()) {
+            give_falls((SharedPlayer *)actor);
         }
         ((SharedPlayer *)actor)->runType = 1;
     } else {

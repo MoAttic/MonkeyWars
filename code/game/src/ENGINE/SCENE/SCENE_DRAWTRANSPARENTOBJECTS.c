@@ -124,6 +124,26 @@ extern f32 Gobjinst_UpdateActorController(void *base, f32 frameStep);
 extern void Gobjinst_UpdateActorRootDisplacement(char *, f32);
 extern void Player_UpdateWorldPlayers(void *world);
 extern s32 Playerai_BeginRoundEnd(void *forcePlayerList);
+/** Opens the results the play mode has. */
+static void openRoundResults(void) {
+    switch (g_gameSettings.controllerMode) {
+    case 0:
+    case 2:
+        Frontend_InitMatchResultsMenu();
+        break;
+    case 1:
+    case 3:
+    case 4:
+        Achieve_OpenResultsFrontend();
+        break;
+    case PLAY_MODE_TRIALS_GRAPH:
+        TrialsFlow_EndMatch();
+        break;
+    default:
+        break;
+    }
+}
+
 void Scene_UpdateActorsAndRoundState(void *world) {
     s32 count;
     s32 total;
@@ -167,28 +187,11 @@ void Scene_UpdateActorsAndRoundState(void *world) {
 first_pass_done:
     if (IsModeThirteen()) {
         Player_UpdateWorldPlayers((void *)g_gameSession.menu);
-        if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
-            TrialsMatch_Frame();
-        }
+        TrialsMatch_Frame();
     }
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
         G_MusicPlay(MUSIC_TRACK_MENU);
-        switch (g_gameSettings.controllerMode) {
-        case 0:
-        case 2:
-            Frontend_InitMatchResultsMenu();
-            break;
-        case 1:
-        case 3:
-        case 4:
-            Achieve_OpenResultsFrontend();
-            break;
-        case PLAY_MODE_TRIALS_GRAPH:
-            TrialsFlow_EndMatch();
-            break;
-        default:
-            break;
-        }
+        openRoundResults();
     }
     if (count < total) {
         objectp = objects + count;

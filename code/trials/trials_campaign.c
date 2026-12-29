@@ -139,6 +139,10 @@ static int add_maps(void) {
     return MOTECH_OK;
 }
 
+/**
+ * Reads the list again from the installed packs and the maps that Trials_AuthoredOpen read.
+ * @return MOTECH_OK, or MOTECH_ERR_NOMEM, which leaves the list empty.
+ */
 int TrialsCampaign_Read(void) {
     int status = MOTECH_OK;
     s_count = 0;
@@ -168,10 +172,19 @@ int TrialsCampaign_Read(void) {
     return status;
 }
 
+/**
+ * Counts the entries of the list, 0 before the first read.
+ * @return How many.
+ */
 int TrialsCampaign_Count(void) {
     return s_count;
 }
 
+/**
+ * Gives an entry of the list.
+ * @param place The place, from 0.
+ * @return The entry, which stays until the next read, or nullptr past the end.
+ */
 const TrialsCampaign *TrialsCampaign_At(int place) {
     return place >= 0 && place < s_count ? &s_list[place] : nullptr;
 }

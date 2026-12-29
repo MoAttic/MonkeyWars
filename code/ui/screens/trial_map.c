@@ -57,12 +57,22 @@ typedef struct Point {
     float x, y;
 } Point;
 
-/** Holds a number between two others. */
+/**
+ * Holds a number between two others.
+ * @param value The number.
+ * @param low The least it may be.
+ * @param high The most it may be.
+ * @return The number between them.
+ */
 static float held(float value, float low, float high) {
     return fminf(fmaxf(value, low), high);
 }
 
-/** Finds the row of cells of a floor as the camera stands. */
+/**
+ * Finds the row of cells of a floor as the camera stands.
+ * @param floor The floor.
+ * @return The row of cells.
+ */
 static float floor_y(float floor) {
     return FLOOR_Y - FLOOR_STEP * (floor - s_view.camera);
 }
@@ -83,19 +93,31 @@ static Point middle_of(const TrialMapRoom *room) {
     return at;
 }
 
-/** The pane of the strip, whose upper end is the edge of the fog once that comes into view. */
+/**
+ * The pane of the strip, whose upper end is the edge of the fog once that comes into view.
+ * @return The pane.
+ */
 static MwuiSoft pane(void) {
     const float edge = floor_y(s_view.fog + FOG_EDGE);
     return (MwuiSoft){held(edge, PANE_TOP, PANE_BOTTOM - 2.0f * PANE_SOFT), PANE_BOTTOM, PANE_SOFT};
 }
 
-/** Tells whether a box shows between the ends of the pane. */
+/**
+ * Tells whether a box shows between the ends of the pane.
+ * @param top The upper end of the box.
+ * @param bottom The lower end of the box.
+ * @return True when it is so.
+ */
 static bool in_view(float top, float bottom) {
     const MwuiSoft ends = pane();
     return bottom > ends.top && top < ends.bottom;
 }
 
-/** Finds the alpha a room rests at. */
+/**
+ * Finds the alpha a room rests at.
+ * @param stage How far the room is.
+ * @return The alpha.
+ */
 static int alpha_of(TrialStage stage) {
     if (stage == TRIAL_STAGE_PENDING) {
         return TRIAL_MAP_ALPHA_OPEN;
@@ -103,12 +125,23 @@ static int alpha_of(TrialStage stage) {
     return stage == TRIAL_STAGE_FINISHED ? TRIAL_MAP_ALPHA_CLEARED : TRIAL_MAP_ALPHA_DIM;
 }
 
-/** Finds the row id of a room, 0 for none. */
+/**
+ * Finds the row id of a room, 0 for none.
+ * @param number The number of the room, below 0 for none.
+ * @return The id.
+ */
 static int row_of(int32_t number) {
     return number >= 0 ? TRIALS_ID_ROOM_FIRST + number : 0;
 }
 
-/** Builds a picture of the strip. */
+/**
+ * Builds a picture of the strip.
+ * @param key The key of the picture.
+ * @param cells Its box.
+ * @param alpha Its alpha.
+ * @param id The id of the node, 0 for none.
+ * @return The node.
+ */
 static MwuiNode picture(const char *key, MwuiCells cells, int alpha, int id) {
     return (MwuiNode){.kind = MWUI_IMAGE, .id = id, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = alpha, .cells = cells,
                       .soft = pane()};
@@ -315,6 +348,12 @@ static void take_strip(const TrialMap *map) {
     aim();
 }
 
+/**
+ * Builds the strip as the camera sees it now and aims the camera at the room under the cursor.
+ * @param map The rooms and links.
+ * @param pages Receives the pages, whose nodes are valid until the next build.
+ * @return The id of the row to focus.
+ */
 int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
     take_strip(map);
     pages[0] = build_links(map);
@@ -323,6 +362,10 @@ int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
     return row_of(map->focus);
 }
 
+/**
+ * Moves the camera off the room under the cursor by floors. It stays between the bottom of the strip and the fog.
+ * @param floors How many, below zero for down.
+ */
 void TrialMap_Peek(int floors) {
     const int before = s_view.peek;
     s_view.peek += floors;
@@ -333,6 +376,7 @@ void TrialMap_Peek(int floors) {
     aim();
 }
 
+/** Brings the camera back to the room under the cursor. */
 void TrialMap_EndPeek(void) {
     s_view.peek = 0;
     aim();
@@ -355,6 +399,10 @@ static bool glide(float *at, float to) {
     return true;
 }
 
+/**
+ * Moves the camera and the fog by one menu tick and builds the map again while they move.
+ * @return MOTECH_OK, or the refusal of the refresh.
+ */
 int TrialMap_Tick(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (!s_view.stands || top != TRIALS_OWNER_CATALOG || !UI_SceneSettled(UI_LAYER_MENU)) {

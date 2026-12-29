@@ -74,6 +74,22 @@ static int cartridge_action(int owner, const MwuiAction *action) {
 }
 
 /**
+ * Dispatches an action of a page of the Trials the cartridge has not.
+ * @param owner Screen owner identifier.
+ * @param action Solved menu action.
+ * @return MOTECH_OK on handling or MOTECH_ERR_NOT_FOUND for another page.
+ */
+static int trials_port_action(int owner, const MwuiAction *action) {
+    static const int pages[] = {20020, 20021, 20045, 20047, UI_SELECT_OWNER_BAG};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        if (owner == pages[i]) {
+            return G_MenuTrialsAction(owner, action);
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
  * Dispatches an action of a port page.
  * @param owner Screen owner identifier from ROUTER_PORT_PAGES.
  * @param action Solved menu action.
@@ -105,14 +121,8 @@ static int port_action(int owner, const MwuiAction *action) {
     case 20043:
     case 20048:
         return G_MenuMatchAction(owner, action);
-    case 20020:
-    case 20021:
-    case 20045:
-    case 20047:
-    case UI_SELECT_OWNER_BAG:
-        return G_MenuTrialsAction(owner, action);
     default:
-        return MOTECH_ERR_NOT_FOUND;
+        return trials_port_action(owner, action);
     }
 }
 

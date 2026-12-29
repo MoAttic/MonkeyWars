@@ -107,6 +107,14 @@ static int add_once(Com_Json *object, const char *key, const char *text) {
 
 /* ---- the file ------------------------------------------------------------------------------------------------------ */
 
+/**
+ * Opens a save.
+ * @param fs The file seam. It outlives the save.
+ * @param path The file, or nullptr for a save in memory alone. A missing file is an empty save.
+ * @param out Receives the save, which PlayerSave_Close frees.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT for a file that is no motech.save/1 document, or the error of the read. A refused file
+ *        is left as it is, with the reason on stderr.
+ */
 int PlayerSave_Open(const MoTechFs *fs, const char *path, PlayerSave **out) {
     void *bytes = nullptr;
     size_t size = 0;
@@ -141,6 +149,10 @@ int PlayerSave_Open(const MoTechFs *fs, const char *path, PlayerSave **out) {
     return MOTECH_OK;
 }
 
+/**
+ * Frees a save, nullptr for none. What was not written is lost.
+ * @param save The save of the player.
+ */
 void PlayerSave_Close(PlayerSave *save) {
     if (save != nullptr) {
         Com_JsonFree(save->document);
@@ -148,6 +160,11 @@ void PlayerSave_Close(PlayerSave *save) {
     }
 }
 
+/**
+ * Writes the file in one step, and its folder when it is missing. A save in memory answers MOTECH_OK.
+ * @param save The save of the player.
+ * @return MOTECH_OK or the refusal of the file system.
+ */
 int PlayerSave_Write(const PlayerSave *save) {
     char folder[PATH_BYTES];
     size_t length = 0;
@@ -175,10 +192,24 @@ int PlayerSave_Write(const PlayerSave *save) {
 
 /* ---- the packs ----------------------------------------------------------------------------------------------------- */
 
+/**
+ * Finishes an unlock step for good.
+ * @param save The save of the player.
+ * @param pack The id of the pack.
+ * @param step The id of the step.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 int PlayerSave_FinishStep(PlayerSave *save, const char *pack, const char *step) {
     return add_once(make_entry(save, "packs", pack), "steps", step);
 }
 
+/**
+ * Tells whether an unlock step is done.
+ * @param save The save of the player.
+ * @param pack The id of the pack.
+ * @param step The id of the step.
+ * @return True when it is so.
+ */
 bool PlayerSave_StepDone(const PlayerSave *save, const char *pack, const char *step) {
     return holds(Com_JsonMember(entry_of(save, "packs", pack), "steps"), step);
 }
@@ -200,6 +231,14 @@ static bool add_count(Com_Json *entry, const char *key, int more, int64_t *total
     return Com_JsonSet(entry, key, Com_JsonInteger(*total));
 }
 
+/**
+ * Counts a finished match for a pack and finishes each step whose count is reached and whose step before is done.
+ * @param save The save.
+ * @param pack The pack.
+ * @param frags The frags of the player.
+ * @param won The player won.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 int PlayerSave_CountMatch(PlayerSave *save, const Pack_Additive *pack, int frags, bool won) {
     int64_t total[PACK_NEED_MATCHES + 1] = {0};
     Com_Json *entry = make_entry(save, "packs", pack->id);
@@ -419,6 +458,12 @@ static bool dump_lists(const TrialsRun *run, Com_Json *out) {
     return lists && cells && put_cells(out, "passed", run->passed);
 }
 
+/**
+ * Keeps a run in place of the one before on the same map. A match in play is kept as its room on the map.
+ * @param save The save of the player.
+ * @param run The run.
+ * @return MOTECH_OK or a refusal.
+ */
 int PlayerSave_PutRun(PlayerSave *save, const TrialsRun *run) {
     Com_Json *entry = make_entry(save, "trials", run->provider->key), *out = Com_JsonObject();
     const NumberOut numbers[] = {{"generator", TRIALS_GENERATOR}, {"page", run->page.number}, {"at", run->at},
@@ -524,6 +569,14 @@ static bool read_lists(const Com_Json *value, TrialsRun *run) {
            read_cells(value, "passed", &run->passed);
 }
 
+/**
+ * Reads the run of a map back. It stands on the map, also after a crash in a match, which costs no life.
+ * @param save The save.
+ * @param provider The map.
+ * @param run Receives the run.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for none, MOTECH_ERR_VERSION for a run of another generator, or MOTECH_ERR_FORMAT
+ *        for one that does not fit its map. The caller tells the player and drops a run of the last two.
+ */
 int PlayerSave_GetRun(const PlayerSave *save, const TrialsProvider *provider, TrialsRun *run) {
     const Com_Json *value = Com_JsonMember(entry_of(save, "trials", provider->key), "run");
     int64_t generator = 0, page = 0, at = 0, lives = 0, wins = 0, floor = 0, score = 0, match = 0;
@@ -561,6 +614,11 @@ int PlayerSave_GetRun(const PlayerSave *save, const TrialsProvider *provider, Tr
     return MOTECH_OK;
 }
 
+/**
+ * Forgets the run of a map.
+ * @param save The save of the player.
+ * @param map The key of the map.
+ */
 void PlayerSave_DropRun(PlayerSave *save, const char *map) {
     if (entry_of(save, "trials", map) != nullptr) {
         Com_JsonErase(make_entry(save, "trials", map), "run");
@@ -569,14 +627,34 @@ void PlayerSave_DropRun(PlayerSave *save, const char *map) {
 
 /* ---- bosses and scores --------------------------------------------------------------------------------------------- */
 
+/**
+ * Keeps a boss of a map as beaten.
+ * @param save The save of the player.
+ * @param map The key of the map.
+ * @param boss The id of the boss.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 int PlayerSave_BeatBoss(PlayerSave *save, const char *map, const char *boss) {
     return add_once(make_entry(save, "trials", map), "bosses", boss);
 }
 
+/**
+ * Tells whether a boss of a map is beaten.
+ * @param save The save of the player.
+ * @param map The key of the map.
+ * @param boss The id of the boss.
+ * @return True when it is so.
+ */
 bool PlayerSave_BossBeaten(const PlayerSave *save, const char *map, const char *boss) {
     return holds(Com_JsonMember(entry_of(save, "trials", map), "bosses"), boss);
 }
 
+/**
+ * Tells whether the player finished a map.
+ * @param save The save of the player.
+ * @param map The key of the map.
+ * @return True when it is so.
+ */
 bool PlayerSave_MapDone(const PlayerSave *save, const char *map) {
     return Com_JsonGetBool(Com_JsonMember(entry_of(save, "trials", map), "done"));
 }
@@ -607,6 +685,14 @@ static bool beats(const TrialsScore *a, const TrialsScore *b) {
     return a->score == b->score ? a->floor > b->floor : a->score > b->score;
 }
 
+/**
+ * Reads a board.
+ * @param save The save of the player.
+ * @param map The key of the map.
+ * @param fighter The name of the fighter.
+ * @param out Receives the rows, the best first.
+ * @return The rows written.
+ */
 int PlayerSave_Board(const PlayerSave *save, const char *map, const char *fighter, TrialsScore out[TRIALS_BOARD_ROWS]) {
     const Com_Json *scores = Com_JsonMember(entry_of(save, "trials", map), "scores");
     int rows = 0;
@@ -636,6 +722,40 @@ static Com_Json *dump_score(const TrialsScore *row, const char *fighter) {
     return out;
 }
 
+/**
+ * Writes the board of a fighter. The rows of the other fighters stay, and those of this one follow them in order.
+ * @param entry The entry of the map.
+ * @param fighter The fighter.
+ * @param board The rows.
+ * @param rows How many.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int put_board(Com_Json *entry, const char *fighter, const TrialsScore *board, int rows) {
+    Com_Json *kept = Com_JsonArray();
+    const Com_Json *before = Com_JsonMember(entry, "scores");
+    bool good = kept != nullptr;
+    for (size_t i = 0; good && i < Com_JsonSize(before); i++) {
+        const Com_Json *value = Com_JsonAt(before, i);
+        good = Pack_JsonIs(Com_JsonMember(value, "fighter"), fighter) || Com_JsonAppend(kept, Com_JsonCopy(value));
+    }
+    for (int i = 0; good && i < rows; i++) {
+        good = Com_JsonAppend(kept, dump_score(&board[i], fighter));
+    }
+    if (!good) {
+        Com_JsonFree(kept);
+        return MOTECH_ERR_NOMEM;
+    }
+    return Com_JsonSet(entry, "scores", kept) ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
+/**
+ * Adds the score of a run in OVER or DONE to the board of its map and first fighter, and keeps a map in DONE as finished.
+ * @param save The save.
+ * @param run The run.
+ * @param when The time.
+ * @param rank Receives the place from 0, or -1 below the board.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a run in another phase or MOTECH_ERR_NOMEM.
+ */
 int PlayerSave_AddScore(PlayerSave *save, const TrialsRun *run, int64_t when, int *rank) {
     const char *map = run->provider->key, *fighter = run->seat[0].kit.fighter;
     const bool done = run->phase == TRIALS_PHASE_DONE;
@@ -664,25 +784,9 @@ int PlayerSave_AddScore(PlayerSave *save, const TrialsRun *run, int64_t when, in
     memmove(&board[place + 1], &board[place], (size_t)(rows - place) * sizeof board[0]);
     board[place] = own;
     rows = rows < TRIALS_BOARD_ROWS ? rows + 1 : rows;
-
-    /* The rows of the other fighters stay, and those of this one follow them in order. */
-    Com_Json *kept = Com_JsonArray();
-    const Com_Json *before = Com_JsonMember(entry, "scores");
-    bool good = kept != nullptr;
-    for (size_t i = 0; good && i < Com_JsonSize(before); i++) {
-        const Com_Json *value = Com_JsonAt(before, i);
-        good = Pack_JsonIs(Com_JsonMember(value, "fighter"), fighter) || Com_JsonAppend(kept, Com_JsonCopy(value));
+    const int status = put_board(entry, fighter, board, rows);
+    if (status == MOTECH_OK) {
+        *rank = place;
     }
-    for (int i = 0; good && i < rows; i++) {
-        good = Com_JsonAppend(kept, dump_score(&board[i], fighter));
-    }
-    if (!good) {
-        Com_JsonFree(kept);
-        return MOTECH_ERR_NOMEM;
-    }
-    if (!Com_JsonSet(entry, "scores", kept)) {
-        return MOTECH_ERR_NOMEM;
-    }
-    *rank = place;
-    return MOTECH_OK;
+    return status;
 }

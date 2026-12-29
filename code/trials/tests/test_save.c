@@ -17,10 +17,25 @@ static char s_file[65536];
 static size_t s_size;
 static int s_read = MOTECH_OK, s_writes, s_folders;
 
+/**
+ * Tells what a path of the file system in memory is.
+ * @param self Unused.
+ * @param path The path.
+ * @return The kind.
+ */
 static MoTechFsKind fs_kind(void *self, const char *path) {
     (void)self;
     return strcmp(path, "user") == 0 ? MOTECH_FS_DIR : MOTECH_FS_MISSING;
 }
+/**
+ * Reads the file in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @param max The most bytes to read.
+ * @param data Receives the bytes, which the caller frees.
+ * @param size Receives how many.
+ * @return MOTECH_OK or a refusal.
+ */
 static int fs_read(void *self, const char *path, size_t max, void **data, size_t *size) {
     (void)self;
     Test_Check(strcmp(path, SAVE_PATH) == 0 && s_size <= max, "the save reads its own file");
@@ -35,6 +50,14 @@ static int fs_read(void *self, const char *path, size_t max, void **data, size_t
     *size = s_size;
     return MOTECH_OK;
 }
+/**
+ * Writes the file in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @param data The bytes.
+ * @param size How many.
+ * @return MOTECH_OK or a refusal.
+ */
 static int fs_write(void *self, const char *path, const void *data, size_t size) {
     (void)self;
     Test_Check(strcmp(path, SAVE_PATH) == 0 && size < sizeof s_file, "the save writes its own file");
@@ -43,6 +66,12 @@ static int fs_write(void *self, const char *path, const void *data, size_t size)
     s_writes++;
     return MOTECH_OK;
 }
+/**
+ * Makes the folder in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @return MOTECH_OK or a refusal.
+ */
 static int fs_mkdir(void *self, const char *path) {
     (void)self;
     Test_Check(strcmp(path, "user/saves") == 0 || strcmp(path, "user") == 0, "the missing folder is made with those over it");
@@ -51,20 +80,30 @@ static int fs_mkdir(void *self, const char *path) {
 }
 static const MoTechFs k_fs = {.kind = fs_kind, .read = fs_read, .write = fs_write, .mkdir = fs_mkdir};
 
-/** Puts words in the file. */
+/**
+ * Puts words in the file.
+ * @param text The words of the file.
+ */
 static void set_file(const char *text) {
     s_size = strlen(text);
     memcpy(s_file, text, s_size);
 }
 
-/** Opens the save of the file. */
+/**
+ * Opens the save of the file.
+ * @return The save.
+ */
 static PlayerSave *open_save(void) {
     PlayerSave *save = nullptr;
     Test_Check(PlayerSave_Open(&k_fs, SAVE_PATH, &save) == MOTECH_OK && save != nullptr, "the save opens");
     return save;
 }
 
-/** Writes a save, closes it and opens it again. */
+/**
+ * Writes a save, closes it and opens it again.
+ * @param save The save of the player.
+ * @return The save.
+ */
 static PlayerSave *again(PlayerSave *save) {
     Test_Check(PlayerSave_Write(save) == MOTECH_OK, "the save is written");
     PlayerSave_Close(save);
@@ -73,7 +112,10 @@ static PlayerSave *again(PlayerSave *save) {
 
 /* ---- the tests ------------------------------------------------------------------------------------------------------ */
 
-/** Starts a climb of two seats with a seed that no double holds. */
+/**
+ * Starts a climb of two seats with a seed that no double holds.
+ * @return The run.
+ */
 static TrialsRun climb(void) {
     static const TrialsKit kits[TRIALS_RUN_SEATS] = {{.fighter = "fixture:scout", .melee = 0, .ranged = 3},
                                                  {.fighter = "base:14", .melee = 0, .ranged = TRIALS_NO_WEAPON, .fixed = true, .bot = true}};
@@ -236,6 +278,10 @@ static void steps_finish(void) {
     PlayerSave_Close(save);
 }
 
+/**
+ * Runs the tests of the save.
+ * @return 0 when every test passes.
+ */
 int main(void) {
     runs_come_back();
     bad_runs_are_refused();

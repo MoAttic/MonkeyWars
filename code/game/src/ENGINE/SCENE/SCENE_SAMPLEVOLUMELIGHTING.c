@@ -603,6 +603,32 @@ missing:
 }
 
 /* Print the level name, then the goal line and the mode's detail line of the results screen. */
+/** Adds the line that counts the lives of the stage. */
+static void addLives(void) {
+    char line[40] = "";
+    if (g_currentStagePreset->lives < 2) {
+        (void)snprintf(line, sizeof line, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), g_currentStagePreset->lives);
+    } else {
+        (void)snprintf(line, sizeof line, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
+    }
+    Cinema_AddMessage(line);
+}
+
+/**
+ * Adds the lines of a room of a Trials run. One with a boss names it and counts falls, any other names its goal.
+ * @param goal The goal.
+ */
+static void addRoom(char *goal) {
+    char boss[40] = "";
+    if (g_currentStagePreset->lives == 0) {
+        Cinema_AddMessage(goal);
+        return;
+    }
+    Com_Text(boss, sizeof boss, "%s", TrialsFlow_Name());
+    Cinema_AddMessage(boss);
+    addLives();
+}
+
 void Scene_ShowResultsGoal(void) {
     char name[40] = "";
     char goal[40] = "";
@@ -731,24 +757,10 @@ void Scene_ShowResultsGoal(void) {
             Cinema_AddMessage(name);
         }
         Cinema_AddMessage(goal);
-        if (g_currentStagePreset->lives < 2) {
-            (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), g_currentStagePreset->lives);
-        } else {
-            (void)snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
-        }
-        Cinema_AddMessage(name);
+        addLives();
         break;
     case PLAY_MODE_TRIALS_GRAPH:
-        /* A room with a boss counts falls and names the boss, any other one names its goal. */
-        if (g_currentStagePreset->lives == 0) {
-            Cinema_AddMessage(goal);
-            break;
-        }
-        Com_Text(name, sizeof name, "%s", TrialsFlow_Name());
-        Cinema_AddMessage(name);
-        if (snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives) > 0) {
-            Cinema_AddMessage(name);
-        }
+        addRoom(goal);
         break;
     case 2:
         Cinema_AddMessage(goal);

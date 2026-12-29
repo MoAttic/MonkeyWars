@@ -260,6 +260,30 @@ static int lock_random(int player) {
 }
 
 /**
+ * Answers back on character select. It takes the confirm of the player back, from the choice for a bot that of the first
+ * player, and else leaves the page.
+ * @param player The player.
+ * @return MOTECH_OK or the status of the screen change.
+ */
+static int leave_characters(int player) {
+    if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    if (g_characterSelectionMenu) {
+        (void)Selection_DestroyCharacterSelectionMenu();
+    }
+    /* A Trial, and a match that ended, leave no page under this one. */
+    const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
+    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
+        return closed;
+    }
+    return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
+}
+
+/**
  * Handles one character select action of the player it came from. The cursor chooses the character it stands on and accept
  * confirms it. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns the
  * costume. Back takes the player's own confirm back, and
@@ -275,22 +299,7 @@ static int select_character_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     if (action->kind == MWUI_ACT_BACK) {
-        if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
-            return MOTECH_OK;
-        }
-        /* From the choice for a bot the way back is the own choice of the first player. */
-        if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
-            return MOTECH_OK;
-        }
-        if (g_characterSelectionMenu) {
-            (void)Selection_DestroyCharacterSelectionMenu();
-        }
-        /* A Trial, and a match that ended, leave no page under this one. */
-        const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-        if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
-            return closed;
-        }
-        return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
+        return leave_characters(player);
     }
     if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;
@@ -347,6 +356,27 @@ static int select_character_action(const MwuiAction *action) {
 }
 
 /**
+ * Answers back on equipment select. It takes the confirm of the player back, from the rack of a bot that of the first player,
+ * and else leaves the page.
+ * @param player The player.
+ * @return MOTECH_OK or the status of the screen change.
+ */
+static int leave_racks(int player) {
+    if (Equip_ReopenSelection(player) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    if (Menu_SeatIsBot(player) && Equip_ReopenSelection(0) == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    Equip_EndSelection();
+    const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return closed; /* the map of the run lies under the page */
+    }
+    return closed == MOTECH_OK ? G_MenuOpenCharacterSelect() : closed;
+}
+
+/**
  * Handles one equipment select action of the player it came from, on that player's rack. Back takes the player's own confirm
  * back, and leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
@@ -358,18 +388,7 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     if (action->kind == MWUI_ACT_BACK) {
-        if (Equip_ReopenSelection(player) == MOTECH_OK) {
-            return MOTECH_OK;
-        }
-        if (Menu_SeatIsBot(player) && Equip_ReopenSelection(0) == MOTECH_OK) {
-            return MOTECH_OK;
-        }
-        Equip_EndSelection();
-        const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
-        if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
-            return closed; /* the map of the run lies under the page */
-        }
-        return closed == MOTECH_OK ? G_MenuOpenCharacterSelect() : closed;
+        return leave_racks(player);
     }
     if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;

@@ -12,14 +12,22 @@ static const TrialsKit k_kits[TRIALS_RUN_SEATS] = {{.fighter = "base:5", .melee 
                                                {.fighter = "base:0", .melee = 0, .ranged = 1, .bot = true}};
 static const TrialsResult k_won = {.won = true, .seconds_left = 40}, k_lost = {.won = false};
 
-/** Starts a climb. */
+/**
+ * Starts a climb.
+ * @param seats The players.
+ * @return The run.
+ */
 static TrialsRun climb(int seats) {
     TrialsRun run;
     Test_Check(TrialsRun_Start(&run, Trials_Endless(), 42, k_kits, seats) == MOTECH_OK, "a climb starts");
     return run;
 }
 
-/** Plays the room under the cursor. */
+/**
+ * Plays the room under the cursor.
+ * @param run The run.
+ * @param result How the match ended.
+ */
 static void play(TrialsRun *run, const TrialsResult *result) {
     Test_Check(TrialsRun_Enter(run) == MOTECH_OK && run->phase == TRIALS_PHASE_MATCH, "the room is entered");
     Test_Check(TrialsRun_Finish(run, result) == MOTECH_OK, "the result is taken");
@@ -224,6 +232,10 @@ static void scores(void) {
                "each match has a seed of its own");
 }
 
+/**
+ * Runs the tests of a run.
+ * @return 0 when every test passes.
+ */
 int main(void) {
     starts();
     wins();

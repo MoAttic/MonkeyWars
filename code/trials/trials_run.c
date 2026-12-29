@@ -48,6 +48,12 @@ static int draw(MoTechRng *rng, int end) {
 
 /* ---- the start and the map --------------------------------------------------------------------------------------- */
 
+/**
+ * Loads the page a saved run stands on. For the save, which has set every other member.
+ * @param run The run, with its provider, its seed and its rerolls.
+ * @param number The page.
+ * @return MOTECH_OK or the refusal of the provider or of TrialsPage_Check.
+ */
 int TrialsRun_LoadPage(TrialsRun *run, int number) {
     TrialsPage page;
     const int status = run->provider->page(run->provider->self, run->seed, number, &run->rerolls, &page);
@@ -122,6 +128,15 @@ static void carry(TrialsSeat *seat, int weapon) {
     }
 }
 
+/**
+ * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter.
+ * @param run Receives the run. A refusal leaves it with no phase.
+ * @param provider The map.
+ * @param seed The seed.
+ * @param kits The fighters.
+ * @param seats How many there are, 1 or 2.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the provider or of TrialsPage_Check.
+ */
 int TrialsRun_Start(TrialsRun *run, const TrialsProvider *provider, uint64_t seed, const TrialsKit *kits, int seats) {
     *run = (TrialsRun){.provider = provider, .seed = seed, .at = TRIALS_NO_ROOM, .seats = seats,
                        .spoils = {.weapon = TRIALS_NO_WEAPON}};
@@ -156,10 +171,20 @@ int TrialsRun_Start(TrialsRun *run, const TrialsProvider *provider, uint64_t see
     return MOTECH_OK;
 }
 
+/**
+ * The cells that take the cursor: open and not cleared.
+ * @param run The run.
+ * @return The cells, one bit each.
+ */
 uint64_t TrialsRun_Choices(const TrialsRun *run) {
     return run->opened & ~run->cleared;
 }
 
+/**
+ * The frontier of the climb: the highest floor with a room that takes the cursor, from 1.
+ * @param run The run.
+ * @return The floor.
+ */
 int TrialsRun_Frontier(const TrialsRun *run) {
     const uint64_t choices = TrialsRun_Choices(run);
     int floor = TrialsRoom_Floor(run->at);
@@ -172,6 +197,13 @@ int TrialsRun_Frontier(const TrialsRun *run) {
     return floor;
 }
 
+/**
+ * Tells how a room shows. The one rule of the fog: what is open or cleared shows whole, the next TRIALS_SIGHT_FLOORS floors
+ * over the frontier show dim, so forks and bosses are seen ahead, and the rest is hidden.
+ * @param run The run, on its map.
+ * @param id A room of the page of the run, of the one before or of a later one.
+ * @return Its tier.
+ */
 TrialsSight TrialsRun_Sight(const TrialsRun *run, TrialsRoomId id) {
     const int ahead = TrialsRoom_Page(id) - run->page.number;
     if (ahead < 0) {
@@ -186,6 +218,12 @@ TrialsSight TrialsRun_Sight(const TrialsRun *run, TrialsRoomId id) {
     return TrialsRoom_Floor(id) <= TrialsRun_Frontier(run) + TRIALS_SIGHT_FLOORS ? TRIALS_SIGHT_DIM : TRIALS_SIGHT_FOG;
 }
 
+/**
+ * MAP: puts the cursor on an open room.
+ * @param run The run.
+ * @param id The room.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a shut or cleared room.
+ */
 int TrialsRun_Focus(TrialsRun *run, TrialsRoomId id) {
     if (run->phase != TRIALS_PHASE_MAP) {
         return MOTECH_ERR_CONTRACT;
@@ -197,6 +235,11 @@ int TrialsRun_Focus(TrialsRun *run, TrialsRoomId id) {
     return MOTECH_OK;
 }
 
+/**
+ * MAP to MATCH: enters the room under the cursor.
+ * @param run The run.
+ * @return MOTECH_OK or a refusal.
+ */
 int TrialsRun_Enter(TrialsRun *run) {
     if (run->phase != TRIALS_PHASE_MAP || run->at == TRIALS_NO_ROOM || (TrialsRun_Choices(run) & bit_of(run->at)) == 0) {
         return MOTECH_ERR_CONTRACT;
@@ -206,6 +249,11 @@ int TrialsRun_Enter(TrialsRun *run) {
     return MOTECH_OK;
 }
 
+/**
+ * The seed of the match in play, so the same run seed and the same choices start the same matches.
+ * @param run The run.
+ * @return The seed.
+ */
 uint64_t TrialsRun_MatchSeed(const TrialsRun *run) {
     MoTechRng rng;
     motech_rng_seed(&rng, run->seed, motech_rng_key("monkeywars.trials.match.1") + run->match);
@@ -216,6 +264,13 @@ uint64_t TrialsRun_MatchSeed(const TrialsRun *run) {
 
 /* ---- the weapons ------------------------------------------------------------------------------------------------- */
 
+/**
+ * Tells whether a weapon fits a slot, by the columns of the weapon chooser: slots 1 and 2 take the Mag 60, the Shotgun, the
+ * Assault Rifle and the Minigun, slot 5 the Grenades, the Scorpion and the Napalm Gel, slots 3 and 4 every other one.
+ * @param slot The slot.
+ * @param weapon The weapon.
+ * @return True when it is so.
+ */
 bool TrialsRun_Fits(int slot, int weapon) {
     /* The first and the last weapon of the first and of the last column of the chooser. */
     enum { MAIN_FIRST = 3, MAIN_LAST = 6, THROWN_FIRST = 10, THROWN_LAST = 12 };
@@ -235,6 +290,13 @@ bool TrialsRun_Fits(int slot, int weapon) {
     }
 }
 
+/**
+ * Tells whether a seat may carry a weapon: its own two, and every weapon of the arsenal.
+ * @param run The run.
+ * @param seat The seat of the run.
+ * @param weapon The weapon.
+ * @return True when it is so.
+ */
 bool TrialsRun_Owns(const TrialsRun *run, int seat, int weapon) {
     if (seat < 0 || seat >= run->seats) {
         return false;
@@ -247,6 +309,13 @@ bool TrialsRun_Owns(const TrialsRun *run, int seat, int weapon) {
     return weapon == kit->melee || weapon == kit->ranged || won;
 }
 
+/**
+ * MAP: gives a seat the weapons that were chosen for it.
+ * @param run The run.
+ * @param seat The seat, not one with fixed weapons.
+ * @param weapon The six slots. Slot 0 is the melee weapon.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a weapon that is not owned, stands twice or does not fit its slot.
+ */
 int TrialsRun_Arm(TrialsRun *run, int seat, const int8_t weapon[TRIALS_WEAPON_SLOTS]) {
     if (run->phase != TRIALS_PHASE_MAP) {
         return MOTECH_ERR_CONTRACT;
@@ -300,6 +369,13 @@ static void pack_item(TrialsRun *run, TrialsItem item) {
     }
 }
 
+/**
+ * MAP: tells whether an item can be used now: one is left that is not brought yet, and a reroll needs a map that rerolls. A
+ * match takes one ally and one supply.
+ * @param run The run.
+ * @param item The item.
+ * @return True when it is so.
+ */
 bool TrialsRun_CanUse(const TrialsRun *run, TrialsItem item) {
     if (item < 0 || item >= TRIALS_ITEMS) {
         return false;
@@ -333,6 +409,14 @@ static int reroll(TrialsRun *run) {
     return status;
 }
 
+/**
+ * MAP: uses an item. A reroll works at once: every open room that is not cleared gets a new arena, new bots and a new reward
+ * and keeps its links. Any other item is brought along to the next match.
+ * @param run The run.
+ * @param item The item.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when TrialsRun_CanUse is false, or the refusal of the new page, which changes
+ *        nothing.
+ */
 int TrialsRun_Use(TrialsRun *run, TrialsItem item) {
     if (!TrialsRun_CanUse(run, item)) {
         return MOTECH_ERR_CONTRACT;
@@ -348,6 +432,13 @@ int TrialsRun_Use(TrialsRun *run, TrialsItem item) {
     return status;
 }
 
+/**
+ * Tells how many of an item the room under the cursor uses. An ally stays in the bag for a room of Frag Tag, where everyone
+ * plays alone, and for one with no seat left.
+ * @param run The run.
+ * @param item The item.
+ * @return How many.
+ */
 int TrialsRun_Brings(const TrialsRun *run, TrialsItem item) {
     const TrialsRoom *room = TrialsPage_Room(&run->page, run->at);
     if (item < 0 || item >= TRIALS_ITEMS || room == nullptr) {
@@ -490,6 +581,15 @@ static int open_rooms(TrialsRun *run, const TrialsRoom *room) {
     return MOTECH_OK;
 }
 
+/**
+ * MATCH: takes the result and uses up what was brought. A win scores, opens the rooms of its links and gives the reward of the
+ * room and one pack of ammunition. A reward the players have no use for, such as a third lifeline, turns into health. When a
+ * won room opens a room of the next page, the page turns and the rooms left behind close. A loss takes one life. The room
+ * stays open, so the players try it again or take another one.
+ * @param run The run.
+ * @param result How the match ended.
+ * @return MOTECH_OK or a refusal.
+ */
 int TrialsRun_Finish(TrialsRun *run, const TrialsResult *result) {
     const TrialsRoom *won = TrialsPage_Room(&run->page, run->at);
     if (run->phase != TRIALS_PHASE_MATCH || won == nullptr) {
@@ -522,6 +622,11 @@ int TrialsRun_Finish(TrialsRun *run, const TrialsResult *result) {
     return status;
 }
 
+/**
+ * MAP: gives the run up. It goes to OVER and its score counts.
+ * @param run The run.
+ * @return MOTECH_OK or a refusal.
+ */
 int TrialsRun_GiveUp(TrialsRun *run) {
     if (run->phase != TRIALS_PHASE_MAP) {
         return MOTECH_ERR_CONTRACT;
@@ -532,6 +637,15 @@ int TrialsRun_GiveUp(TrialsRun *run) {
 
 /* ---- the score --------------------------------------------------------------------------------------------------- */
 
+/**
+ * The points of a won room: match 100, bonus 150, challenge 300, mini-boss 400, story boss 500, gate boss 1000, times the page
+ * number plus one, plus one for each second left up to 300. A gate boss is a boss whose win turns the page or finishes the
+ * graph.
+ * @param run The run.
+ * @param room The room.
+ * @param seconds_left The seconds left on the clock.
+ * @return The points.
+ */
 int64_t TrialsRun_Points(const TrialsRun *run, const TrialsRoom *room, int seconds_left) {
     static const int points[] = {[TRIALS_MATCH] = 100, [TRIALS_BONUS] = 150, [TRIALS_CHALLENGE] = 300, [TRIALS_BOSS] = 500,
                                  [TRIALS_MINI_BOSS] = 400};
@@ -550,6 +664,12 @@ int64_t TrialsRun_Points(const TrialsRun *run, const TrialsRoom *room, int secon
     return (int64_t)worth * (run->page.number + 1) + seconds;
 }
 
+/**
+ * Bronze from floor 6, silver from 12, gold from 24, platinum from 48. A finished authored graph gives gold.
+ * @param floor The floor.
+ * @param done Whether the map is finished.
+ * @return The medal.
+ */
 TrialsMedal TrialsRun_Medal(int floor, bool done) {
     static const struct {
         int floor;

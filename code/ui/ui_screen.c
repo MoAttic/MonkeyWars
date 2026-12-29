@@ -300,6 +300,38 @@ int UI_ScreenTop(int layer)
     return owner;
 }
 
+/** One input of a player on its way through a screen. */
+typedef struct SeatInput {
+    MwuiInput input;
+    int seat;   /* whose cursor it moves, below 0 for a player with nothing to do here */
+    int focus;  /* the row that cursor stands on */
+    int events; /* what the scene heard */
+} SeatInput;
+
+/**
+ * Solves one input on the tree of a screen.
+ * @param def the screen
+ * @param one the input, which receives the cursor it moves
+ * @param window_x the pointer x as a fraction of the window
+ * @param window_y the pointer y as a fraction of the window
+ * @param action receives the action
+ * @return false for a tree that does not solve
+ */
+static bool solve_input(const UI_ScreenDef *def, SeatInput *one, float window_x, float window_y, MwuiAction *action)
+{
+    if (def->seat_driven)
+        one->seat = def->seat_driven(def->state, one->seat);
+    if (one->seat < 0)
+        return true;
+    if (def->seat_focus) {
+        one->focus = def->seat_focus(def->state, one->seat);
+        return one->focus == 0 || UI_SceneSeatInput(one->input, one->seat, one->focus, action, &one->events);
+    }
+    const bool solved = UI_SceneInputAt(one->input, window_x, window_y, action);
+    action->seat = one->seat;
+    return solved;
+}
+
 /**
  * Routes one pad or pointer input through the topmost screen and hands the action it answers to G_MenuAction.
  * @param input the logical menu input
@@ -319,21 +351,10 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
     const UI_ScreenDef *def = owner >= 0 ? def_locked(owner) : nullptr;
     MwuiAction action = {.kind = MWUI_ACT_NONE};
-    bool solved = false;
     int (*const seat_focus)(void *, int) = def ? def->seat_focus : nullptr;
     void *const state = def ? def->state : nullptr;
-    int focus = 0, events = 0;
-    if (def && def->seat_driven)
-        seat = def->seat_driven(state, seat);
-    if (seat < 0) {
-        solved = true; /* its player has nothing to do here */
-    } else if (def && seat_focus) {
-        focus = seat_focus(state, seat);
-        solved = focus == 0 || UI_SceneSeatInput(input, seat, focus, &action, &events);
-    } else if (def) {
-        solved = UI_SceneInputAt(input, window_x, window_y, &action);
-        action.seat = seat;
-    }
+    SeatInput one = {.input = input, .seat = seat};
+    const bool solved = def && solve_input(def, &one, window_x, window_y, &action);
     pthread_mutex_unlock(&g_lock);
     if (owner < 0)
         return MOTECH_ERR_NOT_FOUND;
@@ -343,8 +364,8 @@ int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
         return MOTECH_OK;
     const int status = G_MenuAction(owner, &action);
     /* The cursor of a player who is done stays where it is, and a cursor that stays is not heard. */
-    if (seat_focus && !(action.kind == MWUI_ACT_FOCUS && seat_focus(state, seat) == focus))
-        UI_SceneRaise(layer, events);
+    if (seat_focus && !(action.kind == MWUI_ACT_FOCUS && seat_focus(state, one.seat) == one.focus))
+        UI_SceneRaise(layer, one.events);
     return status;
 }
 

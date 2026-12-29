@@ -34,16 +34,27 @@ extern Box g_cameraVolumeBounds;
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "RENDER/EFFECT_MATERIAL.H"
 #include "SCENE/MATCH_TEXTURES.H"
+#include "ANIM/ANIMATION_FRAME.H"
+#include "COMMON/WORLD.H"
+#include "FX/FX_BLOODPICTURE.H"
+#include "PORT/GAME_FAIL.H"
+#include "TEXTURE/TEXTURE_PALETTE.H"
+#include "particle/PARTICLE_BINDFRAME.H"
 
 /* The vertices of one frame buffer, and the number of mark records of a scene that holds no effect yet. */
 enum { FX_MARK_RECORDS = 100, FX_RIBBON_VERTICES = 300 };
 /* Vertex records hold positions in this share of a game unit, around the place of the thing drawn. */
 enum { FX_MARK_STEPS = 64, FX_SMOKE_STEPS = 16, FX_UV_ONE = 32 };
+/* The side of the impact mark of the cartridge, in texels. */
+enum { FX_IMPACT_SIDE = 16 };
 
 void Fx_ResetImpactEffects(void);
 
 void Fx_UpdateAttachedEffects(void *);
 extern void Fx_UpdateTimedCallbacks(void *owner);
+extern void Textload_LocateTextureResource(s32 *resource, s32 texture);
+extern void *Textload_RequestTextureVariation(s32 *resource, s32 variation, s32 palette);
+extern void Cache_UnlockResource(void *cache, void *resource);
 extern float g_frameElapsedTime;
 extern void Graphu64_ConvertMatrixToFixed(f32 *, PackedMatrixWords *);
 extern s32 g_particleQuadDisplayListState;
@@ -61,7 +72,7 @@ typedef struct FxQuadColour {
 
 static void BeginParticleQuads(FxQuadColour colour) {
     Effect_Begin();
-    Effect_SetIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);
+    Effect_SetIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
     Effect_SetBlend(R_BLEND_ALPHA);
     Effect_SetMix(R_MIX_MASK);
     Effect_SetUvScale(0x8000u, 0x8000u);
@@ -120,16 +131,25 @@ static bool InCameraVolume(const f32 pos[3]) {
            g_cameraVolumeBounds.min.y <= pos[1] && g_cameraVolumeBounds.min.z <= pos[2];
 }
 
-static void DrawMark(const R_DecalMark *mark) {
+/* The vertex coordinate at the start of a picture and at its end, on both axes. */
+typedef struct FxPictureSpan {
+    f32 start, end;
+} FxPictureSpan;
+
+/* A clipped corner can lie a hair outside of its picture, and the coordinates of a sprite fill their 16 bits. */
+static f32 PictureCoord(FxPictureSpan span, f32 share) {
+    return span.start + (span.end - span.start) * fminf(fmaxf(share, 0.0f), 1.0f);
+}
+
+static void DrawMark(const R_DecalMark *mark, FxPictureSpan span) {
     static FxRecord records[R_DECAL_VERTICES];
     static u16 indices[R_DECAL_VERTICES];
-    const f32 full = (f32)(R_DECAL_MASK_SIZE * FX_UV_ONE);
     size_t i;
 
     for (i = 0; i < mark->vertex_count; i++) {
         const MoTechSceneVertex *vertex = &mark->vertices[i];
         const f32 point[3] = {vertex->position.x, vertex->position.y, vertex->position.z};
-        records[i] = RecordAt(point, mark->center, FX_MARK_STEPS, vertex->u * full, vertex->v * full);
+        records[i] = RecordAt(point, mark->center, FX_MARK_STEPS, PictureCoord(span, vertex->u), PictureCoord(span, vertex->v));
         indices[i] = (u16)i;
     }
     PlaceRecords(mark->center, FX_MARK_STEPS);
@@ -137,28 +157,93 @@ static void DrawMark(const R_DecalMark *mark) {
     Effect_Check(Effect_DrawTriangles(records, (u32)mark->vertex_count, indices, (u32)mark->vertex_count));
 }
 
-static bool DrawMarks(void) {
+/* Reads the mark of a place when the view can see it. */
+static bool MarkInView(u32 place, R_DecalMark *mark) {
+    return R_Decals_Get(place, mark) && InCameraVolume(mark->center);
+}
+
+/* The holes and the scorches, which show the impact mark of the cartridge. */
+static bool DrawImpactMarks(void) {
+    static const FxPictureSpan span = {0.0f, FX_IMPACT_SIDE * FX_UV_ONE};
     bool drew = false;
-    u32 mask;
     u32 place;
 
-    for (mask = 0; mask < R_DECAL_MASKS; mask++) {
-        bool bound = false;
-        for (place = 0; place < R_DECAL_PLACES; place++) {
-            R_DecalMark mark;
-            if (!R_Decals_Get(place, &mark) || mark.mask != mask || !InCameraVolume(mark.center)) {
-                continue;
-            }
-            if (!bound) {
-                BeginTintedDraws();
-                Effect_SetIntensity(R_Decals_Mask(mask), R_DECAL_MASK_SIZE, R_DECAL_MASK_SIZE);
-                bound = true;
-            }
-            DrawMark(&mark);
+    for (place = 0; place < R_DECAL_PLACES; place++) {
+        R_DecalMark mark;
+        if (!MarkInView(place, &mark) || mark.kind == R_DECAL_BLOOD) {
+            continue;
+        }
+        if (!drew) {
+            BeginTintedDraws();
+            Effect_SetIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
             drew = true;
         }
+        DrawMark(&mark, span);
     }
     return drew;
+}
+
+/* Reads the mark of a place when it is blood that the view can see. */
+static bool BloodInView(u32 place, R_DecalMark *mark) {
+    return MarkInView(place, mark) && mark->kind == R_DECAL_BLOOD;
+}
+
+static bool AnyBloodInView(void) {
+    R_DecalMark mark;
+    u32 place = 0;
+
+    while (place < R_DECAL_PLACES && !BloodInView(place, &mark)) {
+        place++;
+    }
+    return place < R_DECAL_PLACES;
+}
+
+/* Draws the blood marks that show one frame of their picture. The texture covers the level by its alpha and the mark gives
+ * the colour, so oil and embers show the same splash as blood of either colour. */
+static void DrawBloodFrame(void *texture, const Shared_AnimInfo *info, u32 flags, s32 frame) {
+    /* The corners of the sprite quad (Batch_InitSlotPool), so a picture that is stored as a half shows whole. */
+    static const FxPictureSpan span = {-32768.0f, 0.0f};
+    bool bound = false;
+    u32 place;
+
+    for (place = 0; place < R_DECAL_PLACES; place++) {
+        R_DecalMark mark;
+        if (!BloodInView(place, &mark) || (s32)(mark.variant % (u32)info->count) != frame) {
+            continue;
+        }
+        if (!bound) {
+            BeginTintedDraws();
+            Particle_BindFrame(texture, info->frame, flags, frame);
+            bound = true;
+        }
+        DrawMark(&mark, span);
+    }
+}
+
+/* The blood marks. As with a sprite, nothing shows until the cache has read the texture. */
+static bool DrawBloodMarks(void) {
+    Shared_AnimInfo info;
+    s32 address[2];
+    s32 frame;
+
+    if (!AnyBloodInView()) {
+        return false;
+    }
+    const EffectEntry *entry = Fx_BloodPictureOf(g_world.batchSlotPool.resource).entry;
+    Textload_LocateTextureResource(address, entry->textureId);
+    void *texture = Textload_RequestTextureVariation(address, -1, TEXTURE_PALETTE_STORED);
+    if (texture == 0) {
+        return false;
+    }
+    Textload_ReadTextureAnimationInfo(texture, &info);
+    if (info.count <= 0) {
+        G_Fatal("texture %d of the blood marks has no frame", entry->textureId);
+    }
+    for (frame = 0; frame < info.count; frame++) {
+        DrawBloodFrame(texture, &info, entry->flags, frame);
+    }
+    Cache_UnlockResource(0, texture);
+    return true;
 }
 
 /* The right and up of the view being drawn, read from the gradients of its clip x and y. False outside a camera draw. */
@@ -309,13 +394,9 @@ void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 
 }
 
 void Fx_RegisterMasks(void) {
-    u32 mask;
     u32 kind;
 
-    Effect_MaterialIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);
-    for (mask = 0; mask < R_DECAL_MASKS; mask++) {
-        Effect_MaterialIntensity(R_Decals_Mask(mask), R_DECAL_MASK_SIZE, R_DECAL_MASK_SIZE);
-    }
+    Effect_MaterialIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
     Effect_MaterialIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
     for (kind = 0; kind < R_GLOW_KINDS; kind++) {
         Effect_MaterialIntensity(R_PropGlow_Mask((R_GlowKind)kind), R_GLOW_MASK_SIZE, R_GLOW_MASK_SIZE);
@@ -329,7 +410,8 @@ void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
     if (scene == 0) {
         return;
     }
-    drew = DrawMarks();
+    drew = DrawImpactMarks();
+    drew = DrawBloodMarks() || drew;
     drew = DrawSmoke() || drew;
     drew = DrawPropGlow() || drew;
     if (drew) {

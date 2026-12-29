@@ -40,7 +40,6 @@ static const R_Shot dark_shot;
 static const R_WorldLightProfile dark_profile;
 
 /** The masks of effects that never show. */
-static const uint8_t decal_mask[R_DECAL_MASK_SIZE * R_DECAL_MASK_SIZE];
 static const uint8_t smoke_mask[R_SMOKE_MASK_SIZE * R_SMOKE_MASK_SIZE];
 static const uint8_t glow_mask[R_GLOW_MASK_SIZE * R_GLOW_MASK_SIZE];
 
@@ -1251,12 +1250,11 @@ void R_Decals_Reset(R_DecalGround ground) {
  *
  * @param point Not read.
  * @param normal Not read.
- * @param kind Not read.
- * @param scale Not read.
+ * @param shape Not read.
  * @param color Not read.
  * @return False.
  */
-bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale,
+bool R_Decals_Add(const float point[3], const float normal[3], const R_DecalShape *shape,
                   const float color[4]) {
     return false;
 }
@@ -1276,16 +1274,6 @@ void R_Decals_Advance(void) {
  */
 bool R_Decals_Get(uint32_t place, R_DecalMark *out) {
     return false;
-}
-
-/**
- * Gives the mask of a mark.
- *
- * @param mask Not read.
- * @return A mask that covers nothing.
- */
-const uint8_t *R_Decals_Mask(uint32_t mask) {
-    return decal_mask;
 }
 
 /**

@@ -11,6 +11,8 @@
 #include "RENDER/LINKED_BUILDCOLOREDRIBBONVERTICES.H"
 #include "RENDER/RIBBON_SHAPES.H"
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
+#include "COMMON/WORLD.H"
+#include "blood_pack.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -189,7 +191,9 @@ static void test_marks(void) {
     Test_Check(!R_Decals_Get(0, &mark), "a scene set up anew holds no mark");
 
     /* The parts of a split fighter strike in one frame, and each leaves its mark. */
+    BloodPack blood = BloodPack_Make();
     reset_world();
+    g_world.batchSlotPool.resource = &blood;
     R_Decals_Reset(floor_ground);
     g_particleQuadDisplayListState = 0;
     Test_Check(!Fx_LayMark(0, at, up, R_DECAL_BLOOD, 1.0f, ink) && !Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 0.0f, ink),
@@ -199,6 +203,7 @@ static void test_marks(void) {
         Test_Check(Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 1.4f, ink) && R_Decals_Get(i, &mark), "six in one frame");
     Test_Check(world.recordList.count == MARKS - 1, "the scene holds them past the frame");
     Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "and a shot still leaves its own");
+    g_world.batchSlotPool.resource = 0;
 }
 
 static int calls;

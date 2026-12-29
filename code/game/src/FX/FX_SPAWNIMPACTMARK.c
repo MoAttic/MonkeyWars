@@ -23,6 +23,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
+#include "COMMON/WORLD.H"
+#include "FX/FX_BLOODPICTURE.H"
 #include "include_asm.h"
 #include "PORT/FIGHTER_BODY.H"
 #include "renderer/r_smoke.h"
@@ -134,9 +136,35 @@ static void HoldEffects(RibbonWorld *scene) {
     }
 }
 
+/* Half the width of the mark of a blast, in game units. The cartridge has none. */
+static constexpr f32 FX_SCORCH_HALF = 40.0f;
+
+/* The usual size of a kind. A hole has the size of the cartridge's impact mark and blood that of its splash. A kind that is
+ * none has no size, and no mark is laid without one. */
+static R_DecalShape MarkShape(R_DecalKind kind) {
+    R_DecalShape shape = {.kind = kind};
+
+    if (kind == R_DECAL_BLOOD) {
+        const FxBloodPicture blood = Fx_BloodPictureOf(g_world.batchSlotPool.resource);
+        shape.half_width = blood.half_width;
+        shape.half_height = blood.half_height;
+    } else if (kind == R_DECAL_BULLET) {
+        shape.half_width = shape.half_height = g_impactMarkScaleConstants[0];
+    } else if (kind == R_DECAL_SCORCH) {
+        shape.half_width = shape.half_height = FX_SCORCH_HALF;
+    }
+    return shape;
+}
+
 bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, float scale,
                 const float color[4]) {
-    if (scene == 0 || !R_Decals_Add(&position.x, &normal.x, kind, scale, color)) {
+    if (scene == 0) {
+        return false;
+    }
+    R_DecalShape shape = MarkShape(kind);
+    shape.half_width *= scale;
+    shape.half_height *= scale;
+    if (!R_Decals_Add(&position.x, &normal.x, &shape, color)) {
         return false;
     }
     HoldEffects(scene);

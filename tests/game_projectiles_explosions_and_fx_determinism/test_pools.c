@@ -81,7 +81,8 @@ static uint64_t play_round(int marks) {
     for (uint32_t place = 0; place < R_DECAL_PLACES; ++place) {
         R_DecalMark mark;
         const bool shown = R_Decals_Get(place, &mark);
-        Fxdet_FoldInt(&digest, shown ? (int)mark.vertex_count * R_DECAL_MASKS + (int)mark.mask : -1);
+        Fxdet_FoldInt(&digest, shown ? (int)mark.vertex_count : -1);
+        Fxdet_FoldInt(&digest, shown ? (int)(mark.variant >> 1U) : -1);
     }
     Fx_RecycleOwnerParticles(&world, &owner);
     Fxdet_FoldInt(&digest, world.recordList.count);

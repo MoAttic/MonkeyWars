@@ -6,8 +6,7 @@
 
 #include "r_rig.h"
 
-/* The size of each kind, in metres: half the width of its picture and how far its box reaches from the hit plane. */
-static constexpr float HALF_METRES[R_DECAL_KINDS] = {0.08f, 0.30f, 0.80f};
+/* How far the box of each kind reaches from the hit plane, in metres. */
 static constexpr float DEPTH_METRES[R_DECAL_KINDS] = {0.15f, 0.25f, 0.35f};
 static constexpr float LEAST_FACING = 0.35f;
 static constexpr float LIFT_METRES = 0.004f;
@@ -19,7 +18,8 @@ typedef struct Mark {
     size_t vertex_count;
     float center[3];
     float color[4];
-    uint32_t mask;
+    R_DecalKind kind;
+    uint32_t variant;
 } Mark;
 
 static Mark s_marks[R_DECAL_PLACES];
@@ -28,8 +28,6 @@ static MoTechDecalRing s_ring;
 static R_DecalGround s_ground;
 static uint64_t s_tick;
 static uint32_t s_random;
-static uint8_t s_masks[R_DECAL_MASKS][R_DECAL_MASK_SIZE * R_DECAL_MASK_SIZE];
-static bool s_masks_made;
 
 static uint32_t next_random(uint32_t *state) {
     uint32_t x = *state;
@@ -42,39 +40,6 @@ static uint32_t next_random(uint32_t *state) {
 
 static float random_unit(uint32_t *state) {
     return (float)(next_random(state) >> 8u) / 16777216.0f;
-}
-
-/* Each mask is a splat: a solid middle with an edge that waves by its own two frequencies, and a few drops around it. */
-static void make_masks(void) {
-    uint32_t seed = 0x9E3779B9u;
-    for (uint32_t m = 0; m < R_DECAL_MASKS; ++m) {
-        const float phase_a = random_unit(&seed) * TURN, phase_b = random_unit(&seed) * TURN;
-        const float lobes_a = (float)(3u + m), lobes_b = (float)(7u + 2u * m);
-        float drops[6][3];
-        for (int d = 0; d < 6; ++d) {
-            const float angle = random_unit(&seed) * TURN, away = 0.62f + 0.2f * random_unit(&seed);
-            drops[d][0] = cosf(angle) * away;
-            drops[d][1] = sinf(angle) * away;
-            drops[d][2] = 0.05f + 0.08f * random_unit(&seed);
-        }
-        for (uint32_t row = 0; row < R_DECAL_MASK_SIZE; ++row) {
-            for (uint32_t column = 0; column < R_DECAL_MASK_SIZE; ++column) {
-                const float x = ((float)column + 0.5f) / (float)R_DECAL_MASK_SIZE * 2.0f - 1.0f;
-                const float y = ((float)row + 0.5f) / (float)R_DECAL_MASK_SIZE * 2.0f - 1.0f;
-                const float angle = atan2f(y, x);
-                const float edge =
-                    0.62f + 0.12f * sinf(lobes_a * angle + phase_a) + 0.07f * sinf(lobes_b * angle + phase_b);
-                float value = fminf(fmaxf((edge - hypotf(x, y)) / 0.18f, 0.0f), 1.0f);
-                for (int d = 0; d < 6; ++d) {
-                    const float near = (drops[d][2] - hypotf(x - drops[d][0], y - drops[d][1])) / 0.04f;
-                    value = fmaxf(value, fminf(fmaxf(near, 0.0f), 1.0f));
-                }
-                const bool border = !row || !column || row == R_DECAL_MASK_SIZE - 1 || column == R_DECAL_MASK_SIZE - 1;
-                s_masks[m][row * R_DECAL_MASK_SIZE + column] = border ? 0 : (uint8_t)(value * 255.0f);
-            }
-        }
-    }
-    s_masks_made = true;
 }
 
 void R_Decals_Reset(R_DecalGround ground) {
@@ -102,17 +67,29 @@ static bool hit_ok(const float point[3], const float normal[3]) {
     return true;
 }
 
-bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind, float scale, const float color[4]) {
-    if (!s_ground || !point || !normal || !color || (uint32_t)kind >= R_DECAL_KINDS)
+/* How far the picture of a shape goes from its hit. It is turned, so its corner can lie along any axis. */
+static float shape_reach(const R_DecalShape *shape) {
+    return hypotf(shape->half_width, shape->half_height) + DEPTH_METRES[shape->kind] * UNITS;
+}
+
+/* True for a known kind of a size above 0 that stays within the reach of a mark. A size that is no number fails. */
+static bool shape_ok(const R_DecalShape *shape) {
+    if ((uint32_t)shape->kind >= R_DECAL_KINDS)
         return false;
-    if (!isfinite(scale) || scale <= 0.0f || !hit_ok(point, normal))
+    const bool sized = shape->half_width > 0.0f && shape->half_height > 0.0f;
+    return sized && shape_reach(shape) <= (float)R_DECAL_REACH;
+}
+
+bool R_Decals_Add(const float point[3], const float normal[3], const R_DecalShape *shape, const float color[4]) {
+    if (!s_ground || !point || !normal || !shape || !color)
+        return false;
+    if (!shape_ok(shape) || !hit_ok(point, normal))
         return false;
     const MoTechVec3 n = motech_vec3_normalize(motech_vec3(normal[0], normal[1], normal[2]));
     if (motech_vec3_dot(n, n) == 0.0f)
         return false;
-    const float half = HALF_METRES[kind] * UNITS * scale, depth = DEPTH_METRES[kind] * UNITS;
-    /* A face folded around a corner reaches past the half size by no more than the depth. */
-    const float reach = half + depth;
+    /* A face folded around a corner of the level reaches past the picture by no more than the depth. */
+    const float reach = shape_reach(shape);
     float low[3], high[3];
     for (int k = 0; k < 3; ++k) {
         low[k] = point[k] - reach;
@@ -124,9 +101,9 @@ bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind,
     const MoTechDecal decal = {.center = motech_vec3(point[0], point[1], point[2]),
                                .normal = n,
                                .up = turned_up(n),
-                               .half_width = half,
-                               .half_height = half,
-                               .depth = depth,
+                               .half_width = shape->half_width,
+                               .half_height = shape->half_height,
+                               .depth = DEPTH_METRES[shape->kind] * UNITS,
                                .min_facing = LEAST_FACING,
                                .offset = LIFT_METRES * UNITS,
                                .color = {color[0], color[1], color[2], color[3]}};
@@ -142,7 +119,8 @@ bool R_Decals_Add(const float point[3], const float normal[3], R_DecalKind kind,
     mark->vertex_count = count;
     memcpy(mark->center, point, sizeof mark->center);
     memcpy(mark->color, color, sizeof mark->color);
-    mark->mask = next_random(&s_random) % R_DECAL_MASKS;
+    mark->kind = shape->kind;
+    mark->variant = next_random(&s_random);
     return true;
 }
 
@@ -155,17 +133,12 @@ bool R_Decals_Get(uint32_t place, R_DecalMark *out) {
     if (!out || strength <= 0.0f)
         return false;
     const Mark *mark = &s_marks[place];
-    *out = (R_DecalMark){.vertices = mark->vertices, .vertex_count = mark->vertex_count, .mask = mark->mask};
+    *out = (R_DecalMark){.vertices = mark->vertices,
+                         .vertex_count = mark->vertex_count,
+                         .kind = mark->kind,
+                         .variant = mark->variant};
     memcpy(out->center, mark->center, sizeof out->center);
     memcpy(out->color, mark->color, sizeof out->color);
     out->color[3] *= strength;
     return true;
-}
-
-const uint8_t *R_Decals_Mask(uint32_t mask) {
-    if (mask >= R_DECAL_MASKS)
-        return nullptr;
-    if (!s_masks_made)
-        make_masks();
-    return s_masks[mask];
 }

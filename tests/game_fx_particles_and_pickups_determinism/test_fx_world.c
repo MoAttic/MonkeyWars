@@ -12,6 +12,7 @@
 #include "RENDER/RIBBON_SHAPES.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
+#include "blood_pack.h"
 #include "determinism.h"
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
@@ -71,6 +72,8 @@ static bool floor_ground(const float low[3], const float high[3], MoTechLevelMes
 static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
 
 static void add_marks(const DetRun *run, Digest *digest) {
+    BloodPack blood = BloodPack_Make();
+    g_world.batchSlotPool.resource = &blood;
     R_Decals_Reset(floor_ground);
     for (int i = 0; i < 130; ++i) {
         const CVector3 at = {(f32)run->width * 0.5f - (f32)i, (f32)run->height * 0.25f, (f32)i};
@@ -80,6 +83,7 @@ static void add_marks(const DetRun *run, Digest *digest) {
         /* A second mark in the same frame is refused. */
         Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, R_DECAL_BULLET, ink));
     }
+    g_world.batchSlotPool.resource = 0;
     Fx_RecycleOwnerParticles(&world, &owners[1]);
     for (uint32_t place = 0; place < R_DECAL_PLACES; ++place) {
         R_DecalMark mark;
@@ -87,7 +91,8 @@ static void add_marks(const DetRun *run, Digest *digest) {
             continue;
         }
         Det_Int(digest, place);
-        Det_Int(digest, mark.mask);
+        Det_Int(digest, mark.kind);
+        Det_Int(digest, mark.variant);
         Det_Int(digest, (long long)mark.vertex_count);
         for (size_t v = 0; v < mark.vertex_count; ++v) {
             DET_ADD(digest, mark.vertices[v].position);

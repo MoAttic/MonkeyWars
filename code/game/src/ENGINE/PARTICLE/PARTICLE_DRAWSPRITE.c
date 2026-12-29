@@ -11,6 +11,7 @@
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "particle/PARTICLE_BINDFRAME.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_rng.h"
@@ -276,12 +277,16 @@ static PackedMatrixWords *view_matrix(Shared_Particle *particle, GameplayCamera 
     return placed;
 }
 
+void Particle_BindFrame(void *texture, const struct Shared_AnimFrame *format, u32 flags, s32 frame) {
+    const s32 shiftS = (s32)(1U << (u32)(((flags & 0x100U) != 0U ? 7 : 6) + format->shiftS));
+    const s32 shiftT = (s32)(1U << (u32)(((flags & 0x200U) != 0U ? 7 : 6) + format->shiftT));
+
+    Textload_BindEffectFrame(texture, frame, shiftS, shiftT, 1);
+}
+
 /* Binds the frame of the texture and sets how its texels take the two colours. */
 static void bind_sprite(void *model, const struct Shared_AnimFrame *texture, u32 flags, s32 frame) {
-    const s32 shiftS = (s32)(1U << (u32)(((flags & 0x100U) != 0U ? 7 : 6) + texture->shiftS));
-    const s32 shiftT = (s32)(1U << (u32)(((flags & 0x200U) != 0U ? 7 : 6) + texture->shiftT));
-
-    Textload_BindEffectFrame(model, frame, shiftS, shiftT, 1);
+    Particle_BindFrame(model, texture, flags, frame);
     switch (texture->kind) {
         case 0:
         case 1:

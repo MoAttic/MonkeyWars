@@ -6,6 +6,7 @@
  */
 #include <limits.h>
 #include <math.h>
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,10 +15,12 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WORLD.H"
 #include "MENU/MENU_MODELS.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/CHEATS.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
@@ -291,6 +294,11 @@ void List_InitializeIntrusive(void *list, s32 next, s32 previous) {
 
 /* The scene. */
 static int s_scene_selects;
+static jmp_buf s_fatal;
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)format;
+    longjmp(s_fatal, 1);
+}
 s32 Track_RequestTrackByKey(s32 key) {
     return key;
 }
@@ -457,10 +465,26 @@ static void check_item_units(void) {
     }
 }
 
+/** Asks for the scene of a track. @return True when the game stops instead. */
+static bool scene_stops(int key) {
+    if (setjmp(s_fatal) != 0) {
+        return true;
+    }
+    Menu_SetOptionsSceneSelection(key);
+    return false;
+}
+
 static void check_scene_units(void) {
-    /* The session is zeroed, so no actor pool is open. */
-    Menu_SetOptionsSceneSelection(INT_MAX);
-    Test_Check(s_scene_selects == 0, "no camera aims at no scene");
+    /* The session is zeroed, so no camera is in the world. */
+    Test_Check(scene_stops(601) && s_scene_selects == 0, "a track with no camera stops the game and loads no scene");
+    static GameplayCamera camera;
+    static Shared_MenuContext track = {.loopBounds = {1, 66, 79, 18, 128}};
+    g_cinemaSequenceState = &track;
+    g_gameSession.players->active.head = &camera;
+    Test_Check(!scene_stops(601) && s_scene_selects == 1, "a camera flies the track and its scene loads");
+    Test_Check(camera.viewWidth == 66.0f && camera.viewHeight == 79.0f && camera.viewLeft == 18.0f && camera.viewTop == 128.0f,
+               "in the box of the sequence");
+    g_gameSession.players->active.head = nullptr;
 
     u32 header[7] = {1, 1, 1, 1, 1, 1, 1};
     Scene_CopySimpleModelHeader(&g_world, header, -1);

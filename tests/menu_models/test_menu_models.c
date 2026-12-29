@@ -104,6 +104,7 @@ static bool s_waits;     /* the bay holds the glass of an arena that loads */
 static bool s_plays;     /* the camera of the arena runs */
 static int s_releases;   /* how often the camera of the arena view was let go */
 static int s_resets;     /* how often the actors of the world were taken down */
+static bool s_camera;    /* a camera is in the world, of the view or of a player in play */
 static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
@@ -417,13 +418,25 @@ void Cinema_ReleaseSequenceContext(void) {
 void Pools_ResetActorPools(void *players, s32 count) {
     (void)players;
     (void)count;
+    s_camera = false;
     ++s_resets;
 }
 
+void *Pools_RecycleModel(void *players) {
+    static GameplayCamera camera;
+    (void)players;
+    Test_Check(!s_camera, "the view takes one camera");
+    s_camera = true;
+    return &camera;
+}
+
+/** As in the game, a player in play takes a camera, and only a taken seat puts one in play. */
 void Player_InitializePlayerPool(void *menu, s32 count, s32 flags) {
     (void)menu;
-    (void)count;
     (void)flags;
+    for (s32 seat = 0; seat < count; seat++) {
+        s_camera = s_camera || g_gameSettings.playerSettings[seat].enabled != 0;
+    }
 }
 
 s32 Track_RequestTrackByKey(s32 key) {
@@ -480,6 +493,7 @@ bool Scene_LightReady(uint32_t level) {
 void Menu_SetOptionsSceneSelection(int key) {
     (void)key;
     Test_Check(s_lit, "no arena loads before its light is there");
+    Test_Check(s_camera, "the arena has a camera, also while no seat is taken");
     ++s_views;
 }
 
@@ -582,6 +596,10 @@ static void check_arena(void) {
     Menu_StepArenaView();
     s_match = (MatchState){.category = 0, .selection = 1};
     s_top = MATCH_SCREEN_SCENARIO;
+    /* Create Match opens the map page before anybody has a seat. */
+    for (size_t seat = 0; seat < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; seat++) {
+        Test_Check(g_gameSettings.playerSettings[seat].enabled == 0, "no seat is taken on the map page");
+    }
     Test_Check(arenas_in(2) == 1 && s_waits, "the arena is asked for behind the doors that bring the page");
     Test_Check(arenas_in(3) == 0 && s_waits, "the bay is glass while the arena has no camera");
     s_plays = true;

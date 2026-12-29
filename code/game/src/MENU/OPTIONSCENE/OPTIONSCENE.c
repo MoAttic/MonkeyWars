@@ -7,6 +7,7 @@ extern void Scene_SetSelection(void *, int, int);
 #include "COMMON/GLOBALS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/GAME_FAIL.H"
 
 /* Tears down the match display: calls Cinema_ReleaseSequenceContext_FrontendHandletaboptionsshortcut, stops the objects at g_frontendScreenStatus and 0x48 bytes
    before it through Pools_ResetActorPools and Player_InitializePlayerPool, releases resource 0x24 of g_world_AchieveUpdateresultsscreen through
@@ -32,7 +33,7 @@ void Menu_SetOptionsSceneSelection(int key) {
  float height = g_cameraAspectRatios[1];
  Shared_MenuContext *state = ((Shared_MenuContext *)(g_cinemaSequenceState));
  int selection;
- if (o == NULL) return; /* no actor pool is open, so there is no camera to aim */
+ if (o == NULL) G_Fatal("no camera flies the track %d", key); /* the bay would wait for its picture for ever */
  o->fovY = width; o->aspect = height;
  o->viewWidth = (f32)state->loopBounds[1]; o->viewHeight = (f32)state->loopBounds[2]; o->viewLeft = (f32)state->loopBounds[3]; o->viewTop = (f32)state->loopBounds[4];
  selection = Track_RequestTrackByKey(key);

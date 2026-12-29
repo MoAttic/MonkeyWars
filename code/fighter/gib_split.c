@@ -581,10 +581,10 @@ static bool posed_alloc(Posed *posed, const Pack_Model *model) {
     posed->stands = calloc(model->index_count, sizeof *posed->stands);
     posed->parts = calloc(model->index_count, sizeof *posed->parts);
     posed->surfaces = calloc(model->index_count / 3, sizeof *posed->surfaces);
-    const bool of_places = posed->places != nullptr && posed->standing != nullptr;
+    const bool of_places = posed->places != nullptr && posed->standing != nullptr && posed->surfaces != nullptr;
     const bool of_vertices = posed->bones != nullptr && posed->labels != nullptr && posed->corners != nullptr;
     const bool of_corners = posed->vertices != nullptr && posed->stands != nullptr && posed->parts != nullptr;
-    return of_places && of_vertices && of_corners && posed->surfaces != nullptr;
+    return of_places && of_vertices && of_corners;
 }
 
 /* The bone of each vertex that is drawn, where the pose puts it and where it stands. */

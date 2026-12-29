@@ -62,7 +62,9 @@ static int join_places(const GibStand *stand, uint32_t *same) {
     for (uint32_t v = 0; v < stand->vertex_count; ++v) {
         const MoTechVec3 at = stand->places[v];
         const float key[3] = {at.x + 0.0f, at.y + 0.0f, at.z + 0.0f}; /* a minus zero is a zero */
-        size_t slot = Com_Fnv64Bytes(COM_FNV64_OFFSET, key, sizeof key) % slots;
+        unsigned char bytes[sizeof key];
+        memcpy(bytes, key, sizeof key);
+        size_t slot = Com_Fnv64Bytes(COM_FNV64_OFFSET, bytes, sizeof bytes) % slots;
         for (; table[slot] != 0; slot = (slot + 1) % slots) {
             const MoTechVec3 held = stand->places[table[slot] - 1];
             if (held.x == at.x && held.y == at.y && held.z == at.z) {

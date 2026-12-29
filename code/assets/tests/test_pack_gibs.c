@@ -4,6 +4,7 @@
 #include "assets/pack_gibs.h"
 
 #include <math.h>
+#include <stdarg.h>
 
 #include "assets/builtin_art.h"
 #include "pack_fixture.h"
@@ -31,10 +32,20 @@ static const Pack_Character figure = {.pack = "fixture", .id = "figure", .model 
 static const char PARTS[] = HEAD "," ARM("left_arm", "hand_l", "0.2", "0.9", "0.4", "1") "," ARM(
     "right_arm", "hand_r", "-0.9", "-0.2", "-0.4", "-1") "," LEG("left_leg", "foot_l", "0", "0.4") "," LEG("right_leg", "foot_r", "-0.4", "0") "," TORSO;
 
+/* Formats a text that has to fit. */
+[[gnu::format(printf, 3, 4)]] static void format_text(char *out, size_t capacity, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    const int length = vsnprintf(out, capacity, format, args);
+    va_end(args);
+    CHECK(length >= 0 && (size_t)length < capacity);
+}
+
 static void write_text(const char *name, const char *text)
 {
     char path[128];
-    (void)snprintf(path, sizeof path, "data/fixture/figure/%s", name);
+    format_text(path, sizeof path, "data/fixture/figure/%s", name);
     fx_write(root, "base", path, text, strlen(text));
 }
 
@@ -53,7 +64,7 @@ static void write_rig(void)
     for (int t = 0; t < 5; ++t)
         n += snprintf(text + n, sizeof text - (size_t)n,
                       "%s{\"tag\":\"%s\",\"joint\":\"head\",\"position\":[0,0,0],\"rotation\":[0,0,0,1]}", t ? "," : "", tags[t]);
-    (void)snprintf(text + n, sizeof text - (size_t)n, "]}");
+    format_text(text + n, sizeof text - (size_t)n, "]}");
     write_text("rig.json", text);
     write_text("ragdoll.json", "{\"schema\":\"motech.ragdoll/3\",\"joints\":[{\"bone\":\"hips\",\"parent\":-1,\"anatomy\":\"root\","
                                "\"mass\":1,\"strength\":0.5}]}");
@@ -98,7 +109,7 @@ static void write_skin(void)
         const float bind[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -PLACES[j][0], -PLACES[j][1], -PLACES[j][2], 1};
         memcpy(bin + of_bind + j * 64, bind, sizeof bind);
     }
-    (void)snprintf(json, sizeof json,
+    format_text(json, sizeof json,
                    "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":%d}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":%zu},"
                    "{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%d},{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%d},"
                    "{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%d}],\"accessors\":["
@@ -117,7 +128,7 @@ static void write_skin(void)
 static int load(const char *parts, const char *more, Pack_Fighter *out, char *why, size_t capacity)
 {
     static char text[4096];
-    (void)snprintf(text, sizeof text, "{\"schema\":\"motech.gibs/1\",\"parts\":[%s]%s}", parts, more);
+    format_text(text, sizeof text, "{\"schema\":\"motech.gibs/1\",\"parts\":[%s]%s}", parts, more);
     write_text("gibs.json", text);
     MoTechVfs *vfs = fx_mount(root, nullptr);
     const int status = Pack_FighterLoad(vfs, &figure, out, why, capacity);
@@ -163,7 +174,7 @@ static const char *edited(const char *from, const char *into)
     static char text[4096];
     const char *hit = strstr(PARTS, from);
     CHECK(hit);
-    if (hit) (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(hit - PARTS), PARTS, into, hit + strlen(from));
+    if (hit) format_text(text, sizeof text, "%.*s%s%s", (int)(hit - PARTS), PARTS, into, hit + strlen(from));
     return text;
 }
 

@@ -636,9 +636,10 @@ static int read_part(Reader *r, const Com_Json *item, size_t part, GibSheet *she
     static const char *const outer_keys[] = {"part", "joints", "low", "high", "point", "normal"};
     static const char *const torso_keys[] = {"part", "low", "high"};
     const bool torso = part == GIB_TORSO;
+    const bool formed = torso ? exactly(item, torso_keys, 3) : exactly(item, outer_keys, 6);
     const char *name = part_names[part];
     GibRegion *region = &sheet->regions[part];
-    if (!exactly(item, torso ? torso_keys : outer_keys, torso ? 3 : 6)) return refuse(r, "%s is malformed", name);
+    if (!formed) return refuse(r, "%s is malformed", name);
     if (!read_bounds(item, region)) return refuse(r, "the bounds of %s hold nothing", name);
     if (torso) return MOTECH_OK;
     if (!read_cut(item, region)) return refuse(r, "the cut of %s is no plane with a unit normal", name);
@@ -746,6 +747,13 @@ static int read_gibs(Reader *r, const char *directory)
 
 /* ---- the whole character ---- */
 
+/** Binds the bones of the ragdoll, then reads where the character comes apart. */
+static int read_body(Reader *r, const char *directory)
+{
+    const int status = bind_bones(r);
+    return status == MOTECH_OK ? read_gibs(r, directory) : status;
+}
+
 /** Turns x of the model over. Its triangles turn around with it, so that they keep their front. */
 static void model_to_game(Pack_Model *model)
 {
@@ -798,8 +806,7 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     if (status == MOTECH_OK) status = read_rest(&r);
     if (status == MOTECH_OK) status = read_model(&r, character->model);
     if (status == MOTECH_OK) status = read_doll(&r, directory);
-    if (status == MOTECH_OK) status = bind_bones(&r);
-    if (status == MOTECH_OK) status = read_gibs(&r, directory);
+    if (status == MOTECH_OK) status = read_body(&r, directory);
     if (status == MOTECH_OK) still(out);
     Com_JsonFree(rig);
     Com_JsonFree(clips);

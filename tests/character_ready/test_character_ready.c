@@ -42,6 +42,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 #include "PORT/TEAM_ASSIGN.H"
@@ -368,6 +369,43 @@ void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     Test_Check(false, "Create Match never starts a quickmatch");
 }
 
+/* ---- the title slice beside screen 9's CONTINUE ------------------------------------------------------------------ */
+
+/* The other rows of the title slice, which no test here presses. */
+void Frontend_EnsureStatsProfile(void);
+void Frontend_EnsureStatsProfile(void) {
+    Test_Check(false, "CONTINUE reads no statistics");
+}
+void Frontend_ResetPlayedLevels(void);
+void Frontend_ResetPlayedLevels(void) {
+    Test_Check(false, "CONTINUE resets no trial");
+}
+int Frontend_HasPlayedLevels(void);
+int Frontend_HasPlayedLevels(void) {
+    Test_Check(false, "CONTINUE asks about no reset");
+    return 0;
+}
+int Frontend_BeginModeFade(int target);
+int Frontend_BeginModeFade(int target) {
+    (void)target;
+    Test_Check(false, "CONTINUE starts no mode fade");
+    return 0;
+}
+int Frontend_EndTitleFade(void);
+int Frontend_EndTitleFade(void) {
+    Test_Check(false, "CONTINUE ends no title fade");
+    return 0;
+}
+void G_BootPress(void) {
+    Test_Check(false, "CONTINUE is no boot press");
+}
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    (void)owner;
+    (void)how;
+    Test_Check(false, "CONTINUE cuts to no page");
+    return MOTECH_ERR_INVALID;
+}
+
 /* ---- the 3D of the pages ----------------------------------------------------------------------------------------- */
 
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) {
@@ -385,6 +423,8 @@ static int act(MwuiActionKind kind, int id, int delta) {
     case UI_SELECT_OWNER_EQUIPMENT:
     case UI_SELECT_OWNER_JOIN:
         return G_MenuSelectAction(top, &action);
+    case TITLE_OWNER_NEW_GAME:
+        return G_MenuTitleAction(top, &action);
     case TRIALS_OWNER_CATALOG:
     case TRIALS_OWNER_OPTIONS:
     case TRIALS_OWNER_SUBMENU:
@@ -1163,6 +1203,20 @@ static void check_trials_continue(void) {
     }
 }
 
+/** CONTINUE on screen 9, pressed through its own handler, opens the map and never the character page. */
+static void check_new_game_continue(void) {
+    fresh_game();
+    g_gameSettings.controllerMode = 1;
+    g_localPlayerProfiles[0].player = 0;
+    g_localPlayerProfiles[0].slot = 5;
+    (void)UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+    Test_Check(act(MWUI_ACT_ACTIVATE, TITLE_ID_NEW_CONTINUE, 0) == MOTECH_OK && s_depth == 1 &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,
+               "CONTINUE on screen 9 routes to the map");
+    Test_Check(g_gameSettings.playerSettings[0].character == 5 && s_blocks == 0,
+               "with the character of the profile and no character page built");
+}
+
 /** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. The arena
  * page a finished match returns to has no page under it, and still leads back. */
 static void check_way_back(void) {
@@ -1553,6 +1607,7 @@ int main(void) {
     check_trials_bot();
     check_catacombs();
     check_trials_continue();
+    check_new_game_continue();
     check_way_back();
     check_fixed_loadout();
     check_no_selection();

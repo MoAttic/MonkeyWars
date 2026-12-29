@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Create Match from the player count to the match start over the real game units: the character page, the loadout page, the
-# arena page with its real arena tables, the match options with the real bot dealer, and the Trials pages that lead to the character page. The
+# arena page with its real arena tables, the match options with the real bot dealer, the Trials pages that lead to the character page and
+# the CONTINUE of the new game page. The
 # refusals of damaged racks, full seat tables, outside table indices and window sizes run over the same units. The screen
 # stack, the audio, the profiles, the world and the heap are faked.
 cmake_minimum_required(VERSION 3.28)
@@ -8,6 +9,7 @@ get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DI
 set(units
     "${root}/tests/plain_match/no_run.c"
     "${root}/code/game/src/MENU/SELECTION/SELECT_ACTION.c"
+    "${root}/code/game/src/MENU/TITLE/MENU_TITLEACTION.c"
     "${root}/code/game/src/MENU/SELECTION/SELECTION_DESTROYCHARACTERSELECTIONMENU.c"
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
@@ -48,6 +50,7 @@ set(units
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
     "${root}/code/game/src/DATA/NATIVE/game_tables.c"
     "${root}/code/game/src/DATA/NATIVE/state.c"
+    "${root}/code/ui/menu_transition.c"
     "${root}/code/ui/screens/console_frame.c"
     "${root}/code/ui/screens/rom_text.c"
     "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"

@@ -56,6 +56,14 @@ void Session_HandleMode10Input(struct GameSession *session) {
 
 void Session_DrawMode10Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
+/** Starts the clocks of the world over for a match, so what it shows never counts the menu or an earlier match. */
+static void restartMatchClocks(void) {
+    /* The scene registers its resources while the count is 0. */
+    g_gameLoopFrameCount = 0;
+    /* The pickups turn and bob by this one. It stands still from the scene selection until the level has loaded. */
+    g_world.elapsed = 0.0f;
+}
+
 /* The intro: the camera tour of a pack arena, or the camera track of a cartridge level. */
 #include "PORT/LEVEL_TOUR.H"
 
@@ -84,8 +92,7 @@ void Session_ResumeSelectedSession(GameSession *unused) {
     f32 f;
 
     g_gameSettings.counters.first = 0;
-    /* The scene registers its resources while the count is 0. */
-    g_gameLoopFrameCount = 0;
+    restartMatchClocks();
     FragTag_CallsReset();
     Fighter_SoundReset();
     CommitSessionInputs(unused);
@@ -117,8 +124,7 @@ void Session_StartRound(GameSession *session) {
     Shared_Game *game;
 
     Com_RngResume();
-    /* The scene registers its resources while the count is 0. */
-    g_gameLoopFrameCount = 0;
+    restartMatchClocks();
     FragTag_CallsReset();
     Fighter_SoundReset();
     CommitSessionInputs(session);

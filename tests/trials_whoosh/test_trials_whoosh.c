@@ -869,6 +869,7 @@ static void badges(void) {
     check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "Badges refuses an id it does not own");
     int medal = -1;
     MwuiRect picture = {0};
+    (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0); /* player 2 holds the first medal */
     focus = BADGES_ID_MEDAL_FIRST;
     check(def->build(def->state, &focus) && UI_BadgesModel(1920.0f, 1080.0f, &medal, &picture) && medal == 0,
           "an earned medal turns in the lower bay");

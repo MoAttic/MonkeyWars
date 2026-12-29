@@ -16,6 +16,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/ACHIEVEMENTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "assets/pack_model.h"
 #include "motech/status.h"

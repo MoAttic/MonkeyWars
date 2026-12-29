@@ -547,7 +547,8 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
         return owner == RESULTS_OWNER_RESULTS ? results_exit() : preview_leave();
     case MWUI_ACT_ACTIVATE:
         return owner == RESULTS_OWNER_RESULTS ? results_activate(action->id) : preview_activate(action->id);
-    case MWUI_ACT_LEVEL: /* neither page holds a slider */
+    case MWUI_ACT_LEVEL: /* neither page holds a slider or a grid that scrolls */
+    case MWUI_ACT_PAGE:
         break;
     }
     return MOTECH_ERR_INVALID;

@@ -268,9 +268,10 @@ static void draw_above_view(u16 type, f32 height) {
     Gobjinst_DrawVisibleCachedActor(&actor, &camera);
 }
 
-/* Draws a fighter beside the view that no step has posed, with attachments, a ribbon and a hit twist. Gives the fighter as
- * the match reads it afterwards. */
-static LevelActor draw_beside_view(int shadow_quality) {
+/* Draws a fighter beside the view that no step has posed, with attachments, a ribbon and a hit twist, and checks that the
+ * match reads the same fighter afterwards. */
+static void draw_beside_view(int shadow_quality) {
+    static unsigned char before[sizeof(LevelActor)];
     static s32 definition[0x80];
     static LevelActor actor;
     static GameplayCamera camera;
@@ -295,9 +296,10 @@ static LevelActor draw_beside_view(int shadow_quality) {
     actor.behavior.draw = counting_draw;
     s_randoms = s_effects = s_ribbons = s_drawn = 0;
     s_shadow_quality = shadow_quality;
+    memcpy(before, &actor, sizeof before);
     Gobjinst_DrawVisibleCachedActor(&actor, &camera);
+    Test_Check(memcmp(before, (const unsigned char *)&actor, sizeof before) == 0, "the match reads the same fighter");
     Test_Check(s_randoms == 0 && s_effects == 0 && s_ribbons == 0, "it draws no number and sends nothing");
-    return actor;
 }
 
 int main(int argc, char **argv) {
@@ -342,12 +344,11 @@ int main(int argc, char **argv) {
         draw_above_view(1601, 550.0f);
         Test_Check(s_drawn == 0, "another actor of that kind casts nothing from there");
     } else if (strcmp(name, "shadow_only") == 0) {
-        const LevelActor plain = draw_beside_view(R_SHADOW_OFF);
+        draw_beside_view(R_SHADOW_OFF);
         Test_Check(s_drawn == 0, "without shadows a fighter beside the view is left out");
         for (int quality = R_SHADOW_LOW; quality <= R_SHADOW_HIGH; ++quality) {
-            const LevelActor cast = draw_beside_view(quality);
+            draw_beside_view(quality);
             Test_Check(s_drawn == 1, "with shadows it casts into the view");
-            Test_Check(memcmp(&cast, &plain, sizeof cast) == 0, "and the match reads the same fighter");
         }
     } else {
         Test_Check(0, "unknown case");

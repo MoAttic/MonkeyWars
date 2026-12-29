@@ -25,6 +25,12 @@ void GridSlide_Shift(GridSlide *slide, int columns) {
     slide->at = 0.0;
 }
 
+bool GridSlide_Step(GridSlide *slide, double seconds) {
+    const bool moves = slide->at < GRID_SLIDE_SECONDS;
+    slide->at += seconds;
+    return moves;
+}
+
 /* ---- the ring ------------------------------------------------------------------------------------------------------- */
 
 /**
@@ -178,9 +184,7 @@ bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
 }
 
 bool BadgeGrid_Step(BadgeGrid *grid, double seconds) {
-    const bool moves = grid->slide.at < GRID_SLIDE_SECONDS;
-    grid->slide.at += seconds;
-    return moves;
+    return GridSlide_Step(&grid->slide, seconds);
 }
 
 /* ---- the nodes ------------------------------------------------------------------------------------------------------ */

@@ -37,6 +37,9 @@ float GridSlide_At(const GridSlide *slide);
 /** Sends the columns some further. A slide under way goes on from where it stands. */
 void GridSlide_Shift(GridSlide *slide, int columns);
 
+/** Moves the slide by a time. True while the picture changes. */
+bool GridSlide_Step(GridSlide *slide, double seconds);
+
 /** A grid with its cursor. */
 typedef struct BadgeGrid {
     int16_t item[BADGE_GRID_COLUMNS][BADGE_GRID_ROWS];

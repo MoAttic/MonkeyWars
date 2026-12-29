@@ -36,6 +36,7 @@
 #include "ui/portrait_key.h"
 #include "ui/prompt_line.h"
 #include "ui/ui_scene.h"
+#include "ui/screens/badge_grid.h"
 #include "ui/screens/console_frame.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_shade.h"
@@ -1255,6 +1256,90 @@ static int window_sides(void) {
     return SelectRing_Sides((page.x1 - page.x0) * (float)MWUI_PAGE_ROWS / (page.y1 - page.y0));
 }
 
+/** The way of the ring to the columns it shows, and the ring it was last built for. */
+static GridSlide s_ring_slide = {.at = GRID_SLIDE_SECONDS};
+static int s_ring_turn, s_ring_columns;
+/** The page stands open. The step notes it, since a build may not ask the registry that runs it. */
+static bool s_ring_stands;
+
+/**
+ * Slides the ring from the columns it showed to those it shows now, by the shorter way. A ring that opens or that gained characters
+ * stands at once.
+ * @param window The window.
+ * @param asked The turn the page was asked for before it followed the cursors. One that differs from the last is heard.
+ */
+static void slide_ring(SelectWindow window, int asked) {
+    const int along = SelectRing_Wrap(window.turn - s_ring_turn, window.columns);
+    if (!s_ring_stands || window.columns != s_ring_columns) {
+        s_ring_slide = (GridSlide){.at = GRID_SLIDE_SECONDS};
+    } else if (along != 0) {
+        if (asked != s_ring_turn && s_ring_slide.at >= GRID_SLIDE_QUIET_SECONDS) {
+            UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
+        }
+        GridSlide_Shift(&s_ring_slide, 2 * along <= window.columns ? along : along - window.columns);
+    }
+    s_ring_turn = window.turn;
+    s_ring_columns = window.columns;
+}
+
+/** How far right of its place the ring stands now, in columns. */
+static float ring_aside(void) {
+    return s_ring_slide.to - GridSlide_At(&s_ring_slide);
+}
+
+/**
+ * Finds the portrait of a character.
+ * @param cell Its cell.
+ * @param key Room for the key of a pack character.
+ * @return The image key.
+ */
+static const char *cell_portrait(int cell, char key[16]) {
+    if (cell < UI_SELECT_ROSTER) {
+        return k_portraits[cell];
+    }
+    if (cell < CELL_PACK) {
+        return UI_ART_PORTRAIT_RANDOM;
+    }
+    UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + cell - CELL_PACK, key);
+    return key;
+}
+
+/**
+ * Moves a picture of the ring to where the slide has it now.
+ * @param cells Its box at rest.
+ * @return The box.
+ */
+static MwuiCells slid(MwuiCells cells) {
+    cells.x += ring_aside() * (float)GRID_CELL;
+    return cells;
+}
+
+/** The most columns that leave the window in one slide and still show. */
+enum { RING_LEAVING_MAX = 2 };
+
+/**
+ * Adds the portraits of the columns that slide out of the window. They have no button.
+ * @param page The page.
+ * @param state The select state.
+ * @param window The window.
+ */
+static void add_leaving(PageNodes *page, const UI_SelectState *state, SelectWindow window) {
+    static char keys[RING_LEAVING_MAX * SELECT_RING_ROWS][16];
+    const float aside = ring_aside();
+    const int columns = (int)fminf(ceilf(fabsf(aside)), (float)RING_LEAVING_MAX);
+    for (int i = 0; i < columns * SELECT_RING_ROWS; i++) {
+        const int off = i / SELECT_RING_ROWS + 1, row = i % SELECT_RING_ROWS;
+        const int slot = aside > 0.0f ? window.first - off : window.first + window.shown - 1 + off;
+        const int cell = cell_at(state, (SelectSquare){SelectRing_Column(window, slot), row});
+        if (cell >= 0) {
+            MwuiNode shown = grid_picture(cell_portrait(cell, keys[i]), slid(portrait_cells(slot, row)));
+            /* It fades with what is left of its way, so it never stands over the steel beside the grid. */
+            shown.alpha = (int)fmaxf(255.0f * fminf(fabsf(aside), 1.0f), 1.0f);
+            add(page, shown);
+        }
+    }
+}
+
 /**
  * Turns the ring to every cursor that moved since the last build, so the character it went to is on the screen, and to one whose
  * character an unlock moved to another column. The first player is followed last and wins over the others.
@@ -1265,6 +1350,7 @@ static int window_sides(void) {
 static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
     const int columns = SelectSlots_Columns(s_slots.spare, s_slots.shown);
     SelectWindow window = SelectRing_Window(columns, sides, state->ring.turn);
+    const int asked = window.turn;
     for (int seat = UI_SELECT_SEATS - 1; seat >= 0; seat--) {
         const int focus = state->seat[seat].idle ? UI_SELECT_ID_NONE : character_focus(state, seat);
         const int cell = id_cell(focus);
@@ -1277,6 +1363,7 @@ static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
         state->ring.column[seat] = column;
     }
     state->ring.turn = window.turn;
+    slide_ring(window, asked);
     return window;
 }
 
@@ -1367,6 +1454,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     const bool turns = window.shown < window.columns;
     page.count = 0;
     unseen.count = 0;
+    add_leaving(&page, state, window);
     for (int i = 0; i < window.shown * SELECT_RING_ROWS; i++) {
         const int slot = window.first + i / SELECT_RING_ROWS;
         const SelectSquare square = {SelectRing_Column(window, slot), i % SELECT_RING_ROWS};
@@ -1374,7 +1462,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         const int shut = shut_at(state, square);
         if (shut >= 0) {
             UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + shut, keys[i]);
-            MwuiNode shown = grid_picture(keys[i], portrait_cells(slot, square.row));
+            MwuiNode shown = grid_picture(keys[i], slid(portrait_cells(slot, square.row)));
             shown.alpha = SHUT_ALPHA;
             add(&page, shown);
             faded = true;
@@ -1382,16 +1470,10 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         if (cell < 0) {
             continue;
         }
-        const char *portrait = UI_ART_PORTRAIT_RANDOM;
-        if (cell < UI_SELECT_ROSTER) {
-            portrait = k_portraits[cell];
-        } else if (cell >= CELL_PACK) {
-            UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + cell - CELL_PACK, keys[i]);
-            portrait = keys[i];
-        }
+        const char *portrait = cell_portrait(cell, keys[i]);
         const MwuiCells at = portrait_cells(slot, square.row);
         steps[i] = cell_step(state, square);
-        add(&page, grid_picture(portrait, at));
+        add(&page, grid_picture(portrait, slid(at)));
         add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = cell_id(cell), .bare = 1, .wheels = 1, .swipes = turns, .step = &steps[i],
                               .cells = at});
         add_unseen(&page, &unseen, state, window, steps[i].left);
@@ -1413,7 +1495,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         const int cell = cursor_cell(state, i);
         int slot = 0;
         if (cell >= 0 && SelectRing_Slot(window, cell_square(cell).column, &slot)) {
-            add(&page, grid_picture(cursors[seat_corner(i)], square_cells(slot, cell_square(cell).row)));
+            add(&page, grid_picture(cursors[seat_corner(i)], slid(square_cells(slot, cell_square(cell).row))));
         }
     }
     const char *line = ring_line(state, faded);
@@ -1676,8 +1758,15 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
 }
 
 int UI_SelectStep(double seconds) {
+    s_ring_stands = UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU);
     /* A window of another shape holds another part of the ring. */
-    if (UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU) && window_sides() != s_sides) {
+    if (s_ring_stands && window_sides() != s_sides) {
+        const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    if (s_ring_stands && GridSlide_Step(&s_ring_slide, seconds)) {
         const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
         if (status != MOTECH_OK) {
             return status;

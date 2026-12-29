@@ -47,7 +47,7 @@ static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
 static const char *const k_latency[] = {"LOW", "BALANCED", "SAFE", nullptr};
 static const char *const k_latency_values[] = {"low", "balanced", "safe", nullptr};
 /* In the order of UiCursorStyle. */
-static const char *const k_cursor[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEAD", "OFF", nullptr};
+static const char *const k_cursor[] = {"VARIANT 1", "VARIANT 2", "OFF", nullptr};
 /* Tab names of the Video (20002) and Game (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "HUD"};
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};

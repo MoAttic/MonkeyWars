@@ -20,8 +20,8 @@
 
 /** The values of ui_cursorStyle. The styles with art come first, and UI_CURSOR_OFF leaves the system cursor. */
 typedef enum UiCursorStyle {
-    UI_CURSOR_PLASMA = 0, /* plasma sight chevron, the default */
-    UI_CURSOR_TEKBOW,     /* Tek Bow broadhead */
+    UI_CURSOR_PLASMA = 0, /* variant 1, the default */
+    UI_CURSOR_TEKBOW,     /* variant 2 */
     UI_CURSOR_OFF
 } UiCursorStyle;
 

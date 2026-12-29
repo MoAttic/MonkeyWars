@@ -42,17 +42,17 @@ static const OptRow *row_of(int owner, const char *cvar) {
 }
 
 /**
- * The cursor style row starts on the plasma sight and steps through its three choices in order, and the cvar takes no other
+ * The cursor style row starts on the first variant and steps through its three choices in order, and the cvar takes no other
  * value.
  * @param cvars The registered cvar table.
  */
 static void check_cursor_row(MoTechCvarRegistry *cvars) {
-    static const char *const labels[] = {"PLASMA SIGHT CHEVRON", "TEK BOW BROADHEAD", "OFF"};
+    static const char *const labels[] = {"VARIANT 1", "VARIANT 2", "OFF"};
     static const char *const values[] = {"0", "1", "2"};
     const OptRow *cursor = row_of(20002, "ui_cursorStyle");
     const MoTechCvar *var = motech_cvar_find(cvars, "ui_cursorStyle");
     char text[OPT_VALUE_BYTES];
-    Test_Check(cursor && var && !strcmp(var->string, "0"), "the plasma sight is the default");
+    Test_Check(cursor && var && !strcmp(var->string, "0"), "the first variant is the default");
     for (int i = 0; i < 4; ++i) {
         Test_Check(!strcmp(var->string, values[i % 3]) &&
                        Options_RowValue(cursor, text, sizeof text) == MOTECH_OK && !strcmp(text, labels[i % 3]),

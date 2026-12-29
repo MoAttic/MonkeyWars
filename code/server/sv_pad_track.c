@@ -24,28 +24,30 @@ static float apart(const float at[3], const float metres[3]) {
 }
 
 /**
- * Finds the teleporter that leads the nearest to a place.
+ * Finds the teleporter that a bot can enter with one step.
  *
  * @param level The id of the pack level.
- * @param at The place in game units.
- * @return Its number, 0 for an arena without one.
+ * @param at The place of the bot in game units.
+ * @return Its number, SV_PADS for a place beside none.
  */
-static uint32_t leading_to(uint32_t level, const float at[3]) {
+static uint32_t teleporter_beside(uint32_t level, const float at[3]) {
+    static constexpr float STEP = 1.0F, JUMP = 6.0F; /* metres beside the box, and over it for a bot that jumps in */
     const Pack_Teleporter *pad;
-    float nearest = INFINITY;
-    uint32_t best = 0;
     for (uint32_t i = 0; i < SV_PADS && (pad = LevelThings_Teleporter(level, i)) != nullptr; ++i) {
-        const float away = apart(at, pad->destination);
-        if (away < nearest) {
-            nearest = away;
-            best = i;
+        bool beside = true;
+        for (int k = 0; k < 3; ++k) {
+            const float place = at[k] / LEVEL_UNITS_PER_METRE;
+            beside = beside && place >= pad->low[k] - STEP && place <= pad->high[k] + (k == 1 ? JUMP : STEP);
         }
+        if (beside)
+            return i;
     }
-    return best;
+    return SV_PADS;
 }
 
 /**
- * Counts a trip over a teleporter. A bot that is suddenly elsewhere was sent there.
+ * Counts a trip over a teleporter. A bot beside one that is suddenly elsewhere was sent there. Far from any, a new round put it on
+ * its start.
  *
  * @param track The bot, whose last sample is the one before the trip.
  * @param sample The bot after it.
@@ -56,11 +58,14 @@ static uint32_t leading_to(uint32_t level, const float at[3]) {
  */
 static bool take_trip(Sv_PadTrack *track, const Sv_PadSample *sample, Sv_PadSums *sums, char *line, size_t size) {
     static constexpr float OFF = 1.0F, TURNED = 0.35F; /* metres and radians that its own step may add */
-    const uint32_t number = leading_to(sample->level, sample->at), before = track->taken[number];
+    const uint32_t number = teleporter_beside(sample->level, track->last.at);
+    if (number == SV_PADS)
+        return false;
+    const uint32_t before = track->taken[number];
     const Pack_Teleporter *pad = LevelThings_Teleporter(sample->level, number);
     ++sums->teleports;
-    const float off = pad ? apart(sample->at, pad->destination) : INFINITY;
-    const float turned = pad ? fabsf(remainderf(sample->yaw - pad->yaw, 6.2831853F)) : INFINITY;
+    const float off = apart(sample->at, pad->destination);
+    const float turned = fabsf(remainderf(sample->yaw - pad->yaw, 6.2831853F));
     if (before != 0 && track->ticks - before < (uint32_t)SV_PAD_RETURN_SECONDS * TICKS_A_SECOND)
         ++sums->returns;
     track->taken[number] = track->ticks;

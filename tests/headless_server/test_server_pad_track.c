@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A bot on the pads: a trip to the destination with the yaw of the pad is right, any other sudden move is astray, a second trip
- * soon after counts as a return, and a flight counts by where it ends. The arena is a stand in.
+ * @module A bot on the pads: a trip to the destination with the yaw of the pad is right, any other sudden move from beside a pad is astray,
+ * one from elsewhere is no trip, a second trip soon after counts as a return, and a flight counts by where it ends. The arena is a stand in.
  */
 #include "level/level_things.h"
 #include "server/sv_pad_track.h"
@@ -48,13 +48,15 @@ int main(void) {
     Test_Check(at(1, 0, 1, 1.5F, nullptr) && sums.astray == 1, "another yaw is wrong");
     const uint32_t returns = sums.returns;
     Test_Check(at(9, 9, 9, 0, nullptr) && sums.astray == 2, "and so is another place");
+    Test_Check(!at(40, 0, 40, 0, nullptr) && sums.teleports == 5, "a new round moves a bot from anywhere, and that is no trip");
     (void)Sv_PadTrackStep(&track, &dead, &sums, line, sizeof line);
     Test_Check(!at(30, 0, 30, 0, nullptr) && sums.teleports == 5, "a new life elsewhere is no trip");
     const uint32_t soon = sums.returns;
     for (int i = 0; i <= SV_PAD_RETURN_SECONDS * 60; ++i)
         (void)at(30, 0, 30, 0, nullptr);
+    (void)at(2.5F, 0, 1, 0, nullptr);
     (void)at(20, 0, 0, 1.5F, nullptr);
-    Test_Check(returns == 2 && sums.returns == soon, "the same pad much later is no return");
+    Test_Check(sums.teleports == 6 && returns == 2 && sums.returns == soon, "the same pad much later is no return");
 
     track = (Sv_PadTrack){0};
     Test_Check(!at(5, 6.5F, 14, 0, &spring) && !at(5, 6, 14.5F, 0, nullptr) && sums.flights == 1 && sums.landed == 1,

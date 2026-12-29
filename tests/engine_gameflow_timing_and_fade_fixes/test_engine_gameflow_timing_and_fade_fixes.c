@@ -159,6 +159,12 @@ int S_GameplayHold(bool held) {
     (void)held;
     return 0;
 }
+int S_MusicGain(float gain, uint32_t milliseconds);
+int S_MusicGain(float gain, uint32_t milliseconds) {
+    (void)gain;
+    (void)milliseconds;
+    return 0;
+}
 int IN_Rumble(int player, float strength, uint32_t milliseconds);
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     (void)player;

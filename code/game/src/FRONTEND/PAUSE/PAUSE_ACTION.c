@@ -167,7 +167,9 @@ static int pause_arrive_outside(void) {
 static int pause_confirm_quit(void) {
     const int swept = G_PauseSweep(MENU_SWEEP_MATCH, pause_arrive_outside);
     if (swept == MOTECH_OK) {
+        G_MusicCut();
         G_MusicPlay(MUSIC_TRACK_MENU);
+        G_PauseMusicLeave();
     }
     return swept;
 }

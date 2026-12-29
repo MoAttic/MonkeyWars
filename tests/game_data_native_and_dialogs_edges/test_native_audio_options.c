@@ -27,6 +27,7 @@ static S_EventSource last_source;
 static int music_status = MOTECH_OK;
 static uint32_t music_track;
 static int music_ends;
+static int music_stops;
 static float effect_mix;
 static jmp_buf fatal_jump;
 static bool fatal_expected;
@@ -83,6 +84,11 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
     (void)loop;
     music_track = track;
     return music_status;
+}
+
+int S_MusicStop(void) {
+    ++music_stops;
+    return MOTECH_OK;
 }
 
 int S_MusicEnd(void) {
@@ -229,6 +235,8 @@ static void check_music(void) {
     }
     fatal_expected = false;
     music_status = MOTECH_OK;
+    G_MusicCut();
+    Test_Check(music_stops == 1 && G_MusicCurrent() == 0, "a cut stops the music at once");
 }
 
 static void check_effect_mix(void) {

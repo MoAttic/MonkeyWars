@@ -94,6 +94,11 @@ bool G_SoundVoicePlays(uint32_t voice, uint32_t cue);
 void G_MusicPlay(uint32_t track);
 
 /**
+ * Stops the music at once, with no fade of its own, so the next track follows without it being heard again.
+ */
+void G_MusicCut(void);
+
+/**
  * Starts the arena music of a match, which repeats until the match ends. A track that does not start leaves the music in
  * force.
  * @param track Music track id, never 0.

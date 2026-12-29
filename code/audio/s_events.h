@@ -175,6 +175,15 @@ int S_GameplayHold(bool held);
 int S_MusicFade(float gain, uint32_t milliseconds);
 
 /**
+ * Ramps the gain of the music as a whole, on top of every song and fade. It stays until the next call, and at 0 the song
+ * plays on unheard and keeps its place.
+ * @param gain Target linear gain from 0.0 to 1.0.
+ * @param milliseconds Ramp duration in milliseconds.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
+ */
+int S_MusicGain(float gain, uint32_t milliseconds);
+
+/**
  * Sets one player listener position and forward direction for spatial panning. Listeners and sources share the game world,
  * and a sound pans to the side of the picture it is seen on.
  * @param player Zero-based player index.

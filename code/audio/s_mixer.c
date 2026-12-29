@@ -42,7 +42,8 @@ typedef enum CommandKind : uint32_t {
     CMD_RELEASE,
     CMD_EFFECT,
     CMD_GAMEPLAY_HOLD,
-    CMD_GLIDE_GAIN
+    CMD_GLIDE_GAIN,
+    CMD_MUSIC_GAIN
 } CommandKind;
 
 typedef struct CmdPlay {
@@ -927,6 +928,23 @@ int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds)
 }
 
 /**
+ * Sets the gain of the music transport through the ring.
+ *
+ * @param mixer The mixer.
+ * @param gain The target gain, 0 to 1. At 0 the song plays on unheard.
+ * @param milliseconds The ramp time, 0 for the shortest.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MixerMusicGain(S_Mixer *mixer, float gain, uint32_t milliseconds)
+{
+    const bool within = gain >= 0.0f && gain <= 1.0f;
+    if (!mixer || !within)
+        return MOTECH_ERR_INVALID;
+    const CmdFade set = {.level = gain, .frames = frames_of(mixer, milliseconds)};
+    return post(mixer, CMD_MUSIC_GAIN, &set, sizeof set);
+}
+
+/**
  * Finds a free place for a song.
  *
  * @param mixer The mixer.
@@ -1296,6 +1314,12 @@ static void apply(S_Mixer *m, const S_Command *command)
         CmdFade fade;
         memcpy(&fade, command->payload, sizeof fade);
         note_song(m, motech_music_fade(&m->music, fade.level, fade.frames));
+        break;
+    }
+    case CMD_MUSIC_GAIN: {
+        CmdFade gain;
+        memcpy(&gain, command->payload, sizeof gain);
+        note_song(m, motech_music_set_gain(&m->music, gain.level, gain.level, gain.frames));
         break;
     }
     case CMD_MUSIC_PLAY: {

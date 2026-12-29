@@ -15,9 +15,17 @@
 /** The controller ports of the game. */
 enum { PAUSE_PORTS = 4 };
 
+/** The ramp of the match music down and back up, one second as on the cartridge. */
+enum { PAUSE_MUSIC_RAMP_MS = 1000 };
+
+/** The ramp that gives the menu music of a quit its full gain. The stopped match song is gone before it is heard. */
+enum { PAUSE_MUSIC_LEAVE_MS = 50 };
+
 static MoTechPause s_pause;
 static bool s_world_hold;
 static bool s_audio_held;
+static bool s_music_muted;
+static bool s_music_left; /* a confirmed quit: the bay still stands and no longer mutes the music */
 static uint64_t s_rumble_cuts_seen;
 
 /**
@@ -33,6 +41,18 @@ static void pause_hold_audio(bool held) {
         G_Fatal("pause: the gameplay audio hold %d failed with status %d", (int)held, status);
     }
     s_audio_held = held;
+}
+
+/** Ramps the music out or back in. A run with no device or a full mixer is treated as the gameplay hold treats it. */
+static void pause_mute_music(bool muted, uint32_t milliseconds) {
+    const int status = S_MusicGain(muted ? 0.0f : 1.0f, milliseconds);
+    if (status == MOTECH_ERR_FULL) {
+        return;
+    }
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
+        G_Fatal("pause: the music mute %d failed with status %d", (int)muted, status);
+    }
+    s_music_muted = muted;
 }
 
 /** Stops every motor. A port with no pad or no motor has none to stop. */
@@ -52,6 +72,11 @@ static void pause_apply(void) {
     g_gameSession.simFrozen = s_world_hold || outputs.sim_frozen;
     g_gameSession.matchPaused = (s_pause.reasons & (uint32_t)MOTECH_PAUSE_MENU) != 0u;
     g_gameSession.rumbleHeld = !outputs.rumble_allowed;
+    s_music_left = s_music_left && g_gameSession.matchPaused;
+    const bool mute = g_gameSession.matchPaused && !s_music_left;
+    if (mute != s_music_muted) {
+        pause_mute_music(mute, PAUSE_MUSIC_RAMP_MS);
+    }
     if (outputs.gameplay_audio_hold != s_audio_held) {
         pause_hold_audio(outputs.gameplay_audio_hold);
     }
@@ -89,6 +114,11 @@ void G_PauseSession(MoTechPauseSession session) {
 void G_PauseWorldHold(bool held) {
     s_world_hold = held;
     pause_apply();
+}
+
+void G_PauseMusicLeave(void) {
+    s_music_left = true;
+    pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
 }
 
 bool G_MatchPaused(void) {

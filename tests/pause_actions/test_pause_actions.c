@@ -91,6 +91,11 @@ int S_GameplayHold(bool held) {
     return s_audio;
 }
 
+int S_MusicGain(float gain, uint32_t milliseconds) {
+    note("gain%d/%u ", (int)gain, (unsigned)milliseconds);
+    return s_audio;
+}
+
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     Test_Check(strength == 0.0f && milliseconds == 0u, "the pause only ever stops a motor");
     if (player == 0) {
@@ -160,6 +165,10 @@ int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival) {
 
 void G_PauseHoldBlack(void) {
     note("black ");
+}
+
+void G_MusicCut(void) {
+    note("cut ");
 }
 
 void G_MusicPlay(uint32_t track) {
@@ -368,12 +377,12 @@ static void options_keeps_the_clock_stopped(void) {
                "leaving the bay runs the clock");
 
     s_log[0] = '\0';
-    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "hold1 still open1 ") == 0 && G_MatchPaused(),
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "hold1 gain0/1000 still open1 ") == 0 && G_MatchPaused(),
                "opening the bay stops the clock and sounds nothing");
 
     s_log[0] = '\0';
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_RESUME, 0) == MOTECH_OK &&
-                   strcmp(s_log, "hold0 close1 ") == 0 && !G_MatchPaused(),
+                   strcmp(s_log, "hold0 gain1/1000 close1 ") == 0 && !G_MatchPaused(),
                "resuming lets the sounds go on once");
 }
 
@@ -483,7 +492,7 @@ static void quickmatch_skip(void) {
                "the skip is taken");
     Test_Check(strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(), "the skip whooshes, and the match stands until the screen is black");
     s_log[0] = '\0';
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black hold0 release close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black hold0 gain1/1000 release close31 close32 close1 start ") == 0,
                "shuffle, release, close and start run in that order, with no screen mode and no "
                "setup screen");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a skip never writes session mode 8");
@@ -505,14 +514,14 @@ static void cup_skip(void) {
     s_stage_answer = 1;
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black hold0 release close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black hold0 gain1/1000 release close31 close32 close1 start ") == 0,
                "a cup skip starts a stage");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a cup skip never writes session mode 8");
 
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 hold0 close31 close32 close1 open20 ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 hold0 gain1/1000 close31 close32 close1 open20 ") == 0,
                "with no next stage the match is released and the setup screen opens");
     Test_Check(g_gameSession.mode == TORN_DOWN_MODE,
                "leaving for the setup screen tears the match down");
@@ -526,9 +535,12 @@ static void cup_skip(void) {
 static void quits(int quick, const char *after) {
     paused_match(quick, 0);
     Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK, "the quit is taken");
-    Test_Check(strcmp(s_log, "whoosh3715/11 music52 ") == 0, "one whoosh, its sweep and one start of the menu music");
+    Test_Check(strcmp(s_log, "whoosh3715/11 cut music52 gain1/50 ") == 0,
+               "one whoosh, its sweep and the menu music at full gain in place of the match's");
     Test_Check(g_gameSession.mode == MATCH_MODE && G_MatchPaused(), "the match stands paused under the sweep");
     s_log[0] = '\0';
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
+    Test_Check(s_log[0] == '\0', "the standing bay does not mute the menu music again");
     Test_Check(arrive() == MOTECH_OK && strcmp(s_log, after) == 0, "behind the black the match goes and the exit screen opens");
     Test_Check(g_gameSession.mode == TORN_DOWN_MODE && !G_MatchPaused(), "a quit writes mode 8");
 }
@@ -606,10 +618,10 @@ static void a_local_pause_freezes_the_match(void) {
     s_log[0] = '\0';
     Test_Check(shows(0, 0, 0), "a running match");
     Test_Check(G_PauseOpen(&g_gameSettings.defaults) == MOTECH_OK && shows(1, 1, 1), "the bay freezes a local match");
-    Test_Check(strcmp(s_log, "hold1 still open1 ") == 0, "the gameplay sounds are held and the motors stop");
+    Test_Check(strcmp(s_log, "hold1 gain0/1000 still open1 ") == 0, "the gameplay sounds are held and the motors stop");
     s_log[0] = '\0';
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && shows(0, 0, 0), "the match runs again");
-    Test_Check(strcmp(s_log, "hold0 close1 ") == 0, "the gameplay sounds are released");
+    Test_Check(strcmp(s_log, "hold0 gain1/1000 close1 ") == 0, "the gameplay sounds are released");
 }
 
 /** In a networked match the bay opens, the sounds are held and the motors stop, and the world runs on. */
@@ -619,7 +631,7 @@ static void a_networked_pause_does_not_freeze_the_world(void) {
     s_log[0] = '\0';
     Test_Check(G_PauseOpen(&g_gameSettings.defaults) == MOTECH_OK && shows(0, 1, 1) && G_MatchPaused(),
                "the bay opens over a world that runs on");
-    Test_Check(strcmp(s_log, "hold1 still open1 ") == 0, "the local sounds and motors still stop");
+    Test_Check(strcmp(s_log, "hold1 gain0/1000 still open1 ") == 0, "the local sounds and motors still stop");
     G_PauseSession(MOTECH_PAUSE_SOLO);
     Test_Check(shows(1, 1, 1), "a paused match that leaves the network freezes");
     G_PauseSession(MOTECH_PAUSE_NETWORKED);

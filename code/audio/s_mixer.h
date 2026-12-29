@@ -199,6 +199,16 @@ bool S_MixerVoiceActive(const S_Mixer *mixer, int voice);
 int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
 
 /**
+ * Sets the gain of the music as a whole, on top of every fade. It stays for every later song, and at 0 the song plays on
+ * unheard and keeps its place.
+ * @param mixer The mixer.
+ * @param gain Target linear gain, 0 to 1.
+ * @param milliseconds Ramp time, 0 for the few milliseconds that keep the change free of a pop.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
+ */
+int S_MixerMusicGain(S_Mixer *mixer, float gain, uint32_t milliseconds);
+
+/**
  * Starts a song once the one still playing has faded to silence. The mixer takes the song and frees it on the thread of
  * the producer after it ended, was replaced or was stopped.
  * @param mixer The mixer.

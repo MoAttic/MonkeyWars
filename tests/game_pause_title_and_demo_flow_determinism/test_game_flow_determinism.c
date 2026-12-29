@@ -308,6 +308,12 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     return MOTECH_OK;
 }
 
+int S_MusicGain(float gain, uint32_t milliseconds) {
+    (void)gain;
+    (void)milliseconds;
+    return MOTECH_OK;
+}
+
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
     (void)gain;
     (void)loop;

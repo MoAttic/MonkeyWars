@@ -4,6 +4,7 @@
 #include "PORT/GAME_AUDIO.H"
 
 #include "audio/s_events.h"
+#include "audio/s_plugin.h"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 
@@ -178,6 +179,15 @@ void G_MusicPlay(uint32_t track) {
     const int status = S_MusicTrack(track, 1.0f, track == s_arena_music);
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT && status != MOTECH_ERR_FULL) {
         G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
+    }
+}
+
+void G_MusicCut(void) {
+    s_music = 0;
+    const int status = S_MusicStop();
+    /* A full ring leaves the song to the fade of the next track. */
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT && status != MOTECH_ERR_FULL) {
+        G_Fatal("the music did not stop: %s", motech_status_name(status));
     }
 }
 

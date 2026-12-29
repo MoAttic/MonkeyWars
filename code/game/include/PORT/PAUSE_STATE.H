@@ -5,7 +5,7 @@
  * @module The one pause of the game, a MoTechPause of motech/pause.h, owned by the game thread.
  *
  * Every reason and the session go through this module. It alone writes simFrozen, matchPaused and
- * rumbleHeld of g_gameSession, holds the gameplay sounds and stops the motors.
+ * rumbleHeld of g_gameSession, holds the gameplay sounds, stops the motors and mutes the music under the pause bay.
  */
 #include "motech/pause.h"
 
@@ -33,5 +33,8 @@ void G_PauseSession(MoTechPauseSession session);
  * @param held Whether the clock is held.
  */
 void G_PauseWorldHold(bool held);
+
+/** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
+void G_PauseMusicLeave(void);
 
 #endif

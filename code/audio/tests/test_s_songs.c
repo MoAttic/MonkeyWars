@@ -158,6 +158,29 @@ static void check_over(const MoTechCvar *volume, const S_MidiBank *bank)
     CHECK(S_MixerMusicDrain(nullptr) == MOTECH_ERR_INVALID);
 }
 
+/**
+ * The music gain takes a song out of the mix and back without ending or restarting it, as a pause does.
+ *
+ * @param volume The volume cvar, at 1.
+ * @param bank The bank.
+ */
+static void check_muted(const MoTechCvar *volume, const S_MidiBank *bank)
+{
+    S_Mixer *m = test_mixer(RATE, volume, volume);
+    CHECK(m != nullptr && S_MixerMusicPlay(m, song_of(bank), GAIN, true, 0) == MOTECH_OK);
+    CHECK(audible(m, SONG_FRAMES));
+    const size_t before = freed;
+    CHECK(S_MixerMusicGain(m, 0.0f, 1000) == MOTECH_OK);
+    CHECK(audible(m, RATE / 2)); /* half way down it still sounds */
+    (void)audible(m, (size_t)10 * RATE); /* the ramp ends and the echo dies away */
+    CHECK(!audible(m, SONG_FRAMES));
+    CHECK(S_MixerMusicDrain(m) == MOTECH_OK && freed == before); /* the song is not over */
+    CHECK(S_MixerMusicGain(m, 1.0f, 1000) == MOTECH_OK && audible(m, RATE));
+    CHECK(S_MixerMusicFade(m, 1.0f, 0) == MOTECH_OK && freed == before); /* the same song plays on */
+    CHECK(S_MixerMusicGain(m, 2.0f, 0) == MOTECH_ERR_INVALID && S_MixerMusicGain(nullptr, 1.0f, 0) == MOTECH_ERR_INVALID);
+    S_MixerDestroy(m);
+}
+
 /** A mixer that a second thread pulls, as the device does. */
 typedef struct Device {
     S_Mixer *mixer;
@@ -262,6 +285,7 @@ int main(void)
     S_MidiBank *bank = bank_make();
     check_live_render(volume, bank);
     check_over(volume, bank);
+    check_muted(volume, bank);
     check_freed_on_the_game_thread(cvars, volume, bank);
     check_most_songs(volume, bank);
     S_MidiBankFree(bank);

@@ -194,6 +194,14 @@ int S_GameplayHold(bool held) {
     return MOTECH_OK;
 }
 
+int S_MusicGain(float gain, uint32_t milliseconds) {
+    return MOTECH_OK;
+}
+
+int S_MusicStop(void) {
+    return MOTECH_OK;
+}
+
 /**
  * Takes the ears of a player.
  *

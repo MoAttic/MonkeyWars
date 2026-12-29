@@ -431,6 +431,18 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 }
 
 /**
+ * Ramps the gain of the music as a whole.
+ *
+ * @param gain The target gain.
+ * @param milliseconds The ramp time.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MusicGain(float gain, uint32_t milliseconds)
+{
+    return state.mixer ? S_MixerMusicGain(state.mixer, gain, milliseconds) : MOTECH_ERR_CONTRACT;
+}
+
+/**
  * Logs a failure of the audio side.
  *
  * @param what What failed.

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_text.h"
@@ -93,6 +94,8 @@ int main(int argc, char **argv)
     Test_Check(last == 1.0f, "the import ends whole");
     inst_rom_free(&rom);
     Test_Text(light, sizeof light, "%s/games/%s/ragewars-light.pk3", user, inst_game.game_id);
+    Test_Check(access(light, F_OK) != 0, "the extraction leaves the light to a step of its own");
+    Test_Check(!inst_assets_light(&inst_game, user, nullptr, nullptr, err, sizeof err), err);
     Test_Check(inst_light_current(light, edition) && !inst_light_current(light, "another"), "the light names its edition");
     digest_of(light, first);
 

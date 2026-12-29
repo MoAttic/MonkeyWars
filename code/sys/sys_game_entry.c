@@ -483,7 +483,8 @@ static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInbo
  * @param assets The installed pack.
  */
 static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
-    /* A pack of an older version of the game has no light yet. A level without it shows its original light. */
+    /* The inbox lights the packs it installs. One of an older version of the game has no light yet, or light of other files. A
+     * level without it shows its original light. */
     char unlit[512] = "";
     if (inst_assets_light(&inst_game, user_dir, startup_bar_progress, bar, unlit, sizeof unlit) != 0)
         (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
@@ -1508,10 +1509,6 @@ static void import_pending_roms(void) {
     InstInboxResult res = {0};
     if (inst_inbox_process(user_dir, extra, &importer, 1, backdrop_progress_cb, &prog, &res) != 0)
         (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
-    char unlit[512] = "";
-    if (res.installed_count > 0 &&
-        inst_assets_light(&inst_game, user_dir, backdrop_progress_cb, &prog, unlit, sizeof unlit) != 0)
-        (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
 }
 

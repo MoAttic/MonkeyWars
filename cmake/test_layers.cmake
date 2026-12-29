@@ -74,7 +74,7 @@ rage_test_layer(slice code/input/tests in_test_look_math)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game2 install_module install_world_pack install_media_pack
     install_catalog_real install_layout)
-rage_test_layer(slice packaging/native/tests pack_world pack_export_rom)
+rage_test_layer(slice packaging/native/tests pack_world pack_export_rom pack_multi_rom_real)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
 rage_test_layer(slice code/fighter/tests fighter_unit_gib_cast_rom)
 rage_test_layer(slice code/audio/tests

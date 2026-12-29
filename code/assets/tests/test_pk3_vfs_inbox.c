@@ -321,6 +321,13 @@ static void test_layered_vfs_and_hotswap(const char *root) {
     motech_vfs_destroy(vfs);
 }
 
+static void put_name(char *out, size_t cap, const char *text) {
+    const size_t size = strlen(text) + 1;
+    expect(size <= cap, "a name of the test fits");
+    if (size <= cap)
+        memcpy(out, text, size);
+}
+
 /* 3. Launch-time roms/ inbox scanner with a mocked MoTechPackImporter:
  *    - Recognized ROM -> builds atomic .pk3 -> the ROM stays in roms/ and is not extracted again while its pack is kept.
  *    - Rejects unrecognized/corrupt file -> NEVER deletes -> moves safely to roms/rejected/.
@@ -329,12 +336,25 @@ static void test_layered_vfs_and_hotswap(const char *root) {
 typedef struct {
     int calls;
     int identified;
-    bool stale; /* the installed pack is of an older version */
+    int loaded;      /* ROMs held in memory now */
+    int finished;    /* ends of a run */
+    int finish_code; /* what the end of a run returns */
+    bool stale;      /* the installed pack is of an older version */
+    char order[128]; /* the editions in the order of their extraction, each with a blank after it */
 } FakePluginCtx;
 
-static bool fake_identify(const char *path, char *edition_id, size_t edition_cap, char *edition_label,
+/* The editions of the mocked game in their order, and the first 8 bytes of their ROMs. */
+static const struct {
+    const char *id, *mark;
+} k_fake_editions[] = {
+    {"us-rev1", "RWUSREV1"}, {"us", "RWUSREV0"}, {"eu", "RWEUROPE"}, {"eu-x", "RWEUROPX"}, {"de", "RWGERMAN"},
+};
+enum { FAKE_EDITIONS = sizeof k_fake_editions / sizeof k_fake_editions[0] };
+
+static bool fake_identify(const char *path, void **media, char *edition_id, size_t edition_cap, char *edition_label,
                           size_t label_cap, char *err, size_t err_cap, void *ctx) {
-    ((FakePluginCtx *)ctx)->identified++;
+    FakePluginCtx *p = (FakePluginCtx *)ctx;
+    p->identified++;
     FILE *f = fopen(path, "rb");
     if (!f) {
         if (err && err_cap) (void)snprintf(err, err_cap, "cannot open file");
@@ -342,23 +362,40 @@ static bool fake_identify(const char *path, char *edition_id, size_t edition_cap
     }
     char hdr[16] = {0};
     const size_t n = fread(hdr, 1, 8, f);
-    if (fclose(f) == 0 && n == 8 && memcmp(hdr, "RWUSREV1", 8) == 0) {
-        (void)snprintf(edition_id, edition_cap, "us-rev1");
-        (void)snprintf(edition_label, label_cap, "Rage Wars US Rev 1");
+    const bool read = fclose(f) == 0 && n == 8;
+    for (size_t i = 0; read && i < FAKE_EDITIONS; ++i) {
+        if (memcmp(hdr, k_fake_editions[i].mark, 8) != 0)
+            continue;
+        put_name(edition_id, edition_cap, k_fake_editions[i].id);
+        put_name(edition_label, label_cap, "Rage Wars");
+        const char **rom = malloc(sizeof *rom);
+        if (!rom)
+            return false;
+        *rom = k_fake_editions[i].id;
+        *media = (void *)rom;
+        p->loaded++;
         return true;
     }
     if (err && err_cap) (void)snprintf(err, err_cap, "unrecognized header");
     return false;
 }
 
-static int fake_extract(const char *src_path, const char *user_dir, InstImportProgressFn progress,
-                        void *progress_ctx, char *out_pk3, size_t out_pk3_cap, char *err, size_t err_cap, void *ctx) {
-    (void)src_path;
+static void fake_release(void *media, void *ctx) {
+    ((FakePluginCtx *)ctx)->loaded--;
+    free(media);
+}
+
+static int fake_extract(const void *media, const char *user_dir, InstImportProgressFn progress, void *progress_ctx,
+                        char *out_pk3, size_t out_pk3_cap, char *err, size_t err_cap, void *ctx) {
+    const char *edition = *(const char *const *)media;
     FakePluginCtx *p = (FakePluginCtx *)ctx;
     p->calls++;
+    const size_t used = strlen(p->order);
+    put_name(p->order + used, sizeof p->order - used, edition);
+    put_name(p->order + strlen(p->order), sizeof p->order - strlen(p->order), " ");
     if (progress)
         progress(0.5f, "writing fake pk3", progress_ctx);
-    (void)snprintf(out_pk3, out_pk3_cap, "%s/games/ragewars/us-rev1.pk3", user_dir);
+    (void)snprintf(out_pk3, out_pk3_cap, "%s/games/ragewars/%s.pk3", user_dir, edition);
     const char *names[] = {"pack.json", "fonts/font.png"};
     const char *bodies[] = {"{\"format\":5}", "FONT_EXTRACTED"};
     if (build_archive(out_pk3, names, bodies, 2) != 0) {
@@ -370,17 +407,24 @@ static int fake_extract(const char *src_path, const char *user_dir, InstImportPr
     return 0;
 }
 
-static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap,
-                       void *ctx) {
+static size_t fake_rank(const char *edition_id, void *ctx) {
     (void)ctx;
-    Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, err, err_cap);
-    if (!pk3)
-        return -1;
-    const bool ok = Pack_Pk3Verify(pk3, err, err_cap) == MOTECH_OK && !Pack_Pk3Exists(pk3, "rom.z64");
-    Pack_Pk3Close(pk3);
-    if (ok && edition_id && edition_cap)
-        (void)snprintf(edition_id, edition_cap, "us-rev1");
-    return ok ? 0 : -1;
+    size_t rank = 0;
+    while (rank < FAKE_EDITIONS && strcmp(k_fake_editions[rank].id, edition_id) != 0)
+        ++rank;
+    return rank;
+}
+
+static int fake_finish(const char *user_dir, InstImportProgressFn progress, void *progress_ctx, char *err,
+                       size_t err_cap, void *ctx) {
+    (void)user_dir;
+    FakePluginCtx *p = (FakePluginCtx *)ctx;
+    p->finished++;
+    if (progress)
+        progress(1.0f, "lit", progress_ctx);
+    if (p->finish_code)
+        put_name(err, err_cap, "no light");
+    return p->finish_code;
 }
 
 /* dir/leaf, checked to fit. */
@@ -389,13 +433,19 @@ static void join_path(char *out, size_t cap, const char *dir, const char *leaf) 
     expect(wrote > 0 && (size_t)wrote < cap, "a fixture path fits");
 }
 
-static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
-    const FakePluginCtx *p = (const FakePluginCtx *)ctx;
+static bool fake_installed(const char *user_dir, const char *edition_id) {
     char leaf[128], pk3[1100];
     const int wrote = snprintf(leaf, sizeof leaf, "games/ragewars/%s.pk3", edition_id);
     expect(wrote > 0 && (size_t)wrote < sizeof leaf, "a pack name fits");
     join_path(pk3, sizeof pk3, user_dir, leaf);
-    return !p->stale && access(pk3, F_OK) == 0;
+    return access(pk3, F_OK) == 0;
+}
+
+/* The pack of us-rev1 leaves us nothing to add. */
+static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
+    if (((const FakePluginCtx *)ctx)->stale)
+        return false;
+    return fake_installed(user_dir, edition_id) || (!strcmp(edition_id, "us") && fake_installed(user_dir, "us-rev1"));
 }
 
 static MoTechPackImporter fake_importer(FakePluginCtx *ctx) {
@@ -404,8 +454,10 @@ static MoTechPackImporter fake_importer(FakePluginCtx *ctx) {
         .display_name = "Turok: Rage Wars",
         .identify = fake_identify,
         .extract_pk3 = fake_extract,
-        .verify_pk3 = fake_verify,
+        .release = fake_release,
+        .rank = fake_rank,
         .keeps_pack = fake_keeps,
+        .finish = fake_finish,
         .version = "1.0.0",
         .ctx = ctx,
     };
@@ -449,6 +501,82 @@ static void test_retained_rom(const char *root) {
 
     ctx.stale = false;
     expect(remove(pk3) == 0 && inst_inbox_has_pending(user, NULL, &plugin, 1), "a missing pack is pending");
+}
+
+/* What the loading bar was told: the last fraction, which never falls, and the last text. */
+typedef struct {
+    float fraction;
+    bool fell;
+    char stage[64];
+} FakeBar;
+
+static void fake_bar(float fraction, const char *stage, void *ctx) {
+    FakeBar *bar = (FakeBar *)ctx;
+    bar->fell = bar->fell || fraction < bar->fraction;
+    bar->fraction = fraction;
+    put_name(bar->stage, sizeof bar->stage, stage);
+}
+
+/* Five editions and a second copy of one. The files are named so that their names sort against the editions. */
+static void seed_editions(const char *user) {
+    static const char *const files[][2] = {
+        {"roms/a.z64", "RWGERMAN"}, {"roms/b.z64", "RWEUROPX"}, {"roms/c.z64", "RWEUROPE"},
+        {"roms/d.z64", "RWUSREV0"}, {"roms/e.z64", "RWUSREV1"}, {"roms/f.z64", "RWEUROPE"},
+    };
+    for (size_t i = 0; i < sizeof files / sizeof files[0]; ++i) {
+        char rom[1100];
+        join_path(rom, sizeof rom, user, files[i][0]);
+        expect(write_text(rom, files[i][1]) == 0, "seed a ROM of an edition");
+    }
+}
+
+/* Many ROMs in one run: the first edition is extracted first, no edition twice, and the run ends once. */
+static void test_many_editions(const char *root) {
+    char user[1024], path[1100];
+    join_path(user, sizeof user, root, "many_user");
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of many editions");
+    seed_editions(user);
+    FakePluginCtx ctx = {0};
+    const MoTechPackImporter plugin = fake_importer(&ctx);
+    InstInboxResult res = {0};
+    FakeBar bar = {0};
+    expect(inst_inbox_process(user, NULL, &plugin, 1, fake_bar, &bar, &res) == 0, "a run over many editions");
+    expect(strcmp(ctx.order, "us-rev1 eu eu-x de ") == 0, "the editions are extracted in their order, each one once");
+    expect(res.installed_count == 4 && res.current_count == 2, "the superseded edition and the second copy need no pack");
+    expect(ctx.identified == 6 && ctx.loaded == 0, "each ROM is loaded once and freed");
+    expect(ctx.finished == 1, "the levels are lit once, after the last pack");
+    expect(strcmp(res.working, "us-rev1") == 0, "the run ends on the edition that plays");
+    expect(!bar.fell && bar.fraction == 1.0f && strcmp(bar.stage, "lit") == 0, "the bar only grows and ends full");
+
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "no edition is pending at the next start");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "the next start");
+    expect(res.installed_count == 0 && res.current_count == 6, "every ROM is current");
+    expect(ctx.calls == 4 && ctx.identified == 6 && ctx.finished == 1, "nothing is read, extracted or lit again");
+
+    join_path(path, sizeof path, user, "games/ragewars/us-rev1.pk3");
+    expect(remove(path) == 0, "remove the first pack");
+    join_path(path, sizeof path, user, "roms/e.z64");
+    expect(remove(path) == 0, "remove its ROM");
+    ctx.order[0] = '\0';
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "the superseded edition is pending without the later one");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "a start without the first edition");
+    expect(strcmp(ctx.order, "us ") == 0 && ctx.finished == 2 && ctx.loaded == 0, "the edition that was superseded is extracted");
+}
+
+/* A run that installs nothing has no end step, and one whose end step fails keeps its packs. */
+static void test_finish(const char *root) {
+    char user[1024], rom[1100];
+    join_path(user, sizeof user, root, "finish_user");
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of the end step");
+    FakePluginCtx ctx = {.finish_code = -1};
+    const MoTechPackImporter plugin = fake_importer(&ctx);
+    InstInboxResult res = {0};
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0 && ctx.finished == 0, "an empty run ends at once");
+    join_path(rom, sizeof rom, user, "roms/rage.z64");
+    expect(write_text(rom, "RWGERMAN") == 0, "seed one ROM");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0 && ctx.finished == 1, "a failed end is no failed run");
+    expect(res.installed_count == 1 && !res.io_error, "the pack stays installed");
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "and is not extracted again");
 }
 
 /* The extra folder feeds the inbox and is never written: no file in it moves, changes or goes. */
@@ -608,6 +736,8 @@ int main(void) {
     test_layered_vfs_and_hotswap(root);
     test_roms_inbox_scanner(root);
     test_retained_rom(root);
+    test_many_editions(root);
+    test_finish(root);
     test_extra_rom_dir(root);
     test_stage_keeps_other_rom(root);
     rm_tree(root);

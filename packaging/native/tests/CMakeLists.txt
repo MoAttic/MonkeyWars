@@ -173,6 +173,20 @@ if(TARGET rage_install)
     target_compile_options(test_light_import PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME pack_light_import COMMAND test_light_import "${CMAKE_CURRENT_BINARY_DIR}/light_import" "${RAGE_DECOMP_ROM}")
     set_tests_properties(pack_light_import PROPERTIES LABELS slice TIMEOUT 300 SKIP_RETURN_CODE 77)
+    # Several editions beside each other: which ROM is extracted, which pack plays and what a pack beside another holds.
+    add_executable(test_multi_rom test_multi_rom.c)
+    set_target_properties(test_multi_rom PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF RAGE_LIGHT_FILES ON)
+    target_link_libraries(test_multi_rom PRIVATE rage_install motech_pack)
+    if(NOT MSVC)
+        target_compile_options(test_multi_rom PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+    add_test(NAME pack_multi_rom COMMAND test_multi_rom "${CMAKE_CURRENT_BINARY_DIR}/multi_rom")
+    set_tests_properties(pack_multi_rom PROPERTIES LABELS unit)
+    # The same over the real ROMs, when RAGE_INSTALL_ROM_DIR holds all five baserom.<edition>.z64, else it skips.
+    set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
+    add_test(NAME pack_multi_rom_real COMMAND test_multi_rom "${CMAKE_CURRENT_BINARY_DIR}/multi_rom_real"
+        "${RAGE_INSTALL_ROM_DIR}")
+    set_tests_properties(pack_multi_rom_real PROPERTIES LABELS slice TIMEOUT 900 SKIP_RETURN_CODE 77)
 endif()
 
 # The importer over mocked exporters, zip writer, catalog and pack reader: only inst_import.c is real.

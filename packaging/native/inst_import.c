@@ -89,12 +89,13 @@ static void emit_progress(InstImportProgressFn fn, void *ctx, float frac, const 
 
 typedef struct {
     InstZipWriter *zip;     /* non-null when streaming to .pk3 */
-    InstCatalog *catalog;   /* learns every file streamed to the .pk3 */
+    InstCatalog *catalog;   /* learns every file streamed to a whole .pk3, nullptr for a pack beside another */
+    const Pack_Pk3 *beside; /* the pack whose files are left out where they are the same, nullptr for a whole pack */
     const char *stage_root; /* prefix stripped from full paths handed to InstWriteFile */
     size_t stage_len;
     InstImportProgressFn progress;
     void *progress_ctx;
-    size_t files; /* streamed so far */
+    size_t files; /* streamed or left out so far */
 } ImportSink;
 
 /* The packs of the supported ROMs hold 23112 to 23315 files. */
@@ -114,15 +115,31 @@ static void sink_report(const ImportSink *sink, const char *verb, const char *wh
     emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN * (written < 1.0f ? written : 1.0f), text);
 }
 
+/* Tells whether the pack that this one stands beside holds the same file. */
+static bool held_beside(const Pack_Pk3 *beside, const char *rel, const uint8_t *bytes, size_t size)
+{
+    void *held = nullptr;
+    size_t held_size = 0;
+    if (!beside || Pack_Pk3Read(beside, rel, size, &held, &held_size) != MOTECH_OK) return false;
+    const bool same = held_size == size && memcmp(held, bytes, size) == 0;
+    free(held);
+    return same;
+}
+
+/* Streams one file to the .pk3, or leaves it out where the pack beside it holds the same one. */
+static int sink_stream(ImportSink *sink, const char *rel, const uint8_t *bytes, size_t size)
+{
+    const bool held = held_beside(sink->beside, rel, bytes, size);
+    if (!held && inst_zip_writer_add(sink->zip, rel, bytes, size) != 0) return -1;
+    if (sink->catalog && inst_catalog_file(sink->catalog, rel, bytes, size)) return -1;
+    ++sink->files;
+    sink_report(sink, held ? "Comparing " : "Writing ", rel);
+    return 0;
+}
+
 static int sink_write_rel(ImportSink *sink, const char *rel, const uint8_t *bytes, size_t size)
 {
-    if (sink->zip) {
-        if (inst_zip_writer_add(sink->zip, rel, bytes, size) != 0 || inst_catalog_file(sink->catalog, rel, bytes, size))
-            return -1;
-        ++sink->files;
-        sink_report(sink, "Writing ", rel);
-        return 0;
-    }
+    if (sink->zip) return sink_stream(sink, rel, bytes, size);
     const int status = motech_fs_write_file(motech_fs_host(), sink->stage_root, rel, bytes, size);
     if (status == MOTECH_OK) return 0;
     errno = status == MOTECH_ERR_NOMEM ? ENOMEM : EIO;
@@ -334,7 +351,7 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
         errno = EBADMSG;
         return -1;
     }
-    emit_progress(progress, progress_ctx, 0.0f, "Checking every checksum of the pack");
+    emit_progress(progress, progress_ctx, 0.0f, "Validating checksums");
     if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
         Pack_Pk3Close(pk3);
         if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
@@ -437,21 +454,176 @@ static void read_back_progress(float fraction, const char *stage, void *ctx)
     emit_progress(read->outer, read->outer_ctx, WRITE_SPAN + (1.0f - WRITE_SPAN) * fraction, stage);
 }
 
+/* The parts of a cartridge that an import reads. */
+typedef struct {
+    const InstRom *rom;
+    const uint8_t *cart;
+    const InstPackSlice *audio, *graphics, *world;
+    const InstTextFacts *facts;
+} ImportSource;
+
+static bool slice_fits(const InstPackSlice *slice, const InstRom *rom)
+{
+    return slice->offset <= rom->size && slice->size <= rom->size - slice->offset;
+}
+
+/* Finds the parts of a cartridge. False when one is missing or reaches past its end. */
+static bool find_source(ImportSource *source, const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices,
+                        size_t count)
+{
+    const bool loaded = rom && rom->bytes;
+    if (!loaded || !cart || !slices) return false;
+    *source = (ImportSource){
+        .rom = rom,
+        .cart = cart,
+        .audio = find_slice(slices, count, "audio"),
+        .graphics = find_slice(slices, count, "graphics"),
+        .world = find_slice(slices, count, "world"),
+        .facts = rom->dump ? inst_text_facts(rom->dump->id) : nullptr,
+    };
+    const InstPackSlice *const parts[] = {source->audio, source->graphics, source->world};
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; ++i)
+        if (!parts[i] || !slice_fits(parts[i], rom)) return false;
+    return source->facts != nullptr;
+}
+
+/* The sounds, the songs and the cues that name them. */
+static int import_sounds(const ImportSource *source, const char *scratch, ImportSink *sink, InstImportCounts *counts)
+{
+    InstCueList cues = {0}, tracks = {0};
+    sink_report(sink, "Reading ", "the sounds and songs");
+    int result = import_audio_into(source->rom, source->audio, sink, counts, &cues, &tracks);
+    const bool silent = !counts->sounds || !counts->songs;
+    if (!result && silent) {
+        errno = EILSEQ;
+        result = -1;
+    }
+    if (!result) result = inst_cues_write(scratch, &cues, &tracks, sink_write_full);
+    inst_cue_free(&cues);
+    inst_cue_free(&tracks);
+    return result;
+}
+
+/* The text, the pictures and the models: all in which an edition differs from another to the eye. */
+static int import_looks(const ImportSource *source, const char *scratch, ImportSink *sink, InstImportCounts *counts)
+{
+    const InstRom *rom = source->rom;
+    const uint8_t *graphics = rom->bytes + source->graphics->offset, *world = rom->bytes + source->world->offset;
+    InstExportCounts exported = {0};
+    sink_report(sink, "Reading ", "the menu textures");
+    if (import_images_into(rom, source->graphics, sink, counts)) return -1;
+    if (!counts->images) {
+        errno = EILSEQ;
+        return -1;
+    }
+    sink_report(sink, "Reading ", "the boot art and text");
+    if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full)) return -1;
+    if (inst_text_export(scratch, source->facts, source->cart, rom->size, graphics, source->graphics->size, sink_write_full))
+        return -1;
+    sink_report(sink, "Reading ", "the world textures");
+    if (inst_export_world(scratch, world, source->world->size, sink_write_full, &exported)) return -1;
+    counts->world_images = exported.images;
+    counts->models = exported.models;
+    return inst_images_export_sprites(scratch, world, source->world->size, sink_write_full, &counts->sprites);
+}
+
+/* The levels, and then the catalog. It walks the cartridge tables on its own and refuses a pack that lacks any entry of
+ * them. */
+static int import_levels(const ImportSource *source, const char *scratch, ImportSink *sink, InstImportCounts *counts,
+                         char *err, size_t err_cap)
+{
+    const InstRom *rom = source->rom;
+    sink_report(sink, "Reading ", "the levels");
+    if (inst_export_levels(scratch, rom->bytes + source->world->offset, source->world->size, sink_write_full, &counts->levels))
+        return -1;
+    const InstCatalogSource tables = {.rom = rom->bytes, .cart = source->cart, .size = rom->size, .audio = source->audio,
+                                      .graphics = source->graphics, .world = source->world, .facts = source->facts};
+    sink_report(sink, "Checking ", "every cartridge table");
+    char *text = nullptr;
+    size_t size = 0;
+    if (inst_catalog_cart(sink->catalog, &tables, err, err_cap) ||
+        inst_catalog_finish(sink->catalog, &text, &size, err, err_cap))
+        return -1;
+    const int result = inst_zip_writer_add(sink->zip, INST_CATALOG_FILE, text, size);
+    free(text);
+    return result;
+}
+
+/* Streams the files of the pack and pack.json last. A pack beside another takes no sound and no level: the game reads
+ * those from the other one alone. */
+static int import_files(const ImportSource *source, const char *scratch, ImportSink *sink, const InstImportManifest *manifest,
+                        InstImportCounts *counts, char *err, size_t err_cap)
+{
+    const bool whole = !sink->beside;
+    if (whole && import_sounds(source, scratch, sink, counts)) return -1;
+    if (import_looks(source, scratch, sink, counts)) return -1;
+    if (whole && import_levels(source, scratch, sink, counts, err, err_cap)) return -1;
+    if (!manifest->text || !manifest->size) return 0;
+    sink_report(sink, "Writing ", INST_PACK_FILE);
+    return inst_zip_writer_add(sink->zip, INST_PACK_FILE, manifest->text, manifest->size);
+}
+
+/* Writes the pack through a new writer, which is finished or gone afterwards. */
+static int write_pack(const ImportSource *source, const char *scratch, ImportSink *sink, const InstImportManifest *manifest,
+                      const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap)
+{
+    char why[256] = "";
+    sink->zip = inst_zip_writer_create(pk3_path, why, sizeof why);
+    if (!sink->zip) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot create pk3: %s", why);
+        return -1;
+    }
+    if (err && err_cap) err[0] = '\0';
+    g_active_sink = sink;
+    const int result = import_files(source, scratch, sink, manifest, counts, err, err_cap);
+    g_active_sink = nullptr;
+    if (result) {
+        const int saved = errno ? errno : EIO;
+        inst_zip_writer_abort(sink->zip);
+        if (err && err_cap && !err[0]) snprintf(err, err_cap, "ROM extraction failed: %s", strerror(saved));
+        errno = saved;
+        return -1;
+    }
+    emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN, "Flushing the pack to the disk");
+    if (inst_zip_writer_finish(sink->zip, why, sizeof why) == 0) return 0;
+    if (err && err_cap) snprintf(err, err_cap, "cannot finalize pk3: %s", why);
+    return -1;
+}
+
+/* Opens what the sink needs, the pack beside this one or else the catalog of a whole one, and writes the pack. */
+static int write_into(const ImportSource *source, const char *scratch, ImportSink *sink, const InstImportManifest *manifest,
+                      const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap)
+{
+    char why[256] = "";
+    Pack_Pk3 *beside = manifest->beside_path ? Pack_Pk3Open(manifest->beside_path, why, sizeof why) : nullptr;
+    if (manifest->beside_path && !beside) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open %s: %s", manifest->beside_path, why);
+        errno = EBADMSG;
+        return -1;
+    }
+    sink->beside = beside;
+    sink->catalog = beside ? nullptr : inst_catalog_new(source->rom->dump->id);
+    int result = -1;
+    if (beside || sink->catalog)
+        result = write_pack(source, scratch, sink, manifest, pk3_path, counts, err, err_cap);
+    else if (err && err_cap)
+        snprintf(err, err_cap, "ROM extraction failed: %s", strerror(ENOMEM));
+    const int saved = errno;
+    inst_catalog_free(sink->catalog);
+    if (beside) Pack_Pk3Close(beside);
+    errno = saved;
+    return result;
+}
+
 int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
-                          const char *manifest_text, size_t manifest_size, const char *pk3_path,
-                          InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
-                          char *err, size_t err_cap)
+                          const InstImportManifest *manifest, const char *pk3_path, InstImportProgressFn progress,
+                          void *progress_ctx, InstImportCounts *counts, char *err, size_t err_cap)
 {
     InstImportCounts local = {0};
+    ImportSource source;
     if (!counts) counts = &local;
     *counts = (InstImportCounts){0};
-    const InstPackSlice *audio = rom && slices && pk3_path ? find_slice(slices, count, "audio") : nullptr;
-    const InstPackSlice *graphics = audio ? find_slice(slices, count, "graphics") : nullptr;
-    const InstPackSlice *world = graphics ? find_slice(slices, count, "world") : nullptr;
-    const InstTextFacts *facts = world && rom->dump ? inst_text_facts(rom->dump->id) : nullptr;
-    if (!facts || !cart || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
-        graphics->offset > rom->size || graphics->size > rom->size - graphics->offset || world->offset > rom->size ||
-        world->size > rom->size - world->offset) {
+    if (!manifest || !pk3_path || !find_source(&source, rom, cart, slices, count)) {
         if (err && err_cap) snprintf(err, err_cap, "invalid ROM slices");
         errno = EINVAL;
         return -1;
@@ -470,106 +642,20 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         if (err && err_cap) snprintf(err, err_cap, "cannot create scratch dir: %s", strerror(errno));
         return -1;
     }
-
-    char zerr[256] = "";
-    InstZipWriter *writer = inst_zip_writer_create(pk3_path, zerr, sizeof zerr);
-    if (!writer) {
-        const int saved = errno;
-        remove_scratch_tree(scratch);
-        if (err && err_cap) snprintf(err, err_cap, "cannot create pk3: %s", zerr);
-        errno = saved;
-        return -1;
-    }
-
-    InstCatalog *catalog = inst_catalog_new(rom->dump->id);
-    char *catalog_text = nullptr;
-    size_t catalog_size = 0;
-    ImportSink sink = {
-        .zip = writer,
-        .catalog = catalog,
-        .stage_root = scratch,
-        .stage_len = strlen(scratch),
-        .progress = progress,
-        .progress_ctx = progress_ctx,
-    };
-    g_active_sink = &sink;
-
-    InstCueList cues = {0}, tracks = {0};
-    InstExportCounts exported = {0};
-    int result = -1;
-    if (err && err_cap) err[0] = 0;
-    if (!catalog) goto fail;
-
-    sink_report(&sink, "Reading ", "the sounds and songs");
-    if (import_audio_into(rom, audio, &sink, counts, &cues, &tracks)) goto fail;
-    sink_report(&sink, "Reading ", "the menu textures");
-    if (import_images_into(rom, graphics, &sink, counts)) goto fail;
-    if (!counts->sounds || !counts->songs || !counts->images) {
-        errno = EILSEQ;
-        goto fail;
-    }
-    sink_report(&sink, "Reading ", "the cues, boot art and text");
-    if (inst_cues_write(scratch, &cues, &tracks, sink_write_full)) goto fail;
-    if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full) ||
-        inst_text_export(scratch, facts, cart, rom->size, rom->bytes + graphics->offset, graphics->size, sink_write_full))
-        goto fail;
-    sink_report(&sink, "Reading ", "the world textures");
-    if (inst_export_world(scratch, rom->bytes + world->offset, world->size, sink_write_full, &exported) ||
-        inst_images_export_sprites(scratch, rom->bytes + world->offset, world->size, sink_write_full, &counts->sprites))
-        goto fail;
-    counts->world_images = exported.images;
-    counts->models = exported.models;
-    counts->levels = exported.levels;
-
-    /* the catalog walks the cartridge tables on its own and refuses a pack that lacks any entry of them */
-    const InstCatalogSource source = {.rom = rom->bytes, .cart = cart, .size = rom->size, .audio = audio,
-                                      .graphics = graphics, .world = world, .facts = facts};
-    sink_report(&sink, "Checking ", "every cartridge table");
-    if (inst_catalog_cart(catalog, &source, err, err_cap) ||
-        inst_catalog_finish(catalog, &catalog_text, &catalog_size, err, err_cap) ||
-        inst_zip_writer_add(writer, INST_CATALOG_FILE, catalog_text, catalog_size))
-        goto fail;
-
-    if (manifest_text && manifest_size) {
-        sink_report(&sink, "Writing ", INST_PACK_FILE);
-        if (inst_zip_writer_add(writer, INST_PACK_FILE, manifest_text, manifest_size) != 0) goto fail;
-    }
-
-    g_active_sink = nullptr;
-    inst_cue_free(&cues);
-    inst_cue_free(&tracks);
-    inst_catalog_free(catalog);
-    free(catalog_text);
+    ImportSink sink = {.stage_root = scratch, .stage_len = strlen(scratch), .progress = progress, .progress_ctx = progress_ctx};
+    const int written = write_into(&source, scratch, &sink, manifest, pk3_path, counts, err, err_cap);
+    int saved = errno;
     remove_scratch_tree(scratch);
-
-    emit_progress(progress, progress_ctx, WRITE_SPAN, "Flushing the pack to the disk");
-    if (inst_zip_writer_finish(writer, zerr, sizeof zerr) != 0) {
-        if (err && err_cap) snprintf(err, err_cap, "cannot finalize pk3: %s", zerr);
-        return -1;
-    }
-    writer = nullptr;
+    errno = saved;
+    if (written) return -1;
 
     ReadBack read = {.outer = progress, .outer_ctx = progress_ctx};
     if (inst_import_validate_pk3(pk3_path, read_back_progress, &read, counts, err, err_cap) != 0) {
-        const int saved = errno;
+        saved = errno;
         (void)remove(pk3_path);
         errno = saved;
         return -1;
     }
     emit_progress(progress, progress_ctx, 1.0f, "Pack verified");
     return 0;
-
-fail: {
-    const int saved = errno ? errno : EIO;
-    g_active_sink = nullptr;
-    inst_cue_free(&cues);
-    inst_cue_free(&tracks);
-    inst_zip_writer_abort(writer);
-    inst_catalog_free(catalog);
-    free(catalog_text);
-    remove_scratch_tree(scratch);
-    if (err && err_cap && !err[0]) snprintf(err, err_cap, "ROM extraction failed: %s", strerror(saved));
-    errno = saved;
-    return result;
-}
 }

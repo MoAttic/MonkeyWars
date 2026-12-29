@@ -193,6 +193,7 @@ static bool map_menu_widgets(uint8_t *image, size_t bytes, const MenuArchiveLayo
 typedef struct {
     const char *cart;
     const char *version;
+    const char *superseded_by; /* the later revision of the same cartridge, which leaves this one nothing to add */
     const InstPackSlice *layout;
     size_t count;
     const InitializerCopy *initializers;
@@ -205,7 +206,7 @@ typedef struct {
 static const RageWarsPackRecipe ragewars_recipes[] = {
     {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-10", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0]},
-    {.cart = "us", .version = "ragewars-us-private-trial-9", .layout = us_rev1_layout,
+    {.cart = "us", .version = "ragewars-us-private-trial-9", .superseded_by = "us-rev1", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
      .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
      .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000},
@@ -229,6 +230,15 @@ static const RageWarsPackRecipe ragewars_recipes[] = {
 static const RageWarsPackRecipe *ragewars_recipe(const char *cart) {
     for (size_t i = 0; i < sizeof ragewars_recipes / sizeof ragewars_recipes[0]; i++) {
         if (!strcmp(cart, ragewars_recipes[i].cart))
+            return &ragewars_recipes[i];
+    }
+    return NULL;
+}
+
+/* The recipe that makes the packs of a version, NULL when this build has none. */
+static const RageWarsPackRecipe *recipe_of_version(const char *version) {
+    for (size_t i = 0; i < sizeof ragewars_recipes / sizeof ragewars_recipes[0]; i++) {
+        if (!strcmp(version, ragewars_recipes[i].version))
             return &ragewars_recipes[i];
     }
     return NULL;
@@ -459,13 +469,16 @@ static bool pack_line_current(const char *line, const RageWarsPackRecipe *recipe
     return !strncmp(line, recipe->version, length) && line[length] == ' ';
 }
 
-static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstDump *dump, const char *order) {
+static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstRom *rom, const RageWarsPackRecipe *beside) {
+    const InstDump *dump = rom->dump;
     *m = (InstManifest){.format = INST_FORMAT, .file_count = 0};
     snprintf(m->game, sizeof m->game, "%s", game_id_of(game));
     snprintf(m->dump, sizeof m->dump, "%s", dump->id);
     snprintf(m->dump_sha256, sizeof m->dump_sha256, "%s", dump->sha256);
-    snprintf(m->source_order, sizeof m->source_order, "%s", order);
+    snprintf(m->source_order, sizeof m->source_order, "%s", inst_order_name(rom->order));
     extracted_line(m->extracted, sizeof m->extracted, game, dump);
+    if (beside)
+        snprintf(m->beside, sizeof m->beside, "%s", beside->version);
 }
 
 static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *message) {
@@ -510,12 +523,20 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
 
 #define MEDIA_MISSING "the extracted game pack lacks its audio, music, fonts or textures. Re-select your ROM to extract it fresh"
 
+#define PACK_OLDER "the game pack was extracted by an older version. Supply your ROM again to extract it fresh"
+
+/* What a check found in a sound pack. */
+typedef struct {
+    const InstDump *dump;
+    const char *beside; /* the edition whose whole pack this one stands beside, NULL for a whole pack */
+} PackFound;
+
 /* Checks one .pk3 through its central directory and pack.json. payload_crc also reads every byte of every entry against
  * its CRC-32, which an import needs and a launch cannot afford on slow storage. */
 static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bool payload_crc,
-                                  const InstDump **out_dump, char *err, size_t err_cap) {
-    if (out_dump)
-        *out_dump = NULL;
+                                  PackFound *found, char *err, size_t err_cap) {
+    if (found)
+        *found = (PackFound){0};
     char reason[256] = "";
     Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
     if (!pk3) {
@@ -562,8 +583,7 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
     if (m.format < INST_FORMAT) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
-            snprintf(err, err_cap,
-                     "the game pack was extracted by an older version. Supply your ROM again to extract it fresh");
+            snprintf(err, err_cap, "%s", PACK_OLDER);
         return INST_ASSETS_OLDER;
     }
     const char *gid = game_id_of(game);
@@ -576,46 +596,66 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
         return INST_ASSETS_DAMAGED;
     }
     const RageWarsPackRecipe *recipe = ragewars_recipe(dump->id);
-    if (recipe && !pack_line_current(m.extracted, recipe)) {
+    const RageWarsPackRecipe *beside = m.beside[0] ? recipe_of_version(m.beside) : NULL;
+    const bool stale = recipe && !pack_line_current(m.extracted, recipe);
+    const bool stranded = m.beside[0] && !beside; /* it stands beside a pack of another version */
+    if (stale || stranded) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
-            snprintf(err, err_cap,
-                     "the game pack was extracted by an older version. Supply your ROM again to extract it fresh");
+            snprintf(err, err_cap, "%s", PACK_OLDER);
         return INST_ASSETS_OLDER;
     }
-    if (recipe && !pk3_media_complete(pk3)) {
+    if (recipe && !beside && !pk3_media_complete(pk3)) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
             snprintf(err, err_cap, "%s", MEDIA_MISSING);
         return INST_ASSETS_DAMAGED;
     }
     Pack_Pk3Close(pk3);
-    if (out_dump)
-        *out_dump = dump;
+    if (found)
+        *found = (PackFound){.dump = dump, .beside = beside ? beside->cart : NULL};
     if (err && err_cap)
         snprintf(err, err_cap, "verified");
-    return INST_ASSETS_OK;
+    return beside ? INST_ASSETS_BESIDE : INST_ASSETS_OK;
 }
 
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap) {
-    return check_pk3(game, pk3_path, true, out_dump, err, err_cap);
+    PackFound found;
+    const InstAssetsStatus status = check_pk3(game, pk3_path, true, &found, err, err_cap);
+    if (out_dump)
+        *out_dump = found.dump;
+    return status;
 }
 
-InstAssetsStatus inst_assets_look_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump, char *err,
-                                      size_t err_cap) {
-    return check_pk3(game, pk3_path, false, out_dump, err, err_cap);
+/* Checks the installed pack of an edition without its payload. */
+static InstAssetsStatus check_edition(const InstGame *game, const char *user, const char *edition_id, PackFound *found) {
+    char pk3[INST_PATH];
+    struct stat st;
+    if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, game_id_of(game), edition_id) >= (int)sizeof pk3)
+        return INST_ASSETS_IO;
+    if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
+        return INST_ASSETS_MISSING;
+    return check_pk3(game, pk3, false, found, NULL, 0);
+}
+
+/* True when an edition has a pack that plays on its own, in this version or in a newer one. */
+static bool edition_whole(const InstGame *game, const char *user, const char *edition_id) {
+    const InstAssetsStatus status = check_edition(game, user, edition_id, NULL);
+    return status == INST_ASSETS_OK || status == INST_ASSETS_NEWER;
 }
 
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id) {
-    char pk3[INST_PATH];
-    if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, game_id_of(game), edition_id) >= (int)sizeof pk3)
-        return false;
-    struct stat st;
-    if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
-        return false;
-    const InstAssetsStatus status = check_pk3(game, pk3, false, NULL, NULL, 0);
-    return status == INST_ASSETS_OK || status == INST_ASSETS_NEWER;
+    PackFound found = {0};
+    const InstAssetsStatus status = check_edition(game, user, edition_id, &found);
+    if (status == INST_ASSETS_OK || status == INST_ASSETS_NEWER)
+        return true;
+    if (status == INST_ASSETS_BESIDE)
+        return edition_whole(game, user, found.beside);
+    if (status != INST_ASSETS_MISSING)
+        return false; /* an installed pack is mounted, so a stale or damaged one is always made again */
+    const RageWarsPackRecipe *recipe = ragewars_recipe(edition_id);
+    return recipe && recipe->superseded_by && edition_whole(game, user, recipe->superseded_by);
 }
 
 /* The pack of the baked light, which stands beside the editions and is none. */
@@ -689,15 +729,17 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
         struct stat st;
         if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
             continue;
-        const InstDump *found = NULL;
+        PackFound found;
         char msg[512] = "";
         const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
         if (st_pk3 == INST_ASSETS_OK) {
-            take_pack(a, pk3, found);
+            take_pack(a, pk3, found.dump);
             return set(a, INST_ASSETS_OK, "verified");
         }
         if (st_pk3 == INST_ASSETS_NEWER)
             return set(a, st_pk3, msg);
+        if (st_pk3 == INST_ASSETS_BESIDE)
+            continue; /* it adds to the pack it stands beside and never plays alone */
         if (st_pk3 == INST_ASSETS_OLDER || worst_non_ok == INST_ASSETS_MISSING) {
             worst_non_ok = st_pk3;
             snprintf(worst_msg, sizeof worst_msg, "%s", msg);
@@ -716,16 +758,16 @@ static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, co
             char pk3[INST_PATH];
             if (join(pk3, sizeof pk3, games_dir, e->d_name))
                 continue;
-            const InstDump *found = NULL;
+            PackFound found;
             char msg[512] = "";
             const InstAssetsStatus st_pk3 = check_pk3(game, pk3, false, &found, msg, sizeof msg);
             if (st_pk3 == INST_ASSETS_OK) {
-                take_pack(a, pk3, found);
+                take_pack(a, pk3, found.dump);
                 worst_non_ok = INST_ASSETS_OK;
                 snprintf(worst_msg, sizeof worst_msg, "verified");
                 break;
             }
-            if (worst_non_ok == INST_ASSETS_MISSING) {
+            if (st_pk3 != INST_ASSETS_BESIDE && worst_non_ok == INST_ASSETS_MISSING) {
                 worst_non_ok = st_pk3;
                 snprintf(worst_msg, sizeof worst_msg, "%s", msg);
                 if (st_pk3 == INST_ASSETS_NEWER)
@@ -767,17 +809,110 @@ InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, con
     return status;
 }
 
-/* Shows one step of an extraction in its part of the whole. */
-typedef struct {
-    InstExtractProgressFn cb;
-    void *ctx;
-    float from, width;
-} Span;
+/* The whole pack of the first edition before this one in catalog order, beside which a new pack stands. Fills its path. NULL
+ * when the new pack must be whole. */
+static const RageWarsPackRecipe *pack_beside(const InstGame *game, const char *user, const char *edition_id, char *path,
+                                             size_t capacity) {
+    for (size_t i = 0; i < game->dump_count && strcmp(game->dumps[i].id, edition_id) != 0; ++i) {
+        const RageWarsPackRecipe *recipe = ragewars_recipe(game->dumps[i].id);
+        if (!recipe || check_edition(game, user, recipe->cart, NULL) != INST_ASSETS_OK)
+            continue;
+        const int n = snprintf(path, capacity, "%s/games/%s/%s.pk3", user, game_id_of(game), recipe->cart);
+        return n > 0 && (size_t)n < capacity ? recipe : NULL;
+    }
+    return NULL;
+}
 
-static void span_progress(float fraction, const char *stage, void *ctx) {
-    const Span *span = ctx;
-    if (span->cb)
-        span->cb(span->from + span->width * fraction, stage, span->ctx);
+/* One extraction, from the ROM to the pack that is not in its place yet. */
+typedef struct {
+    const InstGame *game;
+    const InstRom *rom;
+    const char *pk3; /* the partial pack */
+    InstImportManifest manifest;
+    InstExtractProgressFn cb;
+    void *cb_ctx;
+    char *err;
+    size_t capacity;
+} Extraction;
+
+/* Imports the cartridge by its recipe. The import reads every byte of its pack back, which is the one verification. */
+static int extract_recipe(const Extraction *x, const RageWarsPackRecipe *recipe) {
+    InstRom normalized = *x->rom;
+    if (recipe->initializer_count) {
+        normalized.bytes = normalize_initializers(x->rom, recipe);
+        if (!normalized.bytes) {
+            snprintf(x->err, x->capacity, "cannot normalize ROM initializers");
+            return -1;
+        }
+    }
+    fail_point("bytes", x->rom->size / 2);
+    const int rc = inst_import_media_pk3(&normalized, x->rom->bytes, recipe->layout, recipe->count, &x->manifest, x->pk3,
+                                         x->cb, x->cb_ctx, NULL, x->err, x->capacity);
+    if (normalized.bytes != x->rom->bytes)
+        free(normalized.bytes);
+    return rc;
+}
+
+/* Fills the pack of a dump without a recipe: its metadata and pack.json. */
+static int add_metadata(const Extraction *x, InstZipWriter *w) {
+    char meta[256];
+    const int n = snprintf(meta, sizeof meta, "{\"dump\":\"%s\",\"sha256\":\"%s\",\"size\":%u}\n", x->rom->dump->id,
+                           x->rom->sha256, (unsigned)x->rom->size);
+    if (x->cb)
+        x->cb(0.3f, "Writing pack metadata...", x->cb_ctx);
+    fail_point("bytes", x->rom->size / 2);
+    if (n <= 0 || inst_zip_writer_add(w, "data/cart_meta.json", meta, (size_t)n) != 0) {
+        snprintf(x->err, x->capacity, "cannot add cart metadata to pk3");
+        return -1;
+    }
+    fail_point("manifest", 0);
+    if (inst_zip_writer_add(w, INST_PACK_FILE, x->manifest.text, x->manifest.size) != 0) {
+        snprintf(x->err, x->capacity, "cannot add pack.json to pk3");
+        return -1;
+    }
+    return 0;
+}
+
+/* Writes and verifies the pack of a synthetic test dump without a Rage Wars recipe: a clean metadata-only STORE .pk3 (no
+ * rom.z64). */
+static int extract_metadata(const Extraction *x) {
+    char why[512] = "";
+    InstZipWriter *w = inst_zip_writer_create(x->pk3, why, sizeof why);
+    if (!w) {
+        snprintf(x->err, x->capacity, "cannot create %s: %s", x->pk3, why);
+        return -1;
+    }
+    if (add_metadata(x, w)) {
+        inst_zip_writer_abort(w);
+        return -1;
+    }
+    if (inst_zip_writer_finish(w, why, sizeof why) != 0) {
+        snprintf(x->err, x->capacity, "cannot finalize pk3: %s", why);
+        return -1;
+    }
+    if (x->cb)
+        x->cb(0.95f, "Verifying pack...", x->cb_ctx);
+    PackFound found;
+    if (check_pk3(x->game, x->pk3, true, &found, why, sizeof why) == INST_ASSETS_OK && found.dump == x->rom->dump)
+        return 0;
+    snprintf(x->err, x->capacity, "extracted pack failed verification: %s", why);
+    return -1;
+}
+
+/* Puts a verified pack into its place. */
+static int install_pack(const char *partial, const char *final, const char *games_dir, char *err, size_t capacity) {
+    fail_point("manifest", 0);
+    fail_point("rename", 0);
+#ifdef _WIN32
+    drop_partial(final);
+#endif
+    if (rename(partial, final) != 0) {
+        snprintf(err, capacity, "cannot install %s: %s", final, strerror(errno));
+        return -1;
+    }
+    if (sync_dir(games_dir))
+        fprintf(stderr, "installer: %s is installed, but %s cannot be flushed: %s\n", final, games_dir, strerror(errno));
+    return 0;
 }
 
 int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
@@ -787,16 +922,15 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
         snprintf(err, capacity, "only a supported dump can be extracted");
         return -1;
     }
-    const char *gid = game_id_of(game);
+    const char *gid = game_id_of(game), *edition = rom->dump->id;
     if (inst_user_prepare_game(user, gid) != 0) {
         snprintf(err, capacity, "cannot prepare %s/games/%s: %s", user, gid, strerror(errno));
         return -1;
     }
-    char games_dir[INST_PATH], tmp_pk3[INST_PATH], final_pk3[INST_PATH];
+    char games_dir[INST_PATH], tmp_pk3[INST_PATH], final_pk3[INST_PATH], beside_pk3[INST_PATH];
     if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user, gid) >= (int)sizeof games_dir ||
-        snprintf(tmp_pk3, sizeof tmp_pk3, "%s/.%s.pk3.tmp.%ld", games_dir, rom->dump->id, (long)getpid()) >=
-            (int)sizeof tmp_pk3 ||
-        snprintf(final_pk3, sizeof final_pk3, "%s/%s.pk3", games_dir, rom->dump->id) >= (int)sizeof final_pk3) {
+        snprintf(tmp_pk3, sizeof tmp_pk3, "%s/.%s.pk3.tmp.%ld", games_dir, edition, (long)getpid()) >= (int)sizeof tmp_pk3 ||
+        snprintf(final_pk3, sizeof final_pk3, "%s/%s.pk3", games_dir, edition) >= (int)sizeof final_pk3) {
         snprintf(err, capacity, "path too long");
         return -1;
     }
@@ -809,8 +943,10 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     drop_partial(tmp_pk3);
     fail_point("bytes", 0);
 
+    const RageWarsPackRecipe *recipe = ragewars_recipe(edition);
+    const RageWarsPackRecipe *beside = recipe ? pack_beside(game, user, edition, beside_pk3, sizeof beside_pk3) : NULL;
     InstManifest m;
-    manifest_for_pk3(&m, game, rom->dump, inst_order_name(rom->order));
+    manifest_for_pk3(&m, game, rom, beside);
     size_t manifest_len = 0;
     char *manifest_text = inst_manifest_text(&m, &manifest_len);
     if (!manifest_text || !manifest_len) {
@@ -818,97 +954,22 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
         snprintf(err, capacity, "cannot format pack.json");
         return -1;
     }
-
-    const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
-    const float import_part = inst_light_file_count ? 0.8f : 1.0f; /* the light takes the rest */
-    Span import = {cb, cb_ctx, 0.0f, import_part}, light = {cb, cb_ctx, import_part, 1.0f - import_part};
-    int rc = 0;
-    if (recipe) {
-        InstRom normalized = *rom;
-        if (recipe->initializer_count) {
-            normalized.bytes = normalize_initializers(rom, recipe);
-            if (!normalized.bytes) {
-                free(manifest_text);
-                snprintf(err, capacity, "cannot normalize ROM initializers");
-                return -1;
-            }
-        }
-        fail_point("bytes", rom->size / 2);
-        rc = inst_import_media_pk3(&normalized, rom->bytes, recipe->layout, recipe->count, manifest_text, manifest_len, tmp_pk3,
-                                   cb ? span_progress : NULL, &import, NULL, err, capacity);
-        if (normalized.bytes != rom->bytes)
-            free(normalized.bytes);
-    } else {
-        /* Synthetic test dump without a Rage Wars slice recipe: write clean metadata-only STORE .pk3 (no rom.z64). */
-        char zerr[256] = "";
-        InstZipWriter *w = inst_zip_writer_create(tmp_pk3, zerr, sizeof zerr);
-        if (!w) {
-            rc = -1;
-            snprintf(err, capacity, "cannot create %s: %s", tmp_pk3, zerr);
-        } else {
-            char meta[256];
-            int mn = snprintf(meta, sizeof meta, "{\"dump\":\"%s\",\"sha256\":\"%s\",\"size\":%u}\n", rom->dump->id,
-                              rom->sha256, (unsigned)rom->size);
-            if (cb)
-                cb(0.3f, "Writing pack metadata...", cb_ctx);
-            fail_point("bytes", rom->size / 2);
-            if (mn <= 0 || inst_zip_writer_add(w, "data/cart_meta.json", meta, (size_t)mn) != 0) {
-                rc = -1;
-                snprintf(err, capacity, "cannot add cart metadata to pk3");
-                inst_zip_writer_abort(w);
-            } else {
-                fail_point("manifest", 0);
-                if (inst_zip_writer_add(w, INST_PACK_FILE, manifest_text, manifest_len) != 0) {
-                    rc = -1;
-                    snprintf(err, capacity, "cannot add pack.json to pk3");
-                    inst_zip_writer_abort(w);
-                } else if (inst_zip_writer_finish(w, zerr, sizeof zerr) != 0) {
-                    rc = -1;
-                    snprintf(err, capacity, "cannot finalize pk3: %s", zerr);
-                } else if (cb) {
-                    cb(0.95f, "Verifying pack...", cb_ctx);
-                }
-            }
-        }
-    }
+    const Extraction x = {.game = game, .rom = rom, .pk3 = tmp_pk3, .cb = cb, .cb_ctx = cb_ctx, .err = err, .capacity = capacity,
+                          .manifest = {manifest_text, manifest_len, beside ? beside_pk3 : NULL}};
+    int rc = recipe ? extract_recipe(&x, recipe) : extract_metadata(&x);
     free(manifest_text);
+    if (!rc && progress && atomic_load(&progress->cancel))
+        rc = 1;
+    if (!rc && progress)
+        atomic_store(&progress->done, (uint_fast64_t)rom->size);
+    if (!rc)
+        rc = install_pack(tmp_pk3, final_pk3, games_dir, err, capacity);
     if (rc) {
         drop_partial(tmp_pk3);
-        return rc > 0 ? 1 : -1;
+        return rc;
     }
-    if (progress && atomic_load(&progress->cancel)) {
-        drop_partial(tmp_pk3);
-        return 1;
-    }
-    if (progress)
-        atomic_store(&progress->done, (uint_fast64_t)rom->size);
-
-    /* Verify completed .pk3 BEFORE atomic rename into place. The import has read every byte of its pack back already. */
-    const InstDump *checked = NULL;
-    char vmsg[512] = "";
-    if (check_pk3(game, tmp_pk3, !recipe, &checked, vmsg, sizeof vmsg) != INST_ASSETS_OK ||
-        checked != rom->dump) {
-        drop_partial(tmp_pk3);
-        snprintf(err, capacity, "extracted pack failed verification: %s", vmsg);
-        return -1;
-    }
-    fail_point("manifest", 0);
-    fail_point("rename", 0);
-#ifdef _WIN32
-    drop_partial(final_pk3);
-#endif
-    if (rename(tmp_pk3, final_pk3) != 0) {
-        snprintf(err, capacity, "cannot install %s: %s", final_pk3, strerror(errno));
-        drop_partial(tmp_pk3);
-        return -1;
-    }
-    if (sync_dir(games_dir))
-        fprintf(stderr, "installer: %s is installed, but %s cannot be flushed: %s\n", final_pk3, games_dir,
-                strerror(errno));
     if (out_pk3_path && out_pk3_cap)
         snprintf(out_pk3_path, out_pk3_cap, "%s", final_pk3);
-    if (inst_assets_light(game, user, span_progress, &light, err, capacity))
-        return -1;
     if (cb)
         cb(1.0f, "Pack installed.", cb_ctx);
     return 0;

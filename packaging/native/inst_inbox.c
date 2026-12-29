@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "assets/pack_pk3.h"
+#include "packaging/native/inst_light.h"
 
 /** Whether a caller gave a text that is not empty. */
 static bool given(const char *text)
@@ -581,7 +581,8 @@ bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const M
 typedef struct {
     InstImportProgressFn outer;
     void *outer_ctx;
-    size_t index;
+    size_t done;
+    size_t span; /* the steps of the run that the work takes */
     size_t total;
 } InboxProgressBridge;
 
@@ -589,9 +590,20 @@ static void inbox_progress_cb(float frac, const char *stage, void *ctx)
 {
     const InboxProgressBridge *b = (const InboxProgressBridge *)ctx;
     if (!b || !b->outer || b->total == 0) return;
-    const float overall = ((float)b->index + frac) / (float)b->total;
+    const float overall = ((float)b->done + (float)b->span * frac) / (float)b->total;
     b->outer(overall, stage ? stage : "", b->outer_ctx);
 }
+
+/** One file of the run. */
+typedef struct {
+    const char *filename;
+    char path[INST_PATH];
+    size_t index;
+    bool own; /* of the inbox, not of the read-only folder */
+    const MoTechPackImporter *importer;
+    void *media; /* what identify loaded, nullptr when it is freed */
+    char edition[64], label[128];
+} Candidate;
 
 /** One run over the inbox and the read-only folder. */
 typedef struct {
@@ -601,18 +613,11 @@ typedef struct {
     InstImportProgressFn progress;
     void *progress_ctx;
     InstInboxResult *result;
-    size_t total; /* the files of the run */
+    size_t total; /* the steps of the run: its files, and as many again for the end of a run that installs */
+    size_t done;  /* the files that are finished */
+    Candidate *ready; /* the identified ROMs that ask for their pack */
+    size_t ready_count;
 } Inbox;
-
-/** One file of the run. */
-typedef struct {
-    const char *filename;
-    char path[INST_PATH];
-    size_t index;
-    bool own; /* of the inbox, not of the read-only folder */
-    const MoTechPackImporter *importer;
-    char edition[64], label[128];
-} Candidate;
 
 /** Fails the run with a text. */
 [[gnu::format(printf, 2, 3)]] static int fail_run(InstInboxResult *result, const char *format, ...)
@@ -625,13 +630,13 @@ typedef struct {
     return -1;
 }
 
-/** Shows how far the run is, done counting files, with a name after the text. */
-static void show_progress(const Inbox *in, float done, const char *text, const char *name)
+/** Shows how far the run is, part of the next file included, with a name after the text. */
+static void show_progress(const Inbox *in, float part, const char *text, const char *name)
 {
     if (!in->progress) return;
     char msg[INST_PATH + 32];
     snprintf(msg, sizeof msg, "%s%s", text, name);
-    in->progress(done / (float)in->total, msg, in->progress_ctx);
+    in->progress(((float)in->done + part) / (float)in->total, msg, in->progress_ctx);
 }
 
 /** Moves a file to roms/rejected/ and lists it with the reason. */
@@ -653,11 +658,7 @@ static void reject(const Inbox *in, const Candidate *file, const char *kind, con
 static void take_cpak(const Inbox *in, const Candidate *file)
 {
     char saved_path[INST_PATH] = "", why[512] = "";
-    if (in->progress) {
-        char msg[256];
-        snprintf(msg, sizeof msg, "Importing Controller Pak: %s", file->filename);
-        in->progress(((float)file->index + 0.5f) / (float)in->total, msg, in->progress_ctx);
-    }
+    show_progress(in, 0.5f, "Importing Controller Pak: ", file->filename);
     if (inst_inbox_import_cpak(in->user_dir, file->path, saved_path, sizeof saved_path, why, sizeof why) != 0) {
         reject(in, file, "Controller Pak ", why);
         return;
@@ -676,8 +677,8 @@ static bool identify(const Inbox *in, Candidate *file, char *reason, size_t reas
     for (size_t k = 0; k < in->importer_count; ++k) {
         const MoTechPackImporter *importer = &in->importers[k];
         char why[512] = "";
-        if (importer->identify && importer->identify(file->path, file->edition, sizeof file->edition, file->label,
-                                                     sizeof file->label, why, sizeof why, importer->ctx)) {
+        if (importer->identify && importer->identify(file->path, &file->media, file->edition, sizeof file->edition,
+                                                     file->label, sizeof file->label, why, sizeof why, importer->ctx)) {
             file->importer = importer;
             return true;
         }
@@ -687,92 +688,200 @@ static bool identify(const Inbox *in, Candidate *file, char *reason, size_t reas
 }
 
 /** Lists an installed pack. */
-static void list_installed(InstInboxResult *result, const Candidate *file, const char *edition, const char *pk3_path)
+static void list_installed(InstInboxResult *result, const Candidate *file, const char *pk3_path)
 {
     if (result->installed_count >= INST_INBOX_MAX_ITEMS) return;
     InstInboxInstalled *inst = &result->installed[result->installed_count++];
     snprintf(inst->game_id, sizeof inst->game_id, "%s", file->importer->game_id);
-    snprintf(inst->edition_id, sizeof inst->edition_id, "%s", edition);
+    snprintf(inst->edition_id, sizeof inst->edition_id, "%s", file->edition);
     snprintf(inst->edition_label, sizeof inst->edition_label, "%s", file->label);
     snprintf(inst->pk3_path, sizeof inst->pk3_path, "%s", pk3_path);
 }
 
-/** Extracts the pack of an identified ROM and verifies it. */
-static int install(const Inbox *in, const Candidate *file)
+/** Frees what a file loaded. */
+static void release(Candidate *file)
+{
+    if (file->media) file->importer->release(file->media, file->importer->ctx);
+    file->media = nullptr;
+}
+
+/** The progress of a longer work of span steps, which begins where the run is now. */
+static InboxProgressBridge bridge_here(const Inbox *in, size_t span)
+{
+    return (InboxProgressBridge){
+        .outer = in->progress,
+        .outer_ctx = in->progress_ctx,
+        .done = in->done,
+        .span = span,
+        .total = in->total,
+    };
+}
+
+/** Extracts the pack of an identified ROM. */
+static int install(Inbox *in, const Candidate *file)
 {
     const MoTechPackImporter *importer = file->importer;
     InstInboxResult *result = in->result;
     if (inst_user_prepare_game(in->user_dir, importer->game_id) != 0)
         return fail_run(result, "cannot prepare games/%s: %s", importer->game_id, strerror(errno));
     snprintf(result->working, sizeof result->working, "%s", file->edition);
-    InboxProgressBridge bridge = {
-        .outer = in->progress,
-        .outer_ctx = in->progress_ctx,
-        .index = file->index,
-        .total = in->total,
-    };
-    char pk3_path[INST_PATH] = "", err[512] = "", verified[64] = "";
-    if (importer->extract_pk3(file->path, in->user_dir, in->progress ? inbox_progress_cb : nullptr, &bridge, pk3_path,
+    InboxProgressBridge bridge = bridge_here(in, 1u);
+    char pk3_path[INST_PATH] = "", err[512] = "";
+    if (importer->extract_pk3(file->media, in->user_dir, in->progress ? inbox_progress_cb : nullptr, &bridge, pk3_path,
                               sizeof pk3_path, err, sizeof err, importer->ctx) != 0) {
         fprintf(stderr, "inbox: extraction of %s failed: %s\n", file->filename, err);
         return fail_run(result, "%s", err[0] ? err : "ROM extraction failed");
     }
-    if (importer->verify_pk3 &&
-        importer->verify_pk3(pk3_path, verified, sizeof verified, err, sizeof err, importer->ctx) != 0) {
-        fprintf(stderr, "inbox: verification of %s failed: %s\n", pk3_path, err);
-        discard(pk3_path);
-        return fail_run(result, "extracted pack failed verification: %s", err);
-    }
     seen_put(in->user_dir, file->path, importer, file->edition);
     fprintf(stderr, "inbox: installed %s from %s\n", pk3_path, file->filename);
-    list_installed(result, file, verified[0] ? verified : file->edition, pk3_path);
-    show_progress(in, (float)(file->index + 1u), "Installed ", basename_of(pk3_path));
+    list_installed(result, file, pk3_path);
+    ++in->done;
+    show_progress(in, 0.0f, "Installed ", basename_of(pk3_path));
     return 0;
 }
 
-/** Whether the pack of the file's edition is installed and kept. */
+/** Whether the file's edition needs no extraction. */
 static bool pack_kept(const Inbox *in, const Candidate *file)
 {
     return file->importer->keeps_pack(in->user_dir, file->edition, file->importer->ctx);
 }
 
-/** Takes one ROM file: one that is known and kept is left alone, one no importer knows is rejected. */
-static int take_rom(const Inbox *in, Candidate *file)
+/** Counts a ROM that needs no extraction, and remembers it so that the next launch does not read it. */
+static void keep(Inbox *in, const Candidate *file)
+{
+    seen_put(in->user_dir, file->path, file->importer, file->edition);
+    in->result->current_count++;
+    ++in->done;
+}
+
+static bool same_edition(const Candidate *a, const Candidate *b)
+{
+    return a->importer == b->importer && strcmp(a->edition, b->edition) == 0;
+}
+
+/** Puts an identified ROM aside for its extraction. Only the first copy of an edition stays loaded. */
+static int make_ready(Inbox *in, Candidate *file)
+{
+    for (size_t i = 0; i < in->ready_count; ++i)
+        if (same_edition(&in->ready[i], file)) release(file);
+    Candidate *grown = realloc(in->ready, (in->ready_count + 1u) * sizeof *grown);
+    if (!grown) {
+        release(file);
+        return fail_run(in->result, "no memory for the ROMs of the inbox");
+    }
+    in->ready = grown;
+    in->ready[in->ready_count++] = *file;
+    return 0;
+}
+
+/** Sets a file aside that no importer knows. */
+static void refuse_rom(Inbox *in, const Candidate *file, const char *reason)
+{
+    if (file->own) {
+        reject(in, file, "", reason);
+    } else {
+        fprintf(stderr, "inbox: ignored %s (%s)\n", file->path, reason);
+        seen_put(in->user_dir, file->path, &in->importers[0], "-");
+    }
+    ++in->done;
+}
+
+/** Takes one ROM file: one that is known and kept is left alone, one no importer knows is rejected, any other waits for its
+ * extraction. */
+static int take_rom(Inbox *in, Candidate *file)
 {
     char reason[512] = "unrecognized ROM file";
     const SeenKind seen = seen_find(in->user_dir, file->path, in->importers, in->importer_count, &file->importer,
                                     file->edition, sizeof file->edition);
     if (seen == SEEN_ROM && pack_kept(in, file)) {
         in->result->current_count++;
+        ++in->done;
         return 0;
     }
-    if (seen == SEEN_OTHER && !file->own) return 0;
-    show_progress(in, (float)file->index, "Checking ", file->filename);
+    if (seen == SEEN_OTHER && !file->own) {
+        ++in->done;
+        return 0;
+    }
+    show_progress(in, 0.0f, "Checking ", file->filename);
     if (!identify(in, file, reason, sizeof reason)) {
-        if (file->own) {
-            reject(in, file, "", reason);
-        } else {
-            fprintf(stderr, "inbox: ignored %s (%s)\n", file->path, reason);
-            seen_put(in->user_dir, file->path, &in->importers[0], "-");
-        }
+        refuse_rom(in, file, reason);
         return 0;
     }
-    if (pack_kept(in, file)) {
-        seen_put(in->user_dir, file->path, file->importer, file->edition);
-        in->result->current_count++;
-        return 0;
-    }
-    return install(in, file);
+    if (!pack_kept(in, file)) return make_ready(in, file);
+    release(file);
+    keep(in, file);
+    return 0;
 }
 
 /** Takes one file of the run. */
-static int take_file(const Inbox *in, const char *filename, size_t index, bool own)
+static int take_file(Inbox *in, const char *filename, size_t index, bool own)
 {
     Candidate file = {.filename = filename, .index = index, .own = own};
-    if (!candidate_path(file.path, sizeof file.path, own ? in->roms_dir : in->extra_dir, filename)) return 0;
-    if (!is_cpak_drop(filename, file.path)) return take_rom(in, &file);
-    if (own) take_cpak(in, &file);
+    const bool named = candidate_path(file.path, sizeof file.path, own ? in->roms_dir : in->extra_dir, filename);
+    if (named && !is_cpak_drop(filename, file.path)) return take_rom(in, &file);
+    if (named && own) take_cpak(in, &file);
+    ++in->done;
     return 0;
+}
+
+/** Orders the ROMs by importer, then by the rank of their edition, then as they were found. */
+static int by_rank(const void *a, const void *b)
+{
+    const Candidate *x = a, *y = b;
+    if (x->importer != y->importer) return x->importer < y->importer ? -1 : 1;
+    const size_t left = x->importer->rank(x->edition, x->importer->ctx);
+    const size_t right = y->importer->rank(y->edition, y->importer->ctx);
+    if (left != right) return left < right ? -1 : 1;
+    return (x->index > y->index) - (x->index < y->index);
+}
+
+/** Installs the packs of the ROMs that wait. A pack that is installed on the way may leave a later ROM nothing to do. */
+static int install_ready(Inbox *in)
+{
+    if (in->ready_count > 1u) qsort(in->ready, in->ready_count, sizeof *in->ready, by_rank);
+    for (size_t i = 0; i < in->ready_count; ++i) {
+        Candidate *file = &in->ready[i];
+        const bool copy = i > 0 && same_edition(&in->ready[i - 1u], file);
+        if (copy || pack_kept(in, file))
+            keep(in, file);
+        else if (install(in, file) != 0)
+            return -1;
+        release(file);
+    }
+    return 0;
+}
+
+/** Whether the run installed a pack of an importer. */
+static bool has_installed(const InstInboxResult *result, const MoTechPackImporter *importer)
+{
+    for (size_t i = 0; i < result->installed_count; ++i)
+        if (strcmp(result->installed[i].game_id, importer->game_id) == 0) return true;
+    return false;
+}
+
+/** Ends the run of each importer that installed a pack. The packs play without it, so a failure is only told. */
+static void finish_run(const Inbox *in)
+{
+    InstInboxResult *result = in->result;
+    if (result->installed_count > 0)
+        snprintf(result->working, sizeof result->working, "%s", result->installed[0].edition_id);
+    for (size_t k = 0; k < in->importer_count; ++k) {
+        const MoTechPackImporter *importer = &in->importers[k];
+        if (!importer->finish || !has_installed(result, importer)) continue;
+        InboxProgressBridge bridge = bridge_here(in, in->total - in->done);
+        char err[512] = "";
+        if (importer->finish(in->user_dir, in->progress ? inbox_progress_cb : nullptr, &bridge, err, sizeof err,
+                             importer->ctx) != 0)
+            fprintf(stderr, "inbox: the packs of %s are installed, but not finished: %s\n", importer->game_id, err);
+    }
+}
+
+/** Whether an importer ends its run with a step of its own. */
+static bool any_finish(const MoTechPackImporter *importers, size_t count)
+{
+    for (size_t k = 0; k < count; ++k)
+        if (importers[k].finish) return true;
+    return false;
 }
 
 int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
@@ -794,7 +903,7 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
     if (list_candidates(roms_dir, extra_dir, &list, &own_count) != 0)
         return fail_run(result, "cannot scan %s: %s", roms_dir, strerror(errno));
     result->candidates_found = list.count;
-    const Inbox in = {
+    Inbox in = {
         .user_dir = user_dir,
         .roms_dir = roms_dir,
         .extra_dir = extra_dir,
@@ -803,58 +912,67 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
         .progress = progress,
         .progress_ctx = progress_ctx,
         .result = result,
-        .total = list.count,
+        .total = any_finish(importers, importer_count) ? 2u * list.count : list.count,
     };
     int status = 0;
     for (size_t i = 0; status == 0 && i < list.count; ++i) status = take_file(&in, list.items[i], i, i < own_count);
+    if (status == 0) status = install_ready(&in);
+    if (status == 0) finish_run(&in);
+    for (size_t i = 0; i < in.ready_count; ++i) release(&in.ready[i]);
+    free(in.ready);
     candidates_free(&list);
     return status;
 }
 
 /* ---- Rage Wars MoTechPackImporter implementation ---- */
 
-static bool ragewars_identify(const char *path, char *edition_id, size_t edition_cap, char *edition_label,
+static void ragewars_release(void *media, void *ctx)
+{
+    (void)ctx;
+    inst_rom_free(media);
+    free(media);
+}
+
+static bool ragewars_identify(const char *path, void **media, char *edition_id, size_t edition_cap, char *edition_label,
                               size_t label_cap, char *err, size_t err_cap, void *ctx)
 {
-    const InstGame *game = (const InstGame *)ctx;
-    InstRom rom;
-    const InstRomClass kind = inst_rom_load(&rom, game, path);
-    if (kind == INST_ROM_SUPPORTED && rom.dump) {
-        if (edition_id && edition_cap) snprintf(edition_id, edition_cap, "%s", rom.dump->id);
-        if (edition_label && label_cap) snprintf(edition_label, label_cap, "%s", rom.dump->label);
-        inst_rom_free(&rom);
+    InstRom *rom = malloc(sizeof *rom);
+    if (!rom) {
+        snprintf(err, err_cap, "no memory for the ROM");
+        return false;
+    }
+    if (inst_rom_load(rom, (const InstGame *)ctx, path) == INST_ROM_SUPPORTED && rom->dump) {
+        snprintf(edition_id, edition_cap, "%s", rom->dump->id);
+        snprintf(edition_label, label_cap, "%s", rom->dump->label);
+        *media = rom;
         return true;
     }
-    if (err && err_cap) snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "unsupported ROM");
-    inst_rom_free(&rom);
+    snprintf(err, err_cap, "%s", rom->message[0] ? rom->message : "unsupported ROM");
+    ragewars_release(rom, ctx);
     return false;
 }
 
-static int ragewars_extract_pk3(const char *src_path, const char *user_dir, InstImportProgressFn progress,
+static int ragewars_extract_pk3(const void *media, const char *user_dir, InstImportProgressFn progress,
                                 void *progress_ctx, char *out_pk3_path, size_t out_pk3_cap, char *err, size_t err_cap,
                                 void *ctx)
 {
-    const InstGame *game = (const InstGame *)ctx;
-    InstRom rom;
-    if (inst_rom_load(&rom, game, src_path) != INST_ROM_SUPPORTED || !rom.dump) {
-        if (err && err_cap) snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "unsupported ROM");
-        inst_rom_free(&rom);
-        return -1;
-    }
-    const int rc = inst_assets_extract_pk3(game, user_dir, &rom, nullptr, progress, progress_ctx, out_pk3_path,
-                                           out_pk3_cap, err, err_cap);
-    inst_rom_free(&rom);
-    return rc;
+    return inst_assets_extract_pk3((const InstGame *)ctx, user_dir, media, nullptr, progress, progress_ctx, out_pk3_path,
+                                   out_pk3_cap, err, err_cap);
 }
 
-static int ragewars_verify_pk3(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap,
-                               void *ctx)
+/** The editions rank as the catalog of the game lists them, which is the order the game takes them in. */
+static size_t ragewars_rank(const char *edition_id, void *ctx)
 {
     const InstGame *game = (const InstGame *)ctx;
-    const InstDump *dump = nullptr;
-    if (inst_assets_look_pk3(game, pk3_path, &dump, err, err_cap) != INST_ASSETS_OK) return -1;
-    if (dump && edition_id && edition_cap) snprintf(edition_id, edition_cap, "%s", dump->id);
-    return 0;
+    size_t rank = 0;
+    while (rank < game->dump_count && strcmp(game->dumps[rank].id, edition_id) != 0) ++rank;
+    return rank;
+}
+
+static int ragewars_finish(const char *user_dir, InstImportProgressFn progress, void *progress_ctx, char *err,
+                           size_t err_cap, void *ctx)
+{
+    return inst_assets_light((const InstGame *)ctx, user_dir, progress, progress_ctx, err, err_cap);
 }
 
 static bool ragewars_keeps_pack(const char *user_dir, const char *edition_id, void *ctx)
@@ -866,14 +984,18 @@ MoTechPackImporter inst_ragewars_importer(const InstGame *game)
 {
     const char *id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars";
     const char *title = game && game->title ? game->title : "Turok: Rage Wars";
-    return (MoTechPackImporter){
+    const bool lights = inst_light_file_count > 0; /* a program without light files has nothing to end a run with */
+    MoTechPackImporter importer = {
         .game_id = id,
         .display_name = title,
         .identify = ragewars_identify,
         .extract_pk3 = ragewars_extract_pk3,
-        .verify_pk3 = ragewars_verify_pk3,
+        .release = ragewars_release,
+        .rank = ragewars_rank,
         .keeps_pack = ragewars_keeps_pack,
         .version = game ? game->version : nullptr,
         .ctx = (void *)game,
     };
+    if (lights) importer.finish = ragewars_finish;
+    return importer;
 }

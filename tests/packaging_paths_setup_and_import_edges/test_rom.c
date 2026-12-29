@@ -105,34 +105,35 @@ static void refused_imports(void) {
     facts.id = "us-rev1"; /* the text facts of the importer are looked up by cartridge id */
     InstRom rom = {
         .kind = INST_ROM_SUPPORTED, .bytes = image, .size = sizeof image, .dump = &facts};
+    const InstImportManifest none = {0}, index = {.text = "{}", .size = 2};
     InstImportCounts counts;
     char err[512];
 
     errno = 0;
-    CHECK(inst_import_media_pk3(NULL, image, good, 3, NULL, 0, pk3, NULL, NULL, &counts, err,
+    CHECK(inst_import_media_pk3(NULL, image, good, 3, &none, pk3, NULL, NULL, &counts, err,
                                 sizeof err) == -1);
     CHECK(errno == EINVAL && !strcmp(err, "invalid ROM slices"));
-    CHECK(inst_import_media_pk3(&rom, image, good, 2, NULL, 0, pk3, NULL, NULL, NULL, err,
+    CHECK(inst_import_media_pk3(&rom, image, good, 2, &none, pk3, NULL, NULL, NULL, err,
                                 sizeof err) == -1);
-    CHECK(inst_import_media_pk3(&rom, image, past, 3, NULL, 0, pk3, NULL, NULL, NULL, err,
+    CHECK(inst_import_media_pk3(&rom, image, past, 3, &none, pk3, NULL, NULL, NULL, err,
                                 sizeof err) == -1);
-    CHECK(inst_import_media_pk3(&rom, NULL, good, 3, NULL, 0, pk3, NULL, NULL, NULL, NULL, 0) ==
+    CHECK(inst_import_media_pk3(&rom, NULL, good, 3, &none, pk3, NULL, NULL, NULL, NULL, 0) ==
           -1);
 
     static char deep[INST_PATH];
     memset(deep, 'p', sizeof deep - 3);
     errno = 0;
-    CHECK(inst_import_media_pk3(&rom, image, good, 3, NULL, 0, deep, NULL, NULL, NULL, err,
+    CHECK(inst_import_media_pk3(&rom, image, good, 3, &none, deep, NULL, NULL, NULL, err,
                                 sizeof err) == -1);
     CHECK(errno == ENAMETOOLONG);
 
-    CHECK(inst_import_media_pk3(&rom, image, good, 3, NULL, 0, path_of("%s/no/parent.pk3", dir),
+    CHECK(inst_import_media_pk3(&rom, image, good, 3, &none, path_of("%s/no/parent.pk3", dir),
                                 NULL, NULL, NULL, err, sizeof err) == -1);
     CHECK(strstr(err, "cannot create scratch dir") != NULL);
     CHECK(entries(dir) == 0);
 
     const char *occupied = folder(path_of("%s/occupied.pk3", dir));
-    CHECK(inst_import_media_pk3(&rom, image, good, 3, NULL, 0, occupied, NULL, NULL, NULL, err,
+    CHECK(inst_import_media_pk3(&rom, image, good, 3, &none, occupied, NULL, NULL, NULL, err,
                                 sizeof err) == -1);
     CHECK(strstr(err, "cannot create pk3") != NULL);
     CHECK(entries(dir) == 1 && entries(occupied) == 0);
@@ -141,7 +142,7 @@ static void refused_imports(void) {
     for (int round = 0; round < 2;
          ++round) { /* garbage sections, twice over the same output path */
         errno = 0;
-        CHECK(inst_import_media_pk3(&rom, image, good, 3, "{}", 2, pk3, NULL, NULL, &counts, err,
+        CHECK(inst_import_media_pk3(&rom, image, good, 3, &index, pk3, NULL, NULL, &counts, err,
                                     sizeof err) == -1);
         CHECK(errno == EILSEQ && strstr(err, "ROM extraction failed") != NULL);
         CHECK(counts.sounds == 0 && counts.songs == 0);

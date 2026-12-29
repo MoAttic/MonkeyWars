@@ -28,30 +28,40 @@ typedef struct MoTechPackImporter {
     const char *display_name; /**< Human-readable game title. */
 
     /**
-     * Identifies whether path is a supported ROM/media file for this game.
+     * Loads path and tells whether it is a supported ROM/media file for this game.
+     * @param media Receives the loaded file when it is one. extract_pk3 reads it and release frees it.
      * @return true when recognized & supported (filling edition_id and edition_label), false with reason in err.
      */
-    bool (*identify)(const char *path, char *edition_id, size_t edition_cap, char *edition_label, size_t label_cap,
-                     char *err, size_t err_cap, void *ctx);
+    bool (*identify)(const char *path, void **media, char *edition_id, size_t edition_cap, char *edition_label,
+                     size_t label_cap, char *err, size_t err_cap, void *ctx);
 
     /**
-     * Extracts path into an atomic verified uncompressed STORE-mode .pk3 at out_pk3_path.
+     * Extracts an identified file into an atomic uncompressed STORE-mode .pk3 at out_pk3_path, verified before it is
+     * installed there.
      * @return 0 on success, -1 on I/O or extraction error (err set), 1 if cancelled.
      */
-    int (*extract_pk3)(const char *src_path, const char *user_dir, InstImportProgressFn progress, void *progress_ctx,
+    int (*extract_pk3)(const void *media, const char *user_dir, InstImportProgressFn progress, void *progress_ctx,
                        char *out_pk3_path, size_t out_pk3_cap, char *err, size_t err_cap, void *ctx);
 
-    /**
-     * Looks at the .pk3 that extract_pk3 verified and installed at pk3_path, and names its edition.
-     * @return 0 when valid, -1 on failure (err set).
-     */
-    int (*verify_pk3)(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap, void *ctx);
+    /** Frees what identify loaded. */
+    void (*release)(void *media, void *ctx);
+
+    /** The place of an edition in the order of extraction. The lowest comes first: later packs may build on its pack. */
+    size_t (*rank)(const char *edition_id, void *ctx);
 
     /**
-     * Tells whether the installed pack of an edition stays as it is: present and current, or made by a newer build.
+     * Tells whether an edition needs no extraction: its installed pack is current, or made by a newer build, or the pack of
+     * another edition leaves it nothing to add.
      * @return true when its ROM must not be extracted again.
      */
     bool (*keeps_pack)(const char *user_dir, const char *edition_id, void *ctx);
+
+    /**
+     * Ends a run that installed at least one pack, once, after the last one. nullptr when the game has nothing to do then.
+     * @return 0 on success, -1 on failure (err set). The packs stay installed then.
+     */
+    int (*finish)(const char *user_dir, InstImportProgressFn progress, void *progress_ctx, char *err, size_t err_cap,
+                  void *ctx);
 
     const char *version; /**< Build version; a ROM remembered by another version is identified again. */
 
@@ -74,10 +84,10 @@ typedef struct {
 /** What an inbox run has done. It is filled as the run goes on, so a progress callback may read it. */
 typedef struct {
     size_t candidates_found;
-    char working[64]; /**< Edition of the ROM being extracted, or extracted last. "" until a ROM is recognized. */
+    char working[64]; /**< Edition being extracted, and after the last one the first that was installed. "" before. */
     size_t installed_count;
     InstInboxInstalled installed[INST_INBOX_MAX_ITEMS];
-    size_t current_count; /**< ROMs whose installed pack was kept. */
+    size_t current_count; /**< ROMs that needed no extraction. */
     size_t cpak_installed_count;
     char last_cpak_path[INST_PATH];
     size_t rejected_count;
@@ -169,9 +179,10 @@ int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *ou
                             size_t err_cap);
 
 /**
- * Processes every candidate ROM in <user_dir>/roms/ and then in extra_dir using the registered importers:
+ * Processes every candidate ROM in <user_dir>/roms/ and then in extra_dir using the registered importers. Each file is
+ * loaded once. All are identified first, and then extracted in the order of their editions (MoTechPackImporter.rank):
  *   - A recognized ROM whose pack is not kept is extracted atomically into <user_dir>/games/<game_id>/<edition>.pk3 and
- *     verified. The ROM is never deleted.
+ *     verified. The ROM is never deleted. A second copy of an edition is not extracted.
  *   - An unrecognized or corrupt file in <user_dir>/roms/ is NEVER deleted: it is moved to <user_dir>/roms/rejected/
  *     with a logged reason.
  *   - extra_dir is only read: nothing in it is written, moved or deleted, and its Controller Paks are ignored.

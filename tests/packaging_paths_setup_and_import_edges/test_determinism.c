@@ -101,12 +101,13 @@ static void run(Transcript *t) {
     InstDump facts = dumps[0];
     facts.id = "us-rev1";
     rom.dump = &facts;
+    const InstImportManifest none = {0};
     InstImportCounts counts;
     memset(&counts, t->poison, sizeof counts);
     memset(err, t->poison, sizeof err);
     errno = 0;
     note(t, "import",
-         inst_import_media_pk3(&rom, rom.bytes, slices, 3, NULL, 0,
+         inst_import_media_pk3(&rom, rom.bytes, slices, 3, &none,
                                path_of("%s/refused.pk3", t->root), NULL, NULL, &counts, err,
                                sizeof err),
          err);

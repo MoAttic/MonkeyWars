@@ -234,10 +234,10 @@ static int no_leftovers(const char *path, const struct stat *st, int kind, struc
     return 0;
 }
 
-static bool fake_identify(const char *path, char *edition_id, size_t edition_cap,
+static bool fake_identify(const char *path, void **media, char *edition_id, size_t edition_cap,
                           char *edition_label, size_t label_cap, char *err, size_t err_cap,
                           void *ctx) {
-    (void)ctx;
+    (void)ctx, (void)media;
     const char *name = strrchr(path, '/');
     if (name && !strncmp(name + 1, "good", 4)) {
         CHECK(snprintf(edition_id, edition_cap, "syn") > 0);
@@ -249,14 +249,14 @@ static bool fake_identify(const char *path, char *edition_id, size_t edition_cap
 }
 
 typedef struct {
-    int extract, verify;
+    int extract;
 } Outcome;
 
-static int fake_extract(const char *src_path, const char *user_dir, InstImportProgressFn progress,
+static int fake_extract(const void *media, const char *user_dir, InstImportProgressFn progress,
                         void *progress_ctx, char *out_pk3_path, size_t out_pk3_cap, char *err,
                         size_t err_cap, void *ctx) {
     const Outcome *outcome = ctx;
-    CHECK(exists(src_path));
+    (void)media;
     if (outcome->extract) {
         CHECK(snprintf(err, err_cap, "synthetic extraction failure") > 0);
         return outcome->extract;
@@ -269,15 +269,9 @@ static int fake_extract(const char *src_path, const char *user_dir, InstImportPr
     return 0;
 }
 
-static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_cap, char *err,
-                       size_t err_cap, void *ctx) {
-    const Outcome *outcome = ctx;
-    CHECK(exists(pk3_path));
-    if (outcome->verify) {
-        CHECK(snprintf(err, err_cap, "synthetic verification failure") > 0);
-        return -1;
-    }
-    CHECK(snprintf(edition_id, edition_cap, "syn-verified") > 0);
+static size_t fake_rank(const char *edition_id, void *ctx) {
+    (void)edition_id;
+    (void)ctx;
     return 0;
 }
 
@@ -413,7 +407,7 @@ static void install_tests(void) {
                                      .display_name = "Synthetic Game",
                                      .identify = fake_identify,
                                      .extract_pk3 = fake_extract,
-                                     .verify_pk3 = fake_verify,
+                                     .rank = fake_rank,
                                      .keeps_pack = fake_keeps,
                                      .version = "1.0.0",
                                      .ctx = &outcome};
@@ -430,12 +424,6 @@ static void install_tests(void) {
     CHECK(rc == -1 && result->io_error && exists(under("user/roms/good.z64")));
     CHECK(!strcmp(result->error, "synthetic extraction failure"));
 
-    outcome = (Outcome){.verify = 1};
-    rc = inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, result);
-    fold_result(rc, result);
-    CHECK(rc == -1 && exists(under("user/roms/good.z64")));
-    CHECK(!exists(under("user/games/synthetic/syn.pk3")));
-
     outcome = (Outcome){0};
     unsigned ticks = 0;
     write_file(under("user/roms/save.n64"), pak, 32768);
@@ -443,7 +431,7 @@ static void install_tests(void) {
     rc = inst_inbox_process(user, nullptr, &fake, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
     CHECK(!rc && result->installed_count == 1 && result->cpak_installed_count == 1 && ticks == 4);
-    CHECK(!strcmp(result->installed[0].edition_id, "syn-verified") && !strcmp(result->working, "syn"));
+    CHECK(!strcmp(result->installed[0].edition_id, "syn") && !strcmp(result->working, "syn"));
     CHECK(exists(under("user/roms/good.z64")) && !exists(under("user/roms/save.n64")));
     CHECK(exists(under("user/saves/save.mpk")) && exists(under("user/games/synthetic/syn.pk3")));
     free(pak);

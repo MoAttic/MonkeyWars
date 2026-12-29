@@ -20,13 +20,6 @@ static int scan(const char *user, const MoTechPackImporter *importer) {
     return inst_inbox_process(user, NULL, importer, 1, NULL, NULL, &result);
 }
 
-static int refuse_pack(const char *pk3, char *id, size_t id_cap, char *err, size_t err_cap,
-                       void *context) {
-    (void)pk3, (void)id, (void)id_cap, (void)context;
-    Test_Text(err, err_cap, "synthetic verification failure");
-    return -1;
-}
-
 static void refused_arguments(const MoTechPackImporter *importer) {
     char err[512] = "", staged[INST_PATH] = "";
     CHECK(scan(NULL, importer) == -1 && result.io_error);
@@ -139,11 +132,6 @@ static void rejected_and_consumed(const MoTechPackImporter *importer) {
 
     const char *good = path_of("%s/plain.z64", roms);
     spill(good, plain, sizeof plain);
-    MoTechPackImporter failing = *importer;
-    failing.verify_pk3 = refuse_pack;
-    CHECK(scan(user, &failing) == -1 && strstr(result.error, "synthetic verification failure"));
-    CHECK(holds(good, plain, sizeof plain) && entries(path_of("%s/games/ragewars", user)) == 0);
-
     CHECK(scan(user, importer) == 0 && result.installed_count == 1 && !result.io_error);
     CHECK(!strcmp(result.installed[0].edition_id, "plain") && holds(good, plain, sizeof plain));
     CHECK(exists(path_of("%s/games/ragewars/plain.pk3", user)));

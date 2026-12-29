@@ -34,6 +34,12 @@ static void identity(void) {
                "every member is read");
     accepts(HEAD "}", "the optional members may be absent");
     Test_Check(!m.source_order[0] && !m.extracted[0] && !m.file_count, "and stay empty");
+    accepts(HEAD ", \"extracted\": \"x\", \"beside\": \"ragewars-us-rev1-pack-10\"}", "a pack may name the one it stands beside");
+    Test_Check(!strcmp(m.beside, "ragewars-us-rev1-pack-10"), "and the name is read");
+    char again[512];
+    Test_Check(inst_manifest_format(&m, again, sizeof again) > 0 && strstr(again, "\"beside\": \"ragewars-us-rev1-pack-10\""),
+               "and written");
+    refuses(HEAD ", \"beside\": \"\"}", "an empty name of it is refused");
     accepts("  {\n \"format\" :\t3 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
             "white space is free and the dump members come in any order");
     accepts(HEAD ", \"files\": []}", "an empty file list parses");

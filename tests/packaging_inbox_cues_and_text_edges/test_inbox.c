@@ -286,34 +286,25 @@ static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_R
     CHECK(exists(path) && !inst_inbox_has_pending(user, extra, importer, 1));
 }
 
-/* An importer whose extraction or verification fails: the dropped file stays where the player put
- * it. */
-static bool yes(const char *path, char *id, size_t id_cap, char *label, size_t label_cap, char *err,
+/* An importer whose extraction fails: the dropped file stays where the player put it. */
+static bool yes(const char *path, void **media, char *id, size_t id_cap, char *label, size_t label_cap, char *err,
                 size_t err_cap, void *ctx) {
-    (void)path, (void)err, (void)err_cap, (void)ctx;
+    (void)path, (void)media, (void)err, (void)err_cap, (void)ctx;
     Test_Text(id, id_cap, "fake");
     Test_Text(label, label_cap, "Fake");
     return true;
 }
 
-static int extract(const char *src, const char *user, InstImportProgressFn cb, void *cb_ctx,
+static int extract(const void *media, const char *user, InstImportProgressFn cb, void *cb_ctx,
                    char *out, size_t out_cap, char *err, size_t err_cap, void *ctx) {
-    (void)src, (void)cb, (void)cb_ctx;
-    if (*(const int *)ctx == 0) {
-        Test_Text(err, err_cap, "disk full");
-        return -1;
-    }
-    char path[FIXTURE_PATH];
-    join_path(path, user, "games/fake/fake.pk3");
-    write_file(path, "bad", 3);
-    Test_Text(out, out_cap, "%s", path);
-    return 0;
+    (void)media, (void)user, (void)cb, (void)cb_ctx, (void)out, (void)out_cap, (void)ctx;
+    Test_Text(err, err_cap, "disk full");
+    return -1;
 }
 
-static int verify(const char *pk3, char *id, size_t id_cap, char *err, size_t err_cap, void *ctx) {
-    (void)pk3, (void)id, (void)id_cap, (void)ctx;
-    Test_Text(err, err_cap, "bad checksum");
-    return -1;
+static size_t alone(const char *id, void *ctx) {
+    (void)id, (void)ctx;
+    return 0;
 }
 
 static bool never_kept(const char *user, const char *id, void *ctx) {
@@ -326,19 +317,14 @@ static void failing_importer(void) {
     static InstInboxResult r;
     user_folder(user, "failing");
     drop(user, "roms/keep.z64", "keep", 4);
-    int mode = 0;
     const MoTechPackImporter fake = {.game_id = "fake",
                                      .display_name = "Fake",
                                      .identify = yes,
                                      .extract_pk3 = extract,
-                                     .verify_pk3 = verify,
-                                     .keeps_pack = never_kept,
-                                     .ctx = &mode};
+                                     .rank = alone,
+                                     .keeps_pack = never_kept};
     CHECK(inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, &r) == -1);
     CHECK(r.io_error && !strcmp(r.error, "disk full") && has(user, "roms/keep.z64"));
-    mode = 1;
-    CHECK(inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, &r) == -1);
-    CHECK(r.io_error && strstr(r.error, "bad checksum") && has(user, "roms/keep.z64"));
     CHECK(!has(user, "games/fake/fake.pk3"));
 }
 

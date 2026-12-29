@@ -46,6 +46,13 @@ typedef struct {
     size_t problems;     /**< files the validator refused, 0 after a successful import */
 } InstImportCounts;
 
+/** What pack.json says of a new pack, and the pack it stands beside. */
+typedef struct {
+    const char *text;        /**< pack.json, nullptr to leave it out */
+    size_t size;             /**< its length */
+    const char *beside_path; /**< an installed whole pack, nullptr for a new whole one */
+} InstImportManifest;
+
 /**
  * Classifies a pack-relative path under the clean MoTech .pk3 layout.
  * Accepts pack.json, fonts/ PNGs, textures/ui/ and textures/world/ PNGs and index.txt,
@@ -74,12 +81,13 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
  * Streams all converted cartridge assets plus pack.json directly into a new uncompressed STORE-mode .pk3 file,
  * without writing loose asset files to disk, and validates the completed archive.
  * An entry of a cartridge table that has no file in the pack fails the import (inst_catalog.h).
+ * A pack that stands beside a whole one takes only its text, pictures and models, and of those only the files the other
+ * pack lacks or holds with other bytes. The game reads its sounds, levels and catalog from the other pack.
  * @param rom Verified big-endian cartridge image (normalized if needed), whose dump names the cartridge.
  * @param cart The image as it was dumped, rom->size bytes, which holds the resident text tables.
  * @param slices Cartridge slice layout ("audio", "graphics", "world").
  * @param count Slice count.
- * @param manifest_text Formatted pack.json text written as "pack.json" (may be nullptr to omit).
- * @param manifest_size Byte length of manifest_text.
+ * @param manifest The pack.json and the pack to stand beside.
  * @param pk3_path Output .pk3 path (typically a temporary .pk3.tmp renamed atomically by caller).
  * @param progress Optional live progress callback.
  * @param progress_ctx Opaque callback context.
@@ -89,9 +97,8 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
  * @return 0 on success, -1 on failure (partial pk3 removed, errno set).
  */
 int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
-                          const char *manifest_text, size_t manifest_size, const char *pk3_path,
-                          InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
-                          char *err, size_t err_cap);
+                          const InstImportManifest *manifest, const char *pk3_path, InstImportProgressFn progress,
+                          void *progress_ctx, InstImportCounts *counts, char *err, size_t err_cap);
 
 /**
  * Imports only the cartridge's sounds and songs: audio/sfx, audio/music and data/music.

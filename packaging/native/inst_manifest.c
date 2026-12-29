@@ -6,6 +6,7 @@
  *     "dump": {"id": "<id>", "sha256": "<64 hex>"},
  *     "source_order": "z64" | "v64" | "n64",
  *     "extracted": "<free text>",
+ *     "beside": "<pack version>",    optional: the pack holds only what differs from the pack of this version
  *     "files": [{"path": "<relative path>", "size": <bytes>, "sha256": "<64 hex>"}, ...],
  *     "world": {                     optional: the world sprites held as PNG files
  *       "overlay": <cartridge offset>, "pristine": "<64 hex>",
@@ -397,6 +398,7 @@ static int parse_body(const char *json, InstManifest *m) {
                                    NESTED("dump", dump, InstManifest),
                                    PLAIN("source_order", order, InstManifest, source_order),
                                    PLAIN("extracted", text, InstManifest, extracted),
+                                   PLAIN("beside", name, InstManifest, beside),
                                    LIST("files", file_item),
                                    PLAIN("world", world, InstManifest, world)};
     if (!json)
@@ -562,6 +564,8 @@ static bool format_into(const InstManifest *m, Sink *k) {
         put_string(k, ",\n  \"source_order\": ", m->source_order);
     if (m->extracted[0])
         put_string(k, ",\n  \"extracted\": ", m->extracted);
+    if (m->beside[0])
+        put_string(k, ",\n  \"beside\": ", m->beside);
     put_files(k, m);
     if (m->world)
         put_world(k, m->world);

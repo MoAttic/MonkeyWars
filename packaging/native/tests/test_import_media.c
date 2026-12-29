@@ -35,7 +35,7 @@
 /** The steps that can be made to fail, one per run. */
 typedef enum {
     FAIL_NONE, FAIL_AUDIO_LIST, FAIL_CUES_DECODE, FAIL_WAV, FAIL_MIDI, FAIL_MUSIC_BANK, FAIL_CUES_BANK, FAIL_IMAGE_LIST,
-    FAIL_TEXTURE, FAIL_CUES_WRITE, FAIL_BOOT, FAIL_TEXT, FAIL_WORLD, FAIL_SPRITES, FAIL_CATALOG_CART,
+    FAIL_TEXTURE, FAIL_CUES_WRITE, FAIL_BOOT, FAIL_TEXT, FAIL_WORLD, FAIL_LEVELS, FAIL_SPRITES, FAIL_CATALOG_CART,
     FAIL_CATALOG_FINISH, FAIL_ZIP_FINISH, FAIL_COUNT
 } Fail;
 
@@ -46,7 +46,11 @@ static char packed[NAMES][NAME], cataloged[NAMES][NAME];
 static size_t packed_count, cataloged_count;
 static bool finished, aborted;
 
-static int writer_token, catalog_token, pk3_token;
+static int writer_token, catalog_token, pk3_token, whole_token;
+
+/* The installed pack that a new one stands beside. It holds the menu font as the exporter writes it, the text page with
+ * other bytes and nothing else. */
+static const char k_whole[] = "whole.pk3";
 
 /* ---- the zip writer and the pack reader over one list of names ---- */
 
@@ -80,7 +84,8 @@ void inst_zip_writer_abort(InstZipWriter *writer)
 
 Pack_Pk3 *Pack_Pk3Open(const char *path, char *error, size_t error_cap)
 {
-    (void)path, (void)error, (void)error_cap;
+    (void)error, (void)error_cap;
+    if (!strcmp(path, k_whole)) return (Pack_Pk3 *)&whole_token;
     return finished ? (Pack_Pk3 *)&pk3_token : nullptr;
 }
 
@@ -122,10 +127,15 @@ bool Pack_Pk3Exists(const Pack_Pk3 *pk3, const char *rel_path)
 
 int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size)
 {
-    (void)pk3, (void)rel_path, (void)max_bytes;
-    *data = calloc(1, 1);
+    (void)max_bytes;
+    const bool whole = pk3 == (const Pack_Pk3 *)&whole_token, page = !strcmp(rel_path, "data/ui/pages/01.bin");
+    if (whole && !page && strcmp(rel_path, "fonts/menu_font.png") != 0) return MOTECH_ERR_NOT_FOUND;
+    uint8_t *bytes = calloc(1, 1);
+    if (!bytes) return MOTECH_ERR_NOMEM;
+    bytes[0] = whole && page;
+    *data = bytes;
     *size = 1;
-    return *data ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    return MOTECH_OK;
 }
 
 bool motech_pack_path_valid(const char *path)
@@ -338,8 +348,15 @@ int inst_text_export(const char *stage, const InstTextFacts *facts, const uint8_
 int inst_export_world(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, InstExportCounts *counts)
 {
     (void)world, (void)size;
-    *counts = (InstExportCounts){.images = 3, .models = 2, .levels = 1};
-    return marker(FAIL_WORLD, stage, "levels/0000/level.json", write);
+    *counts = (InstExportCounts){.images = 3, .models = 2};
+    return marker(FAIL_WORLD, stage, "models/0000.glb", write);
+}
+
+int inst_export_levels(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *levels)
+{
+    (void)world, (void)size;
+    *levels = 1;
+    return marker(FAIL_LEVELS, stage, "levels/0000/level.json", write);
 }
 
 int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
@@ -414,7 +431,7 @@ static void tell(float fraction, const char *stage, void *ctx)
     snprintf(told[told_count++], NAME, "%s", stage);
 }
 
-static int import(const char *pk3, InstImportCounts *counts)
+static int import(const char *pk3, const char *beside, InstImportCounts *counts)
 {
     told_count = 0;
     told_last = 0.0f;
@@ -425,7 +442,8 @@ static int import(const char *pk3, InstImportCounts *counts)
     char err[512] = "";
     packed_count = cataloged_count = 0;
     finished = aborted = false;
-    return inst_import_media_pk3(&rom, image, slices, 3, "{}", 2, pk3, tell, told, counts, err, sizeof err);
+    const InstImportManifest manifest = {.text = "{}", .size = 2, .beside_path = beside};
+    return inst_import_media_pk3(&rom, image, slices, 3, &manifest, pk3, tell, told, counts, err, sizeof err);
 }
 
 /** A whole import packs and catalogs every exporter's file, adds the catalog and pack.json and keeps no image. */
@@ -434,12 +452,12 @@ static void import_packs_every_export(const char *pk3, const char *scratch)
     static const char *const files[] = {
         "audio/sfx/0000.wav", "audio/music/0052.mid", "data/music/0052.json", "data/music/bank.bin", INST_CUES_BANK_FILE,
         "textures/ui/0000.png", "data/audio/cues.json", "fonts/menu_font.png", "data/ui/pages/01.bin",
-        "levels/0000/level.json", "textures/sprites/0000.png",
+        "models/0000.glb", "levels/0000/level.json", "textures/sprites/0000.png",
     };
     const size_t count = sizeof files / sizeof files[0];
     InstImportCounts counts;
     fail_at = FAIL_NONE;
-    Test_Check(import(pk3, &counts) == 0, "the import succeeds");
+    Test_Check(import(pk3, nullptr, &counts) == 0, "the import succeeds");
     for (size_t i = 0; i < count; ++i) {
         Test_Check(times(packed, packed_count, files[i]) == 1, files[i]);
         Test_Check(times(cataloged, cataloged_count, files[i]) == 1, files[i]);
@@ -450,6 +468,7 @@ static void import_packs_every_export(const char *pk3, const char *scratch)
     Test_Check(times(told, told_count, "Writing pack.json") == 1 && times(told, told_count, "Verifying pack.json") == 1 &&
                    !strcmp(told[told_count - 1], "Pack verified") && told_last == 1.0f,
                "the read back is told for every entry and the import ends full");
+    Test_Check(times(told, told_count, "Validating checksums") == 1, "the checksums are told as they are read");
     Test_Check(times(packed, packed_count, INST_CATALOG_FILE) == 1, "the catalog is packed");
     Test_Check(times(packed, packed_count, INST_PACK_FILE) == 1, "pack.json is packed");
     Test_Check(packed_count == count + 2 && !times(packed, packed_count, "rom.z64"), "nothing else is packed");
@@ -457,6 +476,23 @@ static void import_packs_every_export(const char *pk3, const char *scratch)
                    counts.world_images == 3 && counts.models == 2 && counts.levels == 1 && counts.sprites == 4 &&
                    !counts.problems,
                "the pack is finished and counted");
+    Test_Check(access(scratch, F_OK) != 0, "no scratch folder is left");
+}
+
+/** A pack beside a whole one holds the text, the pictures and the models that differ, and no sound, level or catalog. */
+static void import_beside_packs_what_differs(const char *pk3, const char *scratch)
+{
+    static const char *const files[] = {"textures/ui/0000.png", "data/ui/pages/01.bin", "models/0000.glb",
+                                        "textures/sprites/0000.png", INST_PACK_FILE};
+    const size_t count = sizeof files / sizeof files[0];
+    InstImportCounts counts;
+    fail_at = FAIL_NONE;
+    Test_Check(import(pk3, k_whole, &counts) == 0, "the import beside a whole pack succeeds");
+    for (size_t i = 0; i < count; ++i) Test_Check(times(packed, packed_count, files[i]) == 1, files[i]);
+    Test_Check(packed_count == count && !cataloged_count, "nothing that the whole pack holds is packed again");
+    Test_Check(times(told, told_count, "Comparing fonts/menu_font.png") == 1, "a file that is left out is told too");
+    Test_Check(times(told, told_count, "Validating checksums") == 1 && told_last == 1.0f, "the pack is verified once");
+    Test_Check(finished && !aborted && !counts.sounds && !counts.levels && counts.models == 2, "the pack is counted");
     Test_Check(access(scratch, F_OK) != 0, "no scratch folder is left");
 }
 
@@ -468,7 +504,7 @@ static void failed_step_refuses_the_import(const char *pk3, const char *scratch)
         char label[64];
         snprintf(label, sizeof label, "a failed step %d refuses the import", (int)step);
         fail_at = step;
-        Test_Check(import(pk3, &counts) == -1, label);
+        Test_Check(import(pk3, nullptr, &counts) == -1, label);
         Test_Check(!finished && (aborted || step == FAIL_ZIP_FINISH), label);
         Test_Check(access(scratch, F_OK) != 0, label);
     }
@@ -481,6 +517,7 @@ int main(int argc, char **argv)
     snprintf(pk3, sizeof pk3, "%s/import-media.pk3", argv[1]);
     snprintf(scratch, sizeof scratch, "%s.dirs", pk3);
     import_packs_every_export(pk3, scratch);
+    import_beside_packs_what_differs(pk3, scratch);
     failed_step_refuses_the_import(pk3, scratch);
     puts("import_media: ok");
     return 0;

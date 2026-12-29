@@ -37,35 +37,38 @@ static int repair_model_events(InstCartWorld *converted)
 }
 
 /**
- * Converts the world slice to native pack data once and writes its root groups and its levels.
- * @param stage The staging folder.
+ * Converts a world slice to native pack data and writes its root groups and its levels.
+ * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.
  * @param size Its length.
  * @param write Writes one new file.
- * @param counts Receives the level count.
- * @return 0 on success, -1 with errno set.
+ * @param levels Receives the number of levels.
+ * @return 0 on success, -1 with errno set. A slice that yields no level is EILSEQ.
  */
-static int export_native(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, InstExportCounts *counts)
+int inst_export_levels(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *levels)
 {
     InstCartWorld converted = {0};
+    *levels = 0;
     int status = inst_cart_world_convert(world, size, &converted);
     if (!status) status = repair_model_events(&converted);
     if (!status) status = inst_level_write_roots(stage, &converted, write);
-    if (!status) status = inst_level_write_all(stage, &converted, write, &counts->levels);
+    if (!status) status = inst_level_write_all(stage, &converted, write, levels);
     const int saved = errno;
     inst_cart_world_free(&converted);
     errno = saved;
-    return status;
+    if (status || *levels) return status;
+    errno = EILSEQ;
+    return -1;
 }
 
 /**
- * Exports every product of a world slice below a staging folder.
+ * Exports the pictures and the models of a world slice below a staging folder, with the menu art of the installer.
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.
  * @param size Its length.
  * @param write Writes one new file.
  * @param counts Receives what was written, may be nullptr.
- * @return 0 on success, -1 with errno set. A slice that yields no image, no level or no model is EILSEQ.
+ * @return 0 on success, -1 with errno set. A slice that yields no image or no model is EILSEQ.
  */
 int inst_export_world(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, InstExportCounts *counts)
 {
@@ -83,7 +86,6 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
         inst_steel_export(stage, write) || inst_cursor_export(stage, write) || inst_images_export_font(stage, world, size, write) ||
         inst_model_count(world, size, &objects))
         return -1;
-    if (export_native(stage, world, size, write, counts)) return -1;
     if (snprintf(dir, sizeof dir, "%s/models", stage) >= (int)sizeof dir) {
         errno = ENAMETOOLONG;
         return -1;
@@ -113,7 +115,7 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
             ++counts->models;
         }
     }
-    if (!counts->images || !counts->levels || !counts->models) {
+    if (!counts->images || !counts->models) {
         errno = EILSEQ;
         return -1;
     }

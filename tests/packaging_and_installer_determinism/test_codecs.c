@@ -59,6 +59,7 @@ static void manifest_round_trip(void) {
         digest_text(m.dump_sha256, 'a');
         strcpy(m.source_order, "v64");
         strcpy(m.extracted, "a \"quoted\" \\ note");
+        strcpy(m.beside, "synthetic-pack-1");
         m.file_count = 2;
         for (size_t i = 0; i < m.file_count; ++i) {
             Test_Check(snprintf(m.files[i].path, sizeof m.files[i].path, "dir/file%zu.bin", i) > 0,

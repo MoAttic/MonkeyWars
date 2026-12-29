@@ -3,7 +3,7 @@
  *   test_gib_cast_rom <dir holding baserom.<id>.z64>
  * With an empty directory the test skips (exit 77). Each model is decoded as the importer decodes it. A sheet has to fit: five parts
  * with skin, one cut each and nothing past its bounds. Then the fighter comes apart as it stands and in bent poses, and its parts
- * have no hole that the model has not. On the US cartridge the parts also fall and lie flat. */
+ * have no hole that the model has not. On the US and the German cartridge the parts also fall and lie flat. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,11 +17,16 @@ typedef struct Edition {
     const char *id;
     long begin;
     size_t size;
+    size_t cast, raptor; /* the objects that hold them */
+    bool falls;          /* its parts fall too. The meshes of the others are the same but for the German ones */
 } Edition;
-/* The world slice of each cartridge. */
-static const Edition EDITIONS[] = {{"us", 0x50f768, 2691968},   {"us-rev1", 0x50f768, 2691968}, {"eu", 0x50f768, 2691992},
-                                   {"eu-x", 0x5148a8, 2691976}, {"de", 0x510024, 2681176}};
-enum { CAST_OBJECT = 174, RAPTOR_OBJECT = 176, FIGHTERS = GIB_CAST_BODIES + 1, POSES = 6 };
+/* The world slice of each cartridge. The German one numbers its objects anew. */
+static const Edition EDITIONS[] = {{"us", 0x50f768, 2691968, 174, 176, false},
+                                   {"us-rev1", 0x50f768, 2691968, 174, 176, true},
+                                   {"eu", 0x50f768, 2691992, 174, 176, false},
+                                   {"eu-x", 0x5148a8, 2691976, 174, 176, false},
+                                   {"de", 0x510024, 2681176, 78, 77, true}};
+enum { FIGHTERS = GIB_CAST_BODIES + 1, POSES = 6 };
 static const char *const NAMES[FIGHTERS] = {
     "Oblivion Spawn",   "Turok",       "Adon",     "Mantid Drone", "Campaigner", "Fireborn", "Mantid Soldier", "Lord of the Dead", "Elite Guard",
     "Guardian",         "Juggernaut",  "Bastille", "Syra",         "Symbiont",   "Tal Set",  "Character 15",   "Raptor"};
@@ -42,17 +47,19 @@ static bool shows(uint32_t mode) {
     return group != 0x38u && group != 0x30u && group != 0x10u;
 }
 
-static void load_cast(const uint8_t *world, size_t size, int row, Cast *out) {
+static void load_cast(const uint8_t *world, const Edition *edition, int row, Cast *out) {
     *out = (Cast){0};
     const bool raptor = row == GIB_CAST_BODIES;
-    const GibWho who = {.joints = raptor ? GIB_RAPTOR_JOINTS : GIB_CAST_JOINTS, .body = raptor ? 0 : row};
+    GibWho who = {.joints = raptor ? GIB_RAPTOR_JOINTS : GIB_CAST_JOINTS, .body = raptor ? 0 : row};
     uint8_t *glb = nullptr;
     size_t glb_size = 0;
-    const int built = inst_model_build_variant(world, size, raptor ? RAPTOR_OBJECT : CAST_OBJECT, (size_t)who.body, &glb, &glb_size);
+    const size_t object = raptor ? edition->raptor : edition->cast;
+    const int built = inst_model_build_variant(world, edition->size, object, (size_t)who.body, &glb, &glb_size);
     Test_Check(built == 0, "the model decodes");
     Test_Check(Pack_ModelLoadBytes(glb, glb_size, NAMES[row], &out->model) == MOTECH_OK, "and loads");
     free(glb);
     out->joints = who.joints;
+    who.triangles = out->model.index_count / 3;
     Test_Check(out->model.bone_count == who.joints && out->model.vertex_bones != nullptr, "on the skeleton of its sheet");
     Test_Check(GibCast_Sheet(&who, &out->sheet, out->standing), "it has a sheet");
     out->drawn = calloc(out->model.part_count, sizeof *out->drawn);
@@ -99,14 +106,32 @@ typedef struct Edge {
     float from[3], to[3];
 } Edge;
 
-static int edge_order(const void *a, const void *b) {
-    const float *x = a, *y = b;
-    for (int i = 0; i < 6; ++i) {
-        if (x[i] != y[i]) {
-            return x[i] < y[i] ? -1 : 1;
+static int place_order(const float a[3], const float b[3]) {
+    for (int i = 0; i < 3; ++i) {
+        if (a[i] != b[i]) {
+            return a[i] < b[i] ? -1 : 1;
         }
     }
     return 0;
+}
+
+static int edge_order(const void *a, const void *b) {
+    const Edge *x = a, *y = b;
+    const int first = place_order(x->from, y->from);
+    return first != 0 ? first : place_order(x->to, y->to);
+}
+
+/* The room a surface closes in, positive for one that is seen from outside. Its place is near the middle of it. */
+static float volume_in(const Pack_Model *model) {
+    float six = 0.0f;
+    for (uint32_t i = 0; i + 2 < model->index_count; i += 3) {
+        MoTechVec3 at[3];
+        for (uint32_t k = 0; k < 3; ++k) {
+            memcpy(&at[k], model->vertices[model->indices[i + k]].position, sizeof at[k]);
+        }
+        six += motech_vec3_dot(at[0], motech_vec3_cross(at[1], at[2]));
+    }
+    return six / 6.0f;
 }
 
 /* Counts the edges of the shown triangles whose other side no triangle has: the rim of a hole. */
@@ -123,7 +148,7 @@ static uint32_t open_edges(const Pack_Model *model, const bool *drawn) {
                 edges[count].from[k] = back[count].to[k] = model->vertices[a].position[k] + 0.0f;
                 edges[count].to[k] = back[count].from[k] = model->vertices[b].position[k] + 0.0f;
             }
-            count += edge_order(edges[count].from, back[count].from) != 0;
+            count += place_order(edges[count].from, edges[count].to) != 0;
         }
     }
     qsort(edges, count, sizeof *edges, edge_order);
@@ -218,6 +243,7 @@ static void comes_apart(const MoTechPhysicsApi *api, const Cast *cast, int row, 
             Test_Check(cut.boxes[p].drawn && part->parts[part->part_count - 1].material == part->material_count - 1,
                        "into six parts with a cap each");
             open += open_edges(part, nullptr);
+            Test_Check(volume_in(part) > 0.0f, "the skin and the caps face outward");
             if (pose == 0) {
                 (void)printf(" %u", part->index_count / 3);
             }
@@ -235,7 +261,8 @@ static void comes_apart(const MoTechPhysicsApi *api, const Cast *cast, int row, 
 }
 
 /* Reads one cartridge. False when it is not there. */
-static bool run(const char *folder, const Edition *edition, const MoTechPhysicsApi *api) {
+static bool run(const char *folder, const Edition *edition, const MoTechPhysicsApi *physics) {
+    const MoTechPhysicsApi *api = edition->falls ? physics : nullptr;
     char path[1024];
     const int length = snprintf(path, sizeof path, "%s/baserom.%s.z64", folder, edition->id);
     Test_Check(length > 0 && (size_t)length < sizeof path, "the path fits");
@@ -250,7 +277,7 @@ static bool run(const char *folder, const Edition *edition, const MoTechPhysicsA
     int sound = 0;
     for (int row = 0; row < FIGHTERS; ++row) {
         Cast cast;
-        load_cast(world, edition->size, row, &cast);
+        load_cast(world, edition, row, &cast);
         if (fits(&cast, row, edition->id)) {
             comes_apart(api, &cast, row, edition->id);
             ++sound;
@@ -271,8 +298,7 @@ int main(int argc, char **argv) {
     Test_Check(motech_jolt_create(&jolt) == MOTECH_OK, "the physics plugin");
     int read = 0;
     for (size_t i = 0; i < sizeof EDITIONS / sizeof EDITIONS[0]; ++i) {
-        const bool falls = strcmp(EDITIONS[i].id, "us-rev1") == 0;
-        read += run(argv[1], &EDITIONS[i], falls ? motech_jolt_api(jolt) : nullptr);
+        read += run(argv[1], &EDITIONS[i], motech_jolt_api(jolt));
     }
     motech_jolt_destroy(jolt);
     if (read == 0) {

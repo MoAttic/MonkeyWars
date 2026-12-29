@@ -37,7 +37,7 @@ static float skin_area(const GibSplit *split, int part) {
     const GibPart *gib = &split->parts[part];
     float area = 0.0f;
     for (uint32_t t = gib->first_triangle; t < gib->first_triangle + gib->triangle_count; ++t) {
-        const MoTechSceneVertex *v = &split->vertices[t * 3];
+        const MoTechSceneVertex *v = &split->vertices[(size_t)t * 3];
         const MoTechVec3 a = motech_vec3_sub(v[1].position, v[0].position), b = motech_vec3_sub(v[2].position, v[0].position);
         area += split->surfaces[t] == GIB_CAP ? 0.0f : 0.5f * motech_vec3_length(motech_vec3_cross(a, b));
     }
@@ -48,7 +48,7 @@ static float skin_area(const GibSplit *split, int part) {
  * quarter of the way down shows that the plane counts there and the pose follows. */
 static void check_smooth(void) {
     const MoTechVec3 tip = {0, 1, 0}, a = {-1, 0, -1}, b = {1, 0, -1}, c = {0, 0, 1};
-    const MoTechVec3 corners[12] = {tip, a, b, tip, b, c, tip, c, a, a, c, b};
+    const MoTechVec3 corners[12] = {tip, b, a, tip, c, b, tip, a, c, a, b, c}; /* seen from outside, as every model is */
     MoTechSceneVertex vertices[12];
     MoTechVec3 standing[12];
     uint8_t parts[12];

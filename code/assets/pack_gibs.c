@@ -6,7 +6,6 @@
  */
 #include "assets/pack_gibs.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -144,7 +143,7 @@ static bool stand_valid(const GibStand *stand) {
     for (uint32_t i = 0; i < stand->corner_count; ++i) {
         const uint32_t v = stand->corners[i];
         if (v >= stand->vertex_count || stand->bones[v] >= MOTECH_SKELETON_MAX_JOINTS ||
-            !isfinite(motech_vec3_largest(stand->places[v]))) {
+            !Pack_GibFinite(stand->places[v])) {
             return false;
         }
     }

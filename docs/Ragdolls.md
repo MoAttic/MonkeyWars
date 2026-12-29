@@ -145,6 +145,9 @@ cut is one closed loop. `fighter_unit_gib_cast_rom` holds all of them against th
 | Character 15, on no menu | 15 | 27 | 6 / 8818 | 19 / 3894 | 24 / 8051 | 19 / 6829 | 16 / 7772 | flesh |
 | Raptor | 176 | 33 | 24 / 286 | 14 / 83 | 15 / 75 | 21 / 449 | 21 / 442 | flesh |
 
+The German cartridge shows a machine in place of Adon and of Syra. Each has a sheet of its own, metal cuts and oil. The other 15
+sheets fit both casts.
+
 Vertices are counted once for each place. A head that wears a hood or a collar is cut in front of it.
 
 ## What throws a body

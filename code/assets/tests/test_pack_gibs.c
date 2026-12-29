@@ -81,8 +81,10 @@ static void write_skin(void)
 {
     static uint8_t bin[MODEL_BYTES], glb[8192];
     static char json[2048];
-    const size_t of_bones = CORNERS * 12, of_indices = of_bones + CORNERS * 8, of_bind = of_indices + CORNERS * 2 + 2;
-    for (uint16_t part = 1; part < JOINTS; ++part) {
+    const size_t corners_all = CORNERS;
+    const size_t of_bones = corners_all * 12, of_indices = of_bones + corners_all * 8, of_bind = of_indices + corners_all * 2 + 2;
+    for (int limb = 1; limb < JOINTS; ++limb) {
+        const uint16_t part = (uint16_t)limb;
         const size_t first = (size_t)(part - 1) * 3;
         const float corners[3][3] = {{-0.1f, 1, 0}, {0.1f, 1.1f, 0}, {PLACES[part][0], PLACES[part][1], PLACES[part][2]}};
         memcpy(bin + first * 12, corners, sizeof corners);
@@ -104,8 +106,8 @@ static void write_skin(void)
                    "{\"bufferView\":1,\"componentType\":5123,\"count\":%d,\"type\":\"VEC4\"},"
                    "{\"bufferView\":2,\"componentType\":5123,\"count\":%d,\"type\":\"SCALAR\"},"
                    "{\"bufferView\":3,\"componentType\":5126,\"count\":%d,\"type\":\"MAT4\"}],"
-                   "\"skins\":[{\"joints\":[0,1,2,3,4,5],\"inverseBindMatrices\":3}],\"materials\":[{}],\"meshes\":[{\"primitives\":["
-                   "{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,\"material\":0}]}]}",
+                   "\"skins\":[{\"joints\":[0,1,2,3,4,5],\"inverseBindMatrices\":3}],\"materials\":[{\"extras\":{\"prim\":[255,255,255,255],\"env\":[0,0,0,255]}}],\"meshes\":[{\"primitives\":["
+                   "{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,\"material\":0,\"extras\":{\"bone\":0}}]}]}",
                    MODEL_BYTES, of_bones, of_bones, CORNERS * 8, of_indices, CORNERS * 2, of_bind, JOINTS * 64, CORNERS, CORNERS,
                    CORNERS, JOINTS);
     fx_write(root, "base", figure.model, glb, fx_glb(glb, json, bin, sizeof bin));

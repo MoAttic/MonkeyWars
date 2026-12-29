@@ -974,7 +974,8 @@ static bool sheet_of(const Fallen *shape, const SharedPlayer *player, GibSheet *
     }
     const GibWho who = {.joints = source->joint_count,
                         .body = player->actor.team,
-                        .costume = player->record->variant % GIB_COSTUMES}; /* the pictures of a model go round the same way */
+                        .costume = player->record->variant % GIB_COSTUMES, /* the pictures of a model go round the same way */
+                        .triangles = Geometry_ModelPack(shape->key)->index_count / 3};
     if (!GibCast_Sheet(&who, sheet, standing))
         G_Fatal("Fighter: body %d of %u joints in costume %u has no gib sheet", who.body, who.joints, who.costume);
     return true;

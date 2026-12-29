@@ -7,6 +7,7 @@
 #ifndef PACK_GIBS_H
 #define PACK_GIBS_H
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -100,6 +101,15 @@ static inline MoTechVec3 Pack_GibPlace(const float m[16], const float p[3])
 {
     return motech_vec3(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
                        m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]);
+}
+/**
+ * Tells whether a place is one: a vertex of a torn pose may hold no number.
+ * @param at The place.
+ * @return True when every number of it is finite.
+ */
+static inline bool Pack_GibFinite(MoTechVec3 at)
+{
+    return isfinite(at.x) && isfinite(at.y) && isfinite(at.z);
 }
 /**
  * Tells how far a place lies beyond the cut of a part.

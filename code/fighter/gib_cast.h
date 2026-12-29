@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The gib sheets of the base characters. The cartridge has 16 bodies on one skeleton and the raptor on another. Each has a
- * sheet of its own, measured on its mesh, and each costume its skin of the cuts.
+ * sheet of its own, measured on its mesh, and each costume its skin of the cuts. The German cartridge has machines for two of the
+ * bodies, with sheets of their own.
  */
 #ifndef GIB_CAST_H
 #define GIB_CAST_H
@@ -16,6 +17,7 @@ typedef struct GibWho {
     uint32_t joints;  /* of its model: GIB_CAST_JOINTS or GIB_RAPTOR_JOINTS */
     int32_t body;     /* the variant of the model it shows. The raptor has 0 alone */
     uint32_t costume; /* below GIB_COSTUMES */
+    uint32_t triangles; /* of its model, which tell the two figures of a body apart */
 } GibWho;
 
 /**

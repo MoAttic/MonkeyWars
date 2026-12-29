@@ -11,8 +11,9 @@
 #include "assets/builtin_art.h"
 
 /* For each part its bounds, a point of its cut and the way of the cut, which has unit length once it is read. The torso has
- * bounds alone. The last row is the raptor. */
-static const GibRegion BODIES[GIB_CAST_BODIES + 1][GIB_PARTS] = {
+ * bounds alone. The bodies of the cast come first. */
+enum { ROW_RAPTOR = GIB_CAST_BODIES, ROW_ADON_MACHINE, ROW_SYRA_MACHINE, ROWS };
+static const GibRegion BODIES[ROWS][GIB_PARTS] = {
     /* OBLIVION SPAWN */
     {{{-55.0f, -34.0f, -75.0f}, {107.0f, 159.0f, 41.0f}, {0}, {0}},
      {{-48.0f, 76.0f, -4.0f}, {49.0f, 159.0f, 63.0f}, {-5.0f, 119.0f, 21.0f}, {0.0f, 0.5f, 0.87f}},
@@ -132,6 +133,20 @@ static const GibRegion BODIES[GIB_CAST_BODIES + 1][GIB_PARTS] = {
      {{5.0f, -100.0f, 40.0f}, {46.0f, -5.0f, 84.0f}, {15.0f, -14.0f, 53.0f}, {0.5f, -0.87f, 0.0f}},
      {{-79.0f, -129.0f, -29.0f}, {-3.0f, -7.0f, 32.0f}, {-18.0f, -22.0f, 11.0f}, {-0.77f, -0.64f, 0.0f}},
      {{3.0f, -130.0f, -26.0f}, {78.0f, -7.0f, 33.0f}, {18.0f, -22.0f, 12.0f}, {0.77f, -0.64f, 0.0f}}},
+    /* ADON of the German cartridge, a machine */
+    {{{-49.0f, -24.0f, -25.0f}, {49.0f, 99.0f, 49.0f}, {0}, {0}},
+     {{-31.0f, 87.0f, -28.0f}, {32.0f, 154.0f, 33.0f}, {1.1f, 93.5f, 14.2f}, {0.0f, 0.98f, 0.17f}},
+     {{-121.0f, -85.0f, -43.0f}, {-30.0f, 104.0f, 51.0f}, {-41.8f, 85.9f, 8.5f}, {-0.98f, -0.17f, 0.0f}},
+     {{30.0f, -85.0f, -39.0f}, {128.0f, 104.0f, 57.0f}, {41.7f, 85.7f, 8.1f}, {0.98f, -0.17f, 0.0f}},
+     {{-89.0f, -251.0f, -44.0f}, {10.0f, -15.0f, 74.0f}, {-21.3f, -23.4f, 4.9f}, {-0.17f, -0.98f, 0.0f}},
+     {{-10.0f, -252.0f, -44.0f}, {90.0f, -14.0f, 76.0f}, {21.6f, -24.0f, 4.2f}, {0.0f, -1.0f, 0.0f}}},
+    /* SYRA of the German cartridge, a machine */
+    {{{-55.0f, -16.0f, -40.0f}, {55.0f, 91.0f, 41.0f}, {0}, {0}},
+     {{-64.0f, 54.0f, -82.0f}, {66.0f, 165.0f, 67.0f}, {-0.6f, 72.7f, -19.0f}, {0.0f, 0.98f, -0.17f}},
+     {{-76.0f, -67.0f, -54.0f}, {-19.0f, 53.0f, 10.0f}, {-42.8f, 66.1f, -17.8f}, {-0.87f, -0.5f, 0.0f}},
+     {{19.0f, -67.0f, -54.0f}, {76.0f, 53.0f, 17.0f}, {43.6f, 67.5f, -18.1f}, {0.87f, -0.5f, 0.0f}},
+     {{-75.0f, -250.0f, -49.0f}, {7.0f, -85.0f, 61.0f}, {-25.5f, -29.3f, 7.2f}, {-0.34f, -0.94f, 0.0f}},
+     {{-7.0f, -256.0f, -55.0f}, {72.0f, -85.0f, 60.0f}, {28.3f, -28.3f, 6.9f}, {0.34f, -0.94f, 0.0f}}},
 };
 
 static const MoTechVec3 CAST_PLACES[GIB_CAST_JOINTS] = {
@@ -174,9 +189,16 @@ static const Stand CAST = {CAST_PLACES, CAST_OWNERS, GIB_CAST_JOINTS, {{-1.0f, 0
 static const Stand RAPTOR = {
     RAPTOR_PLACES, RAPTOR_OWNERS, GIB_RAPTOR_JOINTS, {{1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}}};
 
-/* The bodies that are no flesh, in some of their costumes. Every other one shows flesh in the BLOOD COLOR of the match. */
+/* The German cartridge shows a machine in place of each woman, under the number of her body. Its mesh tells it. */
+typedef struct Machine {
+    int32_t body, row;
+    uint32_t triangles;
+} Machine;
+static const Machine MACHINES[] = {{2, ROW_ADON_MACHINE, 410}, {12, ROW_SYRA_MACHINE, 410}};
+
+/* The rows of BODIES that are no flesh, in some of their costumes. Every other one shows flesh in the BLOOD COLOR of the match. */
 typedef struct CostumeSkin {
-    int32_t body;
+    int32_t row;
     uint32_t costumes; /* a bit for each */
     GibSkin skin;
 } CostumeSkin;
@@ -185,6 +207,8 @@ static const CostumeSkin SKINS[] = {
     {5, 1u << 1u, {BUILTIN_EMBER_PICTURE, {0.08f, 0.3f, 0.7f}, true, false}},     /* ICELORD */
     {8, 6u, {BUILTIN_METAL_PICTURE, {0.05f, 0.05f, 0.06f}, true, true}},          /* BIOBOT and KILLBOT */
     {11, 7u, {BUILTIN_METAL_PICTURE, {0.05f, 0.05f, 0.06f}, true, true}},         /* BASTILLE */
+    {ROW_ADON_MACHINE, 7u, {BUILTIN_METAL_PICTURE, {0.05f, 0.05f, 0.06f}, true, true}},
+    {ROW_SYRA_MACHINE, 7u, {BUILTIN_METAL_PICTURE, {0.05f, 0.05f, 0.06f}, true, true}},
 };
 
 /**
@@ -195,7 +219,7 @@ static const CostumeSkin SKINS[] = {
  */
 static GibSkin skin_of(int32_t row, uint32_t costume) {
     for (size_t i = 0; i < sizeof SKINS / sizeof SKINS[0]; ++i) {
-        if (SKINS[i].body == row && (SKINS[i].costumes >> costume & 1u) != 0) {
+        if (SKINS[i].row == row && (SKINS[i].costumes >> costume & 1u) != 0) {
             return SKINS[i].skin;
         }
     }
@@ -209,7 +233,13 @@ static GibSkin skin_of(int32_t row, uint32_t costume) {
  */
 static int32_t row_of(const GibWho *who) {
     if (who->joints == GIB_RAPTOR_JOINTS && who->body == 0) {
-        return GIB_CAST_BODIES;
+        return ROW_RAPTOR;
+    }
+    for (size_t i = 0; i < sizeof MACHINES / sizeof MACHINES[0]; ++i) {
+        const Machine *machine = &MACHINES[i];
+        if (who->joints == GIB_CAST_JOINTS && who->body == machine->body && who->triangles == machine->triangles) {
+            return machine->row;
+        }
     }
     const bool cast = who->joints == GIB_CAST_JOINTS && who->body >= 0 && who->body < GIB_CAST_BODIES;
     return cast ? who->body : -1;
@@ -220,7 +250,7 @@ bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
     if (row < 0 || who->costume >= GIB_COSTUMES) {
         return false;
     }
-    const Stand *stand = row == GIB_CAST_BODIES ? &RAPTOR : &CAST;
+    const Stand *stand = row == ROW_RAPTOR ? &RAPTOR : &CAST;
     *sheet = (GibSheet){.skin = skin_of(row, who->costume)};
     memcpy(sheet->owners, stand->owners, stand->joints * sizeof *stand->owners);
     memcpy(sheet->regions, BODIES[row], sizeof sheet->regions);

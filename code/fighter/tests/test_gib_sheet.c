@@ -158,10 +158,24 @@ static void check_cast(void) {
     }
 }
 
+/* The German cartridge has machines for two bodies, told by their mesh. */
+static void check_machines(void) {
+    static float standing[GIB_CAST_JOINTS][16];
+    static const int32_t bodies[] = {2, 12};
+    for (size_t i = 0; i < sizeof bodies / sizeof bodies[0]; ++i) {
+        GibSheet woman, machine;
+        GibWho who = {.joints = GIB_CAST_JOINTS, .body = bodies[i], .triangles = 402};
+        Test_Check(GibCast_Sheet(&who, &woman, standing) && !woman.skin.oil, "a woman is flesh");
+        who.triangles = 410;
+        Test_Check(GibCast_Sheet(&who, &machine, standing) && machine.skin.oil, "the machine in her place is metal");
+        Test_Check(machine.regions[GIB_HEAD].point.y != woman.regions[GIB_HEAD].point.y, "and has a sheet of its own");
+    }
+}
+
 static GibSkin skin_of(int32_t body, uint32_t costume) {
     static float standing[GIB_CAST_JOINTS][16];
     GibSheet sheet;
-    const GibWho who = {GIB_CAST_JOINTS, body, costume};
+    const GibWho who = {.joints = GIB_CAST_JOINTS, .body = body, .costume = costume};
     Test_Check(GibCast_Sheet(&who, &sheet, standing), "a base character has a sheet");
     return sheet.skin;
 }
@@ -189,6 +203,7 @@ int main(void) {
     check_plane();
     check_faults();
     check_cast();
+    check_machines();
     check_skins();
     return 0;
 }

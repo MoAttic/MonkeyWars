@@ -151,7 +151,7 @@ static void push(Polygon *polygon, const Corner *corner) {
 }
 
 /* Cuts the corners of one part from a polygon. The rest stays, with the torso along the cut. */
-static void carve(const GibMesh *mesh, uint8_t part, Polygon *polygon, Sink *sink) {
+static void carve(const GibMesh *mesh, uint32_t part, Polygon *polygon, Sink *sink) {
     Polygon taken = {.count = 0}, rest = {.count = 0};
     Corner leave = {0}, enter = {0};
     bool crosses = false;
@@ -178,7 +178,7 @@ static void carve(const GibMesh *mesh, uint8_t part, Polygon *polygon, Sink *sin
 }
 
 static void split_triangle(const GibMesh *mesh, Polygon *polygon, Sink *sink) {
-    for (uint8_t part = GIB_HEAD; part < GIB_PARTS; part++) {
+    for (uint32_t part = GIB_HEAD; part < GIB_PARTS; part++) {
         bool has = false;
         for (size_t i = 0; i < polygon->count; i++) {
             has = has || polygon->corner[i].part == part;
@@ -481,8 +481,8 @@ static bool mesh_valid(const GibMesh *mesh) {
         return false;
     }
     for (size_t i = 0; i < (size_t)mesh->triangle_count * 3; i++) {
-        const float seen = motech_vec3_largest(mesh->vertices[i].position);
-        if (mesh->parts[i] >= GIB_PARTS || !isfinite(seen) || !isfinite(motech_vec3_largest(mesh->standing[i]))) {
+        const bool placed = Pack_GibFinite(mesh->vertices[i].position) && Pack_GibFinite(mesh->standing[i]);
+        if (mesh->parts[i] >= GIB_PARTS || !placed) {
             return false;
         }
     }

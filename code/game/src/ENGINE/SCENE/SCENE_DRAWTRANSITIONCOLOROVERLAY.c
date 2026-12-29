@@ -43,68 +43,23 @@ static void Scene_DrawFade(const u8 color[4], s32 width, s32 height) {
 }
 #line 28
 
-void Scene_SetTypeThreeActorStateBits(void *world) {
-    Shared_World *object;
-    s32 count;
-    s32 i;
-    s32 offset;
-    LevelActor *entry;
-    s32 field;
-    s32 three;
+/* Sets or clears the state bit of every placed actor of type 3. */
+static void set_type_three_bits(Shared_World *world, s32 enabled) {
+    LevelActor *actors = world->actors;
 
-    object = world;
-    count = object->actorCount;
-    i = 0;
-    if (count > 0) {
-        three = 3;
-        offset = 0;
-        do {
-            object = world;
-            entry = (void *)(((char *)(object->actors)) + offset);
-#line 47
-            field = (((LevelActor *)(entry->definition)))->kind;
-#line 48
-            if (field != three) {
-                i += 1;
-            } else {
-                Rumble_SetActorStateBit(world, entry, 1);
-                i += 1;
-            }
-            offset += 744;
-        } while (i < count);
+    for (s32 i = 0; i < world->actorCount; i++) {
+        if (((const struct ActorDefinitionFlagsView *)actors[i].definition)->kind == 3) {
+            Rumble_SetActorStateBit(world, &actors[i], enabled);
+        }
     }
 }
 
-void Scene_ClearTypeThreeActorStateBits(void *world) {
-    Shared_World *object;
-    s32 count;
-    s32 i;
-    s32 offset;
-    LevelActor *entry;
-    s32 field;
-    s32 three;
+void Scene_SetTypeThreeActorStateBits(void *world) {
+    set_type_three_bits(world, 1);
+}
 
-    object = world;
-    count = object->actorCount;
-    i = 0;
-    if (count > 0) {
-        three = 3;
-        offset = 0;
-        do {
-            object = world;
-            entry = (void *)(((char *)(object->actors)) + offset);
-#line 77
-            field = (((LevelActor *)(entry->definition)))->kind;
-#line 78
-            if (field != three) {
-                i += 1;
-            } else {
-                Rumble_SetActorStateBit(world, entry, 0);
-                i += 1;
-            }
-            offset += 744;
-        } while (i < count);
-    }
+void Scene_ClearTypeThreeActorStateBits(void *world) {
+    set_type_three_bits(world, 0);
 }
 
 /** Return an indexed record from the world's strided table. */

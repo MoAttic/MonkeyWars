@@ -21,6 +21,17 @@ static u8 *actor_state_byte(void *table, s32 index) {
     return (u8 *)GetPackSection(table, 1) + index / 8;
 }
 
+/* The number of a placed actor of the level, or -1 for any other one. A weapon or a fighter lives in memory of its own. */
+static s32 placed_actor_number(const Shared_World *world, const LevelActor *actor) {
+    const uintptr_t first = (uintptr_t)world->actors, at = (uintptr_t)actor;
+
+    if (((u32)actor->flags & 0x80000U) != 0U || at < first) {
+        return -1;
+    }
+    const uintptr_t number = (at - first) / sizeof(LevelActor);
+    return number < (uintptr_t)world->actorCount ? (s32)number : -1;
+}
+
 void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     LevelActor *entry;
     LevelActor *cond;
@@ -28,23 +39,8 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     void *table;
     s32 levelIndex;
     s32 index;
-    s32 lastOffset;
-    char *first;
 
-    if (((u32)((LevelActor *)actor)->flags & 0x80000U) == 0U) {
-        first = (char *)world->actors;
-        index = -1;
-        if ((char *)actor >= first) {
-            lastOffset = world->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= (char *)actor) {
-                index = (s32)(((char *)actor - first) / 744);
-#line 37
-            }
-        }
-    } else {
-        index = -1;
-    }
+    index = placed_actor_number(world, actor);
     if (index == -1) {
         return;
     }
@@ -75,28 +71,12 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
 
 s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
     Shared_World *world = worldState;
-    LevelActor *actor = actorPointer;
     void *levelStateSections;
     void *table;
     s32 levelIndex;
     s32 index;
-    s32 lastOffset;
-    char *first;
 
-    if (((u32)actor->flags & 0x80000U) == 0U) {
-        first = (char *)world->actors;
-        index = -1;
-        if ((char *)actorPointer >= first) {
-            lastOffset = world->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= (char *)actorPointer) {
-                index = (s32)(((char *)actorPointer - first) / 744);
-#line 99
-            }
-        }
-    } else {
-        index = -1;
-    }
+    index = placed_actor_number(world, actorPointer);
     if (index == -1) {
         return 0;
     }

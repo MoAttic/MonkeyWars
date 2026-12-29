@@ -114,7 +114,7 @@ static inline void SelectCrew_Assign(SelectCrew *crew, const SelectFighter fight
         int pick = player < hands ? crew->picks[player] : SELECT_NOBODY;
         if (player < hands && SelectCrew_OwnFirst(fighters, player)) {
             pick = player;
-        } else if (!SelectCrew_Open(fighters, pick) || taken[pick]) {
+        } else if (pick < 0 || !SelectCrew_Open(fighters, pick) || taken[pick]) {
             pick = SELECT_NOBODY;
         }
         crew->picks[player] = pick;
@@ -191,7 +191,7 @@ static inline void SelectCrew_Reopened(SelectCrew *crew, int player, int fighter
  * @return The seat, 0 to SELECT_SET - 1, or SELECT_NOBODY.
  */
 static inline int SelectCrew_Seat(const SelectCrew *crew, const SelectFighter fighters[COM_SEAT_MAX], int player) {
-    if (player < 0 || player >= SelectCrew_Hands(fighters)) {
+    if (player < 0 || player >= SELECT_CORNERS || player >= SelectCrew_Hands(fighters)) {
         return SELECT_NOBODY;
     }
     const int first = SelectCrew_First(fighters);

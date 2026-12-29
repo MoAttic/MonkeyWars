@@ -4,7 +4,6 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 : "${CI_OUT:=$ROOT/build/ci-out}"
 : "${JOBS:?JOBS is unset: set JOBS to the build width every build here takes}"
-if [ -n "${RAGE_DEPS_DIR:-}" ]; then export RAGE_DEPS_DIR; fi
 mkdir -p "$CI_OUT"
 
 # Preserve the release link and its link map outside the distributable packages.

@@ -8,10 +8,10 @@ set -eu
 . "$(dirname "$0")/common.sh"
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/win32
 set --
-if [ -n "${RAGE_DEPS_DIR:-}" ]; then
+if [ -n "${FETCHCONTENT_BASE_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
-        0|OFF|off|false|FALSE) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
-        *) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
+        0|OFF|off|false|FALSE) set -- "-DFETCHCONTENT_BASE_DIR=$FETCHCONTENT_BASE_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
+        *) set -- "-DFETCHCONTENT_BASE_DIR=$FETCHCONTENT_BASE_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
     esac
 fi
 if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then

@@ -224,9 +224,9 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
-          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export CI_OUT="$RUNNER_TEMP/ci-out"
-          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          mkdir -p "$CCACHE_DIR" "$FETCHCONTENT_BASE_DIR" "$CI_OUT" dist
           sh tools/ci/linux-x86_64.sh
           ccache -s -v
           version="$RELEASE_VERSION"
@@ -286,9 +286,9 @@ jobs:
           set -eu
           export JOBS="$(nproc)"
           export PKG_CONFIG_PATH="/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
-          export RAGE_DEPS_DIR="$RUNNER_TEMP/mw-deps"
+          export FETCHCONTENT_BASE_DIR="$RUNNER_TEMP/mw-deps"
           export CI_OUT="$RUNNER_TEMP/ci-out"
-          mkdir -p "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          mkdir -p "$FETCHCONTENT_BASE_DIR" "$CI_OUT" dist
           sh tools/ci/linux-i386.sh
           version="$RELEASE_VERSION"
           sh tools/ci/pack-portable.sh linux \
@@ -354,10 +354,10 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
-          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export CI_OUT="$RUNNER_TEMP/ci-out"
-          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          mkdir -p "$CCACHE_DIR" "$FETCHCONTENT_BASE_DIR" "$CI_OUT" dist
           sh tools/ci/windows-x64.sh
           ccache -s -v
           version="$RELEASE_VERSION"
@@ -424,11 +424,11 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
-          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export RAGE_PACKAGE_ONLY="1"
           export CI_OUT="$RUNNER_TEMP/ci-out"
-          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          mkdir -p "$CCACHE_DIR" "$FETCHCONTENT_BASE_DIR" "$CI_OUT" dist
           sh tools/ci/windows-i686.sh
           ccache -s -v
           version="$RELEASE_VERSION"
@@ -509,10 +509,10 @@ jobs:
           export CCACHE_MAXSIZE="2G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
-          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
-          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR"
+          mkdir -p "$CCACHE_DIR" "$FETCHCONTENT_BASE_DIR"
           out="$RUNNER_TEMP/android"
           clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code packaging/android/android_build.c \
             cmake/tools/host_run.c -o "$RUNNER_TEMP/android_build"

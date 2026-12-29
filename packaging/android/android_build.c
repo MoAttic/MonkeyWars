@@ -11,8 +11,8 @@
  *   against the NDK r29 sysroot (cmake/toolchains/android-ndk.cmake). The NDK's bundled Clang and
  *   the host GCC are never used.
  *   JOBS           the build width, required unless --package-only
- *   RAGE_DEPS_DIR  shared dependency sources (optional). When set the configure is offline against
- * it.
+ *   FETCHCONTENT_BASE_DIR
+ *                  shared dependency sources (optional); the configure is then offline against them.
  *   --out DIR      output directory                                  default
  * <checkout>/build/android NATIVE_BASE    native build trees are <NATIVE_BASE>-<abi>        default
  * $OUT/native
@@ -277,13 +277,13 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
     char llvm[PATH_ROOM];
     char target[64];
     char deps[PATH_ROOM];
-    const char *shared = setting("RAGE_DEPS_DIR", "");
+    const char *shared = setting("FETCHCONTENT_BASE_DIR", "");
     PATH_OF(profile, "-DRAGE_PROFILE=%s", build->profile);
     PATH_OF(toolchain, "-DCMAKE_TOOLCHAIN_FILE=%s/cmake/toolchains/android-ndk.cmake", build->root);
     PATH_OF(ndk, "-DANDROID_NDK=%s", build->ndk);
     PATH_OF(llvm, "-DRAGE_LLVM_BIN_DIR=%s", build->llvm);
     PATH_OF(target, "-DANDROID_ABI=%s", abi);
-    PATH_OF(deps, "-DRAGE_DEPS_DIR=%s", shared);
+    PATH_OF(deps, "-DFETCHCONTENT_BASE_DIR=%s", shared);
     char *arguments[32] = {(char *)"cmake",
                            (char *)"-S",
                            (char *)build->root,
@@ -301,7 +301,6 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
                            ndk,
                            llvm,
                            target,
-                           deps,
                            (char *)"-DRAGE_DEBUG_SWITCHES=OFF",
                            (char *)"-DRAGE_INSTALL_TEST=OFF",
                            (char *)"-DRAGE_DECOMP_ROM="};
@@ -309,6 +308,7 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
     while (arguments[used] != nullptr)
         used++;
     if (*shared != '\0') {
+        arguments[used++] = deps;
         const char *offline = setting("RAGE_DEPS_OFFLINE", "1");
         if (is_off(offline)) {
             arguments[used++] = (char *)"-DRAGE_DEPS_OFFLINE=OFF";

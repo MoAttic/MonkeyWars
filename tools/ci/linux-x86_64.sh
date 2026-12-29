@@ -32,7 +32,7 @@ if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then
     set -- "-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION"
 fi
 if [ -n "$offline_deps" ]; then
-    set -- "$@" "-DRAGE_DEPS_DIR=$offline_deps" -DRAGE_DEPS_OFFLINE=ON \
+    set -- "$@" "-DFETCHCONTENT_BASE_DIR=$offline_deps" -DRAGE_DEPS_OFFLINE=ON \
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM=
 fi
 cmake --preset linux-x86_64-release -B "$b" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF "$@"

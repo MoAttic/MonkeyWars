@@ -151,7 +151,7 @@ static void fixture(void) {
     set("ANDROID_NDK_HOME", nullptr);
     set("NATIVE_BASE", nullptr);
     set("RAGE_PROFILE", nullptr);
-    set("RAGE_DEPS_DIR", nullptr);
+    set("FETCHCONTENT_BASE_DIR", nullptr);
     set("RAGE_DEPS_OFFLINE", nullptr);
     set("RAGE_ANDROID_KEY_DIR", nullptr);
     set("JOBS", "3");
@@ -177,17 +177,19 @@ static void native_builds(void) {
     Test_Check(times("/shimmy/cmake ") == 4 && times("/shimmy/android ") == 4 &&
                    times("/shimmy/assets ") == 4,
                "Shimmy travels");
-    has("-DRAGE_DEPS_DIR= -DRAGE_DEBUG_SWITCHES=OFF -DRAGE_INSTALL_TEST=OFF -DRAGE_DECOMP_ROM=\n");
+    has("-DRAGE_DEBUG_SWITCHES=OFF -DRAGE_INSTALL_TEST=OFF -DRAGE_DECOMP_ROM=\n");
+    Test_Check(strstr(ran, "-DFETCHCONTENT_BASE_DIR=") == nullptr, "no folder is named for CMake");
     Test_Check(strstr(ran, "apk.cmake") == nullptr, "a native run packages nothing");
 
-    set("RAGE_DEPS_DIR", "deps");
+    set("FETCHCONTENT_BASE_DIR", "deps");
     Test_Check(BUILD("--native-only", "--abis", "x86") == 0, "one ABI builds alone");
-    has("-DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON\n");
+    has("-DFETCHCONTENT_BASE_DIR=deps -DRAGE_DEPS_OFFLINE=ON "
+        "-DFETCHCONTENT_FULLY_DISCONNECTED=ON\n");
     Test_Check(times("-DANDROID_ABI=") == 1, "only the asked ABI");
     set("RAGE_DEPS_OFFLINE", "0");
     Test_Check(BUILD("--native-only", "--abis", "x86") == 0, "an online configure");
     has("-DRAGE_DEPS_OFFLINE=OFF\n");
-    set("RAGE_DEPS_DIR", nullptr);
+    set("FETCHCONTENT_BASE_DIR", nullptr);
     set("RAGE_DEPS_OFFLINE", nullptr);
 
     failing = "nice";

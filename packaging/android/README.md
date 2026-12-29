@@ -13,7 +13,7 @@ platform android-35, build tools and NDK 29.0.14206865. Clang 23 and lld 23
 (`tools/ci/install-llvm.sh`) must be first on `PATH`. Java 11 or newer, CMake, Ninja
 and the usual host compiler tools must be available. `JOBS` is required and sets the
 native build width; `--out DIR` and `NATIVE_BASE` place all output in the caller's build
-area. `RAGE_DEPS_DIR` reuses the repository's dependency source cache, and the configure
+area. `FETCHCONTENT_BASE_DIR` reuses the repository's dependency source cache, and the configure
 then runs offline against it.
 
 MonkeyWars carries no Java and no manifest. `packaging/android/apk.cmake` gives the

@@ -194,7 +194,7 @@ wiki apt libgcc-14-dev
 smoke apt libc6-dev
 smoke apt zlib1g-dev
 
-# Pinned sources, fetched once into RAGE_DEPS_DIR for offline builds.
+# Pinned sources, fetched once into FETCHCONTENT_BASE_DIR for offline builds.
 source dep SDL3=https://github.com/libsdl-org/SDL.git@7f3ae3d57459e59943a4ecfefc8f6277ec6bf540
 source dep MoTech=https://github.com/MoAttic/MoTech.git@73055580e15f04f192d00d827d71d5d99f3e6e68
 source dep shimmy=https://github.com/MoAttic/Shimmy.git@f85498dbb1f87c78aaff945b988a48ce6f9958be

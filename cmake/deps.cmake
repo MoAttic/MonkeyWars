@@ -1,13 +1,36 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Shared dependency sources. Without RAGE_DEPS_DIR every build tree fetches its own copy (FetchContent default).
-# With it, each dependency lives once at <RAGE_DEPS_DIR>/<name>-<pin>, cloned on first use and then only read, so a
-# fresh build tree configures without any clone. The key is the pin, so another pin of the same dependency gets
-# its own directory. Build outputs stay in each build tree (compiles are shared through the compiler launcher).
-# A machine that has such a directory for every build names it in the environment variable SHARED_SOURCES.
-set(RAGE_DEPS_DIR "$ENV{SHARED_SOURCES}" CACHE PATH "Directory of shared, read-only dependency sources keyed by pin (empty: fetch per build tree)")
+# Shared dependency sources. FETCHCONTENT_BASE_DIR names the folder, from the CMake cache or the environment. Without it
+# the folder is /mnt/BuildCache/deps when that exists. There each dependency lives once at <folder>/<name>-<pin>, cloned on
+# first use and then only read, so a fresh build tree configures without any clone. The key is the pin, so another pin of
+# the same dependency gets its own directory. With no folder (or -DFETCHCONTENT_BASE_DIR=) each build tree fetches its
+# own copy. FetchContent's build and subbuild folders always stay in the build tree: trees never write the same output.
+if(DEFINED RAGE_DEPS_DIR OR DEFINED ENV{RAGE_DEPS_DIR} OR DEFINED ENV{SHARED_SOURCES})
+    message(FATAL_ERROR "RAGE_DEPS_DIR and SHARED_SOURCES are not read: name the shared sources in FETCHCONTENT_BASE_DIR")
+endif()
+set(rage_tree_base "${CMAKE_BINARY_DIR}/_deps")
+# include(FetchContent) caches the tree's own folder when the caller named none.
+if(DEFINED CACHE{FETCHCONTENT_BASE_DIR} AND NOT "$CACHE{FETCHCONTENT_BASE_DIR}" STREQUAL rage_tree_base)
+    set(RAGE_SOURCES_DIR "$CACHE{FETCHCONTENT_BASE_DIR}")
+elseif(NOT "$ENV{FETCHCONTENT_BASE_DIR}" STREQUAL "")
+    set(RAGE_SOURCES_DIR "$ENV{FETCHCONTENT_BASE_DIR}")
+    # A later reconfigure may run without the environment.
+    set(FETCHCONTENT_BASE_DIR "${RAGE_SOURCES_DIR}" CACHE PATH "Directory of shared dependency sources" FORCE)
+elseif(IS_DIRECTORY /mnt/BuildCache/deps)
+    set(RAGE_SOURCES_DIR /mnt/BuildCache/deps)
+else()
+    set(RAGE_SOURCES_DIR "")
+endif()
+if(RAGE_SOURCES_DIR)
+    if(NOT IS_ABSOLUTE "${RAGE_SOURCES_DIR}")
+        message(FATAL_ERROR "FETCHCONTENT_BASE_DIR is not an absolute path: ${RAGE_SOURCES_DIR}")
+    endif()
+    message(STATUS "Shared dependency sources: ${RAGE_SOURCES_DIR}")
+endif()
+# Shadows the cache for FetchContent itself.
+set(FETCHCONTENT_BASE_DIR "${rage_tree_base}")
 option(RAGE_DEPS_OFFLINE "Use preseeded dependency sources without network access" OFF)
-if(RAGE_DEPS_OFFLINE AND NOT IS_DIRECTORY "${RAGE_DEPS_DIR}")
-    message(FATAL_ERROR "Offline build requires the pinned RAGE_DEPS_DIR")
+if(RAGE_DEPS_OFFLINE AND NOT IS_DIRECTORY "${RAGE_SOURCES_DIR}")
+    message(FATAL_ERROR "Offline build requires the pinned sources in FETCHCONTENT_BASE_DIR")
 endif()
 find_package(Git QUIET)
 include("${CMAKE_CURRENT_LIST_DIR}/host_tool.cmake")
@@ -58,22 +81,22 @@ function(rage_dep name repo pin)
     if(NOT chosen STREQUAL "" AND NOT chosen STREQUAL "${CMAKE_BINARY_DIR}/_deps/${lower}-src")
         return()
     endif()
-    if(NOT RAGE_DEPS_DIR)
+    if(NOT RAGE_SOURCES_DIR)
         return()
     endif()
     if(NOT GIT_FOUND)
-        message(FATAL_ERROR "RAGE_DEPS_DIR needs git")
+        message(FATAL_ERROR "Shared dependency sources need git")
     endif()
     string(REGEX REPLACE "[^A-Za-z0-9._-]" "_" key "${name}-${pin}")
-    set(dir "${RAGE_DEPS_DIR}/${key}")
+    set(dir "${RAGE_SOURCES_DIR}/${key}")
     if(NOT IS_DIRECTORY "${dir}")
         if(RAGE_DEPS_OFFLINE)
             message(FATAL_ERROR "Offline dependency source missing: ${dir}")
         endif()
         # Clone beside the target and rename: a concurrent configure sees either nothing or a finished tree.
         string(RANDOM LENGTH 8 suffix)
-        set(tmp "${RAGE_DEPS_DIR}/.${key}.${suffix}")
-        file(MAKE_DIRECTORY "${RAGE_DEPS_DIR}")
+        set(tmp "${RAGE_SOURCES_DIR}/.${key}.${suffix}")
+        file(MAKE_DIRECTORY "${RAGE_SOURCES_DIR}")
         execute_process(COMMAND "${RAGE_DEP_PUBLISH}" fetch "${repo}" "${pin}" "${tmp}" "${GIT_EXECUTABLE}"
             COMMAND_ERROR_IS_FATAL ANY)
         execute_process(COMMAND "${RAGE_DEP_PUBLISH}" publish ${name} "${tmp}" "${dir}" COMMAND_ERROR_IS_FATAL ANY)
@@ -82,8 +105,8 @@ function(rage_dep name repo pin)
 endfunction()
 
 # rage_dep_archive(<name> <sha256> <url>... [FetchContent_Declare options...]): a release tarball pinned by hash. With
-# RAGE_DEPS_DIR it is downloaded once (urls tried in order, a mirror last), verified, extracted to
-# <RAGE_DEPS_DIR>/<name>-<sha256> and then only read. A source that is missing or has another hash stops the
+# a shared folder it is downloaded once (urls tried in order, a mirror last), verified, extracted to
+# <folder>/<name>-<sha256> and then only read. A source that is missing or has another hash stops the
 # configure naming the dependency.
 function(rage_dep_archive name sha256)
     set(urls "")
@@ -100,17 +123,17 @@ function(rage_dep_archive name sha256)
         message(FATAL_ERROR "dependency ${name}: no source url")
     endif()
     FetchContent_Declare(${name} URL ${urls} URL_HASH SHA256=${sha256} ${options})
-    if(NOT RAGE_DEPS_DIR)
+    if(NOT RAGE_SOURCES_DIR)
         return()
     endif()
-    set(dir "${RAGE_DEPS_DIR}/${name}-${sha256}")
+    set(dir "${RAGE_SOURCES_DIR}/${name}-${sha256}")
     if(NOT IS_DIRECTORY "${dir}")
         if(RAGE_DEPS_OFFLINE)
             message(FATAL_ERROR "Offline dependency source missing: ${dir}")
         endif()
         # Download and extract beside the target and rename: a concurrent configure sees nothing or a finished tree.
         string(RANDOM LENGTH 8 suffix)
-        set(tmp "${RAGE_DEPS_DIR}/.${name}.${suffix}")
+        set(tmp "${RAGE_SOURCES_DIR}/.${name}.${suffix}")
         file(MAKE_DIRECTORY "${tmp}/x")
         set(fetched FALSE)
         set(failures "")

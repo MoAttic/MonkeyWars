@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Keeps what a pinned dependency asked the compiler and the system at configure time ("Looking for", "Performing Test"),
-# so a fresh build tree does not ask it all again. The answers lie in RAGE_DEPS_DIR beside the pinned sources, one file
+# so a fresh build tree does not ask it all again. The answers lie in the shared source folder beside the pinned sources, one file
 # per key, and are shared by every worktree of the machine. Each build tree still has its own cache and outputs.
 # The key holds everything an answer depends on: CMake, the compilers, their flags, the toolchain file, the installed
 # packages, the pin and the options of the dependency. Another value of any of them is another file.
@@ -33,7 +33,7 @@ function(rage_answers_begin name)
     endif()
     set(RAGE_ANSWERS_${name} ON CACHE INTERNAL "${name} was configured in this tree")
     set(packages /var/lib/dpkg/status)
-    if(NOT RAGE_DEPS_DIR OR NOT EXISTS "${packages}")
+    if(NOT RAGE_SOURCES_DIR OR NOT EXISTS "${packages}")
         return()
     endif()
     file(SHA256 "${packages}" packages_hash)
@@ -75,7 +75,7 @@ function(rage_answers_begin name)
     string(REPLACE "${CMAKE_SOURCE_DIR}" "<source>" key "${key}")
     string(SHA256 key "${key}")
     string(TOLOWER "${name}" lower)
-    set(kept "${RAGE_DEPS_DIR}/${lower}-answers-${key}.cmake")
+    set(kept "${RAGE_SOURCES_DIR}/${lower}-answers-${key}.cmake")
     if(EXISTS "${kept}")
         include("${kept}")
         message(STATUS "${name}: configure answers from ${kept}")

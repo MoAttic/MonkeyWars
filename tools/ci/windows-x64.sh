@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# windows-x64 job (debian:trixie with mingw-w64, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
+# windows-x64 job (debian:trixie with mingw-w64, offline against FETCHCONTENT_BASE_DIR): x86_64 cross build of the game and of
 # MonkeyWars Setup (Shimmy's installer with the game embedded), the hosted MonkeyWars-VERSION-windows-x86_64.exe and
 # SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification and a build of the install tests. No
 # Windows program runs here: the runtime checks run on the Windows VM (docs/Building.md). Each stage's wall seconds are
@@ -23,10 +23,10 @@ stage_end() {
 stage_begin configure
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/winx64
 set --
-if [ -n "${RAGE_DEPS_DIR:-}" ]; then
+if [ -n "${FETCHCONTENT_BASE_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
-        0|OFF|off|false|FALSE) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
-        *) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
+        0|OFF|off|false|FALSE) set -- "-DFETCHCONTENT_BASE_DIR=$FETCHCONTENT_BASE_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
+        *) set -- "-DFETCHCONTENT_BASE_DIR=$FETCHCONTENT_BASE_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
     esac
 fi
 if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then

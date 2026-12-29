@@ -185,7 +185,7 @@ static void writer_refuses_hostile_names(void) {
 
 #define HEX "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 #define DUMP "\"dump\":{\"id\":\"d\",\"sha256\":\"" HEX "\"}"
-#define HEAD "{\"format\":3,\"game\":\"g\"," DUMP
+#define HEAD "{\"format\":4,\"game\":\"g\"," DUMP
 #define FILE_ROW(path) "{\"path\":\"" path "\",\"size\":0,\"sha256\":\"" HEX "\"}"
 #define SPRITE(index, start, size)                                                                 \
     "{\"index\":" index ",\"start\":" start ",\"size\":" size ",\"id\":1,\"tags\":\"01\"}"
@@ -225,17 +225,17 @@ static void manifest_hostile_files(void) {
         "[]",
         "{\"format\":0}",
         "{\"format\":1000001}",
-        "{\"game\":\"g\",\"format\":3}",
-        "{\"format\":3,\"game\":\"a b\"," DUMP "}",
-        "{\"format\":3,\"game\":\"g\\n\"," DUMP "}",
-        "{\"format\":3,\"game\":\"g\"}",
+        "{\"game\":\"g\",\"format\":4}",
+        "{\"format\":4,\"game\":\"a b\"," DUMP "}",
+        "{\"format\":4,\"game\":\"g\\n\"," DUMP "}",
+        "{\"format\":4,\"game\":\"g\"}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         CHECK(!parses(bad[i]));
     CHECK(!parses(nullptr));
     /* another format is named and nothing more is read */
     InstManifest m;
-    CHECK(inst_manifest_parse("{\"format\":4,garbage", &m) == 0 && m.format == 4 && !m.game[0]);
+    CHECK(inst_manifest_parse("{\"format\":5,garbage", &m) == 0 && m.format == 5 && !m.game[0]);
     static const char full[] =
         HEAD ",\"files\":[" FILE_ROW("a") "," FILE_ROW("b") "," FILE_ROW("c") "," FILE_ROW(
             "d") "," FILE_ROW("e") "," FILE_ROW("f") "," FILE_ROW("g") "," FILE_ROW("h");

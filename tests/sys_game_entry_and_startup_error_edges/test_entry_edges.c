@@ -234,7 +234,7 @@ static void pack(const char *user, const char *name, const char *manifest) {
     Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
 }
 
-static const char newer_manifest[] = "{\n  \"format\": 4\n}\n";
+static const char newer_manifest[] = "{\n  \"format\": 5\n}\n";
 static const char older_manifest[] = "{\n  \"format\": 1\n}\n";
 
 static void command_line(void) {
@@ -333,7 +333,7 @@ static void pack_states(void) {
 
     user = user_folder("unrecognized");
     pack(user, "stray.pk3",
-         "{\n  \"format\": 3,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
+         "{\n  \"format\": 4,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
          "\"dumpSha256\": \"0\"\n}\n");
     expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a pack of an unrecognized dump");
 }

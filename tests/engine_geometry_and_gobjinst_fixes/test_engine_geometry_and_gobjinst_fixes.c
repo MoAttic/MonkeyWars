@@ -16,6 +16,7 @@
 #include "game/include/COMMON/ACTORRESOURCEHEADER.H"
 #include "game/include/COMMON/GAMEPLAY_CAMERA.H"
 #include "game/include/COMMON/GAME_SESSION.H"
+#include "game/include/FX/ACTOR_POSE_ANGLE_TABLE.H"
 
 /* The names the pose unit links against. The headers above declare none of them, so a stub that
  * only has to exist takes no argument. */
@@ -71,10 +72,6 @@ void *Geometry_ModelAttachments(void) {
     static const int one_attachment[4] = {1, 1};
     return (void *)one_attachment;
 }
-
-/* The shipped curve holds 24 steps. The 25th word here stands for whatever follows it in memory. */
-#define CANARY 1000.0f
-float g_boneTwistImpulseCurve[25] = {[0] = 0.8f, [23] = -0.035464f, [24] = CANARY};
 
 #define PARTS 3
 #define STRIDE 0x70
@@ -212,7 +209,6 @@ IDLE(TextLoad_ResetTextureCache)
 IDLE(Graphu64_TransformBoundingBox)
 
 GameSession g_gameSession;
-char s_actorModelVariantResourceTag[4];
 static int s_drawn;
 static int s_marked_draws;
 static bool s_elevated;
@@ -291,9 +287,11 @@ int main(int argc, char **argv) {
         build(chain, 25);
         Test_Check(s_twists == 2 && fabsf(s_angle - 0.8f * 0.5f * 0.3f * 4.0f) < 1e-6f,
                    "the first twist step reads the first curve entry");
+        Test_Check(sizeof g_boneTwistImpulseCurve / sizeof g_boneTwistImpulseCurve[0] == 25,
+                   "the curve holds one entry for each twist step");
         build(chain, 1);
-        Test_Check(s_twists == 2 && s_angle == 0.0f,
-                   "the last twist step reads nothing past the curve");
+        Test_Check(s_twists == 2 && fabsf(s_angle - -0.017661f * 0.5f * 0.3f * 4.0f) < 1e-7f,
+                   "the last twist step reads the last curve entry");
     } else if (strcmp(name, "picture_pose") == 0) {
         Test_Check(build_lively(false) == 4 && s_effects == 1 && s_ribbons == 1, "a step counts the twist and sends effects");
         const int twists = s_twists;

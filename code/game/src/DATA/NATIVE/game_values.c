@@ -6,6 +6,7 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "RENDER/RIBBON_SHAPES.H"
+#include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 
 float k_turretInitialRange = 1.0f;
 f32 k_turretInitialSpeeds[2] = {
@@ -613,10 +614,11 @@ short g_ammoClassIconIds[8] = {
     3050, 3051, 3052, -1, 3053, 3054, 3055, 3056,
 };
 float g_materialCurrentStrengthScales[2] = {0.300000012f, 0.800000012f};
-float g_boneTwistImpulseCurve[24] = {
+float g_boneTwistImpulseCurve[25] = {
     0.800000012f, 0.899999976f, 0.914583981f, 0.844434977f, 0.711762011f, 0.538774014f, 0.347678989f, 0.160684004f,
     0.0f, -0.117057003f, -0.192728996f, -0.234150007f, -0.248454005f, -0.242773995f, -0.224244997f, -0.200000003f,
     -0.175960004f, -0.153194994f, -0.131565005f, -0.110927001f, -0.091140002f, -0.0720610023f, -0.0535500012f, -0.035464f,
+    -0.017661f,
 };
 int g_staticObjectResourceSerial = 3670016;
 s32 g_playerViewRenderingEnabled = 1;

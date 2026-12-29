@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Edge cases of the actor geometry and instance units. The math cases run the real game libraries. The pose cases run the
-# one pose unit over the stubs of the test.
+# one pose unit over the real value table and the stubs of the test.
 set(pose_unit "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.c")
-set_source_files_properties(${pose_unit} PROPERTIES
+set(value_unit "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/game_values.c")
+set_source_files_properties(${pose_unit} ${value_unit} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 
 add_executable(test_engine_geometry_and_gobjinst_fixes test_engine_geometry_and_gobjinst_fixes.c)
 target_link_libraries(test_engine_geometry_and_gobjinst_fixes PRIVATE rw_engine)
 
-add_executable(test_engine_geometry_and_gobjinst_pose test_engine_geometry_and_gobjinst_fixes.c ${pose_unit})
+add_executable(test_engine_geometry_and_gobjinst_pose test_engine_geometry_and_gobjinst_fixes.c ${pose_unit} ${value_unit})
 target_compile_definitions(test_engine_geometry_and_gobjinst_pose PRIVATE POSE_SUITE)
 target_compile_options(test_engine_geometry_and_gobjinst_pose PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(test_engine_geometry_and_gobjinst_pose PRIVATE rw_assets)

@@ -102,8 +102,7 @@ static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i, bool coun
         turn.y = cur[3][1];
         turn.z = cur[3][2];
         axis = part->twistAxis;
-        /* The curve holds 24 steps and the counter runs from 25 down to 1: the last step turns nothing. */
-        angle = 25 - part->state12 < 24 ? g_boneTwistImpulseCurve[25 - part->state12] * 0.5f : 0.0f;
+        angle = g_boneTwistImpulseCurve[25 - part->state12] * 0.5f;
         angle *= 0.3f;
         angle *= (n == 5 ? -2.0f : (f32)n);
         CopyMatrix(inv, cur);

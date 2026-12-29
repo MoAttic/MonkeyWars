@@ -216,14 +216,15 @@ static void check_font_metrics(void) {
 }
 
 static void check_text(void) {
-    static uint8_t pixels[128 * 72 * 4];
-    const MoTechImage atlas = {128, 72, pixels};
+    /* cells of 8 by 12 with a gutter of 4 on each side */
+    static uint8_t pixels[256 * 120 * 4];
+    const MoTechImage atlas = {256, 120, pixels};
     const MoTechImage *const banks[] = {&atlas};
     UI_FontMetrics metrics = {.line_height = 12, .bank_count = 1};
     memset(metrics.widths, 8, sizeof metrics.widths);
     UI_Font font = {0};
     CHECK(UI_FontInit(&font, banks, &metrics) == MOTECH_OK);
-    const MoTechImage crooked = {129, 72, pixels}, empty = {0, 0, pixels};
+    const MoTechImage crooked = {257, 120, pixels}, empty = {0, 0, pixels};
     const MoTechImage *const bad_banks[] = {&crooked}, *const no_banks[] = {&empty};
     CHECK(UI_FontInit(&font, bad_banks, &metrics) == MOTECH_ERR_FORMAT);
     CHECK(UI_FontInit(&font, no_banks, &metrics) == MOTECH_ERR_FORMAT);

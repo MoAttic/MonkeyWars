@@ -138,9 +138,11 @@ static int r_quad(void *self, const MoTechQuad *q)
     const int status = count_draw();
     if (status != MOTECH_OK)
         return status;
+    enum { FONT_PITCH_H = FONT_CELL_H + 2 * UI_FONT_GUTTER };
     /* One count a glyph and a pass: the foreground of a row is cut into gradient bands, and only the band at the top of the
      * cell counts, as does the whole cell of a flat glyph or a shadow. */
-    if (q->src.w == (float)FONT_CELL_W && q->src.h <= (float)FONT_CELL_H && fmodf(q->src.y, (float)FONT_CELL_H) == 0.0f)
+    if (q->src.w == (float)FONT_CELL_W && q->src.h <= (float)FONT_CELL_H &&
+        fmodf(q->src.y, (float)FONT_PITCH_H) == (float)UI_FONT_GUTTER)
         ++rec.text_quads;
     Draw d = {.pixels = q->image ? q->image->rgba : nullptr, .dst = q->dst, .src = q->src};
     memcpy(d.color, &q->color, sizeof d.color);
@@ -2642,7 +2644,7 @@ int main(void)
     check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_silhouette_and_fill(theme, assets, &api, image_px);
     check_soft_pane(theme, assets, &api, image_px);
-    check_pause_rows(theme, assets, &api, white_px, skin_px);
+    check_pause_rows(theme, assets, &api, UI_AssetsFont(assets)->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba, skin_px);
     check_folding_page(theme, assets, &api);
     check_consoles(theme, assets, &api);
     check_row_words(theme, assets, &api);

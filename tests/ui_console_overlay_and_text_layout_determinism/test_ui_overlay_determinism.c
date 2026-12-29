@@ -97,7 +97,7 @@ static uint64_t scenario(void) {
 
     static UcoRecorder rec;
     rec.digest = uco_digest_seed;
-    rec.font_atlas = &fx.atlas;
+    rec.font_atlas = UI_AssetsFont(fx.assets)->banks[0];
     for (size_t s = 0; s < UCO_SIZE_COUNT; ++s)
         for (size_t r = 0; r < UCO_RATE_COUNT; ++r)
             render_at(&fx, console, &rec, uco_sizes[s], uco_rates[r]);

@@ -79,8 +79,8 @@ static int uco_quad(void *self, const MoTechQuad *q) {
     uco_hash_color(&rec->digest, q->color);
     uco_hash_image(rec, q->image);
     if (q->image && q->image == rec->font_atlas && rec->glyph_count < UCO_GLYPHS_MAX) {
-        const unsigned column = (unsigned)q->src.x / UCO_CELL_W,
-                       row = (unsigned)q->src.y / UCO_CELL_H;
+        const unsigned column = (unsigned)q->src.x / (UCO_CELL_W + 2 * UI_FONT_GUTTER),
+                       row = (unsigned)q->src.y / (UCO_CELL_H + 2 * UI_FONT_GUTTER);
         rec->glyphs[rec->glyph_count++] =
             (UcoGlyph){(char)(row * UI_FONT_COLUMNS + column + UI_FONT_FIRST), q->dst};
     }

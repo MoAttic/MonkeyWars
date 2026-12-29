@@ -34,6 +34,20 @@ static inline void ui_test_pack_load(void)
     }
 }
 
+/**
+ * Tells whether a picture is a bank of a font. The assets draw from copies of the atlases they are given.
+ * @param image the picture, nullptr for none
+ * @param font the font
+ * @return true for the pixels of one of its banks
+ */
+[[maybe_unused]] static bool ui_test_is_bank(const MoTechImage *image, const UI_Font *font)
+{
+    for (int b = 0; image && b < font->metrics.bank_count; b++)
+        if (image->rgba == font->banks[b]->rgba)
+            return true;
+    return false;
+}
+
 /** The style banks of a fixture font. */
 enum { UI_TEST_FONT_BANKS = 3 };
 
@@ -54,8 +68,7 @@ static inline void ui_test_metrics_fill(UI_FontMetrics *metrics, int8_t width, i
 }
 
 /**
- * Gives the height the whole cell of a glyph quad has on the target. A quad leaves off its last rows and the same share of
- * its picture, so that it reads no other row of the atlas.
+ * Gives the height the cell of a glyph quad has on the target. A glyph shows its whole cell.
  * @param dst_h the height of the quad on the target
  * @param src_h the height of its picture in texels
  * @param cell_h the height of a cell in texels
@@ -63,7 +76,7 @@ static inline void ui_test_metrics_fill(UI_FontMetrics *metrics, int8_t width, i
  */
 [[maybe_unused]] static float ui_test_cell_height(float dst_h, float src_h, float cell_h)
 {
-    return src_h > cell_h - 1.0f && src_h <= cell_h ? dst_h * cell_h / src_h : -1.0f;
+    return src_h == cell_h ? dst_h : -1.0f;
 }
 
 #endif

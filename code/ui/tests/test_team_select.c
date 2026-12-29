@@ -24,6 +24,7 @@ enum { MAX_QUADS = 4096 };
 
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
+static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static MoTechQuad s_quads[MAX_QUADS];
 static int s_count, s_glyphs, s_red;
 static TeamSelectView s_game;
@@ -74,7 +75,7 @@ static int r_camera(void *self, const MoTechCamera *camera) {
 }
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
-    const bool glyph = quad->image && quad->image->rgba == s_font;
+    const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
     s_glyphs += glyph;
     s_red += glyph && quad->color.r == 255 && quad->color.g == 0x43 && quad->color.b == 0x22 && quad->color.a == 255;
     if (!glyph) {
@@ -133,6 +134,7 @@ static UI_Assets *fixture_assets(void) {
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
+    s_menu_font = UI_AssetsFont(assets);
     return assets;
 }
 

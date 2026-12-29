@@ -165,7 +165,8 @@ static bool boot_font(const UI_Font *font, SysBootFont *out)
     uint8_t widths[SYS_BOOT_FONT_COUNT];
     for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; i++)
         widths[i] = font->metrics.widths[i] > 0 ? (uint8_t)font->metrics.widths[i] : 0;
-    if (!sys_boot_font_init(out, bank->rgba, bank->width, bank->height, widths, font->metrics.letter_spacing))
+    if (!sys_boot_font_init(out, bank->rgba, bank->width, bank->height, UI_FONT_GUTTER, widths,
+                            font->metrics.letter_spacing))
         return false;
     out->smooth = true;
     return true;

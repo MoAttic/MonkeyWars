@@ -12,6 +12,7 @@
 
 #include "motech/font.h"
 #include "motech/status.h"
+#include "renderer/r_glyph_atlas.h"
 #include "sys_prepack.h"
 
 static SysBootFont boot_font;
@@ -25,14 +26,29 @@ static bool default_ready;
 /** The height of a capital of the default font over its pixel size. */
 #define DEFAULT_CAPITAL 0.7f
 enum { DEFAULT_INK_MIN = 8, DEFAULT_INK_MAX = 64 };
+/** The rows of a cell of the default atlas are a multiple of this, so its smaller levels halve to whole rows. */
+enum { DEFAULT_ROW_STEP = 8 };
 
 /** The cells of the default atlas. */
 typedef struct DefaultCell {
     float size;        /* the pixel size of the font */
     uint32_t w, h;     /* the size of a cell in pixels */
+    uint32_t gutter;   /* the clear pixels on each side of a cell */
     uint32_t overhang; /* the most columns of ink outside the advance, on either side */
     float baseline;    /* the row of the baseline in the cell */
 } DefaultCell;
+
+/**
+ * Finds the gutter that keeps two cells apart at the least size the loading text is drawn at.
+ * @param capital The height of a capital in the atlas, in pixels.
+ * @return The clear pixels on each side of a cell, a power of two.
+ */
+static uint32_t gutter_for(float capital) {
+    uint32_t gutter = R_GLYPH_GUTTER;
+    while ((float)(gutter * SYS_BOOT_CAPITAL_LEAST) < capital)
+        gutter *= 2u;
+    return gutter;
+}
 
 bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t widths[SYS_BOOT_FONT_COUNT]) {
     if (!rgba || !widths || width == 0 || height == 0 || width > 4096 || height > 4096)
@@ -40,20 +56,21 @@ bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const
     uint8_t spaced[SYS_BOOT_FONT_COUNT];
     memcpy(spaced, widths, SYS_BOOT_FONT_COUNT);
     spaced[0] = SYS_BOOT_HUD_SPACE;
-    const size_t bytes = (size_t)width * height * 4u;
-    uint8_t *copy = malloc(bytes);
-    if (!copy)
+    /* No capital is taller than its cell. */
+    const R_GlyphGrid grid = {.columns = SYS_BOOT_FONT_COLUMNS, .rows = SYS_BOOT_FONT_ROWS,
+                              .gutter = gutter_for((float)height / (float)SYS_BOOT_FONT_ROWS)};
+    R_GlyphAtlas atlas;
+    if (R_GlyphAtlasPad(rgba, width, height, grid, &atlas) != MOTECH_OK)
         return false;
-    memcpy(copy, rgba, bytes);
-    sys_boot_font_neutral(copy, bytes / 4u);
+    sys_boot_font_neutral(atlas.rgba, (size_t)atlas.width * atlas.height);
     SysBootFont next;
-    if (!sys_boot_font_init(&next, copy, width, height, spaced, SYS_BOOT_HUD_SPACING)) {
-        free(copy);
+    if (!sys_boot_font_init(&next, atlas.rgba, atlas.width, atlas.height, grid.gutter, spaced, SYS_BOOT_HUD_SPACING)) {
+        free(atlas.rgba);
         return false;
     }
     next.smooth = true;
     free(boot_pixels);
-    boot_pixels = copy;
+    boot_pixels = atlas.rgba;
     boot_font = next;
     boot_ready = true;
     return true;
@@ -79,9 +96,11 @@ static bool default_cell(float size, DefaultCell *out) {
             widest = glyph.advance;
     }
     const uint32_t overhang = (uint32_t)ceilf(size * 0.1f) + 1u;
+    const uint32_t rows = (uint32_t)ceilf(motech_font_line_height(size)) + 2u;
     *out = (DefaultCell){.size = size,
                          .w = (uint32_t)ceilf((float)widest * size / (float)MOTECH_FONT_UNITS_PER_EM) + 2u * overhang + 1u,
-                         .h = (uint32_t)ceilf(motech_font_line_height(size)) + 2u,
+                         .h = (rows + DEFAULT_ROW_STEP - 1u) / DEFAULT_ROW_STEP * DEFAULT_ROW_STEP,
+                         .gutter = gutter_for(size * DEFAULT_CAPITAL),
                          .overhang = overhang,
                          .baseline = 1.0f + roundf(motech_font_ascent(size))};
     return true;
@@ -159,7 +178,8 @@ bool Sys_BootFontDefault(float ink_h) {
     DefaultCell cells;
     if (!default_cell(ink / DEFAULT_CAPITAL, &cells) || cells.w > UINT8_MAX || cells.h > UINT8_MAX)
         return false;
-    const uint32_t width = cells.w * SYS_BOOT_FONT_COLUMNS, height = cells.h * SYS_BOOT_FONT_ROWS;
+    const uint32_t pitch_w = cells.w + 2u * cells.gutter, pitch_h = cells.h + 2u * cells.gutter;
+    const uint32_t width = pitch_w * SYS_BOOT_FONT_COLUMNS, height = pitch_h * SYS_BOOT_FONT_ROWS;
     const size_t bytes = (size_t)width * height * 4u;
     uint8_t *atlas = malloc(bytes);
     if (!atlas)
@@ -176,12 +196,12 @@ bool Sys_BootFontDefault(float ink_h) {
         ok = default_glyph(&cells, (char)(MOTECH_FONT_FIRST + i), &glyph);
         if (ok) {
             widths[i] = (uint8_t)(glyph.right - glyph.left);
-            default_cell_fill(&target, &cells, &glyph, (size_t)(i % SYS_BOOT_FONT_COLUMNS) * cells.w,
-                              (size_t)(i / SYS_BOOT_FONT_COLUMNS) * cells.h);
+            default_cell_fill(&target, &cells, &glyph, (size_t)(i % SYS_BOOT_FONT_COLUMNS) * pitch_w + cells.gutter,
+                              (size_t)(i / SYS_BOOT_FONT_COLUMNS) * pitch_h + cells.gutter);
         }
     }
     SysBootFont next;
-    if (!ok || !sys_boot_font_init(&next, atlas, width, height, widths, 0)) {
+    if (!ok || !sys_boot_font_init(&next, atlas, width, height, cells.gutter, widths, 0)) {
         free(atlas);
         return false;
     }

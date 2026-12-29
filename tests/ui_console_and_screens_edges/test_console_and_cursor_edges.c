@@ -41,8 +41,12 @@ static int record_quad(void *self, const MoTechQuad *quad)
     Drawn *drawn = self;
     ++drawn->quads;
     drawn->last = *quad;
-    if (quad->image && quad->image->rgba == s_font && drawn->length + 1 < TEXT_MAX) {
-        const unsigned column = (unsigned)quad->src.x / CELL_W, row = (unsigned)quad->src.y / CELL_H;
+    enum { PITCH_W = CELL_W + 2 * UI_FONT_GUTTER, PITCH_H = CELL_H + 2 * UI_FONT_GUTTER };
+    /* The assets draw from a copy of the font with a gutter around each cell. */
+    const bool font = quad->image && quad->image->width == UI_FONT_COLUMNS * PITCH_W &&
+                      quad->image->height == UI_FONT_ROWS * PITCH_H;
+    if (font && drawn->length + 1 < TEXT_MAX) {
+        const unsigned column = (unsigned)quad->src.x / PITCH_W, row = (unsigned)quad->src.y / PITCH_H;
         const char letter = (char)(UI_FONT_FIRST + row * UI_FONT_COLUMNS + column);
         if (letter != ' ')
             drawn->text[drawn->length++] = letter;

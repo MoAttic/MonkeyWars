@@ -18,12 +18,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../../../tests/glyph_bleed.h"
 #include "../../../tests/test_check.h"
 #include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "../ui_text.h"
 
-enum { CELL_W = 24, CELL_H = 24, MAX_QUADS = 64, LINE_HEIGHT = 20, SPACING = 2, VERTICAL_OFFSET = 3, BANKS = 3 };
+enum { CELL_W = 24, CELL_H = 24, PITCH_W = CELL_W + 2 * UI_FONT_GUTTER, PITCH_H = CELL_H + 2 * UI_FONT_GUTTER };
+enum { MAX_QUADS = 64, LINE_HEIGHT = 20, SPACING = 2, VERTICAL_OFFSET = 3, BANKS = 3 };
 
 typedef struct Recorder {
     int quads;
@@ -169,6 +171,9 @@ static void check_font(const MoTechImage *const banks[BANKS])
     const MoTechImage small = {banks[0]->width / 2, banks[0]->height, banks[0]->rgba};
     const MoTechImage *const mixed[BANKS] = {banks[0], &small, banks[2]};
     Test_Check(UI_FontInit(&font, mixed, &m) == MOTECH_ERR_FORMAT, "banks of different sizes are refused");
+    const MoTechImage bare = {UI_FONT_COLUMNS * 2 * UI_FONT_GUTTER, UI_FONT_ROWS * 2 * UI_FONT_GUTTER, banks[0]->rgba};
+    const MoTechImage *const gutters[BANKS] = {&bare, &bare, &bare};
+    Test_Check(UI_FontInit(&font, gutters, &m) == MOTECH_ERR_FORMAT, "an atlas of gutters alone is refused");
     Test_Check(UI_FontInit(&font, banks, nullptr) == MOTECH_ERR_INVALID, "a font without metrics is refused");
     const MoTechImage *const missing[BANKS] = {banks[0], nullptr, banks[2]};
     Test_Check(UI_FontInit(&font, missing, &m) == MOTECH_ERR_INVALID, "a font with a missing bank is refused");
@@ -259,9 +264,8 @@ static void check_scale(const UI_Font *font, float lines, float factor)
 }
 
 /**
- * Checks at many sizes that no pixel of a glyph reads another row of the atlas. A pixel blends the texels up to half a texel
- * from its middle, so the last row of a quad must keep that far from the end of its cell. The top of every quad and the
- * scale of its picture stay those of the whole cell, and a cell drawn at its own size or smaller keeps all of its rows.
+ * Checks at many sizes that a glyph shows its whole cell and nothing of the gutter around it, so every edge of its quad is
+ * as far from the next cell as two gutters.
  * @param banks the bank atlases
  */
 static void check_own_cell(const MoTechImage *const banks[BANKS])
@@ -272,7 +276,6 @@ static void check_own_cell(const MoTechImage *const banks[BANKS])
     UI_Font font;
     Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
     const MoTechColor white = {255, 255, 255, 255};
-    int cut = 0, whole = 0;
     for (float box_h = 0.6f; box_h < 900.0f; box_h = box_h * 1.07f + 0.13f) {
         const UI_TextBox box = {0.0f, 0.0f, 20000.0f, box_h};
         float left, scale, glyph_h, top;
@@ -284,23 +287,96 @@ static void check_own_cell(const MoTechImage *const banks[BANKS])
                    "a line draws at every size");
         for (int i = 0; i < rec.quads; i++) {
             const unsigned index = (unsigned)line[i] - UI_FONT_FIRST;
-            const float cell_y = (float)(index / UI_FONT_COLUMNS * CELL_H), base = (float)m.baselines[index];
+            const float cell_x = (float)(index % UI_FONT_COLUMNS * PITCH_W + UI_FONT_GUTTER);
+            const float cell_y = (float)(index / UI_FONT_COLUMNS * PITCH_H + UI_FONT_GUTTER);
+            const float base = (float)m.baselines[index];
             const float y0 = roundf(top + base * scale), height = roundf(top + (base + (float)CELL_H) * scale) - y0;
             const MoTechRect dst = rec.dst[i], src = rec.src[i];
-            Test_Check(dst.y == y0 && src.y == cell_y, "a glyph starts at the top of its cell");
-            if (!(height > 0.0f))
-                continue;
-            Test_Check(dst.h >= 1.0f && fabsf(src.h / dst.h - (float)CELL_H / height) <= 1e-4f * (float)CELL_H / height,
-                       "a glyph keeps the scale of its whole cell");
-            const float last = src.y + src.h * (dst.h - 0.5f) / dst.h;
-            Test_Check(last + 0.5f <= cell_y + (float)CELL_H + 1e-3f, "no pixel reads the next row of the atlas");
-            if (height <= (float)CELL_H)
-                Test_Check(dst.h == height && src.h == (float)CELL_H, "a cell no larger than its picture keeps every row");
-            cut += dst.h < height;
-            whole += dst.h == height;
+            Test_Check(dst.y == y0 && src.x == cell_x && src.y == cell_y, "a glyph starts at the top left of its cell");
+            Test_Check(dst.h == height && src.h == (float)CELL_H, "a glyph shows every row of its cell");
+            Test_Check(src.w == (float)m.widths[index], "a glyph shows its own columns");
         }
     }
-    Test_Check(cut > 0 && whole > 0, "the sizes reach both sides of the cell's own size");
+}
+
+/**
+ * Draws the letter A of the menu font with its cell inked to every edge, once with every other cell opaque, the at sign on
+ * its left and B on its right among them, and once with them clear. Both cases of the letter, from a quarter of the atlas
+ * size up, give the same pixels, where the plain grid of a pack shows its neighbours.
+ */
+static void check_neighbours(void)
+{
+    enum { PLAIN_W = UI_FONT_COLUMNS * CELL_W, PLAIN_H = UI_FONT_ROWS * CELL_H, A_CELL = 'A' - UI_FONT_FIRST };
+    static uint8_t plain[2][PLAIN_W * PLAIN_H * 4];
+    static const R_GlyphGrid cells = {.columns = UI_FONT_COLUMNS, .rows = UI_FONT_ROWS, .gutter = UI_FONT_GUTTER};
+    static const BleedGrid grid = {.columns = UI_FONT_COLUMNS, .rows = UI_FONT_ROWS, .cell_w = CELL_W, .cell_h = CELL_H,
+                                   .keep = A_CELL};
+    BleedAtlas bare[2], held[2];
+    R_GlyphAtlas padded[2];
+    for (int i = 0; i < 2; i++) {
+        memset(plain[i], 180, sizeof plain[i]);
+        Bleed_FillOthers(plain[i], &grid, i == 0 ? 255 : 0);
+        bare[i] = Bleed_Open(plain[i], PLAIN_W, PLAIN_H);
+        Test_Check(R_GlyphAtlasPad(plain[i], PLAIN_W, PLAIN_H, cells, &padded[i]) == MOTECH_OK &&
+                       padded[i].width == UI_FONT_COLUMNS * PITCH_W && padded[i].height == UI_FONT_ROWS * PITCH_H,
+                   "the atlas gets its gutters");
+        held[i] = Bleed_Open(padded[i].rgba, padded[i].width, padded[i].height);
+    }
+    const float column = A_CELL % UI_FONT_COLUMNS, row = A_CELL / UI_FONT_COLUMNS;
+    const BleedRect touching = {column / UI_FONT_COLUMNS, row / UI_FONT_ROWS, (column + 1.0f) / UI_FONT_COLUMNS,
+                                (row + 1.0f) / UI_FONT_ROWS};
+    Test_Check(Bleed_Shows(&bare[0], &bare[1], touching, 50.0f, 50.0f), "cells side by side bleed under a filter");
+
+    UI_FontMetrics m;
+    fake_metrics(&m, 1);
+    m.widths[A_CELL] = CELL_W;
+    m.line_height = CELL_H;
+    const MoTechImage atlas = {padded[0].width, padded[0].height, padded[0].rgba};
+    UI_Font font;
+    Test_Check(UI_FontInit(&font, &(const MoTechImage *){&atlas}, &m) == MOTECH_OK, "font");
+    static const float heights[] = {6.0f, 7.3f, 12.0f, 23.0f, 24.0f, 41.7f, 77.0f};
+    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++) {
+        Recorder rec = {0};
+        const MoTechRendererApi api = api_of(&rec);
+        const UI_TextBox box = {0.0f, 0.0f, 1000.0f, heights[i]};
+        Test_Check(UI_TextEmit(&font, &api, "Aa", box, UI_TEXT_LEFT, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK &&
+                       rec.quads == 2,
+                   "both cases of the letter draw");
+        for (int q = 0; q < rec.quads; q++) {
+            const float w = (float)atlas.width, h = (float)atlas.height;
+            const MoTechRect src = rec.src[q], dst = rec.dst[q];
+            const BleedRect rect = {src.x / w, src.y / h, (src.x + src.w) / w, (src.y + src.h) / h};
+            Test_Check(!Bleed_Shows(&held[0], &held[1], rect, dst.w, dst.h), "no part of a neighbour shows in the letter A");
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        Bleed_Close(&bare[i]);
+        Bleed_Close(&held[i]);
+        free(padded[i].rgba);
+    }
+}
+
+/**
+ * Checks the atlases that take no gutters.
+ */
+static void check_pad_refusals(void)
+{
+    static const uint8_t px[4 * 4 * 4];
+    static const R_GlyphGrid two = {.columns = 2, .rows = 2, .gutter = 1};
+    static const struct {
+        uint32_t width, height;
+    } bad[] = {{0, 4}, {4, 0}, {3, 4}, {4, 3}, {R_GLYPH_ATLAS_SIDE_MAX + 2, 4}, {4, R_GLYPH_ATLAS_SIDE_MAX + 2}};
+    R_GlyphAtlas out = {0};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        Test_Check(R_GlyphAtlasPad(px, bad[i].width, bad[i].height, two, &out) == MOTECH_ERR_FORMAT && !out.rgba,
+                   "a size that is no grid of cells is refused");
+    Test_Check(R_GlyphAtlasPad(nullptr, 4, 4, two, &out) == MOTECH_ERR_INVALID &&
+                   R_GlyphAtlasPad(px, 4, 4, two, nullptr) == MOTECH_ERR_INVALID,
+               "a missing argument is refused");
+    static const R_GlyphGrid empty[] = {{0, 2, 1}, {2, 0, 1}, {2, 2, 0}};
+    for (size_t i = 0; i < sizeof empty / sizeof empty[0]; i++)
+        Test_Check(R_GlyphAtlasPad(px, 4, 4, empty[i], &out) == MOTECH_ERR_INVALID && !out.rgba,
+                   "a grid with no cells or no gutter is refused");
 }
 
 /**
@@ -558,14 +634,18 @@ static void check_art(const MoTechImage *const banks[BANKS])
                "an art out of range has no image");
     const UI_Font *font = UI_AssetsFont(assets);
     Test_Check(font && font->metrics.widths['I' - UI_FONT_FIRST] == 6 && font->metrics.bank_count == BANKS &&
-                   font->banks[2] == banks[2],
-               "the assets font carries the archive metrics and its banks");
+                   font->cell_w == banks[2]->width / UI_FONT_COLUMNS && font->banks[2]->rgba != banks[2]->rgba,
+               "the assets font carries the archive metrics and copies of its banks with gutters");
 
     /* The ink of the menu font is white, with the shade of the glyph as its alpha, so a tint shows as it is. */
     const UI_Font *ink = UI_AssetsInkFont(assets);
     Test_Check(ink && ink->metrics.bank_count == 1 && ink->metrics.widths['I' - UI_FONT_FIRST] == 6 &&
-                   ink->banks[0]->width == banks[0]->width && ink->banks[0]->rgba[0] == 255 && ink->banks[0]->rgba[3] == 255,
-               "the ink font is the menu font in white");
+                   ink->banks[0]->width == font->banks[0]->width,
+               "the ink font is the menu font");
+    const uint8_t *gutter = ink->banks[0]->rgba;
+    const uint8_t *glyph = gutter + ((size_t)UI_FONT_GUTTER * ink->banks[0]->width + UI_FONT_GUTTER) * 4u;
+    Test_Check(glyph[0] == 255 && glyph[3] == 255 && gutter[0] == 255 && gutter[3] == 0,
+               "the ink is white, with clear gutters");
     Test_Check(UI_AssetsInkFont(nullptr) == nullptr, "no assets have no ink");
     UI_AssetsFree(assets);
 
@@ -612,12 +692,12 @@ static void check_art(const MoTechImage *const banks[BANKS])
  */
 int main(void)
 {
-    static uint8_t bank_px[BANKS][(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+    static uint8_t bank_px[BANKS][(UI_FONT_COLUMNS * PITCH_W) * (UI_FONT_ROWS * PITCH_H) * 4];
     MoTechImage atlas[BANKS];
     const MoTechImage *banks[BANKS];
     for (int b = 0; b < BANKS; b++) {
         memset(bank_px[b], 255 - b, sizeof bank_px[b]);
-        atlas[b] = (MoTechImage){UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, bank_px[b]};
+        atlas[b] = (MoTechImage){UI_FONT_COLUMNS * PITCH_W, UI_FONT_ROWS * PITCH_H, bank_px[b]};
         banks[b] = &atlas[b];
     }
     check_font(banks);
@@ -631,6 +711,8 @@ int main(void)
     check_scale(&font, 1999.0f, 9.0f);
     check_scale(&font, 10984.0f, 49.5f);
     check_own_cell(banks);
+    check_neighbours();
+    check_pad_refusals();
     check_emit(banks);
     check_metrics_decode();
     check_metrics_file();

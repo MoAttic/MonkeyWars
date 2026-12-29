@@ -100,6 +100,25 @@ int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out)
 }
 
 /**
+ * Reads the size of a cell from an atlas with gutters.
+ * @param atlas the atlas
+ * @param cell_w receives the width of a cell without its gutter
+ * @param cell_h receives the height of a cell without its gutter
+ * @return false for an atlas that is not a whole number of cells or whose cells are gutters alone
+ */
+static bool cell_size(const MoTechImage *atlas, uint32_t *cell_w, uint32_t *cell_h)
+{
+    if (atlas->width % UI_FONT_COLUMNS != 0 || atlas->height % UI_FONT_ROWS != 0)
+        return false;
+    const uint32_t pitch_w = atlas->width / UI_FONT_COLUMNS, pitch_h = atlas->height / UI_FONT_ROWS;
+    if (pitch_w <= 2u * UI_FONT_GUTTER || pitch_h <= 2u * UI_FONT_GUTTER)
+        return false;
+    *cell_w = pitch_w - 2u * UI_FONT_GUTTER;
+    *cell_h = pitch_h - 2u * UI_FONT_GUTTER;
+    return true;
+}
+
+/**
  * Binds a font to its bank atlases and its metrics.
  * @param font the font
  * @param banks the atlases, one per bank
@@ -116,18 +135,17 @@ int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMe
         if (!banks[b] || !banks[b]->rgba)
             return MOTECH_ERR_INVALID;
     const MoTechImage *first = banks[0];
-    if (first->width == 0 || first->height == 0 || first->width % UI_FONT_COLUMNS != 0 ||
-        first->height % UI_FONT_ROWS != 0)
+    uint32_t cell_w = 0, cell_h = 0;
+    if (!cell_size(first, &cell_w, &cell_h))
         return MOTECH_ERR_FORMAT;
     for (int16_t b = 1; b < metrics->bank_count; b++)
         if (banks[b]->width != first->width || banks[b]->height != first->height)
             return MOTECH_ERR_FORMAT;
-    const uint32_t cell_w = first->width / UI_FONT_COLUMNS;
     for (unsigned i = 0; i < UI_FONT_COUNT; i++)
         if (metrics->widths[i] > (int)cell_w)
             return MOTECH_ERR_FORMAT;
     /* Built aside: the banks and the metrics may be the font's own, bound again. */
-    UI_Font bound = {.metrics = *metrics, .cell_w = cell_w, .cell_h = first->height / UI_FONT_ROWS};
+    UI_Font bound = {.metrics = *metrics, .cell_w = cell_w, .cell_h = cell_h};
     for (int16_t b = 0; b < metrics->bank_count; b++)
         bound.banks[b] = banks[b];
     *font = bound;
@@ -207,20 +225,8 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
 }
 
 /**
- * Counts the pixel rows to leave off the foot of a glyph quad. The renderer blends each pixel from the texels around it, so
- * the last rows of a quad larger than its cell would read the glyph in the next row of the atlas. The archive inks no last
- * row or last column of a cell, so nothing of a glyph is lost and no other side can read a neighbour.
- * @param height the height the whole cell has on the target, in whole pixels
- * @param cell_h the height of the cell in texels
- * @return the rows, 0 for a cell drawn at its own size or smaller, always fewer than height
- */
-static float foot_rows(float height, float cell_h)
-{
-    return fmaxf(ceilf(height / (2.0f * cell_h) - 0.5f), 0.0f);
-}
-
-/**
- * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked character.
+ * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked character. A quad shows
+ * its whole cell, whose gutter keeps the filter off the next one.
  * @param font the font
  * @param renderer the renderer
  * @param line the line
@@ -249,20 +255,17 @@ int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, con
         const unsigned index = glyph_of((unsigned char)line[i]);
         const float ink = (float)font->metrics.widths[index];
         if (line[i] != ' ' && ink > 0.0f) {
-            const float src_x = (float)((index % UI_FONT_COLUMNS) * font->cell_w);
-            const unsigned row = index / UI_FONT_COLUMNS;
-            const float src_y = (float)(row * font->cell_h);
+            const unsigned column = index % UI_FONT_COLUMNS, row = index / UI_FONT_COLUMNS;
+            const float src_x = (float)(column * (font->cell_w + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
+            const float src_y = (float)(row * (font->cell_h + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
             const float base = (float)font->metrics.baselines[index];
             const float x0 = roundf(left + pen * scale);
             const float x1 = roundf(left + (pen + ink) * scale);
             const float y0 = roundf(top + base * scale);
             const float cell_h = (float)font->cell_h;
-            const float height = roundf(top + (base + cell_h) * scale) - y0, foot = foot_rows(height, cell_h);
-            /* The picture and its place lose the same share, so every pixel that is left reads what it read before. */
-            const float share = foot > 0.0f ? foot / height : 0.0f;
             const MoTechQuad quad = {
-                .dst = {x0, y0, x1 - x0, height - foot},
-                .src = {src_x, src_y, ink, cell_h - cell_h * share},
+                .dst = {x0, y0, x1 - x0, roundf(top + (base + cell_h) * scale) - y0},
+                .src = {src_x, src_y, ink, cell_h},
                 .image = font->banks[bank],
                 .color = color,
             };

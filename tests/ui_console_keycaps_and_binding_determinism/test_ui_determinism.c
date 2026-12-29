@@ -649,9 +649,12 @@ static void run_text(void) {
     fold_int(m.vertical_offset);
     fold_int(m.bank_count);
     fold_int(UI_FontMetricsDecode(bytes, sizeof bytes - 1, &m));
+    enum { PITCH_W = CELL_W + 2 * UI_FONT_GUTTER, PITCH_H = CELL_H + 2 * UI_FONT_GUTTER };
+    static uint8_t pixels[UI_FONT_COLUMNS * PITCH_W * UI_FONT_ROWS * PITCH_H * 4];
+    static const MoTechImage atlas = {UI_FONT_COLUMNS * PITCH_W, UI_FONT_ROWS * PITCH_H, pixels};
     const MoTechImage *banks[UI_FONT_BANKS_MAX];
     for (unsigned i = 0; i < UI_FONT_BANKS_MAX; ++i)
-        banks[i] = &g_atlas;
+        banks[i] = &atlas;
     UI_Font font;
     memset(&font, g_byte, sizeof font);
     Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font binds");

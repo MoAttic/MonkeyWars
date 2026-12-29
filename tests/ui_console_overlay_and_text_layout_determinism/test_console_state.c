@@ -147,7 +147,7 @@ static Rows rows_of(float h, float design_h) {
 
 static void check_view_at(const UcoAssets *fx, const MoTechConsole *c, UcoSize size) {
     static UcoRecorder rec;
-    rec.font_atlas = &fx->atlas;
+    rec.font_atlas = UI_AssetsFont(fx->assets)->banks[0];
     uco_recorder_clear(&rec);
     const MoTechRendererApi api = uco_api(&rec);
     const float w = (float)size.width, h = (float)size.height;
@@ -214,7 +214,7 @@ static void check_view(void) {
 
     /* A closed console draws nothing, a reopened one has an empty prompt. */
     static UcoRecorder rec;
-    rec.font_atlas = &fx.atlas;
+    rec.font_atlas = UI_AssetsFont(fx.assets)->banks[0];
     const MoTechRendererApi api = uco_api(&rec);
     motech_console_toggle(f.console);
     Test_Check(UI_ConsoleEmit(fx.assets, &api, f.console, 640, 480, 240) == MOTECH_OK &&

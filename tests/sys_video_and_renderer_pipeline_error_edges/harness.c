@@ -576,11 +576,11 @@ void harness_poison(unsigned char byte) {
 }
 
 void harness_font(SysBootFont *font, unsigned char width) {
-    static uint8_t atlas[64 * 24 * 4];
+    static uint8_t atlas[96 * 36 * 4]; /* cells of 4 pixels with one on each side */
     uint8_t widths[SYS_BOOT_FONT_COUNT];
     memset(atlas, 255, sizeof atlas);
     memset(widths, width, sizeof widths);
-    CHECK(sys_boot_font_init(font, atlas, 64, 24, widths, 1));
+    CHECK(sys_boot_font_init(font, atlas, 96, 36, 1, widths, 1));
 }
 
 R_Mesh harness_quad(HarnessQuad *quad, size_t texture_count) {

@@ -30,8 +30,8 @@ static void uneven_font(const UcoAssets *fx, UI_Font *font) {
     for (unsigned i = 0; i < UI_FONT_COUNT; ++i)
         m.widths[i] = (int8_t)(1 + i % UCO_CELL_W);
     m.letter_spacing = 1;
-    const MoTechImage *const banks[UCO_BANKS] = {&fx->atlas, &fx->atlas, &fx->atlas};
-    Test_Check(UI_FontInit(font, banks, &m) == MOTECH_OK, "the uneven font binds");
+    Test_Check(UI_FontInit(font, UI_AssetsFont(fx->assets)->banks, &m) == MOTECH_OK,
+               "the uneven font binds");
 }
 
 static float archive_width(const char *line) {
@@ -136,9 +136,9 @@ static void check_clipped_box(const UI_Font *font, UcoRecorder *rec, const char 
     Test_Check(n == rec->glyph_count, "nothing past the cut is drawn");
 }
 
-static void check_clipping(const UcoAssets *fx, const UI_Font *font) {
+static void check_clipping(const UI_Font *font) {
     static UcoRecorder rec;
-    rec.font_atlas = &fx->atlas;
+    rec.font_atlas = font->banks[0];
     static char huge[5000];
     for (size_t i = 0; i < sizeof huge - 1; ++i)
         huge[i] = (char)('A' + i % 26);
@@ -274,7 +274,7 @@ int main(void) {
     UI_Font font;
     uneven_font(&fx, &font);
     check_measure_and_layout(&font);
-    check_clipping(&fx, &font);
+    check_clipping(&font);
     check_hud_layout();
     check_marks_expand();
     check_prompt_lines();

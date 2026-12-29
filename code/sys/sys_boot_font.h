@@ -9,11 +9,13 @@
 /* The two fonts the loading bar sets its text in before the engine mounts any pack. The menu font is Sprite 2, the bold
  * font of the game, and comes from a .pk3: the installed one, or the first one the start extracts. The default font is the
  * Metropolis distance field font built into MoTech, which needs no file, so a start that has no pack yet has text from its
- * first frame. The menu font takes over on the first frame after it is held. */
+ * first frame. The menu font takes over on the first frame after it is held. Each has a clear gutter around every cell of
+ * its atlas, wide enough for the smallest text of the bar, so no glyph shows a part of the next one at any size. */
 
 /**
- * Takes Sprite 2, the bold menu font of the ROM, as the bar's font: a copy of the atlas without its colour.
- * @param rgba The atlas, 16 by 6 cells of the characters 32 to 127.
+ * Takes Sprite 2, the bold menu font of the ROM, as the bar's font: a copy of the atlas without its colour, with a gutter
+ * around each cell.
+ * @param rgba The atlas, 16 by 6 cells of the characters 32 to 127 side by side.
  * @param width The width of the atlas in pixels, at most 4096.
  * @param height The height of the atlas in pixels, at most 4096.
  * @param widths The inked columns of each character, as data/ui_hud_font_widths.bin holds them.

@@ -86,11 +86,11 @@ int UI_AssetsFontMetrics(MoTechVfs *vfs, const char *path, UI_FontMetrics *out);
 
 /**
  * Wraps pictures the caller owns.
- * @behavior Builds assets over borrowed images, one per skin, the font bank atlases with their archive metrics and one per
- *           wallpaper art. Used by tests and by a host that decodes the pictures itself. It has no prompt font, so
- *           UI_AssetsPromptFont answers the menu font.
- * @invariant The images outlive the assets. UI_AssetsFree frees nothing but the assets. A skin or art with no pixels is
- *            MOTECH_ERR_NOT_FOUND.
+ * @behavior Builds assets over borrowed images, one per skin and one per wallpaper art, and over a copy of the plain font
+ *           bank atlases with their gutters and archive metrics. Used by tests and by a host that decodes the pictures
+ *           itself. It has no prompt font, so UI_AssetsPromptFont answers the menu font.
+ * @invariant The skins and the art outlive the assets. UI_AssetsFree frees none of the images of the caller. A skin or art
+ *            with no pixels is MOTECH_ERR_NOT_FOUND.
  */
 int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *const font_banks[],
                     const UI_FontMetrics *font_metrics, const MoTechImage art[UI_ART_COUNT], UI_Assets **out);

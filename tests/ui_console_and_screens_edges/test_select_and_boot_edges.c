@@ -73,10 +73,12 @@ static int record_quad(void *self, const MoTechQuad *quad)
     Drawn *drawn = self;
     ++drawn->quads;
     const bool lit = quad->color.r != 0 || quad->color.g != 0 || quad->color.b != 0;
+    enum { PITCH_W = CELL_W + 2 * UI_FONT_GUTTER, PITCH_H = CELL_H + 2 * UI_FONT_GUTTER };
     /* A page of glass draws from an ink copy of the font, which has the size of the font and pixels of its own. */
-    const bool font = quad->image && quad->image->width == UI_FONT_COLUMNS * CELL_W && quad->image->height == UI_FONT_ROWS * CELL_H;
+    const bool font = quad->image && quad->image->width == UI_FONT_COLUMNS * PITCH_W &&
+                      quad->image->height == UI_FONT_ROWS * PITCH_H;
     if (font && lit && drawn->length + 1 < TEXT_MAX) {
-        const unsigned column = (unsigned)quad->src.x / CELL_W, row = (unsigned)quad->src.y / CELL_H;
+        const unsigned column = (unsigned)quad->src.x / PITCH_W, row = (unsigned)quad->src.y / PITCH_H;
         const char letter = (char)(UI_FONT_FIRST + row * UI_FONT_COLUMNS + column);
         if (letter != ' ')
             drawn->text[drawn->length++] = letter;

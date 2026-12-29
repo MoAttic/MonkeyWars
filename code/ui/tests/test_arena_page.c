@@ -30,6 +30,7 @@ enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10,
 
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
+static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static uint8_t s_plan[PICTURE * PICTURE * 4];
 static int s_plan_quads, s_link_quads;
 /* What the last frame drew of each ghost chain, known by its alpha: the links, their centre and the top upright. */
@@ -91,14 +92,15 @@ static int r_camera(void *self, const MoTechCamera *camera) {
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     const long link = strtol(UI_ART_LINK_LEFT, nullptr, 10);
+    const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
     s_link_quads += quad->image && quad->image->rgba == s_pictures[link];
     const long upright = strtol(UI_ART_LINK_UPRIGHT, nullptr, 10);
-    if (quad->image && quad->image->rgba == s_font && quad->dst.y >= 975.0f && quad->dst.y < 1040.0f) {
+    if (glyph && quad->dst.y >= 975.0f && quad->dst.y < 1040.0f) {
         s_name_left = fminf(s_name_left, quad->dst.x);
         s_name_right = fmaxf(s_name_right, quad->dst.x + quad->dst.w);
     }
-    if (quad->image && quad->image->rgba == s_font && quad->dst.y < 88.0f) {
+    if (glyph && quad->dst.y < 88.0f) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_bottom = fmaxf(s_mode_bottom, quad->dst.y + quad->dst.h);
@@ -178,6 +180,7 @@ static UI_Assets *fixture_assets(void) {
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
+    s_menu_font = UI_AssetsFont(assets);
     return assets;
 }
 

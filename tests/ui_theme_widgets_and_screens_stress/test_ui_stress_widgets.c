@@ -467,10 +467,15 @@ static void pointer_stream(void) {
 
 /* ---- words ---- */
 
+/* The menu font as a font binds it: cells of 8 by 10 with a gutter of 4 on each side. */
+static uint8_t g_padded_pixels[256 * 108 * 4];
+static const MoTechImage g_padded_image = {256, 108, g_padded_pixels};
+static const MoTechImage *const g_padded_banks[2] = {&g_padded_image, &g_padded_image};
+
 static UI_Font bound_font(void) {
     UI_Font font;
     const UI_FontMetrics metrics = font_metrics();
-    check(UI_FontInit(&font, g_font_banks, &metrics) == MOTECH_OK, "the font binds");
+    check(UI_FontInit(&font, g_padded_banks, &metrics) == MOTECH_OK, "the font binds");
     return font;
 }
 
@@ -498,22 +503,23 @@ static void font_records(void) {
         }
     UI_Font font = bound_font();
     UI_FontMetrics metrics = font_metrics();
-    check(UI_FontInit(nullptr, g_font_banks, &metrics) == MOTECH_ERR_INVALID &&
+    check(UI_FontInit(nullptr, g_padded_banks, &metrics) == MOTECH_ERR_INVALID &&
               UI_FontInit(&font, nullptr, &metrics) == MOTECH_ERR_INVALID &&
-              UI_FontInit(&font, g_font_banks, nullptr) == MOTECH_ERR_INVALID,
+              UI_FontInit(&font, g_padded_banks, nullptr) == MOTECH_ERR_INVALID,
           "a missing argument");
-    static const MoTechImage odd[] = {{0, 60, g_font_pixels},
-                                      {128, 0, g_font_pixels},
-                                      {127, 60, g_font_pixels},
-                                      {128, 59, g_font_pixels},
-                                      {1, 1, g_font_pixels}};
+    static const MoTechImage odd[] = {{0, 108, g_padded_pixels},
+                                      {256, 0, g_padded_pixels},
+                                      {255, 108, g_padded_pixels},
+                                      {256, 107, g_padded_pixels},
+                                      {128, 48, g_padded_pixels},
+                                      {1, 1, g_padded_pixels}};
     metrics.bank_count = 1;
     for (size_t i = 0; i < sizeof odd / sizeof odd[0]; ++i) {
         const MoTechImage *const banks[1] = {&odd[i]};
         check(UI_FontInit(&font, banks, &metrics) == MOTECH_ERR_FORMAT, "atlas %zu is no grid", i);
     }
     metrics.widths[95] = 9;
-    check(UI_FontInit(&font, g_font_banks, &metrics) == MOTECH_ERR_FORMAT,
+    check(UI_FontInit(&font, g_padded_banks, &metrics) == MOTECH_ERR_FORMAT,
           "a glyph wider than its cell");
     check(UI_FontInit(&font, font.banks, &font.metrics) == MOTECH_OK,
           "a font binds to itself again");

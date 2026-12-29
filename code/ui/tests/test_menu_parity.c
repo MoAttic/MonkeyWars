@@ -49,10 +49,10 @@ static void check_open_speed(void)
  */
 static void check_font_parity(void)
 {
-    enum { CELL = 24, SPACING = 2 };
-    static uint8_t px[(UI_FONT_COLUMNS * CELL) * (UI_FONT_ROWS * CELL) * 4];
+    enum { CELL = 24, PITCH = CELL + 2 * UI_FONT_GUTTER, SPACING = 2 };
+    static uint8_t px[(UI_FONT_COLUMNS * PITCH) * (UI_FONT_ROWS * PITCH) * 4];
     memset(px, 255, sizeof px);
-    const MoTechImage atlas = {UI_FONT_COLUMNS * CELL, UI_FONT_ROWS * CELL, px};
+    const MoTechImage atlas = {UI_FONT_COLUMNS * PITCH, UI_FONT_ROWS * PITCH, px};
     const MoTechImage *const banks[1] = {&atlas};
     UI_FontMetrics metrics;
     memset(&metrics, 0, sizeof metrics);

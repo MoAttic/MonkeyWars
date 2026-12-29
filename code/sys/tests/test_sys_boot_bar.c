@@ -19,8 +19,8 @@ static void check(int ok, const char *what) {
 }
 
 /* A prompt font as the archive's: 16 by 6 cells of 12 pixels, a glyph inked on rows 2 to 7 of its cell and 4 to 7 columns
- * wide, a space blank. */
-enum { ATLAS_W = 192, ATLAS_H = 72 };
+ * wide, a space blank. Two clear pixels lie on each side of a cell. */
+enum { ATLAS_W = 256, ATLAS_H = 96, GUTTER = 2 };
 static uint8_t atlas[ATLAS_W * ATLAS_H * 4];
 static uint8_t widths[SYS_BOOT_FONT_COUNT];
 
@@ -31,11 +31,11 @@ static void make_font(SysBootFont *font) {
         widths[i] = blank ? 0 : (uint8_t)(4u + i % 4u);
         for (unsigned y = 2; !blank && y < 8; ++y)
             for (unsigned x = 0; x < widths[i]; ++x) {
-                const unsigned px = (i % 16u) * 12u + x, py = (i / 16u) * 12u + y;
+                const unsigned px = (i % 16u) * 16u + GUTTER + x, py = (i / 16u) * 16u + GUTTER + y;
                 atlas[((size_t)py * ATLAS_W + px) * 4u + 3u] = 255;
             }
     }
-    check(sys_boot_font_init(font, atlas, ATLAS_W, ATLAS_H, widths, 2), "the test font binds");
+    check(sys_boot_font_init(font, atlas, ATLAS_W, ATLAS_H, GUTTER, widths, 2), "the test font binds");
 }
 
 static float absf(float v) {
@@ -47,13 +47,17 @@ static void check_font_rules(const SysBootFont *font) {
     check(font->ink_top['A' - 32] == 2 && font->ink_bottom['A' - 32] == 8, "the inked rows of a glyph are read");
     check(font->ink_top[0] >= font->ink_bottom[0], "a space has no ink");
     SysBootFont bad;
-    check(!sys_boot_font_init(&bad, atlas, 190, ATLAS_H, widths, 2), "an atlas that is not 16 cells wide is refused");
-    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, 70, widths, 2), "an atlas that is not 6 cells high is refused");
-    check(!sys_boot_font_init(&bad, nullptr, ATLAS_W, ATLAS_H, widths, 2), "no pixels is refused");
+    check(!sys_boot_font_init(&bad, atlas, 254, ATLAS_H, GUTTER, widths, 2),
+          "an atlas that is not 16 cells wide is refused");
+    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, 94, GUTTER, widths, 2), "an atlas that is not 6 cells high is refused");
+    check(!sys_boot_font_init(&bad, nullptr, ATLAS_W, ATLAS_H, GUTTER, widths, 2), "no pixels is refused");
+    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, ATLAS_H, 0, widths, 2), "an atlas with no gutters is refused");
+    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, ATLAS_H, 8, widths, 2), "gutters that leave no cell are refused");
+    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, ATLAS_H, UINT32_MAX, widths, 2), "a huge gutter is refused");
     uint8_t wide[SYS_BOOT_FONT_COUNT];
     memcpy(wide, widths, sizeof wide);
     wide[5] = 13;
-    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, ATLAS_H, wide, 2), "a width past the cell is refused");
+    check(!sys_boot_font_init(&bad, atlas, ATLAS_W, ATLAS_H, GUTTER, wide, 2), "a width past the cell is refused");
 }
 
 static void check_percent(void) {

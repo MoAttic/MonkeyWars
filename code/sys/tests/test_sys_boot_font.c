@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The boot fonts (sys/sys_boot_font.h): the colourless atlas copy, the widths and every atlas size that is refused of the menu
- * font, the built in default font, and the change from the default font to the menu font as soon as it is held. */
+ * font, the built in default font, the change from the default font to the menu font as soon as it is held, and the letter A
+ * of both with opaque glyphs all around it, which shows no part of them at any size. */
 #include "sys/sys_boot_font.h"
+#include "glyph_bleed.h"
 #include "test_check.h"
 
 #include <stdio.h>
@@ -37,6 +39,11 @@ static void refused_inputs_hold_no_font(void) {
     Test_Check(Sys_BootFontGet() == NULL, "a refused atlas holds no font");
 }
 
+/* The four bytes of one pixel of a cell of a font. */
+static const uint8_t *pixel_at(const SysBootFont *font, unsigned index, uint32_t x, uint32_t y) {
+    return font->rgba + ((size_t)(sys_boot_cell_y(font, index) + y) * font->width + sys_boot_cell_x(font, index) + x) * 4u;
+}
+
 static void check_font(const SysBootFont *font) {
     Test_Check(font && font->cell_w == 12 && font->cell_h == 12, "the held font has 12 pixel cells");
     Test_Check(font->rgba != atlas, "the font holds its own copy");
@@ -44,8 +51,10 @@ static void check_font(const SysBootFont *font) {
                    font->widths[3] == 5,
                "the space takes its own width and a glyph of no width has no ink");
     Test_Check(font->letter_spacing == SYS_BOOT_HUD_SPACING && font->smooth, "the menu font is spaced and takes any size");
-    Test_Check(font->rgba[0] == 232 && font->rgba[1] == 232 && font->rgba[2] == 232 && font->rgba[3] == 255,
+    const uint8_t *px = pixel_at(font, 0, 0, 0);
+    Test_Check(px[0] == 232 && px[1] == 232 && px[2] == 232 && px[3] == 255,
                "a gold glyph keeps its brightness and loses its colour");
+    Test_Check(font->rgba[0] == 232 && font->rgba[3] == 0, "a gutter is clear and has the brightness of its glyph");
 }
 
 /* Atlas sizes that are inside the limit and are not a whole number of cells. */
@@ -67,11 +76,92 @@ static void odd_sizes_keep_the_previous_font(void) {
     check_font(Sys_BootFontGet());
 }
 
-/* The alpha of one pixel of a cell of a font. */
-static uint8_t alpha_at(const SysBootFont *font, unsigned index, uint32_t x, uint32_t y) {
-    const size_t px = (size_t)(index % SYS_BOOT_FONT_COLUMNS) * font->cell_w + x;
-    const size_t py = (size_t)(index / SYS_BOOT_FONT_COLUMNS) * font->cell_h + y;
-    return font->rgba[(py * font->width + px) * 4u + 3u];
+enum { SPRITE_CELL = 24, SPRITE_W = 16 * SPRITE_CELL, SPRITE_H = 6 * SPRITE_CELL, A_CELL = 'A' - SYS_BOOT_FONT_FIRST };
+enum { A_COLUMN = A_CELL % SYS_BOOT_FONT_COLUMNS, A_ROW = A_CELL / SYS_BOOT_FONT_COLUMNS };
+
+/* Draws the letter A of a font from an atlas with opaque neighbours and from one with clear neighbours, from the least size
+ * of the loading text up. The cell left of it is the at sign. */
+static void a_shows_alone(const SysBootFont *font, const uint8_t *marked, const uint8_t *clear) {
+    BleedAtlas opaque = Bleed_Open(marked, font->width, font->height), empty = Bleed_Open(clear, font->width, font->height);
+    static const float capitals[] = {SYS_BOOT_CAPITAL_LEAST, 7.2f, 11.0f, 14.4f, 23.5f, 32.4f, 64.8f};
+    for (size_t i = 0; i < sizeof capitals / sizeof capitals[0]; ++i) {
+        static SysBootText line;
+        Test_Check(sys_boot_text_layout(font, "A", 200.0f, 200.0f, INFINITY, capitals[i], &line) && line.count == 1,
+                   "the letter lays out");
+        const SysBootGlyph *a = &line.glyphs[0];
+        Test_Check(!Bleed_Shows(&opaque, &empty, (BleedRect){a->u0, a->v0, a->u1, a->v1}, a->w, a->h),
+                   "no part of a neighbour shows in the letter A");
+    }
+    Bleed_Close(&opaque);
+    Bleed_Close(&empty);
+}
+
+/* An atlas as a pack holds it, cells side by side, with an A that fills its cell to every edge between glyphs of one
+ * alpha. */
+static void sprite_fill(uint8_t rgba[SPRITE_W * SPRITE_H * 4], uint8_t alpha) {
+    memset(rgba, 200, (size_t)SPRITE_W * SPRITE_H * 4u);
+    const size_t left = A_COLUMN * (size_t)SPRITE_CELL, top = A_ROW * (size_t)SPRITE_CELL;
+    for (size_t y = 0; y < SPRITE_CELL; ++y)
+        for (size_t x = 0; x < SPRITE_CELL; ++x)
+            rgba[((top + y) * SPRITE_W + left + x) * 4u + 3u] =
+                (uint8_t)(55u + (x * 7u + y * 13u) % 5u * 50u);
+    const BleedGrid grid = {.columns = 16, .rows = 6, .cell_w = SPRITE_CELL, .cell_h = SPRITE_CELL, .keep = A_CELL};
+    Bleed_FillOthers(rgba, &grid, alpha);
+}
+
+/* A copy of the pixels a font holds. */
+static uint8_t *pixels_of(const SysBootFont *font) {
+    const size_t bytes = (size_t)font->width * font->height * 4u;
+    uint8_t *copy = malloc(bytes);
+    Test_Check(copy != NULL, "the copy of an atlas allocates");
+    memcpy(copy, font->rgba, bytes);
+    return copy;
+}
+
+static void menu_font_shows_no_neighbour(void) {
+    static uint8_t marked[SPRITE_W * SPRITE_H * 4], clear[SPRITE_W * SPRITE_H * 4];
+    sprite_fill(marked, 255);
+    sprite_fill(clear, 0);
+    uint8_t full[SYS_BOOT_FONT_COUNT];
+    memset(full, SPRITE_CELL, sizeof full);
+
+    /* The plain atlas shows the at sign in the A, which the gutters are there for. */
+    BleedAtlas opaque = Bleed_Open(marked, SPRITE_W, SPRITE_H), empty = Bleed_Open(clear, SPRITE_W, SPRITE_H);
+    const float left = A_COLUMN, top = A_ROW;
+    const BleedRect plain = {left / 16.0f, top / 6.0f, (left + 1.0f) / 16.0f, (top + 1.0f) / 6.0f};
+    Test_Check(Bleed_Shows(&opaque, &empty, plain, 32.4f, 32.4f), "cells side by side bleed under a filter");
+    Bleed_Close(&opaque);
+    Bleed_Close(&empty);
+
+    Test_Check(Sys_BootFontSet(clear, SPRITE_W, SPRITE_H, full), "the atlas with clear neighbours is held");
+    uint8_t *held = pixels_of(Sys_BootFontGet());
+    Test_Check(Sys_BootFontSet(marked, SPRITE_W, SPRITE_H, full), "the atlas with opaque neighbours is held");
+    a_shows_alone(Sys_BootFontGet(), Sys_BootFontGet()->rgba, held);
+    free(held);
+    Sys_BootFontRelease();
+}
+
+static void default_font_shows_no_neighbour(void) {
+    static const float heights[] = {8.0f, 14.4f, 32.4f, 64.0f};
+    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; ++i) {
+        Test_Check(Sys_BootFontDefault(heights[i]), "the default font");
+        const SysBootFont *font = Sys_BootFontNow();
+        const BleedGrid grid = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
+                                .gutter = font->gutter, .keep = A_CELL};
+        uint8_t *marked = pixels_of(font), *clear = pixels_of(font);
+        Bleed_FillOthers(marked, &grid, 255);
+        Bleed_FillOthers(clear, &grid, 0);
+        a_shows_alone(font, marked, clear);
+        /* The glyphs themselves run into no gutter: with every cell cleared too, nothing is left. */
+        const BleedGrid all = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
+                               .gutter = font->gutter, .keep = UINT32_MAX};
+        Bleed_FillOthers(clear, &all, 0);
+        for (size_t at = 3; at < (size_t)font->width * font->height * 4u; at += 4)
+            Test_Check(clear[at] == 0, "the gutters of the default font are clear");
+        free(marked);
+        free(clear);
+        Sys_BootFontRelease();
+    }
 }
 
 /* Every character of the default font has its ink inside its cell, with clear pixels around it. */
@@ -89,7 +179,7 @@ static void default_font_has_every_glyph(void) {
             Test_Check(font->widths[g] < font->cell_w, "a cell is wider than its glyph");
             for (uint32_t y = 0; y < font->cell_h; ++y)
                 for (uint32_t x = font->widths[g]; x < font->cell_w; ++x)
-                    Test_Check(alpha_at(font, g, x, y) == 0, "no ink runs into the next cell");
+                    Test_Check(pixel_at(font, g, x, y)[3] == 0, "no ink runs into the next cell");
         }
         Test_Check(font->widths[0] > 0 && font->ink_top[0] >= font->ink_bottom[0], "a space moves on and has no ink");
     }
@@ -150,12 +240,16 @@ int main(void) {
     check_font(Sys_BootFontGet());
     odd_sizes_keep_the_previous_font();
     const SysBootFont *held = Sys_BootFontGet();
-    Test_Check(Sys_BootFontSet(held->rgba, held->width, held->height, widths), "the held pixels can be set again");
-    check_font(Sys_BootFontGet());
+    const uint32_t pitch = held->cell_w + 2u * held->gutter;
+    Test_Check(Sys_BootFontSet(held->rgba, held->width, held->height, widths) && Sys_BootFontGet()->cell_w == pitch,
+               "the held pixels can be set again, as an atlas of their own");
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontGet() == NULL, "release drops the font");
     Sys_BootFontRelease();
     default_font_has_every_glyph();
+    Sys_BootFontRelease();
+    menu_font_shows_no_neighbour();
+    default_font_shows_no_neighbour();
     widths[2] = 5; /* every character the bar shows has ink from here on */
     widths[1] = 5;
     the_font_changes_when_it_is_held();

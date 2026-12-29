@@ -523,14 +523,15 @@ static UI_Assets *memory_assets(void)
 }
 
 /**
- * Checks the port notice over a loaded set: every glyph comes from Font 1, stays clear of the last row and column of its
- * cell, so no filter reads a neighbouring glyph, and has the letter size of the copyright screen.
+ * Checks the port notice over a loaded set: every glyph comes from Font 1, stays inside its cell, whose gutter keeps the
+ * filter off the neighbouring glyphs, and has the letter size of the copyright screen.
  */
 static void check_port_notice_font(void)
 {
+    enum { PITCH = FONT1_CELL + 2 * UI_FONT_GUTTER };
     UI_Assets *assets = memory_assets();
     const MoTechImage *font1 = UI_AssetsPromptFont(assets)->banks[0];
-    Test_Check(font1 != UI_AssetsHudFont(assets)->banks[0] && font1->width == UI_FONT_COLUMNS * FONT1_CELL,
+    Test_Check(font1 != UI_AssetsHudFont(assets)->banks[0] && font1->width == UI_FONT_COLUMNS * PITCH,
                "Font 1 is an atlas of its own");
     UI_BootNoticeSet(true);
     static Recorder rec;
@@ -546,11 +547,11 @@ static void check_port_notice_font(void)
                    "the notice draws");
         for (int i = 1; i < rec.quads; ++i) {
             const MoTechQuad *quad = &rec.quad[i];
-            const float column = floorf(quad->src.x / FONT1_CELL) * FONT1_CELL;
-            const float row = floorf(quad->src.y / FONT1_CELL) * FONT1_CELL;
+            const float column = floorf(quad->src.x / PITCH) * PITCH + UI_FONT_GUTTER;
+            const float row = floorf(quad->src.y / PITCH) * PITCH + UI_FONT_GUTTER;
             Test_Check(quad->image == font1, "a glyph of the notice shows Font 1");
-            Test_Check(quad->src.x + quad->src.w <= column + FONT1_CELL - 1.0f + 1e-3f &&
-                           quad->src.y + quad->src.h <= row + FONT1_CELL - 1.0f + 1e-3f,
+            Test_Check(quad->src.x >= column - 1e-3f && quad->src.x + quad->src.w <= column + FONT1_CELL + 1e-3f &&
+                           quad->src.y >= row - 1e-3f && quad->src.y + quad->src.h <= row + FONT1_CELL + 1e-3f,
                        "a glyph samples nothing past its cell");
             Test_Check(sizes[s].shrinks ? quad->dst.h < capital && quad->dst.x >= 0.0f &&
                                               quad->dst.x + quad->dst.w <= sizes[s].width

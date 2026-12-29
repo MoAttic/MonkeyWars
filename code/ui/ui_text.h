@@ -8,22 +8,27 @@
 
 #include "motech/render.h"
 #include "motech/status.h"
+#include "renderer/r_glyph_atlas.h"
 
 /**
  * @module Menu text over the archive font of the menu resource.
  *
  * A font is one atlas per style bank, each a grid of 16 columns and 6 rows that holds the characters 32 to 127 row by
- * row, every cell the same size, every glyph left aligned at the top of its cell. The metrics file holds the archive
- * record: 96 signed glyph widths, 96 signed baseline offsets, then the letter spacing, the line height, the vertical
- * offset and the bank count. A line is measured by the archive rule, the sum of its glyph widths plus the letter spacing
- * times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank cell. The
- * lettering has one case: the archive inks only some lowercase slots, so a lowercase letter measures and draws as its capital.
+ * row, every cell the same size with a clear gutter of UI_FONT_GUTTER texels on each side, every glyph left aligned at the
+ * top of its cell. The packs hold plain grids, and the assets add the gutters as they load one. The metrics file holds the
+ * archive record: 96 signed glyph widths, 96 signed baseline offsets, then the letter spacing, the line height, the
+ * vertical offset and the bank count. A line is measured by the archive rule, the sum of its glyph widths plus the letter
+ * spacing times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank
+ * cell. The lettering has one case: the archive inks only some lowercase slots, so a lowercase letter measures and draws as
+ * its capital.
  */
 
 /** The columns of the atlas grid. */
 constexpr unsigned UI_FONT_COLUMNS = 16;
 /** The rows of the atlas grid. */
 constexpr unsigned UI_FONT_ROWS = 6;
+/** The clear texels on each side of a cell: no filtered glyph shows a part of the next cell. */
+constexpr unsigned UI_FONT_GUTTER = R_GLYPH_GUTTER;
 /** The first character of the atlas. */
 constexpr unsigned UI_FONT_FIRST = 32;
 /** The characters of the atlas, which is the glyph count of the metrics file. */
@@ -74,7 +79,8 @@ typedef enum UI_TextAlign { UI_TEXT_LEFT = 0, UI_TEXT_CENTRE, UI_TEXT_RIGHT } UI
 /**
  * A font over borrowed bank atlases.
  * @behavior Knows the cell size of the grid and the archive metrics of every glyph.
- * @invariant The atlases outlive the font, share one size and are a whole number of cells. No glyph is wider than a cell.
+ * @invariant The atlases outlive the font, share one size and are a whole number of cells with their gutters. No glyph is
+ *            wider than a cell, whose size does not count its gutter.
  */
 typedef struct UI_Font {
     const MoTechImage *banks[UI_FONT_BANKS_MAX];
@@ -93,9 +99,9 @@ int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out)
 
 /**
  * Binds a font to its bank atlases and its metrics.
- * @behavior Computes the cell size from the atlas size and copies the metrics.
+ * @behavior Computes the cell size from the size of the atlas and its gutters and copies the metrics.
  * @invariant Returns MOTECH_ERR_INVALID for a missing atlas, MOTECH_ERR_FORMAT for atlases that differ in size, are not a
- *            whole number of cells, a glyph wider than its cell, or metrics that break their invariant.
+ *            whole number of cells with their gutters, a glyph wider than its cell, or metrics that break their invariant.
  */
 int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMetrics *metrics);
 

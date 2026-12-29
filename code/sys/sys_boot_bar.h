@@ -14,9 +14,10 @@
  * its name while it runs and Complete or Failed in a column of their own after it, over a single bar from 0 to 100 percent
  * that the whole start fills, with the steps as ranges of it. The whole percent stands behind the bar, and under it the
  * live text of what is being worked on. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to
- * 127 whose glyphs sit left aligned in their cell: Sprite 2, the bold menu font of the ROM, or the built in font of the
- * engine before a pack has given that one (sys_boot_font.h). Everything here is a plain function of the target size, the
- * log and the font, so the video start and the menu overlay place the same bar and text, at any size, with no device.
+ * 127 whose glyphs sit left aligned in their cell, each cell in a clear gutter (r_glyph_atlas.h): Sprite 2, the bold menu
+ * font of the ROM, or the built in font of the engine before a pack has given that one (sys_boot_font.h). Everything here
+ * is a plain function of the target size, the log and the font, so the video start and the menu overlay place the same bar
+ * and text, at any size, with no device.
  * Rectangles and boxes are in pixels from the top left. */
 
 enum {
@@ -29,6 +30,8 @@ enum {
     SYS_BOOT_HUD_SPACING = 2,
     SYS_BOOT_HUD_SPACE = 10,
     SYS_BOOT_TEXT_MAX = 64,
+    /* The least height of a capital of the loading text, in target pixels. */
+    SYS_BOOT_CAPITAL_LEAST = 6,
     /* The dots behind the name of a running step: one, two, three and one again, each for this many milliseconds. */
     SYS_BOOT_DOTS = 3,
     SYS_BOOT_DOT_MS = 300
@@ -44,12 +47,14 @@ static inline void sys_boot_font_neutral(uint8_t *rgba, size_t pixels) {
     }
 }
 
-/* A boot font over a borrowed RGBA atlas: the cell size, the inked columns of each character and the inked rows of
- * each glyph inside its cell (bottom is one past the last inked row, a blank glyph has top at or past bottom). */
+/* A boot font over a borrowed RGBA atlas: the cell size, the clear texels on each side of a cell, the inked columns of
+ * each character and the inked rows of each glyph inside its cell (bottom is one past the last inked row, a blank glyph has
+ * top at or past bottom). */
 typedef struct SysBootFont {
     const uint8_t *rgba;
     uint32_t width, height;
     uint32_t cell_w, cell_h;
+    uint32_t gutter;
     int letter_spacing; /* the gap after each glyph, in atlas pixels, from the archive's metrics */
     bool smooth;        /* glyphs with soft edges that take any size, where pixel glyphs take whole multiples */
     uint8_t widths[SYS_BOOT_FONT_COUNT];
@@ -57,10 +62,20 @@ typedef struct SysBootFont {
     uint8_t ink_bottom[SYS_BOOT_FONT_COUNT];
 } SysBootFont;
 
+/* The first column of a glyph's cell in the atlas, past its gutter. */
+static inline uint32_t sys_boot_cell_x(const SysBootFont *font, unsigned glyph) {
+    return (glyph % SYS_BOOT_FONT_COLUMNS) * (font->cell_w + 2u * font->gutter) + font->gutter;
+}
+
+/* The first row of a glyph's cell in the atlas, past its gutter. */
+static inline uint32_t sys_boot_cell_y(const SysBootFont *font, unsigned glyph) {
+    return (glyph / SYS_BOOT_FONT_COLUMNS) * (font->cell_h + 2u * font->gutter) + font->gutter;
+}
+
 /* Finds the first row of a glyph that has ink and the row after its last one. A glyph with none has them the wrong way
  * round. */
 static inline void sys_boot_glyph_ink(SysBootFont *font, unsigned glyph) {
-    const uint32_t x0 = (glyph % SYS_BOOT_FONT_COLUMNS) * font->cell_w, y0 = (glyph / SYS_BOOT_FONT_COLUMNS) * font->cell_h;
+    const uint32_t x0 = sys_boot_cell_x(font, glyph), y0 = sys_boot_cell_y(font, glyph);
     uint32_t top = font->cell_h, bottom = 0;
     for (uint32_t y = 0; y < font->cell_h; ++y)
         for (uint32_t x = 0; x < font->widths[glyph]; ++x)
@@ -74,14 +89,18 @@ static inline void sys_boot_glyph_ink(SysBootFont *font, unsigned glyph) {
     font->ink_bottom[glyph] = (uint8_t)bottom;
 }
 
-/* Binds a font to an atlas and its widths. False for an atlas that is not a whole number of 16 by 6 cells, no pixels, or a
- * width past the cell. The pixels stay borrowed. */
+/* Binds a font to an atlas, the gutter on each side of its cells and its widths. False for an atlas that is not a whole
+ * number of 16 by 6 cells with their gutters, no gutter, no pixels, or a width past the cell. The pixels stay borrowed. */
 static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, uint32_t width, uint32_t height,
-                                      const uint8_t widths[SYS_BOOT_FONT_COUNT], int letter_spacing) {
+                                      uint32_t gutter, const uint8_t widths[SYS_BOOT_FONT_COUNT], int letter_spacing) {
     if (!font || !rgba || !widths || width == 0 || height == 0 || width % SYS_BOOT_FONT_COLUMNS != 0 ||
         height % SYS_BOOT_FONT_ROWS != 0)
         return false;
-    const uint32_t cell_w = width / SYS_BOOT_FONT_COLUMNS, cell_h = height / SYS_BOOT_FONT_ROWS;
+    const uint32_t pitch_w = width / SYS_BOOT_FONT_COLUMNS, pitch_h = height / SYS_BOOT_FONT_ROWS;
+    const uint32_t least = pitch_w < pitch_h ? pitch_w : pitch_h;
+    if (gutter == 0 || gutter > (least - 1u) / 2u)
+        return false;
+    const uint32_t cell_w = pitch_w - 2u * gutter, cell_h = pitch_h - 2u * gutter;
     if (cell_h > 255u)
         return false;
     for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i)
@@ -92,6 +111,7 @@ static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, ui
     font->height = height;
     font->cell_w = cell_w;
     font->cell_h = cell_h;
+    font->gutter = gutter;
     font->letter_spacing = letter_spacing;
     font->smooth = false;
     memcpy(font->widths, widths, SYS_BOOT_FONT_COUNT);
@@ -205,9 +225,8 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
         if (index < SYS_BOOT_FONT_COUNT && sys_boot_inked(font, text[i])) {
-            const unsigned column = index % SYS_BOOT_FONT_COLUMNS, row = index / SYS_BOOT_FONT_COLUMNS;
-            const float cell_x = (float)(column * font->cell_w);
-            const float cell_y = (float)(row * font->cell_h);
+            const float cell_x = (float)sys_boot_cell_x(font, index);
+            const float cell_y = (float)sys_boot_cell_y(font, index);
             out->glyphs[out->count++] = (SysBootGlyph){
                 .x = left + pen * scale,
                 .y = top_y + sys_boot_punctuation_rows(font, text[i]) * scale,
@@ -333,7 +352,7 @@ static inline bool sys_boot_frame_due(uint64_t now_ns, uint64_t last_ns, uint64_
 
 /* The height the capitals of the loading text take on a target, in pixels. */
 static inline float sys_boot_text_height(uint32_t height) {
-    return fmaxf((float)height * 0.03f, 6.0f);
+    return fmaxf((float)height * 0.03f, (float)SYS_BOOT_CAPITAL_LEAST);
 }
 
 /* The most lines the log holds: one for each stage. */

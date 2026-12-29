@@ -74,6 +74,7 @@ static const uint8_t *s_square; /* the pixels of an empty square of character se
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
+static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static UI_SelectState s_game;
 static MwuiAction s_action;
 
@@ -151,7 +152,7 @@ static void keep_square(const MoTechQuad *quad) {
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
-    const bool glyph = quad->image && quad->image->rgba == s_font;
+    const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
     Test_Check(isfinite(quad->dst.x) && isfinite(quad->dst.y) && isfinite(quad->dst.w) && isfinite(quad->dst.h),
                "every quad has a place");
     Test_Check(glyph ? quad->dst.w >= 0.0f && quad->dst.h >= 0.0f : quad->dst.w > 0.0f && quad->dst.h > 0.0f,
@@ -170,7 +171,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         }
         return MOTECH_OK;
     }
-    s_drawn.glyphs += quad->image->rgba == s_font;
+    s_drawn.glyphs += glyph;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
     if (quad->image->rgba == s_square)
@@ -263,6 +264,7 @@ static UI_Assets *fixture_assets(void) {
         icons[i] = (MoTechImage){PICTURE, PICTURE, s_icons[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of the cast");
     }
+    s_menu_font = UI_AssetsFont(assets);
     return assets;
 }
 

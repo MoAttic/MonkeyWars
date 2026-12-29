@@ -548,6 +548,23 @@ static void square_page(void)
     Test_Check(near(free_width.x1, 4000), "a page with no most takes every width");
 }
 
+/** A page takes as many children as the caller has boxes for, and a stack no more than it measures. */
+static void crowded_page(void)
+{
+    enum { CROWD = 300 };
+    static MwuiNode nodes[CROWD];
+    static MwuiBox b[CROWD + 1];
+    for (int i = 0; i < CROWD; i++)
+        nodes[i] = (MwuiNode){.kind = MWUI_IMAGE, .cells = {(float)(i % 200), 8, 1, 1}};
+    MwuiNode crowd = {.kind = MWUI_PAGE, .children = nodes, .child_count = CROWD};
+    const MwuiRect view = {0, 0, 2840, 2220};
+    Test_Check(mwui_layout(&crowd, mwui_theme_shared(), view, 1.0f, b, CROWD + 1) == CROWD + 1 && near(b[CROWD].rect.x0, 990),
+               "every child of a crowded page has its place");
+    Test_Check(mwui_layout(&crowd, mwui_theme_shared(), view, 1.0f, b, CROWD) == -1, "too few boxes refuse it");
+    crowd.kind = MWUI_VBOX;
+    Test_Check(mwui_layout(&crowd, mwui_theme_shared(), view, 1.0f, b, CROWD + 1) == -1, "a stack so long is refused");
+}
+
 /** A pane of glass that names a width under the theme's least keeps it, and its rows are glass with it. */
 static void glass_panel(void)
 {
@@ -573,6 +590,7 @@ int main(void)
 {
     page_cells();
     square_page();
+    crowded_page();
     glass_panel();
     caption_lines_and_pad();
     new_node_kinds();

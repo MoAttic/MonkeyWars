@@ -4,6 +4,7 @@
 #include <float.h>
 #include <math.h>
 
+/* The most children of a container. A page places each child by its own cells, so only the boxes of the caller bound it. */
 enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 /* The focus step, in window pixels: the distance under which two middles or two edges are the same place, and the weight of
@@ -196,7 +197,7 @@ static int count_nodes(const MwuiNode *n, int depth)
     if (n->kind != MWUI_GRID && n->columns != 0)
         return -1;
     if (is_container(n)) {
-        if (n->child_count > MAX_CHILDREN)
+        if (n->kind != MWUI_PAGE && n->child_count > MAX_CHILDREN)
             return -1;
         for (int i = 0; i < n->child_count; i++) {
             const int c = count_nodes(&n->children[i], depth + 1);

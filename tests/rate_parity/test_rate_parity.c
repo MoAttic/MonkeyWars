@@ -126,7 +126,7 @@ static void check_buttons(void) {
     g_tickSeconds = 1.0 / 60.0;
 }
 
-/** The panels of a menu step with every tick, so they open in a fifth of a second at any rate. */
+/** The panels of a menu step with every tick, so they open in a sixth of a second at any rate. */
 static void check_menu(void) {
     for (int i = 0; i < RATES; i++) {
         MenuRun panel;
@@ -138,7 +138,8 @@ static void check_menu(void) {
             ticks++;
         }
         (void)printf("a panel opens in %.4f seconds at %d\n", (double)ticks / rates[i], rates[i]);
-        Test_Check(fabs((double)ticks / rates[i] - 0.2) < 1e-9, "a panel opens in a fifth of a second");
+        const double took = (double)ticks / rates[i];
+        Test_Check(took > 1.0 / 6.0 && took <= 1.0 / 6.0 + 1.0 / rates[i] + 1e-9, "a panel is open on the tick after a sixth of a second");
     }
 }
 

@@ -202,6 +202,7 @@ void Fixture_Order(const char *const *names) {
 const UI_ScreenDef *Fixture_Screen(int owner) {
     if (s_screen_count == 0) {
         UI_ScreensResults();
+        UI_ScreensCovers();
     }
     for (int i = 0; i < s_screen_count; i++) {
         if (s_screens[i].owner == owner) {

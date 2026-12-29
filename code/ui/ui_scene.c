@@ -409,7 +409,8 @@ static void rest_static_locked(int layer)
  */
 static float late_locked(const Layer *l, double lag)
 {
-    if (l->run.in->frame != MENU_FRAME_STEEL || l->run.phase != MENU_PHASE_OPEN)
+    /* On the way in the time since the doors shut is below 0, which is none of a picture. */
+    if (l->run.in->frame != MENU_FRAME_STEEL || run_leaves(&l->run))
         return 1.0f;
     return menu_late_share(menu_run_after(&l->run) - lag);
 }

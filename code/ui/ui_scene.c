@@ -355,7 +355,8 @@ static void hear_locked(const Layer *l, unsigned events, MenuSounds *sounds)
         MenuSound sound;
     } heard[] = {{MWUI_EVENT_MOVE_SOUND, type->move_sound}, {MWUI_EVENT_TURN, type->turn_sound},
                  {MWUI_EVENT_STRAP, type->strap_sound},     {MWUI_EVENT_LEVEL, MENU_SOUND_LEVEL},
-                 {MWUI_EVENT_REFUSE, MENU_SOUND_STRAP},     {MWUI_EVENT_STATIC_SOUND, MENU_SOUND_STATIC}};
+                 {MWUI_EVENT_REFUSE, MENU_SOUND_STRAP},     {MWUI_EVENT_STATIC_SOUND, MENU_SOUND_STATIC},
+                 {MWUI_EVENT_CHOICE, MENU_SOUND_LAND}};
     for (size_t i = 0; i < sizeof heard / sizeof heard[0]; ++i)
         if ((events & (unsigned)heard[i].event) != 0)
             menu_sounds_add(sounds, heard[i].sound);

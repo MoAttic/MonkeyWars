@@ -26,6 +26,7 @@ PreviewBay g_selectPreviewBay;
 #include "TYPES.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "COMMON/FIXED_STEP.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -143,13 +144,13 @@ static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
  * Shows a fighter in the bay of a seat.
  * @param model The preview of the fighter.
  * @param pack The number of a pack character, 0 for a fighter of the cartridge.
- * @param seat The seat.
+ * @param seat The seat. The two seats of a corner share the panel of the cartridge.
  * @param target The target.
  * @param box The box of the bay, in target pixels.
  * @return True when g_selectPreviewBay shows it, false while the model of the fighter is not there or the bay has no pixel.
  */
 static bool show_in_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MwuiRect box) {
-    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat];
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat % UI_SELECT_PLAYERS];
     const MwuiRect cells = {(f32)panel->left, (f32)panel->top, (f32)panel->right, (f32)panel->bottom};
     if (!(box.x1 > box.x0) || !(box.y1 > box.y0)) {
         return false;
@@ -183,20 +184,23 @@ typedef struct RandomWheel {
     u32 rows;  /* the fighters it was drawn for, 0 for a wheel not drawn yet */
     u32 at, step;
 } RandomWheel;
-static RandomWheel s_wheels[UI_SELECT_PLAYERS];
+static RandomWheel s_wheels[COM_SEAT_MAX];
 
-/** Tells whether the cursor of a player who still chooses stands on the question mark of the character page. */
-static bool wheel_turns(s32 player) {
-    return UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && Menu_PlayerIsChoosing(player) &&
-           UI_SelectStateGet()->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM;
+/** Tells whether the cursor of a fighter who is not ready stands on the question mark of the character page. */
+static bool wheel_turns(s32 fighter) {
+    const s32 seat = fighter - Menu_FirstOnShow();
+    const bool shown = seat >= 0 && seat < UI_SELECT_SEATS && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER;
+    return shown && Menu_PlayerIsChoosing(fighter) && UI_SelectStateGet()->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
 }
 
-/** Shows the next fighter on every question mark, one each built frame as the cartridge does, and forgets the walk of a
- * player who left his. */
+/** Shows the next fighter on every question mark, one each authored frame as the cartridge does at its thirty a second, and
+ * forgets the walk of a fighter whose cursor left. A faster build steps the pose of the fighter on show in between. */
 static void turn_wheels(void) {
-    for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
+    for (s32 player = 0; player < COM_SEAT_MAX; player++) {
         if (wheel_turns(player)) {
-            Menu_RandomizeCharacterPreview(player);
+            if (Game_AuthoredFrameDue()) {
+                Menu_RandomizeCharacterPreview(player);
+            }
         } else {
             s_wheels[player] = (RandomWheel){0};
         }
@@ -212,22 +216,99 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
 }
 
 /**
+ * Reads who is seated on the character page and who is ready.
+ * @param menu The page.
+ * @param out Receives every fighter of the match.
+ */
+static void read_fighters(const SelectionScreenState *menu, SelectFighter out[COM_SEAT_MAX]) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        const SelectionScreenPlayer *entry = &menu->players[i];
+        out[i] = (SelectFighter){.seated = entry->selectionState > 0, .bot = entry->bot, .ready = entry->selectionState == 3};
+    }
+}
+
+s32 Menu_FirstOnShow(void) {
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    return menu != NULL ? menu->first : 0;
+}
+
+void Menu_AssignPicks(void) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    SelectFighter fighters[COM_SEAT_MAX];
+    if (menu == NULL) {
+        return;
+    }
+    read_fighters(menu, fighters);
+    SelectCrew_Assign(&menu->crew, fighters);
+    const s32 first = SelectCrew_First(fighters);
+    if (first != menu->first) {
+        UI_SelectState *state = UI_SelectStateGet();
+        menu->first = first;
+        memset(state->cursor, 0, sizeof state->cursor);
+        memset(state->ring.seen, 0, sizeof state->ring.seen);
+    }
+}
+
+s32 Menu_DrivenSeat(s32 player) {
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    SelectFighter fighters[COM_SEAT_MAX];
+    if (menu == NULL) {
+        return SELECT_NOBODY;
+    }
+    read_fighters(menu, fighters);
+    return SelectCrew_Seat(&menu->crew, fighters, player);
+}
+
+/** Tells whether a player chooses for a fighter now. */
+static bool is_picked(const SelectionScreenState *menu, s32 fighter) {
+    bool picked = false;
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        picked = picked || menu->crew.picks[player] == fighter;
+    }
+    return picked;
+}
+
+bool Menu_FighterIsIdle(s32 fighter) {
+    return Menu_PlayerIsChoosing(fighter) && !is_picked(g_characterSelectionMenu, fighter);
+}
+
+/**
+ * Tells whether a fighter of the set on show has a place in its corner.
+ * @param menu The page.
+ * @param seat The seat of the page.
+ * @return False while the other fighter of the corner stands there.
+ */
+static bool stands_in_corner(const SelectionScreenState *menu, int seat) {
+    SelectPair pair[2];
+    SelectPlace places[2];
+    for (int i = 0; i < 2; i++) {
+        const int fighter = menu->first + seat % UI_SELECT_PLAYERS + UI_SELECT_PLAYERS * i;
+        const SelectionScreenPlayer *entry = &menu->players[fighter];
+        pair[i] = (SelectPair){.seated = entry->selectionState > 0, .ready = entry->selectionState == 3,
+                               .chosen = is_picked(menu, fighter)};
+    }
+    SelectCorner_Places(pair, places);
+    return places[seat / UI_SELECT_PLAYERS] != SELECT_PLACE_NONE;
+}
+
+/**
  * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree.
- * @param out Receives one portrait for each player, with no model for a free seat.
+ * @param out Receives one portrait for each seat, with no model for a free one and for a fighter whose corner shows the other one.
  * @return The id of the first player's 3D box on the page that is up, or UI_SELECT_ID_NONE when no page with portraits is up
  *         and holds its state.
  */
-static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
+static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     const int top = UI_ScreenTop(UI_LAYER_MENU);
 
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
         out[i] = (Portrait){0};
     }
     if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-            SelectionScreenPlayer *entry = &menu->players[i];
-            if (entry->selectionState == 1 || entry->selectionState == 3) {
+        for (int i = 0; i < UI_SELECT_SEATS; i++) {
+            SelectionScreenPlayer *entry = &menu->players[menu->first + i];
+            const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
+            if (drawn && stands_in_corner(menu, i)) {
                 const int number = Menu_PackNumber(entry->kind);
                 out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
             }
@@ -253,7 +334,7 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
 }
 
 /** The bays from frame to frame, and the page they were last drawn on. */
-static MoTechViewportBay s_bays[UI_SELECT_PLAYERS];
+static MoTechViewportBay s_bays[UI_SELECT_SEATS];
 static int s_bays_view = UI_SELECT_ID_NONE;
 /** The content of a bay with a fighter of the cartridge: the model of the seat. A pack character is his number. */
 static constexpr uint64_t BAY_MODEL = 1;
@@ -271,7 +352,7 @@ bool Menu_BayShows(int seat) {
     if (UI_SelectStateGet()->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM) {
         return true; /* another one in each frame */
     }
-    const int pack = Menu_PackNumber(menu->players[seat].kind);
+    const int pack = Menu_PackNumber(menu->players[menu->first + seat].kind);
     return s_bays[seat].shown.id == (pack > 0 ? (uint64_t)pack : BAY_MODEL);
 }
 
@@ -295,9 +376,9 @@ static void forget_lost(int seat, int view) {
  * @param portraits The portraits.
  * @param view The id of the first player's 3D box on the page.
  */
-static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
+static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
     bool changed = false;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
         MoTechViewportBay *bay = &s_bays[i];
         const int pack = portraits[i].model != NULL ? portraits[i].pack : 0;
         uint64_t content = 0;
@@ -320,7 +401,7 @@ static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
         portraits[i].pack = bay->shown.id > BAY_MODEL ? (int)bay->shown.id : 0;
         const Pack_Character *character = pack != 0 && !ready ? Pack_CastByNumber(pack) : NULL;
         changed = changed || UI_SelectStateGet()->waiting[i] != Menu_BayWaits(i) ||
-                  (character != NULL && character->hidden && Menu_PlayerIsChoosing(i));
+                  (character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + i));
     }
     s_bays_view = view;
     if (changed && (view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW)) {
@@ -337,8 +418,8 @@ static void step_bays(Portrait portraits[UI_SELECT_PLAYERS], int view) {
  * @param fighters True to draw the portraits, false for their black bays alone.
  */
 void Menu_DrawCharacterPreviews(bool fighters) {
-    Portrait portraits[UI_SELECT_PLAYERS];
-    MwuiRect bays[UI_SELECT_PLAYERS];
+    Portrait portraits[UI_SELECT_SEATS];
+    MwuiRect bays[UI_SELECT_SEATS];
     uint32_t target_w = 0;
     uint32_t target_h = 0;
 
@@ -354,7 +435,8 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     }
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    const int seats = view == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : UI_SELECT_PLAYERS;
+    for (int i = 0; i < seats; i++) {
         const int status = UI_SelectViewportRect(view + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
             G_Fatal("the select pages have no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
@@ -365,7 +447,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
                      255);
         }
     }
-    for (int i = 0; fighters && i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; fighters && i < seats; i++) {
         s32 *flash = portraits[i].flash;
 
         if (portraits[i].model == NULL) {
@@ -419,13 +501,13 @@ int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
 }
 
 /**
- * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel.
- * @param entry Entry of the player, with its character key set.
- * @param player Player slot 0 to 3.
+ * Loads the preview model of the character a fighter's entry names, placed by the roster table for the panel of its corner.
+ * @param entry Entry of the fighter, with its character key set.
+ * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
  */
 int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
-    if (entry == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
+    if (entry == NULL || player < 0 || player >= COM_SEAT_MAX) {
         return MOTECH_ERR_INVALID;
     }
     const int pack = Menu_PackNumber(entry->kind);
@@ -436,7 +518,7 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (row->key != entry->kind) {
         return MOTECH_ERR_INVALID;
     }
-    return load_portrait(&entry->model, row, player);
+    return load_portrait(&entry->model, row, player % UI_SELECT_PLAYERS);
 }
 
 /** Play modes of the two trials of the cartridge. */
@@ -511,13 +593,13 @@ enum { SELECT_STATE_CHOOSING = 1, SELECT_STATE_CONFIRMED = 3 };
 static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
 
 /**
- * Finds the entry of a player who may still change the character.
- * @param player Player slot.
- * @return The entry, or nullptr with no open selection, for a slot out of range or for a player who is not choosing.
+ * Finds the entry of a fighter whose character may still change.
+ * @param player Fighter of the match.
+ * @return The entry, or nullptr with no open selection, for a number out of range or for a fighter who is ready.
  */
 static SelectionScreenPlayer *choosing_entry(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
-    if (menu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS ||
+    if (menu == nullptr || player < 0 || player >= COM_SEAT_MAX ||
         menu->players[player].selectionState != SELECT_STATE_CHOOSING) {
         return nullptr;
     }
@@ -525,9 +607,9 @@ static SelectionScreenPlayer *choosing_entry(s32 player) {
 }
 
 /**
- * Tells whether a player is seated and still choosing a character.
- * @param player Player slot 0 to 3.
- * @return True while the player's character and costume may change.
+ * Tells whether a fighter is seated and not ready yet.
+ * @param player Fighter of the match.
+ * @return True while the character and costume of the fighter may change.
  */
 bool Menu_PlayerIsChoosing(s32 player) {
     return choosing_entry(player) != nullptr;
@@ -576,6 +658,47 @@ bool Menu_SeatIsBot(s32 player) {
     return pair && player == UI_SELECT_SECOND && trial->count.bots > 0;
 }
 
+/** Finds the character number of a kind. */
+static s32 kind_character(s32 kind) {
+    const int pack = Menu_PackNumber(kind);
+    return pack >= 0 ? pack : Key_GetCharacterPreviewModel(kind);
+}
+
+s32 Menu_FighterCharacter(s32 fighter) {
+    return kind_character(((const SelectionScreenState *)g_characterSelectionMenu)->players[fighter].kind);
+}
+
+/** Puts a bot of a match on the level it was set to, or for a character that does not play on it on the hardest one, where every
+ * character plays. */
+static void fit_level(SelectionScreenPlayer *entry) {
+    if (entry->leveled) {
+        entry->level = Join_PlaysTier(kind_character(entry->kind), entry->wanted) ? entry->wanted : UI_SELECT_LEVELS - 1;
+    }
+}
+
+int Menu_SetBotLevel(s32 fighter, s32 level) {
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry == nullptr || !entry->leveled || !Join_PlaysTier(kind_character(entry->kind), level)) {
+        return MOTECH_ERR_INVALID;
+    }
+    entry->wanted = level;
+    entry->level = level;
+    return MOTECH_OK;
+}
+
+int Menu_StepBotLevel(s32 fighter) {
+    const SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry == nullptr || !entry->leveled) {
+        return MOTECH_ERR_INVALID;
+    }
+    s32 level = entry->level;
+    do {
+        level = (level + 1) % UI_SELECT_LEVELS;
+    } while (level != entry->level && !Join_PlaysTier(kind_character(entry->kind), level));
+    /* the one level of a character stays, and so does the level the bot was set to */
+    return level == entry->level ? MOTECH_OK : Menu_SetBotLevel(fighter, level);
+}
+
 int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     SelectionScreenPlayer *entry = choosing_entry(player);
     u8 unlocked[4] = {0};
@@ -601,11 +724,12 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     }
     entry->kind = kind;
     entry->choice = 0;
+    fit_level(entry);
     return Menu_LoadCharacterPreview(entry, player);
 }
 
 void Menu_LeaveHiddenCharacters(void) {
-    for (s32 player = 0; player < UI_SELECT_PLAYERS; player++) {
+    for (s32 player = 0; player < COM_SEAT_MAX; player++) {
         SelectionScreenPlayer *entry = choosing_entry(player);
         const int pack = entry != nullptr ? Menu_PackNumber(entry->kind) : -1;
         if (pack < 0 || pack_open(pack - PACK_CHARACTER_FIRST)) {
@@ -613,6 +737,7 @@ void Menu_LeaveHiddenCharacters(void) {
         }
         entry->kind = g_frontendKeyEntries[SELECT_ROW_ALWAYS_OPEN].key;
         entry->choice = 0;
+        fit_level(entry);
         const int status = Menu_LoadCharacterPreview(entry, player);
         if (status != MOTECH_OK) {
             G_Fatal("no preview model for the character of player %d: status %d", (int)player, status);
@@ -649,19 +774,19 @@ int Menu_StepPlayerCostume(s32 player) {
 }
 
 /**
- * Seats the match roster from the confirmed players. The four seats past the players hold nobody.
- * @param menu Selection whose players all confirmed.
+ * Seats the match roster from the players who are ready. The seats past them hold nobody.
+ * @param menu Selection whose fighters are all ready.
  */
 static void seat_roster(const SelectionScreenState *menu) {
     for (s32 i = 0; i < (s32)(sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]); i++) {
         Shared_PlayerSettingsRecord *slot = &g_gameSettings.playerSettings[i];
 
         slot->enabled = 0;
-        if (i >= UI_SELECT_PLAYERS || menu->players[i].selectionState != SELECT_STATE_CONFIRMED) {
+        /* the bots of a match take their seats from the join requests once it starts */
+        if (i >= UI_SELECT_PLAYERS || menu->players[i].selectionState != SELECT_STATE_CONFIRMED || menu->players[i].leveled) {
             continue;
         }
-        const int pack = Menu_PackNumber(menu->players[i].kind);
-        const s32 character = pack >= 0 ? pack : Key_GetCharacterPreviewModel(menu->players[i].kind);
+        const s32 character = kind_character(menu->players[i].kind);
         slot->partner = Menu_SeatIsBot(i) ? PARTNER_CHOSEN : PARTNER_NONE;
         slot->locked = slot->partner != PARTNER_NONE;
         slot->watched = 0;
@@ -678,9 +803,28 @@ static void seat_roster(const SelectionScreenState *menu) {
     }
 }
 
+/** The map page, which follows a match of bots alone, since bots choose no weapons here. */
+static constexpr int SELECT_NEXT_MAP = 20;
+
 /**
- * Confirms a player's character. The last confirm seats the match roster and opens the page that follows.
- * @param player Player slot 0 to 3.
+ * Finds the player who chooses for a fighter or made it ready. Anybody else's own fighter answers for itself.
+ * @param menu The page.
+ * @param fighter The fighter.
+ * @return The player.
+ */
+static s32 player_of(const SelectionScreenState *menu, s32 fighter) {
+    SelectFighter fighters[COM_SEAT_MAX];
+    read_fighters(menu, fighters);
+    const int player = SelectCrew_Player(&menu->crew, fighters, fighter);
+    if (player != SELECT_NOBODY) {
+        return player;
+    }
+    return fighter < UI_SELECT_PLAYERS && !menu->players[fighter].bot ? fighter : 0;
+}
+
+/**
+ * Makes a fighter ready. The last one seats the match roster and opens the page that follows.
+ * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the loadout state.
  */
 int Menu_ConfirmPlayerCharacter(s32 player) {
@@ -705,6 +849,14 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     if (pack >= 0) {
         Fighter_PlaySelect(pack);
     }
+    if (entry->leveled) {
+        const int kept = Join_SeatBot(entry->request, kind_character(entry->kind), entry->level);
+        if (kept != MOTECH_OK) {
+            return kept;
+        }
+    }
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    SelectCrew_Confirmed(&menu->crew, player_of(menu, player), player);
     entry->selectionState = SELECT_STATE_CONFIRMED;
     entry->tintFramesLeft = 1;
     Preview_SetPreviewTransformUpdate(&entry->model, 0);
@@ -715,6 +867,11 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
         (void)Selection_DestroyCharacterSelectionMenu();
         G_ScreenSwitch(SELECT_NEXT_TRIAL_CATALOG);
+        return MOTECH_OK;
+    }
+    if (menu->players[0].leveled) { /* the people come first, so there are none */
+        (void)Selection_DestroyCharacterSelectionMenu();
+        G_ScreenSwitch(SELECT_NEXT_MAP);
         return MOTECH_OK;
     }
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
@@ -759,7 +916,7 @@ int G_MenuContinueTrials(void) {
 int Menu_ReopenPlayerCharacter(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
 
-    if (menu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS ||
+    if (menu == nullptr || player < 0 || player >= COM_SEAT_MAX ||
         menu->players[player].selectionState != SELECT_STATE_CONFIRMED) {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -767,6 +924,22 @@ int Menu_ReopenPlayerCharacter(s32 player) {
     menu->players[player].choice = 0;
     Preview_SetPreviewTransformUpdate(&menu->players[player].model, 1);
     return MOTECH_OK;
+}
+
+int Menu_TakeChoiceBack(s32 fighter) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    SelectFighter fighters[COM_SEAT_MAX];
+    if (menu == nullptr || fighter < 0 || fighter >= COM_SEAT_MAX) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const s32 player = player_of(menu, fighter);
+    read_fighters(menu, fighters);
+    const int last = SelectCrew_Last(&menu->crew, fighters, player, 0, COM_SEAT_MAX);
+    if (last == SELECT_NOBODY) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    SelectCrew_Reopened(&menu->crew, player, last);
+    return Menu_ReopenPlayerCharacter(last);
 }
 
 /** Finds the greatest number that divides both of two numbers over zero. */
@@ -831,7 +1004,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
         }
     }
     if (entry->kind != before) {
-        entry->choice = (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->kind));
+        entry->choice = entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->kind));
     }
 }
 
@@ -839,7 +1012,7 @@ s32 Menu_CountPendingCharacterSelections(void) {
     s32 count = 0;
     s32 i;
 
-    for (i = 0; g_characterSelectionMenu != nullptr && i < 4; i++) {
+    for (i = 0; g_characterSelectionMenu != nullptr && i < COM_SEAT_MAX; i++) {
         if ((u32) (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState - 1) < 2) {
             count++;
         }

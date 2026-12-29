@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Character select (7), equipment select (8), join options (12) and the items of a Trials run (20049) as UI_Scene trees.
+ * @module Character select (7), equipment select (8) and the items of a Trials run (20049) as UI_Scene trees.
  *
  * Character and equipment select are cartridge pages: two steel consoles, the glass between them and a bay and a rack for
- * each of four seats. Every box is in cells of the menu grid, read from pages 7 and 8 of the menu resource archive. The game
+ * each of four seats. Character select seats eight fighters, two to a corner (select_corners.h). Every box is in cells of the menu grid, read from pages 7 and 8 of the menu resource archive. The game
  * renders the 3D characters and items into the MWUI_VIEWPORT nodes.
  *
  * Both pages are square pages: the consoles keep the shape of their pictures at every window shape and stand at the two edges
@@ -76,16 +76,23 @@ void UI_SelectBaysTake(int owner) {
 
 /** The slots of a rack, and the most nodes one page of a select tree builds. */
 enum { RACK_SLOTS = 6, PAGE_NODES_MAX = 384 };
+/** The steps of a button the pointer alone presses. */
+static const MwuiStep k_no_step = {0};
 /** The alpha of a badge out of the cursor, of one under it and of the name of an item. */
 enum { BADGE_ALPHA_IDLE = 35, BADGE_ALPHA_CHOSEN = 255, ITEM_NAME_ALPHA = 150 };
-/** Seats 1 and 3 have the right console. */
+/** Seats 1 and 3 have the right console, and so do the seats that share their corners. */
 static bool seat_is_right(int seat) {
     return seat % 2 != 0;
 }
 
-/** Seats 2 and 3 have the lower bays. */
+/** Finds the corner of a seat, which a seat of character select shares with another one. */
+static int seat_corner(int seat) {
+    return seat % UI_SELECT_PLAYERS;
+}
+
+/** Seats 2 and 3 have the lower bays, and so do the seats that share their corners. */
 static bool seat_is_lower(int seat) {
-    return seat >= 2;
+    return seat_corner(seat) >= 2;
 }
 
 /** A page a build fills, its nodes kept as long as its scene. */
@@ -262,7 +269,7 @@ static void add_plate(PageNodes *page, int seat, int slot) {
  * @return The box.
  */
 static MwuiCells wide_bay(int seat, int percent) {
-    MwuiCells bay = k_bay[seat];
+    MwuiCells bay = k_bay[seat_corner(seat)];
     const float width = percent > 100 ? floorf(bay.w * (float)percent / 100.0f + 0.5f) : bay.w;
     if (seat_is_right(seat)) {
         bay.x -= width - bay.w;
@@ -288,6 +295,17 @@ static const struct {
     .bar = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830},
     .number = UI_FONT_STYLE_THIN_WHITE,
 };
+
+/**
+ * Gives the number of a fighter as a literal text key.
+ * @param fighter The number, from 1.
+ * @return The key.
+ */
+static const char *number_words(int fighter) {
+    static const char *const words[COM_SEAT_MAX] = {"=1", "=2",  "=3",  "=4",  "=5",  "=6",  "=7",  "=8",
+                                                    "=9", "=10", "=11", "=12", "=13", "=14", "=15", "=16"};
+    return fighter >= 1 && fighter <= COM_SEAT_MAX ? words[fighter - 1] : "=";
+}
 
 /**
  * Finds the box of the badge of a player, in the corner of the bay at its top and on the side of the grid.
@@ -319,9 +337,9 @@ static void add_colour(PageNodes *page, int seat, MwuiCells cells, uint32_t rgb,
  * @param page The page.
  * @param seat The seat.
  * @param bay The bay.
+ * @param fighter The number of the player in the match, from 1.
  */
-static void add_player_badge(PageNodes *page, int seat, MwuiCells bay) {
-    static const char *const numbers[UI_SELECT_PLAYERS] = {"=1", "=2", "=3", "=4"};
+static void add_player_badge(PageNodes *page, int seat, MwuiCells bay, int fighter) {
     const MwuiCells at = player_badge_cells(seat, bay);
     const MwuiCells plate = {at.x + k_badge_rim, at.y + k_badge_rim, at.w - 2.0f * k_badge_rim, at.h - 2.0f * k_badge_rim};
     MwuiCells bar = plate, number = plate;
@@ -334,8 +352,8 @@ static void add_player_badge(PageNodes *page, int seat, MwuiCells bay) {
     }
     add_colour(page, seat, at, k_badge.rim, BADGE_ALPHA_CHOSEN);
     add_colour(page, seat, plate, k_badge.plate, BADGE_ALPHA_CHOSEN);
-    add_colour(page, seat, bar, k_badge.bar[seat], BADGE_ALPHA_CHOSEN);
-    add_inner(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[seat], .bare = 1, .thin = 1,
+    add_colour(page, seat, bar, k_badge.bar[seat_corner(seat)], BADGE_ALPHA_CHOSEN);
+    add_inner(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .thin = 1,
                                      .bank = k_badge.number, .align = MWUI_ALIGN_CENTRE, .cells = number});
 }
 
@@ -354,7 +372,7 @@ static void add_costume_pips(PageNodes *page, int seat, MwuiCells bay, int worn,
     for (int i = 0; count > 1 && i < count; i++) {
         const float x = seat_is_right(seat) ? badge.x + (float)(PIP_STEP * i)
                                             : badge.x + badge.w - PIP - (float)(PIP_STEP * (count - 1 - i));
-        add_colour(page, seat, (MwuiCells){x, badge.y + badge.h + 1.0f, PIP, PIP}, k_badge.bar[seat],
+        add_colour(page, seat, (MwuiCells){x, badge.y + badge.h + 1.0f, PIP, PIP}, k_badge.bar[seat_corner(seat)],
                    i == worn ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE);
     }
 }
@@ -412,20 +430,146 @@ static void name_lines(NameLines *lines, const char *name) {
     }
 }
 
+/** The part of a bay a fighter stands in, and what that part does with the cells the bay gains. */
+typedef struct SeatPart {
+    MwuiCells cells;
+    MwuiGrow grow;
+} SeatPart;
+
 /**
- * Adds the nameplate of a seat along the foot of its bay.
+ * Finds the part of a bay a place takes.
+ * @param seat The seat.
+ * @param bay The whole bay.
+ * @param gives The share of the extra cells the bay takes.
+ * @param place The place.
+ * @return The part.
+ */
+static SeatPart seat_part(int seat, MwuiCells bay, float gives, SelectPlace place) {
+    const MwuiGrow grow = bay_grow(seat, gives);
+    if (place == SELECT_PLACE_NONE || place == SELECT_PLACE_WHOLE) {
+        return (SeatPart){bay, grow};
+    }
+    const bool right = SelectPlace_IsRight(place, seat_is_right(seat));
+    return (SeatPart){SelectHalf_Cells(bay, right), SelectHalf_Grow(grow, right)};
+}
+
+/**
+ * Adds a box of one colour to a part of a bay.
  * @param page The page.
  * @param seat The seat.
- * @param bay The bay.
+ * @param part The part, whose growth the box takes.
+ * @param cells The box.
+ * @param rgb The colour, 0 for black.
+ */
+static void add_part_fill(PageNodes *page, int seat, const SeatPart *part, MwuiCells cells, uint32_t rgb) {
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = BADGE_ALPHA_CHOSEN, .grow = part->grow, .cells = cells});
+}
+
+/** The READY badge along the foot of a portrait: its height, the field of the number on its left and the height of its light. */
+enum { READY_HIGH = 12, READY_NUMBER = 10 };
+/** The rim of a plate of the bays and the light along its top edge, in cells. */
+static constexpr float PLATE_RIM = 0.5f, PLATE_LIGHT = 1.0f;
+/** How much larger than the words of a page the words of a badge are, across a whole bay and across half of one. */
+static constexpr float READY_LETTERS = 1.5f, READY_LETTERS_HALF = 0.85f;
+
+/** The colours of the READY badge and of the plates of a level, as 0xRRGGBB. */
+static const struct {
+    uint32_t rim, ready, ready_light, idle, idle_light;
+} k_plate = {.rim = 0x0E0F12, .ready = 0x17784F, .ready_light = 0x45A67C, .idle = 0x2C0F17, .idle_light = 0x8A7A52};
+
+/**
+ * Adds a plate: a dark rim, its face and the light along its top edge.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The part of the bay it stands in.
+ * @param cells Its box.
+ * @param face The colour of the face.
+ * @param light The colour of the light.
+ */
+static void add_metal(PageNodes *page, int seat, const SeatPart *part, MwuiCells cells, uint32_t face, uint32_t light) {
+    const MwuiCells inner = {cells.x + PLATE_RIM, cells.y + PLATE_RIM, cells.w - 2.0f * PLATE_RIM, cells.h - 2.0f * PLATE_RIM};
+    add_part_fill(page, seat, part, cells, k_plate.rim);
+    add_part_fill(page, seat, part, inner, face);
+    add_part_fill(page, seat, part, (MwuiCells){inner.x, inner.y, inner.w, PLATE_LIGHT}, light);
+}
+
+/**
+ * Adds the READY badge of a fighter along the foot of its own portrait: a green plate, and on its left the number of the fighter
+ * on a field in the colour of its corner.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The part of the bay its portrait stands in.
+ * @param half Whether that is half of the bay.
+ * @param fighter The number of the fighter in the match, from 1.
+ */
+static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, bool half, int fighter) {
+    const MwuiCells bay = part->cells;
+    const MwuiCells plate = {bay.x, bay.y + bay.h - READY_HIGH, bay.w, READY_HIGH};
+    const MwuiCells field = {plate.x + PLATE_RIM, plate.y + PLATE_RIM, READY_NUMBER, READY_HIGH - 2.0f * PLATE_RIM};
+    const float words = field.x + field.w;
+    const float letters = half ? READY_LETTERS_HALF : READY_LETTERS;
+    add_metal(page, seat, part, plate, k_plate.ready, k_plate.ready_light);
+    add_part_fill(page, seat, part, field, k_badge.bar[seat_corner(seat)]);
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .thin = 1,
+                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = part->grow, .cells = field});
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "=READY", .bare = 1, .thin = 1, .letters = letters,
+                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = part->grow,
+                                    .cells = {words, plate.y, plate.x + plate.w - words, plate.h}});
+}
+
+/** The plates of the level of a bot: the height of one and the way to the next. The lowest stands on the foot of the bay. */
+static constexpr float LEVEL_HIGH = 12.5f, LEVEL_PITCH = 13.5f;
+/** The alpha of the words of a level its fighter does not play on. */
+enum { LEVEL_SHUT_ALPHA = 60 };
+
+/**
+ * Adds the three plates of the level of a bot beside its portrait, the hardest on top. The one in force is lit in the colour of
+ * the corner. A level its fighter does not play on is dim and takes no press.
+ * @param page The page.
+ * @param seat The seat.
+ * @param bay The whole bay.
+ * @param entry The bot.
+ */
+static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_SelectSeat *entry) {
+    static const char *const words[UI_SELECT_LEVELS] = {"select.level.0", "select.level.1", "select.level.2"};
+    const bool right = !seat_is_right(seat); /* the half the portrait leaves free */
+    const SeatPart part = {SelectHalf_Cells(bay, right), SelectHalf_Grow(bay_grow(seat, page->gives), right)};
+    /* The game draws the portrait under the page, so the black ends at the edge of its half. */
+    const MwuiCells free = {part.cells.x - (right ? SELECT_HALF_GAP : 0.0f), bay.y, part.cells.w + SELECT_HALF_GAP, bay.h};
+    add_part_fill(page, seat, &part, free, 0);
+    for (int level = 0; level < UI_SELECT_LEVELS; level++) {
+        const float y = part.cells.y + part.cells.h - LEVEL_HIGH - LEVEL_PITCH * (float)level;
+        const MwuiCells at = {part.cells.x, y, part.cells.w, LEVEL_HIGH};
+        const bool lit = level == entry->level;
+        const uint32_t face = lit ? k_badge.bar[seat_corner(seat)] : k_plate.idle;
+        add_metal(page, seat, &part, at, face, k_plate.idle_light);
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
+                                        .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_STRAP,
+                                        .align = MWUI_ALIGN_CENTRE, .alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA,
+                                        .grow = part.grow, .cells = at});
+        if (entry->levels[level]) {
+            add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
+                                            .bare = 1, .say = MWUI_SAY_TURN, .step = &k_no_step, .grow = part.grow, .cells = at});
+        }
+    }
+}
+
+/**
+ * Adds the nameplate of a seat along the foot of its portrait, or on the READY badge that stands there.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The part of the bay the portrait stands in.
+ * @param foot The cells of the badge under it, 0 for none.
  * @param lines The words.
  */
-static void add_nameplate(PageNodes *page, int seat, MwuiCells bay, const NameLines *lines) {
+static void add_nameplate(PageNodes *page, int seat, const SeatPart *part, float foot, const NameLines *lines) {
     if (lines->count == 0) {
         return;
     }
     const float high = (float)(NAME_ROWS * lines->count + 2);
-    const MwuiCells plate = {bay.x, bay.y + bay.h - high, bay.w, high};
-    const MwuiGrow grow = bay_grow(seat, page->gives);
+    const MwuiCells bay = part->cells;
+    const MwuiCells plate = {bay.x, bay.y + bay.h - high - foot, bay.w, high};
+    const MwuiGrow grow = part->grow;
     add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = NAME_PLATE, .alpha = NAME_PLATE_ALPHA, .grow = grow, .cells = plate});
     for (int i = 0; i < lines->count; i++) {
         add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = lines->line[i], .bare = 1, .thin = 1,
@@ -539,10 +683,11 @@ static void add_cut_console(PageNodes *page, int side, int percent) {
  * @param seat The seat.
  * @param drawn Whether the game draws a character into the bay.
  * @param view The id of the 3D box of seat 0.
- * @param bay The box of the bay.
+ * @param part The box of the bay, or the part of it the seat takes.
  */
-static void add_bay(PageNodes *page, int seat, bool drawn, int view, MwuiCells bay) {
-    const MwuiGrow grow = bay_grow(seat, page->gives);
+static void add_bay(PageNodes *page, int seat, bool drawn, int view, SeatPart part) {
+    const MwuiGrow grow = part.grow;
+    const MwuiCells bay = part.cells, *whole = &k_bay[seat_corner(seat)], *free = &k_free[seat_corner(seat)];
     if (drawn) {
         const int black = bay_motion_black(&s_bays);
         add_seat(page, seat, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view + seat, .window = 1, .grow = grow, .cells = bay});
@@ -559,8 +704,8 @@ static void add_bay(PageNodes *page, int seat, bool drawn, int view, MwuiCells b
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.free", .bare = 1, .thin = 1,
                                     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT,
                                     .grow = {.x = grow.x + 0.5f * grow.w}, /* with the middle of the bay */
-                                    .cells = {k_free[seat].x + bay.x - k_bay[seat].x + floorf(0.5f * (bay.w - k_bay[seat].w)),
-                                              k_free[seat].y, k_free[seat].w, k_free[seat].h}});
+                                    .cells = {free->x + bay.x - whole->x + floorf(0.5f * (bay.w - whole->w)), free->y, free->w,
+                                              free->h}});
 }
 
 /**
@@ -737,7 +882,7 @@ enum { CELL_RANDOM = UI_SELECT_ROSTER, CELL_PACK = UI_SELECT_ROSTER + 1 };
 /** The most cells a window shows, and the most that stand outside it: two edges of a column and five for each seat. */
 enum {
     RING_SHOWN_MAX = (SELECT_RING_HOME + 2 * SELECT_RING_SIDES_MAX) * SELECT_RING_ROWS,
-    RING_UNSEEN_MAX = 2 * SELECT_RING_ROWS + 5 * UI_SELECT_PLAYERS
+    RING_UNSEEN_MAX = 2 * SELECT_RING_ROWS + 5 * UI_SELECT_SEATS
 };
 
 /** The alpha of the portrait of a character that may not be chosen here. */
@@ -890,21 +1035,21 @@ static int seat_character(const UI_SelectState *state, int seat) {
 }
 
 /**
- * Finds the row the cursor of a player stands on. A player who confirmed keeps a cursor, which only takes the confirm back.
+ * Finds the row the cursor of a seat stands on. A fighter who is ready keeps a cursor, which only takes that back.
  * @param state The select state.
- * @param seat The player.
- * @return The row, or 0 for a player who has no seat.
+ * @param seat The seat.
+ * @return The row, or 0 for a free seat.
  */
 static int character_focus(void *state, int seat) {
     const UI_SelectState *select = state;
-    if (seat < 0 || seat >= UI_SELECT_PLAYERS || !select->seat[seat].seated) {
+    if (seat < 0 || seat >= UI_SELECT_SEATS || !select->seat[seat].seated) {
         return UI_SELECT_ID_NONE;
     }
     return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
 }
 
 /**
- * Finds whose cursor the input of a player moves. While a bot plays Player 2 the first player chooses for it once the own
+ * Finds whose rack the input of a player turns. While a bot plays Player 2 the first player chooses for it once the own
  * choice stands, and a second controller moves nothing.
  * @param bot Whether a bot plays Player 2.
  * @param first Whether the first player still chooses.
@@ -923,9 +1068,9 @@ static int driven_seat(bool bot, bool first, bool second, int seat) {
 }
 
 /** Finds whose cursor the input of a player moves on character select. */
-static int character_driven(void *state, int seat) {
+static int character_driven(void *state, int player) {
     const UI_SelectState *select = state;
-    return driven_seat(select->second_is_bot, select->seat[0].choosing, select->seat[UI_SELECT_SECOND].choosing, seat);
+    return player >= 0 && player < UI_SELECT_PLAYERS ? select->drives[player] : SELECT_NOBODY;
 }
 
 /**
@@ -954,8 +1099,8 @@ static int window_sides(void) {
 static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
     const int columns = SelectSlots_Columns(s_slots.spare, s_slots.shown);
     SelectWindow window = SelectRing_Window(columns, sides, state->ring.turn);
-    for (int seat = UI_SELECT_PLAYERS - 1; seat >= 0; seat--) {
-        const int focus = character_focus(state, seat);
+    for (int seat = UI_SELECT_SEATS - 1; seat >= 0; seat--) {
+        const int focus = state->seat[seat].idle ? UI_SELECT_ID_NONE : character_focus(state, seat);
         const int cell = id_cell(focus);
         const int column = cell >= 0 ? cell_square(cell).column : 0;
         const bool moved = focus != state->ring.seen[seat] || column != state->ring.column[seat];
@@ -1007,6 +1152,19 @@ static void add_unseen(PageNodes *page, Unseen *unseen, const UI_SelectState *st
 }
 
 /**
+ * Finds the cell the cursor of a seat is drawn on.
+ * @param state The select state.
+ * @param seat The seat.
+ * @return The cell, or -1 for a free seat and for a bot nobody chooses for yet.
+ */
+static int cursor_cell(const UI_SelectState *state, int seat) {
+    if (!state->seat[seat].seated || state->seat[seat].idle) {
+        return -1;
+    }
+    return state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM ? CELL_RANDOM : id_cell(seat_character(state, seat));
+}
+
+/**
  * Finds the line under the grid: the pack character a cursor moved to last, whose choice it is, or why some are faded.
  * @param state The select state.
  * @param faded Whether a faded character is in the window.
@@ -1016,7 +1174,7 @@ static const char *ring_line(const UI_SelectState *state, bool faded) {
     if (state->named >= 0 && state->named < state->packs) {
         return "select.named";
     }
-    if (character_driven((void *)state, 0) == UI_SELECT_SECOND) {
+    if (state->second_is_bot && state->drives[0] == UI_SELECT_SECOND) {
         return "select.for.bot";
     }
     if (!faded) {
@@ -1073,7 +1231,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         add_unseen(&page, &unseen, state, window, steps[i].left);
         add_unseen(&page, &unseen, state, window, steps[i].right);
     }
-    for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
+    for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
         const int focus = character_focus((void *)state, i);
         const int cell = id_cell(focus);
         if (cell >= 0) {
@@ -1085,13 +1243,11 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
             add_unseen(&page, &unseen, state, window, step.down);
         }
     }
-    for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
-        const UI_SelectSeat *seat = &state->seat[i];
-        const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
-        const int cell = asks ? CELL_RANDOM : id_cell(seat_character(state, i));
+    for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
+        const int cell = cursor_cell(state, i);
         int slot = 0;
-        if (seat->seated && cell >= 0 && SelectRing_Slot(window, cell_square(cell).column, &slot)) {
-            add(&page, grid_picture(cursors[i], square_cells(slot, cell_square(cell).row)));
+        if (cell >= 0 && SelectRing_Slot(window, cell_square(cell).column, &slot)) {
+            add(&page, grid_picture(cursors[seat_corner(i)], square_cells(slot, cell_square(cell).row)));
         }
     }
     const char *line = ring_line(state, faded);
@@ -1111,14 +1267,9 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
  * @param window The window.
  */
 static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow window) {
-    static const char *const numbers[UI_SELECT_PLAYERS] = {"=1", "=2", "=3", "=4"};
     const int last = window.first + window.shown - 1;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
-        int cell = -1;
-        if (state->seat[i].seated) {
-            cell = asks ? CELL_RANDOM : id_cell(seat_character(state, i));
-        }
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
+        const int cell = cursor_cell(state, i);
         int slot = 0;
         if (cell < 0 || SelectRing_Slot(window, cell_square(cell).column, &slot)) {
             continue;
@@ -1126,14 +1277,16 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
         const SelectSquare at = cell_square(cell);
         const bool right = SelectRing_Wrap(at.column - window.turn - last, window.columns) <=
                            SelectRing_Wrap(window.turn + window.first - at.column, window.columns);
-        const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH)
-                              : (float)(GRID_X + GRID_CELL * window.first);
-        const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * i);
+        /* the two seats of a corner stand side by side */
+        const int inward = PIN_WIDTH * (i / UI_SELECT_PLAYERS);
+        const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH - inward)
+                              : (float)(GRID_X + GRID_CELL * window.first + inward);
+        const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * seat_corner(i));
         const MwuiCells plate = {right ? x + 1 : x + PIN_BAR, y + 1, PIN_WIDTH - PIN_BAR - 1, PIN_HEIGHT - 2};
-        add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.bar[i], .alpha = BADGE_ALPHA_CHOSEN,
+        add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.bar[seat_corner(i)], .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x, y, PIN_WIDTH, PIN_HEIGHT}});
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.plate, .alpha = BADGE_ALPHA_CHOSEN, .cells = plate});
-        add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[i], .bare = 1, .thin = 1, .bank = k_badge.number,
+        add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(state->seat[i].number), .bare = 1, .thin = 1, .bank = k_badge.number,
                              .align = MWUI_ALIGN_CENTRE, .cells = {plate.x, y, plate.w, PIN_HEIGHT}});
     }
 }
@@ -1217,40 +1370,90 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
 }
 
 /**
- * Builds the bays and the racks of the seats, each bay with the badge of its player and the name of its character. The badges of the costumes a seat may wear
- * stand at the end of its rack next to the strap and every other slot is covered. Bays that cover the racks show the costumes
- * as pips under the badge of the player.
+ * Adds the rack of a corner beside a bay as wide as the cartridge's: the badges of the costumes its fighter may wear stand at the
+ * end next to the strap and every other slot is covered.
+ * @param page The page.
+ * @param corner The corner.
+ * @param seat The fighter whose costumes it shows.
+ */
+static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *seat) {
+    static const char *const badges[UI_SELECT_PLAYERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
+    for (int slot = 0; slot < RACK_SLOTS; slot++) {
+        const int costume = seat_is_lower(corner) ? slot : RACK_SLOTS - 1 - slot;
+        if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
+            add_plate(page, corner, slot);
+            continue;
+        }
+        add_inner(page, corner, picture(badges[corner][costume], badge_cells(corner, slot),
+                                        costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
+    }
+}
+
+/**
+ * Adds a fighter to its corner: its portrait and its name, the plates of the level of a bot, and the READY badge along the foot
+ * of its own portrait. One who has the corner alone wears the badge of its number too, with a pip for each costume.
+ * @param page The page.
+ * @param state The select state.
+ * @param seat The seat.
+ * @param place How it stands in the corner.
+ */
+static void add_fighter(PageNodes *page, const UI_SelectState *state, int seat, SelectPlace place) {
+    static NameLines names[UI_SELECT_SEATS];
+    const UI_SelectSeat *entry = &state->seat[seat];
+    const int width = bay_motion_width(&s_bays);
+    const MwuiCells bay = wide_bay(seat, width);
+    const SeatPart part = seat_part(seat, bay, page->gives, place);
+    const bool ready = !entry->choosing, alone = place == SELECT_PLACE_WHOLE || place == SELECT_PLACE_OUTER;
+    if (place == SELECT_PLACE_OUTER) {
+        add_levels(page, seat, bay, entry);
+    }
+    add_bay(page, seat, !state->waiting[seat], UI_SELECT_ID_CHARACTER_VIEW, part);
+    name_lines(&names[seat], entry->name);
+    add_nameplate(page, seat, &part, ready ? READY_HIGH : 0.0f, &names[seat]);
+    if (ready) {
+        add_ready_badge(page, seat, &part, place != SELECT_PLACE_WHOLE, entry->number);
+    }
+    if (alone) {
+        add_player_badge(page, seat, bay, entry->number);
+    }
+    if (alone && !entry->leveled && width > BAY_WIDTH_CLASSIC) {
+        add_costume_pips(page, seat, bay, entry->costume, entry->costumes);
+    }
+}
+
+/**
+ * Builds the bays and the racks of the four corners. A corner shows the fighter somebody chooses for, or both of its fighters side
+ * by side with a strip of steel between them once they are ready. Bays that cover the racks show the costumes as pips under the
+ * badge of the player.
  * @param state The select state.
  * @return The page.
  */
 static MwuiNode build_seats(const UI_SelectState *state) {
-    static const char *const badges[UI_SELECT_PLAYERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
     static PageNodes page;
-    static NameLines names[UI_SELECT_PLAYERS];
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
     page.gives = bay_motion_gives(width);
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const UI_SelectSeat *seat = &state->seat[i];
-        const MwuiCells bay = wide_bay(i, width);
-        add_bay(&page, i, seat->seated && !state->waiting[i], UI_SELECT_ID_CHARACTER_VIEW, bay);
-        for (int slot = 0; width <= BAY_WIDTH_CLASSIC && slot < RACK_SLOTS; slot++) {
-            const int costume = seat_is_lower(i) ? slot : RACK_SLOTS - 1 - slot;
-            if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
-                add_plate(&page, i, slot);
-                continue;
-            }
-            add_inner(&page, i, picture(badges[i][costume], badge_cells(i, slot),
-                                        costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
+    for (int corner = 0; corner < UI_SELECT_PLAYERS; corner++) {
+        const int shares = corner + UI_SELECT_PLAYERS;
+        const SelectPlace places[2] = {UI_SelectSeatPlace(state, corner), UI_SelectSeatPlace(state, shares)};
+        if (width <= BAY_WIDTH_CLASSIC) {
+            add_costume_rack(&page, corner, &state->seat[places[0] == SELECT_PLACE_NONE ? shares : corner]);
         }
-        if (!seat->seated) {
+        const MwuiCells bay = wide_bay(corner, width);
+        const MwuiGrow grow = bay_grow(corner, page.gives);
+        if (places[0] == SELECT_PLACE_NONE && places[1] == SELECT_PLACE_NONE) {
+            add_bay(&page, corner, false, UI_SELECT_ID_NONE, (SeatPart){bay, grow});
             continue;
         }
-        name_lines(&names[i], seat->name);
-        add_nameplate(&page, i, bay, &names[i]);
-        add_player_badge(&page, i, bay);
-        if (width > BAY_WIDTH_CLASSIC) {
-            add_costume_pips(&page, i, bay, seat->costume, seat->costumes);
+        if (places[0] == SELECT_PLACE_LEFT) {
+            const SeatPart strip = {{bay.x + 0.5f * (bay.w - SELECT_HALF_GAP), bay.y, SELECT_HALF_GAP, bay.h},
+                                    {.x = grow.x + 0.5f * grow.w}};
+            add_part_fill(&page, corner, &strip, strip.cells, k_badge.plate);
+        }
+        for (int i = 0; i < 2; i++) {
+            if (places[i] != SELECT_PLACE_NONE) {
+                add_fighter(&page, state, corner + UI_SELECT_PLAYERS * i, places[i]);
+            }
         }
     }
     return page_of(&page);
@@ -1355,9 +1558,10 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
         const MwuiCells bay = wide_bay(i, width);
-        add_bay(&page, i, loadout->seated && !state->waiting[i], UI_SELECT_ID_EQUIP_VIEW, bay);
+        add_bay(&page, i, loadout->seated && !state->waiting[i], UI_SELECT_ID_EQUIP_VIEW,
+                (SeatPart){bay, bay_grow(i, page.gives)});
         if (loadout->seated) {
-            add_player_badge(&page, i, bay);
+            add_player_badge(&page, i, bay, i + 1);
         }
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
@@ -1535,7 +1739,7 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     G_SelectSnapshot(UI_SELECT_OWNER_BAG, select);
     bays.count = 0;
     for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
-        add_bay(&bays, seat, false, UI_SELECT_ID_NONE, k_bay[seat]);
+        add_bay(&bays, seat, false, UI_SELECT_ID_NONE, (SeatPart){k_bay[seat], {0}});
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             add_plate(&bays, seat, slot);
         }
@@ -1552,136 +1756,6 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- bot configuration, owner 12 -------------------------------------------------------------------------------- */
-
-/** One line of what the upper bay says. */
-#define JOIN_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
-
-static const MwuiNode k_join_glass[] = {PAGE_SETUP_GLASS};
-static const MwuiNode k_join_left[] = {
-    PAGE_BAY_GLASS(18, 15, 66, 80),
-    PAGE_CONSOLE_LEFT,
-    JOIN_LINE("select.join.move", 36),
-    JOIN_LINE("select.join.sides", 45),
-    JOIN_LINE("select.join.choose", 55),
-    JOIN_LINE("select.join.character", 64),
-    PAGE_STRAP_WORDS("select.join.strap"), PAGE_STRAP_KEYCAP,
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_TEAM, .bare = 1, .strap = 1, .cells = {17, 104, 60, 14}},
-};
-static const MwuiNode k_join_bar[] = {PAGE_CONSOLE_BAR};
-/* The lower bay is a window on the arena, or for a Gauntlet the glass of one. */
-static const MwuiNode k_join_arena[] = {{.kind = MWUI_VIEWPORT, .window = 1, .cells = {18, 128, 66, 79}}};
-static const MwuiNode k_join_gauntlet[] = {PAGE_GAUNTLET_BAY};
-
-/** The rows of the bots: the top of the first and the cells from one to the next. */
-enum { JOIN_ROW_Y = 36, JOIN_ROW_PITCH = 56 };
-/** The alpha of the words of a row the cursor is not on. */
-enum { JOIN_IDLE_ALPHA = 160 };
-
-/**
- * Finds the bot of the top row. The page shows the rows around the cursor, so the bot before and after it is always a row.
- * @param state The select state.
- * @return The bot.
- */
-static int first_bot(const UI_SelectState *state) {
-    const int last = state->bots > UI_SELECT_BOT_ROWS ? state->bots - UI_SELECT_BOT_ROWS : 0;
-    const int around = state->bot > 0 ? state->bot - 1 : 0;
-    return around > last ? last : around;
-}
-
-/**
- * Adds the row of one bot: its portrait in the frame of its team, the name plate with its difficulty and team badge, and the
- * arrows on the row under the cursor.
- * @param page The page.
- * @param state The select state.
- * @param bot The bot.
- */
-static void add_bot(PageNodes *page, const UI_SelectState *state, int bot) {
-    static const char *const names[UI_SELECT_BOT_ROWS] = {"select.bot.name.0", "select.bot.name.1", "select.bot.name.2"};
-    static const char *const tiers[UI_SELECT_BOT_ROWS] = {"select.bot.tier.0", "select.bot.tier.1", "select.bot.tier.2"};
-    static const char *const frames[UI_SELECT_TEAMS] = UI_ART_TEAM_FRAMES;
-    static const char *const badges[UI_SELECT_TEAMS] = UI_ART_TEAM_BADGES;
-    static MwuiStep steps[UI_SELECT_BOTS];
-    const UI_SelectBot *entry = &state->join[bot];
-    const int slot = bot - first_bot(state);
-    const float y = (float)(JOIN_ROW_Y + JOIN_ROW_PITCH * slot);
-    const int alpha = bot == state->bot ? 255 : JOIN_IDLE_ALPHA;
-
-    const int up = bot > 0 ? UI_SELECT_ID_JOIN_ROW + bot - 1 : 0;
-    steps[bot] = (MwuiStep){.up = up,
-                            .down = bot + 1 < state->bots ? UI_SELECT_ID_JOIN_ROW + bot + 1 : 0};
-    static char icons[UI_SELECT_BOTS][16];
-    const char *portrait = nullptr;
-    if (entry->cell < UI_SELECT_ROSTER) {
-        portrait = k_portraits[entry->cell];
-    } else {
-        UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + entry->cell - UI_SELECT_ROSTER, icons[bot]);
-        portrait = icons[bot];
-    }
-    add(page, picture(portrait, (MwuiCells){113, y + 2, 27, 30}, 0));
-    add(page, picture(frames[entry->team], (MwuiCells){111, y, 31, 34}, 0));
-    add(page, picture(UI_ART_PLATE, (MwuiCells){144, y + 1, 111, 34}, 0));
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[slot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
-                         .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {150, y + 6, 64, 12}});
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = tiers[slot], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
-                         .align = MWUI_ALIGN_LEFT, .alpha = alpha, .cells = {151, y + 24, 60, 10}});
-    add(page, picture(badges[entry->team], (MwuiCells){216, y + 6, 20, 19}, 0));
-    /* The plate has the cartridge's C-up button in its picture. The keycap of the input that turns the team covers it. */
-    add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.options.cap", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
-                         .align = MWUI_ALIGN_CENTRE, .cells = {240, y + 7.5f, 14, 11}});
-    add(page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_ROW + bot, .bare = 1, .say = MWUI_SAY_PRESS, .step = &steps[bot],
-                         .cells = {102, y, 161, 34}}); /* the row takes the pointer on its arrows too */
-    if (bot == state->bot) {
-        MwuiNode left = picture(UI_ART_ARROW_LEFT, (MwuiCells){105, y + 12, 4, 10}, 0);
-        left.turns_back = UI_SELECT_ID_JOIN_ROW + bot;
-        add(page, left);
-        add(page, picture(UI_ART_ARROW_RIGHT, (MwuiCells){256, y + 12, 4, 10}, 0));
-    }
-}
-
-/**
- * Builds the bot configuration page, which keeps the row under the cursor over a refresh.
- * @param state The select state.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The root, or nullptr for bots the page cannot show.
- */
-static const MwuiNode *select_build_join(void *state, int *focus_id) {
-    static PageNodes rows;
-    static MwuiNode pages[5];
-    static MwuiNode root;
-    UI_SelectState *select = state;
-
-    G_SelectSnapshot(UI_SELECT_OWNER_JOIN, select);
-    if (select->bots < 1 || select->bots > UI_SELECT_BOTS || select->bot < 0 || select->bot >= select->bots) {
-        (void)fprintf(stderr, "select: bot %d of %d bots\n", select->bot, select->bots);
-        return nullptr;
-    }
-    rows.count = 0;
-    for (int i = 0; i < select->bots; i++) {
-        const UI_SelectBot *bot = &select->join[i];
-        if (bot->cell < 0 || bot->cell >= UI_SELECT_ROSTER + select->packs || bot->team < 0 || bot->team >= UI_SELECT_TEAMS) {
-            (void)fprintf(stderr, "select: bot %d has character %d and team %d\n", i, bot->cell, bot->team);
-            return nullptr;
-        }
-        if (i >= first_bot(select) && i < first_bot(select) + UI_SELECT_BOT_ROWS) {
-            add_bot(&rows, select, i);
-        }
-    }
-    if (*focus_id == 0) {
-        *focus_id = UI_SELECT_ID_JOIN_ROW + select->bot;
-    }
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_join_glass)};
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_left)};
-    pages[2] = select->join_gauntlet
-                   ? (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_gauntlet)}
-                   : (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_join_arena)};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_join_bar)};
-    pages[4] = page_of(&rows);
-    /* Bot configuration belongs to the match options page, which the cartridge changes it for in place. */
-    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    return &root;
-}
-
 /* ---- words ------------------------------------------------------------------------------------------------------- */
 
 typedef struct {
@@ -1690,14 +1764,15 @@ typedef struct {
     const char *text;  /* the port label, only when rom_id is 0 */
 } SelectWord;
 
-/* The words below with rom_id 0 are port words: the cartridge's string table holds no such text for the bot page. */
+/* The words below with rom_id 0 are port words: the cartridge's string table holds no such text. */
 static const SelectWord k_words[] = {
     {"select.back", ROM_TEXT_GO_BACK, nullptr},     {"select.confirm", 0, "CONFIRM"},
+    {"select.level.0", ROM_TEXT_EASY, nullptr},     {"select.level.1", ROM_TEXT_NORMAL, nullptr},
+    {"select.level.2", 0, "HARD"},
     {"select.default", ROM_TEXT_DEFAULT, nullptr},
     {"select.free", ROM_TEXT_FREE_SEAT, nullptr},
     {"select.skins", ROM_TEXT_SKINS, nullptr},      {"select.for.bot", 0, "CHOOSE THE BOT"},
     {"select.shut", 0, "NO TRIAL"},                 {"select.shut.arena", 0, "NO ARENA TRIAL"},
-    {"select.join.choose", 0, "TO CHOOSE"},         {"select.join.character", 0, "A CHARACTER"},
 };
 
 /**
@@ -1710,33 +1785,6 @@ static const char *ended(const char *text) {
 }
 
 /**
- * Answers the words of the bot page that name an input.
- * @param key The text key.
- * @return The words, or nullptr for another key or an input that does not read.
- */
-static const char *join_prompt(const char *key) {
-    if (strcmp(key, "select.join.strap") == 0) {
-        return RomText(ROM_TEXT_OPTIONS);
-    }
-    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
-        return PageStrapCap();
-    }
-    if (strcmp(key, "select.options.cap") == 0) {
-        static char cap[PROMPT_LINE_BYTES];
-        return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
-    }
-    if (strcmp(key, "select.join.move") == 0) {
-        static char move[PROMPT_LINE_BYTES];
-        return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;
-    }
-    if (strcmp(key, "select.join.sides") == 0) {
-        static char sides[PROMPT_LINE_BYTES];
-        return prompt_turn(1, sides, sizeof sides) == MOTECH_OK ? sides : nullptr;
-    }
-    return nullptr;
-}
-
-/**
  * Finds the item a player chooses.
  * @param state The select state.
  * @param digit The end of the key: the seat of the player.
@@ -1745,26 +1793,6 @@ static const char *join_prompt(const char *key) {
 static const char *item_text(const UI_SelectState *state, const char *digit) {
     const int seat = digit[0] - '0';
     return seat >= 0 && seat < UI_SELECT_PLAYERS && digit[1] == '\0' ? ended(state->loadout[seat].item) : nullptr;
-}
-
-/**
- * Answers the name or the difficulty of a bot the page shows.
- * @param state The select state.
- * @param key Text key a node names.
- * @return The text, or nullptr for any other key and a row with no bot.
- */
-static const char *bot_text(const UI_SelectState *state, const char *key) {
-    static const char name[] = "select.bot.name.", tier[] = "select.bot.tier.";
-    const bool named = strncmp(key, name, sizeof name - 1) == 0;
-    if (!named && strncmp(key, tier, sizeof tier - 1) != 0) {
-        return nullptr;
-    }
-    const int slot = key[sizeof name - 1] - '0';
-    const int bot = first_bot(state) + slot;
-    if (slot < 0 || slot >= UI_SELECT_BOT_ROWS || bot >= state->bots || key[sizeof name] != '\0') {
-        return nullptr;
-    }
-    return ended(named ? state->join[bot].name : state->join[bot].tier);
 }
 
 /**
@@ -1787,9 +1815,9 @@ static const char *select_text(void *user, const char *key) {
     if (strncmp(key, item, sizeof item - 1) == 0) {
         return item_text(state, key + sizeof item - 1);
     }
-    const char *prompt = join_prompt(key);
-    if (prompt) {
-        return prompt;
+    if (strcmp(key, "select.options.cap") == 0) {
+        static char cap[PROMPT_LINE_BYTES];
+        return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
     }
     if (strcmp(key, "select.bag.go") == 0) {
         static char go[PROMPT_LINE_BYTES];
@@ -1798,7 +1826,7 @@ static const char *select_text(void *user, const char *key) {
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;
     }
-    return bot_text(state, key);
+    return nullptr;
 }
 
 UI_SelectState *UI_SelectStateGet(void) {
@@ -1807,21 +1835,26 @@ UI_SelectState *UI_SelectStateGet(void) {
 
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
     static const struct {
-        int first;
+        int first, count;
         const MwuiCells *cells;
-    } views[] = {{UI_SELECT_ID_CHARACTER_VIEW, k_bay}, {UI_SELECT_ID_EQUIP_VIEW, k_bay}, {UI_SELECT_ID_EQUIP_ITEM_VIEW, k_item},
-                 {UI_SELECT_ID_TREE_VIEW, k_bay}};
+    } views[] = {{UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_SEATS, k_bay},
+                 {UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_PLAYERS, k_bay},
+                 {UI_SELECT_ID_EQUIP_ITEM_VIEW, UI_SELECT_PLAYERS, k_item},
+                 {UI_SELECT_ID_TREE_VIEW, UI_SELECT_PLAYERS, k_bay}};
     if (!out || !isfinite(target_w) || !isfinite(target_h) || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     for (size_t i = 0; i < sizeof views / sizeof views[0]; i++) {
-        if (node_id < views[i].first || node_id >= views[i].first + UI_SELECT_PLAYERS) {
+        if (node_id < views[i].first || node_id >= views[i].first + views[i].count) {
             continue;
         }
         const int player = node_id - views[i].first;
         const MwuiRect target = {0.0f, 0.0f, target_w, target_h};
         const int percent = bay_motion_width(&s_bays);
-        MwuiCells cells = views[i].cells[player];
+        const SelectPlace place =
+            views[i].first == UI_SELECT_ID_CHARACTER_VIEW ? UI_SelectSeatPlace(&s_state, player) : SELECT_PLACE_WHOLE;
+        const SeatPart part = seat_part(player, wide_bay(player, percent), bay_motion_gives(percent), place);
+        MwuiCells cells = views[i].cells[seat_corner(player)];
         switch (views[i].first) {
         case UI_SELECT_ID_TREE_VIEW: { /* its console has the two bays of the left side alone */
             const MwuiWiden *widen = PageConsoleWiden(s_state.tree_pair);
@@ -1835,7 +1868,7 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
             *out = mwui_square_box(target, &k_widen, cells, MWUI_HOLD_CENTRE);
             break;
         default:
-            cells = bay_extra_cells(target, &k_widen, wide_bay(player, percent), bay_grow(player, bay_motion_gives(percent)));
+            cells = bay_extra_cells(target, &k_widen, part.cells, part.grow);
             *out = mwui_square_box(target, &k_widen, cells, seat_hold(player));
             break;
         }
@@ -1891,14 +1924,12 @@ static int select_register(int owner, int backdrop, const char *name, const Mwui
     return status;
 }
 
-/** Registers character select, equipment select, join options and the items of a run. */
+/** Registers character select, equipment select and the items of a run. */
 void UI_ScreensSelect(void) {
     (void)select_register(UI_SELECT_OWNER_CHARACTER, UI_BACKDROP_BLACK, "Character select", select_build_character,
                           character_focus, character_driven, &UI_SCREEN_FIGHTERS);
     (void)select_register(UI_SELECT_OWNER_EQUIPMENT, UI_BACKDROP_BLACK, "Equipment and weapon select",
                           select_build_equipment, equipment_focus, equipment_driven, &UI_SCREEN_RACKS);
-    (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr,
-                          nullptr, &UI_SCREEN_BOTS);
     (void)select_register(UI_SELECT_OWNER_BAG, UI_BACKDROP_BLACK, "Items of a run", select_build_bag, nullptr, nullptr,
                           &UI_SCREEN_FIGHTERS);
 }

@@ -67,8 +67,6 @@ extern const UI_ScreenType UI_SCREEN_PAUSE;
 extern const UI_ScreenType UI_SCREEN_PAUSE_DIALOG;
 /** A page on the steel console: a bay rail on each side of the glass. */
 extern const UI_ScreenType UI_SCREEN_CONSOLE;
-/** The console of the bot configuration. */
-extern const UI_ScreenType UI_SCREEN_BOTS;
 /** The console of character select. */
 extern const UI_ScreenType UI_SCREEN_FIGHTERS;
 /** The console of equipment select. */

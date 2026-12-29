@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side of the character select (7), equipment select (8) and bot configuration (12) screens: the snapshot their
- * trees are built from and the actions of their rows.
+ * @module Game side of the character select (7) and equipment select (8) screens: the snapshot their trees are built from and the
+ * actions of their rows.
  */
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
@@ -36,19 +36,13 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[]; /* by roster 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
-extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
-extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
-extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
-
-/** The tiers a bot of the reward table comes in, as the results name them. */
-static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
 
 /**
  * Keeps the title under the grid while a seat stands on its pack character, else shows none.
  * @param state The select state with its seats set.
  */
 static void keep_named(UI_SelectState *state) {
-    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+    for (int player = 0; player < UI_SELECT_SEATS; player++) {
         if (state->seat[player].seated && state->seat[player].cell == UI_SELECT_ROSTER + state->named) {
             return;
         }
@@ -96,6 +90,10 @@ static void snapshot_characters(UI_SelectState *state) {
 
     memset(state->seat, 0, sizeof state->seat);
     memset(state->waiting, 0, sizeof state->waiting);
+    Menu_AssignPicks();
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        state->drives[player] = Menu_DrivenSeat(player);
+    }
     Menu_LeaveHiddenCharacters();
     Menu_OpenCharacters(state->open);
     state->packs = Menu_OfferedPacks();
@@ -105,25 +103,35 @@ static void snapshot_characters(UI_SelectState *state) {
         state->named = -1;
         return;
     }
-    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
-        const SelectionScreenPlayer *slot = &menu->players[player];
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
+        const int fighter = menu->first + i;
+        const SelectionScreenPlayer *slot = &menu->players[fighter];
+        if (slot->selectionState <= 0) {
+            continue;
+        }
+        const bool choosing = Menu_PlayerIsChoosing(fighter);
         /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
-        const bool asks = Menu_PlayerIsChoosing(player) && state->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM;
-        const int costumes = asks ? 1 : Menu_CountCostumes(player, slot->kind);
+        const bool asks = choosing && state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
+        const int costumes = asks || slot->leveled ? 1 : Menu_CountCostumes(fighter, slot->kind);
         const int pack = Menu_PackNumber(slot->kind);
         const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
                                    : Key_FindCharacterPreviewRow(slot->kind);
-        state->seat[player] = (UI_SelectSeat){.seated = slot->selectionState > 0,
-                                              .choosing = Menu_PlayerIsChoosing(player),
-                                              .cell = cell,
-                                              .costume = asks ? 0 : slot->choice,
-                                              .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
-        if (slot->selectionState > 0) {
-            name_seat(&state->seat[player], asks, pack);
+        state->seat[i] = (UI_SelectSeat){.seated = true,
+                                         .choosing = choosing,
+                                         .idle = Menu_FighterIsIdle(fighter),
+                                         .number = fighter + 1,
+                                         .leveled = slot->leveled,
+                                         .level = slot->level,
+                                         .cell = cell,
+                                         .costume = asks || slot->leveled ? 0 : slot->choice,
+                                         .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
+        for (int level = 0; slot->leveled && level < UI_SELECT_LEVELS; level++) {
+            state->seat[i].levels[level] = Join_PlaysTier(Menu_FighterCharacter(fighter), level);
         }
-        /* The seats whose bay the game draws into: a player who chooses and one who is done. */
+        name_seat(&state->seat[i], asks, pack);
+        /* The seats whose bay the game draws into: a fighter who is chosen and one who is ready. */
         const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
-        state->waiting[player] = drawn && Menu_BayWaits(player);
+        state->waiting[i] = drawn && Menu_BayWaits(i);
     }
     keep_named(state);
     if (state->named >= 0) {
@@ -169,42 +177,6 @@ static void snapshot_loadouts(UI_SelectState *state) {
     }
 }
 
-/**
- * Copies the bots of the match for the bot configuration page.
- * @param state Holds the bot under the cursor and receives the bots.
- */
-static void snapshot_bots(UI_SelectState *state) {
-    const int bots = Join_CountUsedSlots();
-    static_assert(UI_SELECT_BOTS == JOIN_REQUESTS, "the page holds every bot of a match");
-
-    state->bots = bots;
-    state->packs = (int)Pack_CastCount(); /* a bot row may hold any character of the cast */
-    if (state->bot < 0 || state->bot >= bots) {
-        state->bot = 0;
-    }
-    memset(state->join, 0, sizeof state->join);
-    for (int i = 0; i < bots && i < UI_SELECT_BOTS; i++) {
-        const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
-        UI_SelectBot *bot = &state->join[i];
-        const bool tiered = entry->variant >= 0 && (size_t)entry->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
-        const char *model = entry->name;
-        if (entry->id >= PACK_CHARACTER_FIRST) {
-            const Pack_Character *pack = Pack_CastByNumber(entry->id);
-            if (pack == nullptr) {
-                G_Fatal("bot %d plays character %d, which no pack has", i + 1, (int)entry->id);
-            }
-            model = pack->title;
-            bot->cell = UI_SELECT_ROSTER + entry->id - PACK_CHARACTER_FIRST;
-        } else {
-            bot->cell = Key_FindKeyIndex(entry->id);
-        }
-        bot->team = entry->word8;
-        Com_Text(bot->name, sizeof bot->name, "%s", model);
-        Com_Text(bot->tier, sizeof bot->tier, "%s", tiered ? k_bot_tiers[entry->variant] : "");
-    }
-    state->join_gauntlet = Match_StateGet()->selection == 0;
-}
-
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     state->second_is_bot = Menu_SeatIsBot(UI_SELECT_SECOND);
     switch (owner) {
@@ -218,7 +190,6 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
         TrialsFlow_ReadBag(&state->bag);
         break;
     default:
-        snapshot_bots(state);
         break;
     }
 }
@@ -272,121 +243,171 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
 }
 
 /**
- * Locks the fighter the question mark of a player shows: he stands as in his bay again, the cursor goes to his square and the
- * player has confirmed.
- * @param player Player slot 0 to 3, who chooses.
- * @return MOTECH_OK, or the refusal of the preview or the confirm.
+ * Makes a fighter ready and lets it be heard.
+ * @param fighter Fighter of the match.
+ * @return MOTECH_OK or the refusal of the confirm, which is silent.
  */
-static int lock_random(int player) {
-    UI_SelectState *state = UI_SelectStateGet();
-    SelectionScreenPlayer *entry = &((SelectionScreenState *)g_characterSelectionMenu)->players[player];
-    const int pack = Menu_PackNumber(entry->kind);
-    state->cursor[player] = UI_SELECT_ID_NONE;
-    state->named = pack >= 0 ? pack - PACK_CHARACTER_FIRST : -1;
-    const int status = Menu_LoadCharacterPreview(entry, player);
-    return status == MOTECH_OK ? Menu_ConfirmPlayerCharacter(player) : status;
+static int lock_in(int fighter) {
+    const int status = Menu_ConfirmPlayerCharacter(fighter);
+    if (status == MOTECH_OK) {
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
+    }
+    return status;
 }
 
 /**
- * Answers back on character select. It takes the confirm of the player back, from the choice for a bot that of the first
- * player, and else leaves the page.
- * @param player The player.
+ * Locks the fighter the question mark of a seat shows: it stands as in its bay again, the cursor goes to its square and it is
+ * ready.
+ * @param seat The seat of the page, whose fighter is not ready.
+ * @return MOTECH_OK, or the refusal of the preview or the confirm.
+ */
+static int lock_random(int seat) {
+    UI_SelectState *state = UI_SelectStateGet();
+    const int fighter = Menu_FirstOnShow() + seat;
+    SelectionScreenPlayer *entry = &((SelectionScreenState *)g_characterSelectionMenu)->players[fighter];
+    const int pack = Menu_PackNumber(entry->kind);
+    state->cursor[seat] = UI_SELECT_ID_NONE;
+    state->named = pack >= 0 ? pack - PACK_CHARACTER_FIRST : -1;
+    const int status = Menu_LoadCharacterPreview(entry, fighter);
+    return status == MOTECH_OK ? lock_in(fighter) : status;
+}
+
+/**
+ * Answers back on character select. It takes the last choice of the player back, a bot before the own fighter, and leaves the page
+ * for a player who made nobody ready.
+ * @param fighter The fighter the player chooses for or stands on.
  * @return MOTECH_OK or the status of the screen change.
  */
-static int leave_characters(int player) {
-    if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
-        return MOTECH_OK;
-    }
-    if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
+static int leave_characters(int fighter) {
+    if (Menu_TakeChoiceBack(fighter) == MOTECH_OK) {
         return MOTECH_OK;
     }
     if (g_characterSelectionMenu) {
         (void)Selection_DestroyCharacterSelectionMenu();
     }
     const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowProfiles();
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    /* Bots alone have no profiles, so their match came from the humans and bots. */
+    const bool bots_alone = g_gameSettings.controllerMode == 0 && Match_StateGet()->count.humans == 0;
+    return bots_alone ? G_PlayerFlowSplit() : G_PlayerFlowProfiles();
 }
 
 /**
- * Answers the skins strap. A cursor that moves onto it leaves the portraits. A press turns the costume and moves no cursor,
- * since the options input presses the strap from any square. The question mark offers no costume.
- * @param player Player slot 0 to 3, who chooses.
+ * Answers the skins strap. A cursor that moves onto it leaves the portraits. A press turns the costume, or the level of a bot of a
+ * match, and moves no cursor, since the options input presses the strap from any square. The question mark offers no costume.
+ * @param seat The seat of the page, whose fighter is not ready.
  * @param press True for a press, false for a cursor that moved there.
- * @return MOTECH_OK, or the refusal of the costume.
+ * @return MOTECH_OK, or the refusal of the costume or the level.
  */
-static int press_strap(int player, bool press) {
+static int press_strap(int seat, bool press) {
     UI_SelectState *state = UI_SelectStateGet();
-    if (press) {
-        return state->cursor[player] == UI_SELECT_ID_CHARACTER_RANDOM ? MOTECH_OK : Menu_StepPlayerCostume(player);
+    const int fighter = Menu_FirstOnShow() + seat;
+    if (press && state->seat[seat].leveled) {
+        return Menu_StepBotLevel(fighter);
     }
-    state->cursor[player] = UI_SELECT_ID_CHARACTER_COSTUME;
+    if (press) {
+        return state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM ? MOTECH_OK : Menu_StepPlayerCostume(fighter);
+    }
+    state->cursor[seat] = UI_SELECT_ID_CHARACTER_COSTUME;
     state->named = -1;
     return MOTECH_OK;
 }
 
 /**
- * Handles one character select action of the player it came from. The cursor chooses the character it stands on and accept
- * confirms it. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns the
- * costume. Back takes the player's own confirm back, and
- * leaves the page for a player who has none. A player who confirmed only goes back.
+ * Answers a press on a plate of the level of a bot. The pointer reaches the plates of every bot on show.
  * @param action Solved menu action.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, MOTECH_ERR_INVALID for no such player, or the refusal
+ * @return True for an action of a plate.
+ */
+static bool press_level(const MwuiAction *action) {
+    const int plate = action->id - UI_SELECT_ID_CHARACTER_LEVEL;
+    if (plate < 0 || plate >= UI_SELECT_SEATS * UI_SELECT_LEVELS) {
+        return false;
+    }
+    if (action->kind == MWUI_ACT_ACTIVATE) {
+        /* A bot that is ready keeps its level, and so does one whose character does not play on this one. */
+        (void)Menu_SetBotLevel(Menu_FirstOnShow() + plate / UI_SELECT_LEVELS, plate % UI_SELECT_LEVELS);
+    }
+    return true;
+}
+
+/**
+ * Moves the cursor of a seat to a character and makes the fighter ready on accept.
+ * @param seat The seat of the page, whose fighter is not ready.
+ * @param id The id of the square, of the roster or of the cast.
+ * @param accept True for a press.
+ * @return MOTECH_OK, or the refusal of the choice or the confirm.
+ */
+static int choose_character(int seat, int id, bool accept) {
+    UI_SelectState *state = UI_SelectStateGet();
+    const int fighter = Menu_FirstOnShow() + seat;
+    const bool pack = id >= UI_SELECT_ID_PACK_CELL;
+    state->cursor[seat] = UI_SELECT_ID_NONE;
+    const Pack_Character *character =
+        pack ? Pack_CastByNumber(PACK_CHARACTER_FIRST + id - UI_SELECT_ID_PACK_CELL) : nullptr;
+    int status = Menu_ChoosePlayerCharacter(
+        fighter, pack ? UI_SELECT_ROSTER + id - UI_SELECT_ID_PACK_CELL : id - UI_SELECT_ID_CHARACTER_CELL);
+    if (status == MOTECH_OK) {
+        state->named = pack ? id - UI_SELECT_ID_PACK_CELL : -1;
+    }
+    if (status == MOTECH_OK && accept) {
+        status = lock_in(fighter);
+    }
+    if (status != MOTECH_OK && character && character->hidden) {
+        state->named = -1;
+        return MOTECH_OK; /* it did not load: the page is built again without it */
+    }
+    return status;
+}
+
+/**
+ * Handles one character select action on the seat its player chooses for. The cursor chooses the character it stands on and accept
+ * makes the fighter ready. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns
+ * the costume, or the level of a bot of a match. Back takes the last choice of the player back, and leaves the page for a player
+ * who has none.
+ * @param action Solved menu action.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, MOTECH_ERR_INVALID for no such seat, or the refusal
  *         of the choice or the confirm.
  */
 static int select_character_action(const MwuiAction *action) {
     const int id = action->id;
-    const int player = action->seat;
-    if (player < 0 || player >= UI_SELECT_PLAYERS) {
+    const int seat = action->seat;
+    if (seat < SELECT_NOBODY || seat >= UI_SELECT_SEATS) {
         return MOTECH_ERR_INVALID;
     }
+    const int fighter = Menu_FirstOnShow() + seat;
     if (action->kind == MWUI_ACT_BACK) {
-        return leave_characters(player);
+        return seat == SELECT_NOBODY ? MOTECH_OK : leave_characters(fighter);
     }
     if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;
     }
-    if (turn_ring(UI_SelectStateGet(), action)) {
+    if (turn_ring(UI_SelectStateGet(), action) || press_level(action)) {
         return MOTECH_OK;
     }
-    if (!Menu_PlayerIsChoosing(player)) {
+    if (seat == SELECT_NOBODY || !Menu_PlayerIsChoosing(fighter)) {
         return MOTECH_OK;
     }
-    int *cursor = &UI_SelectStateGet()->cursor[player];
-    int *named = &UI_SelectStateGet()->named;
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
     /* Any place a cast could have. Menu_ChoosePlayerCharacter refuses one that this cast lacks. */
     const bool pack = id >= UI_SELECT_ID_PACK_CELL &&
                       id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
     if (roster || pack) {
-        *cursor = UI_SELECT_ID_NONE;
-        const Pack_Character *character =
-            pack ? Pack_CastByNumber(PACK_CHARACTER_FIRST + id - UI_SELECT_ID_PACK_CELL) : nullptr;
-        const int chosen = Menu_ChoosePlayerCharacter(
-            player, pack ? UI_SELECT_ROSTER + id - UI_SELECT_ID_PACK_CELL : id - UI_SELECT_ID_CHARACTER_CELL);
-        if (chosen == MOTECH_OK) {
-            *named = pack ? id - UI_SELECT_ID_PACK_CELL : -1;
-        }
-        int status = chosen;
-        if (chosen == MOTECH_OK && accept) {
-            status = Menu_ConfirmPlayerCharacter(player);
-        }
-        if (status != MOTECH_OK && character && character->hidden) {
-            *named = -1;
-            return MOTECH_OK; /* it did not load: the page is built again without it */
-        }
-        return status;
+        return choose_character(seat, id, accept);
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
+        int *cursor = &UI_SelectStateGet()->cursor[seat];
         if (*cursor != id) { /* a tap accepts with no hover before it, so the first fighter is drawn at once */
             *cursor = id;
-            Menu_RandomizeCharacterPreview(player);
+            Menu_RandomizeCharacterPreview(fighter);
         }
-        *named = -1;
-        return accept ? lock_random(player) : MOTECH_OK;
+        UI_SelectStateGet()->named = -1;
+        return accept ? lock_random(seat) : MOTECH_OK;
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
-        return press_strap(player, accept);
+        return press_strap(seat, accept);
     }
     return action->kind == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
@@ -454,47 +475,8 @@ static int select_equipment_action(const MwuiAction *action) {
 }
 
 /**
- * Handles one bot configuration action. The row under the cursor is the bot the page edits: left and right turn its
- * character, the strap turns its team, and accept or back leave the page.
- * @param state Shared select state, which holds the bot under the cursor.
- * @param action Solved menu action.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or the refusal of the model table.
- */
-static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
-    const bool row = action->id >= UI_SELECT_ID_JOIN_ROW && action->id < UI_SELECT_ID_JOIN_ROW + Join_CountUsedSlots();
-
-    if (action->kind == MWUI_ACT_BACK) {
-        return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
-    }
-    if (action->id == UI_SELECT_ID_JOIN_TEAM) {
-        if (action->kind != MWUI_ACT_ACTIVATE) {
-            return MOTECH_OK;
-        }
-        return Join_CycleJoinRequestRank(0, 0, 0, 0);
-    }
-    if (!row) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    state->bot = action->id - UI_SELECT_ID_JOIN_ROW;
-    switch (action->kind) {
-    case MWUI_ACT_ACTIVATE:
-        return UI_ScreenClose(UI_SELECT_OWNER_JOIN);
-    case MWUI_ACT_ADJUST:
-        return action->delta < 0 ? Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0)
-                                 : Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0);
-    default:
-        return MOTECH_OK;
-    }
-}
-
-int G_MenuOpenBotConfiguration(void) {
-    UI_SelectStateGet()->bot = 0;
-    return UI_ScreenOpen(UI_SELECT_OWNER_JOIN);
-}
-
-/**
- * Handles character select, equipment select and bot configuration actions, then refreshes the open screen.
- * @param owner Screen owner 7, 8 or 12.
+ * Handles character select and equipment select actions, then refreshes the open screen.
+ * @param owner Screen owner 7 or 8.
  * @param action Solved menu action from UI_ScreenInput.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an owner or id the slice has not, or MOTECH_ERR_INVALID.
  */
@@ -509,9 +491,6 @@ int G_MenuSelectAction(int owner, const MwuiAction *action) {
         break;
     case UI_SELECT_OWNER_EQUIPMENT:
         status = select_equipment_action(action);
-        break;
-    case UI_SELECT_OWNER_JOIN:
-        status = select_join_action(UI_SelectStateGet(), action);
         break;
     default:
         return MOTECH_ERR_NOT_FOUND;

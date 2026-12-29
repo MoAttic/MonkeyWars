@@ -6,9 +6,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
-#include "motech/status.h"
 #include "input/in_players.h"
-#include "ui/screens/select_state.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 /** Menu choice the scenario setup reads after the join screen closes. */
@@ -98,23 +96,5 @@ s32 Join_RequestJoinOptionsExit(void) {
  */
 s32 Join_RequestJoinOptionsExitAlternate(void) {
     Random_SetMenuChoiceResult(JOIN_CHOICE_DONE);
-    return 0;
-}
-
-/**
- * Steps the rank of the join request the open join screen edits.
- * @return 0 on success, MOTECH_ERR_INVALID when the select state names no request.
- */
-s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue) {
-    const int row = UI_SelectStateGet()->bot;
-
-    (void)unused0;
-    (void)unused1;
-    (void)eventData;
-    (void)eventValue;
-    if (row < 0 || row >= JOIN_REQUESTS) {
-        return MOTECH_ERR_INVALID;
-    }
-    g_joinRequestEntries[row].word8 = (s32)(((u32)g_joinRequestEntries[row].word8 + 1u) % 5u);
     return 0;
 }

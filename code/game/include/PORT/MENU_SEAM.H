@@ -76,12 +76,6 @@ int G_MenuOpenCharacterSelect(void);
 int G_MenuContinueTrials(void);
 
 /**
- * Opens the bot configuration page on the first bot of the match being set up.
- * @return MOTECH_OK or the refusal of the page.
- */
-int G_MenuOpenBotConfiguration(void);
-
-/**
  * Tells whether a match stands paused behind the menu.
  * @return True from the pause bay until the match resumes or is released.
  */

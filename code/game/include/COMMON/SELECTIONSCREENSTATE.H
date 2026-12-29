@@ -7,6 +7,8 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "qcommon/com_seat.h"
+#include "ui/screens/select_corners.h"
 
 /* A pack character is MENU_KIND_PACK plus its number. The character keys are 128 to 146, so none meets it. */
 enum { MENU_KIND_PACK = 1000 };
@@ -30,6 +32,11 @@ struct SelectionScreenPlayer {
     ModelPreview model;
     s32 tintFramesLeft;
     s32 pad4C4;
+    bool bot;     /* somebody else chooses for it */
+    bool leveled; /* a bot of a match, which plays on a level and waits in a join request */
+    s32 level;    /* that level, 0 to 2 */
+    s32 wanted;   /* the level chosen last, which stands again on a character that plays on it */
+    s32 request;  /* its join request */
 };
 typedef struct SelectionScreenPlayer SelectionScreenPlayer;
 
@@ -38,7 +45,9 @@ struct SelectionScreenState {
 #line 26
     void *slotOverlay;
 #line 27
-    SelectionScreenPlayer players[4];
+    SelectionScreenPlayer players[COM_SEAT_MAX]; /* every fighter of the match, the people first */
+    SelectCrew crew;
+    s32 first; /* the first fighter of the set on show */
     void *header;
 #line 29
     s32 headerStep;

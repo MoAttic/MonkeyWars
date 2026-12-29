@@ -78,11 +78,6 @@ const UI_ScreenType UI_SCREEN_PAUSE_DIALOG = {.name = "pause dialog",
                                               .out_anim = &MENU_ANIM_STILL,
                                               UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, UI_CONSOLE_SOUNDS, UI_LIST_SOUNDS};
-const UI_ScreenType UI_SCREEN_BOTS = {.name = "bots",
-                                      UI_CONSOLE_FRAME,
-                                      UI_CONSOLE_SOUNDS,
-                                      .move_sound = MENU_SOUND_BOT,
-                                      .turn_sound = MENU_SOUND_TURN};
 const UI_ScreenType UI_SCREEN_FIGHTERS = {.name = "fighters",
                                           UI_CONSOLE_FRAME,
                                           UI_CONSOLE_SOUNDS,

@@ -56,7 +56,8 @@ extern PreviewBay g_selectPreviewBay;
 
 enum {
     SEATS = COM_SEAT_MAX,
-    BAYS = 4,
+    CORNERS = 4,
+    BAYS = 2 * CORNERS, /* two fighters to a corner of character select */
     PART_BONES = 22, /* the records a base gun or flag model may pick from */
     BASE_FLAG_BONE = 9,
     BASE_GUN_BONE = 16,
@@ -800,7 +801,7 @@ void Fighter_DrawPortrait(int number, int seat) {
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
     const Pack_Preview *preview = &Pack_CastByNumber(number)->preview;
-    stand_portrait(world, view, seat, (row->rotationY[seat] - preview->yaw) * (HALF_TURN / 180.0f), preview);
+    stand_portrait(world, view, seat, (row->rotationY[seat % CORNERS] - preview->yaw) * (HALF_TURN / 180.0f), preview);
     write_body(bay->body, look, FighterPose_Joints(bay->pose), world);
     const int fog = g_geometryFogEffectEnabled;
     g_geometryFogEffectEnabled = 0;

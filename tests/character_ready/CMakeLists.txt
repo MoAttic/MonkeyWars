@@ -19,7 +19,7 @@ set(units
     "${root}/code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
     "${root}/code/ui/screens/mode_words.c"
     "${root}/code/ui/screens/headcount.c"
-    "${root}/code/game/src/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
+    "${root}/code/game/src/FRONTEND/JOIN/JOIN_SEATBOT.c"
     "${root}/code/game/src/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c"
     "${root}/code/game/src/FRONTEND/JOIN/JOIN_GETJOINREQUESTRANK.c"
     "${root}/code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c"

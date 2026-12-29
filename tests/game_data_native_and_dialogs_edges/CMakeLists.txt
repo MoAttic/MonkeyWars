@@ -26,7 +26,7 @@ function(native_edges_test name)
     set_tests_properties(${prefix}_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endfunction()
 
-set(join_units "${game}/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
+set(join_units "${game}/FRONTEND/JOIN/JOIN_SEATBOT.c"
     "${game}/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c" "${game}/FRONTEND/JOIN/JOIN_GETJOINREQUESTRANK.c"
     "${game}/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c" "${game}/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.c"
     "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"

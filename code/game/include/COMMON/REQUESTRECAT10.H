@@ -42,6 +42,24 @@ extern struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 
 extern s32 Join_CountUsedSlots(void);
 
+/**
+ * Tells whether a character plays as a bot of a tier. The table has some characters of the cartridge on the hardest tier alone.
+ * A pack character plays on every one.
+ * @param id Character number.
+ * @param tier 0 to 2, the easiest first.
+ * @return True for a character the table or the cast has there.
+ */
+extern bool Join_PlaysTier(s32 id, s32 tier);
+
+/**
+ * Gives a bot of the next match its character and its tier. It keeps its team.
+ * @param row Join request, 0 to JOIN_REQUESTS - 1.
+ * @param id Character number.
+ * @param tier 0 to 2.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a row out of range or a character that does not play on the tier.
+ */
+extern int Join_SeatBot(s32 row, s32 id, s32 tier);
+
 typedef struct RequestDrawPair { s32 first, second; } RequestDrawPair;
 extern s32 Join_FindJoinModelIndex(s32, s32);
 extern RequestDrawPair g_joinRequestDrawPairs[];

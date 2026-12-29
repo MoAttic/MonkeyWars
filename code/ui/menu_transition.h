@@ -32,13 +32,12 @@ typedef enum MenuSound {
     MENU_SOUND_CLOSE = 3702,   /* a pane of glass folds */
     MENU_SOUND_OPEN = 3703,    /* a pane of glass unfolds */
     MENU_SOUND_SLIDE = 3704,   /* the steel panels start to slide, in or out */
-    MENU_SOUND_LAND = 3705,    /* the steel panels land against the stone */
+    MENU_SOUND_LAND = 3705,    /* the steel panels land against the stone, or a fighter is locked in */
     MENU_SOUND_ITEM = 3707,    /* the cursor of a rack moves or its item turns */
     MENU_SOUND_STRAP = 3708,   /* the strap of a console is pressed, a costume turns, or a row may not act yet */
     MENU_SOUND_PLACE = 3709,   /* the cursor goes to another arena or trial */
     MENU_SOUND_MEDAL = 3710,   /* the cursor goes to another medal */
     MENU_SOUND_FIGHTER = 3711, /* the cursor goes to another fighter */
-    MENU_SOUND_BOT = 3712,     /* the cursor goes to another bot */
     MENU_SOUND_TURN = 3713,    /* the value of a row turns */
     MENU_SOUND_WHOOSH = 3715   /* the picture sweeps to black */
 } MenuSound;
@@ -156,7 +155,8 @@ enum {
     MWUI_EVENT_TURN = 64,
     MWUI_EVENT_STRAP = 128,
     MWUI_EVENT_LEVEL = 256,
-    MWUI_EVENT_REFUSE = 512
+    MWUI_EVENT_REFUSE = 512,
+    MWUI_EVENT_CHOICE = 1024 /* a fighter is locked in */
 };
 
 typedef enum { MENU_PHASE_CLOSED = 0, MENU_PHASE_ENTER, MENU_PHASE_OPEN, MENU_PHASE_EXIT } MenuPhase;

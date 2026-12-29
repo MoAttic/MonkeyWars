@@ -25,8 +25,8 @@ extern void Frontend_PrepareCustomGame(void);
 enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYER_TRIAL = 2, PLAY_MODE_GAUNTLET = 3 };
 
 /**
- * Counts the local players of the play mode in force.
- * @return 1 to 4, or 0 for a mode that chooses no character.
+ * Counts the fighters of the play mode in force that no join request holds: the people, and the bot of a Trial.
+ * @return 0 to 4, 0 for a match of bots alone and for a mode that chooses no character.
  */
 static int mode_players(void) {
     switch (g_gameSettings.controllerMode) {
@@ -80,11 +80,42 @@ int PlayerCount_Begin(Headcount count) {
     Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
     clear_seats();
     MatchOptions_DealBots(count.bots);
-    if (count.humans > 0) {
-        return G_MenuOpenPlayerSelect(count.humans, 0);
+    /* Bots have no profile to load, so a match of them alone starts on its characters. */
+    return count.humans > 0 ? G_MenuOpenPlayerSelect(count.humans, 0) : G_MenuOpenCharacterSelect();
+}
+
+/** Tells whether the character a bot was dealt is one the page offers. */
+static bool bot_offered(s32 id, const bool open[UI_SELECT_ROSTER]) {
+    return id >= PACK_CHARACTER_FIRST ? Menu_PackShow(id - PACK_CHARACTER_FIRST) == TRIALS_SHOW_OPEN : open[Key_FindKeyIndex(id)];
+}
+
+/**
+ * Seats the bots of a match after its people, each on the character and the level it was dealt. A character the page does not offer
+ * gives way to the next one on the roster that it does.
+ * @param menu The page, its people seated.
+ * @param people How many they are.
+ */
+static void seat_bots(SelectionScreenState *menu, int people) {
+    bool open[UI_SELECT_ROSTER];
+    Menu_OpenCharacters(open);
+    for (int request = 0, fighter = people; request < JOIN_REQUESTS && fighter < COM_SEAT_MAX; request++) {
+        const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[request];
+        if (entry->id < 0) {
+            continue;
+        }
+        const bool offered = bot_offered(entry->id, open);
+        int row = entry->id >= PACK_CHARACTER_FIRST ? 0 : Key_FindKeyIndex(entry->id);
+        for (int i = 0; !offered && i < UI_SELECT_ROSTER && !open[row]; i++) {
+            row = (row + 1) % UI_SELECT_ROSTER;
+        }
+        const bool pack = offered && entry->id >= PACK_CHARACTER_FIRST;
+        const s32 kind = pack ? MENU_KIND_PACK + entry->id : g_frontendKeyEntries[row].key;
+        const s32 id = pack ? entry->id : g_frontendKeyEntries[row].characterIndex;
+        SelectionScreenPlayer *bot = &menu->players[fighter++];
+        *bot = (SelectionScreenPlayer){.kind = kind, .selectionState = 1, .bot = true, .leveled = true, .wanted = entry->variant,
+                                       .request = request};
+        bot->level = Join_PlaysTier(id, entry->variant) ? entry->variant : UI_SELECT_LEVELS - 1;
     }
-    G_FrontendSetModeOne(2); /* as the loadouts leave it for the arena page */
-    return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
 }
 
 int G_MenuOpenCharacterSelect(void) {
@@ -92,7 +123,8 @@ int G_MenuOpenCharacterSelect(void) {
     SelectionScreenState *menu;
     int status;
 
-    if (players < 1 || players > UI_SELECT_PLAYERS) {
+    const bool match = g_gameSettings.controllerMode == PLAY_MODE_CUSTOM;
+    if ((players < 1 && !match) || players > UI_SELECT_PLAYERS || (match && players + Join_CountUsedSlots() < 1)) {
         return MOTECH_ERR_INVALID;
     }
     seat_players(players);
@@ -107,18 +139,23 @@ int G_MenuOpenCharacterSelect(void) {
     memset(menu, 0, sizeof *menu);
     menu->phase = 3;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const s32 kind = Menu_FirstKind(i);
-        menu->players[i].kind = kind;
+        menu->players[i].kind = Menu_FirstKind(i);
         menu->players[i].selectionState = i < players ? 1 : 0;
-        menu->players[i].choice = 0;
-        if (i < players) {
-            status = Menu_LoadCharacterPreview(&menu->players[i], i);
-            if (status != MOTECH_OK) {
-                (void)fprintf(stderr, "character select: no preview model for character %d of player %d: status %d\n",
-                              (int)kind, i + 1, status);
-                Cache_FreeMemory(menu);
-                return status;
-            }
+        menu->players[i].bot = i < players && Menu_SeatIsBot(i);
+    }
+    if (match) {
+        seat_bots(menu, players);
+    }
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        if (menu->players[i].selectionState == 0) {
+            continue;
+        }
+        status = Menu_LoadCharacterPreview(&menu->players[i], i);
+        if (status != MOTECH_OK) {
+            (void)fprintf(stderr, "character select: no preview model for character %d of fighter %d: status %d\n",
+                          (int)menu->players[i].kind, i + 1, status);
+            Cache_FreeMemory(menu);
+            return status;
         }
     }
     g_characterSelectionMenu = menu;

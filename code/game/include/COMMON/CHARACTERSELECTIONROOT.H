@@ -29,8 +29,9 @@ struct StateFlags;
 /**
  * Gives a choosing player the next fighter of the question mark in one of its costumes. It walks through every fighter that may be
  * played, those of the roster and those of the packs, in an order drawn at random, and shows none twice before the lap is over.
- * Menu_DrawCharacterPreviews calls it again in every built frame while the cursor of the player stands on the question mark.
- * @param player Player slot 0 to 3. A player who does not choose keeps the character.
+ * Menu_DrawCharacterPreviews calls it again in every authored frame while the cursor of the fighter stands on the question mark, as
+ * often as the cartridge does at any frame rate.
+ * @param player Fighter of the match. One who is ready keeps the character.
  */
 extern void Menu_RandomizeCharacterPreview(s32 player);
 
@@ -47,11 +48,67 @@ struct SelectionScreenPlayer;
 int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
 
 /**
- * Tells whether a player is seated and still choosing a character.
- * @param player Player slot 0 to 3.
- * @return True while the player's character and costume may change.
+ * Tells whether a fighter is seated and not ready yet.
+ * @param player Fighter of the match.
+ * @return True while the character and costume of the fighter may change.
  */
 bool Menu_PlayerIsChoosing(s32 player);
+
+/**
+ * Finds the first fighter of the set the page shows.
+ * @return Its number from 0, a multiple of UI_SELECT_SEATS, 0 with no page open.
+ */
+s32 Menu_FirstOnShow(void);
+
+/**
+ * Hands every player a fighter to choose for: the own one, then the next open bot. A new set on show starts with every cursor on
+ * its character.
+ */
+void Menu_AssignPicks(void);
+
+/**
+ * Finds the seat of the page whose cursor the input of a player moves.
+ * @param player Player slot 0 to 3.
+ * @return The seat, or SELECT_NOBODY.
+ */
+s32 Menu_DrivenSeat(s32 player);
+
+/**
+ * Tells whether a fighter waits for somebody to choose for it.
+ * @param fighter Fighter of the match.
+ * @return True for one who is not ready and whom nobody chooses for now.
+ */
+bool Menu_FighterIsIdle(s32 fighter);
+
+/**
+ * Takes back the last choice of the player who chooses for a fighter or made it ready. That player chooses for the fighter of that
+ * choice again.
+ * @param fighter Fighter of the match.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who made nobody ready.
+ */
+int Menu_TakeChoiceBack(s32 fighter);
+
+/**
+ * Sets the level of a bot of a match.
+ * @param fighter Fighter of the match.
+ * @param level 0 to 2.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such bot or a level its character does not play on.
+ */
+int Menu_SetBotLevel(s32 fighter, s32 level);
+
+/**
+ * Turns the level of a bot of a match to the next one its character plays on.
+ * @param fighter Fighter of the match.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such bot.
+ */
+int Menu_StepBotLevel(s32 fighter);
+
+/**
+ * Finds the number the match settings give the character of a fighter.
+ * @param fighter Fighter of the match, seated.
+ * @return The character number.
+ */
+s32 Menu_FighterCharacter(s32 fighter);
 
 /**
  * Tells which characters the profiles unlocked for the play mode in force.
@@ -71,13 +128,13 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row);
 /**
  * Tells whether a bay shows glass because its first fighter is not there yet. A bay that shows a fighter keeps him until the
  * next one is ready. Menu_DrawCharacterPreviews steps the bays.
- * @param seat Bay 0 to 3.
+ * @param seat Seat 0 to UI_SELECT_SEATS - 1. The other pages use the first four.
  * @return True while the bay waits.
  */
 bool Menu_BayWaits(int seat);
 /**
- * Tells whether the bay of a player on the character page shows the fighter the cursor of that player stands on.
- * @param seat The player, 0 to 3.
+ * Tells whether the bay of a seat on the character page shows the fighter the cursor of that seat stands on.
+ * @param seat The seat, 0 to UI_SELECT_SEATS - 1.
  * @return True once that fighter stands in the bay.
  */
 bool Menu_BayShows(int seat);
@@ -147,9 +204,9 @@ int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 playe
 int Menu_StepPlayerCostume(s32 player);
 
 /**
- * Confirms a player's character. The last confirm seats the match roster and opens the page that follows: the trial catalog
- * in a one player trial, else the weapon loadout.
- * @param player Player slot 0 to 3.
+ * Makes a fighter ready. The last one seats the match roster and opens the page that follows: the trial catalog in a one player
+ * trial, the map page of a match of bots alone, else the weapon loadout. A bot of a match goes back into its join request.
+ * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a locked character or a pack character that does
  *         not load, or the refusal of the loadout state, in which case the character page stays open.
  */

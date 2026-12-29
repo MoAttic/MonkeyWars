@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module State shared by the character, equipment and join screens (owners 7, 8 and 12) and the game side action router.
+ * @module State shared by the character and equipment screens (owners 7 and 8) and the game side action router.
  */
 #ifndef UI_SELECT_STATE_H
 #define UI_SELECT_STATE_H
@@ -8,10 +8,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "qcommon/com_seat.h"
 #include "trials/trials_campaign.h"
 #include "ui/screens/headcount.h"
 #include "ui/mwui_menu.h"
+#include "ui/screens/select_corners.h"
 #include "ui/screens/select_ring.h"
 #include "ui/screens/select_slots.h"
 
@@ -23,12 +23,15 @@ extern "C" {
 enum {
     UI_SELECT_OWNER_CHARACTER = 7,
     UI_SELECT_OWNER_EQUIPMENT = 8,
-    UI_SELECT_OWNER_JOIN = 12,
     UI_SELECT_OWNER_BAG = 20049 /* the items of a Trials run */
 };
 
-/** Players a select screen seats. */
-constexpr int UI_SELECT_PLAYERS = 4;
+/** Players a select screen seats, each with a corner. */
+constexpr int UI_SELECT_PLAYERS = SELECT_CORNERS;
+/** Fighters the character screen seats at once: two to a corner. */
+constexpr int UI_SELECT_SEATS = SELECT_SET;
+/** The levels of a bot, the easiest first. */
+constexpr int UI_SELECT_LEVELS = 3;
 /** The most pips of the ring track: a longer ring has several columns to a pip. */
 constexpr int UI_SELECT_TRACK = 12;
 /** Costumes of a character the rack of a seat has room for. */
@@ -40,7 +43,7 @@ constexpr int UI_SELECT_EQUIP_ROWS = UI_SELECT_EQUIP_COLUMNS + 1;
 /** Longest text value, with its terminator. */
 constexpr size_t UI_SELECT_TEXT = 48;
 
-/** Node ids of the select trees. Ids are unique across the three screens so one action handler reads them directly. */
+/** Node ids of the select trees. Ids are unique across the screens so one action handler reads them directly. */
 enum {
     UI_SELECT_ID_NONE = 0,
     UI_SELECT_ID_BAG_CELL = 60,          /* + item: its square on the page of the items */
@@ -49,23 +52,17 @@ enum {
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
     UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player whose cursor is on it */
-    UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + player: the 3D preview box of that player */
+    UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + seat: the 3D preview box of that seat */
+    UI_SELECT_ID_CHARACTER_LEVEL = 140,  /* + UI_SELECT_LEVELS * seat + level: a plate of the level of that bot */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * player + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + player: the 3D preview box of that player's character */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
-    UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
-    UI_SELECT_ID_JOIN_TEAM = 320,        /* the strap: turns the team of the bot under the cursor */
     UI_SELECT_ID_RING_TRACK = 330,       /* + pip: the ring track, which jumps to its columns */
     UI_SELECT_ID_RING_PREV = 390,        /* the chevron that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
-
-/** Bots the bot configuration page holds, the rows it shows at once and the teams a bot may join. */
-constexpr int UI_SELECT_BOTS = COM_SEAT_MAX;
-constexpr int UI_SELECT_BOT_ROWS = 3;
-constexpr int UI_SELECT_TEAMS = 5;
 
 /**
  * The row id of a slot of a player's rack.
@@ -110,10 +107,15 @@ typedef struct UI_SelectBag {
 /** The seat of Player 2. */
 constexpr int UI_SELECT_SECOND = 1;
 
-/** One player of the character screen. */
+/** One fighter of the character screen: a player, or a bot somebody chooses for. */
 typedef struct UI_SelectSeat {
     bool seated;
     bool choosing;
+    bool idle;    /* it is not ready and nobody chooses for it yet, so it shows no cursor */
+    int number;   /* its place in the match, from 1 */
+    bool leveled; /* a bot of a match, which plays on a level */
+    int level;    /* that level, 0 to UI_SELECT_LEVELS - 1 */
+    bool levels[UI_SELECT_LEVELS]; /* the levels the character of the bot plays on */
     int cell;     /* roster row of the character, or UI_SELECT_ROSTER plus the place of a pack character in the cast */
     int costume;  /* 0 to costumes - 1 */
     int costumes; /* 1 to UI_SELECT_COSTUMES */
@@ -130,19 +132,11 @@ typedef struct UI_SelectLoadout {
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 
-/** One bot of the bot configuration page. */
-typedef struct UI_SelectBot {
-    int cell;                  /* roster row of its character, or UI_SELECT_ROSTER plus its place in the cast */
-    int team;                  /* 0 to UI_SELECT_TEAMS - 1 */
-    char name[UI_SELECT_TEXT];
-    char tier[UI_SELECT_TEXT]; /* how hard it plays */
-} UI_SelectBot;
-
 /** Where the ring of the character screen stands. The page of a new visit starts from all zeros. */
 typedef struct UI_SelectRing {
     int turn;                    /* the ring column in the left column of the grid */
-    int seen[UI_SELECT_PLAYERS]; /* the id each seat's cursor stood on when the ring last followed it, 0 for none yet */
-    int column[UI_SELECT_PLAYERS]; /* the ring column that id had then */
+    int seen[UI_SELECT_SEATS];   /* the id each seat's cursor stood on when the ring last followed it, 0 for none yet */
+    int column[UI_SELECT_SEATS]; /* the ring column that id had then */
 } UI_SelectRing;
 
 /**
@@ -150,16 +144,13 @@ typedef struct UI_SelectRing {
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
  */
 typedef struct UI_SelectState {
-    int bot; /* the bot the join page edits */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
-    UI_SelectSeat seat[UI_SELECT_PLAYERS];
-    /* Where the cursor of each player stands on the character screen when it is not on that player's character:
+    UI_SelectSeat seat[UI_SELECT_SEATS];
+    int drives[UI_SELECT_PLAYERS]; /* the seat of the character screen the input of each player moves, SELECT_NOBODY for none */
+    /* Where the cursor of each seat stands on the character screen when it is not on the character of that seat:
      * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
-    int cursor[UI_SELECT_PLAYERS];
+    int cursor[UI_SELECT_SEATS];
     UI_SelectLoadout loadout[UI_SELECT_PLAYERS];
-    int bots; /* how many of join the match has */
-    UI_SelectBot join[UI_SELECT_BOTS];
-    bool join_gauntlet; /* the match plays a Gauntlet, which has no one arena */
     int packs;                                 /* pack characters of the cast */
     bool (*pack_hidden)(int place);            /* tells whether a pack character is not on show, which takes no square */
     bool (*pack_shut)(int place);              /* tells whether a pack character is shown grey and may not be chosen, nullptr
@@ -168,8 +159,8 @@ typedef struct UI_SelectState {
     char named_title[40];                      /* its title */
     UI_SelectRing ring;
     /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
-    bool waiting[UI_SELECT_PLAYERS];
-    bool second_is_bot; /* a bot plays Player 2, so the first player chooses for it after the own choice */
+    bool waiting[UI_SELECT_SEATS];
+    bool second_is_bot; /* a bot plays Player 2 of a Trial, so the first player chooses its weapons after the own ones */
     UI_SelectTrial trial;
     UI_SelectBag bag;
     bool tree_pair; /* the bays of the mission tree hold two fighters, so they keep one width in every window */
@@ -180,6 +171,24 @@ typedef struct UI_SelectState {
  * @return The state, never null.
  */
 UI_SelectState *UI_SelectStateGet(void);
+
+/**
+ * Finds how a seat of the character screen stands in its corner.
+ * @param state The state.
+ * @param seat The seat, 0 to UI_SELECT_SEATS - 1.
+ * @return Its place, SELECT_PLACE_NONE while the other seat of the corner is on show.
+ */
+static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int seat) {
+    SelectPair pair[2];
+    SelectPlace places[2];
+    for (int i = 0; i < 2; i++) {
+        const UI_SelectSeat *of = &state->seat[seat % UI_SELECT_PLAYERS + UI_SELECT_PLAYERS * i];
+        pair[i] = (SelectPair){.seated = of->seated, .ready = of->seated && !of->choosing, .chosen = of->choosing && !of->idle,
+                               .leveled = of->leveled};
+    }
+    SelectCorner_Places(pair, places);
+    return places[seat / UI_SELECT_PLAYERS];
+}
 
 /**
  * Hands the fighter bays to a menu, which sets their width and how they get there. Every build of a menu with bays calls it.
@@ -197,7 +206,7 @@ int UI_SelectStep(double seconds);
 /**
  * Copies the game state a select screen shows. The game side defines it and every build of a select tree calls it, so a tree
  * never shows a value of the visit before.
- * @param owner UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_OWNER_JOIN or UI_SELECT_OWNER_BAG.
+ * @param owner UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT or UI_SELECT_OWNER_BAG.
  * @param state Receives the part of the state that screen reads.
  */
 void G_SelectSnapshot(int owner, UI_SelectState *state);
@@ -205,7 +214,7 @@ void G_SelectSnapshot(int owner, UI_SelectState *state);
 /**
  * Answers where a 3D box of a select screen lies.
  * @param node_id UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_EQUIP_ITEM_VIEW or
- *        UI_SELECT_ID_TREE_VIEW plus a player.
+ *        UI_SELECT_ID_TREE_VIEW plus a player, and for the first one plus a seat.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the node rectangle in target pixels.

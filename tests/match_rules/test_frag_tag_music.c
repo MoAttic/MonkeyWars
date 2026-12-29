@@ -139,7 +139,7 @@ s32 Graphu64_NextRandom(void) {
     ++s_draws_unheld;
     return 6;
 }
-void Com_RngSharedHold(void) { s_draws_unheld = 0; }
+void Com_RngHold(void) { s_draws_unheld = 0; }
 s32 Graphu64_NextEventRandom(void) { return 0; }
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Playerai_InitializePlayerHealth(void *player) { (void)player; }

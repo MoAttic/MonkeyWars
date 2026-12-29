@@ -55,14 +55,14 @@ static void snapshots(void) {
 static void round_draws(int ticks, int menu_draws, uint32_t drawn[EVENTS]) {
     Com_RngReseed(7);
     (void)motech_rng_next_u32(Com_RngSharedAuthority());
-    Com_RngSharedHold();
+    Com_RngHold();
     for (int i = 0; i < ticks; ++i)
         Com_RngSharedAdvance();
     for (int i = 0; i < menu_draws; ++i) {
         (void)motech_rng_next_u32(Com_RngSharedAuthority());
         (void)Com_RngSharedEvent();
     }
-    Com_RngSharedResume();
+    Com_RngResume();
     Test_Check(Com_RngSharedStep() == (uint64_t)ticks, "the step goes on");
     for (size_t i = 0; i < EVENTS; ++i)
         drawn[i] = i % 2 ? Com_RngSharedEvent() : motech_rng_next_u32(Com_RngSharedAuthority());
@@ -79,25 +79,46 @@ static void holds(void) {
     uint8_t before[COM_RNG_SNAPSHOT_BYTES];
     uint8_t after[COM_RNG_SNAPSHOT_BYTES];
     Test_Check(Com_RngSharedWrite(before) == MOTECH_OK, "the state now");
-    Com_RngSharedResume();
+    Com_RngResume();
     Test_Check(Com_RngSharedWrite(after) == MOTECH_OK && memcmp(before, after, sizeof before) == 0, "a hold resumes once");
-    Com_RngSharedHold();
+    Com_RngHold();
     (void)Com_RngSharedEvent();
     Test_Check(Com_RngSharedRead(before, sizeof before) == MOTECH_OK && Com_RngSharedWrite(before) == MOTECH_OK, "a snapshot");
     (void)Com_RngSharedEvent();
     Test_Check(Com_RngSharedWrite(before) == MOTECH_OK, "a draw after it");
-    Com_RngSharedResume();
+    Com_RngResume();
     Test_Check(Com_RngSharedWrite(after) == MOTECH_OK && memcmp(before, after, sizeof before) == 0, "a snapshot drops a hold");
-    Com_RngSharedHold();
+    Com_RngHold();
     Com_RngReseed(8);
     Test_Check(Com_RngSharedWrite(before) == MOTECH_OK, "a new seed");
-    Com_RngSharedResume();
+    Com_RngResume();
     Test_Check(Com_RngSharedWrite(after) == MOTECH_OK && memcmp(before, after, sizeof before) == 0, "a reseed drops a hold");
+}
+
+/* What the alpha noise and a sprite draw first in a round, after a world behind the menu drew for some ticks. */
+static void round_locals(int menu_draws, uint32_t drawn[COM_RNG_MODULE_COUNT]) {
+    Com_RngReseed(7);
+    Com_RngHold();
+    for (int i = 0; i < menu_draws; ++i)
+        for (int module = 0; module < COM_RNG_MODULE_COUNT; ++module)
+            (void)motech_rng_next_u32(Com_RngLocal((Com_RngModule)module));
+    Com_RngResume();
+    for (int module = 0; module < COM_RNG_MODULE_COUNT; ++module)
+        drawn[module] = motech_rng_next_u32(Com_RngLocal((Com_RngModule)module));
+}
+
+static void local_holds(void) {
+    uint32_t quiet[COM_RNG_MODULE_COUNT];
+    uint32_t busy[COM_RNG_MODULE_COUNT];
+    round_locals(0, quiet);
+    round_locals(2, busy);
+    Test_Check(memcmp(quiet, busy, sizeof quiet) == 0, "a round draws the same local numbers after two more menu ticks");
 }
 
 int main(void) {
     rates();
     snapshots();
     holds();
+    local_holds();
     return 0;
 }

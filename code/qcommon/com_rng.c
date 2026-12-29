@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "motech/shared_random.h"
 #include "motech/status.h"
@@ -27,14 +28,16 @@ static const char *const module_labels[COM_RNG_MODULE_COUNT] = {
 static MoTechSharedRandom shared_random;
 static uint32_t event_state;
 
+static MoTechRng local_random[COM_RNG_MODULE_COUNT];
+
 /** The draws a match start left for its round. */
 static struct {
     bool kept;
     MoTechSharedRandom random;
     uint32_t event;
+    MoTechRng local[COM_RNG_MODULE_COUNT];
 } held;
 
-static MoTechRng local_random[COM_RNG_MODULE_COUNT];
 static bool seeded;
 
 /**
@@ -116,14 +119,15 @@ int Com_RngSharedRead(const uint8_t *bytes, size_t size) {
     return MOTECH_OK;
 }
 
-void Com_RngSharedHold(void) {
+void Com_RngHold(void) {
     require_seed(__func__);
     held.random = shared_random;
     held.event = event_state;
+    memcpy(held.local, local_random, sizeof held.local);
     held.kept = true;
 }
 
-void Com_RngSharedResume(void) {
+void Com_RngResume(void) {
     require_seed(__func__);
     if (!held.kept)
         return;
@@ -131,6 +135,7 @@ void Com_RngSharedResume(void) {
     shared_random = held.random;
     shared_random.step = step;
     event_state = held.event;
+    memcpy(local_random, held.local, sizeof local_random);
     held.kept = false;
 }
 

@@ -297,8 +297,8 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
     return &preset;
 }
 
-void Com_RngSharedHold(void);
-void Com_RngSharedHold(void) {
+void Com_RngHold(void);
+void Com_RngHold(void) {
 }
 
 s32 Graphu64_NextRandom(void);

@@ -179,7 +179,7 @@ void Stage_StartConfiguredMatch(void) {
         (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
     }
     /* The world behind the title draws numbers until the round loads. The round goes on from here. */
-    Com_RngSharedHold();
+    Com_RngHold();
 }
 
 /** Puts the partner of a Trial on the side of the human, as hard to beat as the hardest opponent of the preset. */

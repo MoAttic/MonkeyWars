@@ -116,7 +116,7 @@ void Session_StartRound(GameSession *session) {
     CGameStatus *counters;
     Shared_Game *game;
 
-    Com_RngSharedResume();
+    Com_RngResume();
     /* The scene registers its resources while the count is 0. */
     g_gameLoopFrameCount = 0;
     FragTag_CallsReset();

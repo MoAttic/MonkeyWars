@@ -430,8 +430,8 @@ static void countInitialize(GameSession *session) {
 
 static int s_calls_reset, s_resumed;
 
-void Com_RngSharedResume(void);
-void Com_RngSharedResume(void) {
+void Com_RngResume(void);
+void Com_RngResume(void) {
     s_resumed++;
 }
 

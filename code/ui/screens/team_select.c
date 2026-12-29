@@ -354,7 +354,7 @@ static void add_mark(int mark, uint32_t place) {
 #define BAY_LINE(words, y) PAGE_WORDS(words, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
 
 static const MwuiNode k_left[] = {
-    PAGE_SETUP_LEFT("teams.strap"),
+    PAGE_SETUP_LEFT("teams.strap"), PAGE_STRAP_KEYCAP,
     BAY_LINE("teams.move", 36),
     BAY_LINE("teams.sides", 45),
     BAY_LINE("=TO CHOOSE", 55),
@@ -438,13 +438,16 @@ static const MwuiNode *build_teams(void *state, int *focus_id) {
 
 /** Answers the words that are no literal: the strap, how to turn a team and the name of the mode. */
 static const char *teams_text(void *state, const char *key) {
-    static char strap[PROMPT_LINE_BYTES], move[PROMPT_LINE_BYTES], sides[PROMPT_LINE_BYTES];
+    static char move[PROMPT_LINE_BYTES], sides[PROMPT_LINE_BYTES];
     (void)state;
     if (!key) {
         return nullptr;
     }
     if (strcmp(key, "teams.strap") == 0) {
-        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+        return RomText(ROM_TEXT_OPTIONS);
+    }
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
     if (strcmp(key, "teams.move") == 0) {
         return prompt_turn(0, move, sizeof move) == MOTECH_OK ? move : nullptr;

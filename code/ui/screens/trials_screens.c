@@ -29,9 +29,9 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 static const MwuiNode k_console[] = {PAGE_SETUP_GLASS, PAGE_CONSOLE_LEFT, PAGE_CONSOLE_BAR};
 static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
 
-/** The strap: its words and the button the options input presses. */
+/** The strap: its words, its keycap and the button the options input presses. */
 #define STRAP(key, row)                                                                                                 \
-    PAGE_STRAP_WORDS(key),                                                                                              \
+    PAGE_STRAP_WORDS(key), PAGE_STRAP_KEYCAP,                                                                           \
         {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
@@ -361,16 +361,6 @@ static char *trials_slot(void) {
     return slot;
 }
 
-/**
- * Writes the words of a strap with the keycap of the input that presses it.
- * @param rom_id The cartridge string of the strap.
- * @return The line, or nullptr when the input cannot be read.
- */
-static const char *trials_strap(int rom_id) {
-    char *slot = trials_slot();
-    return prompt_strap(RomText(rom_id), slot, TRIALS_TEXT_SIZE) == MOTECH_OK ? slot : nullptr;
-}
-
 /** One count of the Badges page. */
 typedef struct BadgesRow {
     const char *key;
@@ -408,7 +398,7 @@ static const char *badges_text(const char *key) {
         return RomText(ROM_TEXT_FREE_SEAT);
     }
     if (strcmp(key, "badges.strap") == 0) {
-        return trials_strap(ROM_TEXT_PLAYERS);
+        return RomText(ROM_TEXT_PLAYERS);
     }
     if (strcmp(key, "badges.medal") == 0) {
         return shown.medal[s_medal] ? G_BadgesMedalName(s_medal) : "";
@@ -492,7 +482,10 @@ static const char *trials_text(void *state, const char *key) {
         return G_TrialsHeading();
     }
     if (strcmp(key, "trials.strap") == 0) {
-        return trials_strap(ROM_TEXT_OPTIONS);
+        return RomText(ROM_TEXT_OPTIONS);
+    }
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
     if (strncmp(key, "badges.", 7) == 0) {
         return badges_text(key);

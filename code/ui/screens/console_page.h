@@ -9,6 +9,7 @@
 
 #include "ui/archive_art.h"
 #include "ui/mwui_menu.h"
+#include "ui/prompt_line.h"
 #include "ui/ui_text.h"
 
 /** The alpha of the dark glass behind the scanlines. */
@@ -130,10 +131,27 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,              \
      .cells = {264, 5, 26, 209}}
 
-/** The words on the strap of the left console, which end with the keycap of the input that presses the strap. */
+/** The words on the strap of the left console, which end short of its round socket. */
 #define PAGE_STRAP_WORDS(key)                                                                                           \
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,                     \
-     .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 105, 64, 13}}
+     .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 105, 44, 13}}
+
+/** The text key of the keycap of the input that presses a strap, which PageStrapCap answers. */
+#define PAGE_STRAP_CAP_KEY "strap.cap"
+
+/** The keycap of the input that presses the strap of the left console, centred in its round socket. */
+#define PAGE_STRAP_KEYCAP                                                                                               \
+    {.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,        \
+     .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = {62, 105, 15, 13}}
+
+/**
+ * Gives the words of PAGE_STRAP_CAP_KEY.
+ * @return The keycap, empty when no input presses a strap, or nullptr for a keycap that does not read.
+ */
+static inline const char *PageStrapCap(void) {
+    static char cap[PROMPT_LINE_BYTES];
+    return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
+}
 
 /** The left side of the match setup pages, for a page held left: the upper bay, the console and the words of its strap. */
 #define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_SETUP_STEEL(strap_key)

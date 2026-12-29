@@ -1336,7 +1336,7 @@ static const MwuiNode k_join_left[] = {
     JOIN_LINE("select.join.sides", 45),
     JOIN_LINE("select.join.choose", 55),
     JOIN_LINE("select.join.character", 64),
-    PAGE_STRAP_WORDS("select.join.strap"),
+    PAGE_STRAP_WORDS("select.join.strap"), PAGE_STRAP_KEYCAP,
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_TEAM, .bare = 1, .strap = 1, .cells = {17, 104, 60, 14}},
 };
 static const MwuiNode k_join_bar[] = {PAGE_CONSOLE_BAR};
@@ -1487,8 +1487,10 @@ static const char *ended(const char *text) {
  */
 static const char *join_prompt(const char *key) {
     if (strcmp(key, "select.join.strap") == 0) {
-        static char strap[PROMPT_LINE_BYTES];
-        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+        return RomText(ROM_TEXT_OPTIONS);
+    }
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
     if (strcmp(key, "select.options.cap") == 0) {
         static char cap[PROMPT_LINE_BYTES];

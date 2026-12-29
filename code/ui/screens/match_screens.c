@@ -58,7 +58,7 @@ enum { PACK_CHAIN_X = CHAIN_LAST_X + CHAIN_PITCH_X + TREE_SHIFT, CHAIN_W = 16 };
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
 /* Arena Select's strap is a button, so its words name the input that presses it. */
-static const MwuiNode arena_left[] = {PAGE_SETUP_LEFT("match.strap")};
+static const MwuiNode arena_left[] = {PAGE_SETUP_LEFT("match.strap"), PAGE_STRAP_KEYCAP};
 static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 /* The arena page builds the same chrome in two parts, so that the bar is drawn over the ghost chains and they tint no pixel of
@@ -851,11 +851,10 @@ static const char *option_value(const MatchOptions *options, const char *key) {
  * @return The words, or nullptr for another key or a keycap that does not read.
  */
 static const char *strap_words(const char *key) {
-    if (strcmp(key, "match.strap") == 0) {
-        static char strap[PROMPT_LINE_BYTES];
-        return prompt_strap(RomText(ROM_TEXT_OPTIONS), strap, sizeof strap) == MOTECH_OK ? strap : nullptr;
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
-    if (strcmp(key, "match.strap.title") == 0) {
+    if (strcmp(key, "match.strap") == 0 || strcmp(key, "match.strap.title") == 0) {
         return RomText(ROM_TEXT_OPTIONS);
     }
     return nullptr;

@@ -1688,14 +1688,16 @@ int G_BadgesPlayer(int player, BadgesPlayer *out)
     return MOTECH_OK;
 }
 const char *G_BadgesMedalName(int medal) { return medal == 1 ? "A MEDAL" : ""; }
-/** The words of a strap with no input plugin to name its key. */
+/** The words of a strap and the keycap of the TAB key, as with a keyboard that binds it. */
 int prompt_strap(const char *text, char *out, size_t capacity)
 {
-    return snprintf(out, capacity, "%s", text) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+    const int length = snprintf(out, capacity, "%s%s" MWUI_CAP_MARK "cap/kb_tab" MWUI_CAP_MARK, text, text[0] ? " " : "");
+    return length >= 0 && (size_t)length < capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 int prompt_turn(int right, char *out, size_t capacity)
 {
-    return prompt_strap(right ? "< OR >" : "MOVE STICK", out, capacity);
+    const int length = snprintf(out, capacity, "%s", right ? "< OR >" : "MOVE STICK");
+    return length >= 0 && (size_t)length < capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 int G_BadgesChoices(int *player)
 {
@@ -1935,6 +1937,7 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
  */
 static void check_registered_screens(const UI_Assets *assets, const MoTechRendererApi *api)
 {
+    ui_test_pack_load();
     UI_ScreensSelect();
     UI_ScreensTrials();
     UI_ScreensContent();
@@ -2011,6 +2014,58 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         UI_ScreenReset();
         UI_SceneClearAll();
     }
+    SteelPack_Unload();
+}
+
+/**
+ * Draws the mission tree at 4:3, 16:10 and 16:9 and checks that the keycap of its strap stands in the middle of the round
+ * socket of the left console and that the words of the strap end short of it.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float sizes[][2] = {{1440, 1080}, {1680, 1050}, {1920, 1080}, {3344, 2074}};
+    const uint8_t *words = UI_AssetsPromptFont(assets)->banks[UI_FONT_STYLE_THIN_STRAP]->rgba;
+    ui_test_pack_load();
+    SteelCap cap;
+    Test_Check(steel_cap_for_key_name("tab", &cap) == 1, "the TAB cap resolves");
+    reset(-1);
+    Test_Check(steel_cap_emit(&cap, api, (MoTechRect){0, 0, 19, 13}, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK,
+               "a cap draws from the sheet");
+    const uint8_t *sheet = rec.log[0].pixels;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the mission tree opens");
+    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+        UI_SceneTick(nullptr);
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        const MwuiRect socket = mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, (MwuiCells){62, 105, 15, 13},
+                                                MWUI_HOLD_LEFT);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the mission tree draws");
+        int caps = 0, letters = 0;
+        for (int i = 0; i < rec.count; ++i) {
+            const Draw *d = &rec.log[i];
+            const float x = d->dst.x + d->dst.w * 0.5f, y = d->dst.y + d->dst.h * 0.5f;
+            if (d->pixels == sheet) {
+                ++caps;
+                Test_Check(near(x, (socket.x0 + socket.x1) * 0.5f, 1.0f) && near(y, (socket.y0 + socket.y1) * 0.5f, 1.0f),
+                           "the keycap stands in the middle of the socket");
+                Test_Check(d->dst.x >= socket.x0 - 1.0f && d->dst.x + d->dst.w <= socket.x1 + 1.0f,
+                           "the keycap is no wider than the socket");
+            }
+            if (d->pixels == words && x < socket.x1 && y > socket.y0 && y < socket.y1) {
+                ++letters;
+                Test_Check(d->dst.x + d->dst.w <= socket.x0 + 1.0f, "the words of the strap end short of the socket");
+            }
+        }
+        Test_Check(caps == 1 && letters > 0, "the strap draws its words and one keycap");
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    SteelPack_Unload();
 }
 
 /**
@@ -2668,6 +2723,7 @@ int main(void)
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_registered_screens(assets, &api);
+    check_strap_socket(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);

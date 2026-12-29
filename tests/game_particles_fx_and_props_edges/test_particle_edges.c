@@ -366,6 +366,7 @@ static Shared_Particle *step_mine(float away) {
     fighters[0].next = &fighters[1];
     g_transientPlayerList = (void *)&fighters[0];
     g_collisionCurrentActor = &g_currentActorInstance;
+    g_world.mode = 4; /* a match in play, which alone delivers effects */
     entry.playerContactRadius = MINE_REACH;
     pack.events.effects[BLAST_SLOT] = MINE_BLAST;
     blasts = 0;
@@ -379,7 +380,9 @@ static Shared_Particle *step_mine(float away) {
 
 static void test_mine_goes_off_once(void) {
     const EffectCallbackRow row = g_effectCallbackFlags[MINE_BLAST];
+    /* The blast of the game runs once for each body. This row runs once for each blast. */
     g_effectCallbackFlags[MINE_BLAST].handler = (void *)count_blast;
+    g_effectCallbackFlags[MINE_BLAST].flags = 0;
     const Shared_Particle *mine = step_mine(400.0f);
     Test_Check(blasts == 0 && (mine->flags & 0x100) != 0 && owned == 1, "a mine waits for a fighter in reach");
     mine = step_mine(100.0f);

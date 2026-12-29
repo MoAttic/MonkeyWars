@@ -360,6 +360,54 @@ static int add_dive(Graph *g, const int ends[2]) {
 }
 
 /**
+ * The distance of a place to a stop of a lift.
+ * @param at The place in metres.
+ * @param stop The stop.
+ * @return The distance in metres.
+ */
+static float from_stop(MoTechVec3 at, const float stop[3]) {
+    return hypotf(hypotf(at.x - stop[0], at.y - stop[1]), at.z - stop[2]);
+}
+
+/**
+ * Finds the lift of a lift link. The link starts beside its place of rest.
+ * @param g The graph.
+ * @param link The link.
+ * @return The lift whose stops are the nearest to both ends, or null for an arena without lifts.
+ */
+static const Pack_Lift *lift_of(const Graph *g, const MoTechNavLink *link) {
+    const Pack_ArenaFile *file = g->source->file;
+    const Pack_Lift *best = nullptr;
+    float nearest = INFINITY;
+    for (uint32_t i = 0; i < file->lift_count; i++) {
+        const Pack_Lift *lift = &file->lifts[i];
+        const float away = from_stop(link->start, lift->stops[0]) + from_stop(link->end, lift->stops[1]);
+        if (away < nearest) {
+            nearest = away;
+            best = lift;
+        }
+    }
+    return best;
+}
+
+/**
+ * Adds the links of a lift. One that is ridden leaves its place of rest only under a rider, so it never comes to a bot
+ * that waits at the other stop, and no link leads back.
+ * @param g The graph.
+ * @param link The off mesh link.
+ * @param end The points at its start and its end.
+ * @return False after a refusal.
+ */
+static bool add_lift(Graph *g, const MoTechNavLink *link, const int end[2]) {
+    const Pack_Lift *lift = lift_of(g, link);
+    if (!lift) {
+        (void)refuse(g, "navmesh.bin", "a lift link has no lift");
+        return false;
+    }
+    return add_link(g, end[0], end[1], PLATFORM) && (lift->ridden || add_link(g, end[1], end[0], PLATFORM));
+}
+
+/**
  * Adds the game links of one off mesh link.
  * @param g The graph.
  * @param link The off mesh link.
@@ -397,7 +445,7 @@ static int add_off_mesh(Graph *g, const MoTechNavLink *link) {
             add_link(g, end[wet], end[!wet], INTO_WATER) && add_link(g, end[!wet], end[wet], LEAP);
         break;
     case MOTECH_NAV_LINK_LIFT:
-        fit = add_link(g, lower, upper, PLATFORM) && add_link(g, upper, lower, PLATFORM);
+        fit = add_lift(g, link, end);
         break;
     case MOTECH_NAV_LINK_DIVE:
         if (!wet || !other_wet)

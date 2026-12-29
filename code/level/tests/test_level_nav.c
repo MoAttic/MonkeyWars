@@ -119,6 +119,9 @@ static float ground[12][3] = {{5, 0, 0},      {5, 0, 4},     {5, 4, 4},     {5, 
 static uint32_t faces[6][3] = {{0, 1, 2}, {0, 2, 3}, {4, 5, 6}, {4, 6, 7}, {8, 9, 10}, {8, 10, 11}};
 static uint16_t of_surface[6];
 
+/* The lift of the yard, which rests on the floor. The bent arena does not use it. */
+static Pack_Lift yard_lift = {.stops = {{5, 0.2F, 12}, {5, 3, 12}}, .speed = 1};
+
 typedef struct Built {
     int status;
     char why[200];
@@ -156,6 +159,8 @@ static Built build_arena(const Arena *made, size_t collision_size) {
                   .size = collision_size},
         .ladders = made->ladder,
         .ladder_count = made->ladder ? 1 : 0,
+        .lifts = &yard_lift,
+        .lift_count = 1,
     };
     const Pack_Arena arena = {.level = PACK_LEVEL_FIRST, .directory = "levels/fixture/yard"};
     const LevelSource source = {.vfs = vfs, .arena = &arena, .file = &file};
@@ -229,6 +234,22 @@ static bool linked(const LevelBytes *links, int first, int second, int kind) {
             return true;
     }
     return false;
+}
+
+/* A lift that waits for a rider at its place of rest is linked from there only. */
+static void test_ridden_lift(void) {
+    yard_lift.ridden = true;
+    Built built = build(CONS, "health", sizeof(collision_bytes));
+    yard_lift.ridden = false;
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    const uint8_t *p = built.out[0].data + 8;
+    const int low = find(p, n, 5, 0, 9.5F), high = find(p, n, 5, 3, 14.5F);
+    CHECK(linked(&built.out[1], low, high, 5) && !linked(&built.out[1], high, low, 5));
+    drop(&built);
 }
 
 static void test_graph(void) {
@@ -397,6 +418,7 @@ int main(int argc, char **argv) {
         test_dense();
     } else {
         test_graph();
+        test_ridden_lift();
         test_ladder();
         test_bend();
         test_refusals();

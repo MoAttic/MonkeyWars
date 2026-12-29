@@ -42,7 +42,7 @@ void Nav_AccumulateNodeTickCosts(void) {}
 void Nav_AddPickupCategoryCosts(void) {}
 struct CCollisionInfo2_t g_portalAlternateCollisionQuery, g_portalModeCollisionQuery, g_portalNoModelFlagCollisionQuery,
     g_portalDefaultCollisionQuery;
-f32 g_frameElapsedTime = 0.5f;
+f32 g_frameElapsedTime = 0.5f, g_portalNodeWaitAndHeightOffset[2] = {15.0f, 61.4399986f};
 static bool way_shut;
 s32 Insthdr_GetModelCollisionFlag1(void *body) { (void)body; return 0; }
 s32 Insthdr_IsInactiveOrCollisionOption4(void *body) { (void)body; return 0; }

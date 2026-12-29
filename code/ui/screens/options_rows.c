@@ -112,6 +112,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_bloodColor", "0"},
     {"g_twoPlayerLayout", "0"},
     {"g_threePlayerLayout", "1"},
+    {"g_trialBotSplit", "0"},
     {"g_ragdoll", "0"},
     {"g_gibs", "1"},
     {"g_corpsefade", "0"},

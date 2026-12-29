@@ -195,7 +195,7 @@ const Pack_Additive *Pack_AdditiveAt(size_t index);
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level); /* null for a cartridge level */
 
 /**
- * Finds the level number of an arena name.
+ * Finds the level number of an arena name. A hidden arena is none, though its number stays with it.
  * @param name "<pack>:<id>".
  * @return The level number, -1 for none.
  */

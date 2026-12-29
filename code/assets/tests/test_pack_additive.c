@@ -152,6 +152,10 @@ static void check_patchy(const Pack_Additive *zest)
     Test_Check(zest->character_count == 2 && zest->characters[1].hidden && !zest->characters[0].hidden &&
                    zest->hidden_count == sizeof hidden / sizeof hidden[0],
                "an entry hidden later is marked and keeps its place");
+
+    Pack_EntryHide("zest", PACK_LIST_ARENAS, "dock", "the test says so");
+    Test_Check(Pack_ArenaFind("zest:dock") == -1 && Pack_ArenaByLevel(100) && Pack_ArenaByLevel(100)->hidden,
+               "an arena hidden later is found by no name and keeps its number");
 }
 
 static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, char *why, size_t capacity)

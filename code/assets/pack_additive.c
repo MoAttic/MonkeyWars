@@ -1190,7 +1190,8 @@ int Pack_ArenaFind(const char *name)
 {
     for (size_t i = 0; name && i < pack_count; ++i)
         for (size_t a = 0; a < packs[i]->info.arena_count; ++a)
-            if (!strcmp(packs[i]->arenas[a].name, name)) return (int)packs[i]->arenas[a].level;
+            if (!packs[i]->arenas[a].hidden && !strcmp(packs[i]->arenas[a].name, name))
+                return (int)packs[i]->arenas[a].level;
     return -1;
 }
 

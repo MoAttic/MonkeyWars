@@ -365,9 +365,14 @@ static void swipes(void)
     a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x + 0.25f * wide, y);
     Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == YES, "a short drag is a press");
 
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, other_x, other_y);
     (void)point(&nav, b, n, MOTECH_POINTER_PRESS, other_x, other_y);
     a = point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
-    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == YES, "a press on any other button swipes nothing");
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == YES, "a move under a press on any other button still hovers");
+    (void)point(&nav, b, n, MOTECH_POINTER_RELEASE, x, y);
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, other_x, other_y);
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, other_x + wide, other_y);
+    Test_Check(a.kind == MWUI_ACT_NONE, "a press on any other button swipes nothing");
 }
 
 int main(void)

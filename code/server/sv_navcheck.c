@@ -43,6 +43,7 @@ enum {
     SETTLED = 10,                     /* ticks of a match after which its bots stand */
     RUN_UP = 3,                       /* steps a bot runs before it jumps */
     STILL_STEPS = 20,                 /* steps without a gain that end a try */
+    SETTLE_STEPS = 20,                /* steps in which a body comes to stand or swim */
     GROUNDED = 7,
     SWIMS = 0x1000,
     MEETS_PLAYERS = 0x10000,
@@ -62,7 +63,15 @@ static constexpr float ARRIVED = 30.0F;  /* a bot this near is at a point */
 static constexpr float ARRIVED_HIGH = 75.0F; /* and no further over or under it */
 static constexpr float GAIN = 1.0F;          /* units nearer that count as a gain */
 static constexpr float BODY = 40.96F;        /* the radius of a fighter */
+static constexpr float RAISED = 40.0F;       /* a body starts this far over a floor, clear of a slope, and settles */
+static constexpr float DIVED = 85.0F;        /* the feet of a swimmer are this far under the surface */
 static constexpr float LOST = 4000.0F;       /* a body this far under its start fell out of the arena */
+
+/** An end of a way, in game units. */
+typedef struct Spot {
+    CVector3 at;
+    bool wet; /* at is on the surface of water */
+} Spot;
 
 static struct Check {
     MoTechConsole *console;
@@ -121,6 +130,21 @@ static CVector3 place_of(int32_t index) {
 }
 
 /**
+ * Gives a point of the graph as the end of a way. A deep point is a place in the water and not on its surface.
+ *
+ * @param index Its index, which the graph holds.
+ * @return The end.
+ */
+static Spot spot_of(int32_t index) {
+    enum { WATER = 0x10, DEEP = 0x20 };
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, index);
+    Spot out = {.at = point->position, .wet = (navigation_point_flags(point) & (WATER | DEEP)) != 0};
+    if ((navigation_point_flags(point) & DEEP) != 0)
+        out.at.y += DIVED;
+    return out;
+}
+
+/**
  * Turns a place in metres into game units.
  *
  * @param at The place in metres.
@@ -132,35 +156,16 @@ static CVector3 units(MoTechVec3 at) {
 }
 
 /**
- * Tells whether a body is at the end of its way.
+ * Tells whether a body is at the end of its way. In water it may swim or stand on the bed.
  *
  * @param body The body.
  * @param to The end.
  * @return True when a bot takes it for its next point.
  */
-static bool arrived(const LevelActor *body, CVector3 to) {
-    return hypotf(to.x - body->position0.x, to.z - body->position0.z) < ARRIVED &&
-           fabsf(to.y - body->position0.y) < ARRIVED_HIGH;
-}
-
-/**
- * Makes the body of a fighter that stands or swims at a place.
- *
- * @param from The place.
- * @param swims True for a body in water.
- * @return The body.
- */
-static LevelActor body_at(CVector3 from, bool swims) {
-    LevelActor body = *check.model;
-    body.position0 = from;
-    body.position0.y += GAIN;
-    body.position1 = (CVector3){0};
-    body.attached = nullptr;
-    body.model = nullptr;
-    body.floorHeight = from.y;
-    body.floorDirection = (CVector3){0.0F, 1.0F, 0.0F};
-    body.motionState = swims ? SWIMS : GROUNDED;
-    return body;
+static bool arrived(const LevelActor *body, const Spot *to) {
+    const float under = to->at.y - body->position0.y;
+    return hypotf(to->at.x - body->position0.x, to->at.z - body->position0.z) < ARRIVED &&
+           under > -ARRIVED_HIGH && under < ARRIVED_HIGH + (to->wet ? DIVED : 0.0F);
 }
 
 /**
@@ -193,6 +198,27 @@ static void step_toward(LevelActor *body, CVector3 to, bool rises) {
 }
 
 /**
+ * Makes the body of a fighter and lets it settle at a place, on the ground or in water.
+ *
+ * @param from The place.
+ * @return The body.
+ */
+static LevelActor body_at(const Spot *from) {
+    LevelActor body = *check.model;
+    body.position0 = from->at;
+    body.position0.y += from->wet ? -GAIN : RAISED;
+    body.position1 = (CVector3){0};
+    body.attached = nullptr;
+    body.model = nullptr;
+    body.floorHeight = from->at.y;
+    body.floorDirection = (CVector3){0.0F, 1.0F, 0.0F};
+    body.motionState = 0;
+    for (int i = 0; i < SETTLE_STEPS && ((uint32_t)body.motionState & ((uint32_t)GROUNDED | (uint32_t)SWIMS)) == 0U; ++i)
+        step_toward(&body, body.position0, false);
+    return body;
+}
+
+/**
  * Sends a body from one place to another as a bot steers: straight at the end, on the ground, in the
  * air or in water.
  *
@@ -202,11 +228,11 @@ static void step_toward(LevelActor *body, CVector3 to, bool rises) {
  * @param stopped Receives the last place in metres.
  * @return True when it arrived.
  */
-static bool travel(CVector3 from, CVector3 to, int kind, MoTechVec3 *stopped) {
-    LevelActor body = body_at(from, kind == SWIM);
+static bool travel(const Spot *from, const Spot *to, int kind, MoTechVec3 *stopped) {
+    LevelActor body = body_at(from);
     float nearest = INFINITY;
     float risen = kind == LEAP ? -STEP_TIME * RUN_UP : INFINITY; /* time since the jump */
-    for (int still = 0; still < STILL_STEPS && body.position0.y > from.y - LOST; ++still) {
+    for (int still = 0; still < STILL_STEPS && body.position0.y > from->at.y - LOST; ++still) {
         const bool swims = ((uint32_t)body.motionState & (uint32_t)SWIMS) != 0U;
         const bool stands = ((uint32_t)body.motionState & (uint32_t)GROUNDED) != 0U;
         if (arrived(&body, to) && (stands || swims))
@@ -215,9 +241,10 @@ static bool travel(CVector3 from, CVector3 to, int kind, MoTechVec3 *stopped) {
             risen = 0.0F;
         const bool rises = risen >= 0.0F && risen < g_playerBotJumpAscentLimit;
         const float height = body.position0.y;
-        step_toward(&body, to, rises);
+        const CVector3 aim = {to->at.x, to->at.y - (to->wet ? DIVED : 0.0F), to->at.z};
+        step_toward(&body, aim, rises);
         risen += STEP_TIME;
-        const float left = hypotf(to.x - body.position0.x, to.z - body.position0.z);
+        const float left = hypotf(to->at.x - body.position0.x, to->at.z - body.position0.z);
         const bool falls = !stands && !swims && body.position0.y < height - GAIN;
         if (left < nearest - GAIN || falls)
             still = 0;
@@ -236,7 +263,8 @@ static bool travel(CVector3 from, CVector3 to, int kind, MoTechVec3 *stopped) {
  */
 static void try_link(int32_t from, int32_t to, int kind) {
     MoTechVec3 stopped;
-    if (travel(place_of(from), place_of(to), kind, &stopped))
+    const Spot start = spot_of(from), end = spot_of(to);
+    if (travel(&start, &end, kind, &stopped))
         return;
     const MoTechVec3 a = Sv_NavMetres(place_of(from)), b = Sv_NavMetres(place_of(to));
     fault(stopped, "%s from point %d (%.2f %.2f %.2f) to %d (%.2f %.2f %.2f) stops", KIND_NAMES[kind],
@@ -368,13 +396,14 @@ static unsigned try_edge(int p, int edge) {
     const MoTechNavPoly *next = motech_nav_poly(check.nav, n);
     if (n < p || next->area != poly->area)
         return 0;
-    const int kind = poly->area == MOTECH_NAV_SWIM ? SWIM : WALK;
+    const bool wet = poly->area == MOTECH_NAV_SWIM;
+    const int kind = wet ? SWIM : WALK;
     const MoTechVec3 sum =
         motech_vec3_add(poly->verts[edge], poly->verts[(edge + 1) % poly->vert_count]);
-    const CVector3 gate = units(motech_vec3_scale(sum, 0.5F));
+    const Spot first = {units(middle_of(poly)), wet}, gate = {units(motech_vec3_scale(sum, 0.5F)), wet};
+    const Spot last = {units(middle_of(next)), wet};
     MoTechVec3 stopped;
-    if (!travel(units(middle_of(poly)), gate, kind, &stopped) ||
-        !travel(gate, units(middle_of(next)), kind, &stopped))
+    if (!travel(&first, &gate, kind, &stopped) || !travel(&gate, &last, kind, &stopped))
         fault(stopped, "the edge from polygon %d to %d stops the body", p, n);
     return 1;
 }

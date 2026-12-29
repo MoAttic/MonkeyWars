@@ -14,7 +14,6 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "motech/pack.h"
 #include "qcommon/com_badge_seed.h"
-#include "qcommon/pack_mods.h"
 #include "test_check.h"
 #include "ui/ui_screen.h"
 
@@ -81,24 +80,12 @@ static bool file_has(const char *path, const char *text) {
 /* ---- the game around the reports ------------------------------------------------------------------------------------------ */
 
 static MoTechVfs *s_vfs;
-static const char *s_mod = "";
 static int s_winner = -1, s_shown[4], s_images;
 static char s_keys[4][2][HONORS_KEY_BYTES];
 static bool s_online;
 
 MoTechVfs *Geometry_ModelsVfs(void) {
     return s_vfs;
-}
-int Mods_Current(void) {
-    return 0;
-}
-const char *Mods_Id(int index) {
-    (void)index;
-    return s_mod;
-}
-const char *Mods_Name(int index) {
-    (void)index;
-    return "Arcade";
 }
 bool Net_GameInMatch(void) {
     return s_online;
@@ -222,7 +209,7 @@ static void a_mod(void) {
     memcpy(file->bytes, json, sizeof json);
     file->size = sizeof json - 1;
     Test_Check(motech_vfs_add_layer(s_vfs, "arcade", "mods/arcade") == MOTECH_OK, "the mod mounts");
-    s_mod = "Arcade";
+    Awards_SetMod("Arcade", "Arcade");
     s_online = true;
     Awards_Prepare();
     name_player(0, "MO");

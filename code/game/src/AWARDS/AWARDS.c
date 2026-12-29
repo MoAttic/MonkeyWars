@@ -27,7 +27,6 @@
 #include "motech/render.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
-#include "qcommon/pack_mods.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
@@ -71,6 +70,8 @@ static Game s_games[GAMES_MOST];
 static int s_game_count;
 static size_t s_packs;                /* the packs that were read */
 static char s_mod[PACK_ID_BYTES];     /* the mod that was read, empty for none */
+static char s_mounted[PACK_ID_BYTES]; /* the mod that is mounted, and what the player reads for it */
+static char s_mounted_title[HONORS_NAME_BYTES];
 static Store s_stores[AWARDS_PLAYERS];
 static int s_store_of[AWARDS_PLAYERS] = {-1, -1, -1, -1};
 static MoTechAchievementSink s_sinks[MOTECH_ACHIEVEMENT_SINKS];
@@ -189,20 +190,17 @@ static int read_games(void) {
         find_game(pack->id, pack->title, folder);
     }
     if (status == MOTECH_OK && s_mod[0] != '\0') {
-        find_game(s_mod, Mods_Name(Mods_Current()), "");
+        find_game(s_mod, s_mounted_title, "");
     }
     return status;
 }
 
-/** The mod in force in lower case, as its data file names it, empty for none. */
-static const char *mod_id(void) {
-    static char id[PACK_ID_BYTES];
-    const char *folder = Mods_Id(Mods_Current());
-    Com_Text(id, sizeof id, "%s", folder != nullptr ? folder : "");
-    for (char *at = id; *at != '\0'; at++) {
+void Awards_SetMod(const char *id, const char *title) {
+    Com_Text(s_mounted, sizeof s_mounted, "%s", id != nullptr ? id : "");
+    Com_Text(s_mounted_title, sizeof s_mounted_title, "%s", title != nullptr ? title : "");
+    for (char *at = s_mounted; *at != '\0'; at++) {
         *at = (char)tolower((unsigned char)*at);
     }
-    return id;
 }
 
 /* ---- the profiles --------------------------------------------------------------------------------------------------- */
@@ -623,10 +621,10 @@ void Awards_Prepare(void) {
     if (s_fs == nullptr) {
         return;
     }
-    if (s_packs != Pack_AdditiveCount() || strcmp(s_mod, mod_id()) != 0) {
+    if (s_packs != Pack_AdditiveCount() || strcmp(s_mod, s_mounted) != 0) {
         close_stores();
         drop_badges();
-        Com_Text(s_mod, sizeof s_mod, "%s", mod_id());
+        Com_Text(s_mod, sizeof s_mod, "%s", s_mounted);
         (void)read_games(); /* a refused file is named there */
     }
     for (int player = 0; player < AWARDS_PLAYERS; player++) {
@@ -639,7 +637,7 @@ int Awards_Boot(const char *folder, const MoTechFs *fs) {
     static const HonorsAwards source = {.count = shown_count, .read = read_award};
     s_fs = fs;
     Com_Text(s_folder, sizeof s_folder, "%s", folder);
-    Com_Text(s_mod, sizeof s_mod, "%s", mod_id());
+    Com_Text(s_mod, sizeof s_mod, "%s", s_mounted);
     const int status = read_games();
     if (status != MOTECH_OK) {
         s_fs = nullptr;

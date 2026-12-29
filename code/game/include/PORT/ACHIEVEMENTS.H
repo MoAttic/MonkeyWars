@@ -32,6 +32,13 @@ enum { AWARDS_PLAYERS = 4 };
  */
 int Awards_Boot(const char *folder, const MoTechFs *fs);
 
+/**
+ * Says which mod is mounted. The program calls it whenever it mounts one, also before Awards_Boot.
+ * @param id The folder of the mod, empty or nullptr for none. Its data file names it in lower case.
+ * @param title What the player reads.
+ */
+void Awards_SetMod(const char *id, const char *title);
+
 /** Lets go of the profiles. */
 void Awards_Shutdown(void);
 

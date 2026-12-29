@@ -36,6 +36,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "PORT/RESULTS_AWARDS.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
 #endif
 
@@ -629,11 +630,15 @@ static void medals(void) {
         s_view.seat[0].medal[1] = RESULTS_MEDAL_LAST;
         s_view.seat[2].medals = 1;
         s_view.seat[2].medal[0] = 113;
+        s_view.seat[2].awards = 1;
+        (void)snprintf(s_view.seat[2].award[0], sizeof s_view.seat[2].award[0], "award/4");
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
         const MwuiNode *rows = &root->children[ROWS];
         const MwuiNode *two = &rows[0].children[MEDALS], *one = &rows[2].children[MEDALS];
-        Test_Check(two->kind == MWUI_VBOX && two->child_count == 2 && one->kind == MWUI_VBOX && one->child_count == 1,
-                   "a cell holds each new medal");
+        Test_Check(two->kind == MWUI_VBOX && two->child_count == 2 && one->kind == MWUI_VBOX && one->child_count == 2,
+                   "a cell holds each new medal and under them the new award");
+        pictures(&one->children[1], "award/4");
+        Test_Check(one->children[1].alpha == 150, "an award draws as a medal does");
         pictures(&two->children[0], "0102");
         pictures(&two->children[1], "0151");
         pictures(&one->children[0], "0113");
@@ -645,7 +650,7 @@ static void medals(void) {
         const MwuiNode *lines = &root->children[ROWS + SEATS];
         const MwuiRect *last = box_of(boxes, count, &lines->children[lines->child_count - 1]);
         const MwuiRect *glass = box_of(boxes, count, &root->children[GLASS].children[0]);
-        const MwuiNode *const shown[] = {&two->children[0], &two->children[1], &one->children[0]};
+        const MwuiNode *const shown[] = {&two->children[0], &two->children[1], &one->children[0], &one->children[1]};
         for (size_t i = 0; i < sizeof shown / sizeof shown[0]; i++) {
             const MwuiRect *at = box_of(boxes, count, shown[i]);
             Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= last->x1 && at->x1 <= glass->x1,
@@ -1053,6 +1058,10 @@ static void refusals(void) {
     s_view.seat[1].medals = RESULTS_MAX_MEDALS + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a seat with too many medals refuses the page");
     seat(2);
+    s_view.seat[1].medals = RESULTS_MAX_MEDALS;
+    s_view.seat[1].awards = 1;
+    Test_Check(def->build(def->state, &focus) == nullptr, "and so does one with an award past the last place");
+    seat(2);
     s_view.goal = RESULTS_GOAL_COUNT;
     Test_Check(def->build(def->state, &focus) == nullptr, "an unknown goal refuses the page");
     seat(0);
@@ -1096,7 +1105,14 @@ static void trial_snapshot(void) {
     s_outcome = (TrialOutcome){.reward = 5005, .badge = 45, .unlocked = -1};
     G_ResultsTrialSnapshot(&view);
     Test_Check(view.seats == 1 && view.trial_flags && view.seat[0].team == RESULTS_TEAM_NONE, "one player, counting flags");
-    Test_Check(view.seat[0].medals == 1 && view.seat[0].medal[0] == RESULTS_MEDAL_FIRST, "the new badge is its medal");
+    Test_Check(view.seat[0].medals == 1 && view.seat[0].medal[0] == RESULTS_MEDAL_FIRST && view.seat[0].awards == 0,
+               "the new badge is its medal");
+    char keys[2][HONORS_KEY_BYTES] = {"award/1", "award/2"};
+    G_ResultsSetAwards(0, 2, keys);
+    G_ResultsTrialSnapshot(&view);
+    Test_Check(view.seat[0].medals == 1 && view.seat[0].awards == 1 && strcmp(view.seat[0].award[0], "award/1") == 0,
+               "new awards take the room the medals leave");
+    G_ResultsSetAwards(0, 0, nullptr);
     Test_Check(view.notice == RESULTS_NOTICE_NONE && !view.repeated && strcmp(view.reward, "ACQUIRED INFLATOR") == 0,
                "the reward is named");
 

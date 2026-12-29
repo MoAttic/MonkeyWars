@@ -1290,6 +1290,7 @@ static int hot_reload_vfs(const char *fs_game) {
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     PlayerStore_GameChanged();
+    Awards_SetMod(Mods_Id(Mods_Current()), Mods_Name(Mods_Current()));
     /* Content Options was built before the remount and lists what was mounted then. */
     if (UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && UI_ScreenRefresh(CONTENT_SCREEN_OWNER) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: Content Options did not refresh\n");
@@ -1957,6 +1958,7 @@ static int bind_assets(void) {
         return status;
     }
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    Awards_SetMod(Mods_Id(Mods_Current()), Mods_Name(Mods_Current()));
     const ExpansionsHooks exp_hooks = {
         .active = expansions_active,
         .refresh = expansions_refresh,

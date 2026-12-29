@@ -237,7 +237,7 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
         const int id = from->node->id;
         const MwuiKind kind = from->node->kind;
         const bool turns = kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS;
-        for (int in = MWUI_IN_UP; in <= MWUI_IN_OPTIONS; ++in) {
+        for (int in = MWUI_IN_UP; in <= MWUI_IN_NEXT_PAGE; ++in) {
             const bool pointer = in == MWUI_IN_POINTER_MOVE || in == MWUI_IN_POINTER_PRESS;
             const float x = pointer ? (from->rect.x0 + from->rect.x1) * 0.5f : 0.0f;
             const float y = pointer ? (from->rect.y0 + from->rect.y1) * 0.5f : 0.0f;
@@ -280,6 +280,13 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
                 check(strap ? a.kind == MWUI_ACT_ACTIVATE && a.id == strap
                             : a.kind == MWUI_ACT_NONE,
                       "screen %d row %d presses the strap", owner, id);
+                break;
+            case MWUI_IN_PREV_PAGE:
+            case MWUI_IN_NEXT_PAGE:
+                check(boxes[0].node->sideways
+                          ? a.kind == MWUI_ACT_PAGE && a.delta == (in == MWUI_IN_NEXT_PAGE ? 1 : -1) && nav.focus == id
+                          : a.kind == MWUI_ACT_NONE && nav.focus == id,
+                      "screen %d row %d shifts a sideways page alone", owner, id);
                 break;
             case MWUI_IN_POINTER_MOVE:
             case MWUI_IN_POINTER_PRESS:

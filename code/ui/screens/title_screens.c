@@ -25,7 +25,8 @@ static const struct {
     {"continue", ROM_TEXT_CONTINUE, nullptr},
     /* Port literal for the press page: the cartridge has no PRESS ANY BUTTON string. */
     {"press_any_button", 0, "PRESS ANY BUTTON"},
-    {"arcade_mode", ROM_TEXT_MULTIPLAYER, nullptr},
+    /* Port literal for the main menu arcade row: the cartridge has no ARCADE MODE string. */
+    {"arcade_mode", 0, "ARCADE MODE"},
     /* Port literal for the main menu trials row: the cartridge has no ENTER TRIALS string. */
     {"trials", 0, "ENTER TRIALS"},
     {"stats", ROM_TEXT_PLAYER_STATS, nullptr},

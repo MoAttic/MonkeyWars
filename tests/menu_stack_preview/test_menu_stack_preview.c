@@ -167,12 +167,12 @@ static void test_whoosh_cover(void) {
     puts("ok: the main menu shows the whoosh frame in the sweep");
 }
 
-/* Every title word the cartridge has is the cartridge's own string, in capitals, and the invented copy is gone. */
+/* Each title word is the cartridge's own string or the port's arcade row, in capitals, and the invented copy is gone. */
 static void test_cartridge_words(void) {
     static const struct {
         const char *key;
         const char *words;
-    } rom[] = {{"arcade_mode", "MULTIPLAYER"}, {"stats", "PLAYER STATS"},       {"options", "OPTIONS"},
+    } rom[] = {{"arcade_mode", "ARCADE MODE"},{"stats", "PLAYER STATS"},       {"options", "OPTIONS"},
                {"quit_game", "QUIT GAME"},     {"new_game", "NEW GAME"},
                {"continue", "CONTINUE"},       {"back", "GO BACK"},             {"reset", "YES"},
                {"keep", "NO"}};

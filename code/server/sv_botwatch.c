@@ -25,6 +25,7 @@ enum {
     LEAST_STALL = 2 * TICKS_A_SECOND,
     MOST_SECONDS = 36000,
     ASK_AGAIN = 5 * TICKS_A_SECOND, /* the menus may still open when the match is asked for */
+    MOST_WAIT = 120 * TICKS_A_SECOND, /* a match that does not begin until then never does */
     LINK_KINDS = 12,
     LINK_LIFT = 5,
     STATE_CLIMB = 15,
@@ -48,11 +49,12 @@ typedef struct Sum {
 static struct Watch {
     MoTechConsole *console;
     MoTechVfs *vfs;
-    bool runs;
+    bool runs, failed;
     char demo[PACK_NAME_BYTES + 32]; /* the command that starts the match */
     char arena[PACK_NAME_BYTES];
     uint32_t wanted, seen; /* ticks of play to watch and ticks watched */
     uint32_t pause;        /* ticks until it asks for the match again */
+    uint32_t waited;       /* ticks since it first asked */
     uint64_t alive;        /* ticks of all bots */
     Sum sums[SV_BOT_DEEDS];
     Sv_BotTrack tracks[COM_SEAT_MAX];
@@ -284,9 +286,16 @@ static void watch_bots(void) {
 }
 
 /**
- * Asks for the match, and again while none begins.
+ * Asks for the match, and again while none begins. After a while it gives up.
  */
 static void ask_for_match(void) {
+    if (++watch.waited > MOST_WAIT) {
+        motech_console_print(watch.console, "botwatch: no match begins");
+        watch.failed = true;
+        watch.runs = false;
+        Sys_FrameRequestQuit();
+        return;
+    }
     if (watch.pause == 0) {
         (void)motech_console_exec(watch.console, watch.demo);
         watch.pause = ASK_AGAIN;
@@ -298,6 +307,10 @@ bool Sv_BotWatchRuns(void) {
     return watch.runs;
 }
 
+bool Sv_BotWatchFailed(void) {
+    return watch.failed;
+}
+
 void Sv_BotWatchTick(void) {
     if (!watch.runs)
         return;
@@ -305,6 +318,7 @@ void Sv_BotWatchTick(void) {
         ask_for_match();
         return;
     }
+    watch.waited = 0;
     take_graph();
     watch_bots();
     if (++watch.seen >= watch.wanted)
@@ -340,7 +354,7 @@ static void botwatch_command(MoTechConsole *console, void *user, int argc,
     }
     forget();
     Com_Text(watch.arena, sizeof watch.arena, "%s", argv[3]);
-    Com_Text(watch.demo, sizeof watch.demo, "demo %d 1 \"%s\" frag", bots, argv[3]);
+    Com_Text(watch.demo, sizeof watch.demo, "demo %d 1 \"%s\" bloodlust", bots, argv[3]);
     watch.wanted = (uint32_t)seconds * TICKS_A_SECOND;
     watch.runs = true;
 }

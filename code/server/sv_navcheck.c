@@ -543,7 +543,7 @@ static void ask_for_match(void) {
     }
     if (check.pause == 0) {
         char demo[PACK_NAME_BYTES + 32];
-        Com_Text(demo, sizeof demo, "demo 2 1 \"%s\" frag", Pack_ArenaName((int)check.levels[check.at]));
+        Com_Text(demo, sizeof demo, "demo 2 1 \"%s\" bloodlust", Pack_ArenaName((int)check.levels[check.at]));
         (void)motech_console_exec(check.console, demo);
         check.pause = ASK_AGAIN;
     }

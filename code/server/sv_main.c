@@ -549,7 +549,7 @@ static int serve(bool once) {
     }
     say("server: down after %llu ticks, %llu dropped", (unsigned long long)ticks,
         (unsigned long long)progress.dropped);
-    return Sv_NavCheckFailed() ? EXIT_RUNTIME : EXIT_SUCCESS;
+    return Sv_NavCheckFailed() || Sv_BotWatchFailed() ? EXIT_RUNTIME : EXIT_SUCCESS;
 }
 
 /**

@@ -32,6 +32,13 @@ void Sv_BotWatchClose(void);
  */
 bool Sv_BotWatchRuns(void);
 
+/**
+ * Tells whether a watch ended because no match began.
+ *
+ * @return True for a failed watch.
+ */
+bool Sv_BotWatchFailed(void);
+
 /** Looks at the bots after a tick. The end of the watch asks the server to end. */
 void Sv_BotWatchTick(void);
 

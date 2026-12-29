@@ -249,9 +249,11 @@ static void add_split_row(HeadcountRow row, int value, const MwuiStep *step) {
  * @return That row while the page holds it, else HUMANS, or CONTINUE when nothing turns.
  */
 static int split_focus(int focus, bool turns, bool seated) {
-    const bool row = turns && (focus == HEADCOUNT_ID_HUMANS || focus == HEADCOUNT_ID_BOTS);
-    const bool foot = focus == HEADCOUNT_ID_BACK || (seated && focus == HEADCOUNT_ID_CONTINUE);
-    if (row || foot) {
+    const bool on_split = focus == HEADCOUNT_ID_HUMANS || focus == HEADCOUNT_ID_BOTS;
+    const bool row = turns && on_split;
+    const bool go = seated && focus == HEADCOUNT_ID_CONTINUE;
+    const bool back = focus == HEADCOUNT_ID_BACK;
+    if (row || go || back) {
         return focus;
     }
     if (turns) {

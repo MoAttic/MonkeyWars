@@ -1891,12 +1891,27 @@ static Reach part_reach(R_ModelHandle model, uint32_t part, const float (*bones)
 }
 
 /**
- * Two shells of one model end beside each other with a gap of 0.3 units between their open rims. Each rim gets a lip of two
- * faces on its own bone, so the shells overlap in every pose. The same model as a level piece draws the faces of the pack alone.
+ * Moves the second shell: its lower rim runs from x 25 to 75 in the plane of the first shell.
+ *
+ * @param s Shells.
+ * @param y Where its lower rim lies. The upper rim of the first shell lies at 100.
+ */
+static void shells_part(Shells *s, float y) {
+    for (int i = 4; i < 8; ++i) {
+        s->vertices[i].position[0] = 25.0f + s->vertices[i].position[0] * 0.5f;
+        s->vertices[i].position[1] += y;
+    }
+}
+
+/**
+ * The short rim of one shell lies along the middle of the long rim of another, 0.3 units off, as the housing of a gun lies on
+ * its barrel. The two rims get a lip of two faces on their own bone, so the shells overlap in every pose. The other rims are
+ * outline and keep their place. The same model as a level piece draws the faces of the pack alone.
  */
 static void test_part_lips(void) {
     Shells s;
     shells_init(&s);
+    shells_part(&s, 100.3f);
     const R_ModelHandle model = R_ModelRegister(&s.model);
     Test_Check(model != R_MODEL_INVALID, "a model of two shells registers");
     view_with(0, 0.0f, 0.0f);
@@ -1904,11 +1919,12 @@ static void test_part_lips(void) {
     for (int pose = 0; pose < 2; ++pose) {
         const float lift = (float)pose * 40.0f;
         translation(bones[0], 0.0f, lift, 0.0f);
-        translation(bones[1], 0.0f, lift + 100.3f, 0.0f);
+        translation(bones[1], 0.0f, lift, 0.0f);
         const Reach under = part_reach(model, 0, bones, false), over = part_reach(model, 1, bones, false);
-        Test_Check(under.indices == 6u + 4u * 6u && over.indices == under.indices, "each of the four rims gets two faces");
-        Test_Check(under.high > over.low, "the lips of two neighbours overlap where their shells leave a gap");
-        Test_Check(under.high < lift + 100.3f && over.low > lift + 100.0f, "a lip ends before the face of its neighbour");
+        Test_Check(under.indices == 12 && over.indices == 12, "each of the two rims gets two faces");
+        Test_Check(under.high > over.low, "the lips overlap where the shells leave a gap");
+        Test_Check(under.high < lift + 100.6f && over.low > lift + 99.7f, "a lip reaches a small share of the size");
+        Test_Check(near(under.low, lift) && near(over.high, lift + 200.3f), "a rim that ends in the open keeps its place");
     }
     const Reach level = part_reach(model, 0, bones, true);
     Test_Check(level.indices == 6, "a level piece draws no lip, so it keeps the corners of its bake");
@@ -1918,6 +1934,33 @@ static void test_part_lips(void) {
     const R_ModelHandle glass = R_ModelRegister(&s.model);
     Test_Check(glass != R_MODEL_INVALID && part_reach(glass, 0, bones, false).indices == 6, "a see through part gets no lip");
     R_ModelRelease(glass);
+}
+
+/**
+ * Rims that do not run along each other are outline: one out of reach, one that stands on the other with an end, and one that
+ * begins where the other ends.
+ */
+static void test_part_lips_outline(void) {
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    view_with(0, 0.0f, 0.0f);
+    static const char *const what[3] = {"a rim out of reach gets no lip", "a rim that stands on another gets no lip",
+                                        "a rim that begins where another ends gets no lip"};
+    for (int i = 0; i < 3; ++i) {
+        Shells s;
+        shells_init(&s);
+        shells_part(&s, i == 0 ? 105.0f : 100.0f);
+        if (i == 1) /* only the corner at x 25 stays on the first shell */
+            s.vertices[5].position[1] += 30.0f;
+        for (int v = 4; i == 2 && v < 8; ++v)
+            s.vertices[v].position[0] += 75.0f;
+        const R_ModelHandle model = R_ModelRegister(&s.model);
+        Test_Check(model != R_MODEL_INVALID && part_reach(model, 0, bones, false).indices == 6 &&
+                       part_reach(model, 1, bones, false).indices == 6,
+                   what[i]);
+        R_ModelRelease(model);
+    }
 }
 
 /**
@@ -3106,6 +3149,7 @@ static void run(bool smp) {
     test_level_weld();
     test_level_weld_turned();
     test_part_lips();
+    test_part_lips_outline();
     test_part_lips_none();
     test_level_kept();
     test_level_kept_model();

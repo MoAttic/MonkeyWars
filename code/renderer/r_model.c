@@ -1081,7 +1081,7 @@ static uint32_t lip_corner(ModelPart *part, uint32_t from, const float push[3]) 
 }
 
 /**
- * Adds a lip of two faces to every open rim of a part, wound as the face it goes on from.
+ * Adds a lip of two faces to every rim of a part that meets a rim of another shell, wound as the face it goes on from.
  *
  * @param b Part being built, its own faces done.
  * @param lips Rims of the model.
@@ -1124,7 +1124,7 @@ static bool part_lips(PartBuild *b, const R_Lips *lips) {
  *
  * @param model Pack model.
  * @param source Part to copy.
- * @param lips Open rims of the model, empty for a model with none.
+ * @param lips Rims of the model that meet a rim of another shell, empty for a model with none.
  * @param head Scratch of model->vertex_count entries.
  * @param out Receives the compact part.
  * @return True on success. On failure out holds nothing to free.

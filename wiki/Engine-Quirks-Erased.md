@@ -33,11 +33,12 @@ the symbol is still in the source as shipped.
 ## Thin gaps between the parts of a weapon
 
 - A weapon is several shells on several bones. The faces its player was not meant
-  to see are left out, so a shell ends in an open rim beside the next one and a
-  thin line of the world shows between them.
+  to see are left out, so a shell ends in an open rim. Where two such rims run along
+  each other, a thin line of the world shows between them.
 - `R_LipsFind` in `code/renderer/r_lip.c` finds those rims when the model is
-  registered. Each rim gets a strip that goes on in the plane of its face for
+  registered. Each one gets a strip that goes on in the plane of its face for
   `R_LIP_SHARE` of the size of the model and moves with the bone of the rim.
+- A rim that ends in the open is outline and gets no strip.
 - The body of a fighter is one closed shell, so it has no rims. A gap of one pixel
   between two folded limbs is open space and stays.
 

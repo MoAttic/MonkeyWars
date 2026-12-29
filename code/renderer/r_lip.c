@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Finds the open rims of the shells of a moving model, see r_lip.h. */
+/* Finds where the shells of a moving model end beside each other, see r_lip.h. */
 #include "renderer/r_lip.h"
 
 #include <math.h>
@@ -166,12 +166,109 @@ static bool way_off(const float a[3], const float b[3], const float c[3], float 
 }
 
 /**
- * Marks one side as a rim and adds its way to both of its points. A face that spans bones has no plane of its own, so its
+ * Measures how far a point lies from a line between two ends.
+ * @param p Point.
+ * @param a End of the line.
+ * @param b Other end, not at the first.
+ * @return The distance.
+ */
+static float off_line(const float p[3], const float a[3], const float b[3]) {
+    float along = 0.0f, length = 0.0f;
+    for (int axis = 0; axis < 3; ++axis) {
+        along += (p[axis] - a[axis]) * (b[axis] - a[axis]);
+        length += (b[axis] - a[axis]) * (b[axis] - a[axis]);
+    }
+    const float share = fminf(fmaxf(along / length, 0.0f), 1.0f);
+    float square = 0.0f;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float off = p[axis] - a[axis] - (b[axis] - a[axis]) * share;
+        square += off * off;
+    }
+    return sqrtf(square);
+}
+
+/**
+ * Tells whether two rims run along each other: over some stretch, and not at one point alone, neither leaves the other.
+ * @param rim Ends of a rim.
+ * @param other Ends of a rim of another shell.
+ * @param reach How far apart they may be.
+ * @return True when they do.
+ */
+static bool rims_meet(const float *const rim[2], const float *const other[2], float reach) {
+    float share[2] = {0.0f, 0.0f}, length = 0.0f;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float along = rim[1][axis] - rim[0][axis];
+        length += along * along;
+        for (int k = 0; k < 2; ++k)
+            share[k] += (other[k][axis] - rim[0][axis]) * along;
+    }
+    const float from = fmaxf(fminf(share[0], share[1]) / length, 0.0f);
+    const float to = fminf(fmaxf(share[0], share[1]) / length, 1.0f);
+    if ((to - from) * sqrtf(length) <= reach)
+        return false;
+    float start[3], end[3];
+    for (int axis = 0; axis < 3; ++axis) {
+        start[axis] = rim[0][axis] + (rim[1][axis] - rim[0][axis]) * from;
+        end[axis] = rim[0][axis] + (rim[1][axis] - rim[0][axis]) * to;
+    }
+    return off_line(start, other[0], other[1]) <= reach && off_line(end, other[0], other[1]) <= reach;
+}
+
+/**
+ * Finds the ends of a side.
+ * @param s Search.
+ * @param side The side.
+ * @param ends Receives the places of its two corners.
+ */
+static void side_ends(const Search *s, const Side *side, const float *ends[2]) {
+    const uint16_t *face = &s->model->indices[side->face];
+    for (uint32_t k = 0; k < 2u; ++k)
+        ends[k] = s->model->vertices[face[(side->turn + k) % 3u]].position;
+}
+
+/**
+ * Tells whether a rim of another shell runs along a rim.
+ * @param s Search whose sides are the rims alone.
+ * @param side The rim.
+ * @param reach How far apart they may be.
+ * @return True when one does.
+ */
+static bool rim_joins(Search *s, const Side *side, float reach) {
+    const uint32_t own = shell_of(s, side->low);
+    const float *ends[2], *other[2];
+    side_ends(s, side, ends);
+    for (size_t i = 0; i < s->side_count; ++i) {
+        if (shell_of(s, s->sides[i].low) == own)
+            continue;
+        side_ends(s, &s->sides[i], other);
+        if (rims_meet(ends, other, reach))
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Keeps the sides only one face has.
+ * @param s Search with its sides in order.
+ */
+static void rims_keep(Search *s) {
+    size_t kept = 0;
+    for (size_t i = 0, end = 0; i < s->side_count; i = end) {
+        for (end = i + 1u; end < s->side_count && side_order(&s->sides[i], &s->sides[end]) == 0; ++end) {
+        }
+        if (end == i + 1u)
+            s->sides[kept++] = s->sides[i];
+    }
+    s->side_count = kept;
+}
+
+/**
+ * Marks a rim that gets a lip and adds its way to both of its points. A face that spans bones has no plane of its own, so its
  * sides are none.
  * @param s Search.
  * @param side The side.
  * @param rim Receives the mark.
- * @return True when it is a rim.
+ * @return True when it gets one.
  */
 static bool rim_mark(Search *s, const Side *side, bool *rim) {
     const uint16_t *face = &s->model->indices[side->face];
@@ -207,20 +304,18 @@ static float model_size(const Pack_Model *model) {
 }
 
 /**
- * Marks the sides only one face has and gives every vertex on them its way.
+ * Marks the rims that run along a rim of another shell and gives every vertex on them its way.
  * @param s Search with its sides in order.
  * @param out Receives the rims.
- * @return True when there is a rim.
+ * @return True when there is one.
  */
 static bool rims_find(Search *s, R_Lips *out) {
-    bool any = false;
-    for (size_t i = 0; i < s->side_count; ++i) {
-        const bool before = i > 0 && side_order(&s->sides[i - 1u], &s->sides[i]) == 0;
-        const bool after = i + 1u < s->side_count && side_order(&s->sides[i], &s->sides[i + 1u]) == 0;
-        if (!before && !after && rim_mark(s, &s->sides[i], out->rim))
-            any = true;
-    }
     const float reach = model_size(s->model) * R_LIP_SHARE;
+    bool any = false;
+    rims_keep(s);
+    for (size_t i = 0; i < s->side_count; ++i)
+        if (rim_joins(s, &s->sides[i], reach) && rim_mark(s, &s->sides[i], out->rim))
+            any = true;
     for (uint32_t v = 0; v < s->model->vertex_count; ++v) {
         const float *sum = s->sum[s->point[v]];
         const float length = sqrtf(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
@@ -230,6 +325,12 @@ static bool rims_find(Search *s, R_Lips *out) {
     return any;
 }
 
+/**
+ * Finds the open rims of a model that run along a rim of another shell.
+ * @param model Pack model whose references all land inside its arrays.
+ * @param out Receives the rims. R_LipsFree empties it.
+ * @return True, or false when memory ran out. out is then empty.
+ */
 bool R_LipsFind(const Pack_Model *model, R_Lips *out) {
     *out = (R_Lips){0};
     if (model->bone_count < 2u)
@@ -267,6 +368,10 @@ bool R_LipsFind(const Pack_Model *model, R_Lips *out) {
     return ok;
 }
 
+/**
+ * Frees the rims of a model.
+ * @param lips Rims to empty.
+ */
 void R_LipsFree(R_Lips *lips) {
     free(lips->rim);
     free(lips->push);

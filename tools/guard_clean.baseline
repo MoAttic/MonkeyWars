@@ -143,7 +143,6 @@ clean.boolean-chain code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 5
 clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPHICSETTYPE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
 clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
-clean.boolean-chain code/game/src/MENU/PAK/ACTION/PAK_ACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1

@@ -24,8 +24,6 @@ constexpr float FRAME = 1.0f / 30.0f;
 constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND}, WORLD_RATE = {240, MOTECH_NS_PER_SECOND};
 constexpr float TURN_SPEED = 15.0f; /* radians in a second, far more than a limb of a body can stop */
 constexpr float SLACK = 0.1222f;    /* radians that the solver gives a joint under that force: 7 degrees */
-constexpr float SPIKE = 0.20f;      /* radians that no joint goes past its reach in any frame of a fall */
-constexpr int GIVE = 3;             /* frames in a row that a joint that is no hinge may be past the slack */
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
@@ -320,8 +318,7 @@ typedef struct DollReach {
     uint32_t bone;
 } DollReach;
 
-/* A whole body is thrown onto the floor. Once its start has eased in, no elbow and no knee is ever past its reach. Another joint
- * may give for a moment as the floor hits it, though never far. */
+/* A whole body is thrown onto the floor. Once its start has eased in, no joint is ever past its reach. */
 static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fighter *fighter, const MoTechPose *starts) {
     static const MoTechVec3 pushes[] = {{12, 4, 0}, {-9, 7, 6}, {0, 3, -14}, {5, 12, 9}};
     float worst = -INFINITY;
@@ -345,12 +342,10 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 most = past > most.past ? (DollReach){past, b} : most;
                 out[b] = past <= SLACK ? 0 : out[b] + 1;
                 longest = out[b] > longest ? out[b] : longest;
-                const uint32_t anatomy = fighter->bones[b].anatomy;
-                const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
-                if (past > SPIKE || out[b] == (hinge ? 1 : GIVE + 1)) {
+                if (out[b] == 1) {
                     ++s_wrong;
                     (void)fprintf(stderr, "%s: throw %zu bends %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
-                                  fighter->joints[fighter->bones[b].joint].name, anatomy, (double)past * 57.2958, f);
+                                  fighter->joints[fighter->bones[b].joint].name, fighter->bones[b].anatomy, (double)past * 57.2958, f);
                 }
             }
         }
@@ -397,6 +392,12 @@ static void measures(void) {
     } bends[] = {{2, 1, 0.9f, -1.0f}, {2, 1, 1.6f, 0.55f},  {2, 0, 0.6f, -1.0f}, {2, 0, 1.2f, 0.41f},  {5, 0, -1.5f, -1.0f},
                  {5, 0, 0.6f, 0.6f},  {12, 0, 1.5f, -1.0f}, {12, 0, -0.6f, 0.6f}, {4, 0, -2.0f, -1.0f}, {4, 0, 1.2f, 0.33f},
                  {11, 0, -1.8f, -1.0f}, {11, 0, 0.8f, 0.45f}, {4, 1, 1.8f, 0.4f}};
+    /* a wrist bent to the front and to a side at once, 6 degrees from the nearest place it may take. Out from the middle it is 8.4 */
+    const MoTechRagdollJoint wrist = {
+        .bend_min = -1.134464f, .bend_max = 1.134464f, .side_min = -0.436332f, .side_max = 0.436332f, .twist = 1.0f};
+    const float swung = 0.422751f;
+    const MoTechQuat slant = motech_quat(0.0f, 0.5f * swung, 0.866025f * swung, sqrtf(1.0f - swung * swung));
+    Test_Check(fabsf(DollReach_Ball(&wrist, slant) - 0.10472f) < 0.002f, "a slanted bend counts to the nearest edge of the oval");
     make_figure(&rig, &LAYOUTS[0]);
     for (size_t i = 0; i < sizeof bends / sizeof bends[0]; ++i) {
         MoTechPose joints[PART_COUNT];

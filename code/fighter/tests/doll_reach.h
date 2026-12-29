@@ -31,6 +31,25 @@ static inline float DollReach_Rises(float along_axis, float most) {
     return most < 1.5f ? asinf(fminf(fmaxf(along_axis, -1.0f), 1.0f)) - most - REACH_OVAL : -INFINITY;
 }
 
+/* Radians that a swing lies past an oval, to the nearest place of its edge. The way out from the middle is longer than that where the
+ * oval is narrow. off is the swing, and most_y and most_z are the sines of half the angles where the oval ends. */
+static inline float DollReach_Oval(MoTechQuat off, float most_y, float most_z) {
+    const float y = fabsf(off.y), z = fabsf(off.z);
+    float low = 0.0f, high = sqrtf(most_y * most_y * y * y + most_z * most_z * z * z);
+    float edge_y = y, edge_z = z;
+    for (int i = 0; i < 32; ++i) { /* the nearest place lies on the one curve through both that this number names */
+        const float middle = 0.5f * (low + high);
+        const float share_y = most_y / (middle + most_y * most_y), share_z = most_z / (middle + most_z * most_z);
+        const bool outside = share_y * y * share_y * y + share_z * z * share_z * z > 1.0f;
+        low = outside ? middle : low;
+        high = outside ? high : middle;
+        edge_y = most_y * share_y * y;
+        edge_z = most_z * share_z * z;
+    }
+    const float edge_w = sqrtf(fmaxf(1.0f - edge_y * edge_y - edge_z * edge_z, 0.0f));
+    return 2.0f * acosf(fminf(y * edge_y + z * edge_z + fabsf(off.w) * edge_w, 1.0f));
+}
+
 /* The same for a ball. turn is the bone as its joint sees it, x along the straight limb, y the way it flexes and z to a side.
  * The reach is an oval cone around the middle of the range, and the twist counts from that middle too. */
 static inline float DollReach_Ball(const MoTechRagdollJoint *bound, MoTechQuat turn) {
@@ -43,10 +62,11 @@ static inline float DollReach_Ball(const MoTechRagdollJoint *bound, MoTechQuat t
     const float twist = 2.0f * fabsf(atan2f(whole * off.x, whole * off.w));
     off = motech_quat_mul(off, motech_quat_normalize(motech_quat(-off.x, 0.0f, 0.0f, off.w)));
     const float swung = fminf(sqrtf(off.y * off.y + off.z * off.z), 1.0f);
-    const float across = off.y / sinf(0.5f * half_side), flexed = off.z / sinf(0.5f * half_bend);
+    const float most_y = sinf(0.5f * half_side), most_z = sinf(0.5f * half_bend);
+    const float across = off.y / most_y, flexed = off.z / most_z;
     const float share = sqrtf(across * across + flexed * flexed); /* 1 on the edge of the cone */
-    const float edge = share > 0.0f ? 2.0f * asinf(fminf(swung / share, 1.0f)) : 0.0f;
-    const float cone = share > 0.0f ? 2.0f * asinf(swung) - edge : -half_side;
+    const float within = share > 0.0f ? 2.0f * (asinf(swung) - asinf(fminf(swung / share, 1.0f))) : -half_side;
+    const float cone = share > 1.0f ? DollReach_Oval(off, most_y, most_z) : within;
     /* and on its own, whatever cone holds it: not to the back, nor to a side, past what the range names */
     const MoTechVec3 way = motech_quat_rotate(turn, motech_vec3(1.0f, 0.0f, 0.0f));
     const float bent = fmaxf(DollReach_Rises(-way.y, -bound->bend_min), DollReach_Rises(way.y, bound->bend_max));

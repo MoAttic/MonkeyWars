@@ -113,7 +113,7 @@ static const char *fit(Arm *arm, ArmsPart part, Pack_Model *model) {
         float (**inverse)[16] = &arm->inverse[detail];
         if (model->bone_count != arm->spec->views[detail].joint_count)
             return "has another number of joints than its rig";
-        if (*inverse == NULL) {
+        if (*inverse == NULL && model->bone_count > 0) {
             *inverse = malloc((size_t)model->bone_count * sizeof **inverse);
             if (*inverse == NULL)
                 G_Fatal("Arms: no memory for %s", arm->weapon->name);

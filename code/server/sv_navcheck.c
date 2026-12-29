@@ -589,7 +589,25 @@ static void try_route(int32_t hub, MoTechVec3 place, const char *name, unsigned 
 }
 
 /**
- * Searches the routes from the first start to every start and pickup and back. Any two of them are
+ * Searches the routes between the first start and the flag and the bases.
+ *
+ * @param hub The point of the first start.
+ * @param spawns The places of the arena.
+ * @return The number of places, 0 for an arena without a flag.
+ */
+static unsigned try_capture_routes(int32_t hub, const LevelSpawns *spawns) {
+    if (spawns->base_count == 0)
+        return 0;
+    try_route(hub, motech_vec3(spawns->flag[0], spawns->flag[1], spawns->flag[2]), "flag", 0);
+    for (uint32_t i = 0; i < spawns->base_count; ++i) {
+        const float *p = spawns->bases[i];
+        try_route(hub, motech_vec3(p[0], p[1], p[2]), "base", i);
+    }
+    return spawns->base_count + 1;
+}
+
+/**
+ * Searches the routes from the first start to every start, pickup, flag and base and back. Any two of them are
  * joined when none is missing.
  *
  * @param arena The arena.
@@ -613,7 +631,7 @@ static unsigned try_routes(const Pack_Arena *arena) {
         const float *p = spawns.items[i].position;
         try_route(hub, motech_vec3(p[0], p[1], p[2]), "pickup", i);
     }
-    return spawns.start_count + spawns.item_count;
+    return spawns.start_count + spawns.item_count + try_capture_routes(hub, &spawns);
 }
 
 /**

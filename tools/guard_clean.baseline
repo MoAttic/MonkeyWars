@@ -255,7 +255,7 @@ clean.boolean-chain code/ui/ui_console.c 2
 clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
 clean.boolean-chain code/ui/ui_scene.c 18
-clean.boolean-chain code/ui/ui_text.c 6
+clean.boolean-chain code/ui/ui_text.c 5
 clean.boolean-chain packaging/native/inst_audio.c 5
 clean.boolean-chain packaging/native/inst_cart_layouts.c 1
 clean.boolean-chain packaging/native/inst_catalog_cart.c 9
@@ -497,7 +497,7 @@ clean.function-complexity code/ui/ui_assets.c 11
 clean.function-complexity code/ui/ui_console.c 9
 clean.function-complexity code/ui/ui_scene.c 129
 clean.function-complexity code/ui/ui_screen.c 1
-clean.function-complexity code/ui/ui_text.c 10
+clean.function-complexity code/ui/ui_text.c 7
 clean.function-complexity packaging/native/inst_assets.c 62
 clean.function-complexity packaging/native/inst_audio.c 17
 clean.function-complexity packaging/native/inst_cart_layouts.c 10

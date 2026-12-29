@@ -56,6 +56,7 @@ static inline float Bleed_Mean(const BleedLevel *from, uint32_t width, size_t va
 
 static inline BleedAtlas Bleed_Open(const uint8_t *rgba, uint32_t width, uint32_t height) {
     BleedAtlas atlas = {0};
+    Test_Check(width > 0 && height > 0, "the atlas has texels");
     for (; atlas.count < BLEED_LEVELS; ++atlas.count) {
         BleedLevel *level = &atlas.level[atlas.count];
         const BleedLevel *above = atlas.count > 0 ? level - 1 : nullptr;

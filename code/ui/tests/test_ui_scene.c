@@ -1320,6 +1320,21 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
 }
 
 /**
+ * Tells whether a draw shows a bank of the menu font other than the white one.
+ * @param assets the assets
+ * @param pixels the pixels the draw shows
+ * @return true for one of those banks
+ */
+static bool gold_bank(const UI_Assets *assets, const uint8_t *pixels)
+{
+    const UI_Font *font = UI_AssetsFont(assets);
+    for (int b = 0; b < font->metrics.bank_count; ++b)
+        if (b != UI_FONT_STYLE_HIGHLIGHT && font->banks[b]->rgba == pixels)
+            return true;
+    return false;
+}
+
+/**
  * Checks the rows of a pause scene: the white bank at full opacity, a flat bar under the focused row and no row skin, and a
  * disabled row in its own tint.
  * @param theme the theme
@@ -2675,7 +2690,7 @@ int main(void)
                "a plain prompt draws no button box or focus bar");
     float plain_glyph_h = 0.0f;
     for (int i = 0; i < rec.count; ++i)
-        plain_glyph_h = rec.log[i].pixels == font_px ? fmaxf(plain_glyph_h, rec.log[i].dst.h) : plain_glyph_h;
+        plain_glyph_h = gold_bank(assets, rec.log[i].pixels) ? fmaxf(plain_glyph_h, rec.log[i].dst.h) : plain_glyph_h;
     UI_SceneClearAll();
 
     static const MwuiNode large_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1,
@@ -2688,14 +2703,14 @@ int main(void)
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the large plain prompt draws");
     float large_glyph_h = 0.0f;
     for (int i = 0; i < rec.count; ++i)
-        large_glyph_h = rec.log[i].pixels == font_px ? fmaxf(large_glyph_h, rec.log[i].dst.h) : large_glyph_h;
+        large_glyph_h = gold_bank(assets, rec.log[i].pixels) ? fmaxf(large_glyph_h, rec.log[i].dst.h) : large_glyph_h;
     Test_Check(plain_glyph_h > 0.0f && near(large_glyph_h / plain_glyph_h, TITLE_PROMPT_LETTERS, 0.02f),
                "a plain prompt with larger letters draws its glyphs that much taller");
     UI_SceneRow large_row;
     Test_Check(row_of(UI_LAYER_MENU, 5, &large_row), "the large plain prompt lists its row");
     for (int i = 0; i < rec.count; ++i) {
         const Draw *glyph = &rec.log[i];
-        if (glyph->pixels != font_px)
+        if (!gold_bank(assets, glyph->pixels))
             continue;
         Test_Check(glyph->dst.x >= large_row.x0 * 640.0f - 0.5f && glyph->dst.x + glyph->dst.w <= large_row.x1 * 640.0f + 0.5f &&
                        glyph->dst.y >= large_row.y0 * 480.0f - 0.5f &&
@@ -2711,7 +2726,7 @@ int main(void)
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the faded plain prompt draws");
     bool saw_faded_glyph = false;
     for (int i = 0; i < rec.count; ++i) {
-        if (rec.log[i].pixels == font_px && rec.log[i].color[0] > 0 && rec.log[i].color[3] >= 120 &&
+        if (gold_bank(assets, rec.log[i].pixels) && rec.log[i].color[0] > 0 && rec.log[i].color[3] >= 120 &&
             rec.log[i].color[3] <= 135)
             saw_faded_glyph = true;
     }
@@ -2749,9 +2764,9 @@ int main(void)
     bool saw_image_alpha = false, saw_glyph_alpha = false, saw_opaque_glyph = false;
     for (int i = 0; i < rec.count; ++i) {
         saw_image_alpha = saw_image_alpha || (rec.log[i].pixels == image_px && rec.log[i].color[3] == 0x96);
-        saw_glyph_alpha = saw_glyph_alpha || (rec.log[i].pixels == font_px && rec.log[i].color[0] == 255 &&
+        saw_glyph_alpha = saw_glyph_alpha || (gold_bank(assets, rec.log[i].pixels) && rec.log[i].color[0] == 255 &&
                                               rec.log[i].color[3] == 175);
-        saw_opaque_glyph = saw_opaque_glyph || (rec.log[i].pixels == font_px && rec.log[i].color[0] == 255 &&
+        saw_opaque_glyph = saw_opaque_glyph || (gold_bank(assets, rec.log[i].pixels) && rec.log[i].color[0] == 255 &&
                                                 rec.log[i].color[3] == 255);
     }
     Test_Check(saw_image_alpha, "an image node draws at its alpha");

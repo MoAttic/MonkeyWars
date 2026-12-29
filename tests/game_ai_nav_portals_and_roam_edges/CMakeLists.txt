@@ -1,12 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Bot navigation edge cases over the real units: portal search and costs, ballistic aim, patrol and roam, pickups,
 # state and weapon choice, targeting and strafing.
-cmake_minimum_required(VERSION 3.28)
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(RageGameAiNavEdgeTests LANGUAGES C)
-    enable_testing()
-endif()
-
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(nav "${root}/code/game/src/AI/NAV")
 set(search_units
@@ -54,6 +48,7 @@ function(add_nav_edge_test name)
     else()
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
     endif()
+    target_link_libraries(${target} PRIVATE rw_modes)
     if(UNIX)
         target_link_libraries(${target} PRIVATE m)
     endif()

@@ -1,4 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/REC.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
@@ -91,7 +92,7 @@ static s32 notices(AiController *brain, SharedPlayer *target, s32 *distance, con
     } else if (!huntsAnywhere(brain)) {
         return 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn && target->record->fragTagEnabled) weigh(distance, FAVORED_WEIGHT);
+    if (G_IsMonkey(target->record)) weigh(distance, FAVORED_WEIGHT);
     if (Player_IsHumanSeat(target)) weigh(distance, FAVORED_WEIGHT);
     return Route_GetRouteRelation(&g_navigationGraph, brain->current, ((AiController *)target->aiController)->current) != 0;
 }

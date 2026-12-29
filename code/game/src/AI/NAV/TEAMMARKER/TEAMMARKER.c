@@ -1,4 +1,5 @@
 #include "COMMON/RENDERCOUNTERS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -21,14 +22,12 @@
 extern f32 Scaled_GetScaledAggression(void *controller);
 
 s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
-    CGameStatus *counters;
     f32 seekThreshold;
 
-    counters = &g_gameSettings.counters;
-    if (counters->m_bCTFOn == 0) {
+    if (!G_CaptureRuns()) {
         return 0;
     }
-    if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(*(void **)controller))->record))->fragTagEnabled != 0) {
+    if (G_HasFlag(((SharedPlayer *)(*(void **)controller))->record)) {
         return 0;
     }
     if (Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]) != 0) {
@@ -43,7 +42,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
 
 s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller);
 s32 Nav_EvaluateCaptureFlagMarkerSearch(void **controller) {
-    if (g_gameSettings.counters.m_bCTFOn != 0) {
+    if (G_CaptureRuns()) {
         Nav_ShouldSeekUnclaimedTeamMarker(controller);
     }
     return 1;

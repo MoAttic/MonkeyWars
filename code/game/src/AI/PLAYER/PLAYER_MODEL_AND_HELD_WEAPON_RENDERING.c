@@ -1,4 +1,5 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
@@ -53,8 +54,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 
     value = 102;
     if (g_gameSettings.local != 0) {
-        if ((g_gameSettings.counters.m_bFragTagOn != 0) &&
-            (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)) {
+        if (G_IsMonkey(((SharedPlayer *)player)->record)) {
 #line 52
             value = g_fragTagModelId;
         } else {

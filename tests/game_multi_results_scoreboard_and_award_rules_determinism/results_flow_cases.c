@@ -5,6 +5,7 @@
 #include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "match_roles.h"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
@@ -135,8 +136,7 @@ void Case_TrialPresentation(void) {
             Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0xA5);
             g_gameSettings.controllerMode = (u8)after[i].mode;
             g_gameSettings.counters.humanWon = after[i].won;
-            g_gameSettings.counters.m_bCTFOn = 1;
-            g_gameSettings.counters.m_bFragTagOn = 1;
+            Test_Roles(r == 0 ? ROLES_CAPTURE_THE_FLAG : ROLES_FRAG_TAG);
             g_selectedLevelId = after[i].level;
             g_log.top = RESULTS_OWNER_PREVIEW;
             const MwuiActionKind kind = rows[r] ? MWUI_ACT_ACTIVATE : MWUI_ACT_BACK;
@@ -145,8 +145,8 @@ void Case_TrialPresentation(void) {
             Test_Check(g_log.releases == 1 && g_log.top == after[i].next &&
                            g_log.character_pick == after[i].picks,
                        "the ladder and the mode pick what follows");
-            Test_Check(!g_gameSettings.counters.m_bCTFOn && !g_gameSettings.counters.m_bFragTagOn,
-                       "no rule carries over");
+            Test_Check(!G_CaptureRuns() && !G_FragTagRuns(),
+                       "no role carries over");
         }
     }
 }

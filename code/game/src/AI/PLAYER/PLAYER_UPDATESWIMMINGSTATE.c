@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -156,7 +157,7 @@ block_25:
             player->movementSpeed *= g_playerClimbSpeedDamping;
             player->sideSpeed *= g_playerClimbSpeedDamping;
             game = &g_gameSettings;
-            if ((game->local != 0) && ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 1) || (game->counters.m_bFragTagOn == 0))) {
+            if ((game->local != 0) && !G_IsMonkey(player->record)) {
 #line 151
                 surfaceFlagsOrActorKind = player->actor.motionState;
                 if ((u32)surfaceFlagsOrActorKind & 0x200u) {

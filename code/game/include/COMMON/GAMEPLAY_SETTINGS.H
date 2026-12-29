@@ -32,12 +32,11 @@ struct Shared_PlayerSettingsRecord {
     u8 controllerFlag; /* +0x82: controller option flag */
     u8 selection; /* +0x83: selection byte of the control view */
     union {
-        u8 name[13]; /* +0x84: localized player label, through +0x90. */
+        u8 name[12]; /* +0x84: localized player label, over the marks below. */
         struct {
             u8 labelReserved[9];
             u8 counted; /* +0x8D: the result of this player was counted */
             u8 roundEnded; /* +0x8E: the round ended for this player */
-            u8 fragTagEnabled; /* +0x8F: frag tag flag of the player */
             s8 assigned; /* +0x90: frag tag assignment of the player */
         };
     };

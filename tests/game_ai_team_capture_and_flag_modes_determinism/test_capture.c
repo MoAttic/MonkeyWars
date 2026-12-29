@@ -18,11 +18,11 @@ static void boot_flag(void) {
 static void check_start(void) {
     boot_flag();
     const CGameStatus *rules = World_Rules();
-    Test_Check(rules->m_bCTFOn == 1 && rules->teams == 1 && rules->m_bFragTagOn == 0,
+    Test_Check(G_CaptureRuns() && rules->teams == 1 && !G_FragTagRuns(),
                "a flag match is a team match");
     Test_Check(rules->otherLimit == 10 && rules->timeLimit == 900.0f,
                "the match takes its limits from the settings");
-    Test_Check(rules->m_CTFPlayerWithFlag == 0 && rules->elapsed == 0 && rules->round == 0,
+    Test_Check(!G_FlagIsCarried() && rules->elapsed == 0 && rules->round == 0,
                "the match starts clean");
     for (int team = 0; team < 5; ++team) {
         Test_Check(rules->scores[team] == 0 && rules->counts[team] == 0,
@@ -34,7 +34,7 @@ static void check_claim(void) {
     boot_flag();
     g_w.players[2].health = 0;
     World_ClaimFlag(2, 0);
-    Test_Check(World_OnlyIt() == -1 && World_Rules()->m_CTFPlayerWithFlag == 0,
+    Test_Check(World_OnlyIt() == -1 && !G_FlagIsCarried(),
                "a dead player takes no flag");
 
     World_SpawnFlag();
@@ -42,7 +42,7 @@ static void check_claim(void) {
 
     World_ForgetEvents();
     World_ClaimFlag(1, 1);
-    Test_Check(World_OnlyIt() == 1 && World_Rules()->m_CTFPlayerWithFlag == 1,
+    Test_Check(World_OnlyIt() == 1 && G_FlagIsCarried(),
                "the claim makes one carrier");
     Test_Check(World_Events(EVENT_MESSAGE) == SEATS - 1, "every other player is told");
     World_SpawnFlag();
@@ -62,7 +62,7 @@ static void check_drop(void) {
 
     World_ForgetEvents();
     World_Kill(3);
-    Test_Check(World_OnlyIt() == 1 && World_Rules()->m_CTFPlayerWithFlag == 1,
+    Test_Check(World_OnlyIt() == 1 && G_FlagIsCarried(),
                "the death of another player leaves the flag");
     Test_Check(World_Events(EVENT_ACTOR_STATE) == 0, "and leaves the flag actor alone");
 
@@ -70,7 +70,7 @@ static void check_drop(void) {
     World_Kill(1);
     Test_Check(World_OnlyIt() == -1 && World_Record(1)->assigned == 0,
                "a dead carrier drops the flag");
-    Test_Check(World_Rules()->m_CTFPlayerWithFlag == 0, "the flag is free at once");
+    Test_Check(!G_FlagIsCarried(), "the flag is free at once");
     Test_Check(World_Events(EVENT_ACTOR_STATE) == 1 && World_Last(EVENT_ACTOR_STATE) == 1,
                "the flag actor returns");
     Test_Check(World_Events(EVENT_MESSAGE) == SEATS &&
@@ -104,7 +104,7 @@ static void check_capture_touch(void) {
                    "a touch is one capture");
         Test_Check(World_OnlyIt() == -1 && World_Record(team)->assigned == 1,
                    "the captor gives up the flag and waits");
-        Test_Check(rules->m_CTFPlayerWithFlag == 0 && rules->m_CTFMode == STEP_REVIVE,
+        Test_Check(!G_FlagIsCarried() && rules->m_CTFMode == STEP_REVIVE,
                    "the flag round starts over");
         Test_Check(World_Last(EVENT_SOUND) == cues[team], "the capture plays the cue of the team");
         Test_Check(World_Events(EVENT_MESSAGE) == SEATS, "every player is told of the capture");
@@ -149,7 +149,7 @@ static void check_release_steps(void) {
                "with nobody left in the round nothing moves");
 
     boot_flag();
-    World_Rules()->m_bCTFOn = 0;
+    G_RolesEnd();
     World_Record(2)->assigned = 1;
     World_Release();
     Test_Check(World_Record(2)->assigned == 1, "a match without the flag rule releases nobody");

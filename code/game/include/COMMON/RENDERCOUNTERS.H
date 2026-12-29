@@ -13,7 +13,6 @@ typedef struct CGameStatus_t {
     s32 round;
     s32 scores[5];
     s32 counts[5];
-    s32 m_bFragTagOn;
     s32 m_FragTagLimit; /* +0x58: Random_InitGameStatus_Rendercounters stores its third argument here */
     s32 m_FragTagPlayerPos;
     s32 m_FragTagPlayerChosen;
@@ -22,9 +21,7 @@ typedef struct CGameStatus_t {
     s32 mask;
     s32 m_nFragTagSkin; /* +0x70: lw in Player_BeginJump, lbu at +0x73 in Player_DrawTintedPlayer_Rendercounters */
     s32 m_FragTagMode;
-    s32 m_bCTFOn;
     s32 otherLimit;
-    s32 m_CTFPlayerWithFlag;
     s32 m_CTFMode;
     s32 first, m_bCreditsSeenOnce;
     s32 m_bPhoenixRoomActive; /* +0x90 */

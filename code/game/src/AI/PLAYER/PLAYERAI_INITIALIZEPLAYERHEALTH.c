@@ -1,5 +1,6 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -160,7 +161,7 @@ struct Shared_World;
 #include "TRIALS/BOSS_MATCH.H"
 extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
 
-/* m_bFragTagOn and enabled of g_gameSettings.counters are game option words, read through an option view. */
+/* enabled of g_gameSettings.counters is a game option word, read through an option view. */
 typedef struct { s32 enabled; } GameOption;
 static inline s32 optionEnabled(GameOption *option) {
     return option->enabled;
@@ -190,7 +191,7 @@ void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     ActorTemplate *model;
     s32 id;
     id = player->slot;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1) id = 19;
+    if (G_IsMonkey(player->record)) id = 19;
     model = findModel(11, id);
     if (model == 0) {
         model = findModel(11, -1);
@@ -198,7 +199,7 @@ void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     }
     ((player->actor.definition) = (model));
     player->actor.scale.x = model->x; player->actor.scale.y = model->y; player->actor.scale.z = model->z;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 0) {
+    if (G_IsMonkey(player->record)) {
         player->health = 2560;
         player->actor.behavior.health = 2560;
         return;

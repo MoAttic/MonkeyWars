@@ -19,6 +19,7 @@
 #include "motech/status.h"
 #include "ui/ui_screen.h"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -209,8 +210,7 @@ static void check_post_result_screen(void)
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         memset(&g_gameSettings, 0, sizeof g_gameSettings);
         g_gameSettings.counters.humanWon = rows[i].won;
-        g_gameSettings.counters.m_bCTFOn = 1;
-        g_gameSettings.counters.m_bFragTagOn = 1;
+        Test_Roles(i % 2 == 0 ? ROLES_CAPTURE_THE_FLAG : ROLES_FRAG_TAG);
         g_gameSettings.controllerMode = (u8)rows[i].mode;
         g_selectedLevelId = rows[i].level;
         s_opened = 0;
@@ -218,7 +218,7 @@ static void check_post_result_screen(void)
         Achieve_SelectPostResultScreen();
         Test_Check(s_opened == rows[i].screen && s_character_opens == (rows[i].screen == CHARACTER),
                    "the win, level and mode pick the next screen");
-        Test_Check(g_gameSettings.counters.m_bCTFOn == 0 && g_gameSettings.counters.m_bFragTagOn == 0,
+        Test_Check(!G_CaptureRuns() && !G_FragTagRuns(),
                    "the match modes are cleared");
     }
 }

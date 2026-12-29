@@ -41,7 +41,7 @@ foreach(name hazard_devices turrets special_ai)
     # The game headers are older C than the test's own units.
     target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
         -ffunction-sections -fdata-sections -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    target_link_libraries(${target} PRIVATE motech_pack motech_core)
+    target_link_libraries(${target} PRIVATE motech_pack motech_core rw_modes)
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined -no-pie)

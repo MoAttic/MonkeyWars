@@ -19,7 +19,7 @@ foreach(target test_behavior_timers test_behavior_devices)
     target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
         -ffunction-sections -fdata-sections -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     # The scene headers name the pack types of the engine.
-    target_link_libraries(${target} PRIVATE motech_pack)
+    target_link_libraries(${target} PRIVATE motech_pack rw_modes)
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)

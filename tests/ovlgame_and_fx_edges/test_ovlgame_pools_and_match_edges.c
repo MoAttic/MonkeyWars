@@ -16,6 +16,7 @@
 #include "input/in_actions.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <float.h>
 #include <limits.h>
@@ -256,9 +257,10 @@ static void test_match_transitions(void) {
     Test_Check(session.selector == 0, "an empty table has no spawn");
 
     for (int i = 0; i < 2; ++i) {
-        state->teams = state->m_bFragTagOn = state->m_bCTFOn = 1;
+        state->teams = 1;
+        Test_Roles(i == 0 ? ROLES_CAPTURE_THE_FLAG : ROLES_FRAG_TAG);
         Match_ResetMatchControllerState((char *)&session);
-        Test_Check(state->teams == 0 && state->m_bFragTagOn == 0 && state->m_bCTFOn == 0,
+        Test_Check(state->teams == 0 && !G_FragTagRuns() && !G_CaptureRuns(),
                    "the rules are dropped");
         Test_Check(session.phase == 2 && session.target == 1, "and the session leaves the match");
     }

@@ -21,6 +21,8 @@ static uint64_t hash_state(uint64_t hash) {
     hash = World_Hash(hash, World_Rules(), sizeof(CGameStatus));
     for (int i = 0; i < SEATS; ++i) {
         hash = World_Hash(hash, World_Record(i), sizeof(Shared_PlayerSettingsRecord));
+        const bool hunted = G_IsHunted(World_Record(i));
+        hash = World_Hash(hash, &hunted, sizeof hunted);
         hash = World_Hash(hash, &g_w.players[i].health, sizeof g_w.players[i].health);
         hash = World_Hash(hash, &g_w.brains[i].state, sizeof g_w.brains[i].state);
     }

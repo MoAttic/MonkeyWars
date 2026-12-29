@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -80,10 +81,6 @@ static inline SpawnChoice *spawnTable6(void) {
     return g_spawnChoiceTableSix;
 }
 
-static inline s32 spawnBlocked(void) {
-    return g_gameSettings.counters.m_CTFPlayerWithFlag;
-}
-
 static inline s32 available(s32 id) {
     SceneActor *actor;
     if (id == 2127) {
@@ -120,7 +117,7 @@ done:
 static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
     SceneEffect *effect;
-    if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
+    if (id == 3031 && G_FlagIsCarried()) {
         return;
     }
     if (id == 5000 && g_gameSettings.controllerMode == 1) {

@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/FRAGTAG_CALL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -95,7 +96,6 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
     CVector3 vector;
     f32 scale;
     u8 *result;
-    u8 state;
 
     scale = g_playerJumpInitialSpeedScale;
     if (g_world.selectionValues[0] == 7601) {
@@ -111,9 +111,8 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
                       &((LevelActor *)bodyActor)->position1, &vector);
     }
 
-    state = ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled;
 #line 125
-    if (state == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
+    if (G_IsMonkey(player->record)) {
         FragTag_Call(player);
     }
 }

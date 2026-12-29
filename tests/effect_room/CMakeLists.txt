@@ -15,7 +15,7 @@ target_compile_definitions(test_effect_room PRIVATE NON_MATCHING VERSION_US_REV1
 # The game headers are older C than the test's own unit.
 target_compile_options(test_effect_room PRIVATE -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
     -ffunction-sections -fdata-sections -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(test_effect_room PRIVATE motech_pack)
+target_link_libraries(test_effect_room PRIVATE motech_pack rw_modes)
 if(RAGE_SANITIZERS)
     target_compile_options(test_effect_room PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(test_effect_room PRIVATE -fsanitize=address,undefined)

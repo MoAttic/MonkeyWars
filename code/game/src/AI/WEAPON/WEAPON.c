@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/HUMAN_SEAT.H"
@@ -661,9 +662,8 @@ void Weapon_UpdateSpecialFireAndAmmo(struct LevelActor *weaponActor, struct Dest
     value = g_weaponActionRecords[idx].action;
 
     if (((SharedPlayer *)(actor))->jumpCooldown <= 0.0f) {
-        if ((((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled == 0 ||
 #line 630
-             g_gameSettings.counters.m_bFragTagOn == 0) &&
+        if (!G_IsMonkey(((SharedPlayer *)actor)->record) &&
             ((u32)((SharedPlayer *)(actor))->inputFlags & 0x4000u)) {
             Player_ReleasePlayerParticleEmitters(actor);
 #line 633

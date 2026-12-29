@@ -11,6 +11,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/WORLD.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -154,15 +155,16 @@ static int captures(float distance) {
     static SharedPlayer player;
     static LevelActor flag;
     static struct Dest behavior;
-    static Shared_PlayerSettingsRecord record;
+    Shared_PlayerSettingsRecord *const record = &g_gameSettings.playerSettings[0];
     static _Alignas(16) u8 definition[256];
 
     memset(&player, 0, sizeof player);
     memset(&flag, 0, sizeof flag);
     memset(&behavior, 0, sizeof behavior);
-    memset(&record, 0, sizeof record);
-    record.fragTagEnabled = 1;
-    player.record = &record;
+    memset(record, 0, sizeof *record);
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    Test_Check(G_FlagClaim(record), "the carrier has the flag");
+    player.record = record;
     player.actor.position0.x = distance;
     flag.definition = (void *)definition;
     flag.type = 1619;
@@ -170,7 +172,7 @@ static int captures(float distance) {
     flag_carrier = &player;
     score_calls = 0;
     Action_UpdateBreakableProximity(&flag, &behavior);
-    Test_Check(score_calls == (record.fragTagEnabled == 0), "a capture scores once and takes the flag");
+    Test_Check(score_calls == !G_HasFlag(record), "a capture scores once and takes the flag");
     return score_calls;
 }
 

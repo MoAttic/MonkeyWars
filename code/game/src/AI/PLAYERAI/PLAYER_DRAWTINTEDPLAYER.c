@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -54,7 +55,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *
         player = ((SharedPlayer *)(actor->behavior.animation));
 #line 56
         if (player != 0) {
-            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 0) {
+            if (G_IsMonkey(player->record)) {
 #line 60
                 actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
             } else {

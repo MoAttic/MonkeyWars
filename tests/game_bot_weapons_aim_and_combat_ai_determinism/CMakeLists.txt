@@ -55,7 +55,7 @@ target_compile_definitions(bot_combat_ai_units PUBLIC NON_MATCHING VERSION_US_RE
 # The game headers are older C than the test's own units.
 target_compile_options(bot_combat_ai_units PUBLIC -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
     -ffunction-sections -fdata-sections "SHELL:-idirafter ${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(bot_combat_ai_units PUBLIC motech_core motech_pack)
+target_link_libraries(bot_combat_ai_units PUBLIC motech_core motech_pack rw_modes)
 if(RAGE_SANITIZERS)
     target_compile_options(bot_combat_ai_units PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(bot_combat_ai_units PUBLIC -fsanitize=address,undefined)

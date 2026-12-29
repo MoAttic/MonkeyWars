@@ -2,6 +2,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/menu_transition.h"
 #include "PORT/DEATH_STAGE.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
@@ -145,7 +146,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                     Player_CommandPass(player); /* a bot passes its own after it thinks */
                 }
             }
-            if (rules->teams != 0 || rules->m_bCTFOn != 0) {
+            if (rules->teams != 0 || G_CaptureRuns()) {
                 Playerai_BuildEyeMarkerTransform(player);
             }
             if (g_gameSession.simFrozen == 0) {

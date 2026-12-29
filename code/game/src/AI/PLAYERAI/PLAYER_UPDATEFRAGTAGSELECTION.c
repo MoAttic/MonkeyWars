@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
@@ -66,7 +67,7 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 /* Provider passes the position identity as a 32-bit address; see SoundElement_PlaySoundAtPosition_PlayerUpdatefragtagselection
  * and the published Weapon_UpdateIdleWeaponSelection caller. */
 
-/* Advances an elimination round when rule g_gameSettings.counters.m_bCTFOn is on and not paused (Cinema_IsSequenceActive,
+/* Advances an elimination round when Capture the Flag runs and not paused (Cinema_IsSequenceActive,
    Cinema_IsSequenceInWindow): counts the players still in, clears g_ctfWaitingPlayerFlag while one is waiting, then by the
    round state at 0x84 of g_matchRoundCounters revives the first waiting player (crediting a point in state 1,
    scheduling g_ctfMode = 3 otherwise) or moves to state 2, and ends the round through Playerai_EndRound
@@ -179,7 +180,8 @@ void Player_UpdateFragTagSelection(s8 *world) {
     Shared_PlayerSettingsRecord *priorFlipProfile;
     Shared_PlayerSettingsRecord *flippedProfile;
 
-    if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && ((initial_rules = &g_gameSettings.counters)->m_bFragTagOn != 0)) {
+    if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && G_FragTagRuns()) {
+        initial_rules = &g_gameSettings.counters;
         if ((Player_CheckTotalScoreWin(world) != 0) && (initial_rules->elapsed == 0)) {
             Playerai_EndRound(world);
             return;
@@ -250,7 +252,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 if ((allPlayersView != 0) && (allPlayersView->messageList.list.count == 0)) {
                                     FragTag_QueueAssignmentIcon(allPlayersView);
                                 }
-                                ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled = 1;
+                                G_MonkeyMark(player->record);
 #line 225
                                 switch (g_gameSettings.counters.m_nFragTagSkin) {
                                 case 0:
@@ -322,7 +324,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextRotatingPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record))->fragTagEnabled = 1U;
+                    G_MonkeyMark(rotatingPlayer->record);
 #line 299
                     switch (g_gameSettings.counters.m_nFragTagSkin) {
                     case 0:
@@ -347,7 +349,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 319
                     case3_loop = &g_gameSettings.counters;
                     do {
-                        if (rotatingPlayerProfile->fragTagEnabled != 0) {
+                        if (G_IsMonkey(rotatingPlayerProfile)) {
                             rotatingPlayer->health = (s32) case3_loop->mask;
                         } else {
                             ruleOrRandomValue = g_gameSettings.counters.enabled;
@@ -402,7 +404,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextChosenPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((Shared_PlayerSettingsRecord *)(chosenPlayer->record))->fragTagEnabled = 1U;
+                    G_MonkeyMark(chosenPlayer->record);
 #line 380
                     switch (g_gameSettings.counters.m_nFragTagSkin) {
                     case 0:
@@ -427,7 +429,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 400
                     case4_loop = &g_gameSettings.counters;
                     do {
-                        if (chosenPlayerProfile->fragTagEnabled != 0) {
+                        if (G_IsMonkey(chosenPlayerProfile)) {
                             chosenPlayer->health = (s32) case4_loop->mask;
                         } else {
                             ruleOrRandomValue = g_gameSettings.counters.enabled;
@@ -476,13 +478,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         if (flippedPlayer != 0) {
                             priorFlipProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
 #line 450
-                            if (priorFlipProfile->fragTagEnabled == 0) {
+                            if (!G_IsMonkey(priorFlipProfile)) {
                                 flippedView = ((GameplayCamera *)(flippedPlayer->view));
 #line 452
                                 if ((flippedView != 0) && (flippedView->messageList.list.count == 0)) {
                                     FragTag_QueueAssignmentIcon(flippedView);
                                 }
-                                ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 1U;
+                                G_MonkeyMark(flippedPlayer->record);
 #line 463
                                 switch (g_gameSettings.counters.m_nFragTagSkin) {
                                 case 0:
@@ -502,13 +504,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 Playerai_InitializePlayerHealth(flippedPlayer);
                             } else {
                                 priorFlipProfile->assigned = 0;
-                                ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 0U;
+                                G_MonkeyFree(flippedPlayer->record);
 #line 482
                                 Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
                             }
                             flippedProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
 #line 485
-                            if (flippedProfile->fragTagEnabled != 0) {
+                            if (G_IsMonkey(flippedProfile)) {
                                 case6_active_rules = &g_gameSettings.counters;
                                 flippedPlayer->health = (s32) case6_active_rules->mask;
                                 flippedPlayer->actor.behavior.health = (s32) case6_active_rules->mask;
@@ -569,7 +571,7 @@ static inline s32 Weapons_CountPlayersIn(CPlayerPool *round) {
 static inline SharedPlayer *Weapons_FindWaitingPlayer(CPlayerPool *round) {
     SharedPlayer *node;
     for (node = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); node != 0; node = ((SharedPlayer *)(node->next))) {
-        if ((((Shared_PlayerSettingsRecord *)(node->record))->fragTagEnabled == 1) || (((Shared_PlayerSettingsRecord *)(node->record))->assigned == 1)) {
+        if (G_HasFlag(node->record) || (((Shared_PlayerSettingsRecord *)(node->record))->assigned == 1)) {
             break;
         }
     }
@@ -580,7 +582,7 @@ void Player_ReleaseWaitingPlayer(CPlayerPool *round) {
     SharedPlayer *node;
     CGameStatus *state;
     s32 waiting;
-    if ((g_gameSettings.counters.m_bCTFOn != 0) && (Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0)) {
+    if (G_CaptureRuns() && (Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0)) {
         count = Weapons_CountPlayersIn(round);
         if (count > 0) {
             waiting = Weapons_FindWaitingPlayer(round) != 0;
@@ -760,7 +762,7 @@ extern void Cache_UnlockResource(void *cache, void *resource);
 /* Draws the per-player overlays for one view between Geometry_BeginModelBatch and Geometry_FlushModelBatch: for each player
    in the list from 0x20 it draws the scope model 0xC84 or 0xC85 (by the zoom mode at 0x120C) at the
    player's view matrix while zoomed in at 0x11FC, the player's display through Weaponai_DrawRedMarkerQuad when it
-   belongs to this view and is enabled at 0x1210, and in team games (0x24 or 0x78 of g_matchRoundCounters) a
+   belongs to this view and is enabled at 0x1210, and in team games and in Capture the Flag a
    teammate marker through Playerai_DrawAimMarker for every other player on the viewing player's team. */
 
 extern void *Gsky_FindScreenMessage(void *);
@@ -882,7 +884,7 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
             return;
         }
         if (Menu_CountLiveNodes(&game->messages.list.head) == 0 && Player_CheckScoreLimit(world) != 0) {
-            if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 && rules->mode > 0 && rules->m_bFragTagOn == 0) {
+            if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 && rules->mode > 0 && !G_FragTagRuns()) {
                 Playerai_EndRound(world);
             }
         }
@@ -1045,7 +1047,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
 
     match = gameStatus();
     team = -1;
-    if (match->teams != 0 || match->m_bCTFOn != 0) {
+    if (match->teams != 0 || G_CaptureRuns()) {
         team = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->rank;
     }
     Geometry_BeginModelBatch();
@@ -1070,7 +1072,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
         if (player->view != 0 && player->marker != 0 && player->view == view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
-        if ((match->teams != 0 || match->m_bCTFOn != 0)
+        if ((match->teams != 0 || G_CaptureRuns())
             && (((Shared_PlayerSettingsRecord *)(player->record)))->rank == team && Gsky_FindScreenMessage(view) != player) {
             Playerai_DrawAimMarker(player);
         }

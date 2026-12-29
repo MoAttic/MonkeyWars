@@ -152,7 +152,7 @@ void World_Remove(int seat) {
 int World_OnlyIt(void) {
     int it = -1;
     for (int i = 0; i < SEATS; ++i) {
-        if (World_Record(i)->fragTagEnabled != 0) {
+        if (G_IsHunted(World_Record(i))) {
             Test_Check(it == -1, "only one seat is flagged");
             it = i;
         }
@@ -164,7 +164,10 @@ void World_StartMatch(MatchMode mode) {
     static void (*const starts[])(void) = {Random_StartCaptureTheFlagMatch,
                                            Random_StartFragTagMatch, Random_StartTeamMatch,
                                            Random_StartIndividualMatch};
+    /* The kinds of the four modes, by g_currentResultMode.kind. */
+    static const int kinds[] = {0, 1, 3, 2};
     starts[mode]();
+    G_RolesStart(kinds[mode]);
 }
 
 void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
@@ -246,6 +249,7 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
         player->next = i + 1 < SEATS ? &g_w.players[i + 1] : NULL;
         g_w.brains[i].player = player;
         World_Record(i)->rank = NO_TEAM;
+        World_Record(i)->enabled = 1;
     }
     g_fragTagObjectiveActor = &g_w.objective;
     World_StartMatch(mode);

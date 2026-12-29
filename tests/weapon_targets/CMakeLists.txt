@@ -32,7 +32,7 @@ set_source_files_properties(${extent_units} ${effect_extent_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_particle_extent PRIVATE ${extent_units})
-target_link_libraries(test_particle_extent PRIVATE motech_core)
+target_link_libraries(test_particle_extent PRIVATE motech_core rw_modes)
 target_sources(test_effect_extent PRIVATE ${effect_extent_units})
 # The finish test runs one real unit and records the calls it makes.
 target_sources(test_particle_finish PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")

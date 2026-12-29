@@ -79,28 +79,25 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
 extern s32 Random_GetStageTransitionResource(void);
 extern void Match_StartMatchTransition(GameSession *, s32);
 
-/** The limits and switches of one match type. */
+/** The limits of one match type and whether it has teams. */
 typedef struct MatchRules {
     s32 mode, fragTagLimit, otherLimit;
-    bool fragTag, teams, ctf;
+    bool teams;
 } MatchRules;
 
 /**
- * Starts the match status block: the limits and switches, the time limit scaled by 900 (15 in controller modes 2 and 3,
+ * Starts the match status block: the limits, the time limit scaled by 900 (15 in controller modes 2 and 3,
  * -1 when there is no limit), and empty score and count rows.
  * @param duration Time limit in the units of the settings or of the stage.
- * @param rules The limits and switches.
+ * @param rules The limits and the teams.
  */
 static void match_begin(f32 duration, const MatchRules *rules) {
     CGameStatus *status = &g_gameSettings.counters;
     const bool shortClock = g_gameSettings.controllerMode == 2 || g_gameSettings.controllerMode == 3;
 
     status->m_FragTagLimit = rules->fragTagLimit;
-    status->m_CTFPlayerWithFlag = 0;
     status->otherLimit = rules->otherLimit;
-    status->m_bFragTagOn = rules->fragTag;
     status->teams = rules->teams;
-    status->m_bCTFOn = rules->ctf;
     status->timeLimit = duration * (shortClock ? 15.0f : 900.0f);
     status->mask = 0xA00;
     status->mode = rules->mode;
@@ -119,7 +116,7 @@ static void match_begin(f32 duration, const MatchRules *rules) {
 /** Starts a frag tag match. Outside the custom match type the stage preset gives the limits. */
 void Random_StartFragTagMatch(void) {
     const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {0, g->trialScore, g->trialOther, true, false, false};
+    MatchRules rules = {0, g->trialScore, g->trialOther, false};
     f32 duration = (f32)g->laps;
 
     if (g->controllerMode != 0) {
@@ -133,7 +130,7 @@ void Random_StartFragTagMatch(void) {
 /** Starts a capture the flag match. */
 void Random_StartCaptureTheFlagMatch(void) {
     const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {0, g->trialScore, g->trialOther, false, true, true};
+    MatchRules rules = {0, g->trialScore, g->trialOther, true};
     f32 duration = (f32)g->laps;
 
     if (g->controllerMode != 0) {
@@ -147,7 +144,7 @@ void Random_StartCaptureTheFlagMatch(void) {
 /** Starts a team match. */
 void Random_StartTeamMatch(void) {
     const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false, true, false};
+    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, true};
     f32 duration = (f32)g->laps;
 
     if (g->controllerMode != 0) {
@@ -162,7 +159,7 @@ void Random_StartTeamMatch(void) {
 /** Starts an individual match. */
 void Random_StartIndividualMatch(void) {
     const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false, false, false};
+    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false};
     f32 duration = (f32)g->laps;
 
     if (g->controllerMode != 0) {

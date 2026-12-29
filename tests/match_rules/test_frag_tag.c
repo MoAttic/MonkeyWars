@@ -14,6 +14,7 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
@@ -119,7 +120,7 @@ static CGameStatus *start_match(int players) {
     s_pool.m_ActiveList.count = players;
     s_pool.count = players;
     g_gameSettings.local = 1;
-    rules->m_bFragTagOn = 1;
+    Test_Roles(ROLES_FRAG_TAG);
     rules->mask = IT_HEALTH;
     return rules;
 }
@@ -146,7 +147,7 @@ static void check_pick(void) {
         }
         Test_Check(rules->m_FragTagMode == ROUND_PLAY && steps == 58, "the pick lands after its rotation");
         Test_Check(s_cue == cues[skin], "the pick plays the cue of the skin of the match");
-        const bool first = s_players[0].record->fragTagEnabled == 1, second = s_players[1].record->fragTagEnabled == 1;
+        const bool first = G_IsMonkey(s_players[0].record), second = G_IsMonkey(s_players[1].record);
         Test_Check(first != second, "one player is it");
         Test_Check(s_players[first ? 0 : 1].health == IT_HEALTH, "the player that is it takes the health of the rules");
 
@@ -171,8 +172,8 @@ static void check_every_seat(s32 selection) {
             }
             int it = 0;
             for (int i = 0; i < players; ++i) {
-                it += s_players[i].record->fragTagEnabled;
-                picked[i] = picked[i] || s_players[i].record->fragTagEnabled == 1;
+                it += G_IsMonkey(s_players[i].record);
+                picked[i] = picked[i] || G_IsMonkey(s_players[i].record);
             }
             Test_Check(it == 1, "one player of any number is it");
         }
@@ -191,14 +192,14 @@ static void check_full_flip(void) {
         step();
         step();
         for (int i = 0; i < COM_SEAT_MAX; ++i) {
-            Test_Check(s_players[i].record->fragTagEnabled == (i != taker), "the pickup turns everybody but its taker");
+            Test_Check(G_IsMonkey(s_players[i].record) == (i != taker), "the pickup turns everybody but its taker");
         }
         for (int i = 0; i < FLIP_TICKS; ++i) {
             step();
         }
         Test_Check(rules->m_FragTagMode == ROUND_PLAY, "the flip of a full match ends in play");
         for (int i = 0; i < COM_SEAT_MAX; ++i) {
-            Test_Check(s_players[i].record->fragTagEnabled == (i == taker), "the taker is it again");
+            Test_Check(G_IsMonkey(s_players[i].record) == (i == taker), "the taker is it again");
         }
     }
 }
@@ -216,7 +217,7 @@ static void check_flip(void) {
     s_players[1].record->character = 11;
     step();
     Test_Check(rules->m_FragTagMode == ROUND_FLIP, "the assignment goes on to the flip");
-    Test_Check(s_players[0].record->fragTagEnabled == 1 && s_players[0].health == IT_HEALTH,
+    Test_Check(G_IsMonkey(s_players[0].record) && s_players[0].health == IT_HEALTH,
                "an assigned player is it with the health of the rules");
     Test_Check(s_players[1].health == TALSET_HEALTH, "a boss keeps its own health while the boss rule is on");
 
@@ -226,7 +227,7 @@ static void check_flip(void) {
     Test_Check(rules->m_FragTagMode == ROUND_FLIP && rules->m_FragTagFlipTimer == 1, "the flip lasts its whole timer");
     step();
     Test_Check(rules->m_FragTagMode == ROUND_PLAY && rules->m_FragTagFlipTimer == 0, "the flip ends in play");
-    Test_Check(s_players[0].record->fragTagEnabled == 0 && s_players[1].record->fragTagEnabled == 1, "the flip turns every player");
+    Test_Check(!G_IsMonkey(s_players[0].record) && G_IsMonkey(s_players[1].record), "the flip turns every player");
 
     rules = start_match(DUEL);
     rules->m_FragTagMode = ROUND_ASSIGN;
@@ -256,10 +257,10 @@ static void check_round_end(void) {
 static void check_views(void) {
     CGameStatus *rules = start_match(DUEL);
     SharedPlayer *player = &s_players[0];
-    player->record->fragTagEnabled = 1;
+    G_MonkeyMark(player->record);
     Player_StartPlayerAnimation(player, 1);
     Test_Check(s_model == IT_MODEL, "the player that is it wears the Frag Tag model");
-    rules->m_bFragTagOn = 0;
+    G_RolesEnd();
     Player_StartPlayerAnimation(player, 1);
     Test_Check(s_model == BODY_MODEL, "a match without Frag Tag keeps the body");
 

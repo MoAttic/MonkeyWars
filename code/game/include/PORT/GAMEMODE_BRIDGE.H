@@ -13,7 +13,7 @@ struct Shared_PlayerSettingsRecord;
 struct CPlayerPool_t;
 
 /**
- * Starts the match of a mode, or forgets the last one for a match type of the cartridge. Every match start calls it once the
+ * Starts the match of a mode, or forgets the last one and starts the roles for a match type of the cartridge. Every match start calls it once the
  * seats are filled. It gives each seat its team. A match that cannot start stops the game with the reason.
  * @param kind g_currentResultMode.kind.
  */

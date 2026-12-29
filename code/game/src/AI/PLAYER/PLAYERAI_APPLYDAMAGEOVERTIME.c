@@ -1,5 +1,6 @@
 #include "include_asm.h"
 #include "PORT/QUICKMATCH.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "TRIALS/BOSS_MATCH.H"
@@ -58,7 +59,7 @@ void Playerai_LoadActorModel(void *actor) {
     void *result;
 
     modelKind = ((SharedPlayer *)actor)->slot;
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled == 1) {
+    if (G_IsMonkey(((SharedPlayer *)actor)->record)) {
 #line 65
         modelKind = 19;
     }
@@ -89,7 +90,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
     base = &g_gameSettings;
     if (base->local == 0) {
         modelKind = 102;
-    } else if (base->counters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0) {
+    } else if (G_IsMonkey(((SharedPlayer *)actor)->record)) {
 #line 92
         modelKind = g_fragTagModelId;
     } else {

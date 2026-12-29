@@ -15,6 +15,7 @@
 #include "COMMON/WORLD.H"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <stdint.h>
 
@@ -46,7 +47,7 @@ extern s32 Graphu64_NextRandom(void);
 
 extern SharedPlayer bot_players[BOT_SEATS];
 extern AiController bot_brains[BOT_SEATS];
-extern Shared_PlayerSettingsRecord bot_records[BOT_SEATS];
+extern Shared_PlayerSettingsRecord *const bot_records; /* the settings records of the match */
 extern NavigationSearchNode bot_nodes[BOT_NODES];
 
 extern struct BotPointTable {

@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -216,7 +217,7 @@ void Playerai_ResetAllPlayerHealth(void *object) {
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     if (record != 0) {
         do {
-            ((Shared_PlayerSettingsRecord *)(record->record))->fragTagEnabled = 0;
+            G_MonkeyFree(record->record);
             Playerai_InitializePlayerHealth(record);
             record = ((SharedPlayer *)(record->next));
         } while (record != 0);

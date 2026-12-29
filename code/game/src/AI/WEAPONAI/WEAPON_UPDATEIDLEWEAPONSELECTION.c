@@ -1,4 +1,5 @@
 #include "PORT/FRAGTAG_CALL.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -22,7 +23,6 @@ extern int Weaponai_FindNextUsableWeapon(void *player);
 void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weaponFireState) {
     s32 state;
     void *actor;
-    CGameStatus *audio;
 
     actor = ((void *)(levelActor->behavior.animation));
 #line 31
@@ -45,9 +45,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
 #line 45
     ((Dest *)weaponFireState)->fireCounter = 0;
 
-    audio = &g_gameSettings.counters;
-    if ((audio->m_bFragTagOn != 0) &&
-        (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0)) {
+    if (G_IsMonkey(((SharedPlayer *)actor)->record)) {
 #line 50
         if ((u32)((SharedPlayer *)actor)->actionFlags & 0x2000u) {
             FragTag_Call((SharedPlayer *)actor);

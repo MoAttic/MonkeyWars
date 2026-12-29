@@ -16,6 +16,7 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
@@ -107,8 +108,7 @@ static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u
     memset(s_players, 0, sizeof s_players);
     memset(s_controllers, 0, sizeof s_controllers);
     g_gameSettings.counters.teams = rules.teams;
-    g_gameSettings.counters.m_bFragTagOn = rules.frag_tag;
-    g_gameSettings.counters.m_bCTFOn = rules.flag;
+    Test_Roles(rules.flag ? ROLES_CAPTURE_THE_FLAG : rules.frag_tag ? ROLES_FRAG_TAG : ROLES_NONE);
     for (int team = 0; team < TEAMS; ++team) {
         g_gameSettings.counters.scores[team] = START_POINTS;
     }
@@ -125,7 +125,11 @@ static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u
     if (victim != KILLER) {
         s_players[victim].record->rank = victim_team;
     }
-    s_players[victim].record->fragTagEnabled = victim_is_it;
+    if (victim_is_it && rules.frag_tag) {
+        G_MonkeyMark(s_players[victim].record);
+    } else if (victim_is_it) {
+        Test_Check(G_FlagClaim(s_players[victim].record), "the victim has the flag");
+    }
     struct Shared_ReactionInteraction packet = {.sourceObject = &s_players[KILLER].actor, .damage = 1};
     Playerai_ApplyDamagePacket(&s_players[victim].actor, NULL, (struct CDamageInfo_t *)&packet);
 }

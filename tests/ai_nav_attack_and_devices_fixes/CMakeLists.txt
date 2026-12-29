@@ -1,11 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Edge cases of the bot attack, close attack, behaviour, combat start and level device units.
-cmake_minimum_required(VERSION 3.28)
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(RageAiNavAttackAndDevicesTests LANGUAGES C)
-    enable_testing()
-endif()
-
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(game "${root}/code/game/src")
 set(units
@@ -35,6 +29,7 @@ if(APPLE)
 else()
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
 endif()
+target_link_libraries(${target} PRIVATE rw_modes)
 if(UNIX)
     target_link_libraries(${target} PRIVATE m)
 endif()

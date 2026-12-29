@@ -4,6 +4,7 @@
  * player records are cleared as the game's pool clears them: poison reaches only what the call
  * under test is meant to set. */
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "match_roles.h"
 #include "COMMON/CONTROLLER_STATUS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -63,11 +64,10 @@ static struct {
 
 static _Alignas(8) u8 payload[36];
 static SharedPlayer players[PLAYERS];
-static Shared_PlayerSettingsRecord settings[PLAYERS];
+static Shared_PlayerSettingsRecord *const settings = g_gameSettings.playerSettings;
 
 static void reset_players(const DetRun *run) {
     memset(players, 0, sizeof players);
-    memset(settings, 0, sizeof settings);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     character.health.health = 100;
@@ -114,8 +114,12 @@ static void pickups(const DetRun *run, Digest *digest) {
     reset_players(run);
     memset(&prop, 0, sizeof prop);
     prop.kind = 1;
-    g_gameSettings.counters.m_bFragTagOn = (s32)(run->hz % 2u);
-    settings[1].fragTagEnabled = 1;
+    if (run->hz % 2u != 0u) {
+        Test_Roles(ROLES_FRAG_TAG);
+        G_MonkeyMark(&settings[1]);
+    } else {
+        Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    }
     for (int pass = 0; pass < 3; ++pass) {
         for (int i = 0; next_id(i) != INT32_MIN; ++i) {
             const int seat = (i + pass) % PLAYERS;
@@ -123,7 +127,8 @@ static void pickups(const DetRun *run, Digest *digest) {
             Det_Int(digest, Pickup_CanCollect(&prop, &players[seat]));
             Det_Int(digest, Pickup_DispatchHandler(&players[seat], &collected, next_id(i)));
             Det_Bytes(digest, players, sizeof players);
-            DET_ADD(digest, settings);
+            Det_Bytes(digest, settings, PLAYERS * sizeof *settings);
+            Det_Int(digest, G_IsHunted(&settings[seat]));
             DET_ADD(digest, g_localPlayerProfiles);
             DET_ADD(digest, cues);
         }
@@ -193,10 +198,10 @@ static void session_modes(const DetRun *run, Digest *digest) {
     g_gameSession.menu[0].m_ActiveList.head = 0;
     Rumble_InitPoolNodes((char *)&g_controllerRumblePool, g_controllerRumbleNodes, 8);
 
+    Test_Roles(ROLES_FRAG_TAG);
     Match_ResetMatchControllerState((char *)&session);
     DET_ADD(digest, g_gameSettings.counters.teams);
-    DET_ADD(digest, g_gameSettings.counters.m_bFragTagOn);
-    DET_ADD(digest, g_gameSettings.counters.m_bCTFOn);
+    Test_Check(!G_FragTagRuns() && !G_CaptureRuns(), "the reset ends the roles");
     add_session(digest, &session);
     Match_ResetGameClockAndSelectSpawn(&session);
     DET_ADD(digest, session.selector);

@@ -21,6 +21,7 @@
 #include "COMMON/STATERECAT91.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MUSIC_TRACKS.H"
@@ -166,7 +167,6 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, Gameplay
     return nullptr;
 }
 void Random_StartFragTagMatch(void) {
-    g_gameSettings.counters.m_bFragTagOn = 1;
     g_gameSettings.counters.m_FragTagMode = ROUND_PLAY;
     g_gameSettings.counters.mask = MONKEY_HEALTH;
 }
@@ -191,7 +191,7 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
     (void)control_mode;
     (void)shield;
 }
-void G_GameModeStart(int kind) { (void)kind; }
+void G_GameModeStart(int kind) { G_RolesStart(kind); }
 void G_FrontendRequestClose(void);
 void G_FrontendRequestClose(void) {}
 void Frontend_RequestScreenMode(s32 value) { (void)value; }
@@ -257,7 +257,7 @@ static void start_match(uint32_t arena) {
     g_currentResultMode.kind = FRAG_TAG_KIND;
     G_MusicPlay(MUSIC_TRACK_MENU);
     Stage_StartConfiguredMatch();
-    s_players[0].record->fragTagEnabled = 1;
+    G_MonkeyMark(s_players[0].record);
 }
 
 /** A monkey takes the retaliation pickup, which turns every other player into one. */
@@ -290,7 +290,7 @@ static void check_second_retaliation(void) {
     start_match(TRACK_PACK);
     retaliate(0);
     run_to(ROUND_FLIP);
-    Test_Check(s_players[1].record->fragTagEnabled == 1, "everybody else is a monkey");
+    Test_Check(G_IsMonkey(s_players[1].record), "everybody else is a monkey");
     retaliate(1);
     run_to(ROUND_PLAY);
     Test_Check(s_playing == TRACK_PACK && s_loops, "the arena music returns after a second retaliation");

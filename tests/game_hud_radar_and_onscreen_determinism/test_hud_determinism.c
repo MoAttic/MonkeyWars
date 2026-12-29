@@ -4,6 +4,7 @@
  * 0x5A: heap blocks, stack, camera records, text style and the recording itself) must record the
  * same draws bit for bit, and different inputs different draws. */
 #include "COMMON/FIXED_STEP.H"
+#include "match_roles.h"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
@@ -56,7 +57,7 @@ typedef struct Run {
 } Run;
 
 static SharedPlayer s_players[PLAYERS];
-static Shared_PlayerSettingsRecord s_records[PLAYERS];
+static Shared_PlayerSettingsRecord *const s_records = g_gameSettings.playerSettings;
 static GameplayCamera s_cameras[PLAYERS];
 static Com_ViewRect s_rects[SPLIT_COMBO_MAX_VIEWS];
 
@@ -87,7 +88,6 @@ static void reset(const Run *run, uint8_t poison) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession, 0, sizeof g_gameSession);
     memset(s_players, 0, sizeof s_players);
-    memset(s_records, 0, sizeof s_records);
     memset(s_cameras, poison, sizeof s_cameras);
     for (int i = 0; i < 256; ++i) {
         g_fontGlyphLookup[i] = (u8)i;
@@ -135,8 +135,16 @@ static void seat_players(const Run *run) {
     g_gameSettings.local = 1;
     g_gameSettings.bonusIcon = 1;
     g_gameSettings.hudFade = 200;
-    g_gameSettings.counters.m_bCTFOn = run->views == 2;
-    g_gameSettings.counters.m_bFragTagOn = run->views == 3;
+    /* The second player draws the flag or Frag Tag icon of the lower right corner. */
+    if (run->views == 2) {
+        Test_Roles(ROLES_CAPTURE_THE_FLAG);
+        Test_Check(G_FlagClaim(&s_records[1]), "the second player takes the flag");
+    } else if (run->views == 3) {
+        Test_Roles(ROLES_FRAG_TAG);
+        G_MonkeyMark(&s_records[1]);
+    } else {
+        Test_Roles(ROLES_NONE);
+    }
     for (int v = 0; v < run->views; ++v) {
         SharedPlayer *player = &s_players[v];
         Shared_PlayerSettingsRecord *record = &s_records[v];
@@ -144,8 +152,6 @@ static void seat_players(const Run *run) {
         record->resultScore = (s16)(3 + v);
         record->rank = (u8)v;
         memcpy(record->name, names[v], strlen(names[v]) + 1u);
-        record->fragTagEnabled =
-            v == 1; /* draws the flag or Frag Tag icon of the lower right corner */
         g_gameSettings.counters.counts[v] = 2 + v;
         player->record = record;
         player->view = &s_cameras[v];
@@ -512,8 +518,7 @@ static int icon_turn(int slot, int builds) {
     const Run run = {480, 360, 480, 360, 1, 60, 1};
     reset(&run, 0xA5);
     seat_players(&run);
-    g_gameSettings.counters.m_bFragTagOn = slot == 10;
-    g_gameSettings.counters.m_bCTFOn = slot == 11;
+    Test_Roles(slot == 10 ? ROLES_FRAG_TAG : slot == 11 ? ROLES_CAPTURE_THE_FLAG : ROLES_NONE);
     SharedPlayer *player = &s_players[0];
     for (int other = 9; other <= 11; ++other) {
         player->hudMovers[other].state = other == slot ? 3 : 1; /* 3 waits, and the icon turns */

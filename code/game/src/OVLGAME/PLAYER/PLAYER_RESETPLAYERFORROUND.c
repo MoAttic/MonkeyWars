@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stdint.h>
 #include <stddef.h>
@@ -176,7 +177,7 @@ static void clear_round_counts(Shared_PlayerSettingsRecord *record) {
     memset(record->deathsNormal, 0, sizeof record->deathsNormal);
     record->counted = 0;
     record->roundEnded = 0;
-    record->fragTagEnabled = 0;
+    G_RolesClear(record);
     record->assigned = 0;
 }
 

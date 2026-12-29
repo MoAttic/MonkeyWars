@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include <math.h>
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -28,7 +29,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 
 /* 8020402C.CPP */
-#define LV_FIELD(base, type, offset) (*(type *)((u8 *)(base) + (offset)))
 extern void *g_breakableNotificationText;
 extern u8 *Playerai_FindTransientPlayer(u8 *);
 extern void Playerai_UpdateTeamScore(void *, void *, s32);
@@ -42,8 +42,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     u16 kind = self->type;
     SharedPlayer *player;
     Shared_PlayerSettingsRecord *profile;
-    u8 *table;
-    u8 *table2;
+    CGameStatus *rules;
     u8 *record;
     SharedPlayer *node;
     LvDelta d;
@@ -54,14 +53,14 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     case 1614:
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player != 0 && player->health != 0 && hit->requestedState != hit->state) {
-            table = (u8 *)&g_gameSettings.counters;
+            rules = &g_gameSettings.counters;
             profile = player->record;
-            if (LV_FIELD(table, s32, 104) == 0 && hit->triggered == 0) {
-                if (profile->fragTagEnabled == 1) {
-                    profile->fragTagEnabled = 0;
+            if (rules->m_FragTagFlipTimer == 0 && hit->triggered == 0) {
+                if (G_IsMonkey(profile)) {
+                    G_MonkeyFree(profile);
                     profile->assigned = 1;
 #line 64
-                    LV_FIELD(table, s32, 116) = 1;
+                    rules->m_FragTagMode = 1;
                     hit->triggered = 1;
                     G_SoundFlat(3597);
                 }
@@ -76,7 +75,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
             return;
         }
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player == 0 || player->record->fragTagEnabled == 0) {
+        if (player == 0 || !G_HasFlag(player->record)) {
 #line 80
             return;
         }
@@ -86,14 +85,12 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         d.z = player->actor.position0.z - self->position0.z;
         distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
         if (distance < 123.0f) {
-            profile->fragTagEnabled = 0;
+            G_FlagCapture(profile);
             profile->assigned = 1;
             profile->resultAlternate += 1;
 #line 90
             Playerai_UpdateTeamScore(player, player, 3);
-            table2 = (u8 *)&g_gameSettings.counters;
-            LV_FIELD(table2, s32, 132) = 0;
-            LV_FIELD(table2, s32, 128) = 0;
+            g_gameSettings.counters.m_CTFMode = 0;
             switch (profile->rank) {
 #line 95
             case 0:
@@ -124,7 +121,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         break;
     }
     if (hit->busy != 0) {
-        if (LV_FIELD(state, u32, 0) & 2) {
+        if (*(u32 *)state & 2) {
             t1 = self->flags & ~0x2000;
             self->flags = t1 & ~0x100;
         }

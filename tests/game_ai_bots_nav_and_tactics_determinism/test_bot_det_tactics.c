@@ -47,13 +47,13 @@ static void test_states(int fill) {
     Test_Check(decide(ROAM) == COLLECT, "a bot out of ammunition goes for more");
 
     Bot_WorldInit(fill, 2, 1);
-    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     bot_records[0].assigned = 1;
     Test_Check(decide(ROAM) == CARRY, "the marker carrier runs it home");
 
     Bot_WorldInit(fill, 2, 1);
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    bot_records[0].fragTagEnabled = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(&bot_records[0]);
     Test_Check(decide(ROAM) == TAGGED, "the tagged bot acts as tagged");
     g_gameSettings.counters.m_FragTagFlipTimer = 10;
     Test_Check(decide(PURSUE) == ROAM, "and roams while the tag flips");

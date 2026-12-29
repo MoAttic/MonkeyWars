@@ -1,4 +1,5 @@
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/FIGHTER_FALLEN.H"
@@ -533,17 +534,16 @@ void *Playerai_GetFirstPlayer(void *world) {
 }
 
 void *Playerai_FindTransientPlayer(CPlayerPool *context) {
-    CGameStatus *base = (&g_gameSettings.counters);
     SharedPlayer *record;
 
-    if (base->m_bFragTagOn != 0 && base->m_FragTagFlipTimer != 0) {
+    if (G_FragTagRuns() && g_gameSettings.counters.m_FragTagFlipTimer != 0) {
         return 0;
     }
     record = context->m_ActiveList.head;
 #line 518
     if (record != 0) {
         do {
-            if (((Shared_PlayerSettingsRecord *)(record->record))->fragTagEnabled == 1) {
+            if (G_IsHunted(record->record)) {
 #line 521
                 return record;
             }

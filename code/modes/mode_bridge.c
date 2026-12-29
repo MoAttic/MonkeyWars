@@ -14,6 +14,7 @@
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "modes/mode_arrow.h"
@@ -104,6 +105,7 @@ static void choose_teams(ModeHostSetup *setup) {
  */
 void G_GameModeStart(int kind) {
     const MoTechGameModeDef *mode = Modes_OfKind(kind);
+    G_RolesStart(kind);
     if (mode == nullptr) {
         g_mode_host = (ModeHost){0};
         return;

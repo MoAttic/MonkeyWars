@@ -1,4 +1,5 @@
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -34,7 +35,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     if (player->icons == 0) {
         return;
     }
-    if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
+    if (G_IsMonkey(player->record)) {
 #line 24
         return;
     }

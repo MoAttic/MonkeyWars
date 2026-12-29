@@ -1,5 +1,6 @@
 #include "AI/SOURCE.H"
 #include "COMMON/VECTOR4F.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
@@ -38,7 +39,7 @@ void Nav_UpdateTransientJumpRoute(SharedPlayer *player)
 
     state = player->aiController;
 #line 38
-    if (((SharedPlayer *)(((AiController *)state)->player))->record->fragTagEnabled == 0) {
+    if (!G_IsMonkey(((SharedPlayer *)(((AiController *)state)->player))->record)) {
 #line 39
         Scaled_SetBehaviourState(state, 2);
         return;

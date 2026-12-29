@@ -1,4 +1,5 @@
 #include "PORT/PLAYER_COMMAND.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/PLAYER_EYE.H"
 #include <stdio.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -421,7 +422,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     }
                 } HUD_ANCHOR_END();
             }
-            if (hudRules()->m_bFragTagOn != 0) {
+            if (G_FragTagRuns()) {
                 n = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->resultScore;
 #line 384
                 if (((SharedPlayer *)player)->hudMovers[10].handle != n) {
@@ -462,7 +463,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                       scaleY, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } HUD_ANCHOR_END();
                 }
-            } else if (hudRules()->m_bCTFOn != 0) {
+            } else if (G_CaptureRuns()) {
                 if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank < sizeof hudRules()->counts / sizeof hudRules()->counts[0]) {
 #line 425
                     score = hudRules()->counts[((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank];
@@ -608,11 +609,11 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
             }
         }
         if (hudRules()->state == 0) {
-            if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled == 1 && hudRules()->m_bFragTagOn != 0) {
+            if (G_IsMonkey(((SharedPlayer *)player)->record)) {
 #line 575
                 HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_BOTTOM); Playerai_DrawHudSprite1FC(player, view); HUD_ANCHOR_END();
             }
-            if (hudRules()->state == 0 && hudRules()->m_bCTFOn != 0 && ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0) {
+            if (G_HasFlag(((SharedPlayer *)player)->record)) {
 #line 578
                 HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_BOTTOM); Playerai_DrawHudSprite201(player, view); HUD_ANCHOR_END();
             }
@@ -692,7 +693,7 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p, f32 frameStep) {
     if (f20 < g_movementHealthRegenerationSpeedThreshold) return;
     cur = p->health;
     if (cur == 0.0f) return;
-    if (((Shared_PlayerSettingsRecord *)(p->record))->fragTagEnabled != 0 && g_gameSettings.counters.m_bFragTagOn != 0) return;
+    if (G_IsMonkey(p->record)) return;
 #line 650
     f20 = cur + (s32)(f20 * g_movementHealthRegenerationSpeedScale) * (frameStep * g_movementHealthRegenerationTuning.first);
     p->health = RW_MIN_LT(f20, Player_GetMaxHealth(p));
@@ -980,13 +981,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     Actor_ApplySupportingPlatformMotion(actor, &actor->actor.behavior.flags, frameStep);
   }
   net = &g_gameSettings.counters;
-  if (((net->m_bFragTagOn != 0) && (net->m_FragTagFlipTimer == 0)) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled == 1))
+  if ((net->m_FragTagFlipTimer == 0) && G_IsMonkey(((SharedPlayer *)player)->record))
 #line 869
   {
     linkFlags |= 0x2000;
     soundFlags |= 0x400000;
   }
-  if ((g_gameSettings.counters.m_bCTFOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled == 1))
+  if (G_HasFlag(((SharedPlayer *)player)->record))
 #line 874
   {
     linkFlags |= 0x2000;
@@ -1074,7 +1075,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((SharedPlayer *)player)->kickPitch = 0.0f;
       }
       target = 0.0f;
-      if (((Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->selectedWeapon)->fields.capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)))
+      if (((Weapon_Info(((SharedPlayer *)player), ((SharedPlayer *)player)->selectedWeapon)->fields.capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || G_IsMonkey(((SharedPlayer *)player)->record))
 #line 959
       {
         effect = &player->effect;
@@ -1374,7 +1375,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     sound = 102;
     if (g_gameSettings.local != 0)
     {
-      if ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0))
+      if (G_IsMonkey(((SharedPlayer *)player)->record))
 #line 1268
       {
         sound = g_fragTagModelId;

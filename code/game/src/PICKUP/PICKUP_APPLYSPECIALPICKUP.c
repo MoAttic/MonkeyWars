@@ -1,4 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -105,10 +106,10 @@ static s32 apply_retaliation(SharedPlayer *recipient) {
     Shared_PlayerSettingsRecord *options = recipient->record;
     CGameStatus *match = &g_gameSettings.counters;
 
-    if (options == nullptr || options->fragTagEnabled != 1 || match->m_bFragTagOn == 0) {
+    if (!G_IsMonkey(options)) {
         return 0;
     }
-    options->fragTagEnabled = 0U;
+    G_MonkeyFree(options);
     options->assigned = 1;
     match->m_FragTagMode = 2;
     const uint32_t music = G_MusicCurrent();
@@ -125,16 +126,10 @@ static s32 apply_retaliation(SharedPlayer *recipient) {
 /** Gives the recipient the free flag and tells every other player. Returns 0, changing nothing, while a player has the
  * flag: a capture, a dead carrier or a new match frees it. */
 static s32 apply_flag_claim(SharedPlayer *recipient) {
-    CGameStatus *match = &g_gameSettings.counters;
-
-    if (match->m_CTFPlayerWithFlag != 0) {
+    if (recipient->record == nullptr || !G_FlagClaim(recipient->record)) {
         return 0;
     }
-    match->m_CTFMode = 0;
-    match->m_CTFPlayerWithFlag = 1;
-    if (recipient->record != nullptr) {
-        recipient->record->fragTagEnabled = 1U;
-    }
+    g_gameSettings.counters.m_CTFMode = 0;
     for (SharedPlayer *other = (SharedPlayer *)g_gameSession.menu[0].m_ActiveList.head; other != nullptr;
          other = other->next) {
         if (other != recipient) {
@@ -322,7 +317,7 @@ int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow 
         row->slot >= SPECIAL_PLAYER_WEAPONS) {
         return 0;
     }
-    const bool tagged = player->record->fragTagEnabled != 0 && g_gameSettings.counters.m_bFragTagOn != 0;
+    const bool tagged = G_IsMonkey(player->record);
 
     if (player->slots[row->slot].category != -1 && (!tagged || player->actor.type == g_playerSpecialModelIds[0] ||
                                                     player->actor.type == g_playerSpecialModelIds[1])) {

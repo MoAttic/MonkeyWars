@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "COMMON/AIPROFILE.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -106,7 +107,7 @@ ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm) {
  * @return True for a held trigger.
  */
 static bool pulls(SharedPlayer *player) {
-    const bool monkey = player->record->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0;
+    const bool monkey = G_IsMonkey(player->record);
     const bool idle = player->jumpCooldown > 0.0f || player->locked != 0 || player->health <= 0;
     if (monkey || idle || !G_GameModeMayAttack(player))
         return false;

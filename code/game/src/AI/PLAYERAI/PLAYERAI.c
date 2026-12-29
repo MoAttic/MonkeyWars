@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "PORT/GAME_FAIL.H"
@@ -233,15 +234,14 @@ void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInte
     Shared_Game *settings = &g_gameSettings;
     if (!settings->local) return;
     if (a!=b) {
-        if (!((Shared_PlayerSettingsRecord *)(a->record))->fragTagEnabled) return;
-        if (g_gameSettings.counters.m_bFragTagOn) {
+        if (!G_IsHunted(a->record)) return;
+        if (G_FragTagRuns()) {
             Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagKillerMessage, settings), Fighter_Label(b->record));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), Fighter_Label(a->record));
             if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
         } else {
-            if (!g_gameSettings.counters.m_bCTFOn) return;
             Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_captureFlagKillerMessage, settings), Fighter_Label(b->record));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
@@ -527,14 +527,14 @@ block_88:
                             killerPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], creditedPlayer);
                             victimKillStatistics = ((void *)(damagedPlayer->record));
 #line 522
-                            if ((victimKillStatistics->fragTagEnabled == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
+                            if (G_IsMonkey(damagedPlayer->record)) {
                                 victimKillStatistics->killsSpecial[killerPlayerIndex]++;
                             } else {
                                 ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->killsNormal[killerPlayerIndex]++;
 #line 526
                             }
                             victimPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], damagedPlayer);
-                            if ((((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->fragTagEnabled == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
+                            if (G_IsMonkey(damagedPlayer->record)) {
 #line 529
                                 ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->deathsSpecial[victimPlayerIndex]++;
 #line 530
@@ -576,12 +576,8 @@ block_88:
                                         if (suicideTeam < 5) {
                                             teamScoreSlot = &g_gameSettings.counters.scores[suicideTeam];
 
-                                            if (g_gameSettings.counters.m_bCTFOn == 0) {
-                                                if (g_gameSettings.counters.m_bFragTagOn != 0) {
-
-                                                } else {
-                                                    goto block_134;
-                                                }
+                                            if (!G_CaptureRuns() && !G_FragTagRuns()) {
+                                                goto block_134;
                                             }
                                         }
                                     }
@@ -601,9 +597,9 @@ block_88:
                                 if (actorStatisticsNode != 0) {
                                     actorStatisticsNode->delay = (s32) (actorStatisticsNode->delay + 1);
                                 }
-                                if (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->fragTagEnabled == 1) {
+                                if (G_IsHunted(damagedPlayer->record)) {
 #line 582
-                                    if (g_matchRoundCounters.m_bFragTagOn != 0) {
+                                    if (G_FragTagRuns()) {
                                         specialKillStatistics = ((void *)(creditedPlayer->record));
 #line 584
                                         ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
@@ -633,14 +629,11 @@ block_88:
                                                 }
                                             }
                                         }
-                                    } else if (g_matchRoundCounters.m_bCTFOn != 0) {
+                                    } else {
                                         ((creditedPlayer->lastSquadVictim) = (damagedPlayer));
 #line 610
-                                    } else {
-                                        goto block_124;
                                     }
                                 } else {
-block_124:
                                     if (g_gameSettings.counters.teams != 0) {
                                         killerTeamStatistics = ((void *)(creditedPlayer->record));
 #line 617
@@ -734,7 +727,7 @@ static void draw_body_and_weapon(LevelActor *actor,
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-        if (g_matchRoundCounters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+        if (G_IsMonkey(player->record)) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 683
         else actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
@@ -745,14 +738,14 @@ static void draw_body_and_weapon(LevelActor *actor,
         if (temporaryFlag) player->fxFlags = (s32)((u32)player->fxFlags & ~0x8000u);
     } else {
         if (g_gameSettings.local) {
-            if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
+            if (G_IsMonkey(player->record) && player->health == 0) return;
 #line 701
             if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerSpecialModelIds[1]) &&
                 player->health == 0) return;
         }
         if ((u32)player->fxFlags & 0x20u) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-            if (g_matchRoundCounters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+            if (G_IsMonkey(player->record)) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 707
             else actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
@@ -769,7 +762,7 @@ static void draw_body_and_weapon(LevelActor *actor,
     }
     if ((u32)(player->slot - 17) < 2) return;
     if (player->slot == 15) return;
-    if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
+    if (G_IsMonkey(player->record)) return;
 #line 720
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
@@ -823,7 +816,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
     draw_body_and_weapon(actor, animationContext, settings, &look);
     context->value = resource;
     actor->animationMatrices = matrices;
-    if (g_matchRoundCounters.m_bCTFOn != 0 && player->record->fragTagEnabled == 1 && player->health != 0 &&
+    if (G_HasFlag(player->record) && player->health != 0 &&
         ((uint32_t)player->fxFlags & 0x20u) == 0)
         Geometry_DrawResourceParts((void **)resource, look.flag, 1, &actor->lighting[g_lightingBufferIndex], actor->renderPass, 0,
                                    flag_parts, 0);
@@ -1136,7 +1129,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     game = &g_gameSettings;
     if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
 #line 980
-        if (game->counters.m_bFragTagOn == 0 || ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled == 0) {
+        if (!G_IsMonkey(actor->record)) {
 #line 981
             for (j = 1; j < 22; j++) {
                 actor->slots[j].kind = 0;
@@ -1178,7 +1171,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->selectedWeapon = 17;
         actor->queuedAction = 17;
         actor->lastAction = 17;
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled != 0) {
+    } else if (G_IsMonkey(actor->record)) {
 #line 1019
         actor->selectedWeapon = 0;
         actor->requestedWeapon = 0;

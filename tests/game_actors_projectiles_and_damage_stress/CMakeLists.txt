@@ -37,6 +37,7 @@ foreach(name player_damage actor_effects)
     set_tests_properties(stress_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
 target_link_libraries(test_stress_actor_effects PRIVATE rw_engine)
+target_link_libraries(test_stress_player_damage PRIVATE rw_modes)
 # PLAYER_DEATH.c also holds the death report. The test's object is linked first, so its recorder is the one kept.
 if(NOT APPLE)
     target_link_options(test_stress_player_damage PRIVATE -Wl,--allow-multiple-definition)

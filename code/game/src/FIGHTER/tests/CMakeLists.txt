@@ -16,7 +16,7 @@ target_compile_features(test_gib_shadows PRIVATE c_std_23)
 target_compile_options(test_gib_shadows PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
     -ffunction-sections -fdata-sections -idirafter "${root}/code/game/include")
 target_link_libraries(test_gib_shadows PRIVATE motech_core motech_render motech_pack motech_animation motech_physics
-    motech_character_blend shimmy Threads::Threads m)
+    motech_character_blend shimmy rw_modes Threads::Threads m)
 if(RAGE_SANITIZERS)
     target_compile_options(test_gib_shadows PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(test_gib_shadows PRIVATE -fsanitize=address,undefined)

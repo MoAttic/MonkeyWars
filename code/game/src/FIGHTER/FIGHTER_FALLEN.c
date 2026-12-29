@@ -20,6 +20,7 @@
 
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
@@ -741,7 +742,7 @@ static bool mortal_body(const SharedPlayer *player) {
         return false;
     if (g_gameSettings.counters.enabled != 0 && record->character == CHARACTER_TAL_SET)
         return false;
-    return record->fragTagEnabled == 0 || g_gameSettings.counters.m_bFragTagOn == 0;
+    return !G_IsMonkey(record);
 }
 
 bool Fighter_KeepsGibBurst(const SharedPlayer *player) {

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "match_roles.h"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/HUD_FIT.H"
@@ -110,6 +111,7 @@ static CGameStatus *seat_match(int players) {
     memset(s_players, 0, sizeof s_players);
     memset(&s_pool, 0, sizeof s_pool);
     s_end_states = 0;
+    G_RolesEnd();
     for (int i = 0; i < players; i++) {
         s_players[i].record = &g_gameSettings.playerSettings[i];
         s_players[i].playerIndex = i;
@@ -170,11 +172,11 @@ static void check_start_and_wipe(Digest *digest) {
                    g_gameSession.target == 12,
                "a clock reset with no spawn selects the first");
 
-    rules->teams = rules->m_bFragTagOn = rules->m_bCTFOn = rules->first = rules->transitionActive =
-        1;
+    rules->teams = rules->first = rules->transitionActive = 1;
+    Test_Roles(ROLES_FRAG_TAG);
     rules->scores[2] = 9;
     Match_ResetMatchControllerState((char *)&g_gameSession);
-    Test_Check(!rules->teams && !rules->m_bFragTagOn && !rules->m_bCTFOn && !rules->first &&
+    Test_Check(!rules->teams && !G_FragTagRuns() && !G_CaptureRuns() && !rules->first &&
                    !rules->transitionActive,
                "the wipe clears the mode flags");
     Test_Check(rules->scores[2] == 9 && g_gameSession.target == 1,
@@ -306,7 +308,7 @@ void Scenario_FragTag(Digest *digest) {
     static const int counts[] = {2, SEATS};
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
         CGameStatus *rules = seat_match(counts[c]);
-        rules->m_bFragTagOn = 1;
+        Test_Roles(ROLES_FRAG_TAG);
         rules->mask = IT_HEALTH;
         rules->m_FragTagSelectionType = 3;
         int steps = 0;
@@ -317,7 +319,7 @@ void Scenario_FragTag(Digest *digest) {
         }
         int chosen = 0;
         for (int i = 0; i < counts[c]; i++) {
-            chosen += s_players[i].record->fragTagEnabled == 1;
+            chosen += G_IsMonkey(s_players[i].record);
             DIGEST_ADD(digest, s_players[i].health);
         }
         Test_Check(rules->m_FragTagMode == ROUND_PLAY && chosen == 1,

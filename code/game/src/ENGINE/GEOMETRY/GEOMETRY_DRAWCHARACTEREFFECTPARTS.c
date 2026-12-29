@@ -1,4 +1,5 @@
 #include "COMMON/PACKEDMESHMATERIAL.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "include_asm.h"
@@ -66,7 +67,7 @@ static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     (void)part;
     const bool shield = bits == 0x38 && c->hide != 0;
     const bool flag = bits == 0x30 && c->bonus != 0;
-    const bool tagged = g_matchRoundCounters.m_bFragTagOn != 0 && c->state->fragTagEnabled != 0;
+    const bool tagged = G_IsMonkey(c->state);
     if (c->state->character == 18 && !tagged) {
         uint32_t wanted = 40u;
         if (c->state->variant != 0)
@@ -99,7 +100,7 @@ static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
         out->hide = 1;
     if (0.0f < owner->glowDuration)
         out->glow = 1;
-    if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->fragTagEnabled == 1)
+    if (G_HasFlag(out->state))
         out->bonus = 1;
 }
 

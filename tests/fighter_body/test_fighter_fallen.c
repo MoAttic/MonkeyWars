@@ -31,6 +31,7 @@
 #include "motech_jolt.h"
 #include "renderer/r_interp.h"
 #include "test_check.h"
+#include "match_roles.h"
 
 double g_tickSeconds = 1.0 / 30.0;
 enum { ROOT, HIP, CHEST, LEG, BONES };
@@ -39,11 +40,11 @@ enum { SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, LOOK = 5, PLAYER_BITS = 0
 Shared_World g_world;
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
+static Shared_PlayerSettingsRecord *const s_records = g_gameSettings.playerSettings;
 int g_fragTagModelId = FRAG_TAG;
 s32 g_playerSpecialModelIds[3] = {-1, GIB, -1};
 
 static SharedPlayer s_players[PLAYERS];
-static Shared_PlayerSettingsRecord s_records[PLAYERS];
 static float s_bones[PLAYERS][BONES][16];
 static int s_ragdoll = 1, s_fade = 600;
 static bool s_model_held = true;
@@ -489,7 +490,7 @@ static void stand(int i, float x, float z) {
 static void begin(void) {
     Fighter_LevelLeft();
     R_InterpGlobalReset();
-    memset(s_records, 0, sizeof s_records);
+    memset(s_records, 0, PLAYERS * sizeof *s_records);
     for (int i = 0; i < PLAYERS; i++)
         stand(i, (float)i * 2000, 0);
     g_gameSession.menu[0].m_ActiveList.head = &s_players[0];
@@ -647,11 +648,11 @@ static void check_none(void) {
     Test_Check(draw() == 0, "a gibbed fighter leaves none");
     s_players[0].roundResetWordB = 0;
     begin();
-    s_records[0].fragTagEnabled = 1;
-    g_gameSettings.counters.m_bFragTagOn = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(&s_records[0]);
     kill(0, NULL);
     Test_Check(draw() == 0, "nor does the one who is tagged");
-    g_gameSettings.counters.m_bFragTagOn = 0;
+    G_RolesEnd();
     begin();
     s_players[0].actor.alternateAnimationMatrices = NULL;
     s_players[0].actor.animationMatrices = NULL;

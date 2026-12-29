@@ -21,6 +21,7 @@
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 
 #include "test_check.h"
+#include "match_roles.h"
 
 enum { FLAG = 3031, HEALTH = 0x06A6 };
 static_assert(FLAG == 0x0BD7, "the pickup id of the flag");
@@ -126,13 +127,13 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
 /** A carried flag is a part of its carrier's body draw, so it names the carrier's caster and takes no tile of its own.
  * This holds for a base body. A pack body draws it apart (PLAYERAI.c), with its own records. */
 static void carried_flag(void) {
-    static Shared_PlayerSettingsRecord record;
+    Shared_PlayerSettingsRecord *const record = &g_gameSettings.playerSettings[0];
     static SharedPlayer carrier;
     static char bones[0x40];
-    carrier.record = &record;
-    g_gameSettings.counters.m_bCTFOn = 1;
+    carrier.record = record;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     for (unsigned carries = 0u; carries < 2u; ++carries) {
-        record.fragTagEnabled = carries;
+        Test_Check(carries == 0u || G_FlagClaim(record), "the carrier takes the flag");
         s_body_draws = 0;
         Geometry_DrawCharacterParts(&s_resource, &carrier, bones, 1, NULL, 0);
         Test_Check(s_body_draws == 1 && s_body_matrix == bones, "one draw, in the carrier's own records");

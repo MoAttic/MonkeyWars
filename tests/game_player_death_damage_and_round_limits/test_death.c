@@ -2,6 +2,7 @@
 /* Playerai_HandlePlayerDeath: what a death releases, drops and revives in each mode, and the state
  * it hands the player. */
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "match_roles.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -60,7 +61,7 @@ void *g_gameplayResetMessage;
 void *g_pickupEffectClearedText;
 
 static SharedPlayer g_players[SEATS];
-static Shared_PlayerSettingsRecord g_records[SEATS];
+static Shared_PlayerSettingsRecord *const g_records = g_gameSettings.playerSettings;
 static ControllerProfile g_profile;
 static struct Shared_ModelView g_definitions[SEATS];
 static struct EffectSlot g_oldPickup;
@@ -211,7 +212,7 @@ void *Gsky_PostScaledScreenMessage(void *owner, void *view, void *text, f32 scal
 static void Prepare(int poison, int hz) {
     Trace_Reset();
     memset(g_players, poison, sizeof g_players);
-    memset(g_records, poison, sizeof g_records);
+    G_RolesEnd();
     memset(&g_gameSettings, poison, sizeof g_gameSettings);
     memset(&g_gameSession, poison, sizeof g_gameSession);
     memset(&g_oldPickup, poison, sizeof g_oldPickup);
@@ -239,7 +240,6 @@ static void Prepare(int poison, int hz) {
         Shared_PlayerSettingsRecord *record = &g_records[i];
         record->controlMode = 1;
         record->character = 0;
-        record->fragTagEnabled = 0;
         record->assigned = 0;
         player->record = record;
         player->controller = &g_profile;
@@ -316,7 +316,7 @@ static void RunPlainModes(int poison, int hz) {
         for (int kill = KILL_SELF; kill <= KILL_MATE; ++kill) {
             Prepare(poison, hz);
             g_gameSettings.counters.teams = mode == 1;
-            g_gameSettings.counters.m_bFragTagOn = mode == 2;
+            Test_Roles(mode == 2 ? ROLES_FRAG_TAG : ROLES_NONE);
             Die(kill, 0, -1);
             CheckCleanup();
             Test_Check(LastState() == 22, "a standing death falls");
@@ -410,19 +410,18 @@ static void RunFullWorld(int poison, int hz) {
 
 static void RunFragTag(int poison, int hz) {
     Prepare(poison, hz);
-    g_gameSettings.counters.m_bCTFOn = 1;
-    g_gameSettings.counters.m_CTFPlayerWithFlag = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    Test_Check(G_FlagClaim(&g_records[VICTIM]), "the victim takes the flag");
     g_fragTagObjectiveActor = &g_objective;
     g_objective.behavior.cueTimer = 7;
-    g_records[VICTIM].fragTagEnabled = 1;
     g_records[VICTIM].assigned = 1;
     for (int i = 0; i < SEATS; ++i) {
         g_players[i].view = i == ENEMY ? (struct GameplayCamera *)&g_camera : 0;
     }
     Die(KILL_ENEMY, 0, -1);
-    Test_Check(g_records[VICTIM].fragTagEnabled == 0 && g_records[VICTIM].assigned == 0,
-               "the carrier loses the tag");
-    Test_Check(g_gameSettings.counters.m_CTFPlayerWithFlag == 0 &&
+    Test_Check(!G_HasFlag(&g_records[VICTIM]) && g_records[VICTIM].assigned == 0,
+               "the carrier loses the flag");
+    Test_Check(!G_FlagIsCarried() &&
                    g_objective.behavior.cueTimer == 0,
                "the objective resets");
     Test_Check(Trace_Count(CALL_ACTOR_STATE) == 1 && Trace_Count(CALL_CAMERA_MESSAGE) == 1,

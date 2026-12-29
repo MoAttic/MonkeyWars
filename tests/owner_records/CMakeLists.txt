@@ -27,7 +27,7 @@ foreach(name ribbon_owner player_mount)
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
     endif()
     # The units include MoTech headers.
-    target_link_libraries(${target} PRIVATE motech_pack)
+    target_link_libraries(${target} PRIVATE motech_pack rw_modes)
     if(UNIX)
         target_link_libraries(${target} PRIVATE m)
     endif()

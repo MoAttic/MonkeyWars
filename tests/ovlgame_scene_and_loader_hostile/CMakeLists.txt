@@ -36,7 +36,7 @@ foreach(name visibility collision relocation placed_actors preview session_modes
         -Werror=implicit-function-declaration -UNDEBUG -fno-strict-aliasing -ffunction-sections -fdata-sections
         -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     # The scene headers name the pack types of the engine.
-    target_link_libraries(${target} PRIVATE motech_pack)
+    target_link_libraries(${target} PRIVATE motech_pack rw_modes)
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer
             -fno-sanitize-recover=undefined)

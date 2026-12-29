@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "COMMON/FIELD_VEC_B0.H"
+#include "match_roles.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LISTHEADER.H"
 #include "COMMON/OBJ.H"
@@ -18,7 +19,7 @@ extern void Action_UpdateBreakableProximity(LevelActor *self, struct Dest *hit);
 
 static LevelActor g_actor;
 static SharedPlayer g_carrier;
-static Shared_PlayerSettingsRecord g_record;
+static Shared_PlayerSettingsRecord *const g_record = g_gameSettings.playerSettings;
 static int g_impactType;
 
 
@@ -102,7 +103,7 @@ static void check_impact_slots(void) {
                  {14, 6}, {16, 7}, {18, 8}, {20, 9}, {0, 3}, {99999, 3}};
     Run_Reset();
     memset(&g_carrier, 0, sizeof g_carrier);
-    g_carrier.record = &g_record;
+    g_carrier.record = g_record;
     for (size_t i = 0; i < sizeof slots / sizeof slots[0]; ++i) {
         g_impactType = slots[i].type;
         Test_Check(Barrel_GetImpactSlot(&g_carrier) == slots[i].slot,
@@ -133,10 +134,11 @@ static uint64_t homecoming_scenario(int hz, int variant, int fill) {
     g_actor.behavior.state = 1;
 
     memset(&g_carrier, fill, sizeof g_carrier);
-    g_record = (Shared_PlayerSettingsRecord){0};
-    g_record.fragTagEnabled = 1;
-    g_record.rank = (u8)variant;
-    g_carrier.record = &g_record;
+    *g_record = (Shared_PlayerSettingsRecord){0};
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    Test_Check(G_FlagClaim(g_record), "the carrier has the flag");
+    g_record->rank = (u8)variant;
+    g_carrier.record = g_record;
     g_carrier.view = nullptr;
     g_carrier.next = nullptr;
     g_transientPlayerList = &g_carrier;
@@ -156,7 +158,7 @@ static uint64_t homecoming_scenario(int hz, int variant, int fill) {
         }
         Test_Check(g_outside.calls[CALL_SCORE] <= 1, "a flag scores once");
         Digest_Float(distance);
-        Digest_Int(g_record.fragTagEnabled);
+        Digest_Int(G_HasFlag(g_record));
     }
     Test_Check(scoredAt >= 0.0f && scoredAt < 123.0f &&
                    scoredAt >= 123.0f - inputs[variant].speed * dt - 0.01f,

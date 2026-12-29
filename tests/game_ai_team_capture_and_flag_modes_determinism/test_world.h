@@ -15,6 +15,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "PORT/MATCH_ROLES.H"
 #include "TYPES.H"
 #include "test_check.h"
 

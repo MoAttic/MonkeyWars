@@ -30,6 +30,7 @@
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "PORT/MATCH_ROLES.H"
 #include "test_check.h"
 
 extern struct ResultsOptionEntry g_trialCatalogueStages[36];
@@ -240,7 +241,7 @@ static void check_setup(int kind) {
         Test_Check(s_players[i].record->rank == TEAM_FOES && !Player_IsTrialSide(&s_players[i]), "every opponent is on the other");
     }
     Test_Check(rules->teams == (kind == KIND_TEAM || kind == KIND_FLAGS), "team frags and flags are team matches");
-    Test_Check(rules->m_bCTFOn == (kind == KIND_FLAGS) && rules->m_bFragTagOn == (kind == KIND_FRAG_TAG), "one goal alone is on");
+    Test_Check(G_CaptureRuns() == (kind == KIND_FLAGS) && G_FragTagRuns() == (kind == KIND_FRAG_TAG), "one goal alone is on");
     const int frags = kind == KIND_TEAM ? TEAM_FRAGS : kind == KIND_INDIVIDUAL ? TAGS_OR_FRAGS : 0;
     Test_Check(rules->mode == frags && rules->m_FragTagLimit == TAGS_OR_FRAGS && rules->otherLimit == FLAGS,
                "the limits are those of the stage");
@@ -310,7 +311,7 @@ static void check_frag_tag(int stage, bool bot) {
     }
     Test_Check(Player_CheckTotalScoreWin(s_pool) == 0 && s_players[SECOND].record->score == TAGS_OR_FRAGS,
                "kills of a fighter nobody tagged win nothing");
-    s_players[FOE].record->fragTagEnabled = 1;
+    G_MonkeyMark(s_players[FOE].record);
     for (int i = 0; i < TAGS_OR_FRAGS - 1; i++) {
         kill(SECOND, FOE);
     }

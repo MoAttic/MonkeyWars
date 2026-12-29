@@ -6,6 +6,7 @@
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <string.h>
 
@@ -28,14 +29,14 @@ static union {
 static struct { s32 unused, count; u16 ids[2]; } models = {.count = 2, .ids = {UNKNOWN_ITEM}};
 
 static SharedPlayer player;
-static Shared_PlayerSettingsRecord settings;
+static Shared_PlayerSettingsRecord *const settings = g_gameSettings.playerSettings;
 
 /** Gives the test a living player with no ammunition, no powerup slot taken and half health. */
 static void reset_player(void)
 {
     memset(&player, 0, sizeof player);
-    memset(&settings, 0, sizeof settings);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    G_RolesEnd();
     character.health.health = 100;
     for (int i = 0; i < AMMO_CLASS_COUNT; i++)
         character.record.caps[i] = CAPACITY + i;
@@ -43,7 +44,7 @@ static void reset_player(void)
     player.actor.type = BODY_MODEL;
     player.actor.flags = 0x300000;
     player.actor.definition = &character;
-    player.record = (void *)&settings;
+    player.record = settings;
     player.health = MAX_HEALTH / 2;
     for (int i = 0; i < 22; i++)
         player.slots[i].category = -1;
@@ -66,8 +67,8 @@ static s32 can_collect(s32 id)
 static void reset_tagged_player(void)
 {
     reset_player();
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    settings.fragTagEnabled = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(settings);
 }
 
 /** Fills one class from empty through both functions that add ammunition. */

@@ -4,6 +4,7 @@
  * memory filled with a byte of its own, and a level loaded after another equals the same level
  * loaded alone. */
 #include "COMMON/CONTROLLER_SESSION_OPERATIONS.H"
+#include "match_roles.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_TRACK.H"
@@ -164,8 +165,8 @@ static void digest_counters(void) {
     digest_float(&s_digest, state->m_GameTimeMinutes);
     digest_float(&s_digest, state->m_GameTimeHours);
     digest_int(&s_digest, state->teams);
-    digest_int(&s_digest, state->m_bFragTagOn);
-    digest_int(&s_digest, state->m_bCTFOn);
+    digest_int(&s_digest, G_FragTagRuns());
+    digest_int(&s_digest, G_CaptureRuns());
     digest_int(&s_digest, state->first);
     digest_int(&s_digest, state->transitionActive);
 }

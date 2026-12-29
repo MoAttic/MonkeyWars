@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -67,7 +68,7 @@ void Scaled_UpdateTargetPitch(AiController *brain) {
         } else targetHeight = ((struct GameplayCamera *)(target->view))->position.y - target->actor.position0.y;
 #line 61
         targetHeight *= g_targetPitchHeightScale;
-        if (g_gameSettings.counters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(target->record))->fragTagEnabled) targetHeight *= g_fragTagTargetHeightScale;
+        if (G_IsMonkey(target->record)) targetHeight *= g_fragTagTargetHeightScale;
 #line 63
         delta = brain->targetPosition;
         delta.x -= origin.x;

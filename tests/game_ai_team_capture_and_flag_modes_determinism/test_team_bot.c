@@ -107,7 +107,7 @@ static void check_targets(void) {
     Test_Check(brain->candidateCount == SEATS - 1, "without teams every other player is an enemy");
 
     World_Boot(0x5A, MODE_TAG, 1);
-    World_Record(2)->fragTagEnabled = 1;
+    G_MonkeyMark(World_Record(2));
     (void)Nav_CollectEnemyTargets(brain);
     Test_Check(is_candidate(brain, 2, &distance) && distance == 160,
                "the player that is it looks nearer");
@@ -155,7 +155,7 @@ static void check_goals(void) {
     Test_Check(goal_of(0, STATE_ROAM) != STATE_SEEK_FLAG, "a team match has no flag to seek");
 
     World_Boot(0xA5, MODE_TAG, 1);
-    World_Record(0)->fragTagEnabled = 1;
+    G_MonkeyMark(World_Record(0));
     Test_Check(goal_of(0, STATE_ROAM) == STATE_TAG, "the bot that is it hunts");
     World_Rules()->m_FragTagFlipTimer = 1;
     Test_Check(goal_of(0, STATE_TAG) == STATE_ROAM, "and roams while the tag turns round");
@@ -193,18 +193,19 @@ static void check_next_match(void) {
         for (int team = 0; team < 5; ++team) {
             rules->scores[team] = rules->counts[team] = 7;
         }
-        rules->elapsed = rules->round = rules->m_CTFPlayerWithFlag = 1;
+        rules->elapsed = rules->round = 1;
+        World_ClaimFlag(1, 1);
         World_StartMatch(modes[i]);
-        Test_Check(rules->elapsed == 0 && rules->round == 0 && rules->m_CTFPlayerWithFlag == 0,
+        Test_Check(rules->elapsed == 0 && rules->round == 0 && !G_FlagIsCarried() && World_OnlyIt() == -1,
                    "a new match is open");
         for (int team = 0; team < 5; ++team) {
             Test_Check(rules->scores[team] == 0 && rules->counts[team] == 0,
                        "with empty team rows");
         }
-        Test_Check(rules->m_bCTFOn == (modes[i] == MODE_FLAG) &&
-                       rules->m_bFragTagOn == (modes[i] == MODE_TAG) &&
+        Test_Check(G_CaptureRuns() == (modes[i] == MODE_FLAG) &&
+                       G_FragTagRuns() == (modes[i] == MODE_TAG) &&
                        rules->teams == (modes[i] == MODE_FLAG || modes[i] == MODE_TEAM),
-                   "and the switches of its own mode only");
+                   "and the rules of its own mode only");
     }
 }
 

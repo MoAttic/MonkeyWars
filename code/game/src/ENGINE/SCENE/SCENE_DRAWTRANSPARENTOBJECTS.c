@@ -1,5 +1,6 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FLOOR_RESOURCE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
@@ -470,7 +471,7 @@ static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
 static int flag_places(R_PropPlace *places) {
     const SceneEffect *effect = g_world.system11778.head;
     int count = 0;
-    if (g_gameSettings.counters.m_CTFPlayerWithFlag != 0) {
+    if (G_FlagIsCarried()) {
         return 0;
     }
     for (s32 i = 0; effect != 0 && i < EFFECT_SLOTS; i++, effect = effect->next) {
@@ -510,7 +511,7 @@ void Scene_NativePropLights(f32 x, f32 y, f32 z) {
     if (!R_LightsPropsShine() || g_screenImageResourcesEnabled == 0 || g_world.modelSections == 0) {
         return;
     }
-    for (s32 i = 0; g_gameSettings.counters.m_bFragTagOn != 0 && i < PROP_PLATFORMS; i++) {
+    for (s32 i = 0; G_FragTagRuns() && i < PROP_PLATFORMS; i++) {
         const LevelActor *platform = g_sceneSpecialActorTables.platformActors[i];
         if (platform != 0 && platform->behavior.state == 0 && ((u32)platform->flags & ACTOR_ACTIVE) &&
             ((u32)platform->flags & ACTOR_DRAWN)) {

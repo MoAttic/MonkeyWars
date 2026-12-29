@@ -2,6 +2,7 @@
 /* The score and point limits and Playerai_UpdateRoundLimits: the clock, a reached limit, the trial
  * eliminations and the times a round may not end. */
 #include "COMMON/GAME_SESSION.H"
+#include "match_roles.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/VECTOR4F.H"
@@ -357,7 +358,7 @@ static void RunScoreEnds(int poison, int hz) {
         g_records[0].score = LIMIT;
         g_menuNodes = hold == 0;
         g_gameSession.simFrozen = hold == 1;
-        g_gameSettings.counters.m_bFragTagOn = hold == 2;
+        Test_Roles(hold == 2 ? ROLES_FRAG_TAG : ROLES_NONE);
         g_cinema = hold == 3;
         Playerai_UpdateRoundLimits(Pool());
         Test_Check(Trace_Count(CALL_END) == 0, "the score waits");

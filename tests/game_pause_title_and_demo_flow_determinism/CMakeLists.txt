@@ -51,7 +51,7 @@ if(RAGE_SANITIZERS)
     target_link_options(test_game_flow_determinism PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(test_game_flow_determinism PRIVATE -Wl,--gc-sections "LINKER:--wrap=motech_engine_rng_seed")
-target_link_libraries(test_game_flow_determinism PRIVATE motech_core motech_pause m)
+target_link_libraries(test_game_flow_determinism PRIVATE motech_core motech_pause rw_modes m)
 # One entry per scenario, read from the table of the source so none can be left out.
 set(source "${CMAKE_CURRENT_SOURCE_DIR}/test_game_flow_determinism.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")

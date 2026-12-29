@@ -32,7 +32,6 @@ typedef struct CPlayerOptions {
     u8 name[9]; /* 0x84 */
     u8 statsChanged;
     u8 deathmatchDone;
-    u8 fragTagIsIt;
     u8 fragTagWasIt;
     u8 isBot;
     u8 team;

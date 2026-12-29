@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
@@ -33,8 +34,8 @@ extern s32 Unicol_SweepActorMotion(void *actor, CVector3 startPosition, CVector3
 
 
 /* Updates a player's charge effect: cancels the charge and moves its effect to state 3 when the
-   current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or g_gameSettings.counters.m_bFragTagOn is set with
-   the player's controller flag at 0x8F; while the button at 0x5E4 is held and charging it targets
+   current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or the player is
+   a monkey of Frag Tag; while the button at 0x5E4 is held and charging it targets
    g_playerWeaponChargeBlendTarget, then eases the level toward the target by half
    through Graphu64_EaseValueToward and clears a level below g_playerWeaponChargeBlendCutoff once the target is zero. */
 
@@ -217,7 +218,7 @@ void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
             loss = &losses[teamA];
             switch (mode) {
             case 0:
-                if (c->m_bCTFOn == 0 && c->m_bFragTagOn == 0) {
+                if (!G_CaptureRuns() && !G_FragTagRuns()) {
                     *win -= 1;
                 }
                 break;

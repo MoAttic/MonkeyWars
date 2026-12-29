@@ -1,5 +1,6 @@
 #include <math.h>
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/QUICKMATCH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
@@ -227,7 +228,7 @@ void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState) {
 void Playerai_RespawnFragTagPlayer(void *player) {
     s32 mode;
 
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled = 1;
+    G_MonkeyMark(((SharedPlayer *)player)->record);
 #line 315
     mode = g_gameSettings.counters.m_nFragTagSkin;
     switch (mode) {

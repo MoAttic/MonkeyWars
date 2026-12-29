@@ -24,6 +24,7 @@
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "audio/s_events.h"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -198,7 +199,6 @@ typedef struct Rig {
     SharedPlayer player;
     SharedPlayer other;
     GameplayCamera camera;
-    struct Shared_PlayerSettingsRecord record;
     struct Dest attack;
     union {
         max_align_t align;
@@ -207,6 +207,7 @@ typedef struct Rig {
 } Rig;
 
 static Rig s_rig;
+static Shared_PlayerSettingsRecord *const s_record = g_gameSettings.playerSettings;
 static int s_fill;
 
 static const CVector3 ACTOR_AT = {128.0f, -64.0f, 32.5f};
@@ -235,9 +236,10 @@ static SharedPlayer *fresh_player(void) {
 
     SharedPlayer *player = &s_rig.player;
     memset(&s_rig.definition, 0, sizeof s_rig.definition);
-    memset(&s_rig.record, 0, sizeof s_rig.record);
+    memset(s_record, 0, sizeof *s_record);
+    G_RolesEnd();
     s_rig.camera.position = CAMERA_AT;
-    player->record = (void *)&s_rig.record;
+    player->record = s_record;
     player->view = 0;
     player->actor.definition = (void *)&s_rig.definition;
     player->actor.position0 = ACTOR_AT;
@@ -593,14 +595,14 @@ static void landing_and_jump(void) {
     static const uint32_t shouts[] = {6305, 6505, 6405};
     for (s32 skin = 0; skin < 3; skin++) {
         SharedPlayer *player = fresh_player();
-        s_rig.record.fragTagEnabled = 1;
-        g_gameSettings.counters.m_bFragTagOn = 1;
+        Test_Roles(ROLES_FRAG_TAG);
+        G_MonkeyMark(s_record);
         g_gameSettings.counters.m_nFragTagSkin = skin;
         clear_log();
         Player_BeginJump(player, (struct LevelActor *)&player->actor);
         Test_Check(s_count == 1, "one tagged jump shout");
         expect_at(0, shouts[skin], ACTOR_AT, 1.0f, "jump shout by tag skin");
-        s_rig.record.fragTagEnabled = 0;
+        G_MonkeyFree(s_record);
         Player_BeginJump(player, (struct LevelActor *)&player->actor);
         Test_Check(s_count == 1, "an untagged jump is silent");
     }
@@ -611,8 +613,8 @@ static void frag_tag_call_gap(void) {
     static const uint32_t calls[] = {6305, 6505, 6405};
     for (s32 skin = 0; skin < 3; skin++) {
         SharedPlayer *player = fresh_player();
-        s_rig.record.fragTagEnabled = 1;
-        g_gameSettings.counters.m_bFragTagOn = 1;
+        Test_Roles(ROLES_FRAG_TAG);
+        G_MonkeyMark(s_record);
         g_gameSettings.counters.m_nFragTagSkin = skin;
         player->controller = 0;
         memset(&s_rig.attack, 0, sizeof s_rig.attack);
@@ -705,8 +707,8 @@ static void footsteps(void) {
         }
     }
     SharedPlayer *player = footstep_player(3, 0);
-    s_rig.record.fragTagEnabled = 1;
-    g_gameSettings.counters.m_bFragTagOn = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(s_record);
     clear_log();
     Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor, g_frameElapsedTime);
     expect_none("the tagged player takes silent steps");
@@ -725,7 +727,7 @@ static void character_voices(void) {
                                   700, 500,  1600, 1700, 1800, 1900, 700, 1800};
     for (s32 character = 0; character < 17; character++) {
         SharedPlayer *player = fresh_player();
-        s_rig.record.character = (s8)character;
+        s_record->character = (s8)character;
         player->actionState = 2;
         clear_log();
         Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
@@ -768,15 +770,15 @@ static void match_events(void) {
     SharedPlayer *player = fresh_player();
     player->actionState = 2;
     player->health = 100;
-    s_rig.record.fragTagEnabled = 1;
-    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    Test_Check(G_FlagClaim(s_record), "the player takes the flag");
     g_gameSettings.local = 1;
     memset(player->ammo, 0, sizeof player->ammo);
     memset(&s_rig.other, 0, sizeof s_rig.other);
     g_fragTagObjectiveActor = (void *)&s_rig.other;
     clear_log();
     Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
-    Test_Check(s_count == 3 && s_rig.record.fragTagEnabled == 0,
+    Test_Check(s_count == 3 && !G_FlagIsCarried(),
                "the carrier's death returns the flag");
     expect_flat(0, 720, "flag returned alert");
     expect_at(1, 5015, ACTOR_AT, 1.0f, "carrier death cry");

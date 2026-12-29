@@ -8,6 +8,7 @@
 
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -419,7 +420,7 @@ static void name_take(const DeathTake *take) {
 
 /** Casts the match: the bot of the first camera holds the view and the next ones die. */
 static void open_stage(void) {
-    if (g_gameSettings.counters.m_bFragTagOn != 0)
+    if (G_FragTagRuns())
         G_Fatal("the death stage needs a match without frag tag, which turns a fighter into the monkey");
     s_stage.lead = 0;
     s_stage.frame = 0;

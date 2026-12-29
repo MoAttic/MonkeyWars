@@ -1,4 +1,5 @@
 #include "PORT/NET_SEAM.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -84,7 +85,6 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     struct CVector3_t motionVector;
     CPlayerPool *playersGlobal;
     CGameStatus *flow;
-    CGameStatus *laterFlow;
     Shared_Game *localization;
     s32 *messageContext;
     CQuatern motionOutput;
@@ -284,12 +284,10 @@ block_17:
                 }
                 ((struct SharedPlayer *)player)->projectileIndex = (s32) (((struct SharedPlayer *)player)->projectileIndex == 0);
             }
-            laterFlow = &g_gameSettings.counters;
-            if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow->m_bCTFOn != 0)) {
+            if (G_HasFlag(((struct SharedPlayer *)player)->record)) {
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), &g_fragTagObjectiveActor->behavior, 1);
                     g_fragTagObjectiveActor->behavior.cueTimer = 0;
-                    laterFlow->m_CTFPlayerWithFlag = 0;
                     G_SoundFlat(720);
                     resetMessageActor = ((void *)(g_transientPlayerList));
                     if (resetMessageActor != 0) {
@@ -304,7 +302,7 @@ block_17:
                         } while (resetMessageActor != 0);
                     }
                 }
-                ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled = 0U;
+                G_RolesClear(((struct SharedPlayer *)player)->record);
                 ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->assigned = 0;
             }
             childActor = ((void *)(g_transientPlayerList));

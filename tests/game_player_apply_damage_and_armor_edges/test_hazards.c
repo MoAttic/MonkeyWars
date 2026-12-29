@@ -4,6 +4,7 @@
 #include "harness.h"
 
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "match_roles.h"
 
 extern void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source, f32 frameStep);
 extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
@@ -220,10 +221,11 @@ static void respawn(void) {
     Playerai_InitializePlayerHealth(&g_players[VICTIM]);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH,
                "a match start takes health from the character");
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    g_gameSettings.playerSettings[VICTIM].fragTagEnabled = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(&g_gameSettings.playerSettings[VICTIM]);
     Playerai_InitializePlayerHealth(&g_players[VICTIM]);
     Test_Check(g_players[VICTIM].health == 10 * POINT, "the tagged player starts with ten points");
+    G_RolesEnd();
 }
 
 void Test_Hazards(void) {

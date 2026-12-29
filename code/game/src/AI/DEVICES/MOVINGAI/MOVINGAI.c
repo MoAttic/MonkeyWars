@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/VECTOR4F.H"
@@ -118,7 +119,7 @@ void MovingAI_SetActorStateActive(struct LevelActor *actor,
 /* 80206258.CPP */
 
 /* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
-   is skipped while both of g_matchRoundCounters's flags at 0x78 and 0x80 are set, and kind 0x1388 is offset by
+   is skipped while a player carries the flag, and kind 0x1388 is offset by
    the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned effect
    starts to grow from the first frame, takes one charge from the owner and returns by its look at its own
    position through Pickup_Return. */
@@ -143,13 +144,9 @@ void MovingAI_DisableTriggerActor(Trigger *trigger) {
 
 void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params params, s32 kind) {
     SceneEffect *effect;
-    CGameStatus *settings;
 
-    if (kind == 3031) {
-        settings = &g_gameSettings.counters;
-        if (settings->m_bCTFOn != 0 && settings->m_CTFPlayerWithFlag != 0) {
-            return;
-        }
+    if (kind == 3031 && G_FlagIsCarried()) {
+        return;
     }
     if (kind == 5000 && g_gameSettings.controllerMode == 1) {
         kind = *((u8 *)(g_currentStagePreset)) + 5000;

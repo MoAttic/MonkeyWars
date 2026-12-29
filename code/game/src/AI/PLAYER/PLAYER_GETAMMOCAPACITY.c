@@ -1,4 +1,5 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -216,7 +217,7 @@ void *Playerai_FindPlayerWithMarker(char *object) {
     SharedPlayer *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
     while (record != 0) {
         Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
-        if (nested->fragTagEnabled == 1 ||
+        if (G_IsHunted(nested) ||
             (u8)nested->assigned == 1) {
             return record;
         }

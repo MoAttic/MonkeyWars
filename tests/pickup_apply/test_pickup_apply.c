@@ -10,6 +10,7 @@
 #include "COMMON/CHANNEL.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <limits.h>
 #include <math.h>
@@ -68,13 +69,13 @@ static union {
 } character;
 
 static SharedPlayer players[PLAYERS];
-static Shared_PlayerSettingsRecord settings[PLAYERS];
+static Shared_PlayerSettingsRecord *const settings = g_gameSettings.playerSettings;
 
 static SharedPlayer *reset(void)
 {
     memset(players, 0, sizeof players);
-    memset(settings, 0, sizeof settings);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    G_RolesEnd();
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     character.health.health = 100;
     for (int i = 0; i < AMMO_CLASS_COUNT; i++)
@@ -143,11 +144,11 @@ static void check_match_switches(void)
 {
     SharedPlayer *player = reset();
     Test_Check(special(player, 3030) == 0, "retaliation needs a running Frag Tag");
-    g_gameSettings.counters.m_bFragTagOn = 1;
+    Test_Roles(ROLES_FRAG_TAG);
     Test_Check(special(player, 3030) == 0, "retaliation needs the tagged player");
-    settings[0].fragTagEnabled = 1;
+    G_MonkeyMark(&settings[0]);
     Test_Check(special(player, 3030) == 1, "the tagged player retaliates");
-    Test_Check(settings[0].fragTagEnabled == 0 && settings[0].assigned == 1 &&
+    Test_Check(!G_IsMonkey(&settings[0]) && settings[0].assigned == 1 &&
                    g_gameSettings.counters.m_FragTagMode == 2,
                "retaliation ends the tag");
 
@@ -155,9 +156,10 @@ static void check_match_switches(void)
     players[1].next = &players[2];
     g_gameSession.menu[0].m_ActiveList.head = (void *)&players[1];
     g_gameSettings.counters.m_CTFMode = 1;
+    Test_Check(special(player, 3031) == 0 && g_gameSettings.counters.m_CTFMode == 1, "a match without a flag gives none");
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     Test_Check(special(player, 3031) == 1, "a flag is claimed");
-    Test_Check(g_gameSettings.counters.m_CTFMode == 0 && g_gameSettings.counters.m_CTFPlayerWithFlag == 1 &&
-                   settings[0].fragTagEnabled == 1,
+    Test_Check(g_gameSettings.counters.m_CTFMode == 0 && G_FlagIsCarried() && G_HasFlag(&settings[0]),
                "the claimer carries the flag");
     g_gameSession.menu[0].m_ActiveList.head = nullptr;
 }
@@ -172,6 +174,7 @@ static void check_flag_claim(void)
 {
     SharedPlayer *player = reset();
     const PickupSpecialRow *flag = Pickup_FindSpecial(3031);
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     memset(s_claimed, 0, sizeof s_claimed);
     for (int p = 0; p < PLAYERS; p++)
         players[p].view = (void *)&s_views[p];
@@ -188,12 +191,11 @@ static void check_flag_claim(void)
         Test_Check(Pickup_ApplySpecialPickup(&players[1], flag) == 0, "nobody else can claim a carried flag");
     }
     Test_Check(claims_shown(1), "a refused claim posts no message");
-    Test_Check(g_gameSettings.counters.m_CTFMode == 2 && g_gameSettings.counters.m_CTFPlayerWithFlag == 1 &&
-                   settings[1].fragTagEnabled == 0,
+    Test_Check(g_gameSettings.counters.m_CTFMode == 2 && G_HasFlag(&settings[0]) && !G_HasFlag(&settings[1]),
                "a refused claim changes nothing");
 
-    g_gameSettings.counters.m_CTFPlayerWithFlag = 0;
-    Test_Check(Pickup_ApplySpecialPickup(&players[1], flag) == 1 && settings[1].fragTagEnabled == 1,
+    G_RolesClear(&settings[0]);
+    Test_Check(Pickup_ApplySpecialPickup(&players[1], flag) == 1 && G_HasFlag(&settings[1]),
                "a returned flag is claimed again");
     Test_Check(claims_shown(2), "the next claim is told once");
     g_gameSession.menu[0].m_ActiveList.head = nullptr;

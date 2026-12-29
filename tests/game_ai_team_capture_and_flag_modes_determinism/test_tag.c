@@ -94,7 +94,7 @@ static void check_cycle(void) {
 
 /** Puts one seat in play as the player that is it. */
 static void make_it(int seat) {
-    World_Record(seat)->fragTagEnabled = 1;
+    G_MonkeyMark(World_Record(seat));
     World_Rules()->m_FragTagMode = ROUND_PLAY;
 }
 
@@ -118,7 +118,7 @@ static void check_retaliation(void) {
     World_Select();
     Test_Check(rules->m_FragTagMode == ROUND_FLIP, "the tag is handed out");
     for (int i = 0; i < SEATS; ++i) {
-        Test_Check(World_Record(i)->fragTagEnabled == (i != 2),
+        Test_Check(G_IsMonkey(World_Record(i)) == (i != 2),
                    "everybody else is it for the retaliation");
     }
     Test_Check(Playerai_FindTransientPlayer(World_Pool()) == NULL,
@@ -157,7 +157,7 @@ static void check_death_and_leaving(void) {
     (void)run_pick();
     int it = 0;
     for (SharedPlayer *node = World_Pool()->m_ActiveList.head; node != NULL; node = node->next) {
-        it += node->record->fragTagEnabled;
+        it += G_IsMonkey(node->record);
     }
     Test_Check(it == 1, "the next round picks one of the players that are left");
 }

@@ -18,6 +18,7 @@
 #include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -373,6 +374,7 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
     }
 
     g_gameSettings.local = 1;
+    G_RolesEnd();
     for (int i = 0; i < MAX_PLAYERS; i++) {
         CPlayerOptions *options = (CPlayerOptions *)&g_gameSettings.playerSettings[i];
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
@@ -464,7 +466,7 @@ static void mix_player(const SharedPlayer *player) {
     mix_int(player->score);
     mix_int(seat_of(player->held));
     mix_int(seat_of(player->lastKiller));
-    mix_int(record->fragTagEnabled);
+    mix_int(G_IsHunted(record));
     mix_int(record->assigned);
     mix_int(record->counted);
     mix_int(record->score);
@@ -602,7 +604,7 @@ static void rounds(CPlayerPool *pool, const Scenario *scenario) {
 }
 
 static void frag_tag(CPlayerPool *pool, s32 selection) {
-    g_gameSettings.counters.m_bFragTagOn = 1;
+    Test_Roles(ROLES_FRAG_TAG);
     g_gameSettings.counters.m_FragTagLimit = 0;
     g_gameSettings.counters.m_FragTagSelectionType = selection;
     g_gameSettings.counters.m_FragTagMode = 0;

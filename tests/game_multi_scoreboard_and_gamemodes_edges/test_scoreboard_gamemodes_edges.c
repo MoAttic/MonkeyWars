@@ -19,6 +19,7 @@
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
 #include "motech/status.h"
 #include "test_check.h"
+#include "match_roles.h"
 #include "ui/screens/pak_card.h"
 
 #include <float.h>
@@ -426,8 +427,7 @@ static void post_results(void) {
                 g_selectedLevelId = levels[l];
                 g_gameSettings.controllerMode = modes[m];
                 g_gameSettings.counters.humanWon = won[w];
-                g_gameSettings.counters.m_bCTFOn = INT_MAX;
-                g_gameSettings.counters.m_bFragTagOn = INT_MIN;
+                Test_Roles(m % 2 == 0 ? ROLES_CAPTURE_THE_FLAG : ROLES_FRAG_TAG);
                 s_opened = s_closed = 0;
                 Achieve_SelectPostResultScreen();
                 const bool finished = won[w] == 1 && levels[l] >= LADDER_END;
@@ -436,9 +436,7 @@ static void post_results(void) {
                                                  : SCREEN_MAIN;
                 Test_Check(s_closed == SCREEN_RESULTS && s_opened == want,
                            "the screen after the results");
-                Test_Check(g_gameSettings.counters.m_bCTFOn == 0 &&
-                               g_gameSettings.counters.m_bFragTagOn == 0,
-                           "the match mode flags are cleared");
+                Test_Check(!G_CaptureRuns() && !G_FragTagRuns(), "the roles are ended");
             }
         }
     }

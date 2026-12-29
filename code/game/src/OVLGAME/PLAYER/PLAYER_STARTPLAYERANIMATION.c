@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
@@ -24,7 +25,7 @@ void Player_ReleaseObjectHandles(SharedPlayer *player) {
     player->startupSoundNode = 0;
 }
 
-/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by g_gameSettings.local and g_gameSettings.counters.m_bFragTagOn.
+/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by g_gameSettings.local and whether the player is a monkey.
    Adapted from Playerai_UpdateCharacterModel with a leading field store and two calls added. */
 
 
@@ -49,7 +50,7 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
     Player_ResetPlayerWeapons(animatedPlayer);
     if (g_gameSettings.local == 0) {
         modelResource = 102;
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->fragTagEnabled != 0) {
+    } else if (G_IsMonkey(animatedPlayer->record)) {
 #line 51
         modelResource = g_fragTagModelId;
     } else {

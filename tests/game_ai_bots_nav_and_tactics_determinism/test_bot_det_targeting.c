@@ -110,8 +110,8 @@ static void test_scores(int fill) {
     select_target();
     Test_Check(bot_brains[0].candidateDistances[0] == 800,
                "a human scores four fifths of the distance");
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    bot_records[1].fragTagEnabled = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(&bot_records[1]);
     select_target();
     Test_Check(bot_brains[0].candidateDistances[0] == 640,
                "the frag tag holder scores nearer again");

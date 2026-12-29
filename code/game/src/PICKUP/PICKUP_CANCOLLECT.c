@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "include_asm.h"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_AUDIO.H"
@@ -37,7 +38,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     if (actor->health == 0 || G_GameModeOwnsItem(id)) {
         return 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && actor->record != nullptr && actor->record->fragTagEnabled != 0) {
+    if (G_IsMonkey(actor->record)) {
         return 1;
     }
     if (actor->record != nullptr && !G_GameModeMayTakeWeapons(actor) &&

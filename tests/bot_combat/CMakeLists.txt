@@ -35,7 +35,8 @@ target_sources(test_bot_close_combat PRIVATE "${game}/AI/NAV/COMBAT/COMBAT.c" "$
 target_sources(test_bot_fire_aim PRIVATE "${game}/AI/PLAYERAI/PLAYERAI.c" "${game}/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c" "${PROJECT_SOURCE_DIR}/tests/fighter_body/body_fake.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c")
-target_link_libraries(test_bot_fire_aim PRIVATE motech_core)
+target_link_libraries(test_bot_fire_aim PRIVATE motech_core rw_modes)
+target_link_libraries(test_bot_stall PRIVATE rw_modes)
 set(stall_units "${game}/AI/NAV/STALL/STALL.c" "${game}/AI/NAV/PLAYER/PLAYER.c"
     "${game}/AI/NAV/PLAYER/SCALED_UPDATETARGETPITCH.c" "${game}/AI/NAV/PICKUPGOAL/PICKUPGOAL.c"
     "${game}/AI/NAV/ROUTE/ROUTE.c" "${game}/AI/NAV/SEARCHNODE/SEARCHNODE.c" "${game}/AI/NAV/WHEEL/WHEEL.c"

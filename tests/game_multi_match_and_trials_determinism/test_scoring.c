@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "match_roles.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -114,8 +115,7 @@ static void seat(Rules rules) {
     memset(g_playerHitCounts, 0, SEATS * sizeof g_playerHitCounts[0]);
     memset(&s_pool, 0, sizeof s_pool);
     g_gameSettings.counters.teams = rules.teams;
-    g_gameSettings.counters.m_bFragTagOn = rules.frag_tag;
-    g_gameSettings.counters.m_bCTFOn = rules.flag;
+    Test_Roles(rules.flag ? ROLES_CAPTURE_THE_FLAG : rules.frag_tag ? ROLES_FRAG_TAG : ROLES_NONE);
     for (int i = 0; i < SEATS; i++) {
         s_players[i].record = &g_gameSettings.playerSettings[i];
         s_players[i].record->enabled = 1;

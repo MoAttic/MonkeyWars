@@ -23,6 +23,7 @@
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/PACK_AUDIO.H"
@@ -277,6 +278,22 @@ static void check_cartridge(void) {
     Test_Check(s_placed[0] == 1, "the cartridge places its players");
 }
 
+/** The start of a match starts the roles of its own type and ends those of the match before. */
+static void check_roles(void) {
+    enum { CAPTURE_KIND = 0, FRAG_TAG_KIND = 1 };
+    start_match(FRAG_TAG_KIND);
+    Test_Check(G_FragTagRuns() && !G_CaptureRuns() && g_gameSettings.counters.teams == 0 && !frame(),
+               "Frag Tag starts its roles, and no mode runs");
+    G_MonkeyMark(s_players[2].record);
+    start_match(CAPTURE_KIND);
+    Test_Check(G_CaptureRuns() && g_gameSettings.counters.teams != 0 && !G_IsHunted(s_players[2].record) && !frame(),
+               "Capture the Flag starts without the monkey of the match before");
+    Test_Check(G_FlagClaim(s_players[3].record) && G_GameModeMayEnter(&s_players[3]) && G_GameModeMayAttack(&s_players[3]),
+               "the carrier may do all that the cartridge allows");
+    start_match(Modes_KindOf("last-stand"));
+    Test_Check(!G_CaptureRuns() && !G_FlagIsCarried() && frame(), "a mode has no roles of the cartridge");
+}
+
 /** A match plays the music of its pack arena in a loop, and the arena music of the game when the arena brings none. */
 static void check_music(void) {
     s_draw = 6;
@@ -418,6 +435,7 @@ static void check_runner_end(void) {
 
 int main(void) {
     check_cartridge();
+    check_roles();
     check_music();
     check_solo();
     check_teams();

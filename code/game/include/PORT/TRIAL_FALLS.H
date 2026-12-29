@@ -7,6 +7,7 @@
 #define PORT_TRIAL_FALLS_H
 
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -22,7 +23,7 @@ enum { FALLS_MODE_TRIAL = 1, FALLS_MODE_CAMPAIGN = 4, FALLS_MODE_RUN = 5 };
 static inline bool Trial_CountsFalls(void) {
     const int mode = g_gameSettings.controllerMode;
     return mode == FALLS_MODE_TRIAL || mode == FALLS_MODE_CAMPAIGN ||
-           (mode == FALLS_MODE_RUN && g_gameSettings.counters.mode == 0 && g_gameSettings.counters.m_bFragTagOn == 0);
+           (mode == FALLS_MODE_RUN && g_gameSettings.counters.mode == 0 && !G_FragTagRuns());
 }
 
 /**

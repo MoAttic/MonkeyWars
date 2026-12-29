@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
@@ -102,7 +103,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
 
         if (Trial_CountsFalls() && Player_IsHumanSeat(player)) {
             if (player->laps <= 0) {
-                if (game->local && player->actor.currentTrack.blending == 0 && player->record->fragTagEnabled == 0) {
+                if (game->local && player->actor.currentTrack.blending == 0 && !G_IsHunted(player->record)) {
 #line 81
                     return;
                 }

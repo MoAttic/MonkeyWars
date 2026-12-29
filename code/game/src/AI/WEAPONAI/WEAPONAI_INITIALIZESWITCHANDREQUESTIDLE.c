@@ -1,4 +1,5 @@
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/WORLD.H"
@@ -99,7 +100,7 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     struct Dest *weaponSlot = slot;
     SharedPlayer *player = ((SharedPlayer *)(weaponOwner->behavior.animation));
     if (weaponSlot->chargeReserve > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
-    if ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
+    if (G_IsMonkey(player->record) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
 #line 110
     switch ((s16)(player->selectedWeapon - 1)) {
     case 10:

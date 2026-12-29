@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/MATCH_ROLES.H"
 #include <math.h>
 #include "WEAPONS/WEAPON_RACK.H"
 extern int TeamSelect_TryCloseWeaponWheel(void *, void *);
@@ -190,7 +191,7 @@ s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
 
 /* 80217388_6.CPP */
 /* Runs a player's weapon menu each frame: the menu button (0x8000 of the controller at 0x698) counts
-   only while Playerai_IsRoundEndState allows and the controller is not paused through g_gameSettings.counters.m_bFragTagOn, which instead
+   only while Playerai_IsRoundEndState allows and the player is no monkey of Frag Tag, which instead
    closes the menu (state 3), as does holding the button while the value at 0x4 is positive; from a
    closed state holding it clears the pending weapon at 0xCC0, rebuilds the menu through TeamSelect_InitWeaponChoices
    and opens it, while releasing it with a weapon pending outside category 8 rebuilds it and marks it
@@ -212,7 +213,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((SharedPlayer *)player)->record->fragTagEnabled == 1) {
+    if (G_IsMonkey(((SharedPlayer *)player)->record)) {
 #line 212
         held = 0;
         menu[0] = 3;

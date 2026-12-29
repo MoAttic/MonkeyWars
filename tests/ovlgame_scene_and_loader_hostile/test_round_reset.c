@@ -125,7 +125,7 @@ int main(void) {
                                record->locked == 0xFF && record->total == 0 && record->counted == 0,
                            "the settings beside them stay");
                 Test_Check(player->runType == (local ? 1 : 3) && player->animationId == -1 &&
-                               record->assigned == 0 && record->fragTagEnabled == 0,
+                               record->assigned == 0,
                            "the round starts clean");
             }
         }
@@ -142,7 +142,6 @@ int main(void) {
         player->record = (void *)record;
         player->laps = -5;
         g_gameSettings.counters.mode = goal * 6;
-        g_gameSettings.counters.m_bFragTagOn = 0;
         Player_ResetPlayerForRound(player, INT_MAX);
         Test_Check(player->laps == (goal ? -5 : 3), "three falls lose a boss room, and none a room with a goal");
     }

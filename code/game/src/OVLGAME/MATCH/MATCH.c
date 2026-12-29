@@ -1,4 +1,5 @@
 #include "COMMON/INTEGERSTATEB0.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/LEVEL.H"
 #include "TYPES.H"
@@ -48,7 +49,7 @@ s32 Match_InitParticleQuad(void) {
 }
 
 /* Resets a match: calls Control_SetControllerMode_Optiontransition with zero, Rumble_FreeAllPoolNodes_Match on g_controllerRumblePool and Playerai_ResetPlayerControllers_Match on
-   &g_gameSession.menu[0], clears five state words of g_matchRoundCounters, and sets the byte at offset 0x26DC1 of the
+   &g_gameSession.menu[0], clears three state words of g_matchRoundCounters and ends the roles, and sets the byte at offset 0x26DC1 of the
    match block to 2 and its word at 0x26DBC to one. */
 
 
@@ -67,8 +68,7 @@ void Match_ResetMatchControllerState(char *match) {
     Playerai_ResetPlayerControllers(&g_gameSession.menu[0]);
     state = &g_gameSettings.counters;
     state->teams = 0;
-    state->m_bFragTagOn = 0;
-    state->m_bCTFOn = 0;
+    G_RolesEnd();
     state->first = 0;
     state->transitionActive = 0;
     ((GameSession *)match)->phase = 2;

@@ -7,6 +7,7 @@
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "TRIALS/TRIALS_FLOW.H"
@@ -55,14 +56,13 @@ void Achieve_OpenResultsFrontend(void) {
 }
 
 /**
- * Clears the capture and frag tag flags and opens the screen after the results. The main menu or character select
+ * Ends the roles of the match and opens the screen after the results. The main menu or character select
  * follows a human win of the final ladder level, the page its run names a match of a run, the trial catalog anything else.
  */
 void Achieve_SelectPostResultScreen(void) {
     int next;
     CGameStatus *layout = &g_gameSettings.counters;
-    layout->m_bCTFOn = 0;
-    layout->m_bFragTagOn = 0;
+    G_RolesEnd();
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         next = TrialsFlow_NextPage();
     } else if (layout->humanWon == 1 && g_selectedLevelId >= RESULTS_LADDER_END) {

@@ -1,6 +1,7 @@
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/MENU_SEAM.H"
 #include "include_asm.h"
@@ -37,7 +38,7 @@ extern void Frontend_StartNextQuickmatch(void);
 /** Players of a match that can be human, each with a local profile. */
 enum { MATCH_HUMANS = 4 };
 
-/* Clears the words at offsets 0x78 and 0x54 of g_matchRoundCounters, then calls G_ScreenSwitch with 0x14
+/* Ends the roles of the match, then calls G_ScreenSwitch with 0x14
    unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
    Stage_StartConfiguredMatch. */
 
@@ -91,10 +92,7 @@ void Frontend_InitMatchResultsMenu(void) {
 }
 
 void Frontend_ContinueCupOrOpenResults(void) {
-    CGameStatus *state = &g_gameSettings.counters;
-
-    state->m_bCTFOn = 0;
-    state->m_bFragTagOn = 0;
+    G_RolesEnd();
     if (Menu_IsQuickmatchMatch()) {
         Frontend_StartNextQuickmatch();
         return;
@@ -108,10 +106,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
 }
 
 void Frontend_OpenControllerModeResults(void) {
-    CGameStatus *state = &g_gameSettings.counters;
-
-    state->m_bCTFOn = 0;
-    state->m_bFragTagOn = 0;
+    G_RolesEnd();
     G_ScreenSwitch(15);
 }
 

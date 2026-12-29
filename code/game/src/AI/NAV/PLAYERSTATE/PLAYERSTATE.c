@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -63,7 +64,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     ammo2 = ((SharedPlayer *)controller->player)->ammo[2];
 #line 54
     carrier = Playerai_FindPlayerWithMarker((char *)g_gameSession.menu);
-    if (carrier != 0 && g_gameSettings.counters.m_bCTFOn != 0) {
+    if (carrier != 0 && G_CaptureRuns()) {
         if (carrier == ((SharedPlayer *)(controller->player))) {
 #line 57
             nextState = 10;
@@ -78,7 +79,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         }
     }
     gameStatus = &g_gameSettings.counters;
-    if (gameStatus->m_bFragTagOn != 0 && ((SharedPlayer *)controller->player)->record->fragTagEnabled != 0) {
+    if (G_IsMonkey(((SharedPlayer *)controller->player)->record)) {
 #line 69
         if (gameStatus->m_FragTagFlipTimer > 0) {
             if (controller->state != 2) {

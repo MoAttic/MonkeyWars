@@ -16,7 +16,7 @@ enum { DEFINITION_BYTES = 392, STACK_BYTES = 32768, WEAPON_ID_BASE = 1219 };
 
 SharedPlayer bot_players[BOT_SEATS];
 AiController bot_brains[BOT_SEATS];
-Shared_PlayerSettingsRecord bot_records[BOT_SEATS];
+Shared_PlayerSettingsRecord *const bot_records = g_gameSettings.playerSettings;
 NavigationSearchNode bot_nodes[BOT_NODES];
 struct BotPointTable bot_points;
 struct BotLinkTable bot_links;
@@ -200,7 +200,7 @@ void Bot_WorldInit(int fill, int seats, uint64_t seed) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession.menu[0], 0, sizeof g_gameSession.menu[0]);
     memset(&g_world, 0, sizeof g_world);
-    memset(bot_records, 0, sizeof bot_records);
+    G_RolesEnd();
     bot_wall_x = BOT_NO_WALL;
     bot_places = 0;
     bot_placed = 0;

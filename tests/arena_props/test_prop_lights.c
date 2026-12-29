@@ -16,6 +16,7 @@
 #include "renderer/r_prop_glow.h"
 
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <string.h>
 
@@ -63,8 +64,7 @@ static void set_level(void) {
     g_world.objects[0] = &s_teleporter;
     g_world.count = 1;
     g_world.modelSections = &g_world;
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    g_gameSettings.counters.m_CTFPlayerWithFlag = 0;
+    Test_Roles(ROLES_FRAG_TAG);
     g_world.system11778.head = 0;
     R_LavaReset();
     R_LightsReset();
@@ -95,7 +95,7 @@ int main(void) {
     s_platform.flags = 0x2000;
     Test_Check(lights().count == 1, "a platform that takes no part is dark");
     s_platform.flags = 0x2100;
-    g_gameSettings.counters.m_bFragTagOn = 0;
+    Test_Roles(ROLES_NONE);
     frame = lights();
     Test_Check(frame.count == 1 && frame.lights[0].pos[0] == -200.0f, "outside Monkey Tag only the teleporter shines");
     s_link.flags = 4;
@@ -107,16 +107,17 @@ int main(void) {
 
     set_level();
     Test_Check(lights().count == 2 && glows() == 2, "the platform and the teleporter glow");
-    /* A health pickup, then the flag on its stand. */
+    /* A health pickup, then the flag on its stand, in Capture the Flag, where the platform is dark. */
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     s_health = (SceneEffect){.model = 0, .position = {60.0f, 0.0f, 0.0f}, .next = &s_flag};
     s_flag = (SceneEffect){.model = 1, .position = {0.0f, 0.0f, 300.0f}};
     g_world.system11778.head = &s_health;
-    Test_Check(lights().count == 2 && glows() == 3, "a flag on its stand glows and takes no light");
+    Test_Check(lights().count == 1 && glows() == 2, "a flag on its stand glows and takes no light");
     s_flag.position = (CVector3){-500.0f, 0.0f, 80.0f};
-    Test_Check(lights().count == 2 && glows() == 3, "a dropped flag glows too");
-    g_gameSettings.counters.m_CTFPlayerWithFlag = 1;
-    Test_Check(lights().count == 2 && glows() == 2, "a carried flag does not");
-    g_gameSettings.counters.m_CTFPlayerWithFlag = 0;
+    Test_Check(lights().count == 1 && glows() == 2, "a dropped flag glows too");
+    Test_Check(G_FlagClaim(&g_gameSettings.playerSettings[0]), "a player takes the flag");
+    Test_Check(lights().count == 1 && glows() == 1, "a carried flag does not");
+    Test_Roles(ROLES_FRAG_TAG);
 
     const float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {128.0f, 0.0f, 0.0f}, c[3] = {0.0f, 0.0f, 128.0f};
     R_LavaScanBegin(1u);

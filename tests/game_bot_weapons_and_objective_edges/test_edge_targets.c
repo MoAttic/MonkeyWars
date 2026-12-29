@@ -14,6 +14,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 extern s32 Target_UpdateTargetSelection(void *object);
 extern s32 Target_IsPreferredTargetAccepted(AiController *controller);
@@ -98,6 +99,7 @@ static void seat(int players) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(s_players, 0, sizeof s_players);
     memset(s_brains, 0, sizeof s_brains);
+    G_RolesEnd();
     s_seated = players;
     s_angle = 0.0f;
     s_aggression = 0.0f;
@@ -331,11 +333,11 @@ static void flag_marker(void) {
     s_roll = 1.0f;
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0,
                "no marker is sought outside a flag match");
-    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 1, "a high roll seeks the free marker");
-    s_players[0].record->fragTagEnabled = 1;
-    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "a tagged player does not seek");
-    s_players[0].record->fragTagEnabled = 0;
+    Test_Check(G_FlagClaim(s_players[0].record), "the bot takes the flag");
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "its carrier does not seek");
+    G_FlagCapture(s_players[0].record);
     s_marker_holder = &s_players[1];
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "a carried marker is not sought");
     s_marker_holder = NULL;

@@ -14,6 +14,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <float.h>
 #include <limits.h>
@@ -372,14 +373,14 @@ static void test_goal_weights(void) {
 /* ---- state choice and team marker ---- */
 
 static SharedPlayer me;
-static Shared_PlayerSettingsRecord myRecord;
+static Shared_PlayerSettingsRecord *const myRecord = g_gameSettings.playerSettings;
 
 static AiController healthy_bot(void) {
     AiController bot = {0};
     memset(&me, 0, sizeof me);
-    memset(&myRecord, 0, sizeof myRecord);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    me.record = &myRecord;
+    G_RolesEnd();
+    me.record = myRecord;
     me.health = 25600;
     me.aiController = nullptr;
     bot.player = &me;
@@ -439,8 +440,8 @@ static void test_player_state(void) {
     bot = healthy_bot();
     bot.target = &me;
     Test_Check(Nav_SelectPlayerState(&bot) == 1 && stateSet == 1, "a target: attack");
-    myRecord.controlMode = 1;
-    myRecord.character = 12;
+    myRecord->controlMode = 1;
+    myRecord->character = 12;
     Test_Check(Nav_SelectPlayerState(&bot) == 1 && stateSet == 13,
                "character 12 attacks its own way");
     bot = healthy_bot();
@@ -449,7 +450,7 @@ static void test_player_state(void) {
                "a supplied bot leaves the pickup run");
 
     bot = healthy_bot();
-    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     carrier = &me;
     Test_Check(Nav_SelectPlayerState(&bot) == 1 && stateSet == 10, "the carrier runs home");
     static SharedPlayer other;
@@ -459,8 +460,8 @@ static void test_player_state(void) {
                "another carrier with a target: attack");
 
     bot = healthy_bot();
-    g_gameSettings.counters.m_bFragTagOn = 1;
-    myRecord.fragTagEnabled = 1;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(myRecord);
     g_gameSettings.counters.m_FragTagFlipTimer = INT_MAX;
     Test_Check(Nav_SelectPlayerState(&bot) == 1 && stateSet == 2 && bot.behaviorStateWordA == 1,
                "tagged: flee");
@@ -475,7 +476,7 @@ static void test_team_marker(void) {
     AiController bot = healthy_bot();
     void **handle = (void **)&bot;
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(handle) == 0, "no flag game, no marker");
-    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
     randomBetween = 1.0f;
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(handle) == 1, "a high roll seeks");
     Test_Check(Nav_EvaluateCaptureFlagMarkerSearch(handle) == 1, "the handler finishes");
@@ -488,8 +489,8 @@ static void test_team_marker(void) {
     carrier = &me;
     Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(handle) == 0, "a claimed marker is not sought");
     carrier = nullptr;
-    myRecord.fragTagEnabled = 1;
-    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(handle) == 0, "nor by the tagged player");
+    Test_Check(G_FlagClaim(myRecord), "the bot takes the flag");
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(handle) == 0, "nor by its carrier");
 }
 
 /* ---- targeting ---- */
@@ -582,7 +583,7 @@ static void test_target_selection(void) {
             foes[0].fxFlags = 0x20;
         if (drop == 2) {
             g_gameSettings.counters.teams = INT_MIN;
-            myRecord.rank = foeRecords[0].rank = 3;
+            myRecord->rank = foeRecords[0].rank = 3;
         }
         Test_Check(Target_UpdateTargetSelection(&bot) == 1 && !bot.target,
                    "dead, stunned or friendly is dropped");
@@ -671,7 +672,7 @@ static void test_weapon_choice(void) {
             bot = armed_bot();
             for (int i = 2; i < 8; ++i)
                 ammoClass[i][0] = (s16)(i % 3);
-            myRecord.team = (u8)modes[m];
+            myRecord->team = (u8)modes[m];
             script_random(roll, roll, roll);
             Nav_SelectAvailableWeapon(&bot, ammo);
             int pick = me.requestedWeapon;
@@ -681,7 +682,7 @@ static void test_weapon_choice(void) {
             if (modes[m] == 0 || modes[m] > 2) {
                 Test_Check(pick < 2 || pick % 3 == 0 || (pick == 5),
                            "mode 0 skips classes 1 and 2");
-                Test_Check(myRecord.team == 0, "an unknown mode is reset");
+                Test_Check(myRecord->team == 0, "an unknown mode is reset");
             }
         }
     }
@@ -702,7 +703,7 @@ static void test_weapon_choice(void) {
     effects = 0;
     me.selectedWeapon = 4;
     me.weapon.behavior.fireMode = 2;
-    myRecord.team = 2;
+    myRecord->team = 2;
     Nav_SelectAvailableWeapon(&bot, ammo);
     Test_Check(me.requestedWeapon == -1, "nor while weapon 4 fires its second mode");
 

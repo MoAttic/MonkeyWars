@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include "PORT/MATCH_ROLES.H"
 #include "COMMON/ACTORRECAT260.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -38,10 +39,8 @@ extern void Player_PlacePlayerForRound(void *player);
 
 
 
-/* When team sync is enabled, copies a player's team flag from its actor (byte 0x8F of the record at
-   0x5D8) into g_matchRoundCounters if it is 1; then resumes the script g_gameSession through Match_ResetMatchControllerState in mode
-   1 or else clears the actor's word at 0x5D0; returns 1. Matched through a local pointer to
-   g_matchRoundCounters and the team byte held in a local. */
+/* Has the next monkey chosen when the player is the monkey of Frag Tag; then resumes the script g_gameSession through Match_ResetMatchControllerState in mode
+   1 or else clears the actor's word at 0x5D0; returns 1. */
 
 
 
@@ -65,7 +64,7 @@ s32 Playerai_IsPlayerInactive(void *);
  /* extern */
 
 
-/* Points a field's text at g_fragTagOnLabelText when the option g_gameSettings.counters.m_bFragTagOn is set and at g_fragTagOffLabelText otherwise, and returns
+/* Points a field's text at g_fragTagOnLabelText when Frag Tag runs and at g_fragTagOffLabelText otherwise, and returns
    zero: the label an option menu shows for that option. */
 
 
@@ -169,13 +168,9 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     CGameStatus *sync = &g_gameSettings.counters;
     SharedPlayer *player = menu->selectionPlayer;
-    int team;
 
-    if (sync->m_bFragTagOn != 0) {
-        team = ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled;
-        if (team == 1) {
-            sync->m_FragTagMode = team;
-        }
+    if (G_IsMonkey(player->record)) {
+        sync->m_FragTagMode = 1;
     }
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);

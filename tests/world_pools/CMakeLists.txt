@@ -37,8 +37,9 @@ target_link_libraries(test_scene_geometry PRIVATE motech_pack)
 # The units that spawn a pickup ask for its look.
 foreach(name spawn_choice moving_spawn)
     target_sources(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c")
-    target_link_libraries(test_${name} PRIVATE motech_pack)
+    target_link_libraries(test_${name} PRIVATE motech_pack rw_modes)
 endforeach()
+target_link_libraries(test_player_respawn PRIVATE rw_modes)
 # The others run one real unit and record the calls it makes. The unit's other functions are dropped with their sections.
 foreach(name spawn_choice object_flares attached_effect moving_spawn nearest_actor item_menu placed_objects
         scene_geometry player_respawn)

@@ -32,7 +32,8 @@ static MoTechParticipant record_of(MoTechParticipantId id, uint8_t localSeat, co
 void G_ParticipantsClose(void) {
     motech_participants_destroy(s_set);
     s_set = nullptr;
-    __builtin_memset(s_players, 0, sizeof s_players);
+    for (unsigned id = 0; id < G_PARTICIPANTS_MAX; ++id)
+        s_players[id] = nullptr;
     __builtin_memset(s_commands, 0, sizeof s_commands);
 }
 

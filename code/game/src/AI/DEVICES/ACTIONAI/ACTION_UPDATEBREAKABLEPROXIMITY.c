@@ -210,11 +210,23 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
     actor->flags = actor->flags & 0xFFFEFFFF;
 }
 
+enum { FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
+
+/* A base takes the flag of Capture the Flag. The cartridge lists the arenas with bases under that match type alone and has no rule
+ * to hide them. Here such an arena plays other matches too, and a base would hang there with no use. */
+static bool is_idle_base(const LevelActor *actor) {
+    return actor->type >= FIRST_FLAG_BASE && actor->type <= LAST_FLAG_BASE && !G_CaptureRuns();
+}
+
 /** Update actor state and clear flags for the relevant actor classes. */
 void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *state) {
     SharedPlayer *actor = (SharedPlayer *)levelActor;
     s32 flags;
 
+    if (is_idle_base(levelActor)) {
+        levelActor->flags = (s32)((u32)levelActor->flags & ~((u32)ACTOR_ACTIVE | (u32)ACTOR_DRAWN));
+        return;
+    }
     if (Rumble_TestActorStateBit(&g_world, actor) == 1) {
         Actor_RequestActorState(actor, state, 1);
         switch (actor->actor.type) {

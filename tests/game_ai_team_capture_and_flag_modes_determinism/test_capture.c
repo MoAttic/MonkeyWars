@@ -231,7 +231,23 @@ static void check_team_score(void) {
     Test_Check(World_Record(0)->score == -1, "two people who chose no team yet count as teammates");
 }
 
+/* The bases of an arena show in a match for the flag alone. Every other object shows in every match. */
+static void check_bases_show(void) {
+    static const MatchMode modes[] = {MODE_FLAG, MODE_TAG, MODE_TEAM, MODE_SOLO};
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+        World_Boot(0x5A, modes[i], 1);
+        for (u16 base = 1619; base <= 1622; ++base) {
+            Test_Check(World_StartObject(base) == (modes[i] == MODE_FLAG ? OBJECT_SHOWN : 0U),
+                       "a base is there in Capture the Flag and gone in any other match");
+        }
+        Test_Check(World_StartObject(1618) == OBJECT_SHOWN && World_StartObject(1623) == OBJECT_SHOWN &&
+                       World_StartObject(1614) == OBJECT_SHOWN,
+                   "the objects beside them in number and a tag platform stay");
+    }
+}
+
 void Test_Capture(void) {
+    check_bases_show();
     check_start();
     check_claim();
     check_drop();

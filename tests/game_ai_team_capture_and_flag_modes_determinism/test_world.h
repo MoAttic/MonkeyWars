@@ -54,6 +54,10 @@ extern int g_cinema_active;
 extern int g_behaviour_filter;
 extern float g_random_between;
 
+/** The flags of an object that is active and drawn. */
+enum : uint32_t { OBJECT_SHOWN = 0x2100U };
+/** Starts an object of a level as the arena does, and gives its flags. */
+uint32_t World_StartObject(uint16_t kind);
 /** Boots the four seats over storage filled with a byte, then starts a match of the mode through
  * the real match start. */
 void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed);

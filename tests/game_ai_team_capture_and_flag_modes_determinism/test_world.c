@@ -15,6 +15,7 @@ extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *pool);
 extern void Action_UpdateBreakableProximity(LevelActor *self, struct Dest *hit);
+extern void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *state);
 extern void Playerai_HandlePlayerDeath(SharedPlayer *player, void *attacker, s32 flags, s32 state);
 extern void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, struct Dest *owner,
                                                 struct Params params, s32 kind);
@@ -289,6 +290,24 @@ void World_TouchBase(u16 kind, int carrier, float distance) {
     base.position0.x += distance;
     hit.requestedState = 1;
     Action_UpdateBreakableProximity(&base, &hit);
+}
+
+uint32_t World_StartObject(u16 kind) {
+    static ActorDefinitionHeader definition;
+    LevelActor object = {0};
+    struct Dest state = {0};
+    object.definition = &definition;
+    object.type = kind;
+    object.flags = OBJECT_SHOWN;
+    Action_ActivateBreakableState(&object, &state);
+    return (uint32_t)object.flags;
+}
+
+/* Every object of this world waits to be used. */
+s32 Rumble_TestActorStateBit(void *world, void *actor) {
+    (void)world;
+    (void)actor;
+    return 0;
 }
 
 void World_Kill(int seat) {

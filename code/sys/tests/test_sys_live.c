@@ -32,13 +32,28 @@ static void set(MoTechCvarRegistry *cvars, const char *name, const char *value) 
     Test_Check(motech_cvar_set(cvars, name, value) == MOTECH_OK, value);
 }
 
+static void count_graphics(void *user, const MoTechCvar *cvar) {
+    size_t *owned = user;
+    SysLiveDomain domain;
+    if (SysLive_DomainOf(cvar->name, &domain) && domain == SYS_LIVE_GRAPHICS)
+        ++*owned;
+}
+
+/* A refusal puts back the cvars in the list of its domain, so one left out would keep the refused value. */
+static void graphics_list_is_whole(void) {
+    MoTechCvarRegistry *cvars = registry();
+    const char *names[SYS_LIVE_DOMAIN_CVARS];
+    size_t owned = 0;
+    motech_cvar_each(cvars, count_graphics, &owned);
+    Test_Check(owned > 0 && owned < SYS_LIVE_DOMAIN_CVARS, "the list has room for every graphics cvar");
+    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == owned, "the list holds every graphics cvar");
+    motech_cvar_registry_destroy(cvars);
+}
+
 static void missing_arguments(void) {
     SysLiveDomain domain;
-    const char *names[SYS_LIVE_DOMAIN_CVARS];
     Test_Check(!SysLive_DomainOf("r_msaa", NULL) && !SysLive_DomainOf(NULL, &domain), "no name or output");
     Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, NULL) == 0, "no list output");
-    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == 27 && SYS_LIVE_DOMAIN_CVARS > 27,
-               "the list of graphics holds every one of its cvars, so a refusal puts all of them back");
     SysLive_MarkDirty(NULL, SYS_LIVE_DISPLAY);
     Test_Check(!SysLive_IsDirty(NULL, SYS_LIVE_DISPLAY) && SysLive_Collect(NULL) == 0, "no seam has no work");
     Test_Check(SysLive_Reconcile(NULL) == -1, "no seam is an unknown state");
@@ -118,6 +133,7 @@ static void long_values_are_never_cut(void) {
 }
 
 int main(void) {
+    graphics_list_is_whole();
     missing_arguments();
     sizes_and_rates();
     long_values_are_never_cut();

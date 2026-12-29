@@ -77,7 +77,7 @@ WeaponWheelInput IN_TakeWeaponInput(int port) {
 
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) {
     SharedPlayer *actor = (SharedPlayer *)player;
-    if (weapon >= 64) return actor->packs[5].owned && actor->packs[5].number == weapon;
+    if (weapon >= 64) return Weapon_PlaceOf(actor, weapon) >= 0;
     if (weapon < 0 || weapon >= 22) return 0;
     return weapon == 0 || actor->slots[weapon].kind != 0;
 }
@@ -498,6 +498,20 @@ static void test_pack_weapon_on_the_wheel(void) {
     assert(actor->requestedWeapon == 700);
     step_frame();
     assert(actor->requestedWeapon == 7);
+
+    /* A second one of another group, such as a melee weapon beside a bow, follows it on key 6. */
+    setup_player(32);
+    actor->slots[7].kind = 0;
+    actor->slots[7].category = -1;
+    actor->packs[5] = (WeaponHeld){.record = &record, .number = 700, .owned = 1};
+    actor->packs[6] = (WeaponHeld){.record = &record, .number = 710, .owned = 1};
+    actor->selectedWeapon = actor->requestedWeapon = 5;
+    g_controllerProfiles[0].pressedButtons = 0x0100U;
+    step_frame();
+    assert(actor->requestedWeapon == 700);
+    step_frame();
+    assert(actor->requestedWeapon == 710);
+    Weapon_Drop(actor, 710);
 
     Weapon_Drop(actor, 700);
     assert(Weapon_PlaceOf(actor, 700) == -1 && Weapon_InPlace(actor, 5) == -1);

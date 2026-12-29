@@ -22,7 +22,7 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
-#include "WEAPONS/WEAPON_RACK.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 
 extern void *g_pickupFlagCarriedText[];
 extern void *g_pickupReactionOneText[];
@@ -214,18 +214,21 @@ static void apply_ammo_bonus(SharedPlayer *recipient, s32 id) {
             profile->bonus2 = (u8)(profile->bonus2 + 10);
         }
         recipient->ammo[2] = (s16)(recipient->ammo[2] + 10);
+        Weapon_PoolsRefill(recipient, 2);
         Track_RequestTrackByKey(501);
     } else if (id == SPECIAL_BULLET_AMMO) {
         if (profile != nullptr) {
             profile->bonus0 = (u8)(profile->bonus0 + 50);
         }
         recipient->ammo[0] = (s16)(recipient->ammo[0] + 50);
+        Weapon_PoolsRefill(recipient, 0);
         Track_RequestTrackByKey(503);
     } else {
         if (profile != nullptr) {
             profile->bonus1 = (u8)(profile->bonus1 + 50);
         }
         recipient->ammo[1] = (s16)(recipient->ammo[1] + 50);
+        Weapon_PoolsRefill(recipient, 1);
         Track_RequestTrackByKey(502);
     }
 }

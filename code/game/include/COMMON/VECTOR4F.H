@@ -21,10 +21,17 @@ enum { WEAPON_PLACES = 8 };
 typedef struct WeaponHeld {
     struct WeaponRecord *record; /* NULL for a place that never held one in this round */
     s16 number;
-    s16 rounds; /* of a weapon with a store of its own */
     s16 loaded; /* rounds before the next reload */
     u8 owned;
 } WeaponHeld;
+
+struct Pack_AmmoPool;
+
+/* The rounds a player has of one ammunition pool of the packs. */
+typedef struct PoolHeld {
+    const struct Pack_AmmoPool *pool; /* NULL for a free row */
+    s16 rounds;
+} PoolHeld;
 
 typedef struct PlayerDamageTimer {
     f32 m_DamagePerFrame;
@@ -66,6 +73,7 @@ struct SharedPlayer {
     s16 ammo[AMMO_CLASS_COUNT]; /* one count per ammunition class */
     Shared_Slot slots[22];
     WeaponHeld packs[WEAPON_PLACES]; /* the pack weapons, by place of the wheel */
+    PoolHeld pools[WEAPON_PLACES];   /* the pools they draw on, one row for each at most */
     s16 selectedWeapon;
     s16 queuedAction;
     s16 lastAction;

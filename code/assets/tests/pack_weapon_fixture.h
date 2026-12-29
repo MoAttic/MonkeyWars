@@ -6,6 +6,14 @@
 #define PACK_WEAPON_FIXTURE_H
 
 #define FX_ARMS_HEAD(id) "\"schema\":\"motech.weapon/1\",\"id\":\"" id "\","
+/* The pool that the weapon draws on, as text of pack.json and as the reader gets it. It takes the keys 1 and 2 from its fallback. */
+#define FX_ARMS_POOLS                                                                                                  \
+    "\"ammo_pools\":[{\"id\":\"cells\",\"title\":\"Cells\",\"max\":60,\"start\":24,\"pickup_amount\":12,"            \
+    "\"kind\":\"shared\",\"fallback_pool\":\"bullets\"}]"
+#define FX_ARMS_POOL                                                                                                   \
+    {.id = "cells", .title = "Cells", .kind = PACK_POOL_SHARED, .max = 60, .start = 24, .pickup_amount = 12, .fallback = PACK_AMMO_BULLETS}
+#define FX_ARMS_USE(group)                                                                                             \
+    "\"ammo_pool\":\"cells\",\"slot_group\":\"" group "\",\"archetype\":\"hitscan\",\"suppressed\":false,"
 #define FX_ARMS_FILES                                                                                                  \
     "\"model_1p\":\"models/zest/view.glb\",\"model_3p\":\"models/zest/held.glb\",\"icon\":\"images/zest/icon.png\","
 #define FX_ARMS_RIG                                                                                                    \
@@ -25,7 +33,7 @@
     "\"muzzle_3p\":[0,0.1,0.6],\"pickup_pose\":{\"position\":[0,0.2,0],\"rotation\":[0,0,0,1],\"scale\":1},"            \
     "\"menu_preview\":{\"scale\":1.5,\"yaw\":30,\"pitch\":-10,\"y_offset\":0.1,\"spin_speed\":90},"
 #define FX_ARMS_AMMO                                                                                                   \
-    "\"ammo\":{\"class\":\"own\",\"capacity\":60,\"start\":24,\"pickup\":12,\"magazine\":12,\"reload_seconds\":1.5},"
+    "\"ammo\":{\"magazine\":12,\"reload_seconds\":1.5},"
 #define FX_ARMS_MODE(kind, trigger, windup, rest)                                                                      \
     "{\"kind\":\"" kind "\",\"trigger\":\"" trigger "\",\"damage\":12,\"head_multiplier\":2,\"limb_multiplier\":0.5,"    \
     "\"interval\":0.1,\"windup\":" windup ",\"pellets\":1,\"spread\":2,\"range\":80,\"cost\":1,"                        \
@@ -44,7 +52,7 @@
 
 /** The document of the weapon zapper of the pack zest. */
 #define FX_ARMS                                                                                                        \
-    "{" FX_ARMS_HEAD("zapper") "\"slot\":\"main\"," FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO \
+    "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO \
     FX_ARMS_MODES FX_ARMS_BOT "}"
 
 /** The files the document names. */

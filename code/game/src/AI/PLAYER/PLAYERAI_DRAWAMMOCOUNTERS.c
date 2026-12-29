@@ -22,7 +22,7 @@ enum { AMMO_FIRST_ICON = 3050 };
 enum { AMMO_WEAPON_END = 18 };
 
 /**
- * Gives the rounds an ammo counter shows. A pack weapon with a store of its own shows it in the first counter.
+ * Gives the rounds an ammo counter shows. A pack weapon on an ammunition pool shows it in the first counter.
  * @param player The player.
  * @param slot The counter, 0 to 2.
  * @return The rounds.

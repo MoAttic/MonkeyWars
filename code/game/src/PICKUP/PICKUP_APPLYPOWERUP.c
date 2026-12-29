@@ -15,6 +15,7 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 
 
 void Pickup_TryCollectActor(void *actor, void *pickup) {
@@ -50,6 +51,7 @@ s32 Pickup_ApplyAmmo(SharedPlayer *player, const PickupWeaponRow *row) {
     }
     if (row->ammoSlot != -1) {
         Player_AddAmmo(player, row->ammoSlot, row->ammoCount);
+        Weapon_PoolsRefill(player, row->ammoSlot);
     }
     Pickup_ShowFeedback(player, &row->head);
     return 1;

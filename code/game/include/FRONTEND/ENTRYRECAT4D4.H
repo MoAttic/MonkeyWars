@@ -65,7 +65,7 @@ typedef struct EquipItem {
 } EquipItem;
 
 /**
- * Counts the items a column of the free rack turns through: its table, then the open pack weapons of its slot.
+ * Counts the items a column of the free rack turns through: its table, then the open pack weapons of its keys, group by group.
  * @param column 0 to EQUIP_ITEM_COLUMNS - 1.
  * @return The count, 0 for another column.
  */
@@ -88,7 +88,7 @@ bool Equip_ItemAt(s32 column, s32 value, EquipItem *item);
 s32 Equip_PackWeaponShown(s32 player);
 
 /**
- * Counts the open pack weapons a drawn rack may take, of every slot of a loadout.
+ * Counts the open pack weapons a drawn rack may take, of all keys of a loadout.
  * @return The count.
  */
 int Equip_PackWeapons(void);
@@ -125,7 +125,7 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon);
  * drawn rack, so every spawn brings ammunition for it; any other way of arming a seat clears the mark.
  * @param record Settings of the seat.
  * @param items Places from 0, counted through the first item table, the weapon table, the fourth table and the open pack
- * weapons of those three slots, in that order. A place outside them adds nothing.
+ * weapons that join those three tables, in that order. A place outside them adds nothing.
  */
 void Equip_ArmDrawn(struct Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]);
 

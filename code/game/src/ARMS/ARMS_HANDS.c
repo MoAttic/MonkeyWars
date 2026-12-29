@@ -21,6 +21,7 @@
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "pack_arms.h"
 
@@ -177,6 +178,26 @@ static void play(const SharedPlayer *player, const Arm *arm, ArmsSeat *seat, con
 }
 
 /**
+ * Takes away the power weapons that have no rounds left for a shot, as those of the cartridge go.
+ * @param player The player.
+ * @param arm The weapon in hand, which spent the last ones.
+ */
+static void drop_spent(SharedPlayer *player, const Arm *arm) {
+    static const s32 keys[] = {KEY_POWER, KEY_POWER_SECOND};
+    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        const WeaponHeld *held = &player->packs[keys[i]];
+        if (held->record == NULL || held->owned == 0)
+            continue;
+        const WeaponOperations *use = held->record->operations;
+        const bool shares = pool != NULL && use->pool != NULL && strcmp(use->pool->id, pool->id) == 0;
+        const bool fires = use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
+        if (!fires && (shares || held->number == arm->number))
+            Weapon_Drop(player, held->number);
+    }
+}
+
+/**
  * Writes the rounds of a step back to the player.
  * @param player The player.
  * @param arm The weapon.
@@ -189,14 +210,13 @@ static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 be
     const s32 spent = before - answer->rounds;
     if (spent <= 0)
         return;
-    if (arm->spec->ammo.store == PACK_AMMO_OWN)
-        held->rounds = (s16)answer->rounds;
+    if (arm->spec->ammo.pool != NULL)
+        player->pools[Weapon_PoolPlace(player, arm->spec->ammo.pool)].rounds = (s16)answer->rounds;
     else
         player->ammo[arm->shared[0].store] = (s16)answer->rounds;
     const s32 place = Weapon_PlaceOf(player, arm->number);
-    const bool power = place == KEY_POWER || place == KEY_POWER_SECOND;
-    if (answer->rounds <= 0 && power)
-        Weapon_Drop(player, arm->number); /* a power weapon goes with its last round, as those of the cartridge */
+    if (place == KEY_POWER || place == KEY_POWER_SECOND)
+        drop_spent(player, arm);
 }
 
 /**
@@ -285,7 +305,9 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
     const s32 at = player->playerIndex;
     const int shots = g_playerCountedShots[at];
     const s32 store = arm->shared[0].store;
-    const bool own = arm->spec->ammo.store == PACK_AMMO_OWN, shared = !own && arm->spec->ammo.store != PACK_AMMO_NONE;
+    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
+    const s32 row = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
+    PoolHeld *pooled = row < 0 ? NULL : &player->pools[row];
     seat->needs = needs_of(arm->spec);
     if (restart == 0) {
         seat->primary += shots != last[at].shots && player->weapon.behavior.fireMode != 2;
@@ -293,15 +315,17 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
     }
     for (int i = 0; i < 3; ++i)
         player->ammo[i] = 0;
-    if (condition == RUNNER_ARMS_EMPTY)
-        held->rounds = held->loaded = 0;
-    else
+    if (condition != RUNNER_ARMS_EMPTY)
         PackArms_Supply(player, number);
+    else
+        held->loaded = 0;
+    if (condition == RUNNER_ARMS_EMPTY && pooled != NULL)
+        pooled->rounds = 0;
     if (condition == RUNNER_ARMS_SHORT && arm->spec->mode_count == 2 && arm->spec->modes[1].cost != 0) {
         const s16 left = (s16)(arm->spec->modes[1].cost - 1);
-        if (own)
-            held->rounds = left;
-        else if (shared)
+        if (pooled != NULL)
+            pooled->rounds = left;
+        else if (arm->spec->ammo.store != PACK_AMMO_NONE)
             player->ammo[store] = left;
     }
     last[at].shots = shots;
@@ -401,9 +425,7 @@ void Arms_PickupsForget(void) {
  * @return The weapon number, or -1 for the one of the cartridge.
  */
 s32 PackArms_Lying(const void *pickup) {
-    size_t open = 0;
-    while (Pack_ArsenalOpen(PACK_SLOT_POWER, open) >= 0)
-        ++open;
+    const size_t open = Pack_ArsenalOpenCount(PACK_KEYS_POWER);
     if (open == 0)
         return -1;
     /* The place in the arena sets the first weapon, so every machine and every match of an arena starts alike. */
@@ -411,7 +433,7 @@ s32 PackArms_Lying(const void *pickup) {
     const struct Taken *row = taken_of(pickup);
     const uint32_t spot = (uint32_t)lrintf(fabsf(object->position.x) + fabsf(object->position.z) * 3.0f);
     const size_t turn = (spot + (row == NULL ? 0 : row->turn)) % (open + 1);
-    return turn == 0 ? -1 : Pack_ArsenalOpen(PACK_SLOT_POWER, turn - 1);
+    return turn == 0 ? -1 : Pack_ArsenalOpen(PACK_KEYS_POWER, turn - 1);
 }
 
 /**
@@ -426,6 +448,16 @@ bool PackArms_MayTake(const SharedPlayer *player, s32 number) {
 }
 
 /**
+ * Counts the rounds a player keeps of a pool when a weapon of it is taken: none once every weapon of it is gone.
+ * @param player The player.
+ * @param pool The pool, NULL for none.
+ * @return The rounds.
+ */
+static s16 kept_rounds(const SharedPlayer *player, const Pack_AmmoPool *pool) {
+    return Weapon_PoolUsed(player, pool) ? player->pools[Weapon_PoolPlace(player, pool)].rounds : 0;
+}
+
+/**
  * Hands a pack weapon from a pickup to a player.
  * @param player The player.
  * @param pickup The pickup.
@@ -434,14 +466,19 @@ bool PackArms_MayTake(const SharedPlayer *player, s32 number) {
  */
 bool PackArms_Take(SharedPlayer *player, const void *pickup, s32 number) {
     const s32 place = Weapon_InPlace(player, KEY_POWER) < 0 ? KEY_POWER : KEY_POWER_SECOND;
+    const Pack_Weapon *weapon = Pack_ArsenalByNumber(number);
+    const s16 kept = weapon == NULL ? 0 : kept_rounds(player, weapon->spec.ammo.pool);
     if (!PackArms_MayTake(player, number) || !PackArms_Give(player, number, place))
         return false;
     const Arm *arm = Arms_Of((int)number);
     const Pack_WeaponAmmo *ammo = &arm->spec->ammo;
-    if (ammo->store == PACK_AMMO_OWN)
-        player->packs[place].rounds = (s16)(ammo->pickup < ammo->capacity ? ammo->pickup : ammo->capacity);
-    else if (ammo->store != PACK_AMMO_NONE)
+    if (ammo->pool != NULL) {
+        PoolHeld *pooled = &player->pools[Weapon_PoolPlace(player, ammo->pool)];
+        pooled->rounds = kept;
+        Weapon_PoolAdd(pooled, ammo->pool->pickup_amount);
+    } else if (ammo->store != PACK_AMMO_NONE) {
         (void)Player_AddAmmo(player, arm->shared[0].store, (int)ammo->pickup);
+    }
     struct Taken *row = taken_of(pickup);
     if (row == NULL) {
         if (s_taken_count == s_taken_room) {

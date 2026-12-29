@@ -11,7 +11,7 @@ The weapon part of the [mod pack standard](ModPackStandard.md). An entry of `wea
 Loadout page, drawn by Quickmatch and carried by bots. Its sounds stand in the cue table under the owner kind `weapon`.
 
 An optional field without a value is left out. `null` stands for nothing and is refused. A weapon without rounds has the
-`ammo` class `none`, not a missing `ammo`.
+`ammo_pool` `none`, not a missing one.
 
 ## Models and pictures
 
@@ -57,19 +57,73 @@ The model turns about its own middle on the Weapon Loadout page and on the rewar
 `scale` of 1 fits its longest side to the row, `yaw` is the turn the spin starts from, `pitch` leans it, `y_offset` moves it up in
 heights of the row and `spin_speed` is in degrees a second.
 
-## Slots and ammunition
+## Use
 
-A `slot` of `main` fills keys 1 and 2, `special` keys 5 and 6 and `heavy` key 4. A `power` weapon is in no loadout. It takes
-turns with the weapon of the game at each weapon pickup of an arena, goes to key 3 or 7 and leaves with its last round.
-
-| Field of `ammo` | Value |
+| Field | Value |
 |---|---|
-| `class` | `own` for a store of this weapon alone, `bullets`, `energy` or `explosives` for a store of the game, `none` for no rounds |
-| `capacity` | the most rounds of an own store, 0 for every other class |
-| `start`, `pickup` | the rounds a fighter spawns with and those one pickup gives |
-| `magazine`, `reload_seconds` | the rounds between two reloads and the time of one, both 0 for a weapon that never reloads |
+| `archetype` | `melee_swing`, `boomerang`, `hitscan`, `projectile` or `beam` |
+| `suppressed` | `true` for a `hitscan` weapon whose modes have no `muzzle_fx`, `muzzle_light` or `beam` |
 
-Ammunition packs of an arena fill the stores of the game and not an own store.
+The first mode of a weapon fits its archetype, where `homing` and `explosive` count as `projectile`. Every mode of a
+`melee_swing` is `melee`. Every mode of a `boomerang` is a `projectile` with a `turn_rate`. It flies out for half of its `life`,
+turns back to the one who threw it and is caught.
+
+## Ammunition pools
+
+`ammo_pool` names what a weapon draws its rounds from: `none`, a store of the game (`bullets`, `energy` or `explosives`) or a
+pool of `pack.json`:
+
+```json
+"ammo_pools": [{"id": "arrows", "title": "Arrows", "max": 50, "start": 20, "pickup_amount": 20,
+                "kind": "shared", "fallback_pool": "energy"}]
+```
+
+| Field | Value |
+|---|---|
+| `id`, `title` | its name for weapons and for players. `none` and the groups of the table below are taken |
+| `max`, `start` | the most rounds, and those a fighter spawns with who holds a weapon of the pool |
+| `pickup_amount` | the rounds that a weapon from the arena or an ammunition pickup brings |
+| `kind` | `shared` or `power_pickup` |
+| `fallback_pool` | `bullets`, `energy` or `explosives`. Ammunition of that store fills the pool too, so its weapons find rounds in every arena |
+
+- A `shared` pool needs a `fallback_pool` and at least two weapons of the pack. The game refuses a pack with only one.
+- A `power_pickup` pool has no `fallback_pool`. Its rounds come with its weapons, which lie in the arena. One weapon is enough.
+- Two packs may bring one pool when every field of it is the same. Their weapons then share the rounds. The game refuses a
+  pack that says something else of a pool, so choose a new id for a pool of your own.
+
+`ammo` holds `magazine`, the rounds between two reloads, and `reload_seconds`, the time of one. Both are 0 for a weapon that
+never reloads. With a store of the game it also holds `start` and `pickup`, the rounds a fighter spawns with and those one
+pickup gives.
+
+The packs of Turok 1, 2 and 3 use these pools. Name one with the same values to share its rounds:
+
+| `id` | `title` | `max` | `start` | `pickup_amount` | `kind` | `fallback_pool` | Weapons |
+|---|---|---|---|---|---|---|---|
+| `arrows` | Arrows | 50 | 20 | 20 | `shared` | `energy` | the bows, Crossbow, Harpoon Gun |
+| `bio` | Bio | 75 | 30 | 30 | `shared` | `energy` | Tranquilizer Gun, Sunfire Pod, Vampire Gun, Cerebral Burst, Cerebral Possessor |
+| `super` | Super | 3 | 1 | 1 | `power_pickup` | | Chronoscepter, Fusion Cannon, Nuke, PSG |
+| `cerebral` | Cerebral | 5 | 2 | 2 | `power_pickup` | | Cerebral Bore |
+| `mines` | Mines | 3 | 3 | 3 | `power_pickup` | | P.F.M. Layer |
+
+## Groups and keys
+
+`slot_group` says with which weapons a weapon stands on the Weapon Loadout page, and which keys it takes.
+
+| `slot_group` | Keys |
+|---|---|
+| `bullets` | 1 and 2 |
+| `energy`, `thrown`, `melee` | 5 and 6 |
+| `explosives` | 4 |
+| `power` | 3 and 7 |
+| the id of a `shared` pool | those of its `fallback_pool` |
+| the id of a `power_pickup` pool | 3 and 7 |
+
+A column of the page shows the weapons of the game first. Those of the packs follow: the group of the game, each pool, `thrown` and
+`melee`. The next and the previous weapon walk the keys in their order. `melee` is for the archetype `melee_swing`, and `thrown` for
+`boomerang` and `projectile`.
+
+A weapon of keys 3 and 7 is in no loadout. It takes turns with the weapon of the game at each weapon pickup of an arena and
+leaves when its rounds are too few for a shot. A weapon of a `power_pickup` pool always takes these keys.
 
 ## Modes
 
@@ -91,7 +145,7 @@ Ammunition packs of an arena fill the stores of the game and not an own store.
 | `muzzle_fx`, `impact_fx`, `muzzle_light`, `impact_light` | optional models and lights that show for `seconds` |
 
 `projectile`, `homing` and `explosive` need `projectile`, `explosive` needs `splash` and `beam` needs `beam`. `turn_rate` is over 0
-for `homing` alone, which follows the foe nearest to its way within 30 degrees and 60 m. `melee` is a short `range`. The
+for a boomerang and for `homing`, which follows the foe nearest to its way within 30 degrees and 60 m. `melee` is a short `range`. The
 splash of a weapon never hurts the one who fired it.
 
 A fighter has 100 health points. Keep the feel of the source game and tune the damage to that.

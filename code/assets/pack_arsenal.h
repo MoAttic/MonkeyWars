@@ -64,12 +64,19 @@ int Pack_ArsenalFind(const char *name);
 const char *Pack_ArsenalName(int number);
 
 /**
- * Finds a weapon of one loadout slot that loaded and that the player has open.
- * @param slot The loadout slot.
- * @param nth Its place among the open weapons of the slot, from 0.
+ * Counts the weapons of some keys that loaded and that the player has open.
+ * @param keys The keys.
+ * @return The count.
+ */
+size_t Pack_ArsenalOpenCount(Pack_Keys keys);
+
+/**
+ * Finds a weapon of some keys that loaded and that the player has open. The weapons of a group stand together.
+ * @param keys The keys.
+ * @param nth Its place among them, from 0.
  * @return The number, -1 past the last one.
  */
-int Pack_ArsenalOpen(Pack_WeaponSlot slot, size_t nth);
+int Pack_ArsenalOpen(Pack_Keys keys, size_t nth);
 
 /**
  * Hides a weapon that does not load, with the reason on stderr. It keeps its number, and no menu offers it.

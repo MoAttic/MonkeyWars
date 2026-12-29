@@ -4,6 +4,7 @@
 #include "COMMON/VECTOR3.H"
 #include "COMMON/CALLBACK_TYPES.H"
 
+struct Pack_AmmoPool;
 struct SharedPlayer;
 struct WeaponRecord;
 
@@ -45,6 +46,7 @@ typedef struct WeaponOperations {
     void (*drawHeld)(struct SharedPlayer *player, const void *hand, const void *lights);
     s32 icon, altIcon, ammoIcon, crosshair; /* picture numbers. crosshair is -1 for the one of the game */
     f32 rangeMin, rangeMax, weight, lead;   /* how a bot uses it. Ranges in world units */
+    const struct Pack_AmmoPool *pool;       /* the pool it draws on, NULL for a store of the game and for none */
 } WeaponOperations;
 
 /* One weapon: of the table g_weaponInfoByType points into, or of a pack. */

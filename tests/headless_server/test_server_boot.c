@@ -411,7 +411,7 @@ static void check_signal(int number) {
 static void write_weapons(void) {
     static const char manifest[] =
         "{\"schema\":\"motech.pack/2\",\"id\":\"zest\",\"kind\":\"modpak\",\"title\":\"Zest\","
-        "\"characters\":[],\"arenas\":[],\"weapons\":["
+        "\"characters\":[],\"arenas\":[]," FX_ARMS_POOLS ",\"weapons\":["
         "{\"id\":\"zapper\",\"title\":\"Zapper\",\"order\":1,"
         "\"weapon\":\"data/zest/zapper/weapon.json\"},"
         "{\"id\":\"mute\",\"title\":\"Mute\",\"order\":2,"
@@ -422,7 +422,7 @@ static void write_weapons(void) {
         "\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\","
         "\"explode\",\"pickup\"]}],\"cues\":[]}";
     static const char mute[] =
-        "{" FX_ARMS_HEAD("mute") "\"slot\":\"main\"," FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS
+        "{" FX_ARMS_HEAD("mute") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS
             FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}";
     static const char *const named[] = FX_ARMS_NAMED;
     char path[1200], error[256] = "";

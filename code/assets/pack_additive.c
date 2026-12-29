@@ -35,6 +35,7 @@ typedef struct {
     Pack_Track *tracks;
     Pack_Character *characters;
     Pack_Weapon *weapons;
+    Pack_AmmoPool *pools;
     Pack_Unlock *unlocks;
     Pack_Hidden *hidden; /* room for every entry that pack.json names */
 } Loaded;
@@ -65,6 +66,7 @@ static void loaded_free(Loaded *pack)
     free(pack->hidden);
     for (size_t i = 0; pack->weapons && i < pack->info.weapon_count; ++i) Pack_WeaponFree(&pack->weapons[i].spec);
     free(pack->weapons);
+    free(pack->pools);
     free(pack->arenas);
     free(pack->tracks);
     free(pack->characters);
@@ -211,8 +213,11 @@ static bool archive_holds(void *user, const char *path)
 }
 
 /** Reads an entry of weapons and the document it names. An entry that does not fit leaves out empty and says why. */
-static int read_weapon(Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Weapon *out, char *why, size_t capacity)
+static int read_weapon(const Loaded *pack, const Com_Json *item, Pack_Weapon *out, char *why, size_t capacity)
 {
+    Pack_Pk3 *pk3 = pack->pk3;
+    const char *id = pack->info.id;
+    const Pack_WeaponSource source = {.has = archive_holds, .user = pk3, .pools = pack->info.pools, .pool_count = pack->info.pool_count};
     static const char *const keys[] = {"id", "title", "order", "weapon"};
     char path[PACK_DIR_BYTES + 16], field[WHY_BYTES];
     *out = (Pack_Weapon){0};
@@ -226,7 +231,7 @@ static int read_weapon(Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack
     int status = Pack_Pk3Read(pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
     if (status == MOTECH_ERR_NOMEM) return status;
     if (status != MOTECH_OK) return refuse(why, capacity, "%s cannot be read", path);
-    status = Pack_WeaponParse(bytes, size, out->id, archive_holds, pk3, &out->spec, field, sizeof field);
+    status = Pack_WeaponParse(bytes, size, out->id, &source, &out->spec, field, sizeof field);
     free(bytes);
     if (status == MOTECH_ERR_NOMEM) return status;
     if (status != MOTECH_OK) return refuse(why, capacity, "%s: %s", path, field);
@@ -307,6 +312,92 @@ static int read_music(Loaded *pack, const Com_Json *item, const char *arena)
             return MOTECH_ERR_FORMAT;
     }
     pack->info.track_count += count; /* only now do they count, so a refused arena leaves none */
+    return MOTECH_OK;
+}
+
+/* ---- the ammunition pools ---- */
+
+enum { POOL_ROUNDS_MOST = 9999 };
+
+/** Finds a pool by its id among the first ones of a list. */
+static const Pack_AmmoPool *pool_named(const Pack_AmmoPool *pools, size_t count, const char *id)
+{
+    for (size_t i = 0; i < count; ++i)
+        if (!strcmp(pools[i].id, id)) return &pools[i];
+    return nullptr;
+}
+
+/** True when two packs say the same of a pool, so that their weapons can share it. */
+static bool pools_agree(const Pack_AmmoPool *a, const Pack_AmmoPool *b)
+{
+    return !strcmp(a->title, b->title) && a->kind == b->kind && a->max == b->max && a->start == b->start &&
+           a->pickup_amount == b->pickup_amount && a->fallback == b->fallback;
+}
+
+/** Reads one entry of ammo_pools. Returns nullptr for a good one, else what is wrong with it. */
+static const char *read_pool(const Com_Json *item, Pack_AmmoPool *out)
+{
+    static const char *const keys[] = {"id", "title", "max", "start", "pickup_amount", "kind"};
+    static const char *const may[] = {"fallback_pool"};
+    static const char *const kinds[PACK_POOL_KINDS] = {"shared", "power_pickup"};
+    char fallback[16] = "";
+    if (!members(item, keys, 6, may, 1) || !entry_id(item, out->id) || !text(item, "title", out->title, sizeof out->title) ||
+        !whole(item, "max", 1, POOL_ROUNDS_MOST, &out->max) || !whole(item, "start", 0, out->max, &out->start) ||
+        !whole(item, "pickup_amount", 1, out->max, &out->pickup_amount))
+        return "it is malformed";
+    if (Pack_AmmoReserved(out->id)) return "the game keeps its id";
+    size_t kind = 0;
+    while (kind < PACK_POOL_KINDS && !is_text(item, "kind", kinds[kind])) ++kind;
+    if (kind == PACK_POOL_KINDS) return "its kind is not shared or power_pickup";
+    out->kind = (Pack_PoolKind)kind;
+    const bool falls = Com_JsonContains(item, "fallback_pool");
+    if (falls != (out->kind == PACK_POOL_SHARED)) return "fallback_pool stands with the kind shared alone";
+    if (falls && text(item, "fallback_pool", fallback, sizeof fallback)) out->fallback = Pack_AmmoStoreOf(fallback);
+    return falls && out->fallback == PACK_AMMO_NONE ? "its fallback_pool is not bullets, energy or explosives" : nullptr;
+}
+
+/** Why the pool at a place cannot stand beside those before it and those of the accepted packs, nullptr when it can. */
+static const char *pool_clash(const Pack_Additive *info, size_t place)
+{
+    const Pack_AmmoPool *pool = &info->pools[place];
+    if (pool_named(info->pools, place, pool->id)) return "it stands twice";
+    for (size_t i = 0; i < pack_count; ++i) {
+        const Pack_AmmoPool *other = pool_named(packs[i]->info.pools, packs[i]->info.pool_count, pool->id);
+        if (other && !pools_agree(pool, other)) return "another pack says something else of it";
+    }
+    return nullptr;
+}
+
+/** Reads the pools, which the weapons name. A wrong one refuses the pack. */
+static int read_pools(Loaded *pack, const Com_Json *list, const char *path, char *why, size_t capacity)
+{
+    const size_t count = Com_JsonSize(list);
+    pack->pools = calloc(count + 1, sizeof *pack->pools);
+    if (!pack->pools) return MOTECH_ERR_NOMEM;
+    pack->info.pools = pack->pools;
+    for (size_t i = 0; i < count; ++i) {
+        const char *fault = read_pool(Com_JsonAt(list, i), &pack->pools[i]);
+        if (!fault) fault = pool_clash(&pack->info, i);
+        if (fault) return refuse(why, capacity, "%s: ammo_pools[%u] %s: %s", path, (unsigned)i, pack->pools[i].id, fault);
+        pack->info.pool_count = i + 1;
+    }
+    return MOTECH_OK;
+}
+
+/** Refuses a pool with too few weapons: a shared one needs two, a power one needs one. A hidden weapon may be one of them, since
+ * its document was not read to the end. */
+static int check_pool_users(const Pack_Additive *info, const char *path, char *why, size_t capacity)
+{
+    size_t unread = 0;
+    for (size_t i = 0; i < info->hidden_count; ++i) unread += info->hidden[i].list == PACK_LIST_WEAPONS;
+    for (size_t p = 0; p < info->pool_count; ++p) {
+        const size_t need = info->pools[p].kind == PACK_POOL_SHARED ? 2 : 1;
+        size_t users = 0;
+        for (size_t i = 0; i < info->weapon_count; ++i) users += info->weapons[i].spec.ammo.pool == &info->pools[p];
+        if (users + unread < need)
+            return refuse(why, capacity, "%s: %u weapons use the ammo pool %s and it needs %u", path, (unsigned)users, info->pools[p].id,
+                          (unsigned)need);
+    }
     return MOTECH_OK;
 }
 
@@ -603,7 +694,7 @@ static int read_entry(Loaded *pack, const Com_Json *item, Pack_List list, size_t
     const char *id = pack->info.id;
     if (list == PACK_LIST_CHARACTERS) return read_character(pack->pk3, item, id, &pack->characters[place]);
     if (list == PACK_LIST_ARENAS) return read_arena(pack->pk3, item, id, &pack->arenas[place]);
-    return read_weapon(pack->pk3, item, id, &pack->weapons[place], reason, capacity);
+    return read_weapon(pack, item, &pack->weapons[place], reason, capacity);
 }
 
 /** Why the modes or the music of an arena hide it, nullptr when they are good. */
@@ -647,22 +738,31 @@ static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
     return MOTECH_OK;
 }
 
-/** Tells whether pack.json holds its three lists. */
+/** Tells whether pack.json holds its four lists. */
 static bool lists_there(const Com_Json *root)
 {
     return Com_JsonIsArray(Com_JsonMember(root, "characters")) && Com_JsonIsArray(Com_JsonMember(root, "arenas")) &&
-           Com_JsonIsArray(Com_JsonMember(root, "weapons"));
+           Com_JsonIsArray(Com_JsonMember(root, "weapons")) && Com_JsonIsArray(Com_JsonMember(root, "ammo_pools"));
+}
+
+/** Reads the pools and the three lists of entries in turn. */
+static int read_lists(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
+{
+    int status = read_pools(pack, Com_JsonMember(root, "ammo_pools"), path, why, capacity);
+    for (size_t l = 0; status == MOTECH_OK && l < PACK_LIST_COUNT; ++l)
+        status = read_list(pack, Com_JsonMember(root, LIST_NAMES[l]), (Pack_List)l);
+    return status == MOTECH_OK ? check_pool_users(&pack->info, path, why, capacity) : status;
 }
 
 /** Fills the pack from the parsed pack.json. */
 static int read_members(Loaded *pack, const Com_Json *root, const char *kind, const char *path, char *why, size_t capacity)
 {
-    static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas", "weapons"};
+    static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas", "weapons", "ammo_pools"};
     static const char *const may[] = {"unlocks", "earned_only"};
     const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
     const Com_Json *weapons = Com_JsonMember(root, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!members(root, keys, 7, may, 2) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
+    if (!members(root, keys, 8, may, 2) || !is_text(root, "schema", "motech.pack/2") || !is_text(root, "id", info->id) ||
         !is_text(root, "kind", kind) || !text(root, "title", info->title, sizeof info->title) ||
         !lists_there(root))
         return refuse(why, capacity, "%s: not a motech.pack/2 %s named %s", path, kind, info->id);
@@ -681,13 +781,10 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     info->arenas = pack->arenas;
     info->weapons = pack->weapons;
     info->hidden = pack->hidden;
-    const Com_Json *const lists[PACK_LIST_COUNT] = {characters, arenas, weapons};
-    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
-        const int status = read_list(pack, lists[l], (Pack_List)l);
-        if (status != MOTECH_OK) return status;
-    }
+    int status = read_lists(pack, root, path, why, capacity);
+    if (status != MOTECH_OK) return status;
     sort_lists(pack);
-    const int status = read_earned_only(info, root, path, why, capacity);
+    status = read_earned_only(info, root, path, why, capacity);
     return status == MOTECH_OK ? read_unlocks(pack, root, path, why, capacity) : status;
 }
 

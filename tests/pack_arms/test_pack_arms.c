@@ -17,6 +17,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -27,13 +28,14 @@
 #include "audio/s_events.h"
 #include "motech/fs.h"
 #include "motech/status.h"
+#include "WEAPONS/WEAPON_POOLS.H"
 #include "pack_weapon_fixture.h"
 #include "qcommon/com_format.h"
 #include "renderer/r_lights.h"
 #include "tests/test_check.h"
 
-enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN };
-enum { WEAPONS = 3, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
+enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR };
+enum { WEAPONS = 5, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
 
 /* ---- the globals of the game ---- */
 
@@ -50,8 +52,17 @@ Shared_ParticleLighting g_defaultParticleLighting;
 static WeaponRecord s_carrier = {.fields = {.model = 1224}, .flags = 3};
 WeaponRecord *g_weaponInfoByType[WEAPON_COUNT];
 
-/* ---- one pack with three weapons ---- */
+/* ---- the loadout tables of the cartridge, by their counts ---- */
 
+EquipEntry g_loadoutColumnOneItems[4] = {{1, 0, 5, "ONE"}, {1, 0, 3, "ONE"}, {1, 0, 6, "ONE"}, {1, 0, 4, "ONE"}};
+EquipEntry g_loadoutWeaponItems[8] = {{1, 0, 1, "TWO"}, {1, 0, 15, "TWO"}, {1, 0, 13, "TWO"}, {1, 0, 9, "TWO"},
+                                      {1, 0, 8, "TWO"}, {1, 0, 14, "TWO"}, {1, 0, 7, "TWO"},  {1, 0, 2, "TWO"}};
+EquipEntry g_loadoutColumnFourItems[3] = {{1, 0, 10, "THREE"}, {1, 0, 12, "THREE"}, {1, 0, 11, "THREE"}};
+EquipmentScreen *g_equipmentAndResultsScreen;
+
+/* ---- one pack with its weapons. Two of them stay hidden but for the tests that show them ---- */
+
+static const Pack_AmmoPool s_pools[] = {FX_ARMS_POOL};
 static Pack_Weapon s_weapons[WEAPONS];
 static Pack_Additive s_pack = {.id = "zest", .weapons = s_weapons, .weapon_count = WEAPONS};
 
@@ -280,7 +291,8 @@ void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, 
 /* ---- the bench ---- */
 
 static void fill_pack(void) {
-    static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken"};
+    static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken", "twin", "razor"};
+    static const Pack_WeaponSource source = {.has = named, .pools = s_pools, .pool_count = 1};
     const uint32_t words[3] = {1, 2, 6};
     static const uint8_t magic[4] = {'M', 'T', 'C', 'L'};
     memcpy(s_track, magic, sizeof magic);
@@ -292,15 +304,26 @@ static void fill_pack(void) {
     for (size_t i = 0; i < WEAPONS; i++) {
         char why[256];
         Pack_Weapon *weapon = &s_weapons[i];
-        Test_Check(Pack_WeaponParse(FX_ARMS, strlen(FX_ARMS), "zapper", named, NULL, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
+        Test_Check(Pack_WeaponParse(FX_ARMS, strlen(FX_ARMS), "zapper", &source, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
         Com_Text(weapon->id, sizeof weapon->id, "%s", ids[i]);
         Com_Text(weapon->pack, sizeof weapon->pack, "zest");
         Com_Text(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
         Com_Text(weapon->title, sizeof weapon->title, "%s", ids[i]);
     }
-    s_weapons[1].spec.slot = PACK_SLOT_POWER;
+    s_weapons[1].spec.keys = PACK_KEYS_POWER;
     s_weapons[1].spec.ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_ENERGY, .start = 10, .pickup = 2};
-    s_weapons[2].spec.slot = PACK_SLOT_HEAVY;
+    s_weapons[2].spec.keys = PACK_KEYS_EXPLOSIVES;
+    s_weapons[3].spec.keys = PACK_KEYS_POWER; /* it shares the pool of the zapper */
+    s_weapons[3].hidden = s_weapons[4].hidden = true;
+    Pack_WeaponSpec *razor = &s_weapons[4].spec;
+    Com_Text(razor->slot_group, sizeof razor->slot_group, "thrown");
+    razor->rank = PACK_RANK_THROWN;
+    razor->keys = PACK_KEYS_ENERGY;
+    razor->archetype = PACK_ARCHETYPE_BOOMERANG;
+    razor->ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_NONE};
+    razor->mode_count = 1;
+    razor->modes[0] = (Pack_WeaponMode){.kind = PACK_FIRE_PROJECTILE, .damage = 12.0f, .head = 1.0f, .limb = 1.0f, .interval = 0.5f, .range = 80.0f, .pellets = 1,
+                                        .projectile = {.model = "models/zest/shot.glb", .scale = 1.0f, .speed = 30.0f, .life = 1.0f, .turn_rate = 720.0f}};
     Com_Text(s_weapons[2].spec.model_3p, sizeof s_weapons[2].spec.model_3p, "models/zest/gone.glb");
     static const MoTechFs fs = {.kind = kind_of, .read = read_file};
     s_vfs = motech_vfs_create();
@@ -351,6 +374,12 @@ static void ticks(SharedPlayer *player, int count, u32 held) {
     }
 }
 
+/** The rounds a player has for a weapon, as every page and counter asks for them. */
+static s32 rounds_of(const SharedPlayer *player, s32 number) {
+    const WeaponRecord *record = Weapon_Info(player, number);
+    return record->operations->rounds(player, record);
+}
+
 static bool near_to(float a, float b) { return fabsf(a - b) < 0.05f; }
 
 /* ---- the checks ---- */
@@ -368,7 +397,7 @@ static void arms_a_seat(void) {
     Test_Check(!PackArms_Give(player, BROKEN, 4) && s_weapons[2].hidden && Weapon_InPlace(player, 4) < 0, "one that does not load is hidden and held by nobody");
     Test_Check(!PackArms_Give(player, BOLT, 1) && Weapon_InPlace(player, 1) == ZAPPER, "the weapon in hand keeps its key");
     PackArms_Arm(player);
-    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 24, "a new round starts afresh");
+    Test_Check(rounds_of(player, ZAPPER) == 24, "a new round starts afresh");
 }
 
 static void fires_at_once(void) {
@@ -376,10 +405,10 @@ static void fires_at_once(void) {
     ticks(player, 1, 0);
     Test_Check(strstr(s_cues, "raise") && strstr(s_cues, "reload"), "a raised weapon loads its magazine");
     ticks(player, 46, 0);
-    Test_Check(Weapon_Held(player, ZAPPER)->loaded == 12 && Weapon_Held(player, ZAPPER)->rounds == 24, "a full magazine of the store");
+    Test_Check(Weapon_Held(player, ZAPPER)->loaded == 12 && rounds_of(player, ZAPPER) == 24, "a full magazine of the store");
     ticks(player, 1, HELD_FIRE);
     Test_Check(s_blows == 1 && near_to(s_damage, 12.0f) && s_blow_flags == 0x80, "one shot hurts the foe by its damage");
-    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 23 && Weapon_Held(player, ZAPPER)->loaded == 11, "and costs a round");
+    Test_Check(rounds_of(player, ZAPPER) == 23 && Weapon_Held(player, ZAPPER)->loaded == 11, "and costs a round");
     Test_Check(strstr(s_cues, "fire") && strstr(s_cues, "impact") && s_lights > 0, "it is heard and it shines");
     PackArms_DrawLines();
     Test_Check(s_lines == 1, "its tracer shows");
@@ -397,7 +426,7 @@ static void fires_at_once(void) {
 static void runs_dry(void) {
     SharedPlayer *player = stand(500.0f);
     ticks(player, 400, HELD_FIRE);
-    Test_Check(s_blows == 24 && Weapon_Held(player, ZAPPER)->rounds == 0, "every round is fired through its reloads");
+    Test_Check(s_blows == 24 && rounds_of(player, ZAPPER) == 0, "every round is fired through its reloads");
     Test_Check(player->requestedWeapon == 0, "an empty weapon asks for the next one");
     Test_Check(!Weapon_Info(player, ZAPPER)->operations->armed(player, Weapon_Info(player, ZAPPER), 1), "it is no longer armed");
 }
@@ -450,6 +479,82 @@ static void lies_in_the_arena(void) {
     Test_Check(player->ammo[1] == 0 && Weapon_InPlace(player, 3) < 0, "it goes with its last round");
 }
 
+/** Two weapons of one pool share its rounds. The ammunition of the arena fills the pool from its fallback, and the power weapon that
+ * fires the last round goes alone. */
+static void shares_a_pool(void) {
+    SharedPlayer *player = stand(500.0f);
+    static struct StaticObject pickup;
+    s_weapons[3].hidden = false;
+    Test_Check(!Weapon_PoolsWant(player, 1) && !Weapon_PoolsWant(player, 2) && Weapon_PoolsWant(player, 0), "the pool takes the ammunition of its fallback alone");
+    Weapon_PoolsRefill(player, 1);
+    Test_Check(rounds_of(player, ZAPPER) == 24, "energy is nothing to it");
+    Weapon_PoolsRefill(player, 0);
+    Test_Check(rounds_of(player, ZAPPER) == 36 && player->ammo[0] == 0, "bullets fill it by its own pickup_amount");
+    Test_Check(PackArms_Take(player, &pickup, TWIN) && Weapon_InPlace(player, 3) == TWIN, "a second weapon of the pool is taken");
+    Test_Check(rounds_of(player, ZAPPER) == 48 && rounds_of(player, TWIN) == 48, "its rounds come on top, for both");
+    Weapon_PoolsRefill(player, 0);
+    Weapon_PoolsRefill(player, 0);
+    Test_Check(rounds_of(player, TWIN) == 60 && !Weapon_PoolsWant(player, 0), "a full pool takes no more");
+    player->pools[Weapon_PoolPlace(player, &s_pools[0])].rounds = 1;
+    player->selectedWeapon = TWIN;
+    ticks(player, 60, 0);
+    ticks(player, 1, HELD_FIRE);
+    Test_Check(s_blows == 1 && rounds_of(player, ZAPPER) == 0, "one spends the last round of the other");
+    Test_Check(Weapon_InPlace(player, 3) < 0 && Weapon_InPlace(player, 1) == ZAPPER, "the power weapon goes, that of the loadout stays");
+    Test_Check(PackArms_Take(player, &pickup, TWIN) && rounds_of(player, ZAPPER) == 12, "the next one brings its rounds again");
+    s_weapons[3].hidden = true;
+}
+
+/** A boomerang turns back at half of its life and is caught. It needs no rounds and never bursts on an empty way. */
+static void comes_back(void) {
+    s_weapons[4].hidden = false;
+    SharedPlayer *player = stand(5000.0f);
+    Test_Check(PackArms_Give(player, RAZOR, 5) && Weapon_InPlace(player, 5) == RAZOR, "it stands on key 5");
+    Test_Check(rounds_of(player, RAZOR) == -1 && Weapon_Info(player, RAZOR)->operations->armed(player, Weapon_Info(player, RAZOR), 1), "and is always armed");
+    player->selectedWeapon = RAZOR;
+    ticks(player, 60, 0);
+    s_cues[0] = '\0';
+    ticks(player, 1, HELD_FIRE);
+    ticks(player, 32, 0);
+    s_queued = 0;
+    PackArms_DrawWorld(NULL);
+    Test_Check(s_queued == 1, "it still flies when its first life is over");
+    ticks(player, 28, 0);
+    s_queued = 0;
+    PackArms_DrawWorld(NULL);
+    Test_Check(s_queued == 0 && !strstr(s_cues, "impact") && s_blows == 0, "and is caught, not spent in the air");
+    s_weapons[4].hidden = true;
+}
+
+/** Equipment Select shows the weapons of the cartridge first and then those of the packs, by the keys and the group of each. */
+static void stands_in_the_loadout(void) {
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {4, 5, 8, 9, 0};
+    Pack_WeaponSpec *twin = &s_weapons[3].spec, *bolt = &s_weapons[1].spec;
+    const Pack_WeaponSpec twin_before = *twin, bolt_before = *bolt;
+    s_weapons[3].hidden = s_weapons[4].hidden = false;
+    Com_Text(twin->slot_group, sizeof twin->slot_group, "bullets");
+    twin->rank = PACK_RANK_GAME;
+    twin->keys = PACK_KEYS_BULLETS;
+    Com_Text(bolt->slot_group, sizeof bolt->slot_group, "arrows");
+    bolt->rank = PACK_RANK_POOL;
+    bolt->keys = PACK_KEYS_ENERGY;
+    Test_Check(Equip_ItemCount(0) == 6 && Equip_ItemCount(1) == 6 && Equip_ItemCount(2) == 10 && Equip_ItemCount(3) == 10 && Equip_ItemCount(4) == 3,
+               "each column offers its table and the pack weapons of its keys");
+    EquipItem item;
+    static const struct { s32 column, value, weapon; } rows[] = {{0, 3, 4}, {0, 4, TWIN}, {0, 5, ZAPPER}, {2, 8, BOLT}, {2, 9, RAZOR}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        Test_Check(Equip_ItemAt(rows[i].column, rows[i].value, &item) && item.weapon == rows[i].weapon, "the group of the game, then a pool, then what is thrown");
+    }
+    Test_Check(!Equip_ItemAt(0, 6, &item) && Equip_PackWeapons() == 4, "and no more");
+    Shared_PlayerSettingsRecord record = {0};
+    Equip_ArmRecord(&record, page);
+    Test_Check(record.packWeapons[1] == TWIN && record.packWeapons[2] == ZAPPER && record.packWeapons[5] == BOLT && record.packWeapons[6] == RAZOR && record.weapons[10] == 1,
+               "a rack of them arms the keys 1, 2, 5, 6 and 4");
+    *twin = twin_before;
+    *bolt = bolt_before;
+    s_weapons[3].hidden = s_weapons[4].hidden = true;
+}
+
 static void draws(void) {
     SharedPlayer *player = stand(500.0f);
     float hand[16] = {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 90, 0, 1};
@@ -476,7 +581,7 @@ static void passes_a_check(void) {
     const unsigned both = (unsigned)RUNNER_PRIMARY_AMMO | (unsigned)RUNNER_ALTERNATE | (unsigned)RUNNER_ALTERNATE_AMMO;
     PackArms_Check(player, ZAPPER, RUNNER_ARMS_SUPPLIED, 1, &seat);
     Test_Check(seat.needs == (both | (unsigned)RUNNER_ALTERNATE_OPEN), "both modes spend rounds and none is locked");
-    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 60, "a supplied seat has a full store");
+    Test_Check(rounds_of(player, ZAPPER) == 60, "a supplied seat has a full store");
     for (int i = 0; i < 90; i++) {
         ticks(player, 1, 0x2000);
         PackArms_Check(player, ZAPPER, RUNNER_ARMS_SUPPLIED, 0, &seat);
@@ -488,7 +593,7 @@ static void passes_a_check(void) {
     PackArms_Check(player, ZAPPER, RUNNER_ARMS_EMPTY, 0, &seat);
     Test_Check(seat.primary == 0 && seat.spent == 0, "an empty weapon stays silent");
     PackArms_Check(player, ZAPPER, RUNNER_ARMS_SHORT, 1, &seat);
-    Test_Check(Weapon_Held(player, ZAPPER)->rounds == 0, "one round short of one is none");
+    Test_Check(rounds_of(player, ZAPPER) == 0, "one round short of one is none");
 }
 
 static void bots_use_them(void) {
@@ -531,6 +636,9 @@ int main(void) {
     runs_dry();
     throws_and_bursts();
     lies_in_the_arena();
+    shares_a_pool();
+    comes_back();
+    stands_in_the_loadout();
     draws();
     passes_a_check();
     bots_use_them();

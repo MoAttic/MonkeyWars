@@ -8,8 +8,13 @@ const Pack_Weapon *Pack_ArsenalByNumber(int number) {
     return nullptr;
 }
 
-int Pack_ArsenalOpen(Pack_WeaponSlot slot, size_t nth) {
-    (void)slot;
+size_t Pack_ArsenalOpenCount(Pack_Keys keys) {
+    (void)keys;
+    return 0;
+}
+
+int Pack_ArsenalOpen(Pack_Keys keys, size_t nth) {
+    (void)keys;
     (void)nth;
     return -1;
 }

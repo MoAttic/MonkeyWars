@@ -16,8 +16,12 @@ extern "C" {
 
 enum { PACK_WEAPON_PATH_BYTES = 160, PACK_WEAPON_NAME_BYTES = 65, PACK_WEAPON_JOINTS = 256, PACK_WEAPON_MODES = 2 };
 
-/** Where a weapon stands in a loadout. A power weapon is never in one: it lies in the arena. */
-typedef enum Pack_WeaponSlot { PACK_SLOT_MAIN, PACK_SLOT_SPECIAL, PACK_SLOT_HEAVY, PACK_SLOT_POWER, PACK_SLOT_COUNT } Pack_WeaponSlot;
+/** The keys of the wheel a weapon goes to: 1 and 2, 5 and 6, 4, and 3 and 7. A weapon of the last two is in no loadout: it lies in
+ * the arena. */
+typedef enum Pack_Keys { PACK_KEYS_BULLETS, PACK_KEYS_ENERGY, PACK_KEYS_EXPLOSIVES, PACK_KEYS_POWER, PACK_KEYS_COUNT } Pack_Keys;
+
+/** The order of the groups that share keys: that of the game, then the pools, then what is thrown and what is swung. */
+typedef enum Pack_GroupRank { PACK_RANK_GAME, PACK_RANK_POOL, PACK_RANK_THROWN, PACK_RANK_MELEE } Pack_GroupRank;
 
 /** The first person clips. Those before PACK_VIEW_REQUIRED are in every weapon. */
 typedef enum Pack_ViewClipId {
@@ -28,8 +32,25 @@ enum { PACK_VIEW_REQUIRED = PACK_VIEW_ALT_FIRE };
 
 typedef enum Pack_ViewTagId { PACK_VIEW_MUZZLE, PACK_VIEW_EJECT, PACK_VIEW_TAGS } Pack_ViewTagId;
 
-/** The store a weapon draws its rounds from. The three shared ones are those of the game. */
-typedef enum Pack_AmmoClass { PACK_AMMO_NONE, PACK_AMMO_OWN, PACK_AMMO_BULLETS, PACK_AMMO_ENERGY, PACK_AMMO_EXPLOSIVES, PACK_AMMO_COUNT } Pack_AmmoClass;
+/** Where a weapon draws its rounds from: nowhere, one of the three stores of the game or a pool that pack.json declares. */
+typedef enum Pack_AmmoStore { PACK_AMMO_NONE, PACK_AMMO_BULLETS, PACK_AMMO_ENERGY, PACK_AMMO_EXPLOSIVES, PACK_AMMO_POOL } Pack_AmmoStore;
+
+/** The ammunition of an arena fills a shared pool. The rounds of a power pool come with its weapons alone. */
+typedef enum Pack_PoolKind { PACK_POOL_SHARED, PACK_POOL_POWER_PICKUP, PACK_POOL_KINDS } Pack_PoolKind;
+
+/** One entry of ammo_pools in pack.json. The weapons of all packs that name one id share its rounds. */
+typedef struct Pack_AmmoPool {
+    char id[PACK_WEAPON_NAME_BYTES], title[40];
+    Pack_PoolKind kind;
+    uint32_t max, start, pickup_amount;
+    Pack_AmmoStore fallback; /* the store of the game whose ammunition fills a shared pool, PACK_AMMO_NONE for a power pool */
+} Pack_AmmoPool;
+
+/** How a weapon is used. Its modes fit it. */
+typedef enum Pack_Archetype {
+    PACK_ARCHETYPE_MELEE_SWING, PACK_ARCHETYPE_BOOMERANG, PACK_ARCHETYPE_HITSCAN, PACK_ARCHETYPE_PROJECTILE, PACK_ARCHETYPE_BEAM,
+    PACK_ARCHETYPE_COUNT
+} Pack_Archetype;
 
 typedef enum Pack_FireKind {
     PACK_FIRE_HITSCAN, PACK_FIRE_PROJECTILE, PACK_FIRE_BEAM, PACK_FIRE_MELEE, PACK_FIRE_HOMING, PACK_FIRE_EXPLOSIVE,
@@ -66,8 +87,10 @@ typedef struct Pack_MenuPreview {
 } Pack_MenuPreview;
 
 typedef struct Pack_WeaponAmmo {
-    Pack_AmmoClass store;
-    uint32_t capacity, start, pickup, magazine;
+    Pack_AmmoStore store;
+    const Pack_AmmoPool *pool; /* with PACK_AMMO_POOL alone, an entry of the list that the reader got */
+    uint32_t start, pickup;    /* of a store of the game, 0 with a pool, which has its own */
+    uint32_t magazine;
     float reload_seconds;
 } Pack_WeaponAmmo;
 
@@ -114,7 +137,11 @@ typedef struct Pack_WeaponBot {
 } Pack_WeaponBot;
 
 typedef struct Pack_WeaponSpec {
-    Pack_WeaponSlot slot;
+    char slot_group[PACK_WEAPON_NAME_BYTES]; /* the weapons of a group stand together in a menu */
+    Pack_GroupRank rank;
+    Pack_Keys keys;
+    Pack_Archetype archetype;
+    bool suppressed; /* no flash and no tracer gives its shot away */
     char model_1p[PACK_WEAPON_PATH_BYTES], tracks[PACK_WEAPON_PATH_BYTES], model_3p[PACK_WEAPON_PATH_BYTES];
     char menu_model[PACK_WEAPON_PATH_BYTES]; /* model_3p when the document names none */
     char icon[PACK_WEAPON_PATH_BYTES], alt_icon[PACK_WEAPON_PATH_BYTES], ammo_icon[PACK_WEAPON_PATH_BYTES]; /* the last two are icon when it names none */
@@ -136,19 +163,40 @@ typedef struct Pack_WeaponSpec {
 /** Tells whether the pack holds a file. */
 typedef bool (*Pack_WeaponHasFn)(void *user, const char *path);
 
+/** What the document of a weapon is read against. */
+typedef struct Pack_WeaponSource {
+    Pack_WeaponHasFn has;
+    void *user;                 /* handed to has */
+    const Pack_AmmoPool *pools; /* those of the pack, which outlive the weapon */
+    size_t pool_count;
+} Pack_WeaponSource;
+
+/**
+ * Finds a store of the game by its word.
+ * @param word "bullets", "energy" or "explosives".
+ * @return The store, PACK_AMMO_NONE for any other word.
+ */
+Pack_AmmoStore Pack_AmmoStoreOf(const char *word);
+
+/**
+ * Tells whether the contract keeps an id for itself, so that no pool may take it.
+ * @param id The id.
+ * @return True for none, bullets, energy, explosives, power, thrown and melee.
+ */
+bool Pack_AmmoReserved(const char *id);
+
 /**
  * Reads the document of a weapon. Every field is checked against the schema and the rules its descriptions state.
  * @param json The document bytes.
  * @param size Their count.
  * @param id The id the document must carry.
- * @param has Tells whether a named file is there.
- * @param user Handed to has.
+ * @param source The files and the pools of the pack.
  * @param out Receives the weapon, empty on failure.
  * @param why Receives the field that is wrong.
  * @param capacity The size of why.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-int Pack_WeaponParse(const void *json, size_t size, const char *id, Pack_WeaponHasFn has, void *user, Pack_WeaponSpec *out,
+int Pack_WeaponParse(const void *json, size_t size, const char *id, const Pack_WeaponSource *source, Pack_WeaponSpec *out,
                      char *why, size_t capacity);
 
 /**

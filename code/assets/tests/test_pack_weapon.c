@@ -40,7 +40,11 @@ static bool holds(void *user, const char *path) {
  * @return The result of the reader.
  */
 static int parse(const char *text, Pack_WeaponSpec *spec, char why[256]) {
-    return Pack_WeaponParse(text, strlen(text), "zapper", holds, nullptr, spec, why, 256);
+    static const Pack_AmmoPool pools[] = {
+        FX_ARMS_POOL,
+        {.id = "sun", .title = "Sun", .kind = PACK_POOL_POWER_PICKUP, .max = 3, .start = 1, .pickup_amount = 1}};
+    static const Pack_WeaponSource source = {.has = holds, .pools = pools, .pool_count = sizeof pools / sizeof *pools};
+    return Pack_WeaponParse(text, strlen(text), "zapper", &source, spec, why, 256);
 }
 
 /**
@@ -51,9 +55,12 @@ static void whole(void) {
     char why[256];
     const int status = parse(FX_ARMS, &spec, why);
     Test_Check(status == MOTECH_OK, why);
-    Test_Check(spec.slot == PACK_SLOT_MAIN && spec.joint_count == 2 && spec.joints[1].parent == 0 &&
+    Test_Check(strcmp(spec.slot_group, "cells") == 0 && spec.rank == PACK_RANK_POOL && spec.keys == PACK_KEYS_BULLETS &&
+                   spec.archetype == PACK_ARCHETYPE_HITSCAN && !spec.suppressed,
+               "the group with the keys of the fallback of its pool, and the archetype");
+    Test_Check(spec.joint_count == 2 && spec.joints[1].parent == 0 &&
                    strcmp(spec.joints[1].name, "barrel") == 0,
-               "the slot and the joints");
+               "the joints");
     Test_Check(spec.tags[PACK_VIEW_MUZZLE].joint == 1 && spec.tags[PACK_VIEW_MUZZLE].position[2] == 0.5f &&
                    spec.tags[PACK_VIEW_EJECT].joint == 0,
                "the tags stand on their joints");
@@ -64,7 +71,9 @@ static void whole(void) {
                "the menu preview");
     Test_Check(spec.clips[PACK_VIEW_IDLE].frames == 2 && spec.clips[PACK_VIEW_IDLE].loop && spec.clips[PACK_VIEW_ALT_FIRE].frames == 0,
                "the clips, and none for a name that is not there");
-    Test_Check(spec.ammo.store == PACK_AMMO_OWN && spec.ammo.capacity == 60 && spec.ammo.magazine == 12, "the ammunition");
+    Test_Check(spec.ammo.store == PACK_AMMO_POOL && strcmp(spec.ammo.pool->id, "cells") == 0 && spec.ammo.pool->max == 60 &&
+                   spec.ammo.magazine == 12 && spec.ammo.start == 0,
+               "the ammunition");
     Test_Check(spec.mode_count == 2 && spec.modes[0].kind == PACK_FIRE_HITSCAN && spec.modes[0].trigger == PACK_TRIGGER_AUTO &&
                    spec.modes[0].beam.seconds == 0.05f && spec.modes[0].splash_radius == 0,
                "the first mode");
@@ -90,6 +99,85 @@ static void swap(char out[TEXT], const char *old, const char *new) {
     Test_Check(Com_Format(out, TEXT, "%.*s%s%s", (int)(at - text), text, new, at + strlen(old)), "the document fits");
 }
 
+#define USE FX_ARMS_USE("cells")
+#define USED(pool, group, archetype, suppressed)                                                                       \
+    "\"ammo_pool\":\"" pool "\",\"slot_group\":\"" group "\",\"archetype\":\"" archetype "\",\"suppressed\":" suppressed ","
+#define FREE "\"ammo\":{\"magazine\":0,\"reload_seconds\":0},"
+
+/**
+ * Reads the document with another use and one mode that costs nothing.
+ * @param use The fields from ammo_pool to suppressed.
+ * @param ammo The field ammo.
+ * @param mode The mode.
+ * @param spec Receives the weapon.
+ * @param why Receives the reason of a refusal.
+ * @return The result of the reader.
+ */
+static int parse_use(const char *use, const char *ammo, const char *mode, Pack_WeaponSpec *spec, char why[256]) {
+    char text[TEXT];
+    Test_Check(Com_Format(text, sizeof text, "{%s%s%s%s\"modes\":[%s],%s}", FX_ARMS_HEAD("zapper"), use,
+                          FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES, ammo, mode, FX_ARMS_BOT),
+               "the document fits");
+    return parse(text, spec, why);
+}
+
+#define COSTS(kind, cost, turn)                                                                                        \
+    "{\"kind\":\"" kind "\",\"trigger\":\"single\",\"damage\":12,\"head_multiplier\":2,\"limb_multiplier\":1,"               \
+    "\"interval\":0.5,\"windup\":0,\"pellets\":1,\"spread\":0,\"range\":4,\"cost\":" cost ","                              \
+    "\"recoil\":{\"pitch\":0,\"yaw\":0,\"kick\":0}" turn "}"
+#define SWING COSTS("melee", "0", "")
+#define THROW COSTS("projectile", "0", FX_ARMS_SHOT("720"))
+#define SHOOT COSTS("hitscan", "1", "")
+#define FED "\"ammo\":{\"magazine\":0,\"reload_seconds\":0,\"start\":50,\"pickup\":25},"
+
+/**
+ * Each group gives its keys, and every archetype and group takes what fits it alone.
+ */
+static void uses(void) {
+    static const struct { const char *use, *ammo, *mode; Pack_Keys keys; Pack_GroupRank rank; Pack_AmmoStore store; } good[] = {
+        {USED("none", "melee", "melee_swing", "false"), FREE, SWING, PACK_KEYS_ENERGY, PACK_RANK_MELEE, PACK_AMMO_NONE},
+        {USED("none", "thrown", "boomerang", "false"), FREE, THROW, PACK_KEYS_ENERGY, PACK_RANK_THROWN, PACK_AMMO_NONE},
+        {USED("bullets", "bullets", "hitscan", "true"), FED, SHOOT, PACK_KEYS_BULLETS, PACK_RANK_GAME, PACK_AMMO_BULLETS},
+        {USED("energy", "explosives", "hitscan", "false"), FED, SHOOT, PACK_KEYS_EXPLOSIVES, PACK_RANK_GAME, PACK_AMMO_ENERGY},
+        {USED("cells", "power", "hitscan", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_GAME, PACK_AMMO_POOL},
+        {USED("sun", "sun", "hitscan", "false"), FREE, SHOOT, PACK_KEYS_POWER, PACK_RANK_POOL, PACK_AMMO_POOL},
+    };
+    static const struct { const char *use, *ammo, *mode, *why; } bad[] = {
+        {USED("none", "melee", "hitscan", "false"), FREE, COSTS("hitscan", "0", ""), "melee_swing"},
+        {USED("none", "thrown", "melee_swing", "false"), FREE, SWING, "thrown"},
+        {USED("none", "melee", "melee_swing", "false"), FREE, COSTS("hitscan", "0", ""), "archetype melee_swing"},
+        {USED("none", "thrown", "boomerang", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("0")), "turn_rate"},
+        {USED("none", "melee", "melee_swing", "true"), FREE, SWING, "suppressed"},
+        {USED("bullets", "bullets", "beam", "false"), FED, SHOOT, "archetype beam"},
+        {USED("bullets", "bullets", "projectile", "false"), FED, SHOOT, "archetype projectile"},
+        {USED("none", "melee", "melee_swing", "false"), FED, SWING, "ammo holds an unknown field"},
+        {USED("cells", "cells", "hitscan", "false"), FED, SHOOT, "ammo holds an unknown field"},
+        {USED("bullets", "bullets", "hitscan", "false"), FREE, SHOOT, "ammo has no start"},
+        {USED("sun", "energy", "hitscan", "false"), FREE, SHOOT, "power_pickup"},
+        {USED("sun", "sun", "hitscan", "false"), FREE, COSTS("hitscan", "4", ""), "ammo_pool holds"},
+        {USED("none", "melee", "melee_swing", "false"), FREE, COSTS("melee", "1", ""), "without ammunition"},
+    };
+    Pack_WeaponSpec spec;
+    char why[256];
+    for (size_t i = 0; i < sizeof good / sizeof *good; ++i) {
+        Test_Check(parse_use(good[i].use, good[i].ammo, good[i].mode, &spec, why) == MOTECH_OK, why);
+        Test_Check(spec.keys == good[i].keys && spec.rank == good[i].rank && spec.ammo.store == good[i].store, good[i].use);
+        Test_Check(spec.suppressed == (i == 2) && spec.ammo.start == (strcmp(good[i].ammo, FED) == 0 ? 50 : 0), good[i].use);
+        Pack_WeaponFree(&spec);
+    }
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        Test_Check(parse_use(bad[i].use, bad[i].ammo, bad[i].mode, &spec, why) == MOTECH_ERR_FORMAT, bad[i].why);
+        if (!strstr(why, bad[i].why))
+            (void)fprintf(stderr, "the reason is: %s\n", why);
+        Test_Check(strstr(why, bad[i].why) != nullptr, bad[i].why);
+    }
+    Test_Check(Pack_AmmoReserved("none") && Pack_AmmoReserved("melee") && Pack_AmmoReserved("power") && !Pack_AmmoReserved("cells"),
+               "the contract keeps its own words");
+    Test_Check(Pack_AmmoStoreOf("explosives") == PACK_AMMO_EXPLOSIVES && Pack_AmmoStoreOf("none") == PACK_AMMO_NONE &&
+                   Pack_AmmoStoreOf("cells") == PACK_AMMO_NONE,
+               "a pool falls back to a store of the game alone");
+}
+
 /**
  * One wrong piece refuses the document, and the reason names it.
  */
@@ -97,11 +185,16 @@ static void refused(void) {
     static const struct { const char *old, *new, *why; } bad[] = {
         {"motech.weapon/1", "motech.weapon/2", "motech.weapon/1"},
         {"\"id\":\"zapper\"", "\"id\":\"other\"", "zapper"},
-        {"\"slot\":\"main\"", "\"slot\":\"pocket\"", "slot"},
-        {"\"slot\":\"main\",", "", "slot"},
-        {"\"slot\":\"main\"", "\"slot\":\"main\",\"note\":1", "unknown"},
-        {"\"slot\":\"main\"", "\"slot\":\"main\",\"menu_model\":null", "menu_model"},
-        {"\"slot\":\"main\"", "\"slot\":\"main\",\"crosshair\":null", "crosshair"},
+        {"\"slot_group\":\"cells\"", "\"slot_group\":\"pocket\"", "slot_group"},
+        {"\"slot_group\":\"cells\",", "", "slot_group"},
+        {USE, "\"slot\":\"main\",", "ammo_pool"}, /* the form before is refused, never read as it was */
+        {USE, USE "\"slot\":\"main\",", "unknown"},
+        {USE, USE "\"menu_model\":null,", "menu_model"},
+        {USE, USE "\"crosshair\":null,", "crosshair"},
+        {"\"ammo_pool\":\"cells\"", "\"ammo_pool\":\"water\"", "ammo_pool"},
+        {"\"archetype\":\"hitscan\"", "\"archetype\":\"lob\"", "archetype"},
+        {"\"suppressed\":false", "\"suppressed\":true", "muzzle_light"},
+        {"\"suppressed\":false", "\"suppressed\":0", "suppressed"},
         {FX_ARMS_AMMO, "\"ammo\":null,", "ammo is missing or no object"},
         {"\"interval\":0.1", "\"interval\":null", "interval"},
         {"models/zest/view.glb", "models/zest/gone.glb", "gone.glb"},
@@ -115,9 +208,7 @@ static void refused(void) {
         {"\"name\":\"empty\"", "\"name\":\"idle\"", "clips[5]"},
         {"\"rate\":10", "\"rate\":0", "rate"},
         {"\"scale\":1.5", "\"scale\":11", "menu_preview.scale"},
-        {"\"class\":\"own\"", "\"class\":\"energy\"", "capacity"},
-        {"\"class\":\"own\"", "\"class\":\"water\"", "class"},
-        {"\"start\":24", "\"start\":61", "start"},
+        {"\"magazine\":12", "\"magazine\":61", "magazine"},
         {"\"reload_seconds\":1.5", "\"reload_seconds\":0", "reload_seconds"},
         {"\"trigger\":\"auto\"", "\"trigger\":\"spin\"", "windup"},
         {"\"kind\":\"hitscan\"", "\"kind\":\"projectile\"", "projectile"},
@@ -144,7 +235,7 @@ static void refused(void) {
     Pack_WeaponSpec spec;
     char why[256];
     Test_Check(parse("[", &spec, why) == MOTECH_ERR_FORMAT, "a text that is no JSON");
-    Test_Check(Pack_WeaponParse(nullptr, 0, "zapper", holds, nullptr, &spec, why, sizeof why) == MOTECH_ERR_INVALID, "no text");
+    Test_Check(Pack_WeaponParse("{}", 2, "zapper", nullptr, &spec, why, sizeof why) == MOTECH_ERR_INVALID, "no source");
 }
 
 /* ---- the tracks, from a file system in memory ---- */
@@ -273,6 +364,7 @@ static void poses(void) {
  */
 int main(void) {
     whole();
+    uses();
     refused();
     poses();
     return 0;

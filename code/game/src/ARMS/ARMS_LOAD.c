@@ -14,6 +14,7 @@
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 #include "pack_arms.h"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -167,18 +168,17 @@ void Arms_NodeSet(ArmsNode *node, uint32_t key) {
 }
 
 /**
- * Finds the store of the game that a class names.
- * @param store The class.
- * @return 0 to 2, or -1 for a store of its own and for none.
+ * Finds the number of a store of the game.
+ * @param store Where a weapon draws its rounds from.
+ * @return 0 to 2, or -1 for a pool and for none.
  */
-static s32 shared_store(Pack_AmmoClass store) {
+static s32 shared_store(Pack_AmmoStore store) {
     switch (store) {
     case PACK_AMMO_BULLETS: return 0;
     case PACK_AMMO_ENERGY: return 1;
     case PACK_AMMO_EXPLOSIVES: return 2;
     case PACK_AMMO_NONE:
-    case PACK_AMMO_OWN:
-    case PACK_AMMO_COUNT:
+    case PACK_AMMO_POOL:
     default: return -1;
     }
 }
@@ -203,8 +203,8 @@ static s32 rounds_of(const SharedPlayer *player, const WeaponRecord *record) {
     const s32 store = shared_store(arm->spec->ammo.store);
     if (store >= 0)
         return player->ammo[store];
-    const WeaponHeld *held = Weapon_Held(player, arm->number);
-    return arm->spec->ammo.store == PACK_AMMO_NONE || held == NULL ? -1 : held->rounds;
+    const s32 place = arm->spec->ammo.pool == NULL ? -1 : Weapon_PoolPlace(player, arm->spec->ammo.pool);
+    return place < 0 ? -1 : player->pools[place].rounds;
 }
 
 /**
@@ -250,6 +250,7 @@ static void make_record(Arm *arm) {
         .rangeMax = spec->bot.range_max * LEVEL_UNITS_PER_METRE,
         .weight = spec->bot.weight,
         .lead = spec->bot.lead,
+        .pool = spec->ammo.pool,
     };
     const WeaponRecord *carrier = g_weaponInfoByType[PACK_ARMS_CARRIER];
     arm->record = (WeaponRecord){
@@ -331,6 +332,25 @@ uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place) {
 }
 
 /**
+ * Opens a row for the pool of a weapon that a player just got. A pool that another weapon of the player uses keeps its rounds.
+ * @param player The player, who holds the weapon.
+ * @param pool The pool.
+ * @param used Whether the player held a weapon of the pool before.
+ */
+static void join_pool(SharedPlayer *player, const Pack_AmmoPool *pool, bool used) {
+    s32 place = Weapon_PoolPlace(player, pool);
+    if (used && place >= 0)
+        return;
+    for (s32 i = 0; place < 0 && i < WEAPON_PLACES; ++i) {
+        if (!Weapon_PoolUsed(player, player->pools[i].pool))
+            place = i;
+    }
+    if (place < 0)
+        G_Fatal("Arms: no row for the ammo pool %s", pool->id); /* a wheel of 8 places uses 8 pools at most */
+    player->pools[place] = (PoolHeld){.pool = pool, .rounds = (s16)pool->start};
+}
+
+/**
  * Gives a player a pack weapon.
  * @param player The player.
  * @param number The weapon number.
@@ -347,9 +367,11 @@ bool PackArms_Give(SharedPlayer *player, s32 number, s32 place) {
     Arm *arm = Arms_Of((int)number);
     if (arm == NULL)
         return false;
-    const Pack_WeaponAmmo *ammo = &arm->spec->ammo;
-    const uint32_t rounds = ammo->store == PACK_AMMO_OWN ? ammo->start : 0;
-    *held = (WeaponHeld){.record = &arm->record, .number = (s16)number, .rounds = (s16)rounds, .loaded = 0, .owned = 1};
+    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
+    const bool used = Weapon_PoolUsed(player, pool);
+    *held = (WeaponHeld){.record = &arm->record, .number = (s16)number, .loaded = 0, .owned = 1};
+    if (pool != NULL)
+        join_pool(player, pool, used);
     return true;
 }
 
@@ -390,15 +412,17 @@ static void supply_shared(SharedPlayer *player, const Arm *arm) {
  */
 void PackArms_Supply(SharedPlayer *player, s32 number) {
     extern int Player_GetAmmoCapacity(SharedPlayer *, int);
-    WeaponHeld *held = (WeaponHeld *)Weapon_Held(player, number);
+    const WeaponHeld *held = Weapon_Held(player, number);
     if (held == NULL)
         return;
     const Arm *arm = arm_of(held->record);
     const s32 store = shared_store(arm->spec->ammo.store);
+    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
+    const s32 place = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
     if (store >= 0)
         player->ammo[store] = (s16)Player_GetAmmoCapacity(player, store);
-    else
-        held->rounds = (s16)arm->spec->ammo.capacity;
+    else if (place >= 0)
+        player->pools[place].rounds = (s16)pool->max;
 }
 
 /**
@@ -408,17 +432,15 @@ void PackArms_Supply(SharedPlayer *player, s32 number) {
  */
 static void arm_bot(SharedPlayer *player) {
     extern s32 Graphu64_NextRandom(void);
-    static const struct { u8 place; Pack_WeaponSlot slot; u32 others; } keys[] = {
-        {1, PACK_SLOT_MAIN, 4}, {2, PACK_SLOT_MAIN, 4}, {5, PACK_SLOT_SPECIAL, 8}, {6, PACK_SLOT_SPECIAL, 8}, {4, PACK_SLOT_HEAVY, 3}};
-    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
-        u32 open = 0;
-        while (Pack_ArsenalOpen(keys[i].slot, open) >= 0)
-            ++open;
+    static const struct { u8 place; Pack_Keys keys; u32 others; } rows[] = {
+        {1, PACK_KEYS_BULLETS, 4}, {2, PACK_KEYS_BULLETS, 4}, {5, PACK_KEYS_ENERGY, 8}, {6, PACK_KEYS_ENERGY, 8}, {4, PACK_KEYS_EXPLOSIVES, 3}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        const u32 open = (u32)Pack_ArsenalOpenCount(rows[i].keys);
         if (open == 0)
             continue;
-        const u32 drawn = (u32)Graphu64_NextRandom() % (open + keys[i].others);
-        const s32 number = drawn < open ? Pack_ArsenalOpen(keys[i].slot, drawn) : -1;
-        if (number >= 0 && Weapon_Info(player, number) == NULL && PackArms_Give(player, number, keys[i].place))
+        const u32 drawn = (u32)Graphu64_NextRandom() % (open + rows[i].others);
+        const s32 number = drawn < open ? Pack_ArsenalOpen(rows[i].keys, drawn) : -1;
+        if (number >= 0 && Weapon_Info(player, number) == NULL && PackArms_Give(player, number, rows[i].place))
             supply_shared(player, Arms_Of((int)number));
     }
 }
@@ -429,6 +451,7 @@ static void arm_bot(SharedPlayer *player) {
  */
 void PackArms_Arm(SharedPlayer *player) {
     memset(player->packs, 0, sizeof player->packs);
+    memset(player->pools, 0, sizeof player->pools);
     const Shared_PlayerSettingsRecord *record = player->record;
     if (record == NULL)
         return;

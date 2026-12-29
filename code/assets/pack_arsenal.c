@@ -84,24 +84,79 @@ const char *Pack_ArsenalName(int number) {
 }
 
 /**
- * Finds a weapon of one loadout slot that loaded and that the player has open.
- * @param slot The loadout slot.
- * @param nth Its place among the open weapons of the slot, from 0.
+ * Tells whether a weapon goes to some keys, loaded and is open.
+ * @param pack Its pack.
+ * @param weapon The weapon.
+ * @param keys The keys.
+ * @return True for one that a menu may offer there.
+ */
+static bool offered(const Pack_Additive *pack, const Pack_Weapon *weapon, Pack_Keys keys) {
+    return !weapon->hidden && weapon->spec.keys == keys && Pack_EntryOpen(pack, PACK_LIST_WEAPONS, weapon->id);
+}
+
+/**
+ * Counts the weapons of some keys that loaded and that the player has open.
+ * @param keys The keys.
+ * @return The count.
+ */
+size_t Pack_ArsenalOpenCount(Pack_Keys keys) {
+    size_t count = 0, left = ROW_MOST;
+    for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
+        const Pack_Additive *pack = Pack_AdditiveAt(p);
+        for (size_t i = 0; i < pack->weapon_count && left > 0; ++i, --left)
+            count += offered(pack, &pack->weapons[i], keys);
+    }
+    return count;
+}
+
+/**
+ * Orders two weapons of the same keys by their groups. Weapons of one group keep the order of their numbers.
+ * @param a A weapon.
+ * @param b Another one.
+ * @return Under 0 when the group of a comes first, 0 for one group.
+ */
+static int by_group(const Pack_Weapon *a, const Pack_Weapon *b) {
+    const int ranks = (int)a->spec.rank - (int)b->spec.rank;
+    return ranks != 0 ? ranks : strcmp(a->spec.slot_group, b->spec.slot_group);
+}
+
+/**
+ * Finds the open weapon that follows another one in the order of the menus.
+ * @param keys The keys.
+ * @param after The number of the other weapon, -1 for the first one.
  * @return The number, -1 past the last one.
  */
-int Pack_ArsenalOpen(Pack_WeaponSlot slot, size_t nth) {
-    int number = PACK_WEAPON_FIRST;
+static int following(Pack_Keys keys, int after) {
+    const Pack_Weapon *last = Pack_ArsenalByNumber(after), *best = nullptr;
+    int number = PACK_WEAPON_FIRST, found = -1;
     for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
         const Pack_Additive *pack = Pack_AdditiveAt(p);
         for (size_t i = 0; i < pack->weapon_count && number <= PACK_WEAPON_LAST; ++i, ++number) {
             const Pack_Weapon *weapon = &pack->weapons[i];
-            if (weapon->hidden || weapon->spec.slot != slot || !Pack_EntryOpen(pack, PACK_LIST_WEAPONS, weapon->id))
+            if (!offered(pack, weapon, keys))
                 continue;
-            if (nth-- == 0)
-                return number;
+            const int order = last ? by_group(weapon, last) : 1;
+            const bool past = order > 0 || (order == 0 && number > after);
+            if (past && (!best || by_group(weapon, best) < 0)) {
+                best = weapon;
+                found = number;
+            }
         }
     }
-    return -1;
+    return found;
+}
+
+/**
+ * Finds a weapon of some keys that loaded and that the player has open. The weapons of a group stand together.
+ * @param keys The keys.
+ * @param nth Its place among them, from 0.
+ * @return The number, -1 past the last one.
+ */
+int Pack_ArsenalOpen(Pack_Keys keys, size_t nth) {
+    int number = following(keys, -1);
+    while (number >= 0 && nth-- > 0)
+        number = following(keys, number);
+    return number;
 }
 
 /**

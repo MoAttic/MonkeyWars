@@ -10,7 +10,7 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "PORT/PACK_ARMS.H"
-#include "WEAPONS/WEAPON_RACK.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 extern s32 Player_GetMaxHealth(SharedPlayer *actor);
@@ -68,7 +68,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
             return 1;
         }
         return weapon->ammoSlot >= 0 && weapon->ammoSlot < (s32)(sizeof actor->ammo / sizeof actor->ammo[0]) &&
-               actor->ammo[weapon->ammoSlot] < level;
+               (actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot));
     }
     if (Pickup_FindHealth(id) != 0) {
         return actor->health < Player_GetMaxHealth(actor);

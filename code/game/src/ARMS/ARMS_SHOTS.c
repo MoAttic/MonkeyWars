@@ -46,6 +46,7 @@ static constexpr float HEALTH_UNITS = 256.0f; /* the game counts health in 256th
 static constexpr float BLOW_MOST = 255.0f;    /* points one damage event holds */
 static constexpr float HOMING_COSINE = 0.866f; /* a homing shot takes a target within 30 degrees of its way */
 static constexpr float HOMING_REACH = 60.0f;   /* metres */
+static constexpr float CATCH_REACH = 1.5f;     /* metres from its owner at which a boomerang is caught */
 
 /** A projectile in flight. */
 typedef struct Shot {
@@ -61,7 +62,8 @@ typedef struct Shot {
     uint32_t record[16];
     CVector3 trail[TRAIL_PLACES]; /* the newest first */
     bool live;
-    bool placed; /* record and light are of a step */
+    bool placed;  /* record and light are of a step */
+    bool returns; /* a boomerang on its way back */
 } Shot;
 
 /** A model or a light that shows for a while. */
@@ -422,6 +424,20 @@ static void place_shot(Shot *shot) {
 }
 
 /**
+ * Turns a boomerang back to its owner once half of its life is over. The way back has the whole life again.
+ * @param shot The projectile.
+ */
+static void turn_back(Shot *shot) {
+    const Pack_WeaponSpec *spec = shot->arm->spec;
+    const float life = spec->modes[shot->mode].projectile.life;
+    if (spec->archetype != PACK_ARCHETYPE_BOOMERANG || shot->returns || shot->flight.left > 0.5f * life)
+        return;
+    shot->returns = true;
+    shot->target = shot->owner;
+    shot->flight.left = life;
+}
+
+/**
  * Flies a projectile for one frame.
  * @param shot The projectile.
  */
@@ -432,6 +448,7 @@ static void step_shot(Shot *shot) {
     }
     const Pack_WeaponMode *mode = &shot->arm->spec->modes[shot->mode];
     const float seconds = Player_WeaponFrameStep(shot->owner, g_frameElapsedTime) / (float)GAME_TIME_UNITS_PER_SECOND;
+    turn_back(shot);
     const bool follows = shot->target != NULL && plays(shot->target) && shot->target->health > 0;
     if (!follows)
         shot->target = NULL;
@@ -459,6 +476,10 @@ static void step_shot(Shot *shot) {
         (void)Arms_Cue(shot->arm, "impact", at);
     } else {
         shot->flight.place = next;
+    }
+    if (shot->returns && shot->target != NULL && motech_vec3_length(motech_vec3_sub(goal, shot->flight.place)) < CATCH_REACH) {
+        shot->live = false; /* caught */
+        return;
     }
     if (shot->flight.left <= 0.0f) {
         burst(shot->owner, shot->arm, shot->mode, Arms_Units(shot->flight.place), shot->power);

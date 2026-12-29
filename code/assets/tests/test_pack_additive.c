@@ -51,7 +51,7 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
                      "{\"schema\":\"%s\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
                      "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"order\":1,"
                      "\"model\":\"models/%s/scout.glb\",\"moves\":[\"idle_breath\"],"
-                     "\"portrait\":\"images/%s/scout.png\"}],\"weapons\":[],\"arenas\":[",
+                     "\"portrait\":\"images/%s/scout.png\"}],\"weapons\":[],\"ammo_pools\":[],\"arenas\":[",
                      schema, id, id, id);
     for (int i = 0; i < arenas; ++i) {
         char arena[16] = "yard", level[128];
@@ -95,7 +95,7 @@ static void patchy_pack(const char *user)
         HAND("late", "1", "scout") ","
         SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1},\"boss\":true") ","
         SEEN("far", "5", "{\"zoom\":9}") "," SEEN("odd", "6", "{\"tilt\":1}") "," SEEN("word", "7", "{\"yaw\":\"1\"}") ","
-        SEEN("list", "8", "[]") "," SEEN("maybe", "9", "{},\"boss\":1") ",{\"id\":5}],\"weapons\":[],\"arenas\":["
+        SEEN("list", "8", "[]") "," SEEN("maybe", "9", "{},\"boss\":1") ",{\"id\":5}],\"weapons\":[],\"ammo_pools\":[],\"arenas\":["
         GROUND("yard", "0") "," GROUND("pit", "1") "," GROUND("dock", "2") "],\"unlocks\":["
         "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
         "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
@@ -182,7 +182,7 @@ static void tuned_pack(const char *user, const char *id, const char *music, bool
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
                    "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"characters\":[],"
-                   "\"weapons\":[],\"arenas\":[{\"id\":\"yard\",\"title\":\"Yard\",\"order\":1,"
+                   "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[{\"id\":\"yard\",\"title\":\"Yard\",\"order\":1,"
                    "\"level\":\"levels/%s/yard/level.json\",\"modes\":[\"frag\"],\"music\":%s},"
                    "{\"id\":\"quiet\",\"title\":\"Quiet\",\"order\":2,\"level\":\"levels/%s/quiet/level.json\","
                    "\"modes\":[\"frag\"]}]}",
@@ -236,9 +236,30 @@ static void check_music(void)
     Pack_AdditiveClose();
 }
 
-/* Writes <user>/packs/<id> with four weapons: a good one, one of the power slot, one whose document is wrong and one whose
- * order is taken. The last names a document that is not there. */
-static void armed_pack(const char *user, const char *id, const char *good, const char *power, const char *twin)
+/* Adds the document of a weapon that names the files of the pack zest, with the id of another pack in their paths. */
+static void add_document(InstZipWriter *zip, const char *name, const char *document, const char *id)
+{
+    static const char other[] = "/zest/";
+    static char out[8192];
+    size_t used = 0;
+    for (const char *at = document; *at;) {
+        const bool path = !strncmp(at, other, sizeof other - 1);
+        if (path) {
+            put(out + used, sizeof out - used, "/%s/", id);
+            used += strlen(out + used);
+            at += sizeof other - 1;
+            continue;
+        }
+        Test_Check(used + 1 < sizeof out, "the document fits");
+        out[used++] = *at++;
+    }
+    out[used] = '\0';
+    add(zip, name, out);
+}
+
+/* Writes <user>/packs/<id> with its pools and a good weapon and one of the power keys. With a twin there are three more: one whose
+ * document is wrong, the twin, whose order is taken, and one that names a document which is not there. */
+static void armed_pack(const char *user, const char *id, const char *pools, const char *good, const char *power, const char *twin)
 {
 #define ARMS(name, order) "{\"id\":\"" name "\",\"title\":\"Zap\",\"order\":" order ",\"weapon\":\"data/%s/" name "/weapon.json\"}"
     static char json[4096];
@@ -252,8 +273,11 @@ static void armed_pack(const char *user, const char *id, const char *good, const
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
         "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"characters\":[],\"arenas\":[],"
-        "\"weapons\":[" ARMS("bolt", "2") "," ARMS("zapper", "1") "," ARMS("wrong", "3") "," ARMS("twin", "2") "," ARMS("gone", "9") "]}",
-        id, id, id, id, id, id);
+        "%s,\"weapons\":[" ARMS("bolt", "2") "," ARMS("zapper", "1") "%s",
+        id, pools, id, id, twin ? "" : "]}");
+    const size_t length = strlen(json);
+    if (twin)
+        put(json + length, sizeof json - length, "," ARMS("wrong", "3") "," ARMS("twin", "2") "," ARMS("gone", "9") "]}", id, id, id);
 #undef ARMS
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -262,24 +286,78 @@ static void armed_pack(const char *user, const char *id, const char *good, const
         add(zip, name, "x");
     }
     const char *const documents[][2] = {{"zapper", good}, {"bolt", power}, {"wrong", good}, {"twin", twin}};
-    for (size_t i = 0; i < 4; ++i) {
+    for (size_t i = 0; i < (twin ? 4 : 2); ++i) {
         put(name, sizeof name, "data/%s/%s/weapon.json", id, documents[i][0]);
-        add(zip, name, documents[i][1]);
+        add_document(zip, name, documents[i][1], id);
     }
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
 }
 
-/** Weapons are numbered through all packs, one that does not fit is hidden alone, and the menus get the open ones by slot. */
+#define BODY FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}"
+static const char zapper[] = "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") BODY;
+static const char bolt[] = "{" FX_ARMS_HEAD("bolt") FX_ARMS_USE("power") BODY;
+static const char twin[] = "{" FX_ARMS_HEAD("twin") FX_ARMS_USE("cells") BODY;
+#undef BODY
+#define FED_BOLT                                                                                                       \
+    "{" FX_ARMS_HEAD("bolt") "\"ammo_pool\":\"energy\",\"slot_group\":\"energy\",\"archetype\":\"hitscan\",\"suppressed\":false,"  \
+    FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES                                                               \
+    "\"ammo\":{\"magazine\":0,\"reload_seconds\":0,\"start\":10,\"pickup\":10}," FX_ARMS_MODES FX_ARMS_BOT "}"
+
+/** The pools of a pack: a wrong one, one with too few weapons and one that an accepted pack describes otherwise refuse the pack. */
+static void check_pools(void)
+{
+#define POOL(id, max, start, pickup, rest)                                                                             \
+    "{\"id\":\"" id "\",\"title\":\"Cells\",\"max\":" max ",\"start\":" start ",\"pickup_amount\":" pickup "," rest "}"
+#define SHARED "\"kind\":\"shared\",\"fallback_pool\":\"bullets\""
+#define LIST(pools) "\"ammo_pools\":[" pools "]"
+#define CELLS POOL("cells", "60", "24", "12", SHARED)
+    static const char *const bad[] = {
+        "\"ammo_pools\":null",
+        "\"ammo_pools\":{}",
+        LIST(POOL("cells", "0", "0", "1", SHARED)),
+        LIST(POOL("cells", "60", "61", "12", SHARED)),
+        LIST(POOL("cells", "60", "24", "0", SHARED)),
+        LIST(POOL("cells", "60", "24", "12", "\"kind\":\"own\"")),
+        LIST(POOL("cells", "60", "24", "12", "\"kind\":\"shared\"")),
+        LIST(POOL("cells", "60", "24", "12", "\"kind\":\"power_pickup\",\"fallback_pool\":\"bullets\"")),
+        LIST(POOL("cells", "60", "24", "12", "\"kind\":\"shared\",\"fallback_pool\":\"cells\"")),
+        LIST(POOL("cells", "60", "24", "12", "\"kind\":\"shared\",\"fallback_pool\":\"none\"")),
+        LIST(POOL("cells", "60", "24", "12", "\"note\":1," SHARED)),
+        LIST(CELLS "," CELLS),
+        LIST(CELLS "," POOL("energy", "60", "24", "12", SHARED)),
+        LIST(CELLS "," POOL("spare", "60", "24", "12", SHARED)),
+        LIST(CELLS "," POOL("sun", "3", "1", "1", "\"kind\":\"power_pickup\"")),
+    };
+    char user[600], id[16];
+    put(user, sizeof user, "%s/pools", root);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        put(id, sizeof id, "bad%02u", (unsigned)i);
+        armed_pack(user, id, bad[i], zapper, bolt, nullptr);
+    }
+    armed_pack(user, "good", FX_ARMS_POOLS, zapper, bolt, nullptr);
+    armed_pack(user, "lone", FX_ARMS_POOLS, zapper, FED_BOLT, nullptr); /* one weapon alone for a shared pool */
+    armed_pack(user, "other", LIST(POOL("cells", "50", "24", "12", SHARED)), zapper, bolt, nullptr);
+    armed_pack(user, "same", LIST(CELLS), zapper, bolt, nullptr);
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 2, "only the packs with good pools are taken");
+    const Pack_Additive *good = Pack_AdditiveAt(0), *same = Pack_AdditiveAt(1);
+    Test_Check(!strcmp(good->id, "good") && !strcmp(same->id, "same") && good->pool_count == 1 && good->pools[0].max == 60 &&
+                   good->pools[0].fallback == PACK_AMMO_BULLETS,
+               "two packs may say the same of a pool");
+    Test_Check(good->weapons[0].spec.ammo.pool == &good->pools[0] && good->weapons[1].spec.ammo.pool == &good->pools[0],
+               "each weapon knows its pool");
+    Pack_AdditiveClose();
+#undef CELLS
+#undef LIST
+#undef SHARED
+#undef POOL
+}
+
+/** Weapons are numbered through all packs, one that does not fit is hidden alone, and the menus get the open ones by their keys. */
 static void check_arms(void)
 {
-#define BODY FX_ARMS_FILES FX_ARMS_RIG FX_ARMS_CLIPS FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}"
-    static const char zapper[] = "{" FX_ARMS_HEAD("zapper") "\"slot\":\"main\"," BODY;
-    static const char bolt[] = "{" FX_ARMS_HEAD("bolt") "\"slot\":\"power\"," BODY;
-    static const char twin[] = "{" FX_ARMS_HEAD("twin") "\"slot\":\"main\"," BODY;
-#undef BODY
     char user[600];
     put(user, sizeof user, "%s/arms", root);
-    armed_pack(user, "zest", zapper, bolt, twin);
+    armed_pack(user, "zest", FX_ARMS_POOLS, zapper, bolt, twin);
     Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 1, "the armed pack opens");
     const Pack_Additive *zest = Pack_AdditiveAt(0);
     Test_Check(zest->weapon_count == 2 && !strcmp(zest->weapons[0].name, "zest:zapper") && !strcmp(zest->weapons[1].id, "bolt"),
@@ -294,16 +372,17 @@ static void check_arms(void)
     Test_Check(Pack_ArsenalByNumber(21) == nullptr && Pack_ArsenalByNumber(PACK_WEAPON_FIRST + 2) == nullptr &&
                    !strcmp(Pack_ArsenalName(PACK_WEAPON_FIRST), "zest:zapper"),
                "a number of the cartridge and one past the row name none");
-    Test_Check(Pack_ArsenalOpen(PACK_SLOT_MAIN, 0) == PACK_WEAPON_FIRST && Pack_ArsenalOpen(PACK_SLOT_MAIN, 1) == -1 &&
-                   Pack_ArsenalOpen(PACK_SLOT_POWER, 0) == PACK_WEAPON_FIRST + 1 && Pack_ArsenalOpen(PACK_SLOT_HEAVY, 0) == -1,
-               "the open weapons of each slot");
+    Test_Check(Pack_ArsenalOpen(PACK_KEYS_BULLETS, 0) == PACK_WEAPON_FIRST && Pack_ArsenalOpen(PACK_KEYS_BULLETS, 1) == -1 &&
+                   Pack_ArsenalOpen(PACK_KEYS_POWER, 0) == PACK_WEAPON_FIRST + 1 && Pack_ArsenalOpen(PACK_KEYS_EXPLOSIVES, 0) == -1 &&
+                   Pack_ArsenalOpenCount(PACK_KEYS_BULLETS) == 1 && Pack_ArsenalOpenCount(PACK_KEYS_ENERGY) == 0,
+               "the open weapons of each pair of keys");
     const int icon = Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + 1, PACK_PICTURE_ICON);
     Test_Check(!strcmp(Pack_ArsenalPicture(icon), "images/zest/icon.png") &&
                    Pack_ArsenalPicture(Pack_ArsenalPictureOf(PACK_WEAPON_FIRST, PACK_PICTURE_CROSSHAIR)) == nullptr &&
                    Pack_ArsenalPicture(35) == nullptr,
                "the pictures");
     Pack_ArsenalHide(PACK_WEAPON_FIRST, "the test says so");
-    Test_Check(Pack_ArsenalCount() == 2 && Pack_ArsenalOpen(PACK_SLOT_MAIN, 0) == -1 && Pack_ArsenalFind("zest:bolt") == PACK_WEAPON_FIRST + 1,
+    Test_Check(Pack_ArsenalCount() == 2 && Pack_ArsenalOpen(PACK_KEYS_BULLETS, 0) == -1 && Pack_ArsenalFind("zest:bolt") == PACK_WEAPON_FIRST + 1,
                "a weapon hidden later keeps its number and no menu gets it");
     Pack_AdditiveClose();
 }
@@ -359,7 +438,7 @@ static void earned_pack(const char *user, const char *id, const char *earned)
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
         "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"characters\":[],"
-        "\"arenas\":[],\"weapons\":[],\"earned_only\":%s}",
+        "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[],\"earned_only\":%s}",
         id, earned);
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -397,7 +476,7 @@ static void moded_pack(const char *user, const char *const *modes, int count)
     Test_Check(zip != nullptr, error);
     int n = put(json, sizeof json,
                 "{\"schema\":\"motech.pack/2\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"characters\":[],"
-                "\"weapons\":[],\"arenas\":[");
+                "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[");
     for (int i = 0; i < count; ++i) {
         char level[64];
         put(level, sizeof level, "levels/moded/a%d/level.json", i);
@@ -524,6 +603,7 @@ int main(void)
     check_music();
     check_modes();
     check_earned_only();
+    check_pools();
     check_arms();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;

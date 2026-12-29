@@ -16,6 +16,7 @@
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 #include "PORT/PICKUP_LOOK.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 
 /* 802ABDBC_16.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -30,6 +31,9 @@ s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, const PickupBundleRow *row) {
     }
     for (s32 i = 0; i < 3; i++) {
         Player_AddAmmo(player, i, row->ammo[i]);
+        if (row->ammo[i] > 0) {
+            Weapon_PoolsRefill(player, i);
+        }
     }
     Pickup_ShowFeedback(player, &row->head);
     return 1;

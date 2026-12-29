@@ -145,6 +145,8 @@ typedef struct Pack_Additive {
     size_t character_count;
     const Pack_Weapon *weapons;
     size_t weapon_count;
+    const Pack_AmmoPool *pools; /* those the weapons may name */
+    size_t pool_count;
     const Pack_Unlock *unlocks; /* none for a pack that is open as a whole */
     size_t unlock_count;
     const Pack_Hidden *hidden; /* what pack.json names and the lists lack */

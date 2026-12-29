@@ -1841,6 +1841,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
    explosives select weapon 1, 5 or 4. Returns whether the class had room, which is never for class -1. */
 
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "WEAPONS/WEAPON_POOLS.H"
 
 s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     s16 *count;
@@ -1879,8 +1880,8 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     return room;
 }
 
-/* Returns whether a player holds less ammunition of a pickup's class than Player_GetAmmoCapacity. A pickup that is no
-   ammunition returns 0. */
+/* Returns whether a player holds less ammunition of a pickup's class than Player_GetAmmoCapacity, or has room in a pool of a pack
+   that the class fills. A pickup that is no ammunition returns 0. */
 
 s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType) {
     const PickupWeaponRow *pickup = Pickup_FindWeapon(pickupType);
@@ -1888,7 +1889,8 @@ s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType) {
     if (pickup == 0 || pickup->ammoSlot == -1) {
         return 0;
     }
-    return ((SharedPlayer *)context)->ammo[pickup->ammoSlot] < Player_GetAmmoCapacity(context, pickup->ammoSlot);
+    return ((SharedPlayer *)context)->ammo[pickup->ammoSlot] < Player_GetAmmoCapacity(context, pickup->ammoSlot) ||
+           Weapon_PoolsWant(context, pickup->ammoSlot);
 }
 
 /* Starts a player's ducking states from input: with button 0x1000 held and the player not already

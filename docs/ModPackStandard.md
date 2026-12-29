@@ -22,11 +22,12 @@ archive is the pack id.
 | `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
 | `levels/<pack>/<level>/` | the files of one level |
 
-`pack.json` holds `schema`, `id`, `kind` (`modpak` or `rompack`), `title`, the lists `characters`, `arenas` and `weapons`, which
-may be empty and have no fixed length, and the optional `unlocks`.
+`pack.json` holds `schema`, `id`, `kind` (`modpak` or `rompack`), `title`, the lists `characters`, `arenas`, `weapons` and
+`ammo_pools`, which may be empty and have no fixed length, and the optional `unlocks`. An entry of `ammo_pools` holds the rounds of
+several weapons, see [ModPackWeapons.md](ModPackWeapons.md#ammunition-pools). A wrong one refuses the pack.
 
-An id holds `a-z`, `0-9`, `_` and `-`, starts with a letter or a digit and has at most 64 characters. Each entry of a list
-has an `id`, a `title` of at most 39 bytes and an `order` from 0 to 65535, its own place in the menu. An entry that is
+An id holds `a-z`, `0-9`, `_` and `-`, starts with a letter or a digit and has at most 64 characters. Each entry of the first
+three lists has an `id`, a `title` of at most 39 bytes and an `order` from 0 to 65535, its own place in the menu. An entry that is
 malformed, misses a file, shares its id or order with an earlier one or does not load is hidden alone.
 
 `unlocks` closes entries of the pack until the player has done a step. A pack without it is open as a whole.

@@ -20,22 +20,30 @@ static constexpr float UNIT_SLACK = 0.001f;
 static constexpr double PLACE_MOST = 1e6;
 enum { ROUNDS_MOST = 9999, TRACK_HEADER = 16 };
 
-static const char *const SLOTS[] = {"main", "special", "heavy", "power", nullptr};
 static const char *const CLIPS[] = {"idle", "raise", "lower", "fire", "reload", "empty", "alt_fire", "spin_up", "charge", nullptr};
 static const char *const TAGS[] = {"tag_muzzle", "tag_eject", nullptr};
-static const char *const STORES[] = {"none", "own", "bullets", "energy", "explosives", nullptr};
+static const char *const STORES[] = {"none", "bullets", "energy", "explosives", nullptr};
+static const char *const ARCHETYPES[] = {"melee_swing", "boomerang", "hitscan", "projectile", "beam", nullptr};
 static const char *const KINDS[] = {"hitscan", "projectile", "beam", "melee", "homing", "explosive", nullptr};
 static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", nullptr};
-static_assert(sizeof SLOTS / sizeof *SLOTS == PACK_SLOT_COUNT + 1, "a word for each slot");
 static_assert(sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1, "a word for each clip");
 static_assert(sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1, "a word for each tag");
-static_assert(sizeof STORES / sizeof *STORES == PACK_AMMO_COUNT + 1, "a word for each store");
+static_assert(sizeof STORES / sizeof *STORES == PACK_AMMO_POOL + 1, "a word for each store that is no pool");
+static_assert(sizeof ARCHETYPES / sizeof *ARCHETYPES == PACK_ARCHETYPE_COUNT + 1, "a word for each archetype");
 static_assert(sizeof KINDS / sizeof *KINDS == PACK_FIRE_COUNT + 1, "a word for each kind");
 static_assert(sizeof TRIGGERS / sizeof *TRIGGERS == PACK_TRIGGER_COUNT + 1, "a word for each trigger");
 
+/** The groups that need no pool. */
+static const struct {
+    const char *id;
+    Pack_GroupRank rank;
+    Pack_Keys keys;
+} GROUPS[] = {{"bullets", PACK_RANK_GAME, PACK_KEYS_BULLETS}, {"energy", PACK_RANK_GAME, PACK_KEYS_ENERGY},
+              {"explosives", PACK_RANK_GAME, PACK_KEYS_EXPLOSIVES}, {"power", PACK_RANK_GAME, PACK_KEYS_POWER},
+              {"thrown", PACK_RANK_THROWN, PACK_KEYS_ENERGY}, {"melee", PACK_RANK_MELEE, PACK_KEYS_ENERGY}};
+
 typedef struct Reader {
-    Pack_WeaponHasFn has;
-    void *user;
+    const Pack_WeaponSource *source;
     char *why;
     size_t capacity;
 } Reader;
@@ -188,7 +196,7 @@ static bool file(const Reader *reader, const Com_Json *object, const char *key, 
     const bool fits = path && length < PACK_WEAPON_PATH_BYTES && strlen(path) == length;
     if (!fits || motech_pack_classify(path) != kind)
         return wrong(reader, "%s is no path of its kind", key);
-    if (!reader->has(reader->user, path))
+    if (!reader->source->has(reader->source->user, path))
         return wrong(reader, "%s names %s, which is not there", key, path);
     memcpy(out, path, length + 1);
     return true;
@@ -439,14 +447,24 @@ static bool read_projectile(const Reader *reader, const Com_Json *value, Pack_Pr
 }
 
 /**
+ * Tells whether a mode throws a projectile.
+ * @param kind The kind of the mode.
+ * @return True for projectile, homing and explosive.
+ */
+static bool throws(Pack_FireKind kind) {
+    return kind == PACK_FIRE_PROJECTILE || kind == PACK_FIRE_HOMING || kind == PACK_FIRE_EXPLOSIVE;
+}
+
+/**
  * Checks what the kind and the trigger of a mode ask of its other fields.
  * @param reader The reader.
  * @param mode The mode.
- * @param store The store of the weapon.
+ * @param spec The weapon with its archetype and its ammunition.
  * @return True when they fit.
  */
-static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, Pack_AmmoClass store) {
-    const bool flies = mode->kind == PACK_FIRE_PROJECTILE || mode->kind == PACK_FIRE_HOMING || mode->kind == PACK_FIRE_EXPLOSIVE;
+static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const Pack_WeaponSpec *spec) {
+    const bool flies = throws(mode->kind);
+    const bool turns = mode->kind == PACK_FIRE_HOMING || spec->archetype == PACK_ARCHETYPE_BOOMERANG;
     const bool waits = mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
     if (flies != (mode->projectile.model[0] != '\0'))
         return wrong(reader, "%s and projectile do not fit", KINDS[mode->kind]);
@@ -454,11 +472,49 @@ static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, Pack_Am
         return wrong(reader, "explosive has no splash");
     if (mode->kind == PACK_FIRE_BEAM && !(mode->beam.seconds > 0.0f))
         return wrong(reader, "beam has no beam");
-    if ((mode->kind == PACK_FIRE_HOMING) != (mode->projectile.turn_rate > 0.0f))
-        return wrong(reader, "turn_rate is over 0 for homing alone");
+    if (turns != (mode->projectile.turn_rate > 0.0f))
+        return wrong(reader, "turn_rate is over 0 for homing and for a boomerang alone");
     if (waits != (mode->windup > 0.0f))
         return wrong(reader, "windup does not fit the trigger %s", TRIGGERS[mode->trigger]);
-    return store != PACK_AMMO_NONE || mode->cost == 0 || wrong(reader, "cost is over 0 without ammunition");
+    const bool flashes = mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f;
+    if (spec->suppressed && flashes)
+        return wrong(reader, "a suppressed weapon has no muzzle_fx, no muzzle_light and no beam");
+    return spec->ammo.store != PACK_AMMO_NONE || mode->cost == 0 || wrong(reader, "cost is over 0 without ammunition");
+}
+
+/**
+ * Tells whether every mode of a weapon is of one kind.
+ * @param spec The weapon with its modes.
+ * @param kind The kind.
+ * @return True when no mode is of another one.
+ */
+static bool all_are(const Pack_WeaponSpec *spec, Pack_FireKind kind) {
+    bool all = true;
+    for (uint32_t i = 0; i < spec->mode_count; ++i)
+        all = all && spec->modes[i].kind == kind;
+    return all;
+}
+
+/**
+ * Checks the archetype against the kinds of the modes. The first mode decides, and all modes of a melee weapon and of a boomerang
+ * are of its kind.
+ * @param reader The reader.
+ * @param spec The weapon with its modes.
+ * @return True when they fit.
+ */
+static bool archetype_fits(const Reader *reader, const Pack_WeaponSpec *spec) {
+    const Pack_FireKind first = spec->modes[0].kind;
+    bool fits = false;
+    switch (spec->archetype) {
+    case PACK_ARCHETYPE_MELEE_SWING: fits = all_are(spec, PACK_FIRE_MELEE); break;
+    case PACK_ARCHETYPE_BOOMERANG: fits = all_are(spec, PACK_FIRE_PROJECTILE); break;
+    case PACK_ARCHETYPE_HITSCAN: fits = first == PACK_FIRE_HITSCAN; break;
+    case PACK_ARCHETYPE_PROJECTILE: fits = throws(first); break;
+    case PACK_ARCHETYPE_BEAM: fits = first == PACK_FIRE_BEAM; break;
+    case PACK_ARCHETYPE_COUNT:
+    default: break;
+    }
+    return fits || wrong(reader, "the modes do not fit the archetype %s", ARCHETYPES[spec->archetype]);
 }
 
 /**
@@ -497,11 +553,11 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
  * Reads one mode.
  * @param reader The reader.
  * @param item The mode.
- * @param store The store of the weapon.
+ * @param spec The weapon with its archetype and its ammunition.
  * @param out Receives it.
  * @return True when it is good.
  */
-static bool read_mode(const Reader *reader, const Com_Json *item, Pack_AmmoClass store, Pack_WeaponMode *out) {
+static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_WeaponSpec *spec, Pack_WeaponMode *out) {
     static const char *const keys[] = {"kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup",
                                        "pellets", "spread", "range", "cost", "recoil", "splash", "projectile", "beam",
                                        "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", nullptr};
@@ -527,45 +583,134 @@ static bool read_mode(const Reader *reader, const Com_Json *item, Pack_AmmoClass
         return false;
     if (Com_JsonContains(item, "projectile") && !read_projectile(reader, Com_JsonMember(item, "projectile"), &out->projectile))
         return false;
-    return read_looks(reader, item, out) && mode_fits(reader, out, store);
+    return read_looks(reader, item, out) && mode_fits(reader, out, spec);
+}
+
+/**
+ * Finds a pool of the pack.
+ * @param source The pack.
+ * @param id Its id.
+ * @return The pool, nullptr for an id that pack.json does not declare.
+ */
+static const Pack_AmmoPool *pool_of(const Pack_WeaponSource *source, const Com_Json *id) {
+    for (size_t i = 0; i < source->pool_count; ++i) {
+        if (Pack_JsonIs(id, source->pools[i].id))
+            return &source->pools[i];
+    }
+    return nullptr;
 }
 
 /**
  * Reads the ammunition.
  * @param reader The reader.
- * @param value The object.
+ * @param doc The document.
  * @param out Receives it.
  * @return True when it is good.
  */
-static bool read_ammo(const Reader *reader, const Com_Json *value, Pack_WeaponAmmo *out) {
-    static const char *const keys[] = {"class", "capacity", "start", "pickup", "magazine", "reload_seconds", nullptr};
-    if (!members(reader, value, "ammo", keys, 6))
+static bool read_ammo(const Reader *reader, const Com_Json *doc, Pack_WeaponAmmo *out) {
+    static const char *const fed_keys[] = {"magazine", "reload_seconds", "start", "pickup", nullptr};
+    static const char *const keys[] = {"magazine", "reload_seconds", nullptr};
+    const Com_Json *value = Com_JsonMember(doc, "ammo"), *id = Com_JsonMember(doc, "ammo_pool");
+    const int store = word(STORES, id);
+    out->pool = store < 0 ? pool_of(reader->source, id) : nullptr;
+    if (store < 0 && !out->pool)
+        return wrong(reader, "ammo_pool is no store of the game and no pool of the pack");
+    out->store = out->pool ? PACK_AMMO_POOL : (Pack_AmmoStore)store;
+    const bool of_game = out->store != PACK_AMMO_NONE && out->store != PACK_AMMO_POOL;
+    if (!members(reader, value, "ammo", of_game ? fed_keys : keys, of_game ? 4 : 2))
         return false;
-    const int store = word(STORES, Com_JsonMember(value, "class"));
-    const Whole rows[] = {{"capacity", 0, ROUNDS_MOST, &out->capacity}, {"start", 0, ROUNDS_MOST, &out->start},
-                          {"pickup", 0, ROUNDS_MOST, &out->pickup}, {"magazine", 0, ROUNDS_MOST, &out->magazine}};
+    const Whole rows[] = {{"magazine", 0, ROUNDS_MOST, &out->magazine}, {"start", 0, ROUNDS_MOST, &out->start}, {"pickup", 0, ROUNDS_MOST, &out->pickup}};
     const Number reload = {"reload_seconds", 0, 30, &out->reload_seconds};
-    if (store < 0)
-        return wrong(reader, "ammo.class is no known store");
-    out->store = (Pack_AmmoClass)store;
-    if (!wholes(reader, value, "ammo", rows, 4) || !numbers(reader, value, "ammo", &reload, 1))
+    if (!wholes(reader, value, "ammo", rows, of_game ? 3 : 1) || !numbers(reader, value, "ammo", &reload, 1))
         return false;
-    if ((out->store == PACK_AMMO_OWN) != (out->capacity > 0))
-        return wrong(reader, "ammo.capacity is over 0 for an own store alone");
-    const bool over = out->start > out->capacity || out->magazine > out->capacity;
-    if (out->store == PACK_AMMO_OWN && over)
-        return wrong(reader, "ammo.start or ammo.magazine is over the capacity");
-    const bool fed = out->start > 0 || out->pickup > 0 || out->magazine > 0;
-    if (out->store == PACK_AMMO_NONE && fed)
-        return wrong(reader, "ammo has rounds and no store");
+    const bool over = out->pool && out->magazine > out->pool->max;
+    if (over || (out->store == PACK_AMMO_NONE && out->magazine > 0))
+        return wrong(reader, "ammo.magazine is over what the ammo_pool holds");
     return (out->magazine > 0) == (out->reload_seconds > 0.0f) || wrong(reader, "ammo.magazine and ammo.reload_seconds do not fit");
+}
+
+/**
+ * Finds the keys of a pool: those of the store it falls back to, or those of the power weapons.
+ * @param pool The pool.
+ * @return The keys.
+ */
+static Pack_Keys keys_of(const Pack_AmmoPool *pool) {
+    if (pool->kind == PACK_POOL_POWER_PICKUP)
+        return PACK_KEYS_POWER;
+    if (pool->fallback == PACK_AMMO_BULLETS)
+        return PACK_KEYS_BULLETS;
+    return pool->fallback == PACK_AMMO_EXPLOSIVES ? PACK_KEYS_EXPLOSIVES : PACK_KEYS_ENERGY;
+}
+
+/**
+ * Finds the group of the weapon: one that needs no pool, or a pool.
+ * @param reader The reader.
+ * @param id The id of the group.
+ * @param spec Receives the group with its rank and its keys.
+ * @return True for a known group.
+ */
+static bool find_group(const Reader *reader, const Com_Json *id, Pack_WeaponSpec *spec) {
+    const Pack_AmmoPool *pool = pool_of(reader->source, id);
+    if (pool) {
+        memcpy(spec->slot_group, pool->id, sizeof spec->slot_group);
+        spec->rank = PACK_RANK_POOL;
+        spec->keys = keys_of(pool);
+        return true;
+    }
+    for (size_t i = 0; i < sizeof GROUPS / sizeof *GROUPS; ++i) {
+        if (!Pack_JsonIs(id, GROUPS[i].id))
+            continue;
+        memcpy(spec->slot_group, GROUPS[i].id, strlen(GROUPS[i].id) + 1); /* a short word */
+        spec->rank = GROUPS[i].rank;
+        spec->keys = GROUPS[i].keys;
+        return true;
+    }
+    return wrong(reader, "slot_group is no group of the game and no pool of the pack");
+}
+
+/**
+ * Checks what a group asks of the weapon.
+ * @param reader The reader.
+ * @param spec The weapon with its group, its archetype and its ammunition.
+ * @return True when it may stand there.
+ */
+static bool group_fits(const Reader *reader, const Pack_WeaponSpec *spec) {
+    const bool swung = spec->archetype == PACK_ARCHETYPE_MELEE_SWING;
+    const bool thrown = spec->archetype == PACK_ARCHETYPE_BOOMERANG || spec->archetype == PACK_ARCHETYPE_PROJECTILE;
+    const bool power = spec->ammo.pool && spec->ammo.pool->kind == PACK_POOL_POWER_PICKUP;
+    if (spec->rank == PACK_RANK_MELEE && !swung)
+        return wrong(reader, "slot_group melee is for the archetype melee_swing");
+    if (spec->rank == PACK_RANK_THROWN && !thrown)
+        return wrong(reader, "slot_group thrown is for the archetypes boomerang and projectile");
+    return !power || spec->keys == PACK_KEYS_POWER || wrong(reader, "slot_group puts a weapon of a power_pickup pool into a loadout");
+}
+
+/**
+ * Reads how the weapon is used, what feeds it and where it stands.
+ * @param reader The reader.
+ * @param doc The document.
+ * @param spec Receives them.
+ * @return True when they are good.
+ */
+static bool read_use(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
+    const int archetype = word(ARCHETYPES, Com_JsonMember(doc, "archetype"));
+    const Com_Json *suppressed = Com_JsonMember(doc, "suppressed");
+    if (archetype < 0)
+        return wrong(reader, "archetype is no known one");
+    if (!Com_JsonIsBool(suppressed))
+        return wrong(reader, "suppressed is not true or false");
+    spec->archetype = (Pack_Archetype)archetype;
+    spec->suppressed = Com_JsonGetBool(suppressed);
+    if (spec->suppressed && spec->archetype != PACK_ARCHETYPE_HITSCAN)
+        return wrong(reader, "suppressed is for the archetype hitscan");
+    return read_ammo(reader, doc, &spec->ammo) && find_group(reader, Com_JsonMember(doc, "slot_group"), spec) && group_fits(reader, spec);
 }
 
 /**
  * Reads the modes.
  * @param reader The reader.
  * @param list The list.
- * @param spec The weapon with its ammunition.
+ * @param spec The weapon with its archetype and its ammunition.
  * @return True when one or two good modes stand there.
  */
 static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSpec *spec) {
@@ -573,13 +718,15 @@ static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSp
     if (count == 0 || count > PACK_WEAPON_MODES)
         return wrong(reader, "modes needs 1 or 2 modes");
     for (size_t i = 0; i < count; ++i) {
-        if (!read_mode(reader, Com_JsonAt(list, i), spec->ammo.store, &spec->modes[i]))
+        if (!read_mode(reader, Com_JsonAt(list, i), spec, &spec->modes[i]))
             return false;
         if (spec->ammo.magazine > 0 && spec->modes[i].cost > spec->ammo.magazine)
             return wrong(reader, "the cost of a mode is over ammo.magazine");
+        if (spec->ammo.pool && spec->modes[i].cost > spec->ammo.pool->max)
+            return wrong(reader, "the cost of a mode is over what the ammo_pool holds");
     }
     spec->mode_count = (uint32_t)count;
-    return true;
+    return archetype_fits(reader, spec);
 }
 
 /**
@@ -638,25 +785,47 @@ static bool read_placement(const Reader *reader, const Com_Json *doc, Pack_Weapo
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
 static int read_document(const Reader *reader, const Com_Json *doc, const char *id, Pack_WeaponSpec *spec) {
-    static const char *const keys[] = {"schema", "id", "slot", "model_1p", "rig_1p", "clips_1p", "model_3p", "muzzle_3p",
-                                       "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot", "menu_model", "alt_icon",
+    static const char *const keys[] = {"schema", "id", "ammo_pool", "slot_group", "archetype", "suppressed", "model_1p", "rig_1p",
+                                       "clips_1p", "model_3p", "muzzle_3p", "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot", "menu_model", "alt_icon",
                                        "ammo_icon", "crosshair", nullptr};
-    if (!members(reader, doc, "the document", keys, 14))
+    if (!members(reader, doc, "the document", keys, 17))
         return MOTECH_ERR_FORMAT;
-    const int slot = word(SLOTS, Com_JsonMember(doc, "slot"));
-    if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id) || slot < 0) {
-        (void)wrong(reader, "not a motech.weapon/1 document of %s with a known slot", id);
+    if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id)) {
+        (void)wrong(reader, "not a motech.weapon/1 document of %s", id);
         return MOTECH_ERR_FORMAT;
     }
-    spec->slot = (Pack_WeaponSlot)slot;
     const int status = read_rig(reader, Com_JsonMember(doc, "rig_1p"), spec);
     if (status != MOTECH_OK)
         return status;
     const bool shown = read_files(reader, doc, spec) && read_clips(reader, Com_JsonMember(doc, "clips_1p"), spec) &&
                        read_placement(reader, doc, spec);
-    const bool good = shown && read_ammo(reader, Com_JsonMember(doc, "ammo"), &spec->ammo) &&
-                      read_modes(reader, Com_JsonMember(doc, "modes"), spec);
+    const bool good = shown && read_use(reader, doc, spec) && read_modes(reader, Com_JsonMember(doc, "modes"), spec);
     return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Finds a store of the game by its word.
+ * @param word "bullets", "energy" or "explosives".
+ * @return The store, PACK_AMMO_NONE for any other word.
+ */
+Pack_AmmoStore Pack_AmmoStoreOf(const char *word) {
+    for (int store = PACK_AMMO_BULLETS; store < PACK_AMMO_POOL; ++store) {
+        if (strcmp(STORES[store], word) == 0)
+            return (Pack_AmmoStore)store;
+    }
+    return PACK_AMMO_NONE;
+}
+
+/**
+ * Tells whether the contract keeps an id for itself, so that no pool may take it.
+ * @param id The id.
+ * @return True for none, bullets, energy, explosives, power, thrown and melee.
+ */
+bool Pack_AmmoReserved(const char *id) {
+    bool reserved = strcmp(id, STORES[PACK_AMMO_NONE]) == 0;
+    for (size_t i = 0; i < sizeof GROUPS / sizeof *GROUPS; ++i)
+        reserved = reserved || strcmp(id, GROUPS[i].id) == 0;
+    return reserved;
 }
 
 /**
@@ -664,23 +833,22 @@ static int read_document(const Reader *reader, const Com_Json *doc, const char *
  * @param json The document bytes.
  * @param size Their count.
  * @param id The id the document must carry.
- * @param has Tells whether a named file is there.
- * @param user Handed to has.
+ * @param source The files and the pools of the pack.
  * @param out Receives the weapon, empty on failure.
  * @param why Receives the field that is wrong.
  * @param capacity The size of why.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-int Pack_WeaponParse(const void *json, size_t size, const char *id, Pack_WeaponHasFn has, void *user, Pack_WeaponSpec *out,
+int Pack_WeaponParse(const void *json, size_t size, const char *id, const Pack_WeaponSource *source, Pack_WeaponSpec *out,
                      char *why, size_t capacity) {
     if (!out)
         return MOTECH_ERR_INVALID;
     *out = (Pack_WeaponSpec){};
-    const bool asked = json && id && has;
+    const bool asked = json && id && source && source->has;
     if (!asked || !why || capacity == 0)
         return MOTECH_ERR_INVALID;
     why[0] = '\0';
-    const Reader reader = {.has = has, .user = user, .why = why, .capacity = capacity};
+    const Reader reader = {.source = source, .why = why, .capacity = capacity};
     Com_Json *doc = Com_JsonParse(json, size);
     const int status = read_document(&reader, doc, id, out);
     Com_JsonFree(doc);

@@ -102,17 +102,13 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon) {
     return -1;
 }
 
-/** The slot of a pack weapon that joins each table. */
-static const Pack_WeaponSlot k_tableSlots[LOAD_TABLES] = {
-    [LOAD_TABLE_MAIN] = PACK_SLOT_MAIN, [LOAD_TABLE_WEAPON] = PACK_SLOT_SPECIAL, [LOAD_TABLE_FOURTH] = PACK_SLOT_HEAVY};
+/** The keys of the pack weapons that join each table. The tables hold one ammunition store of the game each. */
+static const Pack_Keys k_tableKeys[LOAD_TABLES] = {
+    [LOAD_TABLE_MAIN] = PACK_KEYS_BULLETS, [LOAD_TABLE_WEAPON] = PACK_KEYS_ENERGY, [LOAD_TABLE_FOURTH] = PACK_KEYS_EXPLOSIVES};
 
-/** Counts the open pack weapons of a slot. */
-static s32 open_weapons(Pack_WeaponSlot slot) {
-    s32 count = 0;
-    while (Pack_ArsenalOpen(slot, (size_t)count) >= 0) {
-        count++;
-    }
-    return count;
+/** Counts the open pack weapons that join a table. */
+static s32 open_weapons(s32 table) {
+    return (s32)Pack_ArsenalOpenCount(k_tableKeys[table]);
 }
 
 s32 Equip_ItemCount(s32 column) {
@@ -120,7 +116,7 @@ s32 Equip_ItemCount(s32 column) {
         return 0;
     }
     const s32 table = k_columnTables[column];
-    return k_tables[table].count + open_weapons(k_tableSlots[table]);
+    return k_tables[table].count + open_weapons(table);
 }
 
 bool Equip_ItemAt(s32 column, s32 value, EquipItem *item) {
@@ -133,7 +129,7 @@ bool Equip_ItemAt(s32 column, s32 value, EquipItem *item) {
         *item = (EquipItem){entry->item, entry->resource, entry->kind, entry->label};
         return true;
     }
-    const s32 number = Pack_ArsenalOpen(k_tableSlots[k_columnTables[column]], (size_t)(value - table->count));
+    const s32 number = Pack_ArsenalOpen(k_tableKeys[k_columnTables[column]], (size_t)(value - table->count));
     if (number < 0) {
         return false;
     }
@@ -156,7 +152,7 @@ s32 Equip_PackWeaponShown(s32 player) {
 int Equip_PackWeapons(void) {
     int count = 0;
     for (s32 table = 0; table < LOAD_TABLES; table++) {
-        count += open_weapons(k_tableSlots[table]);
+        count += open_weapons(table);
     }
     return count;
 }
@@ -182,7 +178,7 @@ static void own_weapon(Shared_PlayerSettingsRecord *record, s32 weapon, s32 colu
     }
 }
 
-/** The weapon at a place counted through the three tables and then through the open pack weapons of their slots. */
+/** The weapon at a place counted through the three tables and then through the open pack weapons that join them. */
 static s32 drawn_weapon(s32 place) {
     if (place < 0) {
         return -1;
@@ -194,9 +190,9 @@ static s32 drawn_weapon(s32 place) {
         place -= k_tables[table].count;
     }
     for (s32 table = 0; table < LOAD_TABLES; table++) {
-        const s32 open = open_weapons(k_tableSlots[table]);
+        const s32 open = open_weapons(table);
         if (place < open) {
-            return Pack_ArsenalOpen(k_tableSlots[table], (size_t)place);
+            return Pack_ArsenalOpen(k_tableKeys[table], (size_t)place);
         }
         place -= open;
     }

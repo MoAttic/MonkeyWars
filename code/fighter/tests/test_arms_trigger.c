@@ -38,7 +38,7 @@ typedef struct Bench {
  * @return The bench.
  */
 static Bench bench(Pack_Trigger trigger, float interval, float windup) {
-    return (Bench){.ammo = {.store = PACK_AMMO_OWN, .capacity = 100},
+    return (Bench){.ammo = {.store = PACK_AMMO_POOL},
                    .mode = {.trigger = trigger, .interval = interval, .windup = windup, .cost = 1},
                    .rounds = 100};
 }
@@ -114,7 +114,7 @@ static void stores(void) {
     b.rounds = -1;
     CHECK(run(&b, 30, true, false) >= 29 && b.rounds == -1);
     const Pack_WeaponMode dear = {.cost = 10};
-    const Pack_WeaponAmmo own = {.store = PACK_AMMO_OWN};
+    const Pack_WeaponAmmo own = {.store = PACK_AMMO_POOL};
     CHECK(Arms_Armed(&own, &dear, 10) && !Arms_Armed(&own, &dear, 9));
 }
 

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The pack weapons in play (code/game/src/ARMS) over a faked world, renderer and sound, with the real readers of the weapon.
+# The pack weapons in play (code/game/src/ARMS) and on Equipment Select, over a faked world, renderer and sound, with the real readers
+# of the weapon.
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(arms "${root}/code/game/src/ARMS")
-set(units "${arms}/ARMS_LOAD.c" "${arms}/ARMS_HANDS.c" "${arms}/ARMS_SHOTS.c" "${arms}/ARMS_DRAW.c")
+set(units "${arms}/ARMS_LOAD.c" "${arms}/ARMS_HANDS.c" "${arms}/ARMS_SHOTS.c" "${arms}/ARMS_DRAW.c"
+    "${root}/code/game/src/FRONTEND/EQUIP/EQUIP.c")
 add_executable(test_pack_arms test_pack_arms.c ${units} "${root}/code/fighter/arms_trigger.c" "${root}/code/assets/pack_arsenal.c"
     "${root}/code/assets/pack_weapon.c" "${root}/code/assets/pack_weapon_view.c" "${root}/code/qcommon/com_json.c")
 target_include_directories(test_pack_arms PRIVATE "${root}/code/game/include" "${root}/code/game/src" "${root}/code"

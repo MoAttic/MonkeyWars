@@ -6,7 +6,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MATCH_ROLES.H"
 
-/** The match types by g_currentResultMode.kind. Neither of the last two has a role. */
+/** The match types with roles by g_currentResultMode.kind, and one without. */
 enum { ROLES_CAPTURE_THE_FLAG = 0, ROLES_FRAG_TAG = 1, ROLES_NONE = 2 };
 
 /** Starts the roles with every seat taken, and leaves the settings records as they were. */

@@ -319,7 +319,9 @@ void Scenario_FragTag(Digest *digest) {
         }
         int chosen = 0;
         for (int i = 0; i < counts[c]; i++) {
-            chosen += G_IsMonkey(s_players[i].record);
+            const bool monkey = G_IsMonkey(s_players[i].record);
+            chosen += monkey;
+            DIGEST_ADD(digest, monkey);
             DIGEST_ADD(digest, s_players[i].health);
         }
         Test_Check(rules->m_FragTagMode == ROUND_PLAY && chosen == 1,

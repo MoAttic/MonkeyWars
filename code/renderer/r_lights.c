@@ -29,8 +29,7 @@ static LightTrack g_track[TRACK_MAX];
 static int g_track_count;
 #define TRACK_MATCH_DIST_SQ (48.0f * 48.0f)
 #define TRACK_KIND (R_LIGHT_WORLD | R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | \
-                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_LAVA | \
-                    R_LIGHT_PROP)
+                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_LAVA | R_LIGHT_PROP)
 
 void R_LightsBoost(float *radius, float *intensity)
 {

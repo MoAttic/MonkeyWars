@@ -49,7 +49,7 @@ static R_LightFrame snapshot(void) {
 static void add_lights(int count, float drift) {
     static const unsigned kinds[] = {
         R_LIGHT_WORLD,  R_LIGHT_SPARK, R_LIGHT_ROCKET, R_LIGHT_MUZZLE,
-        R_LIGHT_PICKUP, R_LIGHT_LAVA,  R_LIGHT_MINE,   R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL};
+        R_LIGHT_PICKUP, R_LIGHT_LAVA,  R_LIGHT_FLARE,  R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL};
     for (int i = 0; i < count; ++i)
         R_LightsAddWorld((uintptr_t)i + 1u, (float)i * 200.0f + drift, (float)(i % 3) * 16.0f,
                          -(float)i * 10.0f, 64.0f + (float)i, 1.0f, (float)(i % 4) / 4.0f, 0.25f,

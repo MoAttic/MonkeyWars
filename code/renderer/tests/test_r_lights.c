@@ -49,7 +49,7 @@ static void test_defaults_and_toggle(void)
 static void test_layers_switch_independently(void)
 {
     static const unsigned weapon[] = {R_LIGHT_MUZZLE, R_LIGHT_SPARK, R_LIGHT_ROCKET, R_LIGHT_FLARE,
-                                      R_LIGHT_MINE, R_LIGHT_VIEWMODEL,
+                                      R_LIGHT_VIEWMODEL,
                                       R_LIGHT_WORLD | R_LIGHT_ROCKET | R_LIGHT_SHADOW};
     static const unsigned prop[] = {R_LIGHT_PICKUP, R_LIGHT_LAVA, R_LIGHT_WORLD | R_LIGHT_SHADOW};
     for (size_t i = 0; i < sizeof weapon / sizeof weapon[0]; ++i)
@@ -281,7 +281,7 @@ static void test_extended_params_and_clamping(void)
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     R_LightsAddEx(0.0f, 0.0f, -40.0f, 350.0f, 1.0f, 0.16f, 0.10f, 2.75f,
-                       1.26f, 0.72f, 0.72f, R_LIGHT_MINE | R_LIGHT_SHADOW);
+                       1.26f, 0.72f, 0.72f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     /* Out-of-span values are clamped cleanly. */
     R_LightsAddEx(100.0f, 0.0f, -40.0f, 200.0f, 1.0f, 0.5f, 0.2f, 10.0f,
                        0.10f, 2.0f, 5.0f, R_LIGHT_FLARE);
@@ -293,7 +293,7 @@ static void test_extended_params_and_clamping(void)
     CHECK(near_enough(snap.lights[0].falloff, 1.26f));
     CHECK(near_enough(snap.lights[0].wrap, 0.72f));
     CHECK(near_enough(snap.lights[0].spec_scale, 0.72f));
-    CHECK((snap.lights[0].flags & (R_LIGHT_MINE | R_LIGHT_SHADOW)) == (R_LIGHT_MINE | R_LIGHT_SHADOW));
+    CHECK((snap.lights[0].flags & (R_LIGHT_ROCKET | R_LIGHT_SHADOW)) == (R_LIGHT_ROCKET | R_LIGHT_SHADOW));
 
     CHECK(near_enough(snap.lights[1].intensity, R_LIGHT_INTENSITY_MAX));
     CHECK(near_enough(snap.lights[1].falloff, R_LIGHT_FALLOFF_MIN));
@@ -316,7 +316,7 @@ static void test_upgrade_source_replaces_without_double_lighting(void)
     /* The mine particle holds handle 0x80201020 and upgrades its own light even though the flare sits nearer to
      * the position it passes. */
     R_LightsUpgradeSource(0x80201020u, 10.5f, 20.0f, -60.0f, 355.0f, 1.0f, 0.16f, 0.10f, 2.78f,
-                               1.26f, 0.72f, 0.72f, R_LIGHT_MINE | R_LIGHT_SHADOW);
+                               1.26f, 0.72f, 0.72f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     /* A handle with no light in the frame adds its profile at the particle. */
     R_LightsUpgradeSource(0x80201040u, -200.0f, 20.0f, -60.0f, 525.0f, 1.0f, 0.44f, 0.28f, 3.38f,
                                1.15f, 0.68f, 0.76f, R_LIGHT_FLARE | R_LIGHT_SHADOW);
@@ -332,7 +332,7 @@ static void test_upgrade_source_replaces_without_double_lighting(void)
     CHECK((snap.lights[0].flags & R_LIGHT_WORLD) != 0);
     CHECK(near_enough(snap.lights[0].radius, 180.0f * R_LIGHT_BOOST_RADIUS));
     CHECK(snap.lights[1].source == 0x80201020u);
-    CHECK((snap.lights[1].flags & R_LIGHT_MINE) != 0);
+    CHECK((snap.lights[1].flags & R_LIGHT_ROCKET) != 0);
     CHECK(near_enough(snap.lights[1].radius, 355.0f * R_LIGHT_BOOST_RADIUS));
     CHECK(near_enough(snap.lights[1].pos[0], 10.5f));
     CHECK(snap.lights[2].source == 0x80201040u);

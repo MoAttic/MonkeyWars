@@ -32,9 +32,9 @@
  *   14 INFLATOR        (P=1032 own / AI 1248, A=1074 / AI 1251)
  *   15 CHEST BURSTER   (P=1023 / AI 1233, A=1049 / AI 1235)
  *   18 CEREBRAL BORE   (P=297)
- *   19 PFM MINE        (Wall Mine: P=1034, proximity colliders 12/34, stuck wall mines 15/205, all dark)
- *   20 IRON CLAW       (Shock/Teleport Trap Mine: P=1038 dark, shock discharge 1039 lit)
- *   21 SENTRY TURRET   (P=1036, turret/device 1035, 1078, all dark)
+ *   19 PFM MINE        (P=1034, on a surface 1078, armed 1035, all dark until the blast 1072)
+ *   20 IRON CLAW       (P=1038, open on the floor 1039, both dark)
+ *   21 SENTRY TURRET   (P=1036, dark)
  */
 static const R_ParticleLight g_table[] = {
     /* W4 Shotgun primary: concussive warm-orange close-quarters muzzle blast */
@@ -140,10 +140,6 @@ static const R_ParticleLight g_table[] = {
     /* W14 Inflator primary (own-light upgrade): vivid radioactive bio-lime pressure glow */
     {1032, 228.0f, 1.74f, 1.58f, 0.40f, 0.64f, {0.46f, 1.00f, 0.24f}, 0.80f,
      R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 1},
-
-    /* Shock trap / wall mine electric discharge (1039): brilliant blue-white wall surge */
-    {1039, 348.0f, 2.68f, 1.30f, 0.66f, 0.84f, {0.48f, 0.80f, 1.00f}, 0.82f,
-     R_LIGHT_MINE | R_LIGHT_SHADOW, 1},
 
     /* W1 Boomerang / Razor Wind primary (own-light upgrade): sleek steel-cyan energy glint */
     {1044, 188.0f, 1.36f, 1.84f, 0.30f, 0.76f, {0.62f, 0.90f, 1.00f}, 0.72f,
@@ -283,14 +279,14 @@ static const R_ParticleLight g_table[] = {
  *   1007       napalm gel, set off with 1054 by its owner (Particle_RetireOwnedActors)
  *   1026, 1028 deployed devices the AI avoids and weapons can destroy (PICKUPGOAL.c, EVENTS_APPLYDAMAGEEVENT.c)
  *   1084       the same device as 1028 in another flight, with the same red light of its own
- *   1034       PFM wall mine
- *   1035, 1078 deployed turret and device models (inside out models in PARTICLE_BUILDMATRIX.c, AI avoids 1035)
+ *   1034       PFM Mine in flight
+ *   1035, 1078 PFM Mine, armed and as it arms (AI avoids 1035)
  *   1036       sentry turret
- *   1038       Iron Claw trap mine
+ *   1038       Iron Claw in flight
+ *   1039       Iron Claw open on the floor, waiting for a fighter (AI avoids it). Its parts share the one kind
  *   1054       napalm gel stuck to a surface, waiting for its owner (Particle_ReleaseOwnerEmitters)
- * Their triggered forms stay lit: shock discharge 1039, mine clearing pulse 87, blasts 100, 1001, 1002, 1006, 1070 and
- * 1072. */
-static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078, 1084};
+ * Their triggered forms stay lit: mine clearing pulse 87, blasts 100, 1001, 1002, 1006, 1070 and 1072. */
+static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1039, 1054, 1078, 1084};
 
 /* Pool light kinds. An effect light keeps the renderer defaults, as every pool light did before kinds. The player's
  * range lights are a steady directional lamp: a softer curve with little wall wrap so corridors read cleanly without

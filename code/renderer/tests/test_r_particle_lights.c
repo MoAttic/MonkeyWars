@@ -26,11 +26,11 @@ static const unsigned k_all_weapon_fire_kinds[] = {
 static const unsigned k_own_light_kinds[] = {1000, 1001, 1002, 1006, 1019, 1022, 1027, 1032, 1044, 1070, 1072};
 
 /* Deployed mines, traps, turrets and waiting napalm gel: no dynamic light, not even their own pool light. */
-static const unsigned k_dark_kinds[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078, 1084};
+static const unsigned k_dark_kinds[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1039, 1054, 1078, 1084};
 
-/* What those turn into when set off, and the flares, all stay lit: shock discharge, mine clearing pulse, blast flashes,
+/* What those turn into when set off, and the flares, all stay lit: mine clearing pulse, blast flashes,
  * flare shots and stuck flares. */
-static const unsigned k_triggered_and_flare_kinds[] = {1039, 87, 100, 1001, 1002, 1006, 1070, 1072, 1025, 1027, 86, 294};
+static const unsigned k_triggered_and_flare_kinds[] = {87, 100, 1001, 1002, 1006, 1070, 1072, 1025, 1027, 86, 294};
 
 /* The Minigun world flash before it was held lower for the third person model (intensity, wrap). */
 #define MINIGUN_PRIOR_INTENSITY 2.58f
@@ -129,11 +129,8 @@ static void test_artistic_benchmarks(void)
     CHECK((flare_p->flags & (R_LIGHT_FLARE | R_LIGHT_SHADOW)) == (R_LIGHT_FLARE | R_LIGHT_SHADOW));
     CHECK(flare_wall_86->wrap >= 0.54f && flare_wall_294->wrap >= 0.56f);
 
-    /* 3. Traps: deployed mines are dark, the Iron Claw shock discharge (1039) still surges blue-white on the wall. */
-    const R_ParticleLight *shock_trap = R_ParticleLightFor(1039);
-    REQUIRE(shock_trap != NULL);
-    CHECK(shock_trap->radius >= 320.0f && shock_trap->intensity >= 2.45f && shock_trap->wrap >= 0.60f);
-    CHECK(shock_trap->tint[2] > shock_trap->tint[0]); /* electric blue-white */
+    /* 3. Traps: a mine and an Iron Claw are dark from the throw until they go off. */
+    CHECK(R_ParticleLightFor(1039) == NULL && R_ShotFor(1039) == NULL);
     CHECK(R_ParticleLightFor(1034) == NULL && R_ParticleLightFor(34) == NULL && R_ParticleLightFor(1038) == NULL);
 
     /* 5. Chromatic identity across all other weapon families. */
@@ -540,11 +537,8 @@ static void test_deployed_ordnance_is_dark(void)
     /* No row left in the catalog is a deployed mine light. */
     unsigned rows = 0;
     const R_ParticleLight *table = R_ParticleLightTable(&rows);
-    for (unsigned i = 0; i < rows; ++i) {
+    for (unsigned i = 0; i < rows; ++i)
         CHECK(!R_ParticleLightDark(table[i].type));
-        if (table[i].flags & R_LIGHT_MINE)
-            CHECK(table[i].type == 1039); /* the discharge alone keeps the trap kind */
-    }
     /* Flares stay cleanly lit and keep their lifetime fade. */
     const unsigned flares[] = {86, 294, 1025, 1027};
     for (unsigned i = 0; i < 4; ++i) {

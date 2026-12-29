@@ -83,7 +83,6 @@ static const struct {
     {1027, SHOT_FLARE},         /* flare gun, the large flare */
     {1029, SHOT_BOLT},          /* freeze gun */
     {1032, SHOT_BOLT},          /* Inflator */
-    {1039, SHOT_BOLT},          /* shock trap */
     {1044, SHOT_BOLT},          /* Razor Wind */
     {1046, SHOT_BOLT},          /* plasma stream */
     {1049, SHOT_COLORED_BURST}, /* Chest Burster, the burst */

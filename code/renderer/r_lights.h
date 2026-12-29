@@ -22,7 +22,6 @@ enum {
 #define R_LIGHT_SHADOW (1u << 4u)
 #define R_LIGHT_PICKUP (1u << 5u)
 #define R_LIGHT_FLARE (1u << 6u)
-#define R_LIGHT_MINE (1u << 7u)
 /* Lights only the first person weapon viewmodel (the draws between the weapon markers), never the world, a
  * character or the player model holding the weapon. */
 #define R_LIGHT_VIEWMODEL (1u << 9u)
@@ -36,11 +35,10 @@ enum {
 #define R_LIGHT_PROP (1u << 12u)
 
 /* Every dynamic light belongs to one of two switches. A light with any of these kinds comes from a weapon (muzzle
- * flashes, shots, blasts, mines and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
+ * flashes, shots, blasts and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
  * light (pickups, hazard glows, arena props and the lights actors carry) follows r_propDynamicLighting. */
 #define R_LIGHT_WEAPON_KINDS                                                                                          \
-    (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_MINE |                                 \
-     R_LIGHT_VIEWMODEL)
+    (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_VIEWMODEL)
 
 /* Dramatic Dynamic Lighting: render only boost applied to every light as it is added, plus an afterglow that holds a
  * vanished light for TAIL x its observed age (age 1.0 + tail 0.3 = 1.3x duration). Nothing here reaches the game simulation. */

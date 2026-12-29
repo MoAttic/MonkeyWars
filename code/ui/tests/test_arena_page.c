@@ -65,11 +65,11 @@ void G_MenuClosed(int owner) {
 
 /* The rows of the name of the mode, and the column the left console ends before, in cells of the page. */
 static constexpr float MODE_TOP = 60.0f, MODE_END = 82.0f, CONSOLE_END = 90.0f;
-static float s_frame_h; /* the height of the frame that is drawn */
+/* The height of every frame here. Drawing a scene begins no frame, so the renderer never hears it. */
+static constexpr float FRAME_H = 1080.0f;
 
 static int r_begin(void *self, uint32_t w, uint32_t h) {
-    (void)self, (void)w;
-    s_frame_h = (float)h;
+    (void)self, (void)w, (void)h;
     return MOTECH_OK;
 }
 static int r_clear(void *self, MoTechColor color) {
@@ -87,7 +87,7 @@ static int r_camera(void *self, const MoTechCamera *camera) {
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
-    const float cell = s_frame_h / 222.0f;
+    const float cell = FRAME_H / 222.0f;
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
     if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > CONSOLE_END * cell) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);

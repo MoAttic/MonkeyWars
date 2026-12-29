@@ -4,7 +4,7 @@
  * beside another holds. usage: test_multi_rom WORK_DIR [ROM_DIR]
  *
  * Without ROM_DIR the packs are written by the test. With it the five ROMs baserom.<edition>.z64 go through the inbox, and
- * the test skips when one is missing.
+ * the test skips when one is missing. Every pack the inbox writes is audited entry by entry, each edition as one case.
  */
 #define _XOPEN_SOURCE 700
 #include <errno.h>
@@ -16,9 +16,12 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_text.h"
 #include "assets/pack_pk3.h"
+#include "audit/blob_audit.h"
+#include "audit/rom_matrix.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_light.h"
 #include "packaging/native/inst_zip.h"
@@ -178,9 +181,65 @@ static void run_inbox(const char *user, size_t installed, size_t current, Told *
     Test_Check(!inst_inbox_has_pending(user, nullptr, &importer, 1), "the next start has nothing to extract");
 }
 
-/** Checks that a pack beside another holds only files that the other one lacks or holds with other bytes. */
-static void check_beside(const char *user, const char *edition, const char *whole)
+/** The packs of one user that a table of editions is judged over. */
+typedef struct {
+    const char *user, *whole;
+} Packs;
+
+/** Audits every entry of the pack of an edition: a path the importer knows, with bytes of the kind it names. */
+static bool entries_fit(const char *edition, void *ctx)
 {
+    const Packs *packs = ctx;
+    char path[INST_PATH], err[256] = "";
+    pack_path(path, packs->user, edition);
+    Pack_Pk3 *pk3 = Pack_Pk3Open(path, err, sizeof err);
+    Test_Check(pk3 != nullptr, err);
+    size_t faults = 0;
+    for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i) {
+        const char *name = Pack_Pk3Name(pk3, i);
+        void *data = nullptr;
+        size_t size = 0;
+        Test_Check(Pack_Pk3Read(pk3, name, FILE_LIMIT, &data, &size) == MOTECH_OK, name);
+        const char *fault = blob_audit(name, data, size);
+        if (inst_import_classify_path(name) == MOTECH_ASSET_UNKNOWN) fault = "a path the importer does not know";
+        if (fault) {
+            (void)fprintf(stderr, "%s.pk3: %s: %s\n", edition, name, fault);
+            ++faults;
+        }
+        free(data);
+    }
+    printf("%s: %zu entries audited, %zu faults\n", edition, Pack_Pk3Count(pk3), faults);
+    Pack_Pk3Close(pk3);
+    return !faults;
+}
+
+/** Audits the pack of an edition and that pack.json names this edition. */
+static bool pack_is_edition(const char *edition, void *ctx)
+{
+    const Packs *packs = ctx;
+    char path[INST_PATH], err[512] = "";
+    pack_path(path, packs->user, edition);
+    const InstDump *dump = nullptr;
+    const InstAssetsState state = inst_assets_verify_pk3(&inst_game, path, &dump, err, sizeof err);
+    const bool sound = state == INST_ASSETS_OK || state == INST_ASSETS_BESIDE;
+    if (!sound || !dump || strcmp(dump->id, edition) != 0) {
+        (void)fprintf(stderr, "%s.pk3: not a sound pack of %s: %s\n", edition, edition, err);
+        return false;
+    }
+    return entries_fit(edition, ctx);
+}
+
+static void audit_packs(const char *user, const char *const *editions, size_t count)
+{
+    Packs packs = {.user = user};
+    Test_Check(rom_matrix_run(editions, count, pack_is_edition, &packs), "every pack holds what its edition names");
+}
+
+/** Checks that a pack beside another holds only files that the other one lacks or holds with other bytes. */
+static bool check_beside(const char *edition, void *ctx)
+{
+    const Packs *packs = ctx;
+    const char *user = packs->user, *whole = packs->whole;
     char path[INST_PATH], err[256] = "";
     pack_path(path, user, whole);
     Pack_Pk3 *full = Pack_Pk3Open(path, err, sizeof err);
@@ -210,16 +269,45 @@ static void check_beside(const char *user, const char *edition, const char *whol
     Test_Check(strcmp(edition, "eu-x") != 0 || Pack_Pk3Exists(part, "data/text/menu_fr.json"), "the other languages are kept");
     Pack_Pk3Close(full);
     Pack_Pk3Close(part);
+    return true;
 }
 
-static void link_roms(const char *user, const char *roms)
+static void check_all_beside(const char *user, const char *whole, const char *const *editions, size_t count)
 {
-    for (size_t i = 0; i < EDITIONS; ++i) {
-        char from[INST_PATH], to[INST_PATH];
-        Test_Check(rom_path(from, roms, k_editions[i]), "the ROM is there");
-        Test_Text(to, sizeof to, "%s/roms/baserom.%s.z64", user, k_editions[i]);
-        Test_Check(!symlink(from, to), "a ROM is put into the inbox");
-    }
+    Packs packs = {.user = user, .whole = whole};
+    Test_Check(rom_matrix_run(editions, count, check_beside, &packs), "every pack beside another holds only its own");
+}
+
+typedef struct {
+    const char *user, *roms;
+} Inboxed;
+
+static void link_rom(const char *user, const char *roms, const char *edition)
+{
+    char from[INST_PATH], to[INST_PATH];
+    Test_Check(rom_path(from, roms, edition), "the ROM is there");
+    Test_Text(to, sizeof to, "%s/roms/baserom.%s.z64", user, edition);
+    Test_Check(!symlink(from, to), "a ROM is put into the inbox");
+}
+
+static bool put_rom(const char *edition, void *ctx)
+{
+    const Inboxed *in = ctx;
+    link_rom(in->user, in->roms, edition);
+    return true;
+}
+
+/** The one edition that a later revision leaves without a pack, extracted and audited by itself. */
+static void superseded_alone(const char *work, const char *roms)
+{
+    static const char *const alone[] = {"us"};
+    char user[INST_PATH];
+    Told told;
+    new_user(user, work, "alone");
+    link_rom(user, roms, alone[0]);
+    run_inbox(user, 1, 0, &told);
+    audit_packs(user, alone, 1);
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "the user folder is removed");
 }
 
 static int five_roms(const char *work, const char *roms)
@@ -232,11 +320,14 @@ static int five_roms(const char *work, const char *roms)
     }
     Told told;
     new_user(user, work, "five");
-    link_roms(user, roms);
+    Inboxed inboxed = {.user = user, .roms = roms};
+    Test_Check(rom_matrix_run(k_editions, EDITIONS, put_rom, &inboxed), "every ROM is in the inbox");
     run_inbox(user, 4, 1, &told); /* us adds nothing to us-rev1 */
     pack_path(path, user, "us");
     Test_Check(access(path, F_OK) != 0, "the superseded revision gets no pack");
-    for (size_t i = 2; i < EDITIONS; ++i) check_beside(user, k_editions[i], "us-rev1");
+    static const char *const first[] = {"us-rev1", "eu", "eu-x", "de"};
+    audit_packs(user, first, sizeof first / sizeof first[0]);
+    check_all_beside(user, "us-rev1", first + 1, sizeof first / sizeof first[0] - 1);
     run_inbox(user, 0, EDITIONS, &told);
 
     /* With both USA editions gone the best that is left becomes whole, and the others stand beside it. */
@@ -250,11 +341,16 @@ static int five_roms(const char *work, const char *roms)
     InstAssets assets;
     Test_Check(inst_assets_check(&assets, &inst_game, user, nullptr) == INST_ASSETS_OK && !strcmp(assets.dump->id, "eu"),
                "the next edition plays");
-    check_beside(user, "eu-x", "eu");
-    check_beside(user, "de", "eu");
+    static const char *const second[] = {"eu", "eu-x", "de"};
+    audit_packs(user, second, sizeof second / sizeof second[0]);
+    check_all_beside(user, "eu", second + 1, sizeof second / sizeof second[0] - 1);
     Test_Text(path, sizeof path, "%s/games/%s/ragewars-light.pk3", user, inst_game.game_id);
     Test_Check(inst_light_current(path, "eu"), "the levels are lit for the edition that plays");
+    static const char *const light[] = {"ragewars-light"};
+    Packs packs = {.user = user};
+    Test_Check(rom_matrix_run(light, 1, entries_fit, &packs), "the light pack holds what its names say");
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "the user folder is removed");
+    superseded_alone(work, roms);
     return 0;
 }
 

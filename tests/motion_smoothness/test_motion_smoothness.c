@@ -35,6 +35,9 @@ static constexpr double WAKE_ERROR = 0.002; /* the most a wake up is early or la
 static constexpr double MOUSE_PER_SECOND = 240.0; /* 6 degrees a second, so the walk stays on the strip */
 static constexpr double RATE_SWING = 0.4; /* how far a variable display leaves its mean rate, as a part of it */
 static constexpr double TURN = 6.283185307179586;
+/* The engine fits a curve to the wake ups of a display that names no rate, and gives back what the curve missed at 2 parts in
+ * a hundred of a step at most (motech/picture_clock.h). A step on such a display is off by this part of it at most. */
+static constexpr double VARIABLE_SLACK = 0.035;
 static constexpr float BODY_RADIUS = 25.6f, BODY_HEIGHT = 91.0f;
 
 typedef enum { GROUND_FLAT, GROUND_SLOPE, GROUND_STAIRS, GROUND_RUBBLE, GROUNDS } Ground;
@@ -401,6 +404,7 @@ typedef struct {
     double feet;   /* the same for the feet */
     double body;   /* the same for the body that others see */
     double lag;    /* the most the eye stands off its place over the feet */
+    double climb;  /* how far the feet rise in a picture of 60 Hz, in the mean */
 } Uneven;
 
 static Uneven measure(void) {
@@ -408,7 +412,7 @@ static Uneven measure(void) {
     const Picture *const from = &s.pictures[first], *const last = &s.pictures[s.count - 1];
     const double span = last->at - from->at;
     const double speed = ((double)last->along - (double)from->along) / span, turned = ((double)last->yaw - (double)from->yaw) / span;
-    Uneven out = {0};
+    Uneven out = {.climb = fabs((double)last->raw_height - (double)from->raw_height) / span / 60.0};
     double climb_before = 0.0, feet_before = 0.0, body_before = 0.0;
     for (unsigned i = first + 1; i < s.count; ++i) {
         const Picture *a = &s.pictures[i - 1], *b = &s.pictures[i];
@@ -450,8 +454,10 @@ int main(void) {
         for (size_t i = 0; i < sizeof shows / sizeof *shows; ++i) {
             run(shows[i].hz, shows[i].vrr);
             const Uneven now = measure();
-            const bool even = now.along < along_limits[ground] && now.turn < 1e-3;
-            const bool level = now.height < height_limits[ground] && now.body < height_limits[ground] && s.airborne == 0u;
+            const double slack = shows[i].vrr ? VARIABLE_SLACK : 0.0;
+            const double height_limit = height_limits[ground] + slack * now.climb;
+            const bool even = now.along < along_limits[ground] + slack && now.turn < 1e-3;
+            const bool level = now.height < height_limit && now.body < height_limit && s.airborne == 0u;
             failed += !(even && level);
             printf("%s %-7s %-9s along %.4f turn %.4f, height of the feet %.3f, of the eye %.3f and of the body %.3f, lag %.2f, %u steps in the air\n",
                    even && level ? "ok  " : "FAIL", ground_names[ground], shows[i].name, now.along, now.turn, now.feet,

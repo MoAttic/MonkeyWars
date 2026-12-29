@@ -2038,8 +2038,8 @@ static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, i
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a trial screen opens");
-    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-        UI_SceneTick(nullptr);
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "a trial screen draws");
     UI_SceneRow rows[UI_SCENE_MAX_BOXES];
@@ -2114,8 +2114,8 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the mission tree opens");
-    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-        UI_SceneTick(nullptr);
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s][0], h = sizes[s][1];
         const MwuiRect socket = mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, (MwuiCells){62, 105, 15, 13},

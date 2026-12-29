@@ -74,7 +74,7 @@ static inline int SelectCrew_First(const SelectFighter fighters[COM_SEAT_MAX]) {
 static inline bool SelectCrew_Open(const SelectFighter fighters[COM_SEAT_MAX], int fighter) {
     const int first = SelectCrew_First(fighters);
     const int end = first + SELECT_SET < COM_SEAT_MAX ? first + SELECT_SET : COM_SEAT_MAX;
-    if (fighter < first || fighter >= end) {
+    if (fighter < 0 || fighter < first || fighter >= end) {
         return false;
     }
     const SelectFighter *bot = &fighters[fighter];

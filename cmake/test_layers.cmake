@@ -128,6 +128,12 @@ rage_test_layer("slice;sanitize" tests/ui_console_overlay_and_text_layout_determ
 # Every bit of the sound bank flipped, close to 100 ms of CPU alone.
 rage_test_layer("slice;sanitize" tests/packaging_cues_midi_model_and_sprites_determinism
     packaging_codec_determinism_sound_bank_flips)
+# The default font of the start drawn at four sizes up to 64 pixels, and one letter of each filtered at seven sizes.
+rage_test_layer("slice;sanitize" code/sys/tests sys_test_boot_font)
+# 47 seconds of songs, rendered to compare each turn of a loop and each seam sample for sample.
+rage_test_layer("slice;sanitize" code/audio/tests s_test_loop)
+# Six pages of 200 climbs, each checked room by room and link by link.
+rage_test_layer("slice;sanitize" code/trials/tests trials_test_endless)
 # Writes generated pk3 trees to disk: seconds of waiting under a busy disk.
 rage_test_layer("slice;sanitize" tests/assets_pk3_mods_and_vfs_determinism assets_vfs_determinism_pk3)
 # The section cache runs over faked level, job pool and fatal seams, so it belongs to the fast gate.

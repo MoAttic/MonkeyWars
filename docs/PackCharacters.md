@@ -74,4 +74,5 @@ parts never share skin, so the planes of the hips meet at the crotch or under it
 `skin` and each of its members are optional. `texture` is a picture of the cut, whose round fills it. It runs from `color` where it
 is black to white where it is white, so a picture painted in full takes `[0, 0, 0]`. Without a texture the cut shows flesh round a
 bone, and without a color it takes the BLOOD COLOR of the match. The game holds `textures/gibs/flesh.png`, `metal.png` and
-`ember.png` for any pack. `oil` is for a machine, whose wounds run with dark oil.
+`ember.png` for any pack. The color is that of the cut alone, and the marks on the level show the blood of the match. `oil` is for a
+machine, whose wounds and marks run with dark oil.

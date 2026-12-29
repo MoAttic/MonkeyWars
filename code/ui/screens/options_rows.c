@@ -21,7 +21,8 @@
 
 /* Shared choice labels. */
 static const char *const k_onoff[] = {"OFF", "ON", nullptr};
-static const char *const k_blood[] = {"RED", "GREEN", "NONE", nullptr};
+static const char *const k_blood_color[] = {"RED", "GREEN", "NONE", nullptr};
+static const char *const k_blood[] = {"OFF", "ORIGINAL", "HIGH", nullptr};
 static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "1 MINUTE", "5 MINUTES", "10 MINUTES",
                                        "ALWAYS", nullptr};
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
@@ -111,6 +112,7 @@ static const OptPresetValue k_n64_preset[] = {
     {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"},
     {MOTECH_CVAR_S_LATENCY, "balanced"},
     {"g_bloodColor", "0"},
+    {"g_blood", "1"},
     {"g_twoPlayerLayout", "0"},
     {"g_threePlayerLayout", "1"},
     {"g_trialBotSplit", "0"},
@@ -231,7 +233,8 @@ static const OptRow k_video_rows[] = {
 };
 static const OptRow k_game_rows[] = {
     /* Tab 0: GENERAL */
-    SEC_CHOICE(0, "BLOOD:", "g_bloodColor", k_blood),
+    SEC_CHOICE(0, ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood_color),
+    SEC_CHOICE(0, "BLOOD:", "g_blood", k_blood),
     SEC_TOGGLE(0, "RAGDOLLS:", "g_ragdoll"),
     SEC_CHOICE(0, "GIBS:", "g_gibs", k_gibs),
     SEC_CHOICE_TEXT(0, "CORPSE DURATION:", "g_corpsefade", k_bodies, k_bodies_values),

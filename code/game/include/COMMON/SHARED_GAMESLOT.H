@@ -7,6 +7,8 @@
 typedef struct Shared_Game Shared_Game;
 /* The values of bloodMode. */
 typedef enum BloodMode { BLOOD_NONE, BLOOD_RED, BLOOD_GREEN } BloodMode;
+/* The values of the g_blood cvar, in the order of the labels of the BLOOD row. */
+typedef enum BloodLevel { BLOOD_LEVEL_OFF, BLOOD_LEVEL_ORIGINAL, BLOOD_LEVEL_HIGH, BLOOD_LEVELS } BloodLevel;
 struct Shared_Game {
     u32 flags;
     s32 unlockedLevels; /* one bit per level, tested with levelBit() */
@@ -45,17 +47,19 @@ struct Shared_Game {
 extern struct Shared_Game g_gameSettings;
 
 /**
- * Sets the blood color of a match from a choice of the BLOOD row, the value the g_bloodColor cvar holds.
+ * Sets the blood of a match from the choices of the BLOOD COLOR and BLOOD rows, the values the g_bloodColor and g_blood cvars
+ * hold. BLOOD at OFF shows none in any color.
  * @param game The match settings.
- * @param choice The choice, in the order of the labels of the row.
- * @return 1 when the color is set, 0 when no label has that place.
+ * @param color The color, in the order of the labels of its row.
+ * @param level A BloodLevel value.
+ * @return 1 when the blood is set, 0 when a row has no label in that place.
  */
-static inline int Shared_BloodChoiceTake(Shared_Game *game, int choice) {
+static inline int Shared_BloodTake(Shared_Game *game, int color, int level) {
     static const u8 modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};
-    if (choice < 0 || choice >= (int)sizeof modes) {
+    if (color < 0 || color >= (int)sizeof modes || level < 0 || level >= BLOOD_LEVELS) {
         return 0;
     }
-    game->bloodMode = modes[choice];
+    game->bloodMode = level == BLOOD_LEVEL_OFF ? (u8)BLOOD_NONE : modes[color];
     return 1;
 }
 

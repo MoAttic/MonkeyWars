@@ -22,6 +22,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
+#include "assets/pack_gibs.h"
 #include "audio/s_events.h"
 #include "fighter/fighter_pose.h"
 #include "qcommon/com_seat.h"
@@ -539,8 +540,11 @@ int main(void) {
     Fighter_LookRecords(&death, death.current, (uint32_t (*)[16])skinned);
     Test_Check(stands_at(skinned[0], 100, 200, 300), "its records are in world units");
     Test_Check(!Fighter_ComesApart(&player), "a pack character without a gib sheet never comes apart");
+    const GibSheet *sheet = &(GibSheet){0};
+    Test_Check(Fighter_LookSheet(&player, &sheet) && sheet == NULL, "its look has no sheet");
     const u16 worn = record.look;
     record.look = 0;
+    Test_Check(!Fighter_LookSheet(&player, &sheet), "a base character wears no look");
     Test_Check(Fighter_ComesApart(&player), "a base character does");
     record.look = worn;
     const int left = s_left;

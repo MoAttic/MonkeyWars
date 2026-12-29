@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <string.h>
 
-enum { BLOOD_PACK_RECORDS = 5, BLOOD_PACK_WIDE = 2, BLOOD_PACK_TEXTURE = 7 };
+enum { BLOOD_PACK_RECORDS = 5, BLOOD_PACK_WIDE = 2, BLOOD_PACK_TEXTURE = 7, BLOOD_PACK_NOTHING = 0xFFFF };
 
 /** The flag of a picture that is stored as its left half. */
 #define BLOOD_PACK_MIRROR_S 0x100U
@@ -23,6 +23,8 @@ static const float BLOOD_PACK_HALF_WIDTH = 44.0f, BLOOD_PACK_HALF_HEIGHT = 20.0f
 typedef struct BloodPack {
     u32 sections, offsets[3], end;
     u32 scales[BLOOD_PACK_RECORDS][9];
+    u8 colors[16];                       /* of the wide sprite: its white end, then its black end */
+    struct Shared_ParticleEvents events; /* what a shot does to each thing it strikes. All of it is nothing */
     s32 key_header, key_count;
     u32 keys[BLOOD_PACK_RECORDS];
     s32 record_header, record_count;
@@ -53,15 +55,20 @@ static inline BloodPack BloodPack_Make(void) {
     BloodPack pack = {.sections = 3,
                       .offsets = {offsetof(BloodPack, scales), offsetof(BloodPack, key_header), offsetof(BloodPack, record_header)},
                       .end = sizeof(BloodPack),
+                      .colors = {200, 10, 20, 40, 0, 5},
                       .key_count = BLOOD_PACK_RECORDS,
                       .record_count = BLOOD_PACK_RECORDS};
     BloodPack_Record(&pack, 0, EFFECT_SPLATTER - 1, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 5}, 90.0f);
     BloodPack_Record(&pack, 1, EFFECT_SPLATTER, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 6}, 8.0f);
     BloodPack_Record(&pack, BLOOD_PACK_WIDE, EFFECT_SPLATTER,
-                     (EffectEntry){.flags = EFFECT_BLOOD_COLORS | BLOOD_PACK_MIRROR_S, .textureId = BLOOD_PACK_TEXTURE}, 20.0f);
+                     (EffectEntry){.flags = EFFECT_BLOOD_COLORS | BLOOD_PACK_MIRROR_S,
+                                   .textureId = BLOOD_PACK_TEXTURE,
+                                   .colorRef = offsetof(BloodPack, colors) - offsetof(BloodPack, scales)},
+                     20.0f);
     pack.scales[BLOOD_PACK_WIDE][0] = BloodPack_Range(20.0f, 4.0f);
     BloodPack_Record(&pack, 3, EFFECT_SPLATTER, (EffectEntry){.textureId = 8}, 100.0f);
     BloodPack_Record(&pack, 4, EFFECT_SPLATTER, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .rangeModeFlag = 9}, 100.0f);
+    for (int i = 0; i < 14; ++i) pack.events.particles[i] = pack.events.effects[i] = pack.events.sounds[i] = BLOOD_PACK_NOTHING;
     return pack;
 }
 

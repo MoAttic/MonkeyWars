@@ -177,7 +177,10 @@ static GibSkin skin_of(int32_t body, uint32_t costume) {
     GibSheet sheet;
     const GibWho who = {.joints = GIB_CAST_JOINTS, .body = body, .costume = costume};
     Test_Check(GibCast_Sheet(&who, &sheet, standing), "a base character has a sheet");
-    return sheet.skin;
+    GibSkin skin;
+    Test_Check(GibCast_Skin(&who, &skin) && skin.oil == sheet.skin.oil && !strcmp(skin.texture, sheet.skin.texture),
+               "and its skin alone is the same");
+    return skin;
 }
 
 static void check_skins(void) {
@@ -198,7 +201,8 @@ static void check_skins(void) {
                                 {.joints = GIB_RAPTOR_JOINTS, .body = 1},
                                 {.joints = 6}};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; ++i) {
-        Test_Check(!GibCast_Sheet(&strangers[i], &sheet, standing), "nobody else has a sheet");
+        Test_Check(!GibCast_Sheet(&strangers[i], &sheet, standing) && !GibCast_Skin(&strangers[i], &sheet.skin),
+                   "nobody else has a sheet");
     }
 }
 

@@ -267,3 +267,12 @@ bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
     }
     return true;
 }
+
+bool GibCast_Skin(const GibWho *who, GibSkin *skin) {
+    const int32_t row = row_of(who);
+    if (row < 0 || who->costume >= GIB_COSTUMES) {
+        return false;
+    }
+    *skin = skin_of(row, who->costume);
+    return true;
+}

@@ -53,6 +53,8 @@ void Fighter_PushFallen(const FighterHit *hit);
 /* A projectile flew between two places. True when a body stopped it, with the place. The body took its push. */
 bool Fighter_FallenStops(const struct Shared_Particle *shot, CVector3 from, CVector3 to, CVector3 *place);
 void Fighter_DrawFallen(struct GameplayCamera *view);
+/* True for a fighter whose wounds run with dark oil: a machine by its gib skin, and everyone with CENSORED MODELS. */
+bool Fighter_BleedsOil(struct SharedPlayer *player);
 
 /* ---- between this module and the looks of pack characters (FIGHTER_BODY.c) ---- */
 
@@ -70,6 +72,8 @@ typedef struct FighterDeath {
 bool Fighter_DeathOf(struct SharedPlayer *player, CVector3 before, FighterDeath *out);
 /* False for a pack character without a gib sheet, which no weapon takes apart. */
 bool Fighter_ComesApart(const struct SharedPlayer *player);
+/* True for a player who wears the look of a pack character, with the gib sheet of that look or NULL without one. */
+bool Fighter_LookSheet(const struct SharedPlayer *player, const struct GibSheet **sheet);
 /* The packed bone records of a look from world places in metres. */
 void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uint32_t (*records)[16]);
 

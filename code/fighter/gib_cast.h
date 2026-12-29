@@ -29,4 +29,12 @@ typedef struct GibWho {
  */
 bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]);
 
+/**
+ * Gives the skin of the cuts of a base character, which tells whether it is flesh or a machine.
+ * @param who The body and the costume it wears.
+ * @param skin Receives the skin.
+ * @return False for a body that has no sheet. Nothing is written then.
+ */
+bool GibCast_Skin(const GibWho *who, GibSkin *skin);
+
 #endif

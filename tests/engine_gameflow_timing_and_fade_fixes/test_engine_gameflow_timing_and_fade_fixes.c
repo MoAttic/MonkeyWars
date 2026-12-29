@@ -132,7 +132,7 @@ float Game_FrameStep(void) {
     return s_step;
 }
 /* The saved BLOOD choice the round start reads. */
-static int s_blood_choice;
+static int s_blood_choice, s_blood_level = BLOOD_LEVEL_ORIGINAL;
 MoTechEngine *Sys_Engine(void) {
     return nullptr;
 }
@@ -142,9 +142,10 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 }
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
-    if (strcmp(name, "g_bloodColor") != 0)
+    const bool amount = strcmp(name, "g_blood") == 0;
+    if (!amount && strcmp(name, "g_bloodColor") != 0)
         return MOTECH_ERR_NOT_FOUND;
-    *value = s_blood_choice;
+    *value = amount ? s_blood_level : s_blood_choice;
     return MOTECH_OK;
 }
 void G_Fatal(const char *format, ...) {
@@ -467,7 +468,7 @@ static void checkRoundAndModes(void) {
                "the pending mode");
 }
 
-/* A round takes the saved BLOOD color with no options row turned. */
+/* A round takes the saved BLOOD COLOR and BLOOD with no options row turned. */
 static void checkRoundBlood(void) {
     static const BloodMode modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};
     for (s_blood_choice = 0; s_blood_choice < (int)(sizeof modes / sizeof modes[0]); s_blood_choice++) {
@@ -476,6 +477,13 @@ static void checkRoundBlood(void) {
         Test_Check(g_gameSettings.bloodMode == modes[s_blood_choice], "a round starts with the saved blood color");
     }
     s_blood_choice = 0;
+    s_blood_level = BLOOD_LEVEL_OFF;
+    Session_StartRound(s_session);
+    Test_Check(g_gameSettings.bloodMode == BLOOD_NONE, "BLOOD at OFF starts a round with none");
+    s_blood_level = BLOOD_LEVEL_HIGH;
+    Session_StartRound(s_session);
+    Test_Check(g_gameSettings.bloodMode == BLOOD_RED, "HIGH starts one in the saved color");
+    s_blood_level = BLOOD_LEVEL_ORIGINAL;
 }
 
 static void checkDirection(void) {

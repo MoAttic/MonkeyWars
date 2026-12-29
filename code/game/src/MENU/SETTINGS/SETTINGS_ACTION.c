@@ -41,11 +41,14 @@ static int s_match_rank;
 /**
  * Copies the cvar of one options row into the game setting that mirrors it.
  * @param row The row, whose cvar is set.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID when the blood cvar holds no label.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a blood cvar holds no label.
  */
 static int row_mirror(const OptRow *row) {
-    if (strcmp(row->cvar, "g_bloodColor") == 0) {
-        return Shared_BloodChoiceTake(&g_gameSettings, Options_RowIndex(row)) ? MOTECH_OK : MOTECH_ERR_INVALID;
+    if (strcmp(row->cvar, "g_bloodColor") == 0 || strcmp(row->cvar, "g_blood") == 0) {
+        const OptRow *color = Options_RowFind("g_bloodColor");
+        const OptRow *level = Options_RowFind("g_blood");
+        const bool taken = color && level && Shared_BloodTake(&g_gameSettings, Options_RowIndex(color), Options_RowIndex(level));
+        return taken ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
     if (strcmp(row->cvar, "r_brightness") == 0) {
         g_gameSettings.lightingGamma = (u32)(Options_RowLevel(row) * 255.0f + 0.5f);

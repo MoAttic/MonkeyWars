@@ -4,6 +4,7 @@
  * effect lists, and the ribbon vertex and segment pools with the samples that feed them.
  */
 #include <math.h>
+#include <string.h>
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/FIXED_STEP.H"
 #include "renderer/r_decals.h"
@@ -23,6 +24,7 @@ extern Box g_cameraVolumeBounds;
 #include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/S1.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/OBJRECAT18V6.H"
@@ -122,6 +124,7 @@ static f32 PictureCoord(FxPictureSpan span, f32 share) {
     return span.start + (span.end - span.start) * fminf(fmaxf(share, 0.0f), 1.0f);
 }
 
+/* Draws the shape of a mark. The caller set its colours. */
 static void DrawMark(const R_DecalMark *mark, FxPictureSpan span) {
     static FxRecord records[R_DECAL_VERTICES];
     static u16 indices[R_DECAL_VERTICES];
@@ -134,7 +137,6 @@ static void DrawMark(const R_DecalMark *mark, FxPictureSpan span) {
         indices[i] = (u16)i;
     }
     PlaceRecords(mark->center, FX_MARK_STEPS);
-    SetTint(mark->color, mark->color[3]);
     Effect_Check(Effect_DrawTriangles(records, (u32)mark->vertex_count, indices, (u32)mark->vertex_count));
 }
 
@@ -151,7 +153,7 @@ static bool DrawImpactMarks(void) {
 
     for (place = 0; place < R_DECAL_PLACES; place++) {
         R_DecalMark mark;
-        if (!MarkInView(place, &mark) || mark.kind == R_DECAL_BLOOD) {
+        if (!MarkInView(place, &mark) || (mark.kind != R_DECAL_BULLET && mark.kind != R_DECAL_SCORCH)) {
             continue;
         }
         if (!drew) {
@@ -159,42 +161,76 @@ static bool DrawImpactMarks(void) {
             Effect_SetIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
             drew = true;
         }
+        SetTint(mark.color, mark.color[3]);
         DrawMark(&mark, span);
     }
     return drew;
 }
 
-/* Reads the mark of a place when it is blood that the view can see. */
-static bool BloodInView(u32 place, R_DecalMark *mark) {
-    return MarkInView(place, mark) && mark->kind == R_DECAL_BLOOD;
+/* Reads the mark of a place when it is one of a kind that the view can see. */
+static bool KindInView(u32 place, R_DecalKind kind, R_DecalMark *mark) {
+    return MarkInView(place, mark) && mark->kind == kind;
 }
 
-/* The place of the first blood that the view can see, or R_DECAL_PLACES. */
-static u32 FirstBloodInView(void) {
+/* The place of the first mark of a kind that the view can see, or R_DECAL_PLACES. */
+static u32 FirstInView(R_DecalKind kind) {
     R_DecalMark mark;
     u32 place = 0;
 
-    while (place < R_DECAL_PLACES && !BloodInView(place, &mark)) {
+    while (place < R_DECAL_PLACES && !KindInView(place, kind, &mark)) {
         place++;
     }
     return place;
 }
 
-/* The blood marks. The texture covers the level by its alpha and the mark gives the colour, so oil and embers show the same
- * splatter as blood of either colour. As with a sprite, nothing shows until the cache has read the texture. */
-static bool DrawBloodMarks(void) {
+/* The two colours a picture of blood runs between where it holds intensities. One that holds colours shows its own. */
+typedef struct BloodTint {
+    u8 white[3], black[3];
+} BloodTint;
+
+/* Sets how the picture of blood shows, as a blood sprite does: by its texels in the palette, or between the two colours of its
+ * effect in that palette. */
+static BloodTint BeginBloodDraws(const EffectEntry *entry, const struct Shared_AnimFrame *format, s32 palette) {
+    enum { FORMAT_PALETTE = 0, FORMAT_COLORS = 1, FORMAT_INTENSITY = 3 };
+    BloodTint tint = {{255, 255, 255}, {0, 0, 0}};
+
+    switch (format->kind) {
+        case FORMAT_PALETTE:
+        case FORMAT_COLORS:
+            Effect_SetMix(R_MIX_TEXEL);
+            break;
+        case FORMAT_INTENSITY: {
+            const struct CROMParticleColor_t *colors = Effect_PackRef(g_world.batchSlotPool.resource, entry->colorRef);
+            memcpy(tint.white, colors->m_WhiteColor, sizeof tint.white);
+            memcpy(tint.black, colors->m_BlackColor, sizeof tint.black);
+            Particle_OrderChannels(tint.white, palette);
+            Particle_OrderChannels(tint.black, palette);
+            Effect_SetMix(R_MIX_DUOTONE);
+            break;
+        }
+        default:
+            G_Fatal("texture %d of the blood marks has format %d", entry->textureId, format->kind);
+    }
+    Effect_SetEnv(tint.black[0], tint.black[1], tint.black[2], 255);
+    return tint;
+}
+
+/* The marks that show the picture of blood: blood itself in the palette of the match, and oil, which takes the cover of the
+ * picture alone and is dark all over. As with a sprite, nothing shows until the cache has read the texture. */
+static bool DrawSplatters(R_DecalKind kind, s32 palette) {
     /* The corners of the sprite quad (Batch_InitSlotPool), so a picture that is stored as a half shows whole. */
     static const FxPictureSpan span = {-32768.0f, 0.0f};
     Shared_AnimInfo info;
     s32 address[2];
-    u32 place = FirstBloodInView();
+    u32 place = FirstInView(kind);
+    BloodTint tint = {0};
 
     if (place == R_DECAL_PLACES) {
         return false;
     }
     const EffectEntry *entry = Fx_BloodPictureOf(g_world.batchSlotPool.resource).entry;
     Textload_LocateTextureResource(address, entry->textureId);
-    void *texture = Textload_RequestTextureVariation(address, -1, TEXTURE_PALETTE_STORED);
+    void *texture = Textload_RequestTextureVariation(address, -1, palette);
     if (texture == 0) {
         return false;
     }
@@ -204,14 +240,32 @@ static bool DrawBloodMarks(void) {
     }
     BeginTintedDraws();
     Particle_BindFrame(texture, info.frame, entry->flags, 0);
+    if (kind == R_DECAL_BLOOD) {
+        tint = BeginBloodDraws(entry, info.frame, palette);
+    }
     for (; place < R_DECAL_PLACES; place++) {
         R_DecalMark mark;
-        if (BloodInView(place, &mark)) {
-            DrawMark(&mark, span);
+        if (!KindInView(place, kind, &mark)) {
+            continue;
         }
+        if (kind == R_DECAL_BLOOD) {
+            Effect_SetPrim(tint.white[0], tint.white[1], tint.white[2], FxByte(mark.color[3]));
+        } else {
+            SetTint(mark.color, mark.color[3]);
+        }
+        DrawMark(&mark, span);
     }
     Cache_UnlockResource(0, texture);
     return true;
+}
+
+/* The blood and the oil on the level. A match that shows no blood hides those it had. */
+static bool DrawBloodMarks(void) {
+    if (g_gameSettings.bloodMode == BLOOD_NONE) {
+        return false;
+    }
+    const bool blood = DrawSplatters(R_DECAL_BLOOD, Particle_BloodPalette());
+    return DrawSplatters(R_DECAL_OIL, TEXTURE_PALETTE_STORED) || blood;
 }
 
 /* The right and up of the view being drawn, read from the gradients of its clip x and y. False outside a camera draw. */

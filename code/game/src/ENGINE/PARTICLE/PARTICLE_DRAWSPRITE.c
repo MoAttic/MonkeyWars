@@ -11,6 +11,7 @@
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "TEXTURE/TEXTURE_PALETTE.H"
 #include "particle/PARTICLE_BINDFRAME.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "PORT/GAME_FAIL.H"
@@ -367,14 +368,13 @@ static s32 range_alpha(const GameplayCamera *view, const struct Shared_ParticleF
     }
 }
 
-/* Gives a colour the order of channels a view mode has: green blood swaps red and green, and mode 2 shows red for both. */
-static void order_channels(u8 color[3], s32 mode) {
+void Particle_OrderChannels(u8 color[3], s32 palette) {
     const u8 red = color[0];
 
-    if (mode == 1) {
+    if (palette == TEXTURE_PALETTE_GREEN) {
         color[0] = color[1];
         color[1] = red;
-    } else if (mode == 2) {
+    } else if (palette == TEXTURE_PALETTE_YELLOW) {
         color[1] = red;
     }
 }
@@ -407,7 +407,7 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     blend_sprite(particle, fadeInfo, glow);
     alpha = range_alpha(view, fadeInfo, dist, life_alpha(particle, fadeInfo, time));
     if (texture->kind == 3) {
-        order_channels(colors->env, mode);
+        Particle_OrderChannels(colors->env, mode);
         Effect_SetEnv(colors->env[0], colors->env[1], colors->env[2], 255);
     }
     if (alpha > 255)
@@ -419,7 +419,7 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     if (glow <= 0.0f && Particle_DrawTracer(particle, view, placed, colors->prim)) {
         return;
     }
-    order_channels(colors->prim, mode);
+    Particle_OrderChannels(colors->prim, mode);
     Effect_SetPrim(colors->prim[0], colors->prim[1], colors->prim[2], (u32)particle->alpha);
     Effect_Check(Effect_DrawQuad(&g_particleSpriteVertices));
 }

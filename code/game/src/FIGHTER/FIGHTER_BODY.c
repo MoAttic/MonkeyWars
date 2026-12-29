@@ -589,6 +589,16 @@ bool Fighter_ComesApart(const SharedPlayer *player) {
     return look == NULL || look->fighter.gibs != NULL; /* one that does not load leaves the base body */
 }
 
+bool Fighter_LookSheet(const SharedPlayer *player, const GibSheet **sheet) {
+    if (player->record->look == 0)
+        return false;
+    const Look *look = look_of(Fighter_Number(player->record));
+    if (look == NULL)
+        return false; /* it shows the base body */
+    *sheet = look->fighter.gibs;
+    return true;
+}
+
 static float share_of(float speed) {
     const float share = speed / g_playerGroundMovementParameters.speedLimit;
     if (share < -1.0f)

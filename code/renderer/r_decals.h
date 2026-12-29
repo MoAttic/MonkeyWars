@@ -16,6 +16,7 @@ typedef enum R_DecalKind {
     R_DECAL_BULLET = 0,
     R_DECAL_BLOOD,
     R_DECAL_SCORCH,
+    R_DECAL_OIL, /* the dark oil of a machine, with the picture of blood */
     R_DECAL_KINDS
 } R_DecalKind;
 

@@ -107,10 +107,16 @@ picture and a colour of its own. A pack character brings its sheet in [gibs.json
 without one. Nothing guesses a part from the height of a bone.
 
 Every part bleeds from its own wound as it flies, and the torso bleeds from its largest cut. Where a part strikes
-the level or comes to rest it leaves a mark in the colour of BLOOD. The mark shows the blood sprite of effect 22, the
-splatter of the cartridge. HIGH lays it at 0.8 of the size that effect gives it and EXTREME at 1.4. EXTREME also drips
-under each flying part. BLOOD at NONE leaves no mark, and a machine or CENSORED MODELS leaves dark oil. Embers and ice leave marks
-in their own colour. OFF and ORIGINAL split nobody and leave none, because no blood effect of the cartridge marks the level.
+the level or comes to rest it leaves a mark of blood. The mark shows the blood sprite of effect 22, the splatter of the
+cartridge, with its own texels in the palette of the BLOOD COLOR: as stored for RED, red and green swapped for GREEN. HIGH lays it
+at 0.8 of the size that effect gives it and EXTREME at 1.4. EXTREME also drips under each flying part. A machine or CENSORED
+MODELS leaves dark oil, which takes the shape of the splatter alone. BLOOD COLOR at NONE and BLOOD at OFF leave no mark. OFF and
+ORIGINAL split nobody and leave none, because no blood effect of the cartridge marks the level.
+
+`g_blood` is the amount of blood, the BLOOD row beside BLOOD COLOR (`g_bloodColor`). OFF (0) shows none in any color. ORIGINAL (1)
+shows the blood of the cartridge and the marks of the parts, and is where a new setup starts and what RESET TO N64 EXPERIENCE
+restores. HIGH (2) adds the blood of every shot that bleeds a fighter: it flies on along the shot to a wall and falls to the
+floor behind the fighter, up to 3 m far, and leaves a splatter of 0.6 of the size on each. A shot at a machine leaves oil.
 
 Under Dynamic level lighting every part has a soft contact shadow of its size on the surface under it. With shadows on, every
 part also casts a shadow of its own onto floors and walls. The nearest bodies take the shadow tiles of the tier first, so in

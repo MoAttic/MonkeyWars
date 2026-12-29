@@ -131,6 +131,8 @@ struct Shared_Particle;
  * @return A TEXTURE_PALETTE value (TEXTURE/TEXTURE_PALETTE.H).
  */
 extern s32 Particle_TexturePalette(const struct Shared_Particle *particle);
+/** Gives the palette of the blood of the match, which its sprites, ribbons and marks share: a TEXTURE_PALETTE value. */
+extern s32 Particle_BloodPalette(void);
 /* The descriptor scaling (CROMParticleScale_t): random X/Y/Z scale pairs, then m_ShadowScale, m_NearScale, m_FarScale. */
 struct Shared_ParticleScaling {
     u8 reserved0[0x18];

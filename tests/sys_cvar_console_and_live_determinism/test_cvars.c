@@ -73,6 +73,8 @@ static const Offer offers[] = {
     {"g_bloodColor", "2", true},
     {"g_bloodColor", "", false},
     {"g_bloodColor", "3", false},
+    {"g_blood", "2", true},
+    {"g_blood", "3", false},
     {"g_language", "pt-BR", true},
     {"g_language", "auto", false},
     {"g_language", "AuTo", false},

@@ -180,6 +180,8 @@ static const SysCvarRow table[] = {
     RANGE("g_weaponModels", "0", 0, 2),
     RANGE("g_threePlayerLayout", "1", 0, 2),
     RANGE("g_bloodColor", "0", 0, 2),
+    /* The amount of blood: 0 off, 1 original, 2 high, where a shot into a fighter also marks the level around it. */
+    RANGE("g_blood", "1", 0, 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
     /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
     TOGGLE("g_trialBotSplit", "1"),

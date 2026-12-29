@@ -92,7 +92,6 @@ static constexpr float LAID_AROUND = 2.5f;  /* metres of level under a flying pa
 static constexpr float BOUNDS_UNITS = 150.0f;
 static constexpr float FALL_PER_SECOND = 9.81f;
 static constexpr float DRIP_REACH = 12.0f;   /* metres a drop falls. The level is laid at its full height */
-static constexpr float MARK_ALPHA = 0.85f;
 static constexpr float FAR_METRES = 900.0f;  /* from the origin: no level reaches there */
 static constexpr uint32_t PLAYER_BITS = 0x300000u; /* of the flags of an actor */
 static constexpr float UNITS = FIGHTER_UNITS_PER_METRE;
@@ -188,7 +187,8 @@ typedef struct Gibbed {
     s8 variation;
     GoreTier tier;
     s32 blood; /* the flags of its blood effects */
-    float color[4]; /* of its cut flesh and its marks */
+    float color[4]; /* of its cut flesh */
+    bool oil;       /* its marks are oil */
     bool marks;     /* its blood marks the level */
     uint32_t puff;   /* the number of the last puff of the trail */
     uint32_t frames; /* authored frames of its age */
@@ -941,11 +941,12 @@ static void mark(const Gibbed *gibbed, const MoTechRayHit *hit, float scale) {
     if (!gibbed->marks || scale <= 0.0f)
         return;
     /* A place whose level holds too many triangles for a mark takes none. */
-    (void)Fx_LayMark((RibbonWorld *)&g_actorParticleScene, units(hit->point), normal, R_DECAL_BLOOD, scale, gibbed->color);
+    (void)Fx_LayMark((RibbonWorld *)&g_actorParticleScene, units(hit->point), normal, Fx_BloodKind(gibbed->oil), scale,
+                     Fx_BloodInk(gibbed->oil));
 }
 
-/* The colour of the cut flesh and of the marks: that of the gib skin, else BLOOD COLOR, and dark oil for a machine or with CENSORED
- * MODELS. The match shows no blood effect at NONE, so nothing marks the level then either. */
+/* The colour of the cut flesh: that of the gib skin, else BLOOD COLOR, and dark with CENSORED MODELS. The marks are the blood of the
+ * match, and oil for a machine or with CENSORED MODELS. The match shows no blood effect at NONE, so nothing marks the level then. */
 static void paint_wounds(Gibbed *gibbed, const GibSkin *skin) {
     static const float colors[][4] = {[BLOOD_NONE] = {0.22f, 0.2f, 0.2f, 1.0f},
                                       [BLOOD_RED] = {0.45f, 0.02f, 0.02f, 1.0f},
@@ -955,11 +956,37 @@ static void paint_wounds(Gibbed *gibbed, const GibSkin *skin) {
     const u8 mode = g_gameSettings.bloodMode;
     if (mode > BLOOD_GREEN)
         G_Fatal("Fighter: %u is no blood color", mode);
-    gibbed->blood = censored || skin->oil ? 3 : 1;
+    gibbed->oil = censored || skin->oil;
+    gibbed->blood = gibbed->oil ? 3 : 1;
     gibbed->marks = mode != BLOOD_NONE;
     memcpy(gibbed->color, censored ? oil_color : colors[mode], sizeof gibbed->color);
     if (!censored && skin->colored)
         memcpy(gibbed->color, skin->color, sizeof skin->color);
+}
+
+/* What names the sheet of a base character: its body, its costume and its mesh. */
+static GibWho who_of(const SharedPlayer *player, uint32_t joints, uint32_t key) {
+    return (GibWho){.joints = joints,
+                    .body = player->actor.team,
+                    .costume = player->record->variant % GIB_COSTUMES, /* the pictures of a model go round the same way */
+                    .triangles = Geometry_ModelPack(key)->index_count / 3};
+}
+
+bool Fighter_BleedsOil(SharedPlayer *player) {
+    if (G_OptionToggle("g_censoredModels"))
+        return true;
+    if (player->actor.type == g_fragTagModelId)
+        return false; /* it is the monkey, whoever it was */
+    const GibSheet *sheet;
+    if (Fighter_LookSheet(player, &sheet))
+        return sheet != NULL && sheet->skin.oil;
+    uint32_t key;
+    const BoxContactPartTable *table = bones_of(player, &key);
+    if (table == NULL)
+        return false;
+    const GibWho who = who_of(player, (uint32_t)table->count, key);
+    GibSkin skin;
+    return GibCast_Skin(&who, &skin) && skin.oil;
 }
 
 /* The gib sheet of who dies, and the matrices from its model to the standing space of the sheet. False for a pack character that has
@@ -973,10 +1000,7 @@ static bool sheet_of(const Fallen *shape, const SharedPlayer *player, GibSheet *
         Pack_GibStance(source, Geometry_ModelPack(shape->key), standing);
         return true;
     }
-    const GibWho who = {.joints = source->joint_count,
-                        .body = player->actor.team,
-                        .costume = player->record->variant % GIB_COSTUMES, /* the pictures of a model go round the same way */
-                        .triangles = Geometry_ModelPack(shape->key)->index_count / 3};
+    const GibWho who = who_of(player, source->joint_count, shape->key);
     if (!GibCast_Sheet(&who, sheet, standing))
         G_Fatal("Fighter: body %d of %u joints in costume %u has no gib sheet", who.body, who.joints, who.costume);
     return true;
@@ -1088,7 +1112,6 @@ static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
     free(shape.base);
     const GoreBlow blow = blow_of(life, tier);
     throw_parts(slot, &cut, &blow);
-    gibbed->color[3] = MARK_ALPHA; /* the flesh is solid and its marks are not */
     burst(gibbed, &cut);
     if (player->roundResetWordB == 0 && !Fighter_PlayContact(player, "gib")) /* a heavy overkill had it already */
         G_SoundAt(SOUND_GIB, player->actor.position0, -1);

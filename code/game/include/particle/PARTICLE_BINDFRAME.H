@@ -14,4 +14,11 @@
  */
 void Particle_BindFrame(void *texture, const struct Shared_AnimFrame *format, u32 flags, s32 frame);
 
+/**
+ * Gives a colour the order of channels of a palette, as the texels of a texture in it have.
+ * @param color The colour, changed in place.
+ * @param palette A TEXTURE_PALETTE value. Green swaps red and green and yellow shows red for both.
+ */
+void Particle_OrderChannels(u8 color[3], s32 palette);
+
 #endif

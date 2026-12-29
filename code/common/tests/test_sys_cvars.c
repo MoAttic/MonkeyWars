@@ -120,6 +120,10 @@ int main(void) {
     Test_Check(!strcmp(Sys_CvarText(registry, "g_bloodColor"), "0") && takes(registry, "g_bloodColor", "2") &&
                    !takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
                "the blood is red (0), green (1) or none (2) and starts red");
+    Test_Check(!strcmp(Sys_CvarText(registry, "g_blood"), "1") && takes(registry, "g_blood", "0") &&
+                   takes(registry, "g_blood", "2") && !takes(registry, "g_blood", "3") && !takes(registry, "g_blood", "-1") &&
+                   !takes(registry, "g_blood", ""),
+               "the amount of blood is off (0), original (1) or high (2) and starts original");
     int layout = -1;
     Test_Check(Sys_CvarInt(registry, "g_twoPlayerLayout", &layout) == MOTECH_OK && layout == 0 &&
                    takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&

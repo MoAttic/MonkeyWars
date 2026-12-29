@@ -137,6 +137,10 @@ void *Particle_GetEffectResource(void *particle) {
 #line 198
 }
 
+s32 Particle_BloodPalette(void) {
+    return g_gameSettings.bloodMode == BLOOD_GREEN ? TEXTURE_PALETTE_GREEN : TEXTURE_PALETTE_STORED;
+}
+
 s32 Particle_TexturePalette(const Shared_Particle *particle) {
     if ((particle->desc->flags & EFFECT_BLOOD_COLORS) == 0U) {
         return TEXTURE_PALETTE_STORED;
@@ -144,7 +148,7 @@ s32 Particle_TexturePalette(const Shared_Particle *particle) {
     if (((u32)particle->flags & 2U) != 0U) {
         return TEXTURE_PALETTE_YELLOW;
     }
-    return g_gameSettings.bloodMode == BLOOD_GREEN ? TEXTURE_PALETTE_GREEN : TEXTURE_PALETTE_STORED;
+    return Particle_BloodPalette();
 }
 
 void Particle_InitializeObjectLinks(void *particle) {

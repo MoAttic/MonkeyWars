@@ -582,7 +582,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"r_texAnimInterp", "0"},
                 {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
-                {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"},
+                {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_trialBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"},
                 {"g_censoredModels", "0"}};
@@ -622,6 +622,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                    s_controls_resets == 0,
                "a turn is no answer");
     put(cvars, "g_gibs", "3");
+    put(cvars, "g_blood", "2");
     put(cvars, MOTECH_CVAR_S_SPATIAL, "0");
     Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
                    s_closed == OPT_PAGE_N64_RESET && s_controls_resets == 1 && s_mirrored == yes,
@@ -923,7 +924,7 @@ static void check_game_tabs(void) {
     static const struct {
         int tab;
         const char *caption;
-    } rows[] = {{0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
+    } rows[] = {{0, "BLOOD COLOR:"}, {0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
                 {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "TRIAL BOT SPLIT SCREEN:"},
                 {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"}, {2, "CENSORED MODELS:"},
                 {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
@@ -1091,6 +1092,22 @@ static void check_menus(bool threaded) {
     }
     reads(gibs, "EXTREME");
 
+    /* BLOOD stands right after BLOOD COLOR, starts ORIGINAL and steps around its three levels. */
+    int color_id = 0, blood_id = 0;
+    static const char *const blood_labels[] = {"ORIGINAL", "HIGH", "OFF"};
+    static const char *const blood_values[] = {"1", "2", "0"};
+    const OptRow *blood_color = row_named(20005, "BLOOD COLOR:", &color_id);
+    const OptRow *blood_level = row_named(20005, "BLOOD:", &blood_id);
+    Test_Check(blood_color && blood_level && blood_id == color_id + 1 && !strcmp(blood_color->cvar, "g_bloodColor") &&
+                   !strcmp(blood_level->cvar, "g_blood"),
+               "the amount of blood has its row under the color");
+    for (int i = 0; i < 3; ++i) {
+        reads(blood_level, blood_labels[i]);
+        holds(cvars, "g_blood", blood_values[i]);
+        Test_Check(Options_RowAdjust(blood_level, 1) == MOTECH_OK, "blood steps");
+    }
+    reads(blood_level, "ORIGINAL");
+
     /* A toggle turns and wraps. */
     const OptRow *fps = row_named(20002, "SHOW FPS:", &id);
     Test_Check(fps && fps->section == 2 && Options_RowValue(fps, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
@@ -1239,7 +1256,7 @@ static void check_menus(bool threaded) {
     Test_Check(turn(20028, id, 1) == MOTECH_OK, "spatial audio turns");
     holds(cvars, MOTECH_CVAR_S_SPATIAL, "0");
     Test_Check(turn(20028, id, 1) == MOTECH_OK, "and turns back");
-    const OptRow *blood = row_named(20005, "BLOOD:", &id);
+    const OptRow *blood = row_named(20005, "BLOOD COLOR:", &id);
     Test_Check(Options_RowValue(blood, text, sizeof text) == MOTECH_OK && !strcmp(text, "RED"),
                "blood starts red");
 
@@ -1285,7 +1302,7 @@ static void check_menus(bool threaded) {
                "a volume of the effects turns and leaves its sound to the page");
     Test_Check(say_of(20028, "SOUND EFFECTS:") == MWUI_SAY_LEVEL && say_of(20028, "MUSIC VOLUME:") == MWUI_SAY_KIND,
                "the page hears a volume of the effects, as on the cartridge, and not the music's");
-    const OptRow *blood_row = row_named(20005, "BLOOD:", &id);
+    const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
     Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    s_mirrored == blood_row,
                "a turned row reaches the setting of the running match");

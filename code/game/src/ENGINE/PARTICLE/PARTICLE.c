@@ -18,6 +18,7 @@
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
@@ -155,19 +156,21 @@ enum { BLAST_SMALL = 1001 };
 static constexpr u32 BLOOD_COLOURED = 0x2000000U; /* a descriptor flag: it takes the blood colour */
 extern char g_actorParticleScene;
 
-/* The mark of a hit: blood in the chosen blood colour and none with blood off, a scorch for a blast and a hole for the
- * rest. */
+static constexpr u32 MACHINE_BLOOD = 2U; /* a flag of a particle: its blood is that of a machine */
+
+/* The mark of a hit: blood in the chosen blood colour, the oil of a machine and neither with blood off, a scorch for a blast
+ * and a hole for the rest. */
 static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
-    static const float red[4] = {0.40f, 0.01f, 0.01f, 0.85f}, green[4] = {0.10f, 0.36f, 0.04f, 0.85f};
     static const float soot[4] = {0.05f, 0.04f, 0.035f, 0.75f}, hole[4] = {0.04f, 0.04f, 0.04f, 0.80f};
     R_DecalKind kind = R_ShotIsBlast(particle->inst.type) ? R_DECAL_SCORCH : R_DECAL_BULLET;
     const float *color = kind == R_DECAL_SCORCH ? soot : hole;
     if (BITS_HAS(desc->flags, BLOOD_COLOURED)) {
-        if (g_gameSettings.bloodMode == 0) {
+        if (g_gameSettings.bloodMode == BLOOD_NONE) {
             return;
         }
-        kind = R_DECAL_BLOOD;
-        color = g_gameSettings.bloodMode == 2 ? green : red;
+        const bool oil = BITS_HAS(particle->flags, MACHINE_BLOOD) || G_OptionToggle("g_censoredModels");
+        kind = Fx_BloodKind(oil);
+        color = Fx_BloodInk(oil);
     }
     (void)Fx_SpawnImpactMark((RibbonWorld *)&g_actorParticleScene, g_currentActorInstance.origin,
                              g_currentActorInstance.normal, kind, color);
@@ -834,7 +837,20 @@ static void hang_flare(Shared_Particle *flare, const LevelActor *owner, f32 *bon
     }
 }
 
+/* BLOOD at HIGH: a shot that bleeds a fighter throws its blood onto the level around it. */
+static void spatter(const Shared_Particle *particle, const LevelActor *struck) {
+    if (g_gameSettings.bloodMode == BLOOD_NONE || G_OptionInt("g_blood") != BLOOD_LEVEL_HIGH) {
+        return;
+    }
+    if (struck->kind != 1 || !BITS_HAS(struck->flags, 0x300000U)) {
+        return;
+    }
+    const bool oil = BITS_HAS(particle->flags, MACHINE_BLOOD) || Fighter_BleedsOil(struck->behavior.animation);
+    Fx_SpatterBlood((RibbonWorld *)&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.direction, oil);
+}
+
 void Particle_HitTarget(void *particle) {
+    enum { FLESH = 4 };
     LiveParticle *actor = particle;
     struct IntPair primary;
     f32 boneMatrix[16];
@@ -870,11 +886,14 @@ void Particle_HitTarget(void *particle) {
         enabled = report_hit(source, actor);
     }
     deliver_struck_effect(actor, source, effect, primary);
-    if (action != 4 && shows_flesh_effect(&actor->particle, source, mode)) {
+    if (action != FLESH && shows_flesh_effect(&actor->particle, source, mode)) {
         deliver_flesh_effect(actor, source, definition);
     }
     if (model != 0xffff) {
         Particle_SpawnChildEffect(actor, model, -8, enabled);
+        if (enabled && action == FLESH) {
+            spatter(&actor->particle, source);
+        }
     }
     if (sound != 0xffff) {
         G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);

@@ -13,6 +13,18 @@ extern bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 n
  * the kind. */
 extern bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, float scale,
                        const float color[4]);
+/** The kind of the mark a wound leaves: the blood of a fighter or the oil of a machine. */
+static inline R_DecalKind Fx_BloodKind(bool oil) {
+    return oil ? R_DECAL_OIL : R_DECAL_BLOOD;
+}
+/** The colour of that mark. Blood shows its own picture, so only the alpha of its colour counts. */
+static inline const float *Fx_BloodInk(bool oil) {
+    static const float blood_ink[4] = {1.0f, 1.0f, 1.0f, 0.85f}, oil_ink[4] = {0.05f, 0.04f, 0.03f, 0.85f};
+    return oil ? oil_ink : blood_ink;
+}
+/** Throws the blood of a shot on past the body it struck: onto the wall behind it and the floor under it, where the level
+ * has them near. The way is that of the shot. */
+extern void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bool oil);
 /** Starts a smoke plume at a blast. */
 extern void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale);
 /** Drops every mark and plume, for a scene that was set up anew. */

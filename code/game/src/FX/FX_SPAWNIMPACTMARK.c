@@ -144,7 +144,7 @@ static constexpr f32 FX_SCORCH_HALF = 40.0f;
 static R_DecalShape MarkShape(R_DecalKind kind) {
     R_DecalShape shape = {.kind = kind};
 
-    if (kind == R_DECAL_BLOOD) {
+    if (kind == R_DECAL_BLOOD || kind == R_DECAL_OIL) {
         const FxBloodPicture blood = Fx_BloodPictureOf(g_world.batchSlotPool.resource);
         shape.half_width = blood.half_width;
         shape.half_height = blood.half_height;
@@ -178,6 +178,71 @@ bool Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, 
     }
     g_particleQuadDisplayListState = 1;
     return true;
+}
+
+/* How far the blood of a shot flies past the body, in game units, and the size of its marks as a share of the splatter. */
+static constexpr float FX_SPATTER_REACH = 300.0f;
+static constexpr float FX_SPATTER_SCALE = 0.6f;
+
+/* Where blood that flies from a place along a way of length 1 first meets the front of a triangle within its reach. */
+static bool SpatterHit(const MoTechLevelMesh *mesh, MoTechVec3 from, MoTechVec3 way, MoTechVec3 *point, MoTechVec3 *normal) {
+    float nearest = FX_SPATTER_REACH;
+    bool found = false;
+
+    for (u32 i = 0; i < mesh->triangle_count; i++) {
+        const uint32_t *corner = &mesh->indices[(size_t)i * 3];
+        const MoTechVec3 a = mesh->vertices[corner[0]];
+        const MoTechVec3 ab = motech_vec3_sub(mesh->vertices[corner[1]], a);
+        const MoTechVec3 ac = motech_vec3_sub(mesh->vertices[corner[2]], a);
+        const MoTechVec3 out = motech_vec3_cross(ab, ac);
+        const float facing = -motech_vec3_dot(out, way);
+        if (!(facing > 0.0f)) {
+            continue;
+        }
+        const MoTechVec3 gone = motech_vec3_sub(from, a);
+        const MoTechVec3 turned = motech_vec3_cross(gone, way);
+        const float along = motech_vec3_dot(gone, out) / facing;
+        const float u = motech_vec3_dot(ac, turned);
+        const float v = -motech_vec3_dot(ab, turned);
+        if (u < 0.0f || v < 0.0f || u + v > facing || along < 0.0f || along > nearest) {
+            continue;
+        }
+        nearest = along;
+        *normal = motech_vec3_normalize(out);
+        found = true;
+    }
+    *point = motech_vec3_add(from, motech_vec3_scale(way, nearest));
+    return found;
+}
+
+void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bool oil) {
+    enum { WAYS = 2 };
+    const MoTechVec3 from = motech_vec3(place.x, place.y, place.z);
+    const MoTechVec3 on = motech_vec3_normalize(motech_vec3(way.x, way.y, way.z));
+    /* The drops that fall short land a little behind the body. */
+    const MoTechVec3 fall = motech_vec3_normalize(motech_vec3(0.5f * on.x, 0.5f * on.y - 1.0f, 0.5f * on.z));
+    const MoTechVec3 ways[WAYS] = {on, fall};
+    const float low[3] = {place.x - FX_SPATTER_REACH, place.y - FX_SPATTER_REACH, place.z - FX_SPATTER_REACH};
+    const float high[3] = {place.x + FX_SPATTER_REACH, place.y + FX_SPATTER_REACH, place.z + FX_SPATTER_REACH};
+    MoTechVec3 point[WAYS];
+    MoTechVec3 normal[WAYS];
+    bool struck[WAYS];
+    MoTechLevelMesh mesh;
+
+    if (!GroundInGameUnits(low, high, &mesh)) {
+        return;
+    }
+    /* A mark reads the ground anew, so every way is followed before the first mark is laid. */
+    for (s32 i = 0; i < WAYS; i++) {
+        struck[i] = SpatterHit(&mesh, from, ways[i], &point[i], &normal[i]);
+    }
+    for (s32 i = 0; i < WAYS; i++) {
+        if (struck[i]) {
+            (void)Fx_LayMark(scene, (CVector3){point[i].x, point[i].y, point[i].z},
+                             (CVector3){normal[i].x, normal[i].y, normal[i].z}, Fx_BloodKind(oil), FX_SPATTER_SCALE,
+                             Fx_BloodInk(oil));
+        }
+    }
 }
 
 void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale) {

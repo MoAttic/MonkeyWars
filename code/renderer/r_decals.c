@@ -7,7 +7,8 @@
 #include "r_rig.h"
 
 /* How far the box of each kind reaches from the hit plane, in metres. */
-static constexpr float DEPTH_METRES[R_DECAL_KINDS] = {0.15f, 0.25f, 0.35f};
+static constexpr float DEPTH_METRES[R_DECAL_KINDS] = {
+    [R_DECAL_BULLET] = 0.15f, [R_DECAL_BLOOD] = 0.25f, [R_DECAL_SCORCH] = 0.35f, [R_DECAL_OIL] = 0.25f};
 static constexpr float LEAST_FACING = 0.35f;
 static constexpr float LIFT_METRES = 0.004f;
 static constexpr float UNITS = (float)R_RIG_UNITS_PER_METRE;

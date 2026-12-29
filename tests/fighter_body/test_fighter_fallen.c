@@ -63,19 +63,22 @@ typedef struct Spray {
 typedef struct Mark {
     MoTechVec3 place, normal;
     float scale;
-    float color[4];
+    R_DecalKind kind;
+    float alpha;
 } Mark;
 static Spray s_sprays[BLOOD_MOST];
 static Mark s_marks[BLOOD_MOST];
 static int s_spray_count, s_mark_count;
 struct RibbonWorld g_actorParticleScene;
 bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalKind kind, float scale, const float color[4]) {
-    Test_Check(scene == &g_actorParticleScene && kind == R_DECAL_BLOOD && s_mark_count < BLOOD_MOST, "a mark of blood");
+    Test_Check(scene == &g_actorParticleScene && s_mark_count < BLOOD_MOST, "a mark in the scene");
+    Test_Check(kind == R_DECAL_BLOOD || kind == R_DECAL_OIL, "of blood or of oil");
     Mark *mark = &s_marks[s_mark_count++];
     mark->place = motech_vec3(position.x / 100, position.y / 100, position.z / 100);
     mark->normal = motech_vec3(normal.x, normal.y, normal.z);
     mark->scale = scale;
-    memcpy(mark->color, color, sizeof mark->color);
+    mark->kind = kind;
+    mark->alpha = color[3];
     return true;
 }
 static int sprays_of(int kind) {
@@ -107,7 +110,9 @@ const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count) {
 
 /* The gib sheet of the fake model, in its own units from the ground: the hip is the torso, the chest the head and the leg a leg. The
  * test says whether a fighter has one and whether it is a machine. */
-static bool s_comes_apart = true, s_machine;
+static bool s_comes_apart = true, s_machine, s_colored;
+static bool s_worn; /* the player wears a look with this sheet */
+static const GibSheet *s_worn_sheet;
 bool Fighter_PlayContact(SharedPlayer *player, const char *cue) {
     (void)player, (void)cue;
     return false; /* no look here brings a gib sound */
@@ -116,10 +121,21 @@ bool Fighter_ComesApart(const SharedPlayer *player) {
     (void)player;
     return s_comes_apart;
 }
+bool Fighter_LookSheet(const SharedPlayer *player, const GibSheet **sheet) {
+    (void)player;
+    if (s_worn)
+        *sheet = s_worn_sheet;
+    return s_worn;
+}
+bool GibCast_Skin(const GibWho *who, GibSkin *skin) {
+    Test_Check(who->joints == BONES && who->body == 0 && who->costume == 0, "the body and the costume of who is hit");
+    *skin = (GibSkin){.oil = s_machine};
+    return true;
+}
 static const float HEIGHTS[BONES] = {0, 45, 60, 42.5f}; /* where its bones stand */
 bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
     Test_Check(who->joints == BONES && who->body == 0 && who->costume == 0, "the body and the costume of who died");
-    *sheet = (GibSheet){.owners = {[CHEST] = GIB_HEAD, [LEG] = GIB_LEFT_LEG}, .skin = {.texture = "flesh", .oil = s_machine}};
+    *sheet = (GibSheet){.owners = {[CHEST] = GIB_HEAD, [LEG] = GIB_LEFT_LEG}, .skin = {.texture = "flesh", .colored = s_colored, .oil = s_machine}};
     for (int part = 0; part < GIB_PARTS; part++)
         sheet->regions[part] = (GibRegion){{-99, -99, -99}, {99, 99, 99}, {0, 66, 0}, {0, 1, 0}};
     sheet->regions[GIB_LEFT_LEG].point.y = 36;
@@ -830,14 +846,12 @@ static void check_jets_at_parts(void) {
 }
 
 /* What the marks of a fight have in common, and how many there are of a size. */
-static int marks_of(float scale, const float color[3]) {
+static int marks_of(float scale, R_DecalKind kind) {
     int count = 0;
     for (int i = 0; i < s_mark_count; i++) {
         const Mark *mark = &s_marks[i];
         Test_Check(fabsf(mark->place.y) < 0.01f && mark->normal.y > 0.99f, "a mark lies on the floor");
-        Test_Check(mark->color[0] == color[0] && mark->color[1] == color[1] && mark->color[2] == color[2] &&
-                       mark->color[3] > 0.5f && mark->color[3] < 1,
-                   "in the colour of the wounds");
+        Test_Check(mark->kind == kind && mark->alpha > 0.5f && mark->alpha < 1, "of what the wounds bleed");
         count += fabsf(mark->scale - scale) < 0.001f;
     }
     return count;
@@ -895,31 +909,62 @@ static void check_large_part(void) {
     Test_Check(s_part_draws == 3 && highest > 0.8f, "one of them is large");
 }
 
+/* Who bleeds oil: a machine by the skin of its body or of its look, and everyone with CENSORED MODELS. */
+static void check_oil(void) {
+    static const GibSheet metal = {.skin = {.oil = true}}, flesh;
+    SharedPlayer *player = &s_players[0];
+    begin();
+    Test_Check(!Fighter_BleedsOil(player), "flesh bleeds blood");
+    s_censored = true;
+    Test_Check(Fighter_BleedsOil(player), "CENSORED MODELS bleed oil");
+    s_censored = false;
+    s_machine = true;
+    Test_Check(Fighter_BleedsOil(player), "a machine does");
+    s_worn = true;
+    s_worn_sheet = &flesh;
+    Test_Check(!Fighter_BleedsOil(player), "the look of flesh over it does not");
+    s_worn_sheet = NULL;
+    Test_Check(!Fighter_BleedsOil(player), "nor does a look without a sheet");
+    s_machine = false;
+    s_worn_sheet = &metal;
+    Test_Check(Fighter_BleedsOil(player), "the look of a machine does");
+    const u16 type = player->actor.type;
+    player->actor.type = (u16)g_fragTagModelId;
+    Test_Check(!Fighter_BleedsOil(player), "the monkey is flesh, whoever it was");
+    player->actor.type = type;
+    s_worn = false;
+}
+
 static void check_blood(void) {
-    static const float red[3] = {0.45f, 0.02f, 0.02f}, green[3] = {0.08f, 0.35f, 0.05f}, oil[3] = {0.05f, 0.04f, 0.03f};
     for (int gibs = 0; gibs <= 1; gibs++)
         Test_Check(bleed_out(gibs, BLOOD_RED, false) == 0 && s_mark_count == 0, "OFF and ORIGINAL split nobody and mark nothing");
 
     Test_Check(bleed_out(2, BLOOD_RED, false) > 0, "HIGH trails");
     const int high = s_mark_count;
-    Test_Check(high >= 3 && marks_of(0.8f, red) == high, "each part leaves marks of one size at HIGH");
+    Test_Check(high >= 3 && marks_of(0.8f, R_DECAL_BLOOD) == high, "each part leaves marks of one size at HIGH");
 
     Test_Check(bleed_out(3, BLOOD_RED, false) > 0, "EXTREME trails");
-    const int strikes = marks_of(1.4f, red), drips = marks_of(0.6f, red);
+    const int strikes = marks_of(1.4f, R_DECAL_BLOOD), drips = marks_of(0.6f, R_DECAL_BLOOD);
     (void)printf("marks: %d at HIGH, %d and %d drips at EXTREME\n", high, strikes, drips);
     Test_Check(strikes >= 3 && drips >= 3 && strikes + drips == s_mark_count, "larger ones at EXTREME, and drips under each part");
     Test_Check(s_mark_count > high, "and more of them");
 
     (void)bleed_out(3, BLOOD_GREEN, false);
-    Test_Check(s_mark_count > 0 && marks_of(1.4f, green) > 0, "GREEN blood leaves green marks");
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, R_DECAL_BLOOD) > 0, "GREEN blood leaves marks of blood");
     (void)bleed_out(3, BLOOD_RED, true);
-    Test_Check(s_mark_count > 0 && marks_of(1.4f, oil) > 0, "CENSORED MODELS leave oil");
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, R_DECAL_OIL) > 0, "CENSORED MODELS leave oil");
     s_machine = true;
     begin();
     s_gibs = 3;
     rocket_kill();
     Test_Check(s_spray_count > 0 && s_sprays[0].flags == 3, "a machine bleeds oil");
+    step(120);
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, R_DECAL_OIL) > 0, "and marks the level with it");
     s_machine = false;
+    s_colored = true;
+    (void)bleed_out(3, BLOOD_RED, false);
+    Test_Check(s_mark_count > 0 && marks_of(1.4f, R_DECAL_BLOOD) > 0, "a gib skin with a colour of its own still leaves blood");
+    s_colored = false;
     (void)bleed_out(3, BLOOD_NONE, false);
     Test_Check(s_mark_count == 0, "no blood leaves no mark");
     check_large_part();
@@ -1080,6 +1125,7 @@ int main(void) {
     check_pack_gibs();
     check_glide();
     check_blood();
+    check_oil();
     check_grounded();
     check_skin_lies();
     check_reads();

@@ -255,14 +255,16 @@ int G_PauseStartAction(const MwuiAction *action) {
 /* The rest of the settings unit's callees. No action of this test reaches an options row, a join
  * entry or a cheat. */
 const OptRow *Options_RowFind(const char *cvar) {
-    static const OptRow blood = {.cvar = "g_bloodColor"};
-    return strcmp(cvar, "g_bloodColor") == 0 ? &blood : nullptr;
+    static const OptRow rows[] = {{.cvar = "g_bloodColor"}, {.cvar = "g_blood"}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i)
+        if (strcmp(cvar, rows[i].cvar) == 0)
+            return &rows[i];
+    return nullptr;
 }
 
-static int s_row_index;
+static int s_row_index, s_blood_level = BLOOD_LEVEL_ORIGINAL;
 int Options_RowIndex(const OptRow *row) {
-    (void)row;
-    return s_row_index;
+    return strcmp(row->cvar, "g_blood") == 0 ? s_blood_level : s_row_index;
 }
 
 float Options_RowLevel(const OptRow *row) {
@@ -468,6 +470,7 @@ static void the_console_stands_with_the_pause(void) {
 /** A turned blood color reaches the running match, and a row with no cvar changes nothing. */
 static void rows_reach_the_match(void) {
     const OptRow blood = {.cvar = "g_bloodColor"};
+    const OptRow amount = {.cvar = "g_blood"};
     const OptRow bare = {0};
     g_gameSettings.bloodMode = 1;
     Test_Check(G_OptionRowMirror(&bare) == MOTECH_OK && g_gameSettings.bloodMode == 1, "a row with no cvar is left alone");
@@ -477,6 +480,14 @@ static void rows_reach_the_match(void) {
                    "the match takes the blood color of the label");
     }
     Test_Check(G_OptionRowMirror(&blood) == MOTECH_ERR_INVALID && g_gameSettings.bloodMode == BLOOD_NONE, "no such label");
+    s_row_index = 1;
+    for (s_blood_level = BLOOD_LEVEL_OFF; s_blood_level < BLOOD_LEVELS; s_blood_level++) {
+        const u8 shown = s_blood_level == BLOOD_LEVEL_OFF ? BLOOD_NONE : BLOOD_GREEN;
+        Test_Check(G_OptionRowMirror(&amount) == MOTECH_OK && g_gameSettings.bloodMode == shown,
+                   "OFF takes the blood out of the match and the other levels show its color");
+    }
+    Test_Check(G_OptionRowMirror(&amount) == MOTECH_ERR_INVALID, "no such level");
+    s_blood_level = BLOOD_LEVEL_ORIGINAL;
     s_row_index = 0;
 
     /* A preset lets the match follow every setting it wrote, and a setting with no row changes nothing. */

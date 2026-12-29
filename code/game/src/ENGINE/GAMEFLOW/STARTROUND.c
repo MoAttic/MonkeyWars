@@ -137,10 +137,11 @@ void Session_StartRound(GameSession *session) {
     game = &g_gameSettings;
     game->local = 1;
     game->mode1E = COM_SEAT_MAX;
-    /* The saved BLOOD choice reaches the match here. The options row only carries a change made while it runs. */
-    const int blood = G_OptionInt("g_bloodColor");
-    if (!Shared_BloodChoiceTake(game, blood)) {
-        G_Fatal("the option cvar g_bloodColor holds %d, which names no blood color", blood);
+    /* The saved blood choices reach the match here. The options rows only carry a change made while it runs. */
+    const int color = G_OptionInt("g_bloodColor");
+    const int level = G_OptionInt("g_blood");
+    if (!Shared_BloodTake(game, color, level)) {
+        G_Fatal("the option cvars g_bloodColor and g_blood hold %d and %d, which name no blood", color, level);
     }
     BossMatch_RoundStart();
     ResetSessionPlayerPools(session, game->mode1E, 0);

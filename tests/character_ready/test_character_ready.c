@@ -954,6 +954,7 @@ static void open_trial(int place, int players, bool bot) {
     fresh_game();
     const Headcount count = {bot ? 1 : players, bot ? players - 1 : 0};
     s_select.trial = (UI_SelectTrial){0};
+    (void)UI_ScreenOpen(TRIALS_NEXT_MAIN); /* the main menu lies under the pages of the Trials */
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
     Test_Check(G_TrialsList(true, &list) == MOTECH_OK && list.count == 5 &&
                    act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK &&

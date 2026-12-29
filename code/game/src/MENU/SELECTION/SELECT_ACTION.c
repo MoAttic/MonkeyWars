@@ -281,12 +281,15 @@ static int leave_characters(int player) {
     if (g_characterSelectionMenu) {
         (void)Selection_DestroyCharacterSelectionMenu();
     }
-    /* A Trial, and a match that ended, leave no page under this one. */
     const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
+    if (closed != MOTECH_OK) {
         return closed;
     }
-    return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
+    if (Menu_InTrial()) { /* its pages take the place of each other, so only the main menu can lie under this one */
+        return UI_ScreenOpen(TRIALS_OWNER_PLAYERS);
+    }
+    /* A match that ended leaves no page under this one. */
+    return UI_ScreenTop(UI_LAYER_MENU) >= 0 ? MOTECH_OK : UI_ScreenOpen(SELECT_NEXT_MAIN_MENU);
 }
 
 /**

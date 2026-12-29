@@ -262,9 +262,10 @@ static void test_pickup_stage_room(void)
     build_nodes(NODES);
     for (int i = 1; i <= 20; ++i) link_nodes(0, i, 6);
     selection.word1C0 = 0;
-    selection.node1BC = 10;
+    selection.node1BC = AI_CANDIDATE_SLOTS;
     selection.mode = 1;
-    Test_Check(Nav_AdvancePickupRouteSelection(&selection) == 0 && selection.value1C8 == 10 && selection.node1BC == 11,
+    Test_Check(Nav_AdvancePickupRouteSelection(&selection) == 0 && selection.value1C8 == AI_CANDIDATE_SLOTS &&
+                   selection.node1BC == AI_CANDIDATE_SLOTS + 1,
                "a selection takes no more stages than it holds");
 
     selection = (AiController){.word1C0 = 50, .node1BC = 1, .value1C8 = 1, .mode = 1};

@@ -17,7 +17,7 @@
    Nav_InsertPickupRouteNode on the stage right after it and Nav_ComputeScaledPointCentroid on the one after that. */
 /* Navigation selection/list/node canonical ownership remains unresolved. */
 
-enum { NAV_PICKUP_STAGES = 10 };
+enum { NAV_PICKUP_STAGES = AI_CANDIDATE_SLOTS };
 _Static_assert(sizeof(((AiController *)0)->stages) / sizeof(((AiController *)0)->stages[0]) == NAV_PICKUP_STAGES,
                "a selection's stages");
 
@@ -40,7 +40,7 @@ s32 Nav_AdvancePickupRouteSelection(AiController *sel)
     if (sel->word1C0 != -1 && sel->value1C8 == 0) {
         for (i = 0; i < list->m_nNavLinks; i++) {
             node = (Link *)Portal_GetStridedTableEntry((CNavData *)list, i);
-            /* One stage per link, and the selection holds ten. */
+            /* One stage per link, as many as the selection holds. */
             if (node->from == sel->word1C0 && node->type == 6 && sel->value1C8 < NAV_PICKUP_STAGES) {
                 sel->value1C8++;
             }

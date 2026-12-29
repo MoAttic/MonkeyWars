@@ -46,7 +46,7 @@ void Nav_SetLinkedActorNodeCosts(char *actor) {
 
     if (table != 0) {
         value = g_linkedActorNodeDefaultCost;
-        for (i = 0; i < 10; i++) {
+        for (i = 0; i < AI_CANDIDATE_SLOTS; i++) {
             LevelActor *a = ((AiController *)actor)->candidates[i];
             if (a) {
                 SharedPlayer *player = a->behavior.animation;

@@ -56,7 +56,7 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->routeState = -1;
     ai->patrolRoute = -1;
     ai->patrolRoutePosition = 0;
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < AI_CANDIDATE_SLOTS; i++) {
         ai->candidates[i] = 0;
         ai->candidateAccepted[i] = ai->candidateDistances[i] = 0;
     }

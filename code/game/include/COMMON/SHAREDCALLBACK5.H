@@ -9,6 +9,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
+#include "qcommon/com_seat.h"
 
 extern float g_difficultyAimAmountScale;
 
@@ -72,7 +73,8 @@ struct NavigationStage {
     f32 distance;
 };
 /* The enemies a bot weighs at once, and the effect flag of a player no bot sees. */
-enum { AI_CANDIDATE_SLOTS = 10, PLAYER_FX_CLOAKED = 0x20 };
+/* A bot weighs the player of every other seat. */
+enum { AI_CANDIDATE_SLOTS = COM_SEAT_MAX, PLAYER_FX_CLOAKED = 0x20 };
 typedef struct AiController {
     void *player;
 #line 119
@@ -93,8 +95,9 @@ typedef struct AiController {
     s32 candidateAccepted[AI_CANDIDATE_SLOTS]; /* 0x6C */
     s32 candidateDistances[AI_CANDIDATE_SLOTS]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
     s32 routeState; /* 0xBC */
-    struct NavigationStage stages[10]; /* 0xC0 */
-    CVector3 stageDirections[10]; /* 0x138 */
+    /* The directions of the stages are summed over the candidates, so there are as many. */
+    struct NavigationStage stages[AI_CANDIDATE_SLOTS]; /* 0xC0 */
+    CVector3 stageDirections[AI_CANDIDATE_SLOTS]; /* 0x138 */
     CVector3 home; /* 0x1B0 */
     s32 node1BC; /* 0x1BC: goal node, reset to 0xFFFF by the player route init */
     s32 word1C0; /* 0x1C0: set to -1 by the pickup goal reset */

@@ -24,7 +24,6 @@ extern s32 Route_GetRouteRelation(void *table, s32 from, s32 to);
 s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index);
 
 enum {
-    MATCH_SEATS = 8,
     HEALTH_POINT = 256, /* health is 24.8 fixed point */
     NO_DISTANCE = -1,
     TRIAL_HUNTER = 12, /* the trial character that hunts its target wherever it is */
@@ -51,7 +50,7 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
         self->candidateDistances[i] = NO_DISTANCE;
     }
     s32 count = 0;
-    for (u32 seat = 0; seat < MATCH_SEATS; ++seat) {
+    for (u32 seat = 0; seat < COM_SEAT_MAX; ++seat) {
         SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, seat);
         if (!other || other == player || other->health < HEALTH_POINT) continue;
         if (g_gameSettings.counters.teams && other->record->rank == player->record->rank) continue;

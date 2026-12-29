@@ -24,7 +24,7 @@ extern s32 Nav_CollectEnemyTargets(AiController *self);
 extern s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index);
 extern s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller);
 
-enum { SEATS = 8, SLOTS = 10, PLAYER_ACTOR = 0x300000 };
+enum { SEATS = COM_SEAT_MAX, SLOTS = AI_CANDIDATE_SLOTS, PLAYER_ACTOR = 0x300000 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
@@ -146,7 +146,7 @@ static void collection_counts(void) {
         s_players[i].record->rank = (u8)(i % 2);
     }
     (void)Nav_CollectEnemyTargets(&s_brains[0]);
-    Test_Check(s_brains[0].candidateCount == 4, "a full team match has four enemies");
+    Test_Check(s_brains[0].candidateCount == SEATS / 2, "in a full team match the other half are enemies");
     for (int i = 0; i < SEATS; ++i) {
         s_players[i].record->rank = 0;
     }

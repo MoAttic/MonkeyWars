@@ -371,6 +371,9 @@ static int trials_list(const MwuiAction *action) {
     if (!accept) {
         return MOTECH_OK;
     }
+    if (action->id < TRIALS_ID_LIST_FIRST) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
     const TrialsCampaign *campaign = TrialsCampaign_At(action->id - TRIALS_ID_LIST_FIRST);
     if (campaign == nullptr) {
         return MOTECH_ERR_NOT_FOUND;

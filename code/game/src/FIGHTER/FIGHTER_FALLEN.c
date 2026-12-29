@@ -6,7 +6,8 @@
  * bone of its cartridge model is the box around the skin it shows, and its own death animation pulls them.
  *
  * g_gibs at HIGH or EXTREME splits a fighter that is blown up or killed far past death into six parts instead: each is a
- * model of its own, cut from the one it showed, and flies as a box in the same world.
+ * model of its own, cut from the one it showed by its gib sheet, and flies as a box in the same world. A pack character without
+ * a sheet stays whole.
  *
  * The renderer glides a body and a part from tick to tick by the poses their draws publish under their addresses, and their
  * contact shadows by the step of their place. A new one is cut, as its memory may have held one that was drawn last tick.
@@ -44,6 +45,7 @@
 #include "fighter/doll_hang.h"
 #include "fighter/doll_skeleton.h"
 #include "fighter/fighter_force.h"
+#include "fighter/gib_cast.h"
 #include "fighter/gib_split.h"
 #include "fighter/gore.h"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
@@ -62,7 +64,6 @@ extern void Geometry_InvalidateMaterialKeys(void);
 extern void TextLoad_ResetTextureCache(void);
 extern s32 g_playerSpecialModelIds[3];
 extern s32 Player_GetMaxHealth(void *player);
-extern s32 Gobjinst_GetModelRenderMode(void *actor);
 extern CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction);
 extern char g_actorParticleScene;
 
@@ -76,7 +77,6 @@ enum {
     NODE_IN_USE = 0x600,    /* both use flags of a cache node, so marking it in use does nothing */
     CHARACTER_TAL_SET = 14, /* he rises from his death again */
     FIGURES = 16,           /* split fighters that lie at once */
-    MODE_METAL = 5,         /* the render mode of a robot */
     EFFECT_SPLASH = 31,     /* the splash of a hit on flesh */
     EFFECT_JET = 138,       /* the jet out of a neck that the Bore opened */
     SOUND_GIB = 2555
@@ -746,7 +746,7 @@ static bool mortal_body(const SharedPlayer *player) {
 
 bool Fighter_KeepsGibBurst(const SharedPlayer *player) {
     const GoreTier tier = tier_now();
-    const bool stays_whole = tier.split && !mortal_body(player);
+    const bool stays_whole = tier.split && !(mortal_body(player) && Fighter_ComesApart(player));
     return tier.stock || stays_whole;
 }
 
@@ -943,51 +943,59 @@ static void mark(const Gibbed *gibbed, const MoTechRayHit *hit, float scale) {
     (void)Fx_LayMark((RibbonWorld *)&g_actorParticleScene, units(hit->point), normal, R_DECAL_BLOOD, scale, gibbed->color);
 }
 
-/* The colour of the cut flesh and of the marks: BLOOD COLOR, and dark oil for a robot or with CENSORED MODELS. The match shows
- * no blood effect at NONE, so nothing marks the level then either. */
-static void paint_wounds(Gibbed *gibbed, SharedPlayer *player) {
+/* The colour of the cut flesh and of the marks: that of the gib skin, else BLOOD COLOR, and dark oil for a machine or with CENSORED
+ * MODELS. The match shows no blood effect at NONE, so nothing marks the level then either. */
+static void paint_wounds(Gibbed *gibbed, const GibSkin *skin) {
     static const float colors[][4] = {[BLOOD_NONE] = {0.22f, 0.2f, 0.2f, 1.0f},
                                       [BLOOD_RED] = {0.45f, 0.02f, 0.02f, 1.0f},
                                       [BLOOD_GREEN] = {0.08f, 0.35f, 0.05f, 1.0f}};
     static const float oil_color[4] = {0.05f, 0.04f, 0.03f, 1.0f};
-    const bool oil = G_OptionToggle("g_censoredModels") || Gobjinst_GetModelRenderMode(player) == MODE_METAL;
+    const bool censored = G_OptionToggle("g_censoredModels") != 0;
     const u8 mode = g_gameSettings.bloodMode;
     if (mode > BLOOD_GREEN)
         G_Fatal("Fighter: %u is no blood color", mode);
-    gibbed->blood = oil ? 3 : 1;
+    gibbed->blood = censored || skin->oil ? 3 : 1;
     gibbed->marks = mode != BLOOD_NONE;
-    memcpy(gibbed->color, oil ? oil_color : colors[mode], sizeof gibbed->color);
+    memcpy(gibbed->color, censored ? oil_color : colors[mode], sizeof gibbed->color);
+    if (!censored && skin->colored)
+        memcpy(gibbed->color, skin->color, sizeof skin->color);
 }
 
-/* The models of the parts, from the pose the fighter shows as it dies. */
-static void cut_fighter(const Fallen *shape, SharedPlayer *player, const float color[4], GibCut *cut) {
+/* The gib sheet of who dies, and the matrices from its model to the standing space of the sheet. False for a pack character that has
+ * none. */
+static bool sheet_of(const Fallen *shape, const SharedPlayer *player, GibSheet *sheet, float (*standing)[16]) {
+    const Pack_Fighter *source = shape->look.source;
+    if (shape->look.rig != NULL) {
+        if (source->gibs == NULL)
+            return false;
+        *sheet = *source->gibs;
+        Pack_GibStance(source, standing);
+        return true;
+    }
+    const GibWho who = {.joints = source->joint_count, .body = player->actor.team, .costume = player->record->variant};
+    if (!GibCast_Sheet(&who, sheet, standing))
+        G_Fatal("Fighter: body %d of %u joints in costume %u has no gib sheet", who.body, who.joints, who.costume);
+    return true;
+}
+
+/* The models of the parts, from the pose the fighter shows as it dies. source holds the sheet and the standing space. */
+static void cut_fighter(const Fallen *shape, SharedPlayer *player, GibSource source, GibCut *cut) {
     static float posed[MOTECH_SKELETON_MAX_JOINTS][16];
     static Record records[MOTECH_SKELETON_MAX_JOINTS];
-    static int32_t parents[MOTECH_SKELETON_MAX_JOINTS];
-    static MoTechVec3 joints[MOTECH_SKELETON_MAX_JOINTS];
     const uint32_t count = shape->look.source->joint_count;
     const Record *shown = records;
     if (shape->look.rig != NULL)
         Fighter_LookRecords(&shape->look, shape->look.current, records);
     else
         shown = records_of(player);
-    for (uint32_t i = 0; i < count; ++i) {
+    for (uint32_t i = 0; i < count; ++i)
         Graphu64_UnpackFixedMatrix(posed[i], (void *)shown[i]);
-        parents[i] = shape->look.source->joints[i].parent;
-        joints[i] = shape->look.current[i].position;
-    }
-    const float yaw = player->actor.yaw + HALF_TURN;
-    const Pack_Model *model = Geometry_ModelPack(shape->key);
-    bool *drawn = shown_parts(player->record, model);
-    GibSource source = {.model = model,
-                        .drawn = drawn,
-                        .posed = (const float (*)[16])posed,
-                        .parents = parents,
-                        .joints = joints,
-                        .bone_count = count,
-                        .units = UNITS,
-                        .right = {-cosf(yaw), 0.0f, sinf(yaw)}}; /* a model faces +z, so its left hand is at +x */
-    memcpy(source.cap_color, color, sizeof source.cap_color);
+    source.model = Geometry_ModelPack(shape->key);
+    bool *drawn = shown_parts(player->record, source.model);
+    source.drawn = drawn;
+    source.posed = (const float (*)[16])posed;
+    source.bone_count = count;
+    source.units = UNITS;
     const int status = Gib_Cut(&source, cut);
     free(drawn);
     check(status, "the cut");
@@ -1003,19 +1011,6 @@ static GoreBlow blow_of(const Life *life, const GoreTier *tier) {
     return blow;
 }
 
-/* Where the torso bleeds, in the space of its box: at the first part that was cut from it. */
-static MoTechVec3 socket_of(const GibCut *cut) {
-    const GibBox *torso = &cut->boxes[GIB_TORSO];
-    for (size_t part = GIB_HEAD; part < GIB_PARTS; ++part) {
-        const GibBox *box = &cut->boxes[part];
-        if (!box->drawn)
-            continue;
-        const MoTechVec3 place = motech_vec3_add(box->center, motech_quat_rotate(box->rotation, cut->wounds[part]));
-        return motech_quat_rotate(motech_quat_inverse(torso->rotation), motech_vec3_sub(place, torso->center));
-    }
-    return (MoTechVec3){0.0f, 0.0f, 0.0f};
-}
-
 /* Throws the parts that have a model and gives each its place in the draw. */
 static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
     Gibbed *gibbed = s_gibbed[slot];
@@ -1028,7 +1023,7 @@ static void throw_parts(size_t slot, GibCut *cut, const GoreBlow *blow) {
         Piece *piece = &gibbed->piece[part];
         check(motech_debris_spawn(world.api, world.world, &throws.list[i], &piece->body), "the throw of a part");
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)piece);
-        piece->wound = part == GIB_TORSO ? socket_of(cut) : cut->wounds[part];
+        piece->wound = cut->wounds[part];
         piece->half = cut->boxes[part].half;
         piece->velocity = motech_vec3_scale(throws.list[i].impulse, 1.0f / throws.list[i].body.mass);
         const uint32_t key = key_of(slot, part);
@@ -1064,10 +1059,12 @@ static size_t gib_slot(void) {
     return oldest;
 }
 
-/* False when the player shows no model that can come apart. */
+/* False when the player shows no model that can come apart, or one without a gib sheet. */
 static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
     Fallen shape = {0};
-    if (!dress_fallen(&shape, player, life->place))
+    static float standing[MOTECH_SKELETON_MAX_JOINTS][16];
+    GibSheet sheet;
+    if (!dress_fallen(&shape, player, life->place) || !sheet_of(&shape, player, &sheet, standing))
         return false;
     const size_t slot = gib_slot();
     Gibbed *gibbed = calloc(1, sizeof *gibbed);
@@ -1079,9 +1076,11 @@ static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
                        .tier = *tier,
                        .start_y = player->actor.position0.y};
     s_gibbed[slot] = gibbed;
-    paint_wounds(gibbed, player);
+    paint_wounds(gibbed, &sheet.skin);
+    GibSource source = {.sheet = &sheet, .standing = (const float (*)[16])standing};
+    memcpy(source.color, gibbed->color, sizeof source.color);
     GibCut cut;
-    cut_fighter(&shape, player, gibbed->color, &cut);
+    cut_fighter(&shape, player, source, &cut);
     free(shape.base);
     const GoreBlow blow = blow_of(life, tier);
     throw_parts(slot, &cut, &blow);
@@ -1106,7 +1105,8 @@ static void die(SharedPlayer *player, Life *life, bool ragdoll) {
     const GoreTier tier = tier_now();
     if (splits(player, life, &tier) && come_apart(player, life, &tier))
         return;
-    if (ragdoll && !(tier.stock && player->roundResetWordB != 0))
+    const bool burst = player->roundResetWordB != 0 && Fighter_KeepsGibBurst(player);
+    if (ragdoll && !burst)
         fall(player, life);
 }
 

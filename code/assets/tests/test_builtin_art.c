@@ -31,6 +31,12 @@ static void check_shipped(MoTechVfs *vfs)
                    picture.height == 256,
                "the veiled totem is 256 by 256");
     Pack_ImageFree(&picture);
+    static const char *const cuts[] = {BUILTIN_FLESH_PICTURE, BUILTIN_METAL_PICTURE, BUILTIN_EMBER_PICTURE};
+    for (size_t i = 0; i < sizeof cuts / sizeof cuts[0]; ++i) {
+        Test_Check(Builtin_ImageLoad(vfs, cuts[i], &picture) == MOTECH_OK && picture.width == 128 && picture.height == 128,
+                   "the skin of a cut is 128 by 128");
+        Pack_ImageFree(&picture);
+    }
 }
 
 /** Writes a file that is neither a model nor a picture. */

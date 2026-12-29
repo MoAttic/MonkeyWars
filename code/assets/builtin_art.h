@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The art of the port that no cartridge holds, carried in the program: the question mark over the chain of the pack
- * arenas with its picture and the veiled totem that stands over an empty chain while there is no pack arena, all from
- * code/assets/ui. A mounted pack or mod that holds the same path takes its place.
+ * arenas with its picture, the veiled totem that stands over an empty chain while there is no pack arena and the skins of the
+ * cuts of a split fighter, all from code/assets/ui. A mounted pack or mod that holds the same path takes its place.
  */
 #ifndef BUILTIN_ART_H
 #define BUILTIN_ART_H
@@ -16,6 +16,10 @@
 #define BUILTIN_MARK_PICTURE "textures/ui/mystic_qmark.png"
 /** The pack path of the veiled totem. */
 #define BUILTIN_TOTEM_PICTURE "textures/ui/unexcavated_2_veiled_totem.png"
+/** The pack paths of what the cut of a split fighter shows: flesh round a bone, the inside of a machine and embers. */
+#define BUILTIN_FLESH_PICTURE "textures/gibs/flesh.png"
+#define BUILTIN_METAL_PICTURE "textures/gibs/metal.png"
+#define BUILTIN_EMBER_PICTURE "textures/gibs/ember.png"
 
 /**
  * Loads a model by its pack path: the file of the mounted layers, or the copy in the program when no layer holds it.

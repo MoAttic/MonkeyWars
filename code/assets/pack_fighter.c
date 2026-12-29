@@ -1,13 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks and ragdoll.json beside the model.
- * The forms are those of motech.rig/2, motech.clips/1 and motech.ragdoll/3. Every defect refuses the character.
+ * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks, ragdoll.json and gibs.json beside the
+ * model. The forms are those of motech.rig/2, motech.clips/1, motech.ragdoll/3 and motech.gibs/1. A character without a
+ * gibs.json never comes apart. Every other defect refuses the character.
  *
  * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
  * since its camera turns x over. So everything is read with x turned over, and the right hand stays the right hand.
  */
 #include "assets/pack_fighter.h"
+#include "assets/builtin_art.h"
 #include "assets/pack_doll.h"
+#include "assets/pack_gibs.h"
 #include "assets/pack_moves.h"
 
 #include <math.h>
@@ -72,6 +75,14 @@ static bool exactly(const Com_Json *object, const char *const *keys, size_t coun
     return true;
 }
 
+/** An object that holds some of the keys, any of them, and nothing else. */
+static bool some_of(const Com_Json *object, const char *const *keys, size_t count)
+{
+    size_t held = 0;
+    for (size_t i = 0; i < count; ++i) held += Com_JsonContains(object, keys[i]);
+    return Com_JsonIsObject(object) && Com_JsonSize(object) == held;
+}
+
 /** A string of 1 to capacity - 1 bytes, else nullptr. */
 static const char *string(const Com_Json *value, size_t capacity)
 {
@@ -134,9 +145,9 @@ static bool place(const Com_Json *object, const char *first, const char *second,
     return true;
 }
 
-/** Reads one document of the character and checks its schema and its members. */
+/** Reads one document of the character and checks its schema and its members. The last member may be spare, null for none. */
 static int document(Reader *r, const char *directory, const char *name, const char *schema, const char *const *keys,
-                    size_t count, Com_Json **out)
+                    size_t count, const char *spare, Com_Json **out)
 {
     format_text(r->file, sizeof r->file, "%s/%s", directory, name);
     void *bytes = nullptr;
@@ -151,7 +162,8 @@ static int document(Reader *r, const char *directory, const char *name, const ch
     const char *held = string(Com_JsonMember(*out, "schema"), 64);
     if (held && strcmp(held, schema) != 0)
         return refuse(r, "is %s and the game reads %s, install the pack again", held, schema);
-    if (!exactly(*out, keys, count) || !held)
+    const bool without = spare && !Com_JsonContains(*out, spare);
+    if (!exactly(*out, keys, without ? count - 1 : count) || !held)
         return refuse(r, "not a %s document with its members and no other", schema);
     return MOTECH_OK;
 }
@@ -476,7 +488,7 @@ static int read_doll(Reader *r, const char *directory)
 {
     static const char *const keys[] = {"schema", "joints"};
     Com_Json *doll = nullptr;
-    int status = document(r, directory, "ragdoll.json", "motech.ragdoll/3", keys, 2, &doll);
+    int status = document(r, directory, "ragdoll.json", "motech.ragdoll/3", keys, 2, nullptr, &doll);
     if (status == MOTECH_OK) status = read_bones(r, Com_JsonMember(doll, "joints"));
     Com_JsonFree(doll);
     return status;
@@ -580,6 +592,158 @@ static int bind_bones(Reader *r)
     return MOTECH_OK;
 }
 
+/* ---- gibs.json ---- */
+
+static const char *const part_names[GIB_PARTS] = {"torso", "head", "left_arm", "right_arm", "left_leg", "right_leg"};
+
+/** The bounds of a part. The sides of x change places as x is turned over. */
+static bool read_bounds(const Com_Json *item, GibRegion *region)
+{
+    float low[3], high[3];
+    if (!numbers(Com_JsonMember(item, "low"), low, 3) || !numbers(Com_JsonMember(item, "high"), high, 3)) return false;
+    if (!(low[0] < high[0]) || !(low[1] < high[1]) || !(low[2] < high[2])) return false;
+    region->low = motech_vec3(-high[0], low[1], low[2]);
+    region->high = motech_vec3(-low[0], high[1], high[2]);
+    return true;
+}
+
+/** The plane that cuts a part from the torso. */
+static bool read_cut(const Com_Json *item, GibRegion *region)
+{
+    float point[3], normal[3];
+    if (!numbers(Com_JsonMember(item, "point"), point, 3) || !numbers(Com_JsonMember(item, "normal"), normal, 3)) return false;
+    region->point = game_place(point);
+    region->normal = game_place(normal);
+    return fabsf(motech_vec3_length(region->normal) - 1.0f) <= UNIT_SLACK;
+}
+
+/** Gives the joints of a list to a part. A joint belongs to one part alone. */
+static int read_owned(Reader *r, const Com_Json *list, size_t part, GibSheet *sheet)
+{
+    if (!Com_JsonIsArray(list) || !Com_JsonSize(list)) return refuse(r, "%s names no joints", part_names[part]);
+    for (size_t i = 0; i < Com_JsonSize(list); ++i) {
+        const int joint = joint_index(r->out, Com_JsonAt(list, i));
+        if (joint < 0) return refuse(r, "%s names no joint at %zu", part_names[part], i);
+        if (sheet->owners[joint] != GIB_TORSO) return refuse(r, "joint %s belongs to two parts", r->out->joints[joint].name);
+        sheet->owners[joint] = (uint8_t)part;
+    }
+    return MOTECH_OK;
+}
+
+/** The torso has bounds alone. Any other part has joints and a cut too. */
+static int read_part(Reader *r, const Com_Json *item, size_t part, GibSheet *sheet)
+{
+    static const char *const outer_keys[] = {"part", "joints", "low", "high", "point", "normal"};
+    static const char *const torso_keys[] = {"part", "low", "high"};
+    const bool torso = part == GIB_TORSO;
+    const char *name = part_names[part];
+    GibRegion *region = &sheet->regions[part];
+    if (!exactly(item, torso ? torso_keys : outer_keys, torso ? 3 : 6)) return refuse(r, "%s is malformed", name);
+    if (!read_bounds(item, region)) return refuse(r, "the bounds of %s hold nothing", name);
+    if (torso) return MOTECH_OK;
+    if (!read_cut(item, region)) return refuse(r, "the cut of %s is no plane with a unit normal", name);
+    return read_owned(r, Com_JsonMember(item, "joints"), part, sheet);
+}
+
+static int read_parts(Reader *r, const Com_Json *list, GibSheet *sheet)
+{
+    bool held[GIB_PARTS] = {0};
+    for (size_t i = 0; i < Com_JsonSize(list); ++i) {
+        const Com_Json *item = Com_JsonAt(list, i);
+        const char *name = string(Com_JsonMember(item, "part"), 16);
+        size_t part = 0;
+        while (name && part < GIB_PARTS && strcmp(name, part_names[part]) != 0) ++part;
+        if (!name || part == GIB_PARTS) return refuse(r, "part %zu is none of a body", i);
+        if (held[part]) return refuse(r, "%s stands twice", name);
+        const int status = read_part(r, item, part, sheet);
+        if (status != MOTECH_OK) return status;
+        held[part] = true;
+    }
+    for (size_t part = 0; part < GIB_PARTS; ++part)
+        if (!held[part]) return refuse(r, "%s is missing", part_names[part]);
+    return MOTECH_OK;
+}
+
+/** A picture that a layer or the program holds. */
+static bool picture_there(const MoTechVfs *vfs, const char *path)
+{
+    static const char *const carried[] = {BUILTIN_FLESH_PICTURE, BUILTIN_METAL_PICTURE, BUILTIN_EMBER_PICTURE};
+    for (size_t i = 0; i < sizeof carried / sizeof *carried; ++i)
+        if (!strcmp(path, carried[i])) return true;
+    return motech_vfs_exists(vfs, path);
+}
+
+static bool read_color(const Com_Json *color, float out[3])
+{
+    if (!Com_JsonIsArray(color) || Com_JsonSize(color) != 3) return false;
+    for (size_t i = 0; i < 3; ++i)
+        if (!number(Com_JsonAt(color, i), 0, 1, &out[i])) return false;
+    return true;
+}
+
+/** What the cuts show. A member that is not there leaves the flesh of the program in the BLOOD COLOR of the match. */
+static int read_skin(Reader *r, const Com_Json *skin, GibSkin *out)
+{
+    static const char *const keys[] = {"texture", "color", "oil"};
+    if (!some_of(skin, keys, 3)) return refuse(r, "the skin holds a texture, a color and oil, and no other");
+    if (Com_JsonContains(skin, "texture")) {
+        const char *path = string(Com_JsonMember(skin, "texture"), sizeof out->texture);
+        if (!path || !picture_there(r->vfs, path)) return refuse(r, "the texture of the skin is not there");
+        format_text(out->texture, sizeof out->texture, "%s", path);
+    }
+    out->colored = Com_JsonContains(skin, "color");
+    if (out->colored && !read_color(Com_JsonMember(skin, "color"), out->color))
+        return refuse(r, "the color of the skin is not three numbers from 0 to 1");
+    const Com_Json *oil = Com_JsonMember(skin, "oil");
+    if (oil && !Com_JsonIsBool(oil)) return refuse(r, "the oil of the skin is neither true nor false");
+    out->oil = oil && Com_JsonGetBool(oil);
+    return MOTECH_OK;
+}
+
+/** Refuses a sheet that does not fit the skin of the character. */
+static int fit_gibs(Reader *r)
+{
+    static const char *const faults[] = {
+        [GIB_NO_SKIN] = "has no skin of its joints beyond its cut and in its bounds", [GIB_NO_CUT] = "is cut where it has no skin",
+        [GIB_PAST_BOUNDS] = "has skin past its bounds", [GIB_SHARED] = "shares skin with another part"};
+    const Pack_Fighter *f = r->out;
+    float (*stance)[16] = calloc(f->joint_count, sizeof *stance);
+    MoTechVec3 *places = calloc(f->model.vertex_count, sizeof *places);
+    int status = stance && places ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    GibPartName part = GIB_TORSO;
+    GibFault fault = GIB_SOUND;
+    if (status == MOTECH_OK) {
+        Pack_GibStance(f, stance);
+        for (uint32_t v = 0; v < f->model.vertex_count; ++v)
+            places[v] = Pack_GibPlace(stance[f->model.vertex_bones[v]], f->model.vertices[v].position);
+        const GibStand stand = {places, f->model.vertex_bones, f->model.vertex_count, f->model.indices, f->model.index_count};
+        status = Pack_GibCheck(&stand, f->gibs, &part, &fault);
+    }
+    free(places);
+    free(stance);
+    if (status == MOTECH_OK && fault != GIB_SOUND) return refuse(r, "%s %s", part_names[part], faults[fault]);
+    return status;
+}
+
+static int read_gibs(Reader *r, const char *directory)
+{
+    static const char *const bare[] = {"schema", "parts"}, *const skinned[] = {"schema", "parts", "skin"};
+    format_text(r->file, sizeof r->file, "%s/gibs.json", directory);
+    if (!motech_vfs_exists(r->vfs, r->file)) return MOTECH_OK;
+    Com_Json *gibs = nullptr;
+    int status = document(r, directory, "gibs.json", "motech.gibs/1", skinned, 3, "skin", &gibs);
+    r->out->gibs = calloc(1, sizeof *r->out->gibs);
+    if (status == MOTECH_OK && !r->out->gibs) status = MOTECH_ERR_NOMEM;
+    if (status == MOTECH_OK) {
+        format_text(r->out->gibs->skin.texture, sizeof r->out->gibs->skin.texture, "%s", BUILTIN_FLESH_PICTURE);
+        status = read_parts(r, Com_JsonMember(gibs, "parts"), r->out->gibs);
+    }
+    if (status == MOTECH_OK && !exactly(gibs, bare, 2)) status = read_skin(r, Com_JsonMember(gibs, "skin"), &r->out->gibs->skin);
+    if (status == MOTECH_OK) status = fit_gibs(r);
+    Com_JsonFree(gibs);
+    return status;
+}
+
 /* ---- the whole character ---- */
 
 /** Turns x of the model over. Its triangles turn around with it, so that they keep their front. */
@@ -627,14 +791,15 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     char directory[2 * PACK_ID_BYTES + 8];
     format_text(directory, sizeof directory, "data/%s/%s", character->pack, character->id);
     Com_Json *rig = nullptr, *clips = nullptr;
-    int status = document(&r, directory, "rig.json", "motech.rig/2", rig_keys, 5, &rig);
+    int status = document(&r, directory, "rig.json", "motech.rig/2", rig_keys, 5, nullptr, &rig);
     if (status == MOTECH_OK) status = read_rig(&r, rig);
-    if (status == MOTECH_OK) status = document(&r, directory, "clips.json", "motech.clips/1", clip_keys, 4, &clips);
+    if (status == MOTECH_OK) status = document(&r, directory, "clips.json", "motech.clips/1", clip_keys, 4, nullptr, &clips);
     if (status == MOTECH_OK) status = read_clips(&r, clips);
     if (status == MOTECH_OK) status = read_rest(&r);
     if (status == MOTECH_OK) status = read_model(&r, character->model);
     if (status == MOTECH_OK) status = read_doll(&r, directory);
     if (status == MOTECH_OK) status = bind_bones(&r);
+    if (status == MOTECH_OK) status = read_gibs(&r, directory);
     if (status == MOTECH_OK) still(out);
     Com_JsonFree(rig);
     Com_JsonFree(clips);
@@ -651,6 +816,7 @@ void Pack_FighterFree(Pack_Fighter *fighter)
     free(fighter->stance);
     free(fighter->upper);
     free(fighter->bones);
+    free(fighter->gibs);
     free(fighter->storage);
     Pack_ModelFree(&fighter->model);
     *fighter = (Pack_Fighter){0};

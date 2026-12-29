@@ -68,6 +68,8 @@ typedef struct FighterDeath {
 } FighterDeath;
 /* How a pack character stands as it dies. before is where its feet were a frame ago. False when its look does not load. */
 bool Fighter_DeathOf(struct SharedPlayer *player, CVector3 before, FighterDeath *out);
+/* False for a pack character without a gib sheet, which no weapon takes apart. */
+bool Fighter_ComesApart(const struct SharedPlayer *player);
 /* The packed bone records of a look from world places in metres. */
 void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uint32_t (*records)[16]);
 

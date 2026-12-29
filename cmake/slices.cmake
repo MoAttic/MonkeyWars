@@ -102,7 +102,8 @@ function(rage_define_slices sdl_target)
     file(MAKE_DIRECTORY "${builtin_dir}")
     set(builtin_sources "")
     set(builtin_art mark_model:models/mystic_qmark.glb mark_picture:textures/ui/mystic_qmark.png
-        totem_picture:textures/ui/unexcavated_2_veiled_totem.png)
+        totem_picture:textures/ui/unexcavated_2_veiled_totem.png flesh_picture:textures/gibs/flesh.png
+        metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png)
     foreach(art ${builtin_art})
         string(REPLACE ":" ";" art_parts "${art}")
         list(GET art_parts 0 art_symbol)

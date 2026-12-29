@@ -15,6 +15,9 @@ This directory holds the committed menu art:
   holds them unless a mod puts its own there.
 - `textures/ui/unexcavated_2_veiled_totem.png`: the veiled totem, the house's own art, 256 by 256. Arena Select draws it
   faint over three empty chains while there is no pack arena. The program carries it, as it does the question mark.
+- `textures/gibs/`: what the cut of a split fighter shows, the house's own art, 128 by 128: `flesh.png`, `metal.png` and
+  `ember.png`. Black shows the colour of the gib skin and white stays white ([Ragdolls](../../../docs/Ragdolls.md)). The
+  program carries them.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

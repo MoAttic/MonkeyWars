@@ -587,6 +587,13 @@ bool Fighter_DeathOf(SharedPlayer *player, CVector3 before, FighterDeath *out) {
     return true;
 }
 
+bool Fighter_ComesApart(const SharedPlayer *player) {
+    if (player->record->look == 0)
+        return true;
+    const Look *look = look_of(Fighter_Number(player->record));
+    return look == NULL || look->fighter.gibs != NULL; /* one that does not load leaves the base body */
+}
+
 static float share_of(float speed) {
     const float share = speed / g_playerGroundMovementParameters.speedLimit;
     if (share < -1.0f)

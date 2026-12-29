@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The files of one pack character: model, rig, clips and ragdoll, checked as a whole.
+ * @module The files of one pack character: model, rig, clips, ragdoll and gib sheet, checked as a whole.
  */
 #ifndef PACK_FIGHTER_H
 #define PACK_FIGHTER_H
@@ -52,6 +52,7 @@ typedef struct Pack_Fighter {
     Pack_Clip clips[PACK_CLIP_COUNT];
     Pack_DollBone *bones;
     uint32_t bone_count;
+    struct GibSheet *gibs; /* where it comes apart (assets/pack_gibs.h), null for one without a gibs.json, which stays whole */
     Pack_Model model;   /* its bind holds the inverse bind matrices */
     void *storage;      /* names and keys, one block */
 } Pack_Fighter;

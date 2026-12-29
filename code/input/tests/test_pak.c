@@ -57,7 +57,7 @@ static void new_card_round_trips(void)
 static void refusals_are_named(void)
 {
     uint8_t block[32] = {0};
-    TEST_CHECK(IN_PakRead(-1, 0, block) == MOTECH_ERR_INVALID && IN_PakRead(4, 0, block) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PakRead(-1, 0, block) == MOTECH_ERR_INVALID && IN_PakRead(IN_PAK_SLOTS, 0, block) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakRead(0, IN_PAK_BLOCKS, block) == MOTECH_ERR_INVALID && IN_PakRead(0, 0, nullptr) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakWrite(0, IN_PAK_BLOCKS, block) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakRead(1, 0, block) == MOTECH_ERR_NOT_FOUND && IN_PakWrite(1, 0, block) == MOTECH_ERR_NOT_FOUND);
@@ -187,7 +187,7 @@ static void health_names_what_a_slot_holds(void)
     TEST_CHECK(IN_PakCheck(0) == IN_PAK_UNUSABLE && !IN_PakPresent(0) && IN_PakReload(0) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(IN_PakRead(0, 0, block) == MOTECH_ERR_NOT_FOUND && folder_reads == 0 && !InTest_File("folder", &(size_t){0}));
     set_card(0, "");
-    TEST_CHECK(IN_PakCheck(0) == IN_PAK_ABSENT && IN_PakCheck(-1) == IN_PAK_ABSENT && IN_PakCheck(4) == IN_PAK_ABSENT);
+    TEST_CHECK(IN_PakCheck(0) == IN_PAK_ABSENT && IN_PakCheck(-1) == IN_PAK_ABSENT && IN_PakCheck(IN_PAK_SLOTS) == IN_PAK_ABSENT);
 
     /* One id block and one index table are enough. A card that lost every one of either kind is there but not usable. */
     IN_CpakFormat(image);

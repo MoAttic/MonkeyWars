@@ -12,7 +12,7 @@
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/screens/pak_boot.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/title_state.h"
@@ -291,7 +291,7 @@ static void title_prompt(void) {
 
 static void title_pages(void) {
     static const int owners[] = {TITLE_OWNER_BOOT,  TITLE_OWNER_MAIN, TITLE_OWNER_NEW_GAME,
-                                 TITLE_OWNER_PRESS, TITLE_OWNER_SIX,  TITLE_OWNER_PAIR};
+                                 TITLE_OWNER_PRESS, TITLE_OWNER_PAIR};
     /* These rows are constant, and each build puts the cursor on the first choice of the page. */
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i)
         walk(owners[i], false);
@@ -474,73 +474,43 @@ static void cartridge_text(void) {
                "the strings are found by their id");
 }
 
+/* Player Select at every count of players, picking and naming, with each player on the own cursor. */
 static void pak(void) {
-    PakState *state = Pak_State();
-    static const PakPage pages[] = {PAK_PAGE_MENU,  PAK_PAGE_LIST,   PAK_PAGE_NAME, PAK_PAGE_TOOLS,  PAK_PAGE_MANAGE,
-                                    PAK_PAGE_SHELF, PAK_PAGE_NOTICE, PAK_PAGE_ASK,  PAK_PAGE_RESULT};
-    for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p)
-        for (int slot = 0; slot < PAK_SLOTS; ++slot)
-            for (int variant = 0; variant < 2; ++variant) {
-                *state = (PakState){.page = pages[p], .slot = slot, .trials = variant != 0, .unusable = variant == 0};
-                if (variant) {
-                    memset(state->name, 'W', PAK_NAME_CHARS);
-                    state->cursor = PAK_NAME_CHARS - 1;
-                    Test_Text(state->message, sizeof state->message,
-                              "A MESSAGE OF MORE THAN ONE LINE");
-                }
-                const int owner = Pak_PageOwner(pages[p]);
-                const int layer = open_alone(owner);
-                Test_Check(on_a_row(layer), "a page with no kept row starts on its first");
-                /* The game records the row the cursor moves to, and the next build stands on it. */
-                for (int i = 0; i < 6; ++i) {
-                    press(i % 2 ? MWUI_IN_RIGHT : MWUI_IN_DOWN);
-                    Pak_Focus(UI_SceneFocus(layer));
-                    Test_Check(UI_ScreenRefresh(owner) == MOTECH_OK &&
-                                   UI_SceneFocus(layer) == state->focus,
-                               "a rebuild keeps the recorded row");
-                }
-                state->focus = INT_MAX;
-                Test_Check(UI_ScreenRefresh(owner) == MOTECH_OK && on_a_row(layer),
-                           "a row of no page is not kept");
+    PlayerSelectState *state = PlayerSelect_State();
+    static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_RIGHT, MWUI_IN_UP, MWUI_IN_LEFT, MWUI_IN_DOWN};
+    for (int players = 1; players <= PLAYER_SELECT_MOST; ++players)
+        for (int naming = 0; naming < 2; ++naming) {
+            Test_Check(PlayerSelect_Begin(players, 0) == MOTECH_OK, "the players start");
+            for (int player = 0; naming && player < players && player < PLAYER_SELECT_CORNERS; ++player) {
+                state->panel[player].phase = PLAYER_NAMING;
+                memset(state->panel[player].name, 'W', PAK_NAME_CHARS);
+                state->panel[player].cursor = PAK_NAME_CHARS - 1;
             }
-    for (int broken = 0; broken < 7; ++broken) {
-        *state = (PakState){0};
-        switch (broken) {
-        case 0:
-            state->slot = -1;
-            break;
-        case 1:
-            state->slot = PAK_SLOTS;
-            break;
-        case 2:
-            state->profile = -1;
-            break;
-        case 3:
-            state->profile = PAK_PROFILES;
-            break;
-        case 4:
-            state->cursor = PAK_NAME_CHARS;
-            break;
-        case 5:
-            state->cursor = INT_MIN;
-            break;
-        default:
-            state->page = PAK_PAGE_COUNT;
-            break;
+            const int layer = open_alone(PLAYER_SELECT_OWNER);
+            Test_Check(on_a_row(layer), "the page starts on a row");
+            for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; ++i)
+                for (int player = 0; player < players; ++player)
+                    Test_Check(UI_ScreenInput(inputs[i], player, 0.5f, 0.5f) == MOTECH_OK &&
+                                   UI_ScreenRefresh(PLAYER_SELECT_OWNER) == MOTECH_OK && on_a_row(layer),
+                               "every player moves the own cursor");
         }
-        refused(PAK_OWNER_PAGES);
-    }
-    for (int text = 0; text < 3; ++text) {
-        *state = (PakState){0};
-        if (text == 0)
-            memset(state->name, 'W', sizeof state->name);
-        else if (text == 1)
-            memset(state->message, 'W', sizeof state->message);
+    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player starts");
+    const PlayerSelectState good = *state;
+    for (int broken = 0; broken < 5; ++broken) {
+        *state = good;
+        if (broken == 0)
+            state->players = -1;
+        else if (broken == 1)
+            state->players = PLAYER_SELECT_MOST + 1;
+        else if (broken == 2)
+            state->panel[0].cursor = INT_MIN;
+        else if (broken == 3)
+            memset(state->panel[0].name, 'W', sizeof state->panel[0].name);
         else
-            memset(state->profile_names[PAK_PROFILES - 1], 'W', sizeof state->profile_names[0]);
-        refused(PAK_OWNER_PAGES);
+            memset(state->panel[0].pak.name[PAK_PLAYERS - 1], 'W', sizeof state->panel[0].pak.name[0]);
+        refused(PLAYER_SELECT_OWNER);
     }
-    *state = (PakState){0};
+    *state = good;
 
     PakBoot_Begin();
     Test_Check(focusable_count(open_alone(PAK_BOOT_OWNER)) == 0, "the boot probe has no row");

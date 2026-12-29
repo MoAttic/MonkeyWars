@@ -167,7 +167,7 @@ static void card_store_refuses_bad_players_blocks_and_files(void) {
     CHECK(IN_PakInit(cvars, &hollow) == MOTECH_ERR_INVALID);
     CHECK(IN_PakInit(cvars, motech_engine_fs(InTest_Engine())) == MOTECH_OK);
     uint8_t block[IN_PAK_BLOCK_BYTES] = {0};
-    const int players[] = {INT_MIN, -1, IN_PLAYERS, INT_MAX};
+    const int players[] = {INT_MIN, -1, IN_PAK_SLOTS, INT_MAX};
     for (size_t i = 0; i < 4; ++i) {
         CHECK(!IN_PakPresent(players[i]) && IN_PakImage(players[i]) == nullptr);
         CHECK(IN_PakRead(players[i], 0, block) == MOTECH_ERR_INVALID);

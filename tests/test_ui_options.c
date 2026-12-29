@@ -996,7 +996,7 @@ static void check_menus(bool threaded) {
         const char *caption;
         int target;
     } roots[] = {{"VIDEO OPTIONS", 20002}, {"AUDIO OPTIONS", 20028}, {"CONTROL OPTIONS", 5}, {"GAME OPTIONS", 20005},
-                 {"MOD OPTIONS", 20035}, {"CHEATS", 20032}, {"GO BACK", 0}};
+                 {"CONTENT OPTIONS", 20035}, {"CHEATS", 20032}, {"GO BACK", 0}};
     for (int i = 0; i < 7; ++i) {
         const OptRow *row = &Options_PageFind(20001)->rows[i];
         Test_Check(!strcmp(Options_RowCaption(row), roots[i].caption) && row->target == roots[i].target, "the root leads on");

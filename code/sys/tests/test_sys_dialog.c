@@ -53,15 +53,6 @@ void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *wi
     callback(userdata, answer ? picked : none, -1);
 }
 
-/* The wrapped save dialog: counts and answers as the open one does. */
-void fake_save_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *window,
-                      const SDL_DialogFileFilter *filters, int nfilters, const char *default_location)
-    __asm__("__wrap_SDL_ShowSaveFileDialog");
-void fake_save_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *window,
-                      const SDL_DialogFileFilter *filters, int nfilters, const char *default_location) {
-    fake_dialog(callback, userdata, window, filters, nfilters, default_location, false);
-}
-
 /* The window and the prepack screen the picker file links against. The screen presses the scripted buttons. */
 static SysPrepackAction script[4];
 static int script_length, shown;
@@ -117,13 +108,7 @@ static void pickers(void) {
     check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0] && dialog_calls == 0,
           "a refused pak picker opens no dialog");
 
-    check(!Sys_SaveControllerPakDialog(path, sizeof path) && !path[0] && dialog_calls == 0,
-          "a refused save dialog opens nothing");
-
     Sys_DialogsRefuse(false);
-    check(Sys_SaveControllerPakDialog(path, sizeof path) && !strcmp(path, "/tmp/pick.z64") && dialog_calls == 1,
-          "an allowed save dialog returns the chosen path");
-    dialog_calls = 0;
     check(Sys_PickRomDialog(path, sizeof path) && !strcmp(path, "/tmp/pick.z64") && dialog_calls == 1,
           "an allowed ROM picker opens the dialog and returns the pick");
     answer = nullptr;

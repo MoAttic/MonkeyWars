@@ -6,7 +6,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -88,21 +88,21 @@ static void check_bad_states(PakDirectory *directories) {
 /** The router of the card pages refuses a missing action, another owner and a kind it has no row
  * for. */
 static void check_pak_router(void) {
-    static const int owners[] = {INT_MIN, -1, 0, 18, 20, 28, 30, INT_MAX};
+    static const int owners[] = {INT_MIN, -1, 0, 18, 20, 29, 30, INT_MAX};
     MwuiAction action = {0};
 
-    Test_Check(G_MenuPakAction(PAK_OWNER_PAGES, NULL) == MOTECH_ERR_INVALID, "no action");
+    Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, NULL) == MOTECH_ERR_INVALID, "no action");
     for (size_t i = 0; i < COUNT_OF(owners); ++i)
         Test_Check(G_MenuPakAction(owners[i], &action) == MOTECH_ERR_NOT_FOUND,
                    "no card page of that owner");
     action.kind = MWUI_ACT_NONE;
     action.id = INT_MIN;
-    Test_Check(G_MenuPakAction(PAK_OWNER_DIALOG, &action) == MOTECH_OK, "nothing to do");
+    Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &action) == MOTECH_OK, "nothing to do");
     action.kind = MWUI_ACT_LEVEL;
-    Test_Check(G_MenuPakAction(PAK_OWNER_PAGES, &action) == MOTECH_ERR_INVALID,
-               "no row of the card has a level");
+    Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &action) == MOTECH_ERR_INVALID,
+               "no row of the page has a level");
     action.kind = 1337;
-    Test_Check(G_MenuPakAction(PAK_OWNER_PAGES, &action) == MOTECH_ERR_INVALID, "no such kind");
+    Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &action) == MOTECH_ERR_INVALID, "no such kind");
 }
 
 int main(void) {

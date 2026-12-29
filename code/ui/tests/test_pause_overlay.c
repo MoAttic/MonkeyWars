@@ -22,9 +22,10 @@
 #include "input/in_life.h"
 #include "input/in_plugin.h"
 #include "input/tests/in_test_support.h"
+#include "../screens/content_screen.h"
 #include "../screens/expansions_screen.h"
-#include "../screens/pak_pages.h"
 #include "../screens/pause_ids.h"
+#include "../screens/player_select.h"
 #include "../screens/title_state.h"
 #include "../archive_art.h"
 #include "../ui_assets.h"
@@ -80,7 +81,7 @@ static UI_Assets *g_assets;
 static uint8_t g_white_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
 
 /** The one picture every record of the Controller Pak pages has here, and the width of a half of their frame in it. */
-enum { PAK_ART_WIDE = 150, PAK_ART_HIGH = 120, PAK_FRAME_HALF = 149 };
+enum { PAK_ART_WIDE = 150, PAK_ART_HIGH = 120, PAK_FRAME_HALF = 59 };
 static uint8_t g_pak_px[PAK_ART_WIDE * PAK_ART_HIGH * 4];
 
 #define OK_CALLBACK(name, ...) \
@@ -688,7 +689,7 @@ static void check_whoosh_at_every_rate(void)
     TitleWhoosh_Reset();
 }
 
-/** The names the expansions page lists, and how often it asked for a refresh. */
+/** The names the Mods & Expansions tab lists, and how often it asked for a refresh. */
 static struct {
     size_t count;
     int refreshes;
@@ -715,62 +716,35 @@ static void check_expansions(void)
 {
     enum { REFRESH = 1, BACK, ROWS };
     const ExpansionsHooks hooks = {.active = expansions_active, .refresh = expansions_refresh};
-    UI_ScreensExpansions();
+    /* The arrows beside a selector are pictures of the archive. */
+    static uint8_t arrow_px[4 * 10 * 4];
+    static const MoTechImage arrow = {4, 10, arrow_px};
+    Test_Check(UI_AssetsAddImage(g_assets, UI_ART_ARROW_LEFT, &arrow) == MOTECH_OK &&
+                   UI_AssetsAddImage(g_assets, UI_ART_ARROW_RIGHT, &arrow) == MOTECH_OK,
+               "the assets hold the two arrows");
+    UI_ScreensContent();
     Expansions_Bind(nullptr);
-    check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
+    check_rows_at_every_size(CONTENT_SCREEN_OWNER, ROWS);
     Expansions_Bind(&hooks);
     memset(s_expansions.name, 'w', sizeof s_expansions.name - 1);
     memcpy(s_expansions.name, "\xc3\xa9\002", 3); /* a title may hold what the font does not */
     static const size_t counts[] = {0, 3, 8, 9, 24};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         s_expansions.count = counts[i];
-        check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
+        check_rows_at_every_size(CONTENT_SCREEN_OWNER, ROWS);
     }
 
-    Test_Check(Expansions_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
+    Test_Check(Content_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
     const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = REFRESH, .delta = -1};
     const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
-    Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_expansions.refreshes == 0, "a turn refreshes nothing");
-    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
-    Test_Check(Expansions_Action(&stranger) == MOTECH_OK && s_expansions.refreshes == 1, "a stranger row calls nothing");
-    Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != EXPANSIONS_SCREEN_OWNER,
+    Test_Check(Content_Action(&turn) == MOTECH_OK && s_expansions.refreshes == 0, "a turn refreshes nothing");
+    Test_Check(Content_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
+    Test_Check(Content_Action(&stranger) == MOTECH_OK && s_expansions.refreshes == 1, "a stranger row calls nothing");
+    Test_Check(Content_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != CONTENT_SCREEN_OWNER,
                "BACK closes the page");
     Expansions_Bind(nullptr);
-}
-
-/**
- * The Controller Pak pages refuse a state that would index past their tables or read past a string.
- */
-static void check_pak_state_bounds(void)
-{
-    PakState *state = Pak_State();
-    const PakState good = *state;
-    int focus = 0;
-    int *const fields[] = {&state->slot, &state->profile, &state->cursor, &state->note};
-    static const int limits[] = {PAK_SLOTS, PAK_PROFILES, PAK_NAME_CHARS, PAK_NOTES};
-    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
-        const int bad[] = {INT_MIN, -1, limits[i], INT_MAX};
-        for (size_t b = 0; b < sizeof bad / sizeof bad[0]; ++b) {
-            *state = good;
-            *fields[i] = bad[b];
-            state->page = PAK_PAGE_NAME;
-            Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "an index out of range refuses the page");
-        }
-    }
-    *state = good;
-    memset(state->message, 'A', sizeof state->message);
-    state->page = PAK_PAGE_RESULT;
-    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a message that does not end refuses the page");
-    *state = good;
-    memset(state->profile_names[PAK_PROFILES - 1], 'A', sizeof state->profile_names[0]);
-    state->page = PAK_PAGE_MENU;
-    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a name that does not end refuses the page");
-    *state = good;
-    state->page = PAK_PAGE_COUNT;
-    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a page past the last refuses");
-    *state = good;
 }
 
 /** The box every glyph of the last frame lies in. */
@@ -791,10 +765,10 @@ static bool same_rect(MoTechRect a, MoTechRect b)
 }
 
 /**
- * The menu of the Controller Pak opens and closes on the measured curve: its words spring in and fold out about the middle of the
+ * Player Select opens and closes on the measured curve: its words spring in and fold out about the middle of the
  * picture, also between two menu ticks, and its steel frame stands in its place in every picture of both ways.
  */
-static void check_pak_tween(void)
+static void check_player_select_tween(void)
 {
     enum { RENDERS = 4 };
     static const char *const records[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT,
@@ -803,18 +777,19 @@ static void check_pak_tween(void)
     static const MoTechImage picture = {PAK_ART_WIDE, PAK_ART_HIGH, g_pak_px};
     for (size_t i = 0; i < sizeof records / sizeof records[0]; ++i)
         if (!UI_AssetsImage(g_assets, records[i]))
-            Test_Check(UI_AssetsAddImage(g_assets, records[i], &picture) == MOTECH_OK, "a record of the pages is held");
+            Test_Check(UI_AssetsAddImage(g_assets, records[i], &picture) == MOTECH_OK, "a record of the page is held");
     UI_ScreensPak();
-    const Recorder still = draw_alone(PAK_OWNER_PAGES);
+    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
+    const Recorder still = draw_alone(PLAYER_SELECT_OWNER);
     const MwuiRect full = words_box();
-    Test_Check(still.seen.glyphs > 0 && still.steel_quads == 2, "the menu shows its words in its frame");
+    Test_Check(still.seen.glyphs > 0 && still.steel_quads == 2, "the page shows its words in its frame");
     UI_ScreenReset();
     UI_SceneClearAll();
     for (int way = 0; way < 2; ++way) {
         const bool entering = way == 0;
         const int ticks = entering ? MENU_ENTER_TICKS : MENU_EXIT_TICKS;
-        const int status = entering ? UI_ScreenOpen(PAK_OWNER_PAGES) : UI_ScreenClose(PAK_OWNER_PAGES);
-        Test_Check(status == MOTECH_OK, "the menu starts to move");
+        const int status = entering ? UI_ScreenOpen(PLAYER_SELECT_OWNER) : UI_ScreenClose(PLAYER_SELECT_OWNER);
+        Test_Check(status == MOTECH_OK, "the page starts to move");
         for (int tick = 0; tick < ticks; ++tick) {
             UI_SceneTick(nullptr);
             const MenuScale from = menu_rows(entering, tick - 1), to = menu_rows(entering, tick);
@@ -987,12 +962,10 @@ int main(void)
     check_rows_at_every_size(TITLE_OWNER_BOOT, 1);
     check_rows_at_every_size(TITLE_OWNER_MAIN, 5);
     check_rows_at_every_size(TITLE_OWNER_NEW_GAME, 3);
-    check_rows_at_every_size(TITLE_OWNER_SIX, 6);
     check_rows_at_every_size(TITLE_OWNER_PAIR, 2);
     check_whoosh_at_every_rate();
     check_expansions();
-    check_pak_state_bounds();
-    check_pak_tween();
+    check_player_select_tween();
     IN_Shutdown();
     InTest_Destroy();
 

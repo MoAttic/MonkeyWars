@@ -31,14 +31,13 @@
 #include "ui/mwui_input.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-enum { MAX_DEFS = 16, MAX_OPEN = 8, PAK_PROFILE = 19 };
+enum { MAX_DEFS = 16, MAX_OPEN = 8, PLAYER_SELECT = 19 };
 
 static int failures;
 static void check(int ok, const char *what) {
@@ -57,13 +56,12 @@ struct Profile g_localPlayerProfiles[4];
 Shared_World g_world;
 s32 g_selectedLevelId;
 static int all_unlocks;
-static int stage_kind, stage_level, selections, selection_status, pak_trials, open_refusal;
+static int stage_kind, stage_level, selections, selection_status, picking, picking_slot, open_refusal;
 void Random_SetSelectedStage(s32 kind, s32 level);
 void Random_SetSelectedStage(s32 kind, s32 level) {
     stage_kind = kind;
     stage_level = level;
 }
-void Pak_BeginTrials(int seat) { (void)seat; ++pak_trials; }
 
 /* The option g_unlockAllTrials, the only one these screens read. */
 MoTechEngine *Sys_Engine(void) { return nullptr; }
@@ -120,6 +118,13 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
 int G_MenuOpenCharacterSelect(void) {
     ++selections;
     return selection_status == MOTECH_OK ? UI_ScreenOpen(TRIALS_NEXT_CHARACTER) : selection_status;
+}
+
+/* The one opener of Player Select, which leads on to character select. */
+int G_MenuOpenPlayerSelect(int players, int slot) {
+    picking = players;
+    picking_slot = slot;
+    return UI_ScreenOpen(PLAYER_SELECT);
 }
 
 /* The recording screen registry. */
@@ -415,10 +420,11 @@ static void choices(void) {
           "one leads to the page of the humans and bots, which names the Trial");
     check(act(20045, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_LOCAL && open_count == 1, "and back to the number");
     choose(ARENA, 1);
-    pak_trials = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && open_count == 1 &&
-              g_gameSettings.controllerMode == 1 && trial->count.humans == 1 && trial->count.bots == 0 && pak_trials == 1,
-          "The Arena starts with one player, over the Controller Pak profile and on to character select");
+    picking = 0;
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT && open_count == 1 &&
+              g_gameSettings.controllerMode == 1 && trial->count.humans == 1 && trial->count.bots == 0 && picking == 1 &&
+              picking_slot == 0,
+          "The Arena starts with one player, who picks who to play as");
 
     choose(ARENA, 1);
     check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 1 &&
@@ -443,20 +449,20 @@ static void choices(void) {
     check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS, "and back returns to the humans and bots");
     selections = 0;
     check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.bots == 1 &&
-              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              g_gameSettings.controllerMode == 2 && selections == 1,
-          "a bot needs no controller and opens character select with its state");
+              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT &&
+              g_gameSettings.controllerMode == 2 && picking == 1 && selections == 0,
+          "a bot needs no controller and picks nobody");
     choose(ARENA, 2);
     check(trial->count.bots == 0 && act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
-              top() == TRIALS_NEXT_CHARACTER && g_gameSettings.controllerMode == 2,
-          "two controllers play with two humans");
+              top() == PLAYER_SELECT && g_gameSettings.controllerMode == 2 && picking == 2,
+          "two humans both pick who to play as");
 
     choose(CATACOMBS, 1);
-    pak_trials = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PAK_PROFILE && pak_trials == 1 &&
+    picking = 0;
+    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT && picking == 1 &&
               trial->campaign.roster == TRIALS_ROSTER_ANY && strcmp(trial->campaign.graph, "catacombs") == 0 &&
               g_gameSettings.controllerMode == 5,
-          "The Catacombs open the profile that keeps the run, in the play mode of a run");
+          "The Catacombs ask for the player that keeps the run, in the play mode of a run");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
 
@@ -470,7 +476,7 @@ static void choices(void) {
           "an installed pack with no map of its campaign says so");
     choose(4, 1);
     check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
-              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE && strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == PAK_PROFILE,
+              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE && strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == PLAYER_SELECT,
           "a map of a pack with no fighter is played with those of the cartridge");
 
     /* A count nobody chose stands for one player, and each page keeps the cursor over a refresh. */

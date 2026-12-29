@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL_scancode.h>
 
+#include "../../code/ui/screens/player_select.h"
 #include "../test_fresh.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
@@ -1196,6 +1197,7 @@ static void run_screens(void) {
     UI_Assets *assets = make_assets();
     MoTechVfs *vfs = picture_vfs();
     Test_Check(UI_ScreenBind(assets, vfs) == MOTECH_OK, "the screens bind their pictures");
+    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick");
     size_t turn = 0;
     for (int owner = -1; owner <= 20046; owner = owner == 40 ? 20000 : owner + 1) {
         UI_ScreenReset();
@@ -1330,7 +1332,7 @@ static const Scenario k_scenarios[] = {
     {"text", run_text, 1000, 0},        {"console", run_console, 200, 0},
     {"scene", run_scene, 2000, 0},      {"rates", run_rates, 2000, 0},
     {"steel", run_steel, 40, 0},        {"binding", run_binding, 0, 0},
-    {"screens", run_screens, 1000, 47},
+    {"screens", run_screens, 1000, 45},
 };
 
 /* The file of what one run of a scenario answered. */

@@ -158,7 +158,7 @@ static void check_name_entry(void) {
     NameKey key = {0};
     CHECK(!name_entry_screen_up() && !name_entry_offer(NAME_KEY_CHAR, 'a') &&
           !name_entry_take(0, &key));
-    name_entry_set_active(0xFFFFFFF0u); /* no player's bit */
+    name_entry_set_active(~0u << (unsigned)NAME_ENTRY_PLAYERS); /* no player's bit */
     name_entry_tick(0);
     CHECK(!name_entry_screen_up());
     name_entry_set_active(~0u);
@@ -177,15 +177,15 @@ static void check_name_entry(void) {
         taken += name_entry_offer(NAME_KEY_CHAR, 'a' + i % 26);
     CHECK(taken > 0 && taken < HUGE_TEXT);
     CHECK(!name_entry_take(-1, &key) && !name_entry_take(NAME_ENTRY_PLAYERS, &key) &&
-          !name_entry_take(3, nullptr));
+          !name_entry_take(NAME_ENTRY_PLAYERS - 1, nullptr));
     CHECK(!name_entry_take(0, &key)); /* queued for another player */
     for (int i = 0; i < taken; i++)
-        CHECK(name_entry_take(3, &key) && key.kind == NAME_KEY_CHAR && key.ch == 'A' + i % 26);
-    CHECK(!name_entry_take(3, &key));
+        CHECK(name_entry_take(NAME_ENTRY_PLAYERS - 1, &key) && key.kind == NAME_KEY_CHAR && key.ch == 'A' + i % 26);
+    CHECK(!name_entry_take(NAME_ENTRY_PLAYERS - 1, &key));
 
     CHECK(name_entry_offer(UI_NAME_KEY_BACKSPACE, 'q'));
     name_entry_tick(1); /* the keyboard moved on, so the queued key is stale */
-    CHECK(!name_entry_take(3, &key) && !name_entry_take(1, &key));
+    CHECK(!name_entry_take(NAME_ENTRY_PLAYERS - 1, &key) && !name_entry_take(1, &key));
     CHECK(name_entry_offer(NAME_KEY_CONFIRM, 'q') && name_entry_take(1, &key) && key.ch == 0);
     name_entry_reset();
 }

@@ -140,7 +140,7 @@ static void ranges_are_refused(void) {
                IN_PakWrite(0, 0, nullptr) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakRead(INT_MIN, 0, block) == MOTECH_ERR_INVALID &&
                IN_PakWrite(INT_MAX, 0, block) == MOTECH_ERR_INVALID);
-    TEST_CHECK(IN_PakReload(-1) == MOTECH_ERR_INVALID && IN_PakReload(4) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PakReload(-1) == MOTECH_ERR_INVALID && IN_PakReload(IN_PAK_SLOTS) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakCommit(0, IN_CPAK_BYTES, 0) == MOTECH_OK);
     TEST_CHECK(IN_PakCommit(0, IN_CPAK_BYTES, 1) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakCommit(0, IN_CPAK_BYTES + 1, 0) == MOTECH_ERR_INVALID);

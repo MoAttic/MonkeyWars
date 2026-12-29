@@ -24,7 +24,7 @@
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/pak_card.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 

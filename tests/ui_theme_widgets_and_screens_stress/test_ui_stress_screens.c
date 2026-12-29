@@ -20,10 +20,11 @@
 #include "ui_stress.h"
 #include "../test_text.h"
 #include "../source_tree.h"
+#include "ui/screens/player_select.h"
 
 /* The owners ROUTER.c routes, then the pages registered beside them. */
 static const int k_owners[] = {
-    0,     2,     3,     9,     24,    27,    33, /* title */
+    0,     2,     3,     9,     24,    33, /* title */
     1,     14,    23,    25,    31,    32, /* pause */
     20001, 20002, 20005, 20028, 20032, 20033, 20046, /* options */
     5,     20003, 20013, 20022, 20023, 20024,        /* players */
@@ -31,7 +32,7 @@ static const int k_owners[] = {
     20,    21,    26,    20018, 20027,               /* match */
     10,    15,    20020, 20021, 20045,                        /* trials */
     17,    18,                                       /* results */
-    19,    29,                                       /* pak */
+    19,                                              /* player select */
     16,    30,    20035, 20036, 20037,
 };
 #define OWNER_COUNT (sizeof k_owners / sizeof k_owners[0])
@@ -491,6 +492,7 @@ int main(void) {
     g_assets = borrowed_assets();
     g_renderer = fake_renderer(&g_drawn);
     UI_ScreensRegisterAll();
+    check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks, whose cursor walks the whole page");
     every_screen();
     churn();
     registry_refusals();

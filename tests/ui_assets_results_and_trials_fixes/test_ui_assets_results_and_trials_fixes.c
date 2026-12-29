@@ -78,7 +78,7 @@ void UI_ScreensTrials(void) {
 void UI_ScreensPak(void) {
     called(-9);
 }
-void UI_ScreensExpansions(void) {
+void UI_ScreensContent(void) {
     called(-10);
 }
 

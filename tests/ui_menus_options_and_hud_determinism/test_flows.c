@@ -25,7 +25,7 @@
 #include "ui/prompt_marks.h"
 #include "ui/screens/options_rows.h"
 #include "../test_no_mods.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_screen.h"
 
@@ -370,22 +370,24 @@ static void queue_run(Det *det, const void *arg) {
 }
 
 static void hash_pak(Hash *h) {
-    const PakState *s = Pak_State();
+    const PlayerSelectPanel *panel = &PlayerSelect_State()->panel[0];
     int focus = 0;
     det_dirty_stack();
-    const MwuiNode *tree = Pak_PageBuild(nullptr, &focus);
-    Test_Check(tree != nullptr, "a pak page builds");
+    const MwuiNode *tree = PlayerSelect_Build(nullptr, &focus);
+    Test_Check(tree != nullptr, "the page builds");
     hash_tree(h, tree);
     hash_int(h, focus);
-    hash_int(h, (int)s->page);
-    hash_int(h, s->cursor);
-    hash_str(h, s->name);
-    hash_str(h, s->message);
+    hash_int(h, (int)panel->phase);
+    hash_int(h, panel->cursor);
+    hash_str(h, panel->name);
+    hash_str(h, panel->notice ? panel->notice : "");
 }
 
 static void keys_applied(Hash *h) {
+    PlayerSelectAnswer answer;
     det_dirty_stack();
-    hash_int(h, Pak_Keys());
+    hash_int(h, PlayerSelect_Keys(&answer));
+    hash_int(h, answer.wish);
     hash_pak(h);
 }
 
@@ -395,42 +397,40 @@ static void pak_name_run(Det *det, const void *arg) {
     s_actions = hash_start();
     ui_test_pack_load();
     UI_ScreensPak();
-    Pak_Begin();
-    Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pak pages open");
-    PakState *s = Pak_State();
-    s->page = PAK_PAGE_NAME;
-    memset(s->name, 0, sizeof s->name);
+    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
+    Test_Check(UI_ScreenOpen(PLAYER_SELECT_OWNER) == MOTECH_OK, "the page opens");
+    PlayerSelectPanel *panel = &PlayerSelect_State()->panel[0];
+    panel->phase = PLAYER_NAMING;
+    memset(panel->name, 0, sizeof panel->name);
     name_entry_reset();
     name_entry_tick(0);
     keys_applied(&h);
 
     Test_Check(offer_text(typed) == (int)strlen(typed), "the typed keys are taken");
     keys_applied(&h);
-    Test_Check(strlen(s->name) == PAK_NAME_CHARS && s->cursor == PAK_NAME_CHARS - 1,
+    Test_Check(strlen(panel->name) == PAK_NAME_CHARS && panel->cursor == PAK_NAME_CHARS - 1,
                "a name holds seven characters and the cursor stops on the last");
     Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
-    Test_Check(s->cursor == PAK_NAME_CHARS - 1 && s->name[s->cursor] == '\0',
+    Test_Check(panel->cursor == PAK_NAME_CHARS - 1 && panel->name[panel->cursor] == '\0',
                "backspace takes the last letter alone");
     for (int i = 0; i < 12; ++i)
         Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
-    Test_Check(s->cursor == 0 && s->name[0] == '\0', "the cursor stops at the first character");
+    Test_Check(panel->cursor == 0 && panel->name[0] == '\0', "the cursor stops at the first character");
 
     for (int i = 0; i < PAK_NAME_CHARS; ++i)
         Test_Check(name_entry_offer(NAME_KEY_CHAR, ' '), "space is taken");
     keys_applied(&h);
-    Test_Check(s->cursor == PAK_NAME_CHARS - 1, "spaces stop at the last place");
+    Test_Check(panel->cursor == PAK_NAME_CHARS - 1, "spaces stop at the last place");
 
     Test_Check(name_entry_offer(NAME_KEY_CONFIRM, 0), "enter is taken");
     keys_applied(&h);
-    Test_Check(s->page == PAK_PAGE_RESULT, "a blank name is refused with a result page");
-    hash_int(&h, Pak_Act(PAK_ID_OK, 0));
-    Test_Check(s->page == PAK_PAGE_NAME && s->name[0] == 'A', "OK returns to a new name");
-    keys_applied(&h);
+    Test_Check(panel->phase == PLAYER_NAMING && panel->notice && strcmp(panel->name, "A") == 0,
+               "a blank name is refused and starts over at A");
     Test_Check(name_entry_offer(UI_NAME_KEY_CANCEL, 0), "escape is taken");
     keys_applied(&h);
-    Test_Check(s->page != PAK_PAGE_NAME, "escape leaves the name entry");
+    Test_Check(panel->phase == PLAYER_PICKING, "escape leaves the name entry");
     keys_applied(&h);
     Test_Check(!name_entry_offer(NAME_KEY_CHAR, 'a'), "a page left takes no key");
 

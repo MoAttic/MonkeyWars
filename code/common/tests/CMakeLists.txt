@@ -69,7 +69,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(com_test_sys_dialog PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code"
         "${PROJECT_SOURCE_DIR}/tests")
     target_link_libraries(com_test_sys_dialog PRIVATE SDL3::SDL3-static)
-    target_link_options(com_test_sys_dialog PRIVATE -Wl,--wrap=SDL_ShowOpenFileDialog -Wl,--wrap=SDL_ShowSaveFileDialog)
+    target_link_options(com_test_sys_dialog PRIVATE -Wl,--wrap=SDL_ShowOpenFileDialog)
     rw_warnings(com_test_sys_dialog)
     add_test(NAME com_test_sys_dialog COMMAND com_test_sys_dialog)
 endif()

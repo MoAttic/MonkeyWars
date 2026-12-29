@@ -41,7 +41,6 @@
 #include "test_check.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
-#include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -299,9 +298,8 @@ s32 Graphu64_NextRandom(void) {
     return s_random++;
 }
 
-void Pak_BeginTrials(int seat) {
-    (void)seat;
-}
+/** The people Player Select was opened for last. */
+static int s_picking;
 /** The players of the last run that character select started. */
 static int s_runs;
 int TrialsFlow_Begin(void) {
@@ -319,7 +317,12 @@ const TrialsProvider *Trials_Endless(void) {
     static const TrialsProvider climb = {.key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS"};
     return &climb;
 }
-void Pak_Begin(void) {
+
+/* Player Select with everyone picking at once: it goes straight on to character select. */
+int G_MenuOpenPlayerSelect(int players, int slot) {
+    s_picking = players;
+    (void)slot;
+    return G_MenuOpenCharacterSelect();
 }
 bool Achieve_CanSavePlayers(void) {
     return false;
@@ -432,8 +435,8 @@ static void open_characters(int players) {
     (void)UI_ScreenOpen(MATCH_SCREEN_PLAYERS);
     Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + players, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SETUP && act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "Create Match opens the character page");
+                   s_picking == players && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "Create Match lets everyone pick and opens the character page");
 }
 
 /** The page as its tree would show it now. */
@@ -1023,8 +1026,8 @@ static void check_trials_bot(void) {
 static void check_catacombs(void) {
     for (int players = 1; players <= 2; players++) {
         open_trial(TRIAL_CATACOMBS, players, true);
-        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_PAK_PROFILE && G_MenuOpenCharacterSelect() == MOTECH_OK,
-                   "the profile that keeps the run comes first");
+        Test_Check(s_picking == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+                   "the one human picks the player that keeps the run");
         Test_Check(g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && Menu_PackShow(0) == TRIALS_SHOW_OPEN &&
                        (entry_of(1)->selectionState == 1) == (players == 2) && entry_of(2)->selectionState == 0,
                    "The Catacombs seat their players and shut no fighter out");

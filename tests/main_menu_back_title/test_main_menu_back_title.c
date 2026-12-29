@@ -294,18 +294,10 @@ static void test_main_rows(void) {
     puts("ok: every main menu row opens its page");
 }
 
-/* Six choice and paired choices. */
+/* Paired choices. */
 static void test_choice_screens(void) {
     reset_world();
-    MwuiAction action = press(TITLE_ID_SIX_FIRST + 2);
-    assert(G_MenuTitleAction(TITLE_OWNER_SIX, &action) == MOTECH_OK);
-    assert(opened_count == 1 && opened[0] == 19);
-    reset_world();
-    action = press(TITLE_ID_SIX_FIRST + 5);
-    assert(G_MenuTitleAction(TITLE_OWNER_SIX, &action) == MOTECH_OK);
-    assert(opened_count == 0 && closed_count == 1 && closed[0] == TITLE_OWNER_SIX);
-    reset_world();
-    action = press(TITLE_ID_PAIR_RESET);
+    MwuiAction action = press(TITLE_ID_PAIR_RESET);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);
     assert(resets == 1 && selections == 1 && opened_count == 1 && opened[0] == 7);
     assert(closed_count == 2 && closed[0] == TITLE_OWNER_PAIR && closed[1] == TITLE_OWNER_NEW_GAME);
@@ -313,7 +305,7 @@ static void test_choice_screens(void) {
     action = press(TITLE_ID_PAIR_KEEP);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);
     assert(resets == 0 && opened_count == 0 && closed_count == 1 && closed[0] == TITLE_OWNER_PAIR);
-    puts("ok: six choice and paired choices");
+    puts("ok: paired choices");
 }
 
 /* A loaded player plays its trials on or starts them over, and a player who finished any is asked before they are lost. */

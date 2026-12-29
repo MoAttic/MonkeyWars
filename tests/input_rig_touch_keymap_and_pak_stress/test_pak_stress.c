@@ -119,7 +119,7 @@ static void insert(int player, const char *path) {
  * Ports, pages and ranges outside the card are refused, and an empty port answers as empty.
  */
 static void ports_out_of_range(void) {
-    static const int bad[] = {INT_MIN, -1, IN_PLAYERS, INT_MAX};
+    static const int bad[] = {INT_MIN, -1, IN_PAK_SLOTS, INT_MAX};
     uint8_t block[IN_PAK_BLOCK_BYTES] = {0};
     int32_t number = 0;
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {

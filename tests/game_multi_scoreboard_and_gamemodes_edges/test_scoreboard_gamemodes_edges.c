@@ -19,7 +19,7 @@
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/pak_card.h"
 
 #include <float.h>
 #include <limits.h>

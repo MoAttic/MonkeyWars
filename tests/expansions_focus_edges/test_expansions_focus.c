@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods page rebuilds after REFRESH with the rows of the packs that were added. The cursor stays on
- * REFRESH though the list above it grows, and it never lands on a pack row. A focus of 0 or of a row
- * the page does not have starts on REFRESH. */
+/* The Mods & Expansions tab of Content Options rebuilds after REFRESH with the rows of the packs that were
+ * added. The cursor stays on REFRESH though the list above it grows, and it never lands on a pack row. A
+ * focus of 0 or of a row the page does not have starts on the selector of the tabs. */
 #include <stdio.h>
 #include <string.h>
 
@@ -11,11 +11,12 @@
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/ui_screen.h"
 
 /* The row ids of the page. */
-enum { ROW_REFRESH = 1, ROW_BACK = 2 };
+enum { ROW_REFRESH = 1, ROW_BACK = 2, ROW_TAB = 3 };
 
 /** The fake pack list, which every refresh grows by one. */
 static int g_packs;
@@ -29,8 +30,8 @@ static uint64_t g_serial;
  * @return the answer of the screen
  */
 int G_MenuAction(int owner, const MwuiAction *action) {
-    Test_Check(owner == EXPANSIONS_SCREEN_OWNER, "only the Mods page takes input");
-    return Expansions_Action(action);
+    Test_Check(owner == CONTENT_SCREEN_OWNER, "only Content Options takes input");
+    return Content_Action(action);
 }
 
 /**
@@ -72,12 +73,13 @@ static void open_page(int packs) {
     UI_ScreenReset();
     g_packs = packs;
     g_refreshes = 0;
-    Test_Check(UI_ScreenOpen(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK, "the page opens");
-    Test_Check(focus() == ROW_REFRESH, "an opening starts on REFRESH");
+    Test_Check(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK, "the page opens");
+    Test_Check(focus() == ROW_TAB, "an opening starts on the selector");
 }
 
 static void check_refresh_keeps_focus(void) {
     open_page(0);
+    press(MWUI_IN_DOWN);
     for (int i = 1; i <= 12; ++i) {
         press(MWUI_IN_ACCEPT);
         Test_Check(focus() == ROW_REFRESH && g_refreshes == i && g_packs == i,
@@ -85,18 +87,18 @@ static void check_refresh_keeps_focus(void) {
     }
     press(MWUI_IN_DOWN);
     Test_Check(focus() == ROW_BACK, "down reaches BACK");
-    Test_Check(UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_BACK,
+    Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_BACK,
                "a rebuild keeps BACK");
 }
 
 static void check_pack_rows_take_no_focus(void) {
     open_page(3);
-    for (int i = 0; i < 5; ++i) {
-        press(MWUI_IN_UP);
-        Test_Check(focus() == ROW_REFRESH || focus() == ROW_BACK, "up never lands on a pack row");
-    }
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_REFRESH, "down passes every pack row");
+    press(MWUI_IN_UP);
+    Test_Check(focus() == ROW_TAB, "and so does up");
     Expansions_Bind(nullptr);
-    Test_Check(UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
+    Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
     Expansions_Bind(&(ExpansionsHooks){.active = active, .refresh = refresh});
 }
 
@@ -108,7 +110,7 @@ static const char *no_words(void *user, const char *key) {
 
 /* The layer is given a cursor on a row the page does not have, then the page rebuilds over it. */
 static void check_fallback(void) {
-    static const int missing[] = {0, -1, ROW_BACK + 1, 1000};
+    static const int missing[] = {0, -1, ROW_TAB + 1, 1000};
     static const MwuiNode blank = {.kind = MWUI_PANEL};
     open_page(2);
     for (size_t i = 0; i < sizeof missing / sizeof missing[0]; ++i) {
@@ -121,8 +123,8 @@ static void check_fallback(void) {
                                 .text = no_words};
         Test_Check(UI_SceneUpdate(UI_LAYER_MENU, &scene) && focus() == missing[i],
                    "the cursor stands off the page");
-        Test_Check(UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_REFRESH,
-                   "a missing row falls back to REFRESH");
+        Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_TAB,
+                   "a missing row falls back to the selector");
     }
 }
 
@@ -159,7 +161,7 @@ static void check_clicks(const TestMatrixSize *size) {
 
 int main(void) {
     Expansions_Bind(&(ExpansionsHooks){.active = active, .refresh = refresh});
-    UI_ScreensExpansions();
+    UI_ScreensContent();
 
     check_refresh_keeps_focus();
     check_pack_rows_take_no_focus();

@@ -14,6 +14,7 @@
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/button_icons.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/select_state.h"
 #include "ui/steel_caps.h"
@@ -25,8 +26,8 @@
 #include "../test_text.h"
 
 enum { CELL_W = 9, CELL_H = 16, RECORDS = 201, TEXT_MAX = 4096, ROWS_MAX = 64 };
-/** The rows of the expansions page, as its actions name them. */
-enum { EXP_REFRESH = 1, EXP_BACK };
+/** The rows of the Mods & Expansions tab, as its actions name them. */
+enum { EXP_REFRESH = 1, EXP_BACK, EXP_TAB };
 
 typedef struct Drawn {
     int quads;
@@ -39,7 +40,7 @@ static uint8_t s_font[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
 static UI_SelectState s_game;
 static MwuiAction s_action;
 static int s_actions;
-static const char *const *s_names; /* the rows of the expansions page, nullptr past the last */
+static const char *const *s_names; /* the rows of the Mods & Expansions tab, nullptr past the last */
 static int s_refreshes;
 
 void G_SelectSnapshot(int owner, UI_SelectState *state)
@@ -52,7 +53,7 @@ int G_MenuAction(int owner, const MwuiAction *action)
 {
     s_action = *action;
     ++s_actions;
-    return owner == EXPANSIONS_SCREEN_OWNER ? Expansions_Action(action) : MOTECH_OK;
+    return owner == CONTENT_SCREEN_OWNER ? Content_Action(action) : MOTECH_OK;
 }
 
 void G_MenuOpened(int owner)
@@ -355,7 +356,7 @@ static void exp_refresh(void *ctx)
 static void check_expansions_lists(const UI_Assets *assets)
 {
     Expansions_Bind(nullptr);
-    open_screen(assets, EXPANSIONS_SCREEN_OWNER);
+    open_screen(assets, CONTENT_SCREEN_OWNER);
     Test_Check(spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists nothing");
 
     static const char *const none[] = {nullptr};
@@ -363,11 +364,11 @@ static void check_expansions_lists(const UI_Assets *assets)
     const ExpansionsHooks hooks = {.active = exp_active};
     Expansions_Bind(&hooks);
     s_names = none;
-    open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(spelled("REFRESH") && !spelled("VANILLA"), "an empty list has no row of its own");
+    open_screen(assets, CONTENT_SCREEN_OWNER);
+    Test_Check(spelled("MODS&EXPANSIONS") && spelled("REFRESH") && !spelled("VANILLA"), "an empty list has no row of its own");
 
     s_names = two;
-    open_screen(assets, EXPANSIONS_SCREEN_OWNER);
+    open_screen(assets, CONTENT_SCREEN_OWNER);
     Test_Check(spelled("DINOMOD:") && spelled("ARCADE:") && spelled("ON"), "each name shows in capitals as on");
     Test_Check(!spelled("INSTALL") && !spelled("RESCAN") && !spelled("ACTIVEMOD"), "nothing installs or switches");
 }
@@ -376,19 +377,21 @@ static void check_expansions_actions(const UI_Assets *assets)
 {
     /* Hooks that are all missing are skipped, and the page stays. */
     Expansions_Bind(&(const ExpansionsHooks){0});
-    open_screen(assets, EXPANSIONS_SCREEN_OWNER);
+    open_screen(assets, CONTENT_SCREEN_OWNER);
     const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_REFRESH};
-    Test_Check(Expansions_Action(&go) == MOTECH_OK, "a refresh with no hook is harmless");
+    Test_Check(Content_Action(&go) == MOTECH_OK, "a refresh with no hook is harmless");
 
     static const char *const one[] = {"arcade", nullptr};
     const ExpansionsHooks hooks = {.active = exp_active, .refresh = exp_refresh};
     s_names = one;
     Expansions_Bind(&hooks);
     s_refreshes = 0;
-    open_screen(assets, EXPANSIONS_SCREEN_OWNER);
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_REFRESH, "the cursor starts on REFRESH");
-    Test_Check(press(MWUI_IN_UP, 0) == 0, "a listed name takes no cursor");
-    Test_Check(press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_REFRESH && s_refreshes == 1, "accept refreshes");
+    open_screen(assets, CONTENT_SCREEN_OWNER);
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_TAB, "the cursor starts on the selector");
+    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == EXP_REFRESH, "down passes the listed name");
+    Test_Check(press(MWUI_IN_UP, 0) == 1 && press(MWUI_IN_UP, 0) == 0, "and up from the selector does not wrap");
+    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_REFRESH && s_refreshes == 1,
+               "accept refreshes");
 
     static const MwuiAction idle[] = {
         {.kind = MWUI_ACT_NONE, .id = EXP_REFRESH},  {.kind = MWUI_ACT_FOCUS, .id = EXP_REFRESH},
@@ -397,12 +400,12 @@ static void check_expansions_actions(const UI_Assets *assets)
         {.kind = MWUI_ACT_ACTIVATE, .id = INT_MIN},
     };
     for (size_t i = 0; i < sizeof idle / sizeof idle[0]; i++)
-        Test_Check(Expansions_Action(&idle[i]) == MOTECH_OK, "an action for no row is ignored");
+        Test_Check(Content_Action(&idle[i]) == MOTECH_OK, "an action for no row is ignored");
     Test_Check(s_refreshes == 1, "and calls no hook");
 
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_BACK};
-    Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1, "back closes the page");
-    Test_Check(Expansions_Action(&back) == MOTECH_ERR_NOT_FOUND, "a closed page does not close again");
+    Test_Check(Content_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1, "back closes the page");
+    Test_Check(Content_Action(&back) == MOTECH_ERR_NOT_FOUND, "a closed page does not close again");
 }
 
 /* ---- the boot overlay -------------------------------------------------------------------------------------------- */
@@ -574,7 +577,7 @@ int main(void)
     ui_test_pack_load();
     UI_Assets *assets = fixture_assets();
     UI_ScreensSelect();
-    UI_ScreensExpansions();
+    UI_ScreensContent();
 
     check_select_ids();
     check_select_viewports();

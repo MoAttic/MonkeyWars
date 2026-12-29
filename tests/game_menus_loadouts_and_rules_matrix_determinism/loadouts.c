@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "harness.h"
+#include "ui/screens/player_select.h"
 
 enum { ARENAS = 36, FINAL_STAGE = 35 };
 
@@ -78,8 +79,12 @@ static void read_roster(bool open[UI_SELECT_ROSTER]) {
                    Harness_Match(MATCH_SCREEN_PLAYERS, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + 1, 0) ==
                        MOTECH_OK &&
                    Harness_Match(MATCH_SCREEN_SETUP, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER,
+               "Create Match lets the player pick who to play as");
+    Test_Check(UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK &&
+                   G_MenuOpenCharacterSelect() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "Create Match opens the character page");
+               "and goes on to the character page");
     memset(&shown, 0, sizeof shown);
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, &shown);
     memcpy(open, shown.open, sizeof shown.open);

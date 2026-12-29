@@ -8,14 +8,14 @@
 static void load_card_player(int profile_index, Profile *out) {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
     static_assert(sizeof *out == sizeof record, "a card holds the profile record of the game");
-    Test_Check(Pak_ProfileRead(profile_index, record) == MOTECH_OK, "the card holds the player");
+    Test_Check(Pak_PlayerRead(0, profile_index, record) == MOTECH_OK, "the card holds the player");
     memcpy(out, record, sizeof record);
 }
 
 /** Seats card player ALPHA of port one on seat zero. */
 static void seat_card_player(void) {
     Fixture_Seat(0, 0);
-    Test_Check(Pak_Load(0) == MOTECH_OK, "the card loads");
+    Test_Check(IN_PakCheck(0) == IN_PAK_READY, "the card loads");
     load_card_player(0, &g_localPlayerProfiles[0]);
     g_localPlayerProfiles[0].player = 0;
     g_localPlayerProfiles[0].owner = 0;
@@ -36,7 +36,7 @@ static void check_round_trip(void) {
         const Profile saved = g_localPlayerProfiles[0];
         /* Reading the card again gives the saved bytes, after the slot forgot everything it held.
          */
-        Test_Check(IN_PakShutdown() == MOTECH_OK && Pak_Load(0) == MOTECH_OK, "the card reloads");
+        Test_Check(IN_PakShutdown() == MOTECH_OK && IN_PakCheck(0) == IN_PAK_READY, "the card reloads");
         Profile loaded;
         memset(&loaded, 0xA5, sizeof loaded);
         load_card_player(0, &loaded);

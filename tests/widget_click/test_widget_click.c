@@ -34,10 +34,11 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "test_matrix.h"
+#include "ui/screens/player_select.h"
 
 /* The owners ROUTER.c routes, in its order. */
 static const int k_owners[] = {
-    0,  2,  3,  9,  24, 27, 33,                                  /* title */
+    0,  2,  3,  9,  24, 33,                                      /* title */
     1,  14, 23, 25, 31, 32,                                      /* pause */
     20001, 20002, 20005, 20028, 20032, 20033, 20046,             /* options */
     5,  20003, 20013, 20022, 20023, 20024,                       /* players */
@@ -45,7 +46,7 @@ static const int k_owners[] = {
     20, 21, 26, 20018, 20027,                                    /* match */
     10, 15, 20020, 20021, 20045,                                          /* trials */
     17, 18,                                                      /* results */
-    19, 29,                                                      /* pak */
+    19,                                                          /* player select */
 };
 /* The pages that carry no button of their own: the intro and legal pages and the press any button page. */
 static const int k_press_pages[] = {0, 2, 24};
@@ -469,6 +470,7 @@ int main(void)
     Sys_EngineBind(engine);
     Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     UI_ScreensRegisterAll();
+    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick");
     Window windows[TEST_MATRIX_SIZE_COUNT][2];
     for (size_t z = 0; z < TEST_MATRIX_SIZE_COUNT; ++z) {
         for (int bars = 0; bars < 2; ++bars)

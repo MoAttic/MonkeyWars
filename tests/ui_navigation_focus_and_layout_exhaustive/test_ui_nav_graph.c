@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../../code/ui/screens/player_select.h"
 #include "../../code/game/include/PORT/MENU_SEAM.H"
 #include "../../code/sys/sys_cvars.h"
 #include "../../code/sys/sys_engine.h"
@@ -37,7 +38,7 @@ enum {
     TICKS_PER_SECOND = 60
 };
 /* Fewest screens the game registers: the ones its menu router names. */
-enum { SCREENS_AT_LEAST = 49 };
+enum { SCREENS_AT_LEAST = 47 };
 /* A window smaller than this folds rows onto each other, so only the validity of the answers is
  * held there. */
 static const float k_walkable_w = 320.0f, k_walkable_h = 240.0f;
@@ -495,6 +496,7 @@ int main(void) {
         const UI_ScreenDef *def = &g_screens[s];
         set_arena(def->owner);
         for (g_players = 1; g_players <= MAX_PLAYERS; ++g_players) {
+            check(PlayerSelect_Begin(g_players, 0) == MOTECH_OK, "%d players pick", g_players);
             walk_screen(def);
             const uint32_t once = route(def);
             check(route(def) == once, "screen %d routes the same inputs the same way", def->owner);

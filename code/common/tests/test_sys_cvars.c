@@ -202,7 +202,8 @@ int main(void) {
                    !takes(registry, SYS_CVAR_WINDOW_WIDTH, "100001") && takes(registry, SYS_CVAR_WINDOW_HEIGHT, "10984") &&
                    !takes(registry, SYS_CVAR_WINDOW_HEIGHT, "99999999999999999999"),
                "the window size stops at 100000");
-    static const char *const card_cvars[] = {"in_pak1", "in_pak2", "in_pak3", "in_pak4"};
+    static const char *const card_cvars[] = {"in_pak1", "in_pak2", "in_pak3", "in_pak4",
+                                             "in_pak5", "in_pak6", "in_pak7", "in_pak8"};
     for (size_t i = 0; i < sizeof card_cvars / sizeof *card_cvars; ++i)
         Test_Check(motech_cvar_find(registry, card_cvars[i]) && takes(registry, card_cvars[i], "off") &&
                        takes(registry, card_cvars[i], "/tmp/card.mpk"),

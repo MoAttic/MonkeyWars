@@ -29,6 +29,7 @@
 #include "motech/engine.h"
 #include "motech/status.h"
 #include "sys/sys_engine.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -315,8 +316,14 @@ static void scenario(const DetInput *input, Det *det) {
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_VERSUS, 0);
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + players, 0);
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the humans and bots open Player Select");
+    for (int seat = 0; seat < players; seat++) {
+        /* No player has a pak here, so each goes on as a guest. */
+        const MwuiAction guest = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(seat, PLAYER_ROW_GUEST), .seat = seat};
+        Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK, "a guest is ready");
+    }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "the humans and bots open the character bays");
+               "the last one ready opens the character bays");
     record_page();
 
     for (int seat = 0; seat < players; seat++) {

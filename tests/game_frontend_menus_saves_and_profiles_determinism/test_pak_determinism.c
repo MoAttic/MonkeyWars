@@ -16,7 +16,7 @@
 #include "in_plugin.h"
 #include "in_test_support.h"
 #include "motech/status.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
@@ -36,22 +36,21 @@ static int silent(uint32_t cue) {
     return MOTECH_OK;
 }
 
-/** Adds the state the pages show, its texts up to their end marks. */
+/** Adds the state of the one player, its texts up to their end marks. */
 static void record_state(Det *det) {
-    const PakState *state = Pak_State();
-    det_int(det, state->page);
-    det_int(det, state->slot);
-    det_int(det, state->profile);
-    det_int(det, state->unusable);
-    det_int(det, state->players);
-    det_int(det, state->players_note);
-    det_int(det, state->cursor);
-    det_int(det, state->finished);
-    det_int(det, state->trials);
-    det_text(det, state->name);
-    det_text(det, state->message);
-    for (int i = 0; i < PAK_PROFILES; i++) {
-        det_text(det, state->profile_names[i]);
+    const PlayerSelectPanel *panel = &PlayerSelect_State()->panel[0];
+    det_int(det, panel->phase);
+    det_int(det, panel->slot);
+    det_int(det, panel->row);
+    det_int(det, panel->top);
+    det_int(det, panel->cursor);
+    det_int(det, panel->pak.condition);
+    det_int(det, panel->pak.count);
+    det_int(det, panel->pak.room);
+    det_text(det, panel->name);
+    det_text(det, panel->notice ? panel->notice : "");
+    for (int i = 0; i < PAK_PLAYERS; i++) {
+        det_text(det, panel->pak.name[i]);
     }
 }
 
@@ -60,7 +59,7 @@ static void record_layout(Det *det, const DetInput *input) {
     static MwuiBox boxes[BOXES];
     int focus = 0;
     det_poison_stack(input->fill);
-    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+    const MwuiNode *root = PlayerSelect_Build(nullptr, &focus);
     Test_Check(root != nullptr, "the page builds");
     memset(boxes, input->fill, sizeof boxes);
     const int count = mwui_layout(root, mwui_theme_shared(),
@@ -79,10 +78,10 @@ static void record_layout(Det *det, const DetInput *input) {
 
 /** Sends one action to the page, runs the menus for a sixteenth of a second of ticks and records
  * what came of it. */
-static void act(Det *det, const DetInput *input, MwuiActionKind kind, int id, int delta) {
-    const MwuiAction action = {.kind = kind, .id = id, .delta = delta, .seat = SLOT};
+static void act(Det *det, const DetInput *input, MwuiActionKind kind, int row, int delta) {
+    const MwuiAction action = {.kind = kind, .id = PlayerSelect_Id(0, row), .delta = delta};
     det_poison_stack(input->fill);
-    det_int(det, G_MenuPakAction(Pak_PageOwner(Pak_State()->page), &action));
+    det_int(det, G_MenuPakAction(PLAYER_SELECT_OWNER, &action));
     for (int tick = 0; tick < input->hz / TICKS_PER_SECOND_DIVISOR; tick++) {
         Test_Check(UI_ScreenTick(silent) == MOTECH_OK, "the menus tick");
     }
@@ -116,38 +115,30 @@ static void scenario(const DetInput *input, Det *det) {
 
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     g_localPlayerProfiles[0].player = -1;
-    Pak_Begin();
-    Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages open");
+    UI_ScreensTitle();
+    g_gameSettings.controllerMode = 1;
+    Test_Check(G_MenuOpenPlayerSelect(1, SLOT) == MOTECH_OK, "the page opens");
     record_layout(det, input);
-    Test_Check(Pak_SeatShow(SLOT) == MOTECH_OK, "the controller of the card shows its pak");
-    record_layout(det, input);
-    Test_Check(Pak_State()->slot == SLOT && !Pak_State()->unusable, "the controller reaches the card");
 
     /* The seed picks the letters. */
-    click(det, input, PAK_ID_CREATE);
-    Test_Check(Pak_State()->page == PAK_PAGE_NAME, "a new player asks for a name");
+    click(det, input, PLAYER_ROW_CREATE);
+    Test_Check(PlayerSelect_State()->panel[0].phase == PLAYER_NAMING, "a new player asks for a name");
     record_layout(det, input);
     for (int letter = 0; letter < 3; letter++) {
         for (int turn = 0; turn <= input->seed + letter; turn++) {
-            act(det, input, MWUI_ACT_FOCUS, PAK_ID_NAME_UP, 0);
+            act(det, input, MWUI_ACT_FOCUS, PLAYER_ROW_LETTER_UP, 0);
         }
-        act(det, input, MWUI_ACT_ADJUST, PAK_ID_NAME_SLOT, 1);
+        act(det, input, MWUI_ACT_ADJUST, PLAYER_ROW_LETTER, 1);
     }
-    click(det, input, PAK_ID_OK);
     record_layout(det, input);
-    click(det, input, PAK_ID_YES);
-    click(det, input, PAK_ID_NO);
-    Test_Check(Pak_State()->page == PAK_PAGE_MENU, "the player is made");
-    record_layout(det, input);
+    click(det, input, PLAYER_ROW_DONE);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME, "the player is made and goes on");
     record_card(det, input->fill);
-    click(det, input, PAK_ID_BACK);
-    Test_Check(Pak_State()->finished, "back leaves the pages");
 
     /* A one player trial loads the saved player and writes it back with its progress. */
-    UI_ScreensTitle();
-    Pak_BeginTrials(SLOT);
-    Test_Check(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK, "the pages of a trial open");
-    click(det, input, PAK_ID_ROW);
+    Test_Check(G_MenuOpenPlayerSelect(1, SLOT) == MOTECH_OK, "the page opens again");
+    record_layout(det, input);
+    click(det, input, 0);
     Profile *player = &g_localPlayerProfiles[0];
     Test_Check(player->player == SLOT && player->owner == 0,
                "the trial loads the chosen player");
@@ -163,7 +154,7 @@ static void scenario(const DetInput *input, Det *det) {
     Test_Check(IN_PakShutdown() == MOTECH_OK, "the cards are dropped from memory");
     uint8_t read[IN_PAKFMT_PROFILE_BYTES];
     memset(read, input->fill, sizeof read);
-    Test_Check(Pak_Load(SLOT) == MOTECH_OK && Pak_ProfileRead(0, read) == MOTECH_OK,
+    Test_Check(Pak_PlayerRead(SLOT, 0, read) == MOTECH_OK,
                "the card reads back");
     Profile loaded;
     memcpy(&loaded, read, sizeof loaded);

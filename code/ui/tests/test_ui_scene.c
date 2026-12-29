@@ -1853,7 +1853,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 {
     UI_ScreensSelect();
     UI_ScreensTrials();
-    UI_ScreensExpansions();
+    UI_ScreensContent();
     UI_ScreensResults();
     static const struct {
         int owner;

@@ -99,6 +99,15 @@ static void controller_paks(void) {
         CHECK(!strcmp(saved, path_of("%s/saves/slot-1.mpk", user)) && holds(saved, other, sizeof other));
         CHECK(holds(path_of("%s/saves/slot.mpk", user), pak, sizeof pak) && entries(path_of("%s/saves", user)) == 2);
     }
+
+    /* A name that is taken by other bytes clashes, and replacing writes over that pak alone. */
+    CHECK(inst_inbox_cpak_clashes(user, good) && !inst_inbox_cpak_clashes(user, path_of("%s/free.mpk", work)));
+    CHECK(!inst_inbox_cpak_clashes(NULL, good) && !inst_inbox_cpak_clashes(user, path_of("%s/saves/slot.mpk", user)));
+    CHECK(inst_inbox_replace_cpak(user, cut, saved, sizeof saved, err, sizeof err) == -1);
+    CHECK(inst_inbox_replace_cpak("", good, saved, sizeof saved, err, sizeof err) == -1);
+    CHECK(inst_inbox_replace_cpak(user, good, saved, sizeof saved, err, sizeof err) == 0);
+    CHECK(!strcmp(saved, path_of("%s/saves/slot.mpk", user)) && holds(saved, other, sizeof other));
+    CHECK(!inst_inbox_cpak_clashes(user, good) && entries(path_of("%s/saves", user)) == 2 && holds(good, other, sizeof other));
 }
 
 static void rejected_and_consumed(const MoTechPackImporter *importer) {

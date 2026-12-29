@@ -124,7 +124,7 @@ int G_MenuPakAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
 }
-int Expansions_Action(const MwuiAction *action) {
+int G_MenuContentAction(const MwuiAction *action) {
     (void)action;
     return MOTECH_OK;
 }
@@ -378,8 +378,8 @@ static void check_row_ids(void) {
         Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &press) == MOTECH_ERR_NOT_FOUND,
                    "a device row id outside the page is refused");
         Test_Check(s_adjusted_row == -1, "a refused device row turns nothing");
-        Test_Check(G_MenuAction(TITLE_OWNER_SIX, &press) == MOTECH_ERR_INVALID,
-                   "a six choice id outside is refused");
+        Test_Check(G_MenuAction(TITLE_OWNER_PAIR, &press) == MOTECH_ERR_INVALID,
+                   "a paired choice id outside is refused");
     }
     const MwuiAction row = {.kind = MWUI_ACT_ACTIVATE, .id = PLAYERS_ID_ROW_FIRST + 3};
     Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &row) == MOTECH_OK && s_adjusted_row == 3,

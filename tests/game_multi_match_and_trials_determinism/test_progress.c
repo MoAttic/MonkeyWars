@@ -18,7 +18,7 @@
 #include "determinism.h"
 #include "input/in_pakfmt.h"
 #include "motech/status.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/pak_card.h"
 #include "ui/screens/trials_screens.h"
 
 extern void Player_InitializeProfiles(void);

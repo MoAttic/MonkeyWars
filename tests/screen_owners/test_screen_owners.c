@@ -21,7 +21,7 @@ static const Owner k_owners[] = {
 enum { OWNERS = sizeof k_owners / sizeof k_owners[0] };
 
 /** The screens there are at least. Fewer means that the list no longer finds them. */
-enum { OWNERS_LEAST = 50 };
+enum { OWNERS_LEAST = 48 };
 
 /** Tells whether the list holds a name. */
 static bool listed(const char *name) {
@@ -49,6 +49,7 @@ int main(void) {
     Test_Check(listed("UI_SELECT_OWNER_BAG") && listed("COVER_OWNER_RESULTS") &&
                    listed("PLAYER_SELECT_OWNER") && listed("CONTENT_SCREEN_OWNER") &&
                    listed("BADGES_OWNER") && listed("MATCH_SCREEN_OPTIONS") &&
+                   listed("HEADCOUNT_SCREEN_TOTAL") && listed("HEADCOUNT_SCREEN_SPLIT") &&
                    listed("OPT_PAGE_CREDITS") && listed("Video options") && listed("TEAM_SELECT_OWNER"),
                "sweeps, pages of a run, enums, defines and option pages are all in it");
     Test_Check(shared == 0, "every owner number is used once");

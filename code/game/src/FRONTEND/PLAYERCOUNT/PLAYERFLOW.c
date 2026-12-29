@@ -70,16 +70,29 @@ static bool goes_back(const MwuiAction *action) {
     return pressed || action->kind == MWUI_ACT_BACK;
 }
 
+/**
+ * Opens Screen 1 for a mode, on the count its last match had.
+ * @param mode The mode.
+ * @return MOTECH_OK or the refusal of the count or the page.
+ */
 int G_PlayerFlowOpen(PlayerFlowMode mode) {
     const int chosen = choose_for(mode);
     return chosen != MOTECH_OK ? chosen : UI_ScreenOpen(HEADCOUNT_SCREEN_TOTAL);
 }
 
+/**
+ * Opens Screen 2 again for the play mode of the game settings.
+ * @return MOTECH_OK or the refusal of the count or the page.
+ */
 int G_PlayerFlowSplit(void) {
     const int chosen = choose_for(mode_in_force());
     return chosen != MOTECH_OK ? chosen : UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
 }
 
+/**
+ * Opens Player Select, Screen 3, for the play mode of the game settings.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 int G_PlayerFlowProfiles(void) {
     const bool match = mode_in_force() == PLAYER_FLOW_MATCH;
     const Headcount count = match ? Match_StateGet()->count : UI_SelectStateGet()->trial.count;
@@ -192,6 +205,12 @@ static int act_split(const MwuiAction *action) {
     return Headcount_Seated(choice->count) ? go_on(action->seat) : MOTECH_OK; /* the row is dim */
 }
 
+/**
+ * Handles the actions of Screen 1 and Screen 2.
+ * @param owner HEADCOUNT_SCREEN_TOTAL or HEADCOUNT_SCREEN_SPLIT.
+ * @param action The solved action.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, or MOTECH_ERR_NOT_FOUND for another owner or a row neither page has.
+ */
 int G_MenuPlayerFlowAction(int owner, const MwuiAction *action) {
     if (!action) {
         return MOTECH_ERR_INVALID;

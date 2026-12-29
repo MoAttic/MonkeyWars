@@ -60,6 +60,10 @@ static int place_of(int owner) {
     return -1;
 }
 
+static bool top_is(int owner) {
+    return s_depth > 0 && s_stack[s_depth - 1] == owner;
+}
+
 int UI_ScreenOpen(int owner) {
     Test_Check(place_of(owner) < 0 && s_depth < DEPTH, "no page opens twice");
     s_stack[s_depth++] = owner;
@@ -69,14 +73,17 @@ int UI_ScreenOpen(int owner) {
 }
 
 int UI_ScreenClose(int owner) {
-    Test_Check(s_depth > 0 && s_stack[s_depth - 1] == owner, "only the page on top closes");
+    Test_Check(top_is(owner), "only the page on top closes");
     s_depth--;
     s_focus = 0;
     return MOTECH_OK;
 }
 
 int UI_ScreenRefresh(int owner) {
-    Test_Check(s_depth > 0 && s_stack[s_depth - 1] == owner, "only the page on top is built again");
+    if (place_of(owner) < 0) {
+        return MOTECH_ERR_NOT_FOUND; /* as the registry answers for a page that has left */
+    }
+    Test_Check(top_is(owner), "only the page on top is built again");
     build(owner);
     return MOTECH_OK;
 }

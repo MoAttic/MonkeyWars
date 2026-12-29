@@ -1251,8 +1251,12 @@ static void check_way_back(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    entry_of(0)->selectionState == 1,
                "back from the arena page after a match opens a character page that works");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN && s_blocks == 0,
-               "and back again the main menu");
+    static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_SCREEN_TOTAL, MATCH_SCREEN_MULTIPLAYER,
+                              TRIALS_NEXT_MAIN};
+    for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == way[i] && s_blocks == 0,
+                   "and back again leads through the players to the main menu");
+    }
     open_characters(1);
     (void)confirm_character(0, ROW_FIRST);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&

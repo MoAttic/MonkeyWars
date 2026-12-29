@@ -782,7 +782,7 @@ static void page_folds_open_and_shut(void)
     int closing = 0;
     for (; !UI_SceneSettled(UI_LAYER_MENU) && closing < 1000; ++closing)
         TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
-    TEST_CHECK(closing > 1 && closing < 1000 && UI_ScreenTop(UI_LAYER_MENU) == -1);
+    TEST_CHECK(closing > 1 && closing < 1000 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT);
 }
 
 /** A broken state builds no page. */

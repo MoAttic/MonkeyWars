@@ -325,9 +325,9 @@ static void check_match_end_reason(void) {
     }
     g_currentResultMode.kind = 0;
     g_gameSettings.counters.otherLimit = 10;
-    g_gameSettings.counters.scores[2] = 10;
+    g_gameSettings.counters.counts[2] = 10;
     Test_Check(Frontend_GetMatchEndReason() == MATCH_END_POINT_TARGET,
-               "a team at the point target ends the match");
+               "a team with the captures of the limit ends the match");
 }
 
 /* The simulation steps by the length of any tick, and refuses a length that is none. */

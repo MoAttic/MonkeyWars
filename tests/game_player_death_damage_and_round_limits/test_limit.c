@@ -257,16 +257,17 @@ static void RunTeamLimit(int poison, int hz) {
 static void RunPointLimits(int poison, int hz) {
     Prepare(poison, hz);
     g_gameSettings.counters.otherLimit = 0;
-    g_gameSettings.counters.scores[1] = LIMIT;
-    Test_Check(!Player_CheckTeamPointWin(Pool()), "a point limit of zero is none");
+    g_gameSettings.counters.counts[1] = LIMIT;
+    Test_Check(!Player_CheckTeamPointWin(Pool()), "a flag limit of zero is none");
     g_gameSettings.counters.otherLimit = LIMIT;
-    Test_Check(Player_CheckTeamPointWin(Pool()), "a team at the point limit wins");
+    Test_Check(Player_CheckTeamPointWin(Pool()), "a team with the captures of the limit wins");
     g_gameSettings.controllerMode = 1;
-    g_gameSettings.counters.scores[1] = 0;
-    g_gameSettings.counters.scores[0] = LIMIT;
-    Test_Check(!Player_CheckTeamPointWin(Pool()) && g_gameSettings.counters.humanWon == 0,
-               "in trial kind 1 the other team's points do not end it");
+    g_gameSettings.counters.counts[1] = 0;
     g_gameSettings.counters.scores[1] = LIMIT;
+    g_gameSettings.counters.counts[0] = LIMIT;
+    Test_Check(!Player_CheckTeamPointWin(Pool()) && g_gameSettings.counters.humanWon == 0,
+               "in trial kind 1 the other team's captures do not end it, and kill points count for nothing");
+    g_gameSettings.counters.counts[1] = LIMIT;
     Test_Check(Player_CheckTeamPointWin(Pool()) && g_gameSettings.counters.humanWon == 1,
                "the human team wins a tie");
     Observe();

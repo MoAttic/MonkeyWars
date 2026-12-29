@@ -197,8 +197,10 @@ void Scenario_Limits(Digest *digest) {
         counters->scores[4] = limits[i];
         Test_Check(Player_CheckScoreLimit(&s_pool) == 1, "a team at the limit has won");
         counters->otherLimit = limits[i];
-        Test_Check(Player_CheckTeamPointWin(&s_pool) == 1, "a team at the point target has won");
-        counters->scores[4] = INT_MIN;
+        Test_Check(Player_CheckTeamPointWin(&s_pool) == 0, "kill points capture no flag");
+        counters->counts[4] = limits[i];
+        Test_Check(Player_CheckTeamPointWin(&s_pool) == 1, "a team with the captures of the limit has won");
+        counters->scores[4] = counters->counts[4] = INT_MIN;
         Test_Check(Player_CheckScoreLimit(&s_pool) == 0 && Player_CheckTeamPointWin(&s_pool) == 0,
                    "the lowest score wins nothing");
         DIGEST_ADD(digest, g_gameSettings);
@@ -208,13 +210,13 @@ void Scenario_Limits(Digest *digest) {
             seat((Rules){1, 0, 0});
             g_gameSettings.controllerMode = (u8)mode;
             counters->mode = counters->otherLimit = 3;
-            counters->scores[team] = 3;
+            counters->scores[team] = counters->counts[team] = 3;
             const s32 frags = Player_CheckScoreLimit(&s_pool);
             Test_Check(frags == (team == 0 || mode == 2) && counters->humanWon == (team == 0),
                        "a computer team ends a trial only past one player");
             const s32 points = Player_CheckTeamPointWin(&s_pool);
             Test_Check(points == (team == 0) && counters->humanWon == (team == 0),
-                       "a computer team takes no point target of a trial");
+                       "a computer team takes no flag limit of a trial");
             DIGEST_ADD(digest, g_gameSettings);
         }
     }

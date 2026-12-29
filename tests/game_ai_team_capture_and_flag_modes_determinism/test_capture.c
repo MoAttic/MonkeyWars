@@ -155,31 +155,30 @@ static void check_release_steps(void) {
     Test_Check(World_Record(2)->assigned == 1, "a match without the flag rule releases nobody");
 }
 
-/* The menu calls the flag limit "Flags" and the match keeps it in otherLimit, but the only reader
- * of otherLimit compares the kill points of the teams with it, not their captures. These checks
- * hold what the units do today. */
+/* The menu calls the flag limit "Flags" and the match keeps it in otherLimit. The captures of a team
+ * reach it, as the score on the screen counts them. Kill points never do. */
 static void check_limits(void) {
     boot_flag();
     CGameStatus *rules = World_Rules();
     rules->otherLimit = 2;
-    rules->counts[1] = 2;
+    rules->scores[1] = 99;
     World_Release();
-    Test_Check(rules->elapsed == 0, "captures at the limit do not end the match");
+    Test_Check(rules->elapsed == 0, "kill points do not end the match");
 
-    rules->scores[1] = 1;
+    rules->counts[1] = 1;
     World_Release();
     Test_Check(rules->elapsed == 0, "a team below the limit plays on");
-    rules->scores[1] = 2;
+    rules->counts[1] = 2;
     World_ForgetEvents();
     World_Release();
-    Test_Check(rules->elapsed == 1 && rules->round == 1, "kill points at the limit end the match");
+    Test_Check(rules->elapsed == 1 && rules->round == 1, "captures at the limit end the match");
     Test_Check(World_Events(EVENT_PLAYER_STATE) == SEATS && World_Last(EVENT_PLAYER_STATE) == 21,
                "every player leaves play");
 
     boot_flag();
     rules = World_Rules();
     rules->otherLimit = 0;
-    rules->scores[1] = 99;
+    rules->counts[1] = 99;
     Test_Check(Player_CheckTeamPointWin(World_Pool()) == 0, "a limit of 0 is no limit");
 
     rules->otherLimit = 2;
@@ -187,7 +186,7 @@ static void check_limits(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     Test_Check(Player_CheckTeamPointWin(World_Pool()) == 0 && rules->humanWon == 0,
                "in a trial a computer team does not end the round");
-    rules->scores[0] = 2;
+    rules->counts[0] = 2;
     Test_Check(Player_CheckTeamPointWin(World_Pool()) == 1 && rules->humanWon == 1,
                "the human team does");
 }

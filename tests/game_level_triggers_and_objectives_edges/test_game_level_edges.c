@@ -303,15 +303,15 @@ static void check_time_limit_setup(void) {
 
 static void check_score_limits(void) {
     reset_match();
-    g_gameSettings.counters.scores[4] = INT32_MAX;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "a point target of zero is no target");
+    g_gameSettings.counters.counts[4] = INT32_MAX;
+    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "a flag limit of zero is no limit");
     g_gameSettings.counters.otherLimit = INT32_MAX;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 1, "the largest score meets the largest target");
-    g_gameSettings.counters.scores[4] = INT32_MAX - 1;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "one point short is no win");
-    g_gameSettings.counters.scores[4] = INT32_MIN;
+    Test_Check(Player_CheckTeamPointWin(&pool) == 1, "the most captures meet the largest limit");
+    g_gameSettings.counters.counts[4] = INT32_MAX - 1;
+    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "one capture short is no win");
+    g_gameSettings.counters.counts[4] = INT32_MIN;
     g_gameSettings.counters.otherLimit = 1;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "the lowest score wins nothing");
+    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "the fewest captures win nothing");
 
     reset_match();
     settings[0].deathsSpecial[0] = 100;

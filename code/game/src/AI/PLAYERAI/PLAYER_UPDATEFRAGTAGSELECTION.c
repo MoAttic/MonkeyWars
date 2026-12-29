@@ -709,7 +709,7 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
 
 extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
 
-/* Reports whether a team's points reached the point target (none when it is 0); in a trial it records
+/* Reports whether the captures of a team reached the flag limit (none when it is 0); in a trial it records
    in humanWon whether that team is the human side's and, when it is not, keeps looking. */
 
 /* Ends a match when its conditions are met, unless a menu or pause is up (Cinema_IsSequenceActive,
@@ -824,7 +824,7 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
         humanTeam = firstEnabledRank(settings);
     }
     for (team = 0; team < 5; team++) {
-        if (rules->scores[team] >= rules->otherLimit) {
+        if (rules->counts[team] >= rules->otherLimit) {
             if (team == humanTeam) {
                 rules->humanWon = 1;
                 return 1;

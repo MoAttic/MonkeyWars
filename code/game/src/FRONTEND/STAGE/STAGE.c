@@ -1,3 +1,4 @@
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "include_asm.h"
@@ -86,6 +87,8 @@ void Stage_StartConfiguredMatch(void) {
 
     Runner_CancelRoundEnd();
     G_MatchReseed();
+    /* A match plays the same whichever menu tick starts it, so its authored frames count from here. */
+    Game_AuthoredClockReset();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     TrialsFlow_ViewPartners();

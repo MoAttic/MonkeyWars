@@ -9,7 +9,8 @@ set(frag_tag_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEFRAGTAGSELECTION_DATA.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.c" "${game}/OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
-set(frag_tag_music_units ${frag_tag_units} "${game}/FRONTEND/STAGE/STAGE.c" "${game}/DATA/NATIVE/audio.c"
+set(frag_tag_music_units ${frag_tag_units} "${game}/FRONTEND/STAGE/STAGE.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
+    "${game}/DATA/NATIVE/audio.c"
     "${game}/PICKUP/PICKUP_APPLYSPECIALPICKUP.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c")
 set_source_files_properties(${team_score_units} ${frag_tag_music_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real match start, retaliation pickup, Frag Tag round and music calls on one match. The mixer is faked, so every track that
- * starts is read back: the arena music of the match returns after a retaliation, whatever played in the menu before. */
+ * starts is read back: the arena music of the match returns after a retaliation, whatever played in the menu before. The
+ * authored frames of a match fall on the same ticks, however long the menu ran. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,7 @@
 #include "TYPES.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/ACTIVE.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -328,7 +330,35 @@ static void check_flyover_loops(void) {
     s_flying = 0;
 }
 
+/** The ticks of a match that build an authored frame, one bit each, after a menu of some ticks. */
+static uint64_t authored_ticks(int rate, int menu_ticks) {
+    uint64_t due = 0;
+    Game_AuthoredClockReset();
+    for (int tick = 0; tick < menu_ticks; ++tick) {
+        Game_AuthoredClockAdvance(1.0 / rate);
+        (void)Game_AuthoredClockTake();
+    }
+    start_match(0);
+    for (int tick = 0; tick < 64; ++tick) {
+        Game_AuthoredClockAdvance(1.0 / rate);
+        due |= (uint64_t)Game_AuthoredClockTake() << (unsigned)tick;
+    }
+    return due;
+}
+
+/** Bots, effects and counters step on authored frames, so a match started one menu tick later must not shift them. */
+static void check_start_tick(void) {
+    static const int rates[] = {30, 50, 60, 75, 120, 144, 240};
+    for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        const uint64_t first = authored_ticks(rates[i], 0);
+        for (int menu_ticks = 1; menu_ticks <= 17; ++menu_ticks) {
+            Test_Check(authored_ticks(rates[i], menu_ticks) == first, "a match does not depend on the menu tick that starts it");
+        }
+    }
+}
+
 int main(void) {
+    check_start_tick();
     check_arena_returns(0, MUSIC_TRACK_RESULTS_FIRST + 6 % MUSIC_TRACK_RESULTS_COUNT);
     check_arena_returns(TRACK_PACK, TRACK_PACK);
     check_second_retaliation();

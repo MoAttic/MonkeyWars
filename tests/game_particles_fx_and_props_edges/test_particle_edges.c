@@ -384,10 +384,10 @@ static void test_mine_goes_off_once(void) {
     g_effectCallbackFlags[MINE_BLAST].handler = (void *)count_blast;
     g_effectCallbackFlags[MINE_BLAST].flags = 0;
     const Shared_Particle *mine = step_mine(400.0f);
-    Test_Check(blasts == 0 && (mine->flags & 0x100) != 0 && owned == 1, "a mine waits for a fighter in reach");
+    Test_Check(blasts == 0 && ((u32)mine->flags & 0x100U) != 0U && owned == 1, "a mine waits for a fighter in reach");
     mine = step_mine(100.0f);
     Test_Check(blasts == 1, "two fighters in reach set a mine off once");
-    Test_Check((mine->flags & 0x100) == 0, "and it is gone");
+    Test_Check(((u32)mine->flags & 0x100U) == 0U, "and it is gone");
     check_all_free("its slot is free again");
     g_effectCallbackFlags[MINE_BLAST] = row;
 }

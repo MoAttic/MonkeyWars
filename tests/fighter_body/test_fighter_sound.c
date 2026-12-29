@@ -29,6 +29,13 @@ static Pack_Character s_character = {.id = "scout", .pack = "fixture"};
 static bool s_speaks, s_shoots;
 static char s_heard[256]; /* the names of the cues, each behind a space */
 
+/** Notes the name of a cue behind those heard before. */
+static void hear(const char *cue) {
+    const size_t at = strlen(s_heard);
+    const int length = snprintf(s_heard + at, sizeof s_heard - at, " %s", cue);
+    Test_Check(length > 0 && (size_t)length < sizeof s_heard - at, "the names fit");
+}
+
 const Pack_Character *Pack_CastByNumber(int number) {
     return number == PACK_CHARACTER_FIRST ? &s_character : NULL;
 }
@@ -45,12 +52,12 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
 }
 uint32_t G_SoundFlat(uint32_t cue) {
     Test_Check(cue == 77, "the select line of the pack");
-    (void)strcat(s_heard, " select");
+    hear("select");
     return 1;
 }
 bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
     (void)player;
-    (void)strcat(strcat(s_heard, " "), cue);
+    hear(cue);
     return true;
 }
 bool Fighter_Shoots(const SharedPlayer *player) {

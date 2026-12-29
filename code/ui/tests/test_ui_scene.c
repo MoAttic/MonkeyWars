@@ -2103,6 +2103,7 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
     UI_ScreensPause();
     for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
         const bool pair = s_trial_fighters == 2;
+        UI_SelectStateGet()->tree_pair = pair; /* as the game says in every frame of the tree */
         const MwuiCells lower = pair ? (MwuiCells)CONSOLE_BAY_SECOND : (MwuiCells)CONSOLE_BAY_ARENA;
         check_views(assets, api, TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, lower);
         check_views(assets, api, PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER,
@@ -2121,6 +2122,7 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
         ConsoleFrame_Set(nullptr);
     }
     s_trial_fighters = 1;
+    UI_SelectStateGet()->tree_pair = false;
     UI_ScreenReset();
     UI_SceneClearAll();
 }

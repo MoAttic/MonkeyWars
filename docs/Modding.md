@@ -169,5 +169,5 @@ Do not edit that pack: the game makes it again after an update.
 
 ## Sample mod
 
-`examples/mods/Arcade` shows the folder and `mod.json`. Its asset files use an older layout that the game no longer
-reads, so they replace nothing.
+`examples/mods/Arcade` shows the folder, `mod.json` and the two achievements of the mod with their badges. Its other files use an
+older layout that the game no longer reads, so they replace nothing.

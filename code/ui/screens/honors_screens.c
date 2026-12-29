@@ -408,8 +408,8 @@ static int draw_award(void *user, int item, MwuiCells at, float share, MwuiNode 
 }
 
 /** The lower bay of AWARDS: the middle of its badge and the room of its words. */
-static constexpr HonorsPoint AWARDS_BAY = {51.0f, 148.0f};
-static const MwuiCells k_awards_words = {19, 169, 64, 36};
+static constexpr HonorsPoint AWARDS_BAY = {51.0f, 146.0f};
+static const MwuiCells k_awards_words = {19, 166, 64, 39};
 
 /**
  * Builds the lower bay: the four dots over an empty socket, else the words of the badge and, for one that is not earned, its faint

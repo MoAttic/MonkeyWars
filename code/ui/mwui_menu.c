@@ -462,6 +462,9 @@ float mwui_slider_track(const MwuiTheme *theme, float scale, float row_w)
     return fminf(theme->spacing.slider_w * scale, row_w * 0.25f);
 }
 
+/* Half the side of the box of a button that a pointer anywhere is on: past every window and the point a bar press maps to. */
+static constexpr float ANYWHERE_EDGE = 2.0e9f;
+
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
                        int capacity)
 {
@@ -489,7 +492,8 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
             kind = MOTECH_POINTER_BUTTON;
             break;
         }
-        const MoTechViewportRect rect = {b->rect.x0, b->rect.y0, b->rect.x1 - b->rect.x0, b->rect.y1 - b->rect.y0};
+        const MwuiRect on = b->node->anywhere ? (MwuiRect){-ANYWHERE_EDGE, -ANYWHERE_EDGE, ANYWHERE_EDGE, ANYWHERE_EDGE} : b->rect;
+        const MoTechViewportRect rect = {on.x0, on.y0, on.x1 - on.x0, on.y1 - on.y0};
         MoTechViewportRect track = rect;
         if (kind == MOTECH_POINTER_SLIDER && theme) {
             const float right = b->rect.x1 - theme->spacing.pad * scale;

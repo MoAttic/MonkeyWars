@@ -149,6 +149,7 @@ struct MwuiNode {
     MwuiSay say;          /* a row: what a press or a turn of it counts as */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
+    int anywhere;         /* a button: 1 makes a pointer anywhere, also in the bars beside the picture, count as on it */
     int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
                              near it turns that choice back */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its

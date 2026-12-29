@@ -319,10 +319,11 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
 static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
                                                               "rumble.line3", "rumble.line4"};
 
-/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar, at the light of an idle row. */
+/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar, at the light of an idle row.
+ * Its one button is the prompt, which a click anywhere presses. */
 #define NOTICE_LINE(node_kind, row, key, x, y)                                                                          \
     {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .caption = 1, .align = MWUI_ALIGN_LEFT,                    \
-     .cells = {(x), (y), 262 - (x), 12}}
+     .anywhere = (node_kind) == MWUI_BUTTON, .cells = {(x), (y), 262 - (x), 12}}
 
 static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
 static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
@@ -379,10 +380,10 @@ static const MwuiNode notice_gone_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(notic
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
- * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press lands on, so the
- * notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. A match set up by hand or a trial
- * shows the lines where the cartridge has them, inside the steel console of the setup pages. A box that leaves for its match gives
- * way to the bare rock.
+ * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press and a click
+ * anywhere on the screen land on, so the notice has no Back row, and it reads as a line of the notice: no line of it wears a
+ * bar. A match set up by hand or a trial shows the lines where the cartridge has them, inside the steel console of the setup
+ * pages. A box that leaves for its match gives way to the bare rock.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -414,7 +415,8 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     }
     tree->rows[count] = pause_spacer(0.0f);
     tree->rows[count++].min_h = PAUSE_NOTICE_BLANK_H;
-    tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
+    tree->rows[count] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
+    tree->rows[count++].anywhere = 1;
     tree->rows[count++] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
     for (int i = 0; i < count; i++) {
         tree->rows[i].min_w = PAUSE_NOTICE_ROW_W;

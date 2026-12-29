@@ -1639,6 +1639,32 @@ static MwuiAction press_at(float fx, float fy) {
     return s_action;
 }
 
+/** Clicks every notice far from its prompt: the corners, the middle and the bar beside a wide window. */
+static void check_notice_click(void) {
+    /* The window width, then the point. */
+    static const float at[][3] = {{1920.0f, 1.0f, 1.0f},       {1920.0f, 1919.0f, 1.0f},  {1920.0f, 1.0f, 1079.0f},
+                                  {1920.0f, 1919.0f, 1079.0f}, {1920.0f, 960.0f, 540.0f}, {2560.0f, 5.0f, 540.0f}};
+    uint64_t serial = 0;
+    for (s_notice = PAUSE_NOTICE_BOX; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
+        open_page(MATCH_SCREEN_OPTIONS);
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
+        for (int i = 0; i < 2 * STEPS_IN; i++)
+            UI_SceneStep(MENU_STEP, nullptr);
+        for (size_t i = 0; i < sizeof at / sizeof at[0]; i++) {
+            MoTechPointerEvent event = {.serial = ++serial, .kind = MOTECH_POINTER_PRESS, .point = {at[i][1], at[i][2]}};
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenPointer(&event, at[i][0], 1080.0f) == MOTECH_OK, "the press is taken");
+            event.serial = ++serial;
+            event.kind = MOTECH_POINTER_RELEASE;
+            Test_Check(UI_ScreenPointer(&event, at[i][0], 1080.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                           s_action.id == PAUSE_ROW_NOTICE_START,
+                       "a click anywhere on the notice continues");
+        }
+        Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK, "the notice closes");
+    }
+    s_notice = PAUSE_NOTICE_BOX;
+}
+
 /** Draws the page at full HD and gives where its two arrows stand. */
 static void arrows_of(const UI_Assets *assets, MwuiRect *left, MwuiRect *right) {
     memset(&s_drawn, 0, sizeof s_drawn);
@@ -1790,6 +1816,7 @@ int main(int argc, char **argv) {
     check_bots(assets);
     check_page_arrows(assets);
     check_notice(assets);
+    check_notice_click();
     check_rack_swap();
     check_arrows_and_closing(assets);
     motech_config_unbind_all(IN_Config());

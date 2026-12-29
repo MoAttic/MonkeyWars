@@ -8,6 +8,7 @@
 #ifndef UI_SCREENS_TRIAL_MAP_H
 #define UI_SCREENS_TRIAL_MAP_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "ui/mwui_menu.h"
@@ -17,11 +18,11 @@
 extern "C" {
 #endif
 
-/** The pages of the map: its links, its rooms and the rows that take the cursor. */
-enum { TRIAL_MAP_PAGES = 3 };
+/** The pages of the map: its links, its rooms, the rows that take the cursor and the marks over the rooms. */
+enum { TRIAL_MAP_PAGES = 4 };
 
 /** The alphas of a room by its tier, and of a link, which is as dim as the dimmer of its two rooms. */
-enum { TRIAL_MAP_ALPHA_DIM = 80, TRIAL_MAP_ALPHA_CLEARED = 170, TRIAL_MAP_ALPHA_OPEN = 230 };
+enum { TRIAL_MAP_ALPHA_DIM = 80, TRIAL_MAP_ALPHA_OPEN = 200, TRIAL_MAP_ALPHA_CLEARED = 230 };
 
 /** What a room of the map looks like. */
 typedef enum TrialMapLook {
@@ -55,6 +56,7 @@ typedef struct TrialMap {
     int bottom;      /* the lowest floor of the strip, from 0 */
     int frontier;    /* the highest floor with an open room */
     int32_t focus;   /* the number of the room under the cursor */
+    bool barred;     /* the bar of two fighters stands over the glass, so the pane starts and ends lower */
     int rooms, links;
     TrialMapRoom room[TRIAL_MAP_ROOMS];
     TrialMapLink link[TRIAL_MAP_LINKS];

@@ -1,0 +1,222 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The mark of a stage on a map of the Trials. See ui_mark.h.
+ */
+#include "ui_mark.h"
+
+#include <math.h>
+#include <stdint.h>
+
+#include "motech/status.h"
+
+/** The parts of a mark as shares of the shorter side of its stage: the ring, and how far in its center starts. */
+static constexpr float RING = 0.17f, CENTER = 0.30f;
+/** The black line around every part and the light and dark edge on it, in cells. */
+static constexpr float OUTLINE = 0.6f, EDGE = 0.5f;
+/** The brackets in cells: how thick they are, the longest arm across and down, and the step cut out of each corner. */
+static constexpr float BRACKET = 1.8f, ARM_X = 6.0f, ARM_Y = 4.6f, NOTCH = 0.7f;
+/** The longest arm as a share of the side it lies on, which keeps a gap between two brackets. */
+static constexpr float ARM_SHARE = 0.36f;
+/** The width of the frame of a portrait as a share of its width. */
+static constexpr float FRAME = 0.1f;
+/** The steps of a round corner, and the layers of the light behind the chosen stage with the alpha of each. */
+enum { STEPS = 3, HALOS = 3, HALO_ALPHA = 20 };
+
+/** The three tones of a part: its lit edge, its body and its shaded edge. */
+typedef struct Tones {
+    uint32_t light, body, shade;
+} Tones;
+
+static const Tones k_gold = {0xFFFFB9, 0xFFC424, 0xB96701};
+static const Tones k_white = {0xFFFFFF, 0xE8EAEC, 0x96989C};
+static const Tones k_done = {0xF0A018, 0xE28900, 0x8A5000};
+static const uint32_t k_black = 0x000000, k_hole = 0x251C0E;
+
+/** Where a mark draws. The first refusal of the renderer ends it. */
+typedef struct Pen {
+    const MoTechRendererApi *r;
+    float cell; /* window pixels */
+    float glow;
+    int alpha;
+    int status;
+} Pen;
+
+/**
+ * Makes a box smaller on every side.
+ * @param at The box.
+ * @param by How much in pixels, below 0 for larger.
+ * @return The box.
+ */
+static MwuiRect inset(MwuiRect at, float by) {
+    return (MwuiRect){at.x0 + by, at.y0 + by, at.x1 - by, at.y1 - by};
+}
+
+/**
+ * Draws a rectangle on whole pixels. One with no pixel draws nothing.
+ * @param pen The pen.
+ * @param at The rectangle.
+ * @param rgb Its colour.
+ */
+static void block(Pen *pen, MwuiRect at, uint32_t rgb) {
+    const float x0 = floorf(at.x0 + 0.5f), y0 = floorf(at.y0 + 0.5f), x1 = floorf(at.x1 + 0.5f), y1 = floorf(at.y1 + 0.5f);
+    if (pen->status != MOTECH_OK || !(x1 > x0) || !(y1 > y0)) {
+        return;
+    }
+    const float glow = pen->glow;
+    const MoTechQuad quad = {.dst = {x0, y0, x1 - x0, y1 - y0},
+                             .color = {(uint8_t)lroundf((float)(rgb >> 16U & 0xFFU) * glow),
+                                       (uint8_t)lroundf((float)(rgb >> 8U & 0xFFU) * glow),
+                                       (uint8_t)lroundf((float)(rgb & 0xFFU) * glow), (uint8_t)pen->alpha}};
+    pen->status = pen->r->draw_quad(pen->r->self, &quad);
+}
+
+/**
+ * Draws a filled shape with round ends in steps: a round one in a square box and a long one in a wide box.
+ * @param pen The pen.
+ * @param at The box.
+ * @param rgb Its colour.
+ */
+static void pill(Pen *pen, MwuiRect at, uint32_t rgb) {
+    const float corner = 0.45f * fminf(at.x1 - at.x0, at.y1 - at.y0), step = corner / (float)STEPS;
+    if (!(corner > 0.0f)) {
+        return;
+    }
+    for (int i = 0; i < STEPS; i++) {
+        const float up = ((float)(STEPS - i) - 0.5f) / (float)STEPS;
+        const float in = corner * (1.0f - sqrtf(1.0f - up * up)), from = step * (float)i, to = from + step;
+        block(pen, (MwuiRect){at.x0 + in, at.y0 + from, at.x1 - in, at.y0 + to}, rgb);
+        block(pen, (MwuiRect){at.x0 + in, at.y1 - to, at.x1 - in, at.y1 - from}, rgb);
+    }
+    block(pen, (MwuiRect){at.x0, at.y0 + corner, at.x1, at.y1 - corner}, rgb);
+}
+
+/**
+ * Draws a filled shape with a black line around it, lit from the upper left.
+ * @param pen The pen.
+ * @param at The box.
+ * @param tones Its colours.
+ */
+static void raised(Pen *pen, MwuiRect at, const Tones *tones) {
+    const float edge = fminf(EDGE * pen->cell, 0.2f * (at.y1 - at.y0));
+    pill(pen, inset(at, -OUTLINE * pen->cell), k_black);
+    pill(pen, at, tones->shade);
+    pill(pen, (MwuiRect){at.x0, at.y0, at.x1 - edge, at.y1 - edge}, tones->light);
+    pill(pen, inset(at, edge), tones->body);
+}
+
+/**
+ * Draws the four sides of a frame.
+ * @param pen The pen.
+ * @param at The outer box.
+ * @param width The width of a side in pixels.
+ * @param light The colour of the upper and the left side.
+ * @param shade The colour of the lower and the right side.
+ */
+static void sides(Pen *pen, MwuiRect at, float width, uint32_t light, uint32_t shade) {
+    block(pen, (MwuiRect){at.x0, at.y1 - width, at.x1, at.y1}, shade);
+    block(pen, (MwuiRect){at.x1 - width, at.y0, at.x1, at.y1}, shade);
+    block(pen, (MwuiRect){at.x0, at.y0, at.x1 - width, at.y0 + width}, light);
+    block(pen, (MwuiRect){at.x0, at.y0, at.x0 + width, at.y1 - width}, light);
+}
+
+/**
+ * Draws one arm of a bracket, given by its ends counted from the corner inward.
+ * @param pen The pen.
+ * @param corner The corner of the brackets, as a box with no area.
+ * @param way Which way is inward: 1 or -1 across and down.
+ * @param arm The arm from the corner.
+ * @param rgb Its colour.
+ */
+static void arm_at(Pen *pen, MoTechPointerPoint corner, MoTechPointerPoint way, MwuiRect arm, uint32_t rgb) {
+    const float xa = corner.x + way.x * arm.x0, xb = corner.x + way.x * arm.x1;
+    const float ya = corner.y + way.y * arm.y0, yb = corner.y + way.y * arm.y1;
+    block(pen, (MwuiRect){fminf(xa, xb), fminf(ya, yb), fmaxf(xa, xb), fmaxf(ya, yb)}, rgb);
+}
+
+/**
+ * Draws the four brackets around a stage.
+ * @param pen The pen.
+ * @param stage The box of the stage.
+ */
+static void brackets(Pen *pen, MwuiRect stage) {
+    const float cell = pen->cell, thick = BRACKET * cell, notch = NOTCH * cell, line = OUTLINE * cell, edge = EDGE * cell;
+    const MwuiRect at = {stage.x0 - UI_MARK_REACH_X * cell, stage.y0 - UI_MARK_REACH_Y * cell, stage.x1 + UI_MARK_REACH_X * cell,
+                         stage.y1 + UI_MARK_REACH_Y * cell};
+    const float across = fminf(ARM_X * cell, ARM_SHARE * (at.x1 - at.x0)), down = fminf(ARM_Y * cell, ARM_SHARE * (at.y1 - at.y0));
+    const MwuiRect flat = {notch, 0.0f, across, thick}, upright = {0.0f, notch, thick, down};
+    for (int i = 0; i < 4; i++) {
+        const bool right = i % 2 != 0, low = i > 1;
+        const MoTechPointerPoint corner = {right ? at.x1 : at.x0, low ? at.y1 : at.y0}, way = {right ? -1.0f : 1.0f, low ? -1.0f : 1.0f};
+        arm_at(pen, corner, way, inset(flat, -line), k_black);
+        arm_at(pen, corner, way, inset(upright, -line), k_black);
+        arm_at(pen, corner, way, flat, k_gold.body);
+        arm_at(pen, corner, way, upright, k_gold.body);
+        /* The outer edge of an upper or a left arm is lit, the one of a lower or a right arm is in the shade. */
+        arm_at(pen, corner, way, (MwuiRect){flat.x0, 0.0f, flat.x1, edge}, low ? k_gold.shade : k_gold.light);
+        arm_at(pen, corner, way, (MwuiRect){0.0f, upright.y0, edge, upright.y1}, right ? k_gold.shade : k_gold.light);
+    }
+}
+
+/**
+ * Draws the ring of a stage and what stands in it.
+ * @param pen The pen.
+ * @param at The box of the stage.
+ * @param state What the mark shows.
+ * @param done Whether the stage is finished.
+ */
+static void ring(Pen *pen, MwuiRect at, UI_MarkState state, bool done) {
+    const float side = fminf(at.x1 - at.x0, at.y1 - at.y0);
+    if (state.focused || state.hovered) {
+        const float glow = pen->glow;
+        pen->glow = state.hovered ? 1.0f : glow; /* the white does not pulse */
+        raised(pen, at, state.hovered ? &k_white : &k_gold);
+        pill(pen, inset(at, RING * side), k_black);
+        pill(pen, inset(at, RING * side + OUTLINE * pen->cell), k_hole);
+        pen->glow = glow;
+    }
+    if (state.focused || done) {
+        raised(pen, inset(at, CENTER * side), state.focused ? &k_gold : &k_done);
+    }
+}
+
+/**
+ * Draws the frame of a portrait, which leaves the picture in it alone.
+ * @param pen The pen.
+ * @param at The box of the stage.
+ * @param hovered Whether the pointer is on it.
+ */
+static void frame(Pen *pen, MwuiRect at, bool hovered) {
+    const Tones *tones = hovered ? &k_white : &k_gold;
+    const float width = FRAME * (at.x1 - at.x0), line = OUTLINE * pen->cell, edge = EDGE * pen->cell, glow = pen->glow;
+    pen->glow = hovered ? 1.0f : glow;
+    sides(pen, inset(at, -line), width + 2.0f * line, k_black, k_black);
+    sides(pen, at, width, tones->light, tones->shade);
+    sides(pen, inset(at, edge), width - edge, tones->body, tones->body);
+    pen->glow = glow;
+}
+
+int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState state) {
+    const MwuiNode *node = box->node;
+    const MwuiRect at = box->rect;
+    const bool shown = node->cells.h > 0.0f && at.x1 > at.x0 && at.y1 > at.y0;
+    const bool lit = state.focused || state.hovered || (node->done && node->mark == MWUI_MARK_RING);
+    if (!shown || !lit) {
+        return MOTECH_OK;
+    }
+    Pen pen = {.r = r, .cell = (at.y1 - at.y0) / node->cells.h, .glow = 1.0f, .alpha = HALO_ALPHA, .status = MOTECH_OK};
+    const bool round = node->mark == MWUI_MARK_RING; /* a light over a portrait would tint its picture */
+    for (int i = HALOS; state.focused && round && i > 0; i--) {
+        pill(&pen, inset(at, -(float)i * UI_MARK_REACH_X / (float)HALOS * pen.cell), k_done.body);
+    }
+    pen.alpha = 255;
+    pen.glow = state.focused ? state.glow : 1.0f;
+    if (state.focused) {
+        brackets(&pen, at);
+    }
+    if (round) {
+        ring(&pen, at, state, node->done != 0);
+    } else {
+        frame(&pen, at, state.hovered);
+    }
+    return pen.status;
+}

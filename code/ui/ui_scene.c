@@ -15,6 +15,7 @@
 #include "mwui_flicker.h"
 #include "steel_caps.h"
 #include "ui_glass.h"
+#include "ui_mark.h"
 
 /**
  * One layer: its scene, whether it holds one, its focus, its run and the screen change queued behind its closing.
@@ -47,6 +48,7 @@ typedef struct Frame {
     float dip;       /* the depth of the static in its panes of glass, 0 at rest */
     float late;      /* how far its late pictures are in, 0 to 1 */
     float glass;     /* how much of the glass over an arena that came in is left, 0 to 1 */
+    int marked;      /* the row the pointer marks, 0 for none */
     bool shown;
     bool holding;
 } Frame;
@@ -448,6 +450,7 @@ static Frame frame_locked(int layer)
                    .glass = arena_glass(),
                    .holding = l->holding};
     frame.scene.focus_id = l->nav.focus;
+    frame.marked = l->nav.marked;
     /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
     frame.shown = frame.view.visible || frame.holding;
     return frame;
@@ -559,6 +562,13 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
     } else if (ok) {
         l->scene = *scene;
         l->nav.focus = scene->focus_id;
+        MwuiBox boxes[UI_SCENE_MAX_BOXES];
+        int n = 0;
+        float scale = 0.0f;
+        const bool sized = g_target_w > 0.0f && g_target_h > 0.0f;
+        l->nav.marked = 0;
+        if (sized && l->nav.pointing && solve_scene(&l->scene, g_target_w, g_target_h, boxes, &n, &scale) == 1)
+            mwui_nav_follow(&l->nav, boxes, n, scale);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -1204,6 +1214,7 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             .y1 = boxes[i].rect.y1 / g_target_h,
                                             .focusable = boxes[i].focusable != 0,
                                             .wheels = boxes[i].node->wheels != 0,
+                                            .press = boxes[i].node->press,
                                             .back_x0 = back_x0 / g_target_w,
                                             .back_x1 = back_x1 / g_target_w};
             }
@@ -1723,6 +1734,7 @@ typedef struct Paint {
     float scale;
     uint8_t pulse; /* the opacity of the focus drawing this frame */
     uint8_t lit;   /* the alpha of a picture that is a part of the focused row */
+    float glow;    /* the brightness of the mark on the focused stage of a map */
 } Paint;
 
 /**
@@ -2069,7 +2081,27 @@ static float node_in(const Frame *frame, const MwuiNode *node)
 }
 
 /**
- * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
+ * Draws one node of the pictures of a page: a fill, the mark of a stage or an image.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved node
+ * @param in how much of it is in, above 0 to 1
+ */
+static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
+{
+    const MwuiNode *node = box->node;
+    if (node->kind == MWUI_FILL)
+        return draw_fill_node(paint, r, box, in);
+    if (node->kind == MWUI_MARK)
+        return UI_MarkDraw(r, box, (UI_MarkState){.focused = in_focus(paint->scene, node),
+                                                  .hovered = node->id != 0 && node->id == paint->frame->marked,
+                                                  .glow = paint->glow});
+    return draw_image(paint, r, box, in);
+}
+
+/**
+ * Draws every MWUI_IMAGE, MWUI_FILL and MWUI_MARK node in tree order: contained images fitted inside their box and centred, covering
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
  * as rectangles of the fade color, as a pane of the rock or as the sweep of a cover. An image with the id of a row is a part of
  * that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears toward the ends of
@@ -2085,7 +2117,7 @@ static int draw_images(const Paint *paint, const MoTechRendererApi *r, const Mwu
 {
     for (int i = 0; i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
-        if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE)
+        if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE && node->kind != MWUI_MARK)
             continue;
         const float in = node_in(paint->frame, node);
         if (!(in > 0.0f))
@@ -2102,8 +2134,7 @@ static int draw_images(const Paint *paint, const MoTechRendererApi *r, const Mwu
             softened.draw_quad = draw_softened;
             to = &softened;
         }
-        const int status = node->kind == MWUI_FILL ? draw_fill_node(paint, to, &boxes[i], in)
-                                                   : draw_image(paint, to, &boxes[i], in);
+        const int status = draw_picture(paint, to, &boxes[i], in);
         if (status != MOTECH_OK)
             return status;
     }
@@ -2322,17 +2353,18 @@ static int emit_line(HeldCaps *held, const UI_Font *font, const MoTechRendererAp
  * @return MOTECH_OK, or MOTECH_ERR_FULL for a box under a quarter of the line's natural width
  * @param font the font
  * @param line the line
+ * @param fits whether the line may shrink under the least share of its width
  * @param box the box the row offers, replaced by the box to draw the line in
  * @param draws receives false for a line under one pixel tall
  */
-static int fit_box(const UI_Font *font, const char *line, UI_TextBox *box, bool *draws)
+static int fit_box(const UI_Font *font, const char *line, bool fits, UI_TextBox *box, bool *draws)
 {
     const float box_w = box->x1 - box->x0, box_h = box->y1 - box->y0;
     *draws = false;
     if (!(box_h > 0.0f))
         return MOTECH_OK;
     const float natural = measure_line(font, line, box_h);
-    if (natural > 0.0f && !(box_w >= natural * k_fit_floor))
+    if (natural > 0.0f && !(box_w >= natural * (fits ? 0.0f : k_fit_floor)))
         return MOTECH_ERR_FULL;
     float h = box_h;
     if (natural > box_w + 0.001f) {
@@ -2697,7 +2729,7 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
         return MOTECH_OK;
     UI_TextBox at = line->box;
     bool draws = false;
-    int status = fit_box(words->font, line->line, &at, &draws);
+    int status = fit_box(words->font, line->line, words->node->fits != 0, &at, &draws);
     if (status != MOTECH_OK || !draws)
         return status;
     status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
@@ -3181,13 +3213,14 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     g_target_w = target_w;
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
-    /* The focus drawing pulses between 0.7 and 1.0 of its opacity, and the lit pictures of a row between the alphas the
-     * cartridge gives the stage under the cursor of its map. */
+    /* The focus drawing pulses between 0.7 and 1.0 of its opacity, the lit pictures of a row between the alphas the cartridge
+     * gives them and the mark of a stage between 200 and 255 of its brightness. */
     const float wave = sinf(6.2831853f * (float)turn);
     Paint paint = {.assets = assets,
                    .whole = {0.0f, 0.0f, target_w, target_h},
                    .pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * wave)),
-                   .lit = (uint8_t)lroundf(185.0f + 65.0f * wave)};
+                   .lit = (uint8_t)lroundf(185.0f + 65.0f * wave),
+                   .glow = (227.5f + 27.5f * wave) / 255.0f};
     for (int l = first; l < UI_LAYER_COUNT; ++l) {
         if (!frame[l].shown)
             continue;

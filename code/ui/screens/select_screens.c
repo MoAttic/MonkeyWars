@@ -1817,12 +1817,14 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         const int percent = bay_motion_width(&s_bays);
         MwuiCells cells = views[i].cells[player];
         switch (views[i].first) {
-        case UI_SELECT_ID_TREE_VIEW: /* its console has the two bays of the left side alone */
+        case UI_SELECT_ID_TREE_VIEW: { /* its console has the two bays of the left side alone */
+            const MwuiWiden *widen = PageConsoleWiden(s_state.tree_pair);
             if (!seat_is_right(player)) {
-                cells = bay_extra_cells(target, &k_console_widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
+                cells = bay_extra_cells(target, widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
             }
-            *out = mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT);
+            *out = mwui_square_box(target, widen, cells, MWUI_HOLD_LEFT);
             break;
+        }
         case UI_SELECT_ID_EQUIP_ITEM_VIEW:
             *out = mwui_square_box(target, &k_widen, cells, MWUI_HOLD_CENTRE);
             break;

@@ -31,6 +31,10 @@ const char *TrialsFlow_Heading(void) {
 const char *TrialsFlow_Name(void) {
     return "";
 }
+void TrialsFlow_Goal(char *goal, size_t size) {
+    (void)size;
+    goal[0] = '\0';
+}
 const char *TrialsFlow_Theme(void) {
     return "";
 }

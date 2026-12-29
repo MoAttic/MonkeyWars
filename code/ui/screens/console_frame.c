@@ -86,18 +86,35 @@ static MwuiNode steel(float from, float to, MwuiGrow grow) {
     return node;
 }
 
-void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]) {
+/**
+ * Moves the two ends of a layer of the glass to those of the glass under a bar.
+ * @param layer The layer.
+ * @return The layer.
+ */
+static MwuiNode under_bar(MwuiNode layer) {
+    const float down = (float)CONSOLE_BAR_GLASS_TOP - layer.soft.top, longer = (float)CONSOLE_BAR_GLASS_FOOT - layer.soft.bottom - down;
+    layer.cells.y += down;
+    layer.cells.h += longer;
+    layer.part.h += layer.part.h > 0.0f ? longer : 0.0f;
+    layer.soft.top = (float)CONSOLE_BAR_GLASS_TOP;
+    layer.soft.bottom = (float)CONSOLE_BAR_GLASS_FOOT;
+    return layer;
+}
+
+void ConsoleFrame_Console(bool barred, MwuiNode pages[CONSOLE_FRAME_PAGES]) {
     enum { GLASS_LAYERS = sizeof k_glass / sizeof k_glass[0] };
-    static MwuiNode glass[GLASS_LAYERS], sides[4];
+    static MwuiNode glasses[2][GLASS_LAYERS], sides[4]; /* a page that leaves and the one that follows may stand at once */
+    MwuiNode *glass = glasses[barred];
     for (int i = 0; i < GLASS_LAYERS; i++) {
-        glass[i] = PageGlassGives(k_glass[i], 1.0f, 0.0f);
+        const MwuiNode layer = PageGlassGives(k_glass[i], 1.0f, 0.0f);
+        glass[i] = barred ? under_bar(layer) : layer;
     }
     const float seam = PAGE_SEAM_LEFT, seam_end = PAGE_SEAM_LEFT + PAGE_SEAM_COLUMNS;
     sides[0] = steel(k_console.x, seam, (MwuiGrow){0});
     sides[1] = steel(seam, seam_end, (MwuiGrow){.w = 1.0f});
     sides[2] = steel(seam_end, k_console.x + k_console.w, (MwuiGrow){.x = 1.0f});
     sides[3] = k_bar;
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(glass)};
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, .children = glass, .child_count = GLASS_LAYERS};
     pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(sides)};
 }
 
@@ -184,10 +201,11 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->column[2] = wrapped->column[0];
     wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .grow = PAGE_MIDDLE_GROWS,
                                 .cells = k_rows_room};
-    ConsoleFrame_Console(wrapped->pages);
+    ConsoleFrame_Console(false, wrapped->pages);
     wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
                                    .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
     wrapped->root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(wrapped->pages));
+    wrapped->root.square = PageConsoleWiden(s_frame.fighters == CONSOLE_FRAME_FIGHTERS);
     return &wrapped->root;
 }

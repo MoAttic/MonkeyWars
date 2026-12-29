@@ -8,12 +8,14 @@
  * The game's own G_MenuTrialsAction and the real trial trees run. Only what surrounds them is faked: the screen registry
  * is a recording stack, the audio events count their calls, and the controllers are a bit mask. */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -113,6 +115,12 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
         preset.header[0] = 0xFF;
     }
     return presets_missing ? nullptr : &preset;
+}
+
+/* The goal line of a match start, in small letters as the pack holds it. */
+void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32 playMode, char *goal, size_t size) {
+    assert(preset != nullptr);
+    (void)snprintf(goal, size, "goal %d of %d in %d", (int)levelGoal->kind, (int)levelGoal->goal, (int)playMode);
 }
 
 /* The one opener of character select, which creates the state its rows act on. */
@@ -555,6 +563,7 @@ static void mission_tree(void) {
     const MwuiNode *root = def->build(def->state, &focus);
     const int count =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    check(root && count_nodes(root, MWUI_MARK, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT, "every open stage has its mark");
     check(count > 0 && count_nodes(root, MWUI_BUTTON, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT,
           "the whole tree is laid out with a row for each of the 36 stages");
     for (int i = 0; i < count; ++i) {
@@ -567,6 +576,30 @@ static void mission_tree(void) {
     check(distinct && inside, "each stage is on the page and takes the pointer at its own place");
     check(count_nodes(root, MWUI_VIEWPORT, 1) == 2, "one player has a fighter in one bay and the arena in the other");
     check(strcmp(def->text(def->state, "trials.heading"), "TRIAL OF BASTILLE") == 0, "the tree is headed by the character");
+
+    /* A trial for two: both fighters on the left, the arena in the bar and every stage clear under it. */
+    g_gameSettings.controllerMode = 2;
+    root = def->build(def->state, &focus);
+    const int pair =
+        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    MwuiRect bar = {0}, fighter[2] = {{0}};
+    float highest = INFINITY;
+    for (int i = 0; i < pair; ++i) {
+        const int id = boxes[i].node->id;
+        if (id == TRIALS_ID_VIEW_BAR) bar = boxes[i].rect;
+        if (id == TRIALS_ID_VIEW_UPPER || id == TRIALS_ID_VIEW_LOWER) fighter[id - TRIALS_ID_VIEW_UPPER] = boxes[i].rect;
+        if (boxes[i].focusable && id >= TRIALS_ID_LEVEL_FIRST) highest = fminf(highest, boxes[i].rect.y0);
+    }
+    check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 3 && bar.x1 - bar.x0 > 400.0f && bar.y1 - bar.y0 > 200.0f,
+          "a trial for two shows both fighters and a wide arena");
+    check(fighter[0].y1 < fighter[1].y0 && fighter[0].x0 == fighter[1].x0 && bar.x0 > fighter[0].x1 && bar.x0 > fighter[1].x1 &&
+              highest > bar.y1 + 20.0f,
+          "the fighters stand one over the other and nothing of the bar or the tree lies over them");
+    check(strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the bar tells the goal in capitals");
+    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
+              strcmp(def->text(def->state, "trials.goal"), "GOAL 107 OF 7 IN 2") == 0,
+          "and follows the picked trial");
+    g_gameSettings.controllerMode = 1;
 
     /* The cursor follows the neighbours the stage names, and a way that leads nowhere keeps it where it is. */
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
@@ -589,6 +622,10 @@ static void mission_tree(void) {
           "a link is drawn only between two stages the character meets, as dim as the dimmer");
     check(pages[1].children[0].alpha == TRIAL_TREE_ALPHA_FINISHED && pages[2].child_count == 1,
           "a finished stage is bright and a shut one takes no cursor");
+    check(pages[3].child_count == 1 && pages[3].children[0].done && pages[3].children[0].id == pages[2].children[0].id &&
+              pages[2].children[0].press == MWUI_PRESS_PICKS && !(pages[2].children[0].snap < 12.0f),
+          "the mark of a finished stage is solid, and its row is picked from 12 units away");
+    static_assert(TRIAL_TREE_ALPHA_SHUT < TRIAL_TREE_ALPHA_PENDING && TRIAL_TREE_ALPHA_PENDING < TRIAL_TREE_ALPHA_FINISHED);
 }
 
 /* The pictures of a tree with an image key. */
@@ -694,6 +731,18 @@ static void run_map(void) {
     TrialMap_EndPeek();
     (void)glide(&map, pages, &same, 4, &back);
     check(same == end, "and the camera comes back to the cursor");
+    /* Under the bar of two fighters the strip stands on the lower pane. */
+    map.barred = true;
+    (void)TrialMap_Build(&map, pages);
+    check(room_row(pages, 4)->cells.y == end + 12.0f && pages[1].children[0].soft.bottom == 213.0f, "a run for two stands lower");
+    int cleared = 0, open = 0;
+    for (int i = 0; i < pages[3].child_count; ++i) {
+        const MwuiNode *mark = &pages[3].children[i];
+        cleared += mark->done && mark->id == 0;
+        open += !mark->done && mark->id == TRIALS_ID_ROOM_FIRST + 4;
+    }
+    check(cleared > 0 && open == 1, "a cleared room is marked solid and the open one takes its light from its row");
+    map.barred = false;
     map.climb = 8;
     map.frontier = map.focus = 0;
     for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;

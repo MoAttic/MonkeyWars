@@ -297,6 +297,80 @@ static void hover_is_heard_once(void)
     Test_Check(nav.focus == NO && mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND, "after a direction the pointer is heard");
 }
 
+/* Over empty space, by a move or by the wheel, the row the pointer left keeps the light. */
+static void empty_space(void)
+{
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&k_confirm, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect row = box_of(b, n, NO)->rect;
+    const float x = (row.x0 + row.x1) * 0.5f;
+    Test_Check(point(&nav, b, n, MOTECH_POINTER_MOVE, x, (row.y0 + row.y1) * 0.5f).kind == MWUI_ACT_FOCUS && nav.focus == NO, "a row lights");
+    (void)mwui_nav_take_events(&nav);
+    static const MoTechPointerEventKind kinds[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_WHEEL, MOTECH_POINTER_PRESS, MOTECH_POINTER_RELEASE};
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
+        const MwuiAction a = point(&nav, b, n, kinds[i], x, row.y1 + 100.0f);
+        Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == NO && mwui_nav_take_events(&nav) == 0, "and stays lit over empty space");
+    }
+    Test_Check(mwui_nav_input(&nav, b, n, MWUI_IN_ACCEPT, 0, 0).id == NO, "so accept still lands on it");
+}
+
+/* On a page whose chosen row drives a picture the pointer marks a row, a click picks it and a click on the picked one goes. */
+static void pick_then_go(void)
+{
+    enum { FIRST = 81, SECOND = 82, STRAP = 83, SNAP = 12 };
+    static const MwuiNode children[] = {
+        {.kind = MWUI_BUTTON, .id = FIRST, .press = MWUI_PRESS_PICKS, .snap = SNAP, .cells = {20, 40, 16, 12}},
+        {.kind = MWUI_BUTTON, .id = SECOND, .press = MWUI_PRESS_PICKS, .snap = SNAP, .wheels = 1, .cells = {120, 40, 16, 12}},
+        {.kind = MWUI_BUTTON, .id = STRAP, .press = MWUI_PRESS_KEEPS, .strap = 1, .cells = {20, 160, 60, 15}},
+    };
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect second = box_of(b, n, SECOND)->rect, strap = box_of(b, n, STRAP)->rect;
+    const float x = (second.x0 + second.x1) * 0.5f, y = (second.y0 + second.y1) * 0.5f;
+    Test_Check(mwui_reach(b, n, 1.0f, second.x0 - 11.0f, y) == SECOND && mwui_reach(b, n, 1.0f, x, second.y1 + 11.0f) == SECOND &&
+                   mwui_reach(b, n, 1.0f, second.x0 - 13.0f, y) == 0 && mwui_reach(b, n, 1.0f, x, second.y1 + 13.0f) == 0,
+               "a row with a reach of its own takes the pointer from 12 units and no further");
+    Test_Check(mwui_reach(b, n, 1.0f, strap.x1 + 7.0f, (strap.y0 + strap.y1) * 0.5f) == 0, "and every other row from its 6");
+
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_MOVE, second.x0 - 11.0f, y);
+    Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == FIRST && nav.marked == SECOND &&
+                   mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND,
+               "the pointer marks a row, which is heard, and leaves the picked one alone");
+    a = point(&nav, b, n, MOTECH_POINTER_WHEEL, x, y);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == SECOND && nav.focus == FIRST, "the wheel turns it and picks nothing");
+    Test_Check(point(&nav, b, n, MOTECH_POINTER_PRESS, x, y).kind == MWUI_ACT_NONE, "a press waits for its release");
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x, y);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == SECOND && nav.focus == SECOND && mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND,
+               "the first click picks the row and sounds as a move");
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, x, y);
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x, y);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == SECOND, "the next click goes");
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, 5.0f, 5.0f);
+    Test_Check(nav.marked == 0 && nav.focus == SECOND, "over empty space no row is marked and the picked one stays");
+
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, strap.x0 + 5.0f, strap.y0 + 5.0f);
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, strap.x0 + 5.0f, strap.y0 + 5.0f);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == STRAP && nav.focus == SECOND, "a strap goes at once and moves no focus");
+
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
+    b[1].rect.y0 += 100.0f; /* the row leaves from under the pointer, as a map that glides */
+    b[1].rect.y1 += 100.0f;
+    mwui_nav_follow(&nav, b, n, 1.0f);
+    Test_Check(nav.marked != SECOND, "a row that moved away is not marked any more");
+    b[1].rect = second;
+    mwui_nav_follow(&nav, b, n, 1.0f);
+    Test_Check(nav.marked == SECOND, "and is again when it comes back");
+    (void)mwui_nav_input(&nav, b, n, MWUI_IN_LEFT, 0, 0);
+    Test_Check(nav.marked == 0 && nav.focus == FIRST, "a pad moves on from the picked row and the pointer marks nothing");
+    mwui_nav_follow(&nav, b, n, 1.0f);
+    Test_Check(nav.marked == 0, "until it moves again");
+}
+
 /* A press on or near the left arrow turns a row back, and a press anywhere else on it turns it on. */
 static void left_arrow_and_the_rest(void)
 {
@@ -414,6 +488,8 @@ int main(void)
     swipes();
     near_a_row();
     hover_is_heard_once();
+    empty_space();
+    pick_then_go();
     left_arrow_and_the_rest();
     beside_a_track();
     sizes_and_broken_input();

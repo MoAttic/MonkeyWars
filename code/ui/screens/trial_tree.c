@@ -146,20 +146,32 @@ static int alpha_of(TrialStage stage) {
 }
 
 /**
+ * Places a box of the tree of two fighters, which is smaller and stands between their bar and the foot of the glass.
+ * @param cells The box on the tree of one.
+ * @return The box.
+ */
+static MwuiCells under_bar(MwuiCells cells) {
+    /* The middle and the top of the tree of one, where they come to stand, and the share of its size. */
+    static constexpr float MIDDLE = 184.5f, TOP = 22.0f, TO_MIDDLE = 183.0f, TO_TOP = 66.5f, SIZE = 0.815f;
+    return (MwuiCells){TO_MIDDLE + (cells.x - MIDDLE) * SIZE, TO_TOP + (cells.y - TOP) * SIZE, cells.w * SIZE, cells.h * SIZE};
+}
+
+/**
  * Adds the pictures of a stage or a link.
  * @param out The page.
  * @param count How many nodes the page holds.
  * @param first The first picture.
  * @param pieces The pictures.
  * @param alpha The draw alpha.
- * @param id The row the pictures are a part of, 0 for none.
+ * @param pair True for the tree of two fighters.
  * @return The new count.
  */
-static int add_pieces(MwuiNode *out, int count, int first, int pieces, int alpha, int id) {
+static int add_pieces(MwuiNode *out, int count, int first, int pieces, int alpha, bool pair) {
     for (int i = first; i < first + pieces; i++) {
         const TreePiece *piece = &k_pieces[i];
-        out[count++] = (MwuiNode){.kind = MWUI_IMAGE, .id = id, .text_key = art_key(piece->art), .fit = MWUI_FIT_STRETCH,
-                                  .alpha = alpha, .cells = {piece->x, piece->y, piece->w, piece->h}};
+        const MwuiCells cells = {piece->x, piece->y, piece->w, piece->h};
+        out[count++] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = art_key(piece->art), .fit = MWUI_FIT_STRETCH, .alpha = alpha,
+                                  .cells = pair ? under_bar(cells) : cells};
     }
     return count;
 }
@@ -174,8 +186,9 @@ static int row_of(int trial) {
 }
 
 void TrialTree_Build(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAGES]) {
-    static MwuiNode links[LINK_PIECES], stages[STAGE_PIECES], rows[TRIALS_LEVEL_COUNT];
+    static MwuiNode links[LINK_PIECES], stages[STAGE_PIECES], rows[TRIALS_LEVEL_COUNT], marks[TRIALS_LEVEL_COUNT];
     static MwuiStep steps[TRIALS_LEVEL_COUNT];
+    const bool pair = catalog->fighters == TRIALS_FIGHTERS;
     int link_count = 0, stage_count = 0, row_count = 0;
 
     for (size_t i = 0; i < sizeof k_links / sizeof k_links[0]; i++) {
@@ -183,25 +196,28 @@ void TrialTree_Build(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAG
         if (from != TRIAL_STAGE_HIDDEN && to != TRIAL_STAGE_HIDDEN) {
             const int near_end = alpha_of(from), far_end = alpha_of(to);
             link_count = add_pieces(links, link_count, k_links[i].first, k_links[i].count,
-                                    near_end < far_end ? near_end : far_end, 0);
+                                    near_end < far_end ? near_end : far_end, pair);
         }
     }
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
         const TrialStage stage = catalog->stage[i];
-        const bool open = stage >= TRIAL_STAGE_PENDING;
         if (stage == TRIAL_STAGE_HIDDEN) {
             continue;
         }
-        stage_count = add_pieces(stages, stage_count, k_stages[i].first, k_stages[i].count, alpha_of(stage),
-                                 open ? row_of(i) : 0);
-        if (open) {
+        stage_count = add_pieces(stages, stage_count, k_stages[i].first, k_stages[i].count, alpha_of(stage), pair);
+        if (stage >= TRIAL_STAGE_PENDING) {
+            const MwuiCells box = pair ? under_bar(k_stages[i].box) : k_stages[i].box;
+            const bool boss = k_pieces[k_stages[i].first].art <= ART_BOSS_LAST;
             const TrialNeighbours *next = &catalog->next[i];
             steps[i] = (MwuiStep){row_of(next->right), row_of(next->left), row_of(next->up), row_of(next->down)};
-            rows[row_count++] =
-                (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(i), .bare = 1, .step = &steps[i], .cells = k_stages[i].box};
+            marks[row_count] = (MwuiNode){.kind = MWUI_MARK, .id = row_of(i), .mark = boss ? MWUI_MARK_FRAME : MWUI_MARK_RING,
+                                          .done = stage == TRIAL_STAGE_FINISHED, .cells = box};
+            rows[row_count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(i), .bare = 1, .press = MWUI_PRESS_PICKS,
+                                           .snap = TRIAL_SNAP, .step = &steps[i], .cells = box};
         }
     }
     pages[0] = (MwuiNode){.kind = MWUI_PAGE, .children = links, .child_count = link_count};
     pages[1] = (MwuiNode){.kind = MWUI_PAGE, .children = stages, .child_count = stage_count};
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, .children = rows, .child_count = row_count};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = marks, .child_count = row_count};
 }

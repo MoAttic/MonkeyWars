@@ -62,6 +62,10 @@ const char *G_TrialsName(void) {
     return "";
 }
 
+const char *G_TrialsGoal(void) {
+    return "ACQUIRE 5 FRAGS";
+}
+
 const char *G_TrialsHeading(void) {
     return "";
 }

@@ -30,6 +30,15 @@ enum { PAGE_SPARE_RIGHT = 12 };
                                                           .consoles = 1,
                                                           .extra = BAY_EXTRA_MOST};
 
+/** The same page for two fighters. Their bays keep the width of the cartridge in every window, so a bar with the arena, its name and
+ * its goal has room beside them. */
+[[maybe_unused]] static const MwuiWiden k_pair_widen = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
+
+/** The bays of a console are as wide as this page lets them, for one fighter or for two. */
+static inline const MwuiWiden *PageConsoleWiden(bool pair) {
+    return pair ? &k_pair_widen : &k_console_widen;
+}
+
 /** What the bays beside a rack do with the cells they gain, and what stands in the middle of the glass: its left end moves by all
  * of them and its right end stays, so the middle moves by half. */
 #define PAGE_BAY_GROWS {.w = 1.0f}

@@ -660,7 +660,8 @@ static void check_arena(void) {
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "back on the tree nothing was taken down");
 
-    /* A two player trial has a fighter in each bay on the tree, under its options and under its notice, and no arena. */
+    /* A two player trial has a fighter in each bay on the tree, under its options and under its notice. Its tree has the arena in
+     * the bar, and the other two have none. */
     s_top = -1;
     Menu_StepArenaView();
     g_gameSettings.controllerMode = 2;
@@ -669,7 +670,18 @@ static void check_arena(void) {
         s_top = pair[i];
         ConsoleFrame_Set(pair[i] == PAUSE_PAGE_OPTIONS ? &(ConsoleFrame){.up = true, .fighters = 2} : nullptr);
         s_upper = s_lower = (BayFighter){};
-        Test_Check(arenas_in(30) == 0, "a two player trial asks for no arena");
+        const bool tree = pair[i] == TRIALS_OWNER_CATALOG;
+        Test_Check(arenas_in(30) == tree, "a two player trial asks for its arena on the tree alone");
+        Test_Check(UI_SelectStateGet()->tree_pair, "and its bays keep the width of the cartridge");
+        static const uint32_t shapes[][2] = {{1440, 1080}, {1920, 1080}, {3344, 2074}};
+        for (size_t s = 0; tree && s < sizeof shapes / sizeof shapes[0]; s++) {
+            s_width = shapes[s][0];
+            s_height = shapes[s][1];
+            const MwuiRect page = page_of_window();
+            const float share = (page.x1 - page.x0) / (float)s_width * 86.0f / (float)MWUI_PAGE_COLUMNS;
+            Test_Check(arenas_in(1) == 0 && fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f,
+                       "the arena fills the window of the bar, which is as wide at every shape");
+        }
         Test_Check(s_upper.model != nullptr && s_lower.model != nullptr && s_upper.model != s_lower.model,
                    "a fighter stands in each bay");
     }

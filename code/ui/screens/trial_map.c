@@ -9,13 +9,19 @@
 #include "motech/status.h"
 #include "ui/archive_art.h"
 #include "ui/portrait_key.h"
+#include "ui/screens/trial_tree.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-/** The cells of the strip: the middle of column 0, one column to the next, the row of the camera floor and one floor to the next. */
-static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_Y = 186.0f, FLOOR_STEP = 30.0f;
-/** The pane of glass the strip stands on and the rows its two ends clear in. The fog clears over as many. */
-static constexpr float PANE_TOP = 19.0f, PANE_BOTTOM = 201.0f, PANE_SOFT = 14.0f;
+/** The cells of the strip: the middle of column 0, one column to the next, how far the camera floor lies
+ * over the foot of the pane and one floor to the next. */
+static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_UP = 15.0f, FLOOR_STEP = 30.0f;
+/** The pane of glass the strip stands on, alone and under the bar of two fighters, and the rows its two ends clear in. The fog
+ * clears over as many. */
+static const struct Pane {
+    float top, foot;
+} k_panes[2] = {{19.0f, 201.0f}, {CONSOLE_BAR_GLASS_TOP + 1.0f, CONSOLE_BAR_GLASS_FOOT - 1.0f}};
+static constexpr float PANE_SOFT = 14.0f;
 /** The floors over the frontier that show, and how far over the last of them the edge of the fog lies. */
 static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;
 /** The floors the camera shows under the room it follows. */
@@ -45,12 +51,13 @@ static const struct Slope {
 /** Where the camera and the edge of the fog stand and where they glide to, in floors. */
 static struct {
     uint64_t climb;
+    struct Pane pane;
     bool stands; /* a strip was built since the start of the game */
     float camera, fog;
     float camera_aim, fog_aim;
     float follow, low, high; /* the floor the camera has under the cursor, and the lowest and the highest one of a peek */
     int peek;
-} s_view;
+} s_view = {.pane = {19.0f, 201.0f}};
 
 /** A place on the page. */
 typedef struct Point {
@@ -74,7 +81,7 @@ static float held(float value, float low, float high) {
  * @return The row of cells.
  */
 static float floor_y(float floor) {
-    return FLOOR_Y - FLOOR_STEP * (floor - s_view.camera);
+    return s_view.pane.foot - FLOOR_UP - FLOOR_STEP * (floor - s_view.camera);
 }
 
 /**
@@ -99,7 +106,7 @@ static Point middle_of(const TrialMapRoom *room) {
  */
 static MwuiSoft pane(void) {
     const float edge = floor_y(s_view.fog + FOG_EDGE);
-    return (MwuiSoft){held(edge, PANE_TOP, PANE_BOTTOM - 2.0f * PANE_SOFT), PANE_BOTTOM, PANE_SOFT};
+    return (MwuiSoft){held(edge, s_view.pane.top, s_view.pane.foot - 2.0f * PANE_SOFT), s_view.pane.foot, PANE_SOFT};
 }
 
 /**
@@ -139,11 +146,10 @@ static int row_of(int32_t number) {
  * @param key The key of the picture.
  * @param cells Its box.
  * @param alpha Its alpha.
- * @param id The id of the node, 0 for none.
  * @return The node.
  */
-static MwuiNode picture(const char *key, MwuiCells cells, int alpha, int id) {
-    return (MwuiNode){.kind = MWUI_IMAGE, .id = id, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = alpha, .cells = cells,
+static MwuiNode picture(const char *key, MwuiCells cells, int alpha) {
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = alpha, .cells = cells,
                       .soft = pane()};
 }
 
@@ -182,10 +188,10 @@ static MwuiNode line(Point a, Point b, int alpha) {
     const float x = fminf(a.x, b.x), y = fminf(a.y, b.y), w = fabsf(a.x - b.x), h = fabsf(a.y - b.y);
     constexpr float WIDTH = 3.0f;
     if (h < WIDTH) {
-        return picture(UI_ART_LINK_BAR, (MwuiCells){x, y + 0.5f * (h - WIDTH), fmaxf(w, 1.0f), WIDTH}, alpha, 0);
+        return picture(UI_ART_LINK_BAR, (MwuiCells){x, y + 0.5f * (h - WIDTH), fmaxf(w, 1.0f), WIDTH}, alpha);
     }
     if (w < WIDTH) {
-        return picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x + 0.5f * (w - WIDTH), y, WIDTH, h}, alpha, 0);
+        return picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x + 0.5f * (w - WIDTH), y, WIDTH, h}, alpha);
     }
     const bool rises = (b.x - a.x) * (b.y - a.y) < 0.0f;
     const struct Slope *best = nullptr;
@@ -200,7 +206,7 @@ static MwuiNode line(Point a, Point b, int alpha) {
     }
     const float lean = best->h / best->w;
     const float part_w = fminf(best->w, sqrtf(w * h / lean)), part_h = part_w * lean;
-    MwuiNode node = picture(best->key, (MwuiCells){x, y, w, h}, alpha, 0);
+    MwuiNode node = picture(best->key, (MwuiCells){x, y, w, h}, alpha);
     /* A wire that rises runs through the lower left corner of its picture, one that falls through the upper left. */
     node.part = (MwuiCells){0.0f, best->rises ? best->h - part_h : 0.0f, part_w, part_h};
     return node;
@@ -234,21 +240,20 @@ static MwuiNode build_links(const TrialMap *map) {
  * @param out Receives BOSS_PIECES nodes.
  * @param room The room.
  * @param key The picture of the portrait, which outlives the nodes.
- * @param id The row the pictures light up with, 0 for none.
  */
-static void add_boss(MwuiNode out[BOSS_PIECES], const TrialMapRoom *room, const char *key, int id) {
+static void add_boss(MwuiNode out[BOSS_PIECES], const TrialMapRoom *room, const char *key) {
     constexpr float RIM = 2.0f;
     const Point at = middle_of(room);
     const float w = k_half[room->look].w, h = k_half[room->look].h;
     const int alpha = alpha_of(room->stage);
 
-    out[0] = picture(key, (MwuiCells){at.x - w + RIM, at.y - h + RIM, 2.0f * (w - RIM), 2.0f * (h - RIM)}, alpha, id);
+    out[0] = picture(key, (MwuiCells){at.x - w + RIM, at.y - h + RIM, 2.0f * (w - RIM), 2.0f * (h - RIM)}, alpha);
     out[0].fit = MWUI_FIT_COVER;
     for (int i = 0; i < SIDES; i++) {
         const float x = i == 0 ? at.x - w : at.x + w - RIM;
         const float y = i == 0 ? at.y - h : at.y + h - RIM;
-        out[1 + i] = picture(UI_ART_LINK_BAR, (MwuiCells){at.x - w, y, 2.0f * w, RIM}, alpha, id);
-        out[3 + i] = picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x, at.y - h + RIM, RIM, 2.0f * (h - RIM)}, alpha, id);
+        out[1 + i] = picture(UI_ART_LINK_BAR, (MwuiCells){at.x - w, y, 2.0f * w, RIM}, alpha);
+        out[3 + i] = picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x, at.y - h + RIM, RIM, 2.0f * (h - RIM)}, alpha);
     }
 }
 
@@ -265,19 +270,49 @@ static MwuiNode build_rooms(const TrialMap *map) {
         const TrialMapRoom *room = &map->room[i];
         const Point at = middle_of(room);
         const float w = k_half[room->look].w, h = k_half[room->look].h;
-        const int alpha = alpha_of(room->stage), id = room->stage == TRIAL_STAGE_PENDING ? row_of(room->number) : 0;
+        const int alpha = alpha_of(room->stage);
         if (room->stage == TRIAL_STAGE_HIDDEN || !in_view(at.y - h, at.y + h)) {
             continue;
         }
         if (room->look == TRIAL_MAP_BOSS || room->look == TRIAL_MAP_MINI_BOSS) {
             UI_PortraitKey(room->portrait, keys[i]);
-            add_boss(&nodes[count], room, keys[i], id);
+            add_boss(&nodes[count], room, keys[i]);
             count += BOSS_PIECES;
         } else if (room->look == TRIAL_MAP_SIDE_ROOM) {
-            nodes[count++] = picture(UI_ART_LINK_RING, (MwuiCells){at.x - w, at.y - h, 2.0f * w, 2.0f * h}, alpha, id);
+            nodes[count++] = picture(UI_ART_LINK_RING, (MwuiCells){at.x - w, at.y - h, 2.0f * w, 2.0f * h}, alpha);
         } else {
-            nodes[count++] = picture(UI_ART_LINK_LEFT, (MwuiCells){at.x - w, at.y - h, w, 2.0f * h}, alpha, id);
-            nodes[count++] = picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x, at.y - h, w, 2.0f * h}, alpha, id);
+            nodes[count++] = picture(UI_ART_LINK_LEFT, (MwuiCells){at.x - w, at.y - h, w, 2.0f * h}, alpha);
+            nodes[count++] = picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x, at.y - h, w, 2.0f * h}, alpha);
+        }
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
+}
+
+/**
+ * Finds the shape of the mark of a room.
+ * @param room The room.
+ * @return MWUI_MARK_FRAME for a portrait, else MWUI_MARK_RING.
+ */
+static MwuiMark mark_of(const TrialMapRoom *room) {
+    return room->look == TRIAL_MAP_BOSS || room->look == TRIAL_MAP_MINI_BOSS ? MWUI_MARK_FRAME : MWUI_MARK_RING;
+}
+
+/**
+ * Lays a mark over every room in view that is open or cleared. An open one has the id of its row.
+ * @param map The strip.
+ * @return The page.
+ */
+static MwuiNode build_marks(const TrialMap *map) {
+    static MwuiNode nodes[TRIAL_MAP_ROOMS];
+    int count = 0;
+    for (int i = 0; i < map->rooms; i++) {
+        const TrialMapRoom *room = &map->room[i];
+        const Point at = middle_of(room);
+        const float w = k_half[room->look].w, h = k_half[room->look].h;
+        const bool cleared = room->stage == TRIAL_STAGE_FINISHED, open = room->stage == TRIAL_STAGE_PENDING;
+        if ((cleared || open) && in_view(at.y - h, at.y + h)) {
+            nodes[count++] = (MwuiNode){.kind = MWUI_MARK, .id = open ? row_of(room->number) : 0, .mark = mark_of(room), .done = cleared,
+                                        .cells = {at.x - w, at.y - h, 2.0f * w, 2.0f * h}, .soft = pane()};
         }
     }
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
@@ -311,12 +346,14 @@ static MwuiNode build_rows(const TrialMap *map) {
         if (!peeks && room->next[3] >= 0) {
             steps[i].down = row_of(room->next[3]);
         }
-        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(room->number), .bare = 1, .wheels = 1, .step = &steps[i],
+        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(room->number), .bare = 1, .wheels = 1,
+                                    .press = MWUI_PRESS_PICKS, .snap = TRIAL_SNAP, .step = &steps[i],
                                     .cells = shown ? (MwuiCells){at.x - w, at.y - h, 2.0f * w, 2.0f * h}
                                                    : (MwuiCells){at.x, held(at.y, ends.top, ends.bottom), 0.0f, 0.0f}};
     }
-    nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_PEEK_UP, .bare = 1, .cells = {COLUMN_X, PANE_TOP, 0.0f, 0.0f}};
-    nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_PEEK_DOWN, .bare = 1, .cells = {COLUMN_X, PANE_BOTTOM, 0.0f, 0.0f}};
+    nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_PEEK_UP, .bare = 1, .cells = {COLUMN_X, s_view.pane.top, 0.0f, 0.0f}};
+    nodes[count++] =
+        (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_PEEK_DOWN, .bare = 1, .cells = {COLUMN_X, s_view.pane.foot, 0.0f, 0.0f}};
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
 
@@ -355,10 +392,12 @@ static void take_strip(const TrialMap *map) {
  * @return The id of the row to focus.
  */
 int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
+    s_view.pane = k_panes[map->barred];
     take_strip(map);
     pages[0] = build_links(map);
     pages[1] = build_rooms(map);
     pages[2] = build_rows(map);
+    pages[3] = build_marks(map);
     return row_of(map->focus);
 }
 

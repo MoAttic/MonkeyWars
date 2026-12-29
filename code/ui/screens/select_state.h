@@ -172,6 +172,7 @@ typedef struct UI_SelectState {
     bool second_is_bot; /* a bot plays Player 2, so the first player chooses for it after the own choice */
     UI_SelectTrial trial;
     UI_SelectBag bag;
+    bool tree_pair; /* the bays of the mission tree hold two fighters, so they keep one width in every window */
 } UI_SelectState;
 
 /**

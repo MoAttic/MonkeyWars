@@ -25,6 +25,7 @@ foreach(name IN ITEMS preview_bay preview_shape)
 endforeach()
 ui_unit(flicker test_ui_flicker.c "${UI_SRC}/mwui_flicker.c")
 ui_unit(glass test_ui_glass.c "${UI_SRC}/ui_glass.c" "${UI_SRC}/menu_transition.c" "${UI_SRC}/mwui_theme.c")
+ui_unit(mark test_ui_mark.c "${UI_SRC}/ui_mark.c")
 ui_unit(shade test_ui_shade.c "${UI_SRC}/ui_shade.c")
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.

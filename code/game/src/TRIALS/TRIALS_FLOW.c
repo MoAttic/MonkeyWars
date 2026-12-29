@@ -12,6 +12,7 @@
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -465,6 +466,20 @@ const char *TrialsFlow_Name(void) {
 }
 
 /**
+ * Writes the goal of the room under the cursor as its match start shows it.
+ * @param goal Receives the line, empty for a room with a boss, which ends when he is down, and with no run.
+ * @param size The bytes of the line.
+ */
+void TrialsFlow_Goal(char *goal, size_t size) {
+    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    Preset preset;
+    goal[0] = '\0';
+    if (room != nullptr && !TrialsKind_HasBoss(room->kind) && TrialsMatch_FillPreset(room, &preset) == MOTECH_OK) {
+        Scene_GoalLine(&(LevelGoal){.kind = (s32)room->mode, .goal = room->level}, &preset, PLAY_MODE_TRIALS_GRAPH, goal, size);
+    }
+}
+
+/**
  * The arena of the room under the cursor, -1 with no run.
  * @return The level.
  */
@@ -565,7 +580,7 @@ static void join_strip(TrialMap *map) {
 
     read_strip();
     *map = (TrialMap){.climb = s_run.seed, .frontier = TrialsRun_Frontier(&s_run) - 1, .focus = s_run.at,
-                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS};
+                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS, .barred = s_run.seats == TRIALS_FIGHTERS};
     memset(place, -1, sizeof place);
     for (int i = 0; i < STRIP_PAGES; i++) {
         for (int k = 0; s_strip.there[i] && k < s_strip.page[i].rooms; k++) {

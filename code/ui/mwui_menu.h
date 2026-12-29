@@ -39,8 +39,17 @@ typedef enum {
     MWUI_BAR,       /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
     MWUI_CAP,       /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
     MWUI_FILL,      /* a solid rectangle of the fade color, the gold or its own rgb, never focused */
-    MWUI_PAGE       /* a cartridge page: places each child at its cells of the archive's menu grid, never focused */
+    MWUI_PAGE,      /* a cartridge page: places each child at its cells of the archive's menu grid, never focused */
+    MWUI_MARK       /* the light of a stage on a map, on a page: what it shows depends on the row of its id, never focused */
 } MwuiKind;
+
+/* The shape of a mark: a stage drawn as a ring, or one drawn as a portrait in a frame, whose picture stays in view. */
+typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME } MwuiMark;
+
+/* How a button takes the pointer and a press. FOCUSES is every plain row. PICKS is a row of a page whose chosen row shows
+ * something beside it: the pointer over it only marks it, a press on it moves the focus to it and a press on the focused one
+ * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
+typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
 /* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
  * picture's overflow, with one uniform scale. STRETCH fills the box with the whole picture. TILE_DOWN stretches the picture
@@ -160,6 +169,11 @@ struct MwuiNode {
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
     int swipes;           /* a button: 1 makes a drag across it answer ADJUST by its way, right as a wheel up, in place of
                              its press. Each stretch as long as the button is wide is one answer */
+    MwuiPress press;      /* a button: how it takes the pointer and a press */
+    float snap;           /* a row: how far past its edge the pointer takes it in design units, 0 for MWUI_POINTER_REACH */
+    MwuiMark mark;        /* a mark: its shape */
+    int done;             /* a mark: 1 for a stage that is finished, whose center is solid */
+    int fits;             /* a label: 1 lets its words shrink as far as its box asks, for words of any length */
     int anywhere;         /* a button: 1 makes a pointer anywhere, also in the bars beside the picture, count as on it */
     int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
                              near it turns that choice back */
@@ -292,7 +306,7 @@ static constexpr float MWUI_POINTER_REACH = 6.0f;
 static constexpr float MWUI_ARROW_REACH = 8.0f;
 
 /* The id of the row the pointer takes at a point: the box under it as mwui_hit finds it, else the nearest focusable box with
- * an area within MWUI_POINTER_REACH, at scale window pixels per design unit. A point on a disabled row takes nothing, so a
+ * an area within MWUI_POINTER_REACH, or within its own snap, at scale window pixels per design unit. A point on a disabled row takes nothing, so a
  * press on a greyed row never lands on its neighbour. 0 when no row is near or the scale is not above zero. */
 int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y);
 

@@ -629,10 +629,76 @@ static void addRoom(char *goal) {
     addLives();
 }
 
+/**
+ * Writes the goal line of a stage as its match start shows it.
+ * @param levelGoal Its kind (0 rounds, 1 laps, 2 single laps, 3 targets), then the target goal.
+ * @param preset Its preset.
+ * @param playMode The play mode, 2 for a trial for two.
+ * @param goal Receives the line, empty for a kind with no goal.
+ * @param size The bytes of the line.
+ */
+void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32 playMode, char *goal, size_t size) {
+    goal[0] = '\0';
+    switch (levelGoal->kind) {
+    case 0:
+        if (playMode == 2) {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), preset->rounds);
+        } else if (preset->rounds < 2) {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), preset->rounds);
+        } else {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), preset->rounds);
+        }
+        break;
+    case 1:
+        if (playMode == 2) {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), preset->laps);
+        } else if (preset->laps < 2) {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), preset->laps);
+        } else {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), preset->laps);
+        }
+        break;
+    case 2:
+        if (preset->laps < 2) {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), preset->laps);
+        } else {
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), preset->laps);
+        }
+        break;
+    case 3:
+        switch (levelGoal->goal) {
+        case 4:
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
+            break;
+        case 9:
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalValueFormat, g_resultsGoalValueFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
+                             RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
+            break;
+        case 22:
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
+            break;
+        case 35:
+            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
+            break;
+        default:
+            if (preset->targetCount < 2) {
+                (void)snprintf(goal, size, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
+                                 preset->targetCount);
+            } else {
+                (void)snprintf(goal, size, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
+                                 preset->targetCount);
+            }
+            break;
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 void Scene_ShowResultsGoal(void) {
     char name[40] = "";
     char goal[40] = "";
-    LevelGoal *levelGoal;
     u8 mode;
     u8 minutes;
     s32 seconds;
@@ -655,62 +721,7 @@ void Scene_ShowResultsGoal(void) {
         }
         return;
     }
-    levelGoal = &g_currentResultMode; /* kind (0 rounds, 1 laps, 2 single laps, 3 targets), then the target goal */
-    switch (levelGoal->kind) {
-    case 0:
-        if (currentGame()->controllerMode == 2) {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), g_currentStagePreset->rounds);
-        } else if (g_currentStagePreset->rounds < 2) {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), g_currentStagePreset->rounds);
-        } else {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), g_currentStagePreset->rounds);
-        }
-        break;
-    case 1:
-        if (currentGame()->controllerMode == 2) {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), g_currentStagePreset->laps);
-        } else if (g_currentStagePreset->laps < 2) {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), g_currentStagePreset->laps);
-        } else {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), g_currentStagePreset->laps);
-        }
-        break;
-    case 2:
-        if (g_currentStagePreset->laps < 2) {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), g_currentStagePreset->laps);
-        } else {
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), g_currentStagePreset->laps);
-        }
-        break;
-    case 3:
-        switch (levelGoal->goal) {
-        case 4:
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
-            break;
-        case 9:
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalValueFormat, g_resultsGoalValueFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
-                             RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
-            break;
-        case 22:
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
-            break;
-        case 35:
-            (void)snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
-            break;
-        default:
-            if (g_currentStagePreset->targetCount < 2) {
-                (void)snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
-                                 g_currentStagePreset->targetCount);
-            } else {
-                (void)snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
-                                 g_currentStagePreset->targetCount);
-            }
-            break;
-        }
-        break;
-    default:
-        break;
-    }
+    Scene_GoalLine(&g_currentResultMode, g_currentStagePreset, currentGame()->controllerMode, goal, sizeof goal);
     mode = currentGame()->controllerMode;
     switch (mode) {
     case 1:

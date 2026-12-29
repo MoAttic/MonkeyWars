@@ -47,6 +47,9 @@ typedef struct {
 
 typedef struct {
     int focus; /* the id of the focused button or slider, 0 for none */
+    int marked; /* the id of the row the pointer marks and does not focus (MwuiPress), 0 for none */
+    bool pointing;  /* the pointer gave the last input, and x and y are where it stands in the target of the boxes */
+    float x, y;
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
     int events;                 /* the MWUI_EVENT_* bits of a focus that moved and of what a row counts as, until taken */
     bool dragging;              /* a press set a slider and has not let go yet */
@@ -64,22 +67,27 @@ int mwui_nav_take_events(MwuiNav *nav);
 /* Most boxes mwui_nav_pointer reads. */
 enum { MWUI_POINTER_MAX_BOXES = MWUI_HIT_MAX_BOXES };
 
+/* Finds the row under the pointer again, after the rows moved under it. A keyboard or a pad marks no row. */
+void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, float scale);
+
 /* Focuses the first focusable box, or none when there is none. */
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 
 /* Applies one input. (x, y) is the pointer in window pixels and is read for the pointer inputs only. Left and right on a
  * focused slider adjust it by one step and leave the focus. Left and right elsewhere, and up and down, move the focus to the
  * nearest focusable box that way and answer NONE at the edge. A pointer press on nothing answers NONE. A focus that is no
- * longer in the tree is replaced by the first focusable box before the input is read. A focus that moves to another id, by
+ * longer in the tree is replaced by the first focusable box before the input is read. A press on a row does what its MwuiPress says. A focus that moves to another id, by
  * a direction or by the pointer, raises MWUI_EVENT_MOVE_SOUND in nav->events once, and an input that leaves the id as it
  * is raises none. A press or a turn raises the one bit MwuiSay gives it, or none. */
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is
  * already in the target of the boxes. A row takes the pointer on it and near it, as mwui_reach tells. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
- * moved. A move that comes onto a row raises MWUI_EVENT_MOVE_SOUND once, also a row the pointer left and came back to and one
- * that already had the focus. A move within one design unit of the point where the row under the pointer last changed changes
- * nothing, so a shaking hand on an edge is not heard twice. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
+ * moved. Over empty space the last row keeps the focus. A move that comes onto a row raises MWUI_EVENT_MOVE_SOUND once, also a
+ * row the pointer left and came back to and one that already had the focus. A move within one design unit of the point where the
+ * row under the pointer last changed sounds nothing and focuses nothing, so a shaking hand on an edge is not heard twice. A row
+ * that picks or keeps, as MwuiPress says, is marked in nav->marked and leaves the focus alone, and a click on a row that picks
+ * and is not focused answers FOCUS. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
  * the track of a slider focuses it and answers LEVEL with the fraction of the track, and a press just beside the track sets the
  * end it is next to. A press on the left arrow of a choice or tab row, as wide as mwui_back_zone, focuses it and answers ADJUST
  * by minus one, and a press anywhere else on the row answers ADJUST by one. A wheel over a slider, choice or tab row focuses it

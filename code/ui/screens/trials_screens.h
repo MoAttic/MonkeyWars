@@ -65,6 +65,7 @@ enum {
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
+    TRIALS_ID_VIEW_BAR = 11,  /* the window on the arena in the bar of two fighters */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
@@ -137,7 +138,7 @@ typedef struct TrialsCatalog {
     TrialStage stage[TRIALS_LEVEL_COUNT];
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
-    int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each */
+    int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each and the arena in a bar */
     ConsoleLoadout loadout[TRIALS_FIGHTERS];
 } TrialsCatalog;
 
@@ -156,6 +157,14 @@ int G_TrialsCatalog(TrialsCatalog *catalog);
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 const char *G_TrialsName(void);
+
+/**
+ * Reads the goal of the trial under the cursor.
+ * @return The goal line of the start of its match in capitals, no words for a boss of a run, whose name says it, or nullptr
+ *         when the pack lacks the preset of the trial. Valid until the next call.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+const char *G_TrialsGoal(void);
 
 /**
  * Reads the heading of the mission tree.

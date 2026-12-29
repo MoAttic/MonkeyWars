@@ -129,6 +129,10 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     return MOTECH_OK;
 }
 
+const char *G_TrialsGoal(void) {
+    return "ACQUIRE 5 FRAGS";
+}
+
 const char *G_TrialsHeading(void) {
     return "TRIAL OF";
 }

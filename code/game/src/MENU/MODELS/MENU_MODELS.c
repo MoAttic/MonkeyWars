@@ -106,8 +106,8 @@ static const f32 k_head_x[MATCH_CATEGORY_COUNT] = {0.0f, -6.0f, -13.0f, -19.0f};
  * the post of the chain. */
 static constexpr uint32_t MARK_KEY = GEOMETRY_PACK_KEY + 0x100000u;
 static constexpr f32 MARK_Y = 13.4f;
-/** The lower bay in cells of the menu grid, where the arena shows. */
-static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA;
+/** The lower bay in cells of the menu grid, where the arena shows, and the window in the bar of a trial for two. */
+static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA, k_arena_bar = CONSOLE_BAR_ARENA;
 /** The camera lens of the arena view, in degrees. */
 static constexpr float ARENA_LENS = 45.0f;
 /** The camera track an empty view waits on, and the track of arena 0. */
@@ -466,7 +466,7 @@ void Menu_DrawModels(void) {
 /** The target the arena view was last placed on. */
 static uint32_t s_placed_w, s_placed_h;
 
-/** Puts the arena view over the lower bay, which is wider on the pages with a rack: the mission tree, its notice and the options
+/** Puts the arena view over the bar of a trial for two or over the lower bay, which is wider on the pages with a rack: the mission tree, its notice and the options
  * over it and over a match. The camera takes its box on the reference screen the target stretches. */
 static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
@@ -479,9 +479,12 @@ static void place_view(void) {
     }
     const MwuiRect target = {0.0f, 0.0f, (float)target_w, (float)target_h};
     const bool racked = s_view_trial || s_flight.camera != nullptr;
-    const MwuiCells cells =
-        racked ? bay_extra_cells(target, &k_console_widen, k_arena_bay, (MwuiGrow)PAGE_BAY_GROWS) : k_arena_bay;
-    const MwuiRect bay = mwui_square_box(target, &k_console_widen, cells, MWUI_HOLD_LEFT);
+    const bool barred = s_view_trial && Menu_TrialPair();
+    MwuiCells cells = barred ? k_arena_bar : k_arena_bay;
+    if (racked && !barred) {
+        cells = bay_extra_cells(target, &k_console_widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
+    }
+    const MwuiRect bay = mwui_square_box(target, PageConsoleWiden(barred), cells, MWUI_HOLD_LEFT);
     const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),
@@ -638,6 +641,7 @@ static void step_pause(int top) {
     } else {
         close_flight();
     }
+    UI_SelectStateGet()->tree_pair = false;
     Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, PREVIEW_BAY_UPPER)
                                   : (BayFighter){},
                           (BayFighter){});
@@ -653,6 +657,7 @@ static void show_fighters(void) {
         fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
                                     i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
+    UI_SelectStateGet()->tree_pair = Menu_TrialPair();
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 
@@ -661,12 +666,12 @@ static void show_fighters(void) {
  * @param framed True under the options over the mission tree.
  * @param tree True on the mission tree.
  * @param notice True under the match start notice of a trial.
- * @return The level, or -1 for a page that shows none: a Gauntlet, or a trial for two with a fighter in each bay.
+ * @return The level, or -1 for a page that shows none: a Gauntlet, or the options and the notice of a trial for two, whose bays hold
+ *         a fighter each and which have no bar.
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
-    const bool on_trial = framed || tree || notice;
-    if (on_trial && Menu_TrialPair()) {
+    if ((framed || notice) && Menu_TrialPair()) {
         return -1;
     }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {

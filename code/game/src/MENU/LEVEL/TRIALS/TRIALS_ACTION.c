@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -625,6 +626,30 @@ const char *G_TrialsHeading(void) {
         (void)snprintf(heading, sizeof heading, "TRIAL OF %s", *(const char *const *)g_resultCharacterHeadings[row].name);
     }
     return heading;
+}
+
+/**
+ * Reads the goal of the trial under the cursor.
+ * @return The goal line of the start of its match in capitals, no words for a boss of a run, or nullptr when the pack lacks the
+ *         preset of the trial.
+ */
+const char *G_TrialsGoal(void) {
+    static char goal[TRIALS_NAME_BYTES];
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        TrialsFlow_Goal(goal, sizeof goal);
+    } else {
+        const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
+        const Preset *preset = Results_TrialPreset(g_trialCatalogue.selection);
+        if (preset == nullptr) {
+            return nullptr;
+        }
+        Scene_GoalLine(&(LevelGoal){.kind = stage->first, .goal = stage->second}, preset, g_gameSettings.controllerMode, goal,
+                       sizeof goal);
+    }
+    for (char *at = goal; *at != '\0'; at++) {
+        *at = (char)toupper((unsigned char)*at);
+    }
+    return goal;
 }
 
 /**

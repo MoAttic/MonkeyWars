@@ -285,7 +285,7 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 /**
  * One node of a solved scene that carries an id.
  * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
- * button that takes wheels. back_x0 to back_x1 is the stretch in which a press turns a choice or tab back, both 0 for a row
+ * button that takes wheels, and how it takes a press. back_x0 to back_x1 is the stretch in which a press turns a choice or tab back, both 0 for a row
  * that shows no left arrow.
  * @invariant Only nodes with an id above zero are listed.
  */
@@ -295,6 +295,7 @@ typedef struct UI_SceneRow {
     float x0, y0, x1, y1;
     bool focusable;
     bool wheels;
+    MwuiPress press;
     float back_x0, back_x1;
 } UI_SceneRow;
 

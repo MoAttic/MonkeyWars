@@ -80,6 +80,13 @@ const char *TrialsFlow_Heading(void);
 /** The words under the map: the arena or the boss of the room under the cursor. */
 const char *TrialsFlow_Name(void);
 
+/**
+ * Writes the goal of the room under the cursor as its match start shows it.
+ * @param goal Receives the line, empty for a room with a boss, which ends when he is down, and with no run.
+ * @param size The bytes of the line.
+ */
+void TrialsFlow_Goal(char *goal, size_t size);
+
 /** The arena of the room under the cursor, -1 with no run. */
 int TrialsFlow_Level(void);
 

@@ -94,6 +94,24 @@ int main(void)
         Test_Check(strcmp(intro->messages[2], limits[i].line) == 0, limits[i].line);
     }
 
+    /* The line of a trial that is not in play, as the mission tree shows it. */
+    static const struct {
+        LevelGoal goal;
+        struct Preset preset;
+        int mode;
+        const char *line;
+    } goals[] = {
+        {{2, 0}, {.laps = 5}, 2, "acquire 5 frags"},          {{2, 0}, {.laps = 1}, 2, "acquire 1 frag"},
+        {{0, 1}, {.rounds = 3}, 2, "acquire 3 team captures"}, {{0, 1}, {.rounds = 3}, 1, "capture the flag 3 times"},
+        {{1, 2}, {.laps = 4}, 2, "acquire 4 creature tags"},  {{3, 1}, {.targetCount = 7}, 2, "acquire 7 team frags"},
+        {{9, 1}, {.laps = 4}, 2, ""},
+    };
+    for (size_t i = 0; i < sizeof goals / sizeof goals[0]; i++) {
+        char line[LINE] = "before";
+        Scene_GoalLine(&goals[i].goal, &goals[i].preset, goals[i].mode, line, sizeof line);
+        Test_Check(strcmp(line, goals[i].line) == 0, goals[i].line);
+    }
+
     g_gameSettings.controllerMode = MODE_NO_GOAL;
     intro = show("");
     Test_Check(intro->messageCount == 1 && intro->messages[0][0] == '\0', "a level with an empty name shows an empty line");

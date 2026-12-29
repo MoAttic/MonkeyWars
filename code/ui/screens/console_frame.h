@@ -36,11 +36,17 @@ typedef struct ConsoleFrame {
 } ConsoleFrame;
 
 /** The boxes of the bays at 4:3, in cells of the menu grid: the first fighter above, and below the arena or the second fighter.
- * On a wider window every one of them gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
+ * On a wider window every one of them, except on a console of two fighters (PageConsoleWiden), gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
  * move to the right by as many. The game draws its 3D in the same boxes. */
 #define CONSOLE_BAY_FIGHTER {18, 15, 34, 79}
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
+
+/** The bar over the mission tree of two fighters, whose bays have no room for the arena: its box, which widens with the window, and
+ * the window on the arena in it. The glass under it reaches from the first row to the second. */
+#define CONSOLE_BAR {105, 3, 158, 56}
+#define CONSOLE_BAR_ARENA {111, 9, 86, 43}
+enum { CONSOLE_BAR_GLASS_TOP = 62, CONSOLE_BAR_GLASS_FOOT = 214 };
 
 /**
  * Sets what the options pages wear from their next build on.
@@ -67,9 +73,10 @@ enum { CONSOLE_FRAME_PAGES = 2 };
 
 /**
  * Builds the glass and the steel of a console whose bays have a rack beside them.
+ * @param barred True for the glass under the bar of two fighters.
  * @param pages Receives the page of the glass and the page of the steel, whose nodes are the same at every call.
  */
-void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]);
+void ConsoleFrame_Console(bool barred, MwuiNode pages[CONSOLE_FRAME_PAGES]);
 
 /**
  * Builds the window on what the game draws in a bay beside a rack.

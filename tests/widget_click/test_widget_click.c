@@ -134,6 +134,15 @@ const char *G_TrialsHeading(void)
 }
 
 /**
+ * Stands in for the goal of the trial under the cursor.
+ * @return the goal
+ */
+const char *G_TrialsGoal(void)
+{
+    return "ACQUIRE 5 FRAGS";
+}
+
+/**
  * Stands in for the name of the trial under the cursor.
  * @return the name
  */
@@ -274,8 +283,9 @@ static int to_scene(const Window *window, const MoTechPointerEvent *event, MwuiA
 }
 
 /**
- * Proves a button row takes hover, a press that does nothing yet, and a release that activates it once. A wheel over it
- * turns a row that takes wheels and nothing else.
+ * Proves a button row takes hover, a press that does nothing yet, and a release that activates it once. A row that picks or
+ * keeps leaves the focus alone under the pointer, and one that picks takes the focus with its first click. A wheel over it turns a
+ * row that takes wheels and nothing else.
  * @param owner the screen owner
  * @param layer the layer of the screen
  * @param row the row
@@ -286,7 +296,16 @@ static int to_scene(const Window *window, const MoTechPointerEvent *event, MwuiA
 static void check_button(int owner, int layer, const UI_SceneRow *row, const Window *window, float fx, float fy)
 {
     MoTechPointerEvent e = event_at(window, MOTECH_POINTER_MOVE, fx, fy, 0);
-    check(to_game(window, &e) == MOTECH_OK && UI_SceneFocus(layer) == row->id, "hover focuses row %d of screen %d", row->id, owner);
+    const int before = UI_SceneFocus(layer), hovered = row->press == MWUI_PRESS_FOCUSES ? row->id : before;
+    check(to_game(window, &e) == MOTECH_OK && UI_SceneFocus(layer) == hovered, "hover over row %d of screen %d", row->id, owner);
+    if (row->press == MWUI_PRESS_PICKS && before != row->id) {
+        e = event_at(window, MOTECH_POINTER_PRESS, fx, fy, 0);
+        (void)to_game(window, &e);
+        e = event_at(window, MOTECH_POINTER_RELEASE, fx, fy, 0);
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_FOCUS && g_id == row->id &&
+                  UI_SceneFocus(layer) == row->id,
+              "the first click picks row %d of screen %d", row->id, owner);
+    }
     e = event_at(window, MOTECH_POINTER_PRESS, fx, fy, 0);
     check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "a press on row %d of screen %d waits for the release", row->id, owner);
     e = event_at(window, MOTECH_POINTER_RELEASE, fx, fy, 0);

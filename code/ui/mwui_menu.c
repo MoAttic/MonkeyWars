@@ -638,14 +638,14 @@ int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y)
         return hit;
     if (!placed || !scale_ok(scale))
         return 0;
-    const float reach = MWUI_POINTER_REACH * scale;
     int nearest = 0;
     float best = INFINITY;
     for (int i = 0; i < count; i++) {
         const MwuiBox *b = &boxes[i];
         if (b->node->id <= 0 || !has_area(b->rect))
             continue;
-        const float apart = apart_from(b->rect, x, y, reach);
+        const float reach = b->node->snap > 0.0f ? b->node->snap : MWUI_POINTER_REACH;
+        const float apart = apart_from(b->rect, x, y, reach * scale);
         if (b->node->disabled && !(apart > 0.0f))
             return 0;
         if (b->focusable && apart < best) {

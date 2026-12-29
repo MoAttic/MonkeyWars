@@ -22,6 +22,11 @@ int Runner_BotPilot(void) { return 0; }
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Playerai_EndRound(void *pool);
 extern int Playerai_BeginRoundEnd(char *pool);
+/* The match of this test has no boss, so it has no gauge to settle. */
+void Nav_SettleBossGauges(const void *pool);
+void Nav_SettleBossGauges(const void *pool) {
+    (void)pool;
+}
 extern void Player_StartPlayerAnimation(SharedPlayer *player, s32 state);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
 

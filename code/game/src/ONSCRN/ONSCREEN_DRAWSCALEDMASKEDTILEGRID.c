@@ -28,6 +28,7 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_ANCHOR.H"
+#include "PORT/BOSS_GAUGES.H"
 #include "ONSCRN/PACK_PICTURE.H"
 
 /* 802A8A94_4.CPP */
@@ -78,6 +79,12 @@ void OnScreen_SetFirstBarTarget(char *object, int value) {
 void OnScreen_SetSecondBarTarget(void *object, int value) {
     Hud *hud = (void *)object;
     hud->bars[1].target = value;
+}
+
+void OnScreen_SettleStatusBars(void *object) {
+    Hud *hud = (void *)object;
+    hud->bars[0].mover.handle = hud->bars[0].target;
+    hud->bars[1].mover.handle = hud->bars[1].target;
 }
 
 void OnScreen_DrawStatusBars(void *playerHud) {

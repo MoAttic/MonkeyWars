@@ -6,6 +6,7 @@
 
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/BOSS_STATE.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -14,6 +15,7 @@
 #include "COMMON/STATERECAT91.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/STAGE_PLACESTAGEOPPONENTS.H"
+#include "PORT/BOSS_GAUGES.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
@@ -21,6 +23,7 @@
 #include "test_check.h"
 
 extern void Player_InitializeProfiles(void);
+extern int Playerai_BeginRoundEnd(char *pool);
 
 static int s_starts, s_control_mode, s_seated, s_meets_first, s_boss_kind, s_side_first;
 static Preset s_preset;
@@ -167,6 +170,55 @@ static void bastille(void)
     }
 }
 
+/** Ends a round with one boss in the match and both gauges part way, as after a burst, then hands over to the results. */
+static void end_round(SharedPlayer *boss, int shown)
+{
+    static CPlayerPool pool;
+    memset(&pool, 0, sizeof pool);
+    pool.m_ActiveList.head = pool.m_ActiveList.tail = boss;
+    pool.m_ActiveList.count = 1;
+    for (int i = 0; i < 2; i++) {
+        g_gameSession.hud.bars[i].target = shown;
+        g_gameSession.hud.bars[i].mover.handle = shown;
+    }
+    g_gameSettings.counters.state = 0;
+    g_gameSettings.counters.elapsed = 1;
+    boss->record->roundEnded = 1;
+    Test_Check(Playerai_BeginRoundEnd((char *)&pool) == 1, "the round hands over to the results");
+}
+
+/** The results open in the frame a round ends, so the gauges must show what the boss has then. */
+static void gauges(void)
+{
+    static SharedPlayer boss;
+    CGameStatus *counters = &g_gameSettings.counters;
+    const Bar *bars = g_gameSession.hud.bars;
+
+    place(BOSS_KIND_BASTILLE);
+    boss = (SharedPlayer){.record = &g_gameSettings.playerSettings[1]};
+    boss.record->character = 11;
+    counters->m_nBastilleShield = 0;
+    end_round(&boss, 50);
+    Test_Check(bars[1].mover.handle == 0 && bars[0].mover.handle == 0, "a Bastille that fell from half health shows none");
+
+    boss.health = 100 * 256;
+    counters->m_nBastilleShield = BOSS_SHIELD_FULL;
+    end_round(&boss, 80);
+    Test_Check(bars[1].mover.handle == 25 && bars[0].mover.handle == BOSS_SHIELD_FULL,
+               "a Bastille the clock saved shows the health and shield it has");
+
+    place(BOSS_KIND_TALSET);
+    boss.record->character = 14;
+    boss.health = 0;
+    counters->m_nTalsetLives = BOSS_TALSET_LIVES;
+    end_round(&boss, 33);
+    Test_Check(bars[0].mover.handle == 0, "Tal Set after the last fall shows none");
+
+    counters->enabled = 0;
+    end_round(&boss, 40);
+    Test_Check(bars[0].mover.handle == 40 && bars[1].mover.handle == 40, "a match with no boss leaves the gauges alone");
+}
+
 static void talset(void)
 {
     CGameStatus *counters = &g_gameSettings.counters;
@@ -221,6 +273,7 @@ int main(void)
     placement();
     bastille();
     talset();
+    gauges();
     awards();
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);

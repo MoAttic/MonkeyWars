@@ -26,6 +26,7 @@
 #include "ANIM/RAY180.H"
 #include "level/level_nav.h"
 #include "PORT/LEVEL_PADS.H"
+#include "PORT/BOSS_GAUGES.H"
 
 /* 80208000.CPP */
 /* Resets a player controller: marks the active, requested and committed selections empty, sets the
@@ -105,12 +106,58 @@ static void hold_input(AiController *brain) {
     }
 }
 
-void Nav_UpdateComputerPlayerStatus(AiController *brain) {
-    s32 health;
+/**
+ * Sets the gauges of one boss from its health and, for Bastille, its shield. The first gauge is the shield of Bastille or the
+ * health of a boss that fights in the first control mode, the second is the health of every other boss.
+ * @param boss A player with a gauge, in a boss fight.
+ */
+static void show_boss_gauges(SharedPlayer *boss) {
+    const CGameStatus *fight = &g_gameSettings.counters;
+    const s32 health = (s32)floorf((f32)boss->health / 256.0f); /* health is 24.8 fixed point */
+    const s32 kind = (u8)boss->record->character;
     s32 maximum;
-    f32 meter;
-    s32 kind;
-    CGameStatus *tutorial;
+    if (kind == 11 || kind == 12) {
+        maximum = 400;
+    } else if (kind == 14 || kind == 13) {
+        maximum = 300;
+    } else {
+        maximum = Player_GetMaxHealth(boss) / 256;
+    }
+    f32 meter = (f32)health / (f32)maximum * 100.0f;
+    if (kind == 14) {
+        if (meter == 0.0f) {
+            meter = (f32)((3 - fight->m_nTalsetLives) * 33);
+        } else {
+            meter *= 0.33333334f;
+            meter += (f32)((2 - fight->m_nTalsetLives) * 33);
+        }
+        if (meter < 0.0f) {
+            meter = 0.0f;
+        }
+    }
+    if (kind == 11) {
+        OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, fight->m_nBastilleShield);
+    }
+    if (boss->record->controlMode == 1) {
+        OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, (s32)meter);
+    } else {
+        OnScreen_SetSecondBarTarget((char *)&g_gameSession.hud, (s32)meter);
+    }
+}
+
+void Nav_SettleBossGauges(const CPlayerPool *pool) {
+    if (g_gameSettings.counters.enabled == 0) {
+        return;
+    }
+    for (SharedPlayer *player = pool->m_ActiveList.head; player != nullptr; player = player->next) {
+        if (player->record->controlMode != 0) {
+            show_boss_gauges(player);
+        }
+    }
+    OnScreen_SettleStatusBars(&g_gameSession.hud);
+}
+
+void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     SharedPlayer *player;
 
     if (((SharedPlayer *)brain->player)->computerControlled == 0) {
@@ -135,55 +182,17 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;
     }
-    if (((SharedPlayer *)brain->player)->record->controlMode != 0) {
-#line 121
-        health = (s32)floorf((f32)((SharedPlayer *)brain->player)->health / 256.0f); /* health is 24.8 fixed point */
-#line 122
-        kind = (u8)((SharedPlayer *)brain->player)->record->character;
-#line 123
-        if (kind == 11 || kind == 12) {
-            maximum = 400;
-        } else if (kind == 14 || kind == 13) {
-            maximum = 300;
-        } else {
-            maximum = Player_GetMaxHealth(((SharedPlayer *)(brain->player))) / 256;
-#line 133
-        }
-        meter = (f32)health / (f32)maximum * 100.0f;
-        if (((SharedPlayer *)brain->player)->record->character == 14) {
-#line 136
-            if (meter == 0.0f) {
-                meter = (f32)((3 - g_gameSettings.counters.m_nTalsetLives) * 33);
-            } else {
-                meter *= 0.33333334f;
-                meter += (f32)((2 - g_gameSettings.counters.m_nTalsetLives) * 33);
+    if (((SharedPlayer *)brain->player)->record->controlMode != 0 && g_gameSettings.counters.enabled != 0) {
+        CGameStatus *const fight = &g_gameSettings.counters;
+        show_boss_gauges(brain->player);
+        if (((SharedPlayer *)brain->player)->record->character == 11) {
+            if (Boss_BastilleStunTick(fight)) {
+                ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
+                brain->fireRequested = 0;
+                brain->actionFlagFrames = 0;
             }
-            if (meter < 0.0f) {
-                meter = 0.0f;
-            }
-        }
-        tutorial = &g_gameSettings.counters;
-        if (tutorial->enabled != 0) {
-            if (((SharedPlayer *)brain->player)->record->character == 11) {
-#line 149
-                OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, tutorial->m_nBastilleShield);
-                if (Boss_BastilleStunTick(tutorial)) {
-                    ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
-#line 153
-                    brain->fireRequested = 0;
-                    brain->actionFlagFrames = 0;
-                }
-                if (Boss_BastilleRestore(tutorial, ((SharedPlayer *)brain->player)->health)) {
-#line 157
-                    Player_SetPlayerState(((SharedPlayer *)(brain->player)), ((void *)(brain->player)), 2);
-#line 160
-                }
-            }
-            if (((SharedPlayer *)brain->player)->record->controlMode == 1) {
-#line 163
-                OnScreen_SetFirstBarTarget((char *)&g_gameSession.hud, (s32)meter);
-            } else {
-                OnScreen_SetSecondBarTarget((char *)&g_gameSession.hud, (s32)meter);
+            if (Boss_BastilleRestore(fight, ((SharedPlayer *)brain->player)->health)) {
+                Player_SetPlayerState(((SharedPlayer *)(brain->player)), ((void *)(brain->player)), 2);
             }
         }
     }

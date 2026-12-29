@@ -27,6 +27,11 @@
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
 extern s32 Frontend_GetMatchEndReason(void);
 extern int Playerai_BeginRoundEnd(char *pool);
+/* The matches of this test have no boss, so they have no gauge to settle. */
+void Nav_SettleBossGauges(const void *pool);
+void Nav_SettleBossGauges(const void *pool) {
+    (void)pool;
+}
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Match_StartMatchTransition(GameSession *session, s32 key);
 extern void Match_ResetGameClockAndSelectSpawn(GameSession *session);

@@ -29,6 +29,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "TRIALS/BOSS_MATCH.H"
+#include "PORT/BOSS_GAUGES.H"
 
 
 /** Start the round-end sequence once no menu or transition is active and any player is flagged. */
@@ -171,6 +172,8 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
     s = &g_gameSettings.counters;
     s->state = 1;
     s->elapsed = 0;
+    /* The results open in this frame, so the gauges have no frames left to walk. */
+    Nav_SettleBossGauges((const CPlayerPool *)forcePlayerList);
     return 1;
 }
 

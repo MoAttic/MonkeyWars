@@ -22,7 +22,8 @@ enum { BAY_EXTRA_FROM = MWUI_PAGE_ROWS * 4 / 3, BAY_EXTRA_MOST = 34 };
  * consoles and never over most. 0 for a page with no console or a window with no size. */
 static inline int bay_extra_columns(float w, float h, const MwuiWiden *widen, int consoles, int most)
 {
-    if (consoles < 1 || most < 1 || !(w > 0.0f) || !(h > 0.0f))
+    const bool sized = w > 0.0f && h > 0.0f;
+    if (consoles < 1 || most < 1 || !sized)
         return 0;
     const float spare = fmaxf(mwui_square_columns(w, h, widen) - (float)BAY_EXTRA_FROM, 0.0f);
     return (int)fminf(floorf(spare / (float)consoles), (float)most);

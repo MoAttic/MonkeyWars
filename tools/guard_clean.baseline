@@ -138,7 +138,6 @@ clean.boolean-chain code/game/src/ITEMMENU/ITEMMENU.c 3
 clean.boolean-chain code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 5
 clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPHICSETTYPE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
-clean.boolean-chain code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/G_MENUCENTERFRACTION.c 1
 clean.boolean-chain code/game/src/MENU/PAK/MENU/pak_menu_entries.c 2
 clean.boolean-chain code/game/src/MENU/SETTINGS/MENU_PAUSELOADOUT.c 1
@@ -232,7 +231,6 @@ clean.boolean-chain code/trials/trials_page.c 4
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
 clean.boolean-chain code/ui/menu_rock.c 2
-clean.boolean-chain code/ui/mwui_input.c 3
 clean.boolean-chain code/ui/mwui_menu.c 10
 clean.boolean-chain code/ui/mwui_theme.c 3
 clean.boolean-chain code/ui/name_entry.c 2
@@ -474,7 +472,6 @@ clean.function-complexity code/sys/sys_gpu_sdl.c 123
 clean.function-complexity code/sys/sys_video.c 72
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
-clean.function-complexity code/ui/mwui_input.c 21
 clean.function-complexity code/ui/mwui_theme.c 38
 clean.function-complexity code/ui/screens/options_rows.c 61
 clean.function-complexity code/ui/screens/players_screens.c 5

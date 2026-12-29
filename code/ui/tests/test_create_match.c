@@ -251,7 +251,7 @@ static UI_Assets *fixture_assets(void) {
     s_veil[1] = UI_AssetsImage(assets, UI_SHADE_VEIL_RIGHT)->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
-        (void)snprintf(key, sizeof key, "%04d", i);
+        Test_Text(key, sizeof key, "%04d", i);
         memset(s_pictures[i], 200, sizeof s_pictures[i]);
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
@@ -1060,15 +1060,15 @@ static void check_ring_chrome(const UI_Assets *assets) {
     static const uint32_t bars[UI_SELECT_PLAYERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
     cast_game(0);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-        (void)snprintf(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
+        Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
     Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0, "a roster that fits has no chevrons and no pips");
     Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS, "and every seated bay has its nameplate");
 
     s_game.seat[3] = (UI_SelectSeat){0};
-    (void)snprintf(s_game.seat[0].name, sizeof s_game.seat[0].name, "LORD OF THE DEAD");
-    (void)snprintf(s_game.seat[1].name, sizeof s_game.seat[1].name, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLM");
+    Test_Text(s_game.seat[0].name, sizeof s_game.seat[0].name, "LORD OF THE DEAD");
+    Test_Text(s_game.seat[1].name, sizeof s_game.seat[1].name, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLM");
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the names refresh");
     show_at(assets, 1024.0f, 768.0f);
     Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS - 1, "a free seat has none and a long name still draws");
@@ -1077,7 +1077,7 @@ static void check_ring_chrome(const UI_Assets *assets) {
     cast_game(CAST);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         s_game.seat[i].cell = UI_SELECT_ROSTER;
-        (void)snprintf(s_game.seat[i].name, sizeof s_game.seat[i].name, "SCOUT");
+        Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "SCOUT");
     }
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
@@ -1212,7 +1212,7 @@ static void check_cast(const UI_Assets *assets) {
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
     const int untitled = s_drawn.glyphs;
     s_game.named = 0;
-    (void)snprintf(s_game.named_title, sizeof s_game.named_title, "SCOUT");
+    Test_Text(s_game.named_title, sizeof s_game.named_title, "SCOUT");
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the title refreshes");
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.glyphs > untitled, "and draws");
@@ -1481,7 +1481,7 @@ static void check_loadouts(const UI_Assets *assets) {
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column,
                                                        .badge = {169, 171, 179, 154, 152}};
                 if (column < UI_SELECT_EQUIP_COLUMNS)
-                    (void)snprintf(s_game.loadout[i].item, sizeof s_game.loadout[i].item, "%s", longest);
+                    Test_Text(s_game.loadout[i].item, sizeof s_game.loadout[i].item, "%s", longest);
             }
             open_page(UI_SELECT_OWNER_EQUIPMENT);
             draw_everywhere(assets, "weapon select");
@@ -1518,7 +1518,7 @@ static void check_arenas(const UI_Assets *assets) {
             match->category = category;
             match->selection = entry;
             /* The longest name of a level. */
-            (void)snprintf(match->arena, sizeof match->arena, "%s", entry == 0 ? "GAUNTLET" : "PROVING GROUNDS");
+            Test_Text(match->arena, sizeof match->arena, "%s", entry == 0 ? "GAUNTLET" : "PROVING GROUNDS");
             open_page(MATCH_SCREEN_SCENARIO);
             draw_everywhere(assets, "arena select");
             Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && !shows(UI_ART_CONSOLE_RIGHT),

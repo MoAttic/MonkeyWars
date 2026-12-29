@@ -313,6 +313,26 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
 }
 
 /**
+ * Tells whether a reward that stands at the usual height is drawn large.
+ * @param model The model of the reward.
+ * @return True for one of the large models.
+ */
+static bool reward_is_large(s32 model) {
+    switch (model) {
+    case 5001:
+    case 5002:
+    case 5016:
+    case 5023:
+    case 5024:
+    case 5053:
+    case 5057:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/**
  * Stands the reward of the cartridge on its page, once for each trial.
  * @param outcome The finished trial.
  */
@@ -322,8 +342,7 @@ static void place_reward(const TrialOutcome *outcome) {
     }
     const s32 model = outcome->reward;
     const bool low = model == 5008 || model == 5010;
-    const bool large = low || model == 5001 || model == 5002 || model == 5016 || model == 5023 || model == 5024 ||
-                       model == 5053 || model == 5057;
+    const bool large = low || reward_is_large(model);
     place(&s_reward, model, large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE,
           (CVector3){0.0f, low ? REWARD_LOW_Y : REWARD_Y, REWARD_DEPTH}, 0.0f);
     Frontend_SetPreviewRotationSpeed(&s_reward, (CVector3){0.0f, REWARD_TURN, 0.0f});
@@ -497,7 +516,8 @@ static void follow_window(void) {
 
     Hud_TargetSize(&target_w, &target_h);
     const bool shown = s_view_open || s_flight.camera != nullptr;
-    if (shown && (target_w != s_placed_w || target_h != s_placed_h)) {
+    const bool resized = target_w != s_placed_w || target_h != s_placed_h;
+    if (shown && resized) {
         place_view();
     }
 }

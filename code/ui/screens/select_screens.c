@@ -517,9 +517,12 @@ static void add_cut_console(PageNodes *page, int side, int percent) {
     const float left = whole.x, top = whole.y, end = whole.x + whole.w, foot = whole.y + whole.h;
     const float bay_end = upper.x + upper.w, over = upper.y + upper.h, under = lower.y + lower.h;
     /* the steel on the outer side of the bays, what lies on their inner side and what runs over, between and under them */
-    const float outer = right ? bay_end : left, outer_end = right ? end : upper.x;
-    const float inner = right ? left : bay_end, inner_end = right ? upper.x : end;
-    const float across = right ? left : upper.x, across_end = right ? bay_end : end;
+    const float outer = right ? bay_end : left;
+    const float outer_end = right ? end : upper.x;
+    const float inner = right ? left : bay_end;
+    const float inner_end = right ? upper.x : end;
+    const float across = right ? left : upper.x;
+    const float across_end = right ? bay_end : end;
 
     add_seat(page, side, steel(side, (MwuiCells){outer, top, outer_end - outer, whole.h}));
     add_inner(page, side, steel(side, (MwuiCells){inner, upper.y, inner_end - inner, upper.h}));
@@ -1112,7 +1115,10 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
     const int last = window.first + window.shown - 1;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
-        const int cell = !state->seat[i].seated ? -1 : asks ? CELL_RANDOM : id_cell(seat_character(state, i));
+        int cell = -1;
+        if (state->seat[i].seated) {
+            cell = asks ? CELL_RANDOM : id_cell(seat_character(state, i));
+        }
         int slot = 0;
         if (cell < 0 || SelectRing_Slot(window, cell_square(cell).column, &slot)) {
             continue;

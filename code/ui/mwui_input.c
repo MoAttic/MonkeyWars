@@ -384,7 +384,8 @@ static bool follow_swipe(MwuiNav *nav, const MwuiBox *boxes, int count, float sc
     }
     const bool move = event->kind == MOTECH_POINTER_MOVE;
     const bool release = event->kind == MOTECH_POINTER_RELEASE && primary;
-    if (nav->swipe_id == 0 || (!move && !release))
+    const bool other = !move && !release;
+    if (nav->swipe_id == 0 || other)
         return false;
     const float travel = event->point.x - nav->swipe_from;
     if (nav->swipe_step > 0.0f && fabsf(travel) >= nav->swipe_step) {
@@ -413,12 +414,73 @@ static float level_of(const MoTechPointerBox *slider, float x, float fraction)
     return slider && x >= slider->track.x + slider->track.w ? 1.0f : fraction;
 }
 
+/**
+ * Tells whether left and right change the value of a kind of node.
+ * @param kind the kind
+ * @return true for one they change
+ */
+static bool takes_sides(MwuiKind kind)
+{
+    return kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS;
+}
+
+/**
+ * Answers the gesture a pointer event made.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param theme the theme
+ * @param scale window pixels per design unit
+ * @param solved the pointer boxes of them
+ * @param solved_count the count of those
+ * @param event the event
+ * @param gesture what the event made
+ * @param out receives the action, unchanged for none
+ */
+static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
+                           const MoTechPointerBox *solved, int solved_count, const MoTechPointerEvent *event,
+                           const MoTechPointerGesture *gesture, MwuiAction *out)
+{
+    const int id = (int)gesture->id;
+    const bool focuses = takes_focus(boxes, count, id);
+    switch (gesture->kind) {
+    case MOTECH_GESTURE_NONE: /* id is 0: a move that left every row */
+    case MOTECH_GESTURE_HOVER:
+        if (hover_to(nav, id, focuses, event, scale))
+            *out = act(MWUI_ACT_FOCUS, id, 0);
+        break;
+    case MOTECH_GESTURE_ACTIVATE:
+        *out = click_on(nav, boxes, count, id);
+        break;
+    case MOTECH_GESTURE_SET_LEVEL:
+        press_on(nav, id);
+        *out = act(MWUI_ACT_LEVEL, id, 0);
+        out->level = level_of(solved_box(solved, solved_count, id), event->point.x, gesture->fraction);
+        break;
+    case MOTECH_GESTURE_TURN:
+        press_on(nav, id);
+        *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));
+        break;
+    case MOTECH_GESTURE_WHEEL_TURN:
+        wheel_on(nav, id, focuses);
+        if (takes_wheel(find(boxes, count, id)))
+            *out = act(MWUI_ACT_ADJUST, id, gesture->turn);
+        break;
+    case MOTECH_GESTURE_BACK:
+        *out = act(MWUI_ACT_BACK, 0, 0);
+        break;
+    }
+}
+
 int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
                      const MoTechPointerEvent *event, MwuiAction *out)
 {
     if (out)
         *out = act(MWUI_ACT_NONE, 0, 0);
-    if (!nav || !boxes || !theme || !event || !out || count <= 0 || count > MWUI_POINTER_MAX_BOXES)
+    const bool no_page = !nav || !boxes || !theme;
+    const bool no_stream = !event || !out;
+    const bool bad_count = count <= 0 || count > MWUI_POINTER_MAX_BOXES;
+    if (no_page || no_stream || bad_count)
         return MOTECH_ERR_INVALID;
     MoTechPointerBox solved[MWUI_POINTER_MAX_BOXES];
     const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
@@ -433,35 +495,7 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     if (status != MOTECH_OK)
         return status;
     point_at(nav, boxes, count, event, scale);
-    const int id = (int)gesture.id;
-    const bool focuses = takes_focus(boxes, count, id);
-    switch (gesture.kind) {
-    case MOTECH_GESTURE_NONE: /* id is 0: a move that left every row */
-    case MOTECH_GESTURE_HOVER:
-        if (hover_to(nav, id, focuses, event, scale))
-            *out = act(MWUI_ACT_FOCUS, id, 0);
-        break;
-    case MOTECH_GESTURE_ACTIVATE:
-        *out = click_on(nav, boxes, count, id);
-        break;
-    case MOTECH_GESTURE_SET_LEVEL:
-        press_on(nav, id);
-        *out = act(MWUI_ACT_LEVEL, id, 0);
-        out->level = level_of(solved_box(solved, n, id), event->point.x, gesture.fraction);
-        break;
-    case MOTECH_GESTURE_TURN:
-        press_on(nav, id);
-        *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));
-        break;
-    case MOTECH_GESTURE_WHEEL_TURN:
-        wheel_on(nav, id, focuses);
-        if (takes_wheel(find(boxes, count, id)))
-            *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
-        break;
-    case MOTECH_GESTURE_BACK:
-        *out = act(MWUI_ACT_BACK, 0, 0);
-        break;
-    }
+    answer_gesture(nav, boxes, count, theme, scale, solved, n, event, &gesture, out);
     *out = told(nav, boxes, count, *out);
     return MOTECH_OK;
 }
@@ -490,6 +524,95 @@ static bool light_first(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput
 }
 
 /**
+ * Tells whether an input changes the value of the focused node and does not move the focus.
+ * @param focused the focused box, or null
+ * @param input the input
+ * @return true for one that changes it
+ */
+static bool adjusts(const MwuiBox *focused, MwuiInput input)
+{
+    const bool sideways = input == MWUI_IN_LEFT || input == MWUI_IN_RIGHT;
+    return sideways && focused && takes_sides(focused->node->kind);
+}
+
+/**
+ * Gives the direction of a directional input.
+ * @param input left, right, up or down
+ * @return the direction
+ */
+static MwuiDir direction_of(MwuiInput input)
+{
+    if (input == MWUI_IN_UP)
+        return MWUI_DIR_UP;
+    if (input == MWUI_IN_DOWN)
+        return MWUI_DIR_DOWN;
+    return input == MWUI_IN_LEFT ? MWUI_DIR_LEFT : MWUI_DIR_RIGHT;
+}
+
+/**
+ * Moves the focus one step.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param input the directional input
+ * @return the action
+ */
+static MwuiAction step_focus(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input)
+{
+    const int next = mwui_focus_step(boxes, count, nav->focus, direction_of(input));
+    if (next == nav->focus)
+        return act(MWUI_ACT_NONE, nav->focus, 0);
+    focus_to(nav, next);
+    nav->hover = 0; /* the pointer comes onto a row again when it next moves */
+    return act(MWUI_ACT_FOCUS, next, 0);
+}
+
+/**
+ * Focuses what a moving pointer is over.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param id the row under the pointer, 0 for none
+ * @return the action
+ */
+static MwuiAction move_over(MwuiNav *nav, const MwuiBox *boxes, int count, int id)
+{
+    if (id == nav->focus || !takes_focus(boxes, count, id))
+        return act(MWUI_ACT_NONE, nav->focus, 0);
+    focus_to(nav, id);
+    return act(MWUI_ACT_FOCUS, id, 0);
+}
+
+/**
+ * Presses what the pointer is over.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param id the row under the pointer, 0 for none
+ * @return the action
+ */
+static MwuiAction press_over(MwuiNav *nav, const MwuiBox *boxes, int count, int id)
+{
+    if (id == 0)
+        return act(MWUI_ACT_NONE, nav->focus, 0);
+    return click_on(nav, boxes, count, id);
+}
+
+/**
+ * Presses the first button of a strap.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @return the action, none without one
+ */
+static MwuiAction press_strap(const MwuiBox *boxes, int count)
+{
+    for (int i = 0; i < count; i++)
+        if (boxes[i].focusable && boxes[i].node->strap && boxes[i].node->id != 0)
+            return act(MWUI_ACT_ACTIVATE, boxes[i].node->id, 0);
+    return act(MWUI_ACT_NONE, 0, 0);
+}
+
+/**
  * Answers one input. The row bit of the answer is not raised yet.
  * @param nav the navigation
  * @param boxes the solved boxes
@@ -505,50 +628,24 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
     if (light_first(nav, boxes, count, input, &shown))
         return shown;
     const MwuiBox *focused = find(boxes, count, nav->focus);
-    if ((input == MWUI_IN_LEFT || input == MWUI_IN_RIGHT) && focused &&
-        (focused->node->kind == MWUI_SLIDER || focused->node->kind == MWUI_CHOICE || focused->node->kind == MWUI_TABS))
+    if (adjusts(focused, input))
         return act(MWUI_ACT_ADJUST, nav->focus, input == MWUI_IN_LEFT ? -1 : 1);
     switch (input) {
     case MWUI_IN_LEFT:
     case MWUI_IN_RIGHT:
     case MWUI_IN_UP:
-    case MWUI_IN_DOWN: {
-        MwuiDir dir;
-        if (input == MWUI_IN_UP)
-            dir = MWUI_DIR_UP;
-        else if (input == MWUI_IN_DOWN)
-            dir = MWUI_DIR_DOWN;
-        else
-            dir = input == MWUI_IN_LEFT ? MWUI_DIR_LEFT : MWUI_DIR_RIGHT;
-        const int next = mwui_focus_step(boxes, count, nav->focus, dir);
-        if (next == nav->focus)
-            return act(MWUI_ACT_NONE, nav->focus, 0);
-        focus_to(nav, next);
-        nav->hover = 0; /* the pointer comes onto a row again when it next moves */
-        return act(MWUI_ACT_FOCUS, next, 0);
-    }
+    case MWUI_IN_DOWN:
+        return step_focus(nav, boxes, count, input);
     case MWUI_IN_ACCEPT:
         return nav->focus != 0 ? act(MWUI_ACT_ACTIVATE, nav->focus, 0) : act(MWUI_ACT_NONE, 0, 0);
     case MWUI_IN_BACK:
         return act(MWUI_ACT_BACK, 0, 0);
-    case MWUI_IN_POINTER_MOVE: {
-        const int id = mwui_hit(boxes, count, x, y);
-        if (id == nav->focus || !takes_focus(boxes, count, id))
-            return act(MWUI_ACT_NONE, nav->focus, 0);
-        focus_to(nav, id);
-        return act(MWUI_ACT_FOCUS, id, 0);
-    }
-    case MWUI_IN_POINTER_PRESS: {
-        const int id = mwui_hit(boxes, count, x, y);
-        if (id == 0)
-            return act(MWUI_ACT_NONE, nav->focus, 0);
-        return click_on(nav, boxes, count, id);
-    }
+    case MWUI_IN_POINTER_MOVE:
+        return move_over(nav, boxes, count, mwui_hit(boxes, count, x, y));
+    case MWUI_IN_POINTER_PRESS:
+        return press_over(nav, boxes, count, mwui_hit(boxes, count, x, y));
     case MWUI_IN_OPTIONS:
-        for (int i = 0; i < count; i++)
-            if (boxes[i].focusable && boxes[i].node->strap && boxes[i].node->id != 0)
-                return act(MWUI_ACT_ACTIVATE, boxes[i].node->id, 0);
-        break;
+        return press_strap(boxes, count);
     }
     return act(MWUI_ACT_NONE, 0, 0);
 }

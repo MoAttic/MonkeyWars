@@ -468,7 +468,7 @@ clean.function-complexity code/qcommon/com_matchspec.c 40
 clean.function-complexity code/qcommon/com_split.c 9
 clean.function-complexity code/qcommon/com_surface.c 7
 clean.function-complexity code/sys/sys_gpu_sdl.c 123
-clean.function-complexity code/sys/sys_video.c 72
+clean.function-complexity code/sys/sys_video.c 69
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 38

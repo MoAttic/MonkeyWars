@@ -1210,7 +1210,7 @@ static bool prewarm_pipelines(void) {
         const uint32_t count =
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, stop - drawn);
         last = !first && count == 0;
-        SysBootScene scene;
+        SysBootScene scene = {0};
         if (!prewarm_picture(&scene, w, h, drawn, prepared, last)) {
             ok = false;
             break;

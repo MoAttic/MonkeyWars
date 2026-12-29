@@ -2666,13 +2666,42 @@ typedef struct Shown {
 enum { ANIMATED_IMAGES = 3, ANIMATED_TICKS = 4 };
 
 /**
+ * Image source: image_load with pixels of its own for each path, since the registry gives equal pixels one texture.
+ *
+ * @param user Unused.
+ * @param path Pack path asked for.
+ * @param out Receives the image.
+ * @return Status of image_load.
+ */
+static int animated_load(void *user, const char *path, Pack_Image *out) {
+    const int status = image_load(user, path, out);
+    for (size_t i = 0; status == MOTECH_OK && path[i]; ++i)
+        out->rgba[i % 16u] = (uint8_t)(out->rgba[i % 16u] * 31u + (unsigned char)path[i]);
+    return status;
+}
+
+/**
+ * Finds the number of an image by its texture.
+ *
+ * @param textures Texture of each image.
+ * @param texture Texture shown.
+ * @return The number, ANIMATED_IMAGES for a texture of none.
+ */
+static uint32_t animated_number(const uint32_t textures[ANIMATED_IMAGES], uint32_t texture) {
+    uint32_t i = 0;
+    while (i < ANIMATED_IMAGES && textures[i] != texture)
+        ++i;
+    return i;
+}
+
+/**
  * Registers the fixture's textured part with three images, four game frames each.
  *
  * @param interp PACK_INTERP_* of the material.
- * @param base Receives the texture of the first image. The next two follow it.
+ * @param textures Receives the texture of each image, as a draw that names it shows it.
  * @return The model.
  */
-static R_ModelHandle animated_register(uint32_t interp, uint32_t *base) {
+static R_ModelHandle animated_register(uint32_t interp, uint32_t textures[ANIMATED_IMAGES]) {
     static char images[ANIMATED_IMAGES][PACK_IMAGE_PATH_BYTES] = {"images/world/run0.png", "images/world/run1.png",
                                                                   "images/world/run2.png"};
     Fixture f;
@@ -2683,16 +2712,20 @@ static R_ModelHandle animated_register(uint32_t interp, uint32_t *base) {
     f.materials[1].interp = interp;
     const R_ModelHandle model = R_ModelRegister(&f.model);
     Test_Check(model != R_MODEL_INVALID, "an animated model registers");
-    R_FramePacket packet = {0};
-    R_ModelState first = plain_state(0);
     float bones[2][16];
     translation(bones[0], 0.0f, 0.0f, 0.0f);
     translation(bones[1], 0.0f, 0.0f, 0.0f);
-    frame_open();
-    Test_Check(R_ModelDraw(model, 1, bones, 2, &first) == MOTECH_OK, "the first image draws");
-    frame_close(&packet);
-    *base = packet.list.passes[0].mesh.materials[0].texture_index;
-    R_FramePacketFree(&packet);
+    for (uint32_t i = 0; i < ANIMATED_IMAGES; ++i) {
+        R_FramePacket packet = {0};
+        R_ModelState named = plain_state(0);
+        named.variation = (int32_t)i;
+        frame_open();
+        Test_Check(R_ModelDraw(model, 1, bones, 2, &named) == MOTECH_OK, "an image draws by its number");
+        frame_close(&packet);
+        textures[i] = packet.list.passes[0].mesh.materials[0].texture_index;
+        Test_Check(animated_number(textures, textures[i]) == i, "each image has a texture of its own");
+        R_FramePacketFree(&packet);
+    }
     return model;
 }
 
@@ -2700,12 +2733,13 @@ static R_ModelHandle animated_register(uint32_t interp, uint32_t *base) {
  * Draws the animated part and gives what the picture shows, after a replay of it at the same time.
  *
  * @param model Model of animated_register.
- * @param base Texture of its first image.
+ * @param textures Texture of each of its images.
  * @param state Draw state.
  * @param passed Game frames from the clock of the state to the picture.
  * @return The images and the share.
  */
-static Shown animated_show(R_ModelHandle model, uint32_t base, const R_ModelState *state, double passed) {
+static Shown animated_show(R_ModelHandle model, const uint32_t textures[ANIMATED_IMAGES], const R_ModelState *state,
+                           double passed) {
     const MoTechRendererApi *api = R_RendererApi();
     float bones[2][16];
     translation(bones[0], 0.0f, 0.0f, 0.0f);
@@ -2719,7 +2753,9 @@ static Shown animated_show(R_ModelHandle model, uint32_t base, const R_ModelStat
     frame_close(&packet);
     const R_MaterialImages images = R_MaterialShown(&packet.list.passes[0].mesh.materials[0], packet.list.clock_passed);
     R_FramePacketFree(&packet);
-    return (Shown){.image = images.texture - base, .next = images.next_texture - base, .share = images.share};
+    return (Shown){.image = animated_number(textures, images.texture),
+                   .next = animated_number(textures, images.next_texture),
+                   .share = images.share};
 }
 
 /**
@@ -2743,13 +2779,13 @@ static void test_texture_interp(void) {
                 {11, 1.5, {0, 1, 0.125f}, "and past the wrap"},
                 {12, 0.0, {0, 1, 0.0f}, "the next round starts whole"},
                 {UINT32_MAX, 0.0, {0, 1, 0.75f}, "the largest clock is in range"}};
-    const R_ModelImageSource source = {.load = image_load, .release = image_release};
+    const R_ModelImageSource source = {.load = animated_load, .release = image_release};
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "a source binds");
-    uint32_t base[3];
-    const R_ModelHandle models[3] = {animated_register(PACK_INTERP_AUTO, &base[0]),
-                                     animated_register(PACK_INTERP_BLEND, &base[1]),
-                                     animated_register(PACK_INTERP_STEP, &base[2])};
     view_with(0, 0.0f, 0.0f);
+    uint32_t textures[3][ANIMATED_IMAGES];
+    const R_ModelHandle models[3] = {animated_register(PACK_INTERP_AUTO, textures[0]),
+                                     animated_register(PACK_INTERP_BLEND, textures[1]),
+                                     animated_register(PACK_INTERP_STEP, textures[2])};
     R_ModelState s = plain_state(0);
     for (int on = 0; on < 2; ++on) {
         R_ModelTextureInterpSet(on != 0);
@@ -2758,7 +2794,7 @@ static void test_texture_interp(void) {
             for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
                 s.variation = R_VARIATION_CYCLE;
                 s.clock = rows[i].clock;
-                const Shown got = animated_show(models[m], base[m], &s, rows[i].passed);
+                const Shown got = animated_show(models[m], textures[m], &s, rows[i].passed);
                 const uint32_t step = rows[i].clock / ANIMATED_TICKS % ANIMATED_IMAGES;
                 if (fades)
                     Test_Check(got.image == rows[i].want.image && got.next == rows[i].want.next &&
@@ -2769,7 +2805,7 @@ static void test_texture_interp(void) {
                                "a stepped texture shows the one image of its clock, whatever the time of the picture");
             }
             s.variation = 2;
-            const Shown named = animated_show(models[m], base[m], &s, 1.5);
+            const Shown named = animated_show(models[m], textures[m], &s, 1.5);
             Test_Check(named.image == 2 && named.share == 0.0f, "a draw that names its image shows it whole");
         }
     }
@@ -2780,7 +2816,7 @@ static void test_texture_interp(void) {
         const double now = (double)i / 10.0;
         s.variation = R_VARIATION_CYCLE;
         s.clock = (uint32_t)floor(now);
-        const Shown got = animated_show(models[0], base[0], &s, now - floor(now));
+        const Shown got = animated_show(models[0], textures[0], &s, now - floor(now));
         const float place = (float)got.image + got.share;
         const float moved = fmodf(place - before + 2.0f * (float)ANIMATED_IMAGES, (float)ANIMATED_IMAGES);
         Test_Check(near(moved, i == 0 ? 0.0f : 0.1f / (float)ANIMATED_TICKS),

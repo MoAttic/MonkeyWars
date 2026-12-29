@@ -117,6 +117,31 @@ static void checkCadence(int hz) {
     Test_Check(g_gameLoopFrameCount == SECONDS * GAME_AUTHORED_HZ, "the cartridge clock counts authored frames");
 }
 
+/* A texture that moves by the clock its frame was built with and the authored frames since then moves evenly: at the end of a
+ * tick it stands where the next tick begins, at every tick rate, also one that is no multiple of the authored rate. */
+static void checkTextureClock(void) {
+    static const int rates[] = {30, 31, 50, 60, 75, 100, 120, 144, 240};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
+        const double tick = (double)GAME_AUTHORED_HZ / rates[i];
+        Game_AuthoredClockReset();
+        g_gameFrameCounter = g_gameLoopFrameCount = 0;
+        s_session->mode = 3;
+        for (int n = 1; n <= 2 * rates[i]; n++) {
+            Game_Tick(s_session, 1.0 / rates[i]);
+            /* The build counts its authored frame once it is drawn. */
+            const double drawn = (double)g_gameLoopFrameCount - (Game_AuthoredFrameDue() ? 1.0 : 0.0);
+            for (int step = 0; step <= 4; step++) {
+                const double alpha = step / 4.0, passed = Game_AuthoredPassed(alpha);
+                Test_Check(passed >= 0.0 && passed <= 2.0, "at most two game frames pass over one built frame");
+                Test_Check(fabs(drawn + passed - (n - 1 + alpha) * tick) < 1e-6, "the texture clock never jumps");
+            }
+        }
+        Test_Check(Game_AuthoredPassed(NAN) == Game_AuthoredPassed(0.0) && Game_AuthoredPassed(9.0) == Game_AuthoredPassed(1.0),
+                   "the alpha is held to its range");
+    }
+    Game_AuthoredClockReset();
+}
+
 /* A mode switch waits two authored frames of time, wherever in one it starts, and a frame of play between two switches
  * starts the wait over. */
 static void checkModeSwitch(int hz) {
@@ -239,6 +264,7 @@ int main(void) {
         checkModeSwitch(rates[i]);
     }
     checkRates();
+    checkTextureClock();
     checkHelpers();
     checkSelectionMessage();
     checkFades();

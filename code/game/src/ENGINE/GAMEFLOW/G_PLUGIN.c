@@ -191,6 +191,10 @@ double G_FramePhase(double alpha) {
     return alpha; /* a frame stays up for one tick */
 }
 
+double G_FrameClockPassed(double alpha) {
+    return Game_AuthoredPassed(alpha);
+}
+
 void G_Render(void *self, double alpha) {
     GameModule *module = self;
     if (!(module->fixedDt > 0.0)) {

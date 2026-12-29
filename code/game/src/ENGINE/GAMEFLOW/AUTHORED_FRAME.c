@@ -60,3 +60,10 @@ double Game_AuthoredPhase(double alpha) {
     const double phase = s_seconds / GAME_AUTHORED_SECONDS + alpha * (s_tickSeconds / GAME_AUTHORED_SECONDS);
     return phase > 1.0 ? 1.0 : phase < 0.0 ? 0.0 : phase;
 }
+
+double Game_AuthoredPassed(double alpha) {
+    const double share = alpha > 0.0 ? fmin(alpha, 1.0) : 0.0;
+    /* The clock counts an authored frame once that frame is built, so on the build itself it is one behind the time. */
+    const double now = s_seconds / GAME_AUTHORED_SECONDS + (s_due ? 1.0 : 0.0);
+    return fmin(fmax(now - (1.0 - share) * (s_tickSeconds / GAME_AUTHORED_SECONDS), 0.0), 2.0);
+}

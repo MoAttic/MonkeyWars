@@ -58,6 +58,13 @@ bool G_TickAuthoredFrame(void);
 double G_FramePhase(double alpha);
 
 /**
+ * Gives the game frames from the texture clock the built frame up now was drawn with to a render (R_FrameClockSet).
+ * @param alpha Interpolation fraction of the render between two ticks.
+ * @return Game frames, 0 to 2.
+ */
+double G_FrameClockPassed(double alpha);
+
+/**
  * Submits interpolated 3D scene, HUD, and declarative UI passes for one frame.
  * @param self Opaque GameMod instance pointer.
  * @param alpha Interpolation factor in [0, 1) between simulation ticks.

@@ -474,7 +474,7 @@ clean.function-complexity code/sys/sys_gpu_sdl.c 123
 clean.function-complexity code/sys/sys_video.c 72
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
-clean.function-complexity code/ui/mwui_input.c 24
+clean.function-complexity code/ui/mwui_input.c 21
 clean.function-complexity code/ui/mwui_theme.c 38
 clean.function-complexity code/ui/screens/options_rows.c 61
 clean.function-complexity code/ui/screens/players_screens.c 5

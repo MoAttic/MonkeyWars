@@ -430,6 +430,7 @@ static void check_random_churn(void) {
     uint32_t rng = 0x2545f491u;
     S_Mixer *m = make();
     int live[MOTECH_AUDIO_MAX_VOICES];
+    float level[MOTECH_AUDIO_MAX_VOICES]; /* the gain of each live voice, as it is held */
     size_t count = 0;
     for (int op = 0; op < 20000; op++) {
         const uint32_t pick = draw(&rng) % 8;
@@ -437,24 +438,36 @@ static void check_random_churn(void) {
         const size_t at = count ? draw(&rng) % count : 0;
         if (pick <= 1) {
             const int id = S_MixerPlay(m, &desc);
+            CHECK(id > 0);
+            size_t to = count;
             if (count == MOTECH_AUDIO_MAX_VOICES) {
-                CHECK(id == MOTECH_ERR_FULL);
+                /* the new voice is as loud as any: the quietest gives way, the oldest of equal ones */
+                to = 0;
+                for (size_t i = 1; i < count; i++)
+                    if (level[i] < level[to] || (level[i] == level[to] && live[i] < live[to]))
+                        to = i;
+                CHECK(!S_MixerVoiceActive(m, live[to]));
             } else {
-                CHECK(id > 0);
-                live[count++] = id;
+                count++;
             }
+            live[to] = id;
+            level[to] = 1.0f;
         } else if (pick == 2 && count) {
             CHECK(S_MixerStop(m, live[at]) == MOTECH_OK);
             CHECK(S_MixerStop(m, live[at]) == MOTECH_ERR_NOT_FOUND);
             live[at] = live[--count];
+            level[at] = level[count];
         } else if (pick == 3 && count) {
             CHECK(S_MixerRelease(m, live[at], 0) == MOTECH_OK);
             (void)peak(m, 40);
             CHECK(!S_MixerVoiceActive(m, live[at]));
             live[at] = live[--count];
+            level[at] = level[count];
         } else if (pick == 4 && count) {
             CHECK(S_MixerSetGain(m, live[at], value) ==
                   (isfinite(value) ? MOTECH_OK : MOTECH_ERR_INVALID));
+            if (isfinite(value))
+                level[at] = fminf(fmaxf(value, 0.0f), 1.0f);
         } else if (pick == 5 && count) {
             CHECK(S_MixerSetPan(m, live[at], value) ==
                   (isfinite(value) ? MOTECH_OK : MOTECH_ERR_INVALID));

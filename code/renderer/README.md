@@ -7,6 +7,7 @@ the open frame. Nothing here has a fixed count. Storage grows with the frame.
 
 - `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for the platform.
 - `r_draw.h` holds the texture and material registry and the 2D draw builder. `r_draw.c` implements it.
+- `r_lip.h` finds the open rims of a moving model, which `r_model.c` closes with narrow lips.
 - `r_model.h` registers a `Pack_Model` and draws parts, static models, ribbons and the sky. `r_model.c` implements it.
 - `r_plugin.h` is the frame: `R_FrameBegin`, `R_FramePass`, `R_FrameEnd` and the MoTech renderer table.
 - `r_interp.h` holds the poses the game publishes per owner and evaluates them at an alpha.

@@ -22,6 +22,7 @@
 #include "qcommon/com_curves.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_lip.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_level_light.h"
 #include "renderer/r_normals.h"
@@ -49,7 +50,8 @@ typedef struct ModelPart {
     uint32_t *indices;
     uint16_t *bones; /* per-vertex bone index when a part spans multiple bones, else nullptr */
     uint32_t vertex_count;
-    uint32_t index_count;
+    uint32_t index_count;     /* of the faces of the pack */
+    uint32_t lip_index_count; /* of the lips after them (r_lip.h), which a level piece leaves out */
     uint32_t first_index; /* of the part in the index list of its model */
     uint32_t material;
     uint32_t bone;
@@ -1019,6 +1021,102 @@ static bool part_mirror(ModelPart *part) {
 }
 
 /**
+ * Makes an array of a part longer.
+ *
+ * @param slot Address of the pointer to the array. A part without the array keeps none.
+ * @param bytes Its new length.
+ * @return False when there was no memory. The array then stays as it was.
+ */
+static bool array_grow(void *slot, size_t bytes) {
+    void *array;
+    memcpy(&array, slot, sizeof array);
+    if (!array)
+        return true;
+    void *grown = realloc(array, bytes);
+    if (grown)
+        memcpy(slot, &grown, sizeof grown);
+    return grown != nullptr;
+}
+
+/**
+ * Makes room for more vertices behind those of a part.
+ *
+ * @param part Part being built.
+ * @param more How many.
+ * @return False when there was no memory.
+ */
+static bool part_grow(ModelPart *part, uint32_t more) {
+    const size_t count = (size_t)part->vertex_count + more;
+    return array_grow((void *)&part->vertices, count * sizeof *part->vertices) &&
+           array_grow((void *)&part->normals, count * sizeof *part->normals) &&
+           array_grow((void *)&part->mirrored, count * sizeof *part->mirrored) &&
+           array_grow((void *)&part->shade_normals, count * sizeof *part->shade_normals) &&
+           array_grow((void *)&part->lit, count * sizeof *part->lit) &&
+           array_grow((void *)&part->slots, count * sizeof *part->slots) &&
+           array_grow((void *)&part->bones, count * sizeof *part->bones);
+}
+
+/**
+ * Adds the far corner of a lip: the rim vertex again, moved off the rim.
+ *
+ * @param part Part with room for it.
+ * @param from The rim vertex.
+ * @param push The way off the rim.
+ * @return Index of the new vertex.
+ */
+static uint32_t lip_corner(ModelPart *part, uint32_t from, const float push[3]) {
+    const uint32_t to = part->vertex_count++;
+    part->vertices[to] = part->vertices[from];
+    for (int axis = 0; axis < 3; ++axis)
+        part->vertices[to].position[axis] += push[axis];
+    memcpy(part->normals[to], part->normals[from], sizeof part->normals[to]);
+    memcpy(part->shade_normals[to], part->shade_normals[from], sizeof part->shade_normals[to]);
+    if (part->mirrored)
+        memcpy(part->mirrored[to], part->mirrored[from], sizeof part->mirrored[to]);
+    part->lit[to] = part->lit[from];
+    part->slots[to] = part->slots[from];
+    if (part->bones)
+        part->bones[to] = part->bones[from];
+    return to;
+}
+
+/**
+ * Adds a lip of two faces to every open rim of a part, wound as the face it goes on from.
+ *
+ * @param b Part being built, its own faces done.
+ * @param lips Rims of the model.
+ * @return False when there was no memory.
+ */
+static bool part_lips(PartBuild *b, const R_Lips *lips) {
+    const Pack_ModelPart *source = b->source;
+    ModelPart *part = &b->part;
+    uint32_t rims = 0;
+    for (uint32_t i = 0; i < source->index_count; ++i)
+        rims += lips->rim[source->first_index + i] ? 1u : 0u;
+    if (rims == 0)
+        return true;
+    uint32_t *indices = realloc(part->indices, ((size_t)source->index_count + (size_t)rims * 6u) * sizeof *indices);
+    if (!indices)
+        return false;
+    part->indices = indices;
+    if (!part_grow(part, rims * 2u))
+        return false;
+    for (uint32_t i = 0; i < source->index_count; ++i) {
+        if (!lips->rim[source->first_index + i])
+            continue;
+        const uint32_t next = i - i % 3u + (i % 3u + 1u) % 3u;
+        const uint16_t *pack = &b->model->indices[source->first_index];
+        const uint32_t from = indices[i], to = indices[next];
+        const uint32_t from_far = lip_corner(part, from, lips->push[pack[i]]);
+        const uint32_t to_far = lip_corner(part, to, lips->push[pack[next]]);
+        const uint32_t faces[6] = {to, from, from_far, to, from_far, to_far};
+        memcpy(&indices[part->index_count + part->lip_index_count], faces, sizeof faces);
+        part->lip_index_count += 6u;
+    }
+    return true;
+}
+
+/**
  * Copies one part of a pack model into a compact mesh with its own normals. The faces of a part the game lights itself,
  * or no light shades, keep their own flat normals: a vertex two such faces share is split unless the faces lie in one
  * plane. The faces of any other part share their vertices. The game's own shade reads those normals. The dynamic lights
@@ -1026,11 +1124,13 @@ static bool part_mirror(ModelPart *part) {
  *
  * @param model Pack model.
  * @param source Part to copy.
+ * @param lips Open rims of the model, empty for a model with none.
  * @param head Scratch of model->vertex_count entries.
  * @param out Receives the compact part.
  * @return True on success. On failure out holds nothing to free.
  */
-static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *head, ModelPart *out) {
+static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, const R_Lips *lips, uint32_t *head,
+                       ModelPart *out) {
     PartBuild b = {.model = model, .source = source, .head = head,
                    .faceted = ((uint32_t)source->flags & ((uint32_t)PACK_PART_CPU_LIT | (uint32_t)PACK_PART_UNSHADED)) != 0,
                    .part = {.index_count = source->index_count, .first_index = source->first_index,
@@ -1045,6 +1145,10 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
     }
     if (ok && b.faceted)
         ok = part_mirror(&b.part);
+    /* Where the eye sees through a surface, a lip would show through the next shell. */
+    const R_MaterialDef *material = &model->materials[source->material];
+    if (ok && lips->rim && material->blend_mode == R_BLEND_NONE && material->alpha_mode != PACK_ALPHA_BLEND)
+        ok = part_lips(&b, lips);
     free(b.from);
     free(b.next);
     if (!ok) {
@@ -1096,14 +1200,16 @@ static bool model_build(const Pack_Model *model, Model *built) {
     built->states = calloc(model->material_count, sizeof *built->states);
     uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
     const bool surfaces = built->materials && built->variations && built->states;
-    bool ok = built->parts && surfaces && remap;
+    R_Lips lips;
+    bool ok = R_LipsFind(model, &lips) && built->parts && surfaces && remap;
     for (uint32_t i = 0; ok && i < model->material_count; ++i)
         ok = material_build(&model->materials[i], built, i);
     for (uint32_t i = 0; ok && i < part_count; ++i) {
-        ok = part_build(model, &model->parts[i], remap, &built->parts[i]);
+        ok = part_build(model, &model->parts[i], &lips, remap, &built->parts[i]);
         if (ok)
             built->part_count = i + 1u;
     }
+    R_LipsFree(&lips);
     free(remap);
     return ok;
 }
@@ -3797,7 +3903,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                      .normals = (const float(*)[3])mesh.normals,
                      .indices = p->indices,
                      .vertex_count = p->vertex_count,
-                     .index_count = p->index_count,
+                     .index_count = p->index_count + (state->level ? 0u : p->lip_index_count),
                      .material = &material,
                      .base = &model->states[p->material],
                      .sky = false,

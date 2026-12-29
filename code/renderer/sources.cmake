@@ -16,6 +16,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_lava_lights.c
     code/renderer/r_level_light.c
     code/renderer/r_lights.c
+    code/renderer/r_lip.c
     code/renderer/r_main.c
     code/renderer/r_model.c
     code/renderer/r_particle_lights.c

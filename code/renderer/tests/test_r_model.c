@@ -1825,6 +1825,135 @@ static void test_multibone_part(void) {
     R_ModelRelease(model);
 }
 
+/** Storage of a model of two square shells of 100 units, each on a bone and in a part of its own. */
+typedef struct Shells {
+    R_Vertex vertices[8];
+    uint16_t indices[12];
+    Pack_ModelPart parts[2];
+    R_MaterialDef material;
+    Pack_Model model;
+} Shells;
+
+/**
+ * Fills the two shells.
+ *
+ * @param s Shells to fill.
+ */
+static void shells_init(Shells *s) {
+    *s = (Shells){0};
+    const float corner[4][2] = {{0, 0}, {100, 0}, {0, 100}, {100, 100}};
+    const uint16_t index[6] = {0, 1, 2, 1, 3, 2};
+    for (int i = 0; i < 8; ++i) {
+        s->vertices[i] = (R_Vertex){.color = {1.0f, 1.0f, 1.0f, 1.0f}};
+        memcpy(s->vertices[i].position, corner[i % 4], sizeof corner[0]);
+    }
+    for (int i = 0; i < 12; ++i)
+        s->indices[i] = (uint16_t)(index[i % 6] + i / 6 * 4);
+    s->parts[0] = (Pack_ModelPart){.first_index = 0, .index_count = 6, .bone = 0};
+    s->parts[1] = (Pack_ModelPart){.first_index = 6, .index_count = 6, .bone = 1};
+    s->model = (Pack_Model){.vertices = s->vertices, .vertex_count = 8, .indices = s->indices, .index_count = 12,
+                            .parts = s->parts, .part_count = 2, .materials = &s->material, .material_count = 1,
+                            .bone_count = 2};
+}
+
+/** What one part of a model drew: its indices and how far its corners reach up and down. */
+typedef struct Reach {
+    size_t indices;
+    float low, high;
+} Reach;
+
+/**
+ * Draws one part in a frame of its own and measures it.
+ *
+ * @param model Model to draw.
+ * @param part Its part.
+ * @param bones The two bones.
+ * @param level True to draw it as a level prop.
+ * @return What it drew.
+ */
+static Reach part_reach(R_ModelHandle model, uint32_t part, const float (*bones)[16], bool level) {
+    R_ModelState state = plain_state(0);
+    state.level = level;
+    frame_open();
+    Test_Check(R_ModelDraw(model, part, bones, 2, &state) == MOTECH_OK, "the part draws");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1, "in one pass");
+    const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    Reach out = {.indices = mesh->index_count, .low = INFINITY, .high = -INFINITY};
+    for (size_t i = 0; i < mesh->index_count; ++i) {
+        const float *at = mesh->vertices[mesh->indices[i]].position;
+        out.low = fminf(out.low, at[1]);
+        out.high = fmaxf(out.high, at[1]);
+    }
+    R_FramePacketFree(&packet);
+    return out;
+}
+
+/**
+ * Two shells of one model end beside each other with a gap of 0.3 units between their open rims. Each rim gets a lip of two
+ * faces on its own bone, so the shells overlap in every pose. The same model as a level piece draws the faces of the pack alone.
+ */
+static void test_part_lips(void) {
+    Shells s;
+    shells_init(&s);
+    const R_ModelHandle model = R_ModelRegister(&s.model);
+    Test_Check(model != R_MODEL_INVALID, "a model of two shells registers");
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    for (int pose = 0; pose < 2; ++pose) {
+        const float lift = (float)pose * 40.0f;
+        translation(bones[0], 0.0f, lift, 0.0f);
+        translation(bones[1], 0.0f, lift + 100.3f, 0.0f);
+        const Reach under = part_reach(model, 0, bones, false), over = part_reach(model, 1, bones, false);
+        Test_Check(under.indices == 6u + 4u * 6u && over.indices == under.indices, "each of the four rims gets two faces");
+        Test_Check(under.high > over.low, "the lips of two neighbours overlap where their shells leave a gap");
+        Test_Check(under.high < lift + 100.3f && over.low > lift + 100.0f, "a lip ends before the face of its neighbour");
+    }
+    const Reach level = part_reach(model, 0, bones, true);
+    Test_Check(level.indices == 6, "a level piece draws no lip, so it keeps the corners of its bake");
+    R_ModelRelease(model);
+
+    s.material.blend_mode = R_BLEND_ALPHA;
+    const R_ModelHandle glass = R_ModelRegister(&s.model);
+    Test_Check(glass != R_MODEL_INVALID && part_reach(glass, 0, bones, false).indices == 6, "a see through part gets no lip");
+    R_ModelRelease(glass);
+}
+
+/**
+ * A lip closes the join of two shells. A model of one shell has no join, and a closed shell has no rim.
+ */
+static void test_part_lips_none(void) {
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    view_with(0, 0.0f, 0.0f);
+
+    Shells s;
+    shells_init(&s);
+    s.model.part_count = 1;
+    s.model.index_count = 6;
+    const R_ModelHandle lone = R_ModelRegister(&s.model);
+    Test_Check(lone != R_MODEL_INVALID && part_reach(lone, 0, bones, false).indices == 6, "a model of one shell gets no lip");
+    R_ModelRelease(lone);
+
+    shells_init(&s);
+    R_Vertex corners[8];
+    uint16_t faces[24];
+    const uint16_t closed[12] = {0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0};
+    memcpy(corners, s.vertices, sizeof corners);
+    corners[3].position[2] = corners[7].position[2] = 50.0f;
+    for (int i = 0; i < 24; ++i)
+        faces[i] = (uint16_t)(closed[i % 12] + i / 12 * 4);
+    s.parts[0].index_count = s.parts[1].index_count = s.parts[1].first_index = 12;
+    s.model.vertices = corners;
+    s.model.indices = faces;
+    s.model.index_count = 24;
+    const R_ModelHandle solid = R_ModelRegister(&s.model);
+    Test_Check(solid != R_MODEL_INVALID && part_reach(solid, 0, bones, false).indices == 12, "a closed shell gets no lip");
+    R_ModelRelease(solid);
+}
+
 /**
  * Two cartridge wall pieces, placed a cell apart, miss each other by 0.2 units: a half width of 146 at scale 0.35 is 51.1
  * against the lattice's 51.2. As level props their shared edge is one position, bit for bit, and a corner far from the
@@ -2976,6 +3105,8 @@ static void run(bool smp) {
     test_mixes();
     test_level_weld();
     test_level_weld_turned();
+    test_part_lips();
+    test_part_lips_none();
     test_level_kept();
     test_level_kept_model();
     test_checked_table();

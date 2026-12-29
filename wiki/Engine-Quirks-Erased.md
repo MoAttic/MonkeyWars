@@ -9,6 +9,7 @@ the symbol is still in the source as shipped.
 | --- | --- | --- |
 | Fast3D display list rendering | erased | `code/renderer/` |
 | pinhole gaps at level T junctions | erased | `code/renderer/r_weld.h` |
+| thin gaps between the parts of a weapon | erased | `code/renderer/r_lip.h` |
 | fixed console command table | erased | the MoTech console |
 | models loaded while placed actors build | erased | `code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c` |
 | frame step read from the host clock | erased | `code/game/include/COMMON/FIXED_STEP.H` |
@@ -28,6 +29,17 @@ the symbol is still in the source as shipped.
   gaps with coverage anti aliasing, a GPU leaves thin lines of the fog colour.
 - `R_WeldPlace` in `code/renderer/r_weld.h` puts each corner of a level piece that
   lies within `R_WELD_REACH` of the lattice exactly on it, so neighbours meet.
+
+## Thin gaps between the parts of a weapon
+
+- A weapon is several shells on several bones. The faces its player was not meant
+  to see are left out, so a shell ends in an open rim beside the next one and a
+  thin line of the world shows between them.
+- `R_LipsFind` in `code/renderer/r_lip.c` finds those rims when the model is
+  registered. Each rim gets a strip that goes on in the plane of its face for
+  `R_LIP_SHARE` of the size of the model and moves with the bone of the rim.
+- The body of a fighter is one closed shell, so it has no rims. A gap of one pixel
+  between two folded limbs is open space and stays.
 
 ## Fixed command table
 

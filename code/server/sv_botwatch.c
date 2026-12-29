@@ -203,7 +203,7 @@ static void print_sums(void) {
              "botwatch: %s, %.0f s of play, bots alive %.0f s, points visited %d of %d",
              watch.arena, (double)watch.seen / TICKS_A_SECOND, alive, visited, watch.points);
     motech_console_print(watch.console, line);
-    for (int i = 0; i < SV_BOT_DEEDS; ++i) {
+    for (Sv_BotDeed i = SV_BOT_WALKS; i < SV_BOT_DEEDS; ++i) {
         const Sum *sum = &watch.sums[i];
         const double seconds = (double)sum->ticks / TICKS_A_SECOND;
         Com_Text(line, sizeof line,

@@ -45,6 +45,28 @@ function(rage_test_layer layer dir)
     endforeach()
 endfunction()
 
+# rage_test_layer_runs(<layer> <source dir> <test>...): the same for tests that are split, each with all its runs. The runs of
+# <test> are named <test>_<run>, and so are the comparisons where it has more than one. A comparison brings its runs with it
+# and is metered with them. A name with no run stops the configure, so a split or a new name cannot put the runs back into the fast gate.
+function(rage_test_layer_runs layer dir)
+    cmake_path(ABSOLUTE_PATH dir BASE_DIRECTORY "${CMAKE_SOURCE_DIR}" NORMALIZE OUTPUT_VARIABLE folder)
+    if(NOT folder IN_LIST rage_test_layer_known)
+        return()
+    endif()
+    get_property(present DIRECTORY "${folder}" PROPERTY TESTS)
+    if(NOT present)
+        return() # the folder makes no test on this platform
+    endif()
+    foreach(name IN LISTS ARGN)
+        set(runs ${present})
+        list(FILTER runs INCLUDE REGEX "^${name}_")
+        if(NOT runs)
+            message(FATAL_ERROR "test layers: ${dir} has no test ${name} with runs")
+        endif()
+        rage_test_layer("${layer}" "${dir}" ${name} ${runs})
+    endforeach()
+endfunction()
+
 # A Windows cross build makes programs this host cannot run, so none of its tests run here: ctest lists each one as
 # disabled. They run on Windows.
 if(WIN32 AND NOT CMAKE_HOST_WIN32)
@@ -113,6 +135,23 @@ rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sy
 rage_test_layer("slice;sanitize" tests/assets_models_levels_and_pack_io_determinism amlp_determinism_processes)
 # Stress runs at 100 ms of CPU on a busy runner.
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_pack)
+# The pages of a HUD, a menu and a pause at every rate, tick by tick, at each size.
+rage_test_layer_runs("slice;sanitize" tests/ui_menus_options_and_hud_determinism ui_det_emission_20000x10984
+    ui_det_emission_1337x777 ui_det_emission_419x1999 ui_det_emission_640x480)
+# Comparisons of 8 to 40 runs, each a process of its own: over 100 ms of CPU together.
+rage_test_layer_runs("slice;sanitize" tests/client_quickmatch_runner_and_capture_determinism client_determinism_runner)
+rage_test_layer_runs("slice;sanitize" tests/client_input_to_game_tick_pipeline_determinism input_tick_determinism_inputs
+    input_tick_determinism_984hz)
+rage_test_layer_runs("slice;sanitize" tests/game_character_skins_models_and_bays_determinism
+    character_determinism_bays-wide character_determinism_bays-small)
+rage_test_layer_runs("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism
+    frontend_options_determinism frontend_pak_determinism)
+# Three runs of the menus at every rate.
+rage_test_layer_runs("slice;sanitize" tests/ui_console_keycaps_and_binding_determinism ui_determinism_rates)
+# 6250 loadouts for each fighter of a match, so that the shares of all weapons can be judged.
+rage_test_layer("slice;sanitize" code/client/tests client_test_quick_match)
+# The mixer at every rate and size of a device.
+rage_test_layer("slice;sanitize" tests/audio_midi_reverb_and_dsp_determinism audio_determinism_matrix_device)
 # Every new key label copies the whole sheet of caps: 390 MB of fresh pages, over 100 ms of CPU where a page fault is dear.
 rage_test_layer("slice;sanitize" code/ui/tests ui_test_steel_caps)
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_caps)

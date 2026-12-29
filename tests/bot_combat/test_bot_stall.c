@@ -272,22 +272,25 @@ static void test_leaves_alone(void)
 static void test_fell(void)
 {
     enum { UP = 0, UP_NEXT = 1, DOWN = 2, GROUND = 4 };
-    for (int kind = 0; kind < 5; ++kind) {
+    for (int kind = 0; kind < 7; ++kind) {
         reset(WALK);
         points.records[UP].position.y = points.records[UP_NEXT].position.y = 300.0f;
         player.actor.position0 = (CVector3){10, 0, 200};
         player.actor.motionState = GROUND;
         brain.current = UP;
+        brain.previous = kind >= 5 ? DOWN : UP_NEXT;
         brain.queue[0] = UP_NEXT;
         brain.routeGoal = UP_NEXT;
         way_shut = kind == 1;
         if (kind == 2) player.actor.motionState = 0;
         if (kind == 3) brain.linkTraversalPhase = 3;
         if (kind == 4) player.actor.position0.y = 200.0f;
+        if (kind == 6) links.records[0].kind = links.records[2].kind = JUMP_LINK;
         Nav_RejoinGraph(&brain);
-        const bool joins = kind == 0;
+        const bool joins = kind == 0 || kind == 6;
         Test_Check(brain.current == (joins ? DOWN : UP) && (brain.queue[0] == -1) == joins && (brain.routeGoal == -1) == joins,
-                   "only a bot that stands on another floor with a free way to a point there takes that point");
+                   "only a bot that stands on another floor with a free way to a point there takes that point, and one on "
+                   "the slope between the two keeps his route");
     }
     way_shut = false;
 }

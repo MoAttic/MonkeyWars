@@ -12,6 +12,7 @@ extern CNavData g_navigationGraph;
 extern CVector3 g_actorRadialDirections[8];
 extern NavigationSearchNode *Portal_FindSearchNode(void *graph, s32 key);
 extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *position);
+extern s32 Portal_FindLinkIndex(CNavData *graph, s32 from, s32 to);
 extern s32 Portal_IsNodeMovementBlocked(void *graph, void *actor, s32 node); /* answers 1 for a free way */
 extern s32 Wheel_GetDirectionSector(f32 angle);
 extern void Scaled_ClearNodeQueue(AiController *controller);
@@ -34,6 +35,7 @@ enum {
     POINT_IN_WATER = 0x10 | 0x20, /* on its surface or under it */
     ON_GROUND = 7,
     STATE_CLIMB = 15,
+    WALK_LINK = 1,
     STATE_DEAD = 18
 };
 
@@ -118,6 +120,18 @@ static s32 stallMayTake(const AiController *controller, SharedPlayer *player, s3
     return Portal_IsNodeMovementBlocked(&g_navigationGraph, player, node) != 0;
 }
 
+/* Whether a bot is on the slope that leads from a point to his own. Half way he takes the point at its other end, which may be
+ * a floor over him or under him. He did not fall there, and his route still holds. */
+static bool stallIsOnSlope(const AiController *controller, s32 node) {
+    s32 link;
+
+    if (node != controller->previous) {
+        return false;
+    }
+    link = Portal_FindLinkIndex(&g_navigationGraph, node, controller->current);
+    return link >= 0 && ((const NavigationPortal *)navigationRecord(g_navigationGraph.m_pusNavLinks, link))->kind == WALK_LINK;
+}
+
 /* The point of a bot is the nearest one of its links seen from above, so a bot that a fight pushed off a ledge keeps the
  * point over it and walks the way of the upper floor into a wall. One that swims far under a point on land takes itself to
  * be there and waits. A bot on a lift or in a jump is between two points, and the points of water lie on its surface, so a
@@ -132,7 +146,7 @@ void Nav_RejoinGraph(AiController *controller) {
         return;
     }
     nearest = swims ? stallNearestWater(player) : Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
-    if (!stallMayTake(controller, player, nearest, swims)) {
+    if (!stallMayTake(controller, player, nearest, swims) || (!swims && stallIsOnSlope(controller, nearest))) {
         return;
     }
     controller->current = nearest;

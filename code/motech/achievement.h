@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef MOTECH_ACHIEVEMENT_H
+#define MOTECH_ACHIEVEMENT_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "motech/fs.h"
+#include "motech/plugin.h"
+#include "motech/status.h"
+
+/**
+ * @module The achievement contract of the engine. A game or a mod brings its achievements in a plain data file and reports
+ * counters. The engine finds what a counter unlocks, writes it to the profile of the player first and only then tells each
+ * sink. It knows no game and no service: a service is a sink that a plugin fills.
+ *
+ * The header stands beside the headers of the pinned engine under the same include path and names nothing of the game it is
+ * built with, so it moves into the engine with no change to a caller.
+ *
+ * The data file:
+ *
+ *   {"game": "arcade",
+ *    "achievements": [{"id": "arcade.first_win", "name": "INSERT COIN", "goal": "WIN A MATCH WITH THIS MOD",
+ *                      "badge": "badges/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}]}
+ *
+ * badge and model may be left out. Every other member is required, and a file with one bad entry is refused as a whole.
+ */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The schema member of a profile file. */
+#define MOTECH_ACHIEVEMENT_SCHEMA "motech.achievements/1"
+
+/** The most sinks of one profile, and the longest id, game or counter with its end. */
+enum { MOTECH_ACHIEVEMENT_SINKS = 8, MOTECH_ACHIEVEMENT_ID_BYTES = 128 };
+
+/** One achievement as its file declares it. The words live as long as the profile. */
+typedef struct MoTechAchievement {
+    const char *id;      /* "arcade.first_win": the game, a dot and a name */
+    const char *game;    /* the game or mod it belongs to */
+    const char *name;    /* what the player reads */
+    const char *goal;    /* what to do for it */
+    const char *badge;   /* a PNG path, or nullptr for a bare plate */
+    const char *metal;   /* "bronze", "steel" or "gold" */
+    const char *model;   /* a 3D model path, or nullptr for the plate every achievement shares */
+    const char *counter; /* the counter of the game that drives it */
+    uint32_t target;     /* the value that unlocks it */
+} MoTechAchievement;
+
+/** How far a player is with one. */
+typedef struct MoTechAchievementState {
+    uint32_t value; /* of its counter, never above the target */
+    bool unlocked;
+    int64_t when; /* seconds since 1970 UTC, 0 while it is locked */
+} MoTechAchievementState;
+
+/** The profile of one player with the achievements of every loaded game. */
+typedef struct MoTechAchievements MoTechAchievements;
+
+/**
+ * Opens a profile.
+ * @behavior Reads the file, or starts an empty profile when there is none. An unlock and a counter of a game that is not
+ * loaded stay in the file.
+ * @invariant A file that is no profile is left as it is and refused with MOTECH_ERR_FORMAT. A null path keeps the profile in
+ * memory. The file system outlives the profile.
+ */
+[[nodiscard]] int motech_achievements_open(const MoTechFs *fs, const char *path, MoTechAchievements **out);
+
+/**
+ * Closes a profile.
+ * @behavior Frees it. Every change was written when it was reported.
+ * @invariant Safe on nullptr. A sink is never freed.
+ */
+void motech_achievements_close(MoTechAchievements *all);
+
+/**
+ * Adds the achievements of one game from its data file.
+ * @behavior Takes the whole file or nothing of it. An achievement whose counter stands at its target already unlocks with no
+ * notice.
+ * @invariant MOTECH_ERR_CONTRACT for a file or an id of another game, MOTECH_ERR_EXISTS for an id that is held and
+ * MOTECH_ERR_FORMAT for anything else that is wrong with the file.
+ */
+[[nodiscard]] int motech_achievement_load(MoTechAchievements *all, const char *game, const void *json, size_t bytes);
+
+/**
+ * Tells what happened in a game.
+ * @behavior Keeps the highest value of the counter, unlocks what it reached, writes the profile and then tells the sinks. A new
+ * unlock raises a notice.
+ * @invariant A sink never decides the result and never holds the profile up. A write that fails is answered, the unlock stands
+ * in memory and the next report writes it again.
+ */
+[[nodiscard]] int motech_achievement_report(MoTechAchievements *all, const char *game, const char *counter, uint32_t value);
+
+/**
+ * Adds to a counter.
+ * @behavior Reports the sum of the value held and by. The sum stops at UINT32_MAX.
+ */
+[[nodiscard]] int motech_achievement_count(MoTechAchievements *all, const char *game, const char *counter, uint32_t by);
+
+/**
+ * Takes over what a player had before.
+ * @behavior Is motech_achievement_report without a notice.
+ */
+[[nodiscard]] int motech_achievement_adopt(MoTechAchievements *all, const char *game, const char *counter, uint32_t value);
+
+/** The value of a counter, 0 for one never reported. */
+[[nodiscard]] uint32_t motech_achievement_counter(const MoTechAchievements *all, const char *game, const char *counter);
+
+/** How many achievements are loaded, in all games. */
+[[nodiscard]] size_t motech_achievement_total(const MoTechAchievements *all);
+
+/**
+ * Reads one achievement of any game, in the order they were loaded.
+ * @behavior Fills what is asked for. out and state may be nullptr.
+ * @invariant False past the last one. It writes nothing.
+ */
+bool motech_achievement_at(const MoTechAchievements *all, size_t index, MoTechAchievement *out, MoTechAchievementState *state);
+
+/**
+ * Takes the oldest unlock the player was not told of.
+ * @behavior Gives each unlock once. A notice is dropped while a sink draws a banner of its own.
+ * @invariant False when none waits.
+ */
+bool motech_achievement_take_notice(MoTechAchievements *all, size_t *index);
+
+/**
+ * What a service fills in its own plugin.
+ * @behavior unlock takes one id and answers MOTECH_OK once the service has it, and it is asked again with the next report
+ * otherwise. progress may be nullptr. draws_banner may be nullptr for a service that draws none.
+ * @invariant A call returns at once: a sink that talks to a network queues the work.
+ */
+typedef struct MoTechAchievementSink {
+    MoTechTableHeader table;
+    void *self;
+    int (*unlock)(void *self, const char *id);
+    int (*progress)(void *self, const char *id, uint32_t value, uint32_t target);
+    bool (*draws_banner)(void *self);
+} MoTechAchievementSink;
+
+/**
+ * Adds a sink.
+ * @behavior Copies the table and tells the sink every unlock the profile holds, so what was earned offline arrives.
+ * @invariant The refusals of motech_table_check, MOTECH_ERR_INVALID for a sink with no unlock and MOTECH_ERR_FULL past the last
+ * place.
+ */
+[[nodiscard]] int motech_achievement_add_sink(MoTechAchievements *all, const MoTechAchievementSink *sink);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -7,6 +7,7 @@
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/ACHIEVEMENTS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
@@ -52,6 +53,7 @@ static void results_switch(int next) {
  */
 void Achieve_OpenResultsFrontend(void) {
     (void)Achieve_RecordTrialResult();
+    Awards_MatchEnd();
     G_ResultsOpen(RESULTS_SCREEN);
 }
 

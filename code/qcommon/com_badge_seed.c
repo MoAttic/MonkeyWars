@@ -68,7 +68,7 @@ void Com_BadgeSeedApply(uint8_t *record, int slot, uint32_t seed) {
     put_bits(record + COM_PROFILE_UNLOCKS, 0, COM_SEED_UNLOCKS, draw(&state) | FIRST_UNLOCKS);
     for (int i = 0; i < COM_SEED_TOTALS; ++i)
         put_total(record + COM_PROFILE_TOTALS + sizeof(int32_t) * (size_t)i, 1 + draw(&state) % 999);
-    /* A character's badge is earned by playing it twice, so the match counts agree with the badges. */
+    /* The badge of a map is earned by winning on it twice, so the counts of the maps agree with the badges. */
     for (int i = 0; i < COM_SEED_BADGES; ++i) {
         const uint64_t plays = draw(&state);
         record[COM_PROFILE_PLAYS + i] = (uint8_t)((badges >> (unsigned)i & 1u) ? 2 + plays % 8 : plays % 2);

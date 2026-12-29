@@ -76,7 +76,7 @@ struct Profile {
     u8 count;
     u8 levelProgress[13]; /* +0x18: completion count for levels 0-10 and bonuses 17-18. */
     u8 rank;
-    u8 plays[36]; /* +0x26: per-character match count */
+    u8 plays[36]; /* +0x26: matches won on each map, up to 5 */
     u8 achievementFlags[0x54 - 0x4A]; /* +0x4A: one bit per achievement */
     u8 kindFlags[0x6C - 0x54]; /* +0x54: one bit per character kind finished with */
     s32 wins; /* +0x6C */

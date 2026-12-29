@@ -15,6 +15,7 @@
 #include "sys/sys_thread.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/content_screen.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
@@ -59,6 +60,7 @@ static const struct {
     {10, G_MenuTrialsAction}, {15, G_MenuTrialsAction}, {16, G_MenuTrialsAction}, {20020, G_MenuTrialsAction},
     {20021, G_MenuTrialsAction}, {20047, G_MenuTrialsAction},
     {UI_SELECT_OWNER_BAG, G_MenuTrialsAction},
+    {HONORS_OWNER_HUB, G_MenuHonorsAction}, {HONORS_OWNER_AWARDS, G_MenuHonorsAction}, {HONORS_OWNER_CAREER, G_MenuHonorsAction},
     {17, G_MenuResultsAction}, {18, G_MenuResultsAction},
     {19, G_MenuPakAction},
 };

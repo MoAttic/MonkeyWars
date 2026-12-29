@@ -141,7 +141,7 @@ static const float k_page_totem_side = 34.0f, k_page_totem_top = 21.5f;
      .cells = {(bx), (by), (bw), (bh)}}
 
 /** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. */
-enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS };
+enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER };
 
 /** The steel of the two sides: the left console and the narrow bar, each held to its side so it slides as a door. */
 #define PAGE_CONSOLE_LEFT                                                                                               \

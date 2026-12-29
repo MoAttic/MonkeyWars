@@ -646,6 +646,10 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
         return press_over(nav, boxes, count, mwui_hit(boxes, count, x, y));
     case MWUI_IN_OPTIONS:
         return press_strap(boxes, count);
+    case MWUI_IN_PREV_PAGE:
+    case MWUI_IN_NEXT_PAGE: /* the first box is the root of the page */
+        return boxes[0].node->sideways ? act(MWUI_ACT_PAGE, nav->focus, input == MWUI_IN_NEXT_PAGE ? 1 : -1)
+                                       : act(MWUI_ACT_NONE, 0, 0);
     }
     return act(MWUI_ACT_NONE, 0, 0);
 }

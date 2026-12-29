@@ -18,6 +18,12 @@ This directory holds the committed menu art:
 - `textures/gibs/`: what the cut of a split fighter shows, the house's own art, 128 by 128: `flesh.png`, `metal.png` and
   `ember.png`. Black shows the colour of the gib skin and white stays white ([Ragdolls](../../../docs/Ragdolls.md)). The
   program carries them.
+- `data/awards/`: the achievement files of Rage Wars and of the port ([Modding](../../../docs/Modding.md#achievements)). The program
+  carries them, and the badges, the metals and the two models below.
+- `textures/awards/`: the badges, 32 by 32, the metals of the rims, and `blank.png` for an award with no picture.
+- `models/award_plate.glb`: the octagon every award shares, 54 units wide with Z up as the medals of the cartridge. Its three materials
+  are the rim, the enamel and the picture, and the program names their pictures as it loads it (`../award_art.h`).
+  `models/award_crest.glb` is the winged crest of the Platinum Trophy.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

@@ -397,12 +397,12 @@ static const struct {
     const char *command;
 } factory[] = {
     {"w", "+p1_stick_up; +menu_up"}, {"s", "+p1_stick_down; +menu_down"}, {"a", "+p1_stick_left; +menu_left"},
-    {"d", "+p1_stick_right; +menu_right"}, {"space", "+p1_r"}, {"tab", "+p1_a; +menu_options"}, {"q", "+p1_dright"},
-    {"e", "+p1_ddown"}, {"f", "+p1_dleft"}, {"lshift", "+p1_walk"}, {"lctrl", "+p1_z"}, {"escape", "+p1_start; +menu_back"},
+    {"d", "+p1_stick_right; +menu_right"}, {"space", "+p1_r"}, {"tab", "+p1_a; +menu_options"}, {"q", "+p1_dright; +menu_prev_page"},
+    {"e", "+p1_ddown; +menu_next_page"}, {"f", "+p1_dleft"}, {"lshift", "+p1_walk"}, {"lctrl", "+p1_z"}, {"escape", "+p1_start; +menu_back"},
     {"enter", "+menu_confirm"}, {"backspace", "+menu_back"}, {"up", "+menu_up"}, {"down", "+menu_down"},
     {"left", "+menu_left"}, {"right", "+menu_right"}, {"mouse1", "+p1_z; +menu_confirm"},
     {"mouse2", "+p1_b; +menu_back"}, {"pad0", "+r; +menu_confirm"}, {"pad1", "+dright; +menu_back"},
-    {"pad2", "+dleft"}, {"pad3", "+dup; +menu_options"}, {"pad5", "+start"}, {"pad8", "+r"}, {"pad9", "+z"},
+    {"pad2", "+dleft"}, {"pad3", "+dup; +menu_options"}, {"pad5", "+start"}, {"pad8", "+r; +menu_prev_page"}, {"pad9", "+z; +menu_next_page"},
     {"pad10", "+dup; +menu_up"}, {"pad11", "+ddown; +menu_down"}, {"pad12", "+dleft; +menu_left"},
     {"pad13", "+dright; +menu_right"}, {"pad16", "+menu_left"}, {"pad17", "+menu_right"},
     {"pad18", "+menu_up"}, {"pad19", "+menu_down"}, {"pad24", "+a"}, {"pad25", "+b"}};
@@ -420,6 +420,53 @@ int IN_KeymapFactory(MoTechConfig *config)
             IN_Log(MOTECH_LOG_ERROR, "factory bind %s refused: %s", factory[i].key, motech_status_name(status));
             return status;
         }
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Finds a menu target in a statement.
+ * @param user The IN_MenuTarget value, or IN_MENU_COUNT for any of them.
+ * @param statement One trimmed statement.
+ * @return 1 for a statement with that target, else 0.
+ */
+static int names_menu(void *user, const char *statement)
+{
+    const int *wanted = user;
+    int player = 0;
+    int target = 0;
+    const bool menu = IN_CommandParse(statement, &player, &target) && player == IN_PLAYER_MENU;
+    return menu && (*wanted == IN_MENU_COUNT || *wanted == target) ? 1 : 0;
+}
+
+/**
+ * Tells whether a key is bound to a menu target.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param target An IN_MenuTarget value, or IN_MENU_COUNT for any of them.
+ * @return True when it is.
+ */
+static bool key_has_menu(const MoTechConfig *config, const char *key, int target)
+{
+    const char *command = motech_config_binding(config, key);
+    return command && each_statement(command, names_menu, &target) == 1;
+}
+
+int IN_KeymapAddPages(MoTechConfig *config)
+{
+    static const struct {
+        const char *key;
+        int target;
+    } pages[] = {{"q", IN_MENU_PREV_PAGE}, {"pad8", IN_MENU_PREV_PAGE}, {"e", IN_MENU_NEXT_PAGE}, {"pad9", IN_MENU_NEXT_PAGE}};
+    for (size_t i = 0; i < NAME_COUNT; ++i)
+        if (key_has_menu(config, names[i], IN_MENU_PREV_PAGE) || key_has_menu(config, names[i], IN_MENU_NEXT_PAGE))
+            return MOTECH_OK;
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
+        if (key_has_menu(config, pages[i].key, IN_MENU_COUNT))
+            continue;
+        const int status = IN_KeymapAssignMenu(config, pages[i].key, pages[i].target);
+        if (status != MOTECH_OK)
+            return status;
     }
     return MOTECH_OK;
 }

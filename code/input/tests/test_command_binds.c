@@ -129,7 +129,7 @@ static void start_with(const char *text)
 static void saved_binds_outlive_the_start(void)
 {
     MoTechConfig *config = motech_engine_config(InTest_Engine());
-    TEST_CHECK(bound("w", "+p1_stick_up; +menu_up") && bound("q", "+p1_dright") && bound("pad4", nullptr));
+    TEST_CHECK(bound("w", "+p1_stick_up; +menu_up") && bound("q", "+p1_dright; +menu_prev_page") && bound("pad4", nullptr));
     TEST_CHECK(motech_config_bind(config, "w", "view_next") == MOTECH_OK && motech_config_unbind(config, "q") == MOTECH_OK &&
                motech_config_bind(config, "pad4", "toggle test_switch") == MOTECH_OK);
     char *text = nullptr;

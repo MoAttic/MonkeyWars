@@ -51,6 +51,7 @@ struct MoTechAchievements {
     MoTechAchievementSink sinks[MOTECH_ACHIEVEMENT_SINKS];
     size_t sink_count;
     bool dirty;            /* the file misses a change */
+    bool holds;            /* between begin and commit */
     char path[PATH_BYTES]; /* empty for a profile in memory */
 };
 
@@ -430,9 +431,28 @@ static void tell_sinks(MoTechAchievements *all) {
  */
 static int settle(MoTechAchievements *all, size_t from, bool notice) {
     int status = unlock_reached(all, from, notice);
+    if (all->holds) {
+        return status;
+    }
     if (status == MOTECH_OK) {
         status = write_file(all);
     }
+    tell_sinks(all);
+    return status;
+}
+
+void motech_achievements_begin(MoTechAchievements *all) {
+    if (all != nullptr) {
+        all->holds = true;
+    }
+}
+
+int motech_achievements_commit(MoTechAchievements *all) {
+    if (all == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    all->holds = false;
+    const int status = write_file(all);
     tell_sinks(all);
     return status;
 }

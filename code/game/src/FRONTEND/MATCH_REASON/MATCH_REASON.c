@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/PLAYER_CALLS.H"
+#include "PORT/ACHIEVEMENTS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
 #include "PORT/PLAYER_STORE.H"
@@ -79,6 +80,7 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 void Frontend_InitMatchResultsMenu(void) {
     G_ResultsRecordMatch();
     (void)Achieve_RecordTrialResult();
+    Awards_MatchEnd();
     G_ResultsOpen(RESULTS_OWNER_RESULTS);
 }
 

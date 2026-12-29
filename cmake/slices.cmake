@@ -77,7 +77,7 @@ endfunction()
 
 # The units every build names. Each slice owns the directories its patterns point at:
 #   rw_sys       code/sys, code/qcommon without the pack files, code/debug
-#   rw_assets    code/assets and the pack files of code/qcommon
+#   rw_assets    code/assets, the pack files of code/qcommon and code/motech, the contracts that wait to join the engine
 #   rw_renderer  code/renderer and the video units of code/sys
 #   rw_ui        code/ui
 #   rw_input     code/input, code/client (the scenario runner included) and code/sys/sys_input.c
@@ -97,7 +97,7 @@ function(rage_define_slices sdl_target)
         LINK ${sdl_target} shimmy motech_netudp Threads::Threads)
     rage_identity(rw_sys)
     rage_slice_library(rw_assets
-        GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
+        GLOB code/assets/*.c code/motech/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
         EXCLUDE "code/assets/pack_pk3\\.c$"
         LINK rage_sha256 rage_pk3 ${sdl_target})
@@ -107,7 +107,14 @@ function(rage_define_slices sdl_target)
     set(builtin_sources "")
     set(builtin_art mark_model:models/mystic_qmark.glb mark_picture:textures/ui/mystic_qmark.png
         totem_picture:textures/ui/unexcavated_2_veiled_totem.png flesh_picture:textures/gibs/flesh.png
-        metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png)
+        metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png
+        award_plate:models/award_plate.glb award_crest:models/award_crest.glb
+        award_ragewars:data/awards/ragewars.json award_monkeywars:data/awards/monkeywars.json
+        award_bronze:textures/awards/bronze.png award_steel:textures/awards/steel.png award_gold:textures/awards/gold.png
+        award_enamel:textures/awards/enamel.png award_blank:textures/awards/blank.png
+        award_platinum:textures/awards/platinum.png award_packed_arena:textures/awards/packed_arena.png
+        award_first_contact:textures/awards/first_contact.png award_four_pads:textures/awards/four_pads.png
+        award_world_tour:textures/awards/world_tour.png)
     foreach(art ${builtin_art})
         string(REPLACE ":" ";" art_parts "${art}")
         list(GET art_parts 0 art_symbol)

@@ -12,7 +12,8 @@ static const char *const target_names[IN_ACT_GAME_COUNT] = {
     "cleft",      "cright",     "dup",        "ddown",      "dleft",     "dright",     "stick_up",  "stick_down",
     "stick_left", "stick_right", "look_up",   "look_down",  "look_left", "look_right", "walk"};
 
-static const char *const menu_names[IN_MENU_COUNT] = {"up", "down", "left", "right", "confirm", "back", "options"};
+static const char *const menu_names[IN_MENU_COUNT] = {"up",   "down",    "left",      "right",    "confirm",
+                                                       "back", "options", "prev_page", "next_page"};
 
 static const char *const axis_names[IN_AXIS_KIND_COUNT] = {"move_x", "move_y", "look_x", "look_y",
                                                           "key_x",  "key_y",  "walk"};

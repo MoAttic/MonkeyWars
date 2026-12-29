@@ -273,7 +273,7 @@ static void test_rows_ignored_in_sweep(void) {
 static void test_main_rows(void) {
     static const struct {
         int id, page;
-    } rows[] = {{TITLE_ID_MAIN_TRIALS, 20020}, {TITLE_ID_MAIN_ARCADE, 20018}, {TITLE_ID_MAIN_STATS, 16},
+    } rows[] = {{TITLE_ID_MAIN_TRIALS, 20020}, {TITLE_ID_MAIN_ARCADE, 20018}, {TITLE_ID_MAIN_HONORS, 20053},
                 {TITLE_ID_MAIN_OPTIONS, 20001}};
     int total_stats_profiles = 0;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {

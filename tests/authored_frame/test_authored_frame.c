@@ -78,6 +78,7 @@ void Control_TrackControllerPakChanges(void) {}
 void Defs_ToggleSavedFlag(void) {}
 void Geometry_InitializeModelRenderState(void) {}
 void Menu_DrawCharacterPreviews(bool fighters) {}
+void Menu_DrawHonorsModel(void) {}
 void Menu_DrawModels(void) {}
 void Onscrn_WarmFontCache(f32 width, f32 height) {}
 void R_InterpGlobalBeginTick(void) {}

@@ -19,6 +19,7 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/ACHIEVEMENTS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
@@ -835,6 +836,9 @@ static void finish_room(const TrialsResult *result) {
         }
         if (over && i == 0) {
             PlayerSave_DropRun(save, s_run.provider->key);
+        }
+        if (s_campaign.pack[0] != '\0') {
+            Awards_Report(s_seat[i], s_campaign.pack, "trials.floor", (uint32_t)s_run.floor);
         }
         write_save(save);
     }

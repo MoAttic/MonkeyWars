@@ -1670,7 +1670,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     pages[6] = (MwuiNode)SELECT_LEFT(k_character_strap_left);
     pages[7] = (MwuiNode)SELECT_RIGHT(k_character_strap_right);
     pages[8] = build_controls(select, window);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS,
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS, .sideways = 1,
                       MWUI_CHILDREN(pages)};
     return &root;
 }

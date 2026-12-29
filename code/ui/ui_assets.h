@@ -51,9 +51,11 @@ typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 constexpr int UI_ASSETS_PORTRAITS = 128;
 /** The plans of pack arenas the arena page keeps in one asset set. */
 constexpr int UI_ASSETS_PLANS = 12;
+/** The flat badges of the awards beside the medals of the cartridge. */
+constexpr int UI_ASSETS_AWARDS = 256;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
- * portraits, the plans and the two shades of UI_ShadeCompose. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + 3;
+ * portraits, the plans, the badges and the two shades of UI_ShadeCompose. */
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + 3;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;

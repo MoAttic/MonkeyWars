@@ -52,7 +52,7 @@ enum {
     RUNNER_OWNER_TRIAL_CATALOG = 10,
     RUNNER_OWNER_PLAYER_SELECT = 19,
     RUNNER_OWNER_WEAPON_SELECT = 8,
-    RUNNER_OWNER_PLAYER_STATS = 16,
+    RUNNER_OWNER_N64_MEDALS = 16,
     RUNNER_OWNER_RESULTS = 17,
     RUNNER_OWNER_TRIAL_RESULTS = 18, /* the trial results */
     RUNNER_OWNER_SCENARIO_SETUP = 20,
@@ -76,6 +76,9 @@ enum {
     RUNNER_OWNER_CHEATS = 20032,
     RUNNER_OWNER_CONTENT = 20035,
     RUNNER_OWNER_N64_RESET = 20046,
+    RUNNER_OWNER_HONORS = 20053,
+    RUNNER_OWNER_AWARDS = 20054,
+    RUNNER_OWNER_CAREER = 20055,
 };
 
 /* A rest is long enough for the live view of Arena Select to load and show the arena under the cursor. */

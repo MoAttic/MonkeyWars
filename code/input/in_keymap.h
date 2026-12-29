@@ -87,6 +87,14 @@ uint64_t IN_KeymapSignature(const MoTechConfig *config);
 int IN_KeymapFactory(MoTechConfig *config);
 
 /**
+ * Binds the two pages of the menus on a config that was saved before they had keys. Run after config.cfg. A config with any bind of
+ * its own for them stays as it is, and so does a key that has another menu action.
+ * @param config The config to bind on.
+ * @return MOTECH_OK, or the first refusal of a bind.
+ */
+int IN_KeymapAddPages(MoTechConfig *config);
+
+/**
  * Binds one key to one game target. Everything the key does in the game becomes this target, its menu statement stays.
  * @param config The config that holds the binds.
  * @param key A MoTech key name.

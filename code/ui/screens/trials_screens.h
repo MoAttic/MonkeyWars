@@ -27,7 +27,7 @@ enum {
     TRIALS_OWNER_QUIT = 20047
 };
 
-/** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
+/** Owner id of the cartridge's Badges screen, which HONORS opens as N64 MEDALS. */
 constexpr int BADGES_OWNER = 16;
 
 /** The counts the Badges screen reads for one player. */
@@ -199,6 +199,41 @@ int G_BadgesPlayer(int player, BadgesPlayer *out);
  * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
  */
 const char *G_BadgesMedalName(int medal);
+
+/** Shows the next of the players of the Badges screen, after the last one the first. */
+void G_BadgesNext(void);
+
+/* ---- what the pages of HONORS take over from the page ---- */
+
+/** The left console and the narrow bar of the page: the steel, the glass of the bays, and the words of the upper bay and the strap. */
+constexpr int UI_BADGES_LEFT_PAGES = 3;
+
+/**
+ * Gives the left console and the narrow bar of the page.
+ * @param pages Receives UI_BADGES_LEFT_PAGES pages held to their sides. The words are those of UI_BadgesWords.
+ * @return UI_BADGES_LEFT_PAGES.
+ */
+int UI_BadgesLeft(MwuiNode pages[UI_BADGES_LEFT_PAGES]);
+
+/**
+ * Gives the words of a key of the page.
+ * @param key The key.
+ * @return The words, or nullptr for a key the page has not or a read the game refuses.
+ */
+const char *UI_BadgesWords(const char *key);
+
+/** Names the picture of a medal in the menu archive, nullptr for a number that is no medal. */
+const char *UI_BadgesPicture(int medal);
+
+/**
+ * Finds the medal that turns in the lower bay of the page.
+ * @param target_w The width of the target.
+ * @param target_h The height of the target.
+ * @param medal Receives the medal under the cursor.
+ * @param picture Receives the box the picture of the menu camera covers, in target pixels.
+ * @return False for a target with no pixels and for a medal that is not earned, whose bay keeps its four dots.
+ */
+bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *picture);
 
 #ifdef __cplusplus
 }

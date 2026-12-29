@@ -8,6 +8,8 @@
 #include "ui/binding_menu.h"
 #include "ui/mwui_menu.h"
 #include "ui/preview_bay.h"
+#include "ui/screens/honors_screens.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
@@ -602,4 +604,56 @@ bool Players_CaptureCell(int row, int slot) {
  * Stops the wait for a key.
  */
 void Players_CaptureCancel(void) {
+}
+
+/**
+ * Takes the source of the awards, which no page of a server shows.
+ *
+ * @param awards Not read.
+ */
+void Honors_SetAwards(const HonorsAwards *awards) {}
+
+/**
+ * Starts no page.
+ *
+ * @param owner Not read.
+ */
+void Honors_Enter(int owner) {}
+
+/**
+ * Answers no action.
+ *
+ * @param owner Not read.
+ * @param action Not read.
+ * @param wish Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Has no model on a page.
+ *
+ * @param owner Not read.
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return False.
+ */
+bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
+    return false;
+}
+
+/**
+ * Has no medal on a page.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param medal Not written.
+ * @param picture Not written.
+ * @return False.
+ */
+bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *picture) {
+    return false;
 }

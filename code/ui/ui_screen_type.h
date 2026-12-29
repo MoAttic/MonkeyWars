@@ -75,6 +75,8 @@ extern const UI_ScreenType UI_SCREEN_RACKS;
 extern const UI_ScreenType UI_SCREEN_MAP;
 /** The console of the badges. */
 extern const UI_ScreenType UI_SCREEN_MEDALS;
+/** The CAREER CONSOLE, whose strap slides a drawer of steel. */
+extern const UI_ScreenType UI_SCREEN_CAREER;
 /** A question or a notice in the middle of the screen. */
 extern const UI_ScreenType UI_SCREEN_DIALOG;
 /** The match start notice: it arrives as its frame does and departs with the whoosh. */

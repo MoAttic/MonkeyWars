@@ -5,7 +5,12 @@
 #ifndef MENU_MENU_MODELS_H
 #define MENU_MENU_MODELS_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "COMMON/OBJECTRECAT28.H"
 #include "TYPES.H"
+#include "ui/mwui_menu.h"
 
 struct MenuModelItem;
 struct Shared_PlayerSettingsRecord;
@@ -16,6 +21,28 @@ struct Shared_PlayerSettingsRecord;
  * @param record The settings of the player, or nullptr when the pause ends.
  */
 void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
+
+/**
+ * Places a turning model.
+ * @param item Receives the placement.
+ * @param model Model id, 0 for none yet.
+ * @param scale Its scale on every axis.
+ * @param position Where it stands before the menu camera.
+ * @param angle The angle it starts from, in degrees.
+ * @param turn The degrees it turns in a built frame.
+ */
+void Menu_PlaceModel(struct MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle, f32 turn);
+
+/**
+ * Draws a model in front of the page.
+ * @param item The model.
+ * @param page The box the camera's picture covers edge for edge, in target pixels.
+ * @param w The width of the target.
+ * @param h The height of the target.
+ * @param pack_key The key of an adopted pack model, 0 for the model the item names.
+ * @param solid True for a model nothing shows through.
+ */
+void Menu_DrawModelIn(struct MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid);
 
 /**
  * Places the item a player turns on the loadout page, with no model yet.

@@ -44,6 +44,7 @@
 #include "debug/dbg_public.h"
 #include "game/g_public.h"
 #include "game/include/COMMON/FIXED_STEP.H"
+#include "game/include/PORT/ACHIEVEMENTS.H"
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/ONSCRN/HUD_DRAW.H"
 #include "game/include/ONSCRN/PACK_PICTURE.H"
@@ -115,6 +116,7 @@
 #include "ui/name_entry.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
@@ -987,7 +989,7 @@ static int config_load(void) {
             return status;
         }
     }
-    return MOTECH_OK;
+    return IN_KeymapAddPages(motech_engine_config(engine));
 }
 
 /**
@@ -1710,6 +1712,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int left = G_MenuReadyStep(fixed_dt);
     if (left != MOTECH_OK)
         (void)fprintf(stderr, "tick: the page after character select was refused: %s\n", motech_status_name(left));
+    const int slid = Honors_Step(fixed_dt);
+    if (slid != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the awards were refused: %s\n", motech_status_name(slid));
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
@@ -1722,7 +1727,7 @@ static void game_tick(void *self, double fixed_dt) {
 static const MwuiInput menu_inputs[IN_MENU_COUNT] = {
     [IN_MENU_UP] = MWUI_IN_UP,       [IN_MENU_DOWN] = MWUI_IN_DOWN,      [IN_MENU_LEFT] = MWUI_IN_LEFT,
     [IN_MENU_RIGHT] = MWUI_IN_RIGHT, [IN_MENU_CONFIRM] = MWUI_IN_ACCEPT, [IN_MENU_BACK] = MWUI_IN_BACK,
-    [IN_MENU_OPTIONS] = MWUI_IN_OPTIONS,
+    [IN_MENU_OPTIONS] = MWUI_IN_OPTIONS, [IN_MENU_PREV_PAGE] = MWUI_IN_PREV_PAGE, [IN_MENU_NEXT_PAGE] = MWUI_IN_NEXT_PAGE,
 };
 static bool menu_fired[IN_PLAYERS][IN_MENU_COUNT];
 
@@ -2306,6 +2311,12 @@ static bool paks_open(void) {
     const int climbs = TrialsFlow_Boot(shelf, motech_engine_fs(engine));
     if (climbs != MOTECH_OK)
         (void)fprintf(stderr, "trials: the maps of the packs are not read: %s\n", motech_status_name(climbs));
+    char profiles[INST_PATH];
+    int kept = MOTECH_ERR_INVALID;
+    if (snprintf(profiles, sizeof profiles, "%s/achievements", user_dir) < (int)sizeof profiles)
+        kept = Awards_Boot(profiles, motech_engine_fs(engine));
+    if (kept != MOTECH_OK) /* the game plays on, and the pages show the medals alone */
+        (void)fprintf(stderr, "awards: the achievements are not read: %s\n", motech_status_name(kept));
     return climbs == MOTECH_OK;
 }
 
@@ -2360,6 +2371,7 @@ static int engine_play(void) {
 static int engine_teardown(bool window, bool booted, int result) {
     Net_GameClose(); /* tells the other machines while the clock and the game still run */
     TrialsFlow_Shutdown();
+    Awards_Shutdown();
     if (!CL_CaptureClose())
         result = EXIT_RUNTIME;
     Sys_FrameReconcileSet(nullptr, nullptr);

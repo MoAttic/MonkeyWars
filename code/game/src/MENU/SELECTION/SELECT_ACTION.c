@@ -246,6 +246,10 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
         state->ring.turn = SelectRing_Wrap(state->ring.turn + (action->delta > 0 ? -1 : 1), columns);
         return true;
     }
+    if (action->kind == MWUI_ACT_PAGE) {
+        state->ring.turn = SelectRing_Wrap(state->ring.turn + action->delta, columns);
+        return true;
+    }
     if (!arrow && !track) {
         return false;
     }

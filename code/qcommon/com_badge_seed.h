@@ -17,7 +17,7 @@ extern "C" {
 /** The profile record and the offsets the seed writes. */
 enum {
     COM_PROFILE_BYTES = 400,
-    COM_PROFILE_PLAYS = 0x26,      /* 36 bytes, matches played by character */
+    COM_PROFILE_PLAYS = 0x26,      /* 36 bytes, matches won on each map */
     COM_PROFILE_AWARDS = 0x4A,     /* 36 badge bits, then 14 medal bits */
     COM_PROFILE_CHARACTERS = 0x51, /* 19 character bits */
     COM_PROFILE_TRIALS = 0x54,     /* 36 trial bits */

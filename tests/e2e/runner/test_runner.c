@@ -237,8 +237,8 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && bits_of(pressed, RUNNER_DD)) {
         ++g->row;
     } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && bits_of(pressed, RUNNER_A) && g->row == 3) {
-        g->view.owner = RUNNER_OWNER_PLAYER_STATS;
-    } else if (g->view.owner == RUNNER_OWNER_PLAYER_STATS && bits_of(pressed, RUNNER_B)) {
+        g->view.owner = RUNNER_OWNER_HONORS;
+    } else if (g->view.owner == RUNNER_OWNER_HONORS && bits_of(pressed, RUNNER_B)) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
     }
 }

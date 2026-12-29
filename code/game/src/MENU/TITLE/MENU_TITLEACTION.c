@@ -25,10 +25,10 @@
 
 /* The pages the main menu leaves to. */
 enum {
-    PAGE_PLAYER_STATS = 16,
     PAGE_OPTIONS = 20001,
     PAGE_MULTIPLAYER = 20018,
-    PAGE_TRIALS = 20020
+    PAGE_TRIALS = 20020,
+    PAGE_HONORS = 20053
 };
 
 /* The session mode of the title, where the mode 20 fade of the legal page lands. */
@@ -151,9 +151,9 @@ static int title_menu(const MwuiAction *action) {
         return UI_ScreenOpen(PAGE_TRIALS);
     case TITLE_ID_MAIN_ARCADE:
         return UI_ScreenOpen(PAGE_MULTIPLAYER);
-    case TITLE_ID_MAIN_STATS:
+    case TITLE_ID_MAIN_HONORS:
         Frontend_EnsureStatsProfile();
-        return UI_ScreenOpen(PAGE_PLAYER_STATS);
+        return UI_ScreenOpen(PAGE_HONORS);
     case TITLE_ID_MAIN_OPTIONS:
         return UI_ScreenOpen(PAGE_OPTIONS);
     case TITLE_ID_MAIN_QUIT:

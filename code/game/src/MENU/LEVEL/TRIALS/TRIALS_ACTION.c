@@ -352,16 +352,16 @@ static int trials_notice(const MwuiAction *action) {
 
 /**
  * Answers the Badges screen: the cursor moves its brackets and the words under the grid to another medal, the strap steps
- * through the players and back leaves for the main menu. A medal has nothing more to open.
+ * through the players and back leaves for HONORS. A medal has nothing more to open.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int trials_badges(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return trials_go(BADGES_OWNER, TRIALS_NEXT_MAIN);
+        return UI_ScreenClose(BADGES_OWNER);
     }
     if (action->id == BADGES_ID_PLAYER && action->kind == MWUI_ACT_ACTIVATE) {
-        badges_player = (badges_player + 1) % BADGES_PLAYERS;
+        G_BadgesNext();
         return UI_ScreenRefresh(BADGES_OWNER);
     }
     if (action->id >= BADGES_ID_MEDAL_FIRST && action->id < BADGES_ID_MEDAL_FIRST + BADGES_MEDAL_TOTAL) {
@@ -411,6 +411,10 @@ int G_BadgesChoices(int *player) {
     }
     *player = badges_player;
     return MOTECH_OK;
+}
+
+void G_BadgesNext(void) {
+    badges_player = (badges_player + 1) % BADGES_PLAYERS;
 }
 
 /**

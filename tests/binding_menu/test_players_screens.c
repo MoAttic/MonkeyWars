@@ -193,7 +193,7 @@ static void bindings_tabs(void)
         {"MOVE FORWARD", "MOVE BACK", "STRAFE LEFT", "STRAFE RIGHT", "WALK", "JUMP", nullptr},
         {"WEAPON SELECT", "WEAPON MODE", "FIRE", "USE ITEM", "PREVIOUS WEAPON", "NEXT WEAPON", nullptr},
         {"LOOK UP", "LOOK DOWN", "LOOK LEFT", "LOOK RIGHT", nullptr},
-        {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", nullptr},
+        {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "PREVIOUS PAGE", "NEXT PAGE", nullptr},
         {"PAUSE", "MENU CONFIRM", "MENU BACK", "MENU OPTIONS", nullptr},
         {"NEXT CHARACTER", "PREV CHARACTER", "DYNAMIC LIGHT", "SHOW FPS", nullptr},
     };

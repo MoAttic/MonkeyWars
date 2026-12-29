@@ -25,7 +25,9 @@ typedef enum {
     MWUI_IN_BACK,
     MWUI_IN_POINTER_MOVE,
     MWUI_IN_POINTER_PRESS,
-    MWUI_IN_OPTIONS /* presses the button on the strap of the page and leaves the focus where it is */
+    MWUI_IN_OPTIONS, /* presses the button on the strap of the page and leaves the focus where it is */
+    MWUI_IN_PREV_PAGE, /* shifts a page that scrolls sideways, and leaves the focus where it is */
+    MWUI_IN_NEXT_PAGE
 } MwuiInput;
 
 typedef enum {
@@ -34,7 +36,8 @@ typedef enum {
     MWUI_ACT_ACTIVATE, /* id was accepted or pressed */
     MWUI_ACT_ADJUST,   /* the slider, choice or tab id turned by delta, -1 or 1 */
     MWUI_ACT_BACK,     /* the screen was asked to go back */
-    MWUI_ACT_LEVEL     /* the pointer set the slider id to level, 0 to 1. Only mwui_nav_pointer answers it */
+    MWUI_ACT_LEVEL,    /* the pointer set the slider id to level, 0 to 1. Only mwui_nav_pointer answers it */
+    MWUI_ACT_PAGE      /* the previous page, delta -1, or the next one, 1, of a page that scrolls sideways */
 } MwuiActionKind;
 
 typedef struct {

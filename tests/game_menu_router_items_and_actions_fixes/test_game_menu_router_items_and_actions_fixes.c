@@ -125,6 +125,10 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
 }
+int G_MenuHonorsAction(int owner, const MwuiAction *action) {
+    (void)action;
+    return owner;
+}
 int G_MenuResultsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;

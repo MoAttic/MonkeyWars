@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The art of the port that no cartridge holds, carried in the program: the question mark over the chain of the pack
- * arenas with its picture, the veiled totem that stands over an empty chain while there is no pack arena and the skins of the
- * cuts of a split fighter, all from code/assets/ui. A mounted pack or mod that holds the same path takes its place.
+ * arenas with its picture, the veiled totem that stands over an empty chain while there is no pack arena, the skins of the cuts of a
+ * split fighter and the awards of Rage Wars and the port with their badges and plate, all from code/assets/ui. A mounted pack or mod
+ * that holds the same path of a picture or a model takes its place.
  */
 #ifndef BUILTIN_ART_H
 #define BUILTIN_ART_H
@@ -38,5 +39,13 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out);
  * @return The statuses of Pack_ImageLoad.
  */
 int Builtin_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out);
+
+/**
+ * Gives an achievement file of the program (motech/achievement.h).
+ * @param game "ragewars" or "monkeywars".
+ * @param size Receives its bytes.
+ * @return The file, which has no end mark.
+ */
+const void *Builtin_Awards(const char *game, size_t *size);
 
 #endif

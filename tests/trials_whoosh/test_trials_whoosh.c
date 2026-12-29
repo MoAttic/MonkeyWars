@@ -821,8 +821,9 @@ static void badges(void) {
     const MwuiNode *root = def ? def->build(def->state, &focus) : nullptr;
     check(root && focus == BADGES_ID_MEDAL_FIRST && count_nodes(root, MWUI_BUTTON, BADGES_ID_MEDAL_FIRST) == BADGES_MEDAL_TOTAL,
           "Badges opens on the first of its 50 medals");
-    check(def && def->backdrop == UI_BACKDROP_BLACK && count_rock(root) == 1 && strcmp(def->name, "Badges") == 0,
-          "Badges is a black page with one pane of rock, named Badges");
+    check(def && def->backdrop == UI_BACKDROP_BLACK && count_rock(root) == 1 && strcmp(def->name, "N64 medals") == 0 &&
+              strcmp(badge_words("badges.title"), "N64 MEDALS") == 0,
+          "Badges is a black page with one pane of rock, named N64 MEDALS");
     const int count =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
     check(count > 0 && mwui_focus_step(boxes, count, focus, MWUI_DIR_RIGHT) == BADGES_ID_MEDAL_FIRST + 1 &&
@@ -866,8 +867,19 @@ static void badges(void) {
     for (int i = 1; i < BADGES_PLAYERS; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
     check(strcmp(badge_words("badges.name"), "SEAT 0") == 0, "the strap comes round to player 1");
     check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "Badges refuses an id it does not own");
-    check(act(BADGES_OWNER, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN && open_count == 1,
-          "Badges back opens the main menu");
+    int medal = -1;
+    MwuiRect picture = {0};
+    focus = BADGES_ID_MEDAL_FIRST;
+    check(def->build(def->state, &focus) && UI_BadgesModel(1920.0f, 1080.0f, &medal, &picture) && medal == 0,
+          "an earned medal turns in the lower bay");
+    check(picture.y0 == 0.0f && picture.y1 == 1080.0f && fabsf(picture.x1 - picture.x0 - 1440.0f) <= 1.0f && picture.x0 < 0.0f,
+          "the picture of the menu camera is 4:3 and stands with the left console");
+    check(!UI_BadgesModel(0.0f, 1080.0f, &medal, &picture), "a target with no pixels has no model");
+    focus = BADGES_ID_MEDAL_FIRST + 7;
+    check(def->build(def->state, &focus) && !UI_BadgesModel(1920.0f, 1080.0f, &medal, &picture),
+          "a medal that is not earned leaves the bay empty");
+    check(act(BADGES_OWNER, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() != BADGES_OWNER && open_count == 0,
+          "Badges back closes to the page under it");
     check(sounds == 0, "no Badges move plays an audio event");
 }
 

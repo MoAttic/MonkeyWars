@@ -270,7 +270,7 @@ static const RunnerStep cheat_steps[] = {
 };
 
 /* Every frontend screen from the main menu and back, on the d-pad, A and B a player uses. The main menu rows are Trials,
- * Multiplayer, Player Stats, Options and Quit Game. A page a child returns to focuses its first row again. */
+ * Multiplayer, Honors, Options and Quit Game. A page a child returns to focuses its first row again. */
 static const RunnerStep menu_steps[] = {
     TO_MAIN_MENU,
     OPEN(RUNNER_A, RUNNER_OWNER_TRIALS, "Trials"),
@@ -287,7 +287,15 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_STATS, "Player Stats"),
+    OPEN(RUNNER_A, RUNNER_OWNER_HONORS, "Honors"),
+    OPEN(RUNNER_A, RUNNER_OWNER_AWARDS, "Awards"),
+    OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_CAREER, "Career Console"),
+    OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
+    DOWN, DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_N64_MEDALS, "N64 Medals"),
+    OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN, DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Options"),
@@ -367,7 +375,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Trial local players, Trial humans and bots, Player Select, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Player Stats, Options, "
+     "Main Menu, Trials, Trial local players, Trial humans and bots, Player Select, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Honors, Awards, Career Console, N64 Medals, Options, "
      "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Content Options, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,

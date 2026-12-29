@@ -425,7 +425,7 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds)
 bool IN_MenuDown(int seat, int target)
 {
     static const int scripted[IN_MENU_COUNT] = {
-        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP,
+        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
     };
     if (!maps.shared || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
         return false;

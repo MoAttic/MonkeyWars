@@ -60,6 +60,8 @@ typedef enum IN_MenuTarget {
     IN_MENU_CONFIRM,
     IN_MENU_BACK,
     IN_MENU_OPTIONS, /* the button on the strap of a console page, C-up on the cartridge's pad */
+    IN_MENU_PREV_PAGE, /* a grid that scrolls sideways shifts by a column */
+    IN_MENU_NEXT_PAGE,
     IN_MENU_COUNT
 } IN_MenuTarget;
 

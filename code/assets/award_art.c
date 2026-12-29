@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The flat badge and the plate of an award. See award_art.h.
+ */
+#include "assets/award_art.h"
+
+#include <math.h>
+#include <string.h>
+
+#include "assets/builtin_art.h"
+#include "motech/status.h"
+#include "qcommon/com_format.h"
+
+/** The names of the metals, their colour and the picture of the rim of the plate. */
+static const struct {
+    const char *name, *rim;
+    uint8_t rgb[3];
+} k_metals[AWARD_METAL_COUNT] = {
+    [AWARD_METAL_BRONZE] = {"bronze", "textures/awards/bronze.png", {178, 104, 52}},
+    [AWARD_METAL_STEEL] = {"steel", "textures/awards/steel.png", {158, 162, 170}},
+    [AWARD_METAL_GOLD] = {"gold", "textures/awards/gold.png", {226, 172, 44}},
+};
+/** The enamel in the rim. */
+static const uint8_t k_enamel[3] = {26, 27, 32};
+
+/** The materials of the plate, in the order of its file. */
+enum { PLATE_RIM, PLATE_ENAMEL, PLATE_PICTURE, PLATE_MATERIALS };
+
+/** The octagon in pixels from the middle of the badge: its half side, how far a cut corner stands out along the diagonal, and the
+ * width of the rim. */
+static constexpr float HALF = 15.0f, CORNER = 20.0f, RIM = 3.0f;
+
+AwardMetal AwardArt_Metal(const char *name) {
+    for (int i = 0; i < AWARD_METAL_COUNT; i++) {
+        if (strcmp(k_metals[i].name, name) == 0) {
+            return (AwardMetal)i;
+        }
+    }
+    return AWARD_METAL_BRONZE;
+}
+
+/**
+ * Measures how far a point is inside the octagon.
+ * @param x From the middle, to the right.
+ * @param y From the middle, down.
+ * @return The distance to the nearest edge, below 0 outside.
+ */
+static float inside(float x, float y) {
+    const float across = fabsf(x), down = fabsf(y);
+    return fminf(HALF - fmaxf(across, down), (CORNER - across - down) * 0.70710678f);
+}
+
+/**
+ * Gives the light on the rim: bright on the edges that face the upper left, dark on the others.
+ * @param x From the middle, to the right.
+ * @param y From the middle, down.
+ * @return A factor of the colour of the metal.
+ */
+static float rim_light(float x, float y) {
+    const float length = hypotf(x, y);
+    return length > 0.0f ? 1.0f - 0.45f * (x + y) / (length * 1.41421356f) : 1.0f;
+}
+
+/**
+ * Lays a colour over a pixel.
+ * @param pixel The opaque pixel.
+ * @param over The colour with its alpha.
+ */
+static void lay_over(uint8_t pixel[4], const uint8_t over[4]) {
+    for (int i = 0; i < 3; i++) {
+        pixel[i] = (uint8_t)((over[i] * over[3] + pixel[i] * (255 - over[3]) + 127) / 255);
+    }
+}
+
+/**
+ * Colours one pixel of a badge.
+ * @param metal The rim.
+ * @param picture The picture, or one with no pixels.
+ * @param column The column.
+ * @param row The row.
+ * @param pixel Receives the colour, clear outside the octagon.
+ */
+static void draw_pixel(AwardMetal metal, const Pack_Image *picture, int column, int row, uint8_t pixel[4]) {
+    static constexpr float MIDDLE = 0.5f * AWARD_ART_SIDE;
+    const float x = (float)column + 0.5f - MIDDLE, y = (float)row + 0.5f - MIDDLE, depth = inside(x, y);
+    if (depth <= 0.0f) {
+        return;
+    }
+    pixel[3] = 255;
+    if (depth < RIM) {
+        const float light = rim_light(x, y);
+        for (int i = 0; i < 3; i++) {
+            pixel[i] = (uint8_t)fminf((float)k_metals[metal].rgb[i] * light, 255.0f);
+        }
+        return;
+    }
+    memcpy(pixel, k_enamel, sizeof k_enamel);
+    if (picture->rgba != nullptr) {
+        const size_t from_x = (size_t)column * picture->width / AWARD_ART_SIDE, from_y = (size_t)row * picture->height / AWARD_ART_SIDE;
+        lay_over(pixel, &picture->rgba[4 * (from_y * picture->width + from_x)]);
+    }
+}
+
+void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWARD_ART_BYTES]) {
+    memset(out, 0, AWARD_ART_BYTES);
+    for (int row = 0; row < AWARD_ART_SIDE; row++) {
+        for (int column = 0; column < AWARD_ART_SIDE; column++) {
+            draw_pixel(metal, picture, column, row, &out[4 * (row * AWARD_ART_SIDE + column)]);
+        }
+    }
+}
+
+int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out) {
+    const int status = Builtin_ModelLoad(vfs, AWARD_ART_PLATE, out);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    bool known = out->material_count == PLATE_MATERIALS;
+    for (uint32_t i = 0; known && i < out->material_count; i++) {
+        known = out->materials[i].image_count == 1;
+    }
+    if (known) {
+        known = Com_Format(out->materials[PLATE_RIM].images[0], PACK_IMAGE_PATH_BYTES, "%s", k_metals[metal].rim);
+    }
+    if (known && picture != nullptr) {
+        known = Com_Format(out->materials[PLATE_PICTURE].images[0], PACK_IMAGE_PATH_BYTES, "%s", picture);
+    }
+    if (!known) {
+        Pack_ModelFree(out);
+        return MOTECH_ERR_FORMAT;
+    }
+    return MOTECH_OK;
+}

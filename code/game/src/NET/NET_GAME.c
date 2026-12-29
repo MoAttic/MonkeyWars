@@ -668,6 +668,10 @@ void Net_GameClose(void) {
     s_content = NULL;
 }
 
+bool Net_GameInMatch(void) {
+    return s_service != NULL && Net_ServiceMatch(s_service) != NULL;
+}
+
 bool Net_GameTick(double fixed_dt) {
     if (s_service == NULL || Net_ServiceMatch(s_service) == NULL) {
         if (g_netSeam != NULL && !Runner_RoundEndWaiting()) {

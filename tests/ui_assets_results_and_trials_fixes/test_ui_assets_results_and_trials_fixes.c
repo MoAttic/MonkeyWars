@@ -72,6 +72,9 @@ void UI_ScreensHeadcount(void) {
 void UI_ScreensTrials(void) {
     called(-7);
 }
+void UI_ScreensHonors(void) {
+    called(-11);
+}
 void UI_ScreensPak(void) {
     called(-9);
 }

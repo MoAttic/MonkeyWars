@@ -38,6 +38,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/LOAD_SOURCE.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "MENU/HONORS_MODELS.H"
 #include "MENU/MENU_MODELS.H"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_boot_notice.h"
@@ -121,6 +122,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
         Menu_DrawCharacterPreviews(complete);
         if (complete && UI_SceneSettled(UI_LAYER_MENU)) {
             Menu_DrawModels();
+            Menu_DrawHonorsModel();
         }
         (void)Cache_LoadAtOnce(before);
     }

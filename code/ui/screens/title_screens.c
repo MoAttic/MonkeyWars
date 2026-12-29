@@ -29,7 +29,8 @@ static const struct {
     {"arcade_mode", 0, "ARCADE MODE"},
     /* Port literal for the main menu trials row: the cartridge has no ENTER TRIALS string. */
     {"trials", 0, "ENTER TRIALS"},
-    {"stats", ROM_TEXT_PLAYER_STATS, nullptr},
+    /* Port literal for the main menu honors row: the cartridge has no HONORS string. */
+    {"honors", 0, "HONORS"},
     {"options", ROM_TEXT_OPTIONS, nullptr},
     {"quit_game", ROM_TEXT_QUIT_GAME, nullptr},
     {"new_game", ROM_TEXT_NEW_GAME, nullptr},
@@ -164,7 +165,7 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
         MAIN_ROW(TITLE_ID_MAIN_TRIALS, "trials"),
         MAIN_ROW(TITLE_ID_MAIN_ARCADE, "arcade_mode"),
-        MAIN_ROW(TITLE_ID_MAIN_STATS, "stats"),
+        MAIN_ROW(TITLE_ID_MAIN_HONORS, "honors"),
         MAIN_ROW(TITLE_ID_MAIN_OPTIONS, "options"),
         MAIN_ROW(TITLE_ID_MAIN_QUIT, "quit_game"),
     };

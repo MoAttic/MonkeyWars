@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The art every award shares. A mod brings one PNG, and the program puts it on a metal octagon: once drawn flat for the grids
+ * of the menus and the results, and once as a 3D plate for the bays. The cut corners set an award apart from a round medal of the
+ * cartridge.
+ */
+#ifndef AWARD_ART_H
+#define AWARD_ART_H
+
+#include <stdint.h>
+
+#include "assets/pack_model.h"
+#include "assets/pack_png.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The side of a flat badge in pixels and its bytes. */
+enum { AWARD_ART_SIDE = 32, AWARD_ART_BYTES = AWARD_ART_SIDE * AWARD_ART_SIDE * 4 };
+
+/** The metals of the rim, in the order of k_metals of the achievement contract. */
+typedef enum AwardMetal { AWARD_METAL_BRONZE, AWARD_METAL_STEEL, AWARD_METAL_GOLD, AWARD_METAL_COUNT } AwardMetal;
+
+/** The pack path of the plate, a model the program carries. A pack or a mod that holds the same path takes its place. */
+#define AWARD_ART_PLATE "models/award_plate.glb"
+
+/** Finds a metal by its name, which the contract has checked. */
+AwardMetal AwardArt_Metal(const char *name);
+
+/**
+ * Draws a flat badge: the rim with light from the upper left, dark enamel in it and the picture over the enamel. Clear parts of the
+ * picture show the enamel.
+ * @param metal The rim.
+ * @param picture The picture of any size, one with no pixels for none.
+ * @param out Receives AWARD_ART_BYTES bytes, RGBA with the top row first and straight alpha.
+ */
+void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWARD_ART_BYTES]);
+
+/**
+ * Loads the plate with a metal and a picture.
+ * @param vfs The mounted layers.
+ * @param metal The rim.
+ * @param picture The pack path of the picture, or nullptr for bare enamel.
+ * @param out Receives the model.
+ * @return The statuses of Builtin_ModelLoad, or MOTECH_ERR_FORMAT for a plate that has not the materials rim, enamel and picture.
+ */
+int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

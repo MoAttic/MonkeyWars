@@ -39,6 +39,8 @@ int G_MenuSelectAction(int owner, const MwuiAction *action);
 int G_MenuMatchAction(int owner, const MwuiAction *action);
 /** Handles trials catalog, map, stats, and reset actions. */
 int G_MenuTrialsAction(int owner, const MwuiAction *action);
+/** Handles the actions of HONORS, AWARDS and the CAREER CONSOLE. */
+int G_MenuHonorsAction(int owner, const MwuiAction *action);
 /** Handles match results and model preview actions. */
 int G_MenuResultsAction(int owner, const MwuiAction *action);
 /** Handles the actions of Player Select. */

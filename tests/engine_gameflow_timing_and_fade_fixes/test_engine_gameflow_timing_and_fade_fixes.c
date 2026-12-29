@@ -199,6 +199,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     s_fighters += fighters;
     s_queued += !s_at_once;
 }
+void Menu_DrawHonorsModel(void) {}
 void Menu_DrawModels(void) {
     s_models++;
     s_queued += !s_at_once;

@@ -2,8 +2,8 @@
 /**
  * @module The mission tree, its quit question, the list and the notice of the Trials and the Badges screen as
  * UI_Scene trees registered into the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
- * pages 10, 15 and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
- * the counts, and the 50 medals with the cursor on one of them.
+ * pages 10, 15 and 16 of the menu resource archive. Badges is the page HONORS opens as N64 MEDALS: the player the page shows with
+ * the rank and the counts, the 50 medals with the cursor on one of them, and the medal under it turning in the lower bay.
  */
 #include <stdbool.h>
 #include <stdio.h>
@@ -419,10 +419,13 @@ static const MwuiNode k_badges_words[] = {
     STAT_LINE("badges.deaths", 65),
     STAT_LINE("badges.medals", 75),
     STAT_LINE("badges.icons", 85),
-    PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11),
     STRAP("badges.strap", BADGES_ID_PLAYER),
 };
+static const MwuiNode k_badges_empty[] = {
+    PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11),
+};
 static const MwuiNode k_badges_medal[] = {
+    PAGE_WORDS("badges.title", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 8, 158, 9),
     PAGE_WORDS("badges.medal", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 204, 158, 9),
 };
 
@@ -438,6 +441,32 @@ static MwuiCells medal_cells(int medal) {
     const int row = medal / MEDAL_COLUMNS;
     const int column = medal % MEDAL_COLUMNS + (row == MEDAL_FULL_ROWS ? MEDAL_LAST_COLUMN : 0);
     return (MwuiCells){k_medal_x + (float)(MEDAL_PITCH_X * column), (float)(MEDAL_Y + MEDAL_PITCH_Y * row), 20, 19};
+}
+
+int UI_BadgesLeft(MwuiNode pages[UI_BADGES_LEFT_PAGES]) {
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_steel)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_bays)};
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_words)};
+    return UI_BADGES_LEFT_PAGES;
+}
+
+const char *UI_BadgesPicture(int medal) {
+    return medal >= 0 && medal < BADGES_MEDAL_TOTAL ? k_medals[medal] : nullptr;
+}
+
+bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *picture) {
+    /* The picture of the camera is 4:3 and as tall as the page, about the middle of the menu grid. */
+    static constexpr float PICTURE_W = MWUI_PAGE_ROWS * 4.0f / 3.0f;
+    static const MwuiCells whole = {0.5f * (MWUI_PAGE_COLUMNS - PICTURE_W), 0.0f, PICTURE_W, MWUI_PAGE_ROWS};
+    BadgesPlayer shown;
+    int player = 0;
+    const bool sized = target_w > 0.0f && target_h > 0.0f;
+    if (!sized || G_BadgesChoices(&player) != MOTECH_OK || G_BadgesPlayer(player, &shown) != MOTECH_OK || !shown.medal[s_medal]) {
+        return false;
+    }
+    *medal = s_medal;
+    *picture = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_badges_widen, whole, MWUI_HOLD_LEFT);
+    return true;
 }
 
 /**
@@ -468,7 +497,7 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
     static const MwuiCells corners[CURSOR_PARTS] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {19, 0, 1, 5},  {15, 0, 4, 1},
                                                     {0, 14, 1, 5},  {1, 18, 4, 1},  {19, 13, 1, 5}, {16, 18, 4, 1}};
     static MwuiNode cells[BADGES_MEDAL_TOTAL], medals[BADGES_MEDAL_TOTAL], rows[BADGES_MEDAL_TOTAL], cursor[CURSOR_PARTS];
-    static MwuiNode squares[MEDAL_SQUARES], pages[10], root;
+    static MwuiNode squares[MEDAL_SQUARES], pages[11], root;
     BadgesPlayer shown;
     int player = 0, held = 0;
     (void)state;
@@ -495,16 +524,18 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
     }
     medal_squares(squares);
     pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_glass)};
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_steel)};
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_bays)};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(squares)};
-    pages[4] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
-    pages[5] = (MwuiNode){.kind = MWUI_PAGE, .children = medals, .child_count = held};
-    pages[6] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
-    pages[7] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
-    pages[8] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_words)};
-    pages[9] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_medal)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_badges_widen, .chrome = PAGE_CHROME_BADGES, MWUI_CHILDREN(pages)};
+    int count = 1 + UI_BadgesLeft(&pages[1]);
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(squares)};
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = medals, .child_count = held};
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_medal)};
+    if (!shown.medal[s_medal]) {
+        pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_empty)};
+    }
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_badges_widen, .chrome = PAGE_CHROME_BADGES, .children = pages,
+                      .child_count = count};
     *focus_id = BADGES_ID_MEDAL_FIRST + s_medal;
     return &root;
 }
@@ -537,12 +568,7 @@ static const BadgesRow k_badges_rows[] = {{"badges.wins", ROM_TEXT_WINS, BADGES_
                                           {"badges.medals", ROM_TEXT_MEDALS, BADGES_STAT_MEDALS, BADGES_MEDAL_TOTAL},
                                           {"badges.icons", ROM_TEXT_ICONS, BADGES_STAT_ICONS, BADGES_ICON_TOTAL}};
 
-/**
- * Words of one Badges key: who the player is, the cartridge label of a count, the live count and the medal under the cursor.
- * @param key Text key of a node.
- * @return The words, or nullptr for a key the Badges page does not own or a read the game refuses.
- */
-static const char *badges_text(const char *key) {
+const char *UI_BadgesWords(const char *key) {
     BadgesPlayer shown;
     int player = 0;
     if (G_BadgesChoices(&player) != MOTECH_OK || G_BadgesPlayer(player, &shown) != MOTECH_OK) {
@@ -561,6 +587,9 @@ static const char *badges_text(const char *key) {
     }
     if (strcmp(key, "badges.strap") == 0) {
         return RomText(ROM_TEXT_PLAYERS);
+    }
+    if (strcmp(key, "badges.title") == 0) {
+        return "N64 MEDALS";
     }
     if (strcmp(key, "badges.medal") == 0) {
         return shown.medal[s_medal] ? G_BadgesMedalName(s_medal) : "";
@@ -643,7 +672,7 @@ static const char *trials_text(void *state, const char *key) {
         return PageStrapCap();
     }
     if (strncmp(key, "badges.", 7) == 0) {
-        return badges_text(key);
+        return UI_BadgesWords(key);
     }
     return trials_notice_text(key);
 }
@@ -656,7 +685,7 @@ static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
      .name = "Trial map",
      .type = &UI_SCREEN_MAP, .build = trials_build_catalog, .text = trials_text},
-    {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Badges",
+    {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "N64 medals",
      .type = &UI_SCREEN_MEDALS,
      .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",

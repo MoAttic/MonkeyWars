@@ -191,20 +191,17 @@ static struct Flight {
     void *floor;
 } s_flight;
 
-/**
- * Places a turning model.
- * @param item Receives the placement.
- * @param model Model id, 0 for none yet.
- * @param scale Its scale on every axis.
- * @param position Where it stands before the menu camera.
- * @param angle The angle it starts from, in degrees.
- */
-static void place(MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle) {
+void Menu_PlaceModel(MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle, f32 turn) {
     memset(item, 0, sizeof *item);
     (void)Frontend_InitModelPreviewTransform((StateFrontendInitModelPreviewTransform *)item, model,
                                              (CVector3){scale, scale, scale}, position);
     Frontend_SetPreviewRotation(item, (CVector3){0.0f, angle, 0.0f});
-    Frontend_SetPreviewRotationSpeed(item, (CVector3){0.0f, MODEL_TURN, 0.0f});
+    Frontend_SetPreviewRotationSpeed(item, (CVector3){0.0f, turn, 0.0f});
+}
+
+/** Places a model that turns as those of the match setup do. */
+static void place(MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle) {
+    Menu_PlaceModel(item, model, scale, position, angle, MODEL_TURN);
 }
 
 void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
@@ -215,16 +212,7 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
     place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)corner);
 }
 
-/**
- * Draws a model in front of the page.
- * @param item The model.
- * @param page The box the camera's picture covers edge for edge, in target pixels.
- * @param w The width of the target.
- * @param h The height of the target.
- * @param pack_key The key of an adopted pack model, 0 for the model the item names.
- * @param solid True for a weapon, which nothing shows through.
- */
-static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid) {
+void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid) {
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
@@ -249,7 +237,7 @@ static void draw_heads(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         MwuiRect picture;
         if (UI_MatchHeadPicture(i, (float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
-            draw_model_in(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false);
+            Menu_DrawModelIn(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false);
         }
     }
 }
@@ -265,7 +253,7 @@ static void draw_bay_head(void) {
         UI_MatchBayHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
         return; /* the page has the faint head for a mode with none */
     }
-    draw_model_in(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false);
+    Menu_DrawModelIn(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false);
 }
 
 /** Draws the question mark of the pack arenas, when there are any. It loads on its first draw and again after
@@ -289,7 +277,7 @@ static void draw_mark(void) {
         }
         Geometry_ModelAdopt(MARK_KEY, R_ModelRegister(&model), &model);
     }
-    draw_model_in(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY, false);
+    Menu_DrawModelIn(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY, false);
 }
 
 /**
@@ -319,7 +307,7 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
         Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)g_tickSeconds, 0.0f});
         shown->weapon = weapon;
     }
-    draw_model_in(&shown->item, picture, target_w, target_h, key, true);
+    Menu_DrawModelIn(&shown->item, picture, target_w, target_h, key, true);
 }
 
 /**
@@ -382,7 +370,7 @@ static void draw_reward(void) {
     const f32 opaque = g_menuModelFillColor[3];
     g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
     g_menuModelFillColor[3] = s_reward_fade;
-    draw_model_in(&s_reward, picture, (float)target_w, (float)target_h, 0, false);
+    Menu_DrawModelIn(&s_reward, picture, (float)target_w, (float)target_h, 0, false);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
     s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
@@ -408,7 +396,7 @@ static void draw_loadout_items(void) {
                           ITEM_SEAT_ANGLE * (f32)i, picture, (float)target_w, (float)target_h);
                 continue;
             }
-            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
+            Menu_DrawModelIn((MenuModelItem *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
                           (float)target_h, 0, true);
         }
     }
@@ -445,7 +433,7 @@ static void draw_bag_items(void) {
             place(&items[i], looks[i].model, looks[i].scale, stand, ITEM_SEAT_ANGLE * (f32)i);
         }
         if (UI_SelectStateGet()->bag.item[i].held > 0) {
-            draw_model_in(&items[i], picture, (float)target_w, (float)target_h, 0, false);
+            Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, 0, false);
         }
     }
     placed = true;

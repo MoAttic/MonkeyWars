@@ -19,6 +19,9 @@ struct NetService;
  */
 [[nodiscard]] struct NetService *Net_GameOpen(MoTechConsole *console, int step_hz);
 
+/** Tells whether the running match is one over the network. */
+[[nodiscard]] bool Net_GameInMatch(void);
+
 /** Leaves the match and frees the network play. */
 void Net_GameClose(void);
 

@@ -210,7 +210,7 @@ static MwuiNode team_cell(int index, MwuiCells cells) {
 }
 
 /**
- * Builds the medal cell of a seat: its new medals one over the other, or an empty cell for a seat without one.
+ * Builds the medal cell of a seat: its new medals and under them its new awards, or an empty cell for a seat without one.
  * @param index The seat.
  * @param cells The box.
  * @return The cell.
@@ -218,13 +218,18 @@ static MwuiNode team_cell(int index, MwuiCells cells) {
 static MwuiNode medal_cell(int index, MwuiCells cells) {
     static MwuiNode pictures[RESULTS_MAX_SEATS][RESULTS_MAX_MEDALS];
     const ResultsSeat *seat = &s_view.seat[index];
-    if (seat->medals == 0) {
+    const int count = seat->medals + seat->awards;
+    if (count == 0) {
         return (MwuiNode){.kind = MWUI_SPACER, .cells = cells};
     }
     for (int i = 0; i < seat->medals; i++) {
         pictures[index][i] = picture_cell(s_medal_keys[index][i], seat->medal[i], RESULTS_ALPHA_MEDAL, (MwuiCells){0});
     }
-    return (MwuiNode){.kind = MWUI_VBOX, .children = pictures[index], .child_count = seat->medals, .cells = cells};
+    for (int i = seat->medals; i < count; i++) {
+        pictures[index][i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = seat->award[i - seat->medals], .fit = MWUI_FIT_CONTAIN,
+                                        .alpha = RESULTS_ALPHA_MEDAL, .weight = 1.0f};
+    }
+    return (MwuiNode){.kind = MWUI_VBOX, .children = pictures[index], .child_count = count, .cells = cells};
 }
 
 /**
@@ -249,8 +254,8 @@ static bool seat_valid(int index) {
         (void)fprintf(stderr, "results: seat %d team %d\n", index, seat->team);
         return false;
     }
-    if (seat->medals < 0 || seat->medals > RESULTS_MAX_MEDALS) {
-        (void)fprintf(stderr, "results: seat %d has %d medals\n", index, seat->medals);
+    if (seat->medals < 0 || seat->awards < 0 || seat->medals + seat->awards > RESULTS_MAX_MEDALS) {
+        (void)fprintf(stderr, "results: seat %d has %d medals and %d awards\n", index, seat->medals, seat->awards);
         return false;
     }
     for (int i = 0; i < seat->medals; i++) {

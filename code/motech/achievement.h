@@ -105,6 +105,19 @@ void motech_achievements_close(MoTechAchievements *all);
  */
 [[nodiscard]] int motech_achievement_adopt(MoTechAchievements *all, const char *game, const char *counter, uint32_t value);
 
+/**
+ * Holds the file and the sinks back while a game reports several counters.
+ * @behavior Every report until motech_achievements_commit counts and unlocks at once and writes nothing.
+ */
+void motech_achievements_begin(MoTechAchievements *all);
+
+/**
+ * Ends motech_achievements_begin.
+ * @behavior Writes the profile once and then tells the sinks.
+ * @invariant The refusals of motech_achievement_report.
+ */
+[[nodiscard]] int motech_achievements_commit(MoTechAchievements *all);
+
 /** The value of a counter, 0 for one never reported. */
 [[nodiscard]] uint32_t motech_achievement_counter(const MoTechAchievements *all, const char *game, const char *counter);
 

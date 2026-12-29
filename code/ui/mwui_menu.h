@@ -194,6 +194,8 @@ struct MwuiNode {
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */
+    int sideways;        /* the root page of a screen: 1 for one with a grid that scrolls left and right without end and never up
+                             or down. The inputs of the previous and the next page then answer */
     int black_surround;  /* the root page of a screen: 1 puts black behind it in place of the screen's backdrop */
     int late;            /* a picture on a page: 1 fades it in once the doors of the page have shut */
     int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */

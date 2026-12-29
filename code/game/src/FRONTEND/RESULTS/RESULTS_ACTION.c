@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "PORT/MENU_SOUND.H"
+#include "PORT/RESULTS_AWARDS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_STORE.H"
@@ -72,6 +73,37 @@ static s32 s_new_medals[][RESULTS_MAX_MEDALS] = {NO_MEDALS, NO_MEDALS, NO_MEDALS
                                                  NO_MEDALS, NO_MEDALS, NO_MEDALS, NO_MEDALS};
 static_assert(sizeof s_new_medals / sizeof s_new_medals[0] == IN_PLAYERS && RESULTS_MAX_MEDALS == 2,
               "every local profile starts with no medal");
+
+/** The new awards of each profile, beside the medals of the cartridge. */
+static struct NewAwards {
+    int count;
+    char key[RESULTS_MAX_MEDALS][RESULTS_AWARD_CAPACITY];
+} s_new_awards[RESULTS_PROFILES];
+static_assert((int)RESULTS_AWARD_CAPACITY == (int)HONORS_KEY_BYTES, "a seat holds the key of a badge");
+
+void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
+    if (player < 0 || player >= RESULTS_PROFILES) {
+        return;
+    }
+    struct NewAwards *held = &s_new_awards[player];
+    held->count = count < RESULTS_MAX_MEDALS ? count : RESULTS_MAX_MEDALS;
+    for (int i = 0; i < held->count; i++) {
+        Com_Text(held->key[i], sizeof held->key[i], "%s", keys[i]);
+    }
+}
+
+/**
+ * Puts the new awards of a player into the room its medals leave.
+ * @param slot The settings slot of the player.
+ * @param seat The seat, whose medals are in it already.
+ */
+static void add_awards(int slot, ResultsSeat *seat) {
+    const struct NewAwards *held = slot < RESULTS_PROFILES ? &s_new_awards[slot] : nullptr;
+    seat->awards = 0;
+    for (int i = 0; held != nullptr && i < held->count && seat->medals + seat->awards < RESULTS_MAX_MEDALS; i++) {
+        memcpy(seat->award[seat->awards++], held->key[i], sizeof held->key[i]);
+    }
+}
 
 /**
  * The goal the table shows. A mode past the four match types of the cartridge scores by points, for teams when the match has
@@ -289,6 +321,9 @@ void G_ResultsSnapshot(ResultsView *view) {
         if (!results_seat(slots[i], &view->seat[i])) {
             return;
         }
+        if (!results_bot(slots[i])) {
+            add_awards(slots[i], &view->seat[i]);
+        }
     }
     view->seats = seats;
 }
@@ -337,6 +372,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
     if (outcome->badge >= 0) {
         seat->medal[seat->medals++] = g_resultAchievementBadgeImages[outcome->badge];
     }
+    add_awards(outcome->player, seat);
     results_notice(outcome, view);
     view->repeated = outcome->repeated;
     const char *reward = outcome->words;
@@ -344,6 +380,12 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
         reward = Match_GetResultText(outcome->reward);
     }
     Com_Text(view->reward, sizeof view->reward, "%s", reward != nullptr ? reward : "");
+}
+
+int G_ResultsWinner(void) {
+    int slots[RESULTS_MAX_SEATS];
+    const int seats = results_order(slots, results_ranking());
+    return seats > 0 && !results_bot(slots[0]) ? slots[0] : -1;
 }
 
 /**

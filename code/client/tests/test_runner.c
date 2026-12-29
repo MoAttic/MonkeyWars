@@ -149,7 +149,8 @@ bool SDL_IsJoystickVirtual(SDL_JoystickID id) {
 }
 
 /**
- * Boots the runner with a command line.
+ * Boots the runner with a command line and ends the run at once, which frees the run line that Boot made and that no check
+ * reads. The scenario and its status stay.
  *
  * @param count Number of words.
  * @param words The words after the program name.
@@ -166,7 +167,9 @@ static int boot(int count, const char *const *words) {
         line[i] = text[i];
     line[argc] = NULL;
     char **argv = line;
-    return RageRunner_Boot(&argc, &argv);
+    const int answered = RageRunner_Boot(&argc, &argv);
+    (void)RageRunner_Exit(0);
+    return answered;
 }
 
 #define BOOT(...) \

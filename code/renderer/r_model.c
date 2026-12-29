@@ -2874,6 +2874,7 @@ static void pass_project(const View *view, const DrawArgs *args, R_Pass *pass) {
     } else {
         memcpy(pass->projection.matrix, view->clip, sizeof view->clip);
     }
+    pass->view = (uint32_t)view->player + 1U;
     pass->held = weapon_pass || held_draws;
     /* The sky is as far as ever wherever the eye stands, and what the hand holds goes with the eye. */
     for (int k = 0; k < 3 && !pass->held && !args->sky; ++k)

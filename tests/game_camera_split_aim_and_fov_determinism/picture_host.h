@@ -7,6 +7,7 @@
 #include "camera_view.h"
 
 #include "in_life.h"
+#include "in_players.h"
 #include "in_plugin.h"
 #include "in_sdl.h"
 #include "in_test_support.h"
@@ -83,6 +84,15 @@ static inline void picture_start(void) {
     assert(input.kind == MOTECH_PLUGIN_INPUT);
     IN_SdlMouseCaptured(true);
     EXPECT(R_PluginBind(&platform, false) == MOTECH_OK, "the fake platform does not bind");
+}
+
+/** Puts the late turn of every player on the open picture, as the game does before it presents. */
+static inline void picture_latch(void) {
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        const NativeMouseLook late = IN_LookLateOffset(player);
+        if (late.x != 0.0 || late.y != 0.0)
+            EXPECT(R_FrameLatch(player, late.x, late.y) == MOTECH_OK, "a turn of player %d was refused", player);
+    }
 }
 
 /** Where the middle of a picture looks: the heading in radians, right is positive, and how far up. It is the one

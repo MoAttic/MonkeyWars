@@ -66,20 +66,21 @@ int R_FramePhaseSet(double phase);
 int R_FrameClockSet(double passed);
 
 /**
- * Sets the late latch camera offset of the open frame: the turn of the view since the world of the frame was built. The
- * offset is applied when the frame is finished, to a copy of every perspective pass that is not held to the camera
- * (R_Pass held), as a turn of its camera in place: yaw about the up axis of the world and pitch about the level axis across
+ * Sets the late latch camera offset of one player view of the open frame: the turn of that view since the world of the frame
+ * was built. The offset is applied when the frame is finished, to a copy of every perspective pass of that view (R_Pass view)
+ * that is not held to the camera (R_Pass held), and never to the view of another player of a split screen. It is a turn of its camera in place: yaw about the up axis of the world and pitch about the level axis across
  * the view, as the game turns a view. So the picture is the one a frame built at that turn shows, at its edges and for a view
  * that looks up or down too. The recorded world and the passes a replay keeps stay as they were built and nothing is rebuilt.
- * Orthographic passes, the HUD and the 2D draws do not move. Each frame holds its own offset: a frame begun or replayed
- * starts with none, and the offset is spent when the frame ends.
+ * Orthographic passes, the HUD and the 2D draws do not move. Each frame holds its own offsets: a frame begun or replayed
+ * starts with none, and the offsets are spent when the frame ends.
+ * @param player Zero-based player viewport index, the one R_ViewSet was given.
  * @param yaw Turn to the right in radians. The world moves left on screen.
  * @param pitch Turn up in radians. The world moves down on screen.
- * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame or for a value that is not finite, or MOTECH_ERR_UNSUPPORTED for a
- * turn of 1.5 radians or more, which a fast flick reaches and which looks where the built frame drew nothing. A refused turn leaves the frame with no
- * offset, so it shows the view as built.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame, for no player view or for a value that is not finite, or MOTECH_ERR_UNSUPPORTED for a
+ * turn of 1.5 radians or more, which a fast flick reaches and which looks where the built frame drew nothing. A refused turn leaves the view with no
+ * offset, so it shows as built.
  */
-int R_FrameLatch(double yaw, double pitch);
+int R_FrameLatch(int player, double yaw, double pitch);
 
 /**
  * Tells whether R_FrameReplay can begin a frame: a frame finished through end_frame, with or without native passes, and

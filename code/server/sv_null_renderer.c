@@ -214,11 +214,12 @@ bool R_FrameReplayable(void) {
 /**
  * Takes the late turn of a view.
  *
+ * @param player Not read.
  * @param yaw Not read.
  * @param pitch Not read.
  * @return MOTECH_OK.
  */
-int R_FrameLatch(double yaw, double pitch) {
+int R_FrameLatch(int player, double yaw, double pitch) {
     return MOTECH_OK;
 }
 

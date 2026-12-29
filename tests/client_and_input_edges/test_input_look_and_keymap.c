@@ -16,6 +16,7 @@
 #include "in_tune.h"
 #include "motech/console.h"
 #include "motech/engine.h"
+#include "qcommon/com_seat.h"
 #include "test_check.h"
 
 MoTechEngine *Sys_Engine(void);
@@ -70,15 +71,19 @@ static void look_players_out_of_range(void)
         IN_ModernInputSample(player, (IN_Stick){1.0f, 1.0f}, (IN_Stick){1.0f, 1.0f}, (NativeMouseLook){5.0, 5.0});
         IN_LookDeferMouse(player, (NativeMouseLook){5.0, 5.0});
         IN_LookStage(player, (NativeMouseLook){1.0, 1.0}, (NativeMouseLook){1.0, 1.0});
-        IN_LookViewStepSet(player, (NativeMouseLook){1.0, 1.0});
         IN_LookClear(player);
         const IN_ModernInput input = IN_ModernInputRead(player);
         const NativeMouseLook step = IN_LookTakeStep(player);
         const NativeMouseLook late = IN_LookLateOffset(player);
         Test_Check(!input.has_sample && input.mouse.x == 0.0 && input.move.x == 0.0f, "no input");
-        Test_Check(IN_LookStagedStick(player).x == 0.0 && IN_LookViewStep(player).x == 0.0, "no stick turn");
+        Test_Check(IN_LookStagedStick(player).x == 0.0, "no stick turn");
         Test_Check(step.x == 0.0 && step.y == 0.0 && late.x == 0.0 && late.y == 0.0, "no angles");
         Test_Check(!IN_LookScheme(player, 2) && IN_LookCurrentScheme(player) == 0, "no scheme");
+    }
+    static const int seats[] = {INT_MIN, -1, COM_SEAT_MAX, INT_MAX};
+    for (size_t i = 0; i < sizeof seats / sizeof seats[0]; ++i) {
+        IN_LookViewStepSet(seats[i], (NativeMouseLook){1.0, 1.0});
+        Test_Check(IN_LookViewStep(seats[i]).x == 0.0, "no view step for a seat that is none");
     }
     static const int schemes[] = {INT_MIN, -1, IN_SCHEMES, INT_MAX};
     Test_Check(IN_LookScheme(0, 2), "the PC scheme");
@@ -152,28 +157,35 @@ static void look_refuses_without_losing(void)
     IN_LookViewStepSet(0, (NativeMouseLook){NAN, 0.0});
     step = IN_LookViewStep(0);
     Test_Check(step.x == 0.5 && step.y == -0.25, "a refused view step keeps the one before it");
+    IN_LookViewStepSet(COM_SEAT_MAX - 1, (NativeMouseLook){-0.75, 0.125});
+    Test_Check(IN_LookViewStep(COM_SEAT_MAX - 1).x == -0.75 && IN_LookViewStep(0).x == 0.5,
+               "a seat past the pads has a view step of its own");
     IN_LookFrameBuilt();
-    step = IN_LookViewStep(0);
-    Test_Check(step.x == 0.0 && step.y == 0.0, "a built frame ends the view step");
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        step = IN_LookViewStep(seat);
+        Test_Check(step.x == 0.0 && step.y == 0.0, "a built frame ends the view step of every seat");
+    }
 }
 
-/** The late offset is every count since the tick, and the primary offset is the first player who moved. */
+/** The late offset is every count since the tick, of each player alone. */
 static void late_offsets(void)
 {
     for (int player = 0; player < IN_PLAYERS; ++player) {
         Test_Check(IN_LookScheme(player, 2), "PC");
         IN_LookClear(player);
     }
-    NativeMouseLook offset = {9.0, 9.0};
-    Test_Check(!IN_LookLatePrimary(&offset) && offset.x == 0.0 && offset.y == 0.0, "nobody moved");
-    Test_Check(!IN_LookLatePrimary(NULL), "no output");
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        const NativeMouseLook offset = IN_LookLateOffset(player);
+        Test_Check(offset.x == 0.0 && offset.y == 0.0, "nobody moved");
+    }
     IN_ModernInputSample(3, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){30.0, 0.0});
     IN_ModernInputSample(2, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){20.0, 0.0});
     for (int picture = 0; picture < 3; ++picture) {
         const NativeMouseLook late = IN_LookLateOffset(2);
         Test_Check(near(late.x, radians_of(20.0)) && late.y == 0.0, "every count since the tick on each picture");
     }
-    Test_Check(IN_LookLatePrimary(&offset) && near(offset.x, radians_of(20.0)), "the lower player wins");
+    Test_Check(near(IN_LookLateOffset(3).x, radians_of(30.0)), "each player has its own counts");
+    Test_Check(IN_LookLateOffset(0).x == 0.0 && IN_LookLateOffset(1).x == 0.0, "and gives none to a player who held still");
 }
 
 /** Mouse reports at one rate and game ticks at another: no count is lost or turned twice. */

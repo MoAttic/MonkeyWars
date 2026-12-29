@@ -122,21 +122,21 @@ NativeMouseLook IN_LookStagedStick(int player) {
 }
 
 /**
- * Takes how far a stick turned a view.
+ * Takes how far a tick turned a view.
  *
- * @param player Not read.
+ * @param seat Not read.
  * @param step Not read.
  */
-void IN_LookViewStepSet(int player, NativeMouseLook step) {
+void IN_LookViewStepSet(int seat, NativeMouseLook step) {
 }
 
 /**
- * Gives how far a stick turned a view.
+ * Gives how far a tick turned a view.
  *
- * @param player Not read.
+ * @param seat Not read.
  * @return No turn.
  */
-NativeMouseLook IN_LookViewStep(int player) {
+NativeMouseLook IN_LookViewStep(int seat) {
     return (NativeMouseLook){0};
 }
 
@@ -177,13 +177,11 @@ void IN_LookViewTurned(int player, IN_LookRoom room) {
 /**
  * Gives the turn a built frame lacks, which is none.
  *
- * @param offset Receives no turn.
- * @return 0.
+ * @param player Not read.
+ * @return No turn.
  */
-int IN_LookLatePrimary(NativeMouseLook *offset) {
-    if (offset)
-        *offset = (NativeMouseLook){0};
-    return 0;
+NativeMouseLook IN_LookLateOffset(int player) {
+    return (NativeMouseLook){0};
 }
 
 /**

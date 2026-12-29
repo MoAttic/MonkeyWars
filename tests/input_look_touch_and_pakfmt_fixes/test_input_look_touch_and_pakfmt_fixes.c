@@ -78,7 +78,6 @@ static void look_refuses_bad_values(void) {
         TEST_CHECK(IN_ModernInputRead(player).has_sample == 0 && IN_LookTakeStep(player).x == 0.0);
         TEST_CHECK(IN_LookLateOffset(player).x == 0.0);
     }
-    TEST_CHECK(IN_LookLatePrimary(nullptr) == 0);
 }
 
 /* Whatever the picture rate between two ticks, the counts of a tick arrive once and the late offset

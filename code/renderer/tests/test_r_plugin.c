@@ -778,6 +778,7 @@ static void replay_parity(void) {
         /* A perspective matrix, so the latch turns it. Passes 0 to 2 and 3 to 4 join, pass 5 is an overlay. */
         pass.projection.matrix[11] = 1.0f;
         pass.projection.matrix[15] = i < 3 ? 0.0f : 0.5f;
+        pass.view = 1;
         pass.overlay = i == 5;
         pass.has_mesh = true;
         pass.mesh = (R_Mesh){.vertices = corners[i], .vertex_count = 3, .indices = indices, .index_count = 3,
@@ -797,7 +798,7 @@ static void replay_parity(void) {
             Test_Check(R_RegisterTexture(1, 1, texel) != R_TEXTURE_NONE, "a texture joins the table");
         }
         if (turned)
-            Test_Check(R_FrameLatch(0.1, 0.05) == MOTECH_OK, "a replay latches a turn");
+            Test_Check(R_FrameLatch(0, 0.1, 0.05) == MOTECH_OK, "a replay latches a turn");
         Test_Check(api->end_frame(api->self) == MOTECH_OK, "a replay presents");
         Test_Check(shown.passes == first.passes && shown.count == first.count && shown.clears_depth &&
                        memcmp((const unsigned char *)shown.vertices, (const unsigned char *)first.vertices,

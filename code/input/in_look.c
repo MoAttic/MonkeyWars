@@ -3,6 +3,7 @@
 #include "in_actions.h"
 #include "in_ranges.h"
 #include "motech/look_mailbox.h"
+#include "qcommon/com_seat.h"
 #include <float.h>
 #include <math.h>
 #include <pthread.h>
@@ -15,7 +16,6 @@ static struct {
     IN_ModernInput input;
     NativeMouseLook step;
     NativeMouseLook stick;     /* the part of the staged turn that a stick or a look button gave */
-    NativeMouseLook view_step; /* how far that part turned the view of the frame that is being built */
     NativeMouseLook owed;    /* the part of input.mouse a tick handed back, which no picture shows */
     NativeMouseLook waiting; /* polled since the last tick, so no tick holds it yet */
     MoTechLook live;         /* the turn since the game last took the look, as the sampling side holds it */
@@ -26,6 +26,9 @@ static struct {
     bool blocked; /* the view of the built frame took no mouse, so its pictures do not turn */
     bool read;    /* the game read the mouse since the last built frame */
 } look[IN_PLAYERS];
+static_assert((int)IN_PLAYERS <= COM_SEAT_MAX, "every player has a view of the split screen");
+/* How far a tick turned the view of each seat in the frame that is being built. A watched bot has a seat and no player here. */
+static NativeMouseLook view_steps[COM_SEAT_MAX];
 /* The live look of each player on its way from the samples to the game and the pictures. */
 static MoTechLookMailbox *boxes[IN_PLAYERS];
 static pthread_once_t boxes_made = PTHREAD_ONCE_INIT;
@@ -160,8 +163,9 @@ void IN_LookFrameBuilt(void)
         look[player].blocked = !look[player].turned;
         look[player].turned = false;
         look[player].read = false;
-        look[player].view_step = (NativeMouseLook){0};
     }
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat)
+        view_steps[seat] = (NativeMouseLook){0};
     pthread_mutex_unlock(&look_lock);
 }
 
@@ -234,21 +238,6 @@ NativeMouseLook IN_LookLateOffset(int player)
     return offset;
 }
 
-int IN_LookLatePrimary(NativeMouseLook *offset)
-{
-    if (!offset)
-        return 0;
-    for (int i = 0; i < IN_PLAYERS; i++) {
-        const NativeMouseLook each = IN_LookLateOffset(i);
-        if (each.x != 0.0 || each.y != 0.0) {
-            *offset = each;
-            return 1;
-        }
-    }
-    *offset = (NativeMouseLook){0};
-    return 0;
-}
-
 void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick)
 {
     if ((unsigned)player >= IN_PLAYERS) return;
@@ -272,23 +261,23 @@ NativeMouseLook IN_LookStagedStick(int player)
     return stick;
 }
 
-void IN_LookViewStepSet(int player, NativeMouseLook step)
+void IN_LookViewStepSet(int seat, NativeMouseLook step)
 {
-    if ((unsigned)player >= IN_PLAYERS) return;
+    if ((unsigned)seat >= COM_SEAT_MAX) return;
     if (!finite_look(step)) {
-        (void)fprintf(stderr, "in_look: view step %g, %g of player %d refused\n", step.x, step.y, player);
+        (void)fprintf(stderr, "in_look: view step %g, %g of seat %d refused\n", step.x, step.y, seat);
         return;
     }
     pthread_mutex_lock(&look_lock);
-    look[player].view_step = step;
+    view_steps[seat] = step;
     pthread_mutex_unlock(&look_lock);
 }
 
-NativeMouseLook IN_LookViewStep(int player)
+NativeMouseLook IN_LookViewStep(int seat)
 {
-    if ((unsigned)player >= IN_PLAYERS) return (NativeMouseLook){0};
+    if ((unsigned)seat >= COM_SEAT_MAX) return (NativeMouseLook){0};
     pthread_mutex_lock(&look_lock);
-    const NativeMouseLook step = look[player].view_step;
+    const NativeMouseLook step = view_steps[seat];
     pthread_mutex_unlock(&look_lock);
     return step;
 }
@@ -309,7 +298,7 @@ static void clear_look(int player)
 {
     look[player].input = (IN_ModernInput){0};
     look[player].step = look[player].owed = look[player].waiting = (NativeMouseLook){0};
-    look[player].stick = look[player].view_step = (NativeMouseLook){0};
+    look[player].stick = view_steps[player] = (NativeMouseLook){0};
     look[player].bounded = look[player].blocked = false;
     zero_look(player);
 }

@@ -118,8 +118,6 @@ static void state_hands_the_picture_the_count_before_the_tick(void)
     Test_Check(NEAR(late.x, 40.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)) &&
                    NEAR(late.y, 20.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)),
                "the picture turns right and up for a mouse moved right and up, before any game tick");
-    NativeMouseLook any;
-    Test_Check(IN_LookLatePrimary(&any) && NEAR(any.x, late.x), "the renderer finds the player who moved");
     /* The game tick reads the same counts, then the pictures start from its pose. */
     const IN_ModernInput tick = IN_ModernInputRead(0);
     Test_Check(NEAR(tick.mouse.x, 40.0) && NEAR(tick.mouse.y, -20.0), "the tick step still holds the whole delta");
@@ -128,7 +126,6 @@ static void state_hands_the_picture_the_count_before_the_tick(void)
                "the tick step turns the view by the same angle the picture showed");
     late = IN_LookLateOffset(0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "after the tick the late offset is zero, so a turn is never doubled");
-    Test_Check(!IN_LookLatePrimary(&any) && any.x == 0.0, "no player moved after the tick");
 }
 
 /* One second of a steady glide at a matrix rate: every frame's counts reach the late latch and the tick step, and the turn
@@ -187,10 +184,11 @@ static void a_frame_no_view_read_drops_the_counts(void)
     IN_LookClear(0);
     IN_LookFrameBuilt();
     IN_ModernInputSample(0, still, still, (NativeMouseLook){-5120.0, -2400.0});
-    NativeMouseLook any;
-    Test_Check(IN_LookLatePrimary(&any) == 0, "a frame whose view took no mouse does not turn");
+    NativeMouseLook late = IN_LookLateOffset(0);
+    Test_Check(late.x == 0.0 && late.y == 0.0, "a frame whose view took no mouse does not turn");
     IN_LookFrameBuilt();
-    Test_Check(IN_LookLatePrimary(&any) == 0 && any.x == 0.0 && any.y == 0.0, "no view read them, so no picture turns");
+    late = IN_LookLateOffset(0);
+    Test_Check(late.x == 0.0 && late.y == 0.0, "no view read them, so no picture turns");
     const IN_ModernInput first = IN_ModernInputRead(0);
     Test_Check(first.mouse.x == 0.0 && first.mouse.y == 0.0, "and the first view does not start with a turn");
 
@@ -249,7 +247,8 @@ static void a_picture_keeps_to_the_room_of_the_view(void)
 
     (void)IN_ModernInputRead(0);
     IN_LookFrameBuilt();
-    Test_Check(IN_LookLatePrimary(&late) == 0, "a view that took no mouse holds still");
+    late = IN_LookLateOffset(0);
+    Test_Check(late.x == 0.0 && late.y == 0.0, "a view that took no mouse holds still");
 }
 
 int main(void)

@@ -160,9 +160,7 @@ static Steps run(int hz, bool glide, bool say) {
             EXPECT(R_FrameReplay(WIDTH, HEIGHT) == MOTECH_OK, "no frame to show again");
         const double phase = fmin(fmax((double)us * sim_hz / 1e6 + 1.0 - (double)ticks, 0.0), 1.0);
         EXPECT(R_FramePhaseSet(glide ? phase : 1.0) == MOTECH_OK, "no phase %g", phase);
-        NativeMouseLook late;
-        if (IN_LookLatePrimary(&late))
-            EXPECT(R_FrameLatch(late.x, late.y) == MOTECH_OK, "a turn was refused");
+        picture_latch();
         EXPECT(R_RendererApi()->end_frame(nullptr) == MOTECH_OK, "no picture");
         open = false;
 

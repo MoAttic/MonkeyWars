@@ -17,6 +17,7 @@
  */
 #include "renderer/r_plugin.h"
 
+#include "qcommon/com_seat.h"
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
@@ -70,6 +71,11 @@ typedef struct {
     R_TextureHandle handle;
 } FrameImage;
 
+/** The late latch turn of one player view, in radians to the right and up. */
+typedef struct Latch {
+    double yaw, pitch;
+} Latch;
+
 /** The recording of the frame in flight and the platform it is drawn on. */
 static struct {
     const R_HostSys *sys; /* the platform table, wrapped by r_smp.c when r_smp is 1 */
@@ -108,8 +114,7 @@ static struct {
     R_FramePacket packet;
     bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
     bool msaa_suppressed; /* supersampling holds the platform at one sample */
-    bool latched; /* the open frame holds a late latch camera offset */
-    double latch_yaw, latch_pitch; /* the offset in radians, spent when the frame ends */
+    Latch latches[COM_SEAT_MAX]; /* the late latch of each player view of the open frame, spent when the frame ends */
     float phase; /* where the picture stands between the last two ticks */
     float clock_passed; /* game frames from the clock of the frame to the picture */
 } frame;
@@ -649,7 +654,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
-    frame.latched = false;
+    memset(frame.latches, 0, sizeof frame.latches);
     frame.phase = 1.0f;
     frame.clock_passed = 0.0f;
     frame.in_frame = true;
@@ -674,17 +679,17 @@ int R_FrameClockSet(double passed) {
     return MOTECH_OK;
 }
 
-int R_FrameLatch(double yaw, double pitch) {
+int R_FrameLatch(int player, double yaw, double pitch) {
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    frame.latched = false;
+    if (player < 0 || player >= COM_SEAT_MAX)
+        return fail(MOTECH_ERR_INVALID, "the late latch names no player view");
+    frame.latches[player] = (Latch){0};
     if (!isfinite(yaw) || !isfinite(pitch))
         return fail(MOTECH_ERR_INVALID, "the late latch offset is not a finite turn");
     if (fabs(yaw) >= R_PLUGIN_LATCH_LIMIT || fabs(pitch) >= R_PLUGIN_LATCH_LIMIT)
         return MOTECH_ERR_UNSUPPORTED;
-    frame.latched = true;
-    frame.latch_yaw = yaw;
-    frame.latch_pitch = pitch;
+    frame.latches[player] = (Latch){.yaw = yaw, .pitch = pitch};
     return MOTECH_OK;
 }
 
@@ -785,7 +790,7 @@ static void pass_axes_store(const double shown[16], float m[16]) {
 
 /**
  * Says how far the camera of a pass turns from where the pass recorded it: back along the turn its eye made since the frame
- * before, to where the phase of the picture stands, and on by the late latch offset of the frame.
+ * before, to where the phase of the picture stands, and on by the late latch offset of its player.
  *
  * @param pass Recorded pass.
  * @param yaw Receives the radians to the right.
@@ -794,14 +799,16 @@ static void pass_axes_store(const double shown[16], float m[16]) {
  */
 static bool pass_turned(const R_Pass *pass, double *yaw, double *pitch) {
     const double rest = 1.0 - (double)frame.phase;
-    *yaw = (frame.latched ? frame.latch_yaw : 0.0) - rest * (double)pass->turn[0];
-    *pitch = (frame.latched ? frame.latch_pitch : 0.0) - rest * (double)pass->turn[1];
+    const bool seated = pass->view > 0U && pass->view <= COM_SEAT_MAX;
+    const Latch late = seated ? frame.latches[pass->view - 1U] : (Latch){0};
+    *yaw = late.yaw - rest * (double)pass->turn[0];
+    *pitch = late.pitch - rest * (double)pass->turn[1];
     return *yaw != 0.0 || *pitch != 0.0;
 }
 
 /**
  * Turns the camera of a perspective pass in place: back along the turn its eye made since the frame before, to where the phase
- * of the picture stands, and on by the late latch offset of the frame. The pass is the caller's copy: the recorded pass that a
+ * of the picture stands, and on by the late latch offset of its player. The pass is the caller's copy: the recorded pass that a
  * replay keeps is never written.
  *
  * @param pass Copy of a recorded pass.
@@ -858,7 +865,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
-    frame.latched = false;
+    memset(frame.latches, 0, sizeof frame.latches);
     frame.phase = 1.0f;
     frame.clock_passed = 0.0f;
     frame.in_frame = true;
@@ -1067,7 +1074,7 @@ int R_FrameEnd(R_FramePacket *packet) {
         return fail(MOTECH_ERR_INVALID, "no packet to finish the frame into");
     int status = build_commands();
     frame.in_frame = false;
-    frame.latched = false;
+    memset(frame.latches, 0, sizeof frame.latches);
     if (status == MOTECH_OK && !R_FramePacketCapture(packet, &frame.commands, R_TEXELS_BORROW))
         status = fail(MOTECH_ERR_NOMEM, "no memory to capture the frame packet");
     drop_recording();
@@ -1665,7 +1672,7 @@ static int api_end_frame(void *self) {
         return MOTECH_ERR_INVALID;
     const int built = build_commands();
     frame.in_frame = false;
-    frame.latched = false;
+    memset(frame.latches, 0, sizeof frame.latches);
     int status = built;
     uint32_t width = frame.width, height = frame.height;
     if (built == MOTECH_OK) {

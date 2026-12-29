@@ -338,7 +338,6 @@ static void look_refuses_non_numbers(void) {
                    IN_LookTakeStep(hostile[i]).x == 0.0);
         IN_LookClear(hostile[i]);
     }
-    TEST_CHECK(IN_LookLatePrimary(nullptr) == 0);
 }
 
 /**

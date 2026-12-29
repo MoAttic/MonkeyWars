@@ -3,13 +3,16 @@
  * @module A stick that turns the view, followed from the staged turn to the picture. A stick turns the view in ticks alone, so
  * a picture between two ticks must stand on the way between them. Each tick runs the real view angle and camera update and
  * builds a frame, and every picture is drawn by the real renderer at its phase with the late turn of the mouse on it. The clock
- * is a counter, so each run is the same.
+ * is a counter, so each run is the same. A watched bot turns its view in ticks alone as well, and in a split screen the mouse
+ * of a person turns the view of that person and no other.
  */
 #include "picture_host.h"
 
 #include "CAMERA/CAMERA_VIEW.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/FIXED_STEP.H"
 #include "in_look_host.h"
+#include "qcommon/com_seat.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 
@@ -55,7 +58,7 @@ static void build_frame(void) {
     }
     EXPECT(R_FrameBegin(WIDTH, HEIGHT) == MOTECH_OK, "no frame was built");
     for (int seat = 0; seat < seats; ++seat) {
-        Camera_WorldViewSet(seat, &view_cams[seat]);
+        Camera_WorldViewSet(Camera_PlayerOf(&view_cams[seat]), &view_cams[seat]);
         draw();
     }
     if (seats == 1) {
@@ -108,9 +111,7 @@ static Aim picture(double phase, int pass) {
     if (!open)
         EXPECT(R_FrameReplay(WIDTH, HEIGHT) == MOTECH_OK, "no frame to show again");
     EXPECT(R_FramePhaseSet(phase) == MOTECH_OK, "no phase %g", phase);
-    NativeMouseLook late;
-    if (IN_LookLatePrimary(&late))
-        EXPECT(R_FrameLatch(late.x, late.y) == MOTECH_OK, "a turn was refused");
+    picture_latch();
     EXPECT(R_RendererApi()->end_frame(nullptr) == MOTECH_OK, "no picture");
     open = false;
     Aim aim;
@@ -312,6 +313,111 @@ static void test_eased_layouts(void) {
     }
 }
 
+enum { BOT = 1, UNWATCHED = COM_SEAT_MAX - SEATS };
+
+static AiController brains[1 + UNWATCHED];
+static SharedPlayer crowd[UNWATCHED]; /* bots with no view, before the watched one in the list of players */
+static Shared_PlayerSettingsRecord crowd_records[UNWATCHED];
+static struct ControllerProfile no_pad; /* the pad record of a bot, which is none of the pads of this machine */
+
+/** Makes a player one the bot AI drives. */
+static void drive(SharedPlayer *player, int brain) {
+    brains[brain] = (AiController){0};
+    player->controller = &no_pad;
+    player->computerControlled = 1;
+    player->aiController = &brains[brain];
+}
+
+/** A person in the first view and a watched bot in the second, whose seat lies past the person and the bots nobody watches. */
+static void stand_with_bot(int unwatched) {
+    stand(SEATS, 60.0);
+    view_records[BOT].profileMode = 1;
+    view_records[BOT].sensitivity = view_records[BOT].yawSensitivity = 128;
+    drive(&view_players[BOT], 0);
+    SharedPlayer *last = &view_players[0];
+    for (int i = 0; i < unwatched; ++i) {
+        crowd[i] = (SharedPlayer){.record = &crowd_records[i]};
+        drive(&crowd[i], 1 + i);
+        last->next = &crowd[i];
+        last = &crowd[i];
+    }
+    last->next = &view_players[BOT];
+    EXPECT(Camera_PlayerOf(&view_cams[BOT]) == 1 + unwatched, "the bot sits in seat %d and not %d",
+           Camera_PlayerOf(&view_cams[BOT]), 1 + unwatched);
+}
+
+/** One tick of the pair. The bot decides on every second tick alone and its last command stands on the others. */
+static void tick_pair(bool decides, float stick, NativeMouseLook mouse) {
+    SharedPlayer *const bot = &view_players[BOT];
+    R_InterpGlobalBeginTick();
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, mouse);
+    IN_LookStage(0, IN_ModernInputRead(0).turn, (NativeMouseLook){0});
+    view_pass_look(0);
+    if (decides) {
+        bot->stick = stick;
+        bot->pitchInput = -stick;
+        Player_CommandPass(bot);
+    } else {
+        Player_CommandRepeat(bot);
+    }
+    for (int seat = 0; seat < SEATS; ++seat) {
+        Player_UpdateViewAngles(&view_players[seat], &bodies[seat], &tuning, g_frameElapsedTime);
+        Player_UpdatePlayerCamera(&view_players[seat], &bodies[seat]);
+    }
+    build_frame();
+    IN_LookFrameBuilt();
+}
+
+/** The view of a watched bot is on the way of its own turn in every picture, and turns as far in a tick between two decisions
+ * as in a tick with one, so the slower clock of the bot shows no step. */
+static void test_watched_bot_turns_on_the_way(int unwatched) {
+    double turned[4];
+    stand_with_bot(unwatched);
+    tick_pair(true, 0.0f, (NativeMouseLook){0});
+    for (int i = 0; i < 4; ++i) {
+        const Aim from = {bodies[BOT].yaw, view_players[BOT].pitch};
+        tick_pair(i % 2 == 0, 0.5f, (NativeMouseLook){0});
+        const Aim to = {bodies[BOT].yaw, view_players[BOT].pitch};
+        turned[i] = to.yaw - from.yaw;
+        EXPECT(turned[i] > 1e-3 && to.pitch - from.pitch > 1e-4, "tick %d turns the bot by %g and %g", i, turned[i],
+               to.pitch - from.pitch);
+        EXPECT(fabs(turned[i] - turned[0]) < 1e-5, "tick %d turns by %g and the first by %g", i, turned[i], turned[0]);
+        for (int at = 0; at <= PHASES; at += PHASES / 2) {
+            const double phase = (double)at / PHASES;
+            const Aim aim = picture(phase, BOT), still = picture(phase, 0);
+            EXPECT(fabs(aim.yaw - (from.yaw + turned[i] * phase)) < NEAR_ENOUGH &&
+                       fabs(aim.pitch - (from.pitch + (to.pitch - from.pitch) * phase)) < NEAR_ENOUGH,
+                   "at phase %g the bot looks at %g, %g", phase, aim.yaw, aim.pitch);
+            EXPECT(fabs(still.yaw) < NEAR_ENOUGH && fabs(still.pitch) < NEAR_ENOUGH, "the bot turns the person to %g", still.yaw);
+        }
+    }
+}
+
+/** The mouse of the person turns the view of the person before the next tick, and never the view of the bot beside it. */
+static void test_mouse_leaves_the_bot(int unwatched) {
+    const NativeMouseLook right = {100.0, -40.0};
+    stand_with_bot(unwatched);
+    tick_pair(true, 0.0f, (NativeMouseLook){0});
+    IN_LookWaiting(0, right);
+    const Aim person = picture(1.0, 0), bot = picture(1.0, BOT);
+    EXPECT(fabs(person.yaw - right.x * UNIT) < NEAR_ENOUGH && fabs(person.pitch + right.y * UNIT) < NEAR_ENOUGH,
+           "the mouse turns its view to %g, %g", person.yaw, person.pitch);
+    EXPECT(fabs(bot.yaw) < NEAR_ENOUGH && fabs(bot.pitch) < NEAR_ENOUGH, "the mouse pulls the bot to %g, %g", bot.yaw, bot.pitch);
+}
+
+/** Two people with a mouse each turn their own views in one picture. */
+static void test_two_mice(void) {
+    static const NativeMouseLook rest[SEATS] = {{0}}, counts[SEATS] = {{100.0, 0.0}, {-60.0, 0.0}};
+    stand(SEATS, 60.0);
+    tick(rest, (NativeMouseLook){0});
+    for (int seat = 0; seat < SEATS; ++seat)
+        IN_LookWaiting(seat, counts[seat]);
+    for (int seat = 0; seat < SEATS; ++seat) {
+        const Aim aim = picture(1.0, seat);
+        EXPECT(fabs(aim.yaw - counts[seat].x * UNIT) < NEAR_ENOUGH, "seat %d looks at %g", seat, aim.yaw);
+    }
+}
+
 int main(void) {
     picture_start();
     test_held_stick_turns_evenly();
@@ -322,5 +428,10 @@ int main(void) {
     test_end_of_the_range();
     test_split_views();
     test_eased_layouts();
+    for (int unwatched = 0; unwatched <= UNWATCHED; ++unwatched) { /* the bot in every seat but the first */
+        test_watched_bot_turns_on_the_way(unwatched);
+        test_mouse_leaves_the_bot(unwatched);
+    }
+    test_two_mice();
     return picture_finish("stick turn");
 }

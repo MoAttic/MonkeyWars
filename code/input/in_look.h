@@ -75,12 +75,14 @@ typedef struct {
  * with no such call has a view that holds still, as in a cooldown or a ride, so no late offset turns its pictures. */
 void IN_LookViewTurned(int player, IN_LookRoom room);
 
-/* How far a stick or a look button turned the view of a player in the tick, in radians as the view moved: yaw (right is
- * positive) in x, pitch (up is positive) in y. A stick turns the view in ticks alone, so the pictures until the next frame
- * show this turn on the way (R_ViewStepSet). The mouse is no part of it: every picture has the whole mouse turn already. The
- * end of the built frame (IN_LookFrameBuilt) drops it, so a view that no stick turned has none. */
-void IN_LookViewStepSet(int player, NativeMouseLook step);
-NativeMouseLook IN_LookViewStep(int player);
+/* How far a stick, a look button or the bot that plays a seat turned the view of that seat in the tick, in radians as the view
+ * moved: yaw (right is positive) in x, pitch (up is positive) in y. They turn the view in ticks alone, so the pictures until
+ * the next frame show this turn on the way (R_ViewStepSet). The mouse is no part of it: every picture has the whole mouse turn
+ * already. A seat is a view of the split screen below COM_SEAT_MAX, as Camera_PlayerOf gives it: the port of a local player,
+ * and a place past the ports for a watched bot. The end of the built frame (IN_LookFrameBuilt) drops it, so a view that
+ * nothing turned has none. */
+void IN_LookViewStepSet(int seat, NativeMouseLook step);
+NativeMouseLook IN_LookViewStep(int seat);
 
 /* The mouse units polled since the last tick, which the next tick samples. Each poll replaces what the poll before gave. */
 void IN_LookWaiting(int player, NativeMouseLook mouse);
@@ -88,10 +90,9 @@ void IN_LookWaiting(int player, NativeMouseLook mouse);
 /* Late latch, for the renderer. The mouse turn in radians since the game last read the mouse for a frame it builds, the
  * counts still waiting for a tick included: yaw (right is positive) in x, pitch (up is positive) in y. It is an offset from
  * the pose of the built frame, which is not interpolated, so it is exactly the counts that frame lacks at any picture rate
- * and a turn is never doubled. It never goes past the room of the view, so the next built frame takes nothing back. */
+ * and a turn is never doubled. It never goes past the room of the view, so the next built frame takes nothing back. It turns the
+ * view of this player alone (R_FrameLatch). */
 NativeMouseLook IN_LookLateOffset(int player);
-/* The offset of the first player whose offset is not zero, 1 when there is one, else 0 with a zero offset. */
-int IN_LookLatePrimary(NativeMouseLook *offset);
 
 /* The turn damping of the marker spring. The raw look has none, so it is always 1. */
 float IN_TurnSpringScaleNow(void);

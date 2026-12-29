@@ -605,8 +605,10 @@ static bool same_table(const R_Mesh *last, const R_Mesh *next) {
            (uint64_t)last->index_count + next->index_count <= UINT32_MAX;
 }
 
-/* True when both passes are placed on the same part of the target, in the same fog. */
+/* True when both passes are placed on the same part of the target, in the same view and fog. */
 static bool same_place(const R_Pass *last, const R_Pass *next) {
+    if (last->view != next->view)
+        return false;
     if (!floats_equal(last->projection.matrix, next->projection.matrix, 16) || !floats_equal(last->step, next->step, 3) ||
         !floats_equal(last->turn, next->turn, 2))
         return false;

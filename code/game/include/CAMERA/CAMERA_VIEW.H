@@ -53,8 +53,8 @@ const CameraViewState *Camera_ActiveViewState(void);
 int Camera_PlayerOf(const void *camera);
 
 /**
- * Makes the world view of a camera the active view of the draws, with how far its eye moved and a stick turned it since the
- * frame before. A view the renderer refuses stops the run.
+ * Makes the world view of a camera the active view of the draws, with how far its eye moved and a stick or its bot turned
+ * it since the frame before. A view the renderer refuses stops the run.
  * @param player Zero based player index below COM_SEAT_MAX.
  * @param camera The gameplay camera, updated this frame.
  */

@@ -321,6 +321,9 @@ typedef struct R_Pass {
     /* How far the eye turned to the right and up since the frame before, in radians, by what turns it in ticks alone. A picture
      * between two frames looks that much of the way. Zero for a pass of something held to the camera. */
     float turn[2];
+    /* The player view the pass is seen through, counted from 1, or 0 for a pass of no player. The late turn of a player
+     * (R_FrameLatch) turns the passes of that view alone. */
+    uint32_t view;
     /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */

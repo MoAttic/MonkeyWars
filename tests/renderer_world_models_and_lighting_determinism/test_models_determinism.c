@@ -282,7 +282,7 @@ static uint64_t scene_scenario(const void *input) {
                    api->end_frame(api->self) == MOTECH_OK && rendered == shown,
                "a replay draws the same bits");
     Test_Check(R_FrameReplay(s->at.width, s->at.height) == MOTECH_OK &&
-                   R_FrameLatch(0.25, -0.125) == MOTECH_OK &&
+                   R_FrameLatch(0, 0.25, -0.125) == MOTECH_OK &&
                    api->end_frame(api->self) == MOTECH_OK && rendered != shown,
                "a latched replay turns the view");
     det_u64(&d, rendered);

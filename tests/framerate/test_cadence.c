@@ -5,6 +5,7 @@
  * and again at r_smp 1, and the latch turns the presented pass without touching the pass the frame keeps. No expected
  * value comes from a table: each one is derived from the rate of the row. */
 #include "motech/interp.h"
+#include "qcommon/com_seat.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
 #include "test_check.h"
@@ -256,6 +257,7 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     static const R_Batch batch = {0, 3, 0, 0};
     R_Pass pass;
     R_PassInit(&pass);
+    pass.view = 1;
     pass.has_mesh = true;
     pass.mesh = (R_Mesh){.vertices = vertices,
                          .vertex_count = 3,
@@ -276,11 +278,13 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     static_assert(sizeof pass.projection.matrix == sizeof built, "the projection is 4 by 4 floats");
     Test_Check(same_matrix(pass.projection.matrix, built), "the fixture lens is the one the check derives from");
 
-    Test_Check(R_FrameLatch(yaw, pitch) != MOTECH_OK, "a latch outside a frame is refused");
+    Test_Check(R_FrameLatch(0, yaw, pitch) != MOTECH_OK, "a latch outside a frame is refused");
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK, "the world frame records");
-    Test_Check(R_FrameLatch(NAN, 0.0) != MOTECH_OK && R_FrameLatch(0.0, INFINITY) != MOTECH_OK, "a latch that is not finite is refused");
-    Test_Check(R_FrameLatch(1.5, 0.0) != MOTECH_OK && R_FrameLatch(0.0, -1.5) != MOTECH_OK, "a turn of 1.5 radians is refused");
-    Test_Check(R_FrameLatch(yaw, pitch) == MOTECH_OK, "a late latch is taken inside a frame");
+    Test_Check(R_FrameLatch(0, NAN, 0.0) != MOTECH_OK && R_FrameLatch(0, 0.0, INFINITY) != MOTECH_OK, "a latch that is not finite is refused");
+    Test_Check(R_FrameLatch(0, 1.5, 0.0) != MOTECH_OK && R_FrameLatch(0, 0.0, -1.5) != MOTECH_OK, "a turn of 1.5 radians is refused");
+    Test_Check(R_FrameLatch(-1, yaw, pitch) == MOTECH_ERR_INVALID && R_FrameLatch(COM_SEAT_MAX, yaw, pitch) == MOTECH_ERR_INVALID,
+               "a latch of no player view is refused");
+    Test_Check(R_FrameLatch(0, yaw, pitch) == MOTECH_OK, "a late latch is taken inside a frame");
     atomic_store(&shown_set, false);
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the latched frame presents");
     R_SmpDrain();
@@ -292,8 +296,8 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
         Test_Check(fabs((double)shown_matrix[i] - expected[i]) <= 1e-5, "the presented pass is the view at the turn");
 
     /* a turn too wide for the built frame, here the jump of a pointer from the middle of the screen, shows the view as built */
-    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(yaw, pitch) == MOTECH_OK &&
-                   R_FrameLatch(-2.234021, 1.047198) == MOTECH_ERR_UNSUPPORTED,
+    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(0, yaw, pitch) == MOTECH_OK &&
+                   R_FrameLatch(0, -2.234021, 1.047198) == MOTECH_ERR_UNSUPPORTED,
                "a wide turn is refused after a small one");
     atomic_store(&shown_set, false);
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame of the refused turn presents");
@@ -307,17 +311,41 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     R_SmpDrain();
     Test_Check(atomic_load(&shown_set) && same_matrix(shown_matrix, built),
                "a replay with no latch draws the world as it was built");
-    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(-yaw, -pitch) == MOTECH_OK, "the replay latches its own turn");
+    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(0, -yaw, -pitch) == MOTECH_OK, "the replay latches its own turn");
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the second latched replay presents");
     R_SmpDrain();
     lens_at(-yaw, -pitch, expected);
     for (int i = 0; i < 16; ++i)
         Test_Check(fabs((double)shown_matrix[i] - expected[i]) <= 1e-5, "a replay turns by the turn it holds, not the one before");
 
+    /* the turn of one player leaves the view of another and a pass of no player as they were built */
+    static const uint32_t others[] = {0, 2, COM_SEAT_MAX, COM_SEAT_MAX + 1, UINT32_MAX};
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; ++i) {
+        pass.view = others[i];
+        Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK &&
+                       R_FrameLatch(0, yaw, pitch) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
+                   "another view presents under a turn");
+        R_SmpDrain();
+        Test_Check(same_matrix(shown_matrix, built), "a turn of the first player turns no other view");
+    }
+    /* with a turn for every player at once, the view of each seat turns by its own */
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        pass.view = (uint32_t)seat + 1U;
+        Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK, "the view of a seat records");
+        for (int player = 0; player < COM_SEAT_MAX; ++player)
+            Test_Check(R_FrameLatch(player, 0.01 * (player + 1), -0.005 * (player + 1)) == MOTECH_OK, "each player has a turn");
+        Test_Check(api->end_frame(api->self) == MOTECH_OK, "the view of a seat presents");
+        R_SmpDrain();
+        lens_at(0.01 * (seat + 1), -0.005 * (seat + 1), expected);
+        for (int i = 0; i < 16; ++i)
+            Test_Check(fabs((double)shown_matrix[i] - expected[i]) <= 1e-5, "a view turns by the turn of its own player");
+    }
+    pass.view = 1;
+
     /* a pass held to the camera stays where it is on screen, lit or not */
     pass.held = true;
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK &&
-                   R_FrameLatch(yaw, pitch) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
+                   R_FrameLatch(0, yaw, pitch) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
                "a held pass presents under a turn");
     R_SmpDrain();
     Test_Check(same_matrix(shown_matrix, built), "a held pass does not turn");
@@ -339,7 +367,7 @@ static int check_presents(const TestMatrixRate *rate, void *user) {
     const uint32_t drawn = atomic_load(&rendered), shown = atomic_load(&presented);
     for (unsigned i = 0; i < renders; ++i) {
         Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK, "a render begins a fresh picture");
-        Test_Check(R_FrameLatch(0.0001 * (double)(i % 7), 0.0) == MOTECH_OK, "a render latches its turn");
+        Test_Check(R_FrameLatch(0, 0.0001 * (double)(i % 7), 0.0) == MOTECH_OK, "a render latches its turn");
         Test_Check(api->end_frame(api->self) == MOTECH_OK, "a render presents");
     }
     R_SmpDrain();

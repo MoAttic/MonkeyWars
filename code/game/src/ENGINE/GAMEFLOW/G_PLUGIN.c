@@ -16,6 +16,7 @@
 
 #include "game/g_public.h"
 #include "input/in_look.h"
+#include "input/in_players.h"
 #include "motech/engine.h"
 #include "motech/input.h"
 #include "motech/interp.h"
@@ -195,6 +196,34 @@ double G_FrameClockPassed(double alpha) {
     return Game_AuthoredPassed(alpha);
 }
 
+/**
+ * Late latch: the turn the built frame lacks is put on it at present, on top of the world as built. Each input device of this
+ * machine turns the view of its own seat alone, which is the seat of its number (Com_SplitPortOf). Every other seat, as that of
+ * a watched bot, has no device and no late turn. A turn the renderer refuses leaves the view as built: the next built frame holds
+ * the whole turn, so no motion is lost.
+ * @param module The game module.
+ */
+static void latch_views(GameModule *module) {
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        const NativeMouseLook turn = IN_LookLateOffset(player);
+        if (turn.x == 0.0 && turn.y == 0.0) {
+            continue;
+        }
+        const int latched = R_FrameLatch(player, turn.x, turn.y);
+        if (latched == MOTECH_OK || module->saidUnlatched) {
+            continue;
+        }
+        module->saidUnlatched = true;
+        char message[160];
+        const int length = snprintf(message, sizeof message, "late latch refused (%s), the picture stays as built: %.6f, %.6f",
+                                    motech_status_name(latched), turn.x, turn.y);
+        /* The numbers come last, so a turn too long to print is cut and the reason still stands. */
+        if (length > 0) {
+            module->host->log(module->host, MOTECH_LOG_INFO, message);
+        }
+    }
+}
+
 void G_Render(void *self, double alpha) {
     GameModule *module = self;
     if (!(module->fixedDt > 0.0)) {
@@ -219,22 +248,7 @@ void G_Render(void *self, double alpha) {
     if (!Hud_FrameIsOpen()) {
         return;
     }
-    /* Late latch: the turn the built frame lacks is put on it at present, on top of the world as built. A turn the renderer
-     * refuses leaves the picture as built: the next built frame holds the whole turn, so no motion is lost. */
-    NativeMouseLook turn;
-    if (IN_LookLatePrimary(&turn) != 0) {
-        const int latched = R_FrameLatch(turn.x, turn.y);
-        if (latched != MOTECH_OK && !module->saidUnlatched) {
-            module->saidUnlatched = true;
-            char message[160];
-            const int length = snprintf(message, sizeof message, "late latch refused (%s), the picture stays as built: %.6f, %.6f",
-                                        motech_status_name(latched), turn.x, turn.y);
-            /* The numbers come last, so a turn too long to print is cut and the reason still stands. */
-            if (length > 0) {
-                module->host->log(module->host, MOTECH_LOG_INFO, message);
-            }
-        }
-    }
+    latch_views(module);
     Hud_FramePublish(++module->renderedFrames, window.alpha);
     G_PictureShown();
 }

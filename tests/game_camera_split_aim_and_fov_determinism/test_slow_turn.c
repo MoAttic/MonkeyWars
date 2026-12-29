@@ -49,6 +49,7 @@ static void build_frame(void) {
     static const R_Batch batch = {.index_count = 3};
     R_Pass pass;
     R_PassInit(&pass);
+    pass.view = 1;
     pass.has_mesh = true;
     pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 3, .indices = indices, .index_count = 3,
                          .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
@@ -164,9 +165,7 @@ static Seen run(const Turn *turn, int hz) {
         }
         if (!open)
             EXPECT(R_FrameReplay(WIDTH, HEIGHT) == MOTECH_OK, "no frame to show again");
-        NativeMouseLook late;
-        if (IN_LookLatePrimary(&late))
-            EXPECT(R_FrameLatch(late.x, late.y) == MOTECH_OK, "a slow turn was refused");
+        picture_latch();
         EXPECT(R_RendererApi()->end_frame(nullptr) == MOTECH_OK, "no picture");
         open = false;
 
@@ -232,8 +231,8 @@ static void test_held_views(void) {
     const SDL_Event event = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .xrel = 9.0f}};
     IN_SdlEvent(&event);
     (void)InTest_Frame();
-    NativeMouseLook late;
-    EXPECT(IN_LookLatePrimary(&late) == 0, "a view that cannot turn shows %g radians", late.x);
+    const NativeMouseLook late = IN_LookLateOffset(0);
+    EXPECT(late.x == 0.0 && late.y == 0.0, "a view that cannot turn shows %g radians", late.x);
     EXPECT(R_RendererApi()->end_frame(nullptr) == MOTECH_OK, "no picture");
 }
 

@@ -28,7 +28,7 @@ enum { TICK_HZ = 60 };
 
 static const MoTechGameModApi *game;
 static bool view_reads; /* the faked game step has a view that reads the mouse */
-static int latch_calls, latch_status, published, counted, logged;
+static int latch_calls, latch_player, latch_status, published, counted, logged;
 static double latch_yaw, latch_pitch, clock_seconds;
 
 /* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here is reserved. */
@@ -36,7 +36,7 @@ static double latch_yaw, latch_pitch, clock_seconds;
     type fake_##symbol(__VA_ARGS__) __asm__("__wrap_" #symbol); \
     type fake_##symbol(__VA_ARGS__)
 
-int real_R_FrameLatch(double yaw, double pitch) __asm__("__real_R_FrameLatch");
+int real_R_FrameLatch(int player, double yaw, double pitch) __asm__("__real_R_FrameLatch");
 
 FAKE(int, Cache_LoadStart, void) {
     return MOTECH_OK;
@@ -82,11 +82,12 @@ FAKE(void, G_PictureShown, void) {
 }
 
 /* The renderer's own answer, kept for the checks. */
-FAKE(int, R_FrameLatch, double yaw, double pitch) {
+FAKE(int, R_FrameLatch, int player, double yaw, double pitch) {
     ++latch_calls;
+    latch_player = player;
     latch_yaw = yaw;
     latch_pitch = pitch;
-    latch_status = real_R_FrameLatch(yaw, pitch);
+    latch_status = real_R_FrameLatch(player, yaw, pitch);
     return latch_status;
 }
 
@@ -155,6 +156,7 @@ static bool picture_turns(void) {
     game->render(game->self, 0.0);
     TEST_CHECK(published == shown + 1); /* every picture is shown, whatever the turn */
     TEST_CHECK(counted == published);   /* and the frame rate counter counts it, with or without a new built frame */
+    TEST_CHECK(latch_calls <= calls + 1 && latch_player == 0); /* the one player who moved turns that player's view alone */
     return latch_calls > calls && latch_status == MOTECH_OK;
 }
 

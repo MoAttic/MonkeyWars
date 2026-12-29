@@ -2064,12 +2064,12 @@ f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
     return heading;
 }
 
-/* Says how far a stick turned the view of a player on this machine in the tick, for the pictures on the way to it. Only the
-   view through the eyes of the player turns with these angles. */
+/* Says how far the tick turned the view of a person or of a watched bot, for the pictures on the way to it. The seat is the one
+   the camera gives to Camera_WorldViewSet, which a bot has without a pad. Only the view through the eyes of the player turns
+   with these angles. */
 static void Player_StepView(const SharedPlayer *player, NativeMouseLook step) {
-    const int port = Port_LocalControllerPort((const struct ControllerProfile *)player->controller);
-    if (port >= 0 && player->controlKind == 1) {
-        IN_LookViewStepSet(port, step);
+    if (player->view != nullptr && player->controlKind == 1) {
+        IN_LookViewStepSet(Camera_PlayerOf(player->view), step);
     }
 }
 

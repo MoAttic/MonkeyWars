@@ -81,8 +81,9 @@ int S_VoicePitch(int voice, float pitch)
     return take(voice, &told[voice].pitch, pitch);
 }
 
-int S_VoiceStop(int voice)
+int S_VoiceStop(int voice, uint32_t release_us)
 {
+    (void)release_us;
     told[voice].live = false;
     return MOTECH_OK;
 }
@@ -118,7 +119,7 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 static int read_table(const MoTechHost *host, const char *path, void **data, size_t *size)
 {
     static char table[] = "{\"cues\":[{\"id\":7,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,\"loop_end\":64,"
-                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":2}],\"tracks\":[]}";
+                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":2,\"release_us\":0}],\"tracks\":[]}";
     (void)host;
     (void)path;
     *data = table;
@@ -167,7 +168,7 @@ static void check_camera_turn(void)
     S_ListenerSet(0, ORIGIN, EAST);
     S_EventsUpdate();
     const float side = told[voice].pan;
-    CHECK(fabsf(side) > 0.99f);
+    CHECK(side < -0.99f); /* drawn mirrored in X, what lies ahead of a head that turns to +X goes left */
 
     const float west[3] = {-1.0f, 0.0f, 0.0f};
     S_ListenerSet(0, ORIGIN, west);
@@ -247,7 +248,8 @@ static void check_posts_deltas(void)
     }
     float gain;
     float pan;
-    const MoTechSpatialListener turned = {.forward = {sinf(0.5f), 0.0f, cosf(0.5f)}, .up = {0.0f, 1.0f, 0.0f}};
+    /* S_EventPlace takes the world of the picture, which is the game world mirrored in X */
+    const MoTechSpatialListener turned = {.forward = {-sinf(0.5f), 0.0f, cosf(0.5f)}, .up = {0.0f, 1.0f, 0.0f}};
     const float ahead[3] = {0.0f, 0.0f, 500.0f};
     CHECK(S_EventPlace(&turned, 1, ahead, 1.0f, S_FALLOFF_PLAIN, &gain, &pan) == MOTECH_OK);
     CHECK(fabsf(told[slow].pan - pan) < 0.002f && fabsf(told[slow].gain - gain) < 0.002f);

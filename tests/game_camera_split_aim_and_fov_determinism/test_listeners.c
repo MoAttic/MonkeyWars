@@ -29,7 +29,7 @@ int S_PlayFile(const char *, uint32_t, float gain, float pan, bool) {
     return ++voice_last;
 }
 
-int S_VoiceStop(int) {
+int S_VoiceStop(int, uint32_t) {
     return MOTECH_OK;
 }
 
@@ -109,7 +109,7 @@ void Cache_DrainAndCompactResources(s32) {
 static int read_table(const MoTechHost *, const char *, void **data, size_t *size) {
     static char table[] = "{\"cues\":[{\"id\":1840,\"path\":\"a\",\"gain\":1,\"loop\":false,"
                           "\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,"
-                          "\"swing_reach\":0,\"falloff\":2}],\"tracks\":[]}";
+                          "\"swing_reach\":0,\"falloff\":2,\"release_us\":0}],\"tracks\":[]}";
     *data = table;
     *size = sizeof table - 1;
     return MOTECH_OK;

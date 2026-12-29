@@ -517,28 +517,167 @@ static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, boo
                                     .cells = {words, plate.y, plate.x + plate.w - words, plate.h}});
 }
 
+/** Finds the id of the emblem of a team. One fighter at a time chooses in a corner, so the corner names it. */
+static int team_id(int seat, int team) {
+    return UI_SELECT_ID_CHARACTER_TEAM + UI_SELECT_TEAMS * seat_corner(seat) + team;
+}
+
+/** The emblems of the team step: how many show at once, their side and the way to the next one, in cells. */
+enum { TEAMS_SHOWN = 4 };
+static constexpr float TEAM_SIDE = 13.0f, TEAM_PITCH = 16.0f;
+/** The panel of the team step of a person along the foot of the portrait: its height, and the rows of its word and its emblems. */
+static constexpr float TEAM_PANEL = 28.0f, TEAM_WORD = 9.0f, TEAM_ROW = 11.5f;
+/** The emblem of a fighter who is ready, across a whole bay and across half of one, and the stripe over the READY badge. */
+static constexpr float TEAM_MARK = 16.0f, TEAM_MARK_HALF = 13.0f, TEAM_STRIPE = 2.0f;
+/** The strokes of the corners around the emblem under the cursor. */
+static constexpr float TEAM_CORNER = 3.5f, TEAM_CORNER_WIDE = 0.8f;
+/** The alpha of an emblem out of the cursor. */
+enum { TEAM_ALPHA_IDLE = 115 };
+/** The gold of the cursor corners and of the line over the panel, and the panel behind the emblems, as 0xRRGGBB. */
+enum { TEAM_GOLD = 0xF2A01E, TEAM_LINE = 0x8A6A28, TEAM_BACK = 0x0B0D11 };
+
+/**
+ * Adds the emblem of a team, or its square for a team that has none.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The part of the bay it stands in, whose growth it takes.
+ * @param cells Its box.
+ * @param team The team.
+ * @param alpha The draw alpha.
+ */
+static void add_emblem(PageNodes *page, int seat, const SeatPart *part, MwuiCells cells, int team, int alpha) {
+    const TeamLook look = Team_Look((uint32_t)team);
+    if (look.emblem != nullptr) {
+        MwuiNode emblem = picture(look.emblem, cells, alpha);
+        emblem.grow = part->grow;
+        add_seat(page, seat, emblem);
+        return;
+    }
+    const MwuiCells inner = {cells.x + 0.7f, cells.y + 0.7f, cells.w - 1.4f, cells.h - 1.4f};
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = 0xF4F4F4, .alpha = alpha, .grow = part->grow, .cells = cells});
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = look.rgb, .alpha = alpha, .grow = part->grow, .cells = inner});
+}
+
+/** Adds gold corners around a box. */
+static void add_gold_corners(PageNodes *page, int seat, const SeatPart *part, MwuiCells box) {
+    const float x1 = box.x + box.w, y1 = box.y + box.h;
+    for (int i = 0; i < 4; i++) {
+        const float x = i % 2 ? x1 : box.x, y = i / 2 ? y1 : box.y;
+        const float across = i % 2 ? x - TEAM_CORNER : x, down = i / 2 ? y - TEAM_CORNER : y;
+        add_part_fill(page, seat, part, (MwuiCells){across, i / 2 ? y - TEAM_CORNER_WIDE : y, TEAM_CORNER, TEAM_CORNER_WIDE}, TEAM_GOLD);
+        add_part_fill(page, seat, part, (MwuiCells){i % 2 ? x - TEAM_CORNER_WIDE : x, down, TEAM_CORNER_WIDE, TEAM_CORNER}, TEAM_GOLD);
+    }
+}
+
+/**
+ * Adds the emblems a seat chooses its team from, four at a time around the one under the cursor. Left and right walk through every
+ * team. A button with no area stands for the team before the first one on show and for the one after the last.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The part of the bay they stand in.
+ * @param teams How many teams there are.
+ * @param chosen The team under the cursor.
+ * @param at The corner of the first emblem.
+ * @param columns How many stand in a row.
+ */
+static void add_team_choice(PageNodes *page, int seat, const SeatPart *part, int teams, int chosen, MwuiCells at, int columns) {
+    static MwuiStep steps[UI_SELECT_PLAYERS][TEAMS_SHOWN];
+    const int first = chosen / TEAMS_SHOWN * TEAMS_SHOWN;
+    const int end = first + TEAMS_SHOWN < teams ? first + TEAMS_SHOWN : teams;
+    for (int team = first; team < end; team++) {
+        const int place = team - first;
+        const MwuiCells box = {at.x + TEAM_PITCH * (float)(place % columns), at.y + TEAM_PITCH * (float)(place / columns), TEAM_SIDE,
+                               TEAM_SIDE};
+        MwuiStep *step = &steps[seat_corner(seat)][place];
+        *step = (MwuiStep){.left = team_id(seat, (team + teams - 1) % teams), .right = team_id(seat, (team + 1) % teams),
+                           .up = place >= columns ? team_id(seat, team - columns) : 0,
+                           .down = team + columns < end ? team_id(seat, team + columns) : 0};
+        add_emblem(page, seat, part, box, team, team == chosen ? 0 : TEAM_ALPHA_IDLE);
+        if (team == chosen) {
+            add_gold_corners(page, seat, part, (MwuiCells){box.x - 1.2f, box.y - 1.2f, box.w + 2.4f, box.h + 2.4f});
+        }
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = team_id(seat, team), .bare = 1, .step = step, .grow = part->grow,
+                                        .cells = box});
+    }
+    const int past[2] = {(first + teams - 1) % teams, end % teams};
+    for (int i = 0; teams > TEAMS_SHOWN && i < 2; i++) {
+        if (i == 0 || past[1] != past[0]) {
+            add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = team_id(seat, past[i]), .bare = 1, .step = &k_no_step,
+                                            .cells = {at.x, at.y, 0, 0}});
+        }
+    }
+}
+
+/** Adds the word over the emblems. */
+static void add_team_word(PageNodes *page, int seat, const SeatPart *part, float y) {
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.team", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
+                                    .align = MWUI_ALIGN_CENTRE, .grow = part->grow, .cells = {part->cells.x, y, part->cells.w, TEAM_WORD}});
+}
+
+/** Adds the team step of a person: a panel along the foot of the portrait with the emblems in a row. */
+static void add_team_panel(PageNodes *page, int seat, const SeatPart *part, const UI_SelectSeat *entry, int teams) {
+    const MwuiCells bay = part->cells;
+    const float y = bay.y + bay.h - TEAM_PANEL;
+    const float across = TEAM_PITCH * (float)(TEAMS_SHOWN - 1) + TEAM_SIDE;
+    add_part_fill(page, seat, part, (MwuiCells){bay.x, y, bay.w, TEAM_PANEL}, TEAM_BACK);
+    add_part_fill(page, seat, part, (MwuiCells){bay.x, y, bay.w, 0.5f}, TEAM_LINE);
+    add_team_word(page, seat, part, y + 1.0f);
+    add_team_choice(page, seat, part, teams, entry->team, (MwuiCells){bay.x + 0.5f * (bay.w - across), y + TEAM_ROW, 0, 0}, TEAMS_SHOWN);
+}
+
+/** Adds the emblem of a fighter who is ready over the foot of its portrait, and the stripe of its team along the READY badge. */
+static void add_team_mark(PageNodes *page, int seat, const SeatPart *part, bool half, float foot, int team) {
+    const MwuiCells bay = part->cells;
+    const float side = half ? TEAM_MARK_HALF : TEAM_MARK, badge = bay.y + bay.h - READY_HIGH;
+    add_part_fill(page, seat, part, (MwuiCells){bay.x, badge - TEAM_STRIPE, bay.w, TEAM_STRIPE}, Team_Look((uint32_t)team).rgb);
+    add_emblem(page, seat, part, (MwuiCells){bay.x + bay.w - side - 1.0f, bay.y + bay.h - foot - side - 1.0f, side, side}, team, 0);
+}
+
 /** The plates of the level of a bot: the height of one and the way to the next. The lowest stands on the foot of the bay. */
 static constexpr float LEVEL_HIGH = 12.5f, LEVEL_PITCH = 13.5f;
 /** The alpha of the words of a level its fighter does not play on. */
 enum { LEVEL_SHUT_ALPHA = 60 };
 
+/** Finds the next level a bot plays on from one, up or down, or 0 for none. */
+static int level_beside(const UI_SelectSeat *entry, int seat, int level, int way) {
+    for (int next = level + way; next >= 0 && next < UI_SELECT_LEVELS; next += way) {
+        if (entry->levels[next]) {
+            return UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + next;
+        }
+    }
+    return 0;
+}
+
 /**
- * Adds the three plates of the level of a bot beside its portrait, the hardest on top. The one in force is lit in the colour of
- * the corner. A level its fighter does not play on is dim and takes no press.
+ * Adds what stands beside the portrait of a bot: the three plates of its level, the hardest on top, and while its team is chosen the
+ * emblems over the plate of the level it has. The level in force is lit in the colour of the corner. A level its fighter does not
+ * play on is dim and takes no press.
  * @param page The page.
  * @param seat The seat.
  * @param bay The whole bay.
  * @param entry The bot.
+ * @param teams How many teams the match has.
  */
-static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_SelectSeat *entry) {
+static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_SelectSeat *entry, int teams) {
+    static MwuiStep steps[UI_SELECT_SEATS][UI_SELECT_LEVELS];
+    const bool sides = entry->choosing && entry->step == SELECT_STEP_TEAM;
     static const char *const words[UI_SELECT_LEVELS] = {"select.level.0", "select.level.1", "select.level.2"};
     const bool right = !seat_is_right(seat); /* the half the portrait leaves free */
     const SeatPart part = {SelectHalf_Cells(bay, right), SelectHalf_Grow(bay_grow(seat, page->gives), right)};
     /* The game draws the portrait under the page, so the black ends at the edge of its half. */
     const MwuiCells free = {part.cells.x - (right ? SELECT_HALF_GAP : 0.0f), bay.y, part.cells.w + SELECT_HALF_GAP, bay.h};
     add_part_fill(page, seat, &part, free, 0);
+    if (sides) {
+        const float x = part.cells.x + 0.5f * (part.cells.w - TEAM_PITCH - TEAM_SIDE);
+        const float y = part.cells.y + part.cells.h - LEVEL_PITCH - 2.0f * TEAM_PITCH;
+        add_team_word(page, seat, &part, y - TEAM_WORD - 2.0f);
+        add_team_choice(page, seat, &part, teams, entry->team, (MwuiCells){x, y, 0, 0}, TEAMS_SHOWN / 2);
+    }
     for (int level = 0; level < UI_SELECT_LEVELS; level++) {
-        const float y = part.cells.y + part.cells.h - LEVEL_HIGH - LEVEL_PITCH * (float)level;
+        if (sides && level != entry->level) {
+            continue;
+        }
+        const float y = part.cells.y + part.cells.h - LEVEL_HIGH - (sides ? 0.0f : LEVEL_PITCH * (float)level);
         const MwuiCells at = {part.cells.x, y, part.cells.w, LEVEL_HIGH};
         const bool lit = level == entry->level;
         const uint32_t face = lit ? k_badge.bar[seat_corner(seat)] : k_plate.idle;
@@ -547,9 +686,10 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_Select
                                         .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_STRAP,
                                         .align = MWUI_ALIGN_CENTRE, .alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA,
                                         .grow = part.grow, .cells = at});
-        if (entry->levels[level]) {
+        if (entry->levels[level] && !sides) {
+            steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
             add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
-                                            .bare = 1, .say = MWUI_SAY_TURN, .step = &k_no_step, .grow = part.grow, .cells = at});
+                                            .bare = 1, .step = &steps[seat][level], .grow = part.grow, .cells = at});
         }
     }
 }
@@ -1035,7 +1175,7 @@ static int seat_character(const UI_SelectState *state, int seat) {
 }
 
 /**
- * Finds the row the cursor of a seat stands on. A fighter who is ready keeps a cursor, which only takes that back.
+ * Finds the row the cursor of a seat stands on: a square of the grid, a plate of the level or the emblem of a team. A fighter who is ready keeps a cursor, which only takes that back.
  * @param state The select state.
  * @param seat The seat.
  * @return The row, or 0 for a free seat.
@@ -1044,6 +1184,13 @@ static int character_focus(void *state, int seat) {
     const UI_SelectState *select = state;
     if (seat < 0 || seat >= UI_SELECT_SEATS || !select->seat[seat].seated) {
         return UI_SELECT_ID_NONE;
+    }
+    const UI_SelectSeat *entry = &select->seat[seat];
+    if (entry->choosing && entry->step == SELECT_STEP_LEVEL) {
+        return UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + entry->level;
+    }
+    if (entry->choosing && entry->step == SELECT_STEP_TEAM) {
+        return team_id(seat, entry->team);
     }
     return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
 }
@@ -1390,8 +1537,8 @@ static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *s
 }
 
 /**
- * Adds a fighter to its corner: its portrait and its name, the plates of the level of a bot, and the READY badge along the foot
- * of its own portrait. One who has the corner alone wears the badge of its number too, with a pip for each costume.
+ * Adds a fighter to its corner: its portrait and its name, the plates of the level of a bot, the emblems while its team is chosen,
+ * and the READY badge along the foot of its own portrait, with the emblem and the stripe of its team. One who has the corner alone wears the badge of its number too, with a pip for each costume.
  * @param page The page.
  * @param state The select state.
  * @param seat The seat.
@@ -1405,13 +1552,22 @@ static void add_fighter(PageNodes *page, const UI_SelectState *state, int seat, 
     const SeatPart part = seat_part(seat, bay, page->gives, place);
     const bool ready = !entry->choosing, alone = place == SELECT_PLACE_WHOLE || place == SELECT_PLACE_OUTER;
     if (place == SELECT_PLACE_OUTER) {
-        add_levels(page, seat, bay, entry);
+        add_levels(page, seat, bay, entry, state->teams);
     }
     add_bay(page, seat, !state->waiting[seat], UI_SELECT_ID_CHARACTER_VIEW, part);
     name_lines(&names[seat], entry->name);
-    add_nameplate(page, seat, &part, ready ? READY_HIGH : 0.0f, &names[seat]);
+    const bool half = place != SELECT_PLACE_WHOLE, sides = ready && state->teams > 0;
+    const float foot = ready ? READY_HIGH + (sides ? TEAM_STRIPE : 0.0f) : 0.0f;
+    if (sides) {
+        add_team_mark(page, seat, &part, half, foot + (float)(NAME_ROWS * names[seat].count + (names[seat].count > 0 ? 2 : 0)), entry->team);
+    }
+    if (!ready && !half && entry->step == SELECT_STEP_TEAM) {
+        add_team_panel(page, seat, &part, entry, state->teams);
+    } else {
+        add_nameplate(page, seat, &part, foot, &names[seat]);
+    }
     if (ready) {
-        add_ready_badge(page, seat, &part, place != SELECT_PLACE_WHOLE, entry->number);
+        add_ready_badge(page, seat, &part, half, entry->number);
     }
     if (alone) {
         add_player_badge(page, seat, bay, entry->number);
@@ -1768,7 +1924,7 @@ typedef struct {
 static const SelectWord k_words[] = {
     {"select.back", ROM_TEXT_GO_BACK, nullptr},     {"select.confirm", 0, "CONFIRM"},
     {"select.level.0", ROM_TEXT_EASY, nullptr},     {"select.level.1", ROM_TEXT_NORMAL, nullptr},
-    {"select.level.2", 0, "HARD"},
+    {"select.level.2", 0, "HARD"},                  {"select.team", ROM_TEXT_TEAM, nullptr},
     {"select.default", ROM_TEXT_DEFAULT, nullptr},
     {"select.free", ROM_TEXT_FREE_SEAT, nullptr},
     {"select.skins", ROM_TEXT_SKINS, nullptr},      {"select.for.bot", 0, "CHOOSE THE BOT"},

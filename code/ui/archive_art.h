@@ -46,11 +46,6 @@
 #define UI_ART_ARROW_LEFT "0195"
 #define UI_ART_ARROW_RIGHT "0196"
 
-/* The name plate of a bot, with its badge window and its yellow button, and the badge and the portrait frame of each team. */
-#define UI_ART_PLATE "0010"
-#define UI_ART_TEAM_BADGES {"0095", "0096", "0097", "0098", "0099"}
-#define UI_ART_TEAM_FRAMES {"0042", "0048", "0041", "0047", "0046"}
-
 /* The Controller Pak pages: the two halves of the steel square with the bar on each side of it, the lined glow inside its left
  * and right edge, the boxed icons and the arrows of the name entry. The two upright arrows are one picture. */
 #define UI_ART_PAK_FRAME_RIGHT "0004"

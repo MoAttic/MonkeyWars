@@ -1594,7 +1594,7 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
 }
 
 /** The most window viewports one scene holds: the bays of a symmetric console. */
-enum { WINDOWS_MAX = 4 };
+enum { WINDOWS_MAX = 8 }; /* the fighters of character select, two to a corner */
 
 /** A box in whole target pixels, right and bottom exclusive. */
 typedef struct PixelBox {

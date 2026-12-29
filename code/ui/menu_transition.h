@@ -43,7 +43,7 @@ typedef enum MenuSound {
 } MenuSound;
 
 /* As many as there are sounds, so a list never runs out of room. */
-enum { MENU_SOUNDS_MOST = 15 };
+enum { MENU_SOUNDS_MOST = 14 };
 
 /* What a step of the menus sounds, in order, each sound once. */
 typedef struct {

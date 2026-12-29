@@ -29,7 +29,8 @@ enum { CUE_BLAST = 3530, CUE_ALTERNATE = 21300, NO_CUE = -1 };
 /* The blown state of a breakable reads its damage factor one byte after the idle state does. */
 enum { IDLE_FACTOR = 0x1C, BLOWN_FACTOR = 0x1D };
 
-/* A damageable device reads one definition through three views: its damage, its blast and its alternate blast. */
+/* A damageable device reads one definition through three views: its damage, its blast and its
+ * alternate blast. */
 typedef union DeviceDefinition {
     struct Descriptor damageable;
     Hold5324 blast;

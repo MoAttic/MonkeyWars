@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio/s_reverb.h"
+#include "audio/s_sample.h"
 #include "audio/s_thread.h"
 #include "motech/music.h"
 #include "motech/status.h"
@@ -24,6 +25,7 @@ constexpr uint32_t RELEASE_PER_SECOND = 200; /* the shortest release, and the en
 /* The cartridge's envelope mixer turns a volume down by one factor a step, from the full 32767 to 1 over the release. */
 constexpr float RELEASE_DEPTH = 10.3971770f; /* the natural logarithm of 32767 */
 constexpr float HALF_POWER = 0.70710678118f;
+constexpr float FULL_SCALE_16 = 32768.0f; /* the voices and songs mix in 16 bit units, 1.0 of the whole mix is this */
 constexpr size_t RECENT_STARTS = 64;
 constexpr uint32_t RESTART_GUARD_MS = 60; /* one emitter does not start a one shot again within this time of its last start */
 constexpr float RELEASE_MOST_US = 60e6f;  /* a voice pitched far down still ends in a minute */
@@ -136,13 +138,6 @@ typedef struct Claim {
     bool releasing; /* it gives way before any voice that is not */
 } Claim;
 
-/* The members and the order of MoTechAudioRank. */
-typedef struct Rank {
-    uint32_t priority;
-    float level;
-    uint64_t started; /* a lower one started earlier */
-} Rank;
-
 struct S_Mixer {
     uint32_t rate;
     S_MixerVolumes volumes;
@@ -165,6 +160,11 @@ struct S_Mixer {
     Song *songs[MOTECH_MUSIC_DRAIN_SONGS]; /* producer only, every song not yet freed, null for a free place */
     const Song *latest;       /* producer only, the song asked for last while it is not over, or null */
     _Atomic uint64_t clock; /* output frames mixed so far, written by the audio side */
+    uint64_t posted;            /* producer only, the commands the ring took */
+    uint64_t taken;             /* audio side only, the commands applied */
+    _Atomic uint64_t settled;   /* shared: the commands applied by the mixes that are over */
+    _Atomic uint32_t tails_left; /* shared: the tails that the last mix left, stored before settled */
+    S_FinalStage final;         /* audio side, the end of the 16 bit mix */
     RecentStart recent[RECENT_STARTS]; /* producer only, the latest accepted one shot starts */
     size_t recent_next;
 };
@@ -192,25 +192,6 @@ static void set_pan(Voice *v, float pan)
 {
     v->pan_l = pan > 0.0f ? unit(1.0f - pan) : 1.0f;
     v->pan_r = pan < 0.0f ? unit(1.0f + pan) : 1.0f;
-}
-
-/**
- * Limits a sum to 16 bit. A sum under the knee passes unchanged. Above it the excess bends toward full scale along a
- * curve that is continuous and has the same slope at the knee, so several loud voices at once never hit a hard clip.
- *
- * @param v The sum.
- * @return The limited sample.
- */
-static int16_t limit16(float v)
-{
-    constexpr float KNEE = 20000.0f;
-    constexpr float ROOM = 32767.0f - KNEE;
-    const float mag = fabsf(v);
-    if (mag <= KNEE)
-        return (int16_t)lroundf(v);
-    const float over = mag - KNEE;
-    const float bent = floorf(KNEE + over * ROOM / (over + ROOM));
-    return (int16_t)(v < 0.0f ? -bent : bent);
 }
 
 /**
@@ -284,7 +265,9 @@ static int post(S_Mixer *m, CommandKind kind, const void *payload, size_t size)
 {
     S_Command command = {.kind = kind, .size = (uint32_t)size};
     memcpy(command.payload, payload, size);
-    return S_CommandRingPush(&m->ring, &command);
+    const int rc = S_CommandRingPush(&m->ring, &command);
+    m->posted += rc == MOTECH_OK;
+    return rc;
 }
 
 /**
@@ -308,13 +291,13 @@ static int find_slot(const S_Mixer *m, int id)
  * Renders the next block of a song for the transport, on the audio side. S_MidiRender works in floats.
  *
  * @param self The Song.
- * @param block Where the frames go. Its first frame is 0 when the song starts.
+ * @param block Where the frames go. It says when the song starts over.
  * @return The frames of the block, 0 once the song is over, or the status of a song that cannot start.
  */
 static int render_song(void *self, const MoTechMusicBlock *block)
 {
     const Song *song = self;
-    if (block->frame == 0) {
+    if (block->starts) {
         const int rc = S_MidiPlayerStart(song->player, song->midi, song->loop);
         if (rc != MOTECH_OK)
             return rc;
@@ -401,7 +384,8 @@ S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
     m->volumes = *volumes;
     m->effect_dry = 1.0f;
     m->reverb = S_ReverbCreate(sample_rate);
-    if (!m->reverb || music_open(m) != MOTECH_OK || S_CommandRingInit(&m->ring, S_COMMAND_RING_DEFAULT) != MOTECH_OK) {
+    const bool staged = m->reverb && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
+    if (!staged || music_open(m) != MOTECH_OK || S_CommandRingInit(&m->ring, S_COMMAND_RING_DEFAULT) != MOTECH_OK) {
         S_ReverbDestroy(m->reverb);
         motech_music_drain_destroy(m->drain);
         free(m);
@@ -528,18 +512,6 @@ static void remember_start(S_Mixer *m, const MoTechPcm *pcm, const S_Emitter *em
 }
 
 /**
- * Tells whether the first voice gives way before the second one, their age left aside.
- *
- * @param a The first rank.
- * @param b The second rank.
- * @return True for a lower priority, or the same and quieter.
- */
-static bool ranks_below(const Rank *a, const Rank *b)
-{
-    return a->priority != b->priority ? a->priority < b->priority : a->level < b->level;
-}
-
-/**
  * Ranks a voice by its priority and the gain that is heard with the volume of its class.
  *
  * @param m The mixer.
@@ -547,27 +519,26 @@ static bool ranks_below(const Rank *a, const Rank *b)
  * @param id Its voice id.
  * @return The rank.
  */
-static Rank rank_of(const S_Mixer *m, const Claim *claim, int id)
+static MoTechAudioRank rank_of(const S_Mixer *m, const Claim *claim, int id)
 {
     const float level = unit(claim->gain) * unit(class_volume(m, claim->audio_class)->value);
-    return (Rank){.priority = claim->priority, .level = level, .started = (uint64_t)id};
+    return (MoTechAudioRank){.priority = claim->priority, .level = level, .started = (uint64_t)id};
 }
 
 /**
  * Finds the slot of a new voice: a free one, else that of the oldest releasing voice, else that of the voice
- * motech_audio_steal would name, the quietest of the lowest priority and the oldest of equal ones.
+ * motech_audio_steal names, the quietest of the lowest priority and the oldest of equal ones.
  *
  * @param m The mixer.
  * @param next The new voice.
- * @param id Its voice id.
- * @return The slot, or -1 when the new voice is of a lower priority than every voice, or of the same and quieter.
+ * @return The slot, or MOTECH_ERR_FULL when the new voice is of a lower priority than every voice, or of the same and
+ * quieter.
  */
-static int claim_slot(const S_Mixer *m, const Claim *next, int id)
+static int claim_slot(const S_Mixer *m, const Claim *next)
 {
+    MoTechAudioRank ranks[MOTECH_AUDIO_MAX_VOICES];
     int releasing = -1;
     int release_id = INT_MAX;
-    int lowest = -1;
-    Rank least = {0};
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
         const int live = atomic_load_explicit(&m->slot_id[i], memory_order_acquire);
         if (live == 0)
@@ -576,17 +547,12 @@ static int claim_slot(const S_Mixer *m, const Claim *next, int id)
             releasing = (int)i;
             release_id = live;
         }
-        const Rank rank = rank_of(m, &m->claims[i], live);
-        const bool older = lowest >= 0 && !ranks_below(&least, &rank) && rank.started < least.started;
-        if (lowest < 0 || older || ranks_below(&rank, &least)) {
-            lowest = (int)i;
-            least = rank;
-        }
+        ranks[i] = rank_of(m, &m->claims[i], live);
     }
     if (releasing >= 0)
         return releasing;
-    const Rank rank = rank_of(m, next, id);
-    return ranks_below(&rank, &least) ? -1 : lowest;
+    const MoTechAudioRank rank = rank_of(m, next, 0); /* the age of the new voice is not read */
+    return motech_audio_steal(ranks, MOTECH_AUDIO_MAX_VOICES, &rank);
 }
 
 /**
@@ -624,9 +590,9 @@ int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *d, const S_VoiceStart *st
     if (S_CommandRingFull(&mixer->ring))
         return MOTECH_ERR_FULL;
     const Claim claim = {.gain = d->gain, .priority = start->priority, .audio_class = d->audio_class};
-    const int slot = claim_slot(mixer, &claim, id);
+    const int slot = claim_slot(mixer, &claim);
     if (slot < 0)
-        return MOTECH_ERR_FULL;
+        return slot;
     const CmdPlay play = {.pcm = d->pcm,
                           .gain = d->gain,
                           .pan = d->pan,
@@ -650,7 +616,7 @@ int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *d, const S_VoiceStart *st
 }
 
 /**
- * Starts a voice over the whole sound, at its own pitch, of priority 0 and of no emitter.
+ * Starts a voice over the whole sound, at its own pitch and of no emitter.
  *
  * @param mixer The mixer.
  * @param d The voice description.
@@ -660,12 +626,15 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *d)
 {
     if (!d || !d->pcm || d->pcm->frames >= MAX_FRAMES)
         return MOTECH_ERR_INVALID;
-    const S_VoiceStart whole = {.loop_end = (uint32_t)d->pcm->frames, .pitch = 1.0f};
+    const S_VoiceStart whole = {.loop_end = (uint32_t)d->pcm->frames,
+                                .pitch = 1.0f,
+                                .priority = d->priority,
+                                .release_us = d->release_us};
     return S_MixerStart(mixer, d, &whole);
 }
 
 /**
- * Stops a voice.
+ * Stops a voice: its id is stale at once and it falls to silence over its own release time without a slot.
  *
  * @param mixer The mixer.
  * @param voice The voice id.
@@ -1083,8 +1052,8 @@ static Voice *tail_place(S_Mixer *m)
 }
 
 /**
- * Takes a stolen voice out of its slot and lets it fall to silence over its release time, which the cartridge divides by
- * the pitch. A voice that a hold has silenced just ends.
+ * Takes a stolen or stopped voice out of its slot and lets it fall to silence over its release time, which the cartridge
+ * divides by the pitch. A voice that a hold has silenced just ends.
  *
  * @param m The mixer.
  * @param v The voice of the slot.
@@ -1144,7 +1113,9 @@ static void apply_voice(S_Mixer *m, uint32_t kind, const CmdVoice *set)
         begin_release(m, v, set->value);
         break;
     case CMD_STOP:
-        v->id = 0;
+        if (v->started)
+            retire_voice(m, v);
+        v->id = 0; /* a voice that no one heard yet has nothing to fade */
         break;
     case CMD_GAIN:
     case CMD_GLIDE_GAIN:
@@ -1438,7 +1409,94 @@ static void mix_music(S_Mixer *m, float *mix, float *send, size_t frames)
 }
 
 /**
- * Mixes interleaved stereo frames.
+ * Applies every posted command.
+ *
+ * @param m The mixer.
+ */
+static void take_commands(S_Mixer *m)
+{
+    S_Command command;
+    while (S_CommandRingPop(&m->ring, &command) == MOTECH_OK) {
+        apply(m, &command);
+        m->taken++;
+    }
+}
+
+/**
+ * Tells the producer how far the mix that ends here came and how many tails still read their sound.
+ *
+ * @param m The mixer.
+ */
+static void settle(S_Mixer *m)
+{
+    uint32_t tails = 0;
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        tails += m->tails[i].id != 0;
+    atomic_store_explicit(&m->tails_left, tails, memory_order_relaxed);
+    atomic_store_explicit(&m->settled, m->taken, memory_order_release);
+}
+
+/**
+ * Mixes the next chunk. Chunks end on a grid of the mixer clock, so a glide steps at the same frames however the pulls are
+ * cut.
+ *
+ * @param m The mixer.
+ * @param out Receives interleaved stereo frames where 1.0 is full scale, room for CHUNK_FRAMES of them.
+ * @param most The most frames to mix, above 0.
+ * @return The frames mixed.
+ */
+static size_t mix_chunk(S_Mixer *m, float *out, size_t most)
+{
+    const size_t room = CHUNK_FRAMES - (size_t)(m->clock % CHUNK_FRAMES);
+    const size_t n = most < room ? most : room;
+    float send[CHUNK_FRAMES] = {0};
+    memset(out, 0, n * 2u * sizeof out[0]);
+    mix_voices(m, out, send, n);
+    mix_music(m, out, send, n);
+    for (size_t i = 0; i < n; i++) {
+        const float wet = S_ReverbSample(m->reverb, send[i]);
+        out[i * 2u] = (out[i * 2u] + wet) / FULL_SCALE_16;
+        out[i * 2u + 1u] = (out[i * 2u + 1u] + wet) / FULL_SCALE_16;
+    }
+    m->clock += n;
+    return n;
+}
+
+/**
+ * Tells whether a mix can run.
+ *
+ * @param mixer The mixer, or null.
+ * @param out The buffer, or null.
+ * @param frames The frame count.
+ * @return True for a mixer, a count in range and a buffer when there are frames.
+ */
+static bool can_mix(const S_Mixer *mixer, const void *out, size_t frames)
+{
+    const bool placed = frames == 0 || out;
+    return mixer && frames <= (size_t)INT_MAX && placed;
+}
+
+/**
+ * Mixes interleaved stereo frames and leaves them in floats.
+ *
+ * @param mixer The mixer.
+ * @param out Receives 2 * frames samples where 1.0 is full scale.
+ * @param frames The frame count.
+ * @return The frame count or a negative MoTechStatus.
+ */
+int S_MixerMixFloat(S_Mixer *mixer, float *out, size_t frames)
+{
+    if (!can_mix(mixer, out, frames))
+        return MOTECH_ERR_INVALID;
+    take_commands(mixer);
+    for (size_t done = 0; done < frames;)
+        done += mix_chunk(mixer, out + done * 2u, frames - done);
+    settle(mixer);
+    return (int)frames;
+}
+
+/**
+ * Mixes interleaved stereo frames in 16 bit.
  *
  * @param mixer The mixer.
  * @param out Receives 2 * frames samples.
@@ -1447,31 +1505,18 @@ static void mix_music(S_Mixer *m, float *mix, float *send, size_t frames)
  */
 int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
 {
-    const bool lost = frames > 0 && !out;
-    if (!mixer || frames > (size_t)INT_MAX || lost)
+    if (!can_mix(mixer, out, frames))
         return MOTECH_ERR_INVALID;
-    S_Command command;
-    while (S_CommandRingPop(&mixer->ring, &command) == MOTECH_OK)
-        apply(mixer, &command);
+    take_commands(mixer);
+    int status = MOTECH_OK;
     float mix[CHUNK_FRAMES * 2];
-    float send[CHUNK_FRAMES];
-    for (size_t done = 0; done < frames;) {
-        /* chunks end on a grid of the mixer clock, so a glide steps at the same frames however the pulls are cut */
-        const size_t room = CHUNK_FRAMES - (size_t)(mixer->clock % CHUNK_FRAMES);
-        const size_t n = frames - done < room ? frames - done : room;
-        memset(mix, 0, n * 2u * sizeof mix[0]);
-        memset(send, 0, n * sizeof send[0]);
-        mix_voices(mixer, mix, send, n);
-        mix_music(mixer, mix, send, n);
-        for (size_t i = 0; i < n; i++) {
-            const float wet = S_ReverbSample(mixer->reverb, send[i]);
-            out[(done + i) * 2u] = limit16(mix[i * 2u] + wet);
-            out[(done + i) * 2u + 1u] = limit16(mix[i * 2u + 1u] + wet);
-        }
-        mixer->clock += n;
+    for (size_t done = 0; done < frames && status >= 0;) {
+        const size_t n = mix_chunk(mixer, mix, frames - done);
+        status = S_FinalStageRun(&mixer->final, mix, out + done * 2u, n);
         done += n;
     }
-    return (int)frames;
+    settle(mixer);
+    return status < 0 ? status : (int)frames;
 }
 
 /**
@@ -1486,4 +1531,20 @@ size_t S_MixerActiveVoices(const S_Mixer *mixer)
     for (size_t i = 0; mixer && i < MOTECH_AUDIO_MAX_VOICES; i++)
         n += atomic_load_explicit(&mixer->slot_id[i], memory_order_acquire) != 0;
     return n;
+}
+
+/**
+ * Tells whether the audio side may still read a sound.
+ *
+ * @param mixer The mixer.
+ * @return True while a voice or a tail plays or a command waits.
+ */
+bool S_MixerBorrows(const S_Mixer *mixer)
+{
+    if (!mixer)
+        return false;
+    /* once every posted command was applied by a mix that is over, only a new command makes a tail */
+    const bool behind = atomic_load_explicit(&mixer->settled, memory_order_acquire) != mixer->posted;
+    const bool tails = atomic_load_explicit(&mixer->tails_left, memory_order_relaxed) != 0;
+    return behind || tails || S_MixerActiveVoices(mixer) > 0;
 }

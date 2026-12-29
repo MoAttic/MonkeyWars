@@ -56,8 +56,8 @@ static void check_pitch(const MoTechCvar *volume, const MoTechCvar *music)
     for (size_t i = 0; i < 64; i++)
         wave[i] = 1000;
     const MoTechPcm pcm = {wave, 64, 1, 192000};
-    const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc loop = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
+    const MoTechPlayDesc once = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     S_Mixer *m = test_mixer(8000, volume, music);
     CHECK(m != nullptr);
     const int held = S_MixerPlay(m, &loop);

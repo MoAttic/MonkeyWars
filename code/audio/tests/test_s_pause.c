@@ -27,10 +27,10 @@ static int16_t shot_samples[SHOT_FRAMES];
 static int16_t loop_samples[LOOP_FRAMES];
 static const MoTechPcm shot_pcm = {shot_samples, SHOT_FRAMES, 1, RATE};
 static const MoTechPcm loop_pcm = {loop_samples, LOOP_FRAMES, 1, RATE};
-static const MoTechPlayDesc shot = {&shot_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-static const MoTechPlayDesc line = {&shot_pcm, MOTECH_AUDIO_VOICE, 1.0f, 0.0f, false};
-static const MoTechPlayDesc menu_cue = {&shot_pcm, MOTECH_AUDIO_UI, 1.0f, 0.0f, false};
-static const MoTechPlayDesc loop = {&loop_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+static const MoTechPlayDesc shot = {.pcm = &shot_pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
+static const MoTechPlayDesc line = {.pcm = &shot_pcm, .audio_class = MOTECH_AUDIO_VOICE, .gain = 1.0f};
+static const MoTechPlayDesc menu_cue = {.pcm = &shot_pcm, .audio_class = MOTECH_AUDIO_UI, .gain = 1.0f};
+static const MoTechPlayDesc loop = {.pcm = &loop_pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
 
 /**
  * Mixes frames in pulls of one size.

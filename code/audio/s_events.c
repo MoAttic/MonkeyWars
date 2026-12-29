@@ -24,10 +24,7 @@ constexpr float BODY_RADIUS = 64.0f;
 constexpr float PLACE_STEP = 1.0f / 1024.0f; /* a smaller change of gain or pan is not heard and not posted */
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
-typedef struct Listener {
-    bool set;
-    MoTechSpatialListener ears;
-} Listener;
+static_assert(S_EVENT_PLAYERS == (int)MOTECH_SPATIAL_MAX_SEATS, "every player has a seat of its own");
 
 typedef struct VoiceRecord {
     int id; /* 0 when free */
@@ -44,7 +41,7 @@ typedef struct EventState {
     const MoTechHost *host;
     bool loaded;
     S_CueTable table;
-    Listener listeners[S_EVENT_PLAYERS];
+    MoTechSpatialSeats seats; /* the listeners as the picture shows them, see as_drawn */
     VoiceRecord voices[VOICE_RECORDS];
     MoTechRng swing;
     bool have_track; /* a numbered track is in force */
@@ -327,6 +324,18 @@ static int ensure_table(void)
 }
 
 /**
+ * Takes a vector of the game world to the world of the picture. The camera draws the game world mirrored in X, and MoTech
+ * takes forward cross up for the right side, which is the right side of the picture in the mirrored world only.
+ *
+ * @param v A place or a direction of the game world.
+ * @return The same place or direction as the picture shows it.
+ */
+static MoTechVec3 as_drawn(MoTechVec3 v)
+{
+    return (MoTechVec3){-v.x, v.y, v.z};
+}
+
+/**
  * Sets one listener.
  *
  * @param player The player index.
@@ -351,12 +360,11 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward with no heading");
         return;
     }
-    events.listeners[player] = (Listener){
-        .set = true,
-        .ears = {.position = {position[0], position[1], position[2]},
-                 .forward = {forward[0] / level, 0.0f, forward[2] / level},
-                 .up = {0.0f, 1.0f, 0.0f}},
-    };
+    const MoTechSpatialListener ears = {.position = as_drawn((MoTechVec3){position[0], position[1], position[2]}),
+                                        .forward = as_drawn((MoTechVec3){forward[0] / level, 0.0f, forward[2] / level}),
+                                        .up = {0.0f, 1.0f, 0.0f}};
+    if (motech_spatial_seat_set(&events.seats, (uint32_t)player, &ears) != MOTECH_OK)
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward too long to turn into a heading");
 }
 
 /**
@@ -364,7 +372,7 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
  */
 void S_ListenersClear(void)
 {
-    memset(events.listeners, 0, sizeof events.listeners);
+    motech_spatial_seats_clear(&events.seats);
 }
 
 /**
@@ -440,20 +448,28 @@ int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const flo
 }
 
 /**
- * Takes a vector of the game world to the world of the picture. The camera draws the game world mirrored in X, and MoTech
- * takes forward cross up for the right side, which is the right side of the picture in the mirrored world only.
+ * Finds who hears a positioned sound.
  *
- * @param v A place or a direction of the game world.
- * @return The same place or direction as the picture shows it.
+ * @param player The seat, or S_EVENT_NEAREST for all of them.
+ * @param count Receives how many listeners there are, 0 when no one hears it.
+ * @return The first of them.
  */
-static MoTechVec3 as_drawn(MoTechVec3 v)
+static const MoTechSpatialListener *hearing(int player, size_t *count)
 {
-    return (MoTechVec3){-v.x, v.y, v.z};
+    const MoTechSpatialSeats *seats = &events.seats;
+    *count = seats->count;
+    if (player == S_EVENT_NEAREST)
+        return seats->listeners;
+    size_t at = 0;
+    while (at < seats->count && seats->seats[at] != (uint32_t)player)
+        at++;
+    *count = at < seats->count;
+    return *count ? &seats->listeners[at] : nullptr;
 }
 
 /**
- * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead. The listeners and the source are
- * kept in the game world and go to MoTech as the picture shows them.
+ * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead. The source is kept in the game
+ * world and goes to MoTech as the picture shows it.
  *
  * @param source A valid source.
  * @param base The gain of the cue.
@@ -465,20 +481,14 @@ static MoTechVec3 as_drawn(MoTechVec3 v)
 static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff, float *gain, float *pan)
 {
     MoTechVec3 place = {0.0f, 0.0f, 0.0f};
-    MoTechSpatialListener ears[S_EVENT_PLAYERS] = {{.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}}};
+    static const MoTechSpatialListener ahead = {.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}};
+    const MoTechSpatialListener *ears = &ahead;
     size_t count = 1;
     S_CueFalloff fade = S_FALLOFF_NONE;
     if (source->spatial) {
         place = as_drawn((MoTechVec3){source->position[0], source->position[1], source->position[2]});
         fade = falloff;
-        count = 0;
-        for (int i = 0; i < S_EVENT_PLAYERS; i++) {
-            const Listener *listener = &events.listeners[i];
-            if (listener->set && (source->player == S_EVENT_NEAREST || source->player == i))
-                ears[count++] = (MoTechSpatialListener){.position = as_drawn(listener->ears.position),
-                                                        .forward = as_drawn(listener->ears.forward),
-                                                        .up = listener->ears.up};
-        }
+        ears = hearing(source->player, &count);
         if (count == 0)
             return MOTECH_ERR_CONTRACT;
     }

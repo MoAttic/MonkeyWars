@@ -142,7 +142,7 @@ static void check_open_close(void) {
     refused(edge_host(), MOTECH_ERR_EXISTS);
 }
 
-static int silence(void *self, int16_t *out, size_t frames) {
+static int silence(void *self, float *out, size_t frames) {
     (void)self;
     memset(out, 0, frames * 2 * sizeof *out);
     return (int)frames;

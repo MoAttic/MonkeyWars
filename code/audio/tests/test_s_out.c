@@ -35,10 +35,10 @@ typedef struct Mixer {
     float volume;
 } Mixer;
 
-static int pull(void *self, int16_t *out, size_t frames) {
+static int pull(void *self, float *out, size_t frames) {
     Mixer *mixer = self;
     for (size_t i = 0; i < frames * 2; ++i)
-        out[i] = (int16_t)((i & 1u) ? 1000 : 2000);
+        out[i] = ((i & 1u) ? 1000.0f : 2000.0f) / 32768.0f;
     if (atomic_fetch_add(&mixer->frames, frames) + frames > atomic_load(&mixer->awaited)) {
         SDL_SignalSemaphore(mixer->passed);
         /* the drivers run unpaced: once the test has what it waits for, the disk run stops its device thread so the

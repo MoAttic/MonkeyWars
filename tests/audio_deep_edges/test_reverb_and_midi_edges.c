@@ -413,7 +413,7 @@ static void mixer_pulls(const S_MidiBank *bank, const MoTechCvar *volume, const 
     for (size_t i = 0; i < 100; i++)
         tone[i] = (int16_t)(i < 50 ? 9000 : -9000);
     const MoTechPcm pcm = {tone, 100, 1, 22050};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.25f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .pan = 0.25f, .loop = true};
     S_Mixer *mixer = test_mixer(RATE, volume, music);
     CHECK(mixer != nullptr);
     S_MidiSong *song = nullptr;

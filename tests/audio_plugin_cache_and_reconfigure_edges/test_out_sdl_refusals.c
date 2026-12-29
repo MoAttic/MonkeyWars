@@ -188,13 +188,13 @@ typedef struct Source {
     size_t frames;
 } Source;
 
-static int pull(void *self, int16_t *out, size_t frames) {
+static int pull(void *self, float *out, size_t frames) {
     Source *source = self;
     source->pulls++;
     source->frames += frames;
     for (size_t i = 0; i < frames; i++) {
-        out[2 * i] = source->left;
-        out[2 * i + 1] = source->right;
+        out[2 * i] = (float)source->left / 32768.0f;
+        out[2 * i + 1] = (float)source->right / 32768.0f;
     }
     return source->result ? source->result : (int)frames;
 }
@@ -380,11 +380,17 @@ static void check_callback(void) {
     source = (Source){.left = 10000, .right = 0};
     device = open_device(2, true, &source);
     want(64);
-    CHECK(sdl.first_put[0] == 7222 &&
+    CHECK(sdl.first_put[0] == 7800 &&
           sdl.first_put[1] == 0); /* the far ear hears nothing before its delay */
     for (int i = 0; i < 4; i++)
         want(64);
-    CHECK(sdl.first_put[0] == 7222 && sdl.first_put[1] > 2700 && sdl.first_put[1] <= 2778);
+    CHECK(sdl.first_put[0] == 7800 && sdl.first_put[1] > 2916 && sdl.first_put[1] <= 3000);
+    /* a full scale mix comes out of the crossfeed at 1.08 and is turned down on both sides alike */
+    source = (Source){.left = 32767, .right = 32767};
+    for (int i = 0; i < 8; i++)
+        want(64);
+    for (size_t side = 0; side < 2; side++)
+        CHECK(sdl.first_put[side] >= 31654 && sdl.first_put[side] <= 31655);
     S_OutSdlClose(device);
 
     for (int channels = 6; channels <= 8; channels += 2) {
@@ -401,7 +407,9 @@ static void check_callback(void) {
             CHECK(f[6] == 500 && f[7] == 1000);
         source = (Source){.left = 32767, .right = 32767};
         want(channels * 2);
-        CHECK(sdl.first_put[2] == 22937);
+        /* the fronts stand at the ceiling and the centre keeps its share of them */
+        CHECK(sdl.first_put[0] == 31655 && sdl.first_put[1] == 31655);
+        CHECK(sdl.first_put[2] >= 22158 && sdl.first_put[2] <= 22159);
         S_OutSdlClose(device);
     }
 

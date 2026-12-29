@@ -107,8 +107,8 @@ static void check_pan_and_saturation(void) {
             int16_t frame[2];
             steady(m, frame);
             const int left = sign * frame[0];
-            /* under the knee a voice passes unchanged, above it every new voice still adds without
-             * ever clipping */
+            /* a voice alone passes unchanged, and past the ceiling the sum stays there without ever
+             * clipping */
             CHECK(frame[1] == 0);
             CHECK(i > 0 || left == 12000);
             CHECK(left >= previous && left < 32767);

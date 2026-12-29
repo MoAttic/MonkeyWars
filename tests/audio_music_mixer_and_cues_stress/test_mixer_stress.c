@@ -68,7 +68,7 @@ static S_Mixer *make(void) {
  */
 static void check_null_and_ids(void) {
     const MoTechPcm pcm = {tone, 64, 1, RATE};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     int16_t out[4];
     CHECK(test_mixer(RATE, nullptr, &full) == nullptr);
     CHECK(test_mixer(RATE, &full, nullptr) == nullptr);
@@ -122,30 +122,30 @@ static void check_hostile_descriptions(void) {
     };
     S_Mixer *m = make();
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
-        const MoTechPlayDesc desc = {&bad[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+        const MoTechPlayDesc desc = {.pcm = &bad[i], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
         CHECK(S_MixerPlay(m, &desc) == MOTECH_ERR_INVALID);
     }
     static const float junk[] = {NAN, INFINITY, -INFINITY};
     for (size_t i = 0; i < sizeof junk / sizeof junk[0]; i++) {
-        const MoTechPlayDesc gain = {&good, MOTECH_AUDIO_SFX, junk[i], 0.0f, true};
-        const MoTechPlayDesc pan = {&good, MOTECH_AUDIO_SFX, 1.0f, junk[i], true};
+        const MoTechPlayDesc gain = {.pcm = &good, .audio_class = MOTECH_AUDIO_SFX, .gain = junk[i], .loop = true};
+        const MoTechPlayDesc pan = {.pcm = &good, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .pan = junk[i], .loop = true};
         CHECK(S_MixerPlay(m, &gain) == MOTECH_ERR_INVALID);
         CHECK(S_MixerPlay(m, &pan) == MOTECH_ERR_INVALID);
     }
-    const MoTechPlayDesc class_over = {&good, MOTECH_AUDIO_UI + 1, 1.0f, 0.0f, true};
-    const MoTechPlayDesc class_max = {&good, UINT32_MAX, 1.0f, 0.0f, true};
-    const MoTechPlayDesc no_pcm = {nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc class_over = {.pcm = &good, .audio_class = MOTECH_AUDIO_UI + 1, .gain = 1.0f, .loop = true};
+    const MoTechPlayDesc class_max = {.pcm = &good, .audio_class = UINT32_MAX, .gain = 1.0f, .loop = true};
+    const MoTechPlayDesc no_pcm = {.pcm = nullptr, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     CHECK(S_MixerPlay(m, &class_over) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlay(m, &class_max) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlay(m, &no_pcm) == MOTECH_ERR_INVALID);
-    const MoTechPlayDesc loop = {&good, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc loop = {.pcm = &good, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     static const uint32_t ranges[][2] = {{0, 0},  {64, 64},        {5, 4},
                                          {0, 65}, {0, UINT32_MAX}, {UINT32_MAX, 0}};
     for (size_t i = 0; i < sizeof ranges / sizeof ranges[0]; i++)
         CHECK(S_MixerStart(m, &loop, &(S_VoiceStart){.loop_start = ranges[i][0], .loop_end = ranges[i][1], .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     CHECK(S_MixerActiveVoices(m) == 0);
     /* a one shot ignores its loop range */
-    const MoTechPlayDesc once = {&good, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc once = {.pcm = &good, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     CHECK(S_MixerStart(m, &once, &(S_VoiceStart){.loop_start = UINT32_MAX, .loop_end = 0, .pitch = 1.0f}) > 0);
     CHECK(peak(m, 128) == 8000);
     CHECK(S_MixerActiveVoices(m) == 0);
@@ -157,7 +157,7 @@ static void check_hostile_descriptions(void) {
  */
 static void check_gain_and_pan(void) {
     const MoTechPcm pcm = {tone, 64, 1, RATE};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = FLT_MAX, .pan = -FLT_MAX, .loop = true};
     S_Mixer *m = make();
     const int voice = S_MixerPlay(m, &desc);
     CHECK(voice > 0);
@@ -203,7 +203,7 @@ static void check_hostile_volume(void) {
         const MoTechCvar volume = {.value = values[i]};
         for (uint32_t audio_class = MOTECH_AUDIO_SFX; audio_class <= MOTECH_AUDIO_MUSIC;
              audio_class++) {
-            const MoTechPlayDesc desc = {&pcm, audio_class, 1.0f, 0.0f, true};
+            const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = audio_class, .gain = 1.0f, .loop = true};
             S_Mixer *m = test_mixer(RATE, &volume, &volume);
             CHECK(m != nullptr && S_MixerPlay(m, &desc) > 0);
             const int top = peak(m, 128);
@@ -231,7 +231,7 @@ static void check_polyphony(void) {
     const MoTechPcm *both[] = {&up, &down};
     S_Mixer *m = make();
     for (size_t round = 0; round < 40; round++) {
-        const MoTechPlayDesc desc = {both[round % 2], MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+        const MoTechPlayDesc desc = {.pcm = both[round % 2], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
         int ids[MOTECH_AUDIO_MAX_VOICES];
         for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
             ids[i] = S_MixerPlay(m, &desc);
@@ -248,7 +248,8 @@ static void check_polyphony(void) {
         for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
             CHECK(S_MixerStop(m, ids[i]) == MOTECH_OK);
         CHECK(S_MixerActiveVoices(m) == 0);
-        CHECK(peak(m, 1) == 0);
+        (void)peak(m, 40); /* the fade of a stop, 5 ms */
+        CHECK(peak(m, 1) == 0 && !S_MixerBorrows(m));
     }
     S_MixerDestroy(m);
 }
@@ -259,7 +260,7 @@ static void check_polyphony(void) {
  */
 static void check_ring_full(void) {
     const MoTechPcm pcm = {tone, 64, 1, RATE};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     S_Mixer *m = make();
     for (size_t i = 0; i < S_COMMAND_RING_DEFAULT / 2; i++) {
         const int id = S_MixerPlay(m, &desc);
@@ -287,6 +288,7 @@ static void check_ring_full(void) {
     CHECK(S_MixerVoiceActive(m, held));
     CHECK(peak(m, 128) == 8000);
     CHECK(S_MixerStop(m, held) == MOTECH_OK);
+    (void)peak(m, 40);
     CHECK(peak(m, 128) == 0);
     S_MixerDestroy(m);
 }
@@ -298,7 +300,7 @@ static void check_odd_rates(void) {
     static const uint32_t rates[] = {1, 37, 984, 7999, RATE, 192000, 4 * 192000};
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
         const MoTechPcm pcm = {tone, 2, 1, rates[i]};
-        const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+        const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
         const uint64_t step = ((uint64_t)rates[i] << 32u) / RATE;
         size_t frames = (size_t)((((uint64_t)2 << 32u) + step - 1) / step);
         S_Mixer *m = make();
@@ -334,8 +336,8 @@ static void check_pitch_extremes(void) {
         const MoTechPcm pcm = {data, 7, channels, RATE};
         for (size_t r = 0; r < sizeof ranges / sizeof ranges[0]; r++) {
             for (size_t p = 0; p < sizeof pitches / sizeof pitches[0]; p++) {
-                const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-                const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+                const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
+                const MoTechPlayDesc once = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
                 S_Mixer *m = make();
                 const int held = S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = ranges[r][0], .loop_end = ranges[r][1], .pitch = 1.0f});
                 const int shot = S_MixerPlay(m, &once);
@@ -353,7 +355,7 @@ static void check_pitch_extremes(void) {
     }
     S_Mixer *m = make();
     const MoTechPcm pcm = {tone, 64, 1, RATE};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     const int id = S_MixerPlay(m, &desc);
     static const float refused[] = {0.0f, -0.0f, -FLT_TRUE_MIN, -1.0f, NAN, INFINITY, -INFINITY};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++)
@@ -366,8 +368,8 @@ static void check_pitch_extremes(void) {
  */
 static void check_release_and_restart(void) {
     const MoTechPcm pcm = {tone, 4096, 1, RATE};
-    const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc loop = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
+    const MoTechPlayDesc once = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     S_Mixer *m = make();
     const int first = S_MixerPlay(m, &loop);
     CHECK(S_MixerRelease(m, first, 0) == MOTECH_OK);
@@ -403,13 +405,13 @@ static void check_release_and_restart(void) {
     m = make();
     for (size_t i = 0; i < 65; i++) {
         many[i] = pcm;
-        const MoTechPlayDesc desc = {&many[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+        const MoTechPlayDesc desc = {.pcm = &many[i], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
         CHECK(S_MixerPlay(m, &desc) > 0);
     }
     (void)peak(m, 1);
     CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);
-    const MoTechPlayDesc oldest = {&many[0], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    const MoTechPlayDesc newest = {&many[64], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc oldest = {.pcm = &many[0], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
+    const MoTechPlayDesc newest = {.pcm = &many[64], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     const int forgotten = S_MixerPlay(m, &oldest);
     const int remembered = S_MixerPlay(m, &newest);
     (void)peak(m, 1);
@@ -426,7 +428,7 @@ static void check_random_churn(void) {
                                  1.0f,     3.0f,  FLT_MAX, NAN,          INFINITY};
     static const size_t pulls[] = {0, 1, 37, 127, 128, 129, BLOCK};
     const MoTechPcm pcm = {tone, 37, 1, 984};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     uint32_t rng = 0x2545f491u;
     S_Mixer *m = make();
     int live[MOTECH_AUDIO_MAX_VOICES];

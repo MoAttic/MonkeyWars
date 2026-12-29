@@ -49,7 +49,7 @@ typedef struct AudioState {
     size_t pack_bank_count;
     PackBank *pack_banks; /* one for each pack whose music played */
     SoundList cache;
-    SoundList retired; /* flushed sounds that voices may still play, freed once no voice plays */
+    SoundList retired; /* flushed sounds that voices may still play, freed once the mixer borrows none */
 } AudioState;
 
 static AudioState state;
@@ -107,7 +107,7 @@ static int api_set_gain(void *self, int voice, float gain)
 }
 
 /**
- * MoTechAudioApi mix_frames, pulled by the SDL callback on the audio thread.
+ * MoTechAudioApi mix_frames, for a host that drives the clock itself. The device pulls through pull_mix.
  *
  * @param self The plugin state.
  * @param out Receives 2 * frames samples.
@@ -118,6 +118,20 @@ static int api_mix_frames(void *self, int16_t *out, size_t frames)
 {
     S_Mixer *m = mixer_of(self);
     return m ? S_MixerMix(m, out, frames) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Gives the device the mix on the audio thread, whole and in floats, so the output stage and the limiter come after it.
+ *
+ * @param self The plugin state.
+ * @param out Receives 2 * frames samples.
+ * @param frames The frame count.
+ * @return The frame count or a negative MoTechStatus.
+ */
+static int pull_mix(void *self, float *out, size_t frames)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerMixFloat(m, out, frames) : MOTECH_ERR_CONTRACT;
 }
 
 /**
@@ -750,7 +764,7 @@ int S_Open(const MoTechHost *host)
         return MOTECH_ERR_NOMEM;
     }
     /* The first open takes the default device and layout. S_OptionsOpen puts the saved output live. */
-    int rc = S_OutputOpen(&state.output, OUTPUT_RATE, api_mix_frames, &state);
+    int rc = S_OutputOpen(&state.output, OUTPUT_RATE, pull_mix, &state);
     if (rc != MOTECH_OK) {
         char line[320];
         if (!Com_Format(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError()))
@@ -813,18 +827,18 @@ MoTechAudioOptions *S_Options(void)
 }
 
 /**
- * Frees the retired sounds when no voice plays, since a voice borrows its sound.
+ * Frees the retired sounds once the mixer borrows none, since a voice reads its sound until its fade is over.
  */
 static void release_retired(void)
 {
-    if (!state.retired.count || (state.mixer && S_MixerActiveVoices(state.mixer) > 0))
+    if (!state.retired.count || S_MixerBorrows(state.mixer))
         return;
     list_clear(&state.retired);
 }
 
 /**
  * Flushes the decoded sound cache so the next play reads the sound from the mounted packs again. A voice that is playing
- * keeps its old sound until it ends: the sound is retired and freed once no voice plays.
+ * keeps its old sound until it ends: the sound is retired and freed once the mixer borrows none.
  *
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or MOTECH_ERR_NOMEM with the cache unchanged.
  */

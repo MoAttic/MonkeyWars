@@ -69,7 +69,7 @@ static void voices_refuse_bad_descriptions(MoTechCvar const *volume) {
     const MoTechPcm mono = {samples, 8, 1, 22050};
     S_Mixer *mixer = test_mixer(48000, volume, volume);
     CHECK(mixer != nullptr);
-    const MoTechPlayDesc good = {&mono, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc good = {.pcm = &mono, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     CHECK(S_MixerPlay(nullptr, &good) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlay(mixer, nullptr) == MOTECH_ERR_INVALID);
     MoTechPlayDesc bad = good;
@@ -109,8 +109,8 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
     const MoTechPcm stereo = {samples, 1, 2, 1};
     S_Mixer *mixer = test_mixer(8000, volume, volume);
     CHECK(mixer != nullptr);
-    const MoTechPlayDesc loop = {&one, MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, true};
-    const MoTechPlayDesc slow = {&stereo, MOTECH_AUDIO_MUSIC, FLT_TRUE_MIN, FLT_TRUE_MIN, false};
+    const MoTechPlayDesc loop = {.pcm = &one, .audio_class = MOTECH_AUDIO_SFX, .gain = FLT_MAX, .pan = -FLT_MAX, .loop = true};
+    const MoTechPlayDesc slow = {.pcm = &stereo, .audio_class = MOTECH_AUDIO_MUSIC, .gain = FLT_TRUE_MIN, .pan = FLT_TRUE_MIN};
     const int first = S_MixerStart(mixer, &loop, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f});
     const int second = S_MixerPlay(mixer, &slow);
     CHECK(first > 0 && second > first);
@@ -152,7 +152,7 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
 static void voice_slots_and_the_command_ring_fill_and_recover(MoTechCvar const *volume) {
     static int16_t samples[64];
     const MoTechPcm pcm = {samples, 64, 1, 22050};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     S_Mixer *mixer = test_mixer(22050, volume, volume);
     CHECK(mixer != nullptr);
     int16_t out[64];

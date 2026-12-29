@@ -15,10 +15,6 @@
 #include "motech/audio_options.h"
 #include "motech/status.h"
 
-static const MoTechAudioApi *audio_api(void) {
-    return S_Plugin().api;
-}
-
 static MoTechCvarRegistry *s_cvars;
 static int s_refusals;
 static char s_refused_id[64];
@@ -81,6 +77,14 @@ static const char *text_of(const char *name)
     const MoTechCvar *cvar = motech_cvar_find(s_cvars, name);
     CHECK(cvar != nullptr);
     return cvar->string;
+}
+
+/** A pull of silence. */
+static int silence(void *self, float *out, size_t frames)
+{
+    (void)self;
+    memset(out, 0, frames * 2 * sizeof *out);
+    return (int)frames;
 }
 
 static void check_layouts(void)
@@ -162,7 +166,7 @@ int main(void)
 
     /* The mute is the stream's gain and it survives a reopen. */
     S_Output *output = nullptr;
-    CHECK(S_OutputOpen(&output, 22050, audio_api()->mix_frames, audio_api()->self) == MOTECH_OK);
+    CHECK(S_OutputOpen(&output, 22050, silence, nullptr) == MOTECH_OK);
     const MoTechAudioOutputApi *api = S_OutputApi(output);
     CHECK(api->set_muted(api->self, true) == MOTECH_OK);
     MoTechAudioOutputConfig config = S_OutputConfig(output);

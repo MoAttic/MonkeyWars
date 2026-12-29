@@ -405,7 +405,7 @@ static void check_closed(void) {
 }
 
 /**
- * Stops a voice through the engine table, which frees its slot at once.
+ * Stops a voice through the engine table, which frees its slot at once and lets it fade.
  *
  * @param voice The voice id.
  */

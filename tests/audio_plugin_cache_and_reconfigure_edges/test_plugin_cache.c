@@ -191,16 +191,23 @@ static void check_flushes_under_a_voice(void) {
     close_plugin(); /* frees the cached and the retired sounds while voices play */
 }
 
-static int repro_stale_stop(void) {
+/** A stopped voice has no slot but reads its sound until its fade is over, so a flush keeps the sound that long. */
+static void check_flush_after_a_stop(void) {
     open_plugin();
-    const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false);
-    CHECK(voice > 0);
-    CHECK(audio_api()->stop_voice(audio_api()->self, voice) == MOTECH_OK);
-    CHECK(S_CacheFlush() == MOTECH_OK);
-    mix(64); /* applies the queued play, which reads the freed sound */
+    for (int heard = 0; heard < 2; heard++) {
+        const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
+        CHECK(voice > 0);
+        if (heard)
+            mix(16);
+        CHECK(audio_api()->stop_voice(audio_api()->self, voice) == MOTECH_OK && !S_VoiceActive(voice));
+        CHECK(S_CacheFlush() == MOTECH_OK); /* with the stop queued */
+        mix(16);
+        CHECK((block[30] != 0) == (heard != 0));
+        CHECK(S_CacheFlush() == MOTECH_OK); /* inside the fade */
+        mix(256);
+        CHECK(block[510] == 0 && S_CacheFlush() == MOTECH_OK);
+    }
     close_plugin();
-    edge_free();
-    return 0;
 }
 
 static int repro_restart_guard(void) {
@@ -219,14 +226,13 @@ static int repro_restart_guard(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc == 2 && strcmp(argv[1], "repro-stale-stop") == 0)
-        return repro_stale_stop();
     if (argc == 2 && strcmp(argv[1], "repro-restart-guard") == 0)
         return repro_restart_guard();
     check_hits_and_refusals();
     check_growing_cache();
     check_preload_and_resample();
     check_flush_while_playing();
+    check_flush_after_a_stop();
     check_flushes_under_a_voice();
     edge_free();
     return 0;

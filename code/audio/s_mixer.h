@@ -52,7 +52,7 @@ typedef struct S_Emitter {
     float position[3]; /* read only without an owner */
 } S_Emitter;
 
-/** The start of a voice past what MoTechPlayDesc says. */
+/** The start of a voice past what MoTechPlayDesc says. S_MixerStart takes the priority and the release time from here. */
 typedef struct S_VoiceStart {
     uint32_t loop_start, loop_end; /* the frames a loop repeats, read only when the voice loops */
     float pitch;                   /* rate multiplier above 0, 1 is the recorded pitch */
@@ -76,7 +76,8 @@ typedef struct S_VoiceStart {
 void S_MixerDestroy(S_Mixer *mixer);
 
 /**
- * Starts a voice over the whole sound, at its own pitch, of priority 0 and of no emitter, see S_MixerStart.
+ * Starts a voice over the whole sound, at its own pitch and of no emitter, see S_MixerStart. It takes the priority and
+ * the release time of the description.
  * @param mixer The mixer.
  * @param desc The voice description, its pcm is borrowed and must outlive the voice.
  * @return The answers of S_MixerStart.
@@ -97,10 +98,10 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
 int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *desc, const S_VoiceStart *start);
 
 /**
- * Stops a voice at once.
+ * Stops a voice. Its id is stale and its slot free at once, and the voice falls to silence over its own release time.
  * @param mixer The mixer.
  * @param voice The voice id.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a stale id.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id or MOTECH_ERR_FULL when the ring is full.
  */
 int S_MixerStop(S_Mixer *mixer, int voice);
 
@@ -221,7 +222,17 @@ int S_MixerMusicStop(S_Mixer *mixer);
 int S_MixerMusicDrain(S_Mixer *mixer);
 
 /**
- * Mixes interleaved stereo frames. Applies every posted command first, then mixes voices and music.
+ * Mixes interleaved stereo frames. Applies every posted command first, then mixes voices and music. Nothing is limited, so
+ * the output stage and the limiter after it see the whole mix.
+ * @param mixer The mixer.
+ * @param out Receives 2 * frames samples where 1.0 is full scale. A loud mix passes it.
+ * @param frames The frame count.
+ * @return The frame count or a negative MoTechStatus.
+ */
+int S_MixerMixFloat(S_Mixer *mixer, float *out, size_t frames);
+
+/**
+ * Mixes interleaved stereo frames as S_MixerMixFloat does, limits them and gives them in 16 bit.
  * @param mixer The mixer.
  * @param out Receives 2 * frames samples.
  * @param frames The frame count.
@@ -235,5 +246,13 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames);
  * @return The number of live voice slots.
  */
 size_t S_MixerActiveVoices(const S_Mixer *mixer);
+
+/**
+ * Tells whether the audio side may still read a sound: a voice plays, one that was stopped or stolen fades, or a command
+ * waits. The producer frees sounds only once this is false.
+ * @param mixer The mixer.
+ * @return True while a sound is borrowed, false for no mixer.
+ */
+bool S_MixerBorrows(const S_Mixer *mixer);
 
 #endif

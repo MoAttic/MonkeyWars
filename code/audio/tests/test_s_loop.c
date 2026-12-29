@@ -314,7 +314,7 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
             for (size_t i = 1; i < lead + 2 * REST; i++) {
                 const int step = abs(out[2 * i] - out[2 * (i - 1)]);
                 most = step > most ? step : most;
-                CHECK(abs(out[2 * i]) < 20000); /* under the knee of the limiter */
+                CHECK(abs(out[2 * i]) < 20000); /* the limiter never touches it */
             }
             S_MixerDestroy(m);
         }

@@ -79,8 +79,8 @@ static void run(const MoTechCvar *volume, const MoTechCvar *music, const S_MidiB
     for (size_t i = 0; i < 256; i++)
         wave[i] = (int16_t)((int)(i % 32) * 500 - 8000);
     const MoTechPcm pcm = {wave, 256, 1, 11025};
-    const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 0.8f, -0.25f, true};
-    const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 0.6f, 0.5f, false};
+    const MoTechPlayDesc loop = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 0.8f, .pan = -0.25f, .loop = true};
+    const MoTechPlayDesc once = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 0.6f, .pan = 0.5f};
     S_Mixer *m = test_mixer(RATE, volume, music);
     CHECK(m != nullptr);
     const int voice = S_MixerPlay(m, &loop);

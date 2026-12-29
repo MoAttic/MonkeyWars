@@ -137,6 +137,7 @@ static void check_slots_and_ring(void) {
         CHECK(audio_api()->stop_voice(audio_api()->self, voices[i]) == MOTECH_OK);
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
         check_stale(voices[i]);
+    mix(BLOCK); /* each fades for 5 ms */
     CHECK(!audible(2));
 
     const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);

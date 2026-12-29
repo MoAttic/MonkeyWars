@@ -48,7 +48,7 @@ int main(void)
     for (size_t i = 0; i < 4096; i++)
         tone[i] = 8000;
     const MoTechPcm pcm = {tone, 4096, 1, 48000};
-    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
 
     const int voice = S_MixerPlay(mixer, &desc);
     CHECK(voice > 0);
@@ -74,7 +74,7 @@ int main(void)
     CHECK(!S_MixerVoiceActive(mixer, voice));
 
     /* a one shot ends on its own and the state follows */
-    const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const MoTechPlayDesc once = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
     const int shot = S_MixerPlay(mixer, &once);
     CHECK(shot > 0 && S_MixerVoiceActive(mixer, shot));
     (void)peak(mixer, 512, 0);
@@ -100,8 +100,8 @@ int main(void)
         CHECK(S_MixerSetPitch(mixer, held, bad[i]) == MOTECH_ERR_INVALID);
         CHECK(S_MixerSetEffect(mixer, bad[i]) == MOTECH_ERR_INVALID);
         CHECK(S_MixerMusicFade(mixer, bad[i], 10) == MOTECH_ERR_INVALID);
-        const MoTechPlayDesc loud = {&pcm, MOTECH_AUDIO_SFX, bad[i], 0.0f, false};
-        const MoTechPlayDesc aside = {&pcm, MOTECH_AUDIO_SFX, 1.0f, bad[i], false};
+        const MoTechPlayDesc loud = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = bad[i]};
+        const MoTechPlayDesc aside = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .pan = bad[i]};
         CHECK(S_MixerPlay(mixer, &loud) == MOTECH_ERR_INVALID && S_MixerPlay(mixer, &aside) == MOTECH_ERR_INVALID);
     }
     CHECK(S_MixerSetPitch(mixer, held, -1.0f) == MOTECH_ERR_INVALID);
@@ -110,7 +110,7 @@ int main(void)
         {tone, 16, 0, 48000},    {tone, 16, 3, 48000}, {tone, 16, 1, 0}, {tone, 16, 1, UINT32_MAX},
     };
     for (size_t i = 0; i < sizeof broken / sizeof broken[0]; i++) {
-        const MoTechPlayDesc wrong = {&broken[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+        const MoTechPlayDesc wrong = {.pcm = &broken[i], .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f};
         CHECK(S_MixerPlay(mixer, &wrong) == MOTECH_ERR_INVALID);
     }
     CHECK(S_MixerPlay(mixer, nullptr) == MOTECH_ERR_INVALID && S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);

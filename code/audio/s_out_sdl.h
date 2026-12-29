@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The SDL playback device. Its callback pulls 16 bit stereo frames from the mixer on the audio thread.
+ * @module The SDL playback device. Its callback pulls stereo frames from the mixer on the audio thread, shapes them for the
+ * speakers, limits them and hands them on in 16 bit.
  */
 #ifndef S_OUT_SDL_H
 #define S_OUT_SDL_H
@@ -9,11 +10,11 @@
 #include <stdint.h>
 
 /**
- * Fills interleaved stereo frames, the shape of MoTechAudioApi mix_frames.
+ * Fills interleaved stereo frames where 1.0 is full scale. Louder samples are welcome, since the limiter comes later.
  * @behavior Returns the frame count or a negative MoTechStatus.
  * @invariant The call is safe on the device thread.
  */
-typedef int (*S_OutPullFn)(void *self, int16_t *out, size_t frames);
+typedef int (*S_OutPullFn)(void *self, float *out, size_t frames);
 
 /**
  * An open playback device.

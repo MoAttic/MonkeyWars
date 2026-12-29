@@ -115,7 +115,7 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
 int S_VoiceStop(int voice, uint32_t release_us);
 
 /**
- * Sets the gain of a live voice.
+ * Sets the gain of a live voice. A gain of 0 is reached over a short glide, so muting does not click.
  * @param voice Voice id.
  * @param gain Linear gain, 0 to 1.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_CONTRACT while closed.

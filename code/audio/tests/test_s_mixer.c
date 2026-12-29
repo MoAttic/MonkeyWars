@@ -926,15 +926,21 @@ static void mute_glide_and_dry_menu(void)
     const MoTechPlayDesc menu = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_UI, .gain = 1.0f, .loop = true};
     const int voice = S_MixerPlay(m, &menu);
     CHECK(voice > 0);
-    int16_t out[2 * 256];
+    constexpr size_t SAMPLES = 512;
+    int16_t out[SAMPLES];
     CHECK(S_MixerMix(m, out, 256) == 256);
-    for (size_t i = 0; i < 2 * 256; i++)
+    for (size_t i = 0; i < SAMPLES; i++)
         CHECK(out[i] == 1000); /* dry at a full effect mix */
+    CHECK(S_MixerGlideGain(m, voice, 0.0f) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, 256) == 256);
+    CHECK(out[0] > 900 && out[64] > 0 && out[64] < 1000 && out[256] == 0); /* frames 0, 32 and 128 */
+    for (size_t i = 2; i < SAMPLES; i += 2)
+        CHECK(out[i] <= out[i - 2]);
+    CHECK(S_MixerSetGain(m, voice, 1.0f) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, 256) == 256);
     CHECK(S_MixerSetGain(m, voice, 0.0f) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, 256) == 256);
-    CHECK(out[0] > 900 && out[2 * 32] > 0 && out[2 * 32] < 1000 && out[2 * 128] == 0);
-    for (size_t i = 1; i < 256; i++)
-        CHECK(out[2 * i] <= out[2 * (i - 1)]);
+    CHECK(out[0] == 0); /* the table call cuts, as the MoTech audio contract asks */
     S_MixerDestroy(m);
     motech_cvar_registry_destroy(registry);
 }

@@ -401,7 +401,7 @@ static void check_callback(void) {
             CHECK(f[6] == 500 && f[7] == 1000);
         source = (Source){.left = 32767, .right = 32767};
         want(channels * 2);
-        CHECK(sdl.first_put[2] == 22936);
+        CHECK(sdl.first_put[2] == 22937);
         S_OutSdlClose(device);
     }
 

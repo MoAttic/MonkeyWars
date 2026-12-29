@@ -38,7 +38,8 @@ typedef enum CommandKind : uint32_t {
     CMD_MUSIC_FADE,
     CMD_RELEASE,
     CMD_EFFECT,
-    CMD_GAMEPLAY_HOLD
+    CMD_GAMEPLAY_HOLD,
+    CMD_GLIDE_GAIN
 } CommandKind;
 
 typedef struct CmdPlay {
@@ -103,6 +104,7 @@ typedef struct Voice {
     bool started;                  /* a voice begins at its weights and glides to every later change */
     uint32_t loop_start, loop_end; /* the frames a loop repeats */
     bool held;                     /* a pause keeps the voice at its place */
+    bool glides;                   /* the latest gain came from a glide, so a gain of 0 is not a cut */
     uint32_t hold_level;           /* of HOLD_RAMP_FRAMES, the share of the voice that a pause leaves */
     uint32_t release;              /* the frames left of a release, 0 before one */
     float release_level;           /* the share a release leaves of the voice, before the glide at its end */
@@ -492,15 +494,8 @@ int S_MixerGameplayHold(S_Mixer *mixer, bool held)
     return post(mixer, CMD_GAMEPLAY_HOLD, &hold, sizeof hold);
 }
 
-/**
- * Sets the gain of a voice.
- *
- * @param mixer The mixer.
- * @param voice The voice id.
- * @param gain The linear gain.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-int S_MixerSetGain(S_Mixer *mixer, int voice, float gain)
+/** Posts a new gain of a voice as a cut or a glide to silence. */
+static int post_gain(S_Mixer *mixer, CommandKind kind, int voice, float gain)
 {
     if (!mixer || !isfinite(gain))
         return MOTECH_ERR_INVALID;
@@ -508,7 +503,17 @@ int S_MixerSetGain(S_Mixer *mixer, int voice, float gain)
     if (slot < 0)
         return MOTECH_ERR_NOT_FOUND;
     const CmdVoice set = {.slot = slot, .id = voice, .value = gain};
-    return post(mixer, CMD_GAIN, &set, sizeof set);
+    return post(mixer, kind, &set, sizeof set);
+}
+
+int S_MixerSetGain(S_Mixer *mixer, int voice, float gain)
+{
+    return post_gain(mixer, CMD_GAIN, voice, gain);
+}
+
+int S_MixerGlideGain(S_Mixer *mixer, int voice, float gain)
+{
+    return post_gain(mixer, CMD_GLIDE_GAIN, voice, gain);
 }
 
 /**
@@ -871,7 +876,9 @@ static void apply_voice(S_Mixer *m, uint32_t kind, const CmdVoice *set)
         v->id = 0;
         break;
     case CMD_GAIN:
+    case CMD_GLIDE_GAIN:
         v->gain = unit(set->value);
+        v->glides = kind == CMD_GLIDE_GAIN;
         break;
     case CMD_PAN:
         set_pan(v, set->value);
@@ -930,6 +937,7 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_RELEASE:
     case CMD_STOP:
     case CMD_GAIN:
+    case CMD_GLIDE_GAIN:
     case CMD_PAN:
     case CMD_PITCH: {
         CmdVoice set;
@@ -968,16 +976,16 @@ static void apply(S_Mixer *m, const S_Command *command)
  * @param started True for a voice already heard.
  * @param now Its weight.
  * @param aim The weight it glides to.
- * @return The weight now, or the aim for a new voice.
+ * @return The weight now, or the aim for a new voice and for a cut to silence.
  */
-static float glide_start(bool started, float now, float aim)
+static float glide_start(bool started, bool soft, float now, float aim)
 {
-    return !started ? aim : now;
+    return !started || (aim == 0.0f && !soft) ? aim : now;
 }
 
 /**
  * Aims a voice at the weights its gain, pan, class and the volumes give it. A new voice stands there at once, a voice
- * already heard glides there, down to silence too.
+ * already heard glides there. A weight of 0 is silent at once, unless a gain glide asked for it.
  *
  * @param m The mixer.
  * @param v The voice.
@@ -1000,8 +1008,10 @@ static void aim(const S_Mixer *m, Voice *v)
         return;
     v->target = w;
     v->ramp = v->started ? GAIN_RAMP_FRAMES : 0;
-    v->now = (Weights){glide_start(v->started, v->now.left, w.left), glide_start(v->started, v->now.right, w.right),
-                       glide_start(v->started, v->now.send, w.send)};
+    const bool soft = v->glides && v->gain == 0.0f;
+    v->now = (Weights){glide_start(v->started, soft, v->now.left, w.left),
+                       glide_start(v->started, soft, v->now.right, w.right),
+                       glide_start(v->started, soft, v->now.send, w.send)};
     v->started = true;
     v->step_w = (Weights){(w.left - v->now.left) / (float)GAIN_RAMP_FRAMES,
                           (w.right - v->now.right) / (float)GAIN_RAMP_FRAMES,

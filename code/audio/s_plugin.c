@@ -360,7 +360,7 @@ int S_EffectMix(float mix)
  */
 int S_VoiceGain(int voice, float gain)
 {
-    return state.mixer ? S_MixerSetGain(state.mixer, voice, gain) : MOTECH_ERR_CONTRACT;
+    return state.mixer ? S_MixerGlideGain(state.mixer, voice, gain) : MOTECH_ERR_CONTRACT;
 }
 
 /**

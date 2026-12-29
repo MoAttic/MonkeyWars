@@ -9,6 +9,7 @@
 #include "audio/s_cues.h"
 #include "audio/s_log.h"
 #include "audio/s_plugin.h"
+#include "qcommon/com_format.h"
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
 constexpr size_t VOICE_RECORDS = 64;
@@ -503,7 +504,8 @@ static void preload_wav(const char *path, int *first)
     if (rc == MOTECH_OK)
         return;
     char line[96 + S_CUE_PATH];
-    (void)snprintf(line, sizeof line, "audio: preload of %s failed: %s", path, motech_status_name(rc));
+    if (!Com_Format(line, sizeof line, "audio: preload of %s failed: %s", path, motech_status_name(rc)))
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: the next line is cut short");
     S_HostLog(events.host, MOTECH_LOG_ERROR, line);
     *first = *first == MOTECH_OK ? rc : *first;
 }
@@ -515,8 +517,9 @@ static void preload_bank(const char *pack, int *first)
     if (rc == MOTECH_OK)
         return;
     char line[96 + S_CUE_PACK_ID];
-    (void)snprintf(line, sizeof line, "audio: preload of the music bank of %s failed: %s", pack ? pack : "the game",
-                   motech_status_name(rc));
+    const char *owner = pack ? pack : "the game";
+    if (!Com_Format(line, sizeof line, "audio: preload of the music bank of %s failed: %s", owner, motech_status_name(rc)))
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: the next line is cut short");
     S_HostLog(events.host, MOTECH_LOG_ERROR, line);
     *first = *first == MOTECH_OK ? rc : *first;
 }
@@ -538,6 +541,25 @@ int S_EventsPreload(void)
         if (packs[i].song_count)
             preload_bank(packs[i].id, &status);
     return status;
+}
+
+/**
+ * Gives the class of a cue, which decides its volume cvar and whether a pause holds it.
+ *
+ * @param source The source.
+ * @param cue A cue id that has a row.
+ * @return The MoTechAudioClass.
+ */
+static uint32_t voice_class(const S_EventSource *source, uint32_t cue)
+{
+    if (source->ui)
+        return MOTECH_AUDIO_UI;
+    bool voiced = S_CuesVoice(cue);
+    if (cue >= S_CUE_PACK_FIRST) {
+        const S_PackRow *spoken = &events.pack_table.rows[cue - S_CUE_PACK_FIRST];
+        voiced = S_PackCueVoice(spoken->kind, spoken->name);
+    }
+    return voiced ? MOTECH_AUDIO_VOICE : MOTECH_AUDIO_SFX;
 }
 
 /**
@@ -583,12 +605,7 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     if (!record)
         return MOTECH_ERR_FULL;
     const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
-    bool voiced = S_CuesVoice(cue);
-    if (packed) {
-        const S_PackRow *spoken = &events.pack_table.rows[cue - S_CUE_PACK_FIRST];
-        voiced = S_PackCueVoice(spoken->kind, spoken->name);
-    }
-    const uint32_t class = source->ui ? MOTECH_AUDIO_UI : voiced ? MOTECH_AUDIO_VOICE : MOTECH_AUDIO_SFX;
+    const uint32_t class = voice_class(source, cue);
     const int id = row->loop ? S_PlayFileLoop(row->path, class, gain, pan, row->loop_start, row->loop_end)
                              : S_PlayFile(row->path, class, gain, pan, false);
     if (id < 0) {

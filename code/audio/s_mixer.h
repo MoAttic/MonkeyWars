@@ -120,6 +120,16 @@ int S_MixerGameplayHold(S_Mixer *mixer, bool held);
 int S_MixerSetGain(S_Mixer *mixer, int voice, float gain);
 
 /**
+ * Sets the gain of a voice as S_MixerSetGain does, except that a gain of 0 is reached over a short glide and not at once,
+ * so a sound that falls silent does not click.
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @param gain Linear gain, 0 to 1.
+ * @return The codes of S_MixerSetGain.
+ */
+int S_MixerGlideGain(S_Mixer *mixer, int voice, float gain);
+
+/**
  * Sets the pan of a voice.
  * @param mixer The mixer.
  * @param voice The voice id.

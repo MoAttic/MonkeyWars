@@ -50,7 +50,9 @@ static int16_t filtered(const MoTechPcm *pcm, const Kernel *kernel, double place
     double sum = 0.0;
     double total = 0.0;
     for (long long k = first; k <= last; k++) {
-        const long long held = k < 0 ? 0 : (k > end ? end : k);
+        long long held = k < 0 ? 0 : k;
+        if (held > end)
+            held = end;
         const double w = weight(kernel, place - (double)k);
         sum += w * (double)pcm->samples[(size_t)held * pcm->channels + channel];
         total += w;
@@ -65,7 +67,8 @@ size_t S_ResampleFrame(size_t frame, uint32_t from, uint32_t to)
 
 int S_ResampleDown(MoTechPcm *pcm, uint32_t rate)
 {
-    if (!pcm || !pcm->samples || !pcm->frames || !rate || rate >= pcm->sample_rate)
+    const bool sounding = pcm && pcm->samples && pcm->frames > 0;
+    if (!sounding || rate == 0 || rate >= pcm->sample_rate)
         return MOTECH_ERR_INVALID;
     const size_t scaled = S_ResampleFrame(pcm->frames, pcm->sample_rate, rate);
     const size_t frames = scaled ? scaled : 1;

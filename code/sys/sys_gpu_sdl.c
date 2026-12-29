@@ -1356,7 +1356,6 @@ static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
         {.texture = images->next, .sampler = images->sampler},
         {.texture = images->next_normal, .sampler = images->relief}};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings, MESH_IMAGES);
-    ++frame_counts.sampler_binds;
 }
 
 /**
@@ -1723,6 +1722,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                 const BatchImages wanted_images = batch_images(p_desc, &plan_of_batch, light_set);
                 if (pipeline_changed || memcmp(&wanted_images, &bound_images, sizeof wanted_images) != 0) {
                     bind_images(pass, &wanted_images);
+                    ++frame_counts.sampler_binds;
                     bound_images = wanted_images;
                 }
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);

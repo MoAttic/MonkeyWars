@@ -104,7 +104,7 @@ static bool s_waits;     /* the bay holds the glass of an arena that loads */
 static bool s_plays;     /* the camera of the arena runs */
 static int s_releases;   /* how often the camera of the arena view was let go */
 static int s_resets;     /* how often the actors of the world were taken down */
-static bool s_camera;    /* a camera is in the world, of the view or of a player in play */
+static bool s_camera;    /* a player in play has a camera in the world */
 static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
@@ -422,20 +422,11 @@ void Pools_ResetActorPools(void *players, s32 count) {
     ++s_resets;
 }
 
-void *Pools_RecycleModel(void *players) {
-    static GameplayCamera camera;
-    (void)players;
-    Test_Check(!s_camera, "the view takes one camera");
-    s_camera = true;
-    return &camera;
-}
-
-/** As in the game, a player in play takes a camera, and only a taken seat puts one in play. */
-void Player_InitializePlayerPool(void *menu, s32 count, s32 flags) {
+/** As in the game, a player in play takes a camera, and a free seat puts one in play only when it is forced to. */
+void Player_InitializePlayerPool(void *menu, s32 count, s32 force_active) {
     (void)menu;
-    (void)flags;
     for (s32 seat = 0; seat < count; seat++) {
-        s_camera = s_camera || g_gameSettings.playerSettings[seat].enabled != 0;
+        s_camera = s_camera || force_active != 0 || g_gameSettings.playerSettings[seat].enabled != 0;
     }
 }
 

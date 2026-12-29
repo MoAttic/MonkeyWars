@@ -129,6 +129,24 @@ static void Fresh(int poison) {
     g_pool.m_Players = 0;
 }
 
+/* The arena behind the menus: a free seat, and one a bot holds, put nobody in play, and a person when they are forced to. */
+static void ViewerTest(void) {
+    for (int locked = 0; locked < 2; ++locked) {
+        Fresh(0);
+        Settings(0, locked ? 0 : HUMANS, 1);
+        Options(0)->active = 0;
+        Initialize(1);
+        Test_Check(!g_pool.m_ActiveList.head && g_pool.count == 1, "a free seat puts nobody in play");
+        Trace_Reset();
+        Player_InitializePlayerPool(&g_pool, 1, 1);
+        const SharedPlayer *viewer = g_pool.m_ActiveList.head;
+        Test_Check(viewer && Seat(viewer) == 0 && !viewer->next && !g_pool.m_FreeList.head, "a forced seat puts one in play");
+        Test_Check(viewer->computerControlled == 0, "who is a person, so the round gives a camera");
+        Test_Check(Options(0)->active == 0 && Options(0)->locked == locked, "and the seat stays as it was");
+        Release();
+    }
+}
+
 static uint64_t PlayerDigest(void) {
     const uint64_t before = g_digest;
     g_digest = 14695981039346656037ULL;
@@ -313,6 +331,7 @@ static void Suite(int poison, int hz) {
 }
 
 int main(void) {
+    ViewerTest();
     Trace_CheckDeterminism(Suite);
     puts("game_player_pool: ok");
     return 0;

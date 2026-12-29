@@ -144,6 +144,9 @@ static void enter_match(CPlayerPool *pool, SharedPlayer *player, const CPlayerOp
     List_PrependIntrusive(&pool->m_ActiveList, player);
 }
 
+/* Fills the pool from the settings of the match and puts every player whose seat is taken in play. With force_active a free
+ * seat, or one a bot holds, puts a person in play too, who has a camera: the arena behind the menus is seen before anybody
+ * has a seat. */
 void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active) {
     SharedPlayer *players;
     CPlayerOptions *options;
@@ -185,7 +188,10 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
         for (s32 i = 0; i < pool->count; i++) {
             options = (CPlayerOptions *)&g_gameSettings.playerSettings[i];
             initialize_player(&players[i], i, options);
-            if (options->active != 0) {
+            if (force_active != 0) {
+                players[i].computerControlled = 0;
+            }
+            if (options->active != 0 || force_active != 0) {
                 enter_match(pool, &players[i], options);
             }
         }

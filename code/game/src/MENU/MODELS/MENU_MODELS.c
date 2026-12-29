@@ -75,7 +75,6 @@ extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelect
 extern int ScenarioSetup_CategoryToList(int category);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
-extern void *Pools_RecycleModel(void *);
 extern s32 Track_RequestTrackByKey(s32);
 extern void Scene_SetSelection(void *, s32, s32);
 extern void Cinema_ReleaseSequenceContext(void);
@@ -564,8 +563,8 @@ static void step_arena_bay(int level, bool ready) {
     }
 }
 
-/** Opens the scene of the arena view: the heads in place, a camera over the lower bay and the idle track. The camera belongs to the
- * view and nobody plays in its world, so the arena shows on a page before anybody has a seat and in a match of bots alone. */
+/** Opens the scene of the arena view: the heads in place, the camera over the lower bay and one actor pool on the idle track. The one
+ * who sees the arena is in play whether or not seat 1 is taken, as a page may show it before anybody has a seat. */
 static void open_view(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){0.0f, HEAD_Y, HEAD_DEPTH}, 0.0f);
@@ -575,10 +574,7 @@ static void open_view(void) {
     Cinema_SetResponse(ARENA_LENS);
     place_view();
     Pools_ResetActorPools(g_gameSession.players, 1);
-    Player_InitializePlayerPool(g_gameSession.menu, 0, 0);
-    if (Pools_RecycleModel(g_gameSession.players) == nullptr) {
-        G_Fatal("the arena view has no camera");
-    }
+    Player_InitializePlayerPool(g_gameSession.menu, 1, 1);
     Scene_SetSelection(&g_world, -Track_RequestTrackByKey(TRACK_IDLE) - 1, 0);
     if (Cache_GetResourceActivityState() == 0) { /* an idle cache loads nothing the scene asks for */
         Cache_SetResourceActivityState(1);

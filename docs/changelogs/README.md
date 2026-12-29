@@ -26,7 +26,7 @@ The text above the horizontal rule can be pasted into a public release post as i
 
 ## Audit Sections
 
-1. Decomp Backport Ledger: True Game Bugs, N64 Hardware Masking Tricks, Port-Only Fixes
+1. Decomp Backport Ledger: True Game Bugs, Console Hardware Masking Tricks, Port-Only Fixes
 2. Holistic Clean-Code Audit
 3. Verification
 

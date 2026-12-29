@@ -1,4 +1,3 @@
-#include "PORT/SCREEN_SWITCH.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_AUDIO.H"
 #include "ONSCRN/HUD_DRAW.H"
@@ -20,7 +19,6 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 
 #include "COMMON/RECORDRECATCV1.H"
-#include "ui/screens/pak_boot.h"
 
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
@@ -37,15 +35,11 @@ extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 /* Clears g_expansionMemoryIntroEnabled when CheckTimedSessionTransition accepts its argument with 4.0 and two fours. */
 
-/* Looks at one Controller Pak slot. The cartridge's own probe fills its records of the port, and the card store says what the
- * slot holds: a pad with a rumble motor and no usable pak is not a ready pak. The probe leaves the pak enabled: the slots stay
- * as the game found them. */
-static PakBootResult Session_ProbePakSlot(int port) {
-    Note_ProbeStatus(port);
-    return PakBoot_Look(port);
-}
+/* Ports of the console, each with a Controller Pak slot. */
+enum { BOOT_PAK_PORTS = 4 };
 
-/* Mode 0 is the Accessing Controller Pak screen: it opens, and the probe visits the four slots one after the other. */
+/* Mode 0 shows nothing: it probes the four Controller Pak slots, so the records of the ports stand before the game reads
+ * them. No pak is disabled. */
 void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_introSelectedItem = -1;
     g_introSelectionState = 0;
@@ -55,26 +49,14 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_pakStartButtonLatched = 1;
     g_pakScanActive = 0;
     gameSession->timer = g_introInitialFadeTimer;
-    g_pakRecheckRequested = 0;
-    PakBoot_Begin();
-    G_ScreenSwitch(PAK_BOOT_OWNER);
+    for (int port = 0; port < BOOT_PAK_PORTS; ++port) {
+        Note_ProbeStatus(port);
+    }
 }
 
-/* Runs the probe a tick. Once all four slots were looked at the screen closes and the boot goes on to the port
- * notice (BOOT_MODE_PORT_NOTICE). No pak is disabled. */
+/* Goes on to the port notice on the first tick, so the fade of the mode switch runs by itself. */
 void Session_UpdateBootPakProbe(struct GameSession *session) {
-    if (g_pakRecheckRequested == 0) {
-        if (PakBoot_Tick(Session_ProbePakSlot)) {
-            g_pakRecheckRequested = 1;
-        }
-        return;
-    }
-    if (g_pakRecheckRequested == 1) {
-        /* Once: the screen closes and the transition target is set, then the fade out of the mode runs by itself. */
-        g_pakRecheckRequested = 2;
-        G_ScreenSwitch(2);
-        SetTransitionTarget(session, Boot_ModeAfter(BOOT_MODE_PAK_PROBE, 0));
-    }
+    SetTransitionTarget(session, Boot_ModeAfter(BOOT_MODE_PAK_PROBE, 0));
 }
 
 /** Thin wrapper around Session_DrawSessionWithRoundTimeout. */

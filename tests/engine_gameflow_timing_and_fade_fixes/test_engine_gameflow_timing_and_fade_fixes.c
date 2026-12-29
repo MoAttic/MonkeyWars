@@ -33,6 +33,8 @@ extern void Session_DrawMode4Backdrop(GameSession *session);
 extern void SetFrameDirection(void *frame, void *direction);
 extern void ClearFrameDirection(void *frame);
 extern void Session_StartRound(GameSession *session);
+extern void Session_InitializeFrontendScreenState(GameSession *session);
+extern void Session_UpdateBootPakProbe(GameSession *session);
 extern void SelectSpawnAndStartSession(GameSession *session, s32 target);
 extern void Session_EnterPendingSessionMode(GameSession *session);
 extern void StartSessionThreads(void);
@@ -240,6 +242,14 @@ void SetTransitionTarget(struct GameSession *session, int target) {
     s_target_calls++;
 }
 void Control_CommitControllerInputs(void) {}
+s32 g_introSelectedItem, g_introSelectionState, g_frontendScreenInitialized, g_pakStartButtonLatched;
+s32 g_pakRequestLatched, g_pakScanActive;
+f32 g_introInitialFadeTimer;
+void Frontend_RequestScreenMode(s32 value) {}
+static int s_probed; /* the ports the boot probed, one decimal digit each, port 0 as 1 */
+void Note_ProbeStatus(s32 port) {
+    s_probed = s_probed * 10 + (int)port + 1;
+}
 void Control_SetControllerMode(s32 mode) {}
 void G_SoundStopExcept(u32 key) {}
 void Player_InitializePlayerPool(void *pool, s32 count, s32 active) {}
@@ -425,6 +435,15 @@ static void checkBootPress(void) {
                "a sequence press counts once");
 }
 
+/* The pak probe of the boot probes the four ports as it starts and leaves for the port notice on its first tick. */
+static void checkBootPakProbe(void) {
+    s_probed = s_target_calls = 0;
+    Session_InitializeFrontendScreenState(s_session);
+    Test_Check(s_probed == 1234, "each of the four ports is probed once");
+    Session_UpdateBootPakProbe(s_session);
+    Test_Check(s_target_calls == 1 && s_target == BOOT_MODE_PORT_NOTICE, "the first tick leaves for the port notice");
+}
+
 static void countInitialize(GameSession *session) {
     s_initialized++;
 }
@@ -531,6 +550,7 @@ int main(void) {
     checkCredits();
     checkBackdrops();
     checkBootPress();
+    checkBootPakProbe();
     checkRoundAndModes();
     checkRoundBlood();
     checkDirection();

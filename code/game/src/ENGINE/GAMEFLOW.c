@@ -200,7 +200,6 @@ void Game_Boot(GameSession *session) {
     G_ScreenSwitch(2);
     g_frontendEntryState = 3;
     g_pakScanActive = 0;
-    g_pakRecheckRequested = 0;
     g_pakRequestLatched = 0;
     g_pakUsable = 1;
     g_pakProbeRequested = 0;

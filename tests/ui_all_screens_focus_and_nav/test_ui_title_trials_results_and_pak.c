@@ -13,7 +13,6 @@
 #include "game/include/PORT/MENU_SEAM.H"
 #include "test_check.h"
 #include "test_matrix.h"
-#include "ui/screens/pak_boot.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
@@ -430,12 +429,6 @@ static void pak(void) {
         refused(PLAYER_SELECT_OWNER);
     }
     *state = good;
-
-    PakBoot_Begin();
-    Test_Check(focusable_count(open_alone(PAK_BOOT_OWNER)) == 0, "the boot probe has no row");
-    Test_Check(PakBoot_Result(-1) == PAK_BOOT_PENDING &&
-                   PakBoot_Result(PAK_BOOT_PORTS) == PAK_BOOT_PENDING,
-               "a port outside the machine is pending");
 }
 
 int main(void) {

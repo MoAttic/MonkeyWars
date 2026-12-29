@@ -1,4 +1,3 @@
-#include "PORT/SCREEN_SWITCH.H"
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/VECTOR4F.H"
@@ -65,9 +64,6 @@ static int SkipBootSequence(GameSession *session) {
             session->target = BOOT_MODE_TITLE;
         }
     } else if (session->mode != BOOT_MODE_TITLE) {
-        if (session->mode == BOOT_MODE_PAK_PROBE && session->target != BOOT_MODE_TITLE) {
-            G_ScreenSwitch(2);
-        }
         SetTransitionTarget(session, BOOT_MODE_TITLE);
         return 1;
     }

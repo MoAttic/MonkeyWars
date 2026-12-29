@@ -29,7 +29,6 @@
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/name_entry.h"
-#include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
@@ -899,22 +898,22 @@ static void bad_paks_are_refused_alike(void)
         const char *path;
         const uint8_t *bytes;
         size_t size;
-        PakBootResult boot;
-    } slots[] = {{"walk.bin", card, sizeof card, PAK_BOOT_READY},         {"", nullptr, 0, PAK_BOOT_ABSENT},
-                 {"folder", nullptr, 0, PAK_BOOT_UNUSABLE},               {"walk.bin", noise, sizeof noise, PAK_BOOT_UNUSABLE},
-                 {"walk.bin", no_id, sizeof no_id, PAK_BOOT_UNUSABLE},    {"walk.bin", no_index, sizeof no_index, PAK_BOOT_UNUSABLE},
-                 {"walk.bin", card, sizeof card - 1, PAK_BOOT_UNUSABLE}};
+        IN_PakHealth health;
+    } slots[] = {{"walk.bin", card, sizeof card, IN_PAK_READY},         {"", nullptr, 0, IN_PAK_ABSENT},
+                 {"folder", nullptr, 0, IN_PAK_UNUSABLE},               {"walk.bin", noise, sizeof noise, IN_PAK_UNUSABLE},
+                 {"walk.bin", no_id, sizeof no_id, IN_PAK_UNUSABLE},    {"walk.bin", no_index, sizeof no_index, IN_PAK_UNUSABLE},
+                 {"walk.bin", card, sizeof card - 1, IN_PAK_UNUSABLE}};
     for (size_t i = 0; i < sizeof slots / sizeof slots[0]; ++i) {
         if (slots[i].bytes)
             put_file(slots[i].path, slots[i].bytes, slots[i].size);
         set_card(1, slots[i].path);
         (void)IN_PakReload(1);
-        TEST_CHECK(PakBoot_Look(1) == slots[i].boot);
+        TEST_CHECK(IN_PakCheck(1) == slots[i].health);
         Pak_PlayersList(1, &list);
-        TEST_CHECK((list.condition == PAK_USABLE) == (slots[i].boot == PAK_BOOT_READY));
-        TEST_CHECK((list.condition == PAK_UNPLUGGED) == (slots[i].boot == PAK_BOOT_ABSENT));
+        TEST_CHECK((list.condition == PAK_USABLE) == (slots[i].health == IN_PAK_READY));
+        TEST_CHECK((list.condition == PAK_UNPLUGGED) == (slots[i].health == IN_PAK_ABSENT));
     }
-    TEST_CHECK(PakBoot_Look(-1) == PAK_BOOT_ABSENT && PakBoot_Look(IN_PAK_SLOTS) == PAK_BOOT_ABSENT);
+    TEST_CHECK(IN_PakCheck(-1) == IN_PAK_ABSENT && IN_PakCheck(IN_PAK_SLOTS) == IN_PAK_ABSENT);
     set_card(1, "");
     TEST_CHECK(IN_PakInit(cvars, file_fs) == MOTECH_OK);
 }

@@ -71,6 +71,8 @@ extern void Session_InitializeMode8Scene(GameSession *session);
 extern void Session_DrawMode8Session(GameSession *session);
 extern void Session_HandleMode9Input(GameSession *session);
 extern void Session_DrawMode9Session(GameSession *session);
+extern void Session_InitializeFrontendScreenState(GameSession *session);
+extern void Session_UpdateBootPakProbe(GameSession *session);
 extern void Session_UpdateMode6(GameSession *session);
 extern void Session_EnterPendingSessionMode(GameSession *session);
 extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
@@ -101,9 +103,11 @@ s32 g_hudReferenceViewportWidth = 4, g_hudReferenceViewportHeight = 4;
 s32 g_lightingBufferIndex, g_selectionMessageStage, g_sessionUpdateResetFlag = 1, g_selectedLevelId;
 s32 g_expansionMemoryIntroEnabled = 1, g_initialMatchStartPending;
 s32 g_mode4TextureEffectState;
-s32 g_pakProbeRequested, g_pakRecheckRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
+s32 g_pakProbeRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
 s32 g_systemBootMarkerComparison;
 int g_frontendEntryState, g_gameModeTransitionFrames, g_sessionUpdateCount;
+s32 g_introSelectedItem, g_introSelectionState, g_frontendScreenInitialized, g_pakStartButtonLatched;
+f32 g_introInitialFadeTimer;
 double g_tickSeconds;
 extern float g_sessionFrameMinimumFadeStep;
 float g_frameElapsedTime = 1.0f, g_skyEffectProjectionMatrix[16];
@@ -112,6 +116,8 @@ f32 rwFrameBuildSeconds;
 static void match_begin(GameSession *session);
 
 struct SessionCallbacks g_sessionCallbacks[21] = {
+    [0] = {(SessionCallback *)Session_InitializeFrontendScreenState, (SessionCallback *)Session_UpdateBootPakProbe,
+           nullptr},
     [MODE_NOTICE] = {nullptr, (SessionCallback *)Session_UpdateMode6, nullptr},
     [MODE_TITLE] = {(SessionCallback *)Session_InitializeMode8Scene, nullptr,
                     (SessionCallback *)Session_DrawMode8Session},
@@ -129,6 +135,7 @@ static uint64_t s_flow_hash, s_draw_hash, s_random;
 static int s_skip_intro, s_quick, s_cup, s_stage_left, s_quit_requests;
 static unsigned s_start_mask;
 static SharedPlayer s_players[PLAYERS];
+static int s_probed; /* the ports the boot probed, one decimal digit each, port 0 as 1 */
 static struct GameplayCamera s_cameras[PLAYERS];
 static ScreenManager s_screens;
 static unsigned char s_profiles[4096];
@@ -372,6 +379,10 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *out) 
     return MOTECH_OK;
 }
 
+void Note_ProbeStatus(s32 port) {
+    s_probed = s_probed * 10 + (int)port + 1;
+}
+
 void Frontend_RequestScreenMode(s32 value) {
     note("screenmode%d ", (int)value);
 }
@@ -600,10 +611,10 @@ static int pick(int owner, int id) {
     return act_pause(owner, MWUI_ACT_ACTIVATE, id);
 }
 
-/* Presses through the logo and notice screens: pak probe, port notice, first logo, memory notice,
- * second logo, title. */
+/* Presses through the logo and notice screens: port notice, first logo, memory notice, second logo,
+ * title. The pak probe ahead of them takes no press. */
 static void boot_presses(void) {
-    static const int modes[] = {0, MODE_NOTICE, 1, 3, 4};
+    static const int modes[] = {MODE_NOTICE, 1, 3, 4};
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         settle(modes[i]);
         steps(4);
@@ -682,11 +693,22 @@ static int count_of(const char *entry) {
     return count;
 }
 
+/* Ticks until the session stands in a mode, its fade in still running. */
+static void arrive(int mode) {
+    for (int i = 0; i < 4000 && g_gameSession.mode != mode; i++) {
+        step();
+    }
+    Test_Check(g_gameSession.mode == mode, "the boot screen comes up");
+}
+
 static void boot_reaches_the_title(void) {
     boot(0xA5);
     Test_Check(g_gameSession.mode == MODE_SWITCH && g_gameSession.target == 0 &&
                    g_gameSession.simFrozen == 0,
                "the boot starts in the mode switch toward the pak probe with the clock free");
+    arrive(MODE_NOTICE);
+    Test_Check(s_probed == 1234, "the boot probes the four ports once each");
+    Test_Check(s_depth[UI_LAYER_MENU] == 0, "the probe opens no screen");
     boot_presses();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS, "the title shows the press page");
     Test_Check(menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_IDLE &&
@@ -703,20 +725,19 @@ static void boot_reaches_the_title(void) {
 static void early_press_is_dropped(void) {
     boot(0x5A);
     G_BootPress();
-    steps(200);
-    Test_Check(g_gameSession.mode == 0, "a press before the first step leaves the pak probe up");
-    G_BootPress();
-    G_BootPress();
     settle(MODE_NOTICE);
     steps(200);
-    Test_Check(g_gameSession.mode == MODE_NOTICE, "a double press moves one screen");
+    Test_Check(g_gameSession.mode == MODE_NOTICE, "a press before the first step leaves the port notice up");
+    G_BootPress();
+    G_BootPress();
+    settle(1);
+    steps(200);
+    Test_Check(g_gameSession.mode == 1, "a double press moves one screen");
 }
 
 /* Left alone, the port notice fades in, holds as long as the first logo and fades out into it. */
 static void port_notice_is_timed(void) {
     boot(0xA5);
-    settle(0);
-    G_BootPress();
     settle(MODE_NOTICE);
     settle(1);
     const int per_second = SIM_HZ;
@@ -728,9 +749,6 @@ static void port_notice_is_timed(void) {
 /* Any key or button ends the port notice, and that press leaves the first logo up. */
 static void port_notice_takes_any_press(void) {
     boot(0x5A);
-    settle(0);
-    steps(1);
-    G_SequencePress(true, false);
     settle(MODE_NOTICE);
     steps(4);
     G_SequencePress(false, true);
@@ -743,17 +761,9 @@ static void port_notice_takes_any_press(void) {
     Test_Check(g_gameSession.mode == 1, "the press that ended the notice leaves the first logo up");
 }
 
-/* Ticks until the session stands in a mode, its fade in still running. */
-static void arrive(int mode) {
-    for (int i = 0; i < 4000 && g_gameSession.mode != mode; i++) {
-        step();
-    }
-    Test_Check(g_gameSession.mode == mode, "the boot screen comes up");
-}
-
 /* Each boot screen leaves on a press of its second tick, and that one press ends no other screen. */
 static void every_boot_screen_takes_one_press_at_once(void) {
-    static const int modes[] = {0, MODE_NOTICE, 1, 3, 4, MODE_TITLE};
+    static const int modes[] = {MODE_NOTICE, 1, 3, 4, MODE_TITLE};
     boot(0xA5);
     for (size_t i = 0; i + 1 < sizeof modes / sizeof modes[0]; i++) {
         arrive(modes[i]);
@@ -771,12 +781,9 @@ static void every_boot_screen_takes_one_press_at_once(void) {
 /* A pad press reaches a boot screen through the latch alone, so it cannot end a screen a second time. */
 static void boot_takes_no_second_press_path(void) {
     boot(0x5A);
-    static const int before[] = {0, MODE_NOTICE};
-    for (size_t i = 0; i < sizeof before / sizeof before[0]; i++) {
-        arrive(before[i]);
-        steps(1);
-        G_SequencePress(true, false);
-    }
+    arrive(MODE_NOTICE);
+    steps(1);
+    G_SequencePress(true, false);
     arrive(1);
     steps(1);
     g_combinedControllerProfile.pressedButtons = 0x8000;

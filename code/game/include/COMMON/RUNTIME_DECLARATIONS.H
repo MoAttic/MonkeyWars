@@ -595,7 +595,6 @@ extern char g_sceneResourceRequestSpareDe[];
 extern char g_playerAirViewAngleParameters;
 
 
-extern s32 g_pakRecheckRequested;
 
 extern void DamageAI_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 

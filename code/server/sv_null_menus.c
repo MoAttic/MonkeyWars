@@ -12,7 +12,6 @@
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/options_rows.h"
-#include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/players_state.h"
@@ -397,32 +396,6 @@ void Options_CreditsStep(double seconds) {
  */
 int Options_Save(void) {
     return MOTECH_ERR_UNSUPPORTED;
-}
-
-/**
- * Tells that a slot holds no card.
- *
- * @param port Not read.
- * @return PAK_BOOT_ABSENT.
- */
-PakBootResult PakBoot_Look(int port) {
-    return PAK_BOOT_ABSENT;
-}
-
-/**
- * Starts the look at the card slots.
- */
-void PakBoot_Begin(void) {
-}
-
-/**
- * Tells that the empty slots were looked at.
- *
- * @param probe Not read.
- * @return True.
- */
-bool PakBoot_Tick(PakBootProbeFn probe) {
-    return true;
 }
 
 /**

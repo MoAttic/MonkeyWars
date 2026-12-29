@@ -107,7 +107,6 @@ static inline const MwuiScreen *screen_find(int owner)
         {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},
         {20033, "Credits", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20035, "Content options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20036, "Accessing Controller Pak", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20037, "Match start wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20038, "Match results wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20043, "Teams", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},

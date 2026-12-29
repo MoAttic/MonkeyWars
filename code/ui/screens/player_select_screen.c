@@ -17,7 +17,6 @@
 #include "qcommon/com_format.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
-#include "ui/screens/pak_boot.h"
 #include "ui/screens/player_select.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
@@ -687,5 +686,4 @@ void UI_ScreensPak(void)
         (void)fprintf(stderr, "Player Select screen refused (%s): %s\n", motech_status_name(status), why);
         abort();
     }
-    PakBoot_Register();
 }

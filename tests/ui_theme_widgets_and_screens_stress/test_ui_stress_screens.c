@@ -34,7 +34,7 @@ static const int k_owners[] = {
     10,    15,    20020, 20021, 20045,                        /* trials */
     17,    18,                                       /* results */
     19,                                              /* player select */
-    16,    30,    20035, 20036, 20037,
+    16,    30,    20035, 20037,
 };
 #define OWNER_COUNT (sizeof k_owners / sizeof k_owners[0])
 

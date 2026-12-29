@@ -1,4 +1,3 @@
-#include "PORT/SCREEN_SWITCH.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 #include "PORT/MENU_SEAM.H"
@@ -109,15 +108,8 @@ void AdvanceBootOnPress(GameSession *session) {
         (void)G_BootTake(-1);
         return;
     }
-    /* The retrace callback can run before the Pak screen has opened. */
-    if (mode == BOOT_MODE_PAK_PROBE && (!g_screenManager || g_screenManager->current < 0)) {
-        (void)G_BootTake(-1);
-        return;
-    }
     if (!G_BootTake(session->phase == 2 ? -1 : mode)) return;
-    if (mode == BOOT_MODE_PAK_PROBE) {
-        G_ScreenSwitch(2);
-    } else if (mode == BOOT_MODE_MEMORY_NOTICE) {
+    if (mode == BOOT_MODE_MEMORY_NOTICE) {
         g_expansionMemoryIntroEnabled = 0;
     }
     SetTransitionTarget(session, next);

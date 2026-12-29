@@ -51,7 +51,7 @@ u8 g_controllerPresenceBits[4] = {1, 1, 1, 1};
 s32 g_hudReferenceViewportWidth = 4, g_hudReferenceViewportHeight = 4;
 s32 g_lightingBufferIndex, g_selectionMessageStage, g_sessionUpdateResetFlag, g_selectedLevelId;
 s32 g_initialMatchStartPending;
-s32 g_pakProbeRequested, g_pakRecheckRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
+s32 g_pakProbeRequested, g_pakRequestLatched, g_pakScanActive, g_pakUsable;
 s32 g_systemBootMarkerComparison;
 int g_frontendEntryState, g_gameModeTransitionFrames, g_sessionUpdateCount;
 float g_frameElapsedTime, g_skyEffectProjectionMatrix[16];

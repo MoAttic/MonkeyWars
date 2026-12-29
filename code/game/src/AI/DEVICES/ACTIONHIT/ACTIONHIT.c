@@ -28,7 +28,7 @@ typedef struct BreakableContactRule {
 void Action_UpdateBreakableHit(LevelActor *ctx, Dest *hit) {
     BreakableContactRule *rule = (BreakableContactRule *)(&(((ActorDefinitionHeader *)(ctx->definition)))->flags);
 #line 37
-    ResourceManagerState eventState;
+    ResourceManagerState eventState = {0};
     f32 damageScale;
     s32 triggerResponse;
     s8 team;
@@ -51,7 +51,6 @@ void Action_UpdateBreakableHit(LevelActor *ctx, Dest *hit) {
             }
         }
         if (triggerResponse) {
-            eventState.active = 0;
             Events_DispatchCallback(ctx, ctx, 6, ctx->position0, eventState);
             Rumble_SetActorStateBit(&g_world, ctx, 1);
         }
@@ -97,7 +96,7 @@ extern void Events_DispatchCallback(void *sourceActor, void *targetActor, s32 ev
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState) {
-    ResourceManagerState local;
+    ResourceManagerState local = {0};
     s8 factor;
     f32 scale;
     s32 destroy;
@@ -124,7 +123,6 @@ void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState)
         }
     }
     if (destroy) {
-        local.active = 0;
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7, ((LevelActor *)(breakableHitContext))->position0, local);
         Rumble_SetActorStateBit(&g_world, breakableHitContext, 0);
     }
@@ -157,10 +155,9 @@ void Action_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callba
 }
 
 void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionState) {
-    ResourceManagerState local;
+    ResourceManagerState local = {0};
     Shared_World *flag;
 
-    local.active = 0;
     flag = &g_world;
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
@@ -175,10 +172,9 @@ void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionSt
 }
 
 void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *unusedBehavior) {
-    ResourceManagerState local;
+    ResourceManagerState local = {0};
     Shared_World *flag;
 
-    local.active = 0;
     flag = &g_world;
     Rumble_SetActorStateBit(flag, breakableHitContext, 0);
     Link_DispatchActorLinks(breakableHitContext, 0x8000, breakableHitContext);
@@ -215,18 +211,16 @@ int Action_IsActorStateActive(void *actor) {
 
 /** Submit an object's three-word record, then attach it in mode one. */
 void Action_NotifyActorActivated(LevelActor *actor) {
-    ResourceManagerState pair;
+    ResourceManagerState pair = {0};
 
-    pair.active = 0;
     Events_DispatchCallback(actor, actor, 6, actor->position0, pair);
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }
 
 /** Submit an object's three-word record, then attach it to the global owner. */
 void Action_NotifyActorDeactivated(LevelActor *actor) {
-    ResourceManagerState pair;
+    ResourceManagerState pair = {0};
 
-    pair.active = 0;
     Events_DispatchCallback(actor, actor, 7, actor->position0, pair);
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }

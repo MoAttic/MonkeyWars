@@ -157,8 +157,8 @@ static void test_joints(void)
 
 /**
  * Checks the texture variations of a material: a pack from before them, a first image that is not the base color image,
- * a list or an interp mode on an untextured material, a mode with no meaning, images with no time to show and a colour that is missing or no four bytes are all
- * refused. So is a normal map with a strength or coordinates of its own, with no texture behind it or on no image.
+ * a list or an interp mode on an untextured material, a mode with no meaning, images with no time to show and a colour
+ * that is missing or no four bytes are all refused. So is a normal map with a strength or coordinates of its own, with no texture behind it or on no image.
  */
 static void test_variation_refusals(void)
 {

@@ -203,7 +203,8 @@ typedef struct Rig {
 
 static void rig_open(Rig *rig) {
     *rig = (Rig){0};
-    rig->platform = (Platform){.workers = -1, .fog_level = -1, .texture_interp = -1, .msaa = 1, .supported_msaa = 4, .vsync_off_supported = true,
+    rig->platform = (Platform){.workers = -1, .fog_level = -1, .texture_interp = -1, .msaa = 1, .supported_msaa = 4,
+                               .vsync_off_supported = true,
                                .vrr_supported = false, .renderer = "auto", .adapter = "auto"};
     rig->table = table(&rig->platform);
     rig->cvars = motech_cvar_registry_create();

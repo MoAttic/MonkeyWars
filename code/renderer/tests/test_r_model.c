@@ -2746,7 +2746,8 @@ static void test_texture_interp(void) {
     const R_ModelImageSource source = {.load = image_load, .release = image_release};
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "a source binds");
     uint32_t base[3];
-    const R_ModelHandle models[3] = {animated_register(PACK_INTERP_AUTO, &base[0]), animated_register(PACK_INTERP_BLEND, &base[1]),
+    const R_ModelHandle models[3] = {animated_register(PACK_INTERP_AUTO, &base[0]),
+                                     animated_register(PACK_INTERP_BLEND, &base[1]),
                                      animated_register(PACK_INTERP_STEP, &base[2])};
     view_with(0, 0.0f, 0.0f);
     R_ModelState s = plain_state(0);
@@ -2760,7 +2761,8 @@ static void test_texture_interp(void) {
                 const Shown got = animated_show(models[m], base[m], &s, rows[i].passed);
                 const uint32_t step = rows[i].clock / ANIMATED_TICKS % ANIMATED_IMAGES;
                 if (fades)
-                    Test_Check(got.image == rows[i].want.image && got.next == rows[i].want.next && near(got.share, rows[i].want.share),
+                    Test_Check(got.image == rows[i].want.image && got.next == rows[i].want.next &&
+                                   near(got.share, rows[i].want.share),
                                rows[i].what);
                 else
                     Test_Check(got.image == step && got.next == step && got.share == 0.0f,
@@ -2781,7 +2783,8 @@ static void test_texture_interp(void) {
         const Shown got = animated_show(models[0], base[0], &s, now - floor(now));
         const float place = (float)got.image + got.share;
         const float moved = fmodf(place - before + 2.0f * (float)ANIMATED_IMAGES, (float)ANIMATED_IMAGES);
-        Test_Check(near(moved, i == 0 ? 0.0f : 0.1f / (float)ANIMATED_TICKS), "each picture moves the texture as far as the last");
+        Test_Check(near(moved, i == 0 ? 0.0f : 0.1f / (float)ANIMATED_TICKS),
+                   "each picture moves the texture as far as the last");
         before = place;
     }
 

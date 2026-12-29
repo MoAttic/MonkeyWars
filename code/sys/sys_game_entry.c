@@ -1561,6 +1561,7 @@ static void game_tick(void *self, double fixed_dt) {
     note_pause_reasons();
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
+    G_PauseWorldHidden(UI_ScreenHidesWorld()); /* after the tick, which opens and closes the pages */
     S_EventsUpdate(); /* the tick moved the cameras and the sounds */
     const int status = UI_ScreenStep(fixed_dt, menu_cue_play);
     if (status != MOTECH_OK)

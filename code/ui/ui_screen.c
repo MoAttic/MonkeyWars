@@ -300,6 +300,17 @@ int UI_ScreenTop(int layer)
     return owner;
 }
 
+bool UI_ScreenHidesWorld(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int depth = g_depth[UI_LAYER_MENU];
+    const UI_ScreenDef *def = depth > 0 ? def_locked(g_stack[UI_LAYER_MENU][depth - 1]) : nullptr;
+    const bool hides = def && (def->backdrop == UI_BACKDROP_BLACK || def->backdrop == UI_BACKDROP_TITLE ||
+                               def->backdrop == UI_BACKDROP_ROCK);
+    pthread_mutex_unlock(&g_lock);
+    return hides;
+}
+
 /** One input of a player on its way through a screen. */
 typedef struct SeatInput {
     MwuiInput input;

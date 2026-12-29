@@ -23,6 +23,7 @@ enum { PAUSE_MUSIC_LEAVE_MS = 50 };
 
 static MoTechPause s_pause;
 static bool s_world_hold;
+static bool s_world_hidden;
 static bool s_audio_held;
 static bool s_music_muted;
 static bool s_music_left; /* a confirmed quit: the bay still stands and no longer mutes the music */
@@ -72,8 +73,9 @@ static void pause_apply(void) {
     g_gameSession.simFrozen = s_world_hold || outputs.sim_frozen;
     g_gameSession.matchPaused = (s_pause.reasons & (uint32_t)MOTECH_PAUSE_MENU) != 0u;
     g_gameSession.rumbleHeld = !outputs.rumble_allowed;
-    if (outputs.gameplay_audio_hold != s_audio_held) {
-        pause_hold_audio(outputs.gameplay_audio_hold);
+    const bool quiet = s_world_hidden || outputs.gameplay_audio_hold;
+    if (quiet != s_audio_held) {
+        pause_hold_audio(quiet);
     }
     s_music_left = s_music_left && g_gameSession.matchPaused;
     const bool mute = g_gameSession.matchPaused && !s_music_left;
@@ -91,6 +93,7 @@ void G_PauseStateReset(void) {
         G_Fatal("pause: motech_pause_init failed with status %d", status);
     }
     s_world_hold = false;
+    s_world_hidden = false;
     s_rumble_cuts_seen = 0u;
     pause_apply();
 }
@@ -113,6 +116,11 @@ void G_PauseSession(MoTechPauseSession session) {
 
 void G_PauseWorldHold(bool held) {
     s_world_hold = held;
+    pause_apply();
+}
+
+void G_PauseWorldHidden(bool hidden) {
+    s_world_hidden = hidden;
     pause_apply();
 }
 

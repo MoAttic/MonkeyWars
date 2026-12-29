@@ -34,6 +34,13 @@ void G_PauseSession(MoTechPauseSession session);
  */
 void G_PauseWorldHold(bool held);
 
+/**
+ * Says whether a menu page hides the world. A match left behind such a page still runs, so its effects and voice lines are
+ * held. Music and menu cues play on, and neither the clock nor the motors change.
+ * @param hidden Whether the world is hidden.
+ */
+void G_PauseWorldHidden(bool hidden);
+
 /** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
 void G_PauseMusicLeave(void);
 

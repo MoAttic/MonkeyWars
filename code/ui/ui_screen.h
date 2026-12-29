@@ -5,6 +5,7 @@
 #ifndef UI_SCREEN_H
 #define UI_SCREEN_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -100,6 +101,12 @@ int UI_ScreenStep(double seconds, int (*play)(uint32_t cue));
  * @return Topmost owner ID or -1 when the layer is empty.
  */
 int UI_ScreenTop(int layer);
+
+/**
+ * Tells whether the page on top of the menu layer hides the world: it wears the black, the title or the rock backdrop.
+ * @return False with no menu page open and under a page that shows the match.
+ */
+bool UI_ScreenHidesWorld(void);
 
 /**
  * Routes one pad or pointer input through the active screen and dispatches G_MenuAction. A seat moves its own cursor on a

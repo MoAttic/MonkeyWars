@@ -48,8 +48,8 @@ FxBloodPicture Fx_BloodPictureOf(void *resource) {
     }
     EffectKeys *groups = GetPackSection(resource, EFFECT_KEYS);
     const EffectBlock *records = GetPackSection(resource, EFFECT_RECORDS);
-    if (Defs_FindSortedGroupRange(groups->keys, groups->count, EFFECT_SPLASH, &first, &last) == 0) {
-        G_Fatal("the effect pack has no effect %d, the splash of a hit on flesh", EFFECT_SPLASH);
+    if (Defs_FindSortedGroupRange(groups->keys, groups->count, EFFECT_SPLATTER, &first, &last) == 0) {
+        G_Fatal("the effect pack has no effect %d, the splatter of blood", EFFECT_SPLATTER);
     }
     for (s32 i = first; i <= last; ++i) {
         const EffectEntry *entry = &records->entries[i];
@@ -64,7 +64,7 @@ FxBloodPicture Fx_BloodPictureOf(void *resource) {
         }
     }
     if (widest.entry == NULL) {
-        G_Fatal("effect %d has no sprite in the blood color", EFFECT_SPLASH);
+        G_Fatal("effect %d has no sprite in the blood color", EFFECT_SPLATTER);
     }
     return widest;
 }

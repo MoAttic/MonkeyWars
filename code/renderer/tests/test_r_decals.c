@@ -109,15 +109,6 @@ static void check_scale(void) {
     Test_Check(fabsf(reach_of(1.4f) - 1.4f * whole) < 0.01f * whole, "a larger mark");
 }
 
-/* The marks of one kind differ, so a picture with several frames shows more than one. */
-static void check_variants(void) {
-    const float point[3] = {100.0f, 0.0f, 0.0f}, up[3] = {0.0f, 1.0f, 0.0f};
-    R_DecalMark first, second;
-    R_Decals_Reset(corner_ground);
-    Test_Check(add(point, up, R_DECAL_BLOOD, 1.0f) && add(point, up, R_DECAL_BLOOD, 1.0f), "two marks");
-    Test_Check(R_Decals_Get(0, &first) && R_Decals_Get(1, &second) && first.variant != second.variant, "of their own");
-}
-
 static void check_ring(void) {
     const float point[3] = {100.0f, 0.0f, 0.0f}, up[3] = {0.0f, 1.0f, 0.0f};
     R_Decals_Reset(corner_ground);
@@ -142,7 +133,6 @@ int main(void) {
     check_wrap();
     check_refusals();
     check_scale();
-    check_variants();
     check_ring();
     return 0;
 }

@@ -43,7 +43,6 @@ typedef struct R_DecalMark {
     float center[3];
     float color[4]; /* the alpha already carries the fade */
     R_DecalKind kind;
-    uint32_t variant; /* a random number, which picks the frame of a picture that has several */
 } R_DecalMark;
 
 /** Drops every mark and takes the ground the following marks are laid on. */

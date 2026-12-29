@@ -31,7 +31,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
-#include "FX/FX_BLOODPICTURE.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/GAME_AUDIO.H"
@@ -78,6 +77,7 @@ enum {
     NODE_IN_USE = 0x600,    /* both use flags of a cache node, so marking it in use does nothing */
     CHARACTER_TAL_SET = 14, /* he rises from his death again */
     FIGURES = 16,           /* split fighters that lie at once */
+    EFFECT_SPLASH = 31,     /* the splash of a hit on flesh */
     EFFECT_JET = 138,       /* the jet out of a neck that the Bore opened */
     SOUND_GIB = 2555
 };

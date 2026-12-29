@@ -139,7 +139,7 @@ static void HoldEffects(RibbonWorld *scene) {
 /* Half the width of the mark of a blast, in game units. The cartridge has none. */
 static constexpr f32 FX_SCORCH_HALF = 40.0f;
 
-/* The usual size of a kind. A hole has the size of the cartridge's impact mark and blood that of its splash. A kind that is
+/* The usual size of a kind. A hole has the size of the cartridge's impact mark and blood that of its splatter. A kind that is
  * none has no size, and no mark is laid without one. */
 static R_DecalShape MarkShape(R_DecalKind kind) {
     R_DecalShape shape = {.kind = kind};

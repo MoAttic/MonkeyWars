@@ -19,7 +19,6 @@ typedef struct Mark {
     float center[3];
     float color[4];
     R_DecalKind kind;
-    uint32_t variant;
 } Mark;
 
 static Mark s_marks[R_DECAL_PLACES];
@@ -120,7 +119,6 @@ bool R_Decals_Add(const float point[3], const float normal[3], const R_DecalShap
     memcpy(mark->center, point, sizeof mark->center);
     memcpy(mark->color, color, sizeof mark->color);
     mark->kind = shape->kind;
-    mark->variant = next_random(&s_random);
     return true;
 }
 
@@ -133,10 +131,7 @@ bool R_Decals_Get(uint32_t place, R_DecalMark *out) {
     if (!out || strength <= 0.0f)
         return false;
     const Mark *mark = &s_marks[place];
-    *out = (R_DecalMark){.vertices = mark->vertices,
-                         .vertex_count = mark->vertex_count,
-                         .kind = mark->kind,
-                         .variant = mark->variant};
+    *out = (R_DecalMark){.vertices = mark->vertices, .vertex_count = mark->vertex_count, .kind = mark->kind};
     memcpy(out->center, mark->center, sizeof out->center);
     memcpy(out->color, mark->color, sizeof out->color);
     out->color[3] *= strength;

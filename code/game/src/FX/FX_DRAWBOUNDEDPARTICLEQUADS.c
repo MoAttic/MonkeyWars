@@ -188,45 +188,27 @@ static bool BloodInView(u32 place, R_DecalMark *mark) {
     return MarkInView(place, mark) && mark->kind == R_DECAL_BLOOD;
 }
 
-static bool AnyBloodInView(void) {
+/* The place of the first blood that the view can see, or R_DECAL_PLACES. */
+static u32 FirstBloodInView(void) {
     R_DecalMark mark;
     u32 place = 0;
 
     while (place < R_DECAL_PLACES && !BloodInView(place, &mark)) {
         place++;
     }
-    return place < R_DECAL_PLACES;
+    return place;
 }
 
-/* Draws the blood marks that show one frame of their picture. The texture covers the level by its alpha and the mark gives
- * the colour, so oil and embers show the same splash as blood of either colour. */
-static void DrawBloodFrame(void *texture, const Shared_AnimInfo *info, u32 flags, s32 frame) {
+/* The blood marks. The texture covers the level by its alpha and the mark gives the colour, so oil and embers show the same
+ * splatter as blood of either colour. As with a sprite, nothing shows until the cache has read the texture. */
+static bool DrawBloodMarks(void) {
     /* The corners of the sprite quad (Batch_InitSlotPool), so a picture that is stored as a half shows whole. */
     static const FxPictureSpan span = {-32768.0f, 0.0f};
-    bool bound = false;
-    u32 place;
-
-    for (place = 0; place < R_DECAL_PLACES; place++) {
-        R_DecalMark mark;
-        if (!BloodInView(place, &mark) || (s32)(mark.variant % (u32)info->count) != frame) {
-            continue;
-        }
-        if (!bound) {
-            BeginTintedDraws();
-            Particle_BindFrame(texture, info->frame, flags, frame);
-            bound = true;
-        }
-        DrawMark(&mark, span);
-    }
-}
-
-/* The blood marks. As with a sprite, nothing shows until the cache has read the texture. */
-static bool DrawBloodMarks(void) {
     Shared_AnimInfo info;
     s32 address[2];
-    s32 frame;
+    u32 place = FirstBloodInView();
 
-    if (!AnyBloodInView()) {
+    if (place == R_DECAL_PLACES) {
         return false;
     }
     const EffectEntry *entry = Fx_BloodPictureOf(g_world.batchSlotPool.resource).entry;
@@ -239,8 +221,13 @@ static bool DrawBloodMarks(void) {
     if (info.count <= 0) {
         G_Fatal("texture %d of the blood marks has no frame", entry->textureId);
     }
-    for (frame = 0; frame < info.count; frame++) {
-        DrawBloodFrame(texture, &info, entry->flags, frame);
+    BeginTintedDraws();
+    Particle_BindFrame(texture, info.frame, entry->flags, 0);
+    for (; place < R_DECAL_PLACES; place++) {
+        R_DecalMark mark;
+        if (BloodInView(place, &mark)) {
+            DrawMark(&mark, span);
+        }
     }
     Cache_UnlockResource(0, texture);
     return true;

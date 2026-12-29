@@ -107,8 +107,8 @@ picture and a colour of its own. A pack character brings its sheet in [gibs.json
 without one. Nothing guesses a part from the height of a bone.
 
 Every part bleeds from its own wound as it flies, and the torso bleeds from its largest cut. Where a part strikes
-the level or comes to rest it leaves a mark in the colour of BLOOD. The mark shows the widest blood sprite of effect 31, the
-cartridge's splash of a hit on flesh. HIGH lays it at 0.8 of the size that effect gives it and EXTREME at 1.4. EXTREME also drips
+the level or comes to rest it leaves a mark in the colour of BLOOD. The mark shows the blood sprite of effect 22, the
+splatter of the cartridge. HIGH lays it at 0.8 of the size that effect gives it and EXTREME at 1.4. EXTREME also drips
 under each flying part. BLOOD at NONE leaves no mark, and a machine or CENSORED MODELS leaves dark oil. Embers and ice leave marks
 in their own colour. OFF and ORIGINAL split nobody and leave none, because no blood effect of the cartridge marks the level.
 

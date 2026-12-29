@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A blood mark shows the widest blood sprite of the splash in the effect pack, at the size of its record and whole where the
+/* A blood mark shows the widest blood sprite of the splatter in the effect pack, at the size of its record and whole where the
  * picture is stored as a half. The mark gives the colour and the texture the cover. A hole and a scorch show the impact mark
  * of the cartridge. The draws and the texture requests are recorded, the rest is the real game library. */
 #include "ANIM/ANIMATION_FRAME.H"
@@ -21,7 +21,7 @@ extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
 extern Box g_cameraVolumeBounds;
 
-enum { FRAMES = 3, SHIFT_S = 4, SHIFT_T = 5, MARKS = 12 };
+enum { SHIFT_S = 4, SHIFT_T = 5, MARKS = 12 };
 
 typedef struct Record {
     s16 x, y, z;
@@ -38,7 +38,6 @@ static jmp_buf fatal;
 static struct {
     bool loaded; /* the cache has the texture */
     int requests, unlocks, binds, impacts, draws;
-    int frame_draws[FRAMES], frame;
     unsigned scale_s, scale_t, wrap;
     R_ColorMix mix;
     u8 prim[4], env[4];
@@ -64,7 +63,6 @@ void Effect_SetModelview(const void *matrix) { (void)matrix; }
 void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height) {
     Test_Check(texels == g_materialIntensityMaskTexture && width == 16 && height == 16, "the impact mark of the cartridge");
     seen.impacts++;
-    seen.frame = -1;
 }
 int Effect_DrawTriangles(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
     const Record *corners = records;
@@ -74,7 +72,6 @@ int Effect_DrawTriangles(const void *records, uint32_t count, const uint16_t *in
         seen.high = corners[i].s > seen.high ? corners[i].s : seen.high;
     }
     seen.draws++;
-    if (seen.frame >= 0) seen.frame_draws[seen.frame]++;
     return 0;
 }
 void Textload_LocateTextureResource(s32 *resource, s32 texture) {
@@ -83,19 +80,18 @@ void Textload_LocateTextureResource(s32 *resource, s32 texture) {
     resource[1] = 0;
 }
 void *Textload_RequestTextureVariation(s32 *resource, s32 variation, s32 palette) {
-    Test_Check(resource[0] == BLOOD_PACK_TEXTURE && variation == -1 && palette == TEXTURE_PALETTE_STORED, "all its frames");
+    Test_Check(resource[0] == BLOOD_PACK_TEXTURE && variation == -1 && palette == TEXTURE_PALETTE_STORED, "in its stored colours");
     seen.requests++;
     return seen.loaded ? &seen : NULL;
 }
 void Textload_ReadTextureAnimationInfo(void *resource, Shared_AnimInfo *info) {
     static struct Shared_AnimFrame format = {.kind = 3, .shiftS = SHIFT_S, .shiftT = SHIFT_T};
     Test_Check(resource == &seen, "the texture the cache gave");
-    *info = (Shared_AnimInfo){.count = FRAMES, .variationCount = 1, .frame = &format};
+    *info = (Shared_AnimInfo){.count = 1, .variationCount = 1, .frame = &format};
 }
 void Textload_BindEffectFrame(void *resource, unsigned frame, unsigned scale_s, unsigned scale_t, unsigned wrap) {
-    Test_Check(resource == &seen && frame < FRAMES, "a frame of the texture");
+    Test_Check(resource == &seen && frame == 0, "the one frame of the texture");
     seen.binds++;
-    seen.frame = (int)frame;
     seen.scale_s = scale_s;
     seen.scale_t = scale_t;
     seen.wrap = wrap;
@@ -151,7 +147,7 @@ static bool near(float value, float expected) {
 static void check_picture(void) {
     reset();
     const FxBloodPicture picture = Fx_BloodPictureOf(&pack);
-    Test_Check(picture.entry == &pack.records[BLOOD_PACK_WIDE], "the widest blood sprite of the splash");
+    Test_Check(picture.entry == &pack.records[BLOOD_PACK_WIDE], "the widest blood sprite of the splatter");
     Test_Check(picture.half_width == BLOOD_PACK_HALF_WIDTH && picture.half_height == BLOOD_PACK_HALF_HEIGHT,
                "at the middle of the sizes of its record");
     const float diagonal = hypotf(BLOOD_PACK_HALF_WIDTH, BLOOD_PACK_HALF_HEIGHT);
@@ -171,13 +167,13 @@ static bool stops(void *resource) {
 
 static void check_missing(void) {
     reset();
-    Test_Check(!stops(&pack), "a pack with a splash");
+    Test_Check(!stops(&pack), "a pack with a splatter");
     Test_Check(stops(NULL), "no pack");
     for (int i = 0; i < BLOOD_PACK_RECORDS; ++i) pack.records[i].flags = 0;
-    Test_Check(stops(&pack), "a splash with no blood");
+    Test_Check(stops(&pack), "a splatter with no blood");
     reset();
     pack.key_count = 1;
-    Test_Check(stops(&pack), "a pack with no splash");
+    Test_Check(stops(&pack), "a pack with no splatter");
 }
 
 static void check_draw(void) {
@@ -185,10 +181,8 @@ static void check_draw(void) {
     for (int i = 0; i < MARKS; ++i) Test_Check(Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 1.0f, oil), "a mark");
     Fx_DrawBoundedParticleQuads(&world);
     Test_Check(seen.draws == MARKS && seen.requests == 1 && seen.unlocks == 1, "one request draws every mark");
+    Test_Check(seen.binds == 1, "in one texture");
     Test_Check(seen.impacts == 0, "and no blood shows the impact mark");
-    int frames = 0;
-    for (int i = 0; i < FRAMES; ++i) frames += seen.frame_draws[i] > 0;
-    Test_Check(frames > 1 && seen.binds == frames, "the marks show several frames and each is bound once");
     Test_Check(seen.scale_s == 1U << (7 + SHIFT_S) && seen.scale_t == 1U << (6 + SHIFT_T) && seen.wrap == 1,
                "the half picture is mirrored to a whole one, on its axis alone");
     Test_Check(seen.low == -32768 && seen.high == 0, "over the corners of the sprite quad");

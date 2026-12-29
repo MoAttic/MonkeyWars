@@ -92,7 +92,6 @@ static void add_marks(const DetRun *run, Digest *digest) {
         }
         Det_Int(digest, place);
         Det_Int(digest, mark.kind);
-        Det_Int(digest, mark.variant);
         Det_Int(digest, (long long)mark.vertex_count);
         for (size_t v = 0; v < mark.vertex_count; ++v) {
             DET_ADD(digest, mark.vertices[v].position);

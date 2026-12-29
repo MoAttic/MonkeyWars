@@ -2,7 +2,7 @@
 #ifndef BLOOD_PACK_H
 #define BLOOD_PACK_H
 /**
- * @module An effect pack made for the tests of the blood marks. Its splash holds a small blood sprite, the wide one that the
+ * @module An effect pack made for the tests of the blood marks. Its splatter holds a small blood sprite, the wide one that the
  * marks show, a wider sprite of no blood and a wider model. A wider blood sprite stands in another effect.
  */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -52,13 +52,13 @@ static inline BloodPack BloodPack_Make(void) {
                       .end = sizeof(BloodPack),
                       .key_count = BLOOD_PACK_RECORDS,
                       .record_count = BLOOD_PACK_RECORDS};
-    BloodPack_Record(&pack, 0, EFFECT_SPLASH - 1, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 5}, 90.0f);
-    BloodPack_Record(&pack, 1, EFFECT_SPLASH, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 6}, 8.0f);
-    BloodPack_Record(&pack, BLOOD_PACK_WIDE, EFFECT_SPLASH,
+    BloodPack_Record(&pack, 0, EFFECT_SPLATTER - 1, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 5}, 90.0f);
+    BloodPack_Record(&pack, 1, EFFECT_SPLATTER, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .textureId = 6}, 8.0f);
+    BloodPack_Record(&pack, BLOOD_PACK_WIDE, EFFECT_SPLATTER,
                      (EffectEntry){.flags = EFFECT_BLOOD_COLORS | BLOOD_PACK_MIRROR_S, .textureId = BLOOD_PACK_TEXTURE}, 20.0f);
     pack.scales[BLOOD_PACK_WIDE][0] = BloodPack_Range(20.0f, 4.0f);
-    BloodPack_Record(&pack, 3, EFFECT_SPLASH, (EffectEntry){.textureId = 8}, 100.0f);
-    BloodPack_Record(&pack, 4, EFFECT_SPLASH, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .rangeModeFlag = 9}, 100.0f);
+    BloodPack_Record(&pack, 3, EFFECT_SPLATTER, (EffectEntry){.textureId = 8}, 100.0f);
+    BloodPack_Record(&pack, 4, EFFECT_SPLATTER, (EffectEntry){.flags = EFFECT_BLOOD_COLORS, .rangeModeFlag = 9}, 100.0f);
     return pack;
 }
 

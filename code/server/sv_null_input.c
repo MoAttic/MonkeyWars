@@ -151,15 +151,6 @@ NativeMouseLook IN_LookTakeStep(int player) {
 }
 
 /**
- * Takes back a turn the game could not use.
- *
- * @param player Not read.
- * @param mouse Not read.
- */
-void IN_LookDeferMouse(int player, NativeMouseLook mouse) {
-}
-
-/**
  * Takes the end of a built frame.
  */
 void IN_LookFrameBuilt(void) {

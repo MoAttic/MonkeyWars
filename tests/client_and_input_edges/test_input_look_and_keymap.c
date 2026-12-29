@@ -69,7 +69,6 @@ static void look_players_out_of_range(void)
     for (size_t i = 0; i < sizeof players / sizeof players[0]; ++i) {
         const int player = players[i];
         IN_ModernInputSample(player, (IN_Stick){1.0f, 1.0f}, (IN_Stick){1.0f, 1.0f}, (NativeMouseLook){5.0, 5.0});
-        IN_LookDeferMouse(player, (NativeMouseLook){5.0, 5.0});
         IN_LookStage(player, (NativeMouseLook){1.0, 1.0}, (NativeMouseLook){1.0, 1.0});
         IN_LookClear(player);
         const IN_ModernInput input = IN_ModernInputRead(player);
@@ -133,12 +132,11 @@ static void look_refuses_without_losing(void)
     Test_Check(input.move.x == 0.0f && input.move.y == 0.0f && input.aim.x == 0.0f && input.aim.y == 0.0f,
                "a stick that is not finite is at rest");
 
-    IN_LookDeferMouse(0, (NativeMouseLook){DBL_MAX, 1.0});
-    IN_LookDeferMouse(0, (NativeMouseLook){DBL_MAX, 1.0});
-    IN_LookDeferMouse(0, (NativeMouseLook){0.0, NAN});
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){DBL_MAX, 1.0});
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){DBL_MAX, 1.0});
     input = IN_ModernInputRead(0);
     Test_Check(input.mouse.x == DBL_MAX && input.mouse.y == 1.0 && isfinite(input.turn.x),
-               "a deferred sum that overflows is refused");
+               "a sampled sum that overflows is refused");
 
     IN_LookStage(0, (NativeMouseLook){0.25, -0.5}, (NativeMouseLook){0.125, 0.0});
     IN_LookStage(0, (NativeMouseLook){NAN, 0.0}, (NativeMouseLook){0});

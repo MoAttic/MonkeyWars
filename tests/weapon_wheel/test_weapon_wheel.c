@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Verifies that holding Tab / wheel button drives the native CBarrel weapon wheel
    (TeamSelect_InitWeaponChoices, TeamSelect_UpdateDraftPanel) with mouse and right stick
-   highlighting plus release to equip, and that Dpad Left/Right cycle carried weapons. */
+   highlighting plus release to equip, and that Dpad Left/Right cycle carried weapons. The look runs through the real
+   store of code/input/in_look.c, so a stun, a lock and the wheel are checked with the counts the mouse gave. */
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -48,22 +49,9 @@ WeaponRecord *g_weaponInfoByType[22];
 int UI_ScreenTop(int layer) { (void)layer; return -1; }
 
 static WeaponWheelInput fake_weapon_input;
-static IN_ModernInput fake_modern_input;
-static int staged_look_calls;
-static NativeMouseLook staged_look, staged_stick;
 
 int mwui_control_scheme(void) { return 2; }
-int IN_LookCurrentScheme(int port) { (void)port; return 2; }
-int IN_LookScheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
 unsigned UI_MenuCurrent(void) { return 0; }
-IN_ModernInput IN_ModernInputRead(int port) { (void)port; return fake_modern_input; }
-void IN_LookStage(int port, NativeMouseLook look, NativeMouseLook stick) {
-    (void)port;
-    staged_look = look;
-    staged_stick = stick;
-    staged_look_calls++;
-}
-void IN_LookDeferMouse(int port, NativeMouseLook mouse) { (void)port; (void)mouse; }
 WeaponWheelInput IN_TakeWeaponInput(int port) {
     WeaponWheelInput out = fake_weapon_input;
     (void)port;
@@ -138,8 +126,15 @@ static void setup_player(unsigned serial) {
     actor->requestedWeapon = 0;
     TeamSelect_ResetWeaponWheel(barrel_of());
     fake_weapon_input = (WeaponWheelInput){.serial = serial, .active = 1};
-    fake_modern_input = (IN_ModernInput){.has_sample = 1};
-    staged_look_calls = 0;
+    assert(IN_LookScheme(0, 2));
+    IN_LookClear(0);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){0});
+}
+
+/* Asserts that the last tick staged no turn, of the mouse or of the stick. */
+static void assert_no_turn(void) {
+    const NativeMouseLook stick = IN_LookStagedStick(0), look = IN_LookTakeStep(0);
+    assert(look.x == 0.0 && look.y == 0.0 && stick.x == 0.0 && stick.y == 0.0);
 }
 
 static void step_frame(void) {
@@ -227,16 +222,16 @@ static void test_stick_highlight_and_cancel(void) {
     fake_weapon_input.mouse_y = 0.0f;
     fake_weapon_input.stick_x = 0.0f;
     fake_weapon_input.stick_y = 0.0f;
-    staged_look_calls = 0;
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){-1.0f, 0.0f}, (NativeMouseLook){40.0, 0.0});
     step_frame();
     assert(barrel->m_Selected == 2);
-    assert(staged_look_calls == 0);
+    assert_no_turn();
     /* Now move right stick left (9 o'clock -> slot 6, weapon 7) with zero mouse motion. */
     fake_weapon_input.stick_x = -1.0f;
     fake_weapon_input.stick_y = 0.0f;
     step_frame();
     assert(barrel->m_Selected == 6);
-    assert(staged_look_calls == 0);
+    assert_no_turn();
     /* Return right stick to center while still holding L2: keeps slot 6 highlighted. */
     fake_weapon_input.stick_x = 0.0f;
     fake_weapon_input.stick_y = 0.0f;
@@ -341,19 +336,90 @@ static void test_cycle_walks_from_pending_switch(void) {
 static void test_stick_part_of_the_turn(void) {
     const double unit = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * (double)g_frameElapsedTime;
     setup_player(20);
-    fake_modern_input.aim = (IN_Stick){8.0f, -4.0f};
-    fake_modern_input.turn = (NativeMouseLook){0.25, 0.5};
+    const NativeMouseLook counts = {40.0, -20.0}, moused = IN_LookMouseAngles(counts);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){8.0f, -4.0f}, counts);
     step_frame();
-    assert(staged_look_calls == 1);
-    assert(fabs(staged_stick.x - 8.0 * unit) < 1e-12 && fabs(staged_stick.y + 4.0 * unit) < 1e-12);
-    assert(fabs(staged_look.x - staged_stick.x - 0.25) < 1e-12 && fabs(staged_look.y - staged_stick.y - 0.5) < 1e-12);
-    fake_modern_input.aim = (IN_Stick){0};
+    NativeMouseLook stick = IN_LookStagedStick(0), look = IN_LookTakeStep(0);
+    assert(fabs(stick.x - 8.0 * unit) < 1e-12 && fabs(stick.y + 4.0 * unit) < 1e-12);
+    assert(fabs(look.x - stick.x - moused.x) < 1e-12 && fabs(look.y - stick.y - moused.y) < 1e-12);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){0});
     g_controllerProfiles[0].buttons = 0x0006; /* C left and C up */
     step_frame();
-    assert(fabs(staged_stick.x + IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12 && fabs(staged_stick.y - IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12);
+    stick = IN_LookStagedStick(0);
+    assert(fabs(stick.x + IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12 && fabs(stick.y - IN_LOOK_DIGITAL_LEVEL * unit) < 1e-12);
     g_controllerProfiles[0].buttons = 0;
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, counts);
     step_frame();
-    assert(staged_stick.x == 0.0 && staged_stick.y == 0.0 && staged_look.x == 0.25);
+    stick = IN_LookStagedStick(0);
+    look = IN_LookTakeStep(0);
+    assert(stick.x == 0.0 && stick.y == 0.0 && fabs(look.x - moused.x) < 1e-12);
+}
+
+/* What keeps a view from turning: a stun or a jump lock runs the cooldown, a ride or a mount locks the player, and the weapon
+ * wheel takes the mouse. */
+enum { HOLD_COOLDOWN = 1, HOLD_LOCK = 2, HOLD_WHEEL = 4, HOLD_ALL = 7 };
+
+static void hold_view(unsigned holds) {
+    const int wheel = (holds & HOLD_WHEEL) != 0;
+    arena.player.jumpCooldown = (holds & HOLD_COOLDOWN) != 0 ? 75.0f : 0.0f;
+    arena.player.locked = (holds & HOLD_LOCK) != 0;
+    fake_weapon_input.pressed = wheel && !fake_weapon_input.held;
+    fake_weapon_input.held = wheel;
+}
+
+/* One tick with these counts of the mouse and the frame it builds. The tick must turn the view by exactly the wanted counts. */
+static void tick_turns(NativeMouseLook counts, NativeMouseLook wanted) {
+    const NativeMouseLook turn = IN_LookMouseAngles(wanted);
+    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, counts);
+    step_frame();
+    const NativeMouseLook look = IN_LookTakeStep(0);
+    IN_LookFrameBuilt();
+    assert(fabs(look.x - turn.x) < 1e-12 && fabs(look.y - turn.y) < 1e-12);
+}
+
+/* The mouse moves on while the view is held, for five seconds of ticks. The first free tick turns by its own counts and by none
+ * of those, whatever held the view and however often. */
+static void test_held_mouse_never_turns_a_free_view(void) {
+    enum { HELD_TICKS = 300, ROUNDS = 3 };
+    const NativeMouseLook none = {0}, swing = {40.0, -25.0}, nudge = {-3.0, 2.0};
+    for (unsigned holds = 1; holds <= HOLD_ALL; ++holds) {
+        setup_player(40 + holds);
+        for (int round = 0; round < ROUNDS; ++round) {
+            tick_turns(nudge, nudge);
+            hold_view(holds);
+            for (int tick = 0; tick < HELD_TICKS; ++tick) tick_turns(swing, none);
+            hold_view(0);
+            /* The hand rests in one round and moves in the next. */
+            const NativeMouseLook first = round % 2 == 0 ? none : nudge;
+            tick_turns(first, first);
+            tick_turns(none, none);
+        }
+    }
+}
+
+/* One hold that ends inside another frees nothing, and the end of the last one has no turn of either. */
+static void test_holds_that_overlap_leave_no_turn(void) {
+    static const unsigned steps[] = {HOLD_COOLDOWN, HOLD_COOLDOWN | HOLD_WHEEL, HOLD_WHEEL, HOLD_WHEEL | HOLD_LOCK, HOLD_LOCK};
+    const NativeMouseLook none = {0}, swing = {-600.0, 90.0}, nudge = {1.0, 1.0};
+    setup_player(50);
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        hold_view(steps[i]);
+        tick_turns(swing, none);
+        tick_turns(swing, none);
+    }
+    hold_view(0);
+    tick_turns(nudge, nudge);
+    tick_turns(none, none);
+}
+
+/* A number key picks a weapon with no wheel, so the view turns on through the pick. */
+static void test_number_key_pick_keeps_the_turn(void) {
+    const NativeMouseLook swing = {15.0, 5.0};
+    setup_player(51);
+    fake_weapon_input.direct = 2;
+    tick_turns(swing, swing);
+    assert(arena.player.requestedWeapon == 3);
+    tick_turns(swing, swing);
 }
 
 static void open_wheel(void) {
@@ -462,7 +528,7 @@ static void test_move_reaches_the_player(void) {
     size_t i;
     setup_player(20);
     for (i = 0; i < sizeof pushes / sizeof pushes[0]; ++i) {
-        fake_modern_input.move = pushes[i];
+        IN_ModernInputSample(0, pushes[i], (IN_Stick){0}, (NativeMouseLook){0});
         step_frame();
         assert(arena.input.forward == pushes[i].y && arena.input.shapedForward == pushes[i].y);
         assert(arena.input.strafe == pushes[i].x && arena.input.shapedStrafe == pushes[i].x);
@@ -530,6 +596,9 @@ int main(void) {
     test_wheel_closes_when_play_stops();
     test_cycle_walks_from_pending_switch();
     test_stick_part_of_the_turn();
+    test_held_mouse_never_turns_a_free_view();
+    test_holds_that_overlap_leave_no_turn();
+    test_number_key_pick_keeps_the_turn();
     test_tab_hold_mouse_select_and_release();
     test_stick_highlight_and_cancel();
     test_dpad_left_right_cycle_weapons();

@@ -16,7 +16,6 @@ static struct {
     IN_ModernInput input;
     NativeMouseLook step;
     NativeMouseLook stick;     /* the part of the staged turn that a stick or a look button gave */
-    NativeMouseLook owed;    /* the part of input.mouse a tick handed back, which no picture shows */
     NativeMouseLook waiting; /* polled since the last tick, so no tick holds it yet */
     MoTechLook live;         /* the turn since the game last took the look, as the sampling side holds it */
     MoTechLook taken;        /* the look the game took last */
@@ -138,10 +137,8 @@ IN_ModernInput IN_ModernInputRead(int player)
     if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         input = look[player].input;
-        const NativeMouseLook moved = take_look(player);
-        const NativeMouseLook owed = IN_LookMouseAngles(look[player].owed);
-        input.turn = (NativeMouseLook){moved.x + owed.x, moved.y + owed.y};
-        look[player].input.mouse = look[player].owed = (NativeMouseLook){0};
+        input.turn = take_look(player);
+        look[player].input.mouse = (NativeMouseLook){0};
         look[player].step = look[player].stick = (NativeMouseLook){0};
         /* The frame this read builds holds every count so far and is not interpolated, so nothing of the offset shown
          * before stays on the pictures after it. */
@@ -157,7 +154,7 @@ void IN_LookFrameBuilt(void)
     pthread_mutex_lock(&look_lock);
     for (int player = 0; player < IN_PLAYERS; ++player) {
         if (!look[player].read) {
-            look[player].input.mouse = look[player].owed = (NativeMouseLook){0};
+            look[player].input.mouse = (NativeMouseLook){0};
             zero_look(player);
         }
         look[player].blocked = !look[player].turned;
@@ -166,21 +163,6 @@ void IN_LookFrameBuilt(void)
     }
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat)
         view_steps[seat] = (NativeMouseLook){0};
-    pthread_mutex_unlock(&look_lock);
-}
-
-void IN_LookDeferMouse(int player, NativeMouseLook mouse)
-{
-    if ((unsigned)player >= IN_PLAYERS) return;
-    pthread_mutex_lock(&look_lock);
-    const NativeMouseLook sum = {look[player].input.mouse.x + mouse.x, look[player].input.mouse.y + mouse.y};
-    const NativeMouseLook owed = {look[player].owed.x + mouse.x, look[player].owed.y + mouse.y};
-    if (finite_look(sum) && finite_look(owed)) {
-        look[player].input.mouse = sum;
-        look[player].owed = owed;
-    } else {
-        (void)fprintf(stderr, "in_look: deferred mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
-    }
     pthread_mutex_unlock(&look_lock);
 }
 
@@ -297,7 +279,7 @@ NativeMouseLook IN_LookTakeStep(int player)
 static void clear_look(int player)
 {
     look[player].input = (IN_ModernInput){0};
-    look[player].step = look[player].owed = look[player].waiting = (NativeMouseLook){0};
+    look[player].step = look[player].waiting = (NativeMouseLook){0};
     look[player].stick = view_steps[player] = (NativeMouseLook){0};
     look[player].bounded = look[player].blocked = false;
     zero_look(player);

@@ -216,7 +216,6 @@ static void look_refuses_bad_values(void)
     IN_ModernInputSample(IN_PLAYERS, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
     TEST_CHECK(IN_LookScheme(0, 2));
     IN_ModernInputSample(0, (IN_Stick){NAN, 0.0f}, (IN_Stick){0.0f, INFINITY}, (NativeMouseLook){5.0, NAN});
-    IN_LookDeferMouse(0, (NativeMouseLook){NAN, 1.0});
     IN_LookStage(0, (NativeMouseLook){INFINITY, 0.0}, (NativeMouseLook){0});
     const NativeMouseLook step = IN_LookTakeStep(0);
     const IN_ModernInput input = IN_ModernInputRead(0);

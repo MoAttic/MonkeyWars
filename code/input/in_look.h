@@ -42,7 +42,8 @@ typedef struct {
     int has_sample;
 } IN_ModernInput;
 
-/* Read the latest levels and consume the accumulated mouse displacement. */
+/* Read the latest levels and consume the mouse displacement since the last read. A tick whose view cannot turn (a stun, a lock,
+ * the weapon wheel) reads it too and drops it, so no later tick turns by it. */
 IN_ModernInput IN_ModernInputRead(int player);
 /* Stages the whole turn of a tick, in radians. stick is the part of it that a stick or a held look button gave. */
 void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick);
@@ -51,10 +52,6 @@ void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick);
 NativeMouseLook IN_LookTakeStep(int player);
 /* The stick's part of the turn staged since the game last read the input. The view reads it after the step is taken. */
 NativeMouseLook IN_LookStagedStick(int player);
-
-/* Gives back a mouse delta the game could not apply this tick (a cooldown, the weapon wheel), so the next tick that can turn
- * the view applies it instead of dropping it. */
-void IN_LookDeferMouse(int player, NativeMouseLook mouse);
 
 /* The radians a count of mouse units turns the view: yaw (right is positive) in x, pitch (up is positive) in y. Linear, with
  * the MoTech look tune and nothing else. A count that is not finite turns nothing, after saying so on stderr. */

@@ -484,6 +484,7 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                 /* Recorded pads still supply the cartridge stick bytes. */
                 input->forward = modern.has_sample ? modern.move.y : (f32)controller->previousStickY * 0.0125f;
                 input->strafe = modern.has_sample ? modern.move.x : (f32)controller->previousStickX * 0.0125f;
+                /* A view that cannot turn this tick loses what the mouse moved in it, so it goes on from where it stood. */
                 if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
                     const NativeMouseLook turn = modern.turn;
                     const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
@@ -492,8 +493,6 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                     const NativeMouseLook stick = {(modern.aim.x + digital_x) * stick_step,
                                                    (modern.aim.y + digital_y) * stick_step};
                     IN_LookStage(nativePort, (NativeMouseLook){turn.x + stick.x, turn.y + stick.y}, stick);
-                } else {
-                    IN_LookDeferMouse(nativePort, modern.mouse);
                 }
             }
             input->shapedStrafe = input->strafe;

@@ -15,9 +15,9 @@
 #define NEAR(a, b) (fabs((double)(a) - (double)(b)) < 1e-9)
 #define DEG(x) ((x) * 0.017453292519943295)
 
-/* The part of a turn that a blocked tick hands back turns the view later, on top of the counts since. The pictures between
- * show those counts alone, as the view has not turned yet. */
-static void a_turn_handed_back_adds_to_the_next(void)
+/* Every read takes its counts for good, also in a tick that cannot turn the view. The pictures and the read after it have the
+ * counts since and no more. */
+static void a_read_takes_its_counts_for_good(void)
 {
     const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
     Test_Check(IN_LookScheme(0, 2), "scheme 2 for player 0");
@@ -25,14 +25,13 @@ static void a_turn_handed_back_adds_to_the_next(void)
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){12.0, 3.0});
     const IN_ModernInput blocked = IN_ModernInputRead(0);
     Test_Check(NEAR(blocked.turn.x, 12.0 * unit) && NEAR(blocked.turn.y, -3.0 * unit), "right and down for the counts");
-    IN_LookDeferMouse(0, blocked.mouse);
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
     const NativeMouseLook late = IN_LookLateOffset(0);
     Test_Check(NEAR(late.x, unit) && NEAR(late.y, -unit), "a picture shows the counts since the blocked tick");
     const IN_ModernInput freed = IN_ModernInputRead(0);
-    Test_Check(NEAR(freed.turn.x, 13.0 * unit) && NEAR(freed.turn.y, -4.0 * unit), "the freed tick turns by both");
+    Test_Check(NEAR(freed.turn.x, unit) && NEAR(freed.turn.y, -unit), "the freed tick turns by those counts alone");
     const IN_ModernInput after = IN_ModernInputRead(0);
-    Test_Check(after.turn.x == 0.0 && after.turn.y == 0.0, "and by neither again");
+    Test_Check(after.turn.x == 0.0 && after.turn.y == 0.0, "and they are taken once");
     /* The look holds no range of its own: more than half a turn up is all there for the view to stop. */
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){-20000.0, -20000.0});
     const IN_ModernInput flick = IN_ModernInputRead(0);
@@ -160,24 +159,31 @@ static void counts_flow_linearly_at_every_rate(void)
     Test_Check(TestMatrix_EachRate(one_rate_flows, NULL) == 0, "every rate of the matrix passed");
 }
 
-static void a_blocked_tick_keeps_the_mouse(void)
+/* A stun of five seconds reads the mouse in every tick and turns by none of it. Whatever it lasted, the pictures hold still,
+ * and the first free tick has the counts since the last read. */
+static void a_long_block_leaves_nothing_behind(void)
 {
+    enum { BLOCKED_TICKS = 300 };
+    const IN_Stick still = {0};
     IN_LookClear(0);
-    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){12.0, 3.0});
-    const IN_ModernInput blocked = IN_ModernInputRead(0);
-    /* A cooldown or the weapon wheel stops the turn: the host hands the delta back instead of dropping it. */
-    IN_LookDeferMouse(0, blocked.mouse);
-    IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
+    for (int tick = 0; tick < BLOCKED_TICKS; ++tick) {
+        IN_ModernInputSample(0, still, still, (NativeMouseLook){12.0, 3.0});
+        const IN_ModernInput blocked = IN_ModernInputRead(0);
+        Test_Check(NEAR(blocked.mouse.x, 12.0) && NEAR(blocked.mouse.y, 3.0), "a blocked tick reads its own counts alone");
+        IN_LookFrameBuilt();
+        IN_LookWaiting(0, (NativeMouseLook){4.0, 4.0});
+        const NativeMouseLook late = IN_LookLateOffset(0);
+        Test_Check(late.x == 0.0 && late.y == 0.0, "the pictures of a blocked view hold still");
+    }
+    IN_ModernInputSample(0, still, still, (NativeMouseLook){1.0, 1.0});
     const IN_ModernInput freed = IN_ModernInputRead(0);
-    Test_Check(NEAR(freed.mouse.x, 13.0) && NEAR(freed.mouse.y, 4.0), "the delta of the blocked tick turns the view when it frees");
+    Test_Check(NEAR(freed.mouse.x, 1.0) && NEAR(freed.mouse.y, 1.0), "the freed tick has the counts since the last read");
     const IN_ModernInput after = IN_ModernInputRead(0);
-    Test_Check(after.mouse.x == 0.0 && after.mouse.y == 0.0, "and is taken once");
-    IN_LookDeferMouse(-1, (NativeMouseLook){1.0, 1.0});
-    IN_LookDeferMouse(99, (NativeMouseLook){1.0, 1.0});
+    Test_Check(after.mouse.x == 0.0 && after.mouse.y == 0.0, "and they are taken once");
 }
 
 /* A frame built with no view that read the mouse drops what the mouse moved, in the picture and in the next read. A frame
- * whose view read it keeps the counts that came after the read, and a turn handed back waits as long as the view reads. */
+ * whose view read it keeps the counts that came after the read. */
 static void a_frame_no_view_read_drops_the_counts(void)
 {
     const IN_Stick still = {0};
@@ -196,10 +202,9 @@ static void a_frame_no_view_read_drops_the_counts(void)
     IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 1.0, .up = 1.0});
     IN_LookFrameBuilt();
     Test_Check(NEAR(IN_LookLateOffset(0).x, 7.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)), "counts after the read stay on the picture");
-    const IN_ModernInput blocked = IN_ModernInputRead(0);
-    IN_LookDeferMouse(0, blocked.mouse);
+    Test_Check(NEAR(IN_ModernInputRead(0).mouse.x, 7.0), "and turn the next read");
     IN_LookFrameBuilt();
-    Test_Check(NEAR(IN_ModernInputRead(0).mouse.x, 7.0), "a turn handed back waits for the next read");
+    Test_Check(IN_ModernInputRead(0).mouse.x == 0.0, "which takes them for good");
 }
 
 /* The counts polled since the last tick turn the picture at once. Each poll replaces the one before, and the tick that takes
@@ -253,12 +258,12 @@ static void a_picture_keeps_to_the_room_of_the_view(void)
 
 int main(void)
 {
-    a_turn_handed_back_adds_to_the_next();
+    a_read_takes_its_counts_for_good();
     the_camera_neither_overshoots_nor_steps_back();
     the_angle_of_a_count_is_linear();
     state_hands_the_picture_the_count_before_the_tick();
     counts_flow_linearly_at_every_rate();
-    a_blocked_tick_keeps_the_mouse();
+    a_long_block_leaves_nothing_behind();
     a_frame_no_view_read_drops_the_counts();
     waiting_counts_turn_the_picture();
     a_picture_keeps_to_the_room_of_the_view();

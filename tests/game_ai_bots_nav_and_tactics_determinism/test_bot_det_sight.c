@@ -214,13 +214,13 @@ static void test_no_shot_past_sight(int fill) {
 
 int main(void) {
     static const int fills[] = {BOT_FILL_A, BOT_FILL_B};
+    test_lighting_changes_no_match();
     for (int i = 0; i < 2; ++i) {
         test_region(fills[i]);
         test_view(fills[i]);
         test_fog(fills[i]);
         test_no_shot_past_sight(fills[i]);
     }
-    test_lighting_changes_no_match();
     puts("bot_det_sight: ok");
     return 0;
 }

@@ -124,9 +124,9 @@ static void test_lighting_mode_changes_nothing(void) {
  * @return EXIT_SUCCESS, a failed check ends the run.
  */
 int main(void) {
+    test_lighting_mode_changes_nothing();
     test_cartridge_fog();
     test_level_fog();
-    test_lighting_mode_changes_nothing();
     puts("test_r_fog_range: PASS");
     return EXIT_SUCCESS;
 }

@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ui/screens/cover_screens.h"
 #include "test_check.h"
 
 /** One owner number, as a header or the table of the option pages gives it. */

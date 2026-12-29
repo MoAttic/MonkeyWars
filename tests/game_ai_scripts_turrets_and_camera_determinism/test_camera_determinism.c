@@ -64,9 +64,10 @@ void Textload_LocateTextureResource(s32 *texture, s32 index) {
     texture[0] = index;
     texture[1] = 0;
 }
-s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation) {
+s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation, s32 palette) {
     (void)texture;
     (void)variation;
+    (void)palette;
     return (s32 **)&loaded;
 }
 void Textload_ReadTextureAnimationInfo(void *resource, Shared_AnimInfo *info) {

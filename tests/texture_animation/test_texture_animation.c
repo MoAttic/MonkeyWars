@@ -97,16 +97,16 @@ static struct CMemEntry texture_entries[2];
 static struct CMemEntry *requested;
 
 /** Stands in for the cache: every effect draws the texture the test chose. */
-s32 **Textload_RequestTextureVariation(s32 *resource, s32 variation)
+s32 **Textload_RequestTextureVariation(s32 *resource, s32 variation, s32 palette)
 {
-    (void)resource, (void)variation;
+    (void)resource, (void)variation, (void)palette;
     requested->references++;
     return (s32 **)requested;
 }
 
-void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation)
+void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation, s32 palette)
 {
-    return (void **)Textload_RequestTextureVariation(resource, variation);
+    return (void **)Textload_RequestTextureVariation(resource, variation, palette);
 }
 
 /** Fills a texture and writes the image of each of its frames into the pack, whose red is the frame plus a base. */

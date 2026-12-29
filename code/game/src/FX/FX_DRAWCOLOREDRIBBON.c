@@ -211,7 +211,6 @@ _Static_assert(sizeof(EffectResource) == 36, "pack record");
 extern EffectResource *Scene_GetLinkedResourceSection(void *, s32);
 extern void Lists_ClearHeader(void *);
 extern void Textload_LocateTextureResource(void *, s32);
-extern void Particle_EncodeRenderLayer(void *, void *);
 extern void Graphu64_IdentityMatrix(void *);
 
 s32 Fx_RibbonTexture(s32 ribbon) {
@@ -265,7 +264,7 @@ static ItemMenuRenderNode *ribbon_create(RibbonWorld *world, Shared_Particle *ac
     node->cachedFrame = -1;
     if (node->renderMode != -1) {
         Textload_LocateTextureResource(&node->model, node->renderMode);
-        Particle_EncodeRenderLayer(actor, &node->model);
+        node->palette = Particle_TexturePalette(actor);
     }
     return node;
 }

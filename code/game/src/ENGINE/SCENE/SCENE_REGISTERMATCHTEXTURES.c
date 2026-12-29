@@ -18,6 +18,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_RECORD.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
@@ -28,6 +29,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
+#include "TEXTURE/TEXTURE_PALETTE.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "level/level_draw.h"
 #include "motech/status.h"
@@ -77,7 +79,7 @@ extern s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceK
 extern void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *resourceAddressOutput, s32 *sectionSizeOut);
 extern void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra);
 extern void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
-extern void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation);
+extern void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation, s32 palette);
 
 /**
  * Tells how a match draws an image set of the world.
@@ -248,14 +250,15 @@ static void register_pickups(Shared_World *world) {
  * Registers every frame of one texture of the world.
  * @param world The world.
  * @param texture The texture number. One outside of the directory registers nothing.
+ * @param palette The palette it is drawn in.
  */
-static void register_texture(Shared_World *world, s32 texture) {
+static void register_texture(Shared_World *world, s32 texture, s32 palette) {
     s32 resource[2];
     if (texture < 0 || texture >= *(const s32 *)world->textureDirectory) {
         return;
     }
     Scene_LocateTextureResource(world, texture, &resource[0], &resource[1]);
-    void **handle = Textload_RequestTextureVariationSync(resource, -1);
+    void **handle = Textload_RequestTextureVariationSync(resource, -1, palette);
     if (handle != NULL) {
         Textload_RegisterFrames((void *)handle);
         Cache_UnlockResource(0, (void *)handle);
@@ -270,9 +273,12 @@ static void register_effects(Shared_World *world) {
     const EffectBlock *effects = GetPackSection(world->batchSlotPool.resource, EFFECT_RECORDS);
     for (s32 i = 0; i < effects->count; ++i) {
         const EffectEntry *effect = &effects->entries[i];
-        register_texture(world, effect->textureId);
-        if (effect->ribbonId != -1) {
-            register_texture(world, Fx_RibbonTexture(effect->ribbonId));
+        const s32 palettes = (effect->flags & EFFECT_BLOOD_COLORS) != 0U ? TEXTURE_PALETTES : 1;
+        for (s32 palette = 0; palette < palettes; ++palette) {
+            register_texture(world, effect->textureId, palette);
+            if (effect->ribbonId != -1) {
+                register_texture(world, Fx_RibbonTexture(effect->ribbonId), palette);
+            }
         }
         if (effect->rangeModeFlag != 0) {
             register_object(world, Scene_FindIndexedModelObject(world, effect->rangeModeFlag));
@@ -290,7 +296,7 @@ static void register_sky(Shared_World *world) {
     const CROMSkyLayer *layers = world->resources.skyLayerEntries;
     for (s32 i = 0; i < world->resources.skyLayerCount; ++i) {
         if (layers[i].texture != 0) {
-            register_texture(world, layers[i].texture);
+            register_texture(world, layers[i].texture, TEXTURE_PALETTE_STORED);
         }
     }
     Sky_RegisterPackClouds();

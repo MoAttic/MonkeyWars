@@ -191,13 +191,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
     void *ownerId;
     s32 extra;
     s32 life;
-    s32 layer;
     s32 ok;
     s32 hue;
     u8 sat;
     u8 val;
     s32 spread;
-    u32 *bits;
     u8 mask;
     void *resource;
     EffectBlock *block;
@@ -432,17 +430,6 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 }
                 effect->target = followTarget;
                 effect->flags = (__typeof__(effect->flags))(((u32)effect->flags & ~0xE600U) | (u32)spawnFlags | (u32)extra);
-                bits = (u32 *)&effect->model;
-                layer = 0;
-                if (EFFECT_HAS(((EffectEntry *)(effect->desc))->flags, 0x2000000U)) {
-#line 381
-                    if (EFFECT_HAS(effect->flags, 2U)) {
-                        layer = 2;
-                    } else if (g_gameSettings.bloodMode == 2) {
-                        layer = 1;
-                    }
-                }
-                *bits |= (u32)layer << 30U;
                 effect->activeSwooshes = 0;
                 spread = ((struct EffectParams *)(Effect_PackRef(resource, entry->generalRef)))->emitSpread + 0; /* signed */
 #line 390

@@ -4,6 +4,8 @@
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/MANAGER.H"
+#include "TEXTURE/TEXTURE_PALETTE.H"
 
 extern s32 g_texturePaletteOverrideEnabled;
 
@@ -14,16 +16,9 @@ extern s32 **Cache_AllocResourceBlock(s32, void *, s32);
 extern void Cache_ReplaceResourceBlock(s32, void *, s32 **);
 
 
-typedef struct {
-    void *handle;
-    s32 reservedWord;
-    u32 flags;
-} Resource;
-
-/* Recolours the RGBA5551 frames of a resource by the global or per-resource colour mode, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
+/* Recolours the RGBA5551 frames of a resource by the global colour mode or the palette of its cache key, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
 void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     s32 textureResource = (s32)argument;
-    Resource *handle = (Resource *)loadRequest;
     u32 size;
     s32 rem1;
     s32 rem2;
@@ -46,10 +41,10 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     s32 *hdr;
     s32 *entry;
 
-    if (Ppdecom_UnpackResource(handle, textureResource >= 0) == 0) {
+    if (Ppdecom_UnpackResource(loadRequest, textureResource >= 0) == 0) {
         return;
     }
-    obj = ((s32 *)(*(void **)((void *)(handle->handle))));
+    obj = ((s32 *)(*(void **)loadRequest->node));
     if (*obj == 0) {
         return;
     }
@@ -68,7 +63,7 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     if (g_texturePaletteOverrideEnabled != 0) {
         mode = 4;
     } else {
-        mode = (s32)(handle->flags >> 30U);
+        mode = Texture_PaletteOfCacheKey((u32)loadRequest->key);
     }
     if (mode != 0) {
         kind = *(u8 *)GetPackSection(obj, 0);
@@ -121,7 +116,7 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     total += (s32)(((u32)len1 + 7U) & ~7U);
     off2 = total;
     total += (s32)(((u32)len2 + 7U) & ~7U);
-    res = Cache_AllocResourceBlock(0, handle, total);
+    res = Cache_AllocResourceBlock(0, loadRequest, total);
     if (res != 0) {
         hdr = ((s32 *)(*(void **)res));
         hdr[0] = 3;
@@ -146,7 +141,7 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
             entry[1] = len2;
         }
     }
-    Cache_ReplaceResourceBlock(0, handle, res);
+    Cache_ReplaceResourceBlock(0, loadRequest, res);
 }
 
 /* guest layout checks: tools/ci/gen_guest_checks.py */

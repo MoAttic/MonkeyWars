@@ -291,7 +291,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
     s32 i;
     f32 scale, distance, fade, depth, t;
 
-    resource = (void *)Textload_RequestTextureVariation(object->texture, -1);
+    resource = (void *)Textload_RequestTextureVariation(object->texture, -1, 0);
     if (resource != 0) {
         Textload_ReadTextureAnimationInfo(resource, &animation);
         if (animation.count != 0) {

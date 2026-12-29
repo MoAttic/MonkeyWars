@@ -47,7 +47,6 @@ extern void Fx_DrawEffectPasses(void *pool, void *camera);
 extern void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *ribbon,
                                   GameplayCamera *camera);
 extern void *Fx_FindAttachedEffect(RibbonWorld *world, void *particle, s32 context);
-extern void Fx_ResolveEntryResource(void *unused, void *entry, void *actor);
 extern void Fx_UpdateAttachedEffects(RibbonWorld *world);
 extern void Fx_UpdateChildTransform(ItemMenuRenderNode *ribbon, RibbonSegment *child);
 extern void Fx_UpdateLinkedNodeTransforms(void *ribbon);
@@ -390,7 +389,6 @@ static void test_missing_arguments(void) {
     Fx_BuildRibbonSegmentMatrix(0, 0, 0, 0);
     Fx_UpdateChildTransform(0, 0);
     Fx_AppendAttachedTransform(0, 0, 0, 0);
-    Fx_ResolveEntryResource(0, 0, 0);
     Fx_AccumulateEffectComponents(0);
     Test_Check(Fx_FindAttachedEffect(0, 0, 0) == 0, "no world holds no ribbon");
     Test_Check(Fx_FindAttachedEffect(&world, matrices, INT_MIN) == 0, "no ribbon has that context");

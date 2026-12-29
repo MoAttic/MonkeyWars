@@ -171,22 +171,3 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     Particle_Release(&g_world.batchSlotPool, particle);
     Particle_StopSound(particle);
 }
-
-
-
-
-
-void Particle_EncodeRenderLayer(void *actor, s32 *renderFlags) {
-    s32 result;
-
-    result = 0;
-    if ((((EffectEntry *)(((Shared_Particle *)actor)->desc))->flags) & 0x02000000) {
-#line 190
-        if (((Shared_Particle *)actor)->flags & 2) {
-            result = 2;
-        } else if (g_gameSettings.bloodMode == 2) {
-            result = 1;
-        }
-    }
-    *renderFlags |= (s32)((u32)result << 30);
-}

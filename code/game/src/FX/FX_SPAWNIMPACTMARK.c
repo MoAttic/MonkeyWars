@@ -34,8 +34,6 @@ void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
 extern float g_frameElapsedTime;
-extern void Textload_LocateTextureResource(s32 *resourceOutput, s32 sectionIndex);
-extern void Particle_EncodeRenderLayer(void *actor, s32 *resource);
 extern s32 g_lightingBufferIndex;
 extern void Graphu64_ConvertMatrixToFloat(f32 *, void *);
 extern void Graphu64_ClampMatrixToFixedRange(f32 *matrixComponents);
@@ -246,25 +244,6 @@ void Fx_UpdateTimedCallbacks(void *owner) {
             }
         }
         timer = next;
-    }
-}
-
-void Fx_ResolveEntryResource(void *unused, void *itemEntry, void *actor) {
-    CItem *entry = itemEntry;
-    s32 resourceId;
-    s32 *p;
-
-    (void)unused;
-    if (entry == 0) {
-        return;
-    }
-    resourceId = entry->textureId;
-    if (resourceId != -1) {
-        p = &entry->imageFrameOrTextureHandle;
-        Textload_LocateTextureResource(p, resourceId);
-        if (actor != 0) {
-            Particle_EncodeRenderLayer(actor, p);
-        }
     }
 }
 

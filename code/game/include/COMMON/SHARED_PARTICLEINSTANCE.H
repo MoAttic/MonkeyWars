@@ -122,6 +122,15 @@ struct Shared_ParticleSineWave {
     s8 fadeInFrames; /* 0x18: m_nSineWaveFadeIn */
 };
 _Static_assert(sizeof(struct Shared_ParticleSineWave) == 25, "particle sine wave record");
+/** The flag of an effect record whose texture takes the blood color of the match. */
+#define EFFECT_BLOOD_COLORS 0x02000000U
+struct Shared_Particle;
+/**
+ * Gives the palette the texture of a particle is drawn in, by its effect record and the blood color of the match.
+ * @param particle The particle, its effect record set.
+ * @return A TEXTURE_PALETTE value (TEXTURE/TEXTURE_PALETTE.H).
+ */
+extern s32 Particle_TexturePalette(const struct Shared_Particle *particle);
 /* The descriptor scaling (CROMParticleScale_t): random X/Y/Z scale pairs, then m_ShadowScale, m_NearScale, m_FarScale. */
 struct Shared_ParticleScaling {
     u8 reserved0[0x18];

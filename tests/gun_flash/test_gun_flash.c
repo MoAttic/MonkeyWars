@@ -76,16 +76,16 @@ static struct {
 static struct CMemEntry texture_entry;
 
 /** Stands in for the cache: every effect draws the one texture. */
-s32 **Textload_RequestTextureVariation(s32 *resource, s32 variation)
+s32 **Textload_RequestTextureVariation(s32 *resource, s32 variation, s32 palette)
 {
-    (void)resource, (void)variation;
+    (void)resource, (void)variation, (void)palette;
     texture_entry.references++;
     return (s32 **)&texture_entry;
 }
 
-void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation)
+void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation, s32 palette)
 {
-    return (void **)Textload_RequestTextureVariation(resource, variation);
+    return (void **)Textload_RequestTextureVariation(resource, variation, palette);
 }
 
 static uint32_t size_w, size_h;

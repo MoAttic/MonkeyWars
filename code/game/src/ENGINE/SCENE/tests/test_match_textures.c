@@ -25,6 +25,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_RECORD.H"
 #include "COMMON/WORLD.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
@@ -358,6 +359,7 @@ void *GetSizedPackSection(void *table, s32 index, s32 *size) {
 }
 
 static TestPack cells[CELLS], textures[TEXTURES], effects, grid;
+static unsigned palettes_asked[TEXTURES]; /* one bit for each palette a texture was asked for in */
 static s32 object_directory[1] = {OBJECTS}, texture_directory[1] = {TEXTURES}, scene_index[1] = {CELLS};
 static s32 variant_tables[OBJECTS];
 static _Alignas(16) u8 sets[SETS][SET_BYTES];
@@ -492,12 +494,14 @@ void Scene_LocateTextureResource(void *world, s32 section, s32 *address, s32 *si
  * Gives a texture of the world. One that no effect names stops the test.
  * @param resource The key and the size of the texture.
  * @param variation -1, for all of it.
+ * @param palette The palette it is asked for in, which is noted.
  * @return The handle.
  */
-void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation) {
+void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation, s32 palette) {
     const s32 texture = resource[0] - KEY_TEXTURE;
     Test_Check(texture >= 0 && texture < TEXTURES && variation == -1, "a texture of the world");
     Test_Check(texture != TEXTURE_UNUSED, "a texture no effect names is not read");
+    palettes_asked[texture] |= 1u << (unsigned)palette;
     return (void **)lock(SETS + (size_t)texture, textures[texture].bytes);
 }
 
@@ -827,7 +831,7 @@ static void build_effects(void) {
         {.textureId = TEXTURE_SPRITE, .ribbonId = -1},
         {.textureId = -1, .ribbonId = 7},
         {.textureId = -1, .ribbonId = 3, .rangeModeFlag = KEY_OBJECT + OBJECT_EFFECT},
-        {.textureId = TEXTURE_SPRITE + 1, .ribbonId = -1},
+        {.flags = EFFECT_BLOOD_COLORS, .textureId = TEXTURE_SPRITE + 1, .ribbonId = -1},
     };
     pack_begin(&effects, 3);
     (void)pack_section(&effects, 0, 4);
@@ -943,6 +947,8 @@ static void test_a_load_covers_the_match(void) {
     Test_Check(models_loaded[OBJECT_UNUSED][0] == 0, "a model no match shows is left alone");
     Test_Check(images_read == 4 * FRAMES,
                "every frame of the sprites, the ribbon and the sky layer, each read once");
+    Test_Check(palettes_asked[TEXTURE_SPRITE] == 1u && palettes_asked[TEXTURE_SPRITE + 1] == 7u,
+               "an effect in the blood color takes every palette and any other its own");
     Test_Check(masks == 2 && discs == 2 && clouds == 1, "the masks, the disc and the clouds");
     Test_Check(menu_sets == 0, "a picture of the menus is left alone");
     Test_Check(glyphs_known[0] == 26 && glyphs_known[1] == 26, "the glyphs both match fonts have");

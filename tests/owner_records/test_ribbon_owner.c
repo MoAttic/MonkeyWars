@@ -60,7 +60,12 @@ void Textload_LocateTextureResource(void *resource, s32 section)
     (void)section;
     Test_Check(false, "this ribbon has no texture");
 }
-void Particle_EncodeRenderLayer(void *actor, void *resource) { (void)actor; (void)resource; }
+s32 Particle_TexturePalette(const Shared_Particle *actor)
+{
+    (void)actor;
+    Test_Check(false, "this ribbon has no palette");
+    return 0;
+}
 void Graphu64_IdentityMatrix(void *matrix) { memset(matrix, 0, 16 * sizeof(f32)); }
 void *Fx_AppendRibbonSegment(void *owner, void *ribbon, void *local)
 {

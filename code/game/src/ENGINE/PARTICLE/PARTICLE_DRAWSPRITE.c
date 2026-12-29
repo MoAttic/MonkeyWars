@@ -29,7 +29,7 @@ extern s32 g_lightingBufferIndex;
 
 
 
-void *Textload_RequestTextureVariation(s32 *, s32);
+void *Textload_RequestTextureVariation(s32 *, s32, s32);
 extern int g_geometryAntialiasingEnabled;
 Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
 s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *, f32);
@@ -67,20 +67,6 @@ static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayC
         hit = Unicol_MoveActorWithCollision(&probe, particle->inst.pos, &g_defaultProbeMotionSettings, g_frameElapsedTime);
     }
     return hit;
-}
-
-static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
-    s32 mode = 0;
-
-    if (((u32)((EffectEntry *)(particle->desc))->flags & 0x2000000U) != 0U) {
-#line 73
-        if (((u32)particle->flags & 2U) != 0U) {
-            mode = 2;
-        } else if (g_gameSettings.bloodMode == 2) {
-            mode = 1;
-        }
-    }
-    return mode;
 }
 
 static inline s32 Particle_GetNonnegativeScaledSpriteSize(f32 value, f32 div) {
@@ -183,7 +169,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (particle->time < 0.0f) {
         return;
     }
-    model = Textload_RequestTextureVariation(&particle->model, -1);
+    mode = Particle_TexturePalette(particle);
+    model = Textload_RequestTextureVariation(&particle->model, -1, mode);
     if (model == 0) {
         return;
     }
@@ -242,7 +229,6 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         prim[2] = 0;
     }
 
-    mode = Particle_GetSpriteViewMode(particle);
     Textload_ReadTextureAnimationInfo(model, &info);
     /* A sprite texture with no frame has nothing to draw. */
     if (info.count <= 0) {

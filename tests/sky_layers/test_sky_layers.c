@@ -108,9 +108,9 @@ static void show(TestTexture *texture)
     loaded = texture->pack.bytes;
 }
 
-s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation)
+s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation, s32 palette)
 {
-    (void)texture; (void)variation;
+    (void)texture; (void)variation; (void)palette;
     ++locks;
     return (s32 **)&loaded;
 }

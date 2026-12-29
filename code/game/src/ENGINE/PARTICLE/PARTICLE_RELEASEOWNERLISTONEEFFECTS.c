@@ -15,6 +15,7 @@
 #include "stddef.h"
 #include "TYPES.H"
 #include "particle/PARTICLE_RELEASEOWNERLISTONEEFFECTS.H"
+#include "TEXTURE/TEXTURE_PALETTE.H"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "SYSTEM/LIST.H"
@@ -196,20 +197,14 @@ void *Particle_GetEffectResource(void *particle) {
 #line 198
 }
 
-s32 Particle_GetRenderLayer(void *particle) {
-    Shared_Particle *object = particle;
-    s32 result;
-
-    result = 0;
-    if ((*((s32 *)(object->desc))) & 0x02000000) {
-#line 206
-        if (object->flags & 2) {
-            result = 2;
-        } else if (g_gameSettings.bloodMode == 2) {
-            result = 1;
-        }
+s32 Particle_TexturePalette(const Shared_Particle *particle) {
+    if ((particle->desc->flags & EFFECT_BLOOD_COLORS) == 0U) {
+        return TEXTURE_PALETTE_STORED;
     }
-    return result;
+    if (((u32)particle->flags & 2U) != 0U) {
+        return TEXTURE_PALETTE_YELLOW;
+    }
+    return g_gameSettings.bloodMode == BLOOD_GREEN ? TEXTURE_PALETTE_GREEN : TEXTURE_PALETTE_STORED;
 }
 
 void Particle_InitializeObjectLinks(void *particle) {

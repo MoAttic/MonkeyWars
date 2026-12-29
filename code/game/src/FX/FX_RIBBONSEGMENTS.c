@@ -54,7 +54,7 @@ extern void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ClampMatrixToFixedRange(void *);
 extern f32 g_ribbonPositiveLayerScale, g_ribbonNegativeLayerScale;
 extern float g_texturedRibbonTextureCoordinateScale, g_ribbonTextureCoordinateOffset, g_ribbonInterpolationUnit, g_ribbonTexturePeriod;
-extern void *Textload_RequestTextureVariation(s32 *, s32);
+extern void *Textload_RequestTextureVariation(s32 *, s32, s32);
 extern void Cache_UnlockResource(void *, void *);
 extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frame_count);
 struct GameplayCamera;
@@ -559,7 +559,7 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
             offset += node->segmentLength;
         }
     }
-    model = Textload_RequestTextureVariation(&actor->model, -1);
+    model = Textload_RequestTextureVariation(&actor->model, -1, actor->palette);
     if (model == 0) return;
     Textload_ReadTextureAnimationInfo(model, &info);
     animation = info.frame;

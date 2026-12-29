@@ -781,10 +781,11 @@ static int add_items(Graph *g, const Com_Json *items) {
  */
 static int add_capture(Graph *g, const Com_Json *doc) {
     const Com_Json *flag = Com_JsonMember(doc, "flag"), *bases = Com_JsonMember(doc, "bases");
-    if (flag && add_row(g, "spawns.json", flag, MOTECH_NAV_ANY_AREA, POINT_ITEM | LEVEL_FLAG_PICKUP) < 0)
+    if (flag && add_row(g, "spawns.json", flag, MOTECH_NAV_ANY_AREA, POINT_ITEM | (uint32_t)LEVEL_FLAG_PICKUP) < 0)
         return MOTECH_ERR_FORMAT;
     for (size_t i = 0; i < Com_JsonSize(bases); i++)
-        if (add_row(g, "spawns.json", Com_JsonAt(bases, i), MOTECH_NAV_ANY_AREA, POINT_ITEM | LEVEL_BASE_TYPE) < 0)
+        if (add_row(g, "spawns.json", Com_JsonAt(bases, i), MOTECH_NAV_ANY_AREA,
+                    POINT_ITEM | (uint32_t)LEVEL_BASE_TYPE) < 0)
             return MOTECH_ERR_FORMAT;
     return MOTECH_OK;
 }

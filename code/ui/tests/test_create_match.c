@@ -66,7 +66,9 @@ static struct {
     } square[MAX_SQUARES]; /* the quads of the empty squares of character select, in draw order */
     int squares;
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
+    MwuiRect words;          /* the box around every letter whose middle lies in s_words_in */
 } s_drawn;
+static MwuiRect s_words_in;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
@@ -165,6 +167,14 @@ static void keep_square(const MoTechQuad *quad) {
     s_drawn.square[i].alpha = quad->color.a;
 }
 
+/** Keeps a letter that stands in the box the test looks at. */
+static void keep_letter(const MoTechQuad *quad) {
+    const float x = quad->dst.x + 0.5f * quad->dst.w, y = quad->dst.y + 0.5f * quad->dst.h;
+    const bool across = x >= s_words_in.x0 && x < s_words_in.x1, down = y >= s_words_in.y0 && y < s_words_in.y1;
+    if (across && down)
+        cover(&s_drawn.words, quad);
+}
+
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
@@ -188,6 +198,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         return MOTECH_OK;
     }
     s_drawn.glyphs += glyph;
+    if (glyph)
+        keep_letter(quad);
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
     if (quad->image->rgba == s_square)
@@ -1554,6 +1566,27 @@ static void check_arenas(const UI_Assets *assets) {
     list_maps();
 }
 
+/** The arrows beside the mode are brighter with the cursor on its name than without it, all through their pulse. */
+static void check_mode_arrows(const UI_Assets *assets) {
+    enum { PULSE_STEPS = 120 };
+    static const char *const keys[2] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
+    int idle[2];
+    open_page(MATCH_SCREEN_SCENARIO);
+    show_at(assets, 1920.0f, 1080.0f);
+    for (int i = 0; i < 2; i++) {
+        Test_Check(shows(keys[i]), "the mode stands between two arrows");
+        idle[i] = s_drawn.part[picture_of(keys[i])];
+    }
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_MODE,
+               "up from the first map is the mode");
+    for (int step = 0; step < PULSE_STEPS; step++) {
+        UI_SceneStep(MENU_STEP, nullptr);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+        for (int i = 0; i < 2; i++)
+            Test_Check(s_drawn.part[picture_of(keys[i])] > idle[i], "an arrow lights up with the cursor");
+    }
+}
+
 /** Checks that the options page has these rows in their order, each one the cursor takes, and no other setting. */
 static void check_option_rows(const int *rows, int count) {
     static const int all[] = {MATCH_ROW_MODE, MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
@@ -1817,6 +1850,14 @@ static void check_corners(const UI_Assets *assets) {
         Test_Check(row_of(plate + UI_SELECT_LEVELS * 5, &row) && row.x1 * 1920.0f <= bay[5].x0, "a bot alone has its plates beside it");
         Test_Check(!row_of(plate + UI_SELECT_LEVELS * 4, &row) && !row_of(plate, &row), "a bot beside another and a player have none");
         s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        /* The longest word fills its plate and still stands clear of both edges. */
+        Test_Check(row_of(plate + UI_SELECT_LEVELS * 5, &row), "the plate has a box");
+        s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the plates draw");
+        const float cell = 1080.0f / (float)MWUI_PAGE_ROWS;
+        Test_Check(s_drawn.words.x1 > s_drawn.words.x0 && s_drawn.words.x0 >= s_words_in.x0 + cell && s_drawn.words.x1 <= s_words_in.x1,
+                   "the word of a level stands inside its plate");
     }
     s_game.seat[5].levels[0] = s_game.seat[5].levels[1] = false;
     s_game.seat[5].level = 2;
@@ -2045,6 +2086,7 @@ int main(int argc, char **argv) {
     check_player_badges(assets);
     check_widescreen(assets);
     check_arenas(assets);
+    check_mode_arrows(assets);
     check_mode_options(assets);
     check_options(assets);
     check_steel(assets);

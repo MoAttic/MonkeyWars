@@ -471,6 +471,9 @@ enum { READY_HIGH = 12, READY_NUMBER = 10 };
 static constexpr float PLATE_RIM = 0.5f, PLATE_LIGHT = 1.0f;
 /** How much larger than the words of a page the words of a badge are, across a whole bay and across half of one. */
 static constexpr float READY_LETTERS = 1.5f, READY_LETTERS_HALF = 0.85f, LEVEL_LETTERS = 0.85f;
+/** How far the words of a plate stand in from its left edge, in cells. The letters of the archive end short of their measure on the
+ * right alone, so a word as wide as its plate would touch the left edge. */
+static constexpr float PLATE_WORDS_IN = 2.0f;
 
 /** The colours of the READY badge and of the plates of a level, as 0xRRGGBB. */
 static const struct {
@@ -508,7 +511,7 @@ static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, boo
     const MwuiCells bay = part->cells;
     const MwuiCells plate = {bay.x, bay.y + bay.h - READY_HIGH, bay.w, READY_HIGH};
     const MwuiCells field = {plate.x + PLATE_RIM, plate.y + PLATE_RIM, READY_NUMBER, READY_HIGH - 2.0f * PLATE_RIM};
-    const float words = field.x + field.w;
+    const float words = field.x + field.w + PLATE_WORDS_IN;
     const float letters = half ? READY_LETTERS_HALF : READY_LETTERS;
     add_metal(page, seat, part, plate, k_plate.ready, k_plate.ready_light);
     add_part_fill(page, seat, part, field, k_plate.seat[seat_corner(seat)]);
@@ -685,10 +688,11 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const UI_Select
         const uint32_t face = lit ? k_plate.seat[seat_corner(seat)] : k_plate.idle;
         add_metal(page, seat, &part, at, face, k_plate.idle_light);
         const int alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA;
+        const MwuiCells word = {at.x + PLATE_WORDS_IN, at.y, at.w - PLATE_WORDS_IN, at.h};
         add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
                                         .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_STRAP,
                                         .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .letters = LEVEL_LETTERS,
-                                        .grow = part.grow, .cells = at});
+                                        .grow = part.grow, .cells = word});
         if (entry->levels[level] && !sides) {
             steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
             add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,

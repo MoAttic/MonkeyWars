@@ -24,7 +24,6 @@
 #include "renderer/r_model.h"
 #include "renderer/r_particle_lights.h"
 #include "renderer/r_plugin.h"
-#include "renderer/r_present.h"
 #include "renderer/r_prop_glow.h"
 #include "renderer/r_prop_lights.h"
 #include "renderer/r_rig.h"
@@ -1360,15 +1359,4 @@ void R_RigSet(const R_Rig *rig) {
  * Takes the light rig off.
  */
 void R_RigClear(void) {
-}
-
-/**
- * Tells that a view covers no pixel.
- *
- * @param viewport Not read.
- * @param out Not written.
- * @return False.
- */
-bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
-    return false;
 }

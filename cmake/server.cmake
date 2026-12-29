@@ -39,6 +39,7 @@ set(RAGE_SERVER_SHARED
     code/audio/s_pack_cues.c
     code/client/cl_quick_match.c
     code/client/cl_runner_match.c
+    code/renderer/r_present.c
     code/ui/menu_transition.c
     code/ui/screens/headcount.c
     code/ui/screens/mode_words.c

@@ -16,8 +16,10 @@
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/results_screens.h"
+#include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/team_select.h"
+#include "ui/screens/trial_map.h"
 #include "ui/ui_boot_notice.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_screen.h"
@@ -179,6 +181,38 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
  */
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Gives the square of an item of a run, which has no page.
+ *
+ * @param item Not read.
+ * @return A square with no size.
+ */
+MwuiCells UI_SelectBagCells(int item) {
+    return (MwuiCells){0};
+}
+
+/**
+ * Takes a peek at the map of a run, which has no picture.
+ *
+ * @param floors Not read.
+ */
+void TrialMap_Peek(int floors) {
+}
+
+/** Ends a peek at the map of a run, which has no picture. */
+void TrialMap_EndPeek(void) {
+}
+
+/**
+ * Gives the words of a menu, which nobody reads.
+ *
+ * @param id Not read.
+ * @return No words.
+ */
+const char *RomText(int id) {
+    return "";
 }
 
 /**

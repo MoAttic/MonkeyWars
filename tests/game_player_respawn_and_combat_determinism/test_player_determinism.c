@@ -388,6 +388,8 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
         record->team = i % 3;
         record->variant = 0;
         record->controlMode = 0;
+        record->partner = 0; /* character select writes it */
+        record->stamina = 0; /* each match start clears it */
         record->counted = 0;
         record->score = 0;
         record->total = 0;

@@ -126,6 +126,7 @@ typedef struct Built {
     int status;
     char why[200];
     LevelBytes out[3];
+    MoTechNavMesh *nav;
 } Built;
 
 typedef struct Arena {
@@ -167,7 +168,7 @@ static Built build_arena(const Arena *made, size_t collision_size) {
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
     Built built = {0};
-    built.status = LevelNav_Build(&source, mesh, built.out, built.why, sizeof(built.why));
+    built.status = LevelNav_Build(&source, mesh, built.out, &built.nav, built.why, sizeof(built.why));
     LevelMesh_Destroy(mesh);
     motech_vfs_destroy(vfs);
     fx_drop(root);
@@ -203,6 +204,14 @@ static Built build(int cons, const char *kind, size_t collision_size) {
 static void drop(Built *built) {
     for (int i = 0; i < 3; i++)
         Level_BytesFree(&built->out[i]);
+    motech_nav_destroy(built->nav);
+}
+
+/* Tells whether a body at one place of the floor, in metres, heads for a second one on its way to a third. */
+static bool heads(const Built *built, float x, float z, float to_x, float to_z, float by_x, float by_z) {
+    const float from[3] = {x * 50, 0, z * 50}, to[3] = {to_x * 50, 0, to_z * 50};
+    float out[3] = {0};
+    return LevelNav_Toward(built->nav, from, to, out) && fabsf(out[0] - by_x * 50) < 1 && fabsf(out[2] - by_z * 50) < 1;
 }
 
 /* The point at a place in metres, or -1. */
@@ -356,6 +365,17 @@ static void test_bend(void) {
     const int turn = find(p, n, 2, 0, 7);
     CHECK(turn >= 0 && attributes(p, turn) == 0x01000000U);
     CHECK(attributes(p, left) == 0 && attributes(p, far_end) == 0);
+    /* From one leg to the other a body goes round both corners of the wall, and past the first it heads for the second. */
+    CHECK(heads(&built, 1, 1, 4, 1, 2, 6) && heads(&built, 2, 6, 4, 1, 3, 6));
+    /* Where nothing stands in between it walks straight on, also from a hand beside the floor. */
+    float out[3];
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){50, 0, 50}, (const float[3]){50, 0, 350}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-10, 0, 50}, (const float[3]){-10, 0, 250}, out));
+    /* One that was pushed a metre off the floor gets back onto it a step further on. */
+    CHECK(heads(&built, -1, 1, 0, 5, 0, 2.5F));
+    /* No floor is in reach of the place it stands at, or it lies on another storey. */
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-500, 0, 50}, (const float[3]){200, 0, 50}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){50, 100, 50}, (const float[3]){200, 0, 50}, out));
     drop(&built);
 }
 
@@ -398,7 +418,7 @@ static void test_dense(void) {
 
 static void test_refusals(void) {
     Built trapped = build(CONS - 1, "health", sizeof(collision_bytes));
-    CHECK(trapped.status != MOTECH_OK && strstr(trapped.why, "no way"));
+    CHECK(trapped.status != MOTECH_OK && !trapped.nav && strstr(trapped.why, "no way"));
     drop(&trapped);
     Pack_Ladder astray = {{8, 0, 9.5F}, {8, 9, 14.5F}};
     Built loose = build_climbed(CONS, "health", sizeof(collision_bytes), &astray);

@@ -158,12 +158,14 @@ void LevelThings_LiftGet(uint32_t lift, float offset[3]) {
  * @param source The arena as the builder reads it.
  * @param mesh The mesh.
  * @param out Receives the three sections.
+ * @param nav Receives no navmesh.
  * @param why Receives the reason of a refusal.
  * @param capacity Size of why.
  * @return The step status.
  */
-int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], char *why,
+int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], MoTechNavMesh **nav, char *why,
                    size_t capacity) {
+    *nav = nullptr;
     (void)source;
     (void)mesh;
     for (int i = 0; i < 3; ++i)

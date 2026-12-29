@@ -24,6 +24,7 @@ struct Level {
     Pack_ArenaFile file;
     R_Rig rig;
     LevelMesh *mesh;
+    MoTechNavMesh *nav;
     LevelBytes sections[LEVEL_PARTS];
 };
 
@@ -298,7 +299,7 @@ static int build(Level *level, MoTechVfs *vfs, char *why, size_t capacity) {
         status = LevelThings_Build(&source, &level->sections[LEVEL_ACTORS], why, capacity);
     if (status == MOTECH_OK)
         status =
-            LevelNav_Build(&source, level->mesh, &level->sections[LEVEL_NAV_POINTS], why, capacity);
+            LevelNav_Build(&source, level->mesh, &level->sections[LEVEL_NAV_POINTS], &level->nav, why, capacity);
     if (status != MOTECH_OK)
         return status;
     put_sections(level, &source, &authentic);
@@ -353,6 +354,7 @@ void Level_Close(Level *level) {
         s_in_play = nullptr;
     for (int i = 0; i < LEVEL_PARTS; ++i)
         Level_BytesFree(&level->sections[i]);
+    motech_nav_destroy(level->nav);
     LevelMesh_Destroy(level->mesh);
     Pack_ArenaFree(&level->file);
     free(level);
@@ -384,6 +386,15 @@ const Pack_Arena *Level_ArenaOf(const Level *level) {
  */
 const LevelMesh *Level_Mesh(const Level *level) {
     return level->mesh;
+}
+
+/**
+ * Gives the navmesh of an arena.
+ * @param level The arena.
+ * @return The navmesh.
+ */
+const MoTechNavMesh *Level_Nav(const Level *level) {
+    return level->nav;
 }
 
 /**

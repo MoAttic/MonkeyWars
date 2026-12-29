@@ -127,6 +127,12 @@ const Pack_Arena *Level_ArenaOf(const Level *level);
  */
 const LevelMesh *Level_Mesh(const Level *level);
 
+/**
+ * @param level The arena.
+ * @return Its navmesh, for LevelNav_Toward.
+ */
+const struct MoTechNavMesh *Level_Nav(const Level *level);
+
 /* The pack arena the game runs, null on a cartridge level. Cache_LevelOpen and Cache_LevelClose set
  * it. */
 const Level *Level_InPlay(void);

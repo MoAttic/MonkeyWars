@@ -6,6 +6,9 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
+#include "level/level_nav.h"
+#include "ANIM/RAY180.H"
+#include "COMMON/ITEMRECAT20V1.H"
 #include "test_check.h"
 
 #include <math.h>
@@ -68,6 +71,21 @@ void Wheel_MeasureWheelReach(SharedPlayer *body, s32 wheel) { ((AiController *)b
 void Wheel_MeasureWheelClearance(SharedPlayer *body, s32 wheel)
 {
     ((AiController *)body->aiController)->clearance[wheel] = clear_ground;
+}
+
+f32 Gobjinst_GetActorRadius(LevelActor *body) { (void)body; return 40.0f; }
+
+/** The arena in play. The test says whether it is one of a pack and where its floor leads to. */
+static bool pack_arena, floor_turns;
+static const CVector3 corner = {150, 0, 80};
+const Level *Level_InPlay(void) { return pack_arena ? (const Level *)&points : 0; }
+const MoTechNavMesh *Level_Nav(const Level *level) { (void)level; return 0; }
+bool LevelNav_Toward(const MoTechNavMesh *nav, const float from[3], const float to[3], float out[3])
+{
+    (void)nav, (void)from, (void)to;
+    if (!floor_turns) return false;
+    out[0] = corner.x, out[1] = corner.y, out[2] = corner.z;
+    return true;
 }
 
 /** Node 0 leads to node 1 straight through a corner by one kind of link, and round it by nodes 2 and 3. */
@@ -303,8 +321,52 @@ static void test_drops(void)
     }
 }
 
+/** A bot that walks goes round the corner of the floor of a pack arena. In the air, on a drop, on a cartridge level and where the floor
+ * leads straight on he heads for his point. */
+static void test_keeps_to_the_floor(void)
+{
+    enum { FALL_LINK = 3, GROUND = 4 };
+    for (int kind = 0; kind < 5; ++kind) {
+        reset(kind == 1 ? FALL_LINK : WALK);
+        player.actor.motionState = kind == 2 ? 0 : GROUND;
+        pack_arena = kind != 3;
+        floor_turns = kind != 4;
+        brain.current = brain.previous = 0;
+        brain.queue[0] = 1;
+        Nav_SteerAlongRoute(&brain);
+        const CVector3 *wanted = kind == 0 ? &corner : &points.records[1].position;
+        Test_Check(brain.destination.x == wanted->x && brain.destination.z == wanted->z, "only a bot that walks on a turning floor heads for its corner");
+    }
+    pack_arena = floor_turns = false;
+}
+
+/** A deck of 150 units halts over a fighter up to 95 from its middle. A bot of a pack arena that comes to its waiting point from under
+ * it goes on to that point, and one that is clear of it stands. On a cartridge level it stands where it came near. */
+static void test_waits_beside_the_deck(void)
+{
+    static struct { ActorDefinitionFlagsView header; char shape[sizeof(CollisionShapeDefinition)]; } definition;
+    CollisionShapeDefinition *deck = (CollisionShapeDefinition *)&definition.header.flags;
+    deck->kind = 2;
+    deck->halfWidth = deck->halfDepth = 150.0f;
+    for (int kind = 0; kind < 3; ++kind) {
+        reset(PLATFORM);
+        platform.definition = (void *)&definition;
+        platform.position0 = (CVector3){0, 900, 0};
+        nodes[0].endpoint = (CVector3){kind == 1 ? 130.0f : 80.0f, 0, 0};
+        pack_arena = kind != 2;
+        brain.current = brain.previous = 0;
+        brain.queue[0] = 1;
+        Nav_SteerAlongRoute(&brain);
+        const bool leaves = brain.holdMovement == 0 && brain.destination.x == 0.0f;
+        Test_Check(leaves == (kind == 0) && (leaves || brain.holdMovement == 1), "a bot waits for a lift beside its deck and not under it");
+    }
+    pack_arena = false;
+}
+
 int main(void)
 {
+    test_waits_beside_the_deck();
+    test_keeps_to_the_floor();
     test_fell();
     test_drops();
     test_sank();

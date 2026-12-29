@@ -1269,8 +1269,61 @@ static int find_parts(Graph *g) {
     return MOTECH_OK;
 }
 
-int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], char *why,
+/**
+ * The distance of two places, seen from above.
+ * @param a One place.
+ * @param b The other.
+ * @return The distance.
+ */
+static float aside(MoTechVec3 a, MoTechVec3 b) {
+    return hypotf(a.x - b.x, a.z - b.z);
+}
+
+/**
+ * Finds the floor a body walks on.
+ * @param nav The navmesh.
+ * @param at Its feet in metres.
+ * @param out Receives the place on the mesh.
+ * @return True when a floor no more than a step over or under it is in reach.
+ */
+static bool floor_of(const MoTechNavMesh *nav, MoTechVec3 at, MoTechNavPoint *out) {
+    static constexpr float STEP = 0.7F;
+    const MoTechNavSnap query = {at, {REACH.side, STEP, STEP}, 1U << ((unsigned)MOTECH_NAV_WALK - 1U)};
+    return motech_nav_snap(nav, &query, out) == MOTECH_OK;
+}
+
+bool LevelNav_Toward(const MoTechNavMesh *nav, const float from[3], const float to[3], float out[3]) {
+    enum { CORNERS = 32 };
+    static constexpr float OFF = 0.25F;    /* metres beside the floor that need no way back onto it */
+    static constexpr float PASSED = 0.3F;  /* a corner this near is behind the body */
+    static constexpr float AHEAD = 1.5F;   /* how far on along its way a body gets back onto the floor */
+    static constexpr float METRES = 1.0F / LEVEL_UNITS_PER_METRE;
+    const MoTechVec3 feet = {from[0] * METRES, from[1] * METRES, from[2] * METRES};
+    MoTechNavPoint start, end;
+    if (!floor_of(nav, feet, &start) || !floor_of(nav, (MoTechVec3){to[0] * METRES, to[1] * METRES, to[2] * METRES}, &end))
+        return false;
+    MoTechNavWaypoint way[CORNERS];
+    MoTechNavPath path = {way, CORNERS, 0};
+    if (motech_nav_find_path(nav, &start, &end, &path) != MOTECH_OK || path.count < 2 || way[0].link != MOTECH_NAV_LINK_NONE)
+        return false;
+    size_t next = 1;
+    while (next + 1 < path.count && way[next].link == MOTECH_NAV_LINK_NONE && aside(way[next].position, start.position) < PASSED)
+        ++next;
+    MoTechVec3 aim = way[next].position;
+    const float left = aside(aim, start.position);
+    if (aside(feet, start.position) > OFF) {
+        const float part = left > AHEAD ? AHEAD / left : 1.0F;
+        aim = motech_vec3_add(start.position, motech_vec3_scale(motech_vec3_sub(aim, start.position), part));
+    } else if (next + 1 == path.count) {
+        return false;
+    }
+    units(aim, out);
+    return true;
+}
+
+int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], MoTechNavMesh **nav, char *why,
                    size_t capacity) {
+    *nav = nullptr;
     Graph *g = calloc(1, sizeof(*g));
     if (!g) {
         (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
@@ -1289,7 +1342,10 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
         status = write_sections(g, mesh, out);
     if (status == MOTECH_ERR_NOMEM)
         (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
-    motech_nav_destroy(g->nav);
+    if (status == MOTECH_OK)
+        *nav = g->nav;
+    else
+        motech_nav_destroy(g->nav);
     free(g->part);
     free(g->point);
     free(g->degree);

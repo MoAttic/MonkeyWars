@@ -23,6 +23,8 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "AI/NAV/SIGHT.H"
 #include "AI/NAV/STALL.H"
+#include "ANIM/RAY180.H"
+#include "level/level_nav.h"
 
 /* 80208000.CPP */
 /* Resets a player controller: marks the active, requested and committed selections empty, sets the
@@ -206,6 +208,7 @@ extern NavigationSearchNode *Portal_FindSearchNode(void *, s32);
 s32 Portal_FindLinkIndex(CNavData *,s32,s32);
 s32 Scaled_AdvanceNodeQueue(AiController *);
 extern void *InstHdr_GetEnabledItemValue(SharedPlayer *);
+extern f32 Gobjinst_GetActorRadius(LevelActor *);
 extern f32 g_jumpLinkStartDistance;
 extern f32 g_jumpLinkNegativeAimTolerance;
 extern f32 g_jumpLinkPositiveAimTolerance;
@@ -215,9 +218,25 @@ extern f32 g_platformRiderHorizontalTolerance;
 extern f32 g_platformExitEndpointDistance;
 extern f32 g_routeIntermediateNodeReach;
 extern f32 g_routeFinalNodeReach;
-/* Sends a bot that still stands at the top of a drop on past the point it drops to. The edge holds his body up to its reach past it, so he
- * would come to stand right over that point and never fall. In the air he goes to the point itself. */
-static void navigationPassLedge(AiController *controller) {
+/* Sends a bot that walks to a point of a pack arena round the corners of the floor. The way between two points is straight for a
+ * bot on it, but a fight, a jump or a turn before the last point leaves him beside it, and then a wall or the frame of a door may
+ * stand between him and the point. */
+static void navigationKeepToFloor(AiController *controller) {
+    const Level *level = Level_InPlay();
+    const CVector3 *feet = &((const SharedPlayer *)controller->player)->actor.position0;
+    const f32 from[3] = {feet->x, feet->y, feet->z};
+    const f32 to[3] = {controller->destination.x, controller->destination.y, controller->destination.z};
+    f32 aim[3];
+
+    if (level != 0 && LevelNav_Toward(Level_Nav(level), from, to, aim)) {
+        controller->destination = (CVector3){aim[0], aim[1], aim[2]};
+    }
+}
+
+/* Leads a bot along the link it is on. One that walks keeps to the floor. One that still stands at the top of a drop goes on past the
+ * point it drops to: the edge holds his body up to its reach past it, so he would come to stand right over that point and never
+ * fall. In the air he goes to the point itself. */
+static void navigationTakeLink(AiController *controller) {
     static const f32 leastDrop = 61.44f; /* two steps. A lower ledge is walked down */
     static const f32 further = 100.0f;
     CNavData *graph = &g_navigationGraph;
@@ -228,6 +247,9 @@ static void navigationPassLedge(AiController *controller) {
     const NavigationPortal *portal = link == -1 ? 0 : Portal_GetStridedTableEntry(graph, link);
     const s32 stands = ((u32)player->actor.motionState & 7U) != 0U;
 
+    if (portal != 0 && portal->kind == 1 && stands) {
+        navigationKeepToFloor(controller);
+    }
     if (portal != 0 && portal->kind == 3 && stands && player->actor.position0.y - controller->destination.y > leastDrop) {
         const NavigationPoint *start = Portal_GetGraphPoint(graph, from);
         const f32 x = controller->destination.x - start->position.x;
@@ -238,6 +260,21 @@ static void navigationPassLedge(AiController *controller) {
             controller->destination.z += z / length * further;
         }
     }
+}
+
+/* Whether a bot stands in the way of the deck of a lift of a pack arena, which halts over a body. CPlatformCollision_BuildWorldBounds
+ * grows the deck by half the radius of a fighter. */
+static s32 navigationUnderDeck(const AiController *controller, const NavigationSearchNode *node) {
+    static const f32 margin = 10.0f;
+    enum { ROUND = 1 };
+    SharedPlayer *player = controller->player;
+    const ActorDefinitionFlagsView *definition = ((const LevelActor *)node->platform)->definition;
+    const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
+    const f32 grown = Gobjinst_GetActorRadius(&player->actor) + 2.0f * margin;
+    const f32 x = fabsf(player->actor.position0.x - node->endpoint.x - deck->center.x);
+    const f32 z = fabsf(player->actor.position0.z - node->endpoint.z - deck->center.z);
+
+    return deck->kind != ROUND && x < (deck->halfWidth + grown) * 0.5f && z < (deck->halfDepth + grown) * 0.5f;
 }
 
 /* Sets where the bot walks to next on its route, link by link. */
@@ -365,6 +402,10 @@ static void navigationFollowRoute(AiController *controller) {
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
+                            if (Level_InPlay() != 0 && navigationUnderDeck(controller, node)) {
+                                controller->destination = Portal_GetGraphPoint(graph, controller->current)->position;
+                                return;
+                            }
                             controller->destination = node->endpoint;
                             controller->holdMovement = 1;
                         }
@@ -442,7 +483,7 @@ static void navigationFollowRoute(AiController *controller) {
             return;
         }
         controller->destination = point->position;
-        navigationPassLedge(controller);
+        navigationTakeLink(controller);
     }
 }
 

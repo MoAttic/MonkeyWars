@@ -65,7 +65,6 @@ typedef enum R_ColorMix {
     R_MIX_DUOTONE,       /* (P - E) * T + E, with alpha T * P */
     R_MIX_DUOTONE_LIT,   /* ((P - E) * T + E) * S, with alpha T * P */
     R_MIX_DUOTONE_FADED, /* (P - E) * T + E, with alpha T * S */
-    R_MIX_MASK,          /* black, with alpha T * P */
     R_MIX_COUNT
 } R_ColorMix;
 

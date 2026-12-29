@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A blood mark shows the widest blood sprite of the splatter in the effect pack, at the size of its record and whole where the
  * picture is stored as a half. The mark gives the colour and the texture the cover. A hole and a scorch show the impact mark
- * of the cartridge. The draws and the texture requests are recorded, the rest is the real game library. */
+ * of the cartridge, and so does the red dot of a laser, which is red all over. The draws and the texture requests are recorded, the rest is the real game library. */
 #include "ANIM/ANIMATION_FRAME.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/OBJRECAT18V6.H"
@@ -19,6 +19,7 @@
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
+extern void Fx_DrawRedParticleQuad(const void *matrix);
 extern Box g_cameraVolumeBounds;
 
 enum { SHIFT_S = 4, SHIFT_T = 5, MARKS = 12 };
@@ -37,7 +38,7 @@ static jmp_buf fatal;
 /* What the draws asked for. */
 static struct {
     bool loaded; /* the cache has the texture */
-    int requests, unlocks, binds, impacts, draws;
+    int requests, unlocks, binds, impacts, draws, quads;
     unsigned scale_s, scale_t, wrap;
     R_ColorMix mix;
     u8 prim[4], env[4];
@@ -60,6 +61,15 @@ void Effect_SetEnv(unsigned r, unsigned g, unsigned b, unsigned a) {
     memcpy(seen.env, color, sizeof color);
 }
 void Effect_SetModelview(const void *matrix) { (void)matrix; }
+void Effect_SetUvScale(unsigned scale_s, unsigned scale_t) {
+    seen.scale_s = scale_s;
+    seen.scale_t = scale_t;
+}
+int Effect_DrawQuad(const void *records) {
+    Test_Check(records == g_particleQuadVertices, "the quad of the impact mark");
+    seen.quads++;
+    return 0;
+}
 void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height) {
     Test_Check(texels == g_materialIntensityMaskTexture && width == 16 && height == 16, "the impact mark of the cartridge");
     seen.impacts++;
@@ -215,12 +225,25 @@ static void check_impacts(void) {
     Test_Check(seen.low == 0 && seen.high == 16 * 32, "whole");
 }
 
+static void check_laser_dot(void) {
+    static const u8 red[4] = {200, 0, 0, 150};
+    static const PackedMatrixWords place;
+    reset();
+    Fx_DrawRedParticleQuad(NULL);
+    Test_Check(seen.quads == 0, "a dot with no place");
+    Fx_DrawRedParticleQuad(&place);
+    Test_Check(seen.quads == 1 && seen.impacts == 1 && seen.scale_s == 0x8000U && seen.scale_t == 0x8000U, "the impact mark, whole");
+    Test_Check(seen.mix == R_MIX_DUOTONE && memcmp(seen.prim, red, 4) == 0 && memcmp(seen.env, red, 3) == 0,
+               "red at both ends of the texture, with no black in it");
+}
+
 int main(void) {
     if (setjmp(fatal) != 0) Test_Check(false, "a blood mark stops the game");
     check_picture();
     check_draw();
     check_waits_and_hides();
     check_impacts();
+    check_laser_dot();
     check_missing();
     return 0;
 }

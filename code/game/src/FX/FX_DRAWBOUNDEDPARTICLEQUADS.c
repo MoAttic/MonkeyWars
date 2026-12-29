@@ -65,25 +65,6 @@ extern void Graphu64_ClampMatrixToFixedRange(f32 *matrixComponents);
 extern void Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, f32 *local);
 extern void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
 
-/* A colour with its alpha, for the prim of the mark quads. */
-typedef struct FxQuadColour {
-    u8 red, green, blue, alpha;
-} FxQuadColour;
-
-static void BeginParticleQuads(FxQuadColour colour) {
-    Effect_Begin();
-    Effect_SetIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
-    Effect_SetBlend(R_BLEND_ALPHA);
-    Effect_SetMix(R_MIX_MASK);
-    Effect_SetUvScale(0x8000u, 0x8000u);
-    Effect_SetPrim(colour.red, colour.green, colour.blue, colour.alpha);
-}
-
-static void DrawParticleQuad(const void *matrix) {
-    Effect_SetModelview(matrix);
-    Effect_Check(Effect_DrawQuad(g_particleQuadVertices));
-}
-
 /* One vertex record of an effect draw, in host order. */
 typedef struct FxRecord {
     s16 x, y, z;
@@ -407,12 +388,19 @@ void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
     }
 }
 
+/* The red dot where a laser ends, in the colour of its beam. */
 void Fx_DrawRedParticleQuad(const void *matrixAddress) {
+    static const f32 red[3] = {200.0f / 255.0f, 0.0f, 0.0f};
+
     if (matrixAddress == 0) {
         return;
     }
-    BeginParticleQuads((FxQuadColour){200, 0, 0, 150});
-    DrawParticleQuad(matrixAddress);
+    BeginTintedDraws();
+    Effect_SetIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
+    Effect_SetUvScale(0x8000u, 0x8000u);
+    SetTint(red, 150.0f / 255.0f);
+    Effect_SetModelview(matrixAddress);
+    Effect_Check(Effect_DrawQuad(g_particleQuadVertices));
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
 }

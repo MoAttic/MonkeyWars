@@ -17,7 +17,8 @@ enum {
     TELEPORTER_SOUND = 560, /* the teleporter of the cartridge */
     STATE_AIRBORNE = 6,
     LINK_WALK = 1,
-    PHASE_FLIGHT = 7 /* linkTraversalPhase of a bot that a spring threw. The links of the cartridge use 0 to 6. */
+    PHASE_FLIGHT = 7 /* linkTraversalPhase of a fighter that the first spring threw, and the next number for the next
+                         one. The links of the cartridge use 0 to 6. */
 };
 
 static constexpr float JUMP_RISE = 256.0f; /* the highest jump of a fighter */
@@ -71,24 +72,72 @@ static void teleport(SharedPlayer *player, const Pack_Teleporter *pad) {
 }
 
 /**
- * Throws a fighter. Its own run ends, so that the arc alone decides where it lands.
+ * Ends the own run of a fighter, so that a flight alone decides where it lands.
+ * @param player The fighter.
+ */
+static void stop_running(SharedPlayer *player) {
+    player->movementSpeed = player->sideSpeed = 0.0f;
+    player->forwardBoostSpeed = player->boostStrength = 0.0f;
+}
+
+/**
+ * Tells how fast a fall gains speed.
+ * @param player The fighter.
+ * @return Game units a second each second, above zero.
+ */
+static float gravity_of(const SharedPlayer *player) {
+    return -player->character[STATE_AIRBORNE].collisionInfo->GravityAcceleration;
+}
+
+/**
+ * Throws a fighter.
+ * @param level The pack level in play.
  * @param player The fighter.
  * @param pad The spring.
  */
-static void spring(SharedPlayer *player, const Pack_Spring *pad) {
+static void spring(uint32_t level, SharedPlayer *player, const Pack_Spring *pad) {
     LevelActor *body = (LevelActor *)player;
     const float feet[3] = {body->position0.x, body->position0.y, body->position0.z};
-    const float gravity = -player->character[STATE_AIRBORNE].collisionInfo->GravityAcceleration;
     float speed[3];
 
     if (Player_SetPlayerState(player, body, STATE_AIRBORNE) == 0) {
         return;
     }
-    LevelThings_Throw(pad, feet, gravity, speed);
+    LevelThings_Throw(pad, feet, gravity_of(player), speed);
     body->position1 = (CVector3){speed[0], speed[1], speed[2]};
-    player->movementSpeed = player->sideSpeed = 0.0f;
-    player->forwardBoostSpeed = player->boostStrength = 0.0f;
-    route_from(player, units(pad->landing), PHASE_FLIGHT);
+    stop_running(player);
+    route_from(player, units(pad->landing), PHASE_FLIGHT + (s32)LevelThings_SpringNumber(level, pad));
+}
+
+const Pack_Spring *G_LevelPadsCarrier(const AiController *controller) {
+    const s32 number = controller->linkTraversalPhase - PHASE_FLIGHT;
+    return number < 0 ? nullptr : LevelThings_Spring(LevelThings_InPlay(), (uint32_t)number);
+}
+
+/**
+ * Carries a thrown fighter on after its step, until it is down.
+ * @param player The fighter.
+ * @return True while it flies.
+ */
+static bool carry(SharedPlayer *player) {
+    LevelActor *body = (LevelActor *)player;
+    const Pack_Spring *pad = G_LevelPadsCarrier(player->aiController);
+    const bool down = body->position1.y <= 0.0f && InstHdr_GetActorMotionState(player) != 0;
+    const float feet[3] = {body->position0.x, body->position0.y, body->position0.z};
+    float speed[3] = {0.0f, body->position1.y, 0.0f};
+
+    if (player->aiController->linkTraversalPhase < PHASE_FLIGHT) {
+        return false;
+    }
+    if (pad == nullptr || down) {
+        player->aiController->linkTraversalPhase = 0;
+        return false;
+    }
+    LevelThings_Steer(pad, feet, gravity_of(player), speed);
+    body->position1.x = speed[0];
+    body->position1.z = speed[2];
+    stop_running(player);
+    return true;
 }
 
 /**
@@ -122,6 +171,9 @@ void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
     if (level == 0 || player->health <= 0) {
         return;
     }
+    if (carry(player)) {
+        return;
+    }
     const Pack_Teleporter *teleporter = entered(level, player, before);
     if (teleporter != nullptr) {
         teleport(player, teleporter);
@@ -129,7 +181,7 @@ void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
     }
     const Pack_Spring *pad = LevelThings_SpringAt(level, feet);
     if (pad != nullptr && player->actor.position1.y <= 0.0f && InstHdr_GetActorMotionState(player) != 0) {
-        spring(player, pad);
+        spring(level, player, pad);
     }
 }
 
@@ -139,14 +191,9 @@ void G_LevelPadsTouch(SharedPlayer *player, const CVector3 *before) {
  * @return True while it flies, and the bot is steered.
  */
 bool G_LevelPadsFlight(AiController *controller) {
-    SharedPlayer *player = controller->player;
-    const LevelActor *body = (const LevelActor *)player;
+    const LevelActor *body = (const LevelActor *)controller->player;
 
-    if (controller->linkTraversalPhase != PHASE_FLIGHT) {
-        return false;
-    }
-    if (body->position1.y <= 0.0f && InstHdr_GetActorMotionState(player) != 0) {
-        controller->linkTraversalPhase = 0;
+    if (G_LevelPadsCarrier(controller) == nullptr) {
         return false;
     }
     controller->routeComplete = 0;

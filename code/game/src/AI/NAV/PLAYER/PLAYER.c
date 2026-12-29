@@ -234,6 +234,16 @@ static void navigationKeepToFloor(AiController *controller) {
     }
 }
 
+/* Leads a bot whose next link starts at a pad onto that pad, round the corners of the floor. Tells whether it did. */
+static bool navigationTakePad(AiController *controller, const NavigationPortal *link) {
+    const bool leads = G_LevelPadsApproach(controller, link);
+
+    if (leads) {
+        navigationKeepToFloor(controller);
+    }
+    return leads;
+}
+
 /* Leads a bot along the link it is on. One that walks keeps to the floor. One that still stands at the top of a drop goes on past the
  * point it drops to: the edge holds his body up to its reach past it, so he would come to stand right over that point and never
  * fall. In the air he goes to the point itself. */
@@ -345,7 +355,7 @@ static void navigationFollowRoute(AiController *controller) {
                 link = navigationRouteLink(graph, controller);
                 if (link != -1) {
                     portal = Portal_GetStridedTableEntry(graph, link);
-                    if (G_LevelPadsApproach(controller, portal)) {
+                    if (navigationTakePad(controller, portal)) {
                         return;
                     }
                     if (portal->kind == 4) {

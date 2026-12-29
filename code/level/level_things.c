@@ -170,14 +170,52 @@ const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]) {
     return nullptr;
 }
 
+const Pack_Teleporter *LevelThings_Teleporter(uint32_t level, uint32_t number) {
+    const Things *things = things_of(level);
+    return things && number < things->teleporter_count ? &things->teleporters[number] : nullptr;
+}
+
+const Pack_Spring *LevelThings_Spring(uint32_t level, uint32_t number) {
+    const Things *things = things_of(level);
+    return things && number < things->spring_count ? &things->springs[number] : nullptr;
+}
+
+uint32_t LevelThings_SpringNumber(uint32_t level, const Pack_Spring *spring) {
+    return (uint32_t)(spring - things_of(level)->springs);
+}
+
+/* The upward speed of a throw from this height, in game units a second. */
+static float throw_up(const Pack_Spring *spring, float from, float gravity) {
+    const float top = fmaxf(from, spring->landing[1] * LEVEL_UNITS_PER_METRE) + spring->rise * LEVEL_UNITS_PER_METRE;
+    return sqrtf(2.0f * gravity * (top - from));
+}
+
+/* The seconds until a body that is at this height and rises at this speed falls to the landing, 0 when it is under it for good. */
+static float seconds_left(const Pack_Spring *spring, float from, float up, float gravity) {
+    const float square = up * up + 2.0f * gravity * (from - spring->landing[1] * LEVEL_UNITS_PER_METRE);
+    return square > 0.0f ? fmaxf((up + sqrtf(square)) / gravity, 0.0f) : 0.0f;
+}
+
 void LevelThings_Throw(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]) {
-    float landing[3];
-    for (int k = 0; k < 3; k++) landing[k] = spring->landing[k] * LEVEL_UNITS_PER_METRE;
-    const float top = fmaxf(feet[1], landing[1]) + spring->rise * LEVEL_UNITS_PER_METRE;
-    speed[1] = sqrtf(2.0f * gravity * (top - feet[1]));
-    const float seconds = speed[1] / gravity + sqrtf(2.0f * (top - landing[1]) / gravity);
-    speed[0] = (landing[0] - feet[0]) / seconds;
-    speed[2] = (landing[2] - feet[2]) / seconds;
+    speed[1] = throw_up(spring, feet[1], gravity);
+    LevelThings_Steer(spring, feet, gravity, speed);
+}
+
+void LevelThings_Steer(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]) {
+    static const float catch_up = 2.0f;
+    const float middle[3] = {(spring->low[0] + spring->high[0]) * 0.5f, spring->low[1],
+                             (spring->low[2] + spring->high[2]) * 0.5f};
+    const float away[2] = {spring->landing[0] * LEVEL_UNITS_PER_METRE - feet[0],
+                           spring->landing[2] * LEVEL_UNITS_PER_METRE - feet[2]};
+    const float from = middle[1] * LEVEL_UNITS_PER_METRE;
+    const float whole = seconds_left(spring, from, throw_up(spring, from, gravity), gravity);
+    const float way = hypotf(spring->landing[0] - middle[0], spring->landing[2] - middle[2]) * LEVEL_UNITS_PER_METRE;
+    const float left = hypotf(away[0], away[1]), seconds = seconds_left(spring, feet[1], speed[1], gravity);
+    /* A throw straight up has no pace, so a fighter who stands beside the middle of its pad sets one. */
+    const float most = catch_up * fmaxf(way, LEVEL_UNITS_PER_METRE * 4.0f) / whole;
+    const float pace = left <= most * seconds ? left / seconds : most;
+    speed[0] = left > 0.0f && seconds > 0.0f ? away[0] / left * pace : 0.0f;
+    speed[2] = left > 0.0f && seconds > 0.0f ? away[1] / left * pace : 0.0f;
 }
 
 uint32_t LevelThings_InPlay(void) {

@@ -32,10 +32,16 @@ int LevelThings_RegisterPads(uint32_t level, const Pack_ArenaFile *file);
 uint32_t LevelThings_InPlay(void);
 /** The teleporter of the arena of this level id that the feet, in game units, are inside, or null. */
 const Pack_Teleporter *LevelThings_TeleporterAt(uint32_t level, const float feet[3]);
-/** The same for a box that reaches this many game units higher. */
+/** The teleporter of this number of the arena of this level id, or null. */
+const Pack_Teleporter *LevelThings_Teleporter(uint32_t level, uint32_t number);
+/** The same as TeleporterAt for a box that reaches this many game units higher. */
 const Pack_Teleporter *LevelThings_TeleporterUnder(uint32_t level, const float feet[3], float above);
 /** The spring of the arena of this level id that the feet, in game units, are inside, or null. */
 const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]);
+/** The spring of this number of the arena of this level id, or null. */
+const Pack_Spring *LevelThings_Spring(uint32_t level, uint32_t number);
+/** The number of a spring of the arena of this level id, which holds it. */
+uint32_t LevelThings_SpringNumber(uint32_t level, const Pack_Spring *spring);
 /**
  * The throw of a spring, an arc without drag whose top stands the rise of the spring over the higher of its two ends.
  * @param spring The spring.
@@ -44,6 +50,15 @@ const Pack_Spring *LevelThings_SpringAt(uint32_t level, const float feet[3]);
  * @param speed Receives game units a second.
  */
 void LevelThings_Throw(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]);
+/**
+ * Aims a flight at the landing of its spring again. A wall that a fighter rubs along takes its speed, and once it is over the wall
+ * it has to catch up. It gets there as the fall ends, and at most at twice the pace of the throw.
+ * @param spring The spring.
+ * @param feet Where the fighter is, in game units.
+ * @param gravity How fast a fall gains speed, in game units a second each second, above zero.
+ * @param speed Holds game units a second. The upward one stays, and the other two are set.
+ */
+void LevelThings_Steer(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]);
 /** True when the feet, in game units, are inside a kill box of the arena of this level id. */
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]);
 /** True when the actor of this number in the arena in play is a lift, with the number of the lift. */

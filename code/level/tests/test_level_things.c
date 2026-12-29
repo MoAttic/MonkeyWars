@@ -140,6 +140,33 @@ static void test_throw(void) {
     }
 }
 
+/* A flight that a wall held for a while is late and still comes down on the landing. One that is too late goes at twice its pace, and one
+ * that fell under the landing stops. */
+static void test_steer(void) {
+    static const Pack_Spring spring = {{-1, 0, -1}, {1, 1, 1}, {10, 4, 0}, 1};
+    const float gravity = 2100, tick = 1.0f / 60.0f;
+    for (int held = 0; held <= 20; held += 10) {
+        float feet[3] = {0, 0, 0}, speed[3];
+        LevelThings_Throw(&spring, feet, gravity, speed);
+        const float pace = speed[0];
+        for (int i = 0; speed[1] > 0 || feet[1] > 200; i++) {
+            LevelThings_Steer(&spring, feet, gravity, speed);
+            CHECK(speed[0] <= pace * 2.05f && speed[2] == 0);
+            if (i >= held) feet[0] += speed[0] * tick;
+            feet[1] += (speed[1] - gravity * tick / 2) * tick;
+            speed[1] -= gravity * tick;
+        }
+        CHECK(fabsf(feet[0] - 500) < (held < 20 ? 15.0f : 120.0f));
+    }
+    const float under[3] = {400, 100, 0};
+    float speed[3] = {9, -10, 9};
+    LevelThings_Steer(&spring, under, gravity, speed);
+    CHECK(speed[0] == 0 && speed[1] == -10 && speed[2] == 0);
+    CHECK(!LevelThings_Spring(64, 1) && !LevelThings_Spring(3, 0));
+    const Pack_Spring *kept = LevelThings_Spring(64, 0);
+    CHECK(kept && kept->landing[1] == 6 && LevelThings_SpringNumber(64, kept) == 0);
+}
+
 static void test_lifts(void) {
     const float moved[3] = {0, 120, 0};
     float offset[3] = {9, 9, 9};
@@ -171,6 +198,7 @@ int main(void) {
     test_kills();
     test_pads();
     test_throw();
+    test_steer();
     test_lifts();
     motech_vfs_destroy(vfs);
     return failures != 0;

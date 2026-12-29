@@ -164,16 +164,29 @@ static void test_nobody(void) {
     Test_Check(s_places == 0 && s_player.actor.position1.y == 0.0f, "a cartridge level has no pad");
 }
 
-/** Flies as CCollision_IntegrateGravityAndDrag moves a body, until the fighter is down at a height. */
-static void fly(f32 floor) {
+/** Flies as CCollision_IntegrateGravityAndDrag moves a body, until the fighter is down at a height. A wall across z holds it
+ * while it is lower than its top, and takes its speed. */
+static void fly(f32 floor, f32 wall, f32 top) {
     const f32 seconds = 1.0f / 1000.0f;
     LevelActor *body = (LevelActor *)&s_player;
+    s_grounded = 0;
     for (int i = 0; i < FLIGHT_STEPS && (body->position1.y > 0.0f || body->position0.y > floor); ++i) {
+        const CVector3 before = body->position0;
         body->position0.x += body->position1.x * seconds;
         body->position0.y += (body->position1.y - 1050.0f * seconds) * seconds;
         body->position0.z += body->position1.z * seconds;
         body->position1.y -= 2100.0f * seconds;
+        if (body->position0.z > wall && before.z <= wall && body->position0.y < top) {
+            body->position0.z = before.z;
+            body->position1.z = 0.0f;
+        }
+        s_player.movementSpeed = 5.0f; /* the stick is pushed all the way */
+        G_LevelPadsTouch(&s_player, &before);
+        Test_Check(s_player.movementSpeed == 0.0f, "no step of its own counts in a flight");
     }
+    s_grounded = 1;
+    step_to(body->position0.x, floor, body->position0.z);
+    Test_Check(s_brain.linkTraversalPhase == 0, "the flight ends on the floor");
 }
 
 static void test_spring(void) {
@@ -191,9 +204,15 @@ static void test_spring(void) {
     const f32 up = s_player.actor.position1.y;
     step_to(220, 0, 720);
     Test_Check(s_player.actor.position1.y == up, "it is thrown once");
-    fly(300.0f);
+    fly(300.0f, 1e6f, 0.0f);
     Test_Check(fabsf(s_player.actor.position0.x - 250.0f) < 2.0f && fabsf(s_player.actor.position0.z - 1250.0f) < 2.0f,
                "from the edge of the pad it lands at the landing");
+
+    reset();
+    step_to(250, 0, 750);
+    fly(300.0f, 800.0f, 200.0f);
+    Test_Check(fabsf(s_player.actor.position0.x - 250.0f) < 2.0f && fabsf(s_player.actor.position0.z - 1250.0f) < 10.0f,
+               "a wall beside the pad holds it back and it still lands there");
 
     reset();
     s_round_over = true;
@@ -217,7 +236,12 @@ static void test_flight(void) {
                "a straight fall keeps its look");
     s_grounded = 1;
     s_player.actor.position1.y = 0.0f;
-    Test_Check(!G_LevelPadsFlight(&s_brain) && s_brain.linkTraversalPhase == 0, "the landing gives it back to its route");
+    Test_Check(G_LevelPadsCarrier(&s_brain) != NULL, "the spring carries it until its step ends on the floor");
+    step_to(250, 300, 1250);
+    Test_Check(!G_LevelPadsFlight(&s_brain) && G_LevelPadsCarrier(&s_brain) == NULL, "the landing gives it back to its route");
+    s_brain.linkTraversalPhase = 9;
+    step_to(250, 300, 1250);
+    Test_Check(s_brain.linkTraversalPhase == 0, "a flight from a spring that this arena lacks ends");
 }
 
 static bool leads_to(int node) {

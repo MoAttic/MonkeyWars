@@ -41,8 +41,10 @@ takes it. A floor over a teleporter is not part of it. The level cue `portal` is
 its sound, and an arena without that cue has the teleporter sound of the game.
 
 A spring throws a fighter who stands in its box to `landing`. `rise` is how far the top of the flight stands over the
-higher end of it, and is above zero. The game works out the throw from its own gravity, so a fighter who touches nothing on
-the way lands there from any part of the box.
+higher end of it, and is above zero. The game works out the throw from its own gravity and carries the fighter on until it
+is down: it steers to the landing at every step, whatever the stick does. So a fighter lands there from any part of the
+box, also when a wall beside the spring holds it back until it is over its top. A ceiling lower than the top of the flight
+and 3.69 metres of body ends the flight early.
 
 Bots take both. The floor under the middle of each box and the place a pad leads to must lie on the navmesh, and that place
 lies outside the box, or the arena is refused.

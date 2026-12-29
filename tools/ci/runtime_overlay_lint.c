@@ -12,7 +12,7 @@
  * outside a wire record body. L6 (unsigned int) or (u32) of an address: a cast of &expr, or of a
  * global that is a whole initializer element. L7 a five digit 0x1XXXX literal used as an offset
  * (after +, - or [) in a file naming Shared_World or g_world. A flag constant such as 0x10000 in a
- * mask stays legal. L8 744 or 0x2E8, the actor size of the N64, as an operand of arithmetic in code:
+ * mask stays legal. L8 744 or 0x2E8, the cartridge actor size, as an operand of arithmetic in code:
  * a native actor stride is sizeof. Comments, literals and uses such as a sound id stay legal. */
 #include "host_checked.h"
 #include "host_git.h"
@@ -30,7 +30,7 @@ enum { NAMED, UNNAMED, PAD, TYPEDEF_OPEN, TAIL, POINTER, L3, L4, L5, L6, WORLD, 
 #define IDENTIFIER "[A-Za-z_][A-Za-z0-9_]*"
 #define BYTE_CAST "\\(((const|unsigned)[[:space:]]+)?(char|u8|s8)[[:space:]]*\\*[[:space:]]*\\)"
 #define GLOBAL_WORD "\\((unsigned int|u32)\\)[[:space:]]*\\(?[[:space:]]*"
-#define N64_STRIDE "(744|0[xX]0*2[eE]8)[uUlL]*"
+#define ACTOR_STRIDE "(744|0[xX]0*2[eE]8)[uUlL]*"
 
 static const char *const expressions[PATTERNS] = {
     "(struct|union)[[:space:]]+(" IDENTIFIER ")[[:space:]]*\\{",
@@ -48,7 +48,7 @@ static const char *const expressions[PATTERNS] = {
     "[[:space:]]*([,}]|$)",
     WORD_START "(Shared_World|g_world)" WORD_END,
     "[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*" WORD_END,
-    "[-+*/%]=?[[:space:]]*" N64_STRIDE "($|[^A-Za-z0-9_.])|(^|[^A-Za-z0-9_.])" N64_STRIDE
+    "[-+*/%]=?[[:space:]]*" ACTOR_STRIDE "($|[^A-Za-z0-9_.])|(^|[^A-Za-z0-9_.])" ACTOR_STRIDE
     "[[:space:]]*[-+*/%]"};
 
 static regex_t patterns[PATTERNS];
@@ -413,7 +413,7 @@ static void keep_code(char *line, bool *in_block) {
     }
 }
 
-/** L8: no arithmetic on the actor size of the N64. */
+/** L8: no arithmetic on the cartridge actor size. */
 static void check_stride(const char *path, const List *lines) {
     bool in_block = false;
     for (size_t at = 0; at < lines->count; at++) {

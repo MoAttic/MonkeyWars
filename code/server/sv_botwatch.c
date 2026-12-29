@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "AI/NAV/BEHAVIOR_STATE.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -166,6 +167,18 @@ static void take_stall(int bot, const Sv_BotStall *stall) {
 }
 
 /**
+ * Tells whether a bot dodges before a target that it sees. It follows no route then, and leaves the marks of its last one.
+ *
+ * @param brain The bot.
+ * @return True in a fight.
+ */
+static bool fights(const AiController *brain) {
+    static const uint32_t states = 1U << (uint32_t)BEHAVIOR_PURSUIT_STRAFE | 1U << (uint32_t)BEHAVIOR_RANGED_COMBAT |
+                                   1U << (uint32_t)BEHAVIOR_CLOSE_COMBAT | 1U << (uint32_t)BEHAVIOR_VISIBLE_PURSUIT;
+    return brain->target && brain->visible && brain->state >= 0 && (states >> (uint32_t)brain->state & 1U) != 0U;
+}
+
+/**
  * Reads one bot.
  *
  * @param player The bot.
@@ -185,10 +198,12 @@ static Sv_BotSample sample_of(const SharedPlayer *player) {
     const uint32_t motion = (uint32_t)player->actor.motionState;
     out.rises = (motion & (uint32_t)MOTION_CLIMB_OR_SWIM) != 0U ||
                 player->actionState == STATE_CLIMB || out.link == LINK_LIFT;
-    if (brain->routeComplete == 0)
-        out.deed = brain->holdMovement ? SV_BOT_WAITS : SV_BOT_WALKS;
+    if (fights(brain))
+        out.deed = SV_BOT_FIGHTS;
+    else if (brain->routeComplete != 0)
+        out.deed = SV_BOT_IDLES;
     else
-        out.deed = brain->target && brain->visible ? SV_BOT_FIGHTS : SV_BOT_IDLES;
+        out.deed = brain->holdMovement ? SV_BOT_WAITS : SV_BOT_WALKS;
     return out;
 }
 

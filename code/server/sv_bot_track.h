@@ -13,8 +13,8 @@
 typedef enum Sv_BotDeed : uint32_t {
     SV_BOT_WALKS,  /* it follows its route, so standing is wrong */
     SV_BOT_WAITS,  /* its route holds it, as for a lift */
-    SV_BOT_FIGHTS, /* it sees its target and has no way to go */
-    SV_BOT_IDLES,  /* it has no way to go and nothing to shoot at */
+    SV_BOT_FIGHTS, /* it dodges before a target that it sees */
+    SV_BOT_IDLES,  /* it has no way to go */
     SV_BOT_DEEDS
 } Sv_BotDeed;
 

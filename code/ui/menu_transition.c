@@ -60,47 +60,50 @@ void menu_sounds_add(MenuSounds *sounds, MenuSound sound)
 
 #define KEYS(list) .keys = (list), .key_count = (int)(sizeof(list) / sizeof(list)[0])
 
+/* A line of light runs out from the middle, the pane opens from it at an even speed, stands past its size for one frame and snaps
+ * to rest. */
 static const MenuKey k_spring_in[] = {
-    {0.0, {{0.0f, 0.0f}, GLASS_GONE, 1.0f}}, SCALED(2, 0.667f, 0.063f, 0.667f, 0.063f), SCALED(4, 1.0f, 0.063f, 1.0f, 0.063f),
-    SCALED(6, 1.0f, 0.385f, 1.0f, 0.385f),   SCALED(8, 1.0f, 0.714f, 1.0f, 0.714f),     SCALED(10, 1.0f, 1.2f, 1.0f, 1.2f),
-    {FRAMES(12), POSE_REST}};
+    SCALED(0, 0.0f, 0.063f, 0.0f, 0.063f), SCALED(1, 0.667f, 0.063f, 0.667f, 0.063f), SCALED(2, 1.0f, 0.063f, 1.0f, 0.063f),
+    SCALED(4, 1.0f, 0.385f, 1.0f, 0.385f), SCALED(6, 1.0f, 0.714f, 1.0f, 0.714f),     SCALED(8, 1.0f, 1.2f, 1.0f, 1.2f),
+    SCALED(9, 1.0f, 1.2f, 1.0f, 1.2f),     {FRAMES(10), POSE_REST}};
 
 static const MenuKey k_calm_in[] = {
-    {0.0, {{0.0f, 0.0f}, GLASS_GONE, 1.0f}}, SCALED(2, 0.667f, 0.063f, 0.667f, 0.063f), SCALED(4, 1.0f, 0.063f, 1.0f, 0.063f),
-    SCALED(6, 1.0f, 0.385f, 1.0f, 0.385f),   SCALED(8, 1.0f, 0.714f, 1.0f, 0.714f),     SCALED(10, 1.0f, 1.2f, 1.0f, 1.0f),
-    {FRAMES(12), POSE_REST}};
+    SCALED(0, 0.0f, 0.063f, 0.0f, 0.063f), SCALED(1, 0.667f, 0.063f, 0.667f, 0.063f), SCALED(2, 1.0f, 0.063f, 1.0f, 0.063f),
+    SCALED(4, 1.0f, 0.385f, 1.0f, 0.385f), SCALED(6, 1.0f, 0.714f, 1.0f, 0.714f),     SCALED(8, 1.0f, 1.2f, 1.0f, 1.0f),
+    SCALED(9, 1.0f, 1.2f, 1.0f, 1.0f),     {FRAMES(10), POSE_REST}};
 
 static const MenuKey k_fold_out[] = {
     {0.0, POSE_REST},
-    SCALED(2, 1.0f, 0.667f, 1.0f, 0.667f),
-    SCALED(4, 1.0f, 0.333f, 1.0f, 0.333f),
-    SCALED(6, 1.0f, 0.046f, 1.0f, 0.046f),
-    SCALED(8, 0.667f, 0.046f, 0.667f, 0.046f),
-    SCALED(10, 0.333f, 0.046f, 0.333f, 0.046f),
-    {FRAMES(12), {{0.0f, 0.0f}, GLASS_GONE, 1.0f}}};
+    SCALED(1, 1.0f, 0.667f, 1.0f, 0.667f),
+    SCALED(2, 1.0f, 0.333f, 1.0f, 0.333f),
+    SCALED(4, 1.0f, 0.046f, 1.0f, 0.046f),
+    SCALED(6, 0.667f, 0.046f, 0.667f, 0.046f),
+    SCALED(8, 0.333f, 0.046f, 0.333f, 0.046f),
+    SCALED(10, 0.0f, 0.046f, 0.0f, 0.046f)};
 
 static const MenuKey k_main_in[] = {
-    {0.0, {{0.0f, 0.0f}, GLASS_GONE, 1.0f}},
-    MAIN(2, 0.667f, 0.063f, 35.9f, 63.2f, 49.8f, 53.4f),
-    MAIN(4, 1.0f, 0.063f, 29.4f, 69.6f, 49.8f, 53.4f),
-    MAIN(6, 1.0f, 0.385f, 29.4f, 69.6f, 41.0f, 69.5f),
-    MAIN(8, 1.0f, 0.714f, 29.4f, 69.6f, 31.3f, 80.5f),
-    MAIN(10, 1.0f, 1.2f, 29.4f, 69.6f, 23.1f, 80.5f),
-    {FRAMES(12), POSE_REST}};
+    MAIN(0, 0.0f, 0.063f, 49.55f, 49.55f, 49.8f, 53.4f),
+    MAIN(1, 0.667f, 0.063f, 35.9f, 63.2f, 49.8f, 53.4f),
+    MAIN(2, 1.0f, 0.063f, 29.4f, 69.6f, 49.8f, 53.4f),
+    MAIN(4, 1.0f, 0.385f, 29.4f, 69.6f, 41.0f, 69.5f),
+    MAIN(6, 1.0f, 0.714f, 29.4f, 69.6f, 31.3f, 80.5f),
+    MAIN(8, 1.0f, 1.2f, 29.4f, 69.6f, 23.1f, 80.5f),
+    MAIN(9, 1.0f, 1.2f, 29.4f, 69.6f, 23.1f, 80.5f),
+    {FRAMES(10), POSE_REST}};
 
 static const MenuKey k_main_out[] = {
     {0.0, POSE_REST},
-    MAIN(2, 1.0f, 0.667f, 29.4f, 69.6f, 32.8f, 80.5f),
-    MAIN(4, 1.0f, 0.333f, 29.4f, 69.6f, 42.2f, 66.8f),
-    MAIN(6, 1.0f, 0.046f, 29.4f, 69.6f, 50.2f, 53.8f),
-    MAIN(8, 0.667f, 0.046f, 36.3f, 62.8f, 49.8f, 53.8f),
-    MAIN(10, 0.333f, 0.046f, 42.9f, 56.3f, 49.8f, 53.6f),
-    {FRAMES(12), {{0.0f, 0.0f}, GLASS_GONE, 1.0f}}};
+    MAIN(1, 1.0f, 0.667f, 29.4f, 69.6f, 32.8f, 80.5f),
+    MAIN(2, 1.0f, 0.333f, 29.4f, 69.6f, 42.2f, 66.8f),
+    MAIN(4, 1.0f, 0.046f, 29.4f, 69.6f, 50.2f, 53.8f),
+    MAIN(6, 0.667f, 0.046f, 36.3f, 62.8f, 49.8f, 53.8f),
+    MAIN(8, 0.333f, 0.046f, 42.9f, 56.3f, 49.8f, 53.6f),
+    MAIN(10, 0.0f, 0.046f, 49.6f, 49.6f, 49.8f, 53.6f)};
 
 /* The panels slide past the sides of the picture before the first of them shows, so the slide sounds 8 frames before the
  * thud. */
-static const MenuKey k_doors_in[] = {DOORS(0, 0.0f), DOORS(4, 0.0f), DOORS(10, 1.0f)};
-static const MenuKey k_doors_out[] = {DOORS(0, 1.0f), DOORS(6, 0.0f)};
+static const MenuKey k_doors_in[] = {DOORS(0, 0.0f), DOORS(2, 0.0f), DOORS(8, 1.0f)};
+static const MenuKey k_doors_out[] = {DOORS(0, 1.0f), DOORS(1, 0.667f), DOORS(2, 0.333f), DOORS(4, 0.0f)};
 
 const MenuAnim MENU_ANIM_SPRING_IN = {.frame = MENU_FRAME_GLASS, KEYS(k_spring_in), .wait = MENU_BARE_SECONDS};
 const MenuAnim MENU_ANIM_CALM_IN = {
@@ -108,9 +111,8 @@ const MenuAnim MENU_ANIM_CALM_IN = {
 const MenuAnim MENU_ANIM_FOLD_OUT = {.frame = MENU_FRAME_GLASS, KEYS(k_fold_out)};
 const MenuAnim MENU_ANIM_MAIN_IN = {.frame = MENU_FRAME_GLASS, KEYS(k_main_in), .wait = MENU_BARE_SECONDS, .band = true};
 const MenuAnim MENU_ANIM_MAIN_OUT = {.frame = MENU_FRAME_GLASS, KEYS(k_main_out)};
-/* The slide sounds as the screen before is gone: the panels still outside the picture are the bare rock of the change. */
-const MenuAnim MENU_ANIM_DOORS_IN = {
-    .frame = MENU_FRAME_STEEL, KEYS(k_doors_in), .head = MENU_FIRST_PICTURE_SECONDS};
+/* The slide starts as the screen before is gone: the panels still outside the picture are the bare rock of the change. */
+const MenuAnim MENU_ANIM_DOORS_IN = {.frame = MENU_FRAME_STEEL, KEYS(k_doors_in)};
 const MenuAnim MENU_ANIM_DOORS_OUT = {.frame = MENU_FRAME_STEEL, KEYS(k_doors_out)};
 const MenuAnim MENU_ANIM_STILL = {.frame = MENU_FRAME_STILL};
 
@@ -295,11 +297,8 @@ unsigned menu_run_step(MenuRun *run, double seconds)
 {
     run->stepped = true;
     run->seconds += seconds;
-    const double takes = menu_anim_seconds(playing(run));
-    unsigned events = 0;
-    if (reached(run->seconds, fmin(MENU_FIRST_PICTURE_SECONDS, takes)))
-        events |= menu_run_take_due(run);
-    if (reached(run->seconds, takes)) {
+    unsigned events = menu_run_take_due(run);
+    if (menu_run_after(run) > k_rounding_seconds) {
         if (run->phase == MENU_PHASE_ENTER)
             run->phase = MENU_PHASE_OPEN;
         else if (run->phase == MENU_PHASE_EXIT)
@@ -323,7 +322,8 @@ MenuView menu_run_view(const MenuRun *run, double lag)
     const bool leaves = run->phase == MENU_PHASE_EXIT || run->phase == MENU_PHASE_CLOSED;
     if (!reached(at, takes))
         return (MenuView){.pose = menu_anim_pose(anim, at), .visible = true, .moving = true};
-    return (MenuView){.pose = leaves ? k_gone : k_rest, .visible = !leaves};
+    /* A screen whose last picture has gone keeps its backdrop until a step closes it. */
+    return (MenuView){.pose = leaves ? k_gone : k_rest, .visible = run->phase != MENU_PHASE_CLOSED};
 }
 
 static double g_lag;

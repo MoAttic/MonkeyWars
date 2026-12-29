@@ -4,8 +4,9 @@
  * A screen type (ui_screen_type.h) names the animation a screen comes in with, the one it goes out with and the sound of
  * each. This file holds what it names: the sounds, the animations and the run that plays them, and the sweeps to black.
  *
- * Every time is in seconds. An animation is a list of keys measured on the original console game, and its pose is read off the
- * line between two keys at the exact time asked for, so a motion looks the same at every render rate. The game steps a run by
+ * Every time is in seconds. An animation is a list of keys measured on the original console game: a pose is reached when the
+ * original first shows it, the first one with the sound. The pose is read off the line between two keys at the exact time asked
+ * for, so a motion looks the same at every render rate. The game steps a run by
  * the length of its tick. A render stands menu_lag seconds before the newest step and reads the pose of that time.
  *
  * Pure C: no audio, no clock and no renderer. */
@@ -87,7 +88,7 @@ typedef enum {
 } MenuFrame;
 
 /* The original leaves the backdrop bare this long between two panes. */
-#define MENU_BARE_SECONDS (2.0 / 60.0)
+#define MENU_BARE_SECONDS (4.0 / 60.0)
 
 /* One way a screen comes or goes. */
 typedef struct MenuAnim {
@@ -96,7 +97,6 @@ typedef struct MenuAnim {
     int key_count;
     /* What follows matters only to an animation a screen comes in with. */
     double wait;    /* the bare backdrop between the end of the screen before and the start of this one */
-    double head;    /* a screen that follows another starts this far in, where nothing of it shows yet */
     bool band;      /* a faint yellow band rises through the glass while it stands */
     float band_foot; /* where the band starts, in percent of the picture height above the foot of the pane */
 } MenuAnim;
@@ -161,9 +161,6 @@ enum {
 
 typedef enum { MENU_PHASE_CLOSED = 0, MENU_PHASE_ENTER, MENU_PHASE_OPEN, MENU_PHASE_EXIT } MenuPhase;
 
-/* An animation sounds with its first picture, this long after it starts. */
-#define MENU_FIRST_PICTURE_SECONDS (2.0 / 60.0)
-
 /* A screen on its way in, standing or on its way out. */
 typedef struct {
     const MenuAnim *in, *out;
@@ -190,8 +187,9 @@ bool menu_run_close(MenuRun *run, MenuSound sound);
 /* The sound bit the run still owes, which it then owes no more. */
 unsigned menu_run_take_due(MenuRun *run);
 
-/* Moves the run by a time. Answers the sound bit with the first picture, MWUI_EVENT_OPENED on the first step that finds the
- * screen open and MWUI_EVENT_CLOSED on the first that finds it closed. */
+/* Moves the run by a time. Answers the sound bit on the first step of an animation, and MWUI_EVENT_OPENED or MWUI_EVENT_CLOSED on
+ * the first step that is past its end. Both are answered as late as the other, so the time between two sounds is the
+ * original's at every step length. */
 unsigned menu_run_step(MenuRun *run, double seconds);
 
 /* The time since the animation ended, below 0 while it runs. */

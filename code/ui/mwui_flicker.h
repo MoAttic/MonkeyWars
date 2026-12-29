@@ -3,8 +3,8 @@
  * @file mwui_flicker.h
  * @brief The static of a menu pane: bursts of short dips at uneven gaps.
  *
- * The cartridge's own rule, in seconds. A burst has one to five dips. Each dips the glass to a depth of its own and is a
- * straight ramp down and up again, MWUI_FLICKER_DIP_SECONDS to each side of its deepest point. After a burst the pane rests for
+ * The cartridge's own rule, in seconds. A burst has one to five dips. Each takes the glass to a depth of its own at once, holds it
+ * for MWUI_FLICKER_DIP_SECONDS and lets it go at once: a hard cut both ways, never a fade. After a burst the pane rests for
  * MWUI_FLICKER_REST_SECONDS, and from then on the next one comes by chance, after MWUI_FLICKER_WAIT_SECONDS on average. Every
  * dip crackles.
  *
@@ -36,7 +36,7 @@ typedef struct {
     bool waits;                      /* next is set */
     int count;                       /* the dips of the running burst, 0 at rest */
     int heard;                       /* the dips that have been reached */
-    double at[MWUI_FLICKER_DIPS];    /* when each dip is at its deepest */
+    double at[MWUI_FLICKER_DIPS];    /* when each dip starts */
     float depths[MWUI_FLICKER_DIPS]; /* how deep each dip is */
 } MwuiFlicker;
 

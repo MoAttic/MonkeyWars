@@ -26,7 +26,7 @@ static int roll(MwuiFlicker *flicker, int limit) {
  * Starts a burst.
  * @param flicker The pane.
  * @param dips The dips of the burst, 1 to MWUI_FLICKER_DIPS.
- * @param at When its first dip is at its deepest.
+ * @param at When its first dip starts.
  */
 static void start(MwuiFlicker *flicker, int dips, double at) {
     flicker->count = dips;
@@ -70,8 +70,7 @@ bool mwui_flicker_step(MwuiFlicker *flicker, double seconds) {
         wait_from(flicker, flicker->now);
     }
     flicker->now += seconds;
-    /* The glass starts down before the dip is at its deepest, so the burst is laid out that much ahead. */
-    if (flicker->waits && flicker->now + MWUI_FLICKER_DIP_SECONDS >= flicker->next) {
+    if (flicker->waits && flicker->now >= flicker->next) {
         start(flicker, 1 + roll(flicker, MWUI_FLICKER_DIPS), flicker->next);
     }
     bool sounds = false;
@@ -89,10 +88,10 @@ bool mwui_flicker_step(MwuiFlicker *flicker, double seconds) {
 
 float mwui_flicker_depth(const MwuiFlicker *flicker, double lag) {
     const double at = flicker->now - lag;
-    float depth = 0.0f;
-    /* Two dips side by side cross halfway, so their sum runs straight from one depth to the other. */
-    for (int i = 0; i < flicker->count; i++) {
-        depth += flicker->depths[i] * (float)fmax(1.0 - fabs(at - flicker->at[i]) / MWUI_FLICKER_DIP_SECONDS, 0.0);
+    for (int i = flicker->count - 1; i >= 0; i--) {
+        if (at >= flicker->at[i] - k_rounding_seconds) {
+            return at < flicker->at[i] + MWUI_FLICKER_DIP_SECONDS - k_rounding_seconds ? flicker->depths[i] : 0.0f;
+        }
     }
-    return depth;
+    return 0.0f;
 }

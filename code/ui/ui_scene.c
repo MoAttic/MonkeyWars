@@ -601,8 +601,8 @@ int UI_SceneTopLayer(void)
 }
 
 /**
- * Steps the static of a layer that has taken its step. A pane of glass crackles while it stands open. Steel crackles once, as it
- * lands, when its landing sounds. A still panel never does. The lock is held.
+ * Steps the static of a layer that has taken its step. A pane of glass crackles from its first line of light to its last. Steel
+ * crackles once, as it lands, when its landing sounds. A still panel never does. The lock is held.
  * @param layer the layer
  * @param landed whether its doors have shut on this step
  * @param seconds the length of the step
@@ -617,11 +617,10 @@ static bool step_static_locked(int layer, bool landed, double seconds)
         return false; /* the thud is the sound of this step */
     }
     const MenuFrame moves = l->run.in->frame;
-    const bool glass = moves == MENU_FRAME_GLASS && has_glass(l->scene.root);
-    const bool steel = moves == MENU_FRAME_STEEL && mwui_flicker_runs(flicker);
-    const bool crackles = glass || steel;
-    if (l->run.phase == MENU_PHASE_OPEN && crackles)
-        return mwui_flicker_step(flicker, seconds);
+    const bool glass = moves == MENU_FRAME_GLASS && has_glass(l->scene.root) && l->run.phase != MENU_PHASE_CLOSED;
+    const bool landing = l->run.phase == MENU_PHASE_OPEN && mwui_flicker_runs(flicker);
+    if (glass || landing)
+        return mwui_flicker_step(flicker, seconds) && !covered_locked(l);
     rest_static_locked(layer);
     return false;
 }
@@ -688,13 +687,12 @@ static unsigned follow_locked(int layer)
     const MenuAnim *in = l->next.type->in_anim;
     const bool covered = covered_locked(l);
     const double over = menu_run_after(&l->run) - (covered ? MENU_BARE_SECONDS : in->wait);
-    if (over < -k_rounding_seconds)
-        return 0;
     if (covered) {
-        l->due = true;
+        l->due = over > -k_rounding_seconds;
         return 0;
     }
-    return install_next_locked(layer, in->head + fmax(over, 0.0));
+    /* The step that is past the start of the next scene brings it in, as the first step after a set does. */
+    return over > k_rounding_seconds ? install_next_locked(layer, over) : 0;
 }
 
 /**

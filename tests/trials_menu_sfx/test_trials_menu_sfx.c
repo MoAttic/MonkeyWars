@@ -97,7 +97,7 @@ static void silent_on_the_catalog(int players)
     (void)start(MOTECH_AUDIO_SFX, false);   /* an explosion */
     (void)start(MOTECH_AUDIO_SFX, true);    /* the loop of a gun */
     (void)start(MOTECH_AUDIO_VOICE, false); /* the cry of a fighter */
-    Test_Check(heard(SHOT_FRAMES * 2) == 0, "no combat or explosion sound on the Trials catalog");
+    Test_Check(heard((size_t)SHOT_FRAMES * 2) == 0, "no combat or explosion sound on the Trials catalog");
 
     (void)start(MOTECH_AUDIO_UI, false);
     Test_Check(heard(SHOT_FRAMES) > 0, "a menu cue is heard there");

@@ -28,6 +28,7 @@
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "PORT/MATCH_ROLES.H"
@@ -412,6 +413,7 @@ int main(void) {
     MoTechEngine *engine = motech_engine_create(nullptr);
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the option table registers");
     Sys_EngineBind(engine);
+    Com_RngReseed(1); /* the engine seeds at boot, and a stage start holds the streams */
     check_every_stage();
     check_boss();
     Sys_EngineBind(nullptr);

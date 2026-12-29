@@ -16,6 +16,18 @@ target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -
 target_link_libraries(${target} PRIVATE rw_engine)
 # The test stands in for the screen, the sound, the card and the level data, so its own calls win over the game's.
 target_link_options(${target} PRIVATE -Wl,--allow-multiple-definition)
+# Whole matches of the four match types of the cartridge against a table of end ticks, winners and scores.
+add_executable(test_game_modes_pinned test_modes_pinned.c)
+rw_warnings(test_game_modes_pinned)
+target_include_directories(test_game_modes_pinned PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_game_modes_pinned PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C _DEFAULT_SOURCE)
+target_compile_options(test_game_modes_pinned PRIVATE -w -Werror=incompatible-pointer-types -fno-strict-aliasing -UNDEBUG
+    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+target_link_libraries(test_game_modes_pinned PRIVATE rw_engine)
+target_link_options(test_game_modes_pinned PRIVATE -Wl,--allow-multiple-definition)
+add_test(NAME game_modes_pinned COMMAND test_game_modes_pinned)
+set_tests_properties(game_modes_pinned PROPERTIES LABELS unit TIMEOUT 30)
+
 foreach(scenario lifecycle frag_tag clock_views scoring limits scoreboard end_reason awards trials)
     set(name "game_multi_match_and_trials_determinism_${scenario}")
     set(digests)

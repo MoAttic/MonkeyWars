@@ -230,11 +230,10 @@ int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 playe
 int Menu_StepPlayerCostume(s32 player);
 
 /**
- * Makes a fighter ready. The last one seats the match roster and opens the page that follows: the trial catalog in a one player
- * trial, the map page of a match of bots alone, else the weapon loadout. A bot of a match goes back into its join request.
+ * Makes a fighter ready. A bot of a match goes back into its join request. G_MenuReadyStep leaves the page after the last one.
  * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a locked character or a pack character that does
- *         not load, or the refusal of the loadout state, in which case the character page stays open.
+ *         not load, or the refusal of the join request.
  */
 int Menu_ConfirmPlayerCharacter(s32 player);
 

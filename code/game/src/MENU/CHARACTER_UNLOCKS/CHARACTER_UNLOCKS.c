@@ -845,9 +845,9 @@ static s32 player_of(const SelectionScreenState *menu, s32 fighter) {
 }
 
 /**
- * Makes a fighter ready. The last one seats the match roster and opens the page that follows.
+ * Makes a fighter ready.
  * @param player Fighter of the match.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the loadout state.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the join request.
  */
 int Menu_ConfirmPlayerCharacter(s32 player) {
     SelectionScreenPlayer *entry = choosing_entry(player);
@@ -874,10 +874,16 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     entry->step = SELECT_STEP_DONE;
     entry->tintFramesLeft = 1;
     Preview_SetPreviewTransformUpdate(&entry->model, 0);
-    if (Menu_CountPendingCharacterSelections() != 0) {
-        Menu_AssignPicks();
-        return MOTECH_OK;
-    }
+    Menu_AssignPicks();
+    return MOTECH_OK;
+}
+
+/**
+ * Seats the match roster from a page whose fighters are all ready and opens the page that follows.
+ * @param menu The page.
+ * @return MOTECH_OK or the refusal of that page.
+ */
+static int leave_ready(const SelectionScreenState *menu) {
     seat_roster(menu);
     take_teams(menu);
     if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
@@ -903,6 +909,19 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     G_FrontendSetModeOne(1);
     G_ScreenSwitch(UI_SELECT_OWNER_EQUIPMENT);
     return MOTECH_OK;
+}
+
+int G_MenuReadyStep(double seconds) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    if (menu == nullptr || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_CHARACTER) {
+        return MOTECH_OK;
+    }
+    menu->all_ready = Menu_CountPendingCharacterSelections() == 0 ? menu->all_ready + seconds : 0.0;
+    if (menu->all_ready < MENU_READY_SECONDS) {
+        return MOTECH_OK;
+    }
+    menu->all_ready = 0.0;
+    return leave_ready(menu);
 }
 
 int G_MenuContinueTrials(void) {

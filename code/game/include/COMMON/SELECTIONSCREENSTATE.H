@@ -51,6 +51,7 @@ struct SelectionScreenState {
     SelectCrew crew;
     s32 first; /* the first fighter of the set on show */
     s32 teams; /* the teams to choose from, 0 for a match without them */
+    double all_ready; /* the seconds every fighter has been ready */
     void *header;
 #line 29
     s32 headerStep;

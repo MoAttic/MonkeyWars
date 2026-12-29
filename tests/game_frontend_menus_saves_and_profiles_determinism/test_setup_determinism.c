@@ -223,6 +223,7 @@ static void act(int seat, MwuiActionKind kind, int id, int delta) {
     int status = MOTECH_OK;
     if (select) {
         status = G_MenuSelectAction(top, &action);
+        det_int(s_det, G_MenuReadyStep(MENU_READY_SECONDS));
     } else if (count) {
         status = G_MenuPlayerFlowAction(top, &action);
     } else {

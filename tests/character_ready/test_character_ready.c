@@ -415,8 +415,11 @@ void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) {
 static int act(MwuiActionKind kind, int id, int delta) {
     const MwuiAction action = {.kind = kind, .id = id, .delta = delta, .seat = s_seat};
     const int top = UI_ScreenTop(UI_LAYER_MENU);
+    int status = MOTECH_OK;
     switch (top) {
     case UI_SELECT_OWNER_CHARACTER:
+        status = G_MenuSelectAction(top, &action);
+        return status == MOTECH_OK ? G_MenuReadyStep(MENU_READY_SECONDS) : status;
     case UI_SELECT_OWNER_EQUIPMENT:
         return G_MenuSelectAction(top, &action);
     case TITLE_OWNER_NEW_GAME:
@@ -1723,6 +1726,38 @@ static void check_broken_character(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
+/** The page shows everyone ready for a moment before the next one, and a fighter taken back meanwhile stops that. */
+static void check_ready_beat(void) {
+    enum { LAST = UI_SELECT_PLAYERS - 1 };
+    static constexpr double HALF = 0.5 * MENU_READY_SECONDS;
+    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, .seat = LAST};
+    const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = LAST};
+    open_characters(UI_SELECT_PLAYERS);
+    for (int seat = 0; seat < LAST; seat++) {
+        Test_Check(confirm_character(seat, ROW_SECOND) == MOTECH_OK, "a player is ready");
+    }
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &accept) == MOTECH_OK && G_MenuReadyStep(HALF) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "the last one leaves the page open");
+    const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+        Test_Check(state->seat[seat].seated && !state->seat[seat].choosing, "which shows everyone ready");
+    }
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &accept) == MOTECH_OK && !Menu_PlayerIsChoosing(LAST),
+               "another press changes nothing");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &back) == MOTECH_OK && Menu_PlayerIsChoosing(LAST) &&
+                   G_MenuReadyStep(MENU_READY_SECONDS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "back takes the last choice back and the page stays");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &accept) == MOTECH_OK && G_MenuReadyStep(HALF) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "the time starts anew");
+    Test_Check(G_MenuReadyStep(HALF) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT &&
+                   g_characterSelectionMenu == nullptr,
+               "and leads to the racks");
+    Test_Check(G_MenuReadyStep(MENU_READY_SECONDS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+               "where it does nothing");
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -1737,6 +1772,7 @@ int main(void) {
     check_bot_default();
     check_match_bots();
     check_match_starts();
+    check_ready_beat();
     check_mode_alone();
     check_mode_in_teams();
     check_team_blood_lust();

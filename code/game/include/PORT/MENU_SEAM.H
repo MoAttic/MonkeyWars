@@ -69,6 +69,19 @@ int G_MenuOpenPlayerSelect(int players, int slot);
  */
 int G_MenuOpenCharacterSelect(void);
 
+/** How long character select shows every fighter ready before the next page. The cartridge changes the page at once and shows them
+ * while the old page closes. Here both pages share their consoles and nothing closes, so the page waits instead. */
+static constexpr double MENU_READY_SECONDS = 0.4;
+
+/**
+ * Counts the time every fighter of character select is ready. After MENU_READY_SECONDS it seats the match roster and opens the page
+ * that follows: the trial catalog in a one player trial, the last page of a match of bots alone, else the weapon loadout. A fighter
+ * who is taken back starts the time anew.
+ * @param seconds Length of the step.
+ * @return MOTECH_OK, or the refusal of the page that follows, in which case character select stays open and tries again.
+ */
+int G_MenuReadyStep(double seconds);
+
 /**
  * Leads Create Match on to its last page, the match options, from the weapons or for bots alone from their characters. The page it
  * is opened from has closed.

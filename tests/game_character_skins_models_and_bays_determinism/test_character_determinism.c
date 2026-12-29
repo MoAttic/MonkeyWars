@@ -26,6 +26,7 @@
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "MENU/MENU_MODELS.H"
+#include "PORT/MENU_SEAM.H"
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "test_check.h"
@@ -351,7 +352,7 @@ static void play_bays(int players) {
     for (int i = 0; i < players; i++) {
         Test_Check(Menu_ConfirmPlayerCharacter(i) == MOTECH_OK, "every player confirms");
     }
-    Test_Check(g_seamScreenTop == UI_SELECT_OWNER_EQUIPMENT &&
+    Test_Check(G_MenuReadyStep(MENU_READY_SECONDS) == MOTECH_OK && g_seamScreenTop == UI_SELECT_OWNER_EQUIPMENT &&
                    g_characterSelectionMenu == nullptr && g_equipmentAndResultsScreen != nullptr,
                "the last confirm opens the loadouts");
     for (int i = 0; i < SEATS; i++) {

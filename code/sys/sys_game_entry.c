@@ -1712,6 +1712,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int moved = UI_SelectStep(fixed_dt);
     if (moved != MOTECH_OK)
         (void)fprintf(stderr, "tick: the fighter bays were refused: %s\n", motech_status_name(moved));
+    const int left = G_MenuReadyStep(fixed_dt);
+    if (left != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the page after character select was refused: %s\n", motech_status_name(left));
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));

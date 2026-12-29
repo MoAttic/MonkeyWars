@@ -8,7 +8,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/LABEL.H"
 #include "trials/trials_roster.h"
-#include "ui/screens/select_corners.h"
+#include "ui/screens/select_step.h"
 
 
 

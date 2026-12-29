@@ -20,7 +20,6 @@
 #include "ui/steel_caps.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_assets.h"
-#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 #include "../test_text.h"
 
@@ -70,9 +69,6 @@ void UI_ScreensMatch(void) {
 void UI_ScreensHeadcount(void) {
     called(-13);
 }
-void UI_ScreensTeams(void) {
-    called(-11);
-}
 void UI_ScreensTrials(void) {
     called(-7);
 }
@@ -97,7 +93,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -12, -2, -3, -4, -5, -6, -13, -11, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10};
+        -1, -12, -2, -3, -4, -5, -6, -13, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),
                "every screen group registers once");

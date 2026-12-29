@@ -129,6 +129,11 @@ const char *G_TrialsName(void) {
     return "LEVEL";
 }
 
+/** The lists of the maps are those of set_arena. */
+int Setup_Prepare(void) {
+    return MOTECH_OK;
+}
+
 void G_MenuOpened(int owner) {
     (void)owner;
 }

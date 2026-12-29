@@ -24,7 +24,6 @@
 #include "../screens/console_page.h"
 #include "../screens/match_heads.h"
 #include "../screens/mode_words.h"
-#include "../screens/team_select.h"
 #include "../ui_screen.h"
 
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };

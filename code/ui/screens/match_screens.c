@@ -453,8 +453,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
 /* ---- the mode page of a pack arena, screen 20048 ------------------------------------------------------------------ */
 
 /** The row of the first mode and the way to the next one. */
-enum { KIND_FIRST_Y = 30 };
-static constexpr float KIND_PITCH_Y = 12.5f;
+enum { KIND_FIRST_Y = 30, KIND_PITCH_HALVES = 25 /* half cells */ };
 
 /* The words over the rows, the arena under them and the way back. */
 static const MwuiNode modes_words[] = {
@@ -479,7 +478,7 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
                                         "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9",
                                         "match.kind.10", "match.kind.11"};
     static_assert(sizeof names / sizeof names[0] == MATCH_KIND_ROWS, "each row has a name");
-    static_assert((float)KIND_FIRST_Y + KIND_PITCH_Y * (float)MATCH_KIND_ROWS <= 182.0f, "the last row stands over GO BACK");
+    static_assert(2 * KIND_FIRST_Y + KIND_PITCH_HALVES * MATCH_KIND_ROWS <= 2 * 182, "the last row stands over GO BACK");
     static MwuiNode rows[2 * MATCH_KIND_ROWS];
     static MwuiNode pages[5];
     static MwuiNode root;
@@ -495,7 +494,7 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
         return nullptr;
     }
     for (int i = 0; i < modes; i++) {
-        const float y = (float)KIND_FIRST_Y + KIND_PITCH_Y * (float)i;
+        const float y = (float)KIND_FIRST_Y + 0.5f * (float)(KIND_PITCH_HALVES * i);
         rows[2 * i] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_KIND + i, y);
         rows[2 * i + 1] = (MwuiNode)OPTION_WORDS(MATCH_ROW_KIND + i, names[i], MWUI_ALIGN_CENTRE, 93, y, 180);
     }

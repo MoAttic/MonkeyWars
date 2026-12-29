@@ -48,6 +48,8 @@ static void check_bot_range(void) {
             seat_humans(humans);
             g_currentResultMode.kind = 2;
             Join_RandomizeJoinRequestEntries(dealt, 2);
+            Match_StateGet()->extra = (MatchKind){0}; /* the map page sets both before the options open */
+            Match_StateGet()->category = 0;
             Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
             const MatchOptions *options = &Match_StateGet()->options;
             Test_Check(options->bots == (dealt < least ? least : dealt), "the bots dealt stay");

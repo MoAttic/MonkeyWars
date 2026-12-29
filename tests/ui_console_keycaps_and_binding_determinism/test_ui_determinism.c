@@ -39,6 +39,7 @@
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
 #include "ui/prompt_line.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "../test_no_mods.h"
 #include "ui/screens/results_screens.h"
@@ -1250,6 +1251,16 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     fold_int(action->kind);
     fold_int(action->id);
     fold_int(action->delta);
+    return MOTECH_OK;
+}
+
+/** No level is loaded, so the maps of a mode have no names here. */
+int Setup_Prepare(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
+        match->map_count = match->map_end = entries[match->category];
+    }
     return MOTECH_OK;
 }
 

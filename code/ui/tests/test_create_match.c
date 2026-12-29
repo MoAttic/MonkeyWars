@@ -31,7 +31,6 @@
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
-#include "../screens/team_select.h"
 #include "../ui_scene.h"
 #include "../ui_shade.h"
 #include "../ui_screen.h"

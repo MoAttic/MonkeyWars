@@ -12,6 +12,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_public.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -98,6 +99,16 @@ const char *G_TrialsName(void) {
 }
 
 static int g_open_screens;
+
+/** No level is loaded, so the maps of a mode have no names here. */
+int Setup_Prepare(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
+        match->map_count = match->map_end = entries[match->category];
+    }
+    return MOTECH_OK;
+}
 
 void G_MenuOpened(int owner) {
     (void)owner;

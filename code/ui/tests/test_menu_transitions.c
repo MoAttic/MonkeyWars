@@ -25,7 +25,6 @@
 #include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
 #include "../screens/select_state.h"
-#include "../screens/team_select.h"
 #include "../screens/title_state.h"
 #include "../screens/trials_screens.h"
 #include "../mwui_flicker.h"

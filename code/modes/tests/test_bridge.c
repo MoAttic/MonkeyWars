@@ -274,10 +274,10 @@ static void check_cartridge(void) {
     start_match(TEAM_KIND);
     Test_Check(g_gameSettings.playerSettings[0].rank == 0 && g_gameSettings.playerSettings[1].rank == 1 &&
                    g_gameSettings.counters.teams != 0, "nobody starts Team Blood Lust without a team");
-    G_TeamsTake((const uint32_t[]){3, 2, 1, 0}, FIGHTERS, FIGHTERS);
+    G_TeamsTake((const uint32_t[]){3, 2, 1, 0}, PEOPLE, FIGHTERS);
     start_match(TEAM_KIND);
     for (int i = 0; i < FIGHTERS; i++) {
-        Test_Check(g_gameSettings.playerSettings[i].rank == 3 - i, "a chosen team stands from the first frame");
+        Test_Check(s_players[i].record->rank == 3 - i, "a chosen team stands from the first frame");
     }
     G_TeamsClear();
     Test_Check(!frame() && G_GameModeMayEnter(&s_players[0]), "no mode runs");
@@ -333,14 +333,14 @@ static void check_solo(void) {
 static void check_teams(void) {
     const int kind = Modes_KindOf("last-stand");
 
-    G_TeamsTake((const uint32_t[]){0, 1, 0, 1}, FIGHTERS, FIGHTERS);
+    G_TeamsTake((const uint32_t[]){0, 1, 0, 1}, PEOPLE, FIGHTERS);
     Test_Check(G_TeamsCount() == 2, "two teams");
     start_match(kind);
     Test_Check(g_gameSettings.counters.teams != 0, "a team match");
     for (int i = 0; i < FIGHTERS; i++) {
         Test_Check(s_players[i].record->rank == i % 2, "a chosen team passes the start");
     }
-    G_TeamsTake((const uint32_t[]){1, 1, 0, 1}, FIGHTERS, FIGHTERS);
+    G_TeamsTake((const uint32_t[]){1, 1, 0, 1}, PEOPLE, FIGHTERS);
     start_match(kind);
     Test_Check(s_players[0].record->rank == 1 && s_players[1].record->rank == 1 && s_players[2].record->rank == 0,
                "and so does another choice");

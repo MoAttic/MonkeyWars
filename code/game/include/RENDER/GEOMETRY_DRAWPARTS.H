@@ -64,6 +64,7 @@ void Geometry_PoseOwner(const void *owner);
 typedef struct GeometryPoseName {
     uint64_t owner; /* what Geometry_PoseOwner or Geometry_PreviewOwner named, or 0 */
     bool preview;   /* a model of a menu or a notice */
+    bool solid;     /* a preview that nothing shows through */
 } GeometryPoseName;
 
 /**

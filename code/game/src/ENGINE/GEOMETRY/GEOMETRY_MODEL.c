@@ -484,7 +484,7 @@ void Geometry_PoseOwner(const void *owner) {
 }
 
 void Geometry_PoseNameGet(GeometryPoseName *name) {
-    *name = (GeometryPoseName){.owner = s_pose_owner, .preview = s_owner_preview};
+    *name = (GeometryPoseName){.owner = s_pose_owner, .preview = s_owner_preview, .solid = g_selectPreviewState.solid};
 }
 
 void Geometry_PoseNameSet(const GeometryPoseName *name) {
@@ -573,6 +573,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.prim, look.prim, sizeof state.prim);
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
+    state.solid = draw->solid;
     state.owner = s_pose_owner != 0 ? pose_key(key) : 0;
     if (state.owner == 0)
         memcpy(state.step, s_step, sizeof state.step);

@@ -1383,6 +1383,54 @@ static void test_self_shadow(void) {
 }
 
 /**
+ * A solid preview takes no alpha blend from its state or its material, so it writes depth and casts on itself. Its texels
+ * with no alpha stay open, and a part that adds its light keeps doing so.
+ */
+static void test_solid_preview(void) {
+    Fixture f;
+    fixture_init(&f);
+    f.materials[0].blend_mode = R_BLEND_ALPHA;
+    f.materials[1].blend_mode = R_BLEND_ADDITIVE;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState bay = plain_state(0);
+    bay.preview = true;
+    bay.zbuffer = true;
+    bay.caster = 500;
+    bay.prim[3] = 100;
+    bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                .diffuse_direction = {0.0f, 0.6f, 0.8f}};
+    R_LightsReset();
+    R_LightsSetShadowQuality(R_SHADOW_LOW);
+    for (int solid = 0; solid < 2; ++solid) {
+        bay.solid = solid != 0;
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a blended part of a preview");
+        Test_Check(R_ModelDraw(model, 1, bones, 2, &bay) == MOTECH_OK, "a glowing part of a preview");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = packet.list.passes;
+        const R_DrawState *body = pass[0].draw_states, *glow = pass[1].draw_states;
+        Test_Check(glow->blend_mode == R_BLEND_ADDITIVE, "a part that adds its light keeps doing so");
+        if (solid) {
+            Test_Check(body->blend_mode == R_BLEND_NONE && body->depth_write && body->prim_color[3] == 1.0f,
+                       "a solid part hides what is behind it");
+            Test_Check(body->alpha_compare == R_ALPHA_COMPARE_THRESHOLD && near(body->alpha_cutoff, 1.0f / 255.0f),
+                       "its texels with no alpha stay open");
+            Test_Check(pass[0].shadow_caster == 1u && pass[0].own_shadow == 1u, "and it shades itself");
+        } else {
+            Test_Check(body->blend_mode == R_BLEND_ALPHA && pass[0].shadow_caster == 0, "a clear part casts nothing");
+        }
+        R_FramePacketFree(&packet);
+    }
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
+/**
  * The body of a shooter names the lights it fired, no other body does, and a light on the weapon alone lifts its limit.
  */
 static void test_own_shots(void) {
@@ -3160,6 +3208,7 @@ static void run(bool smp) {
     test_gib_parts_cast();
     test_elevated_throws_far();
     test_self_shadow();
+    test_solid_preview();
     test_level_light();
     test_level_light_needs_its_bake();
     test_level_lights_have_a_budget();

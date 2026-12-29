@@ -50,6 +50,7 @@ typedef struct GeometryDraw {
     bool pickup;            /* an item to pick up, which the light of a level never leaves dark */
     uint32_t bake;          /* piece of the level's baked light, counted from 1, or 0 */
     bool level;             /* a placed level prop, welded to the level lattice (renderer/r_weld.h) */
+    bool solid;             /* nothing shows through: its translucent parts draw with the opaque ones */
 } GeometryDraw;
 
 /**

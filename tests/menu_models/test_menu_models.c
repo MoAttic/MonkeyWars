@@ -70,6 +70,7 @@ static const Pack_Weapon s_zapper = {
 static s32 s_shown = -1; /* the pack weapon the page shows */
 static bool s_broken;    /* it does not load */
 static int s_arms_draws, s_arms_placed;
+static bool s_weapon_draw; /* a pack weapon is being drawn */
 static CVector3 s_turn, s_spin, s_scale;
 
 s32 Equip_PackWeaponShown(s32 player) {
@@ -273,7 +274,9 @@ void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
     } else {
         ++s_mark_draws;
     }
+    s_weapon_draw = key == ARMS_KEY;
     Preview_DrawMenuModelItem(item);
+    s_weapon_draw = false;
 }
 
 MwuiCells UI_SelectBagCells(int item) {
@@ -309,6 +312,8 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
         s_reward_alpha = g_menuModelFillEnabled != 0 ? g_menuModelFillColor[3] : -1.0f;
     }
     Test_Check(g_selectPreviewState.preview && g_selectPreviewState.overlay, "a model is drawn in front of the page");
+    Test_Check(g_selectPreviewState.solid == (s_top == UI_SELECT_OWNER_EQUIPMENT || s_weapon_draw),
+               "only a weapon is drawn solid");
     Test_Check(motech_viewport_embed_project(&g_selectPreviewBay.fit, identity, m) == MOTECH_OK, "the fit folds into the projection");
     const float left = (m[12] - m[0] + 1.0f) * 0.5f * w, right = (m[12] + m[0] + 1.0f) * 0.5f * w;
     const float top = (1.0f - (m[13] + m[5])) * 0.5f * h, bottom = (1.0f - (m[13] - m[5])) * 0.5f * h;

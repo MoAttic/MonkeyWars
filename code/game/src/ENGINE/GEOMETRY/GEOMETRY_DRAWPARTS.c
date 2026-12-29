@@ -48,12 +48,13 @@ void Geometry_BlendCurrent(GeometryDraw *draw) {
 /**
  * Tells which sweep a part belongs to.
  * @param flags Flag word of the part.
- * @return 1 for an intensity part, 2 for a translucent part, 0 otherwise.
+ * @param solid True when nothing shows through the draw.
+ * @return 1 for an intensity part, 2 for a translucent part of a draw that is not solid, 0 otherwise.
  */
-static int sweep_of(uint32_t flags) {
+static int sweep_of(uint32_t flags, bool solid) {
     if (flags & (uint32_t)GEOMETRY_PART_INTENSITY)
         return 1;
-    if (flags & (uint32_t)GEOMETRY_PART_TRANSLUCENT)
+    if (!solid && (flags & (uint32_t)GEOMETRY_PART_TRANSLUCENT))
         return 2;
     return 0;
 }
@@ -74,7 +75,7 @@ void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, Ge
         local.blend_forced = true;
     }
     for (uint32_t part = 0; part < pack->part_count; ++part) {
-        if (sweep_of(pack->parts[part].flags) != sweep)
+        if (sweep_of(pack->parts[part].flags, draw->solid) != sweep)
             continue;
         if (filter != NULL && !filter(pack->parts[part].mode, part, context))
             continue;

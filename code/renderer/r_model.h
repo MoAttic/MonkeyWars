@@ -103,6 +103,9 @@ typedef struct R_ModelState {
     bool preview; /* a menu portrait or model: it takes its own lights and none of the level behind it */
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
+    /* Nothing shows through the draw: a part that would blend by its alpha hides what is behind it, and only its texels
+     * with no alpha stay open. A part that adds its light keeps doing so. */
+    bool solid;
     uint64_t owner;
     /* The body the draw belongs to, which casts one shadow with all its draws and in every view, or 0 to cast none. A preview
      * shades itself alone, under every level lighting. */

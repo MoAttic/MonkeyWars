@@ -3026,6 +3026,18 @@ static void pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass
 }
 
 /**
+ * Tells how a draw blends: by the blend its state names, else by that of its material. A solid draw takes no alpha blend.
+ *
+ * @param s Draw state of the caller.
+ * @param material Blend of the material.
+ * @return The blend.
+ */
+static uint32_t blend_of(const R_ModelState *s, uint32_t material) {
+    const uint32_t blend = s->blend != R_BLEND_NONE ? (uint32_t)s->blend : material;
+    return s->solid && blend == (uint32_t)R_BLEND_ALPHA ? (uint32_t)R_BLEND_NONE : blend;
+}
+
+/**
  * Builds the pass of one draw and records it in the open frame. The caller holds the lock.
  *
  * @param args What to draw.
@@ -3052,11 +3064,18 @@ static int submit(const DrawArgs *args) {
     R_DrawState *ds = &slot->state;
     ds->cull_mode = cull_on_screen(ds->cull_mode, view->mirrored != args->mirrored);
     ds->depth_test = ds->depth_write = s->zbuffer && !args->sky;
-    if (s->blend != R_BLEND_NONE) {
-        ds->blend_mode = s->blend;
+    ds->blend_mode = blend_of(s, args->base->blend_mode);
+    const bool closed = ds->blend_mode == R_BLEND_NONE &&
+                        (s->blend != R_BLEND_NONE || args->base->blend_mode != R_BLEND_NONE);
+    if (s->blend != R_BLEND_NONE && !closed)
         ds->depth_write = false;
-    }
     mix_set(s, args->material->texture_index != R_TEXTURE_NONE, ds);
+    if (s->solid)
+        ds->prim_color[3] = 1.0f;
+    if (closed) {
+        ds->alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
+        ds->alpha_cutoff = 1.0f / 255.0f;
+    }
 
     R_Pass pass;
     R_PassInit(&pass);
@@ -3666,7 +3685,7 @@ static DrawKind draw_kind(const Model *model, const ModelPart *p, const R_Materi
     DrawKind kind = {.lit = draw_lit(material, state),
                      .linear = frame_lights.level != nullptr && world,
                      .leveled = frame_lights.set.rig_on && world,
-                     .solid = state->blend == R_BLEND_NONE && model->states[p->material].blend_mode == R_BLEND_NONE};
+                     .solid = blend_of(state, model->states[p->material].blend_mode) == R_BLEND_NONE};
     /* A clear part of a pickup takes no light of the level, so it keeps the shade of the original. Its bare paint would show as
      * if under full light, a pale pane in a dark room. Under a rig a textured surface keeps that shade too: the shader takes its
      * hue and its dark corners from it and all brightness from the rig. A level with a light profile holds both in its bake. */

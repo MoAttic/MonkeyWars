@@ -56,10 +56,10 @@ enum {
 };
 
 /** The link kinds of the game. */
-enum { WALK = 1, WADE, FALL, CLIMB, LIFT, SWIM = 7, LEAP, KINDS = 13 };
+enum { WALK = 1, WADE = 2, FALL = 3, CLIMB = 4, LIFT = 5, SWIM = 7, LEAP = 8, KINDS = 14 };
 
 static const char *const KIND_NAMES[KINDS] = {
-    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring"};
+    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring", "step"};
 
 static constexpr float STEP_TIME = 0.5F; /* of the time unit of the game, a fifteenth of a second */
 static constexpr float PACE = 15.36F;    /* units of a running fighter in that time */
@@ -154,10 +154,10 @@ static CVector3 place_of(int32_t index) {
  * @return The end.
  */
 static Spot spot_of(int32_t index) {
-    enum { WATER = 0x10, DEEP = 0x20 };
+    static constexpr uint32_t WATER = 0x10U, DEEP = 0x20U;
     const NavigationPoint *point = navigationRecord(g_navigationGraph.points, index);
-    Spot out = {.at = point->position, .wet = (navigation_point_flags(point) & (WATER | DEEP)) != 0};
-    if ((navigation_point_flags(point) & DEEP) != 0)
+    Spot out = {.at = point->position, .wet = ((uint32_t)navigation_point_flags(point) & (WATER | DEEP)) != 0U};
+    if (((uint32_t)navigation_point_flags(point) & DEEP) != 0U)
         out.at.y += DIVED;
     return out;
 }
@@ -392,7 +392,7 @@ static void try_links(unsigned tried[KINDS]) {
         if (kind == LIFT) {
             try_lift_point(link->first);
         } else if (kind != CLIMB && kind != LEVEL_LINK_TELEPORTER && kind != LEVEL_LINK_SPRING) {
-            try_link(link->first, link->second, kind);
+            try_link(link->first, link->second, kind == LEVEL_LINK_STEP ? WALK : kind);
             if (kind == WALK || kind == SWIM)
                 try_link(link->second, link->first, kind);
         }

@@ -52,13 +52,15 @@ uint32_t LevelThings_SpringNumber(uint32_t level, const Pack_Spring *spring);
 void LevelThings_Throw(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]);
 /**
  * Aims a flight at the landing of its spring again. A wall that a fighter rubs along takes its speed, and once it is over the wall
- * it has to catch up. It gets there as the fall ends, and at most at twice the pace of the throw.
+ * it has to catch up. It gets there as the fall ends, and at most at twice the pace of the throw. A ceiling over the pad takes its rise,
+ * and it rises again until it is as far along as the top of the throw.
  * @param spring The spring.
  * @param feet Where the fighter is, in game units.
  * @param gravity How fast a fall gains speed, in game units a second each second, above zero.
- * @param speed Holds game units a second. The upward one stays, and the other two are set.
+ * @param rises False for a flight that has had its time to rise and only falls.
+ * @param speed Holds how fast it goes up, in game units a second, and receives all three.
  */
-void LevelThings_Steer(const Pack_Spring *spring, const float feet[3], float gravity, float speed[3]);
+void LevelThings_Steer(const Pack_Spring *spring, const float feet[3], float gravity, bool rises, float speed[3]);
 /** True when the feet, in game units, are inside a kill box of the arena of this level id. */
 bool LevelThings_InBoxes(uint32_t level, const float feet[3]);
 /** True when the actor of this number in the arena in play is a lift, with the number of the lift. */

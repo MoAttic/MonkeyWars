@@ -295,7 +295,7 @@ static void test_fell(void)
 /** A bot at the bottom of a pool. Its point lies on the bank far over it, or on the surface of the water. */
 static void test_sank(void)
 {
-    enum { BANK = 0, SURFACE = 3, SWIMMING = 0x1000, ON_SURFACE = 0x10 << 16 };
+    enum { BANK = 0, SURFACE = 3, SWIMMING = 0x1000, ON_SURFACE = 0x100000 };
     for (int kind = 0; kind < 4; ++kind) {
         reset(WALK);
         for (int i = 0; i < NODES; ++i) points.records[i].position.y = 600.0f;

@@ -14,6 +14,7 @@
 
 #include "level/level_items.h"
 #include "level/level_mesh.h"
+#include "level/level_root.h"
 #include "qcommon/com_json.h"
 
 /* A link names its ends in 16 bits, which is the one bound on the points of a graph. The game collects at most 64
@@ -76,6 +77,9 @@ typedef struct Graph {
     uint32_t links, link_room;
     uint32_t *start;
     uint32_t starts;
+    int way_on[2 * LEVEL_ROOT_PADS]; /* the point of each pad */
+    int way_off[LEVEL_ROOT_PADS]; /* the points where bots come out on a teleporter */
+    uint32_t ways_on, ways_off;
     char *why;
     size_t capacity;
 } Graph;
@@ -498,12 +502,72 @@ static int add_ladders(Graph *g) {
 }
 
 /**
- * Adds the point of a pad: the floor in the middle of its box. No nearer point takes it in, for that one may stand outside.
- * The floor lies within the height of the box and its polygon may miss it, so the lowest polygon of that span is the one.
+ * Tells whether a place lies in a box.
+ * @param low The low corner of the box, metres.
+ * @param high The high corner.
+ * @param at The place, metres.
+ * @return True inside.
+ */
+static bool in_box(const float low[3], const float high[3], MoTechVec3 at) {
+    const bool x = at.x >= low[0] && at.x <= high[0];
+    const bool y = at.y >= low[1] && at.y <= high[1];
+    const bool z = at.z >= low[2] && at.z <= high[2];
+    return x && y && z;
+}
+
+/**
+ * Tells whether a place lies in the box of a teleporter.
+ * @param g The graph.
+ * @param at The place, metres.
+ * @return True inside.
+ */
+static bool in_teleporter(const Graph *g, MoTechVec3 at) {
+    const Pack_ArenaFile *file = g->source->file;
+    for (uint32_t i = 0; i < file->teleporter_count; i++)
+        if (in_box(file->teleporters[i].low, file->teleporters[i].high, at))
+            return true;
+    return false;
+}
+
+/**
+ * Tells whether a place lies in the box of any pad, where no bot walks to and stays.
+ * @param g The graph.
+ * @param at The place, metres.
+ * @return True inside.
+ */
+static bool in_pad(const Graph *g, MoTechVec3 at) {
+    const Pack_ArenaFile *file = g->source->file;
+    for (uint32_t i = 0; i < file->spring_count; i++)
+        if (in_box(file->springs[i].low, file->springs[i].high, at))
+            return true;
+    return in_teleporter(g, at);
+}
+
+/**
+ * Adds a point that belongs to a pad. It is of no part, so no walk joins it, and add_pad_steps gives it its links.
+ * @param g The graph.
+ * @param place The place on the mesh.
+ * @return The index of the point, or -1 after a refusal.
+ */
+static int add_lone_point(Graph *g, MoTechNavPoint place) {
+    if (!point_space(g, 1))
+        return -1;
+    Point *made = &g->point[g->points];
+    *made = (Point){.attributes = POINT_TIGHT,
+                    .place = place,
+                    .part = -1,
+                    .area = motech_nav_poly(g->nav, place.poly)->area};
+    units(place.position, made->at);
+    return (int)g->points++;
+}
+
+/**
+ * Adds the point of a pad: the floor in the middle of its box. The floor lies within the height of the box and its polygon may miss it,
+ * so the lowest polygon of that span is the one.
  * @param g The graph.
  * @param low The low corner of the box, metres.
  * @param high The high corner.
- * @return The index of the point, the same one when asked again, or -1 after a refusal.
+ * @return MOTECH_OK or a negative status.
  */
 static int add_pad_point(Graph *g, const float low[3], const float high[3]) {
     const MoTechVec3 bottom = motech_vec3((low[0] + high[0]) * 0.5F, low[1] - GROUND_REACH, (low[2] + high[2]) * 0.5F);
@@ -513,59 +577,71 @@ static int add_pad_point(Graph *g, const float low[3], const float high[3]) {
     const bool found = motech_nav_snap(g->nav, &query, &place) == MOTECH_OK;
     const bool within_x = found && place.position.x >= low[0] && place.position.x <= high[0];
     const bool within_z = found && place.position.z >= low[2] && place.position.z <= high[2];
-    if (!within_x || !within_z) {
-        (void)refuse(g, "level.json", "a pad has no polygon under the middle of its box");
+    if (!within_x || !within_z)
+        return refuse(g, "level.json", "a pad has no polygon under the middle of its box");
+    const int point = add_lone_point(g, place);
+    if (point < 0)
+        return MOTECH_ERR_FORMAT;
+    g->way_on[g->ways_on++] = point;
+    return MOTECH_OK;
+}
+
+/**
+ * Adds the point where a pad leads to. On another teleporter it is a point of its own, from which a bot only steps off.
+ * @param g The graph.
+ * @param to The place, metres.
+ * @return The index of the point, or -1 after a refusal.
+ */
+static int add_pad_end(Graph *g, const float to[3]) {
+    const MoTechVec3 at = motech_vec3(to[0], to[1], to[2]);
+    MoTechNavPoint place;
+    if (!snap(g, at, MOTECH_NAV_ANY_AREA, &place)) {
+        (void)refuse(g, "level.json", "a pad leads to no polygon");
         return -1;
     }
-    return add_point_within(g, place, POINT_TIGHT, 1.0F);
+    if (!in_teleporter(g, at) && !in_teleporter(g, place.position))
+        return add_point(g, place, 0);
+    if (g->ways_off == LEVEL_ROOT_PADS) {
+        (void)refuse(g, "level.json", "more pads lead onto teleporters than there are teleporters");
+        return -1;
+    }
+    const int point = add_lone_point(g, place);
+    if (point >= 0)
+        g->way_off[g->ways_off++] = point;
+    return point;
 }
 
 /**
- * Adds the link of a pad, which leads one way.
- * @param g The graph.
- * @param from The point of the pad.
- * @param to Where it leads, metres.
- * @param kind The link kind.
- * @return MOTECH_OK or a negative status.
- */
-static int add_pad_link(Graph *g, int from, const float to[3], uint8_t kind) {
-    MoTechNavPoint place;
-    if (from < 0)
-        return MOTECH_ERR_FORMAT;
-    if (!snap(g, motech_vec3(to[0], to[1], to[2]), MOTECH_NAV_ANY_AREA, &place))
-        return refuse(g, "level.json", "a pad leads to no polygon");
-    const int end = add_point(g, place, 0);
-    if (end < 0)
-        return MOTECH_ERR_FORMAT;
-    if (end == from)
-        return refuse(g, "level.json", "a pad leads to itself");
-    return add_link(g, from, end, kind) ? MOTECH_OK : MOTECH_ERR_FORMAT;
-}
-
-/**
- * Adds the teleporters and the springs of the arena. Every pad has its point before the first link, so that a pad which
- * leads onto another one ends at the point of that pad.
+ * Adds the teleporters and the springs of the arena. The ends come first: a bot takes the first of two points in one place as its own,
+ * and it stands on the end when it comes out.
  * @param g The graph.
  * @return MOTECH_OK or a negative status.
  */
 static int add_pads(Graph *g) {
     const Pack_ArenaFile *file = g->source->file;
-    int status = MOTECH_OK;
-    for (uint32_t i = 0; status == MOTECH_OK && i < file->teleporter_count; i++)
-        if (add_pad_point(g, file->teleporters[i].low, file->teleporters[i].high) < 0)
-            status = MOTECH_ERR_FORMAT;
-    for (uint32_t i = 0; status == MOTECH_OK && i < file->spring_count; i++)
-        if (add_pad_point(g, file->springs[i].low, file->springs[i].high) < 0)
-            status = MOTECH_ERR_FORMAT;
-    for (uint32_t i = 0; status == MOTECH_OK && i < file->teleporter_count; i++) {
-        const Pack_Teleporter *pad = &file->teleporters[i];
-        status = add_pad_link(g, add_pad_point(g, pad->low, pad->high), pad->destination, LEVEL_LINK_TELEPORTER);
+    int ends[2 * LEVEL_ROOT_PADS];
+    const uint32_t count = file->teleporter_count + file->spring_count;
+    if (file->teleporter_count > LEVEL_ROOT_PADS || file->spring_count > LEVEL_ROOT_PADS)
+        return refuse(g, "level.json", "too many teleporters or springs");
+    for (uint32_t i = 0; i < count; i++) {
+        const bool teleports = i < file->teleporter_count;
+        ends[i] = add_pad_end(g, teleports ? file->teleporters[i].destination : file->springs[i - file->teleporter_count].landing);
+        if (ends[i] < 0)
+            return MOTECH_ERR_FORMAT;
     }
-    for (uint32_t i = 0; status == MOTECH_OK && i < file->spring_count; i++) {
-        const Pack_Spring *pad = &file->springs[i];
-        status = add_pad_link(g, add_pad_point(g, pad->low, pad->high), pad->landing, LEVEL_LINK_SPRING);
+    for (uint32_t i = 0; i < count; i++) {
+        const bool teleports = i < file->teleporter_count;
+        const Pack_Spring *spring = teleports ? nullptr : &file->springs[i - file->teleporter_count];
+        const int status = teleports ? add_pad_point(g, file->teleporters[i].low, file->teleporters[i].high)
+                                     : add_pad_point(g, spring->low, spring->high);
+        if (status != MOTECH_OK)
+            return status;
+        if (distance(g->point[g->way_on[i]].at, g->point[ends[i]].at) <= 1.0F)
+            return refuse(g, "level.json", "a pad leads to itself");
+        if (!add_link(g, g->way_on[i], ends[i], teleports ? LEVEL_LINK_TELEPORTER : LEVEL_LINK_SPRING))
+            return MOTECH_ERR_FORMAT;
     }
-    return status;
+    return MOTECH_OK;
 }
 
 /**
@@ -715,6 +791,22 @@ static bool only(const Com_Json *object, const char *const *names) {
 }
 
 /**
+ * Tells whether a row of a list lies on a pad. A row without a sound place does not, and add_row refuses it.
+ * @param g The graph.
+ * @param row The row.
+ * @return True on a pad.
+ */
+static bool row_on_pad(const Graph *g, const Com_Json *row) {
+    const Com_Json *value = Com_JsonMember(row, "position");
+    float at[3] = {0};
+    if (!Com_JsonIsArray(value) || Com_JsonSize(value) != 3)
+        return false;
+    for (size_t i = 0; i < 3; i++)
+        at[i] = (float)Com_JsonGetNumber(Com_JsonAt(value, i));
+    return in_pad(g, motech_vec3(at[0], at[1], at[2]));
+}
+
+/**
  * Adds the points of waypoints.json. A swim point must stand on water.
  * @param g The graph.
  * @return MOTECH_OK or a negative status.
@@ -736,7 +828,7 @@ static int add_waypoints(Graph *g) {
         const unsigned areas = k == 4 ? 1U << (unsigned)(MOTECH_NAV_SWIM - 1) : MOTECH_NAV_ANY_AREA;
         if (!kinds[k] || !only(row, fields))
             status = refuse(g, "waypoints.json", "a point has no known kind or an unknown member");
-        else if (add_row(g, "waypoints.json", row, areas, 0) < 0)
+        else if (!row_on_pad(g, row) && add_row(g, "waypoints.json", row, areas, 0) < 0)
             status = MOTECH_ERR_FORMAT;
     }
     Com_JsonFree(doc);
@@ -786,7 +878,7 @@ static int add_centres(Graph *g) {
         const MoTechNavPoint middle = {p, centre(motech_nav_poly(g->nav, p))};
         float at[3];
         units(middle.position, at);
-        int covered = 0;
+        int covered = in_pad(g, middle.position);
         for (uint32_t i = 0; i < g->points && !covered; i++)
             if (g->point[i].part == g->part[p] && distance(g->point[i].at, at) <= PART_REACH)
                 covered = straight(g, &g->point[i].place, &middle);
@@ -1112,6 +1204,77 @@ static int join_splits(Graph *g) {
     free(reached);
     free(queue);
     free(way);
+    return status;
+}
+
+/**
+ * Finds the nearest point that a bot steps to from a pad, or from which it steps onto it.
+ * @param g The graph.
+ * @param pad The point of the pad.
+ * @param past Only points further than this count, game units.
+ * @param plain True for points with a straight way that crosses no other pad.
+ * @param out Receives the point, -1 for none.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int next_step(const Graph *g, int pad, float past, bool plain, int *out) {
+    const Point *from = &g->point[pad];
+    float nearest = plain ? JOIN_REACH : INFINITY;
+    *out = -1;
+    for (uint32_t i = 0; i < g->points; i++) {
+        const Point *to = &g->point[i];
+        const float away = distance(from->at, to->at);
+        const bool joined = to->part == g->part[from->place.poly] && to->area == from->area;
+        const bool room = g->degree[i] < NEIGHBOUR_LIMIT && !in_pad(g, to->place.position);
+        const bool better = away > past && away < nearest;
+        if (!joined || !room || !better)
+            continue;
+        const int found = !plain ? 1 : crosses_pad(g, (uint32_t)pad, i) ? 0 : straight(g, &from->place, &to->place);
+        if (found < 0)
+            return found;
+        if (found) {
+            nearest = away;
+            *out = (int)i;
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Links a point of a pad to the points around it, one way.
+ * @param g The graph.
+ * @param pad The point.
+ * @param onto True for steps onto the pad, false for steps off it.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_steps(Graph *g, int pad, bool onto) {
+    enum { STEPS = 8 };
+    float past = -1.0F;
+    for (int n = 0; n < STEPS; n++) {
+        int near;
+        int status = next_step(g, pad, past, true, &near);
+        /* With no straight way at all the floor still leads there, round its corners. */
+        if (status == MOTECH_OK && near < 0 && n == 0)
+            status = next_step(g, pad, past, false, &near);
+        if (status != MOTECH_OK || near < 0)
+            return status;
+        past = distance(g->point[pad].at, g->point[near].at);
+        if (!add_link(g, onto ? near : pad, onto ? pad : near, LEVEL_LINK_STEP))
+            return MOTECH_ERR_FORMAT;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Links the pads to the graph once it has all its points. No walk leads over a pad, for it would carry the bot off its way.
+ * @param g The graph.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_pad_steps(Graph *g) {
+    int status = MOTECH_OK;
+    for (uint32_t i = 0; status == MOTECH_OK && i < g->ways_on; i++)
+        status = add_steps(g, g->way_on[i], true);
+    for (uint32_t i = 0; status == MOTECH_OK && i < g->ways_off; i++)
+        status = add_steps(g, g->way_off[i], false);
     return status;
 }
 
@@ -1465,7 +1628,7 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     g->capacity = capacity;
     static int (*const steps[])(Graph *) = {load_mesh,    find_parts, add_links,   add_ladders,  add_pads,
                                             add_shallows, add_places, add_centres, add_straight, join_splits,
-                                            check_starts, mark_tight, put_on_ground};
+                                            add_pad_steps, check_starts, mark_tight, put_on_ground};
     int status = MOTECH_OK;
     for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
         status = steps[i](g);

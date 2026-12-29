@@ -11,14 +11,16 @@
 #include "PORT/PACK_AUDIO.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "level/level_nav.h"
+#include "level/level_root.h"
 #include "level/level_things.h"
 
 enum {
     TELEPORTER_SOUND = 560, /* the teleporter of the cartridge */
     STATE_AIRBORNE = 6,
-    LINK_WALK = 1,
     PHASE_FLIGHT = 7 /* linkTraversalPhase of a fighter that the first spring threw, and the next number for the next
-                         one. The links of the cartridge use 0 to 6. */
+                         one. Each step of the flight adds PHASE_STEP. The links of the cartridge use 0 to 6. */,
+    PHASE_STEP = LEVEL_ROOT_PADS,
+    MOST_RISE = 180 /* steps in which a flight makes up for what a ceiling took */
 };
 
 static constexpr float JUMP_RISE = 256.0f; /* the highest jump of a fighter */
@@ -57,6 +59,26 @@ static CVector3 units(const float metres[3]) {
 }
 
 /**
+ * Drops the goal of a bot that lies on the teleporter it just took. No bot ever stays there, so it would go back for good.
+ * @param controller The bot, which has its new place.
+ * @param pad The teleporter.
+ */
+static void drop_goal_on(AiController *controller, const Pack_Teleporter *pad) {
+    if (controller->mode < 0 || controller->mode >= g_navigationGraph.m_nNavNodes) {
+        return;
+    }
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, controller->mode);
+    const float at[3] = {point->position.x, point->position.y, point->position.z};
+    if (LevelThings_TeleporterAt(LevelThings_InPlay(), at) != pad) {
+        return;
+    }
+    if (controller->goal == controller->mode) {
+        controller->goal = controller->current;
+    }
+    controller->mode = controller->current;
+}
+
+/**
  * Sends a fighter to the destination of a teleporter. The sound plays where it leaves.
  * @param player The fighter.
  * @param pad The teleporter.
@@ -69,6 +91,7 @@ static void teleport(SharedPlayer *player, const Pack_Teleporter *pad) {
     }
     Player_PlacePlayerAt(player, &place, pad->yaw);
     route_from(player, place, 0);
+    drop_goal_on(player->aiController, pad);
 }
 
 /**
@@ -111,7 +134,7 @@ static void spring(uint32_t level, SharedPlayer *player, const Pack_Spring *pad)
 
 const Pack_Spring *G_LevelPadsCarrier(const AiController *controller) {
     const s32 number = controller->linkTraversalPhase - PHASE_FLIGHT;
-    return number < 0 ? nullptr : LevelThings_Spring(LevelThings_InPlay(), (uint32_t)number);
+    return number < 0 ? nullptr : LevelThings_Spring(LevelThings_InPlay(), (uint32_t)(number % PHASE_STEP));
 }
 
 /**
@@ -133,9 +156,10 @@ static bool carry(SharedPlayer *player) {
         player->aiController->linkTraversalPhase = 0;
         return false;
     }
-    LevelThings_Steer(pad, feet, gravity_of(player), speed);
-    body->position1.x = speed[0];
-    body->position1.z = speed[2];
+    const bool rises = (player->aiController->linkTraversalPhase - PHASE_FLIGHT) / PHASE_STEP < MOST_RISE;
+    LevelThings_Steer(pad, feet, gravity_of(player), rises, speed);
+    body->position1 = (CVector3){speed[0], speed[1], speed[2]};
+    player->aiController->linkTraversalPhase += PHASE_STEP;
     stop_running(player);
     return true;
 }
@@ -214,7 +238,7 @@ bool G_LevelPadsFlight(AiController *controller) {
 }
 
 /**
- * Finds a point that a walk links to a pad and that is in no teleporter.
+ * Finds a point from which a bot steps onto a pad and that is in no teleporter.
  * @param level The pack level in play.
  * @param pad The point of the pad.
  * @return The point found, or the pad when there is none.
@@ -222,15 +246,13 @@ bool G_LevelPadsFlight(AiController *controller) {
 static s32 way_off(uint32_t level, s32 pad) {
     for (s32 i = 0; i < g_navigationGraph.m_nNavLinks; i++) {
         const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
-        const bool meets = link->first == pad || link->second == pad;
-        if (link->kind != LINK_WALK || !meets) {
+        if (link->kind != LEVEL_LINK_STEP || link->second != pad) {
             continue;
         }
-        const s32 other = link->first == pad ? link->second : link->first;
-        const NavigationPoint *point = navigationRecord(g_navigationGraph.points, other);
+        const NavigationPoint *point = navigationRecord(g_navigationGraph.points, link->first);
         const float at[3] = {point->position.x, point->position.y, point->position.z};
         if (LevelThings_TeleporterAt(level, at) == nullptr) {
-            return other;
+            return link->first;
         }
     }
     return pad;

@@ -30,7 +30,7 @@ enum {
     MOST_SECONDS = 36000,
     ASK_AGAIN = 5 * TICKS_A_SECOND, /* the menus may still open when the match is asked for */
     MOST_WAIT = 120 * TICKS_A_SECOND, /* a match that does not begin until then never does */
-    LINK_KINDS = 13,
+    LINK_KINDS = 14,
     LINK_LIFT = 5,
     STATE_CLIMB = 15,
     STATE_DEAD = 18,
@@ -42,7 +42,7 @@ extern CNavData g_navigationGraph;
 static const char *const DEED_NAMES[SV_BOT_DEEDS] = {"walks", "waits", "fights", "idles"};
 /** The link kinds of the game by number. */
 static const char *const LINK_NAMES[LINK_KINDS] = {
-    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring"};
+    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring", "step"};
 
 /** The sum over all stalls of one deed. */
 typedef struct Sum {

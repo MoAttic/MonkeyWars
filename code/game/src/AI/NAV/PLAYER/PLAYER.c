@@ -261,7 +261,7 @@ static void navigationTakeLink(AiController *controller) {
     if (portal == 0 || !stands) {
         return;
     }
-    if (portal->kind == 1) {
+    if (portal->kind == 1 || portal->kind == LEVEL_LINK_STEP) {
         navigationKeepToFloor(controller);
     }
     if (portal->kind == 3 && player->actor.position0.y - controller->destination.y > leastDrop) {

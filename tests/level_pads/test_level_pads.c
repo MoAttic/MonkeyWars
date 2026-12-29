@@ -12,7 +12,7 @@
 #include <math.h>
 #include <string.h>
 
-enum { LEVEL = 64, WALK = 1, AIRBORNE = 6, STATES = 8, FLIGHT_STEPS = 4000 };
+enum { LEVEL = 64, AIRBORNE = 6, STATES = 8, FLIGHT_STEPS = 4000 };
 enum { NEAR_PAD, NEAR_WAY, FAR_PAD, SPRING, LEDGE, NODES };
 
 extern CNavData g_navigationGraph;
@@ -81,9 +81,9 @@ static void reset(void) {
     s_links.count = 5;
     s_links.records[0] = (NavigationPortal){NEAR_PAD, FAR_PAD, LEVEL_LINK_TELEPORTER};
     s_links.records[1] = (NavigationPortal){FAR_PAD, NEAR_PAD, LEVEL_LINK_TELEPORTER};
-    s_links.records[2] = (NavigationPortal){NEAR_WAY, NEAR_PAD, WALK};
+    s_links.records[2] = (NavigationPortal){NEAR_WAY, NEAR_PAD, LEVEL_LINK_STEP};
     s_links.records[3] = (NavigationPortal){SPRING, LEDGE, LEVEL_LINK_SPRING};
-    s_links.records[4] = (NavigationPortal){NEAR_WAY, SPRING, WALK};
+    s_links.records[4] = (NavigationPortal){NEAR_WAY, SPRING, LEVEL_LINK_STEP};
     g_navigationGraph.points = &s_points;
     g_navigationGraph.m_nNavNodes = NODES;
     g_navigationGraph.m_pusNavLinks = &s_links;
@@ -121,13 +121,19 @@ static void test_teleporter(void) {
     Test_Check(s_brain.queue[0] == -1 && s_brain.queue[1] == -1 && s_brain.current == FAR_PAD,
                "a bot plans anew from where it came out");
     for (int i = 0; i < 100; ++i) step_to(1250.0f + (f32)(i % 40), 300, 250);
+    s_brain.goal = s_brain.mode = FAR_PAD;
     Test_Check(s_places == 1, "the pad it came out on leaves it alone");
     step_to(1350, 300, 250);
     s_has_cue = true;
     step_to(1290, 300, 250);
     Test_Check(s_places == 2 && s_player.actor.position0.x == 250.0f && s_player.actor.yaw == -0.5f,
                "off the pad and on again leads back");
-    Test_Check(s_cues == 2 && s_sounds == 1, "the cue of the arena is heard alone");
+    Test_Check(s_brain.mode == NEAR_PAD && s_brain.goal == NEAR_PAD, "and a bot that wanted onto it gives that up");
+    s_brain.goal = s_brain.mode = LEDGE;
+    step_to(250, 0, 350);
+    step_to(250, 0, 290);
+    Test_Check(s_places == 3 && s_brain.mode == LEDGE && s_brain.goal == LEDGE, "while any other goal stays");
+    Test_Check(s_cues == 3 && s_sounds == 1, "the cue of the arena is heard alone");
 }
 
 /** A fighter in the air: a hop on a pad, a jump onto one and a walk on a floor over it. */
@@ -267,7 +273,7 @@ static void test_approach(void) {
     Test_Check(G_LevelPadsApproach(&s_brain, &s_links.records[3]) && leads_to(SPRING), "a bot goes onto the spring");
     s_brain.current = NEAR_WAY;
     s_brain.queue[0] = NEAR_PAD;
-    Test_Check(!G_LevelPadsApproach(&s_brain, &s_links.records[2]), "a walk is no pad");
+    Test_Check(!G_LevelPadsApproach(&s_brain, &s_links.records[2]), "a step is no pad");
     s_brain.current = NEAR_PAD;
     s_brain.queue[0] = FAR_PAD;
     s_level = 0;

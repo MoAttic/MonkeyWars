@@ -106,10 +106,11 @@ static bool take_landing(const Pack_Spring *pad, const Sv_PadSample *sample, Sv_
 
 bool Sv_PadTrackStep(Sv_PadTrack *track, const Sv_PadSample *sample, Sv_PadSums *sums, char *line, size_t size) {
     static constexpr float SENT = 3.0F; /* metres in one tick, more than any run or fall */
-    const bool follows = track->last.alive && sample->alive && track->last.level == sample->level && sample->level != 0;
+    const bool lives = track->last.alive && sample->alive;
+    const bool stays = sample->level != 0 && track->last.level == sample->level;
     bool told = false;
     ++track->ticks;
-    if (follows) {
+    if (lives && stays) {
         float before[3];
         for (int k = 0; k < 3; ++k)
             before[k] = track->last.at[k] / LEVEL_UNITS_PER_METRE;

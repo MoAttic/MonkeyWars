@@ -349,6 +349,26 @@ static void test_ladder(void) {
 
 /* Two teleporters that stand on the floor and on the ledge and lead onto each other, and a spring from the floor to the
  * ledge. Without the lift they alone lead up. Each is a link of one way, and no walk leads through a pad. */
+static bool is_at(const uint8_t *rows, uint32_t count, int point, const float place[3]) {
+    float at[3];
+    if (point < 0 || point >= (int)count)
+        return false;
+    memcpy(at, rows + (size_t)point * 16, sizeof(at));
+    return fabsf(at[0] - place[0] * 50) < 0.5F && fabsf(at[1] - place[1] * 50) < 0.5F && fabsf(at[2] - place[2] * 50) < 0.5F;
+}
+
+/* Whether a link of a kind leads from one place to another. A teleporter that others lead onto has two points in one place. */
+static bool leads(const Built *built, const float from[3], const float to[3], int kind) {
+    uint32_t n = 0;
+    memcpy(&n, built->out[0].data + 4, sizeof(n));
+    const uint8_t *p = built->out[0].data + 8;
+    for (int a = 0; a < (int)n; a++)
+        for (int b = 0; b < (int)n; b++)
+            if (is_at(p, n, a, from) && is_at(p, n, b, to) && linked(&built->out[1], a, b, kind))
+                return true;
+    return false;
+}
+
 static void test_pads(void) {
     Pack_Teleporter teleporters[2] = {{{6, -0.5F, 7}, {8, 1, 9}, {7, 3, 16}, 0},
                                       {{6, 2.5F, 15}, {8, 4, 17}, {7, 0, 8}, 0}};
@@ -365,19 +385,27 @@ static void test_pads(void) {
     CHECK(built.status == MOTECH_OK);
     if (built.status != MOTECH_OK)
         return;
-    uint32_t n = 0;
+    const float low[3] = {7, 0, 8}, high[3] = {7, 3, 16}, thrower[3] = {4, 0, 8}, landing[3] = {4, 3, 18};
+    const float left[3] = {5.5F, 0, 8.9F}, right[3] = {8.9F, 0, 8.9F};
+    CHECK(leads(&built, low, high, LEVEL_LINK_TELEPORTER) && leads(&built, high, low, LEVEL_LINK_TELEPORTER));
+    CHECK(leads(&built, thrower, landing, LEVEL_LINK_SPRING) && !leads(&built, landing, thrower, LEVEL_LINK_SPRING));
+    CHECK(!leads(&built, left, right, 1) && !leads(&built, right, left, 1)); /* the teleporter lies between them */
+    CHECK(leads(&built, left, low, LEVEL_LINK_STEP) && leads(&built, low, left, LEVEL_LINK_STEP));
+    CHECK(!leads(&built, left, low, 1) && !leads(&built, low, left, 1));
+    CHECK(leads(&built, left, thrower, LEVEL_LINK_STEP) && !leads(&built, thrower, left, LEVEL_LINK_STEP));
+    /* No point is a way on and a way off, or a route would run over the pad. */
+    uint32_t n = 0, links = 0;
     memcpy(&n, built.out[0].data + 4, sizeof(n));
-    const uint8_t *p = built.out[0].data + 8;
-    const LevelBytes *links = &built.out[1];
-    const int low = find(p, n, 7, 0, 8), high = find(p, n, 7, 3, 16);
-    CHECK(low >= 0 && high >= 0 && (attributes(p, low) & 0x01000000U) && (attributes(p, high) & 0x01000000U));
-    CHECK(linked(links, low, high, LEVEL_LINK_TELEPORTER) && linked(links, high, low, LEVEL_LINK_TELEPORTER));
-    const int thrower = find(p, n, 4, 0, 8), landing = find(p, n, 4, 3, 18);
-    CHECK(thrower >= 0 && landing >= 0 && linked(links, thrower, landing, LEVEL_LINK_SPRING));
-    CHECK(!linked(links, landing, thrower, LEVEL_LINK_SPRING));
-    const int left = find(p, n, 5.5F, 0, 8.9F), right = find(p, n, 8.9F, 0, 8.9F);
-    CHECK(left >= 0 && right >= 0 && !linked(links, left, right, 1) && !linked(links, right, left, 1));
-    CHECK(linked(links, low, left, 1) || linked(links, left, low, 1));
+    for (int a = 0; a < (int)n; a++) {
+        bool on = false, off = false;
+        for (int b = 0; b < (int)n; b++) {
+            on = on || linked(&built.out[1], b, a, LEVEL_LINK_STEP);
+            off = off || linked(&built.out[1], a, b, LEVEL_LINK_STEP);
+        }
+        links += on || off;
+        CHECK(!on || !off || (!is_at(built.out[0].data + 8, n, a, low) && !is_at(built.out[0].data + 8, n, a, high)));
+    }
+    CHECK(links > 4);
     drop(&built);
 }
 

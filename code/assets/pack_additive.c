@@ -437,7 +437,13 @@ static int check_pool_users(const Pack_Additive *info, const char *path, char *w
 /* ---- the entries of the three lists ---- */
 
 static const char *const LIST_NAMES[PACK_LIST_COUNT] = {"characters", "arenas", "weapons"};
-static const char *const ENTRY_NAMES[PACK_LIST_COUNT] = {"character", "arena", "weapon"};
+
+/** The word for one entry of a list. */
+static const char *entry_word(Pack_List list)
+{
+    if (list == PACK_LIST_CHARACTERS) return "character";
+    return list == PACK_LIST_ARENAS ? "arena" : "weapon";
+}
 
 /** The id of one entry of a list of a pack. */
 static const char *entry_at(const Pack_Additive *info, Pack_List list, size_t i)
@@ -475,7 +481,7 @@ static bool listed(const Pack_Additive *info, Pack_List list, const char *id)
 /** Tells the player which entry is hidden and why. */
 static void report(const char *pack, Pack_List list, const char *id, const char *why)
 {
-    (void)fprintf(stderr, "pack: %s hides the %s %s: %s\n", pack, ENTRY_NAMES[list], id[0] ? id : "with no id", why);
+    (void)fprintf(stderr, "pack: %s hides the %s %s: %s\n", pack, entry_word(list), id[0] ? id : "with no id", why);
 }
 
 /** Notes an entry that the lists of the pack do not get, and says why. */

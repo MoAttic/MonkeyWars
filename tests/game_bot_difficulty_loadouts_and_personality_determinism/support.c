@@ -240,6 +240,10 @@ _Noreturn void G_Fatal(const char *format, ...) {
 void ScenarioSetup_SetCupCategory(int category) {
     (void)category;
 }
+int ScenarioSetup_CategoryToList(int category) {
+    static const int lists[MATCH_CATEGORY_COUNT] = {2, 3, 1, 0};
+    return lists[category];
+}
 int ScenarioSetup_GetCategoryEntryCount(int kind) {
     return Fixture_ArenaCount(kind) + 1;
 }

@@ -69,8 +69,6 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
-    state->bots = 1;
-    state->bot = 0;
     state->open[0] = true;
     state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
     state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};

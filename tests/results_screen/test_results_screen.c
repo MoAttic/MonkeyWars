@@ -51,6 +51,11 @@ static ResultsView s_view;
  * @param def The screen definition.
  * @return MOTECH_ERR_EXISTS for a second definition of one owner, else MOTECH_OK.
  */
+/** No window is open, so the pages are written for the smallest one. */
+void UI_SceneTarget(float *width, float *height) {
+    *width = *height = 0.0f;
+}
+
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     for (int i = 0; i < s_def_count; i++) {
         if (s_defs[i].owner == def->owner) {

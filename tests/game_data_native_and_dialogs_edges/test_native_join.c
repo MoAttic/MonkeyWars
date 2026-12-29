@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Edges of the join requests: rows, tiers, ids and counts outside their ranges, full seat tables
- * and the model steps round the whole reward table. The real join units run over the real tables.
+ * and a bot on every model of the reward table. The real join units run over the real tables.
  */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MENULISTSCREEN.H"
@@ -14,7 +14,6 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/screens/select_state.h"
 
 #include <limits.h>
 #include <string.h>
@@ -25,21 +24,13 @@ extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 extern s32 Join_RequestJoinOptionsExit(void);
 extern s32 Join_RequestJoinOptionsExitAlternate(void);
-extern s32 Join_CycleJoinRequestRank(s32, s32, u32, s32);
-extern s32 Frontend_SelectPreviousJoinModel(void *, void *, void *, s32);
-extern s32 Frontend_SelectNextJoinModel(void *, void *, void *, s32);
 extern void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
 Shared_Game g_gameSettings;
 
-static UI_SelectState select_state;
 static int cues;
 static s32 menu_choice;
-
-UI_SelectState *UI_SelectStateGet(void) {
-    return &select_state;
-}
 
 /* The display lists beside the shipped constants point at this light. Nothing here draws them. */
 Shared_ParticleLighting g_playerModelLighting[1];
@@ -146,35 +137,6 @@ static void check_random_refusals(void) {
     }
 }
 
-static void check_rank_cycle(void) {
-    static const int outside[] = {INT_MIN, -1, JOIN_REQUESTS, INT_MAX};
-
-    Join_ResetJoinRequestEntries();
-    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
-        select_state.bot = outside[i];
-        Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID,
-                   "no request, no rank step");
-        Test_Check(Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0) ==
-                           MOTECH_ERR_INVALID &&
-                       Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0) ==
-                           MOTECH_ERR_INVALID,
-                   "no request, no model step");
-    }
-    for (s32 row = 0; row < ROWS; ++row) {
-        select_state.bot = (int)row;
-        g_joinRequestEntries[row].word8 = 0;
-        for (s32 step = 1; step <= 11; ++step) {
-            Test_Check(Join_CycleJoinRequestRank(INT_MIN, INT_MAX, UINT_MAX, -1) == 0,
-                       "the rank steps");
-            Test_Check(g_joinRequestEntries[row].word8 == step % 5, "and wraps after five");
-        }
-        g_joinRequestEntries[row].word8 = -1;
-        (void)Join_CycleJoinRequestRank(0, 0, 0, 0);
-        Test_Check(g_joinRequestEntries[row].word8 >= 0 && g_joinRequestEntries[row].word8 < 5,
-                   "a hostile rank comes back into range");
-    }
-}
-
 static void check_seated_model(s32 row) {
     const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[row];
 
@@ -187,56 +149,39 @@ static void check_seated_model(s32 row) {
                "the whole name fits");
 }
 
-/* Next visits every filled table entry once before it comes back, and Previous walks the same ring
- * backwards. */
-static void check_model_ring(void) {
-    int filled = 0;
+/* A bot takes every filled entry of the table and nothing else. */
+static void check_seat_bot(void) {
+    static const s32 outside[] = {INT_MIN, -1, INT_MAX};
+    int filled = 0, seated = 0;
 
+    Join_ResetJoinRequestEntries();
+    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
+        Test_Check(Join_SeatBot(outside[i], 0, 0) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(0, outside[i], 0) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(0, 0, outside[i]) == MOTECH_ERR_INVALID,
+                   "no such request, character or tier");
+    }
+    Test_Check(Join_SeatBot(JOIN_REQUESTS, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(0, 0, TIERS) == MOTECH_ERR_INVALID &&
+                   Join_CountUsedSlots() == 0,
+               "a refused bot is not seated");
+    g_joinRequestEntries[1].word8 = 4;
     for (s32 tier = 0; tier < TIERS; ++tier) {
         for (s32 model = 0; model < TIER_ROWS; ++model) {
             filled += reward(tier, model)->id != -1;
         }
+        for (s32 id = 0; id < 19; ++id) {
+            const bool plays = Join_PlaysTier(id, tier);
+            Test_Check((Join_SeatBot(1, id, tier) == MOTECH_OK) == plays, "the tier decides who plays on it");
+            if (plays) {
+                check_seated_model(1);
+                Test_Check(g_joinRequestEntries[1].id == id && g_joinRequestEntries[1].variant == tier, "the bot is the one asked for");
+                ++seated;
+            }
+        }
     }
-    select_state.bot = 1;
-    Join_ResetJoinRequestEntries();
-    g_joinRequestEntries[1].id = reward(0, 0)->id;
-    const s32 first = g_joinRequestEntries[1].id;
-    s32 ids[TIERS * TIER_ROWS];
-    s32 tiers[TIERS * TIER_ROWS];
-
-    Test_Check(filled > 0 && filled <= TIERS * TIER_ROWS && first != -1, "the table has models");
-    for (int step = 0; step < filled; ++step) {
-        Test_Check(Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, INT_MIN) == 0,
-                   "next steps");
-        check_seated_model(1);
-        ids[step] = g_joinRequestEntries[1].id;
-        tiers[step] = g_joinRequestEntries[1].variant;
-    }
-    Test_Check(ids[filled - 1] == first && tiers[filled - 1] == 0, "next comes back to the start");
-    for (int step = filled - 2; step >= 0; --step) {
-        Test_Check(Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, INT_MAX) == 0,
-                   "previous steps");
-        Test_Check(g_joinRequestEntries[1].id == ids[step] &&
-                       g_joinRequestEntries[1].variant == tiers[step],
-                   "previous undoes next");
-    }
-    Test_Check(cues == 0, "a step starts no sound: the page has its own");
-
-    static const s32 bad_tiers[] = {INT_MIN, -1, 3, INT_MAX};
-    for (size_t i = 0; i < sizeof bad_tiers / sizeof bad_tiers[0]; ++i) {
-        g_joinRequestEntries[1].variant = bad_tiers[i];
-        Test_Check(Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0) ==
-                           MOTECH_ERR_INVALID &&
-                       Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0) ==
-                           MOTECH_ERR_INVALID,
-                   "a tier outside the table is refused");
-        Test_Check(g_joinRequestEntries[1].variant == bad_tiers[i], "and left as it was");
-    }
-    g_joinRequestEntries[1].variant = 0;
-    g_joinRequestEntries[1].id = INT_MAX;
-    Test_Check(Frontend_SelectNextJoinModel(nullptr, nullptr, nullptr, 0) == 0,
-               "an unknown id steps from model zero");
-    check_seated_model(1);
+    Test_Check(seated == filled && filled > 0, "every filled entry of the table seats a bot");
+    Test_Check(g_joinRequestEntries[1].word8 == 4, "and none of them changes its team");
+    Test_Check(cues == 0, "a bot is seated with no sound: the page has its own");
 }
 
 static void enable_first(int humans) {
@@ -344,8 +289,7 @@ int main(void) {
     check_outside_indices();
     check_score_and_rank();
     check_random_refusals();
-    check_rank_cycle();
-    check_model_ring();
+    check_seat_bot();
     check_seats();
     check_take_and_quickmatch();
     check_exit();

@@ -11,7 +11,9 @@
 
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -156,6 +158,24 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     const float y = target_h * (player / 2 ? 0.5815f : 0.0556f);
     *out = (MwuiRect){x, y, x + target_w * 0.1729f, y + target_h * 0.3704f};
     return MOTECH_OK;
+}
+
+/** Every built frame here is one of the cartridge. */
+bool Game_AuthoredFrameDue(void) {
+    return true;
+}
+
+/** No case here seats a bot of a match, so no level is asked for. */
+bool Join_PlaysTier(s32 id, s32 tier) {
+    (void)id;
+    (void)tier;
+    return false;
+}
+int Join_SeatBot(s32 row, s32 id, s32 tier) {
+    (void)row;
+    (void)id;
+    (void)tier;
+    return MOTECH_ERR_INVALID;
 }
 
 /** The picture of the arena heads: the whole target. */

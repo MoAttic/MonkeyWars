@@ -47,8 +47,11 @@ endforeach()
 target_link_options(sys_test_engine PRIVATE "LINKER:--wrap=motech_engine_host")
 # The step texts are read from the importer's header, named from the source root.
 target_include_directories(sys_test_extract_paint PRIVATE "${PROJECT_SOURCE_DIR}")
+# The test asks for an impossible allocation and expects NULL, where AddressSanitizer ends the program unless it is told
+# to answer as the C library does.
 set_tests_properties(sys_test_core PROPERTIES
-    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/data")
+    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/data"
+    ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=path_list_append:allocator_may_return_null=1")
 add_executable(sys_test_platform_ticks test_platform_ticks.c)
 target_link_libraries(sys_test_platform_ticks PRIVATE rw_engine)
 target_include_directories(sys_test_platform_ticks PRIVATE "${PROJECT_SOURCE_DIR}/tests")

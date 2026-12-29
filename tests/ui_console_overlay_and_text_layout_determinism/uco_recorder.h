@@ -72,8 +72,8 @@ static inline void uco_hash_rect(uint64_t *digest, MoTechRect r) {
 static int uco_quad(void *self, const MoTechQuad *q) {
     UcoRecorder *rec = self;
     ++rec->quads;
-    /* The dark blue of the startup bar's track. */
-    rec->bar_tracks += !q->image && q->color.r == 18 && q->color.g == 24 && q->color.b == 30;
+    /* The lit steel of the startup bar's frame. */
+    rec->bar_tracks += !q->image && q->color.r == 98 && q->color.g == 98 && q->color.b == 98;
     uco_hash_rect(&rec->digest, q->dst);
     uco_hash_rect(&rec->digest, q->src);
     uco_hash_color(&rec->digest, q->color);

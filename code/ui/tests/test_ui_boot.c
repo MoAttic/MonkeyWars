@@ -25,7 +25,8 @@
 #include "ui_test_pack.h"
 #include "motech/render.h"
 
-enum { CELL_W = 4, CELL_H = 8, MAX_QUADS = 512, OVERLAY_HEAD = 3 };
+enum { CELL_W = 4, CELL_H = 8, MAX_QUADS = 512, /* The veil and the six rectangles of a bar with a fill, and the veil and the three of an empty one. */
+       OVERLAY_HEAD = 7, EMPTY_HEAD = 4, FILL_QUAD = 4 };
 
 typedef struct Recorder {
     int quads;
@@ -172,10 +173,10 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
     UI_ProgressOverlaySet(true, 0.5f, "LOADING");
     static Recorder rec, again;
     Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
-    /* "LOADING." and the "50%" behind the bar, each with its shadow */
+    /* "LOADING." and the "50%" on the bar, each with its shadow */
     enum { NAME = 8, PERCENT = 3 };
     Test_Check(rec.quads == OVERLAY_HEAD + 2 * (NAME + PERCENT), "the veil, the track, the fill and the texts draw");
-    const MoTechQuad *veil = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
+    const MoTechQuad *veil = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[FILL_QUAD];
     Test_Check(veil->dst.w == w && veil->dst.h == h && veil->color.a == 153, "the veil covers the target");
     Test_Check(track->dst.x >= 0.0f && track->dst.x + track->dst.w <= w && track->dst.y >= 0.0f &&
                    track->dst.y + track->dst.h <= h,
@@ -190,7 +191,8 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
     for (int i = OVERLAY_HEAD; i < OVERLAY_HEAD + 2 * NAME; ++i)
         Test_Check(rec.quad[i].dst.y + rec.quad[i].dst.h < track->dst.y, "the line stands above the bar");
     for (int i = OVERLAY_HEAD + 2 * NAME; i < rec.quads; ++i)
-        Test_Check(rec.quad[i].dst.x >= track->dst.x + track->dst.w, "the percent stands behind the bar");
+        Test_Check(rec.quad[i].dst.x >= track->dst.x && rec.quad[i].dst.x + rec.quad[i].dst.w <= track->dst.x + track->dst.w,
+                   "the percent stands on the bar");
     Test_Check(fabsf(rec.quad[OVERLAY_HEAD + NAME].dst.x - track->dst.x) < 1e-2f, "the line is left aligned with the bar");
     /* A text draws its shadow glyphs and then its faces. */
     const float shadow = R_TextShadowOffset(h);
@@ -240,7 +242,7 @@ static void check_bar_inputs(const UI_Assets *assets)
 
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
     UI_ProgressOverlaySet(true, NAN, nullptr);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 2 + 2 * 2,
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == EMPTY_HEAD + 2 * 2,
                "a fraction that is no number is an empty bar at 0%");
     UI_ProgressOverlaySet(true, INFINITY, nullptr);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * 4,

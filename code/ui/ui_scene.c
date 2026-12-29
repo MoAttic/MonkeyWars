@@ -2752,18 +2752,18 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
  * @param paint the paint
  * @param r the r
  * @param box the solved row
- * @param level the words of the level, nullptr for a meter that has none
+ * @param words the placed row, whose value is the level, nullptr for a meter that has none
  */
-static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, const char *level)
+static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, const RowWords *words)
 {
+    const char *const level = words->value;
     if (!level)
         return MOTECH_OK;
     const SysBarRect track = bar_rect(paint->scene->theme, paint->scale, box->rect);
     if (track.width == 0 || track.height == 0)
         return MOTECH_OK;
     const UI_Font *font = UI_AssetsHudFont(paint->assets);
-    UI_TextBox at = {(float)track.x, (float)track.y, (float)track.x + (float)track.width,
-                     (float)track.y + (float)track.height};
+    UI_TextBox at = {(float)track.x, words->y0, (float)track.x + (float)track.width, words->y1};
     bool draws = false;
     int status = fit_box(font, level, true, &at, &draws);
     if (status != MOTECH_OK || !draws)
@@ -2807,7 +2807,7 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
     status = draw_line(paint, r, &words, &label, style, color, held);
     if (status == MOTECH_OK)
-        status = words.meter ? draw_level_words(paint, r, box, words.value)
+        status = words.meter ? draw_level_words(paint, r, box, &words)
                              : draw_line(paint, r, &words, &value, style, color, held);
     return status;
 }

@@ -1214,9 +1214,9 @@ static void check_menus(bool threaded) {
                    "model detail reads HIGH, ORIGINAL, LOW");
     }
 
-    /* r_smp is a toggle of the Graphics tab. */
+    /* r_smp is a toggle of the Detail tab. */
     const OptRow *smp = row_named(20002, "THREADED RENDERING:", &id);
-    Test_Check(smp && smp->section == 1 && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"), "r_smp is a toggle");
+    Test_Check(smp && smp->section == 2 && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"), "r_smp is a toggle");
     check_smp_turns(cvars, threaded, id, smp);
     for (int p = 0; p < Options_PageCount(); ++p)
         for (int r = 0; r < Options_PageAt(p)->count; ++r)

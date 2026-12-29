@@ -464,6 +464,46 @@ static const char *cell_text(int row, int slot)
 }
 
 /**
+ * Answers the name of the tab on show of a page that has tabs of its own.
+ * @param key The text key.
+ * @return The words, or nullptr for a key that names no tab.
+ */
+static const char *tab_words(const char *key)
+{
+    if (!strcmp(key, "bind.page"))
+        return IN_CategoryLabel(category);
+    if (!strcmp(key, "pad.page"))
+        return pad_tab ? "TRIGGERS & RUMBLE" : "STICKS";
+    return nullptr;
+}
+
+/**
+ * Answers the words of a key that names a numbered row.
+ * @param key The text key.
+ * @return The words, or nullptr for a key that names no row.
+ */
+static const char *row_words(const char *key)
+{
+    int row = row_of(key, "device.row.");
+    if (row >= 0) {
+        const DeviceRow *found = device_row(row);
+        return found ? found->name : nullptr;
+    }
+    row = row_of(key, "device.value.");
+    if (row >= 0) {
+        const DeviceRow *found = device_row(row);
+        return found ? device_value_text(found) : nullptr;
+    }
+    row = row_of(key, "bind.row.");
+    if (row >= 0) {
+        IN_BindRow bound;
+        return bind_row(row, &bound) ? IN_BindRowLabel(bound) : nullptr;
+    }
+    row = row_of(key, "bind.cell.");
+    return row >= 0 ? cell_text(row / PLAYERS_SLOTS, row % PLAYERS_SLOTS) : nullptr;
+}
+
+/**
  * Gives the words of a text key of any screen of this slice.
  * @param state The owner of the screen, unused because the words do not depend on it.
  * @param key The text or value key of a node.
@@ -489,27 +529,10 @@ static const char *text_of(void *state, const char *key)
     }
     if (!strcmp(key, "device.name"))
         return device_name(shown_device, "NO DEVICE ASSIGNED");
-    if (!strcmp(key, "bind.page"))
-        return IN_CategoryLabel(category);
-    if (!strcmp(key, "pad.page"))
-        return pad_tab ? "TRIGGERS & RUMBLE" : "STICKS";
-    int row = row_of(key, "device.row.");
-    if (row >= 0) {
-        const DeviceRow *found = device_row(row);
-        return found ? found->name : nullptr;
-    }
-    row = row_of(key, "device.value.");
-    if (row >= 0) {
-        const DeviceRow *found = device_row(row);
-        return found ? device_value_text(found) : nullptr;
-    }
-    row = row_of(key, "bind.row.");
-    if (row >= 0) {
-        IN_BindRow bound;
-        return bind_row(row, &bound) ? IN_BindRowLabel(bound) : nullptr;
-    }
-    row = row_of(key, "bind.cell.");
-    return row >= 0 ? cell_text(row / PLAYERS_SLOTS, row % PLAYERS_SLOTS) : nullptr;
+    const char *const tab = tab_words(key);
+    if (tab)
+        return tab;
+    return row_words(key);
 }
 
 /**

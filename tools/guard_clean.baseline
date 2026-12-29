@@ -11,7 +11,7 @@ clean.boolean-chain code/assets/pack_plan.c 1
 clean.boolean-chain code/assets/pack_sky.c 3
 clean.boolean-chain code/assets/particle_sounds.c 1
 clean.boolean-chain code/assets/ui/gen/skin_gen.c 3
-clean.boolean-chain code/assets/ui/gen/skin_pixels.c 7
+clean.boolean-chain code/assets/ui/gen/skin_pixels.c 5
 clean.boolean-chain code/audio/s_cues.c 2
 clean.boolean-chain code/audio/s_events.c 7
 clean.boolean-chain code/audio/s_output.c 2
@@ -338,7 +338,7 @@ clean.function-complexity code/assets/pack_overlay.c 10
 clean.function-complexity code/assets/pack_plan.c 2
 clean.function-complexity code/assets/pack_sky.c 3
 clean.function-complexity code/assets/particle_sounds.c 19
-clean.function-complexity code/assets/ui/gen/skin_pixels.c 20
+clean.function-complexity code/assets/ui/gen/skin_pixels.c 18
 clean.function-complexity code/audio/s_cues.c 6
 clean.function-complexity code/audio/s_events.c 6
 clean.function-complexity code/audio/s_plugin.c 3

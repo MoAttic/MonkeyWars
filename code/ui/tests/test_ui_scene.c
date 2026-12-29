@@ -2826,8 +2826,8 @@ int main(void)
     Test_Check(drawn(skin_px[MWUI_SKIN_SIDEBAR]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
                    drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) > 0,
                "the panel, the slider row and the focused button wear their skins");
-    /* each inked glyph draws one quad and no shadow; the blank of GO BACK draws none */
-    Test_Check(rec.text_quads == (int)(strlen("OPTIONS") + strlen("OPTIONS") + strlen("ON") + strlen("GOBACK")),
+    /* each inked glyph draws one quad and no shadow but the level of the slider, drawn twice; the blank of GO BACK draws none */
+    Test_Check(rec.text_quads == (int)(strlen("OPTIONS") + strlen("OPTIONS") + 2 * strlen("ON") + strlen("GOBACK")),
                "every word of the tree is drawn through the atlas");
 
     reset(2);

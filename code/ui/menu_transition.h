@@ -212,7 +212,7 @@ double menu_lag(void);
 
 /* ---- sweeps to black --------------------------------------------------------------------------------------------- */
 
-/* A sweep darkens through its pictures, holds the solid black for MENU_SWEEP_HOLD_SECONDS and only then changes the screen.
+/* A sweep darkens evenly through every one of its pictures, none left out, holds the solid black for MENU_SWEEP_HOLD_SECONDS and only then changes the screen.
  * Every sweep sounds MENU_SOUND_WHOOSH. */
 typedef enum MenuSweep {
     MENU_SWEEP_MATCH = 0, /* every sweep but the two below: 22 frames of the original to black */

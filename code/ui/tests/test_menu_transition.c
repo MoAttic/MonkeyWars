@@ -262,25 +262,21 @@ static double darkness(MenuSweepLook look)
     return look.picture + (double)look.next;
 }
 
-/** A sweep reaches each picture when the original does, moves on between them and holds its black for half a second. */
+/** A sweep takes its measured time and shows every picture of it for the same time, as the original steps through them one by one:
+ * none is left out on the way to black. Then it holds its black for half a second. */
 static void check_sweeps(void)
 {
-    /* The picture of each 1/30 s of the original. A picture is reached when the original first shows it. */
-    static const struct {
-        int count, pictures[18];
-    } film[MENU_SWEEP_KINDS] = {[MENU_SWEEP_MATCH] = {11, {0, 0, 0, 2, 2, 3, 3, 4, 4, 4, 5}},
-                                [MENU_SWEEP_TRIALS] = {18, {0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5}},
-                                [MENU_SWEEP_PAUSE] = {10, {0, 1, 1, 2, 3, 4, 4, 4, 5, 6}}};
+    static const int frames[MENU_SWEEP_KINDS] = {[MENU_SWEEP_MATCH] = 22, [MENU_SWEEP_TRIALS] = 36, [MENU_SWEEP_PAUSE] = 20};
     for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {
         const MenuSweep sweep = (MenuSweep)s;
         const double dark = menu_sweep_dark_seconds(sweep);
-        Test_Check(fabs(dark - film[s].count * MENU_STEP) < 1e-9, "a sweep darkens for its measured time");
+        Test_Check(fabs(dark - frames[s] / 60.0) < 1e-9, "a sweep darkens for its measured time");
         Test_Check(fabs(menu_sweep_seconds(sweep) - dark - 0.5) < 1e-12, "and then stands black for half a second");
-        for (int p = 0; p < film[s].count; ++p) {
-            if (p > 0 && film[s].pictures[p] == film[s].pictures[p - 1])
-                continue;
-            const MenuSweepLook look = menu_sweep_look(sweep, p * MENU_STEP);
-            Test_Check(look.picture == film[s].pictures[p] && look.next < 1e-4f, "a picture is reached with the original's");
+        for (int p = 0; p < MENU_SWEEP_SOLID; ++p) {
+            const MenuSweepLook look = menu_sweep_look(sweep, dark * p / MENU_SWEEP_SOLID);
+            const MenuSweepLook half = menu_sweep_look(sweep, dark * (p + 0.5) / MENU_SWEEP_SOLID);
+            Test_Check(look.picture == p && look.next < 1e-4f && half.picture == p && near(half.next, 0.5f),
+                       "no picture is left out, up to the last one before black");
         }
         Test_Check(darkness(menu_sweep_look(sweep, -1.0)) == 0.0 && menu_sweep_look(sweep, dark).picture == MENU_SWEEP_SOLID &&
                        darkness(menu_sweep_look(sweep, dark + 9.0)) == MENU_SWEEP_SOLID,
@@ -288,7 +284,7 @@ static void check_sweeps(void)
         double last = 0.0;
         for (int t = 1; t < (int)(dark * 1000.0); ++t) {
             const double now = darkness(menu_sweep_look(sweep, t / 1000.0));
-            Test_Check(now > last && now - last < 0.25, "a sweep darkens on every render, a little at a time");
+            Test_Check(now > last && now - last < 0.05, "a sweep darkens on every render, a little at a time");
             last = now;
         }
     }

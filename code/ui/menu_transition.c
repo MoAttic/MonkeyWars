@@ -340,33 +340,13 @@ double menu_lag(void)
 
 /* ---- sweeps to black --------------------------------------------------------------------------------------------- */
 
-/** The time a sweep reaches a picture. */
-typedef struct {
-    double seconds;
-    int picture;
-} SweepKey;
-
-static const SweepKey k_sweep_match[] = {
-    {FRAMES(0), 0}, {FRAMES(6), 2}, {FRAMES(10), 3}, {FRAMES(14), 4}, {FRAMES(20), 5}, {FRAMES(22), MENU_SWEEP_SOLID}};
-static const SweepKey k_sweep_trials[] = {{FRAMES(0), 0},  {FRAMES(10), 1}, {FRAMES(12), 2},
-                                          {FRAMES(20), 3}, {FRAMES(28), 4}, {FRAMES(34), 5},
-                                          {FRAMES(36), MENU_SWEEP_SOLID}};
-static const SweepKey k_sweep_pause[] = {{FRAMES(0), 0},  {FRAMES(2), 1},  {FRAMES(6), 2},
-                                         {FRAMES(8), 3},  {FRAMES(10), 4}, {FRAMES(16), 5},
-                                         {FRAMES(18), 6}, {FRAMES(20), MENU_SWEEP_SOLID}};
-
-static const struct {
-    const SweepKey *keys;
-    int key_count;
-} k_sweeps[MENU_SWEEP_KINDS] = {
-    [MENU_SWEEP_MATCH] = {KEYS(k_sweep_match)},
-    [MENU_SWEEP_TRIALS] = {KEYS(k_sweep_trials)},
-    [MENU_SWEEP_PAUSE] = {KEYS(k_sweep_pause)},
-};
+/* From the first picture to solid black, as filmed. */
+static const double k_sweep_dark_seconds[MENU_SWEEP_KINDS] = {
+    [MENU_SWEEP_MATCH] = FRAMES(22), [MENU_SWEEP_TRIALS] = FRAMES(36), [MENU_SWEEP_PAUSE] = FRAMES(20)};
 
 double menu_sweep_dark_seconds(MenuSweep sweep)
 {
-    return k_sweeps[sweep].keys[k_sweeps[sweep].key_count - 1].seconds;
+    return k_sweep_dark_seconds[sweep];
 }
 
 double menu_sweep_seconds(MenuSweep sweep)
@@ -376,15 +356,10 @@ double menu_sweep_seconds(MenuSweep sweep)
 
 MenuSweepLook menu_sweep_look(MenuSweep sweep, double seconds)
 {
-    if (reached(seconds, menu_sweep_dark_seconds(sweep)))
+    const double dark = menu_sweep_dark_seconds(sweep);
+    if (reached(seconds, dark))
         return (MenuSweepLook){.picture = MENU_SWEEP_SOLID};
-    const double at = fmax(seconds, 0.0);
-    const SweepKey *to = k_sweeps[sweep].keys + 1;
-    while (at >= to->seconds)
-        ++to;
-    const SweepKey *from = to - 1;
-    const double way = (at - from->seconds) / (to->seconds - from->seconds);
-    const double stands = from->picture + (to->picture - from->picture) * way;
+    const double stands = fmax(seconds, 0.0) / dark * MENU_SWEEP_SOLID;
     const int picture = (int)(stands + k_rounding_seconds);
     return (MenuSweepLook){.picture = picture, .next = (float)fmax(stands - picture, 0.0)};
 }

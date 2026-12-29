@@ -296,6 +296,10 @@ Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
     return &preset;
 }
 
+void Com_RngSharedHold(void);
+void Com_RngSharedHold(void) {
+}
+
 s32 Graphu64_NextRandom(void);
 s32 Graphu64_NextRandom(void) {
     return s_random++;

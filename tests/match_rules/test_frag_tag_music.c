@@ -133,7 +133,13 @@ void Gobjinst_UpdateActorRootDisplacement(char *actor, f32 frameStep) {
     (void)actor;
     (void)frameStep;
 }
-s32 Graphu64_NextRandom(void) { return 6; }
+/* The draws of a match start since its hold of the random record. */
+static int s_draws_unheld;
+s32 Graphu64_NextRandom(void) {
+    ++s_draws_unheld;
+    return 6;
+}
+void Com_RngSharedHold(void) { s_draws_unheld = 0; }
 s32 Graphu64_NextEventRandom(void) { return 0; }
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Playerai_InitializePlayerHealth(void *player) { (void)player; }
@@ -263,7 +269,9 @@ static void start_match(uint32_t arena) {
     s_arena = arena;
     g_currentResultMode.kind = FRAG_TAG_KIND;
     G_MusicPlay(MUSIC_TRACK_MENU);
+    s_draws_unheld = 1;
     Stage_StartConfiguredMatch();
+    Test_Check(s_draws_unheld == 0, "the start of a match keeps its random record after its last draw");
     G_MonkeyMark(s_players[0].record);
 }
 

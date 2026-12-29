@@ -26,6 +26,14 @@ static const char *const module_labels[COM_RNG_MODULE_COUNT] = {
 
 static MoTechSharedRandom shared_random;
 static uint32_t event_state;
+
+/** The draws a match start left for its round. */
+static struct {
+    bool kept;
+    MoTechSharedRandom random;
+    uint32_t event;
+} held;
+
 static MoTechRng local_random[COM_RNG_MODULE_COUNT];
 static bool seeded;
 
@@ -53,6 +61,7 @@ void Com_RngReseed(uint64_t seed) {
     event_state = motech_rng_next_u32(&event_seed);
     for (size_t i = 0; i < COM_RNG_MODULE_COUNT; ++i)
         motech_rng_seed(&local_random[i], seed, motech_rng_key(module_labels[i]));
+    held.kept = false;
     seeded = true;
 }
 
@@ -103,7 +112,26 @@ int Com_RngSharedRead(const uint8_t *bytes, size_t size) {
     event_state = 0;
     for (size_t i = 0; i < sizeof event_state; ++i)
         event_state |= (uint32_t)bytes[MOTECH_SHARED_RANDOM_BYTES + i] << 8 * i;
+    held.kept = false;
     return MOTECH_OK;
+}
+
+void Com_RngSharedHold(void) {
+    require_seed(__func__);
+    held.random = shared_random;
+    held.event = event_state;
+    held.kept = true;
+}
+
+void Com_RngSharedResume(void) {
+    require_seed(__func__);
+    if (!held.kept)
+        return;
+    const uint64_t step = shared_random.step;
+    shared_random = held.random;
+    shared_random.step = step;
+    event_state = held.event;
+    held.kept = false;
 }
 
 MoTechRng *Com_RngLocal(Com_RngModule module) {

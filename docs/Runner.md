@@ -53,7 +53,8 @@ Other commands:
 
 `+set g_rngSeed 7` pins the seed of a run. It is a 64 bit number, and 0, the default, draws a fresh one. Boot logs it
 as `rng seed N`. A pinned seed restarts every random sequence at each match start. The value is saved in `config.cfg`.
-The clock of the authored frames starts over with every match too, so the time spent in the menu changes no match.
+The clock of the authored frames starts over with every match too, and the round goes on from the random record its start
+left, so the time spent in the menu changes no match.
 
 `rng: step 600 <56 hex digits>` is the shared random record 600 fixed ticks after its seed. With a pinned seed each
 match that reaches it prints it once. Unpinned, it counts from boot. Use it to compare two runs. See [Source Console and Loader](../wiki/Source-Console-and-Loader.md).

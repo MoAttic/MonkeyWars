@@ -76,6 +76,7 @@ s32 Join_CountUsedSlots(void) { return BOTS; }
 s32 Graphu64_NextRandom(void) { return s_draw; }
 uint32_t Com_RngSharedEvent(void) { return 0; }
 void Com_RngReseed(uint64_t seed) { (void)seed; }
+void Com_RngSharedHold(void) {}
 s32 Random_GetStageTransitionResource(void) { return 0; }
 void Match_StartMatchTransition(GameSession *session, s32 resource) {
     (void)session;

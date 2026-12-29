@@ -88,6 +88,19 @@ void Com_RngSharedAdvance(void);
 [[nodiscard]] int Com_RngSharedRead(const uint8_t *bytes, size_t size);
 
 /**
+ * Keeps the draws of the Shared record as the start of a match leaves them. The menu goes on until the round loads, and the
+ * world behind it draws from the same record. Com_RngSharedResume takes them up again. A reseed and a snapshot read drop
+ * what is kept.
+ */
+void Com_RngSharedHold(void);
+
+/**
+ * Goes on with the draws Com_RngSharedHold kept, so a round draws the same numbers however long the menu took. The step
+ * stays as it is. It works once for each hold, and without one it changes nothing.
+ */
+void Com_RngSharedResume(void);
+
+/**
  * Gives the Local generator of a module. Code that decides the match never calls it.
  * @param module Module that draws. A number outside the enum stops the program.
  * @return The generator, which lives as long as the program.

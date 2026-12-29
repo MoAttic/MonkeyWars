@@ -141,50 +141,49 @@ static void menu_font_shows_no_neighbour(void) {
     Sys_BootFontRelease();
 }
 
-static void default_font_shows_no_neighbour(void) {
-    static const float heights[] = {8.0f, 14.4f, 32.4f, 64.0f};
-    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; ++i) {
-        Test_Check(Sys_BootFontDefault(heights[i]), "the default font");
-        const SysBootFont *font = Sys_BootFontNow();
-        const BleedGrid grid = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
-                                .gutter = font->gutter, .keep = A_CELL};
-        uint8_t *marked = pixels_of(font), *clear = pixels_of(font);
-        Bleed_FillOthers(marked, &grid, 255);
-        Bleed_FillOthers(clear, &grid, 0);
-        a_shows_alone(font, marked, clear);
-        /* The glyphs themselves run into no gutter: with every cell cleared too, nothing is left. */
-        const BleedGrid all = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
-                               .gutter = font->gutter, .keep = UINT32_MAX};
-        Bleed_FillOthers(clear, &all, 0);
-        for (size_t at = 3; at < (size_t)font->width * font->height * 4u; at += 4)
-            Test_Check(clear[at] == 0, "the gutters of the default font are clear");
-        free(marked);
-        free(clear);
-        Sys_BootFontRelease();
-    }
+static void default_font_shows_no_neighbour(const SysBootFont *font) {
+    const BleedGrid grid = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
+                            .gutter = font->gutter, .keep = A_CELL};
+    uint8_t *marked = pixels_of(font), *clear = pixels_of(font);
+    Bleed_FillOthers(marked, &grid, 255);
+    Bleed_FillOthers(clear, &grid, 0);
+    a_shows_alone(font, marked, clear);
+    /* The glyphs themselves run into no gutter: with every cell cleared too, nothing is left. */
+    const BleedGrid all = {.columns = 16, .rows = 6, .cell_w = font->cell_w, .cell_h = font->cell_h,
+                           .gutter = font->gutter, .keep = UINT32_MAX};
+    Bleed_FillOthers(clear, &all, 0);
+    for (size_t at = 3; at < (size_t)font->width * font->height * 4u; at += 4)
+        Test_Check(clear[at] == 0, "the gutters of the default font are clear");
+    free(marked);
+    free(clear);
 }
 
 /* Every character of the default font has its ink inside its cell, with clear pixels around it. */
-static void default_font_has_every_glyph(void) {
-    static const float heights[] = {0.0f, 14.4f, 5000.0f};
+static void default_font_has_every_glyph(const SysBootFont *font) {
+    for (unsigned g = 1; g < SYS_BOOT_FONT_COUNT - 1u; ++g) {
+        Test_Check(font->widths[g] > 0 && font->ink_top[g] < font->ink_bottom[g], "a printable character has ink");
+        Test_Check(font->ink_top[g] > 0 && font->ink_bottom[g] < font->cell_h, "the ink is whole from top to bottom");
+        Test_Check(font->widths[g] < font->cell_w, "a cell is wider than its glyph");
+        for (uint32_t y = 0; y < font->cell_h; ++y)
+            for (uint32_t x = font->widths[g]; x < font->cell_w; ++x)
+                Test_Check(pixel_at(font, g, x, y)[3] == 0, "no ink runs into the next cell");
+    }
+    Test_Check(font->widths[0] > 0 && font->ink_top[0] >= font->ink_bottom[0], "a space moves on and has no ink");
+}
+
+/* The least and the greatest size, a small one and that of 1080 lines. A font takes long to draw, so each is made once. The
+ * last one stays held. */
+static void default_font_at_every_size(void) {
+    static const float heights[] = {0.0f, 14.4f, 5000.0f, 32.4f};
     for (size_t i = 0; i < sizeof heights / sizeof *heights; ++i) {
         Sys_BootFontRelease();
         Test_Check(Sys_BootFontNow() == NULL, "no font is held at first");
         Test_Check(Sys_BootFontDefault(heights[i]), "the default font is made with no file");
         const SysBootFont *font = Sys_BootFontNow();
         Test_Check(font && font->smooth && font->letter_spacing == 0, "the default font sets the bar");
-        for (unsigned g = 1; g < SYS_BOOT_FONT_COUNT - 1u; ++g) {
-            Test_Check(font->widths[g] > 0 && font->ink_top[g] < font->ink_bottom[g], "a printable character has ink");
-            Test_Check(font->ink_top[g] > 0 && font->ink_bottom[g] < font->cell_h, "the ink is whole from top to bottom");
-            Test_Check(font->widths[g] < font->cell_w, "a cell is wider than its glyph");
-            for (uint32_t y = 0; y < font->cell_h; ++y)
-                for (uint32_t x = font->widths[g]; x < font->cell_w; ++x)
-                    Test_Check(pixel_at(font, g, x, y)[3] == 0, "no ink runs into the next cell");
-        }
-        Test_Check(font->widths[0] > 0 && font->ink_top[0] >= font->ink_bottom[0], "a space moves on and has no ink");
+        default_font_has_every_glyph(font);
+        default_font_shows_no_neighbour(font);
     }
-    Sys_BootFontRelease();
-    Test_Check(Sys_BootFontDefault(32.4f), "the default font at 1080 lines");
     const SysBootFont *font = Sys_BootFontNow();
     Test_Check(sys_boot_punctuation_rows(font, '.') == 0.0f && sys_boot_punctuation_rows(font, ',') == 0.0f &&
                    sys_boot_punctuation_rows(font, '-') == 0.0f,
@@ -193,19 +192,18 @@ static void default_font_has_every_glyph(void) {
     Test_Check(tall >= 31 && tall <= 34, "a capital is as tall as the text it sets");
 }
 
-/* A start that unpacks its first ROM: the default font sets every frame until the menu font is held, wherever the bar is, and
- * the menu font every frame after. No frame is without the whole of its text. */
+/* A start that unpacks its first ROM, over the default font held before: that font sets every frame until the menu font is
+ * held, wherever the bar is, and the menu font every frame after. No frame of either is without the whole of its text. */
 static void the_font_changes_when_it_is_held(void) {
     const SysBootPlan plan = sys_boot_plan(true);
-    for (int held_at = 0; held_at <= 100; held_at += 10) {
-        Sys_BootFontRelease();
-        Test_Check(Sys_BootFontDefault(32.4f), "the default font");
-        const SysBootFont *before = Sys_BootFontNow();
+    const SysBootFont *const before = Sys_BootFontNow();
+    Test_Check(before && Sys_BootFontGet() == NULL, "the default font alone is held");
+    for (int held = 0; held < 2; ++held) {
+        if (held)
+            Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the first pack");
         for (int percent = 0; percent <= 100; ++percent) {
-            if (percent == held_at)
-                Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the first pack");
             const SysBootFont *font = Sys_BootFontNow();
-            Test_Check(font == (percent >= held_at ? Sys_BootFontGet() : before), "the change is at once");
+            Test_Check(font == (held ? Sys_BootFontGet() : before) && (font != before) == (held != 0), "the change is at once");
             SysBootLog log;
             sys_boot_log(&plan, (float)percent / 100.0f, "NUS-NRWE-USA", &log);
             static SysBootScene scene;
@@ -246,10 +244,8 @@ int main(void) {
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontGet() == NULL, "release drops the font");
     Sys_BootFontRelease();
-    default_font_has_every_glyph();
-    Sys_BootFontRelease();
     menu_font_shows_no_neighbour();
-    default_font_shows_no_neighbour();
+    default_font_at_every_size();
     widths[2] = 5; /* every character the bar shows has ink from here on */
     widths[1] = 5;
     the_font_changes_when_it_is_held();

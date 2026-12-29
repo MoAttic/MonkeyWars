@@ -452,6 +452,30 @@ static unsigned try_edge(int p, int edge) {
 }
 
 /**
+ * Takes the body from the middle of a floor polygon to one of its corners and back. A polygon is convex, so a bot pushed off
+ * its way may stand anywhere in it and walk straight on.
+ *
+ * @param p The polygon.
+ * @param corner The number of the corner.
+ * @return 1 when the corner was tried.
+ */
+static unsigned try_corner(int p, int corner) {
+    static constexpr float INSIDE = 0.95F; /* of the way to the corner */
+    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    if (poly->area != MOTECH_NAV_WALK)
+        return 0;
+    const MoTechVec3 middle = middle_of(poly);
+    const MoTechVec3 out = motech_vec3_sub(poly->verts[corner], middle);
+    const Spot from = {.at = units(middle)}, to = {.at = units(motech_vec3_add(middle, motech_vec3_scale(out, INSIDE)))};
+    MoTechVec3 stopped;
+    if (!travel(&from, &to, WALK, &stopped))
+        fault(stopped, "a corner of polygon %d is out of reach from its middle", p);
+    else if (!travel(&to, &from, WALK, &stopped))
+        fault(stopped, "the middle of polygon %d is out of reach from a corner", p);
+    return 1;
+}
+
+/**
  * Marks the parts of the mesh that hold a point of the graph.
  *
  * @param used All false, receives the marks.
@@ -465,10 +489,10 @@ static void mark_used(bool *used) {
 }
 
 /**
- * Tries every shared edge that bots use, and names the parts of the mesh no bot gets to.
+ * Tries every shared edge and every corner that bots use, and names the parts of the mesh no bot gets to.
  *
  * @param lost Receives the square metres that no bot gets to.
- * @return The number of edges.
+ * @return The number of edges and corners.
  */
 static unsigned try_mesh(float *lost) {
     unsigned tried = 0;
@@ -480,7 +504,7 @@ static unsigned try_mesh(float *lost) {
             const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
             size[check.part[p]] += area_of(poly);
             for (int e = 0; used[check.part[p]] && e < poly->vert_count; ++e)
-                tried += poly->neighbours[e] >= 0 ? try_edge(p, e) : 0;
+                tried += (poly->neighbours[e] >= 0 ? try_edge(p, e) : 0) + try_corner(p, e);
         }
         for (int p = 0; p < check.polys; ++p) {
             if (check.part[p] != p || used[p])
@@ -568,7 +592,7 @@ static void check_arena(void) {
     }
     const unsigned places = try_routes(arena);
     say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u climb %u lift %u swim %u leap %u, "
-        "%u edges, %u places, %.1f m2 in islands",
+        "%u edges and corners, %u places, %.1f m2 in islands",
         arena->name, check.faults, g_navigationGraph.m_nNavNodes, tried[WALK], tried[WADE], tried[FALL],
         tried[CLIMB], tried[LIFT], tried[SWIM], tried[LEAP], edges, places, (double)lost);
     check.total += check.faults;

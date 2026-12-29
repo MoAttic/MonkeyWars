@@ -21,6 +21,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/PACK_ARMS.H"
+#include "PORT/PICKUP_LOOK.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
@@ -174,7 +175,18 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     memcpy(&s_drawn_key, (const uint8_t *)*resource + 4, sizeof s_drawn_key);
     s_drawn++;
 }
-void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation) { Geometry_DrawModelResource(resource, matrix, 1, lights, NULL, variation); }
+static float s_lying[16]; /* the matrix of the pickup that was drawn last */
+void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation) {
+    Geometry_DrawModelResource(resource, matrix, 1, lights, NULL, variation);
+    memcpy(s_lying, matrix, sizeof s_lying);
+}
+/* The clock is the turn, as for a pickup of the game. It hangs a little over its place, so a lift that is lost shows. */
+enum { PLACED = 2013, LIFT = 3 };
+int InstHdr_GetActorType(void *prop) { return prop != NULL ? PLACED : 0; }
+PickupPose Pickup_PoseOf(s32 item, f32 clock) {
+    Test_Check(item == PLACED, "the item that the arena places gives the motion");
+    return (PickupPose){.yaw = clock, .lift = LIFT, .scale = 1.0f};
+}
 void Geometry_PoseOwner(const void *owner) { (void)owner; }
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit, int32_t variation, bool level,
                        uint64_t caster, uint32_t bake) {
@@ -498,8 +510,22 @@ static void lies_in_the_arena(void) {
     other.position.x = 1.0f;
     const s32 first = PackArms_Lying(&pickup), second = PackArms_Lying(&other);
     Test_Check((first == BOLT) != (second == BOLT) && (first == -1 || second == -1), "pickups start at different weapons of the pool");
-    const struct StaticObject *lies = first == BOLT ? &pickup : &other;
+    struct StaticObject *lies = first == BOLT ? &pickup : &other;
+    lies->scale = 0.35f; /* grown to its full size */
+    g_world.elapsed = 0.0f;
     Test_Check(PackArms_DrawLying(lies, &g_defaultParticleLighting) && s_drawn == 1, "the pack weapon shows there");
+    Test_Check(fabsf(s_lying[0] + 100.0f) < 0.01f && fabsf(s_lying[10] - 100.0f) < 0.01f, "at the size of a figure, along the arena");
+    const float height = s_lying[13];
+    g_world.elapsed = 1.57079633f; /* a quarter of a turn */
+    (void)PackArms_DrawLying(lies, &g_defaultParticleLighting);
+    Test_Check(fabsf(s_lying[0]) < 0.01f && fabsf(s_lying[2] - 100.0f) < 0.01f && fabsf(s_lying[8] - 100.0f) < 0.01f,
+               "it turns by the clock of the world as every pickup does");
+    lies->scale = 0.175f;
+    (void)PackArms_DrawLying(lies, &g_defaultParticleLighting);
+    Test_Check(fabsf(s_lying[5] - 50.0f) < 0.01f, "and grows as it comes back");
+    Test_Check(fabsf((height - LIFT) - 2.0f * (s_lying[13] - LIFT)) < 0.01f && height > LIFT, "over its place, with the lift of its motion");
+    lies->scale = 0.35f;
+    g_world.elapsed = 0.0f;
     Test_Check(PackArms_MayTake(player, BOLT) && PackArms_Take(player, lies, BOLT), "and is taken");
     Test_Check(Weapon_InPlace(player, 3) == BOLT && player->ammo[1] == 2 && strstr(s_cues, "pickup"), "with its rounds, to key 3");
     Test_Check(!PackArms_MayTake(player, BOLT) && PackArms_Lying(lies) == -1, "none is taken twice, and the next one there is the one of the game");

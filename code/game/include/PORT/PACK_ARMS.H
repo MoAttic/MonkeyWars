@@ -76,7 +76,8 @@ void PackArms_DrawLines(void);
  * @return The weapon number, or -1 for the one of the cartridge. */
 s32 PackArms_Lying(const void *pickup);
 
-/** Draws the pack weapon that lies at a pickup. @return False when the pickup shows its own model. */
+/** Draws the pack weapon that lies at a pickup. It turns, rises and grows back as the item that the arena places there, so the
+ * theme of the arena or of the Trials room sets its motion. @return False when the pickup shows its own model. */
 bool PackArms_DrawLying(const struct StaticObject *pickup, void *lights);
 
 /** Tells whether a player may take the pack weapon of a pickup: key 3 or 7 is free and the player holds none like it. */

@@ -7,17 +7,21 @@
 
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/MODEL_RENDER.H"
+#include "COMMON/WORLD.H"
 #include "PORT/PACK_ARMS.H"
+#include "PORT/PICKUP_LOOK.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "pack_arms.h"
 
+extern int InstHdr_GetActorType(void *prop);
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 extern void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 *matrix);
 
 enum { STATE_RAISE = 0, STATE_LOWER = 1 }; /* of the first person actor */
 static constexpr float KICK_BACK = 8.0f;   /* the share of a kick that goes in a second, as a rate */
+static constexpr float GROWN = 0.35f;      /* the scale of a pickup that has grown to its full size */
 /* The grip of a gun model of the cartridge, which the matrix in a hand is made for. Its barrel runs along -z and its top
  * along -y. */
 static const float k_grip[3] = {-12.0f, 0.0f, 72.0f};
@@ -214,9 +218,12 @@ bool PackArms_DrawLying(const struct StaticObject *pickup, void *lights) {
     const uint32_t key = arm == NULL ? 0 : Arms_Model(arm, ARMS_PART_HELD);
     if (key == 0)
         return false;
-    const float size = (float)FIGHTER_UNITS_PER_METRE;
-    const float world[16] = {-size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0,
-                             pickup->position.x, pickup->position.y + pickup->height, pickup->position.z, 1};
+    /* The item that the arena places gives the motion, so a pack weapon turns with every other pickup of the match. */
+    const PickupPose pose = Pickup_PoseOf(InstHdr_GetActorType((void *)pickup), g_world.elapsed);
+    const float size = (float)FIGHTER_UNITS_PER_METRE * pickup->scale / GROWN * pose.scale;
+    const float c = cosf(pose.yaw) * size, s = sinf(pose.yaw) * size;
+    const float world[16] = {-c, 0, s, 0, 0, size, 0, 0, s, 0, c, 0,
+                             pickup->position.x, pickup->position.y + pickup->height + pose.lift, pickup->position.z, 1};
     float rest[16], out[16];
     uint32_t record[16];
     ArmsNode node;

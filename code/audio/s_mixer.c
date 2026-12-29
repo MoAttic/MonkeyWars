@@ -100,6 +100,26 @@ typedef struct Weights {
     float left, right, send;
 } Weights;
 
+/* The buses of the mix, in the order of S_Buses. */
+typedef enum BusName : uint32_t {
+    BUS_GAME,
+    BUS_MUSIC,
+    BUS_COUNT
+} BusName;
+
+/* What a bus keeps from chunk to chunk. An echo stays on the bus of the sound it comes from. */
+typedef struct Bus {
+    S_Reverb *reverb;
+    Weights cut;       /* what tails cut short left behind */
+    uint32_t cut_left; /* the frames until that is silent */
+} Bus;
+
+/* One chunk of a bus while it is mixed. */
+typedef struct BusChunk {
+    float *mix;               /* interleaved stereo frames */
+    float send[CHUNK_FRAMES]; /* one effect send sample a frame */
+} BusChunk;
+
 /* The volumes over the music. A change of them glides here, since the transport takes a gain as it is. */
 typedef struct MusicVolume {
     bool started;   /* a song begins at the volume and glides to every later change */
@@ -156,12 +176,10 @@ struct S_Mixer {
     _Atomic int slot_id[MOTECH_AUDIO_MAX_VOICES]; /* shared: 0 when the slot is free */
     Voice voices[MOTECH_AUDIO_MAX_VOICES];       /* audio side only */
     Voice tails[MOTECH_AUDIO_MAX_VOICES];        /* audio side only, stolen voices in their release */
-    Weights cut;                                 /* audio side, what tails cut short left behind */
-    uint32_t cut_left;                           /* audio side, the frames until that is silent */
+    Bus buses[BUS_COUNT];                        /* audio side only */
     bool gameplay_held;                          /* audio side only */
     bool hold_asked;                             /* producer only */
     Claim claims[MOTECH_AUDIO_MAX_VOICES];       /* producer only */
-    S_Reverb *reverb;
     float effect_dry, effect_wet; /* audio side, how the sound effects split between the direct mix and the effect bus */
     MoTechMusic music;        /* audio side, the one song that sounds and the one that waits for its fade */
     MusicVolume music_volume; /* audio side */
@@ -386,6 +404,33 @@ static int music_open(S_Mixer *m)
 }
 
 /**
+ * Makes the reverb of every bus.
+ *
+ * @param m The mixer. It keeps what was made when one fails.
+ * @return True when every bus has one.
+ */
+static bool open_reverbs(S_Mixer *m)
+{
+    bool made = true;
+    for (size_t i = 0; i < BUS_COUNT; i++) {
+        m->buses[i].reverb = S_ReverbCreate(m->rate);
+        made = made && m->buses[i].reverb;
+    }
+    return made;
+}
+
+/**
+ * Frees the reverb of every bus.
+ *
+ * @param m The mixer. A bus may have none.
+ */
+static void close_reverbs(S_Mixer *m)
+{
+    for (size_t i = 0; i < BUS_COUNT; i++)
+        S_ReverbDestroy(m->buses[i].reverb);
+}
+
+/**
  * Creates a mixer.
  *
  * @param sample_rate The output rate in Hz.
@@ -406,10 +451,9 @@ S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
     m->volumes = *volumes;
     S_MixerReadVolumes(m);
     m->effect_dry = 1.0f;
-    m->reverb = S_ReverbCreate(sample_rate);
-    const bool staged = m->reverb && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
+    const bool staged = open_reverbs(m) && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
     if (!staged || music_open(m) != MOTECH_OK || S_CommandRingInit(&m->ring, S_COMMAND_RING_DEFAULT) != MOTECH_OK) {
-        S_ReverbDestroy(m->reverb);
+        close_reverbs(m);
         motech_music_drain_destroy(m->drain);
         free(m);
         return nullptr;
@@ -433,7 +477,7 @@ void S_MixerDestroy(S_Mixer *mixer)
     for (size_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++)
         free_song(mixer, i);
     motech_music_drain_destroy(mixer->drain);
-    S_ReverbDestroy(mixer->reverb);
+    close_reverbs(mixer);
     S_CommandRingFree(&mixer->ring);
     free(mixer);
 }
@@ -1096,6 +1140,17 @@ static float loudness(const Voice *v, float glide_frames)
 }
 
 /**
+ * Names the bus of a voice.
+ *
+ * @param audio_class The class of the voice.
+ * @return The music bus for the music class, else the game bus.
+ */
+static BusName bus_of(uint32_t audio_class)
+{
+    return audio_class == MOTECH_AUDIO_MUSIC ? BUS_MUSIC : BUS_GAME;
+}
+
+/**
  * Finds the place of one more tail. With every place in use the quietest tail is cut short, and what it last added falls
  * to silence over the shortest release.
  *
@@ -1112,10 +1167,11 @@ static Voice *tail_place(S_Mixer *m)
         if (loudness(&m->tails[i], (float)shortest) < loudness(quietest, (float)shortest))
             quietest = &m->tails[i];
     }
-    const float rest = (float)m->cut_left / (float)shortest;
-    m->cut = (Weights){m->cut.left * rest + quietest->last.left, m->cut.right * rest + quietest->last.right,
-                       m->cut.send * rest + quietest->last.send};
-    m->cut_left = shortest;
+    Bus *bus = &m->buses[bus_of(quietest->audio_class)];
+    const float rest = (float)bus->cut_left / (float)shortest;
+    bus->cut = (Weights){bus->cut.left * rest + quietest->last.left, bus->cut.right * rest + quietest->last.right,
+                         bus->cut.send * rest + quietest->last.send};
+    bus->cut_left = shortest;
     return quietest;
 }
 
@@ -1351,17 +1407,15 @@ static float release_share(Voice *v, float glide_frames)
 }
 
 /**
- * Mixes one chunk of one voice into the direct mix and the effect send. A voice that a pause silences in the chunk stands
- * from there on.
+ * Mixes one chunk of one voice into its bus. A voice that a pause silences in the chunk stands from there on.
  *
  * @param v The voice.
  * @param glide_frames The frames of the glide that ends a release.
- * @param mix Interleaved stereo frames, added to.
- * @param send One effect send sample a frame, added to.
+ * @param chunk The chunk of its bus, added to.
  * @param frames The frame count.
  * @return True when the voice is over.
  */
-static bool mix_voice(Voice *v, float glide_frames, float *mix, float *send, size_t frames)
+static bool mix_voice(Voice *v, float glide_frames, BusChunk *chunk, size_t frames)
 {
     const MoTechPcm *p = v->pcm;
     const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
@@ -1385,9 +1439,9 @@ static bool mix_voice(Voice *v, float glide_frames, float *mix, float *send, siz
             released = v->release == 0;
         }
         v->last = (Weights){l * v->now.left, r * v->now.right, (l + r) * 0.5f * v->now.send};
-        mix[f * 2u] += v->last.left;
-        mix[f * 2u + 1u] += v->last.right;
-        send[f] += v->last.send;
+        chunk->mix[f * 2u] += v->last.left;
+        chunk->mix[f * 2u + 1u] += v->last.right;
+        chunk->send[f] += v->last.send;
         glide(v);
         v->pos += v->step;
         if (released)
@@ -1397,17 +1451,15 @@ static bool mix_voice(Voice *v, float glide_frames, float *mix, float *send, siz
 }
 
 /**
- * Mixes one chunk of every voice into the direct mix and the effect send.
+ * Mixes one chunk of every voice into its bus.
  *
  * @param m The mixer.
- * @param mix Interleaved stereo frames, zeroed by the caller.
- * @param send One effect send sample a frame, zeroed by the caller.
+ * @param glide_frames The frames of the glide that ends a release.
+ * @param chunks One chunk for each bus, zeroed by the caller.
  * @param frames The frame count, at most CHUNK_FRAMES.
  */
-static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
+static void mix_voices(S_Mixer *m, float glide_frames, BusChunk chunks[BUS_COUNT], size_t frames)
 {
-    const uint32_t glide_total = m->rate / RELEASE_PER_SECOND;
-    const float glide_frames = (float)glide_total;
     for (size_t vi = 0; vi < MOTECH_AUDIO_MAX_VOICES; vi++) {
         Voice *v = &m->voices[vi];
         if (v->id == 0)
@@ -1418,7 +1470,7 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             continue;
         }
         aim(m, v);
-        if (mix_voice(v, glide_frames, mix, send, frames))
+        if (mix_voice(v, glide_frames, &chunks[bus_of(v->audio_class)], frames))
             end_voice(m, vi);
     }
     /* a tail has no slot: it just ends */
@@ -1428,14 +1480,8 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             continue;
         if (!stands(v))
             aim(m, v);
-        if (stands(v) || mix_voice(v, glide_frames, mix, send, frames))
+        if (stands(v) || mix_voice(v, glide_frames, &chunks[bus_of(v->audio_class)], frames))
             v->id = 0;
-    }
-    for (size_t f = 0; f < frames && m->cut_left; f++) {
-        const float share = (float)--m->cut_left / glide_frames;
-        mix[f * 2u] += m->cut.left * share;
-        mix[f * 2u + 1u] += m->cut.right * share;
-        send[f] += m->cut.send * share;
     }
 }
 
@@ -1444,11 +1490,10 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
  * chunk, so none of them makes a step in the sound.
  *
  * @param m The mixer.
- * @param mix Interleaved stereo frames, added to.
- * @param send One effect send sample a frame, added to.
+ * @param chunk The chunk of the music bus, added to.
  * @param frames The frame count, at most CHUNK_FRAMES.
  */
-static void mix_music(S_Mixer *m, float *mix, float *send, size_t frames)
+static void mix_music(S_Mixer *m, BusChunk *chunk, size_t frames)
 {
     MusicVolume *volume = &m->music_volume;
     if (!motech_music_active(&m->music)) {
@@ -1469,9 +1514,9 @@ static void mix_music(S_Mixer *m, float *mix, float *send, size_t frames)
     for (size_t f = 0; f < frames; f++) {
         if (volume->ramp)
             volume->now = --volume->ramp ? volume->now + volume->step : volume->aim;
-        mix[f * 2u] += (float)song[f * 2u] * volume->now;
-        mix[f * 2u + 1u] += (float)song[f * 2u + 1u] * volume->now;
-        send[f] += (float)effect[f] * volume->now;
+        chunk->mix[f * 2u] += (float)song[f * 2u] * volume->now;
+        chunk->mix[f * 2u + 1u] += (float)song[f * 2u + 1u] * volume->now;
+        chunk->send[f] += (float)effect[f] * volume->now;
     }
 }
 
@@ -1504,27 +1549,52 @@ static void settle(S_Mixer *m)
 }
 
 /**
+ * Ends one chunk of a bus: adds what tails cut short left behind and the echo, and brings the sum to a full scale of 1.0.
+ *
+ * @param bus The bus.
+ * @param glide_frames The frames over which a cut tail falls to silence.
+ * @param chunk The chunk, mixed.
+ * @param frames The frame count, at most CHUNK_FRAMES.
+ */
+static void finish_bus(Bus *bus, float glide_frames, BusChunk *chunk, size_t frames)
+{
+    for (size_t f = 0; f < frames; f++) {
+        float *frame = &chunk->mix[f * 2u];
+        if (bus->cut_left) {
+            const float share = (float)--bus->cut_left / glide_frames;
+            frame[0] += bus->cut.left * share;
+            frame[1] += bus->cut.right * share;
+            chunk->send[f] += bus->cut.send * share;
+        }
+        const float wet = S_ReverbSample(bus->reverb, chunk->send[f]);
+        frame[0] = (frame[0] + wet) / FULL_SCALE_16;
+        frame[1] = (frame[1] + wet) / FULL_SCALE_16;
+    }
+}
+
+/**
  * Mixes the next chunk. Chunks end on a grid of the mixer clock, so a glide steps at the same frames however the pulls are
  * cut.
  *
  * @param m The mixer.
- * @param out Receives interleaved stereo frames where 1.0 is full scale, room for CHUNK_FRAMES of them.
+ * @param out The two buses.
+ * @param at The frame of the buses where the chunk goes, with room for CHUNK_FRAMES or for most.
  * @param most The most frames to mix, above 0.
  * @return The frames mixed.
  */
-static size_t mix_chunk(S_Mixer *m, float *out, size_t most)
+static size_t mix_chunk(S_Mixer *m, const S_Buses *out, size_t at, size_t most)
 {
     const size_t room = CHUNK_FRAMES - (size_t)(m->clock % CHUNK_FRAMES);
     const size_t n = most < room ? most : room;
-    float send[CHUNK_FRAMES] = {0};
-    memset(out, 0, n * 2u * sizeof out[0]);
-    mix_voices(m, out, send, n);
-    mix_music(m, out, send, n);
-    for (size_t i = 0; i < n; i++) {
-        const float wet = S_ReverbSample(m->reverb, send[i]);
-        out[i * 2u] = (out[i * 2u] + wet) / FULL_SCALE_16;
-        out[i * 2u + 1u] = (out[i * 2u + 1u] + wet) / FULL_SCALE_16;
-    }
+    const uint32_t glide_total = m->rate / RELEASE_PER_SECOND;
+    const float glide_frames = (float)glide_total;
+    BusChunk chunks[BUS_COUNT] = {[BUS_GAME] = {.mix = out->game + at * 2u}, [BUS_MUSIC] = {.mix = out->music + at * 2u}};
+    for (size_t i = 0; i < BUS_COUNT; i++)
+        memset(chunks[i].mix, 0, n * 2u * sizeof chunks[i].mix[0]);
+    mix_voices(m, glide_frames, chunks, n);
+    mix_music(m, &chunks[BUS_MUSIC], n);
+    for (size_t i = 0; i < BUS_COUNT; i++)
+        finish_bus(&m->buses[i], glide_frames, &chunks[i], n);
     m->clock += n;
     return n;
 }
@@ -1544,26 +1614,27 @@ static bool can_mix(const S_Mixer *mixer, const void *out, size_t frames)
 }
 
 /**
- * Mixes interleaved stereo frames and leaves them in floats.
+ * Mixes interleaved stereo frames into the two buses and leaves them in floats.
  *
  * @param mixer The mixer.
- * @param out Receives 2 * frames samples where 1.0 is full scale.
+ * @param out Receives 2 * frames samples in each bus, where 1.0 is full scale.
  * @param frames The frame count.
  * @return The frame count or a negative MoTechStatus.
  */
-int S_MixerMixFloat(S_Mixer *mixer, float *out, size_t frames)
+int S_MixerMixFloat(S_Mixer *mixer, const S_Buses *out, size_t frames)
 {
-    if (!can_mix(mixer, out, frames))
+    const bool placed = out && out->game && out->music;
+    if (!placed || !can_mix(mixer, out->game, frames))
         return MOTECH_ERR_INVALID;
     take_commands(mixer);
     for (size_t done = 0; done < frames;)
-        done += mix_chunk(mixer, out + done * 2u, frames - done);
+        done += mix_chunk(mixer, out, done, frames - done);
     settle(mixer);
     return (int)frames;
 }
 
 /**
- * Mixes interleaved stereo frames in 16 bit.
+ * Mixes interleaved stereo frames in 16 bit, both buses in one.
  *
  * @param mixer The mixer.
  * @param out Receives 2 * frames samples.
@@ -1576,10 +1647,13 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         return MOTECH_ERR_INVALID;
     take_commands(mixer);
     int status = MOTECH_OK;
-    float mix[CHUNK_FRAMES * 2];
+    float game[CHUNK_FRAMES * 2];
+    float music[CHUNK_FRAMES * 2];
+    const S_Buses buses = {.game = game, .music = music};
     for (size_t done = 0; done < frames && status >= 0;) {
-        const size_t n = mix_chunk(mixer, mix, frames - done);
-        status = S_FinalStageRun(&mixer->final, mix, out + done * 2u, n);
+        const size_t n = mix_chunk(mixer, &buses, 0, frames - done);
+        S_BusAdd(game, music, n);
+        status = S_FinalStageRun(&mixer->final, game, out + done * 2u, n);
         done += n;
     }
     settle(mixer);

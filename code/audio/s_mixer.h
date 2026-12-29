@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "audio/s_midi.h"
+#include "audio/s_sample.h"
 #include "motech/audio.h"
 #include "motech/cvar.h"
 
@@ -237,17 +238,18 @@ int S_MixerMusicStop(S_Mixer *mixer);
 int S_MixerMusicDrain(S_Mixer *mixer);
 
 /**
- * Mixes interleaved stereo frames. Applies every posted command first, then mixes voices and music. Nothing is limited, so
- * the output stage and the limiter after it see the whole mix.
+ * Mixes interleaved stereo frames into two buses. Applies every posted command first, then mixes the songs and the voices of
+ * the music class into the music bus and every other voice into the game bus. Nothing is limited, so the output stage and the
+ * limiter after it see the whole mix.
  * @param mixer The mixer.
- * @param out Receives 2 * frames samples where 1.0 is full scale. A loud mix passes it.
+ * @param out Receives 2 * frames samples in each bus. A loud mix passes full scale.
  * @param frames The frame count.
  * @return The frame count or a negative MoTechStatus.
  */
-int S_MixerMixFloat(S_Mixer *mixer, float *out, size_t frames);
+int S_MixerMixFloat(S_Mixer *mixer, const S_Buses *out, size_t frames);
 
 /**
- * Mixes interleaved stereo frames as S_MixerMixFloat does, limits them and gives them in 16 bit.
+ * Mixes interleaved stereo frames as S_MixerMixFloat does, limits the sum of both buses and gives it in 16 bit.
  * @param mixer The mixer.
  * @param out Receives 2 * frames samples.
  * @param frames The frame count.

@@ -125,14 +125,15 @@ static int api_mix_frames(void *self, int16_t *out, size_t frames)
 }
 
 /**
- * Gives the device the mix on the audio thread, whole and in floats, so the output stage and the limiter come after it.
+ * Gives the device both buses of the mix on the audio thread, whole and in floats, so the output stage and the limiter come
+ * after them.
  *
  * @param self The plugin state.
- * @param out Receives 2 * frames samples.
+ * @param out Receives 2 * frames samples in each bus.
  * @param frames The frame count.
  * @return The frame count or a negative MoTechStatus.
  */
-static int pull_mix(void *self, float *out, size_t frames)
+static int pull_mix(void *self, const S_Buses *out, size_t frames)
 {
     S_Mixer *m = mixer_of(self);
     return m ? S_MixerMixFloat(m, out, frames) : MOTECH_ERR_CONTRACT;

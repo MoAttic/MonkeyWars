@@ -55,8 +55,36 @@ static void note_error(const char *what)
 }
 
 /**
- * Pulls one block of the mix, shapes it for the spatial mode, limits it and queues it. The mix stays in floats up to the
- * limiter, so a crossfeed that adds up past full scale is turned down and not cut.
+ * Joins the two buses in the channels of the stream. The crossfeed of headphones would narrow the stereo image of the music
+ * and color it, so it shapes the game bus alone and the music joins after it. Surround speakers spread both.
+ *
+ * @param device The device.
+ * @param buses The two buses. The game bus is overwritten.
+ * @param shaped Room for the frames in the channels of the output stage.
+ * @param frames The frame count.
+ * @param mix Receives the whole mix, which is the game bus or shaped.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int join(S_OutSdl *device, const S_Buses *buses, float *shaped, size_t frames, float **mix)
+{
+    const bool headphones = device->stage && device->src_channels == 2;
+    *mix = buses->game;
+    if (!headphones)
+        S_BusAdd(buses->game, buses->music, frames);
+    if (!device->stage)
+        return MOTECH_OK;
+    const int staged = motech_spatial_output_apply(device->stage, buses->game, shaped, frames);
+    if (staged < 0)
+        return staged;
+    *mix = shaped;
+    if (headphones)
+        S_BusAdd(shaped, buses->music, frames);
+    return MOTECH_OK;
+}
+
+/**
+ * Pulls one block of both buses, joins them for the spatial mode, limits the sum and queues it. The mix stays in floats up
+ * to the limiter, so a crossfeed that adds up past full scale is turned down and not cut.
  *
  * @param device The device.
  * @param stream The SDL stream.
@@ -65,19 +93,18 @@ static void note_error(const char *what)
  */
 static int feed(S_OutSdl *device, SDL_AudioStream *stream, size_t frames)
 {
-    float stereo[BLOCK_FRAMES * 2];
+    float game[BLOCK_FRAMES * 2];
+    float music[BLOCK_FRAMES * 2];
     float shaped[BLOCK_FRAMES * MAX_CHANNELS];
     int16_t samples[BLOCK_FRAMES * MAX_CHANNELS];
-    const int pulled = device->pull(device->context, stereo, frames);
+    const S_Buses buses = {.game = game, .music = music};
+    const int pulled = device->pull(device->context, &buses, frames);
     if (pulled != (int)frames)
         return pulled < 0 ? pulled : MOTECH_ERR_IO;
-    float *mix = stereo;
-    if (device->stage) {
-        const int staged = motech_spatial_output_apply(device->stage, stereo, shaped, frames);
-        if (staged < 0)
-            return staged;
-        mix = shaped;
-    }
+    float *mix = nullptr;
+    const int joined = join(device, &buses, shaped, frames, &mix);
+    if (joined < 0)
+        return joined;
     const int count = S_FinalStageRun(&device->final, mix, samples, frames);
     if (count < 0)
         return count;

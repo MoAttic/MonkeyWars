@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real s_out_sdl.c over fake SDL calls: every refusal of an open with its cause and what it
- * gives back, the device list, and the pull callback with its crossfeed, surround spread and
- * the way back from a failure. No SDL is linked. */
+ * gives back, the device list, and the pull callback with its crossfeed, which leaves the
+ * music alone, its surround spread and the way back from a failure. No SDL is linked. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -182,19 +182,22 @@ bool SDL_PutAudioStreamData(SDL_AudioStream *stream, const void *buf, int len) {
 
 /** What the pull hands out, and how it misbehaves. */
 typedef struct Source {
-    int16_t left, right;
+    int16_t left, right;             /* of the game bus */
+    int16_t music_left, music_right; /* of the music bus */
     int result; /* 0 to return the frame count */
     int pulls;
     size_t frames;
 } Source;
 
-static int pull(void *self, float *out, size_t frames) {
+static int pull(void *self, const S_Buses *out, size_t frames) {
     Source *source = self;
     source->pulls++;
     source->frames += frames;
     for (size_t i = 0; i < frames; i++) {
-        out[2 * i] = (float)source->left / 32768.0f;
-        out[2 * i + 1] = (float)source->right / 32768.0f;
+        out->game[2 * i] = (float)source->left / 32768.0f;
+        out->game[2 * i + 1] = (float)source->right / 32768.0f;
+        out->music[2 * i] = (float)source->music_left / 32768.0f;
+        out->music[2 * i + 1] = (float)source->music_right / 32768.0f;
     }
     return source->result ? source->result : (int)frames;
 }
@@ -358,6 +361,64 @@ static void want(int additional) {
     sdl.callback(sdl.userdata, &the_stream, additional, additional);
 }
 
+/** Headphones: the music keeps its sides and its level while the game bus gets the crossfeed, and the
+ * one limiter takes the sum of both. */
+static void check_music_on_headphones(void) {
+    reset(2);
+    Source source = {.music_left = 10000};
+    S_OutSdl *device = open_device(2, true, &source);
+    for (int i = 0; i < 8; i++) {
+        want(64);
+        for (size_t f = 0; f < 8; f++)
+            CHECK(sdl.first_put[2 * f] == 10000 && sdl.first_put[2 * f + 1] == 0);
+    }
+    /* a game sound on the left reaches the right ear too, on top of the music there */
+    source = (Source){.left = 10000, .music_right = 5000};
+    want(64);
+    CHECK(sdl.first_put[0] == 7800 && sdl.first_put[1] == 5000);
+    for (int i = 0; i < 4; i++)
+        want(64);
+    CHECK(sdl.first_put[0] == 7800 && sdl.first_put[1] > 7916 && sdl.first_put[1] <= 8000);
+    /* each bus is under the ceiling and their sum is not */
+    source = (Source){.left = 20000, .right = 20000, .music_left = 20000, .music_right = 20000};
+    for (int i = 0; i < 8; i++)
+        want(64);
+    CHECK(sdl.puts == 1 && sdl.put_bytes == 24 * 2 * (int)sizeof(int16_t));
+    for (size_t side = 0; side < 2; side++)
+        CHECK(sdl.first_put[side] >= 31654 && sdl.first_put[side] <= 31655);
+    S_OutSdlClose(device);
+}
+
+/** Without the crossfeed the two buses play as one: plain stereo adds them up and surround spreads both. */
+static void check_music_elsewhere(void) {
+    reset(2);
+    Source source = {.left = 1000, .right = 500, .music_left = 200, .music_right = 2000};
+    S_OutSdl *device = open_device(0, false, &source);
+    want(64);
+    CHECK(sdl.first_put[0] == 1200 && sdl.first_put[1] == 2500);
+    source = (Source){.left = 20000, .right = 20000, .music_left = 20000, .music_right = 20000};
+    want(64);
+    CHECK(sdl.first_put[0] == 31655 && sdl.first_put[1] == 31655);
+    S_OutSdlClose(device);
+
+    reset(6);
+    source = (Source){.left = 1000, .music_right = 2000};
+    device = open_device(6, true, &source);
+    want(12);
+    const int16_t *f = sdl.first_put;
+    CHECK(f[0] == 1000 && f[1] == 2000 && f[2] == 1050 && f[3] == 0 && f[4] == 500 && f[5] == 1000);
+    S_OutSdlClose(device);
+
+    /* a stereo layout on a wider device is headphones too */
+    reset(6);
+    source = (Source){.music_left = 10000};
+    device = open_device(2, true, &source);
+    want(64);
+    want(64);
+    CHECK(sdl.source.channels == 2 && sdl.first_put[0] == 10000 && sdl.first_put[1] == 0);
+    S_OutSdlClose(device);
+}
+
 static void check_callback(void) {
     reset(2);
     Source source = {.left = 1000, .right = 2000};
@@ -444,6 +505,8 @@ int main(void) {
     check_muted_open();
     check_devices();
     check_callback();
+    check_music_on_headphones();
+    check_music_elsewhere();
     reset(2);
     return 0;
 }

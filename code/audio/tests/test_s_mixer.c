@@ -266,10 +266,129 @@ static void check_limiter(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerMix(m, out, 32) == 32);
     CHECK(out[10] == 31655 && out[11] == 31655);
     float whole[2 * 32];
-    CHECK(S_MixerMixFloat(m, whole, 32) == 32 && whole[10] == 90000.0f / 32768.0f && whole[11] == whole[10]);
-    CHECK(S_MixerMixFloat(m, nullptr, 0) == 0 && S_MixerMixFloat(m, nullptr, 1) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerMixFloat(nullptr, whole, 1) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerMixFloat(m, whole, (size_t)INT_MAX + 1u) == MOTECH_ERR_INVALID);
+    float songs[2 * 32];
+    const S_Buses buses = {.game = whole, .music = songs};
+    CHECK(S_MixerMixFloat(m, &buses, 32) == 32 && whole[10] == 90000.0f / 32768.0f && whole[11] == whole[10]);
+    CHECK(S_MixerMixFloat(m, &buses, 0) == 0 && S_MixerMixFloat(m, nullptr, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMixFloat(m, &(S_Buses){.game = whole}, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMixFloat(m, &(S_Buses){.music = songs}, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMixFloat(nullptr, &buses, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMixFloat(m, &buses, (size_t)INT_MAX + 1u) == MOTECH_ERR_INVALID);
+    S_MixerDestroy(m);
+}
+
+constexpr size_t BUS_FRAMES = 9600; /* long enough for the echo of the song and of the effect */
+
+/* What a run of check_buses plays, and the two buses it hears. */
+typedef struct BusRun {
+    bool song, voices;
+    float game[2 * BUS_FRAMES], music[2 * BUS_FRAMES];
+} BusRun;
+
+/**
+ * Mixes a song that stands on the left and feeds the echo, an effect on the right that feeds it too and a menu cue, or a
+ * part of them.
+ *
+ * @param volume The master volume cvar.
+ * @param level The music volume cvar.
+ * @param run What to play. Receives the buses.
+ */
+static void run_buses(const MoTechCvar *volume, const MoTechCvar *level, BusRun *run)
+{
+    static const uint8_t LEFT_SONG[] = {
+        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+        'M', 'T', 'r', 'k', 0, 0, 0, 21,
+        0x00, 0xb0, 10, 0,
+        0x00, 0xb0, 91, 64,
+        0x00, 0x90, 60, 100,
+        0x81, 0x40, 0x80, 60, 0,
+        0x00, 0xff, 0x2f, 0x00,
+    };
+    static int16_t tone[64] = {9000, -9000, 4000};
+    const MoTechPcm pcm = {tone, 64, 1, 48000};
+    const MoTechPlayDesc effect = {
+        .pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .pan = 1.0f, .loop = true};
+    const MoTechPlayDesc cue = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_UI, .gain = 0.5f, .loop = true};
+    S_Mixer *m = test_mixer(48000, volume, level);
+    S_MidiBank *bank = bank_make();
+    CHECK(m != nullptr && S_MixerSetEffect(m, 0.5f) == MOTECH_OK);
+    if (run->song) {
+        S_MidiSong *song = nullptr;
+        CHECK(S_MidiParse(LEFT_SONG, sizeof LEFT_SONG, &song) == MOTECH_OK);
+        S_MidiSongSetBank(song, bank);
+        CHECK(S_MixerMusicPlay(m, song, 1.0f, false, 0) == MOTECH_OK);
+    }
+    if (run->voices)
+        CHECK(S_MixerPlay(m, &effect) > 0 && S_MixerPlay(m, &cue) > 0);
+    const S_Buses buses = {.game = run->game, .music = run->music};
+    CHECK(S_MixerMixFloat(m, &buses, BUS_FRAMES) == (int)BUS_FRAMES);
+    S_MixerDestroy(m);
+    S_MidiBankFree(bank);
+}
+
+/**
+ * Adds up how loud one side of a bus is.
+ *
+ * @param bus The bus, BUS_FRAMES long.
+ * @param side 0 for left, 1 for right.
+ * @return The sum of the magnitudes.
+ */
+static double side_sum(const float *bus, size_t side)
+{
+    double sum = 0.0;
+    for (size_t f = 0; f < BUS_FRAMES; f++)
+        sum += fabs((double)bus[f * 2u + side]);
+    return sum;
+}
+
+/**
+ * Tells whether two buses hold the same samples.
+ *
+ * @param a A bus, BUS_FRAMES long.
+ * @param b Another one.
+ * @return True when no sample differs.
+ */
+static bool same_bus(const float *a, const float *b)
+{
+    size_t same = 0;
+    while (same < 2 * BUS_FRAMES && a[same] == b[same])
+        same++;
+    return same == 2 * BUS_FRAMES;
+}
+
+/**
+ * A song and its echo sound on the music bus alone and every other voice with its echo on the game bus alone, so neither
+ * changes a sample of the other bus. A voice of the music class joins the songs.
+ *
+ * @param volume The master volume cvar.
+ * @param level The music volume cvar.
+ */
+static void check_buses(const MoTechCvar *volume, const MoTechCvar *level)
+{
+    static BusRun song = {.song = true};
+    static BusRun voices = {.voices = true};
+    static BusRun both = {.song = true, .voices = true};
+    run_buses(volume, level, &song);
+    run_buses(volume, level, &voices);
+    run_buses(volume, level, &both);
+    CHECK(side_sum(song.game, 0) == 0.0 && side_sum(song.game, 1) == 0.0);
+    CHECK(side_sum(voices.music, 0) == 0.0 && side_sum(voices.music, 1) == 0.0);
+    CHECK(side_sum(song.music, 1) > 0.0 && side_sum(song.music, 0) > 1.5 * side_sum(song.music, 1));
+    CHECK(side_sum(voices.game, 1) > side_sum(voices.game, 0));
+    CHECK(same_bus(both.music, song.music));
+    CHECK(same_bus(both.game, voices.game));
+
+    static int16_t flat[64];
+    for (size_t i = 0; i < 64; i++)
+        flat[i] = 8192;
+    const MoTechPcm pcm = {flat, 64, 1, 48000};
+    const MoTechPlayDesc jingle = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_MUSIC, .gain = 1.0f, .pan = -1.0f, .loop = true};
+    float game[2 * 32], music[2 * 32];
+    S_Mixer *m = test_mixer(48000, volume, volume);
+    CHECK(m != nullptr && S_MixerPlay(m, &jingle) > 0);
+    CHECK(S_MixerMixFloat(m, &(S_Buses){.game = game, .music = music}, 32) == 32);
+    for (size_t f = 0; f < 32; f++)
+        CHECK(music[2 * f] == 0.25f && music[2 * f + 1] == 0.0f && game[2 * f] == 0.0f && game[2 * f + 1] == 0.0f);
     S_MixerDestroy(m);
 }
 
@@ -1048,6 +1167,7 @@ int main(void)
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
     check_resample_images(volume, music);
     check_limiter(volume, music);
+    check_buses(volume, music);
     check_restart_guard(volume, music);
     check_no_clicks(volume, music);
     check_stop_fades(volume, music);

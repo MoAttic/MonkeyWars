@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The SDL playback device. Its callback pulls stereo frames from the mixer on the audio thread, shapes them for the
- * speakers, limits them and hands them on in 16 bit.
+ * @module The SDL playback device. Its callback pulls the game bus and the music bus from the mixer on the audio thread,
+ * shapes them for the speakers, limits their sum and hands it on in 16 bit.
  */
 #ifndef S_OUT_SDL_H
 #define S_OUT_SDL_H
@@ -9,12 +9,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "audio/s_sample.h"
+
 /**
- * Fills interleaved stereo frames where 1.0 is full scale. Louder samples are welcome, since the limiter comes later.
+ * Fills both buses of a mix with the next frames.
  * @behavior Returns the frame count or a negative MoTechStatus.
  * @invariant The call is safe on the device thread.
  */
-typedef int (*S_OutPullFn)(void *self, float *out, size_t frames);
+typedef int (*S_OutPullFn)(void *self, const S_Buses *out, size_t frames);
 
 /**
  * An open playback device.
@@ -28,7 +30,7 @@ typedef struct S_OutSdlConfig {
     const char *device; /* a playback device name, or auto for the default device */
     int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must have at least */
     /* Spatial audio: the MoTech output stage, headphones for a stereo layout and surround for a 5.1 or 7.1 layout. Any
-     * other layout refuses it. */
+     * other layout refuses it. Headphones shape the game bus alone, surround spreads both buses over the speakers. */
     bool spatial;
     int frames; /* the device's buffer in sample frames, 0 for the system's own */
     bool muted; /* the stream starts at a gain of 0 */

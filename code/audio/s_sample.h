@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Float to 16 bit sample conversion and the final stage of a stream.
+ * @module The two buses of a mix, float to 16 bit sample conversion and the final stage of a stream.
  */
 #ifndef S_SAMPLE_H
 #define S_SAMPLE_H
@@ -23,6 +23,30 @@ static inline int16_t S_Sample16(float value)
     if (value <= -32768.0f)
         return INT16_MIN;
     return (int16_t)lroundf(value);
+}
+
+/**
+ * The two buses of one mix. Headphones feed each ear the far channel of the game bus too, as a head does, and leave the
+ * music as it was written.
+ * @behavior Each holds interleaved stereo frames where 1.0 is full scale. Louder samples are welcome, since the limiter comes
+ * after the sum of both.
+ * @invariant The two never overlap.
+ */
+typedef struct S_Buses {
+    float *game;  /* effects, voices and menu cues with their echo */
+    float *music; /* songs with their echo */
+} S_Buses;
+
+/**
+ * Adds one stereo bus to another.
+ * @param bus Interleaved stereo frames, added to.
+ * @param more As many frames.
+ * @param frames The frame count.
+ */
+static inline void S_BusAdd(float *bus, const float *more, size_t frames)
+{
+    for (size_t i = 0; i < frames * 2u; i++)
+        bus[i] += more[i];
 }
 
 /**

@@ -80,10 +80,11 @@ static const char *text_of(const char *name)
 }
 
 /** A pull of silence. */
-static int silence(void *self, float *out, size_t frames)
+static int silence(void *self, const S_Buses *out, size_t frames)
 {
     (void)self;
-    memset(out, 0, frames * 2 * sizeof *out);
+    memset(out->game, 0, frames * 2 * sizeof *out->game);
+    memset(out->music, 0, frames * 2 * sizeof *out->music);
     return (int)frames;
 }
 

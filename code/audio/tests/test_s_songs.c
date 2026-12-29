@@ -92,7 +92,7 @@ static bool audible(S_Mixer *mixer, size_t frames)
 
 /**
  * The mixer plays what the MIDI player renders, sample for sample, and runs the share of the song for the effect bus through
- * the one reverb.
+ * the reverb of the music.
  *
  * @param volume The volume cvar, at 1.
  * @param bank The bank.

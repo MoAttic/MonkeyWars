@@ -137,14 +137,15 @@ static const MoTechHost HOST = {.log = no_log,
 
 /** Pulls frames as the device callback does and returns the peak. */
 static int hear(uint64_t *hash, size_t frames, size_t block) {
-    static float mix[1024 * 2];
+    static float mix[1024 * 2], music[1024 * 2];
     static int16_t out[1024 * 2];
     CHECK(pull && block > 0 && block <= 1024);
     int peak = 0;
     while (frames > 0) {
         const size_t n = frames < block ? frames : block;
         det_dirty(out, n);
-        CHECK(pull(pull_context, mix, n) == (int)n);
+        CHECK(pull(pull_context, &(S_Buses){.game = mix, .music = music}, n) == (int)n);
+        S_BusAdd(mix, music, n);
         CHECK(motech_audio_to_pcm16(mix, out, 2 * n) == (int)(2 * n));
         const int loudest = det_fold(hash, out, n);
         peak = loudest > peak ? loudest : peak;

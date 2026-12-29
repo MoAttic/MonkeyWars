@@ -51,6 +51,22 @@ static void every_weapon(void) {
     }
 }
 
+/* What a laid weapon hurts with is another effect than what its weapon throws. Without a row of its own the hit would
+ * count as one of the weapon its owner holds by then. */
+static void laid_weapons(void) {
+    static const struct {
+        uint32_t effect;
+        int32_t weapon;
+        bool blast;
+    } LAID[] = {{1026, 9, false}, {1028, 9, false}, {1035, 19, true}, {1039, 20, true},
+                {1054, 12, true}, {1063, 21, false}, {1084, 9, false}};
+    for (size_t i = 0; i < sizeof LAID / sizeof LAID[0]; i++) {
+        const FighterForceRow *row = FighterForce_OfEffect(LAID[i].effect);
+        CHECK(row != nullptr && row->weapon == LAID[i].weapon && row->force.blast == LAID[i].blast);
+    }
+    CHECK(FighterForce_OfEffect(1035)->force.speed == FighterForce_OfEffect(1034)->force.speed);
+}
+
 static void every_row(void) {
     size_t count = 0;
     const FighterForceRow *rows = FighterForce_Rows(&count);
@@ -84,6 +100,7 @@ static void swings_and_the_rest(void) {
 
 int main(void) {
     every_weapon();
+    laid_weapons();
     every_row();
     swings_and_the_rest();
     return 0;

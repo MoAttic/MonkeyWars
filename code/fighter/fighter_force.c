@@ -36,19 +36,23 @@ static const FighterForceRow ROWS[] = {
     SHOT(1022, 13, 3.0f, 0.2f, 3.0f),      /* Emaciator: the surge */
     SHOT(1023, 15, 4.0f, 0.2f, 4.0f),      /* Chest Burster */
     SHOT(1025, 9, 2.5f, 0.1f, 2.5f),       /* Flare Gun */
+    SHOT(1026, 9, 1.0f, 0.1f, 2.0f),       /* Flare Gun: the flare that burns where it fell */
     SHOT(1027, 9, 4.0f, 0.2f, 4.0f),       /* Flare Gun: the large flare */
+    SHOT(1028, 9, 1.0f, 0.1f, 2.0f),       /* Flare Gun: the large flare as it burns */
     SHOT(1029, 8, 1.2f, 0.0f, 2.0f),       /* Freeze Gun: a frozen fighter hardly flies */
     SHOT(1032, 14, 1.5f, 1.0f, 3.0f),      /* Inflator: up */
-    BLAST(1034, 19, 13.0f, 0.9f),          /* PFM Mine: it goes off from below */
+    BLAST(1034, 19, 13.0f, 0.9f),          /* PFM Mine in flight */
+    BLAST(1035, 19, 13.0f, 0.9f),          /* PFM Mine: the armed one goes off from below */
     SHOT(1036, 21, 2.0f, 0.05f, 4.0f),     /* Sentry Turret */
     SHOT(1038, 20, 3.0f, 0.3f, 3.0f),      /* Iron Claw */
-    BLAST(1039, 20, 4.0f, 0.5f),           /* Iron Claw: its discharge */
+    BLAST(1039, 20, 4.0f, 0.5f),           /* Iron Claw: the open one */
     SHOT(1044, 1, 4.0f, 0.1f, 4.0f),       /* Boomerang */
     SHOT(1046, 7, 5.0f, 0.15f, 7.0f),      /* Plasma Rifle: the charge */
     SHOT(1049, 15, 5.0f, 0.4f, 5.0f),      /* Chest Burster: the second fire */
     BLAST(1051, 8, 4.0f, 0.2f),            /* Freeze Gun: the burst */
     BLAST(1054, 12, 5.0f, 0.4f),           /* Napalm Gel on a wall */
     SHOT(1061, 10, 1.0f, 0.0f, 1.0f),      /* Grenades: the sleeping gas */
+    SHOT(1063, 21, 2.0f, 0.05f, 4.0f),     /* Sentry Turret: what it fires */
     SHOT(1069, 1, 6.0f, 0.15f, 6.0f),      /* Boomerang: the charged throw */
     BLAST(1070, -1, 13.0f, BLAST_LIFT),    /* two more blasts with the fire of 1006 */
     BLAST(1072, -1, 13.0f, BLAST_LIFT),
@@ -57,6 +61,7 @@ static const FighterForceRow ROWS[] = {
     SHOT(1075, 5, 1.8f, 0.05f, 4.5f),      /* Assault Rifle */
     SHOT(1079, 5, 5.0f, 0.1f, 5.0f),       /* Assault Rifle: the aimed shot */
     SHOT(1081, 4, 3.0f, 0.15f, 9.0f),      /* Shotgun: the heavy shell */
+    SHOT(1084, 9, 1.0f, 0.1f, 2.0f),       /* Flare Gun: the large flare as it burns on a body */
     /* What a bot fires with the same weapons. */
     SHOT(1200, 2, 3.5f, 0.05f, 3.5f),
     BLAST(1201, 2, 9.0f, BLAST_LIFT),

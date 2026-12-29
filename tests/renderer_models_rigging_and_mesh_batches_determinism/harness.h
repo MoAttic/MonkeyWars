@@ -29,7 +29,10 @@ typedef struct Rig {
     Pack_Model model;
 } Rig;
 
-/** Fills a rig of parts parts. Every material is untextured, repeats and culls nothing. */
+/**
+ * Fills a rig of parts parts. Every material is untextured, repeats and culls nothing. Each part lies in a plane of its own,
+ * as two parts whose rims meet would get lips (renderer/r_lip.h).
+ */
 void rig_init(Rig *rig, uint32_t parts);
 
 /** Gives a material the images named, which the fake source paints with the colour of each name. */

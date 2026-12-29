@@ -713,7 +713,7 @@ static int fit_gibs(Reader *r)
     GibPartName part = GIB_TORSO;
     GibFault fault = GIB_SOUND;
     if (status == MOTECH_OK) {
-        Pack_GibStance(f, stance);
+        Pack_GibStance(f, &f->model, stance);
         for (uint32_t v = 0; v < f->model.vertex_count; ++v)
             places[v] = Pack_GibPlace(stance[f->model.vertex_bones[v]], f->model.vertices[v].position);
         const GibStand stand = {places, f->model.vertex_bones, f->model.vertex_count, f->model.indices, f->model.index_count};

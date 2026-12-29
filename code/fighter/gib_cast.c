@@ -10,8 +10,6 @@
 
 #include "assets/builtin_art.h"
 
-enum { COSTUMES = 3 };
-
 /* For each part its bounds, a point of its cut and the way of the cut, which has unit length once it is read. The torso has
  * bounds alone. The last row is the raptor. */
 static const GibRegion BODIES[GIB_CAST_BODIES + 1][GIB_PARTS] = {
@@ -219,7 +217,7 @@ static int32_t row_of(const GibWho *who) {
 
 bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
     const int32_t row = row_of(who);
-    if (row < 0 || who->costume >= COSTUMES) {
+    if (row < 0 || who->costume >= GIB_COSTUMES) {
         return false;
     }
     const Stand *stand = row == GIB_CAST_BODIES ? &RAPTOR : &CAST;

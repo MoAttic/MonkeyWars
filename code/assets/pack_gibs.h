@@ -85,10 +85,11 @@ int Pack_GibLabel(const GibStand *stand, const GibSheet *sheet, uint8_t *parts);
 int Pack_GibCheck(const GibStand *stand, const GibSheet *sheet, GibPartName *part, GibFault *fault);
 /**
  * Gives the matrices from the model of a pack character to its stance in rig.json, the standing space of its sheet.
- * @param fighter The character.
+ * @param fighter The character, with its stance.
+ * @param model Its model, with the inverse bind matrices. The game takes it out of the character once it is loaded.
  * @param out Receives a column major matrix for each joint.
  */
-void Pack_GibStance(const Pack_Fighter *fighter, float (*out)[16]);
+void Pack_GibStance(const Pack_Fighter *fighter, const Pack_Model *model, float (*out)[16]);
 /**
  * Moves a place by a column major matrix.
  * @param m The matrix.

@@ -969,10 +969,12 @@ static bool sheet_of(const Fallen *shape, const SharedPlayer *player, GibSheet *
         if (source->gibs == NULL)
             return false;
         *sheet = *source->gibs;
-        Pack_GibStance(source, standing);
+        Pack_GibStance(source, Geometry_ModelPack(shape->key), standing);
         return true;
     }
-    const GibWho who = {.joints = source->joint_count, .body = player->actor.team, .costume = player->record->variant};
+    const GibWho who = {.joints = source->joint_count,
+                        .body = player->actor.team,
+                        .costume = player->record->variant % GIB_COSTUMES}; /* the pictures of a model go round the same way */
     if (!GibCast_Sheet(&who, sheet, standing))
         G_Fatal("Fighter: body %d of %u joints in costume %u has no gib sheet", who.body, who.joints, who.costume);
     return true;

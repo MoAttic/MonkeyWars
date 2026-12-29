@@ -10,12 +10,12 @@
 
 #include "assets/pack_gibs.h"
 
-enum { GIB_CAST_BODIES = 16, GIB_CAST_JOINTS = 22, GIB_RAPTOR_JOINTS = 26 };
+enum { GIB_CAST_BODIES = 16, GIB_CAST_JOINTS = 22, GIB_RAPTOR_JOINTS = 26, GIB_COSTUMES = 3 };
 
 typedef struct GibWho {
     uint32_t joints;  /* of its model: GIB_CAST_JOINTS or GIB_RAPTOR_JOINTS */
     int32_t body;     /* the variant of the model it shows. The raptor has 0 alone */
-    uint32_t costume; /* 0 to 2 */
+    uint32_t costume; /* below GIB_COSTUMES */
 } GibWho;
 
 /**

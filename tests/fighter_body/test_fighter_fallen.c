@@ -34,7 +34,7 @@
 
 double g_tickSeconds = 1.0 / 30.0;
 enum { ROOT, HIP, CHEST, LEG, BONES };
-enum { SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
+enum { SHOWN = BONES - 1, PLAYERS = 3, MODEL_KEY = 77, LOOK = 5, PLAYER_BITS = 0x300000, FRAG_TAG = 999, GIB = 998 };
 
 Shared_World g_world;
 GameSession g_gameSession;
@@ -111,8 +111,8 @@ bool Fighter_ComesApart(const SharedPlayer *player) {
     (void)player;
     return s_comes_apart;
 }
+static const float HEIGHTS[BONES] = {0, 45, 60, 42.5f}; /* where its bones stand */
 bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
-    static const float heights[BONES] = {0, 45, 60, 42.5f};
     Test_Check(who->joints == BONES && who->body == 0 && who->costume == 0, "the body and the costume of who died");
     *sheet = (GibSheet){.owners = {[CHEST] = GIB_HEAD, [LEG] = GIB_LEFT_LEG}, .skin = {.texture = "flesh", .oil = s_machine}};
     for (int part = 0; part < GIB_PARTS; part++)
@@ -120,7 +120,7 @@ bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
     sheet->regions[GIB_LEFT_LEG].point.y = 36;
     sheet->regions[GIB_LEFT_LEG].normal.y = -1;
     for (int b = 0; b < BONES; b++) {
-        const float at[16] = {[0] = 1, [5] = 1, [10] = 1, [13] = heights[b], [15] = 1};
+        const float at[16] = {[0] = 1, [5] = 1, [10] = 1, [13] = HEIGHTS[b], [15] = 1};
         memcpy(standing[b], at, sizeof at);
     }
     return true;
@@ -209,7 +209,11 @@ const Pack_Model *Geometry_ModelPack(uint32_t key) {
     static const uint16_t faces[SIDES] = {0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4,
                                           2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6};
     static const Block flag = {-94, -86, 4};
-    Test_Check(key == MODEL_KEY, "the parts are cut from the model it died in");
+    static float bind[BONES][16];
+    for (int b = 0; b < BONES; b++)
+        bind[b][0] = bind[b][5] = bind[b][10] = bind[b][15] = 1;
+    model.bind = key == MODEL_KEY ? NULL : bind; /* of a pack character alone */
+    Test_Check(key == MODEL_KEY || key == GEOMETRY_PACK_KEY + LOOK, "the parts are cut from the model it died in");
     for (uint32_t b = 0; b < PIECES; b++) {
         const Block block = b < SHOWN ? s_blocks[HIP + b] : flag;
         for (uint32_t v = 0; v < CORNERS; v++) {
@@ -325,13 +329,28 @@ static void publish(const float *m, uint32_t bones, uint32_t looked_at) {
         R_InterpGlobalRecord(s_owner, R_INTERP_ACTOR_BONE, i, bones, 0, &m[(size_t)i * 16], R_INTERP_FLAG_NONE);
     s_posed[s_posed_count++] = (Posed){.owner = s_owner, .bone = looked_at, .cut = cut};
 }
+/* The one pack character of the test: the fake model again, with a stance and a sheet of its own and no model in its files, since the
+ * game took that out as it loaded. */
 bool Fighter_DeathOf(SharedPlayer *player, CVector3 before, FighterDeath *out) {
-    (void)player, (void)before, (void)out;
-    G_Fatal("no pack character is in this match");
+    static MoTechPose stance[BONES], now[BONES];
+    static MoTechSkeletonJoint joints[BONES];
+    static GibSheet sheet;
+    static Pack_Fighter files = {.joints = joints, .joint_count = BONES, .stance = stance};
+    static float standing[BONES][16];
+    static int rig; /* only its address counts */
+    (void)before;
+    Test_Check(player->record->look == LOOK, "the pack character of this match");
+    const GibWho who = {.joints = BONES};
+    (void)GibCast_Sheet(&who, &sheet, standing);
+    files.gibs = s_comes_apart ? &sheet : NULL;
+    for (int b = 0; b < BONES; b++)
+        stance[b] = now[b] = (MoTechPose){{0, HEIGHTS[b], 0}, {0, 0, 0, 1}};
+    *out = (FighterDeath){&files, (const FighterRig *)&rig, LOOK, now, now};
+    return true;
 }
 void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uint32_t (*records)[16]) {
-    (void)look, (void)joints, (void)records;
-    G_Fatal("no pack character is in this match");
+    (void)look, (void)joints;
+    memcpy(records, s_bones[0], sizeof s_bones[0]);
 }
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
     static const MoTechVec3 corners[4] = {{-90, 0, -90}, {-90, 0, 90}, {90, 0, 90}, {90, 0, -90}};
@@ -702,6 +721,24 @@ static void check_gibs(void) {
     s_players[0].actor.type = 0;
 }
 
+/* A pack character comes apart by the sheet of its pack, and one without a sheet leaves no part. */
+static void check_pack_gibs(void) {
+    begin();
+    s_gibs = 3;
+    s_records[0].look = LOOK;
+    rocket_kill();
+    (void)draw();
+    Test_Check(s_adopted == 3 && s_part_draws == 3 && s_drawn == 0, "a pack character lies in the parts of its sheet");
+    begin();
+    s_gibs = 3;
+    s_ragdoll = 0;
+    s_records[0].look = LOOK;
+    s_comes_apart = false;
+    rocket_kill();
+    Test_Check(draw() == 0 && s_adopted == 0 && !Fighter_HasFallen(&s_players[0]), "one without a sheet stays whole");
+    s_comes_apart = true;
+}
+
 static R_InterpSample sample_of(const Posed *posed) {
     R_InterpSample sample;
     Test_Check(R_InterpGlobalLookupOwner(posed->owner, R_INTERP_ACTOR_BONE, posed->bone, &sample), "its pose is published");
@@ -1035,6 +1072,7 @@ int main(void) {
     check_life();
     check_none();
     check_gibs();
+    check_pack_gibs();
     check_glide();
     check_blood();
     check_grounded();

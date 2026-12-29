@@ -106,7 +106,7 @@ a part is the same in every death. Each cut is closed by a cap with the gib skin
 picture and a colour of its own. A pack character brings its sheet in [gibs.json](PackCharacters.md#gib-sheet) and stays whole
 without one. Nothing guesses a part from the height of a bone.
 
-Every part bleeds from its own wound as it flies, and the torso bleeds from where the first part left it. Where a part strikes
+Every part bleeds from its own wound as it flies, and the torso bleeds from its largest cut. Where a part strikes
 the level or comes to rest it leaves a mark in the colour of BLOOD. EXTREME leaves larger marks than HIGH and also drips under
 each flying part. BLOOD at NONE leaves no mark, and a machine or CENSORED MODELS leaves dark oil. Embers and ice leave marks in their own colour. OFF and ORIGINAL split nobody
 and leave none, because no blood effect of the cartridge marks the level.

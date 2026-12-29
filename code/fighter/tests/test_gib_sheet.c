@@ -135,7 +135,7 @@ static void check_cast(void) {
     for (int32_t row = 0; row <= GIB_CAST_BODIES; ++row) {
         const bool raptor = row == GIB_CAST_BODIES;
         GibWho who = {.joints = raptor ? GIB_RAPTOR_JOINTS : GIB_CAST_JOINTS, .body = raptor ? 0 : row};
-        for (; who.costume < 3; ++who.costume) {
+        for (; who.costume < GIB_COSTUMES; ++who.costume) {
             Test_Check(GibCast_Sheet(&who, &sheet, standing), "a base character has a sheet");
             Test_Check(sheet.skin.texture[0] != '\0', "and a picture for its cuts");
         }
@@ -178,7 +178,7 @@ static void check_skins(void) {
 
     static float standing[GIB_RAPTOR_JOINTS][16];
     GibSheet sheet;
-    const GibWho strangers[] = {{GIB_CAST_JOINTS, GIB_CAST_BODIES, 0}, {GIB_CAST_JOINTS, -1, 0}, {GIB_CAST_JOINTS, 0, 3},
+    const GibWho strangers[] = {{GIB_CAST_JOINTS, GIB_CAST_BODIES, 0}, {GIB_CAST_JOINTS, -1, 0}, {GIB_CAST_JOINTS, 0, GIB_COSTUMES},
                                 {GIB_RAPTOR_JOINTS, 1, 0},             {6, 0, 0}};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; ++i) {
         Test_Check(!GibCast_Sheet(&strangers[i], &sheet, standing), "nobody else has a sheet");

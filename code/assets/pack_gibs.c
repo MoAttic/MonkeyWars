@@ -278,10 +278,10 @@ int Pack_GibCheck(const GibStand *stand, const GibSheet *sheet, GibPartName *par
     return status;
 }
 
-void Pack_GibStance(const Pack_Fighter *fighter, float (*out)[16]) {
+void Pack_GibStance(const Pack_Fighter *fighter, const Pack_Model *model, float (*out)[16]) {
     static const float units[4][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f}};
     for (uint32_t j = 0; j < fighter->joint_count; ++j) {
-        const float *bind = fighter->model.bind[j]; /* from the model to the joint */
+        const float *bind = model->bind[j]; /* from the model to the joint */
         const MoTechPose *stance = &fighter->stance[j];
         MoTechVec3 columns[4];
         for (size_t c = 0; c < 4; ++c) {

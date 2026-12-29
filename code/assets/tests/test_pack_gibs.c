@@ -140,7 +140,7 @@ static void check_good(void)
     CHECK(NEAR(left->low.x, -0.9f) && NEAR(left->high.x, -0.2f) && NEAR(left->point.x, -0.4f) && NEAR(left->normal.x, -1));
     CHECK(!strcmp(sheet->skin.texture, BUILTIN_FLESH_PICTURE) && !sheet->skin.colored && !sheet->skin.oil);
     float stance[JOINTS][16];
-    Pack_GibStance(&f, stance);
+    Pack_GibStance(&f, &f.model, stance);
     const MoTechVec3 hand = Pack_GibPlace(stance[2], f.model.vertices[5].position);
     CHECK(NEAR(hand.x, -0.7f) && NEAR(hand.y, 1.2f)); /* the clip stands as the rig does, so the skin is where it is */
     Pack_FighterFree(&f);

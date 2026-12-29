@@ -32,17 +32,23 @@ static inline s32 Weapon_IndexOfModelId(s32 id)
     return id >= WEAPON_MODEL_ID_BASE && id - WEAPON_MODEL_ID_BASE < WEAPON_COUNT ? id - WEAPON_MODEL_ID_BASE : -1;
 }
 
-/* Weapon flags 0 to 2 are the melee weapons: the war hammer, the raptor claw and the mite bite. */
-#define WEAPON_LAST_MELEE_INDEX 2
+/* The melee weapons by their weapon flag. The Razor Wind and the Tek Crossbow stand between them, at 1 and 2. */
+enum { WEAPON_MELEE_WARHAMMER = 0, WEAPON_MELEE_RAPTOR_CLAW = 16, WEAPON_MELEE_MITE_BITE = 17 };
 
-/* Whether a model's eight weapon slots hold melee weapons alone: at least one weapon, and none past the melee flags. */
+/* Whether a weapon flag index is that of a melee weapon. */
+static inline int Weapon_IsMelee(s32 weapon)
+{
+    return weapon == WEAPON_MELEE_WARHAMMER || weapon == WEAPON_MELEE_RAPTOR_CLAW || weapon == WEAPON_MELEE_MITE_BITE;
+}
+
+/* Whether a model's eight weapon slots hold melee weapons alone: at least one weapon, and no other kind. */
 static inline int Weapon_SlotsAreMeleeOnly(const s32 *slots, int count)
 {
     int weapons = 0, i;
     for (i = 0; i < count; ++i) {
         const s32 weapon = Weapon_IndexOfModelId(slots[i]);
         if (weapon < 0) continue;
-        if (weapon > WEAPON_LAST_MELEE_INDEX) return 0;
+        if (!Weapon_IsMelee(weapon)) return 0;
         ++weapons;
     }
     return weapons > 0;

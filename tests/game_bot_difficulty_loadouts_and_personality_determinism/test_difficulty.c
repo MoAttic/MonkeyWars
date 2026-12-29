@@ -276,8 +276,26 @@ static void check_even_deal(void) {
     }
 }
 
+/* The Warhammer, the Raptor Claw and the Mite Bite are melee weapons. The Razor Wind and the Tek Crossbow, which stand behind the
+ * Warhammer in the weapon table, are none, alone or beside a melee weapon. */
+static void check_melee_weapons(void) {
+    enum { WARHAMMER = 0, RAZOR_WIND = 1, TEK_CROSSBOW = 2, RAPTOR_CLAW = 16, MITE_BITE = 17 };
+    for (s32 weapon = 0; weapon < WEAPONS; ++weapon) {
+        const bool melee = weapon == WARHAMMER || weapon == RAPTOR_CLAW || weapon == MITE_BITE;
+        const s32 alone[2] = {FIRST_WEAPON_MODEL + weapon, 0};
+        const s32 beside[2] = {FIRST_WEAPON_MODEL + RAPTOR_CLAW, FIRST_WEAPON_MODEL + weapon};
+        Test_Check((Weapon_SlotsAreMeleeOnly(alone, 2) != 0) == melee, "a weapon alone in the slots");
+        Test_Check((Weapon_SlotsAreMeleeOnly(beside, 2) != 0) == melee, "a weapon beside the Raptor Claw");
+    }
+    Test_Check(!Weapon_IsMelee(RAZOR_WIND) && !Weapon_IsMelee(TEK_CROSSBOW), "the Razor Wind and the Tek Crossbow fly");
+    Test_Check(!Weapon_IsMelee(-1) && !Weapon_IsMelee(WEAPONS), "a number outside the table is no melee weapon");
+    const s32 none[2] = {0, 0};
+    Test_Check(!Weapon_SlotsAreMeleeOnly(none, 2), "slots without a weapon are not melee");
+}
+
 static int melee_only(int character) {
-    s32 slots[2] = {FIRST_WEAPON_MODEL + character % 3, 0};
+    static const s32 melee[] = {WEAPON_MELEE_WARHAMMER, WEAPON_MELEE_RAPTOR_CLAW, WEAPON_MELEE_MITE_BITE};
+    s32 slots[2] = {FIRST_WEAPON_MODEL + melee[character % 3], 0};
     if (character % 2 != 0) {
         slots[1] = FIRST_WEAPON_MODEL + 7;
     }
@@ -302,6 +320,7 @@ int main(void) {
     check_match_skill();
     check_quickmatch_tiers();
     check_even_deal();
+    check_melee_weapons();
     check_character_weights();
     return 0;
 }

@@ -86,12 +86,21 @@ typedef struct CmdMusic {
     uint32_t fade_frames; /* how long a song still playing fades out before this one starts */
 } CmdMusic;
 
+/* The volumes the audio side reads. */
+typedef enum Volume : uint32_t {
+    VOLUME_MASTER,
+    VOLUME_SFX,
+    VOLUME_MUSIC,
+    VOLUME_VOICE,
+    VOLUME_COUNT
+} Volume;
+
 /* What a voice adds to the left channel, the right channel and the effect send. */
 typedef struct Weights {
     float left, right, send;
 } Weights;
 
-/* The volume cvars over the music. A change of them glides here, since the transport takes a gain as it is. */
+/* The volumes over the music. A change of them glides here, since the transport takes a gain as it is. */
 typedef struct MusicVolume {
     bool started;   /* a song begins at the volume and glides to every later change */
     uint32_t ramp;  /* the frames until now reaches aim */
@@ -140,7 +149,8 @@ typedef struct Claim {
 
 struct S_Mixer {
     uint32_t rate;
-    S_MixerVolumes volumes;
+    S_MixerVolumes volumes; /* producer only: the thread that sets a cvar is the one that reads it */
+    _Atomic float levels[VOLUME_COUNT]; /* shared: the volumes as the producer read them last, 0 to 1 */
     S_CommandRing ring;
     _Atomic int next_id;                         /* producer only */
     _Atomic int slot_id[MOTECH_AUDIO_MAX_VOICES]; /* shared: 0 when the slot is free */
@@ -348,6 +358,18 @@ static void free_ended_songs(S_Mixer *m)
     }
 }
 
+void S_MixerReadVolumes(S_Mixer *mixer)
+{
+    if (!mixer)
+        return;
+    const MoTechCvar *const cvars[VOLUME_COUNT] = {[VOLUME_MASTER] = mixer->volumes.master,
+                                                   [VOLUME_SFX] = mixer->volumes.sfx,
+                                                   [VOLUME_MUSIC] = mixer->volumes.music,
+                                                   [VOLUME_VOICE] = mixer->volumes.voice};
+    for (size_t i = 0; i < VOLUME_COUNT; i++)
+        atomic_store_explicit(&mixer->levels[i], unit(cvars[i]->value), memory_order_relaxed);
+}
+
 /**
  * Starts the transport of the music with the drain that gives its songs back.
  *
@@ -382,6 +404,7 @@ S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
         return nullptr;
     m->rate = sample_rate;
     m->volumes = *volumes;
+    S_MixerReadVolumes(m);
     m->effect_dry = 1.0f;
     m->reverb = S_ReverbCreate(sample_rate);
     const bool staged = m->reverb && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
@@ -432,17 +455,29 @@ static bool pcm_valid(const MoTechPcm *pcm)
 }
 
 /**
- * Gives the volume cvar of a voice class.
+ * Gives a volume as the producer read it last.
+ *
+ * @param m The mixer.
+ * @param volume Which one.
+ * @return The volume, 0 to 1.
+ */
+static float level_of(const S_Mixer *m, Volume volume)
+{
+    return atomic_load_explicit(&m->levels[volume], memory_order_relaxed);
+}
+
+/**
+ * Gives the volume of a voice class.
  *
  * @param m The mixer.
  * @param audio_class The MoTechAudioClass.
- * @return The cvar.
+ * @return The volume, 0 to 1.
  */
-static const MoTechCvar *class_volume(const S_Mixer *m, uint32_t audio_class)
+static float class_level(const S_Mixer *m, uint32_t audio_class)
 {
     if (audio_class == MOTECH_AUDIO_MUSIC)
-        return m->volumes.music;
-    return audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx;
+        return level_of(m, VOLUME_MUSIC);
+    return level_of(m, audio_class == MOTECH_AUDIO_VOICE ? VOLUME_VOICE : VOLUME_SFX);
 }
 
 /**
@@ -521,7 +556,7 @@ static void remember_start(S_Mixer *m, const MoTechPcm *pcm, const S_Emitter *em
  */
 static MoTechAudioRank rank_of(const S_Mixer *m, const Claim *claim, int id)
 {
-    const float level = unit(claim->gain) * unit(class_volume(m, claim->audio_class)->value);
+    const float level = unit(claim->gain) * class_level(m, claim->audio_class);
     return (MoTechAudioRank){.priority = claim->priority, .level = level, .started = (uint64_t)id};
 }
 
@@ -834,6 +869,14 @@ static size_t free_place(const S_Mixer *mixer)
     while (place < MOTECH_MUSIC_DRAIN_SONGS && mixer->songs[place])
         place++;
     return place;
+}
+
+bool S_MixerMusicRoom(S_Mixer *mixer)
+{
+    if (!mixer)
+        return false;
+    free_ended_songs(mixer);
+    return free_place(mixer) < MOTECH_MUSIC_DRAIN_SONGS && !S_CommandRingFull(&mixer->ring);
 }
 
 /**
@@ -1213,8 +1256,7 @@ static float glide_start(bool started, bool soft, float now, float aim)
 static void aim(const S_Mixer *m, Voice *v)
 {
     const bool music = v->audio_class == MOTECH_AUDIO_MUSIC;
-    const MoTechCvar *own = class_volume(m, v->audio_class);
-    const float g = v->gain * unit(m->volumes.master->value) * unit(own->value);
+    const float g = v->gain * level_of(m, VOLUME_MASTER) * class_level(m, v->audio_class);
     const bool dead = music || v->audio_class == MOTECH_AUDIO_UI; /* music and menu cues sound in no arena */
     const float dry = dead ? 1.0f : m->effect_dry;
     const float wet = dead ? 0.0f : m->effect_wet;
@@ -1388,7 +1430,7 @@ static void mix_music(S_Mixer *m, float *mix, float *send, size_t frames)
         volume->started = false;
         return;
     }
-    const float aim = unit(m->volumes.master->value) * unit(m->volumes.music->value);
+    const float aim = level_of(m, VOLUME_MASTER) * level_of(m, VOLUME_MUSIC);
     if (!volume->started) {
         *volume = (MusicVolume){.started = true, .now = aim, .aim = aim};
     } else if (aim != volume->aim) {

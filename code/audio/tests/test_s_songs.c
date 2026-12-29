@@ -184,12 +184,13 @@ static int pull(void *data)
 
 /**
  * Songs that are replaced, stopped and faded out while another thread mixes come back to the thread that started them, and
- * each is freed once, there and nowhere else.
+ * each is freed once, there and nowhere else. The volume moves on that thread meanwhile.
  *
+ * @param cvars The registry of the volume.
  * @param volume The volume cvar, at 1.
  * @param bank The bank.
  */
-static void check_freed_on_the_game_thread(const MoTechCvar *volume, const S_MidiBank *bank)
+static void check_freed_on_the_game_thread(MoTechCvarRegistry *cvars, const MoTechCvar *volume, const S_MidiBank *bank)
 {
     constexpr size_t PLAYS = 300;
     Device device = {.mixer = test_mixer(RATE, volume, volume)};
@@ -198,6 +199,8 @@ static void check_freed_on_the_game_thread(const MoTechCvar *volume, const S_Mid
     SDL_Thread *thread = SDL_CreateThread(pull, "device", &device);
     CHECK(thread != nullptr);
     for (size_t i = 0; i < PLAYS; i++) {
+        CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, i % 2 ? "1" : "0.5") == MOTECH_OK);
+        S_MixerReadVolumes(device.mixer);
         S_MidiSong *song = song_of(bank);
         int rc = MOTECH_ERR_FULL;
         while ((rc = S_MixerMusicPlay(device.mixer, song, GAIN, i % 2 == 0, (uint32_t)(i % 3))) == MOTECH_ERR_FULL)
@@ -222,7 +225,7 @@ static void check_freed_on_the_game_thread(const MoTechCvar *volume, const S_Mid
 
 /**
  * The mixer takes as many songs as the transport and its drain hold, refuses the next one, which stays with its caller, and
- * takes one again once it mixed. A mixer that goes frees every song it still has.
+ * takes one again once it mixed, as S_MixerMusicRoom tells before each. A mixer that goes frees every song it still has.
  *
  * @param volume The volume cvar, at 1.
  * @param bank The bank.
@@ -233,10 +236,12 @@ static void check_most_songs(const MoTechCvar *volume, const S_MidiBank *bank)
     CHECK(m != nullptr);
     freed = 0;
     for (size_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++)
-        CHECK(S_MixerMusicPlay(m, song_of(bank), GAIN, true, 0) == MOTECH_OK);
+        CHECK(S_MixerMusicRoom(m) && S_MixerMusicPlay(m, song_of(bank), GAIN, true, 0) == MOTECH_OK);
     S_MidiSong *song = song_of(bank);
+    CHECK(!S_MixerMusicRoom(m) && !S_MixerMusicRoom(nullptr));
     CHECK(S_MixerMusicPlay(m, song, GAIN, true, 0) == MOTECH_ERR_FULL && freed == 0);
     (void)audible(m, BLOCK); /* the last song plays, the others were never heard */
+    CHECK(S_MixerMusicRoom(m));
     CHECK(S_MixerMusicPlay(m, song, GAIN, true, 0) == MOTECH_OK && freed == MOTECH_MUSIC_DRAIN_SONGS - 1);
     S_MixerDestroy(m);
     CHECK(freed == MOTECH_MUSIC_DRAIN_SONGS + 1);
@@ -257,7 +262,7 @@ int main(void)
     S_MidiBank *bank = bank_make();
     check_live_render(volume, bank);
     check_over(volume, bank);
-    check_freed_on_the_game_thread(volume, bank);
+    check_freed_on_the_game_thread(cvars, volume, bank);
     check_most_songs(volume, bank);
     S_MidiBankFree(bank);
     motech_cvar_registry_destroy(cvars);

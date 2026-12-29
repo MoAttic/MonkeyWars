@@ -27,7 +27,8 @@ constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: w
 static_assert(S_EVENT_PLAYERS == (int)MOTECH_SPATIAL_MAX_SEATS, "every player has a seat of its own");
 
 typedef struct VoiceRecord {
-    int id; /* 0 when free */
+    int id;        /* 0 when free */
+    bool stopping; /* its owner let it go and the ring had no room for the stop, which stays due */
     float base_gain;
     float base_pitch;
     float pitch; /* what the voice plays at now */
@@ -36,6 +37,20 @@ typedef struct VoiceRecord {
     S_EventSource source; /* where the sound is now, which S_EventsUpdate places again */
     float gain, pan;      /* what the mixer was last told */
 } VoiceRecord;
+
+typedef enum DueKind : uint8_t {
+    DUE_NOTHING = 0,
+    DUE_TRACK,
+    DUE_END
+} DueKind;
+
+/* The music change that found no room, which S_EventsUpdate asks for again. The latest one is the one that counts. */
+typedef struct DueMusic {
+    DueKind kind;
+    bool loop;
+    uint32_t track;
+    float gain;
+} DueMusic;
 
 typedef struct EventState {
     const MoTechHost *host;
@@ -47,6 +62,7 @@ typedef struct EventState {
     bool have_track; /* a numbered track is in force */
     uint32_t track;
     uint32_t track_fade_ms; /* of the last numbered track, 0 before the first */
+    DueMusic due;
     bool packs_loaded;
     S_PackTable pack_table;
 } EventState;
@@ -504,7 +520,7 @@ static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff
  * Finds the record of a voice, freeing records of voices that ended.
  *
  * @param voice The voice id, 0 to take a free record.
- * @return The record or null.
+ * @return The record or null, also for a voice whose stop is due.
  */
 static VoiceRecord *record_of(int voice)
 {
@@ -514,7 +530,7 @@ static VoiceRecord *record_of(int voice)
         if (r->id != 0 && !S_VoiceActive(r->id))
             r->id = 0;
         if (r->id != 0 && r->id == voice)
-            return r;
+            return r->stopping ? nullptr : r;
         if (r->id == 0 && !free_slot)
             free_slot = r;
     }
@@ -662,21 +678,33 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
 }
 
 /**
+ * Posts the stop of a voice and frees its record, unless the ring has no room. Then the record stays and the stop is due.
+ *
+ * @param record The record of a voice.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int post_stop(VoiceRecord *record)
+{
+    const float release_us = (float)record->release_us / record->pitch;
+    const int rc = S_VoiceStop(record->id, (uint32_t)fminf(release_us, RELEASE_MOST_US));
+    record->stopping = rc == MOTECH_ERR_FULL;
+    if (!record->stopping)
+        record->id = 0;
+    return rc;
+}
+
+/**
  * Stops a voice: it falls to silence over the release time of its cue, which the cartridge divides by the pitch.
  *
  * @param voice The voice handle.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_FULL when S_EventsUpdate posts the stop later.
  */
 int S_EventStop(uint32_t voice)
 {
     if (voice == 0 || voice > INT32_MAX)
         return MOTECH_ERR_NOT_FOUND;
     VoiceRecord *record = record_of((int)voice);
-    if (!record)
-        return MOTECH_ERR_NOT_FOUND;
-    record->id = 0;
-    const float release_us = (float)record->release_us / record->pitch;
-    return S_VoiceStop((int)voice, (uint32_t)fminf(release_us, RELEASE_MOST_US));
+    return record ? post_stop(record) : MOTECH_ERR_NOT_FOUND;
 }
 
 /**
@@ -759,25 +787,10 @@ int S_EventSet(uint32_t voice, const S_EventSource *source)
     return set;
 }
 
-/**
- * Places every live positioned voice again.
- */
-void S_EventsUpdate(void)
-{
-    for (size_t i = 0; i < VOICE_RECORDS; i++) {
-        VoiceRecord *record = &events.voices[i];
-        if (record->id == 0 || !record->source.spatial)
-            continue;
-        if (!S_VoiceActive(record->id))
-            record->id = 0;
-        else
-            (void)place_voice(record); /* a voice whose listener is gone keeps its place, and a full ring is tried again */
-    }
-}
-
 void S_EventsTrackLost(void)
 {
     events.have_track = false;
+    events.due = (DueMusic){0};
 }
 
 /**
@@ -787,10 +800,15 @@ void S_EventsTrackLost(void)
  */
 int S_MusicEnd(void)
 {
+    events.due = (DueMusic){0};
     if (!events.have_track)
         return MOTECH_OK;
-    events.have_track = false;
     const int faded = S_MusicFade(0.0f, events.track_fade_ms);
+    if (faded == MOTECH_ERR_FULL) {
+        events.due.kind = DUE_END; /* the track is in force until its fade is posted */
+        return faded;
+    }
+    events.have_track = false;
     return faded == MOTECH_ERR_NOT_FOUND ? MOTECH_OK : faded; /* a track that ended needs no fade */
 }
 
@@ -810,17 +828,15 @@ static int track_missing(uint32_t track, const char *where)
 }
 
 /**
- * Starts a music track.
+ * Starts a music track, or gives the one in force a new gain.
  *
  * @param track The track id.
- * @param gain The gain factor.
+ * @param gain The gain factor, 0 to 1.
  * @param loop True to loop.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_MusicTrack(uint32_t track, float gain, bool loop)
+static int start_track(uint32_t track, float gain, bool loop)
 {
-    if (!isfinite(gain) || gain < 0.0f || gain > 1.0f)
-        return MOTECH_ERR_INVALID;
     if (events.have_track && events.track == track) {
         const int faded = S_MusicFade(gain, 0);
         if (faded != MOTECH_ERR_NOT_FOUND)
@@ -854,4 +870,68 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
     events.track = track;
     events.track_fade_ms = fade_ms;
     return gain == 1.0f ? MOTECH_OK : S_MusicFade(gain, 0);
+}
+
+/**
+ * Starts a music track.
+ *
+ * @param track The track id.
+ * @param gain The gain factor.
+ * @param loop True to loop.
+ * @return MOTECH_OK or a negative MoTechStatus. After MOTECH_ERR_FULL S_EventsUpdate starts it.
+ */
+int S_MusicTrack(uint32_t track, float gain, bool loop)
+{
+    if (!isfinite(gain) || gain < 0.0f || gain > 1.0f)
+        return MOTECH_ERR_INVALID;
+    const int rc = start_track(track, gain, loop);
+    if (rc == MOTECH_ERR_FULL)
+        events.due = (DueMusic){.kind = DUE_TRACK, .loop = loop, .track = track, .gain = gain};
+    else if (rc == MOTECH_OK)
+        events.due = (DueMusic){0};
+    return rc;
+}
+
+/**
+ * Asks again for the music change that found no room. One that fails for another reason now is logged and given up.
+ */
+static void retry_music(void)
+{
+    const DueMusic due = events.due;
+    if (due.kind == DUE_NOTHING)
+        return;
+    const int rc = due.kind == DUE_END ? S_MusicEnd() : S_MusicTrack(due.track, due.gain, due.loop);
+    if (rc == MOTECH_OK || rc == MOTECH_ERR_FULL)
+        return;
+    events.due = (DueMusic){0};
+    char line[96];
+    if (Com_Format(line, sizeof line, "audio: track %u did not start: %s", (unsigned)due.track, motech_status_name(rc)))
+        S_HostLog(events.host, MOTECH_LOG_ERROR, line);
+}
+
+/**
+ * Brings one voice up to date: it posts a stop that is due, else places a positioned voice again.
+ *
+ * @param record The record of a voice.
+ */
+static void update_voice(VoiceRecord *record)
+{
+    if (!S_VoiceActive(record->id))
+        record->id = 0;
+    else if (record->stopping)
+        (void)post_stop(record); /* still refused, it stays due */
+    else if (record->source.spatial)
+        (void)place_voice(record); /* a voice whose listener is gone keeps its place, and a full ring is tried again */
+}
+
+/**
+ * Places every live positioned voice again and posts the stops and the music change that found no room.
+ */
+void S_EventsUpdate(void)
+{
+    for (size_t i = 0; i < VOICE_RECORDS; i++) {
+        if (events.voices[i].id != 0)
+            update_voice(&events.voices[i]);
+    }
+    retry_music();
 }

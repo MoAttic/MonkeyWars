@@ -97,7 +97,7 @@ void G_MusicPlay(uint32_t track);
  * Starts the arena music of a match, which repeats until the match ends. A track that does not start leaves the music in
  * force.
  * @param track Music track id, never 0.
- * @return MOTECH_OK, or the status S_MusicTrack refused it with.
+ * @return MOTECH_OK, also when the track waits for room in the mixer, or the status S_MusicTrack refused it with.
  */
 int G_MusicArena(uint32_t track);
 

@@ -97,7 +97,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);
  * Stops a playing event voice. It falls to silence over the release time of its cue, so the tail of a gun's loop is heard
  * after the trigger is let go. The handle is free at once.
  * @param voice Voice handle returned by S_EventPlay.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_FULL when the command ring has no room. The stop stays due then
+ * and S_EventsUpdate posts it, so no loop is left playing.
  */
 int S_EventStop(uint32_t voice);
 
@@ -120,7 +121,8 @@ int S_EventSet(uint32_t voice, const S_EventSource *source);
 
 /**
  * Places every live positioned voice again from where its source and the listeners are now. The host calls it once a
- * tick, after the cameras set the listeners. A voice whose gain and pan stay the same posts nothing.
+ * tick, after the cameras set the listeners. A voice whose gain and pan stay the same posts nothing. It also posts the
+ * stops and the music change that the full command ring refused.
  */
 void S_EventsUpdate(void);
 
@@ -131,14 +133,15 @@ void S_EventsUpdate(void);
  * @param track Numeric music track identifier.
  * @param gain Linear gain from 0.0 to 1.0, multiplied into the track gain.
  * @param loop True to loop playback continuously. The track loops when this or its loop field is true.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_FULL when the mixer has no room for a change. The change stays
+ * due then and S_EventsUpdate makes it, unless another one is asked for first.
  */
 int S_MusicTrack(uint32_t track, float gain, bool loop);
 
 /**
  * Ends the numbered track in force: it fades out over its own fade time and the next S_MusicTrack starts afresh. Does
  * nothing when no numbered track is in force.
- * @return MOTECH_OK, or MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT from the fade.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT from the fade, or MOTECH_ERR_FULL when S_EventsUpdate makes the fade later.
  */
 int S_MusicEnd(void);
 

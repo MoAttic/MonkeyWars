@@ -12,6 +12,7 @@
 #include "check.h"
 #include "edge_host.h"
 #include "fake_out.h"
+#include "motech/music.h"
 #include "motech/status.h"
 #include "../test_text.h"
 
@@ -46,6 +47,7 @@ static void open_plugin(void) {
     edge_put_tracks();
     CHECK(S_Open(edge_host()) == MOTECH_OK);
     edge_cvar(MOTECH_CVAR_S_VOLUME)->value = 1.0f;
+    S_Frame(); /* hands it to the audio side */
 }
 
 static void close_plugin(void) {
@@ -425,7 +427,100 @@ static void check_rapid_fire_tap(void) {
     close_plugin();
 }
 
+/** A full ring keeps the stop of a loop and the latest music change due until the mixer has room again. */
+static void check_full_ring_loses_nothing(void) {
+    static const char loop[] =
+        "{\"cues\":[{\"id\":7,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":true,\"loop_start\":0,\"loop_end\":4000,"
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0,\"priority\":0}],\"tracks\":["
+        "{\"id\":1,\"path\":\"music/a.mid\",\"gain\":1,\"loop\":true,\"fade_ms\":10},"
+        "{\"id\":2,\"path\":\"music/b.mid\",\"gain\":1,\"loop\":true,\"fade_ms\":10}]}";
+    open_plugin();
+    edge_put("data/audio/cues.json", loop, sizeof loop - 1);
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &flat, &voice) == MOTECH_OK && voice != 0 && audible(1));
+    CHECK(S_MusicTrack(1, 1.0f, true) == MOTECH_OK && S_MusicEnd() == MOTECH_OK);
+    mix(BLOCK);
+    mix(BLOCK);
+    while (S_VoiceGain((int)voice, 1.0f) == MOTECH_OK) {
+    }
+    size_t reads = edge.reads;
+    CHECK(S_EventStop(voice) == MOTECH_ERR_FULL && S_EventStop(voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_MusicTrack(1, 1.0f, true) == MOTECH_ERR_FULL && S_MusicTrack(2, 1.0f, true) == MOTECH_ERR_FULL);
+    S_EventsUpdate();
+    S_Frame();
+    CHECK(S_VoiceActive((int)voice) && edge.reads == reads); /* no song is read while there is no room */
+    mix(BLOCK);
+    S_EventsUpdate();
+    CHECK(edge.reads == reads + 1); /* the latest track alone */
+    mix(BLOCK);
+    CHECK(!S_VoiceActive((int)voice) && audible(4));
+    S_EventsUpdate();
+    CHECK(edge.reads == reads + 1 && S_MusicTrack(2, 1.0f, true) == MOTECH_OK && edge.reads == reads + 1);
+
+    /* the end of the music waits too, and a track asked for meanwhile wins over it */
+    const int held = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 0.0f, 0.0f, true);
+    for (int turn = 0; turn < 2; turn++) {
+        while (S_VoiceGain(held, 0.0f) == MOTECH_OK) {
+        }
+        CHECK(S_MusicEnd() == MOTECH_ERR_FULL);
+        mix(BLOCK);
+        if (turn == 0)
+            CHECK(S_MusicTrack(2, 1.0f, true) == MOTECH_OK);
+        S_EventsUpdate();
+        mix(BLOCK);
+        CHECK(audible(4) == (turn == 0));
+    }
+
+    /* a ninth song in a row finds no room while nothing mixes, and it is the one that plays */
+    for (uint32_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++)
+        CHECK(S_MusicTrack(1 + i % 2, 1.0f, true) == MOTECH_OK);
+    reads = edge.reads;
+    CHECK(S_MusicTrack(1, 1.0f, true) == MOTECH_ERR_FULL && edge.reads == reads);
+    mix(BLOCK);
+    S_EventsUpdate();
+    CHECK(edge.reads == reads + 1 && audible(4) && edge.errors == 0);
+
+    /* a change that fails once there is room is logged and given up */
+    while (S_VoiceGain(held, 0.0f) == MOTECH_OK) {
+    }
+    CHECK(S_MusicTrack(2, 1.0f, true) == MOTECH_ERR_FULL);
+    edge_drop("music/b.mid");
+    mix(BLOCK);
+    S_EventsUpdate();
+    CHECK(edge.errors == 1);
+    S_EventsUpdate();
+    CHECK(edge.errors == 1);
+    close_plugin();
+}
+
+/** A device that fails is logged once and not at each callback, and again after it played for a while. */
+static void check_output_watch(void) {
+    open_plugin();
+    for (int i = 0; i < 100; i++) {
+        fake_out.status = MOTECH_ERR_IO;
+        S_Frame();
+    }
+    CHECK(edge.errors == 1);
+    for (int i = 0; i < 59; i++)
+        S_Frame();
+    fake_out.status = MOTECH_ERR_IO;
+    S_Frame();
+    CHECK(edge.errors == 1); /* the same failure goes on */
+    for (int i = 0; i < 60; i++)
+        S_Frame();
+    fake_out.status = MOTECH_ERR_IO;
+    S_Frame();
+    CHECK(edge.errors == 2);
+    fake_out.status = MOTECH_ERR_CONTRACT;
+    S_Frame();
+    CHECK(edge.errors == 2 && strstr(edge.last_error, "output failed") != nullptr);
+    close_plugin();
+}
+
 int main(void) {
+    check_full_ring_loses_nothing();
+    check_output_watch();
     check_rapid_fire_tap();
     check_menu_cue_over_a_hold();
     check_values();

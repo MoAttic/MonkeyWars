@@ -47,6 +47,7 @@ static void open_plugin(void) {
     edge_put_wav("audio/a.wav", 4000, 1000);
     CHECK(S_Open(edge_host()) == MOTECH_OK);
     edge_cvar(MOTECH_CVAR_S_VOLUME)->value = 1.0f;
+    S_Frame(); /* hands it to the audio side */
 }
 
 static void close_plugin(void) {

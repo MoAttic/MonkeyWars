@@ -175,8 +175,9 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
 int S_MusicStop(void);
 
 /**
- * Frees the songs that are over and logs a song that failed. The game calls it once a tick, on the thread that starts the
- * songs, so the audio thread never frees one.
+ * Hands the volume cvars to the audio side, frees the songs that are over and logs a song or a playback device that failed.
+ * The game calls it once a tick, on the thread that sets the cvars and starts the songs, so the audio thread reads no cvar
+ * and frees no song. A device that failed is tried again by its own callback.
  */
 void S_Frame(void);
 

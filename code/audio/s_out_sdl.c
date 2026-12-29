@@ -20,7 +20,7 @@ struct S_OutSdl {
     SDL_AudioStream *stream;
     S_OutPullFn pull;
     void *context;
-    _Atomic int status;
+    _Atomic int status; /* the first failure of the callback not yet told, MOTECH_OK for none */
     MoTechSpatialOutput *stage; /* the output stage of spatial audio, null without it */
     S_FinalStage final;         /* the limiter and the conversion after it */
     int src_channels;  /* channels of the stream the callback feeds: 2, or those of the output stage */
@@ -85,7 +85,8 @@ static int feed(S_OutSdl *device, SDL_AudioStream *stream, size_t frames)
 }
 
 /**
- * The SDL pull callback: feeds the stream the frames the device wants.
+ * The SDL pull callback: feeds the stream the frames the device wants. After a failure SDL plays silence for what is
+ * missing and the next call tries again, so the mixer keeps taking its commands.
  *
  * @param userdata The S_OutSdl.
  * @param stream The SDL stream.
@@ -96,7 +97,7 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
 {
     (void)total;
     S_OutSdl *device = userdata;
-    if (additional <= 0 || atomic_load_explicit(&device->status, memory_order_acquire) != MOTECH_OK)
+    if (additional <= 0)
         return;
     const size_t frame_bytes = (size_t)device->src_channels * sizeof(int16_t);
     size_t frames = ((size_t)additional + frame_bytes - 1) / frame_bytes + RESAMPLER_AHEAD;
@@ -104,7 +105,9 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
         const size_t count = frames < BLOCK_FRAMES ? frames : BLOCK_FRAMES;
         const int fed = feed(device, stream, count);
         if (fed != MOTECH_OK) {
-            atomic_store_explicit(&device->status, fed, memory_order_release);
+            int none = MOTECH_OK;
+            atomic_compare_exchange_strong_explicit(&device->status, &none, fed, memory_order_acq_rel,
+                                                    memory_order_acquire);
             return;
         }
         frames -= count;
@@ -379,14 +382,14 @@ void S_OutSdlClose(S_OutSdl *device)
 }
 
 /**
- * Reports the last pull result.
+ * Takes the first failure of the callback since the last call.
  *
  * @param device The device.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_OutSdlStatus(const S_OutSdl *device)
+int S_OutSdlStatus(S_OutSdl *device)
 {
-    return device ? atomic_load_explicit(&device->status, memory_order_acquire) : MOTECH_ERR_INVALID;
+    return device ? atomic_exchange_explicit(&device->status, MOTECH_OK, memory_order_acq_rel) : MOTECH_ERR_INVALID;
 }
 
 /**

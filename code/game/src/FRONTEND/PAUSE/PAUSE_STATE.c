@@ -20,9 +20,15 @@ static bool s_world_hold;
 static bool s_audio_held;
 static uint64_t s_rumble_cuts_seen;
 
-/** Holds or releases the gameplay sounds. A run with no audio device has nothing to hold. */
+/**
+ * Holds or releases the gameplay sounds. A run with no audio device has nothing to hold. A mixer with no room is asked
+ * again at the next change of a reason, and the game tells its reasons on every tick.
+ */
 static void pause_hold_audio(bool held) {
     const int status = S_GameplayHold(held);
+    if (status == MOTECH_ERR_FULL) {
+        return;
+    }
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
         G_Fatal("pause: the gameplay audio hold %d failed with status %d", (int)held, status);
     }

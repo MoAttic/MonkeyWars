@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real s_out_sdl.c over fake SDL calls: every refusal of an open with its cause and what it
  * gives back, the device list, and the pull callback with its crossfeed, surround spread and
- * failure latch. No SDL is linked. */
+ * the way back from a failure. No SDL is linked. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -413,7 +413,7 @@ static void check_callback(void) {
         S_OutSdlClose(device);
     }
 
-    /* a failed pull or put latches its status, and the callback pulls no more */
+    /* a failed pull or put tells its status once, and the next callback pulls again */
     static const struct {
         int result, status;
         bool put_fails;
@@ -426,10 +426,14 @@ static void check_callback(void) {
         device = open_device(0, false, &source);
         sdl.put_fails = faults[i].put_fails;
         want(4000);
-        CHECK(S_OutSdlStatus(device) == faults[i].status && source.pulls == 1);
-        CHECK(sdl.puts == (faults[i].put_fails ? 1 : 0));
+        CHECK(source.pulls == 1 && sdl.puts == (faults[i].put_fails ? 1 : 0));
         want(4000);
-        CHECK(source.pulls == 1);
+        CHECK(source.pulls == 2);
+        CHECK(S_OutSdlStatus(device) == faults[i].status && S_OutSdlStatus(device) == MOTECH_OK);
+        source = (Source){.left = 1000, .right = 2000};
+        sdl.put_fails = false;
+        want(4000);
+        CHECK(sdl.put_bytes == 4032 && S_OutSdlStatus(device) == MOTECH_OK);
         S_OutSdlClose(device);
     }
 }

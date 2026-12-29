@@ -24,7 +24,7 @@
 
 /**
  * The live volume cvars. The master scales every voice, the others one class each.
- * @behavior Read at every mix, so a change is heard at once.
+ * @behavior S_MixerReadVolumes reads them on the thread that sets them, and the audio side hears its last reading.
  * @invariant No member is null.
  */
 typedef struct S_MixerVolumes {
@@ -68,6 +68,13 @@ typedef struct S_VoiceStart {
  * @return The mixer, or null on bad input or no memory.
  */
 [[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes);
+
+/**
+ * Reads the volume cvars for the audio side. The producer calls it once a tick, so a cvar is never read while another
+ * thread writes it. S_MixerCreate reads them the first time.
+ * @param mixer The mixer, may be null.
+ */
+void S_MixerReadVolumes(S_Mixer *mixer);
 
 /**
  * Destroys a mixer and every song it took. No thread mixes any more.
@@ -204,6 +211,14 @@ int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
  * MOTECH_MUSIC_DRAIN_SONGS songs are not over yet. On a failure the caller keeps the song.
  */
 int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *midi, float gain, bool loop, uint32_t fade_ms);
+
+/**
+ * Tells whether S_MixerMusicPlay has room for one more song, so a caller need not load one for nothing. Only the producer
+ * takes room, so the answer holds until its next call.
+ * @param mixer The mixer.
+ * @return False when the ring is full, MOTECH_MUSIC_DRAIN_SONGS songs are not over yet or there is no mixer.
+ */
+bool S_MixerMusicRoom(S_Mixer *mixer);
 
 /**
  * Stops the song over a few milliseconds and drops one that waits. A song that already fades out for the waiting one keeps

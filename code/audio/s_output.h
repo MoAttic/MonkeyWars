@@ -38,6 +38,13 @@ typedef struct S_Output S_Output;
 void S_OutputClose(S_Output *output);
 
 /**
+ * Takes the first failure of the stream since the last call, see S_OutSdlStatus.
+ * @param output The backend.
+ * @return MOTECH_OK, the status of the failure, or MOTECH_ERR_INVALID when no stream is open.
+ */
+int S_OutputStatus(S_Output *output);
+
+/**
  * Gives the table the audio options drive.
  * @param output The backend.
  * @return The table, valid as long as the backend, or null without one.

@@ -168,6 +168,11 @@ int S_OutputOpen(S_Output **out, uint32_t sample_rate, S_OutPullFn pull, void *c
     return MOTECH_OK;
 }
 
+int S_OutputStatus(S_Output *output)
+{
+    return S_OutSdlStatus(output ? output->stream : nullptr);
+}
+
 void S_OutputClose(S_Output *output)
 {
     if (!output)

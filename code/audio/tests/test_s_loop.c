@@ -298,6 +298,7 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
                 CHECK(S_MixerMusicFade(m, 0.0f, 0) == MOTECH_OK);
             if (seam == SEAM_VOLUME)
                 CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);
+            S_MixerReadVolumes(m);
             if (seam == SEAM_REPLACE)
                 CHECK(S_MixerMusicPlay(m, parse(&f, bank), LEVEL, true, 0) == MOTECH_OK);
             if (seam == SEAM_STOP)
@@ -310,6 +311,7 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
                 CHECK(S_MixerMusicPlay(m, parse(&f, bank), LEVEL, true, 0) == MOTECH_OK);
             if (seam == SEAM_VOLUME)
                 CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
+            S_MixerReadVolumes(m);
             CHECK(S_MixerMix(m, out + 2 * (lead + REST), REST) == (int)REST);
             for (size_t i = 1; i < lead + 2 * REST; i++) {
                 const int step = abs(out[2 * i] - out[2 * (i - 1)]);

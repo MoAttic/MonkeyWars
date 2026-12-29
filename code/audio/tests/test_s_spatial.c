@@ -90,6 +90,8 @@ int S_VoicePitch(int voice, float pitch)
 int S_VoiceStop(int voice, uint32_t release_us)
 {
     (void)release_us;
+    if (ring_full)
+        return MOTECH_ERR_FULL;
     told[voice].live = false;
     return MOTECH_OK;
 }
@@ -291,6 +293,42 @@ static void check_posts_deltas(void)
     S_EventsDetach();
 }
 
+/** A loop whose stop found no room is stopped once there is some, though its owner let the handle go at once. */
+static void check_stop_stays_due(void)
+{
+    open_layer();
+    const uint32_t loop = play_at(0.0f, 0.0f, 500.0f);
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    ring_full = true;
+    CHECK(S_EventStop(loop) == MOTECH_ERR_FULL && told[loop].live);
+    CHECK(S_EventStop(loop) == MOTECH_ERR_NOT_FOUND && S_EventSet(loop, &flat) == MOTECH_ERR_NOT_FOUND);
+    S_EventsUpdate();
+    CHECK(told[loop].live);
+    ring_full = false;
+    commands = 0;
+    S_ListenerSet(0, ORIGIN, EAST);
+    S_EventsUpdate();
+    CHECK(!told[loop].live && commands == 0); /* it is stopped and not placed */
+    S_EventsDetach();
+}
+
+/** A match that clears its seats leaves none that hears, and a sound for one seat asks for that seat. */
+static void check_seats(void)
+{
+    open_layer();
+    S_EventSource source = {.position = {0.0f, 0.0f, 500.0f}, .gain = 1.0f, .pitch = 1.0f, .player = 2, .spatial = true};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_ERR_CONTRACT);
+    S_ListenerSet(2, ORIGIN, EAST);
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && told[voice].pan < -0.99f);
+    S_ListenersClear();
+    source.player = S_EVENT_NEAREST;
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_ERR_CONTRACT);
+    S_ListenerSet(0, ORIGIN, NORTH);
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && told[voice].pan == 0.0f);
+    S_EventsDetach();
+}
+
 /** The feet of the player who listens stay in the middle, and a sound a body away is all to its side. */
 static void check_body_radius(void)
 {
@@ -326,6 +364,8 @@ int main(void)
     check_camera_turn();
     check_moving_source();
     check_posts_deltas();
+    check_stop_stays_due();
+    check_seats();
     check_body_radius();
     return 0;
 }

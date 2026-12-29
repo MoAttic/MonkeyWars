@@ -82,11 +82,13 @@ int S_OutSdlNativeChannels(const S_OutSdl *device);
 void S_OutSdlClose(S_OutSdl *device);
 
 /**
- * Reports the last pull result of the device.
+ * Takes the first failure of the device since the last call. A failure leaves a moment of silence and no more: the next
+ * callback pulls again.
  * @param device The device.
- * @return MOTECH_OK, or the negative status the pull function last returned. The device stops feeding after a failure.
+ * @return MOTECH_OK when every callback fed the device, MOTECH_ERR_INVALID with no device, or the negative status of the
+ * pull function, the output stage or SDL.
  */
-int S_OutSdlStatus(const S_OutSdl *device);
+int S_OutSdlStatus(S_OutSdl *device);
 
 /**
  * Names the last open failure.

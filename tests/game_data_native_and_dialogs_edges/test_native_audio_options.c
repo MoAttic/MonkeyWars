@@ -214,7 +214,14 @@ static void check_music(void) {
     music_status = MOTECH_ERR_CONTRACT;
     G_MusicPlay(3);
     Test_Check(G_MusicCurrent() == 3, "a run with no audio device keeps the track");
+    music_status = MOTECH_ERR_FULL;
+    G_MusicPlay(5);
+    Test_Check(G_MusicCurrent() == 5, "a track that waits for room in the mixer does not end the game");
+    Test_Check(G_MusicArena(6) == MOTECH_OK && G_MusicCurrent() == 6,
+               "nor does the music of an arena, which counts as started");
     music_status = MOTECH_ERR_NOT_FOUND;
+    Test_Check(G_MusicArena(7) == MOTECH_ERR_NOT_FOUND && G_MusicCurrent() == 6,
+               "a missing arena track leaves the music in force");
     fatal_expected = true;
     if (setjmp(fatal_jump) == 0) {
         G_MusicPlay(4);

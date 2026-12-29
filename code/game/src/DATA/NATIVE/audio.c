@@ -172,16 +172,18 @@ void G_MusicPlay(uint32_t track) {
         (void)S_MusicEnd();
         return;
     }
-    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT, and the open named why. Any
-     * other refusal is a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
+    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT, and the open named why. A mixer
+     * with no room answers MOTECH_ERR_FULL, and the event layer starts the track once there is some. Any other refusal is
+     * a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
     const int status = S_MusicTrack(track, 1.0f, track == s_arena_music);
-    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT && status != MOTECH_ERR_FULL) {
         G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
     }
 }
 
 int G_MusicArena(uint32_t track) {
-    const int status = S_MusicTrack(track, 1.0f, true);
+    const int asked = S_MusicTrack(track, 1.0f, true);
+    const int status = asked == MOTECH_ERR_FULL ? MOTECH_OK : asked; /* it starts once the mixer has room */
     if (status == MOTECH_OK || status == MOTECH_ERR_CONTRACT) {
         s_music = track;
         s_arena_music = track;

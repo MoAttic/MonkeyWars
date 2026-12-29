@@ -61,8 +61,12 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity) {
     return 0;
 }
 
-int S_OutSdlStatus(const S_OutSdl *device) {
-    return device ? MOTECH_OK : MOTECH_ERR_INVALID;
+int S_OutSdlStatus(S_OutSdl *device) {
+    if (!device)
+        return MOTECH_ERR_INVALID;
+    const int status = fake_out.status;
+    fake_out.status = MOTECH_OK;
+    return status;
 }
 
 int S_OutSdlNativeChannels(const S_OutSdl *device) {

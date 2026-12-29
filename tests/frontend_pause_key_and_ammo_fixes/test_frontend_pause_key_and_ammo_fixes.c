@@ -71,10 +71,15 @@ int G_PauseSweepTo(int page) {
     return UI_ScreenOpen(page);
 }
 
+static int s_hold_answer; /* what the mixer answers a hold */
+static bool s_hold;       /* the hold it took last */
+
 int S_GameplayHold(bool held) {
-    (void)held;
     s_calls++;
-    return MOTECH_OK;
+    if (s_hold_answer == MOTECH_OK) {
+        s_hold = held;
+    }
+    return s_hold_answer;
 }
 
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {
@@ -205,6 +210,22 @@ static int act(int owner, MwuiActionKind kind, int id) {
     return G_MenuPauseAction(owner, &action);
 }
 
+/** A mixer with no room for the hold does not end the game: the match is paused and the next tick asks again. */
+static void pause_waits_for_room_in_the_mixer(void) {
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    s_hold_answer = MOTECH_ERR_FULL;
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
+    Test_Check(G_MatchPaused() && !s_hold, "the match pauses while the mixer has no room");
+    s_hold_answer = MOTECH_OK;
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, false);
+    Test_Check(s_hold, "the hold is taken once there is room");
+    s_calls = 0;
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, false);
+    Test_Check(s_calls == 0, "and is not asked for again");
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    Test_Check(!s_hold, "the sounds go on with the match");
+}
+
 /** No action, a screen of another slice, a row that is not there and a kind that is not an
  * activation do nothing. */
 static void pause_refuses_what_it_does_not_own(void) {
@@ -291,6 +312,7 @@ static void roster_lookups_stay_in_the_table(void) {
 
 int main(void) {
     G_PauseStateReset();
+    pause_waits_for_room_in_the_mixer();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     roster_lookups_stay_in_the_table();

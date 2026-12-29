@@ -19,6 +19,7 @@
 constexpr uint32_t OUTPUT_RATE = 22050;
 constexpr size_t CACHE_FIRST_ROOM = 256;
 constexpr size_t CACHE_PATH = 128;
+constexpr uint32_t OUTPUT_QUIET_TICKS = 60; /* the output plays again once it went this long without a failure */
 
 typedef struct CachedSound {
     char path[CACHE_PATH];
@@ -44,6 +45,8 @@ typedef struct AudioState {
     const MoTechHost *host;
     S_Mixer *mixer;
     S_Output *output;
+    int output_failure;    /* the failure of the output that was logged and is not over, MOTECH_OK for none */
+    uint32_t output_quiet; /* the ticks since it was last seen */
     MoTechAudioOptions *options;
     S_MidiBank *music_bank; /* the cartridge instruments, loaded when the first song plays */
     size_t pack_bank_count;
@@ -426,18 +429,51 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 }
 
 /**
- * Frees the songs that are over and logs a song that failed.
+ * Logs a failure of the audio side.
+ *
+ * @param what What failed.
+ * @param status Its status.
+ */
+static void log_failure(const char *what, int status)
+{
+    char line[96];
+    if (Com_Format(line, sizeof line, "audio: %s: %s", what, motech_status_name(status)))
+        S_HostLog(state.host, MOTECH_LOG_ERROR, line);
+}
+
+/**
+ * Logs a failure of the output once, however many callbacks it takes, and once more when the output plays again. The game
+ * goes on meanwhile.
+ */
+static void watch_output(void)
+{
+    const int status = S_OutputStatus(state.output);
+    if (status != MOTECH_OK) {
+        if (state.output_failure == MOTECH_OK) {
+            log_failure("the output failed and is tried again", status);
+            state.output_failure = status;
+        }
+        state.output_quiet = 0;
+        return;
+    }
+    if (state.output_failure == MOTECH_OK || ++state.output_quiet < OUTPUT_QUIET_TICKS)
+        return;
+    state.output_failure = MOTECH_OK;
+    S_HostLog(state.host, MOTECH_LOG_INFO, "audio: the output plays again");
+}
+
+/**
+ * Hands the volumes to the audio side, frees the songs that are over and logs what failed there.
  */
 void S_Frame(void)
 {
     if (!state.mixer)
         return;
-    const int status = S_MixerMusicDrain(state.mixer);
-    if (status == MOTECH_OK)
-        return;
-    char line[96];
-    if (Com_Format(line, sizeof line, "audio: a song was cut: %s", motech_status_name(status)))
-        S_HostLog(state.host, MOTECH_LOG_ERROR, line);
+    S_MixerReadVolumes(state.mixer);
+    const int song = S_MixerMusicDrain(state.mixer);
+    if (song != MOTECH_OK)
+        log_failure("a song was cut", song);
+    watch_output();
 }
 
 /**
@@ -556,10 +592,12 @@ int S_MusicLoad(const char *pack)
  * @param gain The linear gain.
  * @param loop True to loop.
  * @param fade_ms How long a song still playing fades out first.
- * @return MOTECH_OK or a negative MoTechStatus.
+ * @return MOTECH_OK or a negative MoTechStatus. MOTECH_ERR_FULL comes before the song is read.
  */
 static int play_song(const S_MidiBank *bank, const char *midi_path, float gain, bool loop, uint32_t fade_ms)
 {
+    if (!S_MixerMusicRoom(state.mixer))
+        return MOTECH_ERR_FULL;
     void *data = nullptr;
     size_t size = 0;
     int rc = state.host->pack_read(state.host, midi_path, &data, &size);
@@ -867,6 +905,8 @@ void S_Close(void)
     state.options = nullptr;
     S_OutputClose(state.output);
     state.output = nullptr;
+    state.output_failure = MOTECH_OK;
+    state.output_quiet = 0;
     S_MixerDestroy(state.mixer);
     state.mixer = nullptr;
     S_MidiBankFree(state.music_bank);

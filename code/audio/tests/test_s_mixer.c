@@ -53,7 +53,7 @@ static int t_gain(void *self, int voice, float gain)
 }
 
 /**
- * Table mix_frames over the mixer.
+ * Table mix_frames over the mixer. One thread sets the volumes and mixes here, so it hands them over first.
  *
  * @param self The mixer.
  * @param out The frames.
@@ -62,6 +62,7 @@ static int t_gain(void *self, int voice, float gain)
  */
 static int t_mix(void *self, int16_t *out, size_t frames)
 {
+    S_MixerReadVolumes(self);
     return S_MixerMix(self, out, frames);
 }
 
@@ -1073,6 +1074,9 @@ int main(void)
     CHECK(S_MixerMusicPlay(songs, song, 1.0f, false, 0) == MOTECH_OK);
     CHECK(audible(songs));
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);
+    CHECK(audible(songs)); /* the audio side hears a volume once the game thread hands it over */
+    S_MixerReadVolumes(songs);
+    S_MixerReadVolumes(nullptr);
     skip_frames(songs, 256); /* the song glides to silence */
     CHECK(!audible(songs));
     CHECK(S_MixerMusicStop(songs) == MOTECH_OK);

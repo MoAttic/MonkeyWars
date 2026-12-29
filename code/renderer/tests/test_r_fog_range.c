@@ -78,7 +78,8 @@ static void test_level_fog(void) {
     R_RigSet(&level);
     Test_Check(close_to(R_FogVisibleRange(FOG_START, NEAR_CLIP, FAR_CLIP), 500.0f + HIDDEN * 2500.0f),
                "the fog of the level ends the view before that of the cartridge");
-    Test_Check(R_FogVisibleRange(FOG_START, NEAR_CLIP, 1000.0f) == 1000.0f, "never past the far plane");
+    const float reach = R_FogVisibleRange(FOG_START, NEAR_CLIP, 1000.0f);
+    Test_Check(reach > 900.0f && reach < 1000.0f, "before a near far plane the fog of the cartridge ends it");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF) && R_FogVisibleRange(FOG_START, NEAR_CLIP, FAR_CLIP) == FAR_CLIP, "Off draws none of it");
 
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "Original");

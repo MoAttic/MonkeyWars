@@ -21,23 +21,41 @@ typedef struct EffectKeys {
     u32 keys[];
 } EffectKeys;
 
+/**
+ * Reads a float whose low half is lost.
+ * @param bits The high half of the float, in the high half of the word.
+ * @return The float.
+ */
 static f32 high_half(u32 bits) {
     f32 value;
     memcpy(&value, &bits, sizeof value);
     return value;
 }
 
-/* The middle of a packed range: the high half of the word is its low end and the low half its width. A mark takes no draw
- * from the stream of the match. */
+/**
+ * Finds the middle of a packed range. A mark takes no draw from the stream of the match.
+ * @param packed The high half of the low end, then the high half of the width.
+ * @return The middle.
+ */
 static f32 range_middle(u32 packed) {
     return high_half(packed & 0xFFFF0000U) + 0.5f * high_half(packed << 16U);
 }
 
+/**
+ * Tells whether a record shows a sprite in the blood color.
+ * @param entry The record, its model resolved.
+ * @return True for a sprite that takes the blood color.
+ */
 static bool is_blood_sprite(const EffectEntry *entry) {
     const bool sprite = entry->rangeModeFlag == 0 && entry->textureId >= 0;
     return sprite && (entry->flags & EFFECT_BLOOD_COLORS) != 0U;
 }
 
+/**
+ * Finds the picture of the blood marks. A pack whose splatter has no blood sprite stops the game.
+ * @param resource The effect pack of the world.
+ * @return The widest sprite of the splatter that takes the blood color.
+ */
 FxBloodPicture Fx_BloodPictureOf(void *resource) {
     FxBloodPicture widest = {0};
     s32 first = 0;

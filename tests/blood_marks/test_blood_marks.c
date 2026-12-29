@@ -12,6 +12,7 @@
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
 #include "TEXTURE/TEXTURE_PALETTE.H"
 #include "blood_pack.h"
+#include "renderer/r_model.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -22,7 +23,7 @@ extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
 extern void Fx_DrawRedParticleQuad(const void *matrix);
 extern Box g_cameraVolumeBounds;
 
-enum { SHIFT_S = 4, SHIFT_T = 5, MARKS = 12 };
+enum { SHIFT_S = 4, SHIFT_T = 6, MARKS = 12 };
 
 typedef struct Record {
     s16 x, y, z;
@@ -193,7 +194,7 @@ static void check_draw(void) {
     Test_Check(seen.draws == MARKS && seen.requests == 1 && seen.unlocks == 1, "one request draws every mark");
     Test_Check(seen.binds == 1, "in one texture");
     Test_Check(seen.impacts == 0, "and no blood shows the impact mark");
-    Test_Check(seen.scale_s == 1U << (7 + SHIFT_S) && seen.scale_t == 1U << (6 + SHIFT_T) && seen.wrap == 1,
+    Test_Check(seen.scale_s == 0x800U && seen.scale_t == 0x1000U && seen.wrap == 1,
                "the half picture is mirrored to a whole one, on its axis alone");
     Test_Check(seen.low == -32768 && seen.high == 0, "over the corners of the sprite quad");
     Test_Check(seen.mix == R_MIX_DUOTONE && seen.prim[0] == 51 && seen.prim[1] == 102 && seen.prim[2] == 153, "in its colour");

@@ -2762,21 +2762,21 @@ static Shown animated_show(R_ModelHandle model, const uint32_t textures[ANIMATED
  */
 static void test_texture_interp(void) {
     static const struct {
-        uint32_t clock;
         double passed;
-        Shown want;
         const char *what;
-    } rows[] = {{0, 0.0, {0, 1, 0.0f}, "the first image starts whole"},
-                {1, 0.0, {0, 1, 0.25f}, "a game frame is a quarter of an image"},
-                {1, 0.5, {0, 1, 0.375f}, "a picture between two game frames has a share of its own"},
-                {3, 0.75, {0, 1, 0.9375f}, "the share grows up to the next image"},
-                {3, 1.0, {1, 2, 0.0f}, "a held frame reaches the next image"},
-                {3, 1.5, {1, 2, 0.125f}, "and fades on from it"},
-                {8, 0.0, {2, 0, 0.0f}, "the last image fades into the first"},
-                {11, 0.5, {2, 0, 0.875f}, "up to its end"},
-                {11, 1.5, {0, 1, 0.125f}, "and past the wrap"},
-                {12, 0.0, {0, 1, 0.0f}, "the next round starts whole"},
-                {UINT32_MAX, 0.0, {0, 1, 0.75f}, "the largest clock is in range"}};
+        Shown want;
+        uint32_t clock;
+    } rows[] = {{0.0, "the first image starts whole", {0, 1, 0.0f}, 0},
+                {0.0, "a game frame is a quarter of an image", {0, 1, 0.25f}, 1},
+                {0.5, "a picture between two game frames has a share of its own", {0, 1, 0.375f}, 1},
+                {0.75, "the share grows up to the next image", {0, 1, 0.9375f}, 3},
+                {1.0, "a held frame reaches the next image", {1, 2, 0.0f}, 3},
+                {1.5, "and fades on from it", {1, 2, 0.125f}, 3},
+                {0.0, "the last image fades into the first", {2, 0, 0.0f}, 8},
+                {0.5, "up to its end", {2, 0, 0.875f}, 11},
+                {1.5, "and past the wrap", {0, 1, 0.125f}, 11},
+                {0.0, "the next round starts whole", {0, 1, 0.0f}, 12},
+                {0.0, "the largest clock is in range", {0, 1, 0.75f}, UINT32_MAX}};
     const R_ModelImageSource source = {.load = animated_load, .release = image_release};
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "a source binds");
     view_with(0, 0.0f, 0.0f);

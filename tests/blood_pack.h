@@ -12,7 +12,10 @@
 #include <stddef.h>
 #include <string.h>
 
-enum { BLOOD_PACK_RECORDS = 5, BLOOD_PACK_WIDE = 2, BLOOD_PACK_TEXTURE = 7, BLOOD_PACK_MIRROR_S = 0x100 };
+enum { BLOOD_PACK_RECORDS = 5, BLOOD_PACK_WIDE = 2, BLOOD_PACK_TEXTURE = 7 };
+
+/** The flag of a picture that is stored as its left half. */
+#define BLOOD_PACK_MIRROR_S 0x100U
 
 /** Half the size of the wide sprite: 20 to 24 by 10, both times 2. */
 static const float BLOOD_PACK_HALF_WIDTH = 44.0f, BLOOD_PACK_HALF_HEIGHT = 20.0f;

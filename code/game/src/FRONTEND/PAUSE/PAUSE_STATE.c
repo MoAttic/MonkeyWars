@@ -72,13 +72,13 @@ static void pause_apply(void) {
     g_gameSession.simFrozen = s_world_hold || outputs.sim_frozen;
     g_gameSession.matchPaused = (s_pause.reasons & (uint32_t)MOTECH_PAUSE_MENU) != 0u;
     g_gameSession.rumbleHeld = !outputs.rumble_allowed;
+    if (outputs.gameplay_audio_hold != s_audio_held) {
+        pause_hold_audio(outputs.gameplay_audio_hold);
+    }
     s_music_left = s_music_left && g_gameSession.matchPaused;
     const bool mute = g_gameSession.matchPaused && !s_music_left;
     if (mute != s_music_muted) {
         pause_mute_music(mute, PAUSE_MUSIC_RAMP_MS);
-    }
-    if (outputs.gameplay_audio_hold != s_audio_held) {
-        pause_hold_audio(outputs.gameplay_audio_hold);
     }
     if (motech_pause_take_rumble_cut(&s_pause, &s_rumble_cuts_seen)) {
         pause_stop_motors();

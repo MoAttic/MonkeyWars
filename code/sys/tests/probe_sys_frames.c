@@ -1,19 +1,40 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen), started with an empty
  * shader cache as on a player's first start: it makes an empty home and cache under the folder it is given, anew for
- * every run, so a warm cache never hides a slow first start. The init prepares
- * its pipeline states, so the first draw of each of them afterwards must be fast. It prints the stage times. It skips when
- * no device opens. */
+ * every run, so a warm cache never hides a slow first start. The init prepares its pipeline states, so drawing each of them
+ * afterwards must make no new pipeline. The engine's clock stands still during the init, so the time budget of the prewarm
+ * never cuts it short on a loaded host. The stage times it prints decide nothing. It skips when no device opens. */
 #include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_public.h"
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_stdinc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The linker sends every call of the engine to the __wrap_ names (cmake/sys_tests.cmake). */
+uint64_t real_nanoseconds(void) __asm__("__real_Sys_Nanoseconds");
+uint64_t wrap_nanoseconds(void) __asm__("__wrap_Sys_Nanoseconds");
+SDL_GPUGraphicsPipeline *real_create_pipeline(SDL_GPUDevice *device, const SDL_GPUGraphicsPipelineCreateInfo *info)
+    __asm__("__real_SDL_CreateGPUGraphicsPipeline");
+SDL_GPUGraphicsPipeline *wrap_create_pipeline(SDL_GPUDevice *device, const SDL_GPUGraphicsPipelineCreateInfo *info)
+    __asm__("__wrap_SDL_CreateGPUGraphicsPipeline");
+
+/** The time the engine's clock stands at, or 0 while it runs. */
+static uint64_t frozen_ns;
+/** The graphics pipelines made so far. */
+static unsigned pipelines_made;
+
+uint64_t wrap_nanoseconds(void) { return frozen_ns ? frozen_ns : real_nanoseconds(); }
+
+SDL_GPUGraphicsPipeline *wrap_create_pipeline(SDL_GPUDevice *device, const SDL_GPUGraphicsPipelineCreateInfo *info) {
+    ++pipelines_made;
+    return real_create_pipeline(device, info);
+}
 
 /** What one draw of every pipeline state took. */
 typedef struct Round {
@@ -231,7 +252,10 @@ int main(int argc, char **argv) {
     }
     const Sys_Config config = {.application_id = "probe-sys-frames", .window_title = "probe", .width = 1920, .height = 1080};
     uint64_t t0 = Sys_Nanoseconds();
-    if (!Sys_Init(&config)) {
+    frozen_ns = t0;
+    const bool started = Sys_Init(&config);
+    frozen_ns = 0;
+    if (!started) {
         puts("probe: no Vulkan device, skipped");
         (void)remove_tree(argv[1]);
         return 77; /* ctest skips on 77 */
@@ -298,24 +322,16 @@ int main(int argc, char **argv) {
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
         (void)fflush(stdout);
     }
-    /* The first draw of each pipeline state: a software device may build the state's shader when it first runs it. */
-    Round first = {0}, second = {0};
-    ok = ok && draw_states(&mesh, &first);
-    printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", first.drawn,
-           (unsigned long long)(first.total / 1000000u), (unsigned long long)(first.worst / 1000000u));
-    /* Init drew every state once, so the first draw of a state here is a cached one. Scale the software Vulkan bound
-     * with the state count. A loaded host passes that bound with prepared states too. The same draws once more tell the two apart: they cost what the first
-     * ones did, where a state that had to be built cost about 19 times as much. */
-    enum { UNPREPARED_FACTOR = 4 };
-    const uint64_t limit_ms = (uint64_t)first.drawn * 60u > 3000u ? (uint64_t)first.drawn * 60u : 3000u;
-    if (ok && first.total > limit_ms * 1000000u) {
-        ok = draw_states(&mesh, &second);
-        printf("probe: a slow host, the same states again total %llu ms\n", (unsigned long long)(second.total / 1000000u));
-        if (first.total > second.total * UNPREPARED_FACTOR) {
-            printf("probe: FAIL, the first draws of %u states took %llu ms: the pipelines were not prepared at init\n",
-                   first.drawn, (unsigned long long)(first.total / 1000000u));
-            ok = false;
-        }
+    /* Init drew every state once, so drawing them all again makes no pipeline. */
+    Round round = {0};
+    const unsigned made_at_init = pipelines_made;
+    ok = ok && draw_states(&mesh, &round);
+    printf("probe: %u states drawn, total %llu ms, worst %llu ms, %u pipelines made at init\n", round.drawn,
+           (unsigned long long)(round.total / 1000000u), (unsigned long long)(round.worst / 1000000u), made_at_init);
+    if (ok && (made_at_init == 0 || pipelines_made != made_at_init)) {
+        printf("probe: FAIL, %u pipelines made at init and %u more by the draws: init did not prepare them\n",
+               made_at_init, pipelines_made - made_at_init);
+        ok = false;
     }
     ok = ok && textures_upload_in_runs(&mesh);
     t0 = Sys_Nanoseconds();

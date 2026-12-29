@@ -75,7 +75,7 @@ int R_ViewSet(int, const float[16], const float[16]) {
     return MOTECH_OK;
 }
 
-int R_ViewStepSet(int, const float[3]) {
+int R_ViewStepSet(int, const float[3], const float[2]) {
     return MOTECH_OK;
 }
 

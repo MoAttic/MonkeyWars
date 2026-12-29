@@ -57,14 +57,14 @@ typedef struct SpawnSpot {
  * tie. With every start place taken it takes a free place on the floor beside one. Only a floor without any such room
  * gives the start place with the most of it.
  *
- * @param pads The start places.
- * @param padCount How many, 1 to SPAWN_PADS_MAX.
+ * @param starts The start places.
+ * @param startCount How many, 1 to SPAWN_PADS_MAX.
  * @param fighters The living fighters in play, the new one left out.
  * @param fighterCount How many.
  * @param arena The arena.
  * @return The place.
  */
-SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFighter *fighters, int fighterCount,
+SpawnSpot SpawnSpacing_Choose(const CVector3 *starts, int startCount, const SpawnFighter *fighters, int fighterCount,
                               const SpawnArena *arena);
 
 /**
@@ -78,23 +78,23 @@ bool G_SpawnCrowded(void);
  * Picks the place of a fighter that comes back into a crowded match.
  *
  * @param player The fighter. Its floor may be changed, so it must be stood on the place next.
- * @param pads The start places.
- * @param padCount How many, 1 to SPAWN_PADS_MAX.
+ * @param starts The start places.
+ * @param startCount How many, 1 to SPAWN_PADS_MAX.
  * @return The place.
  */
-SpawnSpot G_SpawnRespawnSpot(SharedPlayer *player, const CVector3 *pads, int padCount);
+SpawnSpot G_SpawnRespawnSpot(SharedPlayer *player, const CVector3 *starts, int startCount);
 
 /**
  * Picks the place of a fighter while a crowded match is set up. The arena is not whole yet, so no sight line is asked for.
  *
  * @param player The fighter.
- * @param pads The start places.
- * @param padCount How many, 1 to SPAWN_PADS_MAX.
+ * @param starts The start places.
+ * @param startCount How many, 1 to SPAWN_PADS_MAX.
  * @param placed The fighters that have their places.
  * @param places Those places.
  * @param placedCount How many.
  * @return The place.
  */
-SpawnSpot G_SpawnStartSpot(const SharedPlayer *player, const CVector3 *pads, int padCount,
+SpawnSpot G_SpawnStartSpot(const SharedPlayer *player, const CVector3 *starts, int startCount,
                            const SharedPlayer *const *placed, const CVector3 *places, int placedCount);
 #endif

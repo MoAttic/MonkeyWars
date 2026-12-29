@@ -105,12 +105,12 @@ static s16 Scene_SpawnHeading(f32 *heading) {
    in one start place once they outnumber the places. */
 static void place_in_crowd(LevelPlacedActorRecord *rec, SharedPlayer *const *seated, CVector3 *places, s32 index,
                            Shared_Placed *spawns, s32 nspawns) {
-    CVector3 pads[COM_SEAT_MAX];
+    CVector3 starts[COM_SEAT_MAX];
     for (s32 i = 0; i < nspawns; i++) {
-        pads[i] = spawns[i].pos;
+        starts[i] = spawns[i].pos;
     }
     const SpawnSpot spot =
-        G_SpawnStartSpot(seated[index], pads, nspawns, (const SharedPlayer *const *)seated, places, index);
+        G_SpawnStartSpot(seated[index], starts, nspawns, (const SharedPlayer *const *)seated, places, index);
     places[index] = spot.position;
     /* Beside a start place its floor polygon does not hold, so the movement code finds the floor. */
     rec->resource20 = spot.beside ? 0xFFFF : (u16)spawns[spot.pad].pad12;

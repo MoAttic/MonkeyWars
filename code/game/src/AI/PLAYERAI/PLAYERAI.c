@@ -1162,15 +1162,15 @@ void Player_PlacePlayerAt(SharedPlayer *player, CVector3 *place, f32 yaw) {
 /** Stands a player of a crowded match on a free place. False when the arena has no start place of the model. */
 static bool place_in_crowd(SharedPlayer *player, s32 model) {
     Shared_Placed points[SPAWN_PADS_MAX];
-    CVector3 pads[SPAWN_PADS_MAX];
+    CVector3 starts[SPAWN_PADS_MAX];
     const s32 count = Scene_FindPlacedObjectsByKey(&g_world, -1, model, points, SPAWN_PADS_MAX);
     if (count <= 0) {
         return false;
     }
     for (s32 i = 0; i < count; i++) {
-        pads[i] = points[i].pos;
+        starts[i] = points[i].pos;
     }
-    SpawnSpot spot = G_SpawnRespawnSpot(player, pads, count);
+    SpawnSpot spot = G_SpawnRespawnSpot(player, starts, count);
     stand_player(player, &spot.position, points[spot.pad].heading, Scene_FindFloorPolygon(&g_world, &spot.position));
     return true;
 }

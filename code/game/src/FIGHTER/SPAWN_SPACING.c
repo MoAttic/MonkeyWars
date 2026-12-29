@@ -83,18 +83,18 @@ static bool beside(const CVector3 *pad, float x, float z, const SpawnArena *aren
     return true;
 }
 
-SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFighter *fighters, int fighterCount,
+SpawnSpot SpawnSpacing_Choose(const CVector3 *starts, int startCount, const SpawnFighter *fighters, int fighterCount,
                               const SpawnArena *arena) {
     static const float around[8][2] = {{1.0f, 0.0f},  {0.7071f, 0.7071f},   {0.0f, 1.0f},  {-0.7071f, 0.7071f},
                                        {-1.0f, 0.0f}, {-0.7071f, -0.7071f}, {0.0f, -1.0f}, {0.7071f, -0.7071f}};
     float distance[SPAWN_PADS_MAX];
     int order[SPAWN_PADS_MAX];
-    if (padCount > SPAWN_PADS_MAX) {
-        padCount = SPAWN_PADS_MAX;
+    if (startCount > SPAWN_PADS_MAX) {
+        startCount = SPAWN_PADS_MAX;
     }
     /* The farthest from its nearest opponent first, the later one first on a tie. */
-    for (int i = 0; i < padCount; ++i) {
-        distance[i] = nearest_opponent(&pads[i], fighters, fighterCount);
+    for (int i = 0; i < startCount; ++i) {
+        distance[i] = nearest_opponent(&starts[i], fighters, fighterCount);
         int slot = i;
         for (; slot > 0 && distance[order[slot - 1]] <= distance[i]; --slot) {
             order[slot] = order[slot - 1];
@@ -104,9 +104,9 @@ SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFig
 
     int best = -1;
     int bestRank = -1;
-    for (int i = 0; i < padCount && bestRank < SAFE; ++i) {
+    for (int i = 0; i < startCount && bestRank < SAFE; ++i) {
         const int pad = order[i];
-        if (taken(&pads[pad], fighters, fighterCount)) {
+        if (taken(&starts[pad], fighters, fighterCount)) {
             continue;
         }
         const bool contested = distance[pad] < SPAWN_CONTEST_DISTANCE;
@@ -114,7 +114,7 @@ SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFig
         if ((contested ? CONTESTED : SAFE) <= bestRank) {
             continue;
         }
-        const bool seen = watched(&pads[pad], fighters, fighterCount, arena);
+        const bool seen = watched(&starts[pad], fighters, fighterCount, arena);
         const int rank = contested ? (seen ? CONTESTED_SEEN : CONTESTED) : (seen ? SEEN : SAFE);
         if (rank > bestRank) {
             best = pad;
@@ -122,16 +122,16 @@ SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFig
         }
     }
     if (best >= 0) {
-        return (SpawnSpot){pads[best], best, false};
+        return (SpawnSpot){starts[best], best, false};
     }
 
     for (int ring = 1; ring <= SPAWN_RINGS; ++ring) {
         const float radius = (float)ring * SPAWN_RING_DISTANCE;
-        for (int i = 0; i < padCount; ++i) {
+        for (int i = 0; i < startCount; ++i) {
             const int pad = order[i];
             for (int side = 0; side < 8; ++side) {
                 CVector3 at;
-                if (beside(&pads[pad], around[side][0] * radius, around[side][1] * radius, arena, &at) &&
+                if (beside(&starts[pad], around[side][0] * radius, around[side][1] * radius, arena, &at) &&
                     !taken(&at, fighters, fighterCount)) {
                     return (SpawnSpot){at, pad, true};
                 }
@@ -140,12 +140,12 @@ SpawnSpot SpawnSpacing_Choose(const CVector3 *pads, int padCount, const SpawnFig
     }
 
     float room = -1.0f;
-    for (int i = 0; i < padCount; ++i) {
-        const float here = room_at(&pads[order[i]], fighters, fighterCount);
+    for (int i = 0; i < startCount; ++i) {
+        const float here = room_at(&starts[order[i]], fighters, fighterCount);
         if (here > room) {
             room = here;
             best = order[i];
         }
     }
-    return (SpawnSpot){pads[best], best, false};
+    return (SpawnSpot){starts[best], best, false};
 }

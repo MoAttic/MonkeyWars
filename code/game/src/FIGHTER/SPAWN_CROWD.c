@@ -70,7 +70,7 @@ static bool walled_off(void *context, const CVector3 *from, const CVector3 *to) 
     return blocked(crowd->player, *from, *to);
 }
 
-SpawnSpot G_SpawnRespawnSpot(SharedPlayer *player, const CVector3 *pads, int padCount) {
+SpawnSpot G_SpawnRespawnSpot(SharedPlayer *player, const CVector3 *starts, int startCount) {
     Crowd crowd = {.player = player};
     for (SharedPlayer *other = g_transientPlayerList; other != 0 && crowd.count < COM_SEAT_MAX; other = other->next) {
         if (other == player || other->health <= 0) {
@@ -80,10 +80,10 @@ SpawnSpot G_SpawnRespawnSpot(SharedPlayer *player, const CVector3 *pads, int pad
         crowd.fighters[crowd.count++] = (SpawnFighter){other->actor.position0, opponents(player, other)};
     }
     const SpawnArena arena = {floor_under, seen_by, walled_off, &crowd};
-    return SpawnSpacing_Choose(pads, padCount, crowd.fighters, crowd.count, &arena);
+    return SpawnSpacing_Choose(starts, startCount, crowd.fighters, crowd.count, &arena);
 }
 
-SpawnSpot G_SpawnStartSpot(const SharedPlayer *player, const CVector3 *pads, int padCount,
+SpawnSpot G_SpawnStartSpot(const SharedPlayer *player, const CVector3 *starts, int startCount,
                            const SharedPlayer *const *placed, const CVector3 *places, int placedCount) {
     SpawnFighter fighters[COM_SEAT_MAX];
     int count = 0;
@@ -91,5 +91,5 @@ SpawnSpot G_SpawnStartSpot(const SharedPlayer *player, const CVector3 *pads, int
         fighters[count] = (SpawnFighter){places[count], opponents(player, placed[count])};
     }
     const SpawnArena arena = {floor_under, 0, 0, 0};
-    return SpawnSpacing_Choose(pads, padCount, fighters, count, &arena);
+    return SpawnSpacing_Choose(starts, startCount, fighters, count, &arena);
 }

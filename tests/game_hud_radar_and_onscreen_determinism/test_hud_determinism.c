@@ -413,7 +413,50 @@ static size_t marker_at(float x, float y, float z, s32 icon, u8 local) {
     return count_kind(HUD_RECORD_IMAGE);
 }
 
+/** With the third of three views at the left, the centre or the right, each view's reticle and its
+ * projected marker stand in the middle of that view. The point at the origin projects to the middle
+ * of the screen, so both kinds of marker have the same place. */
+static void check_three_player_reticles(void) {
+    static const float third_middle[COM_SPLIT_PLACE_COUNT] = {120.0f, 240.0f, 360.0f};
+    static const s32 icons[] = {700, 100};
+    const SplitGrid grid = {480.0f, 360.0f};
+    int placements = 0;
+    for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+        const SplitCombo *combo = &split_combos[c];
+        if (combo->views != 3) {
+            continue;
+        }
+        Com_ViewRect rects[SPLIT_COMBO_MAX_VIEWS];
+        Split_ComboRects(combo, &grid, rects);
+        for (int v = 0; v < combo->views; ++v) {
+            const float x = rects[v].left + rects[v].width * 0.5f;
+            const float y = rects[v].top + rects[v].height * 0.5f;
+            Test_Check(near_to(x, v == 2 ? third_middle[combo->placement] : v == 0 ? 120.0f : 360.0f) &&
+                           (v == 2) == (y > grid.height * 0.5f),
+                       "each of three views stands where its placement says");
+            for (size_t i = 0; i < sizeof icons / sizeof *icons; ++i) {
+                direct_open(480, 360);
+                g_gameSettings.local = 1;
+                s_cameras[0].viewLeft = rects[v].left;
+                s_cameras[0].viewTop = rects[v].top;
+                s_cameras[0].viewWidth = rects[v].width;
+                s_cameras[0].viewHeight = rects[v].height;
+                CVector3 point = {0.0f, 0.0f, 0.0f};
+                Playerai_DrawProjectedAimIcon(&s_cameras[0], &point, icons[i], 3.0f, 16.0f, 1.0f);
+                direct_close();
+                Test_Check(count_kind(HUD_RECORD_IMAGE) == 1 &&
+                               near_to(nth(HUD_RECORD_IMAGE, 0)->box[0], x - 15.0f) &&
+                               near_to(nth(HUD_RECORD_IMAGE, 0)->box[1], y - 15.0f),
+                           "the reticle and the marker stand in the middle of their view");
+            }
+        }
+        ++placements;
+    }
+    Test_Check(placements == COM_SPLIT_PLACE_COUNT, "left, centre and right are all checked");
+}
+
 static void check_markers(void) {
+    check_three_player_reticles();
     /* The identity projection puts x -1..1 across the 480 by 360 grid. The sprite starts 15 pixels
      * up and left. */
     Test_Check(marker_at(0.5f, 0.5f, 0.0f, 100, 0) == 1, "a point in view is marked");

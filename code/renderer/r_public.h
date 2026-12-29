@@ -124,7 +124,21 @@ typedef struct {
     /* The texture of the normal map, counted from 1 so that zero is a surface with none. It is read with the coordinates and
      * the wrap of the image, by a lit pass only. */
     uint32_t normal_map;
+    /* The two images after texture_index in an animation that fades each image into the next, and their normal maps, counted
+     * from 1. All zero for a surface that shows one image. The list holds the time of the picture (clock_passed), so the same
+     * material shows every picture of a frame (R_MaterialShown). A fade has a normal map on all three images or on none. */
+    uint32_t later_texture[2];
+    uint32_t later_normal[2];
+    float clock_place; /* how far the clock the frame was built with stands into texture_index, 0 to 1 */
+    float clock_rate;  /* images a game frame, at most 1 */
 } R_Material;
+/* What one picture shows of a material: an image, the one it fades into and how much of that one shows, 0 to 1. The normal
+ * maps count from 1 as in R_Material. */
+typedef struct {
+    uint32_t texture, next_texture;
+    uint32_t normal_map, next_normal;
+    float share;
+} R_MaterialImages;
 typedef struct {
     uint32_t wrap_u;
     uint32_t wrap_v;
@@ -370,6 +384,8 @@ typedef struct R_CommandList {
     /* Both nonzero: the passes before the composite pass are drawn at this size in a world target of their own, and the
      * composite pass and those after it in the target. Both zero: every pass is drawn in the target. */
     uint32_t world_width, world_height;
+    /* The game frames, 0 to 2, from the clock the passes were built with to this picture. Fading images move by it. */
+    float clock_passed;
 } R_CommandList;
 
 #ifdef __cplusplus
@@ -384,6 +400,11 @@ void R_BeginKeep(R_CommandList *list, const float clear[4]);
 void R_Free(R_CommandList *list);
 void R_PassInit(R_Pass *pass);
 R_DrawState R_DrawStateFromMaterial(const R_Material *material);
+/* Gives what a picture shows of a material, clock_passed game frames (R_CommandList) after the clock of its frame. A material
+ * with one image shows it whole, next to itself with no share. */
+R_MaterialImages R_MaterialShown(const R_Material *material, float clock_passed);
+/* Gives the one image a shadow is cast through, where no two can mix: the image that shows the most. */
+uint32_t R_MaterialCaster(const R_Material *material, float clock_passed);
 /* Validates a pass but for what its checked mark covers and adds it to the list. A pass joined into the list's own arrays is
  * R_CHECKED_ALL, so R_Validate walks none of them again. A pass on its caller's arrays keeps the mark the caller gave it, and
  * R_Validate checks again what that mark leaves open. */

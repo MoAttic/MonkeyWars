@@ -13,11 +13,20 @@
 #include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
- * (room.zw, OpenGL ES 2.0 alone) and the light of the draw (own_ambient) start. */
-enum { SYS_MATERIAL_FLOATS = 196, SYS_MATERIAL_RIG = 56, SYS_MATERIAL_IMAGE = 182, SYS_MATERIAL_OWN = 184 };
+ * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade) and the size of the next
+ * image (fade.zw, OpenGL ES 2.0 alone) start. */
+enum {
+    SYS_MATERIAL_FLOATS = 200,
+    SYS_MATERIAL_RIG = 56,
+    SYS_MATERIAL_IMAGE = 182,
+    SYS_MATERIAL_OWN = 184,
+    SYS_MATERIAL_FADE = 196,
+    SYS_MATERIAL_NEXT = 198
+};
 
 static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);
-static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FLOATS);
+static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FADE);
+static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_FLOATS);
 
 /**
  * Gives how the shader tells the parts of bodies from walls.

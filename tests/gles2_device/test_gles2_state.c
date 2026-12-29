@@ -63,7 +63,8 @@ static void states(void) {
         float value;
         const char *what;
     } shown[] = {{1, 1, "the alpha compare"}, {7, 1, "the fog"},   {9, 1, "the three point filter"}, {55, 0.25f, "a tint"},
-                 {26, 0.5f, "a tile shift"},  {27, 2, "a shift"}, {8, R_COMBINER_DECAL, "the combiner"}};
+                 {26, 0.5f, "a tile shift"},  {27, 2, "a shift"}, {8, R_COMBINER_DECAL, "the combiner"},
+                 {SYS_MATERIAL_FADE, 0.25f, "a fade"}};
     for (size_t i = 0; i < sizeof shown / sizeof *shown; ++i) {
         plain_block(b);
         b[shown[i].at] = shown[i].value;
@@ -97,13 +98,15 @@ static void lines(void) {
     SysGles2State state = Sys_Gles2StateOf(block);
     Test_Check(Sys_Gles2StateText(text, sizeof text, &state), "the lines are written");
     Test_Check(strncmp(text, "#version 100\n", 13) == 0, "the version line stands first");
-    Test_Check(strstr(text, "RW_STATE_TINT 0.0\n") && strstr(text, "RW_STATE_SHIFT vec2(1.0)\n"),
-               "a draw without a tint and a shift reads neither");
-    state = (SysGles2State){.tint = 1, .shift = 1};
+    Test_Check(strstr(text, "RW_STATE_TINT 0.0\n") && strstr(text, "RW_STATE_SHIFT vec2(1.0)\n") &&
+                   strstr(text, "RW_STATE_FADE 0.0\n"),
+               "a draw without a tint, a shift and a fade reads none");
+    state = (SysGles2State){.tint = 1, .shift = 1, .fade = 1};
     memset(&state.combine, UINT8_MAX, sizeof state.combine);
     state.body = state.combiner = state.compare = state.hard = state.fog = state.fog_mix = state.two_cycle = UINT8_MAX;
     Test_Check(Sys_Gles2StateText(text, sizeof text, &state), "the longest lines fit the buffer");
     Test_Check(strstr(text, "RW_STATE_TINT material.tint.a\n") && strstr(text, "RW_STATE_SHIFT material.extra.zw\n") &&
+                   strstr(text, "RW_STATE_FADE material.fade.x\n") &&
                    strstr(text, "RW_STATE_ALPHA_2 vec4(255.0, 255.0, 255.0, 255.0)\n"),
                "every line is there");
     Test_Check(!Sys_Gles2StateText(text, 40, &state), "a short buffer is refused");
@@ -146,7 +149,7 @@ static void blocks(void) {
     Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 0), "a change of image alone changes no block of the other devices");
-    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_NEAREST && near(block[9], 1), "the three point filter samples by point");
     Test_Check(near(block[11], 0.5f) && near(block[13], 7) && near(block[19], 1) && near(block[12], 0), "the picture and the blend");
     Test_Check(near(block[26], 0.5f) && near(block[27], 2), "the tile shifts");
@@ -154,13 +157,13 @@ static void blocks(void) {
     picture.texture_filter = SYS_TEXTURE_FILTER_HARDWARE;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
-    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_LINEAR && near(block[SYS_MATERIAL_IMAGE], 0), "a hardware filter needs no size");
     state.combiner_mode = R_COMBINER_FXAA;
     pass.composite = true;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
     Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
-    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, &material, &plan, &picture);
+    Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 40) && near(block[SYS_MATERIAL_IMAGE + 1], 30) && near(block[11], 1),
                "the composite reads the world picture and keeps its brightness");
     float camera[SYS_CAMERA_FLOATS];

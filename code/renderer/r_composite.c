@@ -160,6 +160,7 @@ int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32
         return MOTECH_ERR_NOT_FOUND;
     R_BeginKeep(&composite->list, source->clear);
     composite->list.retired_gbi_commands = source->retired_gbi_commands;
+    composite->list.clock_passed = source->clock_passed;
     for (size_t i = 0; i < source->pass_count; ++i)
         if (composite->in_world[i] && !R_SubmitPass(&composite->list, &source->passes[i]))
             return MOTECH_ERR_CONTRACT;

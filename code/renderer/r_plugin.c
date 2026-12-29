@@ -111,6 +111,7 @@ static struct {
     bool latched; /* the open frame holds a late latch camera offset */
     double latch_yaw, latch_pitch; /* the offset in radians, spent when the frame ends */
     float phase; /* where the picture stands between the last two ticks */
+    float clock_passed; /* game frames from the clock of the frame to the picture */
 } frame;
 
 /**
@@ -650,6 +651,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     frame.latched = false;
     frame.phase = 1.0f;
+    frame.clock_passed = 0.0f;
     frame.in_frame = true;
     return MOTECH_OK;
 }
@@ -660,6 +662,15 @@ int R_FramePhaseSet(double phase) {
     if (!(phase >= 0.0 && phase <= 1.0))
         return fail(MOTECH_ERR_INVALID, "the phase of a picture is outside 0 to 1");
     frame.phase = (float)phase;
+    return MOTECH_OK;
+}
+
+int R_FrameClockSet(double passed) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!(passed >= 0.0 && passed <= 2.0))
+        return fail(MOTECH_ERR_INVALID, "the clock of a picture is outside 0 to 2 game frames");
+    frame.clock_passed = (float)passed;
     return MOTECH_OK;
 }
 
@@ -836,6 +847,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     frame.latched = false;
     frame.phase = 1.0f;
+    frame.clock_passed = 0.0f;
     frame.in_frame = true;
     return MOTECH_OK;
 }
@@ -984,6 +996,7 @@ static int build_commands(void) {
     const float clear[4] = {(float)frame.clear.r / 255.0f, (float)frame.clear.g / 255.0f,
                             (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
     R_BeginKeep(&frame.commands, clear);
+    frame.commands.clock_passed = frame.clock_passed;
     const int lights = R_ModelFrameFinish();
     if (lights != MOTECH_OK)
         return lights;

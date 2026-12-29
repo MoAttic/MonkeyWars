@@ -57,6 +57,15 @@ int R_FrameReplay(uint32_t width, uint32_t height);
 int R_FramePhaseSet(double phase);
 
 /**
+ * Sets how many game frames passed from the clock the open frame was built with (R_ModelState clock) to its picture. Materials
+ * that fade one image into the next move by it, in the first picture and in every replay. A frame begun or replayed starts
+ * at 0, the clock itself.
+ * @param passed Game frames, 0 to 2.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a time outside 0 to 2.
+ */
+int R_FrameClockSet(double passed);
+
+/**
  * Sets the late latch camera offset of the open frame: the turn of the view since the world of the frame was built. The
  * offset is applied when the frame is finished, to a copy of every perspective pass that is not held to the camera
  * (R_Pass held), as a turn of its camera in place: yaw about the up axis of the world and pitch about the level axis across

@@ -145,6 +145,12 @@ static struct {
     float toward[3];
 } map_marks;
 
+/* The image, counted from 1, or 0, that every pass of the next frames fades into, and how much of it shows. */
+static struct {
+    uint32_t next;
+    float share;
+} fade_marks;
+
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
 static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t count, uint32_t filter,
                              const char *path, unsigned *width, unsigned *height) {
@@ -183,6 +189,16 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         pass->relief = map_marks.relief;
         pass->lighting = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.6f, 0.6f, 0.6f}};
         memcpy(pass->lighting.diffuse_direction, map_marks.toward, sizeof map_marks.toward);
+    }
+    static R_Material fading;
+    for (size_t i = 0; ok && fade_marks.next && i < list.pass_count; ++i) {
+        R_Pass *pass = &list.passes[i];
+        check(pass->mesh.material_count == 1, "a fading draw has one material");
+        fading = pass->mesh.materials[0];
+        fading.later_texture[0] = fading.later_texture[1] = fade_marks.next;
+        fading.clock_rate = 1.0f;
+        pass->mesh.materials = &fading;
+        list.clock_passed = fade_marks.share;
     }
     if (ok && build->table_changed) {
         R_Mesh resources = R_BuildResources(build);
@@ -360,6 +376,26 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 90, 160, 255, 255, 0, 2, "the kept first texture still draws, yellow bottom right");
         expect_pixel(pixels, w, 190, 128, 0, 255, 255, 2, "the new texture draws, cyan");
         free(pixels);
+    }
+
+    /* An animated texture fades into its next image under the hardware filter and the three point filter: at a texel centre
+     * the pixel is the mix of the two texels, whole at the ends. */
+    for (int three_point = 0; three_point < 2; ++three_point) {
+        const uint32_t filter = three_point ? R_TEXFILTER_THREE_POINT : R_TEXFILTER_HARDWARE;
+        fill_draw(&draw, &textured, three_point ? linear : nearest);
+        for (int quarter = 0; quarter <= 4; ++quarter) {
+            fade_marks.next = 2;
+            fade_marks.share = (float)quarter / 4.0f;
+            snprintf(path, sizeof(path), "%s-fade-%d-%d.ppm", argv[1], three_point, quarter);
+            pixels = render(&build, one, 1, filter, path, &w, &h);
+            fade_marks.next = 0;
+            if (pixels) {
+                const int in = 255 * quarter / 4, out = 255 - in;
+                expect_pixel(pixels, w, w / 4, h / 4, out, in, in, 2, "red fades into cyan");
+                expect_pixel(pixels, w, 3 * w / 4, 3 * h / 4, out, 255, in, 2, "yellow fades into cyan");
+                free(pixels);
+            }
+        }
     }
 
     /* A 3D mesh must never come out black. These are the draws a game makes of its characters and worlds: a lit mesh with

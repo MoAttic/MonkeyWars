@@ -2657,6 +2657,215 @@ static void test_picture_phase(void) {
     R_ModelRelease(model);
 }
 
+/** What one picture of an animated draw shows. */
+typedef struct Shown {
+    uint32_t image, next; /* numbers of the images in the material */
+    float share;
+} Shown;
+
+enum { ANIMATED_IMAGES = 3, ANIMATED_TICKS = 4 };
+
+/**
+ * Registers the fixture's textured part with three images, four game frames each.
+ *
+ * @param interp PACK_INTERP_* of the material.
+ * @param base Receives the texture of the first image. The next two follow it.
+ * @return The model.
+ */
+static R_ModelHandle animated_register(uint32_t interp, uint32_t *base) {
+    static char images[ANIMATED_IMAGES][PACK_IMAGE_PATH_BYTES] = {"images/world/run0.png", "images/world/run1.png",
+                                                                  "images/world/run2.png"};
+    Fixture f;
+    fixture_init(&f);
+    f.materials[1].images = images;
+    f.materials[1].image_count = ANIMATED_IMAGES;
+    f.materials[1].frame_ticks = ANIMATED_TICKS;
+    f.materials[1].interp = interp;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "an animated model registers");
+    R_FramePacket packet = {0};
+    R_ModelState first = plain_state(0);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    frame_open();
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &first) == MOTECH_OK, "the first image draws");
+    frame_close(&packet);
+    *base = packet.list.passes[0].mesh.materials[0].texture_index;
+    R_FramePacketFree(&packet);
+    return model;
+}
+
+/**
+ * Draws the animated part and gives what the picture shows, after a replay of it at the same time.
+ *
+ * @param model Model of animated_register.
+ * @param base Texture of its first image.
+ * @param state Draw state.
+ * @param passed Game frames from the clock of the state to the picture.
+ * @return The images and the share.
+ */
+static Shown animated_show(R_ModelHandle model, uint32_t base, const R_ModelState *state, double passed) {
+    const MoTechRendererApi *api = R_RendererApi();
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_FramePacket packet = {0};
+    frame_open();
+    Test_Check(R_ModelDraw(model, 1, bones, 2, state) == MOTECH_OK, "an animated draw");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK && R_FrameReplay(TARGET, TARGET) == MOTECH_OK &&
+                   R_FrameClockSet(passed) == MOTECH_OK,
+               "a replay at a time of its own");
+    frame_close(&packet);
+    const R_MaterialImages images = R_MaterialShown(&packet.list.passes[0].mesh.materials[0], packet.list.clock_passed);
+    R_FramePacketFree(&packet);
+    return (Shown){.image = images.texture - base, .next = images.next_texture - base, .share = images.share};
+}
+
+/**
+ * An animated texture fades each image into the next by the time of the picture, wraps from the last to the first and never
+ * jumps. With the setting off it steps as the original, and a material's own mode overrides the setting both ways.
+ */
+static void test_texture_interp(void) {
+    static const struct {
+        uint32_t clock;
+        double passed;
+        Shown want;
+        const char *what;
+    } rows[] = {{0, 0.0, {0, 1, 0.0f}, "the first image starts whole"},
+                {1, 0.0, {0, 1, 0.25f}, "a game frame is a quarter of an image"},
+                {1, 0.5, {0, 1, 0.375f}, "a picture between two game frames has a share of its own"},
+                {3, 0.75, {0, 1, 0.9375f}, "the share grows up to the next image"},
+                {3, 1.0, {1, 2, 0.0f}, "a held frame reaches the next image"},
+                {3, 1.5, {1, 2, 0.125f}, "and fades on from it"},
+                {8, 0.0, {2, 0, 0.0f}, "the last image fades into the first"},
+                {11, 0.5, {2, 0, 0.875f}, "up to its end"},
+                {11, 1.5, {0, 1, 0.125f}, "and past the wrap"},
+                {12, 0.0, {0, 1, 0.0f}, "the next round starts whole"},
+                {UINT32_MAX, 0.0, {0, 1, 0.75f}, "the largest clock is in range"}};
+    const R_ModelImageSource source = {.load = image_load, .release = image_release};
+    Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "a source binds");
+    uint32_t base[3];
+    const R_ModelHandle models[3] = {animated_register(PACK_INTERP_AUTO, &base[0]), animated_register(PACK_INTERP_BLEND, &base[1]),
+                                     animated_register(PACK_INTERP_STEP, &base[2])};
+    view_with(0, 0.0f, 0.0f);
+    R_ModelState s = plain_state(0);
+    for (int on = 0; on < 2; ++on) {
+        R_ModelTextureInterpSet(on != 0);
+        for (size_t m = 0; m < 3; ++m) {
+            const bool fades = m == PACK_INTERP_BLEND || (m == PACK_INTERP_AUTO && on != 0);
+            for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+                s.variation = R_VARIATION_CYCLE;
+                s.clock = rows[i].clock;
+                const Shown got = animated_show(models[m], base[m], &s, rows[i].passed);
+                const uint32_t step = rows[i].clock / ANIMATED_TICKS % ANIMATED_IMAGES;
+                if (fades)
+                    Test_Check(got.image == rows[i].want.image && got.next == rows[i].want.next && near(got.share, rows[i].want.share),
+                               rows[i].what);
+                else
+                    Test_Check(got.image == step && got.next == step && got.share == 0.0f,
+                               "a stepped texture shows the one image of its clock, whatever the time of the picture");
+            }
+            s.variation = 2;
+            const Shown named = animated_show(models[m], base[m], &s, 1.5);
+            Test_Check(named.image == 2 && named.share == 0.0f, "a draw that names its image shows it whole");
+        }
+    }
+
+    /* Place on the round from one picture to the next, over frames built every fifth of a game frame. */
+    float before = 0.0f;
+    for (int i = 0; i <= 2 * ANIMATED_IMAGES * ANIMATED_TICKS * 10; ++i) {
+        const double now = (double)i / 10.0;
+        s.variation = R_VARIATION_CYCLE;
+        s.clock = (uint32_t)floor(now);
+        const Shown got = animated_show(models[0], base[0], &s, now - floor(now));
+        const float place = (float)got.image + got.share;
+        const float moved = fmodf(place - before + 2.0f * (float)ANIMATED_IMAGES, (float)ANIMATED_IMAGES);
+        Test_Check(near(moved, i == 0 ? 0.0f : 0.1f / (float)ANIMATED_TICKS), "each picture moves the texture as far as the last");
+        before = place;
+    }
+
+    /* Two draws at one clock share a batch, and two at different clocks do not. */
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    for (uint32_t apart = 0; apart < 2; ++apart) {
+        R_FramePacket packet = {0};
+        s.clock = 1;
+        frame_open();
+        Test_Check(R_ModelDraw(models[0], 1, bones, 2, &s) == MOTECH_OK, "a draw");
+        s.clock += apart;
+        Test_Check(R_ModelDraw(models[0], 1, bones, 2, &s) == MOTECH_OK, "a draw behind it");
+        frame_close(&packet);
+        Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.batch_count == 1 + apart,
+                   "a batch holds one share");
+        R_FramePacketFree(&packet);
+    }
+
+    Test_Check(R_FrameClockSet(0.5) == MOTECH_ERR_INVALID, "no clock outside a frame");
+    frame_open();
+    Test_Check(R_FrameClockSet(-0.1) == MOTECH_ERR_INVALID && R_FrameClockSet(2.1) == MOTECH_ERR_INVALID &&
+                   R_FrameClockSet(NAN) == MOTECH_ERR_INVALID,
+               "a clock outside 0 to 2 is refused");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+    Fixture f;
+    fixture_init(&f);
+    f.materials[1].interp = PACK_INTERP_STEP + 1u;
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "an unknown mode is refused");
+    R_ModelTextureInterpSet(false);
+    for (size_t m = 0; m < 3; ++m)
+        R_ModelRelease(models[m]);
+}
+
+/** A fade whose images have a normal map only in part shows a map on each, so the relief never fades into none. */
+static void test_texture_interp_maps(void) {
+    static char images[2][PACK_IMAGE_PATH_BYTES] = {"images/world/wall.png", "images/world/mapped.png"};
+    const R_ModelImageSource mapped = {.load = image_load, .release = image_release, .normal = normal_load};
+    const R_ModelImageSource plain = {.load = image_load, .release = image_release};
+    Test_Check(R_ModelBindImages(&mapped) == MOTECH_OK, "a source with maps binds");
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    f.model.normals = authored;
+    f.materials[1].images = images;
+    f.materials[1].image_count = 2;
+    f.materials[1].frame_ticks = ANIMATED_TICKS;
+    f.materials[1].interp = PACK_INTERP_BLEND;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "a model with one map on two images registers");
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSetBumpMaps(true);
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
+    for (int hand = 0; hand < 2; ++hand) {
+        R_ModelState s = plain_state(0);
+        s.preview = true;
+        s.variation = R_VARIATION_CYCLE;
+        s.lights = (R_LightState){.enabled = true, .ambient = {0.25f, 0.25f, 0.25f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                  .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+        R_FramePacket packet = {0};
+        frame_open();
+        R_ModelWeaponSet(hand != 0);
+        Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a draw");
+        R_ModelWeaponSet(false);
+        frame_close(&packet);
+        const R_Material *m = &packet.list.passes[0].mesh.materials[0];
+        Test_Check(m->later_texture[0] != 0 && (m->normal_map != 0) == (hand == 0) && m->later_normal[0] == m->normal_map &&
+                       m->later_normal[1] == m->normal_map,
+                   "every image has the one map, and none in the hand");
+        R_FramePacketFree(&packet);
+    }
+    R_LightsReset();
+    R_ModelRelease(model);
+    Test_Check(R_ModelBindImages(&plain) == MOTECH_OK, "a source without maps binds");
+}
+
 /**
  * A picture between two built frames stands its eye on the way: the world by the step of the view, a thing that moves by the
  * step of the view less its own, and the weapon in the hand and the sky not at all. The next view starts with no step.
@@ -2759,6 +2968,8 @@ static void run(bool smp) {
     test_owner_poses();
     test_picture_phase();
     test_picture_eye();
+    test_texture_interp();
+    test_texture_interp_maps();
     test_sky_and_ribbon();
     R_ModelShutdown();
     R_PluginShutdown();

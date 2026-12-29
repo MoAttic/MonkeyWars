@@ -25,13 +25,14 @@
 #include <string.h>
 
 /* The members of the material block that a body without lights reads: where each starts in it. All are one vec4. */
-enum { MEMBERS = 9 };
+enum { MEMBERS = 10 };
 static const struct {
     const char *name;
     size_t at;
 } members[MEMBERS] = {{"material.parameters", 0}, {"material.fog_color", 4}, {"material.combiner", 8},
                       {"material.light_info", 12}, {"material.extra", 24},    {"material.prim_color", 28},
-                      {"material.env_color", 32},  {"material.tint", 52},     {"material.room", 180}};
+                      {"material.env_color", 32},  {"material.tint", 52},     {"material.room", 180},
+                      {"material.fade", SYS_MATERIAL_FADE}};
 
 /* One program and the uniforms it holds. */
 typedef struct Program {
@@ -222,7 +223,10 @@ static bool make_program(const SysGles2State *state) {
                       .texels_a_pixel = glGetUniformLocation(name, "texels_a_pixel")};
     for (size_t m = 0; m < MEMBERS; ++m)
         made->places[m] = glGetUniformLocation(name, members[m].name);
-    /* A new program holds zero in every uniform, as given does, and reads its image from unit 0. */
+    /* A new program holds zero in every uniform, as given does, and reads its image from unit 0 and the next one from unit 1. */
+    glUseProgram(name);
+    glUniform1i(glGetUniformLocation(name, "next_texture"), 1);
+    gl.used = SIZE_MAX;
     return true;
 }
 
@@ -321,6 +325,25 @@ static void bind_image(SysGlTexture *texture, const R_SamplerState *wrap, bool l
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, plain);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wraps[wrap->wrap_u]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wraps[wrap->wrap_v]);
+}
+
+/**
+ * Binds the images of a batch: its own, and the next one of an animation that fades.
+ *
+ * @param pass The pass.
+ * @param plan Plan of the batch.
+ * @param textures The texture set.
+ * @param levels True to read the smaller levels of an image that is drawn small.
+ */
+static void bind_batch(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlTextures *textures, bool levels) {
+    const bool linear = plan->shown_filter == R_FILTER_LINEAR;
+    if (plan->images.share > 0.0f) {
+        glActiveTexture(GL_TEXTURE1);
+        bind_image(Sys_GlTextureOf(textures, plan->images.next_texture), &plan->state.sampler, linear, levels);
+        glActiveTexture(GL_TEXTURE0);
+    }
+    SysGlTexture *own = pass->composite ? &gl.world.color : Sys_GlTextureOf(textures, plan->images.texture);
+    bind_image(own, &plan->state.sampler, linear, levels);
 }
 
 /**
@@ -445,7 +468,9 @@ static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t fro
         const R_Material *material = &pass->mesh.materials[batch->material_index];
         const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
         Sys_GpuMaterialUniforms(block, pass, material, &plan, NULL, picture);
-        Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, pass, material, &plan, picture);
+        Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, pass, plan.images.texture, &plan, picture);
+        if (plan.images.share > 0.0f)
+            Sys_Gles2ImageSize(block + SYS_MATERIAL_NEXT, pass, plan.images.next_texture, &plan, picture);
         const SysGles2State state = Sys_Gles2StateOf(block);
         Program *program = use_program(&state);
         if (!program)
@@ -456,8 +481,7 @@ static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t fro
             give_span(program, &pass->mesh, batch, camera, target, block);
         Sys_GlBatchState(&plan.state, in_force);
         const bool levels = state.body != SYS_GLES2_GLYPH && !pass->composite;
-        bind_image(pass->composite ? &gl.world.color : Sys_GlTextureOf(textures, material->texture_index), &plan.state.sampler,
-                   plan.shown_filter == R_FILTER_LINEAR, levels);
+        bind_batch(pass, &plan, textures, levels);
         for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
             point_at(from + (size_t)(*draw)->run.base * sizeof(R_Vertex));
             glDrawElements(GL_TRIANGLES, (GLsizei)(*draw)->run.count, GL_UNSIGNED_SHORT,

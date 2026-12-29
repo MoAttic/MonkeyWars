@@ -114,6 +114,9 @@ static SysTextureUploads texture_uploads;
  * thread makes pipelines while the frame thread reads the counts. */
 static _Atomic uint64_t frames_drawn, textures_created, pipelines_created, texture_bytes_held;
 static SDL_GPUTexture *default_white;
+/* The images a mesh fragment body reads: the image, the shadow atlas, the baked light, its visibility, the normal map, then
+ * the image and the normal map that those of the surface fade into. */
+enum { MESH_IMAGES = 7 };
 static SDL_GPUTextureFormat depth_format;
 /* SDL's flags, each read here once. SDL writes them as (1u << 0), whose int shift count bugprone-signed-bitwise
  * reads as a signed operand, so the check is off for these lines alone. */
@@ -706,8 +709,8 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
             SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
             const SDL_GPUTextureSamplerBinding white = {.texture = default_white, .sampler = sampler};
-            const SDL_GPUTextureSamplerBinding image[5] = {white, white, white, white, white};
-            SDL_BindGPUFragmentSamplers(pass, 0, image, 5);
+            const SDL_GPUTextureSamplerBinding image[MESH_IMAGES] = {white, white, white, white, white, white, white};
+            SDL_BindGPUFragmentSamplers(pass, 0, image, MESH_IMAGES);
             SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
             SDL_EndGPURenderPass(pass);
             SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
@@ -1061,21 +1064,21 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_PLAIN] =
-        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_PROGRAM] =
-        create_shader(triangle_program_frag, sizeof(triangle_program_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+        create_shader(triangle_program_frag, sizeof(triangle_program_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_GLYPH] =
-        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_FXAA] =
-        create_shader(triangle_fxaa_frag, sizeof(triangle_fxaa_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+        create_shader(triangle_fxaa_frag, sizeof(triangle_fxaa_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_LIT_MEDIUM] = create_shader(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_LIT_HIGH] = create_shader(triangle_lit_high_frag, sizeof(triangle_lit_high_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5, 2);
+                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     bool shaders_ready = vertex_shader != NULL;
     for (size_t v = 0; v < FRAG_VARIANTS; ++v)
         shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
@@ -1292,6 +1295,71 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
 }
 
 /**
+ * Gives a texture of the set.
+ *
+ * @param index Its index, R_TEXTURE_NONE for the white image.
+ * @return The texture.
+ */
+static SDL_GPUTexture *texture_of(uint32_t index) {
+    return index == R_TEXTURE_NONE ? default_white : resources.textures[index];
+}
+
+/* The images a batch binds, their samplers and the light set whose images stand beside them. All pointers, so two are equal
+ * when their memory is. */
+typedef struct BatchImages {
+    SDL_GPUTexture *texture, *next, *normal, *next_normal;
+    SDL_GPUSampler *sampler, *relief;
+    const R_LightSet *lights;
+} BatchImages;
+
+/**
+ * Finds the images of a batch. A surface without a normal map or a fade gets the white image, which its shader never reads.
+ *
+ * @param pass The pass.
+ * @param plan Plan of the batch.
+ * @param set Light set of the pass, or NULL when it is not lit.
+ * @return The images.
+ */
+static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, const R_LightSet *set) {
+    const R_MaterialImages *shown = &plan->images;
+    const R_SamplerState *wrap = &plan->state.sampler;
+    const bool fades = shown->share > 0.0f;
+    const bool mapped = set && shown->normal_map != 0;
+    return (BatchImages){.texture = pass->composite ? world.color : texture_of(shown->texture),
+                         .next = texture_of(fades ? shown->next_texture : R_TEXTURE_NONE),
+                         .normal = texture_of(mapped ? shown->normal_map - 1u : R_TEXTURE_NONE),
+                         .next_normal = texture_of(mapped && fades ? shown->next_normal - 1u : R_TEXTURE_NONE),
+                         .sampler = samplers[wrap->wrap_u][wrap->wrap_v][plan->shown_filter],
+                         /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
+                         .relief = samplers[wrap->wrap_u][wrap->wrap_v][R_FILTER_LINEAR],
+                         .lights = set};
+}
+
+/**
+ * Binds the images of a batch and those of its light set.
+ *
+ * @param pass The render pass.
+ * @param images The images.
+ */
+static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
+    const R_LightSet *set = images->lights;
+    /* A frame with no shadow reads white, which is the depth of nothing in the way. */
+    const bool shaded = set && set->tile_count;
+    const bool baked = set && set->linear;
+    SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
+    const SDL_GPUTextureSamplerBinding bindings[MESH_IMAGES] = {
+        {.texture = images->texture, .sampler = images->sampler},
+        {.texture = shaded ? shadow_atlas : default_white, .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
+        {.texture = texture_of(baked ? set->bake_light : R_TEXTURE_NONE), .sampler = smooth},
+        {.texture = texture_of(baked ? set->bake_visibility : R_TEXTURE_NONE), .sampler = smooth},
+        {.texture = images->normal, .sampler = images->relief},
+        {.texture = images->next, .sampler = images->sampler},
+        {.texture = images->next_normal, .sampler = images->relief}};
+    SDL_BindGPUFragmentSamplers(pass, 0, bindings, MESH_IMAGES);
+    ++frame_counts.sampler_binds;
+}
+
+/**
  * Draws the bodies of the frame into the shadow atlas, each tile as its light sees its body.
  *
  * @param buffer The command buffer the pass joins.
@@ -1299,10 +1367,11 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
  * @param pass_count Their count.
  * @param vertex_offsets Each pass's byte offset in the vertex buffer.
  * @param index_offsets Each pass's byte offset in the index buffer.
+ * @param clock_passed Of the list, by which animated images move.
  * @return True when drawn, or when the frame has no tile.
  */
 static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
-                         const uint32_t *vertex_offsets, const uint32_t *index_offsets) {
+                         const uint32_t *vertex_offsets, const uint32_t *index_offsets, float clock_passed) {
     const R_LightSet *set = NULL;
     if (!Sys_GpuFrameLights(passes, pass_count, &set) || !set || set->tile_count == 0)
         return true;
@@ -1358,13 +1427,13 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
             SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
             for (size_t i = 0; i < body->mesh.batch_count; ++i) {
                 const R_Batch *batch = &body->mesh.batches[i];
-                const uint32_t image = body->mesh.materials[batch->material_index].texture_index;
+                const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
                 const R_DrawState state = Sys_GpuBatchState(body, batch);
                 const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
                                       Sys_GpuTileScale(state.tile_shift_t)};
                 SDL_PushGPUFragmentUniformData(buffer, 0, cut, sizeof(cut));
                 const SDL_GPUTextureSamplerBinding binding = {
-                    .texture = image == R_TEXTURE_NONE ? default_white : resources.textures[image],
+                    .texture = texture_of(image),
                     .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
                 SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
@@ -1457,7 +1526,8 @@ static bool gpu_draw(const R_CommandList *commands) {
                                     .texture_filter = sys_texture_filter,
                                     .world_smooth = sys_world_smooth,
                                     .world_width = commands->world_width,
-                                    .world_height = commands->world_height};
+                                    .world_height = commands->world_height,
+                                    .clock_passed = commands->clock_passed};
     if (!prepare_pipelines(passes, pass_count, &picture))
         return Sys_VideoFail("prepare material pipelines");
     Sys_VideoStageSet("acquire command buffer");
@@ -1504,7 +1574,7 @@ static bool gpu_draw(const R_CommandList *commands) {
         return submit_after_acquire_failed(buffer, "upload mesh");
     if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi))
         return submit_after_acquire_failed(buffer, "upload lighting");
-    if (!draw_shadows(buffer, passes, pass_count, vertex_offsets, index_offsets))
+    if (!draw_shadows(buffer, passes, pass_count, vertex_offsets, index_offsets, commands->clock_passed))
         return submit_after_acquire_failed(buffer, "draw shadows");
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
@@ -1512,9 +1582,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     SDL_GPURenderPass *pass = NULL;
     size_t group_end = 0;
     SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
-    SDL_GPUTexture *bound_texture = NULL, *bound_normal = NULL;
-    SDL_GPUSampler *bound_sampler = NULL;
-    const R_LightSet *bound_lights = NULL;
+    BatchImages bound_images = {0};
     float bound_uniforms[SYS_MATERIAL_FLOATS];
     bool have_uniforms = false;
     /* The pass state set last: a list pass that repeats it sets nothing. */
@@ -1541,8 +1609,7 @@ static bool gpu_draw(const R_CommandList *commands) {
             while (group_end < set_end && (passes[group_end].clear_flags & (uint32_t)R_CLEAR_ALL) == 0)
                 ++group_end;
             bound_pipeline = NULL;
-            bound_texture = NULL;
-            bound_sampler = NULL;
+            bound_images = (BatchImages){0};
             have_uniforms = false;
             have_viewport = have_scissor = have_storage = false;
             /* With MSAA the passes draw into the multisampled texture and resolve into full.color. A later pass loads
@@ -1637,7 +1704,6 @@ static bool gpu_draw(const R_CommandList *commands) {
                     SDL_EndGPURenderPass(pass);
                     return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
-                const R_DrawState state = plan_of_batch.state;
                 float uniforms[SYS_MATERIAL_FLOATS];
                 Sys_GpuMaterialUniforms(uniforms, p_desc, material, &plan_of_batch, light_set, &picture);
                 /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
@@ -1654,36 +1720,10 @@ static bool gpu_draw(const R_CommandList *commands) {
                     ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
-                SDL_GPUTexture *own = material->texture_index == R_TEXTURE_NONE
-                                          ? default_white
-                                          : resources.textures[material->texture_index];
-                SDL_GPUTexture *texture = p_desc->composite ? world.color : own;
-                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][plan_of_batch.shown_filter];
-                SDL_GPUTexture *normal = light_set && material->normal_map ? resources.textures[material->normal_map - 1u]
-                                                                           : default_white;
-                if (pipeline_changed || texture != bound_texture || normal != bound_normal || sampler != bound_sampler ||
-                    light_set != bound_lights) {
-                    /* A frame with no shadow reads white, which is the depth of nothing in the way. */
-                    const bool baked = light_set && light_set->linear;
-                    SDL_GPUTexture *shadow = light_set && light_set->tile_count ? shadow_atlas : default_white;
-                    SDL_GPUTexture *bake_light = baked ? resources.textures[light_set->bake_light] : default_white;
-                    SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
-                    const SDL_GPUTextureSamplerBinding bindings[5] = {
-                        {.texture = texture, .sampler = sampler},
-                        {.texture = shadow,
-                         .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
-                        {.texture = bake_light, .sampler = smooth},
-                        {.texture = baked ? resources.textures[light_set->bake_visibility] : default_white,
-                         .sampler = smooth},
-                        /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
-                        {.texture = normal,
-                         .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_LINEAR]}};
-                    SDL_BindGPUFragmentSamplers(pass, 0, bindings, 5);
-                    ++frame_counts.sampler_binds;
-                    bound_texture = texture;
-                    bound_normal = normal;
-                    bound_sampler = sampler;
-                    bound_lights = light_set;
+                const BatchImages wanted_images = batch_images(p_desc, &plan_of_batch, light_set);
+                if (pipeline_changed || memcmp(&wanted_images, &bound_images, sizeof wanted_images) != 0) {
+                    bind_images(pass, &wanted_images);
+                    bound_images = wanted_images;
                 }
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
             }

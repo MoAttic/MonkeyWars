@@ -17,6 +17,7 @@
 #define RW_SAMPLE(image, at) texture(image, at)
 #define RW_SAMPLE_BASE(image, at) textureLod(image, at, 0.0) /* the first level alone */
 #define RW_IMAGE_SIZE vec2(textureSize(color_texture, 0))
+#define RW_NEXT_SIZE vec2(textureSize(next_texture, 0))
 #define RW_UNIFORM_BLOCK(set_index, bind_index) layout(set = set_index, binding = bind_index, std140) uniform
 #define RW_SAMPLER(set_index, bind_index) layout(set = set_index, binding = bind_index) uniform
 #define RW_CLIP(clip) (clip)

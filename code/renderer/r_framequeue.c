@@ -344,6 +344,7 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     list->retired_gbi_commands = source->retired_gbi_commands;
     list->world_width = source->world_width;
     list->world_height = source->world_height;
+    list->clock_passed = source->clock_passed;
     list->passes = copy_of(&map, packet->storage, source->passes);
     list->pass_count = list->passes ? source->pass_count : 0;
     list->pass_capacity = list->pass_count;

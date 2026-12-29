@@ -21,7 +21,18 @@
 #include <string.h>
 
 /* The texture unit of each image of triangle.frag. */
-enum { UNIT_COLOR, UNIT_LIGHTS, UNIT_TILES, UNIT_ATLAS, UNIT_BAKE_LIGHT, UNIT_BAKE_VISIBILITY, UNIT_NORMAL_MAP, UNIT_COUNT };
+enum {
+    UNIT_COLOR,
+    UNIT_LIGHTS,
+    UNIT_TILES,
+    UNIT_ATLAS,
+    UNIT_BAKE_LIGHT,
+    UNIT_BAKE_VISIBILITY,
+    UNIT_NORMAL_MAP,
+    UNIT_NEXT,        /* the image that the one of the surface fades into */
+    UNIT_NEXT_NORMAL, /* and its normal map */
+    UNIT_COUNT
+};
 /* The uniform block bindings of the two programs. */
 enum { BLOCK_CAMERA, BLOCK_MATERIAL, BLOCK_TILE, BLOCK_CUT, BLOCK_COUNT };
 /* The buffers of a frame. */
@@ -48,10 +59,15 @@ typedef struct DataTexture {
     GLsizei rows;
 } DataTexture;
 
+/* The image of one unit and how it is sampled. */
+typedef struct BoundImage {
+    GLuint texture, sampler;
+} BoundImage;
+
 /* What the last batch left bound, so a repeat sets nothing again. */
 typedef struct Bound {
     uint32_t state;
-    GLuint texture, sampler, normal, normal_sampler;
+    BoundImage images[UNIT_COUNT]; /* of the units that a batch binds */
     bool have_material;
     uint32_t material[SYS_MATERIAL_FLOATS]; /* as words, so no float is compared through memory */
 } Bound;
@@ -239,7 +255,8 @@ static bool es3_open(void) {
         [UNIT_COLOR] = "color_texture",   [UNIT_LIGHTS] = "light_data",
         [UNIT_TILES] = "tile_data",       [UNIT_ATLAS] = "shadow_atlas",
         [UNIT_BAKE_LIGHT] = "bake_light", [UNIT_BAKE_VISIBILITY] = "bake_visibility",
-        [UNIT_NORMAL_MAP] = "normal_map"};
+        [UNIT_NORMAL_MAP] = "normal_map", [UNIT_NEXT] = "next_texture",
+        [UNIT_NEXT_NORMAL] = "next_normal"};
     GLint texture_edge = 0, buffer_edge = 0, samples = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_edge);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &buffer_edge);
@@ -418,8 +435,10 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
  * @param offsets Where its arrays start.
  * @param tile The tile.
  * @param textures The texture set.
+ * @param clock_passed Of the list, by which animated images move.
  */
-static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const MoTechShadowTile *tile, SysGlTextures *textures) {
+static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const MoTechShadowTile *tile, SysGlTextures *textures,
+                        float clock_passed) {
     float to_clip[16];
     R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
     fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
@@ -430,7 +449,8 @@ static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const Mo
         const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
                               Sys_GpuTileScale(state.tile_shift_t)};
         fill_block(BLOCK_CUT, cut, sizeof cut);
-        glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, body->mesh.materials[batch->material_index].texture_index)->name);
+        const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
+        glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, image)->name);
         glBindSampler(UNIT_COLOR, sampler_of(state.sampler.wrap_u, state.sampler.wrap_v, R_FILTER_NEAREST));
         draw_triangles(offsets, batch);
     }
@@ -486,7 +506,7 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
         for (size_t p = 0; p < commands->pass_count; ++p) {
             const R_Pass *body = &commands->passes[p];
             if (body->shadow_caster != 0 && body->has_mesh && body->shadow_caster == (uint32_t)tile->caster)
-                draw_caster(body, &gl.offsets[p], tile, textures);
+                draw_caster(body, &gl.offsets[p], tile, textures, commands->clock_passed);
         }
     }
     return true;
@@ -545,6 +565,46 @@ static void bind_frame(const R_LightSet *set, const SysGlTextures *textures) {
 }
 
 /**
+ * Binds an image of a batch, unless its unit holds it with that sampler.
+ *
+ * @param bound What is in force, updated.
+ * @param unit UNIT_ value.
+ * @param texture The image.
+ * @param sampler The sampler.
+ */
+static void keep_image(Bound *bound, GLuint unit, GLuint texture, GLuint sampler) {
+    BoundImage *held = &bound->images[unit];
+    if (held->texture == texture && held->sampler == sampler)
+        return;
+    bind_image(unit, texture, sampler);
+    *held = (BoundImage){.texture = texture, .sampler = sampler};
+}
+
+/**
+ * Binds the images of a batch: its own and its normal map, and those that they fade into. A surface without one of them binds
+ * the white image, which its shader never reads.
+ *
+ * @param pass The pass.
+ * @param plan Plan of the batch.
+ * @param textures The texture set.
+ * @param bound What is in force, updated.
+ */
+static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlTextures *textures, Bound *bound) {
+    const R_MaterialImages *images = &plan->images;
+    const R_SamplerState *wrap = &plan->state.sampler;
+    const GLuint white = textures->white.name;
+    const GLuint sampler = sampler_of(wrap->wrap_u, wrap->wrap_v, plan->shown_filter);
+    /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
+    const GLuint relief = sampler_of(wrap->wrap_u, wrap->wrap_v, R_FILTER_LINEAR);
+    const bool fades = images->share > 0.0f;
+    const bool mapped = pass->lit && images->normal_map != 0;
+    keep_image(bound, UNIT_COLOR, pass->composite ? gl.world.color : Sys_GlTextureOf(textures, images->texture)->name, sampler);
+    keep_image(bound, UNIT_NEXT, fades ? Sys_GlTextureOf(textures, images->next_texture)->name : white, sampler);
+    keep_image(bound, UNIT_NORMAL_MAP, mapped ? textures->set[images->normal_map - 1u].name : white, relief);
+    keep_image(bound, UNIT_NEXT_NORMAL, mapped && fades ? textures->set[images->next_normal - 1u].name : white, relief);
+}
+
+/**
  * Sets what one batch needs and is not in force.
  *
  * @param pass The pass.
@@ -558,7 +618,6 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
     const R_Material *material = &pass->mesh.materials[batch->material_index];
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
-    const R_SamplerState *wrap = &plan.state.sampler;
     Sys_GlBatchState(&plan.state, &bound->state);
     float block[SYS_MATERIAL_FLOATS];
     uint32_t words[SYS_MATERIAL_FLOATS];
@@ -570,19 +629,7 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
         memcpy(bound->material, words, sizeof words);
         bound->have_material = true;
     }
-    const GLuint texture = pass->composite ? gl.world.color : Sys_GlTextureOf(textures, material->texture_index)->name;
-    const GLuint sampler = sampler_of(wrap->wrap_u, wrap->wrap_v, plan.shown_filter);
-    if (texture != bound->texture || sampler != bound->sampler)
-        bind_image(UNIT_COLOR, texture, sampler);
-    bound->texture = texture;
-    bound->sampler = sampler;
-    const GLuint normal = set && material->normal_map ? textures->set[material->normal_map - 1u].name : textures->white.name;
-    /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
-    const GLuint normal_sampler = sampler_of(wrap->wrap_u, wrap->wrap_v, R_FILTER_LINEAR);
-    if (normal != bound->normal || normal_sampler != bound->normal_sampler)
-        bind_image(UNIT_NORMAL_MAP, normal, normal_sampler);
-    bound->normal = normal;
-    bound->normal_sampler = normal_sampler;
+    bind_images(pass, &plan, textures, bound);
 }
 
 /**

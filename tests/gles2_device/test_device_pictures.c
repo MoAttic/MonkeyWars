@@ -2,8 +2,8 @@
 /**
  * @module The pictures of two GPU devices side by side, on real devices and with no cartridge. The program is built once for
  * each device. The scenes hold every combiner, blend, alpha compare, wrap, filter and fog that a draw without dynamic lights
- * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, and a mesh with more vertices than 16 bits
- * count. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
+ * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, a mesh with more
+ * vertices than 16 bits count, and animated images that fade into one of another size under both filters. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
  * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
  *
  *   draw <file>           draws every scene and writes the pictures
@@ -22,9 +22,9 @@ enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel
 enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_VOLUMETRIC, WORLD, WORLD_SMOOTHED, LARGE, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_VOLUMETRIC, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
-                                          "smoothed composite", "large mesh"};
+                                          "smoothed composite", "large mesh", "fade", "three point fade"};
 
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -33,10 +33,10 @@ static uint32_t indices[CELLS * 6];
 static R_Batch batches[CELLS];
 static R_Material materials[CELLS];
 static R_DrawState states[CELLS];
-static uint8_t images[2][IMAGE * IMAGE * 4];
-static R_Texture table[2];
+static uint8_t images[2][IMAGE * IMAGE * 4], wide[IMAGE * IMAGE * 2 * 4];
+static R_Texture table[3];
 
-/** Two images: a pattern with four alphas, and a glyph's coverage. */
+/** Three images: a pattern with four alphas, a glyph's coverage, and a wider pattern that the first one fades into. */
 static void paint(void) {
     for (uint32_t y = 0; y < IMAGE; ++y)
         for (uint32_t x = 0; x < IMAGE; ++x) {
@@ -51,6 +51,10 @@ static void paint(void) {
         }
     for (int i = 0; i < 2; ++i)
         table[i] = (R_Texture){.width = IMAGE, .height = IMAGE, .rgba8 = images[i], .serial = (uint64_t)i + 1u};
+    for (uint32_t at = 0; at < IMAGE * IMAGE * 2; ++at)
+        memcpy(&wide[(size_t)at * 4u],
+               (const uint8_t[4]){(uint8_t)(255u - at % 32u * 8u), (uint8_t)(at / 32u * 16u), 90, (uint8_t)(255u - at / 32u * 9u)}, 4);
+    table[2] = (R_Texture){.width = IMAGE * 2, .height = IMAGE, .rgba8 = wide, .serial = 3};
 }
 
 /** The draw state of a cell. Each row turns one part of the state, over a coloured backdrop that the blends read. */
@@ -134,12 +138,12 @@ static R_Pass cells_pass(Scene scene) {
     memcpy(pass.clear_color, (const float[4]){0.25f, 0.5f, 0.35f, 1.0f}, sizeof pass.clear_color);
     pass.mesh = (R_Mesh){.vertices = vertices, .vertex_count = (size_t)CELLS * 4, .indices = indices,
                          .index_count = (size_t)CELLS * 6,
-                         .textures = table, .texture_count = 2, .materials = materials, .material_count = CELLS,
+                         .textures = table, .texture_count = 3, .materials = materials, .material_count = CELLS,
                          .batches = batches, .batch_count = CELLS};
     pass.has_mesh = true;
     pass.draw_states = states;
     pass.draw_state_count = CELLS;
-    pass.texture_filter = scene == THREE_POINT ? R_TEXFILTER_THREE_POINT : R_TEXFILTER_HARDWARE;
+    pass.texture_filter = scene == THREE_POINT || scene == FADE_THREE_POINT ? R_TEXFILTER_THREE_POINT : R_TEXFILTER_HARDWARE;
     if (scene == FOG_DEPTH || scene == FOG_VOLUMETRIC) {
         const bool volumetric = scene == FOG_VOLUMETRIC;
         pass.fog = (R_FogState){.enabled = true, .mode = volumetric ? R_FOG_VOLUMETRIC : R_FOG_LINEAR_DEPTH,
@@ -177,7 +181,7 @@ static void draw_world(bool smoothed, FILE *out) {
     hud.ui = true;
     hud.has_mesh = true;
     hud.mesh = (R_Mesh){.vertices = bar, .vertex_count = 4, .indices = order, .index_count = 6, .textures = table,
-                        .texture_count = 2, .materials = &flat, .material_count = 1, .batches = &batch, .batch_count = 1};
+                        .texture_count = 3, .materials = &flat, .material_count = 1, .batches = &batch, .batch_count = 1};
     R_Begin(&built, black);
     Test_Check(R_SubmitPass(&built, &world) && R_SubmitPass(&built, &hud) &&
                    R_CompositeStage(&composite, &built, WIDTH, HEIGHT, smoothed) == 0,
@@ -212,12 +216,30 @@ static void draw_large(FILE *out) {
     state.depth_test = state.depth_write = false;
     R_Pass pass = cells_pass(PLAIN);
     pass.mesh = (R_Mesh){.vertices = many, .vertex_count = MANY, .indices = order,
-                         .index_count = (size_t)QUADS * 6, .textures = table, .texture_count = 2, .materials = &plain, .material_count = 1, .batches = &batch, .batch_count = 1};
+                         .index_count = (size_t)QUADS * 6, .textures = table, .texture_count = 3, .materials = &plain, .material_count = 1, .batches = &batch, .batch_count = 1};
     pass.draw_states = &state;
     pass.draw_state_count = 1;
     R_CommandList list = {0};
     R_Begin(&list, grey);
     Test_Check(R_SubmitPass(&list, &pass), "the large mesh is a valid pass");
+    take(&list, out);
+    R_Free(&list);
+}
+
+/** The cells while each image but the glyph's shows two fifths of the next one. */
+static void draw_fade(Scene scene, FILE *out) {
+    static const float black[4] = {0, 0, 0, 1};
+    for (int cell = 0; cell < CELLS; ++cell) {
+        if (materials[cell].texture_index != 0)
+            continue;
+        materials[cell].later_texture[0] = materials[cell].later_texture[1] = 3;
+        materials[cell].clock_rate = 0.5f;
+    }
+    const R_Pass pass = cells_pass(scene);
+    R_CommandList list = {0};
+    R_Begin(&list, black);
+    list.clock_passed = 0.8f;
+    Test_Check(R_SubmitPass(&list, &pass), "the fading pass is valid");
     take(&list, out);
     R_Free(&list);
 }
@@ -244,6 +266,8 @@ static void draw(const char *path) {
     draw_world(false, out);
     draw_world(true, out);
     draw_large(out);
+    draw_fade(FADE, out);
+    draw_fade(FADE_THREE_POINT, out);
     Sys_Shutdown();
     Test_Check(fclose(out) == 0, "the pictures are stored");
 }

@@ -45,6 +45,14 @@ typedef struct R_ModelImageSource {
 enum { R_VARIATION_CYCLE = -1 };
 
 /**
+ * Sets whether a draw that steps through the images of a material fades each one into the next (r_texAnimInterp). It takes
+ * the draws after it, so it changes while the game runs. A material that names a mode of its own keeps it. Starts off, where
+ * one whole image shows at a time as in the original.
+ * @param on True to fade.
+ */
+void R_ModelTextureInterpSet(bool on);
+
+/**
  * How a draw mixes its texel, its shade (the vertex colour after lighting) and its two colours. In the formulas T is the
  * texel, S the shade, P prim and E env. A duotone runs from E where the texel is black to P where it is white.
  */
@@ -88,7 +96,8 @@ typedef struct R_ModelState {
     /* Which image of each material a model draw shows: a variation from 0 up, modulo the images of the material, or
      * R_VARIATION_CYCLE. A ribbon and a sky name their texture and read neither field. */
     int32_t variation;
-    uint32_t clock; /* game frames since the start, which R_VARIATION_CYCLE steps by */
+    uint32_t clock; /* game frames since the start, which R_VARIATION_CYCLE steps by. R_FrameClockSet adds the part of a
+                     * picture between two of them */
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;

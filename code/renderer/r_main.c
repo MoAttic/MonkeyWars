@@ -115,11 +115,24 @@ static bool mesh_arrays_ok(const R_Mesh *mesh) {
     return mesh->batches && mesh->batch_count;
 }
 
+/* The images a material fades into: none, or two of the table with a normal map on every image or on none. */
+static bool material_later_ok(const R_Mesh *mesh, const R_Material *material) {
+    const bool fades = material->later_texture[0] != 0;
+    for (int i = 0; i < 2; ++i) {
+        if ((material->later_texture[i] != 0) != fades || material->later_texture[i] > mesh->texture_count)
+            return false;
+        if ((material->later_normal[i] != 0) != (fades && material->normal_map != 0) ||
+            material->later_normal[i] > mesh->texture_count)
+            return false;
+    }
+    return !fades || material->texture_index != R_TEXTURE_NONE;
+}
+
 /* The images a material of the mesh names. */
 static bool material_textures_ok(const R_Mesh *mesh, const R_Material *material) {
     if (material->texture_index != R_TEXTURE_NONE && material->texture_index >= mesh->texture_count)
         return false;
-    return material->normal_map <= mesh->texture_count;
+    return material->normal_map <= mesh->texture_count && material_later_ok(mesh, material);
 }
 
 static bool material_ok(const R_Mesh *mesh, const R_Material *material) {
@@ -129,7 +142,7 @@ static bool material_ok(const R_Mesh *mesh, const R_Material *material) {
         return false;
     if (material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND)
         return false;
-    return in_unit(material->alpha_cutoff);
+    return in_unit(material->alpha_cutoff) && in_unit(material->clock_place) && in_unit(material->clock_rate);
 }
 
 /* True when the batches cover the indices of the mesh in order, with no gap. */
@@ -651,6 +664,16 @@ static void joined_point(R_Pass *pass, const Joined *slot) {
     pass->draw_state_count = pass->mesh.batch_count;
 }
 
+/* True when two materials show the same images in every picture of the frame. */
+static bool same_images(const R_Material *a, const R_Material *b) {
+    if (a->texture_index != b->texture_index || a->normal_map != b->normal_map)
+        return false;
+    for (int i = 0; i < 2; ++i)
+        if (a->later_texture[i] != b->later_texture[i] || a->later_normal[i] != b->later_normal[i])
+            return false;
+    return a->clock_place == b->clock_place && a->clock_rate == b->clock_rate;
+}
+
 /* Copies the mesh of from behind what into already holds in slot, which has room for it. */
 static void joined_append(Joined *slot, R_Pass *into, const R_Pass *from) {
     const size_t base_vertex = into->mesh.vertex_count, base_index = into->mesh.index_count;
@@ -664,8 +687,7 @@ static void joined_append(Joined *slot, R_Pass *into, const R_Pass *from) {
         const R_Batch *batch = &from->mesh.batches[i];
         const R_Material *material = &from->mesh.materials[batch->material_index];
         const R_DrawState state = batch_state(from, batch);
-        if (count && slot->materials[count - 1].texture_index == material->texture_index &&
-            slot->materials[count - 1].normal_map == material->normal_map &&
+        if (count && same_images(&slot->materials[count - 1], material) &&
             R_DrawStateEqual(&slot->states[count - 1], &state)) {
             slot->batches[count - 1].index_count += batch->index_count;
             continue;
@@ -735,6 +757,30 @@ static bool append_pass(R_CommandList *list, const R_Pass *pass) {
     return true;
 }
 
+R_MaterialImages R_MaterialShown(const R_Material *material, float clock_passed) {
+    R_MaterialImages shown = {.texture = material->texture_index,
+                              .next_texture = material->texture_index,
+                              .normal_map = material->normal_map,
+                              .next_normal = material->normal_map};
+    if (material->later_texture[0] == 0)
+        return shown;
+    const float place = fminf(fmaxf(material->clock_place + clock_passed * material->clock_rate, 0.0f), 2.0f);
+    const bool second = place >= 1.0f;
+    if (second) {
+        shown.texture = material->later_texture[0] - 1u;
+        shown.normal_map = material->later_normal[0];
+    }
+    shown.next_texture = material->later_texture[second ? 1 : 0] - 1u;
+    shown.next_normal = material->later_normal[second ? 1 : 0];
+    shown.share = second ? place - 1.0f : place;
+    return shown;
+}
+
+uint32_t R_MaterialCaster(const R_Material *material, float clock_passed) {
+    const R_MaterialImages shown = R_MaterialShown(material, clock_passed);
+    return shown.share < 0.5f ? shown.texture : shown.next_texture;
+}
+
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
     if (!list || !pass)
         return false;
@@ -796,7 +842,7 @@ static size_t mesh_texture_bytes(const R_Mesh *mesh) {
 
 bool R_Validate(const R_CommandList *list) {
     if (!list || !finite_array(list->clear, 4) || (list->pass_count && !list->passes) ||
-        !list->world_width != !list->world_height)
+        !list->world_width != !list->world_height || !(list->clock_passed >= 0.0f && list->clock_passed <= 2.0f))
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {

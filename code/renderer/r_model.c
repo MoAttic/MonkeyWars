@@ -7,7 +7,8 @@
  * normal of each face instead, so light stops at a sharp corner. That normal follows the winding of the face as it is
  * placed, so a placement that mirrors the model turns it round. A draw shades the lit vertices with the colours the
  * caller computed (vertex_light) or with the ambient and directional term of its R_LightState.
- * A material keeps the image of every texture variation, and each draw names the one it shows.
+ * A material keeps the image of every texture variation, and each draw names the one it shows. A draw that steps through them
+ * may fade each one into the next (R_ModelTextureInterpSet, R_MaterialDef interp).
  * Every draw submits one R_Pass of the open frame with its vertices already placed in the world, so the draws of one view
  * share one camera matrix and the command list joins them. A draw whose owner is not zero draws the newest pose the game
  * published for that owner (R_InterpGlobalRecord), so the built frame is the same at any display rate and for any number
@@ -60,6 +61,7 @@ typedef struct Variations {
     uint32_t *normals;         /* the normal map of each image as R_Material.normal_map names it, 0 for none */
     uint32_t count;
     uint32_t frame_ticks;
+    uint32_t interp; /* PACK_INTERP_* */
 } Variations;
 
 /** An image path the source has loaded, and the texture it registered as. */
@@ -290,6 +292,7 @@ static size_t loaded_count, loaded_capacity;
 static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
 static bool weapon_pass;
 static bool held_draws; /* see R_ModelHeldSet */
+static bool texture_interp; /* see R_ModelTextureInterpSet */
 static uint64_t shooter_drawn; /* see R_ModelShooter */
 static bool elevated_draws; /* see R_ModelElevated */
 static Chunk *chunks;
@@ -444,12 +447,15 @@ static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, cons
  * Checks the images of one pack material.
  *
  * @param material Pack material.
- * @return True when every image has a path that ends inside its buffer and several images have a time to show.
+ * @return True when every image has a path that ends inside its buffer, several images have a time to show and the way from
+ *         one to the next is known.
  */
 static bool material_images_ok(const R_MaterialDef *material) {
     if (material->image_count && !material->images)
         return false;
     if (material->image_count > 1 && !material->frame_ticks)
+        return false;
+    if (material->interp > PACK_INTERP_STEP)
         return false;
     for (uint32_t i = 0; i < material->image_count; ++i)
         if (!material->images[i][0] || !memchr(material->images[i], '\0', sizeof material->images[i]))
@@ -628,7 +634,7 @@ static int material_normal(const R_MaterialDef *material, const char *path, uint
  * @return MOTECH_OK, MOTECH_ERR_NOMEM or the failure of material_texture.
  */
 static int variations_load(const R_MaterialDef *material, Variations *out) {
-    *out = (Variations){.frame_ticks = material->frame_ticks};
+    *out = (Variations){.frame_ticks = material->frame_ticks, .interp = material->interp};
     if (!material->image_count)
         return MOTECH_OK;
     out->textures = malloc((size_t)material->image_count * sizeof *out->textures);
@@ -657,6 +663,52 @@ static uint32_t variation_pick(const Variations *v, const R_ModelState *state) {
     if (v->count == 1)
         return 0;
     return (state->variation >= 0 ? (uint32_t)state->variation : state->clock / v->frame_ticks) % v->count;
+}
+
+/**
+ * Tells whether a draw fades each image of a material into the next. A draw that names its image shows that one whole. The
+ * caller holds the lock.
+ *
+ * @param v Variations of a textured material.
+ * @param state Draw state.
+ * @return True to fade.
+ */
+static bool variation_fades(const Variations *v, const R_ModelState *state) {
+    if (v->count == 1 || state->variation >= 0 || v->interp == PACK_INTERP_STEP)
+        return false;
+    return v->interp == PACK_INTERP_BLEND || texture_interp;
+}
+
+/**
+ * Gives a material the images after the one it shows and where the clock stands among them, so each picture of the frame can
+ * fade between them. The clock moves up to two images on before the next frame is built. A relief cannot fade into none, so
+ * an image without a normal map takes the one before it, or the first that has one.
+ *
+ * @param v Variations that variation_fades accepts.
+ * @param state Draw state.
+ * @param pick Number of the image shown at the clock of the draw.
+ * @param mapped True for a draw that shows normal maps.
+ * @param out Material that shows that image and its normal map.
+ */
+static void variation_fade(const Variations *v, const R_ModelState *state, uint32_t pick, bool mapped, R_Material *out) {
+    uint32_t normals[3] = {out->normal_map, 0, 0};
+    for (uint32_t i = 1; i < 3; ++i) {
+        const uint32_t later = (uint32_t)(((uint64_t)pick + i) % v->count);
+        out->later_texture[i - 1u] = v->textures[later] + 1u;
+        normals[i] = mapped ? v->normals[later] : 0u;
+    }
+    const uint32_t later_map = normals[1] ? normals[1] : normals[2];
+    out->normal_map = normals[0] ? normals[0] : later_map;
+    out->later_normal[0] = normals[1] ? normals[1] : out->normal_map;
+    out->later_normal[1] = normals[2] ? normals[2] : out->later_normal[0];
+    out->clock_place = (float)(state->clock % v->frame_ticks) / (float)v->frame_ticks;
+    out->clock_rate = 1.0f / (float)v->frame_ticks;
+}
+
+void R_ModelTextureInterpSet(bool on) {
+    pthread_mutex_lock(&lock);
+    texture_interp = on;
+    pthread_mutex_unlock(&lock);
 }
 
 /**
@@ -3488,7 +3540,10 @@ static R_Material material_shown(const Model *model, uint32_t material, const R_
         const uint32_t pick = variation_pick(shown, state);
         out.texture_index = shown->textures[pick];
         /* The weapon fills the view from a hand's length, where relief from a small image reads as noise. */
-        out.normal_map = frame_lights.relief && !weapon_pass ? shown->normals[pick] : 0u;
+        const bool mapped = frame_lights.relief && !weapon_pass;
+        out.normal_map = mapped ? shown->normals[pick] : 0u;
+        if (variation_fades(shown, state))
+            variation_fade(shown, state, pick, mapped, &out);
     }
     return out;
 }

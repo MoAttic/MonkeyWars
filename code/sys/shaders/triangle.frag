@@ -33,6 +33,7 @@
 #define RW_STATE_TWO_CYCLE material.extra.y
 #define RW_STATE_TINT material.tint.a
 #define RW_STATE_SHIFT material.extra.zw
+#define RW_STATE_FADE material.fade.x
 #define RW_STATE_COLOR_1 material.comb[0]
 #define RW_STATE_ALPHA_1 material.comb[1]
 #define RW_STATE_COLOR_2 material.comb[2]
@@ -45,6 +46,8 @@ RW_VARYING_IN(3) float vertex_fog;
 RW_VARYING_IN(4) vec3 vertex_world;
 RW_VARYING_IN(5) vec3 vertex_normal;
 RW_SAMPLER(2, 0) sampler2D color_texture;
+/* The image that the one of the surface fades into (fade.x). */
+RW_SAMPLER(2, 5) sampler2D next_texture;
 #if RW_SHADER_LIT
 RW_SAMPLER(2, 1) sampler2D shadow_atlas;
 /* The baked light of the level and the share of each of its lights that the walls let through. */
@@ -52,12 +55,14 @@ RW_SAMPLER(2, 2) sampler2D bake_light;
 RW_SAMPLER(2, 3) sampler2D bake_visibility;
 /* The tangent space normal of the surface, linear, green up the image. */
 RW_SAMPLER(2, 4) sampler2D normal_map;
+/* The normal map of the image that the one of the surface fades into. */
+RW_SAMPLER(2, 6) sampler2D next_normal;
 /* The frame's lights, four vec4 each, and their shadow tiles, seven vec4 each (motech/shadow.h). Neither has a fixed count. */
 #if RW_SHADER_SPIRV
-layout(set = 2, binding = 5, std430) readonly buffer Lights {
+layout(set = 2, binding = 7, std430) readonly buffer Lights {
     vec4 data[];
 } lights;
-layout(set = 2, binding = 6, std430) readonly buffer Tiles {
+layout(set = 2, binding = 8, std430) readonly buffer Tiles {
     vec4 data[];
 } tiles;
 vec4 motech_light_at(int row) { return lights.data[row]; }
@@ -101,6 +106,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 own_ambient;   /* rgb the even light of the draw, w the material has a normal map */
     vec4 own_diffuse;   /* rgb the light of the draw from one side, w the colour takes relief or a shadow under these two */
     vec4 own_direction; /* xyz the way to that light, w the row, from 1, whose tile holds it off a preview, or 0 */
+    vec4 fade;          /* x how much of the next image of an animation shows, 0 to 1, z and w the size of that image on
+                           OpenGL ES 2.0 */
 } material;
 #if RW_SHADER_LIT
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
@@ -125,15 +132,23 @@ float motech_light_visibility(int light) {
 RW_FRAG_OUT
 #if RW_HAS_SURFACE
 /* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
-vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(color_texture, coord - off / size); }
-vec4 filter3point(vec2 coord) {
-    vec2 size = RW_IMAGE_SIZE;
+vec4 three_point_tap(sampler2D image, vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(image, coord - off / size); }
+vec4 filter3point(sampler2D image, vec2 size, vec2 coord) {
     vec2 offset = fract(coord * size - vec2(0.5));
     offset -= step(1.0, offset.x + offset.y);
-    vec4 c0 = three_point_tap(coord, offset, size);
-    vec4 c1 = three_point_tap(coord, vec2(offset.x - sign(offset.x), offset.y), size);
-    vec4 c2 = three_point_tap(coord, vec2(offset.x, offset.y - sign(offset.y)), size);
+    vec4 c0 = three_point_tap(image, coord, offset, size);
+    vec4 c1 = three_point_tap(image, coord, vec2(offset.x - sign(offset.x), offset.y), size);
+    vec4 c2 = three_point_tap(image, coord, vec2(offset.x, offset.y - sign(offset.y)), size);
     return c0 + abs(offset.x) * (c1 - c0) + abs(offset.y) * (c2 - c0);
+}
+/* The texel of the surface, faded into that of the next image. Colour and alpha mix alike and before the combiner, so a
+ * texture that holds only a shape in its alpha, or only a brightness, fades as one that holds a picture. */
+vec4 surface_texel(vec2 coord) {
+    bool three_point = RW_STATE_HARD > 0.5;
+    vec4 here = three_point ? filter3point(color_texture, RW_IMAGE_SIZE, coord) : RW_SAMPLE(color_texture, coord);
+    if (RW_STATE_FADE <= 0.0) return here;
+    vec4 next = three_point ? filter3point(next_texture, RW_NEXT_SIZE, coord) : RW_SAMPLE(next_texture, coord);
+    return mix(here, next, RW_STATE_FADE);
 }
 #endif
 #if RW_HAS_GLYPH
@@ -361,7 +376,9 @@ vec3 body_rim(vec3 N, vec3 V, vec3 albedo) {
 vec3 surface_normal(vec3 N) {
     if (material.own_ambient.w < 0.5) return N;
     vec2 uv = vertex_uv * material.extra.zw;
-    vec3 tilt = (texture(normal_map, uv).xyz * 255.0 - vec3(128.0)) / 127.0;
+    vec3 texel = texture(normal_map, uv).xyz;
+    if (RW_STATE_FADE > 0.0) texel = mix(texel, texture(next_normal, uv).xyz, RW_STATE_FADE);
+    vec3 tilt = (texel * 255.0 - vec3(128.0)) / 127.0;
     vec3 dpdx = dFdx(vertex_world);
     vec3 dpdy = dFdy(vertex_world);
     vec3 r1 = cross(dpdy, N);
@@ -665,7 +682,7 @@ void main() {
 #endif
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
     vec2 uv = vertex_uv * RW_STATE_SHIFT;
-    vec4 tex = RW_STATE_HARD > 0.5 ? filter3point(uv) : RW_SAMPLE(color_texture, uv);
+    vec4 tex = surface_texel(uv);
     vec4 shade = vertex_color;
 #if RW_HAS_LIGHTS
     /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake

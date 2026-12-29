@@ -23,11 +23,13 @@ typedef struct Sys_GpuPicture {
     Sys_TextureFilter texture_filter; /* the filter the player chose */
     bool world_smooth;
     uint32_t world_width, world_height; /* the picture that the composite draws, 0 without one */
+    float clock_passed; /* of the list (R_CommandList), by which animated images fade */
 } Sys_GpuPicture;
 
-/** How a batch draws: its state, the sampler of its image and whether the shader blends three texels over it. */
+/** How a batch draws: its state, its images, their sampler and whether the shader blends three texels over it. */
 typedef struct Sys_GpuBatchPlan {
     R_DrawState state;
+    R_MaterialImages images; /* what this picture shows of its material */
     uint32_t sampler_filter; /* of the plan's pipeline: R_FILTER_NEAREST or R_FILTER_LINEAR */
     uint32_t shown_filter;   /* of the image that is bound, which the composite may turn */
     float three_point;
@@ -42,7 +44,9 @@ typedef struct Sys_GpuBatchPlan {
  * @return The plan.
  */
 static inline Sys_GpuBatchPlan Sys_GpuPlanBatch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture) {
-    Sys_GpuBatchPlan plan = {.state = Sys_GpuBatchState(pass, batch)};
+    const R_Material *material = &pass->mesh.materials[batch->material_index];
+    Sys_GpuBatchPlan plan = {.state = Sys_GpuBatchState(pass, batch),
+                             .images = R_MaterialShown(material, picture->clock_passed)};
     /* The edge smoothing reads between the pixels of the world picture whatever filter the player chose. */
     const bool edge_smoothing = plan.state.combiner_mode == R_COMBINER_FXAA;
     const uint32_t pass_filter = edge_smoothing ? (uint32_t)R_TEXFILTER_HARDWARE
@@ -110,6 +114,7 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
         out[36 + k] = (float)state->combine[k];
     memcpy(out + 52, state->tint_color, sizeof state->tint_color);
     out[55] = state->tint_amount;
+    out[SYS_MATERIAL_FADE] = plan->images.share;
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);

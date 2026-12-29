@@ -29,6 +29,11 @@ kind ribbon for a ribbon), so the built frame is the same at any display rate an
 published nothing is refused. `R_FramePhaseSet` names where a picture stands between the last two ticks: the model draws
 with an owner are placed and lit there, in the first picture and in every replay. A paused game replays the same bytes.
 
+A draw with `R_VARIATION_CYCLE` steps through the images of a material by `state.clock`. With `R_ModelTextureInterpSet`
+(`r_texAnimInterp`), or a material whose `interp` is `PACK_INTERP_BLEND`, each image fades into the next. The material then holds
+three images in a row, and `R_FrameClockSet` says how many game frames passed since that clock, so every picture and
+every replay finds its own two and their share (`R_MaterialShown`). `PACK_INTERP_STEP`, or the setting off, shows one image.
+
 The eye stands on the way too. The mouse turns the view in every picture (`R_FrameLatch`), so an eye that jumped with each
 built frame would judder under the turn of a player who walks. `R_ViewStepSet` says how far the eye moved since the frame
 before and how far a stick turned it, and `state.step` how far a thing drawn moved. A stick turns the view in ticks alone, so

@@ -448,7 +448,8 @@ static bool gl_draw(const R_CommandList *commands) {
                                     .texture_filter = sys_texture_filter,
                                     .world_smooth = sys_world_smooth,
                                     .world_width = commands->world_width,
-                                    .world_height = commands->world_height};
+                                    .world_height = commands->world_height,
+                                    .clock_passed = commands->clock_passed};
     bool ok = held.has_target ? sys_gl_version.draw(&shown, &picture, &held.textures) : Sys_VideoFail("draw without a render target");
     if (ok && held.copy_wanted && !held.copy_started) {
         held.copy_started = sys_gl_version.copy();

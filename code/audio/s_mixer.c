@@ -980,7 +980,8 @@ static void apply(S_Mixer *m, const S_Command *command)
  */
 static float glide_start(bool started, bool soft, float now, float aim)
 {
-    return !started || (aim == 0.0f && !soft) ? aim : now;
+    const bool cut = aim == 0.0f && !soft;
+    return !started || cut ? aim : now;
 }
 
 /**

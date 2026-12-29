@@ -352,7 +352,7 @@ clean.function-complexity code/assets/pack_sky.c 3
 clean.function-complexity code/assets/particle_sounds.c 19
 clean.function-complexity code/assets/ui/gen/skin_pixels.c 20
 clean.function-complexity code/audio/s_cues.c 6
-clean.function-complexity code/audio/s_events.c 9
+clean.function-complexity code/audio/s_events.c 7
 clean.function-complexity code/audio/s_pack_cues.c 8
 clean.function-complexity code/audio/s_plugin.c 3
 clean.function-complexity code/client/cl_runner_catalog.c 4
@@ -674,7 +674,6 @@ clean.no-void-error-discard tests/test_frame_pace.c 8
 clean.no-void-error-discard tests/test_menu_fire.c 2
 clean.no-void-error-discard tests/test_sim_tick.c 3
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
-clean.ternary code/audio/s_events.c 1
 clean.ternary code/game/src/ENGINE/GAMEFLOW/AUTHORED_FRAME.c 1
 clean.ternary code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.ternary code/game/src/MENU/SELECTION/SELECT_ACTION.c 1

@@ -162,7 +162,6 @@ static void play_session(const Session *session, uint64_t *hash) {
     const float forward[3] = {0, 0, 1};
     S_ListenerSet(0, ear, forward);
     uint32_t last = 0;
-    int refused = 0;
     for (int round = 0; round < session->rounds; round++) {
         uint32_t held = 0;
         for (uint32_t i = 0; i < 12; i++) {
@@ -181,8 +180,6 @@ static void play_session(const Session *session, uint64_t *hash) {
                 CHECK(voice > last);
                 last = voice;
                 held = S_EventState(voice) ? voice : held;
-            } else {
-                refused++;
             }
         }
         CHECK(S_MusicTrack(1u + (uint32_t)round % 2u, 1.0f, false) == MOTECH_OK);
@@ -198,8 +195,12 @@ static void play_session(const Session *session, uint64_t *hash) {
         CHECK(S_EventSet(held, &moved) == MOTECH_ERR_NOT_FOUND);
         (void)hear(hash, 700, 256);
     }
-    /* the looping cues pile up until the voices run out */
-    CHECK(refused > 0);
+    /* with a loud loop in every voice a fainter one is turned away */
+    const S_EventSource loud = {.gain = 1.0f, .pitch = 1.0f};
+    const S_EventSource faint = {.gain = 0.01f, .pitch = 1.0f};
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        CHECK(S_EventPlay(11, &loud, nullptr) == MOTECH_OK);
+    CHECK(S_EventPlay(11, &faint, nullptr) == MOTECH_ERR_FULL);
     CHECK(S_MusicEnd() == MOTECH_OK);
     (void)hear(hash, 700, 256);
 }

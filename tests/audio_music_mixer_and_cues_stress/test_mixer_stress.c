@@ -398,21 +398,22 @@ static void check_release_and_restart(void) {
     CHECK(S_MixerVoiceActive(m, later));
     S_MixerDestroy(m);
 
-    /* the guard remembers 16 sounds: one more pushes the oldest out */
-    MoTechPcm many[17];
+    /* the guard remembers 64 starts: one more pushes the oldest out */
+    MoTechPcm many[65];
     m = make();
-    for (size_t i = 0; i < 17; i++) {
+    for (size_t i = 0; i < 65; i++) {
         many[i] = pcm;
         const MoTechPlayDesc desc = {&many[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
         CHECK(S_MixerPlay(m, &desc) > 0);
     }
     (void)peak(m, 1);
-    CHECK(S_MixerActiveVoices(m) == 17);
+    CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);
     const MoTechPlayDesc oldest = {&many[0], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    const MoTechPlayDesc newest = {&many[16], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    CHECK(S_MixerPlay(m, &oldest) > 0 && S_MixerPlay(m, &newest) > 0);
+    const MoTechPlayDesc newest = {&many[64], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    const int forgotten = S_MixerPlay(m, &oldest);
+    const int remembered = S_MixerPlay(m, &newest);
     (void)peak(m, 1);
-    CHECK(S_MixerActiveVoices(m) == 18);
+    CHECK(S_MixerVoiceActive(m, forgotten) && !S_MixerVoiceActive(m, remembered));
     S_MixerDestroy(m);
 }
 

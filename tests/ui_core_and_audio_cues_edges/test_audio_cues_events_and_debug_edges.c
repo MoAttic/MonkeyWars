@@ -319,7 +319,7 @@ static void check_capacity(void) {
     size_t playing = 0;
     int rc = MOTECH_OK;
     while (playing < MOTECH_AUDIO_MAX_VOICES) {
-        rc = S_EventPlay(playing % 2 ? 9 : 7, &k_flat, &voices[playing]);
+        rc = S_EventPlay(7, &k_flat, &voices[playing]);
         if (rc != MOTECH_OK)
             break;
         CHECK(voices[playing] != 0 && S_EventState(voices[playing]));

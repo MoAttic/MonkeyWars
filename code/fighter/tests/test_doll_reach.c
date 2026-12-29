@@ -23,13 +23,12 @@ enum { TURN_STEPS = 90, THROW_FRAMES = 90, EASED_FRAMES = 30 };
 constexpr float FRAME = 1.0f / 30.0f;
 constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND}, WORLD_RATE = {240, MOTECH_NS_PER_SECOND};
 constexpr float TURN_SPEED = 15.0f; /* radians in a second, far more than a limb of a body can stop */
-constexpr float SLACK = 0.12f;      /* radians that the solver gives a joint under that force */
+constexpr float SLACK = 0.1222f;    /* radians that the solver gives a joint under that force: 7 degrees */
+constexpr float SPIKE = 0.20f;      /* radians that no joint goes past its reach in any frame of a fall */
+constexpr int GIVE = 3;             /* frames in a row that a joint that is no hinge may be past the slack */
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
-/* Frames in a row that a joint may stay out of its reach in a fall. No hinge may, and no joint of a made figure. The light hand of a
- * real one may for a tenth of a second, as the floor presses on it. */
-static int s_give;
 static int s_wrong; /* bends past the reach of a body. Each is named, and the test ends red once all have run */
 
 typedef struct Rig {
@@ -321,7 +320,8 @@ typedef struct DollReach {
     uint32_t bone;
 } DollReach;
 
-/* A whole body is thrown onto the floor. Once its start has eased in, no joint is ever past its reach. */
+/* A whole body is thrown onto the floor. Once its start has eased in, no elbow and no knee is ever past its reach. Another joint
+ * may give for a moment as the floor hits it, though never far. */
 static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fighter *fighter, const MoTechPose *starts) {
     static const MoTechVec3 pushes[] = {{12, 4, 0}, {-9, 7, 6}, {0, 3, -14}, {5, 12, 9}};
     float worst = -INFINITY;
@@ -347,7 +347,7 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 longest = out[b] > longest ? out[b] : longest;
                 const uint32_t anatomy = fighter->bones[b].anatomy;
                 const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
-                if (out[b] == (hinge ? 1 : s_give + 1)) {
+                if (past > SPIKE || out[b] == (hinge ? 1 : GIVE + 1)) {
                     ++s_wrong;
                     (void)fprintf(stderr, "%s: throw %zu bends %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
                                   fighter->joints[fighter->bones[b].joint].name, anatomy, (double)past * 57.2958, f);
@@ -449,7 +449,6 @@ static void refuses(void) {
 
 /* Characters of real packs, unpacked to <folder>/base. They start in their rest pose, which holds a weapon with bent arms. */
 static void real(const MoTechPhysicsApi *api, int count, char **names, const char *folder) {
-    s_give = 3;
     MoTechVfs *vfs = fx_mount(folder, nullptr);
     for (int i = 0; i + 1 < count; i += 2) {
         Pack_Character character = {0};

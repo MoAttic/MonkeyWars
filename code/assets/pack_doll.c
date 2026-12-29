@@ -169,9 +169,10 @@ int Pack_DollBind(const Pack_Fighter *fighter, uint32_t index, MoTechRagdollJoin
     if (status != MOTECH_OK) {
         return status;
     }
+    const bool bare = below == nullptr && of_limb(bone->anatomy);
     if (of_trunk(bone->anatomy)) {
         follow_bone(&trunk, &place);
-    } else if (of_end(bone->anatomy) || (below == nullptr && of_limb(bone->anatomy))) {
+    } else if (bare || of_end(bone->anatomy)) {
         place.bone = place.along; /* no joint shows where it runs, and the stance is straight */
     }
     stand_behind(bone->half, &place);

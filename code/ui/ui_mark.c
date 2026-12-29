@@ -14,13 +14,13 @@ static constexpr float RING = 0.17f, CENTER = 0.30f;
 /** The black line around every part and the light and dark edge on it, in cells. */
 static constexpr float OUTLINE = 0.6f, EDGE = 0.5f;
 /** The brackets in cells: how thick they are, the longest arm across and down, and the step cut out of each corner. */
-static constexpr float BRACKET = 1.8f, ARM_X = 6.0f, ARM_Y = 4.6f, NOTCH = 0.7f;
+static constexpr float BRACKET = 2.2f, ARM_X = 6.0f, ARM_Y = 5.0f, NOTCH = 0.7f;
 /** The longest arm as a share of the side it lies on, which keeps a gap between two brackets. */
 static constexpr float ARM_SHARE = 0.36f;
 /** The width of the frame of a portrait as a share of its width. */
 static constexpr float FRAME = 0.1f;
 /** The steps of a round corner, and the layers of the light behind the chosen stage with the alpha of each. */
-enum { STEPS = 3, HALOS = 3, HALO_ALPHA = 20 };
+enum { STEPS = 4, HALOS = 3, HALO_ALPHA = 20 };
 
 /** The three tones of a part: its lit edge, its body and its shaded edge. */
 typedef struct Tones {
@@ -42,12 +42,13 @@ typedef struct Pen {
 } Pen;
 
 /**
- * Makes a box smaller on every side.
+ * Makes a box smaller on every side, by whole pixels, so the two halves of a mark stay alike.
  * @param at The box.
  * @param by How much in pixels, below 0 for larger.
  * @return The box.
  */
 static MwuiRect inset(MwuiRect at, float by) {
+    by = roundf(by);
     return (MwuiRect){at.x0 + by, at.y0 + by, at.x1 - by, at.y1 - by};
 }
 
@@ -77,17 +78,18 @@ static void block(Pen *pen, MwuiRect at, uint32_t rgb) {
  * @param rgb Its colour.
  */
 static void pill(Pen *pen, MwuiRect at, uint32_t rgb) {
-    const float corner = 0.45f * fminf(at.x1 - at.x0, at.y1 - at.y0), step = corner / (float)STEPS;
+    const float corner = 0.5f * fminf(at.x1 - at.x0, at.y1 - at.y0), step = corner / (float)STEPS;
     if (!(corner > 0.0f)) {
         return;
     }
     for (int i = 0; i < STEPS; i++) {
         const float up = ((float)(STEPS - i) - 0.5f) / (float)STEPS;
-        const float in = corner * (1.0f - sqrtf(1.0f - up * up)), from = step * (float)i, to = from + step;
+        const float in = roundf(corner * (1.0f - sqrtf(1.0f - up * up)));
+        const float from = roundf(step * (float)i), to = roundf(step * (float)(i + 1));
         block(pen, (MwuiRect){at.x0 + in, at.y0 + from, at.x1 - in, at.y0 + to}, rgb);
         block(pen, (MwuiRect){at.x0 + in, at.y1 - to, at.x1 - in, at.y1 - from}, rgb);
     }
-    block(pen, (MwuiRect){at.x0, at.y0 + corner, at.x1, at.y1 - corner}, rgb);
+    block(pen, (MwuiRect){at.x0, at.y0 + roundf(corner), at.x1, at.y1 - roundf(corner)}, rgb);
 }
 
 /**
@@ -97,7 +99,7 @@ static void pill(Pen *pen, MwuiRect at, uint32_t rgb) {
  * @param tones Its colours.
  */
 static void raised(Pen *pen, MwuiRect at, const Tones *tones) {
-    const float edge = fminf(EDGE * pen->cell, 0.2f * (at.y1 - at.y0));
+    const float edge = roundf(fminf(EDGE * pen->cell, 0.2f * (at.y1 - at.y0)));
     pill(pen, inset(at, -OUTLINE * pen->cell), k_black);
     pill(pen, at, tones->shade);
     pill(pen, (MwuiRect){at.x0, at.y0, at.x1 - edge, at.y1 - edge}, tones->light);
@@ -128,8 +130,8 @@ static void sides(Pen *pen, MwuiRect at, float width, uint32_t light, uint32_t s
  * @param rgb Its colour.
  */
 static void arm_at(Pen *pen, MoTechPointerPoint corner, MoTechPointerPoint way, MwuiRect arm, uint32_t rgb) {
-    const float xa = corner.x + way.x * arm.x0, xb = corner.x + way.x * arm.x1;
-    const float ya = corner.y + way.y * arm.y0, yb = corner.y + way.y * arm.y1;
+    const float xa = corner.x + way.x * roundf(arm.x0), xb = corner.x + way.x * roundf(arm.x1);
+    const float ya = corner.y + way.y * roundf(arm.y0), yb = corner.y + way.y * roundf(arm.y1);
     block(pen, (MwuiRect){fminf(xa, xb), fminf(ya, yb), fmaxf(xa, xb), fmaxf(ya, yb)}, rgb);
 }
 
@@ -140,8 +142,8 @@ static void arm_at(Pen *pen, MoTechPointerPoint corner, MoTechPointerPoint way, 
  */
 static void brackets(Pen *pen, MwuiRect stage) {
     const float cell = pen->cell, thick = BRACKET * cell, notch = NOTCH * cell, line = OUTLINE * cell, edge = EDGE * cell;
-    const MwuiRect at = {stage.x0 - UI_MARK_REACH_X * cell, stage.y0 - UI_MARK_REACH_Y * cell, stage.x1 + UI_MARK_REACH_X * cell,
-                         stage.y1 + UI_MARK_REACH_Y * cell};
+    const float out_x = roundf(UI_MARK_REACH_X * cell), out_y = roundf(UI_MARK_REACH_Y * cell);
+    const MwuiRect at = {stage.x0 - out_x, stage.y0 - out_y, stage.x1 + out_x, stage.y1 + out_y};
     const float across = fminf(ARM_X * cell, ARM_SHARE * (at.x1 - at.x0)), down = fminf(ARM_Y * cell, ARM_SHARE * (at.y1 - at.y0));
     const MwuiRect flat = {notch, 0.0f, across, thick}, upright = {0.0f, notch, thick, down};
     for (int i = 0; i < 4; i++) {
@@ -187,7 +189,8 @@ static void ring(Pen *pen, MwuiRect at, UI_MarkState state, bool done) {
  */
 static void frame(Pen *pen, MwuiRect at, bool hovered) {
     const Tones *tones = hovered ? &k_white : &k_gold;
-    const float width = FRAME * (at.x1 - at.x0), line = OUTLINE * pen->cell, edge = EDGE * pen->cell, glow = pen->glow;
+    const float width = roundf(FRAME * (at.x1 - at.x0)), line = roundf(OUTLINE * pen->cell), edge = roundf(EDGE * pen->cell);
+    const float glow = pen->glow;
     pen->glow = hovered ? 1.0f : glow;
     sides(pen, inset(at, -line), width + 2.0f * line, k_black, k_black);
     sides(pen, at, width, tones->light, tones->shade);

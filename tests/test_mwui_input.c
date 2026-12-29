@@ -342,7 +342,8 @@ static void pick_then_go(void)
                    mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND,
                "the pointer marks a row, which is heard, and leaves the picked one alone");
     a = point(&nav, b, n, MOTECH_POINTER_WHEEL, x, y);
-    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == SECOND && nav.focus == FIRST, "the wheel turns it and picks nothing");
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == SECOND && nav.focus == FIRST && mwui_nav_take_events(&nav) == MWUI_EVENT_TURN,
+               "the wheel turns it and picks nothing");
     Test_Check(point(&nav, b, n, MOTECH_POINTER_PRESS, x, y).kind == MWUI_ACT_NONE, "a press waits for its release");
     a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x, y);
     Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == SECOND && nav.focus == SECOND && mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND,
@@ -358,11 +359,11 @@ static void pick_then_go(void)
     Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == STRAP && nav.focus == SECOND, "a strap goes at once and moves no focus");
 
     (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
-    b[1].rect.y0 += 100.0f; /* the row leaves from under the pointer, as a map that glides */
-    b[1].rect.y1 += 100.0f;
+    b[2].rect.y0 += 80.0f; /* the row, the third box after the page and the first row, leaves from under the pointer */
+    b[2].rect.y1 += 80.0f;
     mwui_nav_follow(&nav, b, n, 1.0f);
     Test_Check(nav.marked != SECOND, "a row that moved away is not marked any more");
-    b[1].rect = second;
+    b[2].rect = second;
     mwui_nav_follow(&nav, b, n, 1.0f);
     Test_Check(nav.marked == SECOND, "and is again when it comes back");
     (void)mwui_nav_input(&nav, b, n, MWUI_IN_LEFT, 0, 0);

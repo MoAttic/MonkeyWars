@@ -2862,8 +2862,11 @@ int main(void)
     Test_Check(open_scene(UI_LAYER_MENU, &scene) && open_scene(UI_LAYER_NOTICE, &notice_scene) &&
                    UI_SceneTopLayer() == UI_LAYER_NOTICE,
                "a notice layer sets over the menu layer");
+    Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 21 &&
+                   UI_SceneFocus(UI_LAYER_NOTICE) == 21,
+               "the topmost layer takes the input, and with no row lit the first accept only lights one");
     Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 21,
-               "the topmost layer takes the input");
+               "the next accept activates it");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && drawn(skin_px[MWUI_SKIN_SIDEBAR]) >= 2,
                "both layers draw, the lower first");

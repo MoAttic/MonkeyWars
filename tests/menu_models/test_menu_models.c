@@ -660,18 +660,19 @@ static void check_arena(void) {
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "back on the tree nothing was taken down");
 
-    /* A two player trial has a fighter in each bay on the tree, under its options and under its notice. Its tree has the arena in
-     * the bar, and the other two have none. */
+    /* A two player trial has a fighter in each bay on the tree, under its options and under its notice. The arena in
+     * the bar of the tree stays loaded behind the other two, since the fighters would leave with it. */
     s_top = -1;
     Menu_StepArenaView();
     g_gameSettings.controllerMode = 2;
+    s_resets = s_releases = 0;
     static const int pair[] = {TRIALS_OWNER_CATALOG, PAUSE_PAGE_OPTIONS, TRIALS_OWNER_CATALOG, PAUSE_SCREEN_START};
     for (size_t i = 0; i < sizeof pair / sizeof pair[0]; i++) {
         s_top = pair[i];
         ConsoleFrame_Set(pair[i] == PAUSE_PAGE_OPTIONS ? &(ConsoleFrame){.up = true, .fighters = 2} : nullptr);
         s_upper = s_lower = (BayFighter){};
         const bool tree = pair[i] == TRIALS_OWNER_CATALOG;
-        Test_Check(arenas_in(30) == tree, "a two player trial asks for its arena on the tree alone");
+        Test_Check(arenas_in(30) == (i == 0) && s_releases <= 1, "a two player trial asks for its arena once and keeps it");
         Test_Check(UI_SelectStateGet()->tree_pair, "and its bays keep the width of the cartridge");
         static const uint32_t shapes[][2] = {{1440, 1080}, {1920, 1080}, {3344, 2074}};
         for (size_t s = 0; tree && s < sizeof shapes / sizeof shapes[0]; s++) {

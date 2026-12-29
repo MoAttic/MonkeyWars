@@ -135,6 +135,20 @@ static const char *art_key(int art) {
 }
 
 /**
+ * Tells whether a stage is a boss, which one of its pictures shows as a portrait.
+ * @param stage The stage.
+ * @return True for a stage with a portrait.
+ */
+static bool has_portrait(const TreeStage *stage) {
+    for (int i = stage->first; i < stage->first + stage->count; i++) {
+        if (k_pieces[i].art >= ART_BOSS_TOP && k_pieces[i].art <= ART_BOSS_LAST) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Finds the alpha a stage rests at.
  * @param stage The stage, not a hidden one.
  * @return The alpha.
@@ -207,10 +221,9 @@ void TrialTree_Build(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAG
         stage_count = add_pieces(stages, stage_count, k_stages[i].first, k_stages[i].count, alpha_of(stage), pair);
         if (stage >= TRIAL_STAGE_PENDING) {
             const MwuiCells box = pair ? under_bar(k_stages[i].box) : k_stages[i].box;
-            const bool boss = k_pieces[k_stages[i].first].art <= ART_BOSS_LAST;
             const TrialNeighbours *next = &catalog->next[i];
             steps[i] = (MwuiStep){row_of(next->right), row_of(next->left), row_of(next->up), row_of(next->down)};
-            marks[row_count] = (MwuiNode){.kind = MWUI_MARK, .id = row_of(i), .mark = boss ? MWUI_MARK_FRAME : MWUI_MARK_RING,
+            marks[row_count] = (MwuiNode){.kind = MWUI_MARK, .id = row_of(i), .mark = has_portrait(&k_stages[i]) ? MWUI_MARK_FRAME : MWUI_MARK_RING,
                                           .done = stage == TRIAL_STAGE_FINISHED, .cells = box};
             rows[row_count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(i), .bare = 1, .press = MWUI_PRESS_PICKS,
                                            .snap = TRIAL_SNAP, .step = &steps[i], .cells = box};

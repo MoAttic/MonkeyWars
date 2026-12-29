@@ -607,6 +607,10 @@ static void mission_tree(void) {
         catalog.next[i] = (TrialNeighbours){-1, -1, i + 1 < TRIALS_LEVEL_COUNT ? i + 1 : -1, i - 1};
     }
     TrialTree_Build(&catalog, pages);
+    int framed = 0;
+    for (int i = 0; i < pages[3].child_count; ++i)
+        framed += pages[3].children[i].mark == MWUI_MARK_FRAME && pages[3].children[i].cells.h > 30.0f;
+    check(framed == 4, "the four bosses keep their portraits under their marks");
     const MwuiNode tree = {.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
     const int all = mwui_layout(&tree, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES);
     int at = TRIALS_ID_LEVEL_FIRST;

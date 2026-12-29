@@ -666,14 +666,11 @@ static void show_fighters(void) {
  * @param framed True under the options over the mission tree.
  * @param tree True on the mission tree.
  * @param notice True under the match start notice of a trial.
- * @return The level, or -1 for a page that shows none: a Gauntlet, or the options and the notice of a trial for two, whose bays hold
- *         a fighter each and which have no bar.
+ * @return The level, or -1 for a page that shows none, as a Gauntlet. The options and the notice of a trial for two have no window on
+ *         it and keep it loaded behind them, since the fighters in their bays leave with it.
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
-    if ((framed || notice) && Menu_TrialPair()) {
-        return -1;
-    }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
         return g_trialCatalogue.selection;
     }

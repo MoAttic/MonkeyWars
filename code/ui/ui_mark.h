@@ -25,8 +25,8 @@ typedef struct UI_MarkState {
 } UI_MarkState;
 
 /** How far the brackets stand out past a stage across and down, in cells. */
-#define UI_MARK_REACH_X 3.2f
-#define UI_MARK_REACH_Y 1.8f
+#define UI_MARK_REACH_X 3.4f
+#define UI_MARK_REACH_Y 2.6f
 
 /**
  * Draws a mark. A stage that is not chosen, not under the pointer and not finished shows none.

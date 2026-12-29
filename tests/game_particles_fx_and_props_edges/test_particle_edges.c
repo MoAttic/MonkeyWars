@@ -13,6 +13,7 @@
 #include "COMMON/SCENE_RESOURCE_STATE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "SYSTEM/CONTACT_EFFECT.H"
 #include "SYSTEM/LIST.H"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -347,7 +348,8 @@ enum { MINE = 1035, MINE_REACH = 30, MINE_BLAST = 17, BLAST_SLOT = 10 };
 
 static int blasts;
 
-static void count_blast(void) {
+static void count_blast(void *target, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
+    (void)target, (void)source, (void)effect, (void)position, (void)style;
     ++blasts;
 }
 
@@ -381,7 +383,8 @@ static Shared_Particle *step_mine(float away) {
 static void test_mine_goes_off_once(void) {
     const EffectCallbackRow row = g_effectCallbackFlags[MINE_BLAST];
     /* The blast of the game runs once for each body. This row runs once for each blast. */
-    g_effectCallbackFlags[MINE_BLAST].handler = (void *)count_blast;
+    const ContactEffectHandler counter = count_blast;
+    g_effectCallbackFlags[MINE_BLAST].handler = (void *)counter;
     g_effectCallbackFlags[MINE_BLAST].flags = 0;
     const Shared_Particle *mine = step_mine(400.0f);
     Test_Check(blasts == 0 && ((u32)mine->flags & 0x100U) != 0U && owned == 1, "a mine waits for a fighter in reach");

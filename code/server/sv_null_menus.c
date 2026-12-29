@@ -206,16 +206,6 @@ void TrialMap_EndPeek(void) {
 }
 
 /**
- * Gives the words of a menu, which nobody reads.
- *
- * @param id Not read.
- * @return No words.
- */
-const char *RomText(int id) {
-    return "";
-}
-
-/**
  * Takes a picture made at run time.
  *
  * @param key Not read.

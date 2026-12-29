@@ -531,6 +531,11 @@ int main(void) {
     float skinned[JOINTS][16];
     Fighter_LookRecords(&death, death.current, (uint32_t (*)[16])skinned);
     Test_Check(stands_at(skinned[0], 100, 200, 300), "its records are in world units");
+    Test_Check(!Fighter_ComesApart(&player), "a pack character without a gib sheet never comes apart");
+    const u16 worn = record.look;
+    record.look = 0;
+    Test_Check(Fighter_ComesApart(&player), "a base character does");
+    record.look = worn;
     const int left = s_left;
     Fighter_Placed(&player);
     Test_Check(s_left == left + 1, "a player who comes back leaves the body behind");

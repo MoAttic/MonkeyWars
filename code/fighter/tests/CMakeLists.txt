@@ -5,8 +5,9 @@ file(GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.c")
 foreach(source IN LISTS sources)
     get_filename_component(name "${source}" NAME_WE)
     string(REGEX REPLACE "^test_" "" name "${name}")
-    # A doll binds its joints through the same unit that reads a pack character.
-    add_executable(fighter_unit_${name} "${source}" "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c")
+    # A doll binds its joints and a gib finds its skin through the same units that read a pack character.
+    add_executable(fighter_unit_${name} "${source}" "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c"
+        "${PROJECT_SOURCE_DIR}/code/assets/pack_gibs.c")
     target_link_libraries(fighter_unit_${name} PRIVATE rw_fighter motech_ozz motech_jolt)
     target_include_directories(fighter_unit_${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(fighter_unit_${name})
@@ -21,6 +22,22 @@ foreach(source IN LISTS sources)
                 endforeach()
             endforeach()
         endforeach()
+        continue()
+    endif()
+    if(name STREQUAL "gib_cast_rom")
+        # The sheets of the base characters against the meshes of every cartridge edition, decoded as the importer decodes
+        # them: a slice test, skipped (77) without ROMs.
+        set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
+        set(native "${PROJECT_SOURCE_DIR}/packaging/native")
+        target_sources(fighter_unit_${name} PRIVATE "${native}/inst_model.c" "${native}/inst_glb.c" "${native}/inst_images.c"
+            "${native}/inst_title.c" "${native}/inst_world.c" "${native}/inst_sprite.c" "${native}/inst_png.c"
+            "${PROJECT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c" "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
+            "${PROJECT_SOURCE_DIR}/code/assets/pack_model.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
+        target_include_directories(fighter_unit_${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code/ui"
+            "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
+        target_link_libraries(fighter_unit_${name} PRIVATE motech_pack)
+        add_test(NAME fighter_unit_${name} COMMAND fighter_unit_${name} "${RAGE_INSTALL_ROM_DIR}")
+        set_tests_properties(fighter_unit_${name} PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         continue()
     endif()
     add_test(NAME fighter_unit_${name} COMMAND fighter_unit_${name})

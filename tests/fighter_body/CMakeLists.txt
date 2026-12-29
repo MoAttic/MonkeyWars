@@ -58,7 +58,7 @@ if(TARGET motech_jolt)
         INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
         COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
     add_executable(test_fighter_fallen test_fighter_fallen.c "${unit}" "${PROJECT_SOURCE_DIR}/code/renderer/r_interp.c"
-        "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c")
+        "${PROJECT_SOURCE_DIR}/code/assets/pack_doll.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_gibs.c")
     target_include_directories(test_fighter_fallen PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(test_fighter_fallen PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     target_compile_options(test_fighter_fallen PRIVATE -w -Werror=incompatible-pointer-types -fno-strict-aliasing

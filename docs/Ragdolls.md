@@ -100,14 +100,52 @@ The stage stops in a frag tag match, because the tag turns a fighter into the mo
 physics holds each part as a box, turned to where it is the smallest around the skin that is drawn. A shield or a flag that is
 in the model and not on the screen is in no box. So a part lies on the floor with its skin.
 
+Where each part is cut is declared for every fighter in its gib sheet: the joints of the part, its bounds and the plane that cuts it
+from the torso, all on the fighter as it stands with no joint turned. The planes cut the skin there and the pose bends the result, so
+a part is the same in every death. Each cut is closed by a cap with the gib skin of the fighter: flesh in the BLOOD COLOR, or a
+picture and a colour of its own. A pack character brings its sheet in [gibs.json](PackCharacters.md#gib-sheet) and stays whole
+without one. Nothing guesses a part from the height of a bone.
+
 Every part bleeds from its own wound as it flies, and the torso bleeds from where the first part left it. Where a part strikes
 the level or comes to rest it leaves a mark in the colour of BLOOD. EXTREME leaves larger marks than HIGH and also drips under
-each flying part. BLOOD at NONE leaves no mark, and a robot or CENSORED MODELS leaves dark oil. OFF and ORIGINAL split nobody
+each flying part. BLOOD at NONE leaves no mark, and a machine or CENSORED MODELS leaves dark oil. Embers and ice leave marks in their own colour. OFF and ORIGINAL split nobody
 and leave none, because no blood effect of the cartridge marks the level.
 
 Under Dynamic level lighting every part has a soft contact shadow of its size on the surface under it. With shadows on, every
 part also casts a shadow of its own onto floors and walls. The nearest bodies take the shadow tiles of the tier first, so in
 a crowded view a far part has its contact shadow alone. Original lighting draws neither.
+
+### The sheets of the base characters
+
+`code/fighter/gib_cast.c` holds one for each body of the cartridge. The 16 bodies of the cast are the first variants of model 174 and
+share one skeleton. The raptor is model 176. The Mantid Mites and the monkey of Frag Tag have none, since they never come apart. The
+clips move the neck and the jaw of the raptor and the hand that holds the weapon, so the place of every joint is declared too and never
+read from a pose.
+
+Each cell gives the vertices of a part and the area of its cut in square units of the model, which stands about 400 units tall. Each
+cut is one closed loop. `fighter_unit_gib_cast_rom` holds all of them against the meshes of the five cartridge editions.
+
+| Fighter | Body | Torso | Head | Left arm | Right arm | Left leg | Right leg | Cuts show |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Turok | 1 | 36 | 24 / 525 | 12 / 471 | 15 / 874 | 14 / 996 | 14 / 1405 | flesh |
+| Mantid Drone | 3 | 36 | 16 / 525 | 15 / 897 | 16 / 1073 | 15 / 948 | 15 / 883 | flesh |
+| Campaigner | 4 | 27 | 23 / 991 | 16 / 883 | 16 / 868 | 16 / 1634 | 16 / 1706 | flesh |
+| Fireborn | 5 | 34 | 9 / 2985 | 13 / 887 | 13 / 1876 | 23 / 2204 | 23 / 2229 | ember, ice as Icelord, flesh as Entrail |
+| Mantid Soldier | 6 | 38 | 14 / 1073 | 16 / 963 | 15 / 932 | 16 / 903 | 16 / 926 | flesh |
+| Adon | 2 | 34 | 22 / 284 | 13 / 306 | 13 / 275 | 16 / 1099 | 16 / 1111 | flesh |
+| Lord of the Dead | 7 | 41 | 22 / 1498 | 13 / 900 | 12 / 788 | 17 / 1132 | 17 / 1139 | flesh |
+| Elite Guard | 8 | 26 | 28 / 5144 | 9 / 365 | 10 / 798 | 19 / 1478 | 19 / 2051 | flesh, metal with oil as Biobot and Killbot |
+| Guardian | 9 | 31 | 24 / 5903 | 15 / 2803 | 16 / 1529 | 19 / 2655 | 19 / 2674 | flesh |
+| Juggernaut | 10 | 45 | 9 / 2760 | 15 / 4739 | 16 / 3950 | 19 / 1638 | 19 / 2106 | flesh |
+| Oblivion Spawn | 0 | 29 | 12 / 4038 | 18 / 4290 | 15 / 3950 | 19 / 1638 | 19 / 2106 | flesh |
+| Bastille | 11 | 57 | 10 / 915 | 15 / 394 | 16 / 646 | 11 / 1155 | 12 / 1253 | metal with oil |
+| Syra | 12 | 39 | 20 / 371 | 10 / 425 | 10 / 468 | 19 / 1103 | 19 / 1131 | flesh |
+| Symbiont | 13 | 59 | 15 / 962 | 11 / 957 | 11 / 971 | 15 / 1188 | 15 / 1242 | flesh |
+| Tal Set | 14 | 33 | 24 / 3991 | 15 / 1486 | 15 / 1487 | 17 / 1567 | 17 / 1699 | flesh |
+| Character 15, on no menu | 15 | 27 | 6 / 8818 | 19 / 3894 | 24 / 8051 | 19 / 6829 | 16 / 7772 | flesh |
+| Raptor | 176 | 33 | 24 / 286 | 14 / 83 | 15 / 75 | 21 / 449 | 21 / 442 | flesh |
+
+Vertices are counted once for each place. A head that wears a hood or a collar is cut in front of it.
 
 ## What throws a body
 
@@ -135,5 +173,7 @@ with `g_corpsefade` -1.
 - `code/fighter/doll_touch.c`: which bones of one body stop at each other.
 - `code/fighter/ragdoll_handoff.c`: the curve and the velocities from an animation to a ragdoll. It knows MoTech types alone.
 - `code/fighter/fighter_force.c`: the push of each weapon.
+- `code/assets/pack_gibs.c`: the gib sheet, which skin it gives to each part and whether it fits.
+- `code/fighter/gib_cast.c`: the sheets of the base characters.
 - `code/fighter/gib_split.c` and `code/fighter/gore.c`: the cut of a fighter into parts and the throw of each.
 - `code/game/src/FIGHTER/FIGHTER_FALLEN.c`: when a body starts, what throws it, how long it lies and how it is drawn.

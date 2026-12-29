@@ -77,9 +77,12 @@ assets_test(assets_test_pack_pickup test_pack_pickup.c ../pack_pickup.c ../pack_
 target_include_directories(assets_test_pack_pickup PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_pickup PRIVATE motech_pack m)
 
-# The reader of one pack character: its model, rig, clips and ragdoll.
-assets_test(assets_test_pack_fighter test_pack_fighter.c ../pack_fighter.c ../pack_doll.c ../pack_model.c ../../qcommon/com_json.c)
-target_link_libraries(assets_test_pack_fighter PRIVATE motech_pack motech_animation motech_physics m)
+# The reader of one pack character: its model, rig, clips and ragdoll, and its gib sheet.
+foreach(unit fighter gibs)
+    assets_test(assets_test_pack_${unit} test_pack_${unit}.c ../pack_fighter.c ../pack_doll.c ../pack_gibs.c ../pack_model.c
+        ../../qcommon/com_json.c)
+    target_link_libraries(assets_test_pack_${unit} PRIVATE motech_pack motech_animation motech_physics m)
+endforeach()
 
 # The plan of a pack arena, seen from above.
 assets_test(assets_test_pack_plan test_pack_plan.c ../pack_plan.c)

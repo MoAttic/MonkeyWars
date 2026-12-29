@@ -24,6 +24,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "fighter/doll_skeleton.h"
+#include "fighter/gib_cast.h"
 #include "fighter/gib_split.h"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "motech/status.h"
@@ -103,6 +104,28 @@ const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count) {
     return count == BONES && memcmp(parents, hangs, sizeof hangs) == 0 ? &fake : NULL;
 }
 
+/* The gib sheet of the fake model, in its own units from the ground: the hip is the torso, the chest the head and the leg a leg. The
+ * test says whether a fighter has one and whether it is a machine. */
+static bool s_comes_apart = true, s_machine;
+bool Fighter_ComesApart(const SharedPlayer *player) {
+    (void)player;
+    return s_comes_apart;
+}
+bool GibCast_Sheet(const GibWho *who, GibSheet *sheet, float (*standing)[16]) {
+    static const float heights[BONES] = {0, 45, 60, 42.5f};
+    Test_Check(who->joints == BONES && who->body == 0 && who->costume == 0, "the body and the costume of who died");
+    *sheet = (GibSheet){.owners = {[CHEST] = GIB_HEAD, [LEG] = GIB_LEFT_LEG}, .skin = {.texture = "flesh", .oil = s_machine}};
+    for (int part = 0; part < GIB_PARTS; part++)
+        sheet->regions[part] = (GibRegion){{-99, -99, -99}, {99, 99, 99}, {0, 66, 0}, {0, 1, 0}};
+    sheet->regions[GIB_LEFT_LEG].point.y = 36;
+    sheet->regions[GIB_LEFT_LEG].normal.y = -1;
+    for (int b = 0; b < BONES; b++) {
+        const float at[16] = {[0] = 1, [5] = 1, [10] = 1, [13] = heights[b], [15] = 1};
+        memcpy(standing[b], at, sizeof at);
+    }
+    return true;
+}
+
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
     va_start(args, format);
@@ -172,7 +195,7 @@ typedef struct Block {
 static const Block BLOCKS[BONES] = {[HIP] = {0, 15, 8}, [CHEST] = {0, 30, 9}, [LEG] = {-40, 0, 5}};
 static Block s_blocks[BONES];
 
-/* The model of the three bones that show: one block on each, so the hip is the torso, the chest the head and the leg a leg. The hip also
+/* The model of the three bones that show: one block on each. The hip also
  * has a flag that hangs far below it and that no draw of this fighter shows. */
 const Pack_Model *Geometry_ModelPack(uint32_t key) {
     enum { PIECES = SHOWN + 1, CORNERS = 8, SIDES = 36 };
@@ -232,10 +255,6 @@ void Geometry_ModelDrop(uint32_t key) {
 s32 Player_GetMaxHealth(void *player) {
     (void)player;
     return 100 * 256;
-}
-s32 Gobjinst_GetModelRenderMode(void *actor) {
-    (void)actor;
-    return 0;
 }
 CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction) {
     (void)direction;
@@ -674,6 +693,9 @@ static void check_gibs(void) {
     Test_Check(Fighter_KeepsGibBurst(&s_players[0]), "ORIGINAL keeps the burst of the cartridge");
     s_gibs = 3;
     Test_Check(!Fighter_KeepsGibBurst(&s_players[0]), "HIGH makes its own");
+    s_comes_apart = false;
+    Test_Check(Fighter_KeepsGibBurst(&s_players[0]), "a pack character without a gib sheet keeps it");
+    s_comes_apart = true;
     s_players[0].actor.type = FRAG_TAG;
     Test_Check(Fighter_KeepsGibBurst(&s_players[0]), "one that never comes apart keeps it");
     s_players[0].roundResetWordB = 0;
@@ -850,6 +872,12 @@ static void check_blood(void) {
     Test_Check(s_mark_count > 0 && marks_of(1.4f, green) > 0, "GREEN blood leaves green marks");
     (void)bleed_out(3, BLOOD_RED, true);
     Test_Check(s_mark_count > 0 && marks_of(1.4f, oil) > 0, "CENSORED MODELS leave oil");
+    s_machine = true;
+    begin();
+    s_gibs = 3;
+    rocket_kill();
+    Test_Check(s_spray_count > 0 && s_sprays[0].flags == 3, "a machine bleeds oil");
+    s_machine = false;
     (void)bleed_out(3, BLOOD_NONE, false);
     Test_Check(s_mark_count == 0, "no blood leaves no mark");
     check_large_part();

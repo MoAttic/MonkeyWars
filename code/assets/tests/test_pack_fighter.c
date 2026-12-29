@@ -229,6 +229,7 @@ static void check_good(void)
     CHECK(NEAR(f.bones[2].box.position.y, 0.2f) && NEAR(head.y, 0.2f) && width > 0.095f && width < 0.101f &&
           NEAR(fminf(head.x, head.z), 0.02f));
     CHECK(skin_outside(&f) < 0.0005f);
+    CHECK(!f.gibs); /* it has no gibs.json, so it never comes apart */
     Pack_FighterFree(&f);
 }
 

@@ -2,7 +2,8 @@
 /**
  * @file gib_figure.h
  * @brief A fighter in the middle of a stride, made in code: one block for each of its 11 bones, slanted as in a run, and a
- * wide flag on its back that a test may hide. It turns to any heading, so no limb stands along an axis of the world.
+ * wide flag on its back that a test may hide. It turns to any heading, so no limb stands along an axis of the world. Its gib sheet
+ * counts in the stride itself, before the heading, and cuts each limb a little below its joint.
  */
 #ifndef GIB_FIGURE_H
 #define GIB_FIGURE_H
@@ -26,8 +27,23 @@ typedef struct GibFigure {
     MoTechVec3 joints[FIGURE_BONES];
     R_MaterialDef material;
     Pack_Model model;
+    float standing[FIGURE_BONES][16];
+    GibSheet sheet;
     GibSource source; /* points into this figure, so it is never copied */
 } GibFigure;
+
+/* Where each outer part starts, and the bounds of its left side or of the head. */
+static constexpr float FIGURE_STUMP = 0.04f; /* metres of a limb that stay on the torso */
+static const uint32_t FIGURE_ROOTS[GIB_PARTS] = {[GIB_HEAD] = 2, [GIB_LEFT_ARM] = 3, [GIB_RIGHT_ARM] = 5, [GIB_LEFT_LEG] = 7, [GIB_RIGHT_LEG] = 9};
+static const uint8_t FIGURE_OWNERS[FIGURE_BONES] = {[2] = GIB_HEAD,     [3] = GIB_LEFT_ARM, [4] = GIB_LEFT_ARM,  [5] = GIB_RIGHT_ARM, [6] = GIB_RIGHT_ARM,
+                                                    [7] = GIB_LEFT_LEG, [8] = GIB_LEFT_LEG, [9] = GIB_RIGHT_LEG, [10] = GIB_RIGHT_LEG};
+static const GibRegion FIGURE_REGIONS[GIB_PARTS] = {
+    [GIB_TORSO] = {.low = {-0.5f, 0.7f, -0.5f}, .high = {0.5f, 1.7f, 0.5f}},
+    [GIB_HEAD] = {.low = {-0.3f, 1.4f, -0.3f}, .high = {0.3f, 2.0f, 0.4f}},
+    [GIB_LEFT_ARM] = {.low = {-0.6f, 0.7f, -0.6f}, .high = {-0.1f, 1.6f, 0.7f}},
+    [GIB_RIGHT_ARM] = {.low = {0.1f, 0.7f, -0.6f}, .high = {0.6f, 1.6f, 0.7f}},
+    [GIB_LEFT_LEG] = {.low = {-0.4f, -0.2f, -0.9f}, .high = {0.0f, 1.1f, 0.6f}},
+    [GIB_RIGHT_LEG] = {.low = {0.0f, -0.2f, -0.9f}, .high = {0.4f, 1.1f, 0.6f}}};
 
 /* Pelvis, chest, head, both arms and both legs of two bones. Its left is at -x. The legs swing to front and back. */
 static const int32_t FIGURE_PARENTS[FIGURE_BONES] = {-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9};
@@ -80,6 +96,19 @@ static inline void GibFigure_Block(GibFigure *f, uint32_t piece, uint32_t bone, 
     f->parts[piece] = (Pack_ModelPart){.first_index = piece * FIGURE_SIDES, .index_count = FIGURE_SIDES, .bone = bone};
 }
 
+/* The sheet of the figure: a cut across the first bone of each outer part. */
+static inline void GibFigure_Sheet(GibSheet *sheet) {
+    *sheet = (GibSheet){.skin = {.texture = "textures/gibs/flesh.png"}};
+    memcpy(sheet->owners, FIGURE_OWNERS, sizeof FIGURE_OWNERS);
+    memcpy(sheet->regions, FIGURE_REGIONS, sizeof FIGURE_REGIONS);
+    for (size_t p = GIB_HEAD; p < GIB_PARTS; ++p) {
+        const uint32_t bone = FIGURE_ROOTS[p];
+        const MoTechVec3 along = motech_vec3_normalize(motech_vec3_sub(FIGURE_TO[bone], FIGURE_FROM[bone]));
+        sheet->regions[p].point = motech_vec3_add(FIGURE_FROM[bone], motech_vec3_scale(along, FIGURE_STUMP));
+        sheet->regions[p].normal = along;
+    }
+}
+
 /* Stands the figure at a height over the origin, turned to a heading. */
 static inline void GibFigure_Make(GibFigure *f, float heading, float height) {
     *f = (GibFigure){0};
@@ -92,7 +121,11 @@ static inline void GibFigure_Make(GibFigure *f, float heading, float height) {
         for (int column = 0; column < 3; ++column) {
             const MoTechVec3 way = motech_quat_rotate(facing, axes[column]);
             memcpy(&f->posed[b][(size_t)column * 4], &way, sizeof way);
+            const MoTechVec3 stood = motech_vec3_scale(axes[column], 1.0f / FIGURE_UNITS);
+            memcpy(&f->standing[b][(size_t)column * 4], &stood, sizeof stood);
         }
+        memcpy(&f->standing[b][12], &FIGURE_FROM[b], sizeof FIGURE_FROM[b]);
+        f->standing[b][15] = 1.0f;
         f->joints[b] = motech_quat_rotate(facing, FIGURE_FROM[b]);
         f->joints[b].y += height;
         const MoTechVec3 at = motech_vec3_scale(f->joints[b], FIGURE_UNITS);
@@ -106,10 +139,10 @@ static inline void GibFigure_Make(GibFigure *f, float heading, float height) {
     f->model = (Pack_Model){.vertices = f->vertices, .indices = f->indices, .parts = f->parts, .materials = &f->material,
                             .vertex_count = FIGURE_PIECES * FIGURE_CORNERS, .index_count = FIGURE_PIECES * FIGURE_SIDES,
                             .part_count = FIGURE_PIECES, .material_count = 1, .bone_count = FIGURE_BONES};
+    GibFigure_Sheet(&f->sheet);
     f->source = (GibSource){.model = &f->model, .drawn = f->drawn, .posed = (const float (*)[16])f->posed,
-                            .parents = FIGURE_PARENTS, .joints = f->joints, .bone_count = FIGURE_BONES,
-                            .units = FIGURE_UNITS, .right = motech_quat_rotate(facing, motech_vec3(1.0f, 0.0f, 0.0f)),
-                            .cap_color = {0.4f, 0.0f, 0.0f, 1.0f}};
+                            .standing = (const float (*)[16])f->standing, .bone_count = FIGURE_BONES,
+                            .units = FIGURE_UNITS, .sheet = &f->sheet, .color = {0.4f, 0.0f, 0.0f}};
 }
 
 static inline void GibFigure_FreeCut(GibCut *cut) {

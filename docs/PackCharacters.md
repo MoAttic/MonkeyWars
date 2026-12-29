@@ -23,7 +23,8 @@ own pack that it opens. A pack without steps is open as a whole. With steps,
 player turns them off. `"earned_only": ["characters"]` beside `unlocks` takes that switch away for a list, so only its steps
 open it.
 
-Beside the model a character has a rig (`motech.rig/2`), clips (`motech.clips/1`) and a ragdoll (`motech.ragdoll/3`).
+Beside the model a character has a rig (`motech.rig/2`), clips (`motech.clips/1`), a ragdoll (`motech.ragdoll/3`) and, if it
+may come apart, a gib sheet (`motech.gibs/1`).
 The joints of the rig stand straight, with the head up and the face to +z. Each ragdoll bone names its joint of a body, such as
 `knee`, and gets a box around the skin it carries. [Ragdolls](Ragdolls.md) says how a body falls. The named
 moves are `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
@@ -36,3 +37,41 @@ of `idle_breath`. `tag_weapon` lies in the right palm: every gun's grip goes the
 along +y. The clips hold that tag level and facing +z, and the game leans the chest to aim up and down. `run`,
 `run_back`, `strafe_left` and `strafe_right` share one stride, so all lift the left foot in the same part of the clip.
 A character that does not load is hidden and takes no square, and a player who already has it plays on in the base body.
+
+## Gib sheet
+
+`data/<pack>/<id>/gibs.json` says where `g_gibs` HIGH and EXTREME take the character apart and what the cuts show. A character
+without the file never comes apart: it falls whole, or shows the burst of the cartridge after a heavy overkill. A file that does
+not fit the model refuses the character with the reason, as every other file does.
+
+```json
+{
+  "schema": "motech.gibs/1",
+  "parts": [
+    {"part": "head", "joints": ["head", "jaw"], "low": [-0.2, 1.4, -0.2], "high": [0.2, 2.0, 0.3],
+     "point": [0, 1.52, 0], "normal": [0, 1, 0]},
+    {"part": "torso", "low": [-0.4, 0.8, -0.3], "high": [0.4, 1.6, 0.3]}
+  ],
+  "skin": {"texture": "textures/mypack/cut.png", "color": [0.3, 0.0, 0.0], "oil": false}
+}
+```
+
+The list holds all six parts, each once: `torso`, `head`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. Every number is in
+metres in the space of `rig.json`, where the character stands straight, y up, facing +z with its left hand at +x. So one sheet holds
+in every pose.
+
+| Member | Meaning |
+| --- | --- |
+| `joints` | The joints of the rig whose skin makes the part. A joint belongs to one part. The torso takes none, it is the rest. |
+| `low`, `high` | The bounds. All skin of the part lies in them. The torso has bounds too. |
+| `point`, `normal` | The plane of the cut: a place on it and the way into the part, of length 1. The torso has none. |
+
+A part is the skin beyond its plane that hangs together with the skin of its joints, and the plane cuts every triangle it crosses.
+Lay the plane where the neck, the shoulder or the hip is thin, across skin that closes around it, so the cut is one loop. Skin of
+the chest over the neck goes with the head, and skin of the head joint under the plane, such as a hood, stays on the torso. Two
+parts never share skin, so the planes of the hips meet at the crotch or under it.
+
+`skin` and each of its members are optional. `texture` is a picture of the cut, whose round fills it. It runs from `color` where it
+is black to white where it is white, so a picture painted in full takes `[0, 0, 0]`. Without a texture the cut shows flesh round a
+bone, and without a color it takes the BLOOD COLOR of the match. The game holds `textures/gibs/flesh.png`, `metal.png` and
+`ember.png` for any pack. `oil` is for a machine, whose wounds run with dark oil.

@@ -26,6 +26,7 @@
 #include "../screens/team_select.h"
 #include "../screens/title_state.h"
 #include "../screens/trials_screens.h"
+#include "../mwui_flicker.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
 #include <math.h>
@@ -50,6 +51,12 @@ static struct {
     int tick[MOST_TICKS];
     int count, now;
 } s_heard;
+
+/** The menu ticks a dip of static crackled on. */
+static struct {
+    int tick[MOST_TICKS];
+    int count;
+} s_static;
 
 /* ---- the game behind the screens --------------------------------------------------------------------------------- */
 
@@ -97,6 +104,12 @@ _Noreturn void G_Fatal(const char *format, ...) {
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
+    if (cue == menu_cue(MENU_ACT_STATIC)) { /* it comes by chance, so the walks count it apart from what they name */
+        if (s_static.count < MOST_TICKS) {
+            s_static.tick[s_static.count++] = s_heard.now;
+        }
+        return MOTECH_OK;
+    }
     s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
     if (s_heard.count < MOST_TICKS) {
         s_heard.cue[s_heard.count] = cue;
@@ -157,7 +170,7 @@ static const MwuiNode *build_page(void *state, int *focus_id) {
 typedef enum { FRAME_GLASS = 0, FRAME_SETUP, FRAME_RACKS, FRAME_STILL, FRAME_PAGES } FramePage;
 
 /** Two pages of each frame, so a change within a frame has another page to go to. */
-enum { OWNER_FRAME = 200, FRAME_TWINS = 2 };
+enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_QUIET = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS };
 
 static int frame_owner(FramePage frame, int twin) {
     return OWNER_FRAME + (int)frame * FRAME_TWINS + twin;
@@ -258,6 +271,7 @@ static bool heard(const uint32_t *cues, int count) {
 /** Forgets what sounded, so the next change is heard alone. */
 static void listen(void) {
     memset(&s_heard, 0, sizeof s_heard);
+    memset(&s_static, 0, sizeof s_static);
 }
 
 /** Opens one screen over what stands and ticks it until nothing is left to sound. */
@@ -402,11 +416,37 @@ static void check_steel_lands(void) {
     UI_SceneClearAll();
     listen();
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK && HEARD(3704, 3705), "the arena page slides in and lands");
-    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == MWUI_DOOR_OPEN_TICKS - 1, "it lands on the tick its doors shut");
+    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == MWUI_DOOR_OPEN_TICKS - 1 && s_heard.tick[1] == 4,
+               "it lands on the tick its doors shut, four ticks after they start");
+    Test_Check(s_static.count == MWUI_FLICKER_LAND_DIPS - 1 && s_static.tick[0] > s_heard.tick[1] &&
+                   s_static.tick[2] <= s_heard.tick[1] + (MWUI_FLICKER_LAND_DIPS - 1) * MWUI_FLICKER_SPACING_MOST,
+               "three crackles of static follow the thud, and standing steel is silent after them");
     listen();
     Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3704, 3703), "it slides away and the glass unfolds");
     listen();
     Test_Check(UI_ScreenClose(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3702, 3704, 3705), "the glass folds and it slides in again");
+    Test_Check(s_heard.tick[1] == MWUI_CLOSE_TICKS - 1 && s_heard.tick[2] == s_heard.tick[1] + 4,
+               "the slide starts on the tick the glass is gone");
+    listen();
+    Test_Check(UI_ScreenOpen(frame_owner(FRAME_RACKS, 0)) == MOTECH_OK && HEARD(3704, 3704, 3705),
+               "one console leaves for another");
+    Test_Check(s_heard.tick[1] == MWUI_DOOR_CLOSE_TICKS - 1 && s_heard.tick[2] == s_heard.tick[1] + 4 &&
+                   s_static.count == MWUI_FLICKER_LAND_DIPS - 1,
+               "each slide, the thud and its static sound once and apart");
+}
+
+/** The Options of a paused match in steel stand up in silence: no slide, no thud and no static, then or later. */
+static void check_quiet_steel(void) {
+    static const UI_ScreenDef quiet = {.owner = OWNER_QUIET, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                       .name = "quiet steel", .state = (void *)&k_setup_root, .build = build_page,
+                                       .text = no_text, .type = &UI_SCREEN_OPTIONS};
+    Test_Check(UI_ScreenRegister(&quiet) == MOTECH_OK, "the page registers");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    listen();
+    Test_Check(UI_ScreenOpen(OWNER_QUIET) == MOTECH_OK && heard(nullptr, 0) && s_static.count == 0, "it lands unheard");
+    UI_ScreenReset();
+    UI_SceneClearAll();
 }
 
 /** A page of glass folds with one cue and the next one unfolds with another, and nothing else sounds. */
@@ -603,6 +643,7 @@ static void check_silent_pause(void) {
     Test_Check(UI_ScreenClose(PAUSE_SCREEN_QUIT) == MOTECH_OK && heard(nullptr, 0), "and it goes");
     listen();
     Test_Check(UI_ScreenClose(PAUSE_SCREEN_ROOT) == MOTECH_OK && heard(nullptr, 0), "the match goes on in silence");
+    Test_Check(s_static.count == 0, "and its panels never crackle");
 }
 
 int main(void) {
@@ -630,6 +671,7 @@ int main(void) {
     check_notice_start_whoosh();
     check_frame_table();
     check_steel_lands();
+    check_quiet_steel();
     check_glass_folds();
     check_rows_sound_apart();
     check_same_frame();

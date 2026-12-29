@@ -93,15 +93,14 @@ MenuGlass menu_glass(MenuGlassKind kind, bool entering, int tick)
 float menu_door_offset(bool entering, int tick)
 {
     if (entering) {
-        if (tick < 0)
+        const int left = MENU_DOOR_ENTER_TICKS - 1 - tick;
+        if (left >= MENU_DOOR_STEPS)
             return 1.0f;
-        return tick >= MENU_DOOR_ENTER_TICKS - 1
-                   ? 0.0f
-                   : (float)(MENU_DOOR_ENTER_TICKS - 1 - tick) / (float)MENU_DOOR_ENTER_TICKS;
+        return left > 0 ? (float)left / (float)MENU_DOOR_STEPS : 0.0f;
     }
     if (tick < 0)
         return 0.0f;
-    return tick >= MENU_DOOR_EXIT_TICKS ? 1.0f : (float)(tick + 1) / (float)MENU_DOOR_EXIT_TICKS;
+    return tick >= MENU_DOOR_EXIT_TICKS ? 1.0f : (float)(tick + 1) / (float)MENU_DOOR_STEPS;
 }
 
 float menu_late_alpha(int ticks_after_shut)

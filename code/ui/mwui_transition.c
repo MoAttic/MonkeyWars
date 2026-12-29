@@ -118,7 +118,7 @@ int mwui_transition_step(MwuiTransition *t)
 
 int mwui_transition_hold_ticks(const MwuiTransition *t)
 {
-    return t && folds(t->motion) ? MWUI_SWITCH_HOLD_TICKS : 0;
+    return t && (folds(t->motion) || t->motion == MWUI_MOTION_DOORS) ? MWUI_SWITCH_HOLD_TICKS : 0;
 }
 
 MwuiPose mwui_transition_pose(const MwuiTransition *t)

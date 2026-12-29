@@ -130,8 +130,9 @@ int UI_SceneTopLayer(void);
  * @behavior Advances the lifecycle of every held scene by one menu tick, the hold and the install of a queued scene. A
  *           scene whose closing ends with nothing queued is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and
  *           the sets, dismissals, queues and focus moves since the last tick raised: the open, close and move sounds,
- *           OPENED and CLOSED. A pane of glass standing open flickers as mwui_flicker.h says, one step a tick, with a
- *           burst the tick it finishes opening, and each new pulse of a waiting pane raises the static sound.
+ *           OPENED and CLOSED. A pane of glass standing open flickers as mwui_flicker.h says, one step a tick, and each
+ *           dip raises the static sound. Steel flickers once, as it lands, unless its page lands unheard. A pause panel never
+ *           does.
  * @invariant events may be nullptr. Safe when no scene is up.
  */
 void UI_SceneTick(int *events);
@@ -173,7 +174,8 @@ void UI_SceneRaise(int layer, int events);
  * @behavior Copies next. A next pause panel, and a page of the shown page's chrome, takes its place with both events, also
  *           when the closing of the shown scene was asked for since the last tick: it is taken back. Otherwise the shown scene
  *           closes (close sound), the layer holds its backdrop for mwui_transition_hold_ticks, then next installs as a
- *           fresh opening (open sound) that takes its first tick in the tick the hold ends. A layer already closing, queued
+ *           fresh opening (open sound) that takes its first tick in the tick the hold ends. Consoles wait for no hold and
+ *           install in the tick the closing ends, but behind a sweep only once it lifts. A layer already closing, queued
  *           or holding takes next behind that with no second close sound, and a scene queued before is replaced. A layer
  *           with a queued scene takes no input until it is installed.
  * @invariant False for a layer out of range or with no scene, or a next scene that UI_SceneSet would refuse.

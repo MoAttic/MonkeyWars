@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The static of a standing menu pane. See mwui_flicker.h. */
+/* The static of a menu pane. See mwui_flicker.h. */
 #include "mwui_flicker.h"
 
 /**
@@ -18,33 +18,52 @@ static int roll(MwuiFlicker *flicker, int limit) {
 }
 
 /**
- * Draws the next gap.
+ * Starts a burst with its first dip on this tick.
  * @param flicker The pane.
- * @return Ticks from one start to the next.
+ * @param dips The dips of the burst, 1 to MWUI_FLICKER_DIPS.
  */
-static int next_gap(MwuiFlicker *flicker) {
-    return MWUI_FLICKER_GAP_LEAST + roll(flicker, MWUI_FLICKER_GAP_MOST - MWUI_FLICKER_GAP_LEAST + 1);
+static void start(MwuiFlicker *flicker, int dips) {
+    flicker->count = dips;
+    flicker->at = 0;
+    for (int i = 0; i < dips; i++) {
+        const int drop = MWUI_FLICKER_DROP_LEAST + roll(flicker, MWUI_FLICKER_DROP_MOST - MWUI_FLICKER_DROP_LEAST + 1);
+        flicker->spacing[i] = 1 + roll(flicker, MWUI_FLICKER_SPACING_MOST);
+        flicker->depths[i] = (float)drop / (float)MWUI_FLICKER_DROP_MOST;
+    }
+    flicker->depth = flicker->depths[0];
 }
 
 void mwui_flicker_reset(MwuiFlicker *flicker, uint32_t seed) {
     *flicker = (MwuiFlicker){.seed = seed ? seed : 1u};
-    flicker->wait = next_gap(flicker);
+}
+
+void mwui_flicker_land(MwuiFlicker *flicker) {
+    start(flicker, MWUI_FLICKER_LAND_DIPS);
+}
+
+bool mwui_flicker_runs(const MwuiFlicker *flicker) {
+    return flicker->count > 0;
 }
 
 bool mwui_flicker_step(MwuiFlicker *flicker) {
-    const bool starts = flicker->at == 0 && flicker->wait == 0;
-    if (starts) {
-        flicker->gap = next_gap(flicker);
-    } else if (flicker->at == 0) {
-        --flicker->wait;
+    flicker->depth = 0.0f;
+    if (flicker->count == 0) {
+        flicker->wait -= flicker->wait > 0;
+        if (flicker->wait > 0 || roll(flicker, 100) >= MWUI_FLICKER_CHANCE) {
+            return false;
+        }
+        start(flicker, 1 + roll(flicker, MWUI_FLICKER_DIPS));
+        return true;
+    }
+    /* The last dip ends the burst on the tick after it, whatever its spacing. */
+    if (flicker->at + 1 >= flicker->count) {
+        flicker->count = 0;
+        flicker->wait = MWUI_FLICKER_REST_TICKS;
         return false;
     }
-    const int at = ++flicker->at;
-    const int past = at <= MWUI_FLICKER_RISE_TICKS ? at : 2 * MWUI_FLICKER_RISE_TICKS - at;
-    flicker->depth = (float)past / (float)MWUI_FLICKER_RISE_TICKS;
-    if (at == 2 * MWUI_FLICKER_RISE_TICKS) {
-        flicker->at = 0;
-        flicker->wait = flicker->gap - at;
+    if (--flicker->spacing[flicker->at] > 0) {
+        return false;
     }
-    return starts;
+    flicker->depth = flicker->depths[++flicker->at];
+    return true;
 }

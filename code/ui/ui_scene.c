@@ -582,6 +582,54 @@ int UI_SceneTopLayer(void)
     return top;
 }
 
+/**
+ * Steps the static of a layer that has taken its tick. A pane of glass crackles while it stands open. Steel crackles once, as it
+ * lands, when its page lets the landing sound. A pause panel never does. The lock is held.
+ * @param layer the layer
+ * @param landed whether its doors have shut on this tick
+ * @return true when a dip starts that sounds
+ */
+static bool step_static_locked(int layer, bool landed)
+{
+    const Layer *l = &g_layer[layer];
+    MwuiFlicker *flicker = &g_static[layer];
+    const MenuFrame frame = frame_of(l->tr.motion);
+    if (landed && (menu_cue_sheet(l->scene.page, frame).hears & (unsigned)MENU_HEARS_STEEL_IN) != 0) {
+        mwui_flicker_land(flicker);
+        return false; /* the thud is the sound of this tick */
+    }
+    const bool open = l->tr.page.phase == MOTECH_UI_OPEN;
+    const bool glass = frame == MENU_FRAME_GLASS && has_glass(l->scene.root);
+    if (open && (glass || (frame == MENU_FRAME_STEEL && mwui_flicker_runs(flicker))))
+        return mwui_flicker_step(flicker);
+    rest_static_locked(layer);
+    return false;
+}
+
+/**
+ * Installs the queued scene of a layer as a fresh opening, which takes its first tick in this one. The lock is held.
+ * @param layer the layer
+ * @return the MWUI_EVENT_* bits it raised
+ */
+static unsigned install_next_locked(int layer)
+{
+    Layer *l = &g_layer[layer];
+    l->scene = l->next;
+    memset(&l->nav, 0, sizeof l->nav);
+    l->nav.focus = l->scene.focus_id;
+    l->queued = false;
+    l->holding = false;
+    l->late_left = 0;
+    l->age = 0;
+    (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
+    rest_static_locked(layer);
+    unsigned opened = (unsigned)mwui_transition_open(&l->tr);
+    l->before = stand_locked(layer);
+    opened |= (unsigned)mwui_transition_step(&l->tr);
+    g_acts |= arrival_locked(l, opened);
+    return opened;
+}
+
 void UI_ScenePhaseSet(double phase)
 {
     if (!(phase > 0.0))
@@ -625,40 +673,26 @@ void UI_SceneTick(int *events)
                 --l->hold_left;
                 continue;
             }
-            /* The hold is over: the queued scene installs as a fresh opening and takes its first tick in this one. */
-            l->scene = l->next;
-            memset(&l->nav, 0, sizeof l->nav);
-            l->nav.focus = l->scene.focus_id;
-            l->queued = false;
-            l->holding = false;
-            l->late_left = 0;
-            l->age = 0;
-            (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
-            rest_static_locked(i);
-            unsigned opened = (unsigned)mwui_transition_open(&l->tr);
-            l->before = stand_locked(i);
-            opened |= (unsigned)mwui_transition_step(&l->tr);
-            raised |= opened;
-            g_acts |= arrival_locked(l, opened);
+            raised |= install_next_locked(i);
             continue;
         }
         const unsigned stepped = (unsigned)mwui_transition_step(&l->tr);
         raised |= stepped;
         g_acts |= acts_locked(l, stepped);
-        if ((stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS) {
+        const bool landed = (stepped & (unsigned)MWUI_EVENT_OPENED) != 0 && l->tr.motion == MWUI_MOTION_DOORS;
+        if (landed) {
             l->late_left = MWUI_LATE_TICKS;
             l->before.late = 0.0f; /* the late pictures wait from this tick on, there is nothing to fade out of */
         }
-        /* A pane crackles only while it stands open, and it arrives calm. */
-        if (l->tr.page.phase != MOTECH_UI_OPEN || !has_glass(l->scene.root))
-            rest_static_locked(i);
-        else if (mwui_flicker_step(&g_static[i])) {
+        if (step_static_locked(i, landed)) {
             raised |= (unsigned)MWUI_EVENT_STATIC_SOUND;
             g_acts |= acts_locked(l, (unsigned)MWUI_EVENT_STATIC_SOUND);
         }
         if ((stepped & (unsigned)MWUI_EVENT_CLOSED) == 0)
             continue;
-        if (l->queued) {
+        if (l->queued && motion_of(&l->next) == MWUI_MOTION_DOORS && !covered_locked(l)) {
+            raised |= install_next_locked(i); /* the slide starts with the end of the closing */
+        } else if (l->queued) {
             l->holding = true;
             l->hold_left = mwui_transition_hold_ticks(&l->tr);
         } else {

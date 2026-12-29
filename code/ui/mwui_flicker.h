@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file mwui_flicker.h
- * @brief The static of a standing menu pane: one even pulse at uneven gaps, one step a built menu frame.
+ * @brief The static of a menu pane: bursts of short dips at uneven gaps, one step a built menu frame.
  *
- * A pulse rises for MWUI_FLICKER_RISE_TICKS to its full depth and falls for as long, 8 frames each way at 60 a second.
- * From the start of one pulse to the start of the next lie 237 to 335 frames of the original (10022 to 10259 and 10259 to
- * 10509 on Options, 9130 to 9465 on the controller setup). A pane that arrives waits a whole gap first, so it stands calm. The depths are the measured ones of the ticks, and the scene blends two ticks for a
- * render between them, so a pulse is smooth at any render rate. Pure C, no clock and no renderer.
+ * The cartridge's own rule. A burst has one to five dips. Each dips the glass for one tick, to a depth of its own, and the glass
+ * is back at rest for the up to two ticks until the next. After a burst the pane rests for MWUI_FLICKER_REST_TICKS, and from then
+ * on every tick has MWUI_FLICKER_CHANCE chances in a hundred to start the next one. Every dip crackles.
+ *
+ * Steel panels that land start a burst of MWUI_FLICKER_LAND_DIPS at once. The thud stands for its first dip, so only the ones
+ * after it crackle. Pure C, no clock and no renderer.
  */
 #ifndef MWUI_FLICKER_H
 #define MWUI_FLICKER_H
@@ -15,23 +17,35 @@
 #include <stdint.h>
 
 enum {
-    MWUI_FLICKER_RISE_TICKS = 4,   /* from rest to the peak, and from the peak to rest */
-    MWUI_FLICKER_GAP_LEAST = 119,  /* ticks from one start to the next, at least */
-    MWUI_FLICKER_GAP_MOST = 168    /* and at most */
+    MWUI_FLICKER_DIPS = 5,         /* the most dips of one burst */
+    MWUI_FLICKER_LAND_DIPS = 4,    /* the dips of the burst steel lands with */
+    MWUI_FLICKER_SPACING_MOST = 3, /* ticks from one dip to the next, 1 at least */
+    MWUI_FLICKER_REST_TICKS = 50,  /* ticks a pane rests after a burst before the next can start */
+    MWUI_FLICKER_CHANCE = 2,       /* of 100: the chance of each tick past the rest */
+    MWUI_FLICKER_DROP_LEAST = 30,  /* what a dip takes off the light of a pane, of 255, at least */
+    MWUI_FLICKER_DROP_MOST = 69    /* and at most, which is a depth of 1 */
 };
 
 typedef struct {
-    uint32_t seed; /* the state of the pane's own random stream, never zero */
-    int wait;      /* ticks of rest left before the next pulse */
-    int gap;       /* ticks of the gap the running pulse opened */
-    int at;        /* the tick of the running pulse, 0 at rest */
-    float depth;   /* the depth at this tick, 0 at rest and 1 at the peak */
+    uint32_t seed;                      /* the state of the pane's own random stream, never zero */
+    int wait;                           /* ticks of rest left before a burst can start */
+    int count;                          /* the dips of the running burst, 0 at rest */
+    int at;                             /* the dip that was reached last */
+    int spacing[MWUI_FLICKER_DIPS];     /* ticks from a dip to the next */
+    float depths[MWUI_FLICKER_DIPS];    /* how deep each dip is */
+    float depth;                        /* the depth at this tick, 0 at rest and at most 1 */
 } MwuiFlicker;
 
-/* Puts a pane at rest with a whole gap ahead. A seed of 0 is taken as 1. */
+/* Puts a pane at rest. A burst can start on any tick from here on. A seed of 0 is taken as 1. */
 void mwui_flicker_reset(MwuiFlicker *flicker, uint32_t seed);
 
-/* One tick. True on the tick a pulse starts, which the menu sounds. */
+/* Starts the burst of steel that lands, with its first dip on this tick. */
+void mwui_flicker_land(MwuiFlicker *flicker);
+
+/* Tells whether a burst runs. */
+bool mwui_flicker_runs(const MwuiFlicker *flicker);
+
+/* One tick. True on the tick of a dip, which the menu sounds. */
 bool mwui_flicker_step(MwuiFlicker *flicker);
 
 #endif

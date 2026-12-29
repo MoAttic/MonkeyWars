@@ -595,8 +595,8 @@ static int pane_cover(void)
 }
 
 /**
- * Checks the static of a pane standing open: calm while it opens and for its whole wait, then dips that start on the ticks
- * that crackle, while its words keep their light. A page with no pane never crackles.
+ * Checks the static of a pane standing open: calm while it opens, then dips on the ticks that crackle and on no other, while its
+ * words keep their light. A page with no pane and a pause panel never crackle.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -613,13 +613,17 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a pane sets");
     int events = 0;
-    for (int tick = 0; tick < MWUI_OPEN_TICKS + MWUI_FLICKER_GAP_LEAST; ++tick) {
+    for (int tick = 0; tick < MWUI_OPEN_TICKS - 1; ++tick) {
         UI_SceneTick(&events);
-        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "a pane opens and arrives calm");
+        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "a pane opens calm");
     }
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK && pane_cover() > 0, "the pane stands");
-    const int rest = pane_cover();
+    int rest = 0;
+    for (int tick = 0; tick < MWUI_FLICKER_DIPS * MWUI_FLICKER_SPACING_MOST; ++tick) { /* longer than any burst */
+        UI_SceneTick(&events);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK && pane_cover() > 0, "the pane stands");
+        rest = pane_cover() > rest ? pane_cover() : rest;
+    }
     int crackles = 0, wrong = 0, dips = 0;
     for (int tick = 0; tick < TICKS; ++tick) {
         UI_SceneTick(&events);
@@ -631,19 +635,22 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
         const bool sounds = ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
         crackles += sounds;
         dips += dips_now;
-        wrong += sounds && !dips_now;
+        wrong += sounds != dips_now;
     }
-    Test_Check(crackles > 0 && dips >= crackles && wrong == 0, "every crackle starts a dip of the glass, and the words keep their light");
+    Test_Check(crackles > 0 && dips == crackles && wrong == 0, "every crackle is a dip of the glass, and the words keep their light");
 
-    scene.root = &bare;
-    UI_SceneClearAll();
-    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with no pane sets");
-    crackles = 0;
-    for (int tick = 0; tick < TICKS; ++tick) {
-        UI_SceneTick(&events);
-        crackles += ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
+    for (int calm = 0; calm < 2; ++calm) {
+        scene.root = calm == 0 ? &bare : &pane;
+        scene.backdrop = calm == 0 ? UI_BACKDROP_ROCK : UI_BACKDROP_PAUSE;
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page sets");
+        crackles = 0;
+        for (int tick = 0; tick < TICKS; ++tick) {
+            UI_SceneTick(&events);
+            crackles += ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
+        }
+        Test_Check(crackles == 0, "a page with no pane and a pause panel never crackle");
     }
-    Test_Check(crackles == 0, "a page with no pane never crackles");
     UI_SceneClearAll();
 }
 
@@ -685,36 +692,31 @@ static void check_smooth(const MwuiTheme *theme, const UI_Assets *assets, const 
     }
     Test_Check(held == 0, "an opening pane grows on every render");
 
-    const int whole = 2 * MWUI_FLICKER_RISE_TICKS;
-    int tick = 0;
+    enum { WAIT = 4000 };
+    bool sounds = false, sounded = true, before = true;
+    int rest = 0;
     UI_ScenePhaseSet(1.0);
-    do {
+    /* A dip that follows a tick at rest: the light sinks through its tick, with no step held. */
+    for (int tick = 0; tick < WAIT && (before || sounded || !sounds); ++tick) {
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a standing pane draws");
-        last = pane_cover();
+        rest = pane_cover();
         UI_SceneTick(&events);
-    } while (!raised(events, MWUI_EVENT_STATIC_SOUND) && ++tick < 2 * MWUI_FLICKER_GAP_MOST);
-    Test_Check(raised(events, MWUI_EVENT_STATIC_SOUND), "a pulse of static starts");
-    const int rest = last;
-    int least = rest, turned = 0;
-    held = 0;
-    for (tick = 1; tick <= whole; ++tick) {
-        for (int render = 1; render <= RENDERS; ++render) {
-            UI_ScenePhaseSet((double)render / RENDERS);
-            reset(-1);
-            Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a pulsing pane draws");
-            const int cover = pane_cover();
-            held += cover == last;
-            turned += (cover < last) != (tick <= MWUI_FLICKER_RISE_TICKS);
-            least = cover < least ? cover : least;
-            last = cover;
-        }
-        if (tick == MWUI_FLICKER_RISE_TICKS)
-            Test_Check(last == least && least < rest, "the pulse is deepest on its fourth tick, as measured");
-        UI_SceneTick(&events);
+        before = sounded;
+        sounded = sounds;
+        sounds = raised(events, MWUI_EVENT_STATIC_SOUND);
     }
-    Test_Check(held == 0 && turned == 0, "the pulse sinks and comes back on every render, with no step held");
-    Test_Check(last == rest, "and ends at the light it left");
+    Test_Check(sounds && !sounded, "a dip of static comes");
+    last = rest;
+    held = 0;
+    for (int render = 1; render <= RENDERS; ++render) {
+        UI_ScenePhaseSet((double)render / RENDERS);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a dipping pane draws");
+        held += pane_cover() >= last;
+        last = pane_cover();
+    }
+    Test_Check(held == 0 && last < rest, "the light sinks on every render of the tick, with no step held");
     UI_ScenePhaseSet(1.0);
     UI_SceneClearAll();
 }
@@ -2182,13 +2184,20 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     UI_SceneClearAll();
     UI_ScenePhaseSet(1.0);
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &first), "a console page sets");
+    for (int tick = 0; tick < MENU_DOOR_LEAD_TICKS; ++tick) {
+        UI_SceneTick(&events);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 &&
+                       !UI_SceneSettled(UI_LAYER_MENU),
+                   "the rock is bare while the doors slide out of the picture");
+    }
     UI_SceneTick(&events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0,
                "the middle stays hidden while the doors move");
     Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
     Test_Check(fills_of(22.0f * 4.0f, nullptr) == 0, "a pane of glass held to a side stays off the door of that side");
-    for (int tick = 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
+    for (int tick = MENU_DOOR_LEAD_TICKS + 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
         UI_SceneTick(&events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 1 && UI_SceneSettled(UI_LAYER_MENU),
@@ -2210,7 +2219,8 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     int ticks = 1;
     for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
         UI_SceneTick(&events);
-    Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS, "doors part and shut again with no hold");
+    Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS - 1,
+               "doors part, and the next ones start to slide on the tick they are gone");
 
     /* A late picture waits out the doors and the 15 frames after them, then fades in by quarters and stays. */
     UI_Scene late = first;

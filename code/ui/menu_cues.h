@@ -31,7 +31,7 @@ typedef enum {
     MENU_ACT_TICK,     /* a row of a list loses the cursor */
     MENU_ACT_TURN,     /* the value of a row turns */
     MENU_ACT_LEVEL,    /* a volume of the effects turns */
-    MENU_ACT_STATIC,   /* a pulse of static on a standing pane */
+    MENU_ACT_STATIC,   /* a dip of static on a standing pane, or on steel that has just landed */
     MENU_ACT_STRAP,    /* the strap of a console is pressed, and a costume turns */
     MENU_ACT_REFUSE,   /* a row is pressed that may not act yet */
     MENU_ACT_BOT,      /* the cursor goes to another bot */

@@ -78,9 +78,11 @@ static void check_glass(void)
 /** The doors in thirds, the late pictures in quarters after a wait, the sweeps as long as the original's. */
 static void check_doors_late_and_sweeps(void)
 {
-    Test_Check(near(menu_door_offset(true, 0), 2.0f / 3.0f) && near(menu_door_offset(true, 1), 1.0f / 3.0f) &&
-                   menu_door_offset(true, 2) == 0.0f,
-               "the doors shut in three equal steps");
+    Test_Check(menu_door_offset(true, -1) == 1.0f && menu_door_offset(true, 0) == 1.0f && menu_door_offset(true, 1) == 1.0f,
+               "the doors slide for two ticks out of the picture");
+    Test_Check(near(menu_door_offset(true, 2), 2.0f / 3.0f) && near(menu_door_offset(true, 3), 1.0f / 3.0f) &&
+                   menu_door_offset(true, 4) == 0.0f && MENU_DOOR_ENTER_TICKS == 5,
+               "then they shut in three equal steps, four ticks after the slide began");
     Test_Check(near(menu_door_offset(false, 0), 1.0f / 3.0f) && near(menu_door_offset(false, 1), 2.0f / 3.0f) &&
                    menu_door_offset(false, 2) == 1.0f && menu_door_offset(false, MENU_DOOR_EXIT_TICKS) == 1.0f,
                "the doors part in three equal steps and are gone");
@@ -232,8 +234,10 @@ static void check_lifecycle(void)
 
     Test_Check(mwui_transition_init(&t, MWUI_MOTION_DOORS) == MOTECH_OK, "doors start");
     (void)mwui_transition_open(&t);
-    (void)mwui_transition_step(&t);
+    for (int tick = 0; tick <= MENU_DOOR_LEAD_TICKS; ++tick)
+        (void)mwui_transition_step(&t);
     const float stood = mwui_transition_pose(&t).doors;
+    Test_Check(near(stood, 1.0f / 3.0f), "the first picture has them a third in");
     (void)mwui_transition_close(&t);
     Test_Check(near(mwui_transition_pose(&t).doors, stood), "turning round does not jump");
     (void)mwui_transition_open(&t);

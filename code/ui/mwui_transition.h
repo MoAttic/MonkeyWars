@@ -35,12 +35,12 @@ typedef enum {
 } MwuiMotion;
 
 /* Menu ticks of a whole motion, each one built cartridge frame. A closing's last tick is the first that has nothing of the
- * layer left. */
+ * layer left, which for doors is their last step. */
 enum {
     MWUI_OPEN_TICKS = MENU_ENTER_TICKS,
     MWUI_CLOSE_TICKS = MENU_EXIT_TICKS + 1,
     MWUI_DOOR_OPEN_TICKS = MENU_DOOR_ENTER_TICKS,
-    MWUI_DOOR_CLOSE_TICKS = MENU_DOOR_EXIT_TICKS + 1,
+    MWUI_DOOR_CLOSE_TICKS = MENU_DOOR_EXIT_TICKS,
     MWUI_LATE_TICKS = MENU_LATE_WAIT_TICKS + MENU_LATE_STEPS, /* from the doors shut to the late pictures of a page whole */
     MWUI_ARENA_TICKS = 8 /* the glass of an empty bay clears over these, 16 frames of the original, once its arena stands */
 };
@@ -48,8 +48,9 @@ enum {
 /* The seconds of one menu tick. */
 #define MWUI_TICK_SECONDS (1.0 / 30.0)
 
-/* Ticks a screen change holds between the end of a panel's closing and the start of the next opening. The original leaves
- * the rock bare for 2 of its frames: the one the closing ends on and this one. Doors and pause panels hold none. */
+/* Ticks a screen change holds between the end of a closing and the start of the next panel's opening. The original leaves
+ * the rock bare for 2 of its frames: the one the closing ends on and this one. Pause panels hold none, and doors that come wait
+ * for no hold: their slide starts on the tick the closing ends and its lead is the bare rock. */
 enum { MWUI_SWITCH_HOLD_TICKS = 1 };
 
 /* The bits a step and a request answer. The input raises MOVE_SOUND when the focus moves to another id, and one of the row
@@ -101,7 +102,7 @@ int mwui_transition_close(MwuiTransition *t);
  * that finds it closed. */
 int mwui_transition_step(MwuiTransition *t);
 
-/* Ticks a screen change holds after this layer's closing. */
+/* Ticks a screen change to a panel holds after this layer's closing. */
 int mwui_transition_hold_ticks(const MwuiTransition *t);
 
 /* The pose of the newest tick. */

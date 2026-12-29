@@ -24,8 +24,10 @@ typedef enum {
 enum {
     MENU_ENTER_TICKS = 6,
     MENU_EXIT_TICKS = 5, /* pictures of a leaving pane; the next tick has nothing of it */
-    MENU_DOOR_ENTER_TICKS = 3,
-    MENU_DOOR_EXIT_TICKS = 3, /* pictures of parting doors; the next tick has none */
+    MENU_DOOR_LEAD_TICKS = 2, /* the doors slide for this long past the sides of the picture before the first of them shows */
+    MENU_DOOR_STEPS = 3,      /* the pictures of the doors on their way, the last with them shut */
+    MENU_DOOR_ENTER_TICKS = MENU_DOOR_LEAD_TICKS + MENU_DOOR_STEPS, /* the slide sounds 4 ticks before the thud */
+    MENU_DOOR_EXIT_TICKS = MENU_DOOR_STEPS, /* the last picture of parting doors has nothing of them */
     MENU_LATE_WAIT_TICKS = 7, /* 15 frames of the original pass after the doors shut ... */
     MENU_LATE_STEPS = 4       /* ... then the portraits come in by quarters, the last 22 frames after shut */
 };

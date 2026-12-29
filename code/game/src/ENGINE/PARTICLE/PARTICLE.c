@@ -838,8 +838,8 @@ static void hang_flare(Shared_Particle *flare, const LevelActor *owner, f32 *bon
 }
 
 /* BLOOD at HIGH: a shot that bleeds a fighter throws its blood onto the level around it. */
-static void spatter(const Shared_Particle *particle, const LevelActor *struck) {
-    if (g_gameSettings.bloodMode == BLOOD_NONE || G_OptionInt("g_blood") != BLOOD_LEVEL_HIGH) {
+static void spatter(const Shared_Particle *particle, const LevelActor *struck, bool bled) {
+    if (!bled || g_gameSettings.bloodMode == BLOOD_NONE || G_OptionInt("g_blood") != BLOOD_LEVEL_HIGH) {
         return;
     }
     if (struck->kind != 1 || !BITS_HAS(struck->flags, 0x300000U)) {
@@ -891,9 +891,7 @@ void Particle_HitTarget(void *particle) {
     }
     if (model != 0xffff) {
         Particle_SpawnChildEffect(actor, model, -8, enabled);
-        if (enabled && action == FLESH) {
-            spatter(&actor->particle, source);
-        }
+        spatter(&actor->particle, source, enabled && action == FLESH);
     }
     if (sound != 0xffff) {
         G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);

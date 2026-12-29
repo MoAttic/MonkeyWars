@@ -153,7 +153,10 @@ static bool DrawImpactMarks(void) {
 
     for (place = 0; place < R_DECAL_PLACES; place++) {
         R_DecalMark mark;
-        if (!MarkInView(place, &mark) || (mark.kind != R_DECAL_BULLET && mark.kind != R_DECAL_SCORCH)) {
+        if (!MarkInView(place, &mark)) {
+            continue;
+        }
+        if (mark.kind != R_DECAL_BULLET && mark.kind != R_DECAL_SCORCH) {
             continue;
         }
         if (!drew) {

@@ -3038,6 +3038,31 @@ static uint32_t blend_of(const R_ModelState *s, uint32_t material) {
 }
 
 /**
+ * Sets how a draw blends, mixes its colours and writes depth. A blend turned solid closes the surface: it cuts out what is
+ * clear.
+ *
+ * @param s Draw state of the caller.
+ * @param material Blend of the material.
+ * @param textured Whether the material has a texture.
+ * @param ds State of the draw, whose depth write is already set.
+ */
+static void surface_set(const R_ModelState *s, uint32_t material, bool textured, R_DrawState *ds) {
+    ds->blend_mode = blend_of(s, material);
+    const bool asks = s->blend != R_BLEND_NONE;
+    const bool blends = asks || material != R_BLEND_NONE;
+    const bool closed = ds->blend_mode == R_BLEND_NONE && blends;
+    if (asks && !closed)
+        ds->depth_write = false;
+    mix_set(s, textured, ds);
+    if (s->solid)
+        ds->prim_color[3] = 1.0f;
+    if (closed) {
+        ds->alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
+        ds->alpha_cutoff = 1.0f / 255.0f;
+    }
+}
+
+/**
  * Builds the pass of one draw and records it in the open frame. The caller holds the lock.
  *
  * @param args What to draw.
@@ -3064,18 +3089,7 @@ static int submit(const DrawArgs *args) {
     R_DrawState *ds = &slot->state;
     ds->cull_mode = cull_on_screen(ds->cull_mode, view->mirrored != args->mirrored);
     ds->depth_test = ds->depth_write = s->zbuffer && !args->sky;
-    ds->blend_mode = blend_of(s, args->base->blend_mode);
-    const bool closed = ds->blend_mode == R_BLEND_NONE &&
-                        (s->blend != R_BLEND_NONE || args->base->blend_mode != R_BLEND_NONE);
-    if (s->blend != R_BLEND_NONE && !closed)
-        ds->depth_write = false;
-    mix_set(s, args->material->texture_index != R_TEXTURE_NONE, ds);
-    if (s->solid)
-        ds->prim_color[3] = 1.0f;
-    if (closed) {
-        ds->alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
-        ds->alpha_cutoff = 1.0f / 255.0f;
-    }
+    surface_set(s, args->base->blend_mode, args->material->texture_index != R_TEXTURE_NONE, ds);
 
     R_Pass pass;
     R_PassInit(&pass);

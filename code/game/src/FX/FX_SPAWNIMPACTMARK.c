@@ -204,7 +204,9 @@ static bool SpatterHit(const MoTechLevelMesh *mesh, MoTechVec3 from, MoTechVec3 
         const float along = motech_vec3_dot(gone, out) / facing;
         const float u = motech_vec3_dot(ac, turned);
         const float v = -motech_vec3_dot(ab, turned);
-        if (u < 0.0f || v < 0.0f || u + v > facing || along < 0.0f || along > nearest) {
+        const bool outside = u < 0.0f || v < 0.0f || u + v > facing;
+        const bool beyond = along < 0.0f || along > nearest;
+        if (outside || beyond) {
             continue;
         }
         nearest = along;

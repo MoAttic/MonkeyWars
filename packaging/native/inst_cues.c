@@ -473,6 +473,23 @@ static bool loop_ok(const Sample *sample, uint32_t length)
 }
 
 /**
+ * Reads the release time of one sound from its envelope.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param sound The slice offset of the sound.
+ * @param release_us Receives the time in microseconds.
+ * @return 0 on success, -1 with errno EILSEQ for a sound with no envelope or a time past ten seconds.
+ */
+static int read_release(Reader *r, const SoundTable *table, size_t sound, uint32_t *release_us)
+{
+    enum { RELEASE_MOST_US = 10'000'000 }; /* the game's cue table takes no longer one */
+    const uint32_t envelope = get32(r, sound) & OFFSET_MASK;
+    *release_us = get32(r, table->container + envelope + 8);
+    if (r->bad || !envelope || *release_us > RELEASE_MOST_US) return malformed();
+    return 0;
+}
+
+/**
  * Reads the sample of one sound.
  * @param r The reader.
  * @param table The sound table.
@@ -483,7 +500,6 @@ static bool loop_ok(const Sample *sample, uint32_t length)
  */
 static int read_sample(Reader *r, const SoundTable *table, uint32_t number, const Payloads *payloads, Sample *sample)
 {
-    enum { RELEASE_MOST_US = 10'000'000 }; /* the game's cue table takes no longer one */
     const size_t sound = table->container + table->offsets[number];
     const size_t wave = table->container + (get32(r, sound + 8) & OFFSET_MASK);
     const uint32_t base = get32(r, wave), length = get32(r, wave + 4), type = get8(r, wave + 8);
@@ -500,11 +516,8 @@ static int read_sample(Reader *r, const SoundTable *table, uint32_t number, cons
     if (!loop_ok(sample, length)) return malformed();
     if (base > room || length > room - base) return malformed();
     if (!payload_at(payloads->items, payloads->count, sample->start, "adpcm")) return malformed();
-    const uint32_t envelope = get32(r, sound) & OFFSET_MASK;
     sample->volume = get8(r, sound + 13);
-    sample->release_us = get32(r, table->container + envelope + 8);
-    if (r->bad || !envelope || sample->release_us > RELEASE_MOST_US) return malformed();
-    return 0;
+    return read_release(r, table, sound, &sample->release_us);
 }
 
 /**

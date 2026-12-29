@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* How far a bot sees, over the real game and renderer: to the far plane of the view of its target or of the region that
- * target stands in, or to where the fog of the r_fog level hides it, and never past either. */
+ * target stands in, or to where the fog of the r_fog level hides it, and never past either. A match of bots is the same
+ * under Authentic and Dynamic lighting. */
 #include "bot_world.h"
 
 #include "AI/NAV/SIGHT.H"
@@ -16,6 +17,8 @@
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
 extern s32 Target_UpdateTargetSelection(void *brain);
 extern void Nav_UpdateTargetSteering(AiController *brain);
+extern void Nav_RunBehaviorHandler(void *brain);
+extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 
 enum { REGIONS = 2, NO_FOG_START = 1000 };
 #define FIRST_FAR 900.0f
@@ -107,7 +110,6 @@ static void test_fog(int fill) {
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog is Original");
     Test_Check(Nav_SightLimit(&bot_players[1]) < 1000.0f && !sees() && !notices(), "the original fog hides the bot sooner");
 
-    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_RigSet(&haze);
     Test_Check(fabsf(Nav_SightLimit(&bot_players[1]) - 590.0f) < 1.0f && !sees(), "so does the haze of the level");
     s_view.farPlane = 9000.0f;
@@ -119,8 +121,79 @@ static void test_fog(int fill) {
     for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level)
         Test_Check(R_FogSetLevel(level) && Nav_SightLimit(&bot_players[1]) <= 300.0f, "no fog level sees past the far plane");
     R_RigClear();
-    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
     (void)R_FogSetLevel(R_FOG_LEVEL_OFF);
+}
+
+enum { MATCH_TICKS = 300, MATCH_BOTS = 4, LIGHT_CYCLES = 3, CYCLE_TICKS = 20 };
+
+/* What a match of bots leaves behind: every decision of every tick, and the shared random record at its end. */
+typedef struct MatchEnd {
+    BotDigest digest;
+    uint8_t random[COM_RNG_SNAPSHOT_BYTES];
+} MatchEnd;
+
+/** Plays one match of bots that walk, look for each other and fight. A light of LIGHT_CYCLES - 1 switches the mode over and
+ * over, as the lighting key does. */
+static MatchEnd play(int fill, int light, int fog, const R_Rig *rig) {
+    MatchEnd end = {.digest = Bot_DigestStart()};
+    face(fill, 0.0f);
+    for (int bot = 0; bot < BOT_SEATS; ++bot) {
+        f32 *weights = (f32 *)(Bot_Definition(bot) + 0x40);
+        weights[0] = weights[1] = weights[2] = 1.0f;
+        bot_players[bot].next = bot + 1 < MATCH_BOTS ? &bot_players[bot + 1] : 0;
+        bot_players[bot].actor.position0 = Bot_NodePosition(bot * 5 % BOT_NODES);
+    }
+    g_gameSession.menu[0].m_ActiveList.count = MATCH_BOTS;
+    s_level.regions[0].n = s_level.regions[1].n = 900;
+    s_level.regions[0].a = 1050.0f;
+    g_frameElapsedTime = 2.0f;
+    R_RigSet(rig);
+    Test_Check(R_FogSetLevel(fog), "the fog of the match");
+    for (int tick = 0; tick < MATCH_TICKS; ++tick) {
+        const bool cycled = tick / CYCLE_TICKS % 2 != 0;
+        R_LightsSetMode(light == LIGHT_CYCLES - 1 ? (int)cycled : light);
+        const int hurt = Graphu64_NextRandom() % MATCH_BOTS;
+        bot_players[hurt].health = (Graphu64_NextRandom() % BOT_HEALTH + 1) * 256;
+        for (int bot = 0; bot < MATCH_BOTS; ++bot) {
+            AiController *brain = &bot_brains[bot];
+            SharedPlayer *player = &bot_players[bot];
+            brain->previous = brain->current;
+            brain->current = Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
+            player->actionFlags = 0;
+            Nav_CollectEnemyTargets(brain);
+            Target_UpdateTargetSelection(brain);
+            Nav_RunBehaviorHandler(brain);
+            brain->behaviour->update(player);
+            if (brain->queue[0] >= 0 && (tick + bot) % 8 == 0)
+                player->actor.position0 = Bot_NodePosition(brain->queue[0]);
+            Bot_DigestBrain(&end.digest, bot);
+        }
+    }
+    Test_Check(Com_RngSharedWrite(end.random) == 0, "the record at the end");
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_RigClear();
+    (void)R_FogSetLevel(R_FOG_LEVEL_OFF);
+    return end;
+}
+
+/** One seed gives one match of 300 ticks, whichever way the level is lit and however often that changes. */
+static void test_lighting_changes_no_match(void) {
+    static const R_Rig rigs[] = {{.fog_near = 100.0f, .fog_far = 450.0f}, {0}};
+    BotDigest hazy[R_FOG_LEVEL_VOLUMETRIC + 1];
+    for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_VOLUMETRIC; ++fog) {
+        for (size_t rig = 0; rig < sizeof rigs / sizeof *rigs; ++rig) {
+            const MatchEnd authentic = play(BOT_FILL_A, R_LIGHT_MODE_AUTHENTIC, fog, &rigs[rig]);
+            if (rig == 0)
+                hazy[fog] = authentic.digest;
+            for (int light = R_LIGHT_MODE_DYNAMIC; light < LIGHT_CYCLES; ++light) {
+                const MatchEnd other = play(BOT_FILL_A, light, fog, &rigs[rig]);
+                Test_Check(other.digest == authentic.digest, "the bots do the same under every light");
+                Test_Check(memcmp(other.random, authentic.random, sizeof other.random) == 0,
+                           "and leave the same shared random record");
+            }
+        }
+    }
+    Test_Check(hazy[R_FOG_LEVEL_LINEAR] != hazy[R_FOG_LEVEL_OFF], "the sight of the bots reaches the digest");
 }
 
 /** A bot that walks its route past a target works its weapon only within sight. */
@@ -147,6 +220,7 @@ int main(void) {
         test_fog(fills[i]);
         test_no_shot_past_sight(fills[i]);
     }
+    test_lighting_changes_no_match();
     puts("bot_det_sight: ok");
     return 0;
 }

@@ -87,8 +87,9 @@ In a level with a light profile, shots lift the light of the room on the weapon 
   frame of the game. Until then it is Off. Every pass takes its fog from `R_FogResolve`. Off draws no
   fog, Original draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
   half full where the level's linear fog is half full. `R_FogResolve` never changes the fog colour or mix.
-- `R_FogVisibleRange` (`r_fog_range.h`) gives the distance at which the fog in force hides a surface, never past the far
-  plane. The sight of the bots ends there (`code/game/include/AI/NAV/SIGHT.H`).
+- `R_FogVisibleRange` (`r_fog_range.h`) gives the distance at which the fog of the `r_fog` level hides a surface, never past
+  the far plane. The sight of the bots ends there (`code/game/include/AI/NAV/SIGHT.H`), so it never reads the lighting mode:
+  where Authentic and Dynamic draw other fog, the nearer end counts.
 - Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`). Under Authentic, Original is the cartridge's fog above. Under
   the level rig of Dynamic, the colour and the Original range are those of the level's atmosphere, by view distance.
 - FXAA (`r_aaMethod fxaa`) draws the world into its own target and smooths its edges in the composite pass, so the HUD and the

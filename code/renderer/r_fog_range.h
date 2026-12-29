@@ -9,7 +9,8 @@ extern "C" {
 
 /**
  * Gives the view distance past which a view shows nothing: where the fog of the r_fog level hides a surface, and never past
- * the far clip plane. It reads the same level, lighting mode and level atmosphere the picture is drawn with.
+ * the far clip plane. The simulation reads it, so it is the same under Authentic and Dynamic lighting: where the two draw
+ * other fog, the nearer end counts.
  *
  * @param fog_start Start of the linear fog of the view, as encoded depth of 0 to 1.
  * @param near_clip Distance of the near clip plane, above 0.

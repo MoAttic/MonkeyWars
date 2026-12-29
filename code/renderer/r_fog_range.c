@@ -3,7 +3,6 @@
  * (code/sys/shaders/triangle.frag and fog_depth.glsl). */
 #include "renderer/r_fog_range.h"
 
-#include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "renderer/r_rig.h"
 
@@ -37,7 +36,7 @@ static float depth_distance(float depth, float near_clip, float far_clip) {
 }
 
 /**
- * Gives the view distance past which a view shows nothing.
+ * Gives the view distance past which a view shows nothing under either lighting mode.
  *
  * @param fog_start Start of the linear fog of the view, as encoded depth of 0 to 1.
  * @param near_clip Distance of the near clip plane, above 0.
@@ -48,15 +47,13 @@ float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
     const R_FogState submitted = {
         .enabled = true, .mode = R_FOG_LINEAR_DEPTH, .near_plane = fog_start, .far_plane = 1.0f};
     const R_FogState fog = R_FogResolve(&submitted);
-    float rig_near = 0.0f, rig_far = 0.0f;
-    const bool rig = R_LightsMode() == R_LIGHT_MODE_DYNAMIC && R_RigFog(&rig_near, &rig_far);
-    const bool clear_air = rig && !(rig_far > rig_near); /* a level without an atmosphere */
-    if (!fog.enabled || clear_air)
+    if (!fog.enabled)
         return far_clip;
     if (fog.mode == R_FOG_VOLUMETRIC)
         return fminf(far_clip, -logf(1.0f - HIDDEN_SHARE) / fog.near_plane);
-    if (rig)
-        return fminf(far_clip, linear_end(rig_near, rig_far));
-    return fminf(far_clip, depth_distance(linear_end(fog_start, 1.0f), near_clip, far_clip));
+    const float cartridge = fminf(far_clip, depth_distance(linear_end(fog_start, 1.0f), near_clip, far_clip));
+    float level_near = 0.0f, level_far = 0.0f;
+    const bool level = R_RigFog(&level_near, &level_far) && level_far > level_near;
+    return level ? fminf(cartridge, linear_end(level_near, level_far)) : cartridge;
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */

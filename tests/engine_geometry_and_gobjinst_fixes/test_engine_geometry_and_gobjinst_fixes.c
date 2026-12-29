@@ -17,6 +17,7 @@
 #include "game/include/COMMON/GAMEPLAY_CAMERA.H"
 #include "game/include/COMMON/GAME_SESSION.H"
 #include "game/include/FX/ACTOR_POSE_ANGLE_TABLE.H"
+#include "renderer/r_lights.h"
 
 /* The names the pose unit links against. The headers above declare none of them, so a stub that
  * only has to exist takes no argument. */
@@ -231,9 +232,9 @@ s32 Visdata_TestBoxAgainstFrustum(void *planes, void *box) {
     (void)planes;
     return ((const f32 *)box)[1] < 100.0f;
 }
-int R_LightsShadowQuality(void);
+static int s_shadow_quality = R_SHADOW_LOW;
 int R_LightsShadowQuality(void) {
-    return 1;
+    return s_shadow_quality;
 }
 void R_ModelElevated(bool on);
 void R_ModelElevated(bool on) {
@@ -265,6 +266,38 @@ static void draw_above_view(u16 type, f32 height) {
     s_drawn = 0;
     s_marked_draws = 0;
     Gobjinst_DrawVisibleCachedActor(&actor, &camera);
+}
+
+/* Draws a fighter beside the view that no step has posed, with attachments, a ribbon and a hit twist. Gives the fighter as
+ * the match reads it afterwards. */
+static LevelActor draw_beside_view(int shadow_quality) {
+    static s32 definition[0x80];
+    static LevelActor actor;
+    static GameplayCamera camera;
+    const int stride = STRIDE, count = PARTS;
+    memset(s_table, 0, sizeof s_table);
+    memcpy(s_table, &stride, sizeof stride);
+    memcpy(s_table + 4, &count, sizeof count);
+    definition[0] = 1;
+    memset(&actor, 0, sizeof actor);
+    actor.definition = definition;
+    actor.flags = 0x42008; /* in play and shown */
+    actor.bounds.min.y = 350.0f;
+    actor.bounds.max.y = 450.0f;
+    actor.eyeHeight = 3.0f;
+    actor.renderFlags = 1;
+    actor.state13B = 1;
+    actor.behavior.handle = -1;
+    actor.behavior.state12 = 5;
+    actor.behavior.state14[0] = 2;
+    actor.behavior.state14[1] = 1;
+    actor.behavior.updateAngle = idle_pose;
+    actor.behavior.draw = counting_draw;
+    s_randoms = s_effects = s_ribbons = s_drawn = 0;
+    s_shadow_quality = shadow_quality;
+    Gobjinst_DrawVisibleCachedActor(&actor, &camera);
+    Test_Check(s_randoms == 0 && s_effects == 0 && s_ribbons == 0, "it draws no number and sends nothing");
+    return actor;
 }
 
 int main(int argc, char **argv) {
@@ -308,6 +341,14 @@ int main(int argc, char **argv) {
         Test_Check(s_drawn == 0, "a platform too high to reach the view is left out");
         draw_above_view(1601, 550.0f);
         Test_Check(s_drawn == 0, "another actor of that kind casts nothing from there");
+    } else if (strcmp(name, "shadow_only") == 0) {
+        const LevelActor plain = draw_beside_view(R_SHADOW_OFF);
+        Test_Check(s_drawn == 0, "without shadows a fighter beside the view is left out");
+        for (int quality = R_SHADOW_LOW; quality <= R_SHADOW_HIGH; ++quality) {
+            const LevelActor cast = draw_beside_view(quality);
+            Test_Check(s_drawn == 1, "with shadows it casts into the view");
+            Test_Check(memcmp(&cast, &plain, sizeof cast) == 0, "and the match reads the same fighter");
+        }
     } else {
         Test_Check(0, "unknown case");
     }

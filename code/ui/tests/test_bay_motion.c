@@ -3,8 +3,13 @@
  * @file test_bay_motion.c
  * @brief The fighter bays slide open and shut in their own time, fade between menus of one width and jump where a menu asks for it.
  */
+#include <math.h>
+
 #include "../../../tests/test_check.h"
 #include "../bay_motion.h"
+
+/** The step of most checks, fine enough for every rate the game ticks at. */
+#define STEP (1.0 / 240.0)
 
 /** The menus of the checks. */
 enum { MENU_WIDE = 7, MENU_NARROW = 8, MENU_OTHER = 9 };
@@ -12,20 +17,22 @@ enum { MENU_WIDE = 7, MENU_NARROW = 8, MENU_OTHER = 9 };
 /**
  * Runs a motion to its end and checks that the width never turns back on the way.
  * @param bay the bays
- * @return the ticks it took
+ * @param step the length of a step
+ * @return the seconds it took
  */
-static int run(BayMotion *bay)
+static double run(BayMotion *bay, double step)
 {
-    int ticks = 0, before = bay_motion_width(bay);
+    double seconds = 0.0;
+    int before = bay_motion_width(bay);
     const int way = bay->to > before ? 1 : -1;
-    while (bay_motion_step(bay)) {
+    while (bay_motion_step(bay, step)) {
         const int now = bay_motion_width(bay);
         Test_Check((now - before) * way >= 0 && now >= BAY_WIDTH_CLASSIC && now <= BAY_WIDTH_WIDE, "a slide goes one way and stays between its ends");
         before = now;
-        ++ticks;
-        Test_Check(ticks <= 30, "a motion ends");
+        seconds += step;
+        Test_Check(seconds <= 1.0, "a motion ends");
     }
-    return ticks;
+    return seconds;
 }
 
 /** A bay opens in 180 to 220 ms and closes in 140 to 180 ms, both seen on the way. */
@@ -35,17 +42,24 @@ static void check_slides(void)
     Test_Check(bay_motion_width(&bay) == BAY_WIDTH_CLASSIC && !bay_motion_moves(&bay), "with no menu yet a bay is the cartridge's");
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
     Test_Check(bay_motion_width(&bay) == BAY_WIDTH_CLASSIC && bay_motion_moves(&bay), "the slide starts at the width before");
-    Test_Check(bay_motion_step(&bay) && bay_motion_width(&bay) > 130 && bay_motion_width(&bay) < BAY_WIDTH_WIDE, "opening starts fast");
+    Test_Check(bay_motion_step(&bay, 2.0 / 60.0) && bay_motion_width(&bay) > 130 && bay_motion_width(&bay) < BAY_WIDTH_WIDE, "opening starts fast");
+    const double stood = bay.at;
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
-    Test_Check(bay.tick == 1, "a menu that is built again on the way starts nothing over");
-    const int open = 1 + run(&bay);
-    Test_Check(open * 1000 / 30 >= 180 && open * 1000 / 30 <= 220 && bay_motion_width(&bay) == BAY_WIDTH_WIDE, "a bay opens in its time");
-    Test_Check(!bay_motion_step(&bay), "a bay at rest does not move");
+    Test_Check(bay.at == stood, "a menu that is built again on the way starts nothing over");
+    Test_Check(fabs(stood + run(&bay, STEP) - 0.2) <= STEP && bay_motion_width(&bay) == BAY_WIDTH_WIDE, "a bay opens in its time");
+    Test_Check(!bay_motion_step(&bay, STEP), "a bay at rest does not move");
 
     bay_motion_aim(&bay, MENU_NARROW, BAY_WIDTH_CLASSIC, BAY_DOOR_SLIDE);
-    Test_Check(bay_motion_step(&bay) && bay_motion_width(&bay) > 170, "closing starts soft");
-    const int shut = 1 + run(&bay);
-    Test_Check(shut * 1000 / 30 >= 140 && shut * 1000 / 30 <= 180 && bay_motion_width(&bay) == BAY_WIDTH_CLASSIC, "a bay closes in its time");
+    Test_Check(bay_motion_step(&bay, 2.0 / 60.0) && bay_motion_width(&bay) > 170, "closing starts soft");
+    const double begun = bay.at;
+    Test_Check(fabs(begun + run(&bay, STEP) - 1.0 / 6.0) <= STEP && bay_motion_width(&bay) == BAY_WIDTH_CLASSIC, "a bay closes in its time");
+    static const double steps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 144.0, 0.0123};
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
+        Test_Check(fabs(run(&bay, steps[i]) - 0.2) <= steps[i] + 1e-9, "a bay opens in its time at every step length");
+        bay_motion_aim(&bay, MENU_NARROW, BAY_WIDTH_CLASSIC, BAY_DOOR_SLIDE);
+        (void)run(&bay, steps[i]);
+    }
     Test_Check(bay_motion_black(&bay) == 0, "a slide never blackens the picture");
 }
 
@@ -54,12 +68,11 @@ static void check_turn(void)
 {
     BayMotion bay = {0};
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
-    (void)bay_motion_step(&bay);
-    (void)bay_motion_step(&bay);
+    (void)bay_motion_step(&bay, 4.0 / 60.0);
     const int now = bay_motion_width(&bay);
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_CLASSIC, BAY_DOOR_SLIDE);
     Test_Check(bay_motion_width(&bay) == now && now > BAY_WIDTH_CLASSIC, "the width does not jump");
-    (void)run(&bay);
+    (void)run(&bay, STEP);
     Test_Check(bay_motion_width(&bay) == BAY_WIDTH_CLASSIC, "and ends where it was sent");
 }
 
@@ -71,14 +84,15 @@ static void check_fade_and_snap(void)
     Test_Check(!bay_motion_moves(&bay), "the first menu has nothing to fade from");
     bay_motion_aim(&bay, MENU_OTHER, BAY_WIDTH_CLASSIC, BAY_CROSSFADE);
     Test_Check(bay_motion_black(&bay) == 255, "the picture starts black");
-    int ticks = 0, before = 256;
+    double seconds = 0.0;
+    int before = 256;
     while (bay_motion_moves(&bay)) {
         Test_Check(bay_motion_black(&bay) < before && bay_motion_width(&bay) == BAY_WIDTH_CLASSIC, "it clears while the pillars stand");
         before = bay_motion_black(&bay);
-        (void)bay_motion_step(&bay);
-        ++ticks;
+        (void)bay_motion_step(&bay, STEP);
+        seconds += STEP;
     }
-    Test_Check(ticks * 1000 / 30 >= 120 && ticks * 1000 / 30 <= 140 && bay_motion_black(&bay) == 0, "a fade takes its time");
+    Test_Check(fabs(seconds - 8.0 / 60.0) <= STEP && bay_motion_black(&bay) == 0, "a fade takes its time");
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_SNAP);
     Test_Check(!bay_motion_moves(&bay) && bay_motion_width(&bay) == BAY_WIDTH_WIDE && bay_motion_black(&bay) == 0, "a snap is at once");
 }

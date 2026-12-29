@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/menu_transition.h"
 #include "COMMON/CONTROL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "motech/engine.h"
@@ -392,7 +393,9 @@ struct Model *Scene_FindActorDefinition(Shared_World *scene, s32 section, s32 ch
 void Player_InitializeProfileSlot(s32 slot) {
     g_localPlayerProfiles[slot].player = (s8)slot;
 }
-void TitleWhoosh_Reset(void) {}
+void menu_sweep_reset(MenuCover cover) {
+    (void)cover;
+}
 [[noreturn]] void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "the units stopped the game: %s\n", format);
     abort();

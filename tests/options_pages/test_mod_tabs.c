@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "motech/config.h"
 #include "motech/console.h"
 #include "motech/cvar.h"
@@ -52,7 +53,7 @@ static bool controls_reset(void) { return true; }
 static void settle(void) {
     int events = 0;
     for (int i = 0; i < SETTLE_TICKS; ++i)
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
     Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the screen change ends");
 }
 

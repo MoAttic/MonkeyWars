@@ -6,6 +6,7 @@
  * the credits roll at the tick rate and a save of config.cfg that loads back to the same bytes. The
  * cheats, the outputs and the credits text are stand ins.
  */
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "det.h"
@@ -200,7 +201,7 @@ static void scenario(const DetInput *input, Det *det) {
     /* The roll moves by game frames, so two seconds reach another line at each tick rate. */
     Options_CreditsReset();
     for (int tick = 0; tick < CREDIT_SECONDS * input->hz; tick++) {
-        Options_CreditsTick();
+        Options_CreditsStep(MENU_STEP);
     }
     int focus = 0;
     const MwuiNode *credits = Options_PageBuild(Options_PageFind(OPT_PAGE_CREDITS), &focus);

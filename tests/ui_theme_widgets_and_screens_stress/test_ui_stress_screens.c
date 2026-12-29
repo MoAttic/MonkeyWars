@@ -5,6 +5,7 @@
  * side of the seam is faked. */
 #include <limits.h>
 
+#include "../test_menu_steps.h"
 #include "PORT/MENU_SEAM.H"
 #include "motech/engine.h"
 #include "motech/pointer.h"
@@ -108,9 +109,12 @@ void G_MenuClosed(int owner) {
 static long g_cues;
 
 static int play(uint32_t cue) {
+    static const MenuSound cues[] = {MENU_SOUND_LEVEL, MENU_SOUND_TICK,  MENU_SOUND_STATIC, MENU_SOUND_CLOSE, MENU_SOUND_OPEN,
+                                     MENU_SOUND_SLIDE, MENU_SOUND_LAND,  MENU_SOUND_ITEM,   MENU_SOUND_STRAP, MENU_SOUND_PLACE,
+                                     MENU_SOUND_MEDAL, MENU_SOUND_FIGHTER, MENU_SOUND_BOT,  MENU_SOUND_TURN,  MENU_SOUND_WHOOSH};
     bool known = false;
-    for (int act = MENU_ACT_NONE + 1; act < MENU_ACT_KINDS; ++act)
-        known = known || cue == menu_cue((MenuAct)act);
+    for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i)
+        known = known || cue == (uint32_t)cues[i];
     check(known, "a known cue, got %u", cue);
     ++g_cues;
     return MOTECH_OK;
@@ -263,9 +267,9 @@ static void drive(int owner, int layer) {
             since += 30.0 / (double)hz;
             while (since >= 1.0) {
                 since -= 1.0;
-                check(UI_ScreenTick(play) == MOTECH_OK, "screen %d ticks at %u Hz", owner, hz);
+                check(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK, "screen %d ticks at %u Hz", owner, hz);
             }
-            UI_ScenePhaseSet(since);
+            menu_lag_set((1.0 - (since)) * MENU_STEP);
             if (frame % 4 == 0)
                 emit(419, 1999);
             const MwuiInput input = (MwuiInput)random_below((uint32_t)MWUI_IN_OPTIONS + 1u);
@@ -284,11 +288,11 @@ static void drive(int owner, int layer) {
                   (int)event.kind, pointed);
         }
     }
-    UI_ScenePhaseSet(NAN);
+    menu_lag_set((double)NAN);
     emit(1337, 777);
-    UI_ScenePhaseSet(INFINITY);
+    menu_lag_set(INFINITY);
     emit(1337, 777);
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     for (size_t i = 0; i < HOSTILE_COUNT; ++i) {
         const float v = k_hostile[i];
         const int status = UI_ScreenInput(MWUI_IN_POINTER_MOVE, 0, v, v);
@@ -325,7 +329,7 @@ static void every_screen(void) {
         check(layer >= 0, "screen %d tops its layer", owner);
         emit(1337, 777);
         for (int i = 0; i < 40; ++i)
-            check(UI_ScreenTick(play) == MOTECH_OK, "screen %d settles", owner);
+            check(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK, "screen %d settles", owner);
         sweep_targets(owner, layer);
         walk_focus(owner, layer);
         hold_directions(owner, layer);
@@ -338,7 +342,7 @@ static void every_screen(void) {
                   UI_ScreenRefresh(owner) == MOTECH_ERR_NOT_FOUND,
               "screen %d is gone", owner);
         for (int i = 0; i < 20; ++i)
-            (void)UI_ScreenTick(play);
+            (void)UI_ScreenStep(MENU_STEP, play);
         check(!UI_SceneHeld(layer), "the layer of screen %d empties", owner);
         UI_ScreenReset();
     }
@@ -375,7 +379,7 @@ static void churn(void) {
             status = UI_ScreenCut(owner, random_below(2) ? UI_CUT_SETTLED : UI_CUT_OPENING);
             break;
         case 4:
-            status = UI_ScreenTick(play);
+            status = UI_ScreenStep(MENU_STEP, play);
             break;
         case 5:
             status = UI_ScreenInput((MwuiInput)random_below(9), 0, 0.5f, 0.5f);
@@ -463,11 +467,11 @@ static void registry_refusals(void) {
     UI_Scene none = {0};
     check(!UI_SceneSet(0, &none) && !UI_SceneShow(0, &none) && !UI_SceneQueue(0, &none),
           "an empty scene");
-    check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID, "no cue seam");
+    check(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID, "no cue seam");
     check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0, 0) == MOTECH_ERR_NOT_FOUND, "input with no screen");
     const MoTechPointerEvent event = {.serial = 1, .kind = MOTECH_POINTER_MOVE};
     check(UI_ScreenPointer(&event, 640, 480) == MOTECH_ERR_NOT_FOUND, "a pointer with no screen");
-    check(UI_ScreenOpen(3) == MOTECH_OK && UI_ScreenTick(refuse_cue) == MOTECH_ERR_FULL,
+    check(UI_ScreenOpen(3) == MOTECH_OK && UI_ScreenStep(MENU_STEP, refuse_cue) == MOTECH_ERR_FULL,
           "a refused cue is reported");
     check(UI_ScreenBind(g_assets, nullptr) == MOTECH_ERR_INVALID, "a half bound pair");
     check(UI_ScreenBind(nullptr, nullptr) == MOTECH_OK, "unbound");

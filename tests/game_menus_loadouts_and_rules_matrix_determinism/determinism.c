@@ -8,13 +8,10 @@
  */
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "harness.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_hudReferenceViewportHeight;
@@ -113,10 +110,12 @@ static uint64_t run(const Input *in, int fill) {
     /* One second of ticks. A tenth of a second in shows how far this rate has carried the wipe. */
     int black = 0;
     for (int tick = 0; tick < in->hz + SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
-        G_PauseStartTick(SWEEP_FRAME);
+        G_PauseStartTick(MENU_STEP);
         black += G_PauseStartBlack();
         if (tick + 1 == in->hz / 10) {
-            mix_int(MatchWipe_Active() ? (int)lround(MatchWipe_Seconds() * 1000.0) : -1);
+            const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
+            mix_int((int)menu_sweep_stage(MENU_COVER_MATCH));
+            mix_int((int)lround((look.picture + (double)look.next) * 1000.0));
         }
     }
     Test_Check(g_seen.starts == 1 && black == in->hz + 1,

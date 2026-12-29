@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The engine under the level units: the heap, the pads, the camera setup and the player setup. No
  * game header is read here. A heap block starts filled with the byte of its run. */
+#include "ui/menu_transition.h"
 #include "level_seam.h"
 
 #include <stdarg.h>
@@ -49,8 +50,9 @@ int Seam_LiveBlocks(void) {
 }
 
 /* No results sweep runs, and every level is one of the cartridge, whose intro is mode 12. */
-int ResultsSweep_Active(void) {
-    return 0;
+MenuSweepStage menu_sweep_stage(MenuCover cover) {
+    (void)cover;
+    return MENU_SWEEP_IDLE;
 }
 
 int32_t G_LevelIntroMode(int32_t key) {

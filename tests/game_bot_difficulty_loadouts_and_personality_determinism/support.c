@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "ui/menu_transition.h"
 #include "support.h"
 
 #include "COMMON/PARTICLE_LIGHTING.H"
@@ -230,7 +231,9 @@ void Capture_SeedProfile(int slot, void *profile) {
 unsigned char *ProfileStorage(void) {
     return (unsigned char *)g_localPlayerProfiles;
 }
-void TitleWhoosh_Reset(void) {}
+void menu_sweep_reset(MenuCover cover) {
+    (void)cover;
+}
 void G_BootPress(void) {}
 void G_SequenceBegin(void) {}
 void G_PauseHoldBlack(void) {}

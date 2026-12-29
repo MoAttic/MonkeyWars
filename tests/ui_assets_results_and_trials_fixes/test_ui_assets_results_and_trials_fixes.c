@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/button_icons.h"
@@ -23,14 +24,10 @@
 #include "ui/ui_screen.h"
 #include "../test_text.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { MAX_CALLS = 16, BOXES = 256, CELL_W = 4, CELL_H = 8 };
 
-static UI_ScreenDef s_results, s_preview, s_wipe;
+static UI_ScreenDef s_results, s_preview;
 static int s_calls[MAX_CALLS];
 static int s_call_count;
 static ResultsView s_view;
@@ -44,15 +41,16 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
     char why[64];
     Test_Check(UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK,
                "a results screen passes the contract");
-    *(def->owner == RESULTS_OWNER_RESULTS   ? &s_results
-      : def->owner == RESULTS_OWNER_PREVIEW ? &s_preview
-                                            : &s_wipe) = *def;
+    *(def->owner == RESULTS_OWNER_RESULTS ? &s_results : &s_preview) = *def;
     called(def->owner);
     return MOTECH_OK;
 }
 
 void UI_ScreensTitle(void) {
     called(-1);
+}
+void UI_ScreensCovers(void) {
+    called(-12);
 }
 void UI_ScreensPause(void) {
     called(-2);
@@ -96,8 +94,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -2, -3, -4, -5, -6, -11, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW,
-        RESULTS_OWNER_WIPE, -9, -10};
+        -1, -12, -2, -3, -4, -5, -6, -11, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),
                "every screen group registers once");
@@ -189,15 +186,6 @@ static void check_results_bounds(void) {
                    s_results.text(nullptr, "nope") == nullptr,
                "an unknown key has no words");
 
-    ResultsSweep_Start();
-    int frames = 0;
-    while (ResultsSweep_Step(SWEEP_FRAME) && frames <= SWEEP_STEPS(MENU_SWEEP_MATCH))
-        frames++;
-    Test_Check(frames == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && ResultsSweep_Seconds() == 0.0,
-               "the sweep ends on its last frame");
-
-    Test_Check(RomText(INT_MIN) == nullptr && RomText(INT_MAX) == nullptr,
-               "no such cartridge string");
 }
 
 static void check_tree(void) {

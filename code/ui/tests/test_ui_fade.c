@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/COMMON/FIXED_STEP.H"
@@ -459,12 +460,12 @@ static void check_frame_order(void)
 
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 4, .text = scene_words, .backdrop = UI_BACKDROP_BLACK};
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a menu screen sets");
-    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < STEPS_IN; ++i)
+        UI_SceneStep(MENU_STEP, nullptr);
 
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     MoTechConsole *console = motech_console_create(cvars);

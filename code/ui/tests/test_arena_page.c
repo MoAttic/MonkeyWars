@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "input/in_actions.h"
 #include "input/in_keymap.h"
@@ -189,8 +190,8 @@ static void draw_page(const UI_Assets *assets) {
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK, "the page opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN; i++)
+        UI_SceneStep(MENU_STEP, nullptr);
     s_plan_quads = 0;
     s_link_quads = 0;
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
@@ -374,8 +375,8 @@ static void draw_over_glass(const UI_Assets *assets, int owner, float w) {
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN; i++)
+        UI_SceneStep(MENU_STEP, nullptr);
     s_mode_left = 1e9f;
     s_mode_right = s_mode_bottom = -1e9f;
     s_mode_glyphs = 0;

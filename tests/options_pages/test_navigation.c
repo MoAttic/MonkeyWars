@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "PORT/MENU_SEAM.H"
 #include "motech/audio.h"
 #include "motech/config.h"
@@ -63,7 +64,7 @@ static int id_of(int owner, const char *caption) {
 static void settle(void) {
     int events = 0;
     for (int i = 0; i < SETTLE_TICKS; ++i)
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
     Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the screen change ends");
 }
 

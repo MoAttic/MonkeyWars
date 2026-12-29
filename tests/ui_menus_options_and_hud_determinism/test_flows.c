@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "fixture.h"
@@ -28,6 +29,9 @@
 #include "ui/screens/player_select.h"
 #include "ui/steel_caps.h"
 #include "ui/ui_screen.h"
+
+/* The steps a line of the credits stands for. */
+#define CREDITS_STEPS ((int)(OPT_CREDITS_SECONDS / MENU_STEP + 0.5))
 
 enum { FLOW_STEPS = 24 };
 
@@ -170,8 +174,8 @@ static void options_run(Det *det, const void *arg) {
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "an options page opens");
-        for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick)
-            UI_SceneTick(nullptr);
+        for (int tick = 0; tick < STEPS_IN; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
         hash_rows(&flow);
         hash_page(&flow, owner);
         for (int i = 0; i < FLOW_STEPS; ++i) {
@@ -183,7 +187,7 @@ static void options_run(Det *det, const void *arg) {
             det_dirty_stack();
             hash_int(&flow, UI_ScreenInput(input, 0, 0.0f, 0.0f));
             int events = 0;
-            UI_SceneTick(&events);
+            UI_SceneStep(MENU_STEP, &events);
             hash_int(&flow, events);
             const int top = UI_ScreenTop(UI_LAYER_MENU);
             if (top < 0) {
@@ -198,9 +202,9 @@ static void options_run(Det *det, const void *arg) {
     }
     /* The credits roll moves one line at a time. */
     Options_CreditsReset();
-    for (int i = 0; i < OPT_CREDITS_TICKS * 3; ++i) {
-        Options_CreditsTick();
-        if (i % OPT_CREDITS_TICKS == 0)
+    for (int i = 0; i < CREDITS_STEPS * 3; ++i) {
+        Options_CreditsStep(MENU_STEP);
+        if (i % CREDITS_STEPS == 0)
             hash_page(&flow, OPT_PAGE_CREDITS);
     }
     UI_ScreenReset();

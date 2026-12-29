@@ -9,17 +9,14 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "ui/screens/cover_screens.h"
 #include "motech/status.h"
-#include "ui/screens/title_state.h"
 #include "ui_boot.h"
 #include "ui_screen.h"
 #include "ui_unpack_hold.h"
 
-enum { SHOWN_MAX = 64 };
-
 static bool bar_held;
 static int bar_sets, cuts, closes, cues;
-static int shown[SHOWN_MAX], shown_count;
 static int cut_status, cue_status;
 
 void UI_BootHoldSet(bool active) {
@@ -28,23 +25,16 @@ void UI_BootHoldSet(bool active) {
 }
 
 int UI_ScreenCut(int owner, UI_CutHow how) {
-    assert(owner == TITLE_OWNER_UNPACK_WIPE && how == UI_CUT_SETTLED);
+    assert(owner == COVER_OWNER_BOOT && how == UI_CUT_SETTLED);
     if (cut_status == MOTECH_OK) {
         ++cuts;
-        assert(shown_count < SHOWN_MAX);
-        shown[shown_count++] = (int)lround(TitleWhoosh_Seconds() * 60.0);
+        assert(menu_sweep_stage(MENU_COVER_BOOT) == MENU_SWEEP_RUNS && menu_sweep_shown(MENU_COVER_BOOT).picture == 0);
     }
     return cut_status;
 }
 
-int UI_ScreenRefresh(int owner) {
-    assert(owner == TITLE_OWNER_UNPACK_WIPE && shown_count < SHOWN_MAX);
-    shown[shown_count++] = (int)lround(TitleWhoosh_Seconds() * 60.0);
-    return MOTECH_OK;
-}
-
 int UI_ScreenClose(int owner) {
-    assert(owner == TITLE_OWNER_UNPACK_WIPE);
+    assert(owner == COVER_OWNER_BOOT);
     ++closes;
     return MOTECH_OK;
 }
@@ -56,7 +46,7 @@ static int cue(void) {
 
 static void reset(void) {
     bar_held = false;
-    bar_sets = cuts = closes = cues = shown_count = 0;
+    bar_sets = cuts = closes = cues = 0;
     cut_status = cue_status = MOTECH_OK;
 }
 
@@ -98,14 +88,10 @@ static void cold_start_holds_then_sweeps(void) {
     /* A second press during the sweep neither restarts it nor sounds it again. */
     assert(tick(true) == MOTECH_OK && cuts == 1 && cues == 1);
 
-    /* 11 built frames of darkening and half a second of black, on the 60 tick engine. The second press was a tick of it. */
+    /* 22 frames of darkening and half a second of black, on the 60 tick engine. The second press was a tick of it. */
     const int steps = (int)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * 60.0);
     assert(steps == 52 && run_out() == steps - 1);
-    assert(shown_count == steps);
-    for (int i = 0; i < steps; ++i) {
-        assert(shown[i] == i);
-    }
-    assert(!bar_held && closes == 1 && cues == 1 && TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
+    assert(!bar_held && closes == 1 && cues == 1 && menu_sweep_stage(MENU_COVER_BOOT) == MENU_SWEEP_IDLE);
     assert(tick(true) == MOTECH_OK && closes == 1);
 }
 
@@ -115,7 +101,7 @@ static void refusals_are_reported(void) {
     assert(tick(false) == MOTECH_OK);
     cut_status = MOTECH_ERR_NOT_FOUND;
     assert(tick(true) == MOTECH_ERR_NOT_FOUND);
-    assert(UI_UnpackHoldActive() && bar_held && cues == 0 && TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
+    assert(UI_UnpackHoldActive() && bar_held && cues == 0 && menu_sweep_stage(MENU_COVER_BOOT) == MENU_SWEEP_IDLE);
     cut_status = MOTECH_OK;
     cue_status = MOTECH_ERR_FULL;
     assert(tick(true) == MOTECH_ERR_FULL && cuts == 1);

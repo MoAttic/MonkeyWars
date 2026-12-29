@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/button_icons.h"
@@ -158,7 +159,7 @@ static void open_screen(const UI_Assets *assets, int owner)
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
     /* The doors slide open first, and the page draws its words once they stand still. */
     for (int i = 0; i < 40; i++)
-        Test_Check(UI_ScreenTick(quiet) == MOTECH_OK, "the screen settles");
+        Test_Check(UI_ScreenStep(MENU_STEP, quiet) == MOTECH_OK, "the screen settles");
     draw(assets, 640.0f, 480.0f, "the screen draws");
 }
 

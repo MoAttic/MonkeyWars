@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../test_matrix.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
@@ -33,19 +34,14 @@
 /* No play mode is set, so page 9 is the one of the campaign of the cartridge. */
 Shared_Game g_gameSettings;
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
-/* The built frames a sweep has stood for. */
-#define SWEPT(seconds) ((int)lround((seconds) * 30.0))
+/* The steps an idle press page waits for the demo. */
+#define IDLE_STEPS ((int)lround(TITLE_ATTRACT_IDLE_SECONDS / MENU_STEP))
 
 enum { OPEN_MAX = 16, WHOOSH_CUE = 3715, VOICE = 7 };
 
 static int closed[OPEN_MAX], closed_count;
 static int opened[OPEN_MAX], opened_count;
 static int refreshes;
-static int shown[OPEN_MAX * 2];
 static int cuts, cut_owner;
 static UI_CutHow cut_how;
 static int cue_plays, last_cue;
@@ -53,7 +49,6 @@ static int voice_sounding;
 static int quit_calls;
 static int fade_calls, fade_answer;
 static int stats_profiles, resets;
-static int press_refreshes;
 static int menu_top = -1;
 static int hud_top = TITLE_OWNER_BACKDROP;
 
@@ -80,13 +75,8 @@ int G_MenuContinueTrials(void) {
     return continue_status == MOTECH_OK ? UI_ScreenOpen(10) : continue_status;
 }
 int UI_ScreenRefresh(int owner) {
-    assert(owner == TITLE_OWNER_MAIN || owner == TITLE_OWNER_PRESS);
-    if (owner == TITLE_OWNER_PRESS) {
-        ++press_refreshes;
-    } else {
-        assert(refreshes < (int)(sizeof shown / sizeof shown[0]));
-        shown[refreshes++] = SWEPT(TitleWhoosh_Seconds());
-    }
+    assert(owner == TITLE_OWNER_MAIN);
+    ++refreshes;
     return MOTECH_OK;
 }
 int UI_ScreenCut(int owner, UI_CutHow how) {
@@ -157,7 +147,6 @@ static void reset_world(void) {
     boot_presses = 0;
     voice_sounding = 0;
     fade_answer = 1;
-    press_refreshes = 0;
     menu_top = -1;
     hud_top = TITLE_OWNER_BACKDROP;
     mode_fade_calls = mode_fade_target = landed = 0;
@@ -166,38 +155,42 @@ static void reset_world(void) {
     fade_end_answer = 1;
     demo_calls = 0;
     demo_answer = 1;
-    TitleWhoosh_Reset();
+    menu_sweep_reset(MENU_COVER_MAIN);
     TitlePrompt_Reset();
 }
 
 static MwuiAction press(int id) { return (MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id}; }
 static MwuiAction back(void) { return (MwuiAction){.kind = MWUI_ACT_BACK}; }
 
+/* Tells whether the sweep is over and its solid black still covers the menu. */
+static bool black_stands(void) {
+    return menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_OVER && menu_sweep_shown(MENU_COVER_MAIN).picture == MENU_SWEEP_SOLID;
+}
+
 /* The screen calls of the mode 8 init, which this test stands in for: cut to the press page, then forget the sweep. */
 static void fake_mode8_init(void) {
     assert(UI_ScreenCut(TITLE_OWNER_PRESS, UI_CUT_SETTLED) == MOTECH_OK);
-    TitleWhoosh_Reset();
+    menu_sweep_reset(MENU_COVER_MAIN);
 }
 
-/* Back starts the sweep and the sweep shows built frames 0 to 26 once each. */
-static void test_back_sweeps_frame_by_frame(void) {
+/* Back covers the menu once, and the sweep takes its darkening and its black before the title fade starts. */
+static void test_back_sweeps(void) {
     reset_world();
     const MwuiAction action = back();
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
-    assert(cue_plays == 1 && last_cue == WHOOSH_CUE);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_SWEEP && SWEPT(TitleWhoosh_Seconds()) == 0);
+    assert(cue_plays == 1 && last_cue == WHOOSH_CUE && refreshes == 1);
+    assert(menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_RUNS && menu_sweep_shown(MENU_COVER_MAIN).picture == 0);
     for (int tick = 1; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
-        assert(SWEPT(TitleWhoosh_Seconds()) == tick);
-        assert(fade_calls == 0);
+        G_MenuTitleTick(MENU_STEP);
+        const MenuSweepLook want = menu_sweep_look(MENU_SWEEP_MATCH, tick * MENU_STEP);
+        const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MAIN);
+        assert(fabs((want.picture + (double)want.next) - (look.picture + (double)look.next)) < 1e-4);
+        assert(menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_RUNS && fade_calls == 0);
     }
-    G_MenuTitleTick(SWEEP_FRAME);
-    assert(SWEEP_STEPS(MENU_SWEEP_MATCH) == 26 && refreshes == 27);
-    for (int frame = 0; frame <= SWEEP_STEPS(MENU_SWEEP_MATCH); ++frame) {
-        assert(shown[frame] == frame);
-    }
+    G_MenuTitleTick(MENU_STEP);
+    assert(SWEEP_STEPS(MENU_SWEEP_MATCH) == 26 && fade_calls == 1 && refreshes == 1);
     assert(opened_count == 0 && closed_count == 0 && boot_presses == 0);
-    puts("ok: back shows built frames 0 to 26 once each");
+    puts("ok: back sweeps for its measured time");
 }
 
 /* The last frame enters the title fade and stands until mode 8 init cuts to the press page. */
@@ -206,11 +199,11 @@ static void test_back_enters_title(void) {
     const MwuiAction action = back();
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
     for (int tick = 0; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
     }
     for (int tick = 0; tick < 5; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
-        assert(TitleWhoosh_Phase() == TITLE_WHOOSH_DONE && SWEPT(TitleWhoosh_Seconds()) == SWEEP_STEPS(MENU_SWEEP_MATCH));
+        G_MenuTitleTick(MENU_STEP);
+        assert(black_stands());
     }
     assert(fade_calls == 1 && quit_calls == 0 && cuts == 0);
     assert(closed_count == 0 && opened_count == 0);
@@ -218,7 +211,7 @@ static void test_back_enters_title(void) {
     fake_mode8_init();
     assert(cuts == 1 && cut_owner == TITLE_OWNER_PRESS && cut_how == UI_CUT_SETTLED);
     assert(closed_count == 0 && opened_count == 0);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
+    assert(menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_IDLE);
     puts("ok: back holds the solid frame until the cut");
 }
 
@@ -229,16 +222,16 @@ static void test_refused_fade_retries(void) {
     const MwuiAction action = back();
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
     for (int tick = 0; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
     }
     assert(fade_calls == 1 && opened_count == 0);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD && SWEPT(TitleWhoosh_Seconds()) == SWEEP_STEPS(MENU_SWEEP_MATCH));
-    G_MenuTitleTick(SWEEP_FRAME);
-    assert(fade_calls == 2 && SWEPT(TitleWhoosh_Seconds()) == SWEEP_STEPS(MENU_SWEEP_MATCH));
+    assert(black_stands());
+    G_MenuTitleTick(MENU_STEP);
+    assert(fade_calls == 2 && black_stands());
     fade_answer = 1;
-    G_MenuTitleTick(SWEEP_FRAME);
-    assert(fade_calls == 3 && TitleWhoosh_Phase() == TITLE_WHOOSH_DONE);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
+    assert(fade_calls == 3 && black_stands());
+    G_MenuTitleTick(MENU_STEP);
     assert(fade_calls == 3 && opened_count == 0 && closed_count == 0);
     puts("ok: a refused fade holds and retries");
 }
@@ -249,15 +242,14 @@ static void test_quit_waits_for_cue(void) {
     const MwuiAction action = press(TITLE_ID_MAIN_QUIT);
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
     for (int tick = 0; tick < SWEEP_STEPS(MENU_SWEEP_MATCH) + 4; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
     }
     assert(quit_calls == 0 && fade_calls == 0);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD && SWEPT(TitleWhoosh_Seconds()) == SWEEP_STEPS(MENU_SWEEP_MATCH));
-    assert(shown[refreshes - 1] == SWEEP_STEPS(MENU_SWEEP_MATCH));
+    assert(black_stands());
     voice_sounding = 0;
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(quit_calls == 1 && fade_calls == 0);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(quit_calls == 1);
     puts("ok: quit waits for the whoosh cue");
 }
@@ -343,13 +335,13 @@ static void test_boot_and_refusals(void) {
     assert(G_MenuTitleAction(TITLE_OWNER_BOOT, &action) == MOTECH_OK);
     assert(mode_fade_calls == 1 && mode_fade_target == TITLE_MODE);
     assert(opened_count == 0 && closed_count == 0);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(opened_count == 0 && closed_count == 0);
     landed = 1;
     hud_top = -1;
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(closed_count == 0 && opened_count == 1 && opened[0] == TITLE_OWNER_BACKDROP);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(opened_count == 1);
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, NULL) == MOTECH_ERR_INVALID);
     assert(G_MenuTitleAction(1, &action) == MOTECH_ERR_NOT_FOUND);
@@ -383,7 +375,7 @@ static void test_press_enters_main_at_once(void) {
     assert(cue_plays == 0);
     landed = 1;
     for (int tick = 0; tick < 60; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
     }
     assert(closed_count == 1 && cuts == 1 && opened_count == 0);
     puts("ok: press enters the main menu at once");
@@ -397,7 +389,7 @@ static void test_fade_in_flight_refuses_press(void) {
     assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &action) == MOTECH_OK);
     assert(fade_ends == 1 && boot_presses == 0 && cue_plays == 0);
     landed = 1;
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(opened_count == 0 && closed_count == 0 && cuts == 0);
     puts("ok: a fade in flight refuses the press");
 }
@@ -406,15 +398,14 @@ static void test_fade_in_flight_refuses_press(void) {
 static void test_prompt_blink(void) {
     reset_world();
     menu_top = TITLE_OWNER_PRESS;
-    assert(TitlePrompt_Shown());
     const float peak = TitlePrompt_Alpha();
     assert(peak > 0.95f && peak <= 1.0f);
     float lowest = peak;
     float prev = peak;
     for (int tick = 1; tick <= 40; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
         const float a = TitlePrompt_Alpha();
-        assert(TitlePrompt_Shown() && press_refreshes == 0);
+        assert(refreshes == 0);
         assert(a >= 0.18f && a <= 1.0f);
         assert(prev - a < 0.12f && a - prev < 0.12f); /* continuous smooth step, no binary jump */
         if (a < lowest)
@@ -423,11 +414,11 @@ static void test_prompt_blink(void) {
     }
     assert(lowest < 0.25f); /* reached cartridge cosine trough (~50/255) */
     for (int tick = 41; tick <= 73; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+        G_MenuTitleTick(MENU_STEP);
     }
     assert(TitlePrompt_Alpha() > 0.85f); /* rose smoothly back toward peak */
     menu_top = TITLE_OWNER_MAIN;
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(TitlePrompt_Alpha() > 0.95f); /* reset cleanly off the Press screen */
     puts("ok: the press prompt pulses smoothly and starts over");
 }
@@ -436,32 +427,29 @@ static void test_prompt_blink(void) {
 static void test_idle_press_page_starts_demo(void) {
     reset_world();
     menu_top = TITLE_OWNER_PRESS;
-    for (int tick = 1; tick < TITLE_ATTRACT_IDLE_TICKS; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+    for (int tick = 1; tick < IDLE_STEPS; ++tick) {
+        G_MenuTitleTick(MENU_STEP);
     }
-    assert(TITLE_ATTRACT_IDLE_TICKS == 600 && demo_calls == 0);
-    G_MenuTitleTick(SWEEP_FRAME);
+    assert(IDLE_STEPS == 600 && demo_calls == 0);
+    G_MenuTitleTick(MENU_STEP);
     assert(demo_calls == 1 && cuts == 0 && opened_count == 0);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     assert(demo_calls == 1);
     menu_top = TITLE_OWNER_MAIN;
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
     menu_top = TITLE_OWNER_PRESS;
-    for (int tick = 1; tick < TITLE_ATTRACT_IDLE_TICKS; ++tick) {
-        G_MenuTitleTick(SWEEP_FRAME);
+    for (int tick = 1; tick < IDLE_STEPS; ++tick) {
+        G_MenuTitleTick(MENU_STEP);
     }
     assert(demo_calls == 1);
     demo_answer = 0;
-    G_MenuTitleTick(SWEEP_FRAME);
-    G_MenuTitleTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
+    G_MenuTitleTick(MENU_STEP);
     assert(demo_calls == 3);
     puts("ok: the idle press page starts the demo");
 }
 
-/* The title ticks once a built frame, two retraces of 60 Hz. */
-enum { BUILT_HZ = 30 };
-
-/* Draws between two ticks never move the sweep, at any display rate. */
+/* The title leaves after the same time at every tick length, within one tick. */
 static void test_sweep_at_every_rate(void) {
     const MwuiAction action = back();
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
@@ -469,21 +457,20 @@ static void test_sweep_at_every_rate(void) {
         reset_world();
         assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
         unsigned ticks = 0;
-        for (unsigned draw = 0; draw <= hz; ++draw) {
-            while (ticks < draw * BUILT_HZ / hz) {
-                G_MenuTitleTick(SWEEP_FRAME);
-                ++ticks;
-            }
-            const unsigned frame = ticks < (unsigned)SWEEP_STEPS(MENU_SWEEP_MATCH) ? ticks : (unsigned)SWEEP_STEPS(MENU_SWEEP_MATCH);
-            assert(SWEPT(TitleWhoosh_Seconds()) == (int)frame);
+        while (fade_calls == 0 && ticks < 5u * hz) {
+            G_MenuTitleTick(1.0 / hz);
+            ++ticks;
         }
-        assert(ticks == BUILT_HZ && fade_calls == 1 && refreshes == SWEEP_STEPS(MENU_SWEEP_MATCH) + 1);
+        const double takes = menu_sweep_seconds(MENU_SWEEP_MATCH), took = (double)ticks / hz;
+        assert(took >= takes - 1e-5 && took < takes + 1.0 / hz + 1e-5 && refreshes == 1);
     }
-    puts("ok: the sweep follows the game tick at every rate");
+    puts("ok: the sweep takes its time at every rate");
 }
 
-/* A draw between two built frames reads the pulse of its own instant, so it steps less the faster the display runs. */
+/* A render reads the pulse of its own instant, so it moves less the faster the display runs. */
 static void test_prompt_at_every_rate(void) {
+    enum { TICK_HZ = 60 };
+    const double turn = 6.283185307179586 / TITLE_PROMPT_PERIOD_SECONDS;
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
         const unsigned hz = test_matrix_rates[r].hz;
         reset_world();
@@ -491,21 +478,21 @@ static void test_prompt_at_every_rate(void) {
         unsigned ticks = 0;
         float prev = 0.0f;
         for (unsigned draw = 0; draw <= 3u * hz; ++draw) { /* three seconds, past two pulses */
-            while (ticks < draw * BUILT_HZ / hz) {
-                G_MenuTitleTick(SWEEP_FRAME);
+            while (ticks < draw * TICK_HZ / hz) {
+                G_MenuTitleTick(1.0 / TICK_HZ);
                 ++ticks;
             }
-            const double phase = (double)(draw * BUILT_HZ % hz) / (double)hz;
-            TitlePrompt_PhaseSet(phase);
+            /* The render stands the rest of the tick behind the newest one. */
+            const double lag = (1.0 - (double)(draw * TICK_HZ % hz) / hz) / TICK_HZ;
+            menu_lag_set(lag);
             const float alpha = TitlePrompt_Alpha();
-            /* The pulse shows the time one tick back: a breath every 73.1 frames of the original. */
-            const double since = ticks > 0 ? (double)ticks - 1.0 + phase : 0.0;
-            assert(fabs((double)alpha - (cos(since * 6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS) * 100.0 + 150.0) / 255.0) < 1e-5);
-            assert(draw == 0 || fabsf(alpha - prev) <= (float)BUILT_HZ / (float)hz * (100.0f / 255.0f * (float)(6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS)) + 1e-5f);
+            const double since = fmax((double)ticks / TICK_HZ - lag, 0.0);
+            assert(fabs((double)alpha - (cos(since * turn) * 100.0 + 150.0) / 255.0) < 1e-5);
+            assert(draw == 0 || fabsf(alpha - prev) <= 100.0f / 255.0f * (float)turn / (float)hz + 1e-5f);
             prev = alpha;
         }
     }
-    TitlePrompt_PhaseSet(1.0);
+    menu_lag_set(0.0);
     puts("ok: the press prompt pulses the same at every rate");
 }
 
@@ -517,7 +504,7 @@ int main(void) {
     test_fade_in_flight_refuses_press();
     test_skip_lands_on_main();
     test_prompt_blink();
-    test_back_sweeps_frame_by_frame();
+    test_back_sweeps();
     test_back_enters_title();
     test_refused_fade_retries();
     test_quit_waits_for_cue();

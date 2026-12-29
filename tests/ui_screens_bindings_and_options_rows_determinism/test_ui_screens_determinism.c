@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../test_fresh.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
@@ -685,7 +686,7 @@ static int play(uint32_t cue) {
 
 static void settle(int layer) {
     for (int i = 0; i < SETTLE_TICKS && !UI_SceneSettled(layer); ++i)
-        TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK);
     TEST_CHECK(UI_SceneSettled(layer));
 }
 
@@ -727,7 +728,7 @@ static void dialog_order(void) {
     TEST_CHECK(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK &&
                UI_ScreenTop(UI_LAYER_NOTICE) == -1);
     for (int i = 0; i < SETTLE_TICKS; ++i)
-        TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK);
     press(MWUI_IN_ACCEPT, 0);
     answered(PAUSE_SCREEN_QUIT, PAUSE_ROW_NO);
 
@@ -755,7 +756,7 @@ static void dialog_churn(void) {
         TEST_CHECK(UI_ScreenOpen(owner) == MOTECH_OK && UI_ScreenOpen(owner) == MOTECH_OK);
         TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == owner && UI_ScreenRefresh(owner) == MOTECH_OK);
         if (i % 3 == 0)
-            TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
+            TEST_CHECK(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK);
         TEST_CHECK(UI_ScreenClose(owner) == MOTECH_OK &&
                    UI_ScreenRefresh(owner) == MOTECH_ERR_NOT_FOUND);
     }
@@ -792,7 +793,7 @@ static void notice_variants(void) {
         answered(PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START);
         TEST_CHECK(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK);
         for (int i = 0; i < SETTLE_TICKS; ++i)
-            TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
+            TEST_CHECK(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK);
     }
     /* A snapshot no tree can show is refused and leaves the stack alone. */
     s_view.notice = PAUSE_NOTICE_TRIAL + 1;
@@ -878,8 +879,8 @@ static uint64_t run(const TestMatrixSize *size, unsigned hz, int fill) {
     TEST_CHECK(UI_ScreenOpen(OPT_PAGE_CREDITS) == MOTECH_OK);
     Options_CreditsReset();
     for (unsigned frame = 0; frame < hz * 2; ++frame) {
-        Options_CreditsTick();
-        TEST_CHECK(UI_ScreenTick(play) == MOTECH_OK);
+        Options_CreditsStep(MENU_STEP);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, play) == MOTECH_OK);
     }
     mix_screen(def_of(OPT_PAGE_CREDITS), size, fill);
 

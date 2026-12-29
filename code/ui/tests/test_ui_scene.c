@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../archive_art.h"
@@ -17,6 +18,7 @@
 #include "../steel_caps.h"
 #include "../steel_pack.h"
 #include "ui_test_pack.h"
+#include "../screens/cover_screens.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
 #include "../screens/pause_ids.h"
@@ -316,8 +318,8 @@ static int bounds(const uint8_t *pixels, MwuiRect *out)
 static bool open_scene(int layer, const UI_Scene *scene)
 {
     const bool ok = UI_SceneSet(layer, scene);
-    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < STEPS_IN; ++i)
+        UI_SceneStep(MENU_STEP, nullptr);
     return ok;
 }
 
@@ -362,7 +364,7 @@ static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets
     for (int s = 0; s < 3; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);
-        const UI_Scene free_scene = {.root = &g_free_root, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene free_scene = {.root = &g_free_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                      .design_h = theme->design_h, .text = words};
         UI_SceneClearAll();
         Test_Check(open_scene(UI_LAYER_MENU, &free_scene), "a scene with a free panel sets");
@@ -376,7 +378,7 @@ static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets
                    "a free panel is held between the panel minimum and maximum widths");
         Test_Check(width < tw * 0.8f, "a free panel is never stretched to the window");
 
-        const UI_Scene wide_scene = {.root = &g_wide_root, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene wide_scene = {.root = &g_wide_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                      .design_h = theme->design_h, .text = words};
         Test_Check(open_scene(UI_LAYER_MENU, &wide_scene), "a scene with a stretched panel sets");
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the stretched panel scene draws");
@@ -386,7 +388,7 @@ static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets
 
         static const MwuiNode root_rows[] = {{.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
         static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 60, MWUI_CHILDREN(root_rows)};
-        const UI_Scene root_scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene root_scene = {.root = &root_panel, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                      .design_h = theme->design_h, .text = words};
         Test_Check(open_scene(UI_LAYER_MENU, &root_scene), "a root panel sets");
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the root panel draws");
@@ -419,7 +421,7 @@ static void check_uniform_aspect(const MwuiTheme *theme, const UI_Assets *assets
         const TestMatrixSize *size = k < TEST_MATRIX_SIZE_COUNT ? &test_matrix_sizes[k] : &extra[k - TEST_MATRIX_SIZE_COUNT];
         const float tw = (float)size->width, th = (float)size->height;
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);
-        const UI_Scene free_scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene free_scene = {.root = &root_panel, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                      .design_h = theme->design_h, .text = words, .backdrop = UI_BACKDROP_ROCK};
         UI_SceneClearAll();
         Test_Check(open_scene(UI_LAYER_MENU, &free_scene), "a rock scene with a root panel sets");
@@ -465,7 +467,7 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
     float base_h = 0.0f;
     for (int s = 0; s < 8; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
-        const UI_Scene scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene scene = {.root = &root_panel, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                 .design_h = theme->design_h, .text = words, .backdrop = UI_BACKDROP_ROCK};
         UI_SceneClearAll();
         Test_Check(open_scene(UI_LAYER_MENU, &scene), "a menu scene sets");
@@ -542,7 +544,7 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         {.kind = MWUI_SPACER, .weight = 1.0f}};
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(middle)};
     const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = LIT, .backdrop = UI_BACKDROP_ROCK, .text = words};
     for (size_t k = 0; k < TEST_MATRIX_SIZE_COUNT; ++k) {
         const float tw = (float)test_matrix_sizes[k].width, th = (float)test_matrix_sizes[k].height;
@@ -598,68 +600,75 @@ static int pane_cover(void)
 }
 
 /**
- * Checks the static of a pane standing open: calm while it opens, then dips on the ticks that crackle and on no other, while its
- * words keep their light. A page with no pane and a pause panel never crackle.
+ * Checks the static of a pane: every crackle cuts the light of the glass on its step, the light is at rest a dip later, the words
+ * keep theirs, and it crackles on the way in too. A page with no pane and a still panel never crackle.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
  */
 static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { ROW = 71, TICKS = 600 };
+    enum { ROW = 71, STEPS = 2400, VISITS = 400 };
+    static const double step = 1.0 / 120.0;
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = ROW, .text_key = "back"}};
     static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(rows)};
     static const MwuiNode bare = {.kind = MWUI_VBOX, .id = 70, MWUI_CHILDREN(rows)};
     const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
-    UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
-                      .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    UI_Scene scene = {.root = &pane, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                      .design_h = theme->design_h, .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
     UI_SceneClearAll();
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a pane sets");
-    int events = 0;
-    for (int tick = 0; tick < MWUI_OPEN_TICKS - 1; ++tick) {
-        UI_SceneTick(&events);
-        Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) == 0u, "a pane opens calm");
-    }
-    int rest = 0;
-    for (int tick = 0; tick < MWUI_FLICKER_DIPS * MWUI_FLICKER_SPACING_MOST; ++tick) { /* longer than any burst */
-        UI_SceneTick(&events);
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a pane sets");
+    int events = 0, rest = 0;
+    for (int i = 0; i < STEPS; ++i) {
+        UI_SceneStep(step, &events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK && pane_cover() > 0, "the pane stands");
         rest = pane_cover() > rest ? pane_cover() : rest;
     }
-    int crackles = 0, wrong = 0, dips = 0;
-    for (int tick = 0; tick < TICKS; ++tick) {
-        UI_SceneTick(&events);
+    int crackles = 0, wrong = 0;
+    double since = 1.0;
+    for (int i = 0; i < STEPS; ++i) {
+        UI_SceneStep(step, &events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a standing pane draws");
-        const bool dips_now = pane_cover() < rest;
-        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
-            wrong += rec.log[i].pixels == ink && rec.log[i].color[3] != 255;
-        const bool sounds = ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
+        const bool sounds = raised(events, MWUI_EVENT_STATIC_SOUND), dark = pane_cover() < rest;
+        since = sounds ? 0.0 : since + step;
         crackles += sounds;
-        dips += dips_now;
-        wrong += sounds != dips_now;
+        wrong += sounds && !dark;
+        wrong += dark && since > MWUI_FLICKER_DIP_SECONDS + 1e-6;
+        for (int d = 0; d < rec.count && d < MAX_DRAWS; ++d)
+            wrong += rec.log[d].pixels == ink && rec.log[d].color[3] != 255;
     }
-    Test_Check(crackles > 0 && dips == crackles && wrong == 0, "every crackle is a dip of the glass, and the words keep their light");
+    Test_Check(crackles > 0 && wrong == 0, "every crackle cuts the light for one dip, and the words keep theirs");
+
+    int early = 0;
+    for (int visit = 0; visit < VISITS; ++visit) {
+        Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the pane sets again");
+        while (!UI_SceneSettled(UI_LAYER_MENU)) {
+            UI_SceneStep(step, &events);
+            early += raised(events, MWUI_EVENT_STATIC_SOUND);
+        }
+    }
+    Test_Check(early > VISITS / 40 && early < VISITS, "a pane can crackle while it unfolds, as the original's is armed from the start");
 
     for (int calm = 0; calm < 2; ++calm) {
         scene.root = calm == 0 ? &bare : &pane;
+        scene.type = calm == 0 ? &UI_SCREEN_MENU : &UI_SCREEN_PAUSE;
         scene.backdrop = calm == 0 ? UI_BACKDROP_ROCK : UI_BACKDROP_PAUSE;
         UI_SceneClearAll();
         Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page sets");
         crackles = 0;
-        for (int tick = 0; tick < TICKS; ++tick) {
-            UI_SceneTick(&events);
-            crackles += ((unsigned)events & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0u;
+        for (int i = 0; i < STEPS; ++i) {
+            UI_SceneStep(step, &events);
+            crackles += raised(events, MWUI_EVENT_STATIC_SOUND);
         }
-        Test_Check(crackles == 0, "a page with no pane and a pause panel never crackle");
+        Test_Check(crackles == 0, "a page with no pane and a still panel never crackle");
     }
     UI_SceneClearAll();
 }
 
 /**
- * Checks that the main pane never stands still for a render while it opens or while its static runs, at 120 pictures a
- * second, and that the static keeps the depth and the time of the ticks.
+ * Checks that the main pane never stands still for a render while it opens, but for the frame its overshoot is held.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -667,17 +676,18 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
 static void check_smooth(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     enum { ROW = 73, RENDERS = 4 };
+    static const double step = 1.0 / 60.0;
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = ROW, .text_key = "back", .min_h = 90.0f}};
-    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 72, .glass_kind = MENU_GLASS_MAIN, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
-                            .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 72, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &pane, .theme = theme, .type = &UI_SCREEN_MAIN, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a main pane sets");
-    int events = 0, held = 0, last = 0;
-    for (int tick = 0; tick < MWUI_OPEN_TICKS - 1; ++tick) {
-        UI_SceneTick(&events);
+    int held = 0, last = 0;
+    for (int tick = 0; tick < 8; ++tick) { /* to the overshoot */
+        UI_SceneStep(step, nullptr);
         for (int render = 1; render <= RENDERS; ++render) {
-            UI_ScenePhaseSet((double)render / RENDERS);
+            menu_lag_set((1.0 - (double)render / RENDERS) * step);
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "an opening pane draws");
             float x0 = INFINITY, x1 = 0.0f, y0 = INFINITY, y1 = 0.0f;
@@ -694,33 +704,7 @@ static void check_smooth(const MwuiTheme *theme, const UI_Assets *assets, const 
         }
     }
     Test_Check(held == 0, "an opening pane grows on every render");
-
-    enum { WAIT = 4000 };
-    bool sounds = false, sounded = true, before = true;
-    int rest = 0;
-    UI_ScenePhaseSet(1.0);
-    /* A dip that follows a tick at rest: the light sinks through its tick, with no step held. */
-    for (int tick = 0; tick < WAIT && (before || sounded || !sounds); ++tick) {
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a standing pane draws");
-        rest = pane_cover();
-        UI_SceneTick(&events);
-        before = sounded;
-        sounded = sounds;
-        sounds = raised(events, MWUI_EVENT_STATIC_SOUND);
-    }
-    Test_Check(sounds && !sounded, "a dip of static comes");
-    last = rest;
-    held = 0;
-    for (int render = 1; render <= RENDERS; ++render) {
-        UI_ScenePhaseSet((double)render / RENDERS);
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a dipping pane draws");
-        held += pane_cover() >= last;
-        last = pane_cover();
-    }
-    Test_Check(held == 0 && last < rest, "the light sinks on every render of the tick, with no step held");
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     UI_SceneClearAll();
 }
 
@@ -748,7 +732,7 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
     static const MwuiNode layer = {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH, .alpha = 200,
                                    .cells = {0, 0, 284, 222}, .soft = {0, 222, 10}};
     static const MwuiNode page = {.kind = MWUI_PAGE, .children = &layer, .child_count = 1};
-    const UI_Scene scene = {.root = &page, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &scene), "a soft pane sets");
@@ -781,7 +765,7 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
     static const MwuiNode part = {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH,
                                   .cells = {0, 0, 284, 222}, .part = {0, 0, 8, 3}, .soft = {0, 222, 10}};
     static const MwuiNode part_page = {.kind = MWUI_PAGE, .children = &part, .child_count = 1};
-    const UI_Scene part_scene = {.root = &part_page, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene part_scene = {.root = &part_page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                  .design_h = theme->design_h, .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &part_scene), "a part on a soft pane sets");
@@ -796,7 +780,7 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
 
     static const MwuiNode stub = {.kind = MWUI_FILL, .cells = {0, 0, 284, 19}, .soft = {0, 19, 10}};
     static const MwuiNode stub_page = {.kind = MWUI_PAGE, .children = &stub, .child_count = 1};
-    const UI_Scene short_scene = {.root = &stub_page, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene short_scene = {.root = &stub_page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &short_scene) && UI_SceneEmit(assets, api, 640, 480) == MOTECH_ERR_CONTRACT,
@@ -910,14 +894,14 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                             const UI_Scene *scene, const uint8_t *panel_px)
 {
     (void)theme;
-    static const float open_x[MWUI_OPEN_TICKS] = {0.667f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-    static const float open_y[MWUI_OPEN_TICKS] = {0.063f, 0.063f, 0.385f, 0.714f, 1.2f, 1.0f};
+    static const float open_x[STEPS_IN] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static const float open_y[STEPS_IN] = {0.063f, 0.385f, 0.714f, 1.2f, 1.0f, 1.0f};
     const float tw = 1280.0f, th = 720.0f;
     UI_Scene opener = *scene;
     opener.backdrop = UI_BACKDROP_BLACK;
     UI_SceneClearAll();
     int events = 0;
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     Test_Check(events == 0, "a tick with no scene raises nothing");
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &opener) && !UI_SceneSettled(UI_LAYER_MENU), "a set scene is not settled");
     reset(-1);
@@ -928,8 +912,8 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     Test_Check(row_of(UI_LAYER_MENU, 1, &full), "the root panel is listed");
     const float full_w = (full.x1 - full.x0) * tw, full_h = (full.y1 - full.y0) * th;
     const float cx = (full.x0 + full.x1) * 0.5f * tw, cy = (full.y0 + full.y1) * 0.5f * th;
-    for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
-        UI_SceneTick(&events);
+    for (int tick = 0; tick < STEPS_IN; ++tick) {
+        UI_SceneStep(MENU_STEP, &events);
         if (tick == 0)
             Test_Check(raised(events, MWUI_EVENT_OPEN_SOUND), "the first tick reports the open sound");
         else
@@ -945,7 +929,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         if (open_y[tick] >= 0.3f)
             Test_Check(near(box.y1 - box.y0, full_h * open_y[tick], 1.5f) && near((box.y0 + box.y1) * 0.5f, cy, 1.5f),
                        "the panel height follows the open curve about its own centre");
-        if (tick < MWUI_OPEN_TICKS - 1)
+        if (tick < STEPS_IN - 2)
             Test_Check(rec.text_quads == 0, "the words of a panel with a skin stay hidden until it rests");
         else
             Test_Check(rec.text_quads > 0, "the words show on a resting panel");
@@ -958,11 +942,11 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     MwuiAction action;
     Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
                "a closing scene drops the input and answers no action");
-    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick) {
-        UI_SceneTick(&events);
+    for (int tick = 0; tick < STEPS_OUT; ++tick) {
+        UI_SceneStep(MENU_STEP, &events);
         if (tick == 0)
             Test_Check(raised(events, MWUI_EVENT_CLOSE_SOUND), "the first tick of a closing reports the close sound");
-        if (tick < MWUI_CLOSE_TICKS - 1) {
+        if (tick < STEPS_OUT - 1) {
             Test_Check(!raised(events, MWUI_EVENT_CLOSED) && UI_SceneActive(), "the closing scene stays held and drawn");
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.text_quads == 0,
@@ -976,7 +960,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     /* A queued change closes the scene, holds, then opens the next one: 6 + 1 + 6 ticks, the cues 7 ticks apart. */
     static const MwuiNode next_rows[] = {{.kind = MWUI_BUTTON, .id = 95, .text_key = "back"}};
     static const MwuiNode next_root = {.kind = MWUI_PANEL, .id = 94, MWUI_CHILDREN(next_rows)};
-    const UI_Scene next = {.root = &next_root, .theme = scene->theme, .design_w = scene->design_w,
+    const UI_Scene next = {.root = &next_root, .theme = scene->theme, .type = &UI_SCREEN_MENU, .design_w = scene->design_w,
                            .design_h = scene->design_h, .focus_id = 95, .backdrop = UI_BACKDROP_BLACK, .text = words};
     Test_Check(!UI_SceneQueue(UI_LAYER_MENU, &next) && !UI_SceneHeld(UI_LAYER_MENU), "a layer with no scene queues nothing");
     Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneHeld(UI_LAYER_MENU), "the first scene opens");
@@ -990,11 +974,11 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
                "a queued change drops the input at once");
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a second change replaces the first");
-    const int switch_ticks = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
+    const int switch_ticks = STEPS_OUT + STEPS_BARE + STEPS_IN;
     Test_Check(switch_ticks == 6 + 1 + 6, "a switch is a close, a hold and an open");
     int close_tick = 0, open_tick = 0, close_sounds = 0, open_sounds = 0;
     for (int tick = 1; tick <= switch_ticks; ++tick) {
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
         if (raised(events, MWUI_EVENT_CLOSE_SOUND)) {
             close_tick = tick;
             ++close_sounds;
@@ -1003,7 +987,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
             open_tick = tick;
             ++open_sounds;
         }
-        const bool old_stands = tick < MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1;
+        const bool old_stands = tick < STEPS_OUT + STEPS_BARE + 1;
         Test_Check(row_of(UI_LAYER_MENU, 1, &row) == old_stands && row_of(UI_LAYER_MENU, 94, &row) == !old_stands,
                    "the old scene stands through the close and the hold, then the next one is up");
         Test_Check(UI_SceneActive() && (UI_SceneSettled(UI_LAYER_MENU) == (tick == switch_ticks)),
@@ -1012,7 +996,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.count > 0 && rec.log[0].pixels == nullptr &&
                        near(rec.log[0].dst.w, tw, 1e-3f),
                    "the backdrop draws on every tick of the switch, the hold included");
-        const bool in_hold = tick >= MWUI_CLOSE_TICKS && tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS;
+        const bool in_hold = tick >= STEPS_OUT && tick <= STEPS_OUT + STEPS_BARE;
         if (in_hold) {
             Test_Check(bounds(panel_px, &box) == 0 && rec.text_quads == 0, "no panel and no word draws in the hold");
             Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
@@ -1020,7 +1004,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
         }
     }
     Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 7 &&
-                   open_tick == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS,
+                   open_tick == 1 + STEPS_OUT + STEPS_BARE,
                "the close sound comes on the first tick and the open sound once, seven ticks later");
     Test_Check(raised(events, MWUI_EVENT_OPENED) && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "the next scene dismisses");
@@ -1029,16 +1013,16 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneQueue(UI_LAYER_MENU, &next) && UI_SceneDismiss(UI_LAYER_MENU),
                "a queued change is cancelled by a dismissal");
-    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick)
-        UI_SceneTick(nullptr);
+    for (int tick = 0; tick < STEPS_OUT; ++tick)
+        UI_SceneStep(MENU_STEP, nullptr);
     Test_Check(!UI_SceneActive(), "the cancelled change ends with an empty layer");
     Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneDismiss(UI_LAYER_MENU), "a scene starts closing");
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a closing layer takes a scene behind its closing");
     close_sounds = 0;
     open_sounds = 0;
     for (int tick = 2; tick <= switch_ticks; ++tick) {
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
         close_sounds += raised(events, MWUI_EVENT_CLOSE_SOUND);
         open_sounds += raised(events, MWUI_EVENT_OPEN_SOUND);
     }
@@ -1049,8 +1033,8 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
 
     /* A dismissal in the hold has nothing left to close: the layer ends at once. */
     Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneQueue(UI_LAYER_MENU, &next), "a change queues");
-    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick)
-        UI_SceneTick(nullptr);
+    for (int tick = 0; tick < STEPS_OUT; ++tick)
+        UI_SceneStep(MENU_STEP, nullptr);
     Test_Check(UI_SceneActive() && !UI_SceneSettled(UI_LAYER_MENU) && UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneActive(),
                "a dismissal in the hold clears the layer");
     UI_SceneClearAll();
@@ -1066,21 +1050,21 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
 static void check_calm(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 91, .text_key = "title"}, {.kind = MWUI_BUTTON, .id = 92, .text_key = "back"}};
-    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 90, .glass_kind = MENU_GLASS_CALM, MWUI_CHILDREN(rows)};
-    static const float height[MWUI_OPEN_TICKS] = {0.063f, 0.063f, 0.385f, 0.714f, 1.0f, 1.0f};
+    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 90, MWUI_CHILDREN(rows)};
+    static const float height[STEPS_IN] = {0.063f, 0.385f, 0.714f, 1.0f, 1.0f, 1.0f};
     const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
-    const UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &pane, .theme = theme, .type = &UI_SCREEN_RESULTS, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 91, .backdrop = UI_BACKDROP_ROCK, .text = words};
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a calm pane sets");
     UI_SceneRow full;
     Test_Check(row_of(UI_LAYER_MENU, 90, &full), "the pane is listed");
     const float full_h = (full.y1 - full.y0) * 720.0f;
-    float tall[MWUI_OPEN_TICKS] = {0};
-    for (int tick = 0; tick < MWUI_OPEN_TICKS + MWUI_CLOSE_TICKS - 1; ++tick) {
-        if (tick == MWUI_OPEN_TICKS)
+    float tall[STEPS_IN] = {0};
+    for (int tick = 0; tick < STEPS_IN + STEPS_OUT - 2; ++tick) {
+        if (tick == STEPS_IN)
             Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneDismiss(UI_LAYER_MENU), "it is open after six ticks");
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a folding pane draws");
         float y0 = INFINITY, y1 = 0.0f;
@@ -1091,20 +1075,20 @@ static void check_calm(const MwuiTheme *theme, const UI_Assets *assets, const Mo
             }
         MwuiRect ink_box = {0.0f, 0.0f, 0.0f, 0.0f};
         Test_Check(bounds(ink, &ink_box) > 0, "the words are on the pane at every tick it is drawn");
-        if (tick < MWUI_OPEN_TICKS) {
+        if (tick < STEPS_IN) {
             Test_Check(near(y1 - y0, full_h * height[tick], 2.0f), "the glass follows the curve and never passes the size");
             tall[tick] = ink_box.y1 - ink_box.y0;
         }
     }
-    const float rest = tall[MWUI_OPEN_TICKS - 1];
-    Test_Check(near(tall[4], rest * 1.2f, 1.5f) && near(tall[2], rest * 0.385f, 1.5f),
+    const float rest = tall[STEPS_IN - 1];
+    Test_Check(near(tall[3], rest * 1.2f, 1.5f) && near(tall[1], rest * 0.385f, 1.5f),
                "the words scale with the rows, past the glass at the overshoot");
     UI_SceneClearAll();
 }
 
 /**
  * Checks that a screen change draws the same fractions at every matrix size and between ticks at any phase: every render
- * shows the blend of the two ticks it stands between, and the hold draws no panel.
+ * stands on the curve at its own time, and the wait draws no panel.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -1122,7 +1106,7 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float tw = (float)test_matrix_sizes[s].width, th = (float)test_matrix_sizes[s].height;
         UI_SceneClearAll();
-        UI_ScenePhaseSet(1.0);
+        menu_lag_set(0.0);
         Test_Check(open_scene(UI_LAYER_MENU, &paper), "the scene opens at every matrix size");
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the settled scene draws at the size");
@@ -1131,26 +1115,20 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
         Test_Check(row_of(UI_LAYER_MENU, 1, &full) && bounds(panel_px, &box) > 0, "the panel is listed and drawn at the size");
         const float full_w = (full.x1 - full.x0) * tw, full_h = (full.y1 - full.y0) * th;
         Test_Check(UI_SceneQueue(UI_LAYER_MENU, &paper), "the change queues at the size");
-        /* the oracle: the cartridge's curve through the lifecycle, a close from full, a hold, then an open from nothing */
-        MwuiTransition now;
-        Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
-        mwui_transition_show(&now);
-        (void)mwui_transition_close(&now);
-        for (int tick = 1; tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
-            const int reopen_tick = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1;
-            const MwuiPose before = mwui_transition_pose(&now);
-            if (tick == reopen_tick) {
-                Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
-                (void)mwui_transition_open(&now);
-                (void)mwui_transition_step(&now);
-            } else if (tick <= MWUI_CLOSE_TICKS || tick > reopen_tick) {
-                (void)mwui_transition_step(&now);
-            }
-            UI_SceneTick(nullptr);
+        /* the oracle: the curves on one clock, a close from full, the bare rock, then an open from nothing */
+        const double out = menu_anim_seconds(&MENU_ANIM_FOLD_OUT), start = out + MENU_BARE_SECONDS;
+        for (int tick = 1; tick <= STEPS_OUT + STEPS_BARE + STEPS_IN; ++tick) {
+            UI_SceneStep(MENU_STEP, nullptr);
             for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
-                const MwuiPose shown = mwui_pose_blend(before, mwui_transition_pose(&now), phases[p]);
-                const float sx = shown.glass.x1 - shown.glass.x0, sy = shown.glass.y1 - shown.glass.y0;
-                UI_ScenePhaseSet(phases[p]);
+                const double at = (tick - 1 + phases[p]) * MENU_STEP;
+                const bool closes = at < out - 1e-6, opens = at > start + 1e-6;
+                MenuGlass glass = {0.5f, 0.5f, 0.5f, 0.5f};
+                if (closes)
+                    glass = menu_anim_pose(&MENU_ANIM_FOLD_OUT, at).glass;
+                else if (opens)
+                    glass = menu_anim_pose(&MENU_ANIM_SPRING_IN, at - start).glass;
+                const float sx = glass.x1 - glass.x0, sy = glass.y1 - glass.y0;
+                menu_lag_set((1.0 - phases[p]) * MENU_STEP);
                 reset(-1);
                 Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a tick of the switch draws at the size");
                 box = (MwuiRect){0.0f, 0.0f, 0.0f, 0.0f};
@@ -1167,10 +1145,10 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
                 }
             }
         }
-        UI_ScenePhaseSet(1.0);
+        menu_lag_set(0.0);
         Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the switch ends settled at the size");
     }
-    Test_Check(bad == 0, "the panel has the blended fraction of its full size at every size, tick and phase");
+    Test_Check(bad == 0, "the panel has its fraction of the full size at every size, tick and phase");
     UI_SceneClearAll();
 }
 
@@ -1195,7 +1173,7 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
     memcpy(first, rec.log, (size_t)count * sizeof first[0]);
     int moved = 0;
     for (int tick = 0; tick < 200; ++tick) {
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK && rec.count == count, "every tick draws as many quads");
         for (int i = 0; i < count; ++i) {
@@ -1210,8 +1188,8 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
 }
 
 /**
- * Checks that a change shows no panel for exactly 2 presented frames at 60 a second, two renders to a built frame: the
- * last line of the closing shrinks to nothing over its tick and the first of the opening grows over its own.
+ * Checks that a change shows no panel for exactly 4 presented frames at 60 a second, the two pictures the original leaves the
+ * rock bare.
  * @param assets the assets
  * @param api the renderer
  * @param scene a scene with a panel root
@@ -1225,48 +1203,65 @@ static void check_presented_hold(const UI_Assets *assets, const MoTechRendererAp
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &paper) && UI_SceneQueue(UI_LAYER_MENU, &paper), "a change queues");
     int bare = 0;
-    for (int tick = 0; tick < MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
-        UI_SceneTick(nullptr);
+    for (int tick = 0; tick < STEPS_OUT + STEPS_BARE + STEPS_IN; ++tick) {
+        UI_SceneStep(MENU_STEP, nullptr);
         for (int render = 0; render < 2; ++render) {
-            UI_ScenePhaseSet(0.25 + 0.5 * render);
+            menu_lag_set((1.0 - (0.25 + 0.5 * render)) * MENU_STEP);
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a frame of the change draws");
             MwuiRect box;
             bare += bounds(panel_px, &box) == 0;
         }
     }
-    UI_ScenePhaseSet(1.0);
-    Test_Check(bare == 2, "a change leaves the rock bare for the hold, two presented frames");
+    menu_lag_set(0.0);
+    Test_Check(bare == 4, "a change leaves the rock bare for four presented frames");
     UI_SceneClearAll();
 }
 
 /**
- * Checks that a silhouette image only darkens what it covers and that a fill covers the whole target.
+ * Checks that a sweep only darkens what it covers, that it draws the picture it stands at and the next one, and that it and a fill
+ * end on solid black over the whole target.
  * @param theme the theme
- * @param assets the assets, holding the image "portrait"
+ * @param assets the assets, holding the pictures of the sweep
  * @param api the renderer
- * @param image_px the pixels of that image
  */
-static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
-                                      const uint8_t *image_px)
+static void check_sweep_and_fill(const MwuiTheme *theme, UI_Assets *assets, const MoTechRendererApi *api)
 {
-    static const MwuiNode shades[] = {
-        {.kind = MWUI_IMAGE, .text_key = "portrait", .silhouette = 1},
-        {.kind = MWUI_IMAGE, .text_key = "portrait", .silhouette = 1, .fit = MWUI_FIT_COVER},
-    };
-    for (size_t k = 0; k < sizeof shades / sizeof shades[0]; ++k) {
-        const UI_Scene dark = {.root = &shades[k], .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
-                               .text = words};
-        UI_SceneClearAll();
-        Test_Check(open_scene(UI_LAYER_MENU, &dark), "a silhouette scene sets");
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && drawn(image_px) == 1, "a silhouette draws");
-        for (int i = 0; i < rec.count; ++i)
-            Test_Check(rec.log[i].color[0] == 0 && rec.log[i].color[1] == 0 && rec.log[i].color[2] == 0,
-                       "a silhouette sweep only darkens a white target");
+    static uint8_t sweep_px[MENU_SWEEP_SOLID][4];
+    MoTechImage pictures[MENU_SWEEP_SOLID];
+    for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
+        pictures[i] = (MoTechImage){1, 1, sweep_px[i]};
+        Test_Check(UI_AssetsAddImage(assets, menu_sweep_key(i), &pictures[i]) == MOTECH_OK, "a picture of the sweep is added");
     }
+    const UI_Scene cover = {.root = UI_CoverTree(MENU_COVER_MATCH), .theme = theme, .type = &UI_SCREEN_COVER,
+                            .design_w = theme->design_w, .design_h = theme->design_h, .backdrop = UI_BACKDROP_CLEAR, .text = words};
+    for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {
+        const double dark = menu_sweep_dark_seconds((MenuSweep)s), step = 1.0 / 240.0;
+        UI_SceneClearAll();
+        menu_sweep_reset(MENU_COVER_MATCH);
+        Test_Check(menu_sweep_start(MENU_COVER_MATCH, (MenuSweep)s) && UI_SceneShow(UI_LAYER_COVER, &cover), "a cover shows");
+        for (int i = 0; menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS; ++i) {
+            const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a cover draws");
+            const bool two = look.picture < MENU_SWEEP_SOLID && look.next > 0.0f;
+            int whole = 0;
+            for (int d = 0; d < rec.count; ++d) {
+                const Draw *drawn_now = &rec.log[d];
+                Test_Check(drawn_now->color[0] == 0 && drawn_now->color[1] == 0 && drawn_now->color[2] == 0,
+                           "a sweep only darkens a white target");
+                Test_Check(near(drawn_now->dst.w, 640.0f, 1e-3f) && near(drawn_now->dst.h, 480.0f, 1e-3f), "and covers all of it");
+                whole += drawn_now->color[3] == 255;
+            }
+            Test_Check(rec.count >= 1 && rec.count <= (two ? 2 : 1) && whole >= 1, "one of its two pictures always stands whole");
+            const bool solid = rec.count == 1 && rec.log[0].pixels == nullptr;
+            Test_Check(solid == (i * step >= dark - 1e-6), "it is solid black for its hold and not before");
+            (void)menu_sweep_step(MENU_COVER_MATCH, step);
+        }
+    }
+    menu_sweep_reset(MENU_COVER_MATCH);
     static const MwuiNode fill = {.kind = MWUI_FILL};
-    const UI_Scene solid = {.root = &fill, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene solid = {.root = &fill, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &solid), "a fill scene sets");
@@ -1281,7 +1276,7 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
     for (int way = -1; way <= 1; way += 2) {
         const MwuiNode shade_node = {.kind = MWUI_FILL, .alpha = 200, .fade_down = way, .cells = {0, 0, 284, 222}};
         const MwuiNode shade_page = {.kind = MWUI_PAGE, .children = &shade_node, .child_count = 1};
-        const UI_Scene shade = {.root = &shade_page, .theme = theme, .design_w = theme->design_w,
+        const UI_Scene shade = {.root = &shade_page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                 .design_h = theme->design_h, .text = words};
         UI_SceneClearAll();
         Test_Check(open_scene(UI_LAYER_MENU, &shade), "a shade sets");
@@ -1299,7 +1294,7 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
         UI_SceneClearAll();
     }
     static const MwuiNode gold_line = {.kind = MWUI_FILL, .gold = 1};
-    const UI_Scene gold_scene = {.root = &gold_line, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene gold_scene = {.root = &gold_line, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                  .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &gold_scene), "a gold line sets");
     reset(-1);
@@ -1308,7 +1303,7 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
                    memcmp(rec.log[rec.count - 1].color, gold, 4) == 0,
                "a gold line draws in the gold of the archive");
     static const MwuiNode tinted = {.kind = MWUI_FILL, .rgb = 0x2EC27E, .gold = 1};
-    const UI_Scene tinted_scene = {.root = &tinted, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene tinted_scene = {.root = &tinted, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                    .design_h = theme->design_h, .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &tinted_scene), "a coloured fill sets");
@@ -1353,7 +1348,7 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
         {.kind = MWUI_BUTTON, .id = 73, .text_key = "back", .disabled = 1},
     };
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, .skin = MWUI_SKIN_PAUSE_BACKING, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_PAUSE, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 72, .backdrop = UI_BACKDROP_PAUSE, .text = words};
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &scene), "a pause scene sets");
@@ -1404,7 +1399,7 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
     };
     static const uint8_t alphas[] = {255, 200, 100, 50, 100};
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 59, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 61, .backdrop = UI_BACKDROP_ROCK, .text = words};
     const uint8_t *gold = UI_AssetsFont(assets)->banks[0]->rgba;
     UI_SceneClearAll();
@@ -1455,7 +1450,7 @@ static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const
         for (int v = 0; v < 4; ++v)
             body[v + 1] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = 80 + v, .window = window, .cells = bays[v]};
         const MwuiNode root = {.kind = MWUI_PAGE, .children = body, .child_count = 5};
-        const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+        const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                                 .backdrop = UI_BACKDROP_ROCK, .text = words};
         for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
             const int w = (int)sizes[s][0], h = (int)sizes[s][1];
@@ -1514,7 +1509,7 @@ static void check_digit_in_tall_label(const MwuiTheme *theme, const UI_Assets *a
     };
     static const MwuiNode columns[] = {{.kind = MWUI_HBOX, .min_h = 90.0f, MWUI_CHILDREN(cells)}};
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(columns)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .backdrop = UI_BACKDROP_ROCK, .text = words};
     const UI_Font *font = UI_AssetsFont(assets);
     UI_SceneClearAll();
@@ -1571,7 +1566,7 @@ static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, cons
 {
     static const MwuiNode rows[] = {{.kind = MWUI_LABEL, .id = 9, .text_key = "long"}};
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = long_words};
     UI_SceneClearAll();
     Test_Check(snprintf(g_long_line, sizeof g_long_line, "%s", "A") == 1, "the caption starts as one letter");
@@ -1630,7 +1625,7 @@ static void check_focus_bar(const UI_Assets *assets, const MoTechRendererApi *ap
     Test_Check(first_bar >= 0 && first_row > first_bar, "the focus bar is drawn before the focus skin of the row");
     int low = 255, high = 0;
     for (int tick = 0; tick < 60; ++tick) {
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pulsing scene draws");
         for (int i = 0; i < rec.count; ++i) {
@@ -1776,8 +1771,8 @@ static void check_results_bounds(const UI_Assets *assets, const MoTechRendererAp
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(owners[c / SIZES]) == MOTECH_OK, "the results open");
-        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-            UI_SceneTick(nullptr);
+        for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the results draw");
         /* The rock behind a trial result draws first, so the glass is the last draw of the rock. */
@@ -1835,8 +1830,8 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
-    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick) {
-        UI_SceneTick(nullptr);
+    for (int tick = 0; tick < 2 * STEPS_IN; ++tick) {
+        UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 1280.0f, 720.0f) == MOTECH_OK && drawn(rock) == 1 && drawn(lit) > 0,
                    "the glass and its words unfold together from the first tick");
@@ -1908,8 +1903,8 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
-        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-            UI_SceneTick(nullptr);
+        for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
         for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
             const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
             const float scale = 3.0f * fminf(w / 4.0f, h / 3.0f) / theme->design_h;
@@ -1977,8 +1972,8 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(screens[k].owner) == MOTECH_OK, "a registered screen opens");
-        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-            UI_SceneTick(nullptr);
+        for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
         for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
             const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
             reset(-1);
@@ -2204,8 +2199,8 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(BADGES_OWNER) == MOTECH_OK, "Player Awards opens");
-    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
-        UI_SceneTick(nullptr);
+    for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+        UI_SceneStep(MENU_STEP, nullptr);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s].w, h = sizes[s].h, cell = h / 222.0f, wider = w / cell - 284.0f;
         int sockets = 0, rings[RINGS] = {0};
@@ -2313,8 +2308,8 @@ static bool scaled_box(MoTechRect box, MoTechRect rest, float cx, float cy, floa
 
 /**
  * Checks a page with no console and no panel: it folds whole. Its glass follows the curve of a calm pane about its own middle, its
- * rows spring about the middle of the picture, what stays stands from the first picture through the hold, and a render between
- * two ticks draws the blend of both.
+ * rows spring about the middle of the picture, what stays stands from the first picture through the wait, and a render stands on
+ * the curve at its own time.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -2326,32 +2321,31 @@ static void check_folding_page(const MwuiTheme *theme, const UI_Assets *assets, 
         {.kind = MWUI_FILL, .rgb = FOLD_GLASS_RGB, .pane = 1, .cells = {80, 40, 100, 150}},
         {.kind = MWUI_FILL, .rgb = FOLD_ROW_RGB, .cells = {90, 150, 40, 20}},
     };
-    static const MwuiNode root = {.kind = MWUI_PAGE, .glass_kind = MENU_GLASS_CALM, MWUI_CHILDREN(body)};
+    static const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(body)};
     static const double phases[] = {0.0, 0.25, 0.5, 0.75, 1.0};
     const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
     const MoTechRect steel = {40, 80, 220, 120}, glass = {320, 160, 400, 600}, row = {360, 600, 160, 80};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_RESULTS, .design_w = theme->design_w, .design_h = theme->design_h,
                             .backdrop = UI_BACKDROP_BLACK, .text = words};
-    MwuiTransition now;
     UI_SceneClearAll();
-    Test_Check(mwui_transition_init(&now, MWUI_MOTION_CALM) == MOTECH_OK && UI_SceneSet(UI_LAYER_MENU, &scene), "the page sets");
-    (void)mwui_transition_open(&now);
-    for (int tick = 0; tick < MWUI_OPEN_TICKS + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS; ++tick) {
-        if (tick == MWUI_OPEN_TICKS) {
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the page sets");
+    const double out = menu_anim_seconds(&MENU_ANIM_FOLD_OUT), opened = STEPS_IN * MENU_STEP;
+    for (int tick = 0; tick < STEPS_IN + STEPS_OUT + STEPS_BARE; ++tick) {
+        if (tick == STEPS_IN) {
             Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneQueue(UI_LAYER_MENU, &scene), "it stands and gives way to the next");
-            (void)mwui_transition_close(&now);
         }
-        const MwuiPose before = mwui_transition_pose(&now);
-        (void)mwui_transition_step(&now);
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
         for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
-            const MwuiPose pose = mwui_pose_blend(before, mwui_transition_pose(&now), phases[p]);
+            const double at = (tick + phases[p]) * MENU_STEP;
+            const bool closes = tick >= STEPS_IN;
+            const MenuPose pose = menu_anim_pose(closes ? &MENU_ANIM_FOLD_OUT : &MENU_ANIM_CALM_IN, closes ? at - opened : at);
+            const bool gone = !(pose.rows.x > 0.0f) || (closes && at - opened > out - 1e-6);
             MoTechRect box = {0};
-            UI_ScenePhaseSet(phases[p]);
+            menu_lag_set((1.0 - (phases[p])) * MENU_STEP);
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a folding page draws");
             Test_Check(fill_box(FOLD_STEEL_RGB, &box) && scaled_box(box, steel, 0.0f, 0.0f, 1.0f, 1.0f), "what stays never moves");
-            if (!(pose.rows.x > 0.0f)) {
+            if (gone) {
                 Test_Check(!fill_box(FOLD_GLASS_RGB, &box) && !fill_box(FOLD_ROW_RGB, &box), "nothing else stands in the hold");
                 continue;
             }
@@ -2363,7 +2357,7 @@ static void check_folding_page(const MwuiTheme *theme, const UI_Assets *assets, 
                        "a row springs about the middle of the picture");
         }
     }
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     UI_SceneClearAll();
 }
 
@@ -2393,7 +2387,7 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     static const MwuiNode other_root = {.kind = MWUI_PAGE, .chrome = 2, MWUI_CHILDREN(body)};
     const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
     const float side = 71.0f * 4.0f, middle = 40.0f * 4.0f;
-    const UI_Scene first = {.root = &first_root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene first = {.root = &first_root, .theme = theme, .type = &UI_SCREEN_CONSOLE, .design_w = theme->design_w, .design_h = theme->design_h,
                             .backdrop = UI_BACKDROP_BLACK, .text = words};
     UI_Scene same = first, other = first;
     same.root = &same_root;
@@ -2402,60 +2396,60 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     int events = 0;
 
     UI_SceneClearAll();
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &first), "a console page sets");
-    for (int tick = 0; tick < MENU_DOOR_LEAD_TICKS; ++tick) {
-        UI_SceneTick(&events);
+    for (int tick = 0; tick < STEPS_DOORS_LEAD; ++tick) {
+        UI_SceneStep(MENU_STEP, &events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 &&
                        !UI_SceneSettled(UI_LAYER_MENU),
                    "the rock is bare while the doors slide out of the picture");
     }
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0,
                "the middle stays hidden while the doors move");
     Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
     Test_Check(fills_of(22.0f * 4.0f, nullptr) == 0, "a pane of glass held to a side stays off the door of that side");
-    for (int tick = MENU_DOOR_LEAD_TICKS + 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
-        UI_SceneTick(&events);
+    for (int tick = STEPS_DOORS_LEAD + 1; tick < STEPS_DOORS_IN; ++tick)
+        UI_SceneStep(MENU_STEP, &events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 1 && UI_SceneSettled(UI_LAYER_MENU),
                "shut doors show the middle");
     Test_Check(fills_of(side, &right) == 2 && near(right, tw - side, 1.0f), "the right door rests at its own side");
 
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &same) && UI_SceneSettled(UI_LAYER_MENU), "the same consoles change in place");
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     Test_Check(((unsigned)events & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0u &&
                    ((unsigned)events & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0u,
                "a change in place keeps its cues");
 
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &other) && !UI_SceneSettled(UI_LAYER_MENU), "other consoles part the doors");
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 && fills_of(side, &right) == 2 &&
-                   near(right, tw - side + menu_door_offset(false, 0) * MENU_DOOR_TRAVEL * tw, 1.5f),
-               "a leaving door moves a third of the original's travel on its first tick");
+                   near(right, tw - side + 0.667f * MENU_DOOR_TRAVEL * tw, 1.5f),
+               "a leaving door is two thirds of the original's travel out after its first picture");
     int ticks = 1;
     for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
-        UI_SceneTick(&events);
-    Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS - 1,
+        UI_SceneStep(MENU_STEP, &events);
+    Test_Check(ticks == STEPS_DOORS_OUT + STEPS_DOORS_IN - 1,
                "doors part, and the next ones start to slide on the tick they are gone");
 
-    /* A late picture waits out the doors and the 15 frames after them, then fades in by quarters and stays. */
+    /* A late picture waits out the doors and the 15 frames after them, then fades in and stays. */
     UI_Scene late = first;
     late.root = &late_root;
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &late), "a page with a late picture sets");
-    for (int tick = 1; tick <= MWUI_DOOR_OPEN_TICKS + MWUI_LATE_TICKS + 2; ++tick) {
-        UI_SceneTick(&events);
+    for (int tick = 1; tick <= STEPS_DOORS_IN + STEPS_LATE + 2; ++tick) {
+        UI_SceneStep(MENU_STEP, &events);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the page draws at every tick");
-        const int after = tick - MWUI_DOOR_OPEN_TICKS;
-        const float in = after < 0 ? 0.0f : menu_late_alpha(after);
-        Test_Check(late_alpha(30.0f * 4.0f) == (in > 0.0f ? (int)lroundf(255.0f * in) : -1),
+        const int after = tick - STEPS_DOORS_IN;
+        const float in = after < 0 ? 0.0f : menu_late_share((after + 1) * MENU_STEP);
+        Test_Check(abs(late_alpha(30.0f * 4.0f) - (in > 1e-3f ? (int)lroundf(255.0f * in) : -1)) <= 1,
                    "a late picture comes in by a fourth a tick after its wait");
-        const UI_SceneStage standing = after + 1 >= MWUI_LATE_TICKS ? UI_STAGE_COMPLETE : UI_STAGE_SHUT;
+        const UI_SceneStage standing = after + 1 >= STEPS_LATE ? UI_STAGE_COMPLETE : UI_STAGE_SHUT;
         const UI_SceneStage next = after + 1 >= 0 ? standing : UI_STAGE_MOVING;
         Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (after >= 0) && UI_SceneNextStage(UI_LAYER_MENU) == next,
                    "the stage of the next tick is known a tick before: shut with the doors, complete with the pictures");
@@ -2468,10 +2462,10 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     /* A page with no late picture is complete with its doors, with no frame between. */
     UI_SceneClearAll();
     Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == UI_STAGE_COMPLETE && UI_SceneSet(UI_LAYER_MENU, &first), "a page sets");
-    for (int tick = 1; tick <= MWUI_DOOR_OPEN_TICKS + 1; ++tick) {
-        const UI_SceneStage next = tick >= MWUI_DOOR_OPEN_TICKS ? UI_STAGE_COMPLETE : UI_STAGE_MOVING;
+    for (int tick = 1; tick <= STEPS_DOORS_IN + 1; ++tick) {
+        const UI_SceneStage next = tick >= STEPS_DOORS_IN ? UI_STAGE_COMPLETE : UI_STAGE_MOVING;
         Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == next, "the page is complete with the tick that shuts its doors");
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
         Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (next == UI_STAGE_COMPLETE), "and that tick shuts them");
     }
 
@@ -2479,14 +2473,15 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     static const MwuiNode pause_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(pause_rows)};
     UI_Scene pause = first;
     pause.root = &pause_root;
+    pause.type = &UI_SCREEN_PAUSE;
     pause.backdrop = UI_BACKDROP_PAUSE;
     UI_SceneClearAll();
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &pause) && UI_SceneSettled(UI_LAYER_MENU), "a pause panel is up at once");
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "it dismisses");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.count == 0, "nothing of it is left on the screen");
-    UI_SceneTick(&events);
+    UI_SceneStep(MENU_STEP, &events);
     Test_Check(!UI_SceneHeld(UI_LAYER_MENU) && ((unsigned)events & (unsigned)MWUI_EVENT_CLOSED) != 0u,
                "and the next tick clears the layer");
 }
@@ -2511,7 +2506,7 @@ static void keycap_page(const UI_Assets *assets, const MoTechRendererApi *api)
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
     const MwuiTheme *theme = mwui_theme_shared();
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = words};
     SteelCap cap;
     Test_Check(steel_cap_for_binding("a", &cap) == 1, "the letter cap resolves");
@@ -2596,21 +2591,21 @@ int main(void)
     /* A panel with a skin of its own keeps the row skins and the focus bar a pane of glass does without. */
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, .skin = MWUI_SKIN_SIDEBAR,
                                   MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 4, .text = words, .level = level_of};
     UI_SceneClearAll();
     Test_Check(!UI_SceneActive() && UI_SceneTopLayer() == -1, "no scene before a set");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.count == 0,
                "no scene draws nothing and is not an error");
-    Test_Check(!UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &root, .theme = theme, .text = words}),
+    Test_Check(!UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .text = words}),
                "a scene with no design size is refused");
     Test_Check(!UI_SceneSet(UI_LAYER_COUNT, &scene), "a layer out of range is refused");
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene) && UI_SceneActive() && UI_SceneTopLayer() == UI_LAYER_MENU,
                "a scene sets");
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == 4, "the focus starts where the scene says");
-    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < STEPS_IN; ++i)
+        UI_SceneStep(MENU_STEP, nullptr);
 
     reset(-1);
     const int emitted = UI_SceneEmit(assets, &api, 640, 480);
@@ -2629,7 +2624,7 @@ int main(void)
 
     static const MwuiNode lost_rows[] = {{.kind = MWUI_BUTTON, .id = 9, .text_key = "missing"}};
     static const MwuiNode lost = {.kind = MWUI_PANEL, .id = 1, MWUI_CHILDREN(lost_rows)};
-    const UI_Scene lost_scene = {.root = &lost, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene lost_scene = {.root = &lost, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                                  .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &lost_scene), "the second scene sets");
     reset(-1);
@@ -2651,7 +2646,7 @@ int main(void)
     /* Layers: the notice sits over the menu, takes the input and falls away to the menu beneath. */
     static const MwuiNode notice_rows[] = {{.kind = MWUI_BUTTON, .id = 21, .text_key = "back"}};
     static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 20, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(notice_rows)};
-    const UI_Scene notice_scene = {.root = &notice, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene notice_scene = {.root = &notice, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                    .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &scene) && open_scene(UI_LAYER_NOTICE, &notice_scene) &&
                    UI_SceneTopLayer() == UI_LAYER_NOTICE,
@@ -2708,7 +2703,7 @@ int main(void)
         {.kind = MWUI_CAP, .id = 44, .value_key = "menu.accept", .min_w = 20, .min_h = 14},
     };
     static const MwuiNode kinds = {.kind = MWUI_PANEL, .id = 30, MWUI_CHILDREN(kinds_rows)};
-    const UI_Scene kinds_scene = {.root = &kinds, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene kinds_scene = {.root = &kinds, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .text = words, .level = level_of};
     Test_Check(open_scene(UI_LAYER_MENU, &kinds_scene), "a scene of the node kinds sets");
     UI_SceneRow all[16];
@@ -2736,7 +2731,7 @@ int main(void)
         {.kind = MWUI_BAR, .id = 3, .text_key = "title", .value_key = "val"},
     };
     static const MwuiNode kinds_plain = {.kind = MWUI_PANEL, .id = 30, MWUI_CHILDREN(kinds_plain_rows)};
-    const UI_Scene kinds_plain_scene = {.root = &kinds_plain, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene kinds_plain_scene = {.root = &kinds_plain, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                         .design_h = theme->design_h, .text = words, .level = level_of};
     Test_Check(open_scene(UI_LAYER_MENU, &kinds_plain_scene), "the kinds with no cap set");
     reset(-1);
@@ -2750,7 +2745,7 @@ int main(void)
         {.kind = MWUI_IMAGE, .id = 45, .text_key = "portrait", .min_w = 80, .min_h = 80, .fit = MWUI_FIT_COVER},
     };
     static const MwuiNode cover_root = {.kind = MWUI_PANEL, .id = 46, MWUI_CHILDREN(cover_rows)};
-    const UI_Scene cover_scene = {.root = &cover_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene cover_scene = {.root = &cover_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &cover_scene), "a scene with a covering image sets");
     reset(-1);
@@ -2768,14 +2763,14 @@ int main(void)
 
     static const MwuiNode lost_image_rows[] = {{.kind = MWUI_IMAGE, .id = 50, .text_key = "unloaded"}};
     static const MwuiNode lost_image = {.kind = MWUI_PANEL, .id = 49, MWUI_CHILDREN(lost_image_rows)};
-    const UI_Scene lost_image_scene = {.root = &lost_image, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene lost_image_scene = {.root = &lost_image, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                        .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &lost_image_scene) && UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
                "an image the assets do not hold is an error and not a blank");
     Test_Check(UI_AssetsPrepare(assets, nullptr, &lost_image) == MOTECH_ERR_NOT_FOUND,
                "preparing an unheld image with no VFS is refused");
     static const MwuiNode bad_grid = {.kind = MWUI_GRID, .id = 60, .columns = 0, MWUI_CHILDREN(cells)};
-    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &(UI_Scene){.root = &bad_grid, .theme = theme, .design_w = theme->design_w,
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &(UI_Scene){.root = &bad_grid, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                                       .design_h = theme->design_h, .text = words}) ||
                    UI_SceneRows(UI_LAYER_HUD, all, 16) == -1,
                "a grid with no columns does not solve");
@@ -2793,7 +2788,7 @@ int main(void)
     check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_still(assets, &api, &scene, skin_px);
     check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
-    check_silhouette_and_fill(theme, assets, &api, image_px);
+    check_sweep_and_fill(theme, assets, &api);
     check_soft_pane(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, UI_AssetsFont(assets)->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba, skin_px);
     check_folding_page(theme, assets, &api);
@@ -2820,7 +2815,7 @@ int main(void)
     /* Plain prompt button draws no skin and no focus bar, in the subtle prompt color, with smooth alpha modulation. */
     static const MwuiNode plain_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1}};
     static const MwuiNode plain_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(plain_rows)};
-    const UI_Scene plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene plain_scene = {.root = &plain_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .focus_id = 5, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &plain_scene), "a plain prompt scene sets");
     reset(-1);
@@ -2836,7 +2831,7 @@ int main(void)
     static const MwuiNode large_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1,
                                            .min_h = TITLE_PROMPT_H, .letters = TITLE_PROMPT_LETTERS}};
     static const MwuiNode large_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(large_rows)};
-    const UI_Scene large_scene = {.root = &large_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene large_scene = {.root = &large_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .focus_id = 5, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &large_scene), "a large plain prompt scene sets");
     reset(-1);
@@ -2859,7 +2854,7 @@ int main(void)
     }
     UI_SceneClearAll();
 
-    const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                         .design_h = theme->design_h, .focus_id = 5, .text = words, .level = half_alpha};
     Test_Check(open_scene(UI_LAYER_MENU, &faded_plain_scene), "a faded plain prompt scene sets");
     reset(-1);
@@ -2878,7 +2873,7 @@ int main(void)
         {.kind = MWUI_IMAGE, .id = 47, .text_key = "portrait", .min_w = 100, .min_h = 100, .pixel_aspect = 1.25f},
     };
     static const MwuiNode aspect_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(aspect_rows)};
-    const UI_Scene aspect_scene = {.root = &aspect_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene aspect_scene = {.root = &aspect_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                    .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &aspect_scene), "an aspect image scene sets");
     reset(-1);
@@ -2896,7 +2891,7 @@ int main(void)
         {.kind = MWUI_LABEL, .id = 0, .text_key = "title", .alpha = 175},
     };
     static const MwuiNode alpha_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(alpha_rows)};
-    const UI_Scene alpha_scene = {.root = &alpha_root, .theme = theme, .design_w = theme->design_w,
+    const UI_Scene alpha_scene = {.root = &alpha_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &alpha_scene), "an alpha scene sets");
     reset(-1);

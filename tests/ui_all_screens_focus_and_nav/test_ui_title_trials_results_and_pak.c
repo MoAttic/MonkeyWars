@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "test_check.h"
@@ -21,10 +23,6 @@
 #include "../fake_trials.h"
 #include "ui/ui_screen.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 static ResultsView g_results;
 static TrialsCatalog g_catalog;
@@ -152,93 +150,34 @@ static void walk(int owner, bool keeps) {
     }
 }
 
-/* The seconds a sweep stands solid black before it ends, at one step length. A null step function is the wipe's. */
-static double black_seconds(MenuSweep sweep, unsigned hz, double *ended) {
-    double black = 0.0, now = 0.0;
-    int done = 0;
-    if (sweep == MENU_SWEEP_KINDS) {
-        ResultsSweep_Start();
-    } else {
-        MatchWipe_Start(sweep);
-    }
-    while (!done && now < 5.0) {
-        const int solid = sweep == MENU_SWEEP_KINDS
-                              ? menu_sweep_picture(MENU_SWEEP_MATCH, ResultsSweep_Seconds()) == MENU_SWEEP_SOLID
-                              : MatchWipe_Picture() == MENU_SWEEP_SOLID;
-        black += solid ? 1.0 / hz : 0.0;
-        now += 1.0 / hz;
-        done = sweep == MENU_SWEEP_KINDS ? !ResultsSweep_Step(1.0 / hz) : MatchWipe_Step(1.0 / hz);
-    }
-    Test_Check(done, "the sweep ends");
-    *ended = now;
-    return black;
-}
-
-/* Every sweep kind, the results sweep too, stands black for half a second at every step rate. A step is the grain the
+/* Every sweep over every cover stands black for half a second at every step rate and has no row to press. A step is the grain the
  * black can start and end on, so it is off by no more than one. */
-static void black_hold_at_every_rate(void) {
-    for (int s = 0; s <= MENU_SWEEP_KINDS; ++s) {
-        const MenuSweep sweep = (MenuSweep)s;
-        const double total = menu_sweep_seconds(sweep == MENU_SWEEP_KINDS ? MENU_SWEEP_MATCH : sweep);
-        for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
-            const unsigned hz = test_matrix_rates[r].hz;
-            double ended = 0.0;
-            const double black = black_seconds(sweep, hz, &ended);
-            Test_Check(fabs(black - 0.5) <= 1.0 / hz + 1e-6, "the screen is black for half a second");
-            Test_Check(ended >= total - 1e-6 && ended < total + 1.0 / hz, "and changes as soon as it has been");
-        }
-    }
-}
-
-/* The sweeps step once a game tick, so the picture rate only decides how often a page is rebuilt
- * between two ticks. */
-static void title_sweeps(void) {
-    static const int rates[] = {1, 37, 984};
-    Test_Check(!TitleWhoosh_Start(TITLE_EXIT_NONE) && TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_NONE &&
-                   TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE,
-               "no exit starts no sweep");
-    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        TitleWhoosh_Reset();
-        const int layer = open_alone(TITLE_OWNER_MAIN);
-        Test_Check(TitleWhoosh_Start(TITLE_EXIT_TITLE) && !TitleWhoosh_Start(TITLE_EXIT_QUIT),
-                   "one sweep at a time");
-        int ticks = 0, exits = 0, owed = 0;
-        for (int frame = 0; frame < 2 * rates[r]; ++frame) {
-            for (owed += 60; owed >= rates[r]; owed -= rates[r]) {
-                ++ticks;
-                if (TitleWhoosh_Step(1.0 / 60.0, 0) != TITLE_EXIT_NONE) {
-                    ++exits;
-                    Test_Check(ticks == (int)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * 60.0),
-                               "the sweep leaves after its black hold");
+static void sweeps_at_every_rate(void) {
+    static const int owners[MENU_COVERS] = {TITLE_OWNER_MAIN, COVER_OWNER_MATCH, COVER_OWNER_RESULTS, COVER_OWNER_BOOT};
+    for (int c = 0; c < MENU_COVERS; ++c) {
+        const MenuCover cover = (MenuCover)c;
+        for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {
+            const double takes = menu_sweep_seconds((MenuSweep)s);
+            for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+                const double step = 1.0 / test_matrix_rates[r].hz;
+                double black = 0.0, now = 0.0;
+                menu_sweep_reset(cover);
+                Test_Check(menu_sweep_start(cover, (MenuSweep)s), "a sweep starts");
+                const int layer = open_alone(owners[c]);
+                Test_Check(UI_SceneFocus(layer) == 0 && focusable_count(layer) == 0, "the sweep has no row");
+                while (menu_sweep_stage(cover) == MENU_SWEEP_RUNS && now < 5.0) {
+                    black += menu_sweep_shown(cover).picture == MENU_SWEEP_SOLID ? step : 0.0;
+                    now += step;
+                    (void)menu_sweep_step(cover, step);
                 }
+                Test_Check(fabs(black - 0.5) <= step + 1e-6, "the screen is black for half a second");
+                Test_Check(now >= takes - 1e-5 && now < takes + step + 1e-5, "and changes as soon as it has been");
+                menu_sweep_reset(cover);
             }
-            Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK &&
-                           UI_SceneFocus(layer) == TITLE_ID_NONE && focusable_count(layer) == 0,
-                       "the sweep has no row");
         }
-        Test_Check(ticks == 120 && exits == 1 && menu_sweep_done(MENU_SWEEP_MATCH, TitleWhoosh_Seconds()),
-                   "the sweep ends once and stays covered");
-        TitleWhoosh_Reset();
-        Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK &&
-                       UI_SceneFocus(layer) == TITLE_ID_MAIN_TRIALS,
-                   "the menu returns on its first row");
     }
-    Test_Check(TitleWhoosh_Start(TITLE_EXIT_QUIT), "quit sweeps");
-    for (int i = 0; i < 100; ++i)
-        Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 1) == TITLE_EXIT_NONE, "quit waits for its cue");
-    Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_QUIT && TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_NONE,
-               "quit leaves once");
-    TitleWhoosh_Retry();
-    Test_Check(TitleWhoosh_Step(SWEEP_FRAME, 0) == TITLE_EXIT_QUIT, "a refused exit is offered again");
-    TitleWhoosh_Reset();
-
-    MatchWipe_Start(MENU_SWEEP_MATCH);
-    (void)open_alone(TITLE_OWNER_MATCH_WIPE);
-    for (int i = 0; i < SWEEP_STEPS(MENU_SWEEP_MATCH) - 1; ++i)
-        Test_Check(MatchWipe_Step(SWEEP_FRAME) == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
-                   "the wipe moves");
-    Test_Check(MatchWipe_Step(SWEEP_FRAME) == 1 && MatchWipe_Step(SWEEP_FRAME) == 0 && !MatchWipe_Active(),
-               "the wipe ends once");
+    const int layer = open_alone(TITLE_OWNER_MAIN);
+    Test_Check(UI_SceneFocus(layer) == TITLE_ID_MAIN_TRIALS, "the menu returns on its first row");
 }
 
 static void title_prompt(void) {
@@ -252,14 +191,14 @@ static void title_prompt(void) {
     const float low = TitlePrompt_Alpha();
     for (size_t i = 0; i < sizeof odd / sizeof odd[0]; ++i) {
         TitlePrompt_PhaseSet(odd[i]);
-        UI_ScenePhaseSet(odd[i]);
+        menu_lag_set((1.0 - (odd[i])) * MENU_STEP);
         Test_Check(TitlePrompt_Alpha() == low, "a phase below the tick draws the tick before");
     }
     TitlePrompt_PhaseSet(1.0);
     const float high = TitlePrompt_Alpha();
     for (size_t i = 0; i < sizeof full / sizeof full[0]; ++i) {
         TitlePrompt_PhaseSet(full[i]);
-        UI_ScenePhaseSet(full[i]);
+        menu_lag_set((1.0 - (full[i])) * MENU_STEP);
         Test_Check(TitlePrompt_Alpha() == high, "a phase past the tick draws the newest tick");
     }
     (void)TitlePrompt_Tick();
@@ -286,7 +225,7 @@ static void title_prompt(void) {
         }
     }
     TitlePrompt_PhaseSet(1.0);
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
 }
 
 static void title_pages(void) {
@@ -385,19 +324,6 @@ static void results(void) {
     Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
                "a quick match saves nothing");
 
-    /* The sweep is a screen of its own over the match, and the table opens once it ends. */
-    ResultsSweep_Start();
-    const int cover = open_alone(RESULTS_OWNER_WIPE);
-    int frames = 0;
-    while (ResultsSweep_Step(SWEEP_FRAME)) {
-        ++frames;
-        Test_Check(UI_ScreenRefresh(RESULTS_OWNER_WIPE) == MOTECH_OK && UI_SceneFocus(cover) == 0 &&
-                       focusable_count(cover) == 0,
-                   "the sweep has no row");
-    }
-    Test_Check(frames == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && ResultsSweep_Seconds() == 0.0 &&
-                   !ResultsSweep_Active(),
-               "the sweep ends");
     Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
                "the table follows the sweep");
 
@@ -522,8 +448,7 @@ static void pak(void) {
 int main(void) {
     UI_ScreensRegisterAll();
 
-    title_sweeps();
-    black_hold_at_every_rate();
+    sweeps_at_every_rate();
     title_prompt();
     title_pages();
     trials();

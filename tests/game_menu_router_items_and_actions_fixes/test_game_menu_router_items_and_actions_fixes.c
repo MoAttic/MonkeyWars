@@ -198,13 +198,22 @@ int G_MenuOpenCharacterSelect(void) {
 int G_MenuContinueTrials(void) {
     return MOTECH_OK;
 }
-int TitleWhoosh_Start(TitleExit exit) {
-    (void)exit;
-    return 0;
+bool menu_sweep_start(MenuCover cover, MenuSweep sweep) {
+    (void)cover;
+    (void)sweep;
+    return false;
 }
-void TitleWhoosh_Reset(void) {}
-TitleWhooshPhase TitleWhoosh_Phase(void) {
-    return TITLE_WHOOSH_IDLE;
+MenuSweepStage menu_sweep_step(MenuCover cover, double seconds) {
+    (void)cover;
+    (void)seconds;
+    return MENU_SWEEP_IDLE;
+}
+void menu_sweep_reset(MenuCover cover) {
+    (void)cover;
+}
+MenuSweepStage menu_sweep_stage(MenuCover cover) {
+    (void)cover;
+    return MENU_SWEEP_IDLE;
 }
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;

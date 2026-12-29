@@ -13,7 +13,8 @@ set_source_files_properties(${edge_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 set(target test_menu_options_events_and_textload_fixes)
-add_executable(${target} test_menu_options_events_and_textload_fixes.c ${edge_units})
+add_executable(${target} test_menu_options_events_and_textload_fixes.c "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
+    ${edge_units})
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests"
     "${game}/ENGINE/CONTPAD")

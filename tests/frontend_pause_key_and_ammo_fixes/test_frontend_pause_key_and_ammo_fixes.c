@@ -59,8 +59,8 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
 }
 
 /** The sweep ends at once: what it leads to runs. */
-int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
-    (void)go;
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival) {
+    (void)sweep;
     return arrival();
 }
 

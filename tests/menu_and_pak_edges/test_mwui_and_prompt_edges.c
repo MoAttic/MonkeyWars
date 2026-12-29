@@ -13,7 +13,7 @@
 #include "test_check.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
-#include "ui/mwui_transition.h"
+#include "ui/menu_transition.h"
 #include "ui/prompt_line.h"
 #include "ui/tests/ui_test_pack.h"
 #include <limits.h>
@@ -22,7 +22,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { MENU_HZ = 30, GUARD = 0x5A };
+enum { GUARD = 0x5A };
 
 static int near(float a, float b)
 {
@@ -30,41 +30,37 @@ static int near(float a, float b)
 }
 
 /* A closed panel that grows from its middle. */
-static MwuiTransition panel(void)
+static MenuRun panel(void)
 {
-    MwuiTransition t;
-    Test_Check(mwui_transition_init(&t, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
-    return t;
+    MenuRun run;
+    menu_run_init(&run, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
+    return run;
 }
 
 /* True while the panel stays in the range of its curves. */
-static bool in_range(MwuiPose pose)
+static bool in_range(const MenuRun *run)
 {
+    const MenuPose pose = menu_run_view(run, 0.0).pose;
     return pose.rows.x >= 0.0f && pose.rows.x <= 1.0f && pose.rows.y >= 0.0f && pose.rows.y <= 1.2f + 1e-4f;
 }
 
-/* Renders one whole opening or closing at a rate. The caller's clock steps the menu at 30 Hz and every render holds. */
-static void play(MwuiTransition *now, unsigned rate, int closing)
+/* Runs one whole opening or closing, a step a render. */
+static void play(MenuRun *run, unsigned rate, bool closing)
 {
-    float last_x = mwui_transition_pose(now).rows.x;
-    unsigned ticks = 0;
+    float last_x = menu_run_view(run, 0.0).pose.rows.x;
     int ends = 0;
-    const int end = closing ? MWUI_EVENT_CLOSED : MWUI_EVENT_OPENED;
-    Test_Check((closing ? mwui_transition_close(now) : mwui_transition_open(now)) != 0, "a lifecycle starts");
-    for (unsigned frame = 0; frame <= rate / 2u; ++frame) { /* half a second, a lifecycle takes 7 / 30 */
-        while (ticks < frame * MENU_HZ / rate) {
-            const int events = mwui_transition_step(now);
-            ++ticks;
-            if (events == end) {
-                ++ends;
-                Test_Check(ticks == (closing ? MWUI_CLOSE_TICKS : MWUI_OPEN_TICKS), "a lifecycle ends on its own tick");
-            }
+    const unsigned end = closing ? MWUI_EVENT_CLOSED : MWUI_EVENT_OPENED;
+    const double takes = menu_anim_seconds(closing ? run->out : run->in);
+    Test_Check(closing ? menu_run_close(run, MENU_SOUND_NONE) : menu_run_open(run, MENU_SOUND_NONE), "a lifecycle starts");
+    for (unsigned frame = 1; frame <= rate / 2u; ++frame) { /* half a second, a lifecycle takes a fifth */
+        if ((menu_run_step(run, 1.0 / rate) & end) != 0u) {
+            ++ends;
+            Test_Check(fabs((double)frame / rate - takes) < 1.0 / rate + 1e-6, "a lifecycle ends when its time is up");
         }
-        const MwuiPose shown = mwui_transition_pose(now);
-        Test_Check(in_range(shown), "a render stays inside the curve");
-        /* a closing that has not stepped stands at rest, and the last picture of one is nothing */
-        Test_Check(closing ? shown.rows.x <= last_x + 1e-5f : shown.rows.x + 1e-5f >= last_x, "the width never turns back");
-        last_x = shown.rows.x;
+        Test_Check(in_range(run), "a render stays inside the curve");
+        const float x = menu_run_view(run, 0.0).pose.rows.x;
+        Test_Check(closing ? x <= last_x + 1e-5f : x + 1e-5f >= last_x, "the width never turns back");
+        last_x = x;
     }
     Test_Check(ends == 1, "a lifecycle ends once");
 }
@@ -73,55 +69,56 @@ static void odd_render_rates(void)
 {
     static const unsigned rates[] = {30, 31, 37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        MwuiTransition t = panel();
-        play(&t, rates[r], 0);
-        const MwuiPose open = mwui_transition_pose(&t);
-        Test_Check(open.visible && !open.moving && near(open.rows.x, 1.0f) && near(open.rows.y, 1.0f), "the panel ends open");
-        play(&t, rates[r], 1);
-        const MwuiPose shut = mwui_transition_pose(&t);
-        Test_Check(!shut.visible && shut.rows.x == 0.0f && shut.rows.y == 0.0f, "the panel ends closed");
+        MenuRun run = panel();
+        play(&run, rates[r], false);
+        const MenuView open = menu_run_view(&run, 0.0);
+        Test_Check(open.visible && !open.moving && near(open.pose.rows.x, 1.0f) && near(open.pose.rows.y, 1.0f), "the panel ends open");
+        play(&run, rates[r], true);
+        const MenuView shut = menu_run_view(&run, 0.0);
+        Test_Check(!shut.visible && shut.pose.rows.x == 0.0f && shut.pose.rows.y == 0.0f, "the panel ends closed");
     }
 }
 
-/* A reversal at any tick of either curve still ends, and flipping every tick never leaves the panel's range. */
-static void reversals_at_every_tick(void)
+/* A reversal at any time of either curve still ends, and flipping every step never leaves the panel's range. */
+static void reversals_at_every_time(void)
 {
+    enum { TIMES = 60 };
     for (int closing = 0; closing < 2; ++closing) {
-        for (int at = 0; at <= MWUI_OPEN_TICKS; ++at) {
-            MwuiTransition t = panel();
+        for (int at = 0; at <= TIMES; ++at) {
+            MenuRun run = panel();
             if (closing) {
-                mwui_transition_show(&t);
-                mwui_transition_close(&t);
+                menu_run_show(&run);
+                (void)menu_run_close(&run, MENU_SOUND_NONE);
             } else {
-                mwui_transition_open(&t);
+                (void)menu_run_open(&run, MENU_SOUND_NONE);
             }
-            for (int i = 0; i < at; ++i)
-                mwui_transition_step(&t);
-            const int sound = closing ? mwui_transition_open(&t) : mwui_transition_close(&t);
-            Test_Check(sound == (closing ? MWUI_EVENT_OPEN_SOUND : MWUI_EVENT_CLOSE_SOUND), "a reversal plays its sound");
-            Test_Check(in_range(mwui_transition_pose(&t)), "a reversal keeps the panel in range");
-            const int end = closing ? MWUI_EVENT_OPENED : MWUI_EVENT_CLOSED;
-            int ticks = 0, ends = 0;
-            for (int i = 1; i <= 40; ++i) {
-                const int event = mwui_transition_step(&t);
-                Test_Check(event == 0 || event == end, "a reversed lifecycle ends the new way");
-                if (event != 0) {
+            (void)menu_run_step(&run, 0.2 * at / TIMES);
+            Test_Check(closing ? menu_run_open(&run, MENU_SOUND_NONE) : menu_run_close(&run, MENU_SOUND_NONE), "a reversal starts");
+            Test_Check(in_range(&run), "a reversal keeps the panel in range");
+            const unsigned end = closing ? MWUI_EVENT_OPENED : MWUI_EVENT_CLOSED;
+            int ends = 0;
+            double ended = 0.0;
+            for (int i = 1; i <= 100; ++i) {
+                const unsigned events = menu_run_step(&run, 0.005);
+                Test_Check((events & ((unsigned)MWUI_EVENT_OPENED | (unsigned)MWUI_EVENT_CLOSED) & ~end) == 0u,
+                           "a reversed lifecycle ends the new way");
+                if ((events & end) != 0u) {
                     ++ends;
-                    ticks = i;
+                    ended = i * 0.005;
                 }
-                Test_Check(in_range(mwui_transition_pose(&t)), "a reversed panel stays in range");
+                Test_Check(in_range(&run), "a reversed panel stays in range");
             }
-            Test_Check(ends == 1 && ticks <= MWUI_OPEN_TICKS + 1, "a reversed lifecycle ends once and soon");
+            Test_Check(ends == 1 && ended <= 0.2 + 0.006, "a reversed lifecycle ends once and soon");
         }
     }
-    MwuiTransition t = panel();
+    MenuRun run = panel();
     for (int i = 0; i < 100; ++i) {
         if (i % 2 != 0)
-            mwui_transition_close(&t);
+            (void)menu_run_close(&run, MENU_SOUND_NONE);
         else
-            mwui_transition_open(&t);
-        mwui_transition_step(&t);
-        Test_Check(in_range(mwui_transition_pose(&t)), "flapping stays in range");
+            (void)menu_run_open(&run, MENU_SOUND_NONE);
+        (void)menu_run_step(&run, 0.013);
+        Test_Check(in_range(&run), "flapping stays in range");
     }
 }
 
@@ -353,7 +350,7 @@ static void strap_takes_odd_words(void)
 int main(void)
 {
     odd_render_rates();
-    reversals_at_every_tick();
+    reversals_at_every_time();
     odd_window_sizes();
     broken_dimensions();
     audit_report_is_bounded();

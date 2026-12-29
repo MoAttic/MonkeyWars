@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -734,7 +735,7 @@ static void every_count_fits_odd_windows(void)
             /* A scene set on an empty layer brings its window with it, which the corners read. */
             static const MwuiNode blank = {.kind = MWUI_PANEL};
             UI_SceneClearAll();
-            TEST_CHECK(UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &blank, .theme = mwui_theme_shared(), .design_w = width,
+            TEST_CHECK(UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &blank, .theme = mwui_theme_shared(), .type = &UI_SCREEN_MENU, .design_w = width,
                                                               .design_h = height, .backdrop = UI_BACKDROP_LIVE, .text = no_words}));
             const MwuiNode *root = PlayerSelect_Build(nullptr, nullptr);
             const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, width, height}, SCALE_1080 * height / 1080.0f,
@@ -766,13 +767,13 @@ static void page_folds_open_and_shut(void)
     TEST_CHECK(!UI_SceneSettled(UI_LAYER_MENU));
     int opening = 0;
     for (; !UI_SceneSettled(UI_LAYER_MENU) && opening < 1000; ++opening)
-        TEST_CHECK(UI_ScreenTick(silent) == MOTECH_OK);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
     TEST_CHECK(opening > 1 && opening < 1000);
     TEST_CHECK(press(0, 0) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU)); /* a rebuild folds nothing */
     TEST_CHECK(back(1) == MOTECH_OK && !UI_SceneSettled(UI_LAYER_MENU));
     int closing = 0;
     for (; !UI_SceneSettled(UI_LAYER_MENU) && closing < 1000; ++closing)
-        TEST_CHECK(UI_ScreenTick(silent) == MOTECH_OK);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
     TEST_CHECK(closing > 1 && closing < 1000 && UI_ScreenTop(UI_LAYER_MENU) == -1);
 }
 

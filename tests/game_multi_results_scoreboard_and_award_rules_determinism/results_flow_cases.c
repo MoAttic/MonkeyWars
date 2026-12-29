@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The way through the results: the rows of a match and of a trial, the one player results and what
  * follows them, the trial map after them and the sweep that opens the match results. */
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
@@ -11,10 +13,6 @@
 #include "results_fixture.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
@@ -114,9 +112,9 @@ void Case_TrialPresentation(void) {
         Fixture_Human(1, "BEN", 1);
         g_localPlayerProfiles[0].player = 0;
         Achieve_OpenResultsFrontend();
-        Test_Check(g_log.top == RESULTS_OWNER_WIPE, "the finished match is swept first");
+        Test_Check(g_log.top == COVER_OWNER_RESULTS, "the finished match is swept first");
         for (int tick = 0; tick <= SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
-            G_ResultsFrameTick(SWEEP_FRAME);
+            G_ResultsFrameTick(MENU_STEP);
         }
         Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == won,
                    "only a won trial writes the card");
@@ -219,29 +217,27 @@ void Case_TrialMap(void) {
                "a weapon icon comes from its table, else the first of the second");
 }
 
-/** The sweep lasts 26 built frames, takes the focus while it runs and ends early when its page
- * refuses a refresh. */
+/** The sweep lasts its 26 pictures, takes the focus while it runs and opens the page once. */
 void Case_Sweep(void) {
     const UI_ScreenDef *def = Fixture_Screen(RESULTS_OWNER_RESULTS);
-    const UI_ScreenDef *wipe = Fixture_Screen(RESULTS_OWNER_WIPE);
+    const UI_ScreenDef *wipe = Fixture_Screen(COVER_OWNER_RESULTS);
     Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0xA5);
     Fixture_Human(0, "ANA", 1);
     Frontend_InitMatchResultsMenu();
-    Test_Check(g_log.top == RESULTS_OWNER_WIPE && g_log.opened == 0 && ResultsSweep_Active(),
+    Test_Check(g_log.top == COVER_OWNER_RESULTS && g_log.opened == 0 && menu_sweep_stage(MENU_COVER_RESULTS) == MENU_SWEEP_RUNS,
                "the sweep comes before the results");
     for (int tick = 1; tick <= SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
         int focus = 0;
         const MwuiNode *cover = wipe->build(wipe->state, &focus);
         Test_Check(cover != nullptr && cover->child_count == 1 && focus == 0,
                    "no row can be picked under the sweep");
-        G_ResultsFrameTick(SWEEP_FRAME);
-        Test_Check(ResultsSweep_Active() == (tick < SWEEP_STEPS(MENU_SWEEP_MATCH)) &&
-                       g_log.refreshes == (tick < SWEEP_STEPS(MENU_SWEEP_MATCH) ? tick : tick - 1) &&
-                       g_log.opened == (tick == SWEEP_STEPS(MENU_SWEEP_MATCH)),
-                   "one frame a tick");
+        G_ResultsFrameTick(MENU_STEP);
+        Test_Check((menu_sweep_stage(MENU_COVER_RESULTS) == MENU_SWEEP_RUNS) == (tick < SWEEP_STEPS(MENU_SWEEP_MATCH)) &&
+                       g_log.refreshes == 0 && g_log.opened == (tick == SWEEP_STEPS(MENU_SWEEP_MATCH)),
+                   "the page opens when the time of the sweep is up, and nothing is built again before");
     }
-    G_ResultsFrameTick(SWEEP_FRAME);
-    Test_Check(g_log.refreshes == SWEEP_STEPS(MENU_SWEEP_MATCH) - 1 && g_log.opened == 1 &&
+    G_ResultsFrameTick(MENU_STEP);
+    Test_Check(g_log.refreshes == 0 && g_log.opened == 1 &&
                    g_log.top == RESULTS_OWNER_RESULTS,
                "a finished sweep refreshes nothing");
     int focus = 0;

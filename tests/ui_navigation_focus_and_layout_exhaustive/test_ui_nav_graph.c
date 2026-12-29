@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../../code/ui/screens/player_select.h"
 #include "../../code/game/include/PORT/MENU_SEAM.H"
 #include "../../code/sys/sys_cvars.h"
@@ -430,7 +431,7 @@ static void cadence(const UI_ScreenDef *def, unsigned hz, int *opened, int *clos
     while (*closed < 0 && ticks < TICK_LIMIT) {
         owed += TICKS_PER_SECOND;
         for (; owed >= hz && *closed < 0 && ticks < TICK_LIMIT; owed -= hz) {
-            check(UI_ScreenTick(silent) == MOTECH_OK, "screen %d ticks", def->owner);
+            check(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK, "screen %d ticks", def->owner);
             ++ticks;
             if (*opened < 0 && UI_SceneSettled(def->layer)) {
                 *opened = ticks;
@@ -440,7 +441,7 @@ static void cadence(const UI_ScreenDef *def, unsigned hz, int *opened, int *clos
                 *closed = ticks;
             }
         }
-        UI_ScenePhaseSet((double)owed / (double)hz);
+        menu_lag_set((1.0 - ((double)owed / (double)hz)) * MENU_STEP);
     }
     check(*opened > 0 && *closed > 0, "screen %d opens and leaves at %u Hz", def->owner, hz);
 }
@@ -464,7 +465,7 @@ static void check_refusals(void) {
           "an unregistered owner");
     check(UI_ScreenClose(3) == MOTECH_ERR_NOT_FOUND && UI_ScreenRefresh(3) == MOTECH_ERR_NOT_FOUND,
           "a screen that is not open");
-    check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID, "a tick with no seam");
+    check(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID, "a tick with no seam");
 }
 
 /**

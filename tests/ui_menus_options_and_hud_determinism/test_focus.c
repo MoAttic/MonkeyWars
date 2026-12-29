@@ -4,6 +4,7 @@
  * render rates and rapid back and confirm through the scene engine. */
 #include <math.h>
 
+#include "../test_menu_steps.h"
 #include "det.h"
 #include "test_matrix.h"
 #include "ui/mwui_input.h"
@@ -241,29 +242,27 @@ static void nav_run(Det *det, const void *arg) {
 
 static void transition_run(Det *det, const void *arg) {
     const unsigned hz = *(const unsigned *)arg;
-    MwuiTransition now;
+    MenuRun now;
     DET_POISON(now);
-    Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
+    menu_run_init(&now, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
     Hash h = hash_start();
-    unsigned ticks = 0;
+    /* Reversals in the middle of a curve, and requests the state already meets, by the pictures of the original. */
+    static const struct {
+        int at;
+        bool opens;
+    } asked[] = {{0, true}, {3, false}, {5, true}, {16, false}, {17, false}, {24, true}, {25, true}, {40, false}};
+    size_t next = 0;
     for (unsigned frame = 0; frame < hz * 2u; ++frame) {
-        const unsigned due = frame * MENU_HZ / hz + 1u;
-        while (ticks < due) {
-            /* Reversals in the middle of a curve, and requests the state already meets. */
-            if (ticks == 0 || ticks == 5 || ticks == 24 || ticks == 25)
-                hash_int(&h, mwui_transition_open(&now));
-            if (ticks == 3 || ticks == 16 || ticks == 17 || ticks == 40)
-                hash_int(&h, mwui_transition_close(&now));
-            hash_int(&h, mwui_transition_step(&now));
-            ++ticks;
-        }
-        const MwuiPose shown = mwui_transition_pose(&now);
-        Test_Check(shown.rows.x >= 0.0f && shown.rows.x <= 1.0f && shown.rows.y >= 0.0f && shown.rows.y <= 1.2f,
-                   "every held pose stays inside the curves");
+        for (; next < sizeof asked / sizeof asked[0] && frame >= asked[next].at * hz * MENU_STEP; ++next)
+            hash_int(&h, asked[next].opens ? menu_run_open(&now, MENU_SOUND_OPEN) : menu_run_close(&now, MENU_SOUND_CLOSE));
+        hash_int(&h, (int)menu_run_step(&now, 1.0 / hz));
+        const MenuView shown = menu_run_view(&now, 0.25 / hz);
+        const MenuScale rows = shown.pose.rows;
+        Test_Check(rows.x >= 0.0f && rows.x <= 1.0f && rows.y >= 0.0f && rows.y <= 1.2f, "every pose stays inside the curves");
         hash_int(&h, shown.moving);
         hash_int(&h, shown.visible);
-        hash_f32(&h, shown.rows.x);
-        hash_f32(&h, shown.rows.y);
+        hash_f32(&h, rows.x);
+        hash_f32(&h, rows.y);
     }
     det_add(det, h);
 }
@@ -302,7 +301,7 @@ static void rapid_run(Det *det, const void *arg) {
                                            {.kind = MWUI_BUTTON, .id = 72, .text_key = "a"}};
     static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(notice_rows)};
     UI_Scene menu = {.root = &k_tree,
-                     .theme = theme,
+                     .theme = theme, .type = &UI_SCREEN_MENU,
                      .design_w = a->size.w,
                      .design_h = a->size.h,
                      .focus_id = 1,
@@ -363,7 +362,7 @@ static void rapid_run(Det *det, const void *arg) {
         }
         if (next_random(&seed) % 2) {
             int events = -1;
-            UI_SceneTick(&events);
+            UI_SceneStep(MENU_STEP, &events);
             hash_int(&h, events);
         }
         hash_scene_state(&h);

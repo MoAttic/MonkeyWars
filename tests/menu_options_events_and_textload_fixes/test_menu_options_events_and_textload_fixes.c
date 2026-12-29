@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RESIDENTSTATE.H"
@@ -18,7 +20,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/QUICKMATCH.H"
-#include "ui/menu_cues.h"
+#include "ui/menu_transition.h"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -31,10 +33,6 @@
 #include "ui/ui_screen.h"
 #include "weapon_select.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern int G_MenuOptionsSetLevel(int owner, int id, float level);
 extern void Menu_SetQuickmatchOptionsTransition(int active);
@@ -142,10 +140,16 @@ int S_MusicFade(float gain, uint32_t milliseconds) {
 
 /* The match start notice. */
 
-enum { WIPE_STEPS = 13 };
+/* The steps a sweep takes. */
+#define WIPE_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) / MENU_STEP))
+
+/* Tells whether the sweep of the match pages runs. */
+static bool wiping(void) {
+    return menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS;
+}
 
 static struct {
-    int active, step, started, released, cue_status, veil, whooshes;
+    int started, released, cue_status, veil, whooshes;
 } wipe;
 
 struct Shared_Game g_gameSettings;
@@ -157,25 +161,10 @@ MatchState *Match_StateGet(void) {
 }
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
-    if (cue != menu_cue(MENU_ACT_WHOOSH))
+    if (cue != MENU_SOUND_WHOOSH)
         return MOTECH_OK;
     ++wipe.whooshes;
     return wipe.cue_status;
-}
-void MatchWipe_Start(MenuSweep sweep) {
-    (void)sweep;
-    wipe.active = 1;
-    wipe.step = 0;
-}
-int MatchWipe_Active(void) {
-    return wipe.active;
-}
-int MatchWipe_Step(double seconds) {
-    (void)seconds;
-    if (++wipe.step < WIPE_STEPS)
-        return 0;
-    wipe.active = 0;
-    return 1;
 }
 int UI_ScreenOpen(int owner) {
     seen.opened = owner;
@@ -333,24 +322,24 @@ static void check_return_cue(void) {
             Test_Check(G_MenuOptionsAction(leaves[i].owner, &presses[j]) == MOTECH_OK && seen.saved == 1,
                        "leaving a page saves");
             if (!leaves[i].sweeps) {
-                Test_Check(wipe.whooshes == 0 && !wipe.active && seen.closed == leaves[i].owner,
+                Test_Check(wipe.whooshes == 0 && !wiping() && seen.closed == leaves[i].owner,
                            "the page closes at once in silence");
                 continue;
             }
-            Test_Check(wipe.whooshes == 1 && wipe.active && seen.closed == 0, "the whoosh sounds over the standing page");
-            for (int step = 1; step < WIPE_STEPS; ++step)
-                G_PauseStartTick(SWEEP_FRAME);
+            Test_Check(wipe.whooshes == 1 && wiping() && seen.closed == 0, "the whoosh sounds over the standing page");
+            for (int step = 1; step < WIPE_STEPS(MENU_SWEEP_PAUSE); ++step)
+                G_PauseStartTick(MENU_STEP);
             Test_Check(seen.closed == 0, "the page stands until the screen is black");
-            G_PauseStartTick(SWEEP_FRAME);
+            G_PauseStartTick(MENU_STEP);
             Test_Check(seen.closed == leaves[i].owner && !G_PauseStartBlack(), "the page closes behind the black");
-            G_PauseStartTick(SWEEP_FRAME);
-            Test_Check(seen.closed == TITLE_OWNER_MATCH_WIPE && wipe.whooshes == 1, "then the black lifts");
+            G_PauseStartTick(MENU_STEP);
+            Test_Check(seen.closed == COVER_OWNER_MATCH && wipe.whooshes == 1, "then the black lifts");
         }
     }
     s_paused = true;
     wipe.cue_status = MOTECH_ERR_INVALID;
     seen.closed = 0;
-    Test_Check(G_MenuOptionsAction(PAUSE_PAGE_OPTIONS, &presses[0]) == MOTECH_ERR_INVALID && !wipe.active && seen.closed == 0,
+    Test_Check(G_MenuOptionsAction(PAUSE_PAGE_OPTIONS, &presses[0]) == MOTECH_ERR_INVALID && !wiping() && seen.closed == 0,
                "a refused cue leaves the page open");
     wipe.cue_status = MOTECH_OK;
     s_paused = false;
@@ -374,26 +363,26 @@ static void check_notice(void) {
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "any nonzero mark is Quickmatch");
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     wipe.cue_status = MOTECH_ERR_INVALID;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_ERR_INVALID && !wipe.active,
+    Test_Check(G_PauseStartAction(&accept) == MOTECH_ERR_INVALID && !wiping(),
                "a refused cue starts nothing");
     wipe.cue_status = MOTECH_ERR_CONTRACT;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && wipe.active, "a silent run still wipes");
+    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && wiping(), "a silent run still wipes");
     seen.closed = 0;
     const MwuiAction back = {.kind = MWUI_ACT_BACK};
     Test_Check(G_PauseStartAction(&back) == MOTECH_OK && seen.closed == 0,
                "the wipe ignores every action");
 
     g_gameSession.mode = 0;
-    for (int i = 1; i < WIPE_STEPS; ++i)
-        G_PauseStartTick(SWEEP_FRAME);
+    for (int i = 1; i < WIPE_STEPS(MENU_SWEEP_MATCH); ++i)
+        G_PauseStartTick(MENU_STEP);
     Test_Check(wipe.started == 0 && !G_PauseStartBlack(), "no match before the last frame");
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     Test_Check(wipe.started == 1 && wipe.released == 0 && wipe.veil == 255 && G_PauseStartBlack(),
                "the match starts black");
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     Test_Check(wipe.started == 1, "the match starts once");
     g_gameSession.mode = 1;
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     g_gameSession.mode = 0;
     Test_Check(!G_PauseStartBlack(), "the black ends with the mode and stays ended");
     Test_Check(Menu_IsQuickmatchMatch(), "Quickmatch is remembered");

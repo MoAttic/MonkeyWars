@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/REQUESTRECAT10.H"
@@ -630,7 +631,7 @@ static int glide(TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES], float *y, int n
         const bool shown = room_row(pages, number)->cells.w > 0.0f;
         settled = true;
         g_ticked = 0;
-        assert(TrialMap_Tick() == MOTECH_OK);
+        assert(TrialMap_Step(MENU_STEP) == MOTECH_OK);
         if (!g_ticked) break;
         (void)TrialMap_Build(map, pages);
         const MwuiNode *row = room_row(pages, number);
@@ -662,14 +663,14 @@ static void run_map(void) {
           "links run on a slant, and the one into the fog ends in it");
     check(pages[0].children[2].soft.top > 19.0f && pages[0].children[2].soft.rows > 0.0f, "the edge of the fog clears softly");
     g_ticked = 0;
-    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
+    check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
 
     /* Up and down with no room that way peek. The camera stays between the ground and the fog. */
     const MwuiNode *row = room_row(pages, 0);
     check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_PEEK_DOWN && row->step->left == 0,
           "a step past the last open room peeks");
     TrialMap_Peek(-1);
-    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "nothing lies under the ground");
+    check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "nothing lies under the ground");
 
     /* Four floors are won: the frontier rises, and the strip glides there in many small steps and never back. */
     for (int i = 0; i < 8; ++i) map.room[i].stage = i < 4 ? TRIAL_STAGE_FINISHED : i == 4 ? TRIAL_STAGE_PENDING : i < 7 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
@@ -680,7 +681,7 @@ static void run_map(void) {
     float end = 0.0f;
     int back = 0;
     settled = false;
-    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "the doors of the page shut before the strip moves");
+    check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "the doors of the page shut before the strip moves");
     const int ticks = glide(&map, pages, &end, 4, &back);
     check(ticks > 10 && ticks < 60 && end > start + 40.0f && back == 0, "the strip glides up and stands");
     TrialMap_Peek(1);
@@ -698,7 +699,7 @@ static void run_map(void) {
     for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
     (void)TrialMap_Build(&map, pages);
     g_ticked = 0;
-    check(TrialMap_Tick() == MOTECH_OK && g_ticked == 0, "another run stands at once");
+    check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "another run stands at once");
 }
 
 /* The strap opens the Options page over the tree in the steel console with the loadout of the seated player, and the cursor

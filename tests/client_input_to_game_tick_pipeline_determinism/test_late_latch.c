@@ -52,8 +52,9 @@ FAKE(void, Game_Boot, struct GameSession *session) {
 FAKE(void, ItemMenu_RestoreBootMemory, void) {
 }
 
-FAKE(void, G_MenuFrameTick, double seconds) {
+FAKE(void, G_MenuFrameTick, double seconds, bool authored) {
     (void)seconds;
+    (void)authored;
 }
 
 /* One game step that builds a frame. The pads are read on every step, the view reads the mouse when there is one. */

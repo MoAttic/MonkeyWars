@@ -6,14 +6,11 @@
  */
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "PORT/RUNNER_MATCH.H"
 #include "harness.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 /** Tells whether a seat takes one of the first bots that join beside the humans. */
 static bool bot_joins(int seat, int humans, int bots) {
@@ -133,22 +130,22 @@ static void wipe_to_start(void) {
                        MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START,
                "START GAME opens the notice");
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && MatchWipe_Active() &&
+    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS &&
                    g_seen.starts == starts,
                "the accept starts the wipe and not the match");
     for (int tick = 1; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
-        G_PauseStartTick(SWEEP_FRAME);
+        G_PauseStartTick(MENU_STEP);
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK &&
-                       G_PauseStartAction(&back) == MOTECH_OK && lround(MatchWipe_Seconds() * 30.0) == tick &&
+                       G_PauseStartAction(&back) == MOTECH_OK && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS &&
                        g_seen.starts == starts && !G_PauseStartBlack(),
-                   "the wipe moves one frame a tick");
+                   "the wipe runs for its time");
     }
-    G_PauseStartTick(SWEEP_FRAME);
-    Test_Check(g_seen.starts == starts + 1 && !MatchWipe_Active() && G_PauseStartBlack() &&
+    G_PauseStartTick(MENU_STEP);
+    Test_Check(g_seen.starts == starts + 1 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE && G_PauseStartBlack() &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "the match starts once behind a black screen");
     g_gameSession.mode = TRANSITION_MODE;
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     Test_Check(!G_PauseStartBlack(), "the black screen ends with the menu");
     g_gameSession.mode = MENU_MODE;
 }

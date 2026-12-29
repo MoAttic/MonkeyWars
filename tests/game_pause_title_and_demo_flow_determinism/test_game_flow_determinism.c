@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "../test_fresh.h"
 #include "../test_text.h"
 #include "COMMON/ACTORRECAT5E0.H"
@@ -54,10 +56,6 @@
 
 /* The tick rate of the flow. Every tick builds one frame. */
 enum { SIM_HZ = 60 };
-/* The length of one authored frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_UpdateWorldPlayers(CPlayerPool *world);
 extern void Random_SetupRandomTeams(void);
@@ -162,7 +160,7 @@ static void note(const char *format, ...) {
 
 static int layer_of(int owner) {
     return owner == TITLE_OWNER_BACKDROP ? UI_LAYER_HUD
-           : owner == RESULTS_OWNER_WIPE ? UI_LAYER_COVER
+           : owner == COVER_OWNER_RESULTS ? UI_LAYER_COVER
                                          : UI_LAYER_MENU;
 }
 
@@ -268,25 +266,6 @@ bool Cache_LoadAtOnce(bool at_once) {
     return !at_once;
 }
 
-/* The sweep over a finished match, which covers the screen for a few built frames. */
-enum { SWEEP_FRAMES = 3 };
-static int s_sweep;
-
-void ResultsSweep_Start(void) {
-    s_sweep = SWEEP_FRAMES;
-    note("sweep ");
-}
-
-int ResultsSweep_Step(double seconds) {
-    (void)seconds;
-    s_sweep -= s_sweep > 0;
-    return s_sweep > 0;
-}
-
-int ResultsSweep_Active(void) {
-    return s_sweep > 0;
-}
-
 /* The frame draws are the only readers of the reference viewport, so they alone feed the draw
  * digest. */
 void Onscrn_WarmFontCache(float width, float height);
@@ -364,8 +343,8 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record) {
 }
 
 /** The sweep ends at once: what it leads to runs. */
-int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
-    (void)go;
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival) {
+    (void)sweep;
     return arrival();
 }
 
@@ -515,8 +494,8 @@ static void match_begin(GameSession *session) {
 /* One engine tick: the game step, the title step and the state the digest follows. */
 static void tick(void) {
     Game_Tick(&g_gameSession, 1.0 / SIM_HZ);
-    G_MenuTitleTick(SWEEP_FRAME);
-    G_ResultsFrameTick(SWEEP_FRAME);
+    G_MenuTitleTick(MENU_STEP);
+    G_ResultsFrameTick(MENU_STEP);
     mix_value(&s_flow_hash, g_gameSession.mode);
     mix_value(&s_flow_hash, g_gameSession.target);
     mix_value(&s_flow_hash, g_gameSession.phase);
@@ -704,7 +683,7 @@ static void boot_reaches_the_title(void) {
                "the boot starts in the mode switch toward the pak probe with the clock free");
     boot_presses();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS, "the title shows the press page");
-    Test_Check(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE &&
+    Test_Check(menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_IDLE &&
                    g_gameSettings.counters.transitionActive == 0,
                "the title starts clean");
     press_to_main();
@@ -820,7 +799,7 @@ static void idle_title_starts_the_demo(void) {
     s_random = 7;
     g_gameSettings.firstMultiplayerWeaponEnabled = 0;
     g_gameSettings.menuToggles[0] = 1;
-    steps(TITLE_ATTRACT_IDLE_TICKS / 2);
+    steps((int)(TITLE_ATTRACT_IDLE_SECONDS / 2.0 / MENU_STEP));
     Test_Check(g_gameSession.mode == MODE_TITLE &&
                    UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS &&
                    g_gameSettings.counters.transitionActive == 0,
@@ -863,7 +842,7 @@ static void check_clean_title(void) {
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS,
                "the demo returns to the press page");
     Test_Check(g_gameSettings.counters.transitionActive == 0 && g_gameSession.simFrozen == 0 &&
-                   TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE,
+                   menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_IDLE,
                "no demo state is left over");
     press_to_main();
 }
@@ -1142,7 +1121,7 @@ static void full_loop(void) {
         back_to_title_and_main();
         Test_Check(s_depth[UI_LAYER_MENU] == 1 && g_gameSession.simFrozen == 0 &&
                        g_gameSettings.counters.transitionActive == 0 &&
-                       TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE && !ConsoleFrame_Get()->up,
+                       menu_sweep_stage(MENU_COVER_MAIN) == MENU_SWEEP_IDLE && !ConsoleFrame_Get()->up,
                    "each loop ends in the same clean main menu");
     }
 }

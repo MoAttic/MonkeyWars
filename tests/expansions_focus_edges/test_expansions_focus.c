@@ -115,7 +115,7 @@ static void check_fallback(void) {
     open_page(2);
     for (size_t i = 0; i < sizeof missing / sizeof missing[0]; ++i) {
         const UI_Scene scene = {.root = &blank,
-                                .theme = mwui_theme_shared(),
+                                .theme = mwui_theme_shared(), .type = &UI_SCREEN_MENU,
                                 .design_w = mwui_theme_shared()->design_w,
                                 .design_h = mwui_theme_shared()->design_h,
                                 .focus_id = missing[i],

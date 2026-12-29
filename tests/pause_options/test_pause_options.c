@@ -193,8 +193,8 @@ static void registry(void) {
     Test_Check(def_of(1)->backdrop == UI_BACKDROP_PAUSE && def_of(31)->backdrop == UI_BACKDROP_PAUSE &&
                    def_of(32)->backdrop == UI_BACKDROP_PAUSE,
                "the pause root and confirmations wear the pause tint");
-    Test_Check(def_of(1)->type == &UI_SCREEN_PAUSE && def_of(31)->type == &UI_SCREEN_DIALOG,
-               "the pause panel is of the type that opens in silence, its questions are not");
+    Test_Check(def_of(1)->type == &UI_SCREEN_PAUSE && def_of(31)->type == &UI_SCREEN_PAUSE_DIALOG,
+               "the pause panel and its questions are of the types that stand at once in silence");
     Test_Check(def_of(25)->backdrop == UI_BACKDROP_ROCK, "the start notice stands on the rock, which hides the menu under it");
     Test_Check(def_of(14)->backdrop == UI_BACKDROP_LIVE, "the match menu shows the live match");
     Test_Check(def_of(23)->backdrop == UI_BACKDROP_LIVE, "the rules show the live match");

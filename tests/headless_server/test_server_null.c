@@ -25,7 +25,8 @@
 #include "renderer/r_plugin.h"
 #include "server/sv_results.h"
 #include "test_check.h"
-#include "ui/menu_motion.h"
+#include "ui/menu_transition.h"
+#include "ui/screens/cover_screens.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
@@ -208,19 +209,16 @@ static void check_screens(void) {
                "no page asks for the models of its bays");
 }
 
-/** The results leave after as many steps as in the game. */
-static void check_sweep(void) {
-    const double step = 1.0 / 30.0;
-    int steps = 1;
-    while (!menu_sweep_done(MENU_SWEEP_MATCH, steps * step))
-        ++steps;
-    Test_Check(!ResultsSweep_Active() && ResultsSweep_Step(step) == 0, "no sweep runs");
-    ResultsSweep_Start();
-    int ran = 1;
-    while (ResultsSweep_Step(step))
-        ++ran;
-    Test_Check(ran == steps && !ResultsSweep_Active(),
-               "the sweep ends on the step the menus end it");
+/** The covers of the sweeps stand on a layer of their own, as in the game. The sweeps are the ones of the game. */
+static void check_covers(void) {
+    static const int covers[] = {COVER_OWNER_MATCH, COVER_OWNER_RESULTS};
+    for (size_t i = 0; i < sizeof covers / sizeof covers[0]; ++i) {
+        const int menu = UI_ScreenTop(UI_LAYER_MENU);
+        Test_Check(UI_ScreenCut(covers[i], UI_CUT_SETTLED) == MOTECH_OK && UI_ScreenTop(UI_LAYER_COVER) == covers[i] &&
+                       UI_ScreenTop(UI_LAYER_MENU) == menu,
+                   "a cover lies over the menus");
+        Test_Check(UI_ScreenClose(covers[i]) == MOTECH_OK && UI_ScreenTop(UI_LAYER_COVER) == -1, "and lifts");
+    }
 }
 
 /** Nobody presses a key at a server, so it leaves the results by itself and no other page. */
@@ -245,7 +243,7 @@ int main(void) {
     check_renderer();
     check_devices();
     check_screens();
-    check_sweep();
+    check_covers();
     check_results();
     return 0;
 }

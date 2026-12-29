@@ -3,6 +3,7 @@
  * calls that leave the results. */
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
 #include "../test_text.h"
 #include "audio/s_events.h"
 #include "input/in_pakfmt.h"
@@ -49,7 +50,7 @@ int UI_ScreenCut(int owner, UI_CutHow how) {
 }
 
 int UI_ScreenRefresh(int owner) {
-    g_log.refreshes += owner == RESULTS_OWNER_WIPE;
+    g_log.refreshes += owner == COVER_OWNER_RESULTS;
     return MOTECH_OK;
 }
 
@@ -73,8 +74,8 @@ void G_PauseReleaseMatch(void) {
 }
 
 /** The sweep ends at once: what it leads to runs. */
-int G_PauseSweep(MenuGo go, PauseArrival *arrival) {
-    Test_Check(go == MENU_GO_RESULTS_NEXT, "only CONTINUE sweeps");
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival) {
+    Test_Check(sweep == MENU_SWEEP_MATCH, "CONTINUE takes the sweep of a match");
     g_log.sweeps++;
     return arrival();
 }

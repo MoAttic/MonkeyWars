@@ -39,8 +39,8 @@ add_executable(test_game_flow_determinism "${PROJECT_SOURCE_DIR}/tests/plain_mat
     "${flow_src}/MENU/TITLE/MENU_TITLEACTION.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_prompt.c")
 target_compile_features(test_game_flow_determinism PRIVATE c_std_23)
 target_include_directories(test_game_flow_determinism PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_game_flow_determinism PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

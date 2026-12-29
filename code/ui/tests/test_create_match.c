@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../../tests/test_text.h"
@@ -276,10 +277,10 @@ static void open_page(int owner) {
     UI_SceneClearAll();
     UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* a new visit, as PLAYERCOUNT.c starts one */
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++) /* until the late pictures are whole */
-        UI_SceneTick(nullptr);
-    for (int i = 0; i < 2 * BAY_OPEN_TICKS; i++) /* until the bays stand */
-        Test_Check(UI_SelectTick() == MOTECH_OK, "the bays move");
+    for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++) /* until the late pictures are whole */
+        UI_SceneStep(MENU_STEP, nullptr);
+    for (int i = 0; i < 2 * STEPS_BAY_IN; i++) /* until the bays stand */
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the bays move");
 }
 
 /**
@@ -621,16 +622,16 @@ static void check_wide_bays(const UI_Assets *assets) {
     Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1920.0f, 1080.0f, &before) == MOTECH_OK, "weapon select has its bays");
     UI_ScreenReset();
     UI_SceneClearAll();
-    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectTick() == MOTECH_OK &&
+    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectStep(MENU_STEP) == MOTECH_OK &&
                    UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
                    now.x1 - now.x0 == before.x1 - before.x0,
                "the bays wait for the doors");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS + MWUI_LATE_TICKS; i++)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++)
+        UI_SceneStep(MENU_STEP, nullptr);
     int slid = 0;
-    for (int i = 0; i < 2 * BAY_OPEN_TICKS; i++) {
+    for (int i = 0; i < 2 * STEPS_BAY_IN; i++) {
         const float width = now.x1 - now.x0;
-        Test_Check(UI_SelectTick() == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &now) == MOTECH_OK &&
                        now.x1 - now.x0 >= width,
                    "a bay only opens");
         slid += now.x1 - now.x0 > width;
@@ -936,7 +937,7 @@ static int fills_of(uint32_t rgb) {
 
 /** Draws the page at a size and gives the ring the tick that fits it to the window. */
 static void show_at(const UI_Assets *assets, float w, float h) {
-    Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK && UI_SelectTick() == MOTECH_OK, "the ring fits the window");
+    Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK && UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring fits the window");
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
 }
@@ -1499,8 +1500,8 @@ static void check_notice(const UI_Assets *assets) {
     s_notice = PAUSE_NOTICE_ARENA;
     open_page(MATCH_SCREEN_OPTIONS);
     Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN; i++)
+        UI_SceneStep(MENU_STEP, nullptr);
     const long scan = strtol(UI_ART_SCANLINE, nullptr, 10);
     draw_everywhere(assets, "the notice with its arena");
     const int glyphs = s_drawn.glyphs, scans = s_drawn.picture[scan];
@@ -1509,19 +1510,19 @@ static void check_notice(const UI_Assets *assets) {
     Test_Check(s_drawn.glyphs == glyphs + 4 && s_drawn.picture[scan] > scans,
                "the glass and the four dots of the empty bay stand in the window until the arena has a picture");
     UI_SceneArenaWaits(false);
-    for (int i = 0; i < MWUI_ARENA_TICKS; i++) {
+    for (int i = 0; i < STEPS_ARENA; i++) {
         draw_everywhere(assets, "the notice as its arena comes in");
         Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] > scans, "the dots go at once and the glass clears over the arena");
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
     }
-    UI_SceneTick(nullptr);
+    UI_SceneStep(MENU_STEP, nullptr);
     draw_everywhere(assets, "the notice with its arena again");
     Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "then no glass is left");
     for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
-        for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-            UI_SceneTick(nullptr);
+        for (int i = 0; i < 2 * STEPS_IN; i++)
+            UI_SceneStep(MENU_STEP, nullptr);
         draw_everywhere(assets, "the match start notice");
         check_notice_fighter();
         const bool arena = s_notice != PAUSE_NOTICE_GAUNTLET;
@@ -1701,7 +1702,7 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
     const UI_ScreenDef tab = {.owner = TAB_SCREEN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "tab",
                               .build = build_tab, .text = no_text, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef pause = {.owner = PAUSE_PANEL_SCREEN, .backdrop = UI_BACKDROP_PAUSE, .layer = UI_LAYER_MENU,
-                                .name = "pause panel", .build = build_tab, .text = no_text, .type = &UI_SCREEN_MENU};
+                                .name = "pause panel", .build = build_tab, .text = no_text, .type = &UI_SCREEN_PAUSE};
     Test_Check(UI_ScreenRegister(&tab) == MOTECH_OK && UI_ScreenRegister(&pause) == MOTECH_OK, "the two screens register");
     open_page(TAB_SCREEN);
     memset(&s_drawn, 0, sizeof s_drawn);
@@ -1727,8 +1728,8 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
     k_tab_rows[0].text_key = "=CONTROLLER 1";
     open_page(PAUSE_PANEL_SCREEN);
     Test_Check(UI_ScreenClose(PAUSE_PANEL_SCREEN) == MOTECH_OK, "the pause panel closes");
-    UI_SceneTick(nullptr);
-    UI_SceneTick(nullptr);
+    UI_SceneStep(MENU_STEP, nullptr);
+    UI_SceneStep(MENU_STEP, nullptr);
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.quads == 0,
                "a closing pause panel draws nothing");

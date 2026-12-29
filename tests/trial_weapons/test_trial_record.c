@@ -4,6 +4,7 @@
  * match, the sound and the screen stack are stand ins that note their calls. */
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -22,10 +23,6 @@
 #include "ui/ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsFrameTick(double seconds);
@@ -101,9 +98,9 @@ void UI_SceneRaise(int layer, int events)
 }
 
 /** The sweep out of the match results ends at once. No trial of this test is left that way. */
-int G_PauseSweep(MenuGo go, PauseArrival *arrival)
+int G_PauseSweep(MenuSweep sweep, PauseArrival *arrival)
 {
-    (void)go;
+    (void)sweep;
     return arrival();
 }
 
@@ -113,7 +110,7 @@ static void open_results(void)
     Achieve_OpenResultsFrontend();
     Test_Check(s_top != RESULTS_OWNER_PREVIEW, "no page opens under the sweep");
     for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++)
-        G_ResultsFrameTick(SWEEP_FRAME);
+        G_ResultsFrameTick(MENU_STEP);
 }
 
 int G_MenuOpenCharacterSelect(void)

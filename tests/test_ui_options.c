@@ -2,6 +2,7 @@
 /* The options row tables over the real cvar table: every page registers and builds, tabbed pages switch sections cleanly, the
  * settings that hang on another one grey with it, the reset to the original console writes every page, the volumes turn with no
  * audio open and percentages show %. Every check runs with r_smp 0 and again with 1. */
+#include "test_menu_steps.h"
 #include "motech/audio.h"
 #include "motech/config.h"
 #include "motech/console.h"
@@ -25,6 +26,9 @@
 #include "test_no_mods.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
+
+/* The steps a line of the credits stands for. */
+#define CREDITS_STEPS ((int)(OPT_CREDITS_SECONDS / MENU_STEP + 0.5))
 
 static int s_registered, s_opened, s_closed, s_refreshed, s_cues, s_fades, s_tracks;
 static UI_ScreenDef s_defs[16];
@@ -780,13 +784,13 @@ static void check_cheats_page(void) {
     Options_CreditsReset();
     reads(&credits->rows[0], "TEAM");
     reads(&credits->rows[9], "NINE");
-    for (int i = 1; i < OPT_CREDITS_TICKS; ++i)
-        Options_CreditsTick();
+    for (int i = 1; i < CREDITS_STEPS; ++i)
+        Options_CreditsStep(MENU_STEP);
     reads(&credits->rows[0], "TEAM");
-    Options_CreditsTick();
+    Options_CreditsStep(MENU_STEP);
     Test_Check(Options_RowValue(&credits->rows[0], text, sizeof text) == MOTECH_OK && !text[0], "the roll moves up a line");
-    for (int i = 0; i < OPT_CREDITS_TICKS * 5; ++i)
-        Options_CreditsTick();
+    for (int i = 0; i < CREDITS_STEPS * 5; ++i)
+        Options_CreditsStep(MENU_STEP);
     reads(&credits->rows[0], "TWO");
     reads(&credits->rows[9], "ELEVEN");
     Options_CreditsReset();

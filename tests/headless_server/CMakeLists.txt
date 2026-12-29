@@ -21,7 +21,7 @@ headless_server_test(server_null
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_renderer.c"
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_screens.c"
     "${PROJECT_SOURCE_DIR}/code/server/sv_results.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c")
 headless_server_test(server_links)
 headless_server_test(server_boot)
 target_link_libraries(test_server_boot PRIVATE rage_install)

@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL_scancode.h>
 
+#include "../test_menu_steps.h"
 #include "../../code/ui/screens/player_select.h"
 #include "../test_fresh.h"
 #include "../test_text.h"
@@ -449,8 +450,7 @@ static const MwuiNode k_page_rows[] = {
     {.kind = MWUI_IMAGE,
      .text_key = "portrait",
      .fit = MWUI_FIT_TILE_DOWN,
-     .cells = {60, 41, 20, 77},
-     .silhouette = 1},
+     .cells = {60, 41, 20, 77}},
     {.kind = MWUI_BUTTON,
      .id = 21,
      .text_key = "a",
@@ -769,7 +769,7 @@ static void fold_scene_state(void) {
 static UI_Scene scene_of(const MwuiNode *root, int backdrop) {
     const MwuiTheme *theme = mwui_theme_shared();
     return (UI_Scene){.root = root,
-                      .theme = theme,
+                      .theme = theme, .type = &UI_SCREEN_MENU,
                       .design_w = theme->design_w,
                       .design_h = theme->design_h,
                       .focus_id = root == &k_page ? 21 : 3,
@@ -800,9 +800,9 @@ static void run_scene(void) {
         const UI_Scene scene = scene_of(backdrop % 2 ? &k_page : &k_tree, backdrop);
         UI_SceneClearAll();
         Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the scene sets");
-        for (int tick = 0; tick <= MWUI_OPEN_TICKS; ++tick) {
+        for (int tick = 0; tick <= STEPS_IN; ++tick) {
             int events = -1;
-            UI_SceneTick(&events);
+            UI_SceneStep(MENU_STEP, &events);
             fold_int(events);
             if (tick % 3 == 0)
                 fold_emit(assets, 1);
@@ -857,9 +857,9 @@ static void run_scene(void) {
             scene_of(backdrop % 2 ? &k_tree : &k_page, (backdrop + 1) % UI_BACKDROP_COUNT);
         Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a change queues");
         Test_Check(UI_SceneShow(UI_LAYER_NOTICE, &scene), "a notice stands");
-        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS + 6; ++tick) {
+        for (int tick = 0; tick < 2 * STEPS_IN + 6; ++tick) {
             int events = -1;
-            UI_SceneTick(&events);
+            UI_SceneStep(MENU_STEP, &events);
             fold_int(events);
             fold_emit(assets, 2);
         }
@@ -888,17 +888,17 @@ static void run_rates(void) {
         for (unsigned frame = 0; frame < frames; ++frame) {
             for (owed += 30u; owed >= hz; owed -= hz) {
                 int events = -1;
-                UI_SceneTick(&events);
+                UI_SceneStep(MENU_STEP, &events);
                 fold_int(events);
             }
-            UI_ScenePhaseSet((double)owed / (double)hz);
+            menu_lag_set((1.0 - ((double)owed / (double)hz)) * MENU_STEP);
             if (frame == frames / 2u)
                 (void)UI_SceneDismiss(UI_LAYER_MENU);
             poison_stack();
             fold_int(UI_SceneEmit(assets, &g_api, 1337.0f, 777.0f));
         }
     }
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     UI_SceneClearAll();
     UI_AssetsFree(assets);
 }
@@ -1189,7 +1189,7 @@ static int play_nothing(uint32_t cue) {
 static void settle(void) {
     for (int tick = 0; tick < 24; ++tick) {
         poison_stack();
-        fold_int(UI_ScreenTick(play_nothing));
+        fold_int(UI_ScreenStep(MENU_STEP, play_nothing));
     }
 }
 

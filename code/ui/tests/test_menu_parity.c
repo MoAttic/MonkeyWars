@@ -1,45 +1,43 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_menu_parity.c
- * @brief The first menu after the press prompt: its opening runs at the cartridge's own speed, holds each pose for its
- *        built frame, and its text is the archive Font 0 with the archive measure rule.
+ * @brief The first menu after the press prompt: its opening runs at the cartridge's own speed, and its text is the archive Font 0 with the archive measure rule.
  */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
-#include "../menu_cues.h"
+#include "../menu_transition.h"
 #include "../mwui_theme.h"
-#include "../mwui_transition.h"
+#include "../ui_screen_type.h"
 #include "../ui_text.h"
 #include "COMMON/FIXED_STEP.H"
 #include "motech/status.h"
 
-/** The opening of a panel takes the original's six ticks, the main menu's too: no speedup and no slow down. */
+/** The opening of a panel takes the original's five pictures, the main menu's too: no speedup and no slow down. */
 static void check_open_speed(void)
 {
-    static const MwuiMotion motions[] = {MWUI_MOTION_SPRING, MWUI_MOTION_CALM, MWUI_MOTION_MAIN};
-    for (size_t m = 0; m < sizeof motions / sizeof motions[0]; m++) {
-        MwuiTransition t;
-        Test_Check(mwui_transition_init(&t, motions[m]) == MOTECH_OK, "a panel starts");
-        Test_Check(mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND, "the opening sounds");
-        int ticks = 0;
+    static const UI_ScreenType *const types[] = {&UI_SCREEN_MENU, &UI_SCREEN_RESULTS, &UI_SCREEN_MAIN};
+    for (size_t m = 0; m < sizeof types / sizeof types[0]; m++) {
+        MenuRun run;
+        menu_run_init(&run, types[m]->in_anim, types[m]->out_anim);
+        Test_Check(menu_run_open(&run, types[m]->in_sound), "a panel starts");
+        int steps = 0;
         unsigned events = 0u;
         float tallest = 0.0f;
-        while (t.page.phase != MOTECH_UI_OPEN && ticks < 32) {
-            events |= (unsigned)mwui_transition_step(&t);
-            tallest = fmaxf(tallest, mwui_transition_pose(&t).rows.y);
-            ticks++;
+        while (run.phase != MENU_PHASE_OPEN && steps < 32) {
+            events |= menu_run_step(&run, MENU_STEP);
+            tallest = fmaxf(tallest, menu_run_view(&run, 0.0).pose.rows.y);
+            steps++;
         }
-        Test_Check(ticks == MWUI_OPEN_TICKS && ticks == 6, "the opening takes six built frames, as the original's");
+        Test_Check(steps == STEPS_IN, "the opening is over on the step after its last picture");
         Test_Check(tallest == 1.2f, "the rows of every pane overshoot");
-        Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && mwui_transition_pose(&t).rows.x == 1.0f &&
-                       mwui_transition_pose(&t).rows.y == 1.0f,
-                   "it lands at full extent");
-        Test_Check(mwui_transition_hold_ticks(&t) == MWUI_SWITCH_HOLD_TICKS, "it holds the rock as long as any panel");
-        /* 6 authored frames at 30 a second is 200 ms: the opening is not run in less */
-        Test_Check(fabs((double)ticks / GAME_AUTHORED_HZ - 0.2) < 1e-9, "the opening lasts 200 ms");
+        const MenuPose rest = menu_run_view(&run, 0.0).pose;
+        Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && rest.rows.x == 1.0f && rest.rows.y == 1.0f, "it lands at full extent");
+        /* 5 authored frames at 30 a second is 167 ms: the opening is not run in less */
+        Test_Check(fabs(menu_anim_seconds(types[m]->in_anim) - 5.0 / GAME_AUTHORED_HZ) < 1e-9, "the opening lasts 167 ms");
     }
 }
 
@@ -88,103 +86,73 @@ static void check_font_parity(void)
 }
 
 /**
- * Holds every act of the menus to the cue the cartridge plays for it, and every change to its cue and its sweep.
+ * Holds each screen type to what the cartridge's own menu code plays: how the screen comes and goes, and the cue of everything it
+ * does.
  */
-static void check_menu_table(void)
+static void check_screen_types(void)
 {
     static const struct {
-        MenuAct act;
-        uint32_t cue;
-    } acts[] = {{MENU_ACT_NONE, 0},      {MENU_ACT_OPEN, 3703},   {MENU_ACT_CLOSE, 3702},   {MENU_ACT_SLIDE, 3704},
-                {MENU_ACT_LAND, 3705},   {MENU_ACT_TICK, 3700},   {MENU_ACT_TURN, 3713},    {MENU_ACT_LEVEL, 1120},
-                {MENU_ACT_STATIC, 3701}, {MENU_ACT_STRAP, 3708},  {MENU_ACT_REFUSE, 3708},  {MENU_ACT_BOT, 3712},
-                {MENU_ACT_FIGHTER, 3711}, {MENU_ACT_ITEM, 3707},  {MENU_ACT_PLACE, 3709},   {MENU_ACT_MEDAL, 3710},
-                {MENU_ACT_WHOOSH, 3715}};
-    Test_Check(sizeof acts / sizeof acts[0] == MENU_ACT_KINDS, "every act is held");
-    for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++)
-        Test_Check(menu_cue(acts[i].act) == acts[i].cue, "an act sounds the cartridge's own cue");
-
-    static const struct {
-        MenuGo go;
-        int ticks;
-    } sweeps[] = {{MENU_GO_PAUSE_OPTIONS, 10}, {MENU_GO_PAUSE_RETURN, 10}, {MENU_GO_MATCH_QUIT, 11},
-                  {MENU_GO_MATCH_SKIP, 11},    {MENU_GO_MATCH_START, 11},  {MENU_GO_TRIAL_START, 18},
-                  {MENU_GO_RESULTS, 11},       {MENU_GO_RESULTS_NEXT, 11}, {MENU_GO_TITLE, 11},
-                  {MENU_GO_DESKTOP, 11},       {MENU_GO_BOOT, 11}};
-    for (size_t i = 0; i < sizeof sweeps / sizeof sweeps[0]; i++) {
-        const MenuTransition transition = menu_transition(sweeps[i].go);
-        Test_Check(transition.act == MENU_ACT_WHOOSH && lround(menu_sweep_dark_seconds(transition.sweep) * 30.0) == sweeps[i].ticks &&
-                       fabs(menu_sweep_seconds(transition.sweep) - menu_sweep_dark_seconds(transition.sweep) - 0.5) < 1e-12,
-                   "a change that covers the picture whooshes and takes its measured ticks");
+        const UI_ScreenType *type;
+        const MenuAnim *in, *out;
+        uint32_t in_cue, land_cue, out_cue, move, turn, strap;
+    } types[] = {
+        {&UI_SCREEN_BOOT, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_BACKDROP, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_PROMPT, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_MENU, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
+        {&UI_SCREEN_MAIN, &MENU_ANIM_MAIN_IN, &MENU_ANIM_MAIN_OUT, 3703, 0, 3702, 3700, 3713, 3708},
+        {&UI_SCREEN_OPTIONS, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
+        {&UI_SCREEN_OPTIONS_STEEL, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 0, 0, 3704, 3700, 3713, 3708},
+        {&UI_SCREEN_RESULTS, &MENU_ANIM_CALM_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
+        {&UI_SCREEN_PAUSE, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_PAUSE_DIALOG, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_CONSOLE, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3700, 3713, 3708},
+        {&UI_SCREEN_BOTS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3712, 3713, 0},
+        {&UI_SCREEN_FIGHTERS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3711, 3711, 3708},
+        {&UI_SCREEN_RACKS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3707, 3707, 3708},
+        {&UI_SCREEN_MAP, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3709, 3709, 3708},
+        {&UI_SCREEN_MEDALS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3710, 3713, 3708},
+        {&UI_SCREEN_DIALOG, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
+        {&UI_SCREEN_NOTICE, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3715, 3700, 3713, 3708},
+        {&UI_SCREEN_NOTICE_STEEL, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3715, 3700, 3713, 3708},
+        {&UI_SCREEN_COVER, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 0, 0, 0},
+    };
+    for (size_t i = 0; i < sizeof types / sizeof types[0]; i++) {
+        const UI_ScreenType *type = types[i].type;
+        Test_Check(type->in_anim == types[i].in && type->out_anim == types[i].out, "a screen comes and goes as on the cartridge");
+        Test_Check((uint32_t)type->in_sound == types[i].in_cue && (uint32_t)type->land_sound == types[i].land_cue &&
+                       (uint32_t)type->out_sound == types[i].out_cue,
+                   "and sounds the cartridge's own cues on the way");
+        Test_Check((uint32_t)type->move_sound == types[i].move && (uint32_t)type->turn_sound == types[i].turn &&
+                       (uint32_t)type->strap_sound == types[i].strap,
+                   "its cursor, its rows and its strap too");
     }
-    const MenuTransition pause = menu_transition(MENU_GO_PAUSE);
-    Test_Check(sizeof sweeps / sizeof sweeps[0] == MENU_GO_KINDS - 1 && pause.act == MENU_ACT_NONE && pause.sweep == MENU_SWEEP_KINDS,
-               "the pause alone is silent and covers nothing");
+    Test_Check(MENU_SOUND_LEVEL == 1120 && MENU_SOUND_STATIC == 3701 && MENU_SOUND_WHOOSH == 3715, "as do the sounds of no one screen");
 }
 
 /**
- * Holds the frames and the pages to what the cartridge's own menu code plays: which cue its panels slide, land and fold with, and
- * which one each page answers its cursor, its rows and its strap with.
- */
-static void check_page_tables(void)
-{
-    const MenuFrameCues glass = menu_frame_cues(MENU_FRAME_GLASS), steel = menu_frame_cues(MENU_FRAME_STEEL);
-    const MenuFrameCues still = menu_frame_cues(MENU_FRAME_STILL);
-    Test_Check(menu_cue(glass.arrive) == 3703 && glass.land == MENU_ACT_NONE && menu_cue(glass.depart) == 3702, "glass folds");
-    Test_Check(menu_cue(steel.arrive) == 3704 && menu_cue(steel.land) == 3705 && menu_cue(steel.depart) == 3704,
-               "steel slides, lands with a thud and slides away");
-    Test_Check(still.arrive == MENU_ACT_NONE && still.land == MENU_ACT_NONE && still.depart == MENU_ACT_NONE,
-               "a still panel makes no sound");
-    static const struct {
-        MenuPage page;
-        uint32_t move, turn, strap, departs;
-    } pages[] = {{MENU_PAGE_SILENT, 0, 0, 0, 0},
-                 {MENU_PAGE_LIST, 3700, 3713, 3708, 0},
-                 {MENU_PAGE_OPTIONS, 3700, 3713, 3708, 0},
-                 {MENU_PAGE_NOTICE, 3700, 3713, 3708, 3715},
-                 {MENU_PAGE_BOTS, 3712, 3713, 0, 0},
-                 {MENU_PAGE_FIGHTERS, 3711, 3711, 3708, 0},
-                 {MENU_PAGE_RACKS, 3707, 3707, 3708, 0},
-                 {MENU_PAGE_MAP, 3709, 3709, 3708, 0},
-                 {MENU_PAGE_MEDALS, 3710, 3713, 3708, 0}};
-    Test_Check(sizeof pages / sizeof pages[0] == MENU_PAGE_KINDS, "every page is held");
-    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
-        const MenuCueSheet sheet = menu_cue_sheet(pages[i].page, MENU_FRAME_STEEL);
-        Test_Check(menu_cue(sheet.move) == pages[i].move && menu_cue(sheet.turn) == pages[i].turn &&
-                       menu_cue(sheet.strap) == pages[i].strap && menu_cue(sheet.departs) == pages[i].departs,
-                   "a page answers with the cartridge's own cues");
-        const MenuCueSheet paused = menu_cue_sheet(pages[i].page, MENU_FRAME_STILL);
-        Test_Check(paused.move == MENU_ACT_NONE && paused.turn == MENU_ACT_NONE && paused.strap == MENU_ACT_NONE &&
-                       paused.departs == MENU_ACT_NONE && paused.hears == 0,
-                   "a page that is simply there is silent, as the pause bay");
-    }
-    Test_Check(menu_cue_sheet(MENU_PAGE_SILENT, MENU_FRAME_GLASS).hears == 0, "the boot never sounds its frame");
-}
-
-/**
- * Checks the screen change of the original: a close, a hold, an open, 13 built frames, 433 ms.
+ * Checks the screen change of the original: a close, the bare rock and an open, 12 pictures, 400 ms.
  */
 static void check_screen_change(void)
 {
-    Test_Check(MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS == 13, "a screen change is 6 + 1 + 6 built frames");
-    Test_Check(MWUI_SWITCH_HOLD_TICKS > 0, "and the rock is bare between them");
-    MwuiTransition now;
-    Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
-    mwui_transition_show(&now);
-    Test_Check(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND, "the change starts with the closing cue");
-    static const float y_after[MWUI_CLOSE_TICKS - 1] = {0.667f, 0.333f, 0.046f, 0.046f, 0.046f};
-    static const float x_after[MWUI_CLOSE_TICKS - 1] = {1.0f, 1.0f, 1.0f, 0.667f, 0.333f};
-    for (int i = 0; i < MWUI_CLOSE_TICKS - 1; ++i) {
-        (void)mwui_transition_step(&now);
-        Test_Check(fabsf(mwui_transition_pose(&now).rows.y - y_after[i]) < 1e-5f &&
-                       fabsf(mwui_transition_pose(&now).rows.x - x_after[i]) < 1e-5f,
-                   "the close shrinks the height, then the width");
+    const double close = menu_anim_seconds(&MENU_ANIM_FOLD_OUT), open = menu_anim_seconds(&MENU_ANIM_SPRING_IN);
+    Test_Check(fabs(close + MENU_BARE_SECONDS + open - 12.0 / GAME_AUTHORED_HZ) < 1e-9, "a screen change is 5 + 2 + 5 pictures");
+    MenuRun run;
+    menu_run_init(&run, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
+    menu_run_show(&run);
+    Test_Check(menu_run_close(&run, MENU_SOUND_CLOSE) && menu_run_step(&run, MENU_STEP / 2.0) == (unsigned)MWUI_EVENT_CLOSE_SOUND,
+               "the change starts with the closing cue");
+    static const float y_after[] = {0.667f, 0.333f, 0.046f, 0.046f, 0.046f};
+    static const float x_after[] = {1.0f, 1.0f, 1.0f, 0.667f, 0.333f};
+    for (int i = 0; i < 5; ++i) {
+        if (i > 0)
+            (void)menu_run_step(&run, i == 1 ? MENU_STEP / 2.0 : MENU_STEP);
+        const MenuScale rows = menu_run_view(&run, 0.0).pose.rows;
+        Test_Check(fabsf(rows.y - y_after[i]) < 1e-5f && fabsf(rows.x - x_after[i]) < 1e-5f, "the close shrinks the height, then the width");
     }
-    (void)mwui_transition_step(&now);
-    Test_Check(now.page.phase == MOTECH_UI_CLOSED && mwui_transition_pose(&now).rows.x == 0.0f,
-               "the closing ends in six ticks with no width");
-    const double seconds = 13.0 / GAME_AUTHORED_HZ;
-    Test_Check(fabs(seconds * 1000.0 - 433.3333333) < 1e-5, "a screen change takes 433 ms");
+    (void)menu_run_step(&run, MENU_STEP);
+    Test_Check(menu_run_view(&run, 0.0).pose.rows.x == 0.0f, "the closing ends after five pictures with no width");
+    Test_Check((menu_run_step(&run, MENU_STEP) & (unsigned)MWUI_EVENT_CLOSED) != 0u && run.phase == MENU_PHASE_CLOSED, "and says so on the next step");
 }
 
 /**
@@ -193,8 +161,7 @@ static void check_screen_change(void)
  */
 int main(void)
 {
-    check_menu_table();
-    check_page_tables();
+    check_screen_types();
     check_screen_change();
     check_open_speed();
     check_font_parity();

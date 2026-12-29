@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "PORT/MENU_SEAM.H"
 #include "motech/console.h"
@@ -43,15 +44,15 @@ static const MwuiNode notice_root = {.kind = MWUI_PANEL, .id = 2, MWUI_CHILDREN(
 
 static void notice_up(void) {
     const UI_Scene scene = {.root = &notice_root,
-                            .theme = mwui_theme_shared(),
+                            .theme = mwui_theme_shared(), .type = &UI_SCREEN_MENU,
                             .design_w = 320,
                             .design_h = 240,
                             .backdrop = UI_BACKDROP_CLEAR,
                             .text = words};
     Test_Check(UI_SceneSet(UI_LAYER_NOTICE, &scene), "the notice scene sets");
-    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
-        UI_SceneTick(nullptr);
-    UI_ScenePhaseSet(1.0);
+    for (int i = 0; i < STEPS_IN; ++i)
+        UI_SceneStep(MENU_STEP, nullptr);
+    menu_lag_set(0.0);
 }
 
 /* A tenth of a second of renders at one rate: the fade and the bar move at the built frame rate,

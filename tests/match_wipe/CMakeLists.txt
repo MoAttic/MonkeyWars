@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The accept of the match start notice: the whoosh and the thirteen frame wipe run before the match starts, and the screen
+# The accept of the match start notice: the whoosh and the wipe run before the match starts, and the screen
 # stays black until the session leaves the menu. The real notice and the real wipe run. The screen registry, the veil, the
 # audio events and the match start are faked.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
@@ -7,8 +7,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 add_executable(test_match_wipe test_match_wipe.c
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/menu_motion.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c")
 target_compile_features(test_match_wipe PRIVATE c_std_23)
 target_include_directories(test_match_wipe PRIVATE "${PROJECT_SOURCE_DIR}/code")
 target_compile_definitions(test_match_wipe PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../test_audio_table.h"
 #include "PORT/MENU_SEAM.H"
 #include "in_control_labels.h"
@@ -25,10 +26,6 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { OPTIONS = 20001, SETTLE_TICKS = 64 };
 
@@ -67,8 +64,8 @@ static int silent(uint32_t cue)
 static void settle(void)
 {
     for (int i = 0; i < SETTLE_TICKS; ++i) {
-        TEST_CHECK(UI_ScreenTick(silent) == MOTECH_OK);
-        G_PauseStartTick(SWEEP_FRAME);
+        TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
+        G_PauseStartTick(MENU_STEP);
     }
 }
 

@@ -2,6 +2,7 @@
 /* Edge cases of the screen registry, console, cursor, fade, input, transition, steel cap and name
  * entry units: the steel cap pictures after a pack reload, a console whose geometry is no finite
  * number, UTF-8 on a blank cap, and the refusals and odd sizes and rates around them. */
+#include "../test_menu_steps.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "input/in_actions.h"
 #include "motech/fs.h"
@@ -9,7 +10,7 @@
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/mwui_input.h"
-#include "ui/mwui_transition.h"
+#include "ui/menu_transition.h"
 #include "ui/name_entry.h"
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
@@ -268,20 +269,20 @@ static void console_keeps_geometry_finite(void) {
 static void fade_transition_and_cursor(void) {
     static const unsigned rates[] = {1, 37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        MwuiTransition now;
-        Test_Check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a transition starts");
-        (void)mwui_transition_open(&now);
-        for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
-            (void)mwui_transition_step(&now);
+        MenuRun now;
+        menu_run_init(&now, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
+        Test_Check(menu_run_open(&now, MENU_SOUND_OPEN), "a run starts");
+        for (int tick = 0; tick < STEPS_IN; ++tick) {
+            (void)menu_run_step(&now, MENU_STEP);
             for (unsigned frame = 0; frame <= rates[r]; frame += rates[r] > 37 ? 41 : 1) {
                 const double phase = (double)frame / (double)rates[r];
-                const MwuiPose at = mwui_transition_pose(&now);
-                check(isfinite(at.rows.x) && isfinite(at.rows.y), "a held panel is finite");
+                const MenuScale rows = menu_run_view(&now, (1.0 - phase) * MENU_STEP).pose.rows;
+                check(isfinite(rows.x) && isfinite(rows.y), "a moving panel is finite");
                 check(UI_FadeAlphaAt(10, 200, phase) >= 10 && UI_FadeAlphaAt(10, 200, phase) <= 200,
                       "a blended veil stays between its ends");
             }
         }
-        check(now.page.phase == MOTECH_UI_OPEN, "the opening ends");
+        check(now.phase == MENU_PHASE_OPEN, "the opening ends");
     }
     check(UI_FadeAlphaAt(10, 200, NAN) == 10 && UI_FadeAlphaAt(10, 200, INFINITY) == 200,
           "a broken phase is clamped");
@@ -364,7 +365,7 @@ static void screen_refusals(void) {
           "a broken input is refused");
     check(UI_ScreenClose(901) == MOTECH_OK && UI_ScreenClose(901) == MOTECH_ERR_NOT_FOUND,
           "and pops once");
-    check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID && UI_ScreenTick(ok_cue) == MOTECH_OK,
+    check(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID && UI_ScreenStep(MENU_STEP, ok_cue) == MOTECH_OK,
           "a tick needs its seam");
     UI_ScreenReset();
     check(UI_ScreenTop(UI_LAYER_MENU) == -1, "a reset leaves no screen");

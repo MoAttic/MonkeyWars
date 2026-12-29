@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "fixture.h"
 #include "ui/hud.h"
@@ -108,7 +109,7 @@ static int s_tick;
 static UI_Scene scene_of(const MwuiNode *root, int backdrop, int focus) {
     const MwuiTheme *theme = mwui_theme_shared();
     return (UI_Scene){.root = root,
-                      .theme = theme,
+                      .theme = theme, .type = &UI_SCREEN_MENU,
                       .design_w = theme->design_w,
                       .design_h = theme->design_h,
                       .focus_id = focus,
@@ -176,24 +177,24 @@ static void play(const UI_Assets *assets, Size size, unsigned hz, Hash *frames, 
             ++s_tick;
             script(s_tick);
             int events = 0;
-            UI_SceneTick(&events);
+            UI_SceneStep(MENU_STEP, &events);
             hash_int(frames, events);
         }
-        UI_ScenePhaseSet((double)(frame * MENU_HZ % hz) / (double)hz);
+        menu_lag_set((1.0 - ((double)(frame * MENU_HZ % hz) / (double)hz)) * MENU_STEP);
         emit(assets, size);
         Test_Check(g_capture.draws > 20 && g_capture.clips > 0,
                    "the frame draws through the HUD windows");
         hash_u64(frames, g_capture.hash.state);
         hash_int(frames, g_capture.draws);
     }
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     emit(assets, size);
     *last = g_capture.hash.state;
     UI_SceneClearAll();
     /* The focus pulse counts menu ticks for the life of the process: round it off so each rate
      * starts on the same beat. */
     for (int i = TICKS; i % PULSE_TICKS != 0; ++i)
-        UI_SceneTick(nullptr);
+        UI_SceneStep(MENU_STEP, nullptr);
 }
 
 static void rates_run(Det *det, const void *arg) {

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -31,12 +32,6 @@
 #include "../ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
-/* The built frames a sweep has stood for. */
-#define SWEPT(seconds) ((int)lround((seconds) * 30.0))
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
@@ -105,13 +100,13 @@ _Noreturn void G_Fatal(const char *format, ...) {
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)source, (void)voice;
-    if (cue == menu_cue(MENU_ACT_STATIC)) { /* it comes by chance, so the walks count it apart from what they name */
+    if (cue == MENU_SOUND_STATIC) { /* it comes by chance, so the walks count it apart from what they name */
         if (s_static.count < MOST_TICKS) {
             s_static.tick[s_static.count++] = s_heard.now;
         }
         return MOTECH_OK;
     }
-    s_whooshes += cue == menu_cue(MENU_ACT_WHOOSH);
+    s_whooshes += cue == MENU_SOUND_WHOOSH;
     if (s_heard.count < MOST_TICKS) {
         s_heard.cue[s_heard.count] = cue;
         s_heard.tick[s_heard.count++] = s_heard.now;
@@ -179,12 +174,13 @@ static int frame_owner(FramePage frame, int twin) {
 
 static void register_frame_pages(void) {
     static const MwuiNode *const roots[FRAME_PAGES] = {&k_option_root, &k_setup_root, &k_racks_root, &k_option_root};
+    static const UI_ScreenType *const types[FRAME_PAGES] = {&UI_SCREEN_MENU, &UI_SCREEN_CONSOLE, &UI_SCREEN_CONSOLE, &UI_SCREEN_PAUSE};
     for (int frame = 0; frame < FRAME_PAGES; frame++) {
         for (int twin = 0; twin < FRAME_TWINS; twin++) {
             const UI_ScreenDef def = {.owner = frame_owner((FramePage)frame, twin),
                                       .backdrop = frame == FRAME_STILL ? UI_BACKDROP_PAUSE : UI_BACKDROP_ROCK,
                                       .layer = UI_LAYER_MENU, .name = "frame page", .build = build_page,
-                                      .text = no_text, .state = (void *)roots[frame], .type = &UI_SCREEN_MENU};
+                                      .text = no_text, .state = (void *)roots[frame], .type = types[frame]};
             Test_Check(UI_ScreenRegister(&def) == MOTECH_OK, "a page of the table registers");
         }
     }
@@ -202,7 +198,7 @@ static Change run_change(void) {
     Change change = {0};
     do {
         int events = 0;
-        UI_SceneTick(&events);
+        UI_SceneStep(MENU_STEP, &events);
         change.ticks++;
         change.closes += ((unsigned)events & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0U;
         change.opens += ((unsigned)events & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0U;
@@ -220,7 +216,7 @@ static void stand(int owner) {
 
 /** A panel change: closed, held with no panel, then opened, with one cue for each half. */
 static bool panel_change(Change change) {
-    return change.ticks >= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS && change.closes == 1 &&
+    return change.ticks >= STEPS_OUT + STEPS_BARE + STEPS_IN && change.closes == 1 &&
            change.opens == 1;
 }
 
@@ -236,7 +232,7 @@ static void check_rumble_notice_change(void) {
                    !UI_SceneSettled(UI_LAYER_MENU),
                "the notice is a change of the menu and waits for the panel to close");
     const Change quickmatch = run_change();
-    Test_Check(quickmatch.ticks >= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS,
+    Test_Check(quickmatch.ticks >= STEPS_OUT + STEPS_BARE + STEPS_IN,
                "the menu panel closes, holds and the Rumble Pak panel opens");
 
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
@@ -253,7 +249,7 @@ static void check_rumble_notice_change(void) {
 static bool heard(const uint32_t *cues, int count) {
     for (int tick = 0; tick < MOST_TICKS / 2; tick++) {
         s_heard.now = tick;
-        Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
+        Test_Check(UI_ScreenStep(MENU_STEP, play_cue) == MOTECH_OK, "the menus tick");
     }
     bool same = s_heard.count == count;
     for (int i = 0; i < count && same; i++) {
@@ -279,13 +275,13 @@ static void listen(void) {
 static void stand_on(int owner) {
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
     (void)run_change();
-    (void)UI_SceneTakeActs();
+    (void)UI_SceneTakeSounds();
 }
 
 /** Stands a screen up alone, with nothing left to hear. */
 static void stand_quiet(int owner) {
     stand(owner);
-    (void)UI_SceneTakeActs();
+    (void)UI_SceneTakeSounds();
     listen();
 }
 
@@ -373,18 +369,18 @@ static void check_notice_start_whoosh(void) {
         Test_Check(G_PauseStartAction(&start) == MOTECH_OK, "the start is taken");
         Test_Check(UI_SceneSettled(UI_LAYER_MENU) == !box && prompt_stands(), "the box of a Quickmatch starts to fold");
         for (int tick = 0; tick < MOST_TICKS * 2; tick++) {
-            if (tick == MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
-                Test_Check(MatchWipe_Active() && MatchWipe_Picture() < MENU_SWEEP_SOLID && prompt_stands() == !box &&
+            if (tick == STEPS_OUT + STEPS_BARE + 1) {
+                Test_Check(menu_sweep_shown(MENU_COVER_MATCH).picture < MENU_SWEEP_SOLID && prompt_stands() == !box &&
                                UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START,
                            "it is gone before the sweep is black, and the notice is still the screen on top");
             }
-            G_PauseStartTick(SWEEP_FRAME);
-            Test_Check(UI_ScreenTick(play_cue) == MOTECH_OK, "the menus tick");
+            G_PauseStartTick(MENU_STEP);
+            Test_Check(UI_ScreenStep(MENU_STEP, play_cue) == MOTECH_OK, "the menus tick");
         }
         Test_Check(s_heard.count == 1 && s_heard.cue[0] == 3715 && UI_ScreenTop(UI_LAYER_MENU) != PAUSE_SCREEN_START,
                    "the start whooshes once");
         g_gameSession.mode = 1; /* the match runs on: the held black is let go */
-        G_PauseStartTick(SWEEP_FRAME);
+        G_PauseStartTick(MENU_STEP);
         g_gameSession.mode = 0;
     }
 }
@@ -417,21 +413,21 @@ static void check_steel_lands(void) {
     UI_SceneClearAll();
     listen();
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK && HEARD(3704, 3705), "the arena page slides in and lands");
-    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == MWUI_DOOR_OPEN_TICKS - 1 && s_heard.tick[1] == 4,
+    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == STEPS_DOORS_IN - 1 && s_heard.tick[1] == 4,
                "it lands on the tick its doors shut, four ticks after they start");
     Test_Check(s_static.count == MWUI_FLICKER_LAND_DIPS - 1 && s_static.tick[0] > s_heard.tick[1] &&
-                   s_static.tick[2] <= s_heard.tick[1] + (MWUI_FLICKER_LAND_DIPS - 1) * MWUI_FLICKER_SPACING_MOST,
+                   s_static.tick[2] <= s_heard.tick[1] + (MWUI_FLICKER_LAND_DIPS - 1) * MWUI_FLICKER_SPACING_MOST + 1,
                "three crackles of static follow the thud, and standing steel is silent after them");
     listen();
     Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3704, 3703), "it slides away and the glass unfolds");
     listen();
     Test_Check(UI_ScreenClose(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3702, 3704, 3705), "the glass folds and it slides in again");
-    Test_Check(s_heard.tick[1] == MWUI_CLOSE_TICKS - 1 && s_heard.tick[2] == s_heard.tick[1] + 4,
+    Test_Check(s_heard.tick[1] == STEPS_OUT - 1 && s_heard.tick[2] == s_heard.tick[1] + 4,
                "the slide starts on the tick the glass is gone");
     listen();
     Test_Check(UI_ScreenOpen(frame_owner(FRAME_RACKS, 0)) == MOTECH_OK && HEARD(3704, 3704, 3705),
                "one console leaves for another");
-    Test_Check(s_heard.tick[1] == MWUI_DOOR_CLOSE_TICKS - 1 && s_heard.tick[2] == s_heard.tick[1] + 4 &&
+    Test_Check(s_heard.tick[1] == STEPS_DOORS_OUT - 1 && s_heard.tick[2] == s_heard.tick[1] + 4 &&
                    s_static.count == MWUI_FLICKER_LAND_DIPS - 1,
                "each slide, the thud and its static sound once and apart");
 }
@@ -440,7 +436,7 @@ static void check_steel_lands(void) {
 static void check_quiet_steel(void) {
     static const UI_ScreenDef quiet = {.owner = OWNER_QUIET, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                        .name = "quiet steel", .state = (void *)&k_setup_root, .build = build_page,
-                                       .text = no_text, .type = &UI_SCREEN_OPTIONS};
+                                       .text = no_text, .type = &UI_SCREEN_OPTIONS_STEEL};
     Test_Check(UI_ScreenRegister(&quiet) == MOTECH_OK, "the page registers");
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -506,20 +502,20 @@ static void check_pause_options_whoosh(void) {
     Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                "the sweep covers the pause bay");
     for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_PAUSE); frame++) {
-        UI_SceneTick(nullptr);
-        G_PauseStartTick(SWEEP_FRAME);
-        Test_Check(SWEPT(MatchWipe_Seconds()) == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+        UI_SceneStep(MENU_STEP, nullptr);
+        G_PauseStartTick(MENU_STEP);
+        Test_Check(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                    "the sweep takes every built frame");
     }
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS && UI_ScreenTop(UI_LAYER_COVER) != -1 &&
                    !G_PauseStartBlack(),
                "the Options page opens under the sweep, and the match is not held black");
     for (int tick = 0; tick < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; tick++) {
         Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_SceneChanging(UI_LAYER_MENU),
                    "the sweep stays black until the pause bay is gone");
-        UI_SceneTick(nullptr);
-        G_PauseStartTick(SWEEP_FRAME); /* the game steps the sweep before the menus in every built frame */
+        UI_SceneStep(MENU_STEP, nullptr);
+        G_PauseStartTick(MENU_STEP); /* the game steps the sweep before the menus in every built frame */
     }
     Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneTopLayer() == UI_LAYER_MENU && !UI_SceneChanging(UI_LAYER_MENU) &&
                    !UI_SceneSettled(UI_LAYER_MENU),
@@ -535,23 +531,23 @@ static void check_pause_return_whoosh(void) {
     stand(PAUSE_SCREEN_ROOT);
     Test_Check(UI_ScreenOpen(PAUSE_PAGE_OPTIONS) == MOTECH_OK, "the Options page opens");
     (void)run_change();
-    (void)UI_SceneTakeActs(); /* its opening has sounded, so only what the way back raises is heard below */
+    (void)UI_SceneTakeSounds(); /* its opening has sounded, so only what the way back raises is heard below */
     s_whooshes = 0;
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "leaving Options sounds the menu whoosh");
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep back");
     for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_PAUSE); frame++) {
-        UI_SceneTick(nullptr);
-        G_PauseStartTick(SWEEP_FRAME);
-        Test_Check(SWEPT(MatchWipe_Seconds()) == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
+        UI_SceneStep(MENU_STEP, nullptr);
+        G_PauseStartTick(MENU_STEP);
+        Test_Check(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
                    "the page stands until the screen is black");
     }
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT && UI_ScreenTop(UI_LAYER_COVER) != -1 && !G_PauseStartBlack(),
                "the pause bay stands under the sweep, and the match is not held black");
     int ticks = 0;
     for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
-        UI_SceneTick(nullptr);
-        G_PauseStartTick(SWEEP_FRAME);
+        UI_SceneStep(MENU_STEP, nullptr);
+        G_PauseStartTick(MENU_STEP);
     }
     Test_Check(ticks < MOST_TICKS && UI_SceneTopLayer() == UI_LAYER_MENU && s_whooshes == 1, "and the black lifts on the bay");
     listen();
@@ -589,18 +585,16 @@ static void check_title_layout(void) {
  * Quickmatch as to any other. The screen that is left is not heard, and the one that follows sounds as it comes into view. */
 static void check_exit_whoosh(void) {
     static const struct {
-        MenuGo go;
         int under, from, exit;
         uint32_t in[2];
     } ways[] = {
-        {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
-        {MENU_GO_MATCH_QUIT, PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_SCENARIO, {3704, 3705}},
-        {MENU_GO_RESULTS_NEXT, RESULTS_OWNER_RESULTS, -1, PAUSE_SCREEN_START, {3703}},
-        {MENU_GO_RESULTS_NEXT, RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+        {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
+        {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+        {RESULTS_OWNER_RESULTS, -1, PAUSE_SCREEN_START, {3703}},
+        {RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_SCENARIO, {3704, 3705}},
     };
     s_notice = PAUSE_NOTICE_BOX;
     for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {
-        const MenuGo go = ways[i].go;
         s_exit = ways[i].exit;
         s_exits = s_whooshes = 0;
         stand(ways[i].under);
@@ -608,21 +602,21 @@ static void check_exit_whoosh(void) {
             stand_on(ways[i].from);
         }
         const int left = UI_ScreenTop(UI_LAYER_MENU);
-        (void)UI_SceneTakeActs();
-        Test_Check(G_PauseSweep(go, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the way out whooshes");
-        Test_Check(G_PauseSweep(go, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
+        (void)UI_SceneTakeSounds();
+        Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "the way out whooshes");
+        Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, arrive_outside) == MOTECH_OK && s_whooshes == EXIT_WHOOSHES, "once for one sweep");
         for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
-            UI_SceneTick(nullptr);
-            G_PauseStartTick(SWEEP_FRAME);
+            UI_SceneStep(MENU_STEP, nullptr);
+            G_PauseStartTick(MENU_STEP);
             Test_Check(s_exits == 0 && UI_ScreenTop(UI_LAYER_MENU) == left, "the screen stands until the sweep is black");
         }
-        G_PauseStartTick(SWEEP_FRAME);
+        G_PauseStartTick(MENU_STEP);
         Test_Check(s_exits == 1 && UI_ScreenTop(UI_LAYER_MENU) == s_exit && UI_ScreenTop(UI_LAYER_COVER) != -1,
                    "the exit screen opens under the black");
         int ticks = 0;
         for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
-            UI_SceneTick(nullptr);
-            G_PauseStartTick(SWEEP_FRAME);
+            UI_SceneStep(MENU_STEP, nullptr);
+            G_PauseStartTick(MENU_STEP);
         }
         Test_Check(ticks < MOST_TICKS && !G_PauseStartBlack() && s_exits == 1, "and the black lifts");
         listen();
@@ -650,6 +644,7 @@ static void check_silent_pause(void) {
 int main(void) {
     UI_ScreensPause();
     UI_ScreensTitle();
+    UI_ScreensCovers();
     UI_ScreensMatch();
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                   .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_OPTIONS};

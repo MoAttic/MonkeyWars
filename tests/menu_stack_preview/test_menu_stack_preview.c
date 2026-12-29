@@ -12,13 +12,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { DEF_MAX = 16, BOX_MAX = 64 };
 
@@ -74,19 +72,20 @@ static float scene_scale(const MwuiNode *root, float width, float height) {
 static void test_registration(void) {
     UI_ScreensTitle();
     static const int owners[] = {TITLE_OWNER_BOOT,       TITLE_OWNER_BACKDROP,   TITLE_OWNER_MAIN,
-                                 TITLE_OWNER_NEW_GAME,   TITLE_OWNER_PRESS,      TITLE_OWNER_PAIR,
-                                 TITLE_OWNER_MATCH_WIPE, TITLE_OWNER_UNPACK_WIPE};
+                                 TITLE_OWNER_NEW_GAME,   TITLE_OWNER_PRESS,      TITLE_OWNER_PAIR};
     assert(def_count == (int)(sizeof owners / sizeof owners[0]));
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         assert(find(owners[i]) != NULL);
     }
     assert(find(TITLE_OWNER_MAIN)->layer == UI_LAYER_MENU);
-    /* the wipe stands above the match start notice and lets it show through */
-    assert(find(TITLE_OWNER_MATCH_WIPE)->layer == UI_LAYER_COVER);
-    assert(find(TITLE_OWNER_MATCH_WIPE)->backdrop == UI_BACKDROP_CLEAR);
-    assert(find(TITLE_OWNER_UNPACK_WIPE)->layer == UI_LAYER_COVER);
-    assert(find(TITLE_OWNER_UNPACK_WIPE)->backdrop == UI_BACKDROP_CLEAR);
-    puts("ok: eight title screens register once each");
+    UI_ScreensCovers();
+    static const int covers[] = {COVER_OWNER_MATCH, COVER_OWNER_RESULTS, COVER_OWNER_BOOT};
+    assert(def_count == (int)(sizeof owners / sizeof owners[0] + sizeof covers / sizeof covers[0]));
+    for (size_t i = 0; i < sizeof covers / sizeof covers[0]; ++i) {
+        /* a cover stands above every other screen and lets it show through */
+        assert(find(covers[i])->layer == UI_LAYER_COVER && find(covers[i])->backdrop == UI_BACKDROP_CLEAR);
+    }
+    puts("ok: six title screens and three covers register once each");
 }
 
 static void test_descriptors(void) {
@@ -134,24 +133,17 @@ static void test_trees(void) {
 
 static void test_whoosh_cover(void) {
     const UI_ScreenDef *main_def = find(TITLE_OWNER_MAIN);
-    char want[16];
     int focus = -1;
-    assert(TitleWhoosh_Start(TITLE_EXIT_TITLE) == 1);
-    for (int tick = 0; tick < 5; ++tick) {
-        (void)TitleWhoosh_Step(SWEEP_FRAME, 0);
-    }
+    assert(menu_sweep_start(MENU_COVER_MAIN, MENU_SWEEP_MATCH));
     const MwuiNode *root = main_def->build(main_def->state, &focus);
-    assert(focus == TITLE_ID_NONE && root->child_count == 1 && root->children[0].kind == MWUI_IMAGE);
-    assert(root->children[0].silhouette == 1);
-    (void)snprintf(want, sizeof want, "whoosh_%02d", TitleWhoosh_Picture());
-    assert(strcmp(root->children[0].text_key, want) == 0);
-    while (TitleWhoosh_Phase() == TITLE_WHOOSH_SWEEP) {
-        (void)TitleWhoosh_Step(SWEEP_FRAME, 0);
+    /* One node draws the sweep as it stands at each render, so the page is built once for the whole of it. */
+    assert(root == UI_CoverTree(MENU_COVER_MAIN) && focus == TITLE_ID_NONE && root->child_count == 1);
+    assert(root->children[0].kind == MWUI_FILL && root->children[0].sweep == MENU_COVER_MAIN + 1);
+    while (menu_sweep_step(MENU_COVER_MAIN, MENU_STEP) == MENU_SWEEP_RUNS) {
+        assert(main_def->build(main_def->state, &focus) == root);
     }
-    root = main_def->build(main_def->state, &focus);
-    assert(menu_sweep_done(MENU_SWEEP_MATCH, TitleWhoosh_Seconds()) && focus == TITLE_ID_NONE);
-    assert(root->child_count == 1 && root->children[0].kind == MWUI_FILL);
-    TitleWhoosh_Reset();
+    assert(main_def->build(main_def->state, &focus) == root && focus == TITLE_ID_NONE);
+    menu_sweep_reset(MENU_COVER_MAIN);
     root = main_def->build(main_def->state, &focus);
     assert(focus == TITLE_ID_MAIN_TRIALS && root->child_count > 1);
     {
@@ -199,25 +191,23 @@ static void test_cartridge_words(void) {
     puts("ok: title words are cartridge strings");
 }
 
-/* The press prompt breathes over the 30 Hz game ticks without a jump, whatever rate the pictures come at. */
+/* The press prompt breathes without a jump, whatever rate the pictures come at and wherever they stand in a tick. */
 static void test_prompt_rates(void) {
     static const int rates[] = {37, 984};
-    enum { TICK_RATE = 30, SECONDS = 3 };
+    enum { TICK_RATE = 60, SECONDS = 3 };
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
         const int rate = rates[i];
-        /* One tick moves the cosine by one share of its period, which moves the opacity by at most this much. */
-        const float most = (100.0f / 255.0f) * (float)(6.283185307179586 / TITLE_PROMPT_PERIOD_TICKS) * (float)TICK_RATE /
-                               (float)rate + 1e-4f;
+        const float most = (100.0f / 255.0f) * (float)(6.283185307179586 / TITLE_PROMPT_PERIOD_SECONDS) / (float)rate + 1e-4f;
         int ticks = 0;
         TitlePrompt_Reset();
         float last = TitlePrompt_Alpha();
         float low = last, high = last;
         for (int frame = 1; frame <= SECONDS * rate; ++frame) {
             while (ticks < frame * TICK_RATE / rate) {
-                (void)TitlePrompt_Tick();
+                TitlePrompt_Step(1.0 / TICK_RATE);
                 ++ticks;
             }
-            TitlePrompt_PhaseSet((double)(frame * TICK_RATE % rate) / rate);
+            menu_lag_set((1.0 - (double)(frame * TICK_RATE % rate) / rate) / TICK_RATE);
             const float alpha = TitlePrompt_Alpha();
             assert(fabsf(alpha - last) <= most);
             last = alpha;
@@ -226,7 +216,7 @@ static void test_prompt_rates(void) {
         }
         assert(low >= 0.196f - 1e-3f && low < 0.21f && high <= 0.981f && high > 0.97f);
     }
-    TitlePrompt_PhaseSet(1.0);
+    menu_lag_set(0.0);
     TitlePrompt_Reset();
     puts("ok: the press prompt fades evenly at 37 Hz and 984 Hz");
 }

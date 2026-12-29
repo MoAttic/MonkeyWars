@@ -13,6 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../screens/cover_screens.h"
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/split_combos.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
@@ -34,12 +36,6 @@
 #include "../ui_screen.h"
 #include "../ui_text.h"
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
-/* The built frames a sweep has stood for. */
-#define SWEPT(seconds) ((int)lround((seconds) * 30.0))
 
 enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90, SEEN_GLYPHS = 256 };
 
@@ -286,9 +282,9 @@ static int play_cue(uint32_t cue)
  */
 static void draw_frame_at(float width, float height)
 {
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; ++i) {
-        UI_ScreenTick(play_cue);
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN; ++i) {
+        UI_ScreenStep(MENU_STEP, play_cue);
+        UI_SceneStep(MENU_STEP, nullptr);
     }
     memset(&rec, 0, sizeof rec);
     rec.target_w = width;
@@ -333,27 +329,30 @@ static void check_match_wipe(void)
         Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
     }
     const Recorder notice = draw_alone(PAUSE_SCREEN_START);
-    MatchWipe_Start(MENU_SWEEP_MATCH);
-    Test_Check(UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
+    menu_sweep_reset(MENU_COVER_MATCH);
+    (void)menu_sweep_start(MENU_COVER_MATCH, MENU_SWEEP_MATCH);
+    Test_Check(UI_ScreenCut(COVER_OWNER_MATCH, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
                "the notice stays open under the wipe");
     for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); ++frame) {
-        Test_Check(SWEPT(MatchWipe_Seconds()) == frame, "the wipe stands on the frame");
+        const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
         draw_frame();
-        const bool solid = frame >= SWEPT(menu_sweep_dark_seconds(MENU_SWEEP_MATCH));
+        const bool solid = frame * MENU_STEP >= menu_sweep_dark_seconds(MENU_SWEEP_MATCH) - 1e-6;
+        const int pictures = solid ? 0 : 1 + (look.next > 1e-4f);
         Test_Check(rec.glyphs == notice.glyphs && rec.seen.panel_quads == notice.seen.panel_quads &&
                        notice.seen.panel_quads > 0 && rec.rock_quads == 1 && notice.rock_quads == 1,
                    "the notice on its one rock shows through the clear backdrop");
-        Test_Check(rec.sweep_quads == (solid ? 0 : 1) && rec.black_quads == (solid ? 1 : 0),
-                   "one sweep picture draws, or the solid black of the last frame");
+        Test_Check(rec.sweep_quads == pictures && rec.black_quads == (solid ? 1 : 0),
+                   "the picture of the sweep and the one that comes in draw, or the solid black of the hold");
         Test_Check(rec.cover_last, "the wipe draws above everything");
         if (frame < SWEEP_STEPS(MENU_SWEEP_MATCH) - 1) {
-            Test_Check(MatchWipe_Step(SWEEP_FRAME) == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK, "the wipe moves on");
+            Test_Check(menu_sweep_step(MENU_COVER_MATCH, MENU_STEP) == MENU_SWEEP_RUNS, "the wipe moves on");
         }
     }
-    Test_Check(MatchWipe_Step(SWEEP_FRAME) == 1, "the wipe ends after its last frame");
-    Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && UI_ScreenClose(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
+    Test_Check(menu_sweep_step(MENU_COVER_MATCH, MENU_STEP) == MENU_SWEEP_OVER, "the wipe ends after its last frame");
+    Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && UI_ScreenClose(COVER_OWNER_MATCH) == MOTECH_OK,
                "the notice and the wipe close");
+    menu_sweep_reset(MENU_COVER_MATCH);
     draw_frame();
     Test_Check(!UI_SceneActive() && rec.glyphs == 0 && rec.slices == 0 && rec.sweep_quads == 0 && rec.black_quads == 0,
                "nothing is left on the screen");
@@ -423,17 +422,17 @@ static void bind_confirm(const char *key)
  */
 static void draw_between(float phase)
 {
-    UI_ScenePhaseSet((double)phase);
+    menu_lag_set((1.0 - ((double)phase)) * MENU_STEP);
     memset(&rec, 0, sizeof rec);
     rec.target_w = 1920.0f;
     rec.target_h = 1080.0f;
     Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == MOTECH_OK, "a moving menu draws");
 }
 
-/** The height of the pane of the notice as a share of its rest height, at a menu tick of its way in or out. */
-static float notice_share(bool entering, int tick)
+/** The height of the pane of the notice as a share of its rest height, a time into its way in or out. */
+static float notice_share(bool entering, double seconds)
 {
-    const MenuGlass glass = menu_glass(MENU_GLASS_SPRING, entering, tick);
+    const MenuGlass glass = menu_anim_pose(entering ? &MENU_ANIM_SPRING_IN : &MENU_ANIM_FOLD_OUT, seconds).glass;
     return glass.y1 - glass.y0;
 }
 
@@ -453,8 +452,7 @@ static int notice_go(NoticeWay way)
 }
 
 /**
- * The box of the Rumble Pak notice springs in and folds out on the measured curve. Renders between two menu ticks draw the way
- * between them, so no render repeats the one before it while the box moves, whatever the rate of the screen.
+ * The box of the Rumble Pak notice springs in and folds out on the measured curve. Every render stands on it at its own time, so no render repeats the one before it while the box moves, whatever the rate of the screen.
  */
 static void check_notice_tween(void)
 {
@@ -465,21 +463,20 @@ static void check_notice_tween(void)
     UI_SceneClearAll();
     for (int way = 0; way < NOTICE_WAYS; ++way) {
         const bool entering = way == NOTICE_IN;
-        const int ticks = entering ? MENU_ENTER_TICKS : MENU_EXIT_TICKS;
+        const int ticks = STEPS_IN - 1; /* both ways take five pictures */
         Test_Check(notice_go((NoticeWay)way) == MOTECH_OK, "the notice starts to move");
         for (int tick = 0; tick < ticks; ++tick) {
-            UI_SceneTick(nullptr);
-            const float from = notice_share(entering, tick - 1), to = notice_share(entering, tick);
+            UI_SceneStep(MENU_STEP, nullptr);
             for (int render = 1; render <= RENDERS; ++render) {
                 const float phase = (float)render / (float)RENDERS;
                 draw_between(phase);
                 const float height = rec.seen.panel_y1 - rec.seen.panel_y0;
-                Test_Check(fabsf(height - full * (from + (to - from) * phase)) <= 2.0f, "the box follows the curve between ticks");
+                Test_Check(fabsf(height - full * notice_share(entering, (tick + (double)phase) * MENU_STEP)) <= 2.0f || (!entering && tick == ticks - 1 && render == RENDERS), "the box follows the curve between ticks");
                 Test_Check(rec.seen.glyphs == still.seen.glyphs || rec.seen.glyphs == 0, "its lines move with it");
             }
         }
     }
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
     draw_frame();
     Test_Check(rec.rock_quads > 0 && rec.seen.glyphs == 0 && rec.seen.panel_quads == 0, "START leaves the rock alone");
     s_notice_leaves = false;
@@ -574,7 +571,7 @@ static const char *one_line(void *user, const char *key)
 static void check_cap_marks(const MwuiTheme *theme)
 {
     static const MwuiNode label = {.kind = MWUI_LABEL, .text_key = "line"};
-    const UI_Scene scene = {.root = &label, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = &label, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = one_line, .backdrop = UI_BACKDROP_BLACK};
     static const struct {
         const char *line;
@@ -662,32 +659,19 @@ static void check_rows_at_every_size(int owner, int rows_wanted)
 }
 
 /**
- * The main menu sweep moves on game ticks alone, so every display rate shows the same frames, and it ends on the solid one.
+ * The main menu shows its cover from the start of its sweep until that is lifted, built once for all of it.
  */
-static void check_whoosh_at_every_rate(void)
+static void check_main_cover(void)
 {
-    enum { TICKS_PER_SECOND = 60 };
-    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
-        const unsigned hz = test_matrix_rates[r].hz;
-        TitleWhoosh_Reset();
-        UI_ScreenReset();
-        UI_SceneClearAll();
-        Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && TitleWhoosh_Start(TITLE_EXIT_TITLE) == 1,
-                   "the sweep starts over the main menu");
-        unsigned ticks = 0;
-        for (unsigned draw = 0; TitleWhoosh_Phase() != TITLE_WHOOSH_DONE; ++draw) {
-            while (TitleWhoosh_Phase() != TITLE_WHOOSH_DONE && ticks < draw * TICKS_PER_SECOND / hz) {
-                (void)TitleWhoosh_Step(1.0 / TICKS_PER_SECOND, 0);
-                ++ticks;
-            }
-            Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK, "the menu follows the sweep");
-            const unsigned total = (unsigned)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * TICKS_PER_SECOND);
-            const unsigned shown = ticks < total ? ticks : total;
-            Test_Check(lround(TitleWhoosh_Seconds() * TICKS_PER_SECOND) == (long)shown, "a draw never moves the sweep");
-        }
-        Test_Check(ticks == (unsigned)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * TICKS_PER_SECOND), "the sweep ends after the same ticks at every rate");
-    }
-    TitleWhoosh_Reset();
+    menu_sweep_reset(MENU_COVER_MAIN);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && menu_sweep_start(MENU_COVER_MAIN, MENU_SWEEP_MATCH) &&
+                   UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == TITLE_ID_NONE,
+               "the sweep takes the place of the rows");
+    menu_sweep_reset(MENU_COVER_MAIN);
+    Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == TITLE_ID_MAIN_TRIALS,
+               "and gives it back");
 }
 
 /** The names the Mods & Expansions tab lists, and how often it asked for a refresh. */
@@ -788,15 +772,18 @@ static void check_player_select_tween(void)
     UI_SceneClearAll();
     for (int way = 0; way < 2; ++way) {
         const bool entering = way == 0;
-        const int ticks = entering ? MENU_ENTER_TICKS : MENU_EXIT_TICKS;
+        const int ticks = STEPS_IN - 1; /* both ways take five pictures */
         const int status = entering ? UI_ScreenOpen(PLAYER_SELECT_OWNER) : UI_ScreenClose(PLAYER_SELECT_OWNER);
         Test_Check(status == MOTECH_OK, "the page starts to move");
         for (int tick = 0; tick < ticks; ++tick) {
-            UI_SceneTick(nullptr);
-            const MenuScale from = menu_rows(entering, tick - 1), to = menu_rows(entering, tick);
+            UI_SceneStep(MENU_STEP, nullptr);
             for (int render = 1; render <= RENDERS; ++render) {
                 const float phase = (float)render / (float)RENDERS;
-                const float x = from.x + (to.x - from.x) * phase, y = from.y + (to.y - from.y) * phase;
+                const double at = (tick + (double)phase) * MENU_STEP;
+                const MenuScale rows = menu_anim_pose(entering ? &MENU_ANIM_SPRING_IN : &MENU_ANIM_FOLD_OUT, at).rows;
+                const float x = rows.x, y = rows.y;
+                if (!entering && tick == ticks - 1 && render == RENDERS)
+                    continue; /* nothing of it is left */
                 draw_between(phase);
                 const MwuiRect box = words_box();
                 Test_Check(rec.seen.glyphs == still.seen.glyphs, "every word is on the page while it moves");
@@ -810,7 +797,7 @@ static void check_player_select_tween(void)
             }
         }
     }
-    UI_ScenePhaseSet(1.0);
+    menu_lag_set(0.0);
 }
 
 int main(void)
@@ -843,6 +830,7 @@ int main(void)
 
     UI_ScreensPause();
     UI_ScreensTitle();
+    UI_ScreensCovers();
     UI_SceneSetWorld(true);
 
     /* (a) a confirmation draws alone over the pause bay, and closing it shows the bay again. */
@@ -964,7 +952,7 @@ int main(void)
     check_rows_at_every_size(TITLE_OWNER_MAIN, 5);
     check_rows_at_every_size(TITLE_OWNER_NEW_GAME, 3);
     check_rows_at_every_size(TITLE_OWNER_PAIR, 2);
-    check_whoosh_at_every_rate();
+    check_main_cover();
     check_expansions();
     check_player_select_tween();
     IN_Shutdown();

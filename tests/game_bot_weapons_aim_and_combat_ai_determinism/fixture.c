@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "ui/menu_transition.h"
 #include "fixture.h"
 
 #include "COMMON/ACTORREC.H"
@@ -44,8 +45,9 @@ void **Cache_AllocateResource(int group, int size, int kind, char *name) {
     return &playerMemory;
 }
 
-int ResultsSweep_Active(void) {
-    return 0;
+MenuSweepStage menu_sweep_stage(MenuCover cover) {
+    (void)cover;
+    return MENU_SWEEP_IDLE;
 }
 
 void Bots_Start(BotSetup setup) {

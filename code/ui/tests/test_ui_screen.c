@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/COMMON/FIXED_STEP.H"
@@ -164,15 +165,15 @@ static int g_cue_open_frame = -1, g_cue_close_frame = -1;
  */
 static int play_stub(uint32_t cue)
 {
-    if (cue == menu_cue(MENU_ACT_OPEN)) {
+    if (cue == MENU_SOUND_OPEN) {
         ++g_cue_open;
         g_cue_open_frame = g_frame;
     }
-    if (cue == menu_cue(MENU_ACT_CLOSE)) {
+    if (cue == MENU_SOUND_CLOSE) {
         ++g_cue_close;
         g_cue_close_frame = g_frame;
     }
-    if (cue == menu_cue(MENU_ACT_TICK))
+    if (cue == MENU_SOUND_TICK)
         ++g_cue_move;
     return g_cue_refuse ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
@@ -185,7 +186,7 @@ static int settle(void)
 {
     int status = MOTECH_OK;
     for (int tick = 0; tick < 40; ++tick) {
-        const int stepped = UI_ScreenTick(play_stub);
+        const int stepped = UI_ScreenStep(MENU_STEP, play_stub);
         if (status == MOTECH_OK)
             status = stepped;
     }
@@ -218,7 +219,7 @@ static int host_frame(HostClock *clock, unsigned hz)
 static int built_frame(void)
 {
     ++g_frame;
-    return UI_ScreenTick(play_stub);
+    return UI_ScreenStep(MENU_STEP, play_stub);
 }
 
 /**
@@ -257,17 +258,17 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
         ++frames;
         for (int due = host_frame(&clock, rate->hz); due > 0 && !(g_frame > 0 && UI_SceneSettled(UI_LAYER_MENU)); --due) {
             Test_Check(built_frame() == MOTECH_OK, "a frame of the switch ticks");
-            if (g_frame == 3 || g_frame == MWUI_CLOSE_TICKS + 1) {
+            if (g_frame == 3 || g_frame == STEPS_OUT + 1) {
                 Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
                            "a press during the close or the hold is dropped");
                 ++dropped;
             }
         }
     }
-    const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
+    const int span = STEPS_OUT + STEPS_BARE + STEPS_IN;
     Test_Check(g_frame == span && span == 13, "the switch takes 13 built frames at the rate");
     Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 8 &&
-                   g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
+                   g_cue_open_frame - g_cue_close_frame == 1 + STEPS_OUT + STEPS_BARE - 1,
                "the close sound comes first and the queued open sound fires seven frames later");
     Test_Check(g_cue_move == 0, "a switch sounds no cursor");
     /* the wall time: 13 frames at 30 a second, 433 ms, to within one host frame */
@@ -392,7 +393,7 @@ static void reach(Before before)
     }
     Test_Check(UI_ScreenOpen(OWNER_BAR) == MOTECH_OK, "a change queues");
     if (before == BEFORE_HOLDING)
-        for (int i = 0; i < MWUI_CLOSE_TICKS + 1; ++i)
+        for (int i = 0; i < STEPS_OUT + 1; ++i)
             (void)built_frame();
 }
 
@@ -485,7 +486,7 @@ static void check_refused_input(void)
                    "a point that is no finite number is refused");
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, -1, 0.0f, 0.0f) == MOTECH_ERR_INVALID && g_actions == actions,
                "a negative seat is refused and nothing is routed");
-    Test_Check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID, "a tick with no seam is refused");
+    Test_Check(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID, "a tick with no seam is refused");
     char why[4] = "zzz";
     Test_Check(UI_ScreenCheck(nullptr, why, sizeof why) == MOTECH_ERR_INVALID && strcmp(why, "scr") == 0,
                "a reason is cut to its buffer");
@@ -580,9 +581,11 @@ static void check_pause_opens_in_silence(void)
 static void check_screen_types(void)
 {
     const UI_ScreenType *const types[] = {&UI_SCREEN_BOOT,  &UI_SCREEN_BACKDROP, &UI_SCREEN_PROMPT, &UI_SCREEN_MENU,
-                                          &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_WIPE,
+                                          &UI_SCREEN_PAUSE, &UI_SCREEN_CONSOLE, &UI_SCREEN_DIALOG,   &UI_SCREEN_COVER,
                                           &UI_SCREEN_NOTICE, &UI_SCREEN_OPTIONS, &UI_SCREEN_RESULTS, &UI_SCREEN_BOTS,
-                                          &UI_SCREEN_FIGHTERS, &UI_SCREEN_RACKS, &UI_SCREEN_MAP,     &UI_SCREEN_MEDALS};
+                                          &UI_SCREEN_FIGHTERS, &UI_SCREEN_RACKS, &UI_SCREEN_MAP,     &UI_SCREEN_MEDALS,
+                                          &UI_SCREEN_MAIN, &UI_SCREEN_OPTIONS_STEEL, &UI_SCREEN_PAUSE_DIALOG,
+                                          &UI_SCREEN_NOTICE_STEEL};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&
@@ -592,8 +595,11 @@ static void check_screen_types(void)
                    cells[MOTECH_UI_REGION_LEFT].w == 200.0f && cells[MOTECH_UI_REGION_RIGHT].w == 52.0f,
                "the console rails scale with the surface");
     UI_ScreenType bad = UI_SCREEN_MENU;
-    bad.page = MENU_PAGE_KINDS;
-    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "an unknown page family is refused");
+    bad.out_anim = &MENU_ANIM_DOORS_OUT;
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type that comes as glass and goes as steel is refused");
+    bad = UI_SCREEN_MENU;
+    bad.in_anim = nullptr;
+    Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type with no way in is refused");
     bad = UI_SCREEN_MENU;
     bad.slot_count = 0;
     Test_Check(UI_ScreenTypeCheck(&bad) == MOTECH_ERR_INVALID, "a type with no slot is refused");
@@ -603,6 +609,10 @@ static void check_screen_types(void)
     const UI_ScreenDef untyped = {.owner = OWNER_UNTYPED, .layer = UI_LAYER_MENU, .name = "untyped", .build = build_side,
                                   .text = echo};
     Test_Check(UI_ScreenRegister(&untyped) == MOTECH_ERR_INVALID, "a definition with no screen type is refused");
+    UI_ScreenDef framed = untyped;
+    framed.type = &UI_SCREEN_MENU;
+    framed.console_type = &UI_SCREEN_OPTIONS;
+    Test_Check(UI_ScreenRegister(&framed) == MOTECH_ERR_INVALID, "a console type that slides no steel is refused");
 }
 
 /**
@@ -695,7 +705,7 @@ int main(void)
     const int open_cues_before = g_cue_open;
     Test_Check(UI_ScreenRefresh(OWNER_MAIN) == MOTECH_OK && g_builds == builds_before + 1 &&
                    UI_SceneFocus(UI_LAYER_MENU) == focus_before && UI_SceneSettled(UI_LAYER_MENU) &&
-                   UI_ScreenTick(play_stub) == MOTECH_OK && g_cue_open == open_cues_before,
+                   UI_ScreenStep(MENU_STEP, play_stub) == MOTECH_OK && g_cue_open == open_cues_before,
                "a refresh rebuilds the tree in place, keeps the focus and stays settled");
     Test_Check(UI_ScreenRefresh(OWNER_SIDE) == MOTECH_ERR_NOT_FOUND, "a refresh of a screen that is not open is refused");
 

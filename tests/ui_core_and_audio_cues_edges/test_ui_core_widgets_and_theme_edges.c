@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -15,7 +16,6 @@
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
-#include "ui/mwui_transition.h"
 #include "ui/name_entry.h"
 #include "ui/prompt_marks.h"
 #include "ui/steel_caps.h"
@@ -28,7 +28,7 @@
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
 
-enum { MENU_RATE = 30, HUGE_TEXT = 100000 };
+enum { HUGE_TEXT = 100000 };
 
 static const int k_rates[] = {1, 37, 984};
 static const float k_views[][2] = {{1.0f, 1.0f}, {1337.0f, 777.0f}, {419.0f, 1999.0f}};
@@ -100,49 +100,28 @@ static void check_fade(void) {
     CHECK(UI_FadeEmit(&k_renderer, 1.0f, 1.0f) == MOTECH_OK && g_quads == 0);
 }
 
-static void check_panel(MwuiPose pose) {
-    CHECK(pose.rows.x >= 0.0f && pose.rows.x <= 1.0f);
-    CHECK(pose.rows.y >= 0.0f && pose.rows.y <= 1.201f);
+static void check_panel(MenuView view) {
+    CHECK(view.pose.rows.x >= 0.0f && view.pose.rows.x <= 1.0f);
+    CHECK(view.pose.rows.y >= 0.0f && view.pose.rows.y <= 1.201f);
 }
 
 static void check_transition(void) {
-    CHECK(mwui_transition_init(nullptr, MWUI_MOTION_SPRING) == MOTECH_ERR_INVALID);
-    mwui_transition_show(nullptr);
-    CHECK(mwui_transition_open(nullptr) == 0 && mwui_transition_close(nullptr) == 0);
-    CHECK(mwui_transition_step(nullptr) == 0 && !mwui_transition_pose(nullptr).visible);
-
     for (size_t r = 0; r < COUNT(k_rates); r++) {
-        MwuiTransition now;
-        CHECK(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK);
-        CHECK(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
-              mwui_transition_open(&now) == 0);
-        int ticked = 0;
+        MenuRun now;
+        menu_run_init(&now, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
+        CHECK(menu_run_open(&now, MENU_SOUND_OPEN) && !menu_run_open(&now, MENU_SOUND_OPEN));
         for (int frame = 0; frame <= 2 * k_rates[r]; frame++) {
-            const double ticks = (double)frame * MENU_RATE / (double)k_rates[r];
-            for (; ticked < (int)ticks; ticked++) {
-                (void)mwui_transition_step(&now);
-            }
-            check_panel(mwui_transition_pose(&now));
+            (void)menu_run_step(&now, 1.0 / (double)k_rates[r]);
+            check_panel(menu_run_view(&now, 0.0));
         }
-        const MwuiPose open = mwui_transition_pose(&now);
-        CHECK(open.visible && !open.moving && open.rows.x == 1.0f && open.rows.y == 1.0f);
-        CHECK(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND &&
-              mwui_transition_close(&now) == 0);
-        for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) {
-            check_panel(mwui_transition_pose(&now));
-            (void)mwui_transition_step(&now);
+        const MenuView open = menu_run_view(&now, 0.0);
+        CHECK(open.visible && !open.moving && open.pose.rows.x == 1.0f && open.pose.rows.y == 1.0f);
+        CHECK(menu_run_close(&now, MENU_SOUND_CLOSE) && !menu_run_close(&now, MENU_SOUND_CLOSE));
+        for (int step = 0; step < STEPS_OUT; step++) {
+            check_panel(menu_run_view(&now, 0.0));
+            (void)menu_run_step(&now, MENU_STEP);
         }
-        CHECK(!mwui_transition_pose(&now).visible);
-    }
-
-    MwuiTransition b;
-    CHECK(mwui_transition_init(&b, MWUI_MOTION_SPRING) == MOTECH_OK);
-    mwui_transition_show(&b);
-
-    static const int wild[] = {INT_MIN, -1, MWUI_MOTION_COUNT, INT_MAX};
-    for (size_t i = 0; i < COUNT(wild); i++) {
-        CHECK(mwui_transition_init(&b, (MwuiMotion)hostile(wild[i])) == MOTECH_ERR_INVALID);
-        CHECK(mwui_transition_pose(&b).visible);
+        CHECK(!menu_run_view(&now, 0.0).visible);
     }
 }
 
@@ -521,7 +500,7 @@ static void check_screens(void) {
     CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, -1, 0, 0) == MOTECH_ERR_INVALID);
     CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, 0, NAN, 0) == MOTECH_ERR_INVALID);
     CHECK(UI_ScreenInput(MWUI_IN_ACCEPT, INT_MAX, 0, 0) == MOTECH_ERR_NOT_FOUND);
-    CHECK(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID);
+    CHECK(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID);
     CHECK(UI_ScreenPointer(nullptr, 0, 0) == MOTECH_ERR_NOT_FOUND);
 }
 

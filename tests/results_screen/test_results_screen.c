@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui/menu_motion.h"
+#include "ui/screens/cover_screens.h"
 #include "motech/gamemode.h"
 #include "motech/status.h"
 #include "split_combos.h"
@@ -39,10 +39,6 @@
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
 #endif
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { MAX_DEFS = 16 };
 
@@ -192,6 +188,7 @@ int prompt_confirm_input(char *out, size_t capacity) {
 static void registered(void) {
     if (s_def_count == 0) {
         UI_ScreensResults();
+    UI_ScreensCovers();
         UI_ScreensMatch();
     }
     Test_Check(s_def_count > 0, "the screens register");
@@ -977,60 +974,17 @@ static void arena_page(void) {
     setup_prompt();
 }
 
-/** The sweep steps on game ticks alone: any display rate shows the frame of the tick and ends after the same ticks. */
-static void sweep_at_every_rate(void) {
-    enum { TICKS_PER_SECOND = 60 };
-    seat(2);
-    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; r++) {
-        const unsigned hz = test_matrix_rates[r].hz;
-        unsigned ticks = 0;
-        ResultsSweep_Start();
-        for (unsigned draw = 0; ResultsSweep_Active(); draw++) {
-            while (ResultsSweep_Active() && ticks < draw * TICKS_PER_SECOND / hz) {
-                (void)ResultsSweep_Step(1.0 / TICKS_PER_SECOND);
-                ticks++;
-            }
-            if (ResultsSweep_Active()) {
-                int focus = 0;
-                (void)build(RESULTS_OWNER_WIPE, &focus);
-                Test_Check(lround(ResultsSweep_Seconds() * TICKS_PER_SECOND) == (long)ticks, "a draw never moves the sweep");
-            }
-        }
-        Test_Check(ticks == (unsigned)lround(menu_sweep_seconds(MENU_SWEEP_MATCH) * TICKS_PER_SECOND), "the sweep ends after the same ticks at every rate");
-        Test_Check(ResultsSweep_Step(SWEEP_FRAME) == 0 && ResultsSweep_Seconds() == 0.0, "a step with no sweep does nothing");
-    }
-}
-
-/** The image 103 sweep covers the finished match one node a built frame and stands solid black for half a second. */
+/** The sweep over a finished match is a cover of its own: one node that draws the sweep over the whole match. */
 static void sweep(void) {
     int focus = 0;
     seat(2);
-    Test_Check(ResultsSweep_Active() == 0, "no sweep before the match ends");
-    const UI_ScreenDef *wipe = def_of(RESULTS_OWNER_WIPE);
-    Test_Check(wipe->backdrop == UI_BACKDROP_CLEAR && wipe->layer == UI_LAYER_COVER, "the sweep lies over the match");
-    ResultsSweep_Start();
-    Test_Check(SWEEP_STEPS(MENU_SWEEP_MATCH) == 26, "11 built frames darken and 15 stand black");
-    for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
-        Test_Check(ResultsSweep_Active() == 1 && lround(ResultsSweep_Seconds() * 30.0) == frame, "the sweep shows its frame");
-        const MwuiNode *root = build(RESULTS_OWNER_WIPE, &focus);
-        Test_Check(root->child_count == 1, "the sweep is one node");
-        if (frame < 11) {
-            const MwuiNode *image = &root->children[0];
-            Test_Check(image->kind == MWUI_IMAGE && image->silhouette == 1, "the sweep frame is a silhouette");
-            Test_Check(image->fit == MWUI_FIT_COVER, "the sweep covers the target");
-            char name[16];
-            (void)snprintf(name, sizeof name, "whoosh_%02d", menu_sweep_picture(MENU_SWEEP_MATCH, ResultsSweep_Seconds()));
-            Test_Check(strcmp(image->text_key, name) == 0, "the sweep names its frame image");
-        } else {
-            Test_Check(root->children[0].kind == MWUI_FILL, "the sweep ends solid black");
-        }
-        Test_Check(focus == 0, "nothing focuses during the sweep");
-        (void)ResultsSweep_Step(SWEEP_FRAME);
-    }
-    Test_Check(ResultsSweep_Active() == 0, "the sweep ends after its last frame");
+    const UI_ScreenDef *cover = def_of(COVER_OWNER_RESULTS);
+    Test_Check(cover->backdrop == UI_BACKDROP_CLEAR && cover->layer == UI_LAYER_COVER, "the sweep lies over the match");
+    const MwuiNode *root = build(COVER_OWNER_RESULTS, &focus);
+    Test_Check(root->child_count == 1 && root->children[0].kind == MWUI_FILL && root->children[0].sweep == MENU_COVER_RESULTS + 1 && focus == 0,
+               "it is one node, and nothing focuses under it");
     const MwuiNode *page = build(RESULTS_OWNER_RESULTS, &focus);
     Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page holds its rows");
-    sweep_at_every_rate();
 }
 
 /** Strings that do not end refuse the pages, no key or focus answers nothing, and extreme numbers show whole. */

@@ -4,6 +4,8 @@
  * and the screen stack are stand ins that note their calls. */
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -20,10 +22,6 @@
 #include "ui/ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsFrameTick(double seconds);
@@ -75,13 +73,14 @@ int UI_ScreenClose(int owner)
 int UI_ScreenCut(int owner, UI_CutHow how)
 {
     (void)how;
-    s_cuts += owner == RESULTS_OWNER_WIPE;
+    s_cuts += owner == COVER_OWNER_RESULTS;
     return MOTECH_OK;
 }
 
 int UI_ScreenRefresh(int owner)
 {
-    Test_Check(owner == RESULTS_OWNER_WIPE, "only the sweep is rebuilt");
+    (void)owner;
+    Test_Check(false, "no page is built again under the sweep");
     return MOTECH_OK;
 }
 
@@ -102,10 +101,10 @@ static void open_results(void)
     Frontend_InitMatchResultsMenu();
     Test_Check(s_cuts == cuts + 1 && s_cue == 3715, "the whoosh sweeps the finished match");
     for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); frame++) {
-        G_ResultsFrameTick(SWEEP_FRAME);
+        G_ResultsFrameTick(MENU_STEP);
         Test_Check(s_opens == opens, "no page opens under the sweep");
     }
-    G_ResultsFrameTick(SWEEP_FRAME);
+    G_ResultsFrameTick(MENU_STEP);
     Test_Check(s_opens == opens + 1, "the page opens when the sweep ends");
 }
 

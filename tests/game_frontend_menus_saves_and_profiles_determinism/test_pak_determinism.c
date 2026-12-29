@@ -5,6 +5,7 @@
  * gets its players, a name is edited and saved, a trial loads that player, the profile goes back to
  * the card, and the pages lay out at the window size. Character select is a stand in.
  */
+#include "../test_menu_steps.h"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/MENU_SEAM.H"
@@ -83,7 +84,7 @@ static void act(Det *det, const DetInput *input, MwuiActionKind kind, int row, i
     det_poison_stack(input->fill);
     det_int(det, G_MenuPakAction(PLAYER_SELECT_OWNER, &action));
     for (int tick = 0; tick < input->hz / TICKS_PER_SECOND_DIVISOR; tick++) {
-        Test_Check(UI_ScreenTick(silent) == MOTECH_OK, "the menus tick");
+        Test_Check(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK, "the menus tick");
     }
     record_state(det);
 }

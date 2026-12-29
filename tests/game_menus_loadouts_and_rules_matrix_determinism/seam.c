@@ -8,15 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
+#include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "harness.h"
 #include "sys/sys_engine.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219 };
 
@@ -50,7 +48,7 @@ int UI_ScreenOpen(int owner) {
 
 int UI_ScreenClose(int owner) {
     /* The wipe is a cover of its own layer, which this stack does not hold. */
-    if (owner == TITLE_OWNER_MATCH_WIPE) {
+    if (owner == COVER_OWNER_MATCH) {
         return MOTECH_OK;
     }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == owner, "a page closes only itself");
@@ -211,9 +209,9 @@ void Harness_Fresh(int fill, uint32_t seed) {
         Cache_FreeMemory(g_equipmentAndResultsScreen);
         g_equipmentAndResultsScreen = nullptr;
     }
-    Test_Check(!MatchWipe_Active(), "no run ends in the middle of a wipe");
+    Test_Check(menu_sweep_stage(MENU_COVER_MATCH) != MENU_SWEEP_RUNS, "no run ends in the middle of a wipe");
     g_gameSession.mode = TRANSITION_MODE;
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
 
     s_fill = fill;
     s_draw = seed;

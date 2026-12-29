@@ -8,6 +8,7 @@ add_executable(test_results_quit test_results_quit.c
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c"
     "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_seat/cast_fake.c")
 target_include_directories(test_results_quit PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_results_quit PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -18,6 +19,6 @@ if(RAGE_SANITIZERS)
     target_link_options(test_results_quit PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(test_results_quit PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_results_quit PRIVATE motech_core)
+target_link_libraries(test_results_quit PRIVATE motech_core m)
 add_test(NAME results_quit COMMAND test_results_quit)
 set_tests_properties(results_quit PROPERTIES LABELS unit TIMEOUT 10)

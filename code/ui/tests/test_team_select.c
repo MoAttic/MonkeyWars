@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "ui_test_pack.h"
@@ -180,8 +181,8 @@ static void open_page(void) {
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(TeamSelect_HoldPage(&s_game) == MOTECH_OK && UI_ScreenOpen(TEAM_SELECT_OWNER) == MOTECH_OK, "the page opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-        UI_SceneTick(nullptr);
+    for (int i = 0; i < 2 * STEPS_IN; i++)
+        UI_SceneStep(MENU_STEP, nullptr);
     draw_page();
 }
 

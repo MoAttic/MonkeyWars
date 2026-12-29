@@ -17,7 +17,7 @@
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
-#include "ui/mwui_transition.h"
+#include "ui/menu_transition.h"
 #include "ui/prompt_line.h"
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
@@ -369,50 +369,41 @@ static void theme_audit(void) {
 /* ---- lifecycle ---- */
 
 static void transitions(void) {
-    for (int motion = MWUI_MOTION_SPRING; motion < MWUI_MOTION_COUNT; ++motion) {
-        MwuiTransition t;
-        check(mwui_transition_init(&t, (MwuiMotion)motion) == MOTECH_OK, "motion %d starts", motion);
+    static const struct {
+        const MenuAnim *in, *out;
+    } ways[] = {{&MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT}, {&MENU_ANIM_CALM_IN, &MENU_ANIM_FOLD_OUT},
+                {&MENU_ANIM_MAIN_IN, &MENU_ANIM_MAIN_OUT},   {&MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT},
+                {&MENU_ANIM_STILL, &MENU_ANIM_STILL}};
+    for (int way = 0; way < (int)(sizeof ways / sizeof ways[0]); ++way) {
+        MenuRun run;
+        menu_run_init(&run, ways[way].in, ways[way].out);
         for (int closing = 0; closing < 2; ++closing) {
-            (void)(closing ? mwui_transition_close(&t) : mwui_transition_open(&t));
-            int ticks = 0;
-            while (mwui_transition_step(&t) == 0 && ticks < 400)
-                ++ticks;
-            check(ticks < 400, "motion %d ends", motion);
-            check(mwui_transition_pose(&t).visible == !closing, "motion %d ends the way it went", motion);
+            check(closing ? menu_run_close(&run, MENU_SOUND_NONE) : menu_run_open(&run, MENU_SOUND_NONE), "way %d starts", way);
+            const unsigned end = closing ? MWUI_EVENT_CLOSED : MWUI_EVENT_OPENED;
+            int steps = 0;
+            while ((menu_run_step(&run, 0.01) & end) == 0u && steps < 400)
+                ++steps;
+            check(steps < 400, "way %d ends", way);
+            check(menu_run_view(&run, 0.0).visible == !closing, "way %d ends the way it went", way);
         }
     }
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT + 1; ++r) {
         const unsigned hz = r < TEST_MATRIX_RATE_COUNT ? test_matrix_rates[r].hz : 1u;
-        MwuiTransition now;
-        check(mwui_transition_init(&now, MWUI_MOTION_SPRING) == MOTECH_OK, "a panel starts");
-        check(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
-                  mwui_transition_open(&now) == 0,
-              "one open sound");
+        MenuRun now;
+        menu_run_init(&now, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT);
+        check(menu_run_open(&now, MENU_SOUND_OPEN) && !menu_run_open(&now, MENU_SOUND_OPEN), "one opening");
         int opened = 0, closed = 0;
-        double since = 0.0;
         for (unsigned frame = 0; frame < hz * 3u; ++frame) {
-            since += 30.0 / (double)hz;
-            while (since >= 1.0) {
-                since -= 1.0;
-                const int events = mwui_transition_step(&now);
-                opened += ((unsigned)events & (unsigned)MWUI_EVENT_OPENED) != 0;
-                closed += ((unsigned)events & (unsigned)MWUI_EVENT_CLOSED) != 0;
-                if ((unsigned)events & (unsigned)MWUI_EVENT_OPENED)
-                    check(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND,
-                          "one close sound at %u Hz", hz);
-            }
-            const MwuiPose at = mwui_transition_pose(&now);
-            check(at.rows.x >= 0.0f && at.rows.x <= 1.0f && at.rows.y >= 0.0f && at.rows.y <= 1.2001f,
-                  "the held pose stays in range at %u Hz", hz);
+            const unsigned events = menu_run_step(&now, 1.0 / hz);
+            opened += (events & (unsigned)MWUI_EVENT_OPENED) != 0u;
+            closed += (events & (unsigned)MWUI_EVENT_CLOSED) != 0u;
+            if ((events & (unsigned)MWUI_EVENT_OPENED) != 0u)
+                check(menu_run_close(&now, MENU_SOUND_CLOSE), "one closing at %u Hz", hz);
+            const MenuScale rows = menu_run_view(&now, 0.5 / hz).pose.rows;
+            check(rows.x >= 0.0f && rows.x <= 1.0f && rows.y >= 0.0f && rows.y <= 1.2001f, "the pose stays in range at %u Hz", hz);
         }
-        check(opened == 1 && closed == 1 && !mwui_transition_pose(&now).visible,
-              "%u Hz opens and closes once", hz);
+        check(opened == 1 && closed == 1 && !menu_run_view(&now, 0.0).visible, "%u Hz opens and closes once", hz);
     }
-    check(mwui_transition_init(nullptr, MWUI_MOTION_SPRING) == MOTECH_ERR_INVALID, "no panel starts");
-    mwui_transition_show(nullptr);
-    check(!mwui_transition_open(nullptr) && !mwui_transition_close(nullptr) &&
-              !mwui_transition_step(nullptr) && !mwui_transition_pose(nullptr).visible,
-          "no panel, no event");
 }
 
 static void pointer_stream(void) {

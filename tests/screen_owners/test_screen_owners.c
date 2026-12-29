@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui/screens/cover_screens.h"
 #include "test_check.h"
 
 /** One owner number, as a header or the table of the option pages gives it. */
@@ -46,7 +47,7 @@ int main(void) {
         }
     }
     Test_Check(OWNERS >= OWNERS_LEAST, "the list holds the screens of every header");
-    Test_Check(listed("TITLE_OWNER_UNPACK_WIPE") && listed("UI_SELECT_OWNER_BAG") && listed("RESULTS_OWNER_WIPE") &&
+    Test_Check(listed("COVER_OWNER_BOOT") && listed("UI_SELECT_OWNER_BAG") && listed("COVER_OWNER_RESULTS") &&
                    listed("PAK_BOOT_OWNER") && listed("PLAYER_SELECT_OWNER") && listed("CONTENT_SCREEN_OWNER") &&
                    listed("BADGES_OWNER") && listed("MATCH_SCREEN_OPTIONS") &&
                    listed("OPT_PAGE_CREDITS") && listed("Video options") && listed("TEAM_SELECT_OWNER"),

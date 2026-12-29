@@ -8,6 +8,7 @@ add_executable(test_pause_options test_pause_options.c
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c")
 target_include_directories(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(test_pause_options PRIVATE motech_pointer motech_core motech_ui m)

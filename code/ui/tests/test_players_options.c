@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../../input/in_script.h"
@@ -123,7 +124,7 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
     int focus = 0;
     const MwuiNode *root = g_def->build(g_def->state, &focus);
     Test_Check(root != nullptr, "the device tree builds");
-    const UI_Scene scene = {.root = root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+    const UI_Scene scene = {.root = root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = focus, .text = words, .level = level_half, .user = g_def->state};
     const MoTechRendererApi api = {&rec,    r_begin, r_clear, r_viewport, r_camera, r_quad,
                                    r_slice, r_mesh,  r_end,   r_read,     r_reload};
@@ -133,8 +134,8 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
         const float tw = sizes[s][0], th = sizes[s][1];
         UI_SceneClearAll();
         Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the page sets");
-        for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
-            UI_SceneTick(nullptr);
+        for (int i = 0; i < STEPS_IN; ++i)
+            UI_SceneStep(MENU_STEP, nullptr);
         rec.count = 0;
         Test_Check(UI_SceneEmit(assets, &api, tw, th) == MOTECH_OK, "the page draws");
         Test_Check(rec.count > 0, "the page draws words");

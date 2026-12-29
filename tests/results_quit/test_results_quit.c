@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -28,10 +29,6 @@
 #include "ui/ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 enum { NO_SCREEN = -1 };
 
@@ -39,7 +36,7 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup, s_trials, s_cues;
+static int s_top, s_starts, s_releases, s_continues, s_saves, s_refreshes, s_cup, s_trials, s_cues;
 static int s_cue, s_raised;
 static MatchState s_match;
 
@@ -105,22 +102,6 @@ void UI_FadeBuilt(uint8_t alpha) {
     (void)alpha;
 }
 
-void MatchWipe_Start(MenuSweep sweep) {
-    (void)sweep;
-    s_wipe = 1;
-}
-
-int MatchWipe_Active(void) {
-    return s_wipe;
-}
-
-/** The wipe ends on its first step. */
-int MatchWipe_Step(double seconds) {
-    (void)seconds;
-    s_wipe = 0;
-    return 1;
-}
-
 void Stage_StartConfiguredMatch(void);
 void Stage_StartConfiguredMatch(void) {
     s_starts++;
@@ -182,12 +163,12 @@ static void play(int quick) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession, 0, sizeof g_gameSession);
-    s_starts = s_releases = s_continues = s_wipe = s_saves = s_refreshes = s_trials = 0;
+    s_starts = s_releases = s_continues = s_saves = s_refreshes = s_trials = 0;
     s_cup = 2; /* a cup with stages left */
     Menu_SetQuickmatchOptionsTransition(quick);
     s_top = PAUSE_SCREEN_START;
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice accepts");
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(SWEEP_WHOLE);
     Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
     Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");
     s_top = RESULTS_OWNER_RESULTS;
@@ -208,12 +189,12 @@ static void act(MwuiActionKind kind, int id) {
 static void press_continue(void) {
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
-    Test_Check(s_cues == 1 && s_cue == 3715 && s_wipe == 1, "CONTINUE whooshes once and starts the sweep");
+    Test_Check(s_cues == 1 && s_cue == 3715 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS, "CONTINUE whooshes once and starts the sweep");
     Test_Check(s_releases == 0 && s_continues == 0 && s_trials == 0 && s_top == RESULTS_OWNER_RESULTS,
                "the results stand until the sweep is black");
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(SWEEP_WHOLE);
     Test_Check(s_releases == 1 && s_cues == 1, "the match ends behind the black");
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(MENU_STEP);
 }
 
 int main(void) {

@@ -94,10 +94,9 @@ static double fakeClock(void *user) {
 }
 
 /* Before any tick a frame is an authored one. Then thirty a second are at every tick rate, every tick builds one frame, and
- * the cartridge clock and the authored phase follow the ticks alone. */
+ * the cartridge clock follows the ticks alone. */
 static void checkCadence(int hz) {
     enum { SECONDS = 4 };
-    const int every = hz / (int)GAME_AUTHORED_HZ;
     int due = 0;
     Game_AuthoredClockReset();
     Test_Check(Game_AuthoredFrameDue(), "due before the first tick");
@@ -106,11 +105,6 @@ static void checkCadence(int hz) {
     for (int tick = 1; tick <= SECONDS * hz; tick++) {
         Game_Tick(s_session, 1.0 / hz);
         due += Game_AuthoredFrameDue();
-        Test_Check(fabs(Game_AuthoredPhase(0.5) - ((double)(tick % every) + 0.5) / every) < 1e-9,
-                   "the phase of the authored frame");
-        Test_Check(Game_AuthoredPhase(NAN) == Game_AuthoredPhase(0.0) &&
-                       Game_AuthoredPhase(9.0) == Game_AuthoredPhase(1.0),
-                   "the alpha is held to its range");
     }
     Test_Check(due == SECONDS * (int)GAME_AUTHORED_HZ, "thirty due frames a second");
     Test_Check(g_gameFrameCounter == (u32)(SECONDS * hz), "the ring counts a built frame for every tick");
@@ -177,8 +171,6 @@ static void checkRates(void) {
             const bool taken = Game_AuthoredClockTake();
             Test_Check(taken == (tick % every == 0), "a frame is due each thirtieth of a second");
             due += taken;
-            Test_Check(fabs(Game_AuthoredPhase(0.0) - (double)(tick % every) / every) < 1e-9,
-                       "the phase follows the tick time");
         }
         Test_Check(due == 300, "thirty authored frames a second");
     }
@@ -192,7 +184,6 @@ static void checkRates(void) {
     }
     Test_Check(due == 300, "uneven ticks owe the same");
     Game_AuthoredClockAdvance(1.0);
-    Test_Check(Game_AuthoredPhase(0.0) == 1.0, "a period that ended holds at its end until built");
     Test_Check(Game_AuthoredClockTake() && !Game_AuthoredClockTake(), "a long tick owes one frame");
     Game_AuthoredClockReset();
 }

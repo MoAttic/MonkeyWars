@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/BOSS_STATE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -33,10 +34,6 @@
 #include "ui/ui_screen.h"
 #include <math.h>
 
-/* The length of one built frame of the game, thirty a second. */
-#define SWEEP_FRAME (1.0 / 30.0)
-/* The built frame on which a sweep's screen changes: its darkening and its half second of black. */
-#define SWEEP_STEPS(sweep) ((int)lround(menu_sweep_seconds(sweep) * 30.0))
 
 #define g_profileSlotIndices ((s8 (*)[400])ProfilePlayerBytes())
 
@@ -117,26 +114,6 @@ int S_MusicFade(float gain, uint32_t ms)
 {
     (void)gain, (void)ms;
     return MOTECH_OK;
-}
-void ResultsSweep_Start(void) { s_sweeping = 1; }
-int ResultsSweep_Active(void) { return s_sweeping; }
-int ResultsSweep_Step(double seconds)
-{
-    (void)seconds;
-    s_sweeping = 0;
-    return 0;
-}
-void MatchWipe_Start(int sweep)
-{
-    (void)sweep;
-    s_wipe = 1;
-}
-int MatchWipe_Active(void) { return s_wipe; }
-int MatchWipe_Step(double seconds)
-{
-    (void)seconds;
-    s_wipe = 0;
-    return 1;
 }
 void G_PauseReleaseMatch(void) { ++s_releases; }
 void Stage_StartConfiguredMatch(void) { ++s_starts; }
@@ -296,7 +273,7 @@ static void match_results_quit(void)
     (void)UI_ScreenOpen(PAUSE_SCREEN_START);
     const MwuiAction start = activate(PAUSE_ROW_NOTICE_START), quit = activate(RESULTS_ROW_QUIT);
     (void)G_PauseStartAction(&start);
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(SWEEP_WHOLE);
     (void)UI_ScreenOpen(RESULTS_OWNER_RESULTS);
     (void)G_MenuResultsAction(RESULTS_OWNER_RESULTS, &quit);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_EXIT_MAIN_MENU && s_releases == 1,
@@ -321,8 +298,8 @@ static void take(int owner, int row)
 static void open_pause_options(void)
 {
     take(PAUSE_SCREEN_ROOT, PAUSE_ROW_OPTIONS);
-    G_PauseStartTick(SWEEP_FRAME);
-    G_PauseStartTick(SWEEP_FRAME);
+    G_PauseStartTick(SWEEP_WHOLE);
+    G_PauseStartTick(MENU_STEP);
 }
 
 static void pause_options_opens(void)

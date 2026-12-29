@@ -7,7 +7,7 @@
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "motech/status.h"
-#include "ui/mwui_transition.h"
+#include "ui/menu_transition.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -126,25 +126,20 @@ static void check_buttons(void) {
     g_tickSeconds = 1.0 / 60.0;
 }
 
-/** The panels of a menu step on authored frames alone, so they open in a fifth of a second. */
+/** The panels of a menu step with every tick, so they open in a fifth of a second at any rate. */
 static void check_menu(void) {
     for (int i = 0; i < RATES; i++) {
-        MwuiTransition panel;
-        Test_Check(mwui_transition_init(&panel, MWUI_MOTION_CALM) == MOTECH_OK &&
-                       mwui_transition_open(&panel) == MWUI_EVENT_OPEN_SOUND,
-                   "a panel starts");
-        Game_AuthoredClockReset();
+        MenuRun panel;
+        menu_run_init(&panel, &MENU_ANIM_CALM_IN, &MENU_ANIM_FOLD_OUT);
+        Test_Check(menu_run_open(&panel, MENU_SOUND_OPEN), "a panel starts");
         int ticks = 0;
-        while (panel.page.phase != MOTECH_UI_OPEN && ticks < rates[i]) {
-            Game_AuthoredClockAdvance(1.0 / rates[i]);
-            if (Game_AuthoredClockTake())
-                (void)mwui_transition_step(&panel);
+        while (panel.phase != MENU_PHASE_OPEN && ticks < rates[i]) {
+            (void)menu_run_step(&panel, 1.0 / rates[i]);
             ticks++;
         }
         (void)printf("a panel opens in %.4f seconds at %d\n", (double)ticks / rates[i], rates[i]);
         Test_Check(fabs((double)ticks / rates[i] - 0.2) < 1e-9, "a panel opens in a fifth of a second");
     }
-    Game_AuthoredClockReset();
 }
 
 int main(void) {

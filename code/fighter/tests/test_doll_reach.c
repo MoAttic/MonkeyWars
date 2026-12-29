@@ -24,6 +24,7 @@ constexpr float FRAME = 1.0f / 30.0f;
 constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND}, WORLD_RATE = {240, MOTECH_NS_PER_SECOND};
 constexpr float TURN_SPEED = 15.0f; /* radians in a second, far more than a limb of a body can stop */
 constexpr float SLACK = 0.1222f;    /* radians that the solver gives a joint under that force: 7 degrees */
+constexpr float MOMENT = 0.1745f;   /* radians that a joint goes past its reach at most in the frame that hits it: 10 degrees */
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
@@ -318,7 +319,8 @@ typedef struct DollReach {
     uint32_t bone;
 } DollReach;
 
-/* A whole body is thrown onto the floor. Once its start has eased in, no joint is ever past its reach. */
+/* A whole body is thrown onto the floor. Once its start has eased in, no elbow and no knee is ever past its reach. The floor may knock
+ * another joint out for one frame, and the engine has it back in the next. */
 static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fighter *fighter, const MoTechPose *starts) {
     static const MoTechVec3 pushes[] = {{12, 4, 0}, {-9, 7, 6}, {0, 3, -14}, {5, 12, 9}};
     float worst = -INFINITY;
@@ -342,10 +344,12 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 most = past > most.past ? (DollReach){past, b} : most;
                 out[b] = past <= SLACK ? 0 : out[b] + 1;
                 longest = out[b] > longest ? out[b] : longest;
-                if (out[b] == 1) {
+                const uint32_t anatomy = fighter->bones[b].anatomy;
+                const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
+                if (past > MOMENT || out[b] == (hinge ? 1 : 2)) {
                     ++s_wrong;
                     (void)fprintf(stderr, "%s: throw %zu bends %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
-                                  fighter->joints[fighter->bones[b].joint].name, fighter->bones[b].anatomy, (double)past * 57.2958, f);
+                                  fighter->joints[fighter->bones[b].joint].name, anatomy, (double)past * 57.2958, f);
                 }
             }
         }

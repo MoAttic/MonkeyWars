@@ -15,6 +15,7 @@
 #include "ui/screens/rom_text.h"
 #include "ui/screens/team_select.h"
 #include "ui/ui_assets.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 /** One human and three bots until a Quickmatch or a Create Match counts others. */
@@ -39,20 +40,23 @@ static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(mult
 
 /** The entries of each category, its Gauntlet included. */
 static const int entry_count[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
-/** The links of one column. The longer chain of the first category turns back up in a second column on its left. */
-enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS = 9 };
-/** The alpha of a chain and of the entry the cursor is on. */
-enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
-/* The chains and their heads stay with the left console, TREE_SHIFT cells left of where the cartridge hangs them, which
- * leaves 64 pixels of 1920 between the console and the first chain. */
-enum { TREE_SHIFT = -8 };
-/** The cells from one chain to the next, and the link of the first entry of the last chain before the shift. */
-enum { CHAIN_PITCH_X = 34, CHAIN_LAST_X = 133 + CHAIN_PITCH_X * (MATCH_CATEGORY_COUNT - 1) };
+/** The alpha of a map out of the choice, and of the corners around the chosen head. */
+enum { MAP_ALPHA_IDLE = 165, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
+/** The heads: the middle of the first, the cells from one to the next, their box and the row of its top. */
+enum { HEAD_X = 114, HEAD_PITCH = 36, HEAD_W = 34, HEAD_H = 35, HEAD_Y = 21 };
 /** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */
 enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
-/** The column of the chain of the pack arenas, the fifth column, one pitch past the last of the four, and the width of a
- * chain. */
-enum { PACK_CHAIN_X = CHAIN_LAST_X + CHAIN_PITCH_X + TREE_SHIFT, CHAIN_W = 16 };
+/** The place of the head in the upper bay of the match options: its middle in cells. */
+enum { BAY_HEAD_X = 51, BAY_HEAD_Y = 42 };
+/** The name of the mode and its two arrows. */
+enum { MODE_Y = 62, MODE_H = 18, MODE_ARROW_LEFT = 97, MODE_ARROW_RIGHT = 268 };
+/** The two columns of the maps. Each widens with the window up to its middle. */
+static const MwuiCells k_map_column[2] = {{106, 87, 82, 11}, {193, 87, 80, 11}};
+static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_RIGHT};
+static constexpr float MAP_PITCH = 12.3f;
+/** The width of a letter of the thin font in cells, how much larger the maps may be written on a 16:9 page and the name of a mode
+ * at most, and the room that name has on a 4:3 page. */
+static constexpr float LETTER_W = 5.4f, MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f, MODE_ROOM = 160.0f;
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
@@ -60,12 +64,12 @@ static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
 static const MwuiNode arena_left[] = {PAGE_SETUP_LEFT("match.strap"), PAGE_STRAP_KEYCAP};
 static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
-/* The arena page builds the same chrome in two parts, so that the bar is drawn over the ghost chains and they tint no pixel of
- * its bevel. */
+/* The arena page builds the same chrome in two parts, so that the bar is drawn over the faint heads and they tint no pixel of its
+ * bevel. */
 static const MwuiNode arena_glass[] = {PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(arena_left)}};
 static const MwuiNode arena_bar[] = {PAGE_CONSOLE_BAR};
 
-/** The row of the name of the mode, in the black bar over the glass. */
+/** The row of the title of the mode page, in the black bar over the glass. */
 enum { MODE_NAME_Y = 7 };
 
 /* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
@@ -82,7 +86,7 @@ static const MwuiNode bay_plan[] = {
 
 /** One line of the upper bay. */
 #define BAY_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
-/* What the page says under its chains and in the upper bay: how to choose a map, or what a Gauntlet is. */
+/* What the page says in the upper bay: how to choose a map, or what a Gauntlet is. */
 static const MwuiNode words_arena[] = {
     BAY_LINE("match.prompt.press", 31),
     BAY_LINE("match.prompt.input", 42),
@@ -96,202 +100,205 @@ static const MwuiNode words_gauntlet[] = {
 static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
                                         {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
 /**
- * Builds the name of the arena, centred under the four chains, the button on the strap, and the mode of the chosen column over
- * the heads, or how many modes a pack arena plays.
- * @return The page that holds them.
+ * Tells how far the window is on the way from 4:3 to 16:9, which gives the maps larger letters.
+ * @return 0 to 1, 0 before there is a target.
  */
-static MwuiNode words_around_chains(void) {
-    static MwuiNode nodes[3];
-    nodes[0] = (MwuiNode)PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE,
-                                    103 + TREE_SHIFT, 203, 160, 10);
-    nodes[0].hold = MWUI_HOLD_LEFT;
-    nodes[0].pane = 1;
-    nodes[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
-                          .cells = {17, 104, 60, 14}};
-    nodes[2] = (MwuiNode)PAGE_WORDS("match.scenario.mode", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 103 + TREE_SHIFT,
-                                    MODE_NAME_Y, 160, 10);
-    nodes[2].hold = MWUI_HOLD_LEFT;
-    nodes[2].pane = 1;
-    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
-}
-
-/**
- * Places the link of an entry.
- * @param category The category.
- * @param entry The entry, 1 or more.
- * @return The box of the link in cells.
- */
-static MwuiCells link_cells(int category, int entry) {
-    const float x = (float)(133 + CHAIN_PITCH_X * category) + TREE_SHIFT;
-    const int link = entry - 1;
-    if (link < CHAIN_COLUMN_LINKS) {
-        return (MwuiCells){x, (float)(58 + 14 * link), 16, 12};
+static float page_opens(void) {
+    float w = 0.0f, h = 0.0f;
+    UI_SceneTarget(&w, &h);
+    if (!(w > 0.0f) || !(h > 0.0f)) {
+        return 0.0f;
     }
-    return (MwuiCells){x - 18, (float)(184 - 14 * (link - CHAIN_COLUMN_LINKS)), 16, 12};
+    const float most = k_console_widen.most;
+    const float columns = mwui_square_columns(w, h, &k_console_widen);
+    const float open = (columns - (float)PICTURE_W) / (most - (float)PICTURE_W);
+    return open < 0.0f ? 0.0f : open;
+}
+
+/** Marks a node of the glass between the consoles, which is hidden while the doors move. */
+static MwuiNode on_glass(MwuiNode node, MwuiHold hold) {
+    node.pane = 1;
+    node.hold = hold;
+    return node;
 }
 
 /**
- * Builds one picture of a chain.
+ * Builds a picture stretched over a box.
  * @param key The picture.
  * @param cells Its box.
  * @param alpha The draw alpha.
  * @return The node.
  */
-static MwuiNode chain_picture(const char *key, MwuiCells cells, int alpha) {
+static MwuiNode page_picture(const char *key, MwuiCells cells, int alpha) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = alpha, .cells = cells};
 }
 
 /**
- * Builds the two halves of a chain link.
- * @param out Receives the two nodes.
- * @param x The left edge of the link in cells.
- * @param y The top of the link in cells.
- * @param alpha The draw alpha.
- * @return The number of nodes built.
+ * Finds the row of an entry of the list on show.
+ * @param entry The entry.
+ * @return Its row id.
  */
-static int link_halves(MwuiNode *out, float x, float y, int alpha) {
-    out[0] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){x, y, 7, 12}, alpha);
-    out[1] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){x + 9, y, 7, 12}, alpha);
-    return 2;
+static int entry_row(int entry) {
+    return match_state.category == MATCH_CATEGORY_PACK ? MATCH_ROW_PACK + entry - 1
+                                                       : MATCH_ROW_ENTRY + match_state.category * MATCH_ENTRY_STRIDE + entry;
+}
+
+/** Counts the heads: one for each category of the cartridge and the mark of the pack arenas, while there are any. */
+static int head_count(void) {
+    return MATCH_CATEGORY_COUNT + (match_state.packs > 0 ? 1 : 0);
 }
 
 /**
- * Builds the page of a live chain, which stays with the left console. Its nodes are on the glass: hidden while the doors
- * move, though held to their side.
- * @param nodes The nodes of the chain.
- * @param count The number of nodes.
- * @return The page that holds them.
+ * Finds the place among the heads of the mode in force. The modes of code/modes have the faint heads past the others.
+ * @return The place, from 0.
  */
-static MwuiNode live_chain(MwuiNode *nodes, int count) {
-    for (int i = 0; i < count; i++) {
-        nodes[i].pane = 1;
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+static int chosen_head(void) {
+    return match_state.extra.title ? head_count() + match_state.extra.type - MATCH_CATEGORY_COUNT : match_state.category;
 }
 
 /**
- * Builds the row of a Gauntlet, which the game draws a head on, and the chain below it. The chosen Gauntlet wears a mark in
- * each corner. Every entry is a row of its own, so the four directions walk the chains as they hang.
- * @param category The category.
- * @param chosen The row of the entry the match is set to.
+ * Builds the row of the heads, which the game draws: a button for each, the faint heads of modes that have none of their own, and
+ * gold corners around the one of the mode in force.
  * @return The page that holds them.
  */
-static MwuiNode chain_page(int category, int chosen) {
-    static MwuiNode nodes[MATCH_CATEGORY_COUNT][HEAD_PARTS + CHAIN_LINKS_MAX * LINK_PARTS];
-    MwuiNode *out = nodes[category];
+static MwuiNode heads_page(void) {
+    static MwuiNode nodes[MATCH_CATEGORY_COUNT + 1 + PAGE_TOTEMS + HEAD_PARTS];
+    static MwuiStep steps[MATCH_CATEGORY_COUNT + 1];
+    /* The two strokes of each corner, from the corner of the box of the head. */
+    static const MwuiCells marks[HEAD_PARTS] = {{0, 0, 1, 5},  {1, 0, 4, 1},  {33, 0, 1, 5},  {29, 0, 4, 1},
+                                                {0, 30, 1, 5}, {1, 34, 4, 1}, {33, 30, 1, 5}, {29, 34, 4, 1}};
+    const int heads = head_count(), chosen = chosen_head();
     int count = 0;
-    const int first = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE;
-    const float head = (float)(124 + CHAIN_PITCH_X * category) + TREE_SHIFT;
-    /* The two strokes of each corner, from the corner of the head's box. */
-    static const MwuiCells marks[HEAD_PARTS - 1] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {33, 0, 1, 5},  {29, 0, 4, 1},
-                                                    {0, 30, 1, 5},  {1, 34, 4, 1},  {33, 29, 1, 5}, {30, 34, 4, 1}};
-
-    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = first, .bare = 1, .cells = {head, 21, 34, 35}};
-    for (int i = 0; chosen == first && i < HEAD_PARTS - 1; i++) {
-        out[count++] = chain_picture(UI_ART_LINK_BAR, (MwuiCells){head + marks[i].x, 21 + marks[i].y, marks[i].w, marks[i].h},
-                                     CHAIN_ALPHA_CHOSEN);
+    for (int i = 0; i < heads; i++) {
+        const MwuiCells at = {(float)(HEAD_X + HEAD_PITCH * i - HEAD_W / 2), HEAD_Y, HEAD_W, HEAD_H};
+        steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0,
+                              .down = MATCH_ROW_MODE};
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .say = MWUI_SAY_TURN,
+                                             .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
     }
-    for (int entry = 1; entry < entry_count[category]; entry++) {
-        const MwuiCells at = link_cells(category, entry);
-        const int alpha = chosen == first + entry ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
-        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = first + entry, .bare = 1, .cells = at};
-        if (entry == CHAIN_COLUMN_LINKS + 1) { /* the bar that turns into the second column */
-            out[count++] = chain_picture(UI_ART_LINK_BAR, (MwuiCells){at.x + 15, at.y + 4, 3, 3}, CHAIN_ALPHA);
-        } else { /* the upright to the entry before it: above a link that hangs, below one that climbs */
-            const float y = entry > CHAIN_COLUMN_LINKS ? at.y + 10 : at.y - 4;
-            out[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, y, 3, 6}, CHAIN_ALPHA);
+    for (int i = 0; i < PAGE_TOTEMS; i++) {
+        const float x = (float)(HEAD_X + HEAD_PITCH * (heads + i)) - 0.5f * k_page_totem_side;
+        const bool named = chosen == heads + i;
+        MwuiNode totem = page_picture(UI_ASSETS_TOTEM_KEY, (MwuiCells){x, k_page_totem_top, k_page_totem_side, k_page_totem_side},
+                                      named ? HEAD_ALPHA : k_page_totem_alpha[i]);
+        totem.spare = 1;
+        nodes[count++] = on_glass(totem, MWUI_HOLD_LEFT);
+    }
+    const float x = (float)(HEAD_X + HEAD_PITCH * chosen - HEAD_W / 2);
+    for (int i = 0; chosen < heads + PAGE_TOTEMS && i < HEAD_PARTS; i++) {
+        MwuiNode mark = page_picture(UI_ART_LINK_BAR, (MwuiCells){x + marks[i].x, HEAD_Y + marks[i].y, marks[i].w, marks[i].h},
+                                     HEAD_ALPHA);
+        mark.spare = 1;
+        mark.reach = x + HEAD_W - mark.cells.x - mark.cells.w; /* the corners come and go together */
+        nodes[count++] = on_glass(mark, MWUI_HOLD_LEFT);
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
+}
+
+/**
+ * Answers the name of the mode in force: that of the chosen head, of a mode past the four, or of the list of the pack arenas.
+ * @param match The state.
+ * @return The words, or nullptr for a category with no mode.
+ */
+static const char *mode_name(const MatchState *match) {
+    static const char *const heads[MATCH_CATEGORY_COUNT] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag",
+                                                            "mode_capture_the_flag"};
+    if (match->extra.title) {
+        return ModeWords(match->extra.title);
+    }
+    if (match->category == MATCH_CATEGORY_PACK) {
+        return "PACK ARENAS";
+    }
+    return match->category >= 0 && match->category < MATCH_CATEGORY_COUNT ? ModeWords(heads[match->category]) : nullptr;
+}
+
+/**
+ * Builds the name of the mode in big letters between its two arrows, and the button on the strap.
+ * @return The page that holds them.
+ */
+static MwuiNode mode_page(void) {
+    static MwuiNode nodes[5];
+    static MwuiStep turn, strap;
+    const char *name = mode_name(&match_state);
+    const float open = page_opens() * (k_console_widen.most - (float)PICTURE_W);
+    const float fits = (MODE_ROOM + open) / (LETTER_W * (float)(name && name[0] != '\0' ? strlen(name) : 1));
+    const int chosen = entry_row(match_state.selection);
+
+    turn = (MwuiStep){.up = MATCH_ROW_HEAD + (chosen_head() < head_count() ? chosen_head() : 0), .down = chosen};
+    strap = (MwuiStep){.right = chosen, .up = MATCH_ROW_MODE};
+    nodes[0] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .step = &turn,
+                                   .cells = {93, MODE_Y, 180, MODE_H}}, MWUI_HOLD_CENTRE);
+    nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
+                                   .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
+                                   .letters = fits < MODE_LETTERS ? fits : MODE_LETTERS, .cells = {90, MODE_Y, 187, MODE_H}},
+                        MWUI_HOLD_SPAN);
+    nodes[2] = on_glass(page_picture(UI_ART_ARROW_LEFT, (MwuiCells){MODE_ARROW_LEFT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
+    nodes[2].turns_back = MATCH_ROW_MODE;
+    nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
+    nodes[4] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP,
+                          .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+}
+
+/**
+ * Names where the four directions lead from a map. Up from the head of a column is the mode, the foot of the first column leads on
+ * to the second and the first column leads left to the strap. A list longer than the page goes on past both ends.
+ * @param at The place of the map on show.
+ * @return The steps.
+ */
+static MwuiStep map_step(int at) {
+    const int first = match_state.map_first, count = match_state.map_count;
+    const int column = at / MATCH_MAP_ROWS, row = at % MATCH_MAP_ROWS;
+    const int beside = at + MATCH_MAP_ROWS < count ? at + MATCH_MAP_ROWS : count - 1;
+    const bool before = at == 0 && match_state.category == MATCH_CATEGORY_PACK && first > 1;
+    MwuiStep step = {.up = row > 0 ? entry_row(first + at - 1) : MATCH_ROW_MODE,
+                     .down = first + at + 1 < match_state.map_end ? entry_row(first + at + 1) : 0};
+    if (before) {
+        step.up = entry_row(first - 1);
+    }
+    if (column == 0) {
+        step.left = MATCH_ROW_CONFIRM;
+        step.right = count > MATCH_MAP_ROWS ? entry_row(first + beside) : 0;
+    } else {
+        step.left = entry_row(first + at - MATCH_MAP_ROWS);
+    }
+    return step;
+}
+
+/**
+ * Builds the maps of the mode in two columns, the chosen one bright. A list longer than the page has a button with no area for the
+ * map before the first one on show and for the one after the last, so a cursor steps on to it.
+ * @return The page that holds them.
+ */
+static MwuiNode maps_page(void) {
+    static const char *const names[MATCH_MAPS_SHOWN] = {
+        "match.map.0",  "match.map.1",  "match.map.2",  "match.map.3",  "match.map.4",  "match.map.5",
+        "match.map.6",  "match.map.7",  "match.map.8",  "match.map.9",  "match.map.10", "match.map.11",
+        "match.map.12", "match.map.13", "match.map.14", "match.map.15", "match.map.16", "match.map.17"};
+    static MwuiNode nodes[MATCH_MAPS_SHOWN + 2];
+    static MwuiStep steps[MATCH_MAPS_SHOWN];
+    const float letters = 1.0f + (MAP_LETTERS - 1.0f) * page_opens();
+    const int first = match_state.map_first, end = first + match_state.map_count;
+    int count = 0;
+    for (int i = 0; i < match_state.map_count; i++) {
+        const int column = i / MATCH_MAP_ROWS;
+        MwuiCells at = k_map_column[column];
+        at.y += MAP_PITCH * (float)(i % MATCH_MAP_ROWS);
+        steps[i] = map_step(i);
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .text_key = names[i], .bare = 1,
+                                             .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT,
+                                             .letters = letters, .alpha = first + i == match_state.selection ? 0 : MAP_ALPHA_IDLE,
+                                             .step = &steps[i], .cells = at}, k_map_hold[column]);
+    }
+    const int past[2] = {match_state.category == MATCH_CATEGORY_PACK && first > 1 ? first - 1 : 0,
+                         end < match_state.map_end ? end : 0};
+    for (int i = 0; i < 2; i++) {
+        if (past[i] > 0) {
+            nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(past[i]), .bare = 1,
+                                        .cells = {k_map_column[i].x, k_map_column[i].y, 0, 0}};
         }
-        count += link_halves(&out[count], at.x, at.y, alpha);
     }
-    return live_chain(out, count);
-}
-
-/** The links of a ghost chain, the column of its box and the nodes of one: two halves a link and an upright between two. */
-enum { GHOST_LINKS = CHAIN_COLUMN_LINKS, GHOST_NODES = GHOST_LINKS * 3 - 1 };
-
-/**
- * Makes a node of a ghost chain show only while its whole chain has room in the window.
- * @param node The node.
- * @param x The column of the chain.
- */
-static void ghost_part(MwuiNode *node, float x) {
-    node->spare = 1;
-    node->pane = 1;
-    node->reach = x + CHAIN_W - node->cells.x - node->cells.w;
-}
-
-/**
- * Gives the column of a ghost chain, which stands past the chain of the pack arenas while there is one.
- * @param column The ghost chain, 0 for the one next to the live chains.
- * @return Its left edge in cells.
- */
-static float ghost_x(int column) {
-    const int past = column + 1 + (match_state.packs > 0 ? 1 : 0);
-    return (float)(CHAIN_LAST_X + CHAIN_PITCH_X * past) + TREE_SHIFT;
-}
-
-/**
- * Builds the ghost chains that carry the four on toward the right edge, from the pictures of a live chain with no head and no
- * upright above the first link. A window gets those it has room for, each whole. With no pack arena a veiled totem stands
- * over each of the first ones, drawn after the chains and under the turning heads and the bar.
- * @return The page that holds them.
- */
-static MwuiNode ghost_page(void) {
-    static MwuiNode nodes[PAGE_GHOSTS * GHOST_NODES + PAGE_TOTEMS];
-    int count = 0;
-    for (int column = 0; column < PAGE_GHOSTS; column++) {
-        const float x = ghost_x(column);
-        const int alpha = PageGhostAlpha(column, CHAIN_ALPHA);
-        for (int link = 0; link < GHOST_LINKS; link++) {
-            const float y = (float)(58 + 14 * link);
-            const int first = count;
-            if (link > 0) {
-                nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){x + 6, y - 4, 3, 6}, alpha);
-            }
-            count += link_halves(&nodes[count], x, y, alpha);
-            for (int i = first; i < count; i++) {
-                ghost_part(&nodes[i], x);
-            }
-        }
-    }
-    for (int column = 0; match_state.packs == 0 && column < PAGE_TOTEMS; column++) {
-        const float x = ghost_x(column);
-        const MwuiCells at = {x + (CHAIN_W - k_page_totem_side) * 0.5f, k_page_totem_top, k_page_totem_side,
-                              k_page_totem_side};
-        nodes[count] = chain_picture(UI_ASSETS_TOTEM_KEY, at, k_page_totem_alpha[column]);
-        ghost_part(&nodes[count++], x);
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
-}
-
-/** The links the chain of the pack arenas shows at once. */
-enum { PACK_CHAIN_LINKS = 10 };
-
-/**
- * Builds the chain of the pack arenas under the question mark, which the game draws over it. It shows ten links around the
- * chosen one, so the arena before and after it is always a row.
- * @param chosen The row of the entry the match is set to.
- * @return The page that holds it.
- */
-static MwuiNode pack_page(int chosen) {
-    static MwuiNode nodes[PACK_CHAIN_LINKS * LINK_PARTS];
-    const int most = match_state.packs > PACK_CHAIN_LINKS ? match_state.packs - PACK_CHAIN_LINKS : 0;
-    const int around = chosen >= MATCH_ROW_PACK ? chosen - MATCH_ROW_PACK - PACK_CHAIN_LINKS / 2 : 0;
-    int first = 0;
-    if (around >= 0)
-        first = around > most ? most : around;
-    int count = 0;
-
-    for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {
-        const MwuiCells at = {PACK_CHAIN_X, (float)(58 + 14 * i), 16, 12};
-        const int row = MATCH_ROW_PACK + first + i;
-        const int alpha = chosen == row ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
-        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
-        /* The one above the first link is the post the question mark stands on. */
-        nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, at.y - 4, 3, 6}, CHAIN_ALPHA);
-        count += link_halves(&nodes[count], at.x, at.y, alpha);
-    }
-    return live_chain(nodes, count);
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -316,65 +323,42 @@ static MwuiNode pack_page(int chosen) {
     {.kind = MWUI_IMAGE, .id = (row), .turns_back = (back), .text_key = (art), .fit = MWUI_FIT_STRETCH, .alpha = 100,   \
      .cells = {(x), (y) + 2, 3.5f, 7}}
 
-/* The build switches off the limits the match type does not use: the cursor skips them and they look as the others do. The
- * limits come first, in MatchLimit order. */
-static const MwuiNode options_rows[] = {
-    OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, 43),
-    OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_TIME, 58),
-    OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_TAG, 73),
-    OPTION_ROW(MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG, 88),
-    OPTION_ROW(MATCH_ROW_KILL_FRIEND, 103),
-    OPTION_ROW(MATCH_ROW_BOTS, 117),
-    OPTION_ROW(MATCH_ROW_BOT_SKILL, 131),
-    OPTION_BUTTON(MATCH_ROW_BOT_CONFIG, 146),
-    OPTION_BUTTON(MATCH_ROW_START, 170),
-    OPTION_BUTTON(MATCH_ROW_BACK, 182),
-};
-
-/* The four limits of the cartridge, and what stands in their slots for a mode past its four. */
-static const MwuiNode options_limits[] = {
-    OPTION_LIMIT(MATCH_LIMIT_FRAG, 121, 43, "match.options.frag", "match.options.value.0", "match.options.frags"),
-    OPTION_LIMIT(MATCH_LIMIT_TIME, 123, 58, "match.options.time", "match.options.value.1", "match.options.min"),
-    OPTION_LIMIT(MATCH_LIMIT_TAG, 128, 73, "match.options.tag", "match.options.value.2", "match.options.tags"),
-    OPTION_LIMIT(MATCH_LIMIT_FLAG, 121, 88, "match.options.flag", "match.options.value.3", "match.options.flags"),
+/* The words of each row, placed in the row at the top of the page. The build moves them to theirs. */
+static const MwuiNode options_limits[MATCH_LIMIT_COUNT][3] = {
+    {OPTION_LIMIT(MATCH_LIMIT_FRAG, 121, 0, "match.options.frag", "match.options.value.0", "match.options.frags")},
+    {OPTION_LIMIT(MATCH_LIMIT_TIME, 123, 0, "match.options.time", "match.options.value.1", "match.options.min")},
+    {OPTION_LIMIT(MATCH_LIMIT_TAG, 128, 0, "match.options.tag", "match.options.value.2", "match.options.tags")},
+    {OPTION_LIMIT(MATCH_LIMIT_FLAG, 121, 0, "match.options.flag", "match.options.value.3", "match.options.flags")},
 };
 static const MwuiNode options_rules[MATCH_LIMIT_COUNT][2] = {
-    OPTION_RULE(0, 43, "match.options.rule.0", "match.options.set.0"),
-    OPTION_RULE(1, 58, "match.options.rule.1", "match.options.set.1"),
-    OPTION_RULE(2, 73, "match.options.rule.2", "match.options.set.2"),
-    OPTION_RULE(3, 88, "match.options.rule.3", "match.options.set.3"),
-};
-
-/* The titles of the modes are too wide for the menu font on a 4:3 screen, where the glass ends at cell 277. */
-static const MwuiNode options_mode[] = {
-    OPTION_WORDS(MATCH_ROW_MODE, "=GAME MODE", MWUI_ALIGN_RIGHT, 99, 28, 82),
-    {.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.options.mode", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {186.25f, 28, 84.5f, 12}},
-    /* The arrows last: a mode that stands alone has none. */
-    OPTION_ARROW(MATCH_ROW_MODE, MATCH_ROW_MODE, UI_ART_ARROW_LEFT, 182.75f, 28),
-    OPTION_ARROW(MATCH_ROW_MODE, 0, UI_ART_ARROW_RIGHT, 270.75f, 28),
+    OPTION_RULE(0, 0, "match.options.rule.0", "match.options.set.0"),
+    OPTION_RULE(1, 0, "match.options.rule.1", "match.options.set.1"),
+    OPTION_RULE(2, 0, "match.options.rule.2", "match.options.set.2"),
+    OPTION_RULE(3, 0, "match.options.rule.3", "match.options.set.3"),
 };
 static const MwuiNode options_teams[] = {
-    OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 88, 82),
-    OPTION_WORDS(MATCH_ROW_TEAMS, "match.options.teams", MWUI_ALIGN_CENTRE, 194, 88, 22),
-    OPTION_ARROW(MATCH_ROW_TEAMS, MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 88),
-    OPTION_ARROW(MATCH_ROW_TEAMS, 0, UI_ART_ARROW_RIGHT, 217, 88),
+    OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 0, 82),
+    OPTION_WORDS(MATCH_ROW_TEAMS, "match.options.teams", MWUI_ALIGN_CENTRE, 194, 0, 22),
+    OPTION_ARROW(MATCH_ROW_TEAMS, MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 0),
+    OPTION_ARROW(MATCH_ROW_TEAMS, 0, UI_ART_ARROW_RIGHT, 217, 0),
 };
-static const MwuiNode options_mode_row = OPTION_ROW(MATCH_ROW_MODE, 28);
-static const MwuiNode options_team_row = OPTION_ROW(MATCH_ROW_TEAMS, 88);
+static const MwuiNode options_friend[] = {
+    OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend", MWUI_ALIGN_LEFT, 121, 0, 68),
+    OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 0, 22),
+};
 
-static const MwuiNode options_words[] = {
-    OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend", MWUI_ALIGN_LEFT, 121, 103, 68),
-    OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 103, 22),
-    OPTION_WORDS(MATCH_ROW_BOTS, "match.options.bots", MWUI_ALIGN_LEFT, 151, 117, 39),
-    OPTION_WORDS(MATCH_ROW_BOTS, "match.options.bots.value", MWUI_ALIGN_RIGHT, 190, 117, 22),
-    OPTION_WORDS(MATCH_ROW_BOT_SKILL, "match.options.skill", MWUI_ALIGN_LEFT, 126, 131, 64),
-    OPTION_WORDS(MATCH_ROW_BOT_SKILL, "match.options.skill.value", MWUI_ALIGN_LEFT, 194, 131, 60),
-    OPTION_WORDS(MATCH_ROW_BOT_CONFIG, "match.options.config", MWUI_ALIGN_LEFT, 127, 146, 117),
+/* What stands on the page in every mode: the two buttons, and the name of the map under the glass. */
+static const MwuiNode options_ends[] = {
     OPTION_WORDS(MATCH_ROW_START, "match.options.start", MWUI_ALIGN_LEFT, 151, 171, 71),
     {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
      .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {166, 182, 38, 12}},
+    PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10),
 };
+
+/** The rows of the settings: the middle of the group, the cells from one row to the next with few of them and with many, and how
+ * many are few. */
+static constexpr float OPTION_MIDDLE = 85.0f, OPTION_PITCH = 22.5f, OPTION_PITCH_MANY = 18.0f;
+enum { OPTION_FEW = 3 };
 
 /**
  * Tells whether the match is set to a Gauntlet, entry 0 of a category.
@@ -385,7 +369,7 @@ static int is_gauntlet(void) {
 }
 
 /**
- * Tells whether the state names an entry the chains hang, and says what is wrong when it does not.
+ * Tells whether the state names an entry of a category, and says what is wrong when it does not.
  * @return true for a known category and an entry of it.
  */
 static bool selection_valid(void) {
@@ -423,7 +407,7 @@ static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
 }
 
 /**
- * Builds the scenario and arena screen tree.
+ * Builds the map page: the heads, the name of the mode and its maps. The chosen map is the one the cursor went to last.
  * @param state Unused.
  * @param focus_id Receives the first focused row.
  * @return The tree root.
@@ -433,28 +417,19 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
         return nullptr;
     }
-    static MwuiNode pages[MATCH_CATEGORY_COUNT + 7];
+    static MwuiNode pages[7];
     static MwuiNode root;
-    const int chosen = match_state.category == MATCH_CATEGORY_PACK
-                           ? MATCH_ROW_PACK + match_state.selection - 1
-                           : MATCH_ROW_ENTRY + match_state.category * MATCH_ENTRY_STRIDE + match_state.selection;
     if (*focus_id == 0) {
-        *focus_id = chosen;
+        *focus_id = entry_row(match_state.selection);
     }
-    int count = 0;
-    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_glass)};
-    pages[count++] = bay_page();
-    pages[count++] = ghost_page();
-    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_bar)};
-    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        pages[count++] = chain_page(i, chosen);
-    }
-    if (match_state.packs > 0) {
-        pages[count++] = pack_page(chosen);
-    }
-    pages[count++] = words_pages[is_gauntlet()];
-    pages[count++] = words_around_chains();
-    root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = count);
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_glass)};
+    pages[1] = bay_page();
+    pages[2] = heads_page();
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_bar)};
+    pages[4] = mode_page();
+    pages[5] = maps_page();
+    pages[6] = words_pages[is_gauntlet()];
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
 
@@ -517,103 +492,146 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
     return &root;
 }
 
-/** The nodes of a table, and the most rows and words the options page has. */
+/** The nodes of a table. */
 #define NODES_OF(table) ((int)(sizeof(table) / sizeof(table)[0]))
+/** The most settings of a page, the most words of one and the nodes the page has in every mode. */
 enum {
-    OPTION_ROWS_MOST = NODES_OF(options_rows) + 1,
-    OPTION_WORDS_MOST = NODES_OF(options_limits) + NODES_OF(options_mode) + NODES_OF(options_teams) + NODES_OF(options_words) +
-                        TEAM_SELECT_OPTION_SWATCHES + 1
+    OPTION_SETTINGS = MATCH_LIMIT_COUNT + 2,
+    OPTION_SETTING_NODES = NODES_OF(options_teams) + TEAM_SELECT_OPTION_SWATCHES + 1,
+    OPTION_NODES = OPTION_SETTINGS * OPTION_SETTING_NODES + NODES_OF(options_ends) + 3
 };
 
-/**
- * Adds nodes to a list.
- * @param list The list, with room for them.
- * @param count The nodes it holds, which grows.
- * @param nodes The nodes to add.
- * @param more How many.
- */
-static void add_nodes(MwuiNode *list, int *count, const MwuiNode *nodes, int more) {
-    memcpy(&list[*count], nodes, (size_t)more * sizeof *nodes);
-    *count += more;
-}
+/** The row the swatches of TEAMS are placed for. */
+enum { SWATCH_ROW_Y = 88 };
+
+/** The nodes of the options page as it is built. */
+typedef struct OptionNodes {
+    MwuiNode node[OPTION_NODES];
+    int count;
+} OptionNodes;
 
 /**
- * Builds the rows the cursor goes to. TEAMS stands in the last limit slot, which no mode with teams fills with a rule.
- * @param options What the page shows.
- * @return The page that holds them.
+ * Adds a setting: the box that takes the cursor and its words.
+ * @param page The page.
+ * @param row The box, its id and kind.
+ * @param words Its words, placed for the top of the page.
+ * @param count How many there are.
+ * @param y The row of the setting.
  */
-static MwuiNode option_rows(const MatchOptions *options) {
-    static MwuiNode rows[OPTION_ROWS_MOST];
-    int count = 0;
-    add_nodes(rows, &count, options_rows, NODES_OF(options_rows));
-    for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
-        rows[i].disabled = options->limit_off[i];
-    }
+static void add_setting(OptionNodes *page, MwuiNode row, const MwuiNode *words, int count, float y) {
+    row.cells.y = y;
+    page->node[page->count++] = row;
     for (int i = 0; i < count; i++) {
-        if (rows[i].id == MATCH_ROW_KILL_FRIEND) {
-            rows[i].disabled = options->friend_off;
-        } else if (rows[i].id == MATCH_ROW_START && options->one_holds_all) {
-            rows[i].say = MWUI_SAY_REFUSAL;
-        }
+        MwuiNode *node = &page->node[page->count++];
+        *node = words[i];
+        node->cells.y += y;
     }
-    if (options->team_row) {
-        rows[MATCH_LIMIT_FLAG] = options_team_row;
-        rows[MATCH_LIMIT_FLAG].say = MWUI_SAY_PRESS; /* a press opens the TEAMS page */
+}
+
+/** Tells whether the page has a row for a limit: every rule of a mode past the four, and the limits the match type plays to. */
+static bool limit_shown(const MatchOptions *options, int limit) {
+    return !options->limit_off[limit];
+}
+
+/** Counts the settings the mode in force has. */
+static int setting_count(const MatchOptions *options) {
+    int count = options->team_row + !options->friend_off;
+    for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
+        count += limit_shown(options, i);
     }
-    if (options->mode) {
-        rows[count] = options_mode_row;
-        rows[count++].disabled = options->modes < 2;
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .children = rows, .child_count = count};
+    return count;
 }
 
 /**
- * Builds the words of the rows: the mode, its rules or the limits of the cartridge, the teams with their swatches, and the
- * notice over a dim START GAME while one team holds everyone.
+ * Builds the settings of the mode in force around the middle of the glass, START GAME and GO BACK under them and the name of the
+ * map. While one team holds everyone START GAME is dim, refuses and has a notice over it.
  * @param options What the page shows.
  * @return The page that holds them.
  */
-static MwuiNode option_words(const MatchOptions *options) {
-    static MwuiNode words[OPTION_WORDS_MOST];
-    int count = 0;
-    bool ruled = false;
+static MwuiNode option_page(const MatchOptions *options) {
+    static OptionNodes page;
+    const int settings = setting_count(options);
+    const float pitch = settings > OPTION_FEW ? OPTION_PITCH_MANY : OPTION_PITCH;
+    float y = OPTION_MIDDLE - 0.5f * pitch * (float)(settings - 1) - 6.0f; /* a row is twelve cells high */
 
-    if (options->mode) {
-        add_nodes(words, &count, options_mode, NODES_OF(options_mode) - (options->modes < 2 ? 2 : 0));
-    }
+    page.count = 0;
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
-        if (options->rule[i]) {
-            add_nodes(words, &count, options_rules[i], NODES_OF(options_rules[i]));
-            ruled = true;
+        if (!limit_shown(options, i)) {
+            continue;
         }
-    }
-    if (!ruled) {
-        /* Capture the Flag, the one type with a flag limit, shows no tag limit. */
-        const bool flags = !options->limit_off[MATCH_LIMIT_FLAG];
-        for (int i = 0; i < NODES_OF(options_limits); i++) {
-            if (!flags || options_limits[i].id != MATCH_ROW_LIMIT + MATCH_LIMIT_TAG) {
-                add_nodes(words, &count, &options_limits[i], 1);
-            }
-        }
+        const bool ruled = options->rule[i] != nullptr;
+        add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_LIMIT + i, 0), ruled ? options_rules[i] : options_limits[i],
+                    ruled ? NODES_OF(options_rules[i]) : NODES_OF(options_limits[i]), y);
+        y += pitch;
     }
     if (options->team_row) {
+        MwuiNode row = OPTION_ROW(MATCH_ROW_TEAMS, 0);
         MwuiNode swatches[TEAM_SELECT_OPTION_SWATCHES];
-        add_nodes(words, &count, options_teams, NODES_OF(options_teams));
-        add_nodes(words, &count, swatches, TeamSelect_OptionSwatches(swatches, options->teams));
+        row.say = MWUI_SAY_PRESS; /* a press opens the TEAMS page */
+        add_setting(&page, row, options_teams, NODES_OF(options_teams), y);
+        const int teams = TeamSelect_OptionSwatches(swatches, options->teams);
+        for (int i = 0; i < teams; i++) {
+            swatches[i].cells.y += y - (float)SWATCH_ROW_Y;
+            page.node[page.count++] = swatches[i];
+        }
+        y += pitch;
     }
-    for (int i = 0; i < NODES_OF(options_words); i++) {
-        MwuiNode *node = &words[count];
-        add_nodes(words, &count, &options_words[i], 1);
-        if (node->id == MATCH_ROW_KILL_FRIEND) {
-            node->disabled = options->friend_off;
-        } else if (node->id == MATCH_ROW_START && options->one_holds_all) {
+    if (!options->friend_off) {
+        add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_KILL_FRIEND, 0), options_friend, NODES_OF(options_friend), y);
+    }
+    MwuiNode start = OPTION_BUTTON(MATCH_ROW_START, 170);
+    start.say = options->one_holds_all ? MWUI_SAY_REFUSAL : MWUI_SAY_KIND;
+    page.node[page.count++] = start;
+    page.node[page.count++] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_BACK, 182);
+    for (int i = 0; i < NODES_OF(options_ends); i++) {
+        MwuiNode *node = &page.node[page.count++];
+        *node = options_ends[i];
+        if (node->id == MATCH_ROW_START && options->one_holds_all) {
             node->alpha = TEAM_SELECT_REFUSED_ALPHA;
         }
     }
     if (options->one_holds_all) {
-        words[count++] = TEAM_SELECT_OPTION_NOTICE;
+        page.node[page.count++] = TEAM_SELECT_OPTION_NOTICE;
     }
-    return (MwuiNode){.kind = MWUI_PAGE, .children = words, .child_count = count};
+    return (MwuiNode){.kind = MWUI_PAGE, .children = page.node, .child_count = page.count};
+}
+
+/** The lines of the name of a mode in the upper bay, the row of the first one of two and of three, and the rows of each. */
+enum { NAME_LINES = 3, NAME_LINE_BYTES = 16, NAME_TWO_Y = 63, NAME_THREE_Y = 59, NAME_LINE_H = 12 };
+static constexpr float NAME_LETTERS = 1.3f, NAME_ROOM = 64.0f;
+
+/**
+ * Builds the upper bay of the options: under the head of the mode, which the game draws, its name with a word to a line. A mode
+ * with no head of its own has the faint one.
+ * @param options What the page shows.
+ * @return The page that holds it.
+ */
+static MwuiNode name_page(const MatchOptions *options) {
+    static char lines[NAME_LINES][NAME_LINE_BYTES];
+    static MwuiNode nodes[NAME_LINES + 1];
+    const char *words = ModeWords(options->mode);
+    int count = 0, used = 0;
+    while (words && *words != '\0' && used < NAME_LINES) {
+        /* The last line takes the rest. THE goes with the word after it. */
+        const bool article = strncmp(words, "THE ", 4) == 0 || strncmp(words, "OF ", 3) == 0;
+        const size_t from = article ? strcspn(words, " ") + 1 : 0;
+        const size_t length = used + 1 < NAME_LINES ? from + strcspn(words + from, " ") : strlen(words);
+        (void)snprintf(lines[used++], NAME_LINE_BYTES, "=%.*s", (int)length, words);
+        words += length;
+        words += *words == ' ';
+    }
+    if (options->head < 0) {
+        nodes[count++] = page_picture(UI_ASSETS_TOTEM_KEY,
+                                      (MwuiCells){(float)BAY_HEAD_X - 0.5f * k_page_totem_side, (float)BAY_HEAD_Y - 0.5f * k_page_totem_side,
+                                                  k_page_totem_side, k_page_totem_side}, HEAD_ALPHA);
+    }
+    for (int i = 0; i < used; i++) {
+        const float y = (float)((used < NAME_LINES ? NAME_TWO_Y : NAME_THREE_Y) + NAME_LINE_H * i);
+        const float fits = NAME_ROOM / (LETTER_W * (float)(strlen(lines[i]) - 1));
+        nodes[count] = (MwuiNode)PAGE_WORDS(lines[i], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, NAME_LINE_H);
+        nodes[count++].letters = fits < NAME_LETTERS ? fits : NAME_LETTERS;
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
 /**
@@ -631,8 +649,8 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
     }
     pages[0] = console_page;
     pages[1] = bay_page();
-    pages[2] = option_rows(&match->options);
-    pages[3] = option_words(&match->options);
+    pages[2] = name_page(&match->options);
+    pages[3] = option_page(&match->options);
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     return &root;
 }
@@ -668,9 +686,6 @@ static const MatchWord match_words[] = {
     {"match.options.tags", ROM_TEXT_TAGS, nullptr},
     {"match.options.flags", ROM_TEXT_FLAGS, nullptr},
     {"match.options.friend", ROM_TEXT_KILL_FRIEND, nullptr},
-    {"match.options.bots", ROM_TEXT_BOTS, nullptr},
-    {"match.options.skill", ROM_TEXT_BOT_SKILL, nullptr},
-    {"match.options.config", ROM_TEXT_BOT_CONFIGURATION, nullptr},
     {"match.options.start", ROM_TEXT_START_GAME, nullptr},
 };
 
@@ -702,20 +717,20 @@ static const char *prompt_words(bool first) {
 }
 
 /**
- * Answers the mode over the heads of the arena page: that of the chosen column, or how many a pack arena plays.
+ * Answers the name of a map on show.
  * @param match The state.
- * @return The words, or nullptr for a category with no mode.
+ * @param key The text key.
+ * @return The name, or nullptr for another key or a place with no map.
  */
-static const char *mode_over_chains(const MatchState *match) {
-    static const char *const columns[MATCH_CATEGORY_COUNT] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag",
-                                                              "mode_capture_the_flag"};
-    static char count[32];
-    if (match->category == MATCH_CATEGORY_PACK) {
-        const int length = snprintf(count, sizeof count, "%d GAME MODE%s", match->kind_count, match->kind_count == 1 ? "" : "S");
-        const bool whole = length > 0 && (size_t)length < sizeof count;
-        return whole && match->kind_count > 0 ? count : nullptr;
+static const char *map_name(const MatchState *match, const char *key) {
+    static const char head[] = "match.map.";
+    if (strncmp(key, head, sizeof head - 1) != 0) {
+        return nullptr;
     }
-    return match->category >= 0 && match->category < MATCH_CATEGORY_COUNT ? ModeWords(columns[match->category]) : nullptr;
+    char *end = nullptr;
+    const long place = strtol(key + sizeof head - 1, &end, 10);
+    const bool shown = *end == '\0' && place >= 0 && place < match->map_count && place < MATCH_MAPS_SHOWN;
+    return shown && memchr(match->map[place], '\0', sizeof match->map[place]) ? match->map[place] : nullptr;
 }
 
 /**
@@ -780,16 +795,13 @@ static const char *rule_value(const MatchOptions *options, int slot) {
 
 /**
  * Answers the words of a value of the match options screen.
- * @param options The rules and bots.
+ * @param options The rules.
  * @param key The text key after "match.options.".
  * @return The words, or nullptr for a key that names no value or a value out of range.
  */
 static const char *option_value(const MatchOptions *options, const char *key) {
-    static const int skills[MATCH_SKILL_COUNT] = {ROM_TEXT_NOVICE, ROM_TEXT_EASY, ROM_TEXT_NORMAL, ROM_TEXT_VETERAN,
-                                                  ROM_TEXT_EXPERT};
     /* Room for any int with its sign, so a number is never cut. */
     static char limits[MATCH_LIMIT_COUNT][12];
-    static char bots[12];
 
     const int limit = slot_of(key, "value."), rule = slot_of(key, "rule."), set = slot_of(key, "set.");
     if (limit >= 0) {
@@ -802,21 +814,11 @@ static const char *option_value(const MatchOptions *options, const char *key) {
     if (set >= 0) {
         return rule_value(options, set);
     }
-    if (strcmp(key, "mode") == 0) {
-        return ModeWords(options->mode);
-    }
     if (strcmp(key, "teams") == 0) {
         return TeamSelect_OptionValue(options->teams);
     }
     if (strcmp(key, "friend.value") == 0) {
         return RomText(options->kill_friend ? ROM_TEXT_YES : ROM_TEXT_NO);
-    }
-    if (strcmp(key, "bots.value") == 0) {
-        (void)snprintf(bots, sizeof bots, "%d", options->bots);
-        return bots;
-    }
-    if (strcmp(key, "skill.value") == 0 && options->skill >= 0 && options->skill < MATCH_SKILL_COUNT) {
-        return RomText(skills[options->skill]);
     }
     return nullptr;
 }
@@ -862,7 +864,11 @@ static const char *match_text(void *state, const char *key) {
         }
     }
     if (strcmp(key, "match.scenario.mode") == 0) {
-        return mode_over_chains(match);
+        return mode_name(match);
+    }
+    const char *map = map_name(match, key);
+    if (map) {
+        return map;
     }
     const char *kind = kind_words(match, key);
     if (kind) {
@@ -880,30 +886,38 @@ static const char *match_text(void *state, const char *key) {
 }
 
 /**
- * Finds the box of a picture of the menu camera that stands a model over a column of the arena page.
+ * Finds the box of a picture of the menu camera that stands a model on the left side of a page.
  * @param target_w Width of the target in pixels.
  * @param target_h Height of the target in pixels.
- * @param x The left of the picture in cells.
+ * @param middle The column of the middle of the picture.
+ * @param down How far the picture stands below the page, in cells.
  * @param out Receives the box.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null box or a target with no pixels.
  */
-static int column_picture(float target_w, float target_h, float x, MwuiRect *out) {
+static int model_picture(float target_w, float target_h, float middle, float down, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
-    /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid. */
-    const MwuiCells picture = {x, 0, PICTURE_W, MWUI_PAGE_ROWS};
+    /* The camera's picture is 4:3 and as tall as the page. */
+    const MwuiCells picture = {middle - 0.5f * (float)PICTURE_W, down, PICTURE_W, MWUI_PAGE_ROWS};
     *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, MWUI_HOLD_LEFT);
     return MOTECH_OK;
 }
 
-int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return column_picture(target_w, target_h, -6 + TREE_SHIFT, out);
+int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
+    if (category < 0 || category >= MATCH_CATEGORY_COUNT) {
+        return MOTECH_ERR_INVALID;
+    }
+    return model_picture(target_w, target_h, (float)(HEAD_X + HEAD_PITCH * category), 0.0f, out);
+}
+
+int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    /* The camera stands a head in the middle of the row of the heads. */
+    return model_picture(target_w, target_h, BAY_HEAD_X, (float)BAY_HEAD_Y - ((float)HEAD_Y + 0.5f * (float)HEAD_H), out);
 }
 
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    /* The middle of the picture is the middle of the chain. */
-    return column_picture(target_w, target_h, PACK_CHAIN_X + (CHAIN_W - PICTURE_W) / 2, out);
+    return model_picture(target_w, target_h, (float)(HEAD_X + HEAD_PITCH * MATCH_CATEGORY_COUNT), 0.0f, out);
 }
 
 /**

@@ -126,32 +126,14 @@ static inline int PageRingAlpha(int ring, int full) {
     return alpha > 1 ? alpha : 1;
 }
 
-/** The ghost chains that carry the arena chains on to the right, the nearest first: how much of the contrast of a live chain
- * each keeps against the rock, out of 1000. */
-static const int k_page_ghost_share[] = {275, 145, 67, 5};
-
-/** The ghost chains of a page. */
-enum { PAGE_GHOSTS = (int)(sizeof k_page_ghost_share / sizeof k_page_ghost_share[0]) };
-
-/**
- * Gives the alpha of the links of a ghost chain.
- * @param column The ghost chain, 0 for the one next to the live chains, under PAGE_GHOSTS.
- * @param full The alpha of the links of a live chain.
- * @return The alpha, at least 1.
- */
-static inline int PageGhostAlpha(int column, int full) {
-    const int alpha = (full * k_page_ghost_share[column] + 500) / 1000;
-    return alpha > 1 ? alpha : 1;
-}
-
-/** The alphas of the veiled totems over the first ghost chains, the nearest first: 26, 16 and 9 in 100. */
+/** The alphas of the veiled totems past the heads of the map page, the nearest first: 26, 16 and 9 in 100. */
 static const int k_page_totem_alpha[] = {66, 41, 23};
 
 /** The veiled totems of a page with no pack arena. */
 enum { PAGE_TOTEMS = (int)(sizeof k_page_totem_alpha / sizeof k_page_totem_alpha[0]) };
 
-/** The square of a totem in cells and the row of its top edge, which at 1080 lines are 190 and 90 pixels. */
-static const float k_page_totem_side = 39.0f, k_page_totem_top = 18.5f;
+/** The square of a totem in cells and the row of its top edge. */
+static const float k_page_totem_side = 34.0f, k_page_totem_top = 21.5f;
 
 /** Words of the thin font from one of its banks. */
 #define PAGE_WORDS(key, bank_of_font, place, bx, by, bw, bh)                                                            \

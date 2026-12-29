@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 /**
- * Puts the game settings in the custom game mode, deals the bots and opens character select, or the arena page for bots alone.
+ * Puts the game settings in the custom game mode, deals the bots and opens Player Select, or character select for bots alone.
  * @param count The humans and bots of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a count no match has or more humans than character select seats, or the refusal of
  *         the page.
@@ -44,6 +44,21 @@ void Setup_Release(void);
 int Setup_Choose(int row);
 
 /**
+ * Turns the mode of the scenario screen to the next one, around both ends: the four heads, every mode that needs nothing but places
+ * to start from, and the pack arenas while there are any. Its maps follow it.
+ * @param delta Below zero turns back, any other value turns forward.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+int Setup_TurnMode(int delta);
+
+/**
+ * Sets the scenario screen to the mode of a head.
+ * @param row MATCH_ROW_HEAD + a category, or + MATCH_CATEGORY_PACK.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no head on show, or the refusal of the refresh.
+ */
+int Setup_ChooseHead(int row);
+
+/**
  * Sets the match to a mode of the mode page and refreshes the page.
  * @param row MATCH_ROW_KIND + the place of the mode.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no mode of the arena, or the refusal of the refresh.
@@ -51,16 +66,14 @@ int Setup_Choose(int row);
 int Setup_ChooseKind(int row);
 
 /**
- * Reads the rules and the bots into the shared state, deals the bots a match with one local player must have and opens the
- * match options screen.
+ * Reads the rules of the mode into the shared state and opens the match options screen. The bots stay as character select left them.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int MatchOptions_Open(void);
 
 /**
  * Changes a setting of the match options screen by one and refreshes it. Every number wraps at its ends.
- * @param row MATCH_ROW_MODE, MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_TEAMS, MATCH_ROW_KILL_FRIEND, MATCH_ROW_BOTS or
- *        MATCH_ROW_BOT_SKILL.
+ * @param row MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_TEAMS or MATCH_ROW_KILL_FRIEND.
  * @param delta Below zero turns back, any other value turns forward.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another row, MOTECH_ERR_INVALID for a row the match type does not use, or the
  *         refusal of the cue or the refresh.

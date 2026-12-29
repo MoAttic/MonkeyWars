@@ -33,32 +33,33 @@ enum {
     MATCH_ROW_QUICKMATCH = 9,
     MATCH_ROW_LIMIT = 15, /* + a MatchLimit */
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
-    MATCH_ROW_BOTS = MATCH_ROW_KILL_FRIEND + 1,
-    MATCH_ROW_BOT_SKILL = MATCH_ROW_KILL_FRIEND + 2,
-    MATCH_ROW_BOT_CONFIG = MATCH_ROW_KILL_FRIEND + 3,
-    MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 4,
-    MATCH_ROW_TEAMS = MATCH_ROW_KILL_FRIEND + 5
+    MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 1, /* the name of the mode over the maps, which left and right turn */
+    MATCH_ROW_TEAMS = MATCH_ROW_KILL_FRIEND + 2,
+    MATCH_ROW_HEAD = 60 /* + a category, or MATCH_CATEGORY_PACK: the head that stands for the mode */
 };
 
 /** The mode page of a pack arena: the row of the mode at place n is MATCH_ROW_KIND + n, and the page has room for so many. */
 enum { MATCH_ROW_KIND = 40, MATCH_KIND_ROWS = 10 };
 
 /**
- * The arenas of the scenario screen hang from four heads. Entry 0 of a category is its Gauntlet, the frame around the head,
- * and every other entry is one link of its chain. The row of an entry is MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE +
+ * The maps of the scenario screen belong to four heads, one for each mode of the cartridge. Entry 0 of a category is its Gauntlet
+ * and every other entry is one of its maps. The row of an entry is MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE +
  * entry.
  */
 enum { MATCH_CATEGORY_COUNT = 4, MATCH_ENTRY_STRIDE = 32, MATCH_ROW_ENTRY = 100 };
 
-/** The fifth chain holds the arenas of the packs: the category of the state, and the row of pack arena n from 0. Its entry in
+/** The fifth list holds the arenas of the packs: the category of the state, and the row of pack arena n from 0. Its entry in
  * the state is n + 1, so entry 0 stays a Gauntlet. */
 enum { MATCH_CATEGORY_PACK = 4, MATCH_ROW_PACK = 300 };
 
 /** The limits of the match options screen, in the order it lists them. */
 typedef enum MatchLimit { MATCH_LIMIT_FRAG, MATCH_LIMIT_TIME, MATCH_LIMIT_TAG, MATCH_LIMIT_FLAG, MATCH_LIMIT_COUNT } MatchLimit;
 
-/** The most a limit holds, and the bot skills the cartridge names. A limit of 0 is no limit. */
-enum { MATCH_LIMIT_MAX = 100, MATCH_SKILL_COUNT = 5 };
+/** The maps the scenario screen lists at once: two columns. */
+enum { MATCH_MAP_ROWS = 9, MATCH_MAPS_SHOWN = 2 * MATCH_MAP_ROWS };
+
+/** The most a limit holds. A limit of 0 is no limit. */
+enum { MATCH_LIMIT_MAX = 100 };
 
 /** Viewport ids of the bays of the left console on the arena and match options screens. */
 enum { MATCH_VIEW_PROMPT = 2011, MATCH_VIEW_ARENA };
@@ -66,19 +67,19 @@ enum { MATCH_VIEW_PROMPT = 2011, MATCH_VIEW_ARENA };
 /** Longest arena name the scenario screen shows, with its terminator. */
 enum { MATCH_ARENA_NAME_CAPACITY = 64 };
 
-/** The rules and bots the match options screen shows. A mode past the four of the cartridge puts its own rules in the first
+/** The rules the match options screen shows, and the bots that were dealt. A mode past the four of the cartridge puts its own rules in the first
  * limit slots, each with its label, and the TEAMS row in the last one. */
 typedef struct MatchOptions {
     int limit[MATCH_LIMIT_COUNT];     /* 0 to MATCH_LIMIT_MAX */
-    int limit_off[MATCH_LIMIT_COUNT]; /* 1 for a limit the match type does not use */
+    int limit_off[MATCH_LIMIT_COUNT]; /* 1 for a limit the match type does not use, which has no row */
     int kill_friend;                  /* 0 or 1 */
-    int bots, bots_min, bots_max;
-    int skill;                        /* 0 to MATCH_SKILL_COUNT - 1 */
+    int bots;
+    int skill;                        /* how hard they were dealt, 0 to 4 */
     const char *mode;                 /* the word key of the mode, for ModeWords */
-    int modes;                        /* the modes the arena can play, 1 for a row that does not turn */
+    int head;                         /* the category whose head stands for the mode, or -1 for a mode with none */
     const char *rule[MATCH_LIMIT_COUNT];  /* the word key of the rule in a slot, nullptr for a limit of the cartridge */
     uint32_t rule_kind[MATCH_LIMIT_COUNT]; /* its MoTechGameRuleKind */
-    bool friend_off;                  /* nobody has a friend, so kill friend does not count */
+    bool friend_off;                  /* no teams play, so kill friend does not count and has no row */
     bool team_row;                    /* the mode lets teams be chosen */
     uint32_t teams;                   /* 0 for off */
     bool one_holds_all;               /* one team holds everyone, so the match may not start */
@@ -102,7 +103,12 @@ typedef struct MatchState {
     int selection;
     int selection_count;
     char arena[MATCH_ARENA_NAME_CAPACITY]; /* the name of the entry, set with it */
+    MatchKind extra;                       /* a mode of code/modes on a map of the first category, no title for none */
     int packs;                             /* pack arenas installed */
+    char map[MATCH_MAPS_SHOWN][MATCH_ARENA_NAME_CAPACITY]; /* the names of the maps on show */
+    int map_first, map_count;              /* the entry of the first of them, and how many there are */
+    int map_end;                           /* the entry after the last one of the list, on show or not */
+    int last[MATCH_CATEGORY_COUNT + 1];    /* the entry each category was left on */
     char plan[16];                         /* the picture key of the plan, empty until it is drawn */
     MatchKind kind[MATCH_KINDS_MAX];       /* the modes of the pack arena, in the order of its mode page */
     int kind_count;                        /* 0 for an arena of the cartridge, whose column is its mode */

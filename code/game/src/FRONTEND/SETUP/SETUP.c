@@ -4,6 +4,7 @@
  */
 #include <ctype.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/WORLD.H"
@@ -71,42 +72,71 @@ static void setup_load_kinds(MatchState *match) {
     }
 }
 
+/** Turns a name into capitals. */
+static void capitals(char *name) {
+    for (; *name != '\0'; name++) {
+        *name = (char)toupper((unsigned char)*name);
+    }
+}
+
 /**
- * Names the entry the state holds: entry 0 is the cartridge's GAUNTLET, a cup of random stages, and any other entry is the
- * name of its level, or the title of its pack arena, in capitals.
+ * Names an entry of the category the state holds: entry 0 is the cartridge's GAUNTLET, a cup of random stages, and any other entry
+ * is the name of its level, or the title of its pack arena, in capitals.
  * @param match Shared setup state.
+ * @param entry The entry.
+ * @param out Receives the name.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
-static int setup_name_entry(MatchState *match) {
+static int setup_name_entry(const MatchState *match, int entry, char out[MATCH_ARENA_NAME_CAPACITY]) {
     if (match->category == MATCH_CATEGORY_PACK) {
-        const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
+        const Pack_Arena *arena = Setup_PackArena(entry - 1);
         if (!arena) {
             return MOTECH_ERR_NOT_FOUND;
         }
-        Com_Text(match->arena, sizeof match->arena, "%s", arena->title);
-        for (char *at = match->arena; *at != '\0'; at++) {
-            *at = (char)toupper((unsigned char)*at);
-        }
+        Com_Text(out, MATCH_ARENA_NAME_CAPACITY, "%s", arena->title);
+        capitals(out);
         return MOTECH_OK;
     }
-    if (match->selection == 0) {
-        Com_Text(match->arena, sizeof match->arena, "GAUNTLET");
+    if (entry == 0) {
+        Com_Text(out, MATCH_ARENA_NAME_CAPACITY, "GAUNTLET");
         return MOTECH_OK;
     }
-    const s32 level = ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category), match->selection);
+    const s32 level = ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category), entry);
     char name[MATCH_ARENA_NAME_CAPACITY] = "";
     Scene_CopyLevelName(&g_world, level, name, (s32)sizeof name - 1);
     if (name[0] == '\0') {
         return MOTECH_ERR_NOT_FOUND;
     }
-    for (size_t i = 0; i < sizeof name; i++) {
-        match->arena[i] = (char)toupper((unsigned char)name[i]);
+    capitals(name);
+    Com_Text(out, MATCH_ARENA_NAME_CAPACITY, "%s", name);
+    return MOTECH_OK;
+}
+
+/**
+ * Names the maps the page lists: every entry of a category of the cartridge, without its Gauntlet for a mode past the four, and of
+ * the pack arenas as many as the page has room for, the chosen one among them.
+ * @param match Shared setup state, its entry count read.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a level with no name.
+ */
+static int setup_list_maps(MatchState *match) {
+    const bool pack = match->category == MATCH_CATEGORY_PACK;
+    const int start = pack || match->extra.title ? 1 : 0;
+    const int chosen = match->selection > start ? match->selection - start : 0;
+    match->map_first = start + chosen / MATCH_MAPS_SHOWN * MATCH_MAPS_SHOWN;
+    match->map_end = match->selection_count;
+    match->map_count = 0;
+    for (int entry = match->map_first; entry < match->map_end && match->map_count < MATCH_MAPS_SHOWN; entry++) {
+        const int status = setup_name_entry(match, entry, match->map[match->map_count]);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+        match->map_count++;
     }
     return MOTECH_OK;
 }
 
 /**
- * Reads the entry count of the category the state names, the modes of its entry and the name of it.
+ * Reads the entry count of the category the state names, the modes of its entry, the name of it and those of the maps on show.
  * @param match Shared setup state.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a category with no arenas, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
@@ -124,7 +154,8 @@ static int setup_load_entries(MatchState *match) {
     if (match->selection_count <= 0) {
         return MOTECH_ERR_INVALID;
     }
-    return setup_name_entry(match);
+    const int status = setup_name_entry(match, match->selection, match->arena);
+    return status != MOTECH_OK ? status : setup_list_maps(match);
 }
 
 /**
@@ -139,6 +170,8 @@ int Setup_Prepare(void) {
     }
     match->category = 0;
     match->selection = 0;
+    match->extra = (MatchKind){0};
+    memset(match->last, 0, sizeof match->last);
     int status = setup_load_entries(match);
     if (status != MOTECH_OK) {
         return status;
@@ -152,6 +185,21 @@ void Setup_Release(void) {
 
     match->category_count = 0;
     match->selection_count = 0;
+}
+
+/**
+ * Sets the match to an entry, names it and its list and refreshes the page.
+ * @param match Shared setup state.
+ * @param category The category.
+ * @param entry An entry of it.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a level with no name, or the refusal of the refresh.
+ */
+static int setup_go(MatchState *match, int category, int entry) {
+    match->category = category;
+    match->selection = entry;
+    match->last[category] = entry;
+    const int status = setup_load_entries(match);
+    return status != MOTECH_OK ? status : UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
 }
 
 int Setup_Choose(int row) {
@@ -173,10 +221,70 @@ int Setup_Choose(int row) {
                entry >= ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category))) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    match->category = category;
-    match->selection = entry;
-    const int status = setup_load_entries(match);
-    return status != MOTECH_OK ? status : UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
+    if (category != 0 || entry == 0) {
+        match->extra = (MatchKind){0}; /* a mode past the four plays on the maps of the first head alone, and no Gauntlet */
+    }
+    return setup_go(match, category, entry);
+}
+
+/**
+ * Finds a mode that plays on every map with places to start from.
+ * @param place Its place among them, from 0.
+ * @return The mode, with no title past the last one.
+ */
+static MatchKind setup_extra(int place) {
+    const MoTechGameModes *modes = Modes_All();
+    for (uint32_t i = 0; i < modes->count; i++) {
+        if (Modes_PlaysAnywhere(modes->defs[i]) && place-- == 0) {
+            return (MatchKind){MODES_KIND_FIRST + (int)i, modes->defs[i]->title};
+        }
+    }
+    return (MatchKind){0};
+}
+
+/**
+ * Sets the match to a mode of the map page: the four heads, the modes past them and the pack arenas, in the order the page turns
+ * through. The map the mode was left on stands again.
+ * @param match Shared setup state.
+ * @param place The place of the mode.
+ * @param extras How many modes stand past the four.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int setup_set_mode(MatchState *match, int place, int extras) {
+    const bool pack = place >= MATCH_CATEGORY_COUNT + extras;
+    const bool own = place < MATCH_CATEGORY_COUNT;
+    const int category = own ? place : pack ? MATCH_CATEGORY_PACK : 0;
+    const int last = match->last[category];
+    match->extra = own || pack ? (MatchKind){0} : setup_extra(place - MATCH_CATEGORY_COUNT);
+    return setup_go(match, category, last == 0 && !own ? 1 : last);
+}
+
+int Setup_TurnMode(int delta) {
+    MatchState *match = Match_StateGet();
+    int extras = 0, place = match->category;
+    while (setup_extra(extras).title) {
+        if (match->extra.title && setup_extra(extras).type == match->extra.type) {
+            place = MATCH_CATEGORY_COUNT + extras;
+        }
+        extras++;
+    }
+    if (match->category == MATCH_CATEGORY_PACK) {
+        place = MATCH_CATEGORY_COUNT + extras;
+    }
+    const int count = MATCH_CATEGORY_COUNT + extras + (match->packs > 0 ? 1 : 0);
+    return setup_set_mode(match, (place + (delta < 0 ? count - 1 : 1)) % count, extras);
+}
+
+int Setup_ChooseHead(int row) {
+    MatchState *match = Match_StateGet();
+    const int category = row - MATCH_ROW_HEAD;
+    if (category < 0 || category > MATCH_CATEGORY_PACK || (category == MATCH_CATEGORY_PACK && match->packs == 0)) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    if (category == MATCH_CATEGORY_PACK) {
+        return setup_set_mode(match, MATCH_CATEGORY_COUNT, 0);
+    }
+    return setup_set_mode(match, category, 0);
 }
 
 int Setup_ChooseKind(int row) {
@@ -215,6 +323,7 @@ int Setup_Confirm(void) {
     }
     ScenarioSetup_SetCupCategory(SETUP_NO_CUP);
     ScenarioSetup_SetCupStageCount(match->selection);
-    Random_SetSelectedStage(list, ScenarioSetup_ResolveArenaFromSelection(list, match->selection));
+    Random_SetSelectedStage(match->extra.title ? match->extra.type : list,
+                            ScenarioSetup_ResolveArenaFromSelection(list, match->selection));
     return MOTECH_OK;
 }

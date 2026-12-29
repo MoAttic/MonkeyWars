@@ -101,9 +101,7 @@ static constexpr s32 HEAD_MODEL = 3750;
 static constexpr f32 HEAD_DEPTH = -50.0f;
 static constexpr f32 HEAD_SCALE = 0.018f;
 static constexpr f32 HEAD_Y = 13.0f;
-static const f32 k_head_x[MATCH_CATEGORY_COUNT] = {0.0f, -6.0f, -13.0f, -19.0f};
-/** The question mark over the chain of the pack arenas, its key and its height: its middle stands half its own height above
- * the post of the chain. */
+/** The question mark of the pack arenas beside the heads, its key and its height. */
 static constexpr uint32_t MARK_KEY = GEOMETRY_PACK_KEY + 0x100000u;
 static constexpr f32 MARK_Y = 13.4f;
 /** The lower bay in cells of the menu grid, where the arena shows, and the window in the bar of a trial for two. */
@@ -243,22 +241,34 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h, 
     g_selectPreviewState = (R_ModelState){0};
 }
 
-/**
- * Draws the head of a category over its chain on the arena page.
- * @param item The model.
- */
-static void draw_head(MenuModelItem *item) {
+/** Draws the head of each category on the map page. */
+static void draw_heads(void) {
+    uint32_t target_w = 0, target_h = 0;
+
+    Hud_TargetSize(&target_w, &target_h);
+    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+        MwuiRect picture;
+        if (UI_MatchHeadPicture(i, (float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
+            draw_model_in(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false);
+        }
+    }
+}
+
+/** Draws the head of the mode in the upper bay of the match options. */
+static void draw_bay_head(void) {
+    const int head = Match_StateGet()->options.head;
     uint32_t target_w = 0, target_h = 0;
     MwuiRect picture;
 
     Hud_TargetSize(&target_w, &target_h);
-    if (UI_MatchHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
-        return; /* a target with no pixels shows no head */
+    if (head < 0 || head >= MATCH_CATEGORY_COUNT ||
+        UI_MatchBayHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* the page has the faint head for a mode with none */
     }
-    draw_model_in(item, picture, (float)target_w, (float)target_h, 0, false);
+    draw_model_in(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false);
 }
 
-/** Draws the question mark over the chain of the pack arenas, when there are any. It loads on its first draw and again after
+/** Draws the question mark of the pack arenas, when there are any. It loads on its first draw and again after
  * a live reload released the models. A mod whose mark does not load stops the game. */
 static void draw_mark(void) {
     uint32_t target_w = 0, target_h = 0;
@@ -473,13 +483,15 @@ void Menu_DrawModels(void) {
         draw_reward();
         return;
     }
-    if (!s_view_open || s_view_trial || top != MATCH_SCREEN_SCENARIO) {
+    if (!s_view_open || s_view_trial) {
         return;
     }
-    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        draw_head(&s_heads[i]);
+    if (top == MATCH_SCREEN_OPTIONS) {
+        draw_bay_head();
+    } else if (top == MATCH_SCREEN_SCENARIO) {
+        draw_heads();
+        draw_mark();
     }
-    draw_mark();
 }
 
 /** The target the arena view was last placed on. */
@@ -519,6 +531,11 @@ static void follow_window(void) {
     const bool resized = target_w != s_placed_w || target_h != s_placed_h;
     if (shown && resized) {
         place_view();
+        /* the maps are written as large as the window has room for */
+        const int status = UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO ? UI_ScreenRefresh(MATCH_SCREEN_SCENARIO) : MOTECH_OK;
+        if (status != MOTECH_OK) {
+            G_Fatal("the map page does not build again: %s", motech_status_name(status));
+        }
     }
 }
 
@@ -545,7 +562,7 @@ static void step_arena_bay(int level, bool ready) {
 /** Opens the scene of the arena view: the heads in place, the camera over the lower bay and one actor pool on the idle track. */
 static void open_view(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){k_head_x[i], HEAD_Y, HEAD_DEPTH}, 0.0f);
+        place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){0.0f, HEAD_Y, HEAD_DEPTH}, 0.0f);
     }
     place(&s_mark, 0, HEAD_SCALE, (CVector3){0.0f, MARK_Y, HEAD_DEPTH}, 0.0f);
     Cinema_SetLoopMode(1);
@@ -650,12 +667,12 @@ void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
 
 /**
  * Stands the fighter of the player who paused in the upper bay of the options pages over the match. The pause bay and its
- * confirmations have no console, and the bot configuration has a bay of its own there. The match keeps its actors and its scene:
+ * confirmations have no console. The match keeps its actors and its scene:
  * only the preview is loaded, from the definitions every level holds, and its first camera flies through the lower bay.
  * @param top The screen on top.
  */
 static void step_pause(int top) {
-    const bool console = !PauseShowsHud(top) && top != UI_SELECT_OWNER_JOIN;
+    const bool console = !PauseShowsHud(top);
     if (console) {
         open_flight();
     } else {
@@ -887,10 +904,7 @@ void Menu_StepArenaView(void) {
     const bool noticed = notice || kept;
     const bool viewed = tree || setup_page(top);
     if (!viewed && !noticed) {
-        /* The bot configuration page lies over the options and comes back to them. */
-        if (top != UI_SELECT_OWNER_JOIN) {
-            Menu_CloseArenaView();
-        }
+        Menu_CloseArenaView();
         return;
     }
     /* The notice of a trial keeps the view of the tree it opens over. */

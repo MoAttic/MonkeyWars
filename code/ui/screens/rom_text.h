@@ -95,9 +95,6 @@ enum {
     ROM_TEXT_TIME_LIMIT = 756,
     ROM_TEXT_MIN = 758,
     ROM_TEXT_KILL_FRIEND = 765,
-    ROM_TEXT_BOT_CONFIGURATION = 767,
-    ROM_TEXT_BOTS = 771,
-    ROM_TEXT_BOT_SKILL = 772,
     /* The two blood colours of the cartridge's menu text pool, which the archive does not number. */
     ROM_TEXT_BLOOD_BLUE = 1001,
     ROM_TEXT_BLOOD_RED = 1002,
@@ -107,11 +104,8 @@ enum {
     ROM_TEXT_FLAGS = 1005,
     ROM_TEXT_TEAM = 1006,
     /* The bot skills, from the same unnumbered pool. */
-    ROM_TEXT_NOVICE = 1007,
     ROM_TEXT_EASY = 1008,
     ROM_TEXT_NORMAL = 1009,
-    ROM_TEXT_VETERAN = 1010,
-    ROM_TEXT_EXPERT = 1011,
     /* The lines of the trial results, from the same unnumbered pool. The unlock line ends in the name of the character. */
     ROM_TEXT_YOU_HAVE_UNLOCKED = 1012,
     ROM_TEXT_MISSION_FAILED = 1013,

@@ -51,8 +51,8 @@ static int match_multiplayer(const MwuiAction *action) {
 }
 
 /**
- * Leaves the scenario and arena screen (20). Bots alone skipped the players' own pages, so it leads to the humans and bots. A match
- * that ended leaves no page under it, and character select opens then.
+ * Leaves the scenario and arena screen (20). Bots alone came straight from character select, so it leads back there. A match that
+ * ended leaves no page under it, and character select opens then too.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario_back(void) {
@@ -61,10 +61,8 @@ static int match_scenario_back(void) {
     if (closed != MOTECH_OK) {
         return closed;
     }
-    if (Match_StateGet()->count.humans == 0) {
-        return G_PlayerFlowSplit();
-    }
-    return UI_ScreenTop(UI_LAYER_MENU) >= 0 ? MOTECH_OK : G_MenuOpenCharacterSelect();
+    const bool stays = Match_StateGet()->count.humans > 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0;
+    return stays ? MOTECH_OK : G_MenuOpenCharacterSelect();
 }
 
 /**
@@ -77,11 +75,17 @@ static int match_scenario(const MwuiAction *action) {
         return match_scenario_back();
     }
     if (action->kind == MWUI_ACT_FOCUS) {
-        /* The cursor chooses the arena it stands on. On the strap, or on no row, the arena stays. */
+        /* The cursor chooses the map it stands on. On the mode, a head, the strap or no row the map stays. */
         return action->id >= MATCH_ROW_ENTRY ? Setup_Choose(action->id) : MOTECH_OK;
+    }
+    if (action->id == MATCH_ROW_MODE) {
+        return Setup_TurnMode(action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
+    }
+    if (action->id >= MATCH_ROW_HEAD && action->id <= MATCH_ROW_HEAD + MATCH_CATEGORY_PACK) {
+        return Setup_ChooseHead(action->id);
     }
     if (action->id != MATCH_ROW_CONFIRM) {
         const int chosen = Setup_Choose(action->id);
@@ -132,9 +136,6 @@ static int match_options(const MwuiAction *action) {
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
-    }
-    if (action->id == MATCH_ROW_BOT_CONFIG) {
-        return Match_StateGet()->options.bots > 0 ? G_MenuOpenBotConfiguration() : MOTECH_OK;
     }
     const MatchOptions *options = &Match_StateGet()->options;
     if (action->id == MATCH_ROW_TEAMS) { /* without teams there is nothing to choose */

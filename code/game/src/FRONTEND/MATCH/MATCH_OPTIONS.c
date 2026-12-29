@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Mode, limits, teams, kill friend and bots of the match options screen (screen 21).
+ * @module Limits, teams and kill friend of the match options screen (screen 21), and the deal and the seats of the bots.
  *
- * The game settings hold the rules and the join requests hold the bots. The screen shows a copy of both in the shared match
+ * The game settings hold the rules and the join requests hold the bots. The screen shows a copy of the rules in the shared match
  * state, taken when it opens and after every change.
  */
 #include <stddef.h>
@@ -23,6 +23,7 @@
 #include "ui/ui_screen.h"
 
 extern LevelGoal g_currentResultMode;
+extern int ScenarioSetup_CategoryToList(int category);
 extern s32 Join_GetJoinRequestRank(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
@@ -30,62 +31,18 @@ extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 /** The match types, as the result mode numbers them. */
 enum { MATCH_TYPE_CAPTURE_THE_FLAG = 0, MATCH_TYPE_FRAG_TAG = 1, MATCH_TYPE_BLOOD_LUST = 2, MATCH_TYPE_TEAM_BLOOD_LUST = 3 };
 
-/** The match type of the arena, which its column on Arena Select sets. */
-static int s_arena_type;
-
 /**
- * Lists the match types the chosen arena can play. A Gauntlet draws its arenas from one column, so it keeps the type of that.
- * An arena of the cartridge plays both kinds of Blood Lust, its own type and every mode that needs nothing but places to start
- * from. A pack arena plays the modes of its mode page.
- * @param types Receives the types in the order of the row.
- * @return How many there are.
+ * Finds the head of the map page that stands for a match type.
+ * @param type The match type.
+ * @return Its category, or -1 for a mode past the four.
  */
-static int arena_types(int types[MATCH_KINDS_MAX]) {
-    const MatchState *match = Match_StateGet();
-    const MoTechGameModes *modes = Modes_All();
-    int count = 0;
-
-    if (match->selection == 0) {
-        types[0] = s_arena_type;
-        return 1;
-    }
-    if (match->category == MATCH_CATEGORY_PACK) {
-        for (; count < match->kind_count; count++) {
-            types[count] = match->kind[count].type;
-        }
-        return count;
-    }
-    types[count++] = MATCH_TYPE_BLOOD_LUST;
-    types[count++] = MATCH_TYPE_TEAM_BLOOD_LUST;
-    if (s_arena_type == MATCH_TYPE_FRAG_TAG || s_arena_type == MATCH_TYPE_CAPTURE_THE_FLAG) {
-        types[count++] = s_arena_type;
-    }
-    for (uint32_t i = 0; i < modes->count; i++) {
-        if (Modes_PlaysAnywhere(modes->defs[i])) {
-            types[count++] = MODES_KIND_FIRST + (int)i;
+static int type_head(int type) {
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
+        if (ScenarioSetup_CategoryToList(category) == type) {
+            return category;
         }
     }
-    return count;
-}
-
-/**
- * Turns the match type to the next one the arena can play, around both ends.
- * @param delta Below zero turns back, any other value turns forward.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for an arena with one type.
- */
-static int turn_type(int delta) {
-    int types[MATCH_KINDS_MAX];
-    const int count = arena_types(types);
-    int at = 0;
-
-    if (count < 2) {
-        return MOTECH_ERR_INVALID;
-    }
-    while (at < count - 1 && types[at] != g_currentResultMode.kind) {
-        at++;
-    }
-    g_currentResultMode.kind = types[delta < 0 ? (at + count - 1) % count : (at + 1) % count];
-    return MOTECH_OK;
+    return -1;
 }
 
 /**
@@ -148,7 +105,6 @@ static int step_wrapped(int value, int delta, int low, int high) {
 static void read_rules(MatchOptions *options) {
     const int type = g_currentResultMode.kind;
     const MoTechGameModeDef *mode = Modes_OfKind(type);
-    int types[MATCH_KINDS_MAX];
 
     static_assert(MOTECH_GAME_RULES_MAX <= (int)MATCH_LIMIT_COUNT, "each rule of a mode has a slot");
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
@@ -160,20 +116,21 @@ static void read_rules(MatchOptions *options) {
     }
     G_TeamsFollow();
     options->mode = mode ? mode->title : ModeTypeTitle(type);
-    options->modes = arena_types(types);
+    options->head = type_head(type);
     options->team_row = mode && (mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0;
     options->teams = options->team_row ? G_TeamsCount() : 0;
     options->one_holds_all = options->team_row && TeamAssign_OneHoldsAll(G_Teams());
-    options->friend_off = mode && options->teams == 0;
+    const bool sides = type == MATCH_TYPE_TEAM_BLOOD_LUST || type == MATCH_TYPE_CAPTURE_THE_FLAG;
+    options->friend_off = mode ? options->teams == 0 : !sides;
     options->kill_friend = g_gameSettings.multiplayerRuleBytes[0] != 0;
 }
 
 /**
- * Deals the bots the screen shows. The deal in hand stays when it already has that many bots.
- * @param again True to deal new bots for the same count, as a change of the skill does.
+ * Deals the bots of the match. The deal in hand stays when it already has that many bots.
+ * @param options Their count and their skill.
  */
-static void deal_bots(const MatchOptions *options, bool again) {
-    if (options->bots > 0 && !again && Join_CountUsedSlots() == options->bots) {
+static void deal_bots(const MatchOptions *options) {
+    if (options->bots > 0 && Join_CountUsedSlots() == options->bots) {
         return;
     }
     Join_ResetJoinRequestEntries();
@@ -197,20 +154,14 @@ void MatchOptions_DealBots(int bots) {
 
     options->bots = bots;
     options->skill = Join_GetJoinRequestRank();
-    deal_bots(options, false);
+    deal_bots(options);
 }
 
 int MatchOptions_Open(void) {
     MatchOptions *options = &Match_StateGet()->options;
-    int bots = Join_CountUsedSlots();
 
-    s_arena_type = g_currentResultMode.kind;
-    options->bots_max = Join_CountOpenPlayerSlots();
-    options->bots_min = Join_LeastBots(options->bots_max);
-    bots = bots > options->bots_max ? options->bots_max : bots;
-    options->bots = bots < options->bots_min ? options->bots_min : bots;
+    options->bots = Join_CountUsedSlots();
     options->skill = Join_GetJoinRequestRank();
-    deal_bots(options, false);
     read_rules(options);
     return show_options(UI_ScreenOpen);
 }
@@ -232,11 +183,6 @@ int MatchOptions_Step(int row, int delta) {
             s8 *setting = limit_setting(limit);
             *setting = (s8)step_wrapped(*setting, delta, 0, MATCH_LIMIT_MAX);
         }
-    } else if (row == MATCH_ROW_MODE) {
-        const int turned = turn_type(delta);
-        if (turned != MOTECH_OK) {
-            return turned;
-        }
     } else if (row == MATCH_ROW_TEAMS) {
         if (!options->team_row) {
             return MOTECH_ERR_INVALID;
@@ -247,12 +193,6 @@ int MatchOptions_Step(int row, int delta) {
             return MOTECH_ERR_INVALID;
         }
         g_gameSettings.multiplayerRuleBytes[0] = !g_gameSettings.multiplayerRuleBytes[0];
-    } else if (row == MATCH_ROW_BOTS) {
-        options->bots = step_wrapped(options->bots, delta, options->bots_min, options->bots_max);
-        deal_bots(options, true);
-    } else if (row == MATCH_ROW_BOT_SKILL) {
-        options->skill = step_wrapped(options->skill, delta, 0, MATCH_SKILL_COUNT - 1);
-        deal_bots(options, true);
     } else {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -283,7 +223,7 @@ void MatchOptions_SeatBots(void) {
             seat->watched = 0;
         }
     }
-    deal_bots(&Match_StateGet()->options, false);
+    deal_bots(&Match_StateGet()->options);
     Join_SeatJoinRequests();
     watch_first_bot();
 }

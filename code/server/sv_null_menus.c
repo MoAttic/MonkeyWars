@@ -156,12 +156,25 @@ unsigned Content_TakeSwapped(void) {
 /**
  * Refuses the place of a head.
  *
+ * @param category Not read.
  * @param target_w Not read.
  * @param target_h Not read.
  * @param out Not written.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses the place of the head of the options.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return MOTECH_ERR_UNSUPPORTED;
 }
 

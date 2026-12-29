@@ -180,8 +180,11 @@ static void draw_flash(const TextureTileGrid *grid, bool intensity, const GridDr
     const TextureTileBlock *tile = (const TextureTileBlock *)grid->blocks;
     float y = draw->y;
     int row, col;
+    size_t art_width = 0, art_height = 0;
+    assemble(grid, intensity, NULL, &art_width, &art_height);
+    const float start = hud_flash_left(corner, (float)art_width);
     for (row = 0; row < grid->rows; ++row) {
-        float x = draw->x, h = 0;
+        float x = start, h = 0;
         for (col = 0; col < grid->columns; ++col) {
             const int width = (int)tile->width, height = (int)tile->height;
             const u8 *coverage = intensity ? tile->pixels : tile->pixels + (size_t)width * (size_t)height * 2;

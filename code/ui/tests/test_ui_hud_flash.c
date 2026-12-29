@@ -50,6 +50,29 @@ static void check_every_size(void) {
 }
 
 /**
+ * Checks that the four corners reach both sides of a 4:3, a 16:9, a 21:9 and a portrait target. The HUD maps the 320 by
+ * 240 reference view over the whole target, so a reference column is width / 320 target pixels.
+ */
+static void check_side_edges(void) {
+    static const float widths[] = {1440.0f, 1920.0f, 2560.0f, 1080.0f};
+    static const float across[] = {-118.0f, 74.0f, 74.0f, -118.0f};
+    static const float art_width = 64.0f;
+    for (size_t i = 0; i < sizeof widths / sizeof widths[0]; ++i) {
+        const float pixel = widths[i] / 320.0f;
+        for (size_t k = 0; k < sizeof across / sizeof across[0]; ++k) {
+            const HudCorner at = hud_flash_corner(0, 0, 320, 240, 320, 240, across[k], -132, 1);
+            const float left = hud_flash_left(&at, art_width);
+            const float edge = across[k] < 0.0f ? left * pixel : (left + art_width * at.sx) * pixel;
+            check(near_to(edge, across[k] < 0.0f ? 0.0f : widths[i]), "a corner splat reaches the side of the target");
+        }
+    }
+    const HudCorner left = hud_flash_corner(0, 0, 320, 240, 320, 240, -118, -132, 0);
+    const HudCorner right = hud_flash_corner(0, 0, 320, 240, 320, 240, 74, -132, 0);
+    check(near_to(hud_flash_left(&left, art_width), 42) && near_to(hud_flash_left(&right, art_width), 234),
+          "corners off keeps the cartridge's columns");
+}
+
+/**
  * Runs the flash tint and corner checks.
  * @return 0 when every check passes
  */
@@ -58,7 +81,7 @@ int main(void) {
     check(hud_hurt_tint(1, 0) == 0x7dc622fau && hud_hurt_tint(0, 0) == 0x0069b3fau, "toxic and frozen start tints");
     check(hud_hurt_tint(1, 100) == 0xb07614fau && hud_hurt_tint(0, 100) == 0x653f6bfau, "hurt transition");
     const HudCorner corner = hud_flash_corner(240, 120, 240, 120, 480, 240, -118, -132, 1);
-    check(near_to(corner.x, 271.5f) && near_to(corner.y, 114), "ROM offsets in lower right panel");
+    check(near_to(corner.x, 240) && near_to(corner.y, 114), "the side of the panel and the ROM row");
     check(near_to(corner.left, 240) && near_to(corner.right, 480) && near_to(corner.top, 120) &&
               near_to(corner.bottom, 240),
           "the corner names the view it sits in");
@@ -85,6 +108,7 @@ int main(void) {
           "uneven and fast rates read through");
     check(hud_corners_cvar(INT_MIN) == 0 && hud_corners_cvar(INT_MAX) == 0, "no seat number names a cvar past the table");
     check_every_size();
+    check_side_edges();
     puts("ui_hud_flash: ok");
     return 0;
 }

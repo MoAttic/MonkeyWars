@@ -18,6 +18,7 @@ enum { HUD_MOVIE_FRAME_RATE = 60 };
 typedef struct {
     float x, y, sx, sy;
     float left, top, right, bottom;
+    int ends_at_x; /* x is where the art ends and not where it starts */
 } HudCorner;
 
 /* The seats the per seat HUD corner cvars name, r_hudCorners1 for the first. */
@@ -68,6 +69,21 @@ static inline void hud_centre_inset(float *x, float *y, float *width, float *hei
     }
 }
 
+/**
+ * Places one flash corner of a view. With corners on, the art stands against the side of the view that the sign of dx
+ * names, whatever the shape of the view. With corners off, it keeps the cartridge's place in the centred 4:3 inset.
+ * The rows are the cartridge's in both.
+ * @param x Left edge of the view.
+ * @param y Top edge of the view.
+ * @param width Width of the view.
+ * @param height Height of the view.
+ * @param ref_w Width of the reference viewport.
+ * @param ref_h Height of the reference viewport.
+ * @param dx Cartridge offset of the corner across from the middle of the view.
+ * @param dy Cartridge offset of the corner down from the middle of the view.
+ * @param corners Value of hud_corners_on.
+ * @return The place, the texel scale and the clip rectangle of the corner.
+ */
 static inline HudCorner hud_flash_corner(float x, float y, float width, float height,
                                          float ref_w, float ref_h, float dx, float dy, int corners) {
     if (!corners) {
@@ -80,10 +96,21 @@ static inline HudCorner hud_flash_corner(float x, float y, float width, float he
     const float top = dy < 0 ? y : y + height;
     const float offset_x = dx < 0 ? dx + 160 : dx - 160;
     const float offset_y = dy < 0 ? dy + 120 : dy - 120;
-    HudCorner corner = {left + offset_x * sx,
+    HudCorner corner = {corners ? left : left + offset_x * sx,
                         top + offset_y * sy,
-                        sx, sy * 1.5f, x, y, x + width, y + height};
+                        sx, sy * 1.5f, x, y, x + width, y + height,
+                        corners && dx >= 0};
     return corner;
+}
+
+/**
+ * Gives the column the art of a flash corner starts on.
+ * @param corner The corner.
+ * @param art_width Width of its art in texels.
+ * @return The left edge of the art.
+ */
+static inline float hud_flash_left(const HudCorner *corner, float art_width) {
+    return corner->ends_at_x ? corner->x - art_width * corner->sx : corner->x;
 }
 
 static inline uint32_t hud_damage_tint(float fade) {

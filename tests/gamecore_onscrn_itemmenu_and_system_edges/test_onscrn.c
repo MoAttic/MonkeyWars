@@ -289,9 +289,14 @@ static void sprites(void) {
     Test_Check(g_record.images == 2, "a flare with a not a number scale draws nothing");
 
     Test_Reset();
-    static const HudCorner corner = {0, 0, 1, 1, 0, 0, 480, 360};
+    static const HudCorner corner = {0, 0, 1, 1, 0, 0, 480, 360, 0};
     OnScreen_DrawFlashCorner(0, &corner, 0xffffffffu);
     Test_Check(g_record.images == 2 && g_record.unlocks == 1, "a flash corner draws its coverage");
+
+    Test_Reset();
+    static const HudCorner ending = {480, 0, 1, 1, 0, 0, 480, 360, 1};
+    OnScreen_DrawFlashCorner(0, &ending, 0xffffffffu);
+    Test_Check(g_record.images == 2 && g_record.quad[2] == 480, "a right corner ends its art on the side of the view");
 
     Test_Reset();
     void *const handle = (void *)&g_resourceTable;

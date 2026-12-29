@@ -250,8 +250,8 @@ static void test_capture(MoTechVfs *vfs, const char *root) {
         "\"flag\":{\"position\":[0,0]},\"bases\":[{\"position\":[0,0,5]}]",
         "\"flag\":{\"position\":[0,0,5],\"yaw\":0},\"bases\":[{\"position\":[0,0,5]}]",
         "\"flag\":{\"position\":[0,0,5]},\"bases\":[{\"position\":[0,0,5],\"team\":1}]",
-        "\"flag\":{\"position\":[0,0,5]},\"bases\":[{\"position\":[0,0,1]},{\"position\":[0,0,2]},"
-        "{\"position\":[0,0,3]},{\"position\":[0,0,4]},{\"position\":[0,0,5]}]"};
+        ("\"flag\":{\"position\":[0,0,5]},\"bases\":[{\"position\":[0,0,1]},{\"position\":[0,0,2]},"
+        "{\"position\":[0,0,3]},{\"position\":[0,0,4]},{\"position\":[0,0,5]}]")};
     char why[256] = "", text[sizeof k_spawns + 256];
     LevelSpawns spawns;
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {

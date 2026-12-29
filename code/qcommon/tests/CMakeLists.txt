@@ -18,6 +18,8 @@ endfunction()
 
 # The content header that a join and a recorded match compare.
 qc_test(content SOURCES "${qcommon}/com_content.c" "${qcommon}/com_json.c" LIBRARIES m)
+# The games of MonkeyWars and where each keeps its progress.
+qc_test(game SOURCES "${qcommon}/com_game.c")
 qc_test(json SOURCES "${qcommon}/com_json.c" LIBRARIES m)
 qc_test(matchspec SOURCES "${qcommon}/com_matchspec.c")
 qc_test(rng SOURCES "${qcommon}/com_rng.c")

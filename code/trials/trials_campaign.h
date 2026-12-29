@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The list of the Trials: the campaign of the cartridge, the campaigns of the other games, each map that an installed
+ * @module The list of the Trials: the campaign of each game (qcommon/com_game.h), each map that an installed
  * pack brings and The Catacombs. It says who may play a campaign and how many, and nothing of how one is played.
  */
 #ifndef TRIALS_CAMPAIGN_H

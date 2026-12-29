@@ -35,6 +35,7 @@ static void pack_mutex_unlock(PackMutex *m) { (void)pthread_mutex_unlock(m); }
 #include "assets/pack_additive.h"
 #include "assets/pack_pk3.h"
 #include "motech/fs.h"
+#include "qcommon/com_game.h"
 
 enum { PACK_PATH_MAX = 4096, PACK_VIRTUAL_ROOT_LEN = 4 };
 static const char PACK_VIRTUAL_ROOT[] = "@vfs";
@@ -579,7 +580,7 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
 
 int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game)
 {
-    return Pack_MountGame(vfs, user_dir, PACK_DEFAULT_GAME_ID, fs_game);
+    return Pack_MountGame(vfs, user_dir, COM_GAME_RAGEWARS, fs_game);
 }
 
 int Pack_Reload(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game)

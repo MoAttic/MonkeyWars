@@ -27,9 +27,6 @@
 extern "C" {
 #endif
 
-/** Default game pack id for Rage Wars under <USER_DIR>/games/<game_id>/. */
-#define PACK_DEFAULT_GAME_ID "ragewars"
-
 /** What a mounted layer is, from the lowest to the highest. */
 typedef enum Pack_Role {
     PACK_ROLE_GAME,      /* an edition of games/<game_id>/ */
@@ -55,7 +52,7 @@ typedef struct Pack_MountedLayer {
 bool Pack_MountedLayerAt(size_t index, Pack_MountedLayer *out);
 
 /**
- * Mounts the Rage Wars layered VFS stack (games/ragewars/ packs, overrides/ragewars/, optional mods/<fs_game>).
+ * Mounts the layered VFS stack of Turok: Rage Wars, COM_GAME_RAGEWARS (games/ragewars/ packs, overrides/ragewars/, optional mods/<fs_game>).
  * @param vfs Virtual file system receiving the layered mount.
  * @param user_dir Writable user root directory.
  * @param fs_game Optional active mod name, or nullptr/empty for vanilla.

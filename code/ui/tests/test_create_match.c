@@ -67,6 +67,7 @@ static struct {
     int squares;
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
     MwuiRect words;          /* the box around every letter whose middle lies in s_words_in */
+    int banked;              /* how many of them come from another bank than the first */
 } s_drawn;
 static MwuiRect s_words_in;
 
@@ -171,8 +172,10 @@ static void keep_square(const MoTechQuad *quad) {
 static void keep_letter(const MoTechQuad *quad) {
     const float x = quad->dst.x + 0.5f * quad->dst.w, y = quad->dst.y + 0.5f * quad->dst.h;
     const bool across = x >= s_words_in.x0 && x < s_words_in.x1, down = y >= s_words_in.y0 && y < s_words_in.y1;
-    if (across && down)
+    if (across && down) {
         cover(&s_drawn.words, quad);
+        s_drawn.banked += quad->image != s_menu_font->banks[0];
+    }
 }
 
 static int r_quad(void *self, const MoTechQuad *quad) {
@@ -1566,7 +1569,7 @@ static void check_arenas(const UI_Assets *assets) {
     list_maps();
 }
 
-/** The arrows beside the mode are brighter with the cursor on its name than without it, all through their pulse. */
+/** The arrows beside the mode are at least twice as bright with the cursor on its name as without it, all through their pulse. */
 static void check_mode_arrows(const UI_Assets *assets) {
     enum { PULSE_STEPS = 120 };
     static const char *const keys[2] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
@@ -1583,7 +1586,7 @@ static void check_mode_arrows(const UI_Assets *assets) {
         UI_SceneStep(MENU_STEP, nullptr);
         Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
         for (int i = 0; i < 2; i++)
-            Test_Check(s_drawn.part[picture_of(keys[i])] > idle[i], "an arrow lights up with the cursor");
+            Test_Check(s_drawn.part[picture_of(keys[i])] >= 2 * idle[i], "an arrow lights up with the cursor");
     }
 }
 
@@ -1822,7 +1825,8 @@ static void check_corners(const UI_Assets *assets) {
     /* Two players who are ready and the bots that share their corners, one of them chosen now. */
     for (int i = 0; i < UI_SELECT_SEATS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 5 || i == 6, .idle = i == 6, .cell = i, .costumes = 1,
-                                         .leveled = i >= 2, .level = 1, .levels = {true, true, true}, .name = "TUROK"};
+                                         .leveled = i >= 2, .level = 1, .levels = {true, true, true}, .name = "TUROK",
+                                         .number = i + 1};
     open_page(UI_SELECT_OWNER_CHARACTER);
     draw_everywhere(assets, "character select with eight fighters");
     for (int i = 0; i < UI_SELECT_SEATS; i++)
@@ -1842,6 +1846,15 @@ static void check_corners(const UI_Assets *assets) {
         Test_Check(fills_in(*at, READY_FACE, &found) == 1 && found.x1 <= at->x1 && found.y1 <= at->y1 &&
                        at->y1 - found.y1 < 4.0f && found.y0 > at->y1 - 0.2f * (at->y1 - at->y0),
                    "a fighter who is ready has one badge along the foot of the own portrait");
+        /* The bold font has one bank, and the font of the fixture stands in for it. The thin digits are in a later bank. */
+        static const uint32_t field_rgb[UI_SELECT_PLAYERS] = {0xC20026, 0x12835A, 0x4259C3, 0xA09800};
+        Test_Check(fills_in(*at, field_rgb[ready[i] % UI_SELECT_PLAYERS], &s_words_in) == 1, "the badge has a field for the number");
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the badges draw");
+        Test_Check(s_drawn.words.x1 > s_drawn.words.x0 && s_drawn.banked == 0, "its number is in the bold font");
+        Test_Check(s_drawn.words.x0 >= s_words_in.x0 && s_drawn.words.x1 <= s_words_in.x1 &&
+                       s_drawn.words.y0 >= s_words_in.y0 && s_drawn.words.y1 <= s_words_in.y1,
+                   "and stands inside the field");
     }
     Test_Check(fills_in(bay[5], READY_FACE, &found) == 0, "and one who is not has none");
     Test_Check(fills_of(NAME_PLATE) == 1, "whose portrait alone has a name, as the badge takes its place");

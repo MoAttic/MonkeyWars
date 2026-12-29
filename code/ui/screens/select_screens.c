@@ -283,17 +283,15 @@ enum { PLAYER_BADGE = 10, PLAYER_BADGE_IN = 4, PIP = 3, PIP_STEP = 4 };
 /** The widths of the rim of a badge and of its bar, in cells. */
 static const float k_badge_rim = 0.5f, k_badge_bar = 1.5f;
 
-/** The colours of the badge of a player, the bars by seat, as 0xRRGGBB, and the bank of the thin font of its number. */
+/** The colours of the badge of a player and the bars by seat, as 0xRRGGBB. */
 static const struct {
     uint32_t plate;
     uint32_t rim;
     uint32_t bar[UI_SELECT_PLAYERS];
-    int number;
 } k_badge = {
     .plate = 0x23272E,
     .rim = 0x8A919C,
     .bar = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830},
-    .number = UI_FONT_STYLE_THIN_WHITE,
 };
 
 /**
@@ -305,6 +303,20 @@ static const char *number_words(int fighter) {
     static const char *const words[COM_SEAT_MAX] = {"=1", "=2",  "=3",  "=4",  "=5",  "=6",  "=7",  "=8",
                                                     "=9", "=10", "=11", "=12", "=13", "=14", "=15", "=16"};
     return fighter >= 1 && fighter <= COM_SEAT_MAX ? words[fighter - 1] : "=";
+}
+
+/** The size of the number of a fighter. The bold font is 24 texels high, so the number is about seven cells high. */
+static constexpr float NUMBER_LETTERS = 0.26f;
+
+/**
+ * Makes the number of a fighter. It is in the bold font: the thin one is seven texels high, and its 8 closes up to a crossed 0.
+ * @param fighter The number, from 1.
+ * @param cells The box it stands in the middle of.
+ * @return The label.
+ */
+static MwuiNode number_label(int fighter, MwuiCells cells) {
+    return (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .bold = 1, .letters = NUMBER_LETTERS,
+                      .align = MWUI_ALIGN_CENTRE, .cells = cells};
 }
 
 /**
@@ -353,8 +365,7 @@ static void add_player_badge(PageNodes *page, int seat, MwuiCells bay, int fight
     add_colour(page, seat, at, k_badge.rim, BADGE_ALPHA_CHOSEN);
     add_colour(page, seat, plate, k_badge.plate, BADGE_ALPHA_CHOSEN);
     add_colour(page, seat, bar, k_badge.bar[seat_corner(seat)], BADGE_ALPHA_CHOSEN);
-    add_inner(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .thin = 1,
-                                     .bank = k_badge.number, .align = MWUI_ALIGN_CENTRE, .cells = number});
+    add_inner(page, seat, number_label(fighter, number));
 }
 
 /**
@@ -515,8 +526,9 @@ static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, boo
     const float letters = half ? READY_LETTERS_HALF : READY_LETTERS;
     add_metal(page, seat, part, plate, k_plate.ready, k_plate.ready_light);
     add_part_fill(page, seat, part, field, k_plate.seat[seat_corner(seat)]);
-    add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(fighter), .bare = 1, .thin = 1,
-                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = part->grow, .cells = field});
+    MwuiNode number = number_label(fighter, field);
+    number.grow = part->grow;
+    add_seat(page, seat, number);
     add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = "=READY", .bare = 1, .thin = 1, .letters = letters,
                                     .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = part->grow,
                                     .cells = {words, plate.y, plate.x + plate.w - words, plate.h}});
@@ -1439,8 +1451,7 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.bar[seat_corner(i)], .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x, y, PIN_WIDTH, PIN_HEIGHT}});
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.plate, .alpha = BADGE_ALPHA_CHOSEN, .cells = plate});
-        add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = number_words(state->seat[i].number), .bare = 1, .thin = 1, .bank = k_badge.number,
-                             .align = MWUI_ALIGN_CENTRE, .cells = {plate.x, y, plate.w, PIN_HEIGHT}});
+        add(page, number_label(state->seat[i].number, (MwuiCells){plate.x, y, plate.w, PIN_HEIGHT}));
     }
 }
 

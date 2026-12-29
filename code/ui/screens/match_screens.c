@@ -40,8 +40,8 @@ static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(mult
 /** The entries of each category, its Gauntlet included. */
 static const int entry_count[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
 /** The alpha of a map out of the choice, of an arrow beside the mode without the cursor, and of the corners around the chosen head.
- * An arrow with the cursor pulses from 120 to 250, so one without it stays under that. */
-enum { MAP_ALPHA_IDLE = 172, ARROW_ALPHA_IDLE = 100, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
+ * An arrow with the cursor pulses from 120 to 250, so one without it has half the lowest of that. */
+enum { MAP_ALPHA_IDLE = 172, ARROW_ALPHA_IDLE = 60, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
 /** The heads: the middle of the first, the cells from one to the next, their box and the row of its top. */
 enum { HEAD_X = 114, HEAD_PITCH = 36, HEAD_W = 34, HEAD_H = 35, HEAD_Y = 21 };
 /** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */

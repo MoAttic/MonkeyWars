@@ -56,6 +56,11 @@ set(units
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_character_ready.c engine_seam.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set_source_files_properties("${root}/tests/plain_match/no_run.c" PROPERTIES COMPILE_DEFINITIONS NO_RUN_BEGINS)
+if(RAGE_SANITIZERS)
+    # ASan registers every global of a unit, which keeps the handler tables of the whole game alive past --gc-sections.
+    set_property(SOURCE "${root}/code/game/src/DATA/NATIVE/dispatch.c" "${root}/code/game/src/DATA/NATIVE/game_tables.c"
+        APPEND PROPERTY COMPILE_OPTIONS -mllvm -asan-globals=0)
+endif()
 set(target test_character_ready)
 add_executable(${target} test_character_ready.c engine_seam.c ${units})
 target_compile_features(${target} PRIVATE c_std_23)

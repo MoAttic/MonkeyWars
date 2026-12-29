@@ -355,6 +355,12 @@ typedef struct {
     const char *seeds[RUNNER_SEED_KINDS];
 } RunnerOptions;
 
+/* The run's own copy of its scenario, with the match that the command line describes. */
+static RunnerScenario seeded;
+/* The lists of the command line that name an entry of a pack, "<pack>:<id>". The first tick reads them, since no pack is mounted
+ * when the command line is. */
+static const char *pack_seeds[RUNNER_SEED_KINDS];
+
 /* The option arg names when it takes a value, or NULL. */
 static const char **option_slot(RunnerOptions *options, const char *arg)
 {
@@ -400,13 +406,17 @@ static const RunnerScenario *chosen_scenario(const RunnerOptions *options)
         scenario = &scripted;
     }
     for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind) {
+        pack_seeds[kind] = NULL;
         if (!options->seeds[kind]) continue;
         /* The scenario's match with the seeds the command line gives: a demo seated as asked, not a floor reference. */
-        static RunnerScenario seeded;
         char err[128] = "";
         if (scenario != &seeded) seeded = *scenario;
         seeded.gated = 0;
         scenario = &seeded;
+        if (strchr(options->seeds[kind], ':')) {
+            pack_seeds[kind] = options->seeds[kind];
+            continue;
+        }
         if (!runner_seed_apply(&seeded.match, (RunnerSeedKind)kind, options->seeds[kind], err, sizeof err)) {
             say("runner: %s\n", err);
             return NULL;
@@ -753,12 +763,28 @@ static void run_script(RunnerView *view)
     if (run.script.status != RUNNER_RUNNING) atomic_store(&run.ended, 1);
 }
 
+/* Reads the lists that name an entry of a pack, once the packs are mounted. A name that no pack has fails the run. */
+static void seat_pack_entries(void)
+{
+    for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind) {
+        char err[128] = "";
+        const char *value = pack_seeds[kind];
+        pack_seeds[kind] = NULL;
+        if (!value || runner_seed_apply(&seeded.match, (RunnerSeedKind)kind, value, err, sizeof err)) continue;
+        say("runner: %s\n", err);
+        run.script.status = RUNNER_FAILED;
+        (void)snprintf(run.script.failure, sizeof run.script.failure, "%s", err);
+        atomic_store(&run.ended, 1);
+    }
+}
+
 /**
  * Once per simulation tick: runs the script against what the game shows and presses the scripted pads through the map.
  */
 void RageRunner_Poll(void)
 {
     if (!run.scenario) return;
+    seat_pack_entries();
     RunnerView view = view_now();
     if (run.script.status == RUNNER_RUNNING)
         run_script(&view);

@@ -3,12 +3,14 @@
  * good and cut off reports, and one measured run whose pictures arrive at 984 Hz and 37 Hz. argv[1] is a scratch folder
  * the test may write. No window opens. */
 #include "client/cl_runner.h"
+#include "client/cl_runner_catalog.h"
 #include "client/cl_runner_render.h"
 #include "client/cl_runner_rig.h"
 #include "game/include/PORT/RUNNER_MATCH.H"
 #include "input/in_runner.h"
 #include "input/in_script.h"
 #include "motech/status.h"
+#include "qcommon/com_matchspec.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 #include "ui/ui_screen.h"
@@ -365,6 +367,27 @@ static void bot_pilot(void) {
     Test_Check(BOOT("--runner", "1p-hopeless") == -1 && Runner_BotPilot(), "one player");
 }
 
+/** The one weapon that the pack of the test brings. */
+static int pack_weapon(const char *name) {
+    return strcmp(name, "fixture:zapper") == 0 ? 64 : -1;
+}
+
+/** A weapon of a pack is looked up on the first tick, since no pack is mounted when the command line is read. */
+static void pack_loadouts(void) {
+    RunnerMatch match = {0};
+    Test_Check(BOOT("--runner", "menus", "--runner-loadouts", "nothing") == 2, "a wrong name of the game is refused at once");
+    Test_Check(BOOT("--runner", "menus", "--runner-steps", "start", "--runner-loadouts", "fixture:zapper,3") == -1,
+               "a name of a pack waits for the packs");
+    Com_MatchWeaponsSet(pack_weapon, NULL);
+    RageRunner_Poll();
+    Test_Check(Runner_TakeMatch(RUNNER_OWNER_MAIN_MENU, &match) == 1 && match.loadouts[0] == 64 && match.loadouts[1] == 3,
+               "the match seats the weapon of the pack");
+    Test_Check(BOOT("--runner", "menus", "--runner-loadouts", "fixture:gone") == -1, "a name that no pack has starts");
+    RageRunner_Poll();
+    Test_Check(RageRunner_Exit(0) != 0, "and fails the run");
+    Com_MatchWeaponsSet(NULL, NULL);
+}
+
 /**
  * Runs the runner checks.
  *
@@ -385,5 +408,6 @@ int main(int argc, char **argv) {
     gamepad_rules();
     measured_run(argv[1]);
     bot_pilot();
+    pack_loadouts();
     return 0;
 }

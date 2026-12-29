@@ -506,8 +506,8 @@ static void page_cells(void)
     }
 }
 
-/** A square page keeps its cells square at every window shape, takes the whole width up to its most, holds each child to its side and gives a spare
- * child no area while it does not fit. */
+/** A square page keeps its cells square at every window shape, takes the whole width up to its most, holds each child to its
+ * side, gives a spare child no area while it does not fit and cuts a cut one at its two edges. */
 static void square_page(void)
 {
     static const MwuiWiden held = {.most = 442, .left = 102, .right = 102};
@@ -522,11 +522,16 @@ static void square_page(void)
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_SPAN, .cells = {90, 8, 105, 204}},
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_LEFT_CENTRE, .cells = {85, 19, 23, 4}},
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_CENTRE_RIGHT, .cells = {177, 19, 22, 4}},
+        {.kind = MWUI_IMAGE, .fit = MWUI_FIT_TILE_DOWN, .cut = 1, .cells = {23, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .fit = MWUI_FIT_TILE_DOWN, .cut = 1, .cells = {227, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .fit = MWUI_FIT_TILE_DOWN, .cut = 1, .cells = {-11, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .fit = MWUI_FIT_TILE_DOWN, .cut = 1, .cells = {261, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .fit = MWUI_FIT_TILE_DOWN, .cut = 1, .cells = {57, 8, 34, 34}},
     };
     const MwuiNode page = {.kind = MWUI_PAGE, .square = &held, MWUI_CHILDREN(nodes)};
-    MwuiBox b[10];
+    MwuiBox b[15];
     /* 400 cells across at 10 pixels a cell: the page takes them all, so its sides stand at the edges of the window. */
-    Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 4000, 2220}, 1.0f, b, 10) == 10, "a square page solves");
+    Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 4000, 2220}, 1.0f, b, 15) == 15, "a square page solves");
     Test_Check(near(b[2].rect.x0, 20) && near(b[2].rect.x1, 1020) && near(b[2].rect.y0, 20) && near(b[2].rect.y1, 2190),
                "a child of a page inside it takes the hold of that page and keeps its shape");
     Test_Check(near(b[3].rect.x0, 2980) && near(b[3].rect.x1, 3980), "the right side stays with the right edge");
@@ -537,6 +542,17 @@ static void square_page(void)
     Test_Check(near(b[7].rect.x0, 900) && near(b[7].rect.x1, 3110), "a span holds both edges");
     Test_Check(near(b[8].rect.x0, 850) && near(b[8].rect.x1, 1660) && near(b[9].rect.x0, 2350) && near(b[9].rect.x1, 3150),
                "a box may reach from an edge to the middle");
+    /* The edges stand at cells 102 and 298. The two boxes that cross them lie at cells 81 to 115 and 285 to 319. */
+    Test_Check(near(b[10].rect.x0, 1020) && near(b[10].rect.x1, 1150) && fabsf(b[10].cut_left - 21.0f / 34.0f) < 1e-4f &&
+                   b[10].cut_right == 0.0f,
+               "a cut child ends at the left edge and its picture loses the same share");
+    Test_Check(near(b[11].rect.x0, 2850) && near(b[11].rect.x1, 2980) && fabsf(b[11].cut_right - 21.0f / 34.0f) < 1e-4f &&
+                   b[11].cut_left == 0.0f,
+               "and at the right edge");
+    Test_Check(b[12].rect.x1 <= b[12].rect.x0 && b[13].rect.x1 <= b[13].rect.x0, "a cut child past an edge has no area");
+    Test_Check(near(b[14].rect.x0, 1150) && near(b[14].rect.x1, 1490) && b[14].cut_left == 0.0f && b[14].cut_right == 0.0f &&
+                   near(b[14].rect.x0, b[10].rect.x1),
+               "one between the edges is whole and starts where the cut one ends");
     /* Never past its most, never wider than a window as narrow as the grid, and in the middle of a tall one. */
     const MwuiRect wide = mwui_square_box((MwuiRect){0, 0, 9000, 2220}, &held, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
     Test_Check(near(wide.x0, 2290), "the page stops at its most");

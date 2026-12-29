@@ -281,6 +281,24 @@ static MwuiRect square_child(MwuiRect page, const MwuiWiden *widen, const MwuiNo
     return square_rect(&at, cells);
 }
 
+/* Cuts a solved child of a square page that asks for it at the two edges, on whole pixels, and names the shares of its picture
+ * that went. A box past an edge is left with no width. */
+static void cut_box(MwuiRect page, const MwuiWiden *widen, MwuiBox *box)
+{
+    if (!widen || !box->node->cut)
+        return;
+    const SquarePage at = square_page(page, widen);
+    const MwuiRect room = square_rect(&at, (MwuiCells){widen->left, 0.0f, at.columns - widen->left - widen->right, 0.0f});
+    const MwuiRect whole = box->rect;
+    const float width = whole.x1 - whole.x0;
+    if (!(width > 0.0f))
+        return;
+    box->rect.x0 = fminf(fmaxf(whole.x0, room.x0), whole.x1);
+    box->rect.x1 = fmaxf(fminf(whole.x1, room.x1), box->rect.x0);
+    box->cut_left = (box->rect.x0 - whole.x0) / width;
+    box->cut_right = (whole.x1 - box->rect.x1) / width;
+}
+
 /* The square page a node stands in: how it widens, NULL outside one, and the hold its children take. */
 typedef struct {
     const MwuiWiden *square;
@@ -294,6 +312,7 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
     box->rect = rect;
     box->depth = depth;
     box->focusable = is_focusable(n);
+    box->cut_left = box->cut_right = 0.0f;
     if (!is_container(n))
         return;
     if (n->kind == MWUI_PAGE) {
@@ -308,7 +327,9 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
             if (child->kind != MWUI_PAGE)
                 child_rect = here.square ? square_child(rect, here.square, child, here.hold)
                                          : mwui_page_box(rect, child->cells);
+            MwuiBox *placed = &s->out[s->written];
             place(s, child, child_rect, depth + 1, here);
+            cut_box(rect, here.square, placed);
         }
         return;
     }

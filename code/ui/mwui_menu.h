@@ -74,7 +74,7 @@ typedef enum {
  * the window has beside the grid widens the page, so its two edges stand at the edges of the window. */
 typedef struct {
     float most; /* the page is never wider than so many cells and the rest stays free on both sides. 0 for every width */
-    float left, right;    /* the cells at the two edges a spare box keeps clear of */
+    float left, right;    /* the cells at the two edges a spare box keeps clear of and a cut picture ends at */
     float least; /* the page is never narrower than so many cells. A window with less room gets smaller cells. 0 for none */
 } MwuiWiden;
 
@@ -158,6 +158,8 @@ struct MwuiNode {
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
+    int cut;              /* a tiled image on a square page: 1 cuts the box and the picture in it at the two edges, so a
+                             row of pictures runs on to them with a part of one at each end */
     float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
                              stands in several boxes come and go together */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
@@ -208,6 +210,7 @@ typedef struct {
     int depth;     /* 0 for the root */
     int focusable; /* 1 for a button or slider */
     int glass;     /* 1 for a pane of glass and every box in it */
+    float cut_left, cut_right; /* the shares of the width of its picture that are cut off at its two sides, 0 for none */
 } MwuiBox;
 
 /* The skin a node wears: its own, or the default of its kind. */

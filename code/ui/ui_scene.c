@@ -1671,7 +1671,8 @@ static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const M
 enum { TILE_COPIES_MAX = 4096 };
 
 /**
- * Draws a picture stretched across a box and repeated down it, one picture row to a row of cells. The last copy is cut.
+ * Draws a picture stretched across a box and repeated down it, one picture row to a row of cells. The last copy is cut. A box
+ * cut at a side shows the part of the picture that is left.
  * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a box with no cells or more copies than TILE_COPIES_MAX
  * @param r the r
  * @param image the picture
@@ -1685,7 +1686,12 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
     const float copies = ceilf(rows / image_h);
     if (!(rows > 0.0f) || !(copies <= (float)TILE_COPIES_MAX))
         return MOTECH_ERR_CONTRACT;
-    const float cell = (rc.y1 - rc.y0) / rows;
+    const float cell = (rc.y1 - rc.y0) / rows, image_w = (float)image->width;
+    const float from = box->cut_left * image_w;
+    float across = image_w - box->cut_right * image_w - from;
+    /* The renderer refuses a source that leaves the picture by the last bit of a float. */
+    while (from + across > image_w)
+        across = nextafterf(across, 0.0f);
     for (int i = 0; i < (int)copies; ++i) {
         const float at = (float)i * image_h;
         const float used = fminf(image_h, rows - at);
@@ -1693,7 +1699,7 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
         if (!(y1 > y0))
             continue;
         const MoTechQuad q = {.dst = {rc.x0, y0, rc.x1 - rc.x0, y1 - y0},
-                              .src = {0.0f, 0.0f, (float)image->width, used},
+                              .src = {from, 0.0f, across, used},
                               .image = image,
                               .color = tint};
         const int status = r->draw_quad(r->self, &q);

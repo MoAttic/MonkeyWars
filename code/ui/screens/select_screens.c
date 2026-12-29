@@ -7,9 +7,10 @@
  * renders the 3D characters and items into the MWUI_VIEWPORT nodes.
  *
  * Both pages are square pages: the consoles keep the shape of their pictures at every window shape and stand at the two edges
- * of the window. The grid keeps its three columns in the middle. Every whole column a wide window has room for beside it shows
- * empty squares, fainter the farther out they stand, and the glass fills what is left up to the consoles. On
- * character select a veil over those squares and the glass deepens from the grid out to each console.
+ * of the window. The grid keeps its three columns in the middle, and columns of empty squares run on beside it until they
+ * pass behind the consoles, the last one cut at the edge of the glass under the steel. A veil alone fades
+ * them, so no column is dimmed twice. With no pack character on show it deepens from the grid out to each console. With pack
+ * characters it lies only past the last whole column, beside the steel.
  *
  * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them those of the pack
  * characters the grid has no square to spare for (select_slots.h). A window that holds every column shows them around the
@@ -98,8 +99,11 @@ static const MwuiCells k_item[UI_SELECT_PLAYERS] = {{103, 8, 79, 45}, {103, 51, 
 enum { RINGS_MAX = 20, GRID_CELL = 34 };
 /** The page with three columns of squares between the consoles, wider by one column on each side at a time. */
 enum { PAGE_THREE_COLUMNS = 306, PAGE_STEP = 2 * GRID_CELL };
+/** The cells the glass of both pages starts and ends at, a little behind the steel of each console. */
+enum { GLASS_LEFT = 90, GLASS_RIGHT = 195 };
+/** The squares beside the grid are cut where the glass ends: past it a bay stands open on what is behind the menu. */
 static const MwuiWiden k_widen = {.most = PAGE_THREE_COLUMNS + PAGE_STEP * RINGS_MAX,
-                                  .left = 102, .right = 102};
+                                  .left = GLASS_LEFT, .right = MWUI_PAGE_COLUMNS - GLASS_RIGHT};
 static const float k_item_name_y[UI_SELECT_PLAYERS] = {53, 96, 137, 177};
 static const float k_dot_y[UI_SELECT_PLAYERS] = {46, 88, 130, 170};
 
@@ -111,7 +115,7 @@ enum { GLASS_TOP = 8, GLASS_END = 212 };
 
 /** The glass both pages share, as tall as the portrait grid. The bands of the glows run on into the rows above and under. */
 static const MwuiNode k_glass[] = {
-    PAGE_WIDE_GLASS(90, GLASS_TOP, 105, GLASS_END - GLASS_TOP),
+    PAGE_WIDE_GLASS(GLASS_LEFT, GLASS_TOP, GLASS_RIGHT - GLASS_LEFT, GLASS_END - GLASS_TOP),
     SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 8, 2, 10),
     SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183),
     SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 201, 171, 11),
@@ -482,30 +486,36 @@ static MwuiCells portrait_cells(int column, int row) {
 }
 
 /**
- * Veils the glass beside the grid on both sides, from the grid to the console. It is drawn under the portraits, so the pack
- * characters that stand out there keep their light, and under the consoles, which clip it to the glass. A window with no
- * room beside the grid gives it no width.
+ * Veils the glass beside the grid on both sides, from the last column that keeps its light to the console. It is drawn under
+ * the consoles, which clip it to the glass. A window with no room past that column gives it no width.
  * @param page The page.
+ * @param clear The columns beside each side of the grid that keep their light.
  * @param ends The pane it is a layer of.
  */
-static void add_veils(PageNodes *page, MwuiSoft ends) {
-    static const struct {
-        const char *key;
-        float x;
-        MwuiHold hold;
-    } veils[] = {{UI_SHADE_VEIL_LEFT, GRID_X, MWUI_HOLD_LEFT_CENTRE},
-                 {UI_SHADE_VEIL_RIGHT, GRID_X + GRID_CELL * GRID_COLUMNS, MWUI_HOLD_CENTRE_RIGHT}};
+static void add_veils(PageNodes *page, int clear, MwuiSoft ends) {
+    const float out = (float)(GRID_CELL * clear), left = (float)GRID_X, right = (float)(GRID_X + GRID_CELL * GRID_COLUMNS);
+    const MwuiNode veils[] = {
+        {.text_key = UI_SHADE_VEIL_LEFT, .hold = MWUI_HOLD_LEFT_CENTRE,
+         .cells = {left, GLASS_TOP, -out, GLASS_END - GLASS_TOP}},
+        {.text_key = UI_SHADE_VEIL_RIGHT, .hold = MWUI_HOLD_CENTRE_RIGHT,
+         .cells = {right + out, GLASS_TOP, -out, GLASS_END - GLASS_TOP}},
+    };
     for (size_t i = 0; i < sizeof veils / sizeof veils[0]; i++) {
-        add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = veils[i].key, .fit = MWUI_FIT_STRETCH, .hold = veils[i].hold,
-                             .cells = {veils[i].x, GLASS_TOP, 0, GLASS_END - GLASS_TOP}, .soft = ends});
+        MwuiNode veil = veils[i];
+        veil.kind = MWUI_IMAGE;
+        veil.fit = MWUI_FIT_STRETCH;
+        veil.soft = ends;
+        add(page, veil);
     }
 }
 
 /**
- * Builds the empty squares of the portrait grid, the fainter ones a wide window shows beside it and the veils.
+ * Builds the empty squares of the portrait grid, the columns that run on beside it to the consoles and the veils that fade
+ * them.
+ * @param clear The columns beside each side of the grid that keep their light.
  * @return The page.
  */
-static MwuiNode build_grid(void) {
+static MwuiNode build_grid(int clear) {
     static PageNodes page;
     page.count = 0;
     /* The squares run the whole height of the glass, so they clear at its two ends with it. */
@@ -515,17 +525,18 @@ static MwuiNode build_grid(void) {
         square.soft = ends;
         add(&page, square);
     }
-    for (int ring = 0; ring < RINGS_MAX; ring++) {
+    /* One more than the widest page has room for stands behind the steel. */
+    for (int ring = 0; ring <= RINGS_MAX; ring++) {
         const int beside[] = {-1 - ring, GRID_COLUMNS + ring};
         for (size_t side = 0; side < sizeof beside / sizeof beside[0]; side++) {
             /* One column of squares: the picture of a square repeats down it, a square to its 34 rows. */
             MwuiCells column = square_cells(beside[side], 0);
             column.h = GRID_CELL * GRID_ROWS;
-            add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_TILE_DOWN, .spare = 1,
-                                  .alpha = PageRingAlpha(ring, GRID_ALPHA), .cells = column, .soft = ends});
+            add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_TILE_DOWN, .cut = 1,
+                                  .alpha = GRID_ALPHA, .cells = column, .soft = ends});
         }
     }
-    add_veils(&page, ends);
+    add_veils(&page, clear, ends);
     return page_of(&page);
 }
 
@@ -1035,7 +1046,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     s_sides = window_sides();
     const SelectWindow window = follow_cursors(select, s_sides);
     pages[0] = (MwuiNode)SELECT_GLASS;
-    pages[1] = build_grid();
+    pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0);
     pages[2] = build_ring(select, window);
     build_consoles(bay_motion_width(&s_bays), &pages[3]);
     pages[5] = build_seats(select);
@@ -1302,7 +1313,7 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     }
     *focus_id = UI_SELECT_ID_BAG_CELL + select->bag.cursor;
     pages[0] = (MwuiNode)SELECT_GLASS;
-    pages[1] = build_grid();
+    pages[1] = build_grid(0);
     pages[2] = build_bag(&select->bag);
     pages[3] = (MwuiNode)SELECT_LEFT(k_console_left);
     pages[4] = (MwuiNode)SELECT_RIGHT(k_console_right);

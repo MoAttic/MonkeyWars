@@ -36,7 +36,8 @@
 #include "../ui_screen.h"
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
-enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048 };
+enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048,
+       MAX_SQUARES = 8192 };
 enum { CAST = 60 };       /* a cast no window holds whole */
 enum { PORTRAITS = CAST }; /* and its portraits */
 
@@ -58,11 +59,18 @@ static struct {
         uint32_t rgb;
     } fill[MAX_FILLS]; /* the solid quads, in draw order */
     int fills;
+    struct {
+        MwuiRect at;
+        float from, across; /* the columns of the picture it shows */
+        int alpha;
+    } square[MAX_SQUARES]; /* the quads of the empty squares of character select, in draw order */
+    int squares;
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
+static const uint8_t *s_square; /* the pixels of an empty square of character select */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
@@ -130,6 +138,16 @@ static void cover(MwuiRect *box, const MoTechQuad *quad) {
     *box = (MwuiRect){fminf(box->x0, at.x0), fminf(box->y0, at.y0), fmaxf(box->x1, at.x1), fmaxf(box->y1, at.y1)};
 }
 
+/** Keeps a quad of an empty square. */
+static void keep_square(const MoTechQuad *quad) {
+    Test_Check(s_drawn.squares < MAX_SQUARES, "the recorder holds every square");
+    const int i = s_drawn.squares++;
+    cover(&s_drawn.square[i].at, quad);
+    s_drawn.square[i].from = quad->src.x;
+    s_drawn.square[i].across = quad->src.w;
+    s_drawn.square[i].alpha = quad->color.a;
+}
+
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
@@ -155,6 +173,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_drawn.glyphs += quad->image->rgba == s_font;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
+    if (quad->image->rgba == s_square)
+        keep_square(quad);
     for (int side = 0; side < 2; side++) {
         if (quad->image->rgba == s_veil[side])
             cover(&s_drawn.veil[side], quad);
@@ -234,6 +254,7 @@ static UI_Assets *fixture_assets(void) {
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
+    s_square = s_pictures[strtol(UI_ART_CELL, nullptr, 10)];
     static MoTechImage icons[PORTRAITS];
     for (int i = 0; i < PORTRAITS; i++) {
         char key[16];
@@ -628,43 +649,93 @@ static void check_spans(const char *key, MwuiCells cells, Side side, float w, fl
                "a picture of a select page keeps its shape at its side");
 }
 
+/** The alpha of a square of the grid itself. */
+enum { GRID_LIGHT = 80 };
+
 /**
- * The squares of character select at one size: three columns of the grid with whole columns of fainter squares beside them,
- * every one square, between consoles 100 by 217 cells large.
- * @param rings The columns the window shows on each side.
- * @param w Window width.
- * @param h Window height.
+ * Finds the square that starts at a place in the row of squares under the middle of the page.
+ * @param x The place in pixels.
+ * @param y A pixel row inside that row of squares.
+ * @return The square, or -1 for a gap.
  */
-static void check_squares(int rings, float w, float h) {
-    const float cell = fminf(w / 284.0f, h / 222.0f);
-    const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
-    const MwuiRect left = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)], right = s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)];
-    Test_Check(same_box(grid, square_of((MwuiCells){91.0f - 34.0f * (float)rings, 8, 102.0f + 68.0f * (float)rings, 204},
-                                        SIDE_MIDDLE, w, h), 1.0f),
-               "the squares are whole columns on both sides of the grid");
-    Test_Check(fabsf((grid.x1 - grid.x0) / (float)(3 + 2 * rings) - (grid.y1 - grid.y0) / 6.0f) <= 1.0f, "every square is square");
-    Test_Check(fabsf((left.x1 - left.x0) * 217.0f - (left.y1 - left.y0) * 100.0f) <= 317.0f &&
-                   fabsf((right.x1 - right.x0) * 217.0f - (right.y1 - right.y0) * 100.0f) <= 317.0f,
-               "both consoles stay 100 by 217");
-    Test_Check(rings == 0 || (grid.x0 >= left.x1 - 1.0f && grid.x1 <= right.x0 + 1.0f && grid.x0 - left.x1 < 34.0f * cell &&
-                              right.x0 - grid.x1 < 34.0f * cell),
-               "the squares fill the room between the consoles and stop at them");
+static int square_from(float x, float y) {
+    for (int i = 0; i < s_drawn.squares; i++) {
+        const MwuiRect at = s_drawn.square[i].at;
+        if (fabsf(at.x0 - x) <= 0.01f && at.y0 <= y && at.y1 > y)
+            return i;
+    }
+    return -1;
 }
 
 /**
- * A veil covers each side from the console to the grid and stops at the grid, so the three columns keep their light. A
- * window with no room beside the grid draws none.
+ * Walks a row of squares from one edge of the glass to the other. Each square starts where the one before it ends. A whole
+ * one is as wide as a square and shows its whole picture, and the one at an edge shows the same share of the picture as of
+ * its width, on its inner side. Every one is drawn with the light of the grid, which only a veil takes down.
+ * @param w Window width.
+ * @param h Window height.
  */
-static void check_veils(float w, float h) {
+static void check_columns(float w, float h) {
+    const MwuiRect glass_left = square_of((MwuiCells){90, 0, 0, 0}, SIDE_LEFT, w, h);
+    const MwuiRect glass_right = square_of((MwuiCells){195, 0, 0, 0}, SIDE_RIGHT, w, h);
+    const MwuiRect home = square_of((MwuiCells){91, 127, 34, 34}, SIDE_MIDDLE, w, h);
+    const float side = home.x1 - home.x0, end = floorf(glass_right.x0 + 0.5f);
+    float x = floorf(glass_left.x0 + 0.5f);
+    int walked = 0;
+    while (x < end) {
+        const int i = square_from(x, home.y0);
+        Test_Check(i >= 0, "no bare glass lies between two columns or between the last one and the steel");
+        const MwuiRect at = s_drawn.square[i].at;
+        const int column = (int)floorf(((at.x0 + at.x1) * 0.5f - home.x0) / side);
+        const float from = s_drawn.square[i].from, across = s_drawn.square[i].across;
+        Test_Check(s_drawn.square[i].alpha == GRID_LIGHT, "every column is drawn with the light of the grid");
+        Test_Check(fabsf(across / (float)PICTURE - (at.x1 - at.x0) / side) <= 2.0f / side, "a cut square keeps its shape");
+        const float inner = column < 0 ? (float)PICTURE - from - across : from;
+        Test_Check(fabsf(inner) <= 1e-3f, "and is cut on the side of the steel");
+        Test_Check(at.x1 > x, "the walk goes on");
+        x = at.x1;
+        walked++;
+    }
+    Test_Check(x == end && walked >= 3, "the squares end with the glass, behind the steel");
+}
+
+/**
+ * The squares of character select at one size: they run from one edge of the glass to the other, behind consoles 100 by 217
+ * cells large.
+ * @param w Window width.
+ * @param h Window height.
+ */
+static void check_squares(float w, float h) {
+    const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
+    const MwuiRect glass_left = square_of((MwuiCells){90, 8, 0, 204}, SIDE_LEFT, w, h);
+    const MwuiRect glass_right = square_of((MwuiCells){195, 8, 0, 204}, SIDE_RIGHT, w, h);
+    const MwuiRect left = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)], right = s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)];
+    Test_Check(same_box(grid, (MwuiRect){glass_left.x0, glass_left.y0, glass_right.x0, glass_left.y1}, 1.0f),
+               "the squares cover the glass from edge to edge");
+    check_columns(w, h);
+    Test_Check(fabsf((left.x1 - left.x0) * 217.0f - (left.y1 - left.y0) * 100.0f) <= 317.0f &&
+                   fabsf((right.x1 - right.x0) * 217.0f - (right.y1 - right.y0) * 100.0f) <= 317.0f,
+               "both consoles stay 100 by 217");
+    Test_Check(grid.x0 < left.x1 && grid.x1 > right.x0, "the squares run on behind both consoles");
+}
+
+/**
+ * A veil covers each side from the console inward and stops at the last column that keeps its light. A window with no room
+ * past that column draws none.
+ * @param clear The columns beside each side of the grid that keep their light.
+ * @param w Window width.
+ * @param h Window height.
+ */
+static void check_veils(int clear, float w, float h) {
     static const float edges[2] = {91.0f, 193.0f};
     for (int side = 0; side < 2; side++) {
-        const MwuiRect middle = square_of((MwuiCells){edges[side], 8, 0, 204}, SIDE_MIDDLE, w, h);
+        const float out = 34.0f * (float)clear * (side == 0 ? -1.0f : 1.0f);
+        const MwuiRect middle = square_of((MwuiCells){edges[side] + out, 8, 0, 204}, SIDE_MIDDLE, w, h);
         const MwuiRect outer = square_of((MwuiCells){edges[side], 8, 0, 204}, side == 0 ? SIDE_LEFT : SIDE_RIGHT, w, h);
         const MwuiRect want = side == 0 ? (MwuiRect){outer.x0, outer.y0, middle.x0, outer.y1}
                                         : (MwuiRect){middle.x0, middle.y0, outer.x0, middle.y1};
         const bool room = want.x1 - want.x0 >= 1.0f;
         Test_Check(room ? same_box(s_drawn.veil[side], want, 1.0f) : s_drawn.veil[side].x1 <= s_drawn.veil[side].x0,
-                   "a veil runs from its console to the grid and no further");
+                   "a veil runs from its console to the first column that keeps its light and no further");
     }
 }
 
@@ -677,8 +748,6 @@ static void check_veils(float w, float h) {
 static void check_widescreen(const UI_Assets *assets) {
     static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}, {1920, 810}, {640, 480}, {3840, 1080},
                                       {3344, 2074}, {1920, 1200}};
-    /* The columns of squares beside the grid: one at 16:9, three at 21:9, none at 16:10 and narrower. */
-    static const int rings[sizeof sizes / sizeof sizes[0]] = {1, 1, 0, 1, 3, 0, 7, 0, 0};
     static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
@@ -712,8 +781,8 @@ static void check_widescreen(const UI_Assets *assets) {
             if (owners[p] == UI_SELECT_OWNER_CHARACTER) {
                 const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
                 Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
-                check_squares(rings[s], w, h);
-                check_veils(w, h);
+                check_squares(w, h);
+                check_veils(0, w, h);
             } else {
                 for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
                     MwuiRect item;
@@ -742,14 +811,12 @@ static void check_characters(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with one player");
     Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_RIGHT) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                "the steel bays stand on both sides of the glass");
-    /* At 1920 by 1080 one column of squares stands on each side of the three of the grid, each 6 squares of 34 cells high.
-     * The squares at the ends of the glass are drawn in bands, so their pixels are counted and not their quads. */
+    /* At 1920 by 1080 the squares cover the glass, which is 105 cells and all the room the window has beside the menu grid
+     * wide and 204 cells high. The squares at its ends are drawn in bands, so their pixels are counted and not their quads. */
     const long square = picture_of(UI_ART_CELL);
-    const float side = 34.0f * 1080.0f / 222.0f;
-    Test_Check(fabsf(s_drawn.area[square] / (side * side) - 30.0f) < 0.5f,
-               "the grid has eighteen squares and a column beside it on each side");
-    Test_Check(s_drawn.most[square] == 80 && s_drawn.alphas[square][80 * 38 / 100],
-               "the squares beside the grid are fainter than its own");
+    const float cell = 1080.0f / 222.0f, glass = (105.0f + 1920.0f / cell - 284.0f) * 204.0f;
+    Test_Check(fabsf(s_drawn.area[square] / (cell * cell) - glass) < 0.01f * glass, "the squares cover the glass once");
+    Test_Check(s_drawn.most[square] == 80, "no square is stronger than those of the grid");
     Test_Check(s_drawn.alphas[square][3], "the squares clear with the glass at its ends");
     Test_Check(!shows("0100") && !shows("0101"), "no strap draws the cartridge's C-up medallion");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
@@ -982,6 +1049,54 @@ static void check_cast(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with a bay that waits");
     Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW, &gone), "a bay that waits is glass");
     memset(&s_game, 0, sizeof s_game);
+}
+
+/**
+ * With pack characters on show every column of squares has the light of the grid at every shape of window, also the empty ones,
+ * and the veil lies past the last whole column alone, clear of every portrait. The consoles stay at the edges of the window. A
+ * cast that stands in the grid itself or has no character on show follows the same rule by what is on show.
+ * @param assets The assets.
+ */
+static void check_cast_light(const UI_Assets *assets) {
+    /* 4:3, 16:10, 16:9, 21:9 and 32:9, with the whole columns each has room for beside each side of the grid. */
+    static const struct {
+        float w, h;
+        int sides;
+    } sizes[] = {{1440, 1080, 0}, {1920, 1200, 0}, {2560, 1600, 0}, {1920, 1080, 1}, {3840, 2160, 1}, {2560, 1080, 3}, {3840, 1080, 7}};
+    static const int counts[] = {1, 13, CAST};
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+            const float w = sizes[s].w, h = sizes[s].h;
+            cast_game(counts[c]);
+            open_page(UI_SELECT_OWNER_CHARACTER);
+            show_at(assets, w, h);
+            check_squares(w, h);
+            check_veils(sizes[s].sides, w, h);
+            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, SIDE_LEFT, w, h);
+            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
+            for (int i = 0; i < counts[c]; i++) {
+                const MwuiRect at = s_drawn.icon[i], left = s_drawn.veil[0], right = s_drawn.veil[1];
+                if (at.x1 > at.x0)
+                    Test_Check((left.x1 <= left.x0 || at.x0 >= left.x1) && (right.x1 <= right.x0 || at.x1 <= right.x0),
+                               "no veil touches the square of a pack character");
+            }
+        }
+    }
+    /* One that fills the square of a locked character is on show, and one that did not load is not. */
+    cast_game(1);
+    s_game.open[10] = false;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    check_squares(1920.0f, 1080.0f);
+    check_veils(1, 1920.0f, 1080.0f);
+    cast_game(1);
+    s_hidden[0] = true;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    check_squares(1920.0f, 1080.0f);
+    check_veils(0, 1920.0f, 1080.0f);
+    memset(&s_game, 0, sizeof s_game);
+    memset(s_hidden, 0, sizeof s_hidden);
 }
 
 /** The box of a row of the page, in pixels at 1920 by 1080. */
@@ -1643,6 +1758,7 @@ int main(int argc, char **argv) {
     if (cast || loadout) {
         if (cast) {
             check_cast(assets);
+            check_cast_light(assets);
             check_unlock_square(assets);
             check_trial_seats(assets);
         } else {

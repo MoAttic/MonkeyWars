@@ -1228,7 +1228,9 @@ static int next_step(const Graph *g, int pad, float past, bool plain, int *out) 
         const bool better = away > past && away < nearest;
         if (!joined || !room || !better)
             continue;
-        const int found = !plain ? 1 : crosses_pad(g, (uint32_t)pad, i) ? 0 : straight(g, &from->place, &to->place);
+        int found = 1;
+        if (plain)
+            found = crosses_pad(g, (uint32_t)pad, i) ? 0 : straight(g, &from->place, &to->place);
         if (found < 0)
             return found;
         if (found) {
@@ -1258,7 +1260,8 @@ static int add_steps(Graph *g, int pad, bool onto) {
         if (status != MOTECH_OK || near < 0)
             return status;
         past = distance(g->point[pad].at, g->point[near].at);
-        if (!add_link(g, onto ? near : pad, onto ? pad : near, LEVEL_LINK_STEP))
+        const bool linked = onto ? add_link(g, near, pad, LEVEL_LINK_STEP) : add_link(g, pad, near, LEVEL_LINK_STEP);
+        if (!linked)
             return MOTECH_ERR_FORMAT;
     }
     return MOTECH_OK;

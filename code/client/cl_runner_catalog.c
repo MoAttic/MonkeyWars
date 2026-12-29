@@ -62,6 +62,8 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define PICK_PLAYERS(mask, note)                                                                  \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select"),                                  \
     {RUNNER_STEP_ADVANCE, mask, RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, WAIT, note}, IDLE(30)
+/* The map page of a Create Match opens on the Gauntlet of Blood Lust, and a press there leads on to Player Select. */
+#define PICK_MAP_AND_PLAYERS(mask, note) OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"), PICK_PLAYERS(mask, note)
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
 #define IDLE(polls) {RUNNER_STEP_IDLE, P1, 0, 0, polls, "settle"}
@@ -174,7 +176,7 @@ static const RunnerStep charselect_steps[] = {
     HOW_MANY("four players"),
     PLAYERS_AND_BOTS("four humans"),
     ONE_MORE_HUMAN, ONE_MORE_HUMAN, ONE_MORE_HUMAN, TO_CONTINUE,
-    PICK_PLAYERS(ALL, "4 player Character Select"),
+    PICK_MAP_AND_PLAYERS(ALL, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
@@ -189,29 +191,23 @@ static const RunnerStep charselect_steps[] = {
     SWEEP(RUNNER_MEASURE_FLICK, SWEEP_MOST, "flick over every preview again"),     \
     SWEEP(RUNNER_MEASURE_SHOW, SWEEP_MOST, "show every preview again")
 #define SWEEP_MOST 216000 /* an hour of polls: a slow machine shows fifty arenas twice */
-#define TO_CHARACTER_SELECT                                                         \
+#define TO_ARENA_SELECT                                                             \
     TO_MAIN_MENU,                                                                  \
     DOWN,                                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
     DOWN,                                                                         \
     HOW_MANY("four players"),                                                      \
     PLAYERS_AND_BOTS("a human and three bots"), TO_CONTINUE,                       \
-    PICK_PLAYERS(P1, "Character Select")
+    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select")
 static const RunnerStep character_sweep_steps[] = {
-    TO_CHARACTER_SELECT,
+    TO_ARENA_SELECT,
+    PICK_PLAYERS(P1, "Character Select"),
     SWEEP_PAGE,
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
 };
 static const RunnerStep arena_sweep_steps[] = {
-    TO_CHARACTER_SELECT,
-    PRESS(P1, RUNNER_A, "the own fighter"), IDLE(40),
-    PRESS(P1, RUNNER_A, "the first bot"), IDLE(40),
-    PRESS(P1, RUNNER_A, "the second bot"), IDLE(40),
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once the third bot is locked in"),
-    /* A slow machine draws less than two pictures a second here, and a press between two of them is lost. */
-    DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40),
-    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"),
+    TO_ARENA_SELECT,
     SWEEP_PAGE,
     OWNER(RUNNER_OWNER_SCENARIO_SETUP, "still on Arena Select"),
     END,
@@ -229,7 +225,7 @@ static const RunnerStep create_match_2p_steps[] = {
     HOW_MANY("four players"),
     PLAYERS_AND_BOTS("two humans and two bots"),
     ONE_MORE_HUMAN, TO_CONTINUE,
-    PICK_PLAYERS(P1_P2, "2 player Character Select"),
+    PICK_MAP_AND_PLAYERS(P1_P2, "2 player Character Select"),
     PRESS(P1, RUNNER_DL, "player 1 to the left"),
     /* The character one step down keeps its own weapons. The next one turns every slot. */
     PRESS(P2, RUNNER_DD, "player 2 down"), PRESS(P2, RUNNER_DD, "player 2 down again"), IDLE(60),
@@ -237,9 +233,11 @@ static const RunnerStep create_match_2p_steps[] = {
     PRESS(P2, RUNNER_B, "player 2 takes the confirm back"), IDLE(30),
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     PRESS(P2, RUNNER_A, "player 2 confirms again"), IDLE(30),
-    PRESS(P2, RUNNER_A, "player 2 locks in the first bot"), IDLE(30),
+    PRESS(P2, RUNNER_A, "player 2 takes the first bot"), IDLE(30),
+    PRESS(P2, RUNNER_A, "and its level"), IDLE(30),
     PRESS(P1, RUNNER_A, "player 1 confirms"), IDLE(30),
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 locks in the second bot"),
+    PRESS(P1, RUNNER_A, "player 1 takes the second bot"), IDLE(30),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 takes its level"),
     {RUNNER_STEP_PRESS, P2, RUNNER_DU, 12, 4, "player 2 has no slot above the first"},
     PRESS(P1, RUNNER_DD, "player 1 down one slot"),
     PRESS(P2, RUNNER_DR, "player 2 turns the first item"), IDLE(60),
@@ -249,7 +247,7 @@ static const RunnerStep create_match_2p_steps[] = {
     PRESS(P1, RUNNER_A, "player 1 is done"), IDLE(30),
     OWNER(RUNNER_OWNER_WEAPON_SELECT, "still on Weapon Select"),
     PRESS(P2, RUNNER_A, "player 2 is done"),
-    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "Arena Select once both are done"),
+    OWNER(RUNNER_OWNER_MATCH_OPTIONS, "Match Options once both are done"),
     IDLE(60),
     END,
 };

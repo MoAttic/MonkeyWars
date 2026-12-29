@@ -22,8 +22,8 @@ static void check_weapon_sets(void) {
         Harness_Fresh(POISON_A, 3);
         Harness_SeatHumans(2);
         g_gameSettings.playerSettings[0].character = (s8)characters[c];
-        Test_Check(Equip_BeginSelection() == MOTECH_OK && g_seen.blocks == 1,
-                   "the loadout page opens");
+        Harness_OpenRacks();
+        Test_Check(g_seen.blocks == 1, "the racks take one block");
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[0];
         Test_Check(panel->mode == (fixed ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE),
                    "three characters keep their own weapons");
@@ -45,8 +45,8 @@ static void check_weapon_sets(void) {
         Test_Check(Equip_ConfirmSelection(0) == MOTECH_OK &&
                        Equip_ConfirmSelection(1) == MOTECH_OK &&
                        g_equipmentAndResultsScreen == nullptr && g_seen.blocks == 0 &&
-                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
-                   "the last confirm releases the racks and opens the arena page");
+                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
+                   "the last confirm releases the racks and opens the options");
 
         const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[0];
         int owned = 0;

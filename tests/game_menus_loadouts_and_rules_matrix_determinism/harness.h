@@ -74,6 +74,8 @@ int Harness_Match(int owner, MwuiActionKind kind, int id, int delta);
 void Harness_SeatHumans(int humans);
 /** Confirms an arena entry, which opens the match options. */
 void Harness_OpenOptions(int category, int entry);
+/** Opens the loadout page of a match whose map is set. */
+void Harness_OpenRacks(void);
 /** Turns the bot row until it shows a count, then the skill row until it shows a skill. */
 void Harness_ChooseBots(int bots, int skill);
 /** Counts the seats a bot holds. */

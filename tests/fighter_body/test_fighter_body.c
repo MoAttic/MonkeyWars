@@ -422,7 +422,7 @@ static int looks_held(void) {
 /* The question mark walks through a cast larger than the looks kept, one fighter in each frame. No frame waits, the looks keep
  * their bound, a few of them come in anew and every fighter gets his turn. */
 static void check_wheel(void) {
-    enum { FRAMES = 3000, KEPT = COM_SEAT_MAX + 8, REST = 30 };
+    enum { FRAMES = 3000, KEPT = COM_SEAT_MAX + 12, REST = 30 };
     bool seen[CAST] = {false};
     s_jobs.waited = 0;
     for (int frame = 0; frame < 3 * CAST; frame++) { /* the first laps fill the kept ones */
@@ -563,7 +563,7 @@ int main(void) {
         held += s_held[i];
     Test_Check(s_held[CAST - 1], "the look that is worn stays loaded");
     Test_Check(!s_held[1], "a look left long ago is dropped");
-    Test_Check(held <= COM_SEAT_MAX + 8, "the loaded looks have a bound"); /* the seats, four bays and four more */
+    Test_Check(held <= COM_SEAT_MAX + 12, "the loaded looks have a bound"); /* the seats, eight bays and four more */
 
     /* A bay loads a look only once it rests on it, and shows a loaded one at once. */
     const int near = PACK_CHARACTER_FIRST + 1, far = PACK_CHARACTER_FIRST + 2;

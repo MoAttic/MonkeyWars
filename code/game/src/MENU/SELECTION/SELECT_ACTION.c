@@ -318,8 +318,8 @@ static int press_strap(int seat, bool press) {
 
 /**
  * Answers an action on a plate of the level of a bot or on the emblem of a team. The cursor sets what it stands on and accept takes it.
- * The pointer reaches those of every corner and moves the ones of its own fighter alone. A plate takes a press before the level step
- * too, which sets the level and goes on with the character.
+ * The pointer reaches those of every corner and moves the ones of its own fighter alone. A press on a plate before the level step sets
+ * the level and leaves the cursor on the characters.
  * @param seat The seat the player of the action chooses for, or SELECT_NOBODY.
  * @param action Solved menu action.
  * @param status Receives MOTECH_OK or the refusal of the confirm.

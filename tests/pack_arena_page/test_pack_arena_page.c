@@ -112,13 +112,42 @@ void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacit
     Test_Text(name, (size_t)capacity, "base");
 }
 
+/** Finds a mode of the game by its place on a page, where one that takes teams stands twice, alone and in teams. */
+static MatchKind own_mode(int place) {
+    const MoTechGameModes *modes = Modes_All();
+    for (uint32_t i = 0; i < modes->count; i++) {
+        const int ways = (modes->defs[i]->traits & MOTECH_GAME_TRAIT_TEAMS) != 0 ? 2 : 1;
+        if (!Modes_PlaysAnywhere(modes->defs[i])) {
+            continue;
+        }
+        if (place < ways) {
+            return (MatchKind){MODES_KIND_FIRST + (int)i, modes->defs[i]->title, place == 1};
+        }
+        place -= ways;
+    }
+    return (MatchKind){0};
+}
+
+/** Counts the modes of the game a page has. */
+static int own_modes(void) {
+    int count = 0;
+    while (own_mode(count).title) {
+        count++;
+    }
+    return count;
+}
+
 /** Checks the modes of the arena the match is set to: some of the cartridge, then every mode that needs only start points. */
 static void check_kinds(const int *types, int count) {
-    const MoTechGameModes *modes = Modes_All();
-    Test_Check(s_match.kind_count == count + (int)modes->count && s_match.kind_chosen == 0, "the page starts on the first mode");
+    Test_Check(s_match.kind_count == count + own_modes() && s_match.kind_count <= MATCH_KIND_ROWS && s_match.kind_chosen == 0,
+               "the page has room for the modes and starts on the first");
     for (int i = 0; i < s_match.kind_count; i++) {
-        Test_Check(s_match.kind[i].type == (i < count ? types[i] : MODES_KIND_FIRST + i - count) && s_match.kind[i].title,
-                   "the listed modes come first, then those of the game, each with its title");
+        const MatchKind *kind = &s_match.kind[i];
+        const bool cartridge = i < count;
+        const int type = cartridge ? types[i] : own_mode(i - count).type;
+        const bool sides = cartridge ? types[i] == PACK_MODE_TEAM || types[i] == PACK_MODE_FLAG : own_mode(i - count).sides;
+        Test_Check(kind->type == type && kind->sides == sides && kind->title,
+                   "the listed modes come first, then those of the game alone and in teams, each with its title");
     }
 }
 
@@ -145,24 +174,23 @@ static void check_modes(void) {
 
 /** The mode of the map page turns through the four heads, the modes past them and the pack arenas, around both ends. */
 static void check_turns(void) {
-    const MoTechGameModes *modes = Modes_All();
     Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 2) == MOTECH_OK && s_match.map_first == 0 && s_match.map_count == 5 &&
                    s_match.map_end == 5 && strcmp(s_match.map[0], "GAUNTLET") == 0 && strcmp(s_match.map[2], "BASE") == 0,
                "the page lists the Gauntlet and every map of the mode");
     for (int category = 1; category < MATCH_CATEGORY_COUNT; category++)
         Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == category && s_match.selection == 0, "the next head");
-    int extras = 0;
-    for (uint32_t i = 0; i < modes->count; i++) {
-        if (!Modes_PlaysAnywhere(modes->defs[i]))
-            continue;
-        extras++;
+    const int extras = own_modes();
+    int teamed = 0;
+    for (int i = 0; i < extras; i++) {
+        const MatchKind mode = own_mode(i);
+        teamed += mode.sides;
         Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == 0 && s_match.selection == 2 && s_match.extra.title &&
-                       s_match.extra.type == MODES_KIND_FIRST + (int)i,
+                       s_match.extra.type == mode.type && s_match.extra.sides == mode.sides && Match_HasSides(&s_match) == mode.sides,
                    "a mode past the four stands on the map of the first head that was chosen last");
         Test_Check(s_match.map_first == 1 && s_match.map_count == 4, "and lists its maps with no Gauntlet");
         Test_Check(Setup_Confirm() == MOTECH_OK && s_cup == -1 && s_kind == s_match.extra.type && s_level == 2, "it starts as that mode there");
     }
-    Test_Check(extras > 0, "the game has modes past the four");
+    Test_Check(teamed > 0 && extras > teamed, "the game has modes past the four, and those with teams stand twice");
     Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 3) == MOTECH_OK && s_match.extra.title, "another map keeps the mode");
     Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK && !s_match.extra.title, "the pack arenas come last");
     Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == 0 && s_match.selection == 3 && !s_match.extra.title &&

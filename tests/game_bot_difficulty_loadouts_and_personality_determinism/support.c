@@ -10,7 +10,6 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
-#include "ui/screens/team_select.h"
 
 Shared_Game g_gameSettings;
 struct PlayerJoinRequestEntry g_joinRequestEntries[REQUESTS];
@@ -288,14 +287,4 @@ int G_GameModeWeapon(const void *record);
 int G_GameModeWeapon(const void *record) {
     (void)record;
     return -1;
-}
-
-int TeamSelect_HoldPage(const TeamSelectView *view) {
-    (void)view;
-    return MOTECH_OK;
-}
-
-int TeamSelect_HoldOptions(uint32_t teams) {
-    (void)teams;
-    return MOTECH_OK;
 }

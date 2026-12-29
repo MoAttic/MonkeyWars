@@ -48,6 +48,8 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
     (void)owner;
     *state = s_game;
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++)
+        state->drives[player] = player;
 }
 
 int G_MenuAction(int owner, const MwuiAction *action)
@@ -213,7 +215,7 @@ static void check_select_viewports(void)
                                     -1,
                                     0,
                                     UI_SELECT_ID_CHARACTER_VIEW - 1,
-                                    UI_SELECT_ID_CHARACTER_VIEW + UI_SELECT_PLAYERS,
+                                    UI_SELECT_ID_CHARACTER_VIEW + UI_SELECT_SEATS,
                                     UI_SELECT_ID_EQUIP_VIEW - 1,
                                     UI_SELECT_ID_EQUIP_VIEW + UI_SELECT_PLAYERS,
                                     UI_SELECT_ID_EQUIP_ITEM_VIEW + UI_SELECT_PLAYERS,

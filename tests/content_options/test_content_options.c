@@ -36,8 +36,8 @@ int G_MenuOpenCharacterSelect(void)
     return MOTECH_ERR_UNSUPPORTED;
 }
 
-/** Stands in for the humans and bots page, which only Player Select goes back to. */
-int G_PlayerFlowSplit(void)
+/** Stands in for the page before Player Select, which only that one goes back to. */
+int G_PlayerFlowBeforeProfiles(void)
 {
     return MOTECH_ERR_UNSUPPORTED;
 }

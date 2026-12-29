@@ -43,7 +43,7 @@ static const int k_owners[] = {
     1,  14, 23, 25, 31, 32,                                      /* pause */
     20001, 20002, 20005, 20028, 20032, 20033, 20046,             /* options */
     5,  20003, 20013, 20022, 20023, 20024,                       /* players */
-    7,  8,  12,                                                  /* select */
+    7,  8,                                                       /* select */
     20, 21, 20018,                                               /* match */
     26, 20051,                                                   /* how many play */
     10, 15, 20020, 20021,                                        /* trials */
@@ -107,6 +107,8 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     state->open[0] = true;
     state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
     state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};
+    for (int player = 0; player < UI_SELECT_PLAYERS; ++player)
+        state->drives[player] = player;
 }
 
 /**

@@ -94,7 +94,7 @@ static uint64_t run(const Input *in, int fill) {
     mix_int(g_hudReferenceViewportHeight);
 
     Harness_SeatHumans(in->humans);
-    Test_Check(Equip_BeginSelection() == MOTECH_OK, "the loadout page opens");
+    Harness_OpenRacks();
     for (int player = 0; player < in->humans; player++) {
         Test_Check(Equip_ConfirmSelection(player) == MOTECH_OK, "a loadout confirms");
     }

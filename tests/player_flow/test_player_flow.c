@@ -117,6 +117,15 @@ uint8_t IN_PadPresence(void) {
     return 0xF;
 }
 
+/* No level is loaded, so every map has the same name. */
+void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
+void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
+    (void)world;
+    (void)level;
+    (void)snprintf(name, (size_t)capacity, "map");
+}
+int Setup_Prepare(void);
+
 s32 Graphu64_NextRandom(void);
 s32 Graphu64_NextRandom(void) {
     static s32 next;
@@ -216,6 +225,12 @@ static void everyone_picks(int humans) {
     }
 }
 
+/** Takes the map the page stands on, which every match of a player is asked for before the profiles. */
+static void take_map(void) {
+    Test_Check(top() == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "who plays leads to the maps");
+    press(MATCH_ROW_CONFIRM);
+}
+
 /* ---- the three modes ------------------------------------------------------------------------------------------------ */
 
 /** Quickmatch starts from Screen 2 for every count its pads allow, and no profile is ever asked for. */
@@ -241,7 +256,7 @@ static void quickmatch(void) {
     Test_Check(s_starts == 0, "no match started on the way back");
 }
 
-/** Create Match leads through all three screens to character select, and back from there through the same three. */
+/** Create Match leads through all three screens and the map page to character select, and back from there through the same ones. */
 static void create_match(void) {
     static const Headcount counts[] = {{1, 1}, {2, 6}, {4, 0}, {4, 12}, {1, 15}};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
@@ -249,6 +264,7 @@ static void create_match(void) {
         enter(PLAYER_FLOW_MATCH);
         choose(humans, counts[i].bots);
         press(HEADCOUNT_ID_CONTINUE);
+        take_map();
         everyone_picks(humans);
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER && Match_StateGet()->count.humans == humans &&
                        Match_StateGet()->count.bots == counts[i].bots && s_starts == 0,
@@ -257,6 +273,7 @@ static void create_match(void) {
         everyone_picks(humans);
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "and the way on is open again");
         back_to(PLAYER_SELECT_OWNER, 3);
+        back_to(MATCH_SCREEN_SCENARIO, 3);
         back_to(HEADCOUNT_SCREEN_SPLIT, 3);
         Test_Check(Headcount_Choice()->count.humans == humans && Headcount_Choice()->count.bots == counts[i].bots, "Screen 2 keeps it");
         back_to(HEADCOUNT_SCREEN_TOTAL, 3);
@@ -264,11 +281,13 @@ static void create_match(void) {
         back_to(TITLE_OWNER_MAIN, 1);
     }
 
-    /* Bots alone have no profile to load, so character select follows Screen 2 and leads back to it. */
+    /* Bots alone have no profile to load, so character select follows the map page and leads back to it. */
     enter(PLAYER_FLOW_MATCH);
     choose(0, 9);
     press(HEADCOUNT_ID_CONTINUE);
+    take_map();
     Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "bots alone go on to their characters");
+    back_to(MATCH_SCREEN_SCENARIO, 3);
     back_to(HEADCOUNT_SCREEN_SPLIT, 3);
     back_to(HEADCOUNT_SCREEN_TOTAL, 3);
 
@@ -278,8 +297,8 @@ static void create_match(void) {
     press(HEADCOUNT_ID_CONTINUE);
     s_depth = 0;
     (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
-    static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_SCREEN_TOTAL, MATCH_SCREEN_MULTIPLAYER,
-                              TITLE_OWNER_MAIN};
+    static const int way[] = {PLAYER_SELECT_OWNER, MATCH_SCREEN_SCENARIO, HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_SCREEN_TOTAL,
+                              MATCH_SCREEN_MULTIPLAYER, TITLE_OWNER_MAIN};
     for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
         back_to(way[i], 1);
     }
@@ -323,7 +342,7 @@ static void modes_keep_apart(void) {
     enter(PLAYER_FLOW_MATCH);
     choose(3, 9);
     press(HEADCOUNT_ID_CONTINUE);
-    Test_Check(top() == PLAYER_SELECT_OWNER, "a match is chosen");
+    Test_Check(top() == MATCH_SCREEN_SCENARIO, "a match is chosen");
     s_depth = 0;
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
     press(TRIALS_ID_LIST_FIRST);

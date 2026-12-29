@@ -520,17 +520,22 @@ static void place_view(void) {
                        (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
 }
 
-/** Puts the arena view back over its bay once the window has another size. */
+/** Follows a window that got another size: the arena view goes back over its bay, and the map page writes its maps as large as fits. */
 static void follow_window(void) {
+    static uint32_t last_w, last_h;
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
+    const bool resized = last_w != 0 && (target_w != last_w || target_h != last_h);
+    last_w = target_w;
+    last_h = target_h;
     const bool shown = s_view_open || s_flight.camera != nullptr;
     const bool resized = target_w != s_placed_w || target_h != s_placed_h;
     if (shown && resized) {
         place_view();
-        /* the maps are written as large as the window has room for */
-        const int status = UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO ? UI_ScreenRefresh(MATCH_SCREEN_SCENARIO) : MOTECH_OK;
+    }
+    if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO) {
+        const int status = UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
         if (status != MOTECH_OK) {
             G_Fatal("the map page does not build again: %s", motech_status_name(status));
         }

@@ -309,7 +309,11 @@ static void scenario(const DetInput *input, Det *det) {
         act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
     }
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the humans and bots open Player Select");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the humans and bots open the map page");
+    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    det_text(det, s_match.arena);
+    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the map opens Player Select");
     for (int seat = 0; seat < players; seat++) {
         /* No player has a pak here, so each goes on as a guest. */
         const MwuiAction guest = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(seat, PLAYER_ROW_GUEST), .seat = seat};
@@ -336,11 +340,18 @@ static void scenario(const DetInput *input, Det *det) {
         act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][seat], 0);
     }
     record_page();
-    /* The bots of the match, each on the level after the one it was dealt. */
-    for (int bot = 0; bot < COM_SEAT_MAX && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; bot++) {
-        const int seat = Menu_DrivenSeat(0);
-        act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);
-        act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][0], 0);
+    /* The bots of the match, each on the first character and the level after the one it was dealt. */
+    for (int press = 0; press < 2 * COM_SEAT_MAX && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; press++) {
+        for (int player = 0; player < players && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; player++) {
+            const int seat = Menu_DrivenSeat(player);
+            if (seat == SELECT_NOBODY || !Menu_PlayerIsChoosing(Menu_FirstOnShow() + seat)) {
+                continue;
+            }
+            const bool level = Menu_FighterStep(Menu_FirstOnShow() + seat) == SELECT_STEP_LEVEL;
+            const int plate = (s_select.seat[seat].level + 1) % UI_SELECT_LEVELS;
+            act(seat, MWUI_ACT_ACTIVATE, level ? UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + plate
+                                               : UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][0], 0);
+        }
     }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
                "the last ready opens the loadouts");
@@ -360,16 +371,9 @@ static void scenario(const DetInput *input, Det *det) {
     for (int seat = 0; seat < players; seat++) {
         act(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, UI_SELECT_EQUIP_COLUMNS), 0);
     }
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
-               "the last loadout opens the arena page");
-    record_settings();
-
-    Test_Check(Setup_Prepare() == MOTECH_OK, "the arena page prepares its lists");
-    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);
-    det_text(det, s_match.arena);
-    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + 1 + input->seed, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
-               "the arena leads to the options");
+               "the last loadout opens the options");
+    record_settings();
     for (int limit = 0; limit < MATCH_LIMIT_COUNT; limit++) {
         for (int step = 0; step <= limit + input->seed; step++) {
             act(0, MWUI_ACT_ADJUST, MATCH_ROW_LIMIT + limit, input->seed == 0 ? -1 : 1);

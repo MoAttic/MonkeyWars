@@ -21,7 +21,6 @@
 #include "../../code/ui/screens/match_ids.h"
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/screens/select_state.h"
-#include "../../code/ui/screens/team_select.h"
 #include "../../code/ui/screens/trials_screens.h"
 #include "../fake_trials.h"
 #include "../../code/ui/ui_screen.h"
@@ -100,17 +99,8 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
         state->seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
         state->loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true};
     }
-}
-
-/** Every player and three bots, dealt out to two teams. */
-void G_TeamSelectSnapshot(TeamSelectView *view) {
-    *view = (TeamSelectView){.fighters = (uint32_t)g_players + 3u, .teams = 2, .mode = "LAST STAND"};
-    for (uint32_t i = 0; i < view->fighters; ++i) {
-        const bool bot = i >= (uint32_t)g_players;
-        view->row[i] = (TeamSelectRow){.bot = bot,
-                                       .number = (bot ? i - (uint32_t)g_players : i) + 1u,
-                                       .team = i % 2u};
-    }
+    for (int i = 0; i < UI_SELECT_PLAYERS; ++i)
+        state->drives[i] = i;
 }
 
 int G_TrialsCatalog(TrialsCatalog *catalog) {
@@ -476,12 +466,15 @@ static void check_refusals(void) {
  * @param owner the screen
  */
 static void set_arena(int owner) {
-    static const MatchKind kinds[] = {{0, "mode_blood_lust"}, {1, "mode_frag_tag"}};
+    static const MatchKind kinds[] = {{0, "mode_blood_lust", false}, {1, "mode_frag_tag", false}};
     MatchState *match = Match_StateGet();
     const bool pack = owner == MATCH_SCREEN_MODES;
     match->category = pack ? MATCH_CATEGORY_PACK : 0;
     match->selection = match->packs = pack ? 1 : 0;
     match->kind_count = pack ? 2 : 0;
+    match->map_first = pack ? 1 : 0;
+    match->map_count = pack ? 1 : 17;
+    match->map_end = match->map_first + match->map_count;
     memcpy(match->kind, kinds, sizeof kinds);
 }
 

@@ -83,7 +83,7 @@ static void check_type(int type, int humans) {
     }
 
     static const int bad_rows[] = {
-        0, -1, MATCH_ROW_CONFIRM, MATCH_ROW_LIMIT - 1, MATCH_ROW_TEAMS + 1, INT32_MAX};
+        0, -1, MATCH_ROW_CONFIRM, MATCH_ROW_LIMIT - 1, MATCH_ROW_MODE + 1, INT32_MAX};
     s8 limits[MATCH_LIMIT_COUNT];
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         limits[i] = *setting_of(i);
@@ -102,11 +102,11 @@ static void check_type(int type, int humans) {
     *setting_of(MATCH_LIMIT_TIME) = 33;
     g_gameSettings.multiplayerRuleBytes[0] = 0;
     Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_BACK, 0, 0) == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
-               "back leaves the options");
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+               "back leaves the options for the racks");
+    Equip_EndSelection();
     memset(&Match_StateGet()->options, POISON_B, sizeof(MatchOptions));
-    Test_Check(Harness_Match(MATCH_SCREEN_SCENARIO, MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) ==
-                       MOTECH_OK &&
+    Test_Check(UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK && G_MenuOpenMatchOptions() == MOTECH_OK &&
                    options->limit[MATCH_LIMIT_TIME] == 33 && options->kill_friend == 0,
                "the options come back with the rules of the record");
 }

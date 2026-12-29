@@ -307,8 +307,8 @@ static void open_page(int mode, int players, int slot)
     TEST_CHECK(G_MenuOpenPlayerSelect(players, slot) == MOTECH_OK);
 }
 
-/** Opens the humans and bots again, for a match and a Trial alike. */
-int G_PlayerFlowSplit(void)
+/** Opens the page before again, here the humans and bots for a match and a Trial alike. */
+int G_PlayerFlowBeforeProfiles(void)
 {
     return UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
 }

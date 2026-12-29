@@ -172,6 +172,11 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
  * @return MOTECH_OK.
  */
 int Setup_Prepare(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
+        match->map_count = match->map_end = entries[match->category];
+    }
     return MOTECH_OK;
 }
 

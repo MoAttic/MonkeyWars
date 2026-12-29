@@ -318,6 +318,14 @@ int UI_ScreenOpen(int owner) {
     return MOTECH_OK;
 }
 
+int G_MenuOpenMatchOptions(void) {
+    return MOTECH_OK;
+}
+void G_TeamsTake(const uint32_t *teams, uint32_t people, uint32_t count) {
+    (void)teams;
+    (void)people;
+    (void)count;
+}
 int UI_ScreenClose(int owner) {
     (void)owner;
     g_seamScreenTop = -1;

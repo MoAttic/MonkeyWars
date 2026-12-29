@@ -6,7 +6,9 @@
 #include <math.h>
 #include <string.h>
 
+#include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -29,7 +31,6 @@ extern void Player_InitializeProfiles(void);
 extern int G_MenuOptionsAction(int owner, const MwuiAction *action);
 extern int G_MenuPlayersAction(int owner, const MwuiAction *action);
 extern int G_MenuSelectAction(int owner, const MwuiAction *action);
-extern void *g_characterSelectionMenu;
 
 enum { NOTICE_SCREEN = 25, LEVELS = 36 };
 
@@ -89,11 +90,6 @@ void *Scene_FindActorDefinition(void *world, int selection, int kind)
     return NULL;
 }
 void Players_CaptureCancel(void) {}
-bool Menu_PlayerIsChoosing(s32 player)
-{
-    (void)player;
-    return true;
-}
 int Menu_ChoosePlayerCharacter(s32 player, s32 character)
 {
     s_chosen[player] = character;
@@ -268,8 +264,11 @@ static void levels_4p(void) { every_level(4); }
 
 static void select_up(void)
 {
-    static int page;
+    static SelectionScreenState page;
+    page = (SelectionScreenState){.phase = 3};
+    for (int player = 0; player < UI_SELECT_PLAYERS; ++player) page.players[player].selectionState = 1;
     g_characterSelectionMenu = &page;
+    Menu_AssignPicks();
 }
 
 static void select_cursors(void)
@@ -287,6 +286,8 @@ static void select_cursors(void)
 static void select_take_back(void)
 {
     select_up();
+    SelectionScreenState *page = g_characterSelectionMenu;
+    page->players[1].selectionState = 3;
     const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 1};
     (void)G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &back);
     Test_Check(s_reopened == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");

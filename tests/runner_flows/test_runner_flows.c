@@ -151,7 +151,7 @@ static MwuiAction activate(int id)
 
 static const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
-/* ---- Create Match for one player: one bot dealt, each page's back leads to the one before it, results go to Arena Select */
+/* ---- Create Match: one bot dealt for one player, each page's back leads to the one before it, results go to Arena Select */
 
 int Join_CountUsedSlots(void) { return s_dealt_slots; }
 int Join_CountOpenPlayerSlots(void) { return 15; } /* one person at the console */
@@ -162,12 +162,6 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 rank)
     (void)rank;
     s_dealt_bots = s_dealt_slots = count;
 }
-int TeamSelect_HoldOptions(int teams)
-{
-    (void)teams;
-    return MOTECH_OK;
-}
-void G_TeamsFollow(void) {}
 void Setup_Release(void) { ++s_setup_releases; }
 
 static void create_match_one_bot(void)
@@ -182,11 +176,12 @@ static void create_match_one_bot(void)
 static void create_match_options_back(void)
 {
     reset();
-    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    Match_StateGet()->count = (Headcount){0, 4};
     (void)UI_ScreenOpen(MATCH_SCREEN_OPTIONS);
     (void)G_MenuMatchAction(MATCH_SCREEN_OPTIONS, &back);
-    Test_Check(s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
-               "back leaves Match Options for Arena Select");
+    Match_StateGet()->count = (Headcount){1, 3};
+    Test_Check(s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == SCREEN_CHARACTER_SELECT,
+               "back leaves the options of bots alone for their characters");
 }
 
 static void create_match_arena_back(void)
@@ -194,8 +189,8 @@ static void create_match_arena_back(void)
     reset();
     (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
     (void)G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &back);
-    Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == SCREEN_CHARACTER_SELECT,
-               "back releases a lone Arena Select and opens Character Select");
+    Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT,
+               "back releases a lone Arena Select and opens the humans and bots");
 }
 
 static void create_match_notice_back(void)

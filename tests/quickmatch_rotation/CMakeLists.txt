@@ -25,6 +25,7 @@ set(units
     "${game}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
     "${game}/FRONTEND/SETUP/CUP.c"
     "${game}/FRONTEND/SETUP/SETUP.c"
+    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"

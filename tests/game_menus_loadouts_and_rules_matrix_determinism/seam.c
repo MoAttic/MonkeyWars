@@ -262,6 +262,7 @@ int Harness_Match(int owner, MwuiActionKind kind, int id, int delta) {
 }
 
 void Harness_SeatHumans(int humans) {
+    s_match.count = (Headcount){humans, 0};
     for (int i = 0; i < HUMANS_MAX; i++) {
         Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         seat->enabled = i < humans;
@@ -269,6 +270,18 @@ void Harness_SeatHumans(int humans) {
         seat->slot = i;
         seat->character = (s8)i;
     }
+}
+
+/** Nobody chooses a fighter here, so a map leads to its options at once. */
+int G_PlayerFlowFighters(void) {
+    return G_MenuOpenMatchOptions();
+}
+
+void Harness_OpenRacks(void) {
+    Harness_OpenOptions(0, 1);
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK &&
+                   Equip_BeginSelection() == MOTECH_OK,
+               "the loadout page opens");
 }
 
 void Harness_OpenOptions(int category, int entry) {

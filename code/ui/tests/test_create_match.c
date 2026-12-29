@@ -1835,6 +1835,37 @@ static void check_corners(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
 }
 
+/** The team step of character select: a person and a bot walk through the emblems of the teams, and one who is ready shows the own. */
+static void check_team_step(const UI_Assets *assets) {
+    enum { EMBLEM = UI_SELECT_ID_CHARACTER_TEAM, TEAMS = 4, MANY = 6 };
+    UI_SceneRow row;
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i < 3, .cell = i, .costumes = 1, .leveled = i == 2, .level = 1,
+                                         .levels = {true, true, true}, .step = i < 3 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i, .name = "TUROK"};
+    s_game.seat[1].step = SELECT_STEP_FIGHTER;
+    s_game.teams = TEAMS;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with teams");
+    for (int team = 0; team < TEAMS; team++) {
+        Test_Check(row_of(EMBLEM + team, &row) && row_of(EMBLEM + 2 * UI_SELECT_TEAMS + team, &row), "a player and a bot see every team");
+        Test_Check(!row_of(EMBLEM + UI_SELECT_TEAMS + team, &row) && !row_of(EMBLEM + 3 * UI_SELECT_TEAMS + team, &row),
+                   "and nobody before the character or after the choice");
+    }
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.id == EMBLEM + 1 &&
+                   s_action.seat == 0,
+               "right steps to the next team");
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 2, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                   s_action.id == EMBLEM + 2 * UI_SELECT_TEAMS + 2 && s_action.seat == 2,
+               "accept takes the team under the cursor");
+    s_game.teams = MANY;
+    s_game.seat[0].team = MANY - 1;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with more teams than emblems");
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == EMBLEM, "the teams go on around the end");
+    memset(&s_game, 0, sizeof s_game);
+}
+
 /** Presses the primary button at a point given as fractions of a full HD window and gives the action the page answers. */
 static MwuiAction press_at(float fx, float fy) {
     static uint64_t serial = 1000;
@@ -2016,6 +2047,7 @@ int main(int argc, char **argv) {
     open_page(MATCH_SCREEN_SCENARIO);
     check_steel(assets);
     check_corners(assets);
+    check_team_step(assets);
     check_page_arrows(assets);
     check_notice(assets);
     check_notice_click();

@@ -155,6 +155,25 @@ static void check_places(void) {
                "and widen with it");
 }
 
+/** A person chooses a fighter and a team, a bot its level between the two, and a match without teams ends one step earlier. */
+static void check_steps(void) {
+    static const struct {
+        bool leveled, teams;
+        SelectStep way[4];
+        int steps;
+    } cases[] = {{false, false, {SELECT_STEP_FIGHTER, SELECT_STEP_DONE}, 2},
+                 {false, true, {SELECT_STEP_FIGHTER, SELECT_STEP_TEAM, SELECT_STEP_DONE}, 3},
+                 {true, false, {SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_DONE}, 3},
+                 {true, true, {SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_TEAM, SELECT_STEP_DONE}, 4}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        for (int step = 0; step + 1 < cases[i].steps; step++) {
+            Test_Check(SelectStep_After(cases[i].way[step], cases[i].leveled, cases[i].teams) == cases[i].way[step + 1], "accept goes on in order");
+            Test_Check(SelectStep_Before(cases[i].way[step + 1], cases[i].leveled, cases[i].teams) == cases[i].way[step], "and back the same way");
+        }
+        Test_Check(SelectStep_Before(SELECT_STEP_FIGHTER, cases[i].leveled, cases[i].teams) == SELECT_STEP_FIGHTER, "nothing comes before the fighter");
+    }
+}
+
 /**
  * Runs the checks of the corners.
  * @return 0 when every check passed.
@@ -163,5 +182,6 @@ int main(void) {
     check_every_match();
     check_hands();
     check_places();
+    check_steps();
     return 0;
 }

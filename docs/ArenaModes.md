@@ -30,6 +30,6 @@ hidden, with the reason in the log. [PackArenas.md](PackArenas.md#flag-and-bases
 
 ## Limits
 
-- The flag and the bases stand in every mode of the arena, as in the levels of the cartridge. Only Capture the Flag lets a
-  fighter take the flag.
+- The stand of the flag and the bases are seen in every mode of the arena, as in the levels of the cartridge. The flag itself
+  is there in Capture the Flag alone.
 - `spawns.json` cannot place the pads that free the tagged player, so in Frag Tag that player stays the monkey.

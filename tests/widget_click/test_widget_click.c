@@ -23,6 +23,7 @@
 #include "../../code/sys/sys_engine.h"
 #include "../../code/sys/sys_public.h"
 #include "../../code/ui/mwui_theme.h"
+#include "../../code/ui/screens/pause_ids.h"
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/screens/select_state.h"
 #include "../../code/ui/screens/trials_screens.h"

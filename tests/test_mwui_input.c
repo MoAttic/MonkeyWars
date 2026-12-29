@@ -263,6 +263,40 @@ static void near_a_row(void)
     Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == 61, "a click just off a button activates it");
 }
 
+/* Coming onto a row is heard once, also again after leaving it. A move on the row, a shake on its edge and a leave are not. */
+static void hover_is_heard_once(void)
+{
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&k_confirm, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect yes = box_of(b, n, YES)->rect, no = box_of(b, n, NO)->rect;
+    const float x = (yes.x0 + yes.x1) * 0.5f, y = (yes.y0 + yes.y1) * 0.5f, off = no.y1 + 100.0f;
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
+    Test_Check(a.kind == MWUI_ACT_NONE && mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND,
+               "coming onto the focused row is heard");
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x + 0.25f, y);
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x + 9.0f, y);
+    Test_Check(mwui_nav_take_events(&nav) == 0, "moving on it is not");
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, off);
+    Test_Check(mwui_nav_take_events(&nav) == 0 && nav.focus == YES, "leaving it is silent and keeps the focus");
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
+    Test_Check(mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND, "coming back is heard");
+    nav.focus = NO; /* a screen that put its cursor back */
+    a = point(&nav, b, n, MOTECH_POINTER_MOVE, x + 0.5f, y);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == YES && mwui_nav_take_events(&nav) == 0, "the focus comes back unheard");
+    const float edge = (yes.y1 + no.y0) * 0.5f;
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, edge + 0.25f);
+    (void)mwui_nav_take_events(&nav);
+    for (int i = 0; i < 4; i++)
+        (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, edge + (i % 2 ? 0.25f : -0.25f));
+    Test_Check(mwui_nav_take_events(&nav) == 0, "a shake on an edge is not heard again");
+    (void)mwui_nav_input(&nav, b, n, MWUI_IN_UP, 0, 0);
+    (void)mwui_nav_take_events(&nav);
+    (void)point(&nav, b, n, MOTECH_POINTER_MOVE, x, no.y1 - 1.0f);
+    Test_Check(nav.focus == NO && mwui_nav_take_events(&nav) == MWUI_EVENT_MOVE_SOUND, "after a direction the pointer is heard");
+}
+
 /* A press on or near the left arrow turns a row back, and a press anywhere else on it turns it on. */
 static void left_arrow_and_the_rest(void)
 {
@@ -379,6 +413,7 @@ int main(void)
 {
     swipes();
     near_a_row();
+    hover_is_heard_once();
     left_arrow_and_the_rest();
     beside_a_track();
     sizes_and_broken_input();

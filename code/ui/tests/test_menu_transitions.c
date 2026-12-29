@@ -625,7 +625,7 @@ static void check_exit_whoosh(void) {
     }
 }
 
-/** The pause bay and its questions are simply there: they come, move their cursor and go without a sound. */
+/** The pause bay and its questions are simply there: they come and go without a sound, and only their cursor ticks. */
 static void check_silent_pause(void) {
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -634,7 +634,8 @@ static void check_silent_pause(void) {
     listen();
     Test_Check(heard(nullptr, 0), "in silence");
     Test_Check(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_OK && heard(nullptr, 0), "and so does the question over it");
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && heard(nullptr, 0), "its cursor moves in silence");
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && HEARD(MENU_SOUND_TICK), "its cursor ticks");
+    listen();
     Test_Check(UI_ScreenClose(PAUSE_SCREEN_QUIT) == MOTECH_OK && heard(nullptr, 0), "and it goes");
     listen();
     Test_Check(UI_ScreenClose(PAUSE_SCREEN_ROOT) == MOTECH_OK && heard(nullptr, 0), "the match goes on in silence");

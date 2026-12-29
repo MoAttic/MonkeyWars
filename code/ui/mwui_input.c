@@ -22,6 +22,8 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
     nav->events = 0; /* a new screen owes no sound, whatever the storage held */
     nav->dragging = false;
     nav->swipe_id = 0;
+    nav->hover = 0;
+    nav->hover_at = (MoTechPointerPoint){0.0f, 0.0f};
     (void)motech_pointer_state_init(&nav->pointer);
 }
 
@@ -35,6 +37,49 @@ static void focus_to(MwuiNav *nav, int id)
     if (id != 0 && id != nav->focus)
         nav->events = (int)((unsigned)nav->events | (unsigned)MWUI_EVENT_MOVE_SOUND);
     nav->focus = id;
+}
+
+/** How far, in design units, the pointer goes from where the row under it changed before it can change again. */
+static constexpr float HOVER_SLACK = 1.0f;
+
+/**
+ * Focuses the row an event of the pointer acted on, which the pointer is then on.
+ * @param nav the navigation
+ * @param id the row id
+ */
+static void press_on(MwuiNav *nav, int id)
+{
+    focus_to(nav, id);
+    nav->hover = id;
+}
+
+/**
+ * Follows a move of the pointer. Coming onto a row is heard, leaving every row is not, and the focus stays on the row left.
+ * @param nav the navigation
+ * @param id the row under the pointer, 0 for none
+ * @param event the event, which counts when it is a move
+ * @param scale window pixels per design unit
+ * @return true when the focus moved to id
+ */
+static bool hover_to(MwuiNav *nav, int id, const MoTechPointerEvent *event, float scale)
+{
+    if (event->kind != MOTECH_POINTER_MOVE)
+        return false;
+    const MoTechPointerPoint at = event->point;
+    if (id != nav->hover) {
+        const float slack = HOVER_SLACK * scale;
+        if (fabsf(at.x - nav->hover_at.x) < slack && fabsf(at.y - nav->hover_at.y) < slack)
+            return false;
+        nav->hover = id;
+        nav->hover_at = at;
+        if (id != 0)
+            nav->events = (int)((unsigned)nav->events | (unsigned)MWUI_EVENT_MOVE_SOUND);
+    }
+    if (id == 0 || id == nav->focus)
+        return false;
+    /* A screen may put its cursor back where it was. The pointer takes the focus again with no second sound. */
+    nav->focus = id;
+    return true;
 }
 
 int mwui_nav_take_events(MwuiNav *nav)
@@ -51,16 +96,22 @@ static MwuiAction act(MwuiActionKind kind, int id, int delta)
 }
 
 /**
- * Finds the kind of the node a row id names.
- * @param boxes the solved boxes
- * @param count the box count
- * @param id the row id
- * @return the kind, or MWUI_LABEL for an id with no focusable box
+ * Tells whether a wheel turns a row.
+ * @param box the box of the row, or NULL for none
+ * @return true for a slider, a choice, a tab selector or a row that takes wheels
  */
-static MwuiKind kind_of(const MwuiBox *boxes, int count, int id)
+static bool takes_wheel(const MwuiBox *box)
 {
-    const MwuiBox *b = find(boxes, count, id);
-    return b ? b->node->kind : MWUI_LABEL;
+    if (!box)
+        return false;
+    switch (box->node->kind) {
+    case MWUI_SLIDER:
+    case MWUI_CHOICE:
+    case MWUI_TABS:
+        return true;
+    default:
+        return box->node->wheels != 0;
+    }
 }
 
 /**
@@ -300,37 +351,31 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         return status;
     const int id = (int)gesture.id;
     switch (gesture.kind) {
+    case MOTECH_GESTURE_NONE: /* id is 0: a move that left every row */
     case MOTECH_GESTURE_HOVER:
-        if (id != nav->focus) {
-            focus_to(nav, id);
+        if (hover_to(nav, id, event, scale))
             *out = act(MWUI_ACT_FOCUS, id, 0);
-        }
         break;
     case MOTECH_GESTURE_ACTIVATE:
-        focus_to(nav, id);
+        press_on(nav, id);
         *out = act(MWUI_ACT_ACTIVATE, id, 0);
         break;
     case MOTECH_GESTURE_SET_LEVEL:
-        focus_to(nav, id);
+        press_on(nav, id);
         *out = act(MWUI_ACT_LEVEL, id, 0);
         out->level = level_of(solved_box(solved, n, id), event->point.x, gesture.fraction);
         break;
     case MOTECH_GESTURE_TURN:
-        focus_to(nav, id);
+        press_on(nav, id);
         *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));
         break;
-    case MOTECH_GESTURE_WHEEL_TURN: {
-        const MwuiKind kind = kind_of(boxes, count, id);
-        const MwuiBox *over = find(boxes, count, id);
-        focus_to(nav, id);
-        if (kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS || (over && over->node->wheels))
+    case MOTECH_GESTURE_WHEEL_TURN:
+        press_on(nav, id);
+        if (takes_wheel(find(boxes, count, id)))
             *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
         break;
-    }
     case MOTECH_GESTURE_BACK:
         *out = act(MWUI_ACT_BACK, 0, 0);
-        break;
-    case MOTECH_GESTURE_NONE:
         break;
     }
     *out = told(nav, boxes, count, *out);
@@ -371,6 +416,7 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
         if (next == nav->focus)
             return act(MWUI_ACT_NONE, nav->focus, 0);
         focus_to(nav, next);
+        nav->hover = 0; /* the pointer comes onto a row again when it next moves */
         return act(MWUI_ACT_FOCUS, next, 0);
     }
     case MWUI_IN_ACCEPT:

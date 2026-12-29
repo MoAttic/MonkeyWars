@@ -50,10 +50,12 @@ typedef struct {
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
     int events;                 /* the MWUI_EVENT_* bits of a focus that moved and of what a row counts as, until taken */
     bool dragging;              /* a press set a slider and has not let go yet */
-    int swipe_id;               /* the button that swipes under a press not let go yet, 0 for none */
+    int swipe_id;              /* the button that swipes under a press not let go yet, 0 for none */
     float swipe_from;           /* the x the next answer of that swipe is counted from */
     float swipe_step;           /* how far from there it is */
     bool swiped;                /* that press answered a turn, so letting it go presses nothing */
+    int hover;                  /* the row the pointer is on, 0 off every row or after a direction moved the focus */
+    MoTechPointerPoint hover_at; /* where the pointer was when that row last changed */
 } MwuiNav;
 
 /* Answers the events the input raised since the last call and clears them. */
@@ -75,7 +77,9 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is
  * already in the target of the boxes. A row takes the pointer on it and near it, as mwui_reach tells. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
- * moved. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
+ * moved. A move that comes onto a row raises MWUI_EVENT_MOVE_SOUND once, also a row the pointer left and came back to and one
+ * that already had the focus. A move within one design unit of the point where the row under the pointer last changed changes
+ * nothing, so a shaking hand on an edge is not heard twice. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
  * the track of a slider focuses it and answers LEVEL with the fraction of the track, and a press just beside the track sets the
  * end it is next to. A press on the left arrow of a choice or tab row, as wide as mwui_back_zone, focuses it and answers ADJUST
  * by minus one, and a press anywhere else on the row answers ADJUST by one. A wheel over a slider, choice or tab row focuses it

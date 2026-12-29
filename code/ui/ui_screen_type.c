@@ -67,10 +67,16 @@ const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results",
                                          .out_anim = &MENU_ANIM_FOLD_OUT,
                                          UI_GLASS_SOUNDS,
                                          UI_LIST_SOUNDS};
-const UI_ScreenType UI_SCREEN_PAUSE = {
-    .name = "pause", UI_SLOTS(menu_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
-const UI_ScreenType UI_SCREEN_PAUSE_DIALOG = {
-    .name = "pause dialog", UI_SLOTS(dialog_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
+const UI_ScreenType UI_SCREEN_PAUSE = {.name = "pause",
+                                       UI_SLOTS(menu_slots),
+                                       .in_anim = &MENU_ANIM_STILL,
+                                       .out_anim = &MENU_ANIM_STILL,
+                                       UI_LIST_SOUNDS};
+const UI_ScreenType UI_SCREEN_PAUSE_DIALOG = {.name = "pause dialog",
+                                              UI_SLOTS(dialog_slots),
+                                              .in_anim = &MENU_ANIM_STILL,
+                                              .out_anim = &MENU_ANIM_STILL,
+                                              UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, UI_CONSOLE_SOUNDS, UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_BOTS = {.name = "bots",
                                       UI_CONSOLE_FRAME,

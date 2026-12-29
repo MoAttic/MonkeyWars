@@ -5,6 +5,8 @@
 
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_PLACEMENT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
@@ -79,7 +81,10 @@ static void pad(int index, float x, float z) {
 /* A compact arena with its pads on a grid. */
 static void arena(int pads) {
     s_padCount = pads;
-    for (int i = 0; i < pads; ++i) pad(i, 256.0f + 170.0f * (float)(i % 4), 320.0f + 384.0f * (float)(i / 4));
+    for (int i = 0; i < pads; ++i) {
+        const int column = i % 4, row = i / 4;
+        pad(i, 256.0f + 170.0f * (float)column, 320.0f + 384.0f * (float)row);
+    }
 }
 
 /* A match of dead fighters, none placed yet. */
@@ -143,7 +148,7 @@ static void test_every_crowd(void) {
             unsigned state = (unsigned)(fighters * 31 + pads);
             for (int turn = 0; turn < 64; ++turn) {
                 state = state * 1103515245u + 12345u;
-                respawn((int)((state >> 16) % (unsigned)fighters));
+                respawn((int)((state >> 16u) % (unsigned)fighters));
                 apart(fighters);
             }
         }

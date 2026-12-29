@@ -446,7 +446,7 @@ clean.function-complexity code/game/src/MENU/TRACK_ANGLES/MENU_PROCESSTRACKITEME
 clean.function-complexity code/game/src/ONSCRN/HUD_DRAW.c 6
 clean.function-complexity code/game/src/ONSCRN/ONSCRN.c 16
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 7
-clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 21
+clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 16
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 3
 clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 16

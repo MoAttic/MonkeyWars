@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Native game audio event and music track API over S_AudioApi and S_MusicPlay.
+ * @module Native game audio event and music track API over the audio plugin and S_MusicPlay.
  */
 #ifndef S_EVENTS_H
 #define S_EVENTS_H

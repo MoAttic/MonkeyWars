@@ -55,6 +55,18 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
     return start(gain, pan);
 }
 
+int S_CacheLoad(const char *wav_path)
+{
+    (void)wav_path;
+    return MOTECH_OK;
+}
+
+int S_MusicLoad(const char *pack)
+{
+    (void)pack;
+    return MOTECH_OK;
+}
+
 /** Takes one command, or refuses it while the ring is full. */
 static int take(int voice, float *slot, float value)
 {

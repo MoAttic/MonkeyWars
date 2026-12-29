@@ -307,30 +307,6 @@ static int press_strap(int player, bool press) {
 }
 
 /**
- * Takes the confirm of a player on character select back, or leaves the page for a player who has none. From the choice for a bot
- * the way back is the own choice of the first player.
- * @param player Player slot 0 to 3.
- * @return MOTECH_OK or the refusal of a page.
- */
-static int leave_characters(int player) {
-    if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
-        return MOTECH_OK;
-    }
-    if (Menu_SeatIsBot(player) && Menu_ReopenPlayerCharacter(0) == MOTECH_OK) {
-        return MOTECH_OK;
-    }
-    if (g_characterSelectionMenu) {
-        (void)Selection_DestroyCharacterSelectionMenu();
-    }
-    /* A Trial, and a match that ended, leave no page under this one. */
-    const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0) {
-        return closed;
-    }
-    return UI_ScreenOpen(Menu_InTrial() ? (int)TRIALS_OWNER_PLAYERS : SELECT_NEXT_MAIN_MENU);
-}
-
-/**
  * Handles one character select action of the player it came from. The cursor chooses the character it stands on and accept
  * confirms it. On the question mark the bay runs through every fighter and accept locks the one it shows. The strap turns the
  * costume. Back takes the player's own confirm back, and

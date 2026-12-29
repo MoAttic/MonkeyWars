@@ -21,7 +21,7 @@
  *
  *   {"game": "arcade",
  *    "achievements": [{"id": "arcade.first_win", "name": "INSERT COIN", "goal": "WIN A MATCH WITH THIS MOD",
- *                      "badge": "badges/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}]}
+ *                      "badge": "textures/arcade/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}]}
  *
  * badge and model may be left out. Every other member is required, and a file with one bad entry is refused as a whole.
  */

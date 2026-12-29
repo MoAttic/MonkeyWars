@@ -205,7 +205,7 @@ static void a_mod(void) {
                                " \"goal\": \"Win\", \"metal\": \"bronze\", \"counter\": \"match.wins\", \"target\": 1}]}";
     struct File *file = file_of("");
     Test_Check(file != nullptr, "room for the mod");
-    Com_Text(file->path, sizeof file->path, "mods/arcade/achievements.json");
+    Com_Text(file->path, sizeof file->path, "mods/arcade/data/arcade/achievements.json");
     memcpy(file->bytes, json, sizeof json);
     file->size = sizeof json - 1;
     Test_Check(motech_vfs_add_layer(s_vfs, "arcade", "mods/arcade") == MOTECH_OK, "the mod mounts");

@@ -15,11 +15,26 @@ static char s_file[65536];
 static size_t s_size;
 static int s_writes, s_refuse;
 
+/**
+ * Tells what a path in memory is.
+ * @param self Unused.
+ * @param path The path.
+ * @return The kind.
+ */
 static MoTechFsKind fs_kind(void *self, const char *path) {
     (void)self;
     return strcmp(path, "user") == 0 ? MOTECH_FS_DIR : MOTECH_FS_MISSING;
 }
 
+/**
+ * Reads the file in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @param max The most bytes.
+ * @param data Receives the bytes.
+ * @param size Receives how many.
+ * @return MOTECH_OK or a refusal.
+ */
 static int fs_read(void *self, const char *path, size_t max, void **data, size_t *size) {
     (void)self;
     Test_Check(strcmp(path, PROFILE) == 0 && s_size <= max, "a profile reads its own file");
@@ -35,6 +50,14 @@ static int fs_read(void *self, const char *path, size_t max, void **data, size_t
     return MOTECH_OK;
 }
 
+/**
+ * Writes the file in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @param data The bytes.
+ * @param size How many.
+ * @return MOTECH_OK or a refusal.
+ */
 static int fs_write(void *self, const char *path, const void *data, size_t size) {
     (void)self;
     Test_Check(strcmp(path, PROFILE) == 0 && size < sizeof s_file, "a profile writes its own file");
@@ -47,6 +70,12 @@ static int fs_write(void *self, const char *path, const void *data, size_t size)
     return MOTECH_OK;
 }
 
+/**
+ * Makes a folder in memory.
+ * @param self Unused.
+ * @param path The path.
+ * @return MOTECH_OK.
+ */
 static int fs_mkdir(void *self, const char *path) {
     (void)self;
     (void)path;
@@ -55,6 +84,10 @@ static int fs_mkdir(void *self, const char *path) {
 
 static const MoTechFs k_fs = {.kind = fs_kind, .read = fs_read, .write = fs_write, .mkdir = fs_mkdir};
 
+/**
+ * Opens the profile of the test.
+ * @return The profile.
+ */
 static MoTechAchievements *open_profile(void) {
     MoTechAchievements *all = nullptr;
     Test_Check(motech_achievements_open(&k_fs, PROFILE, &all) == MOTECH_OK && all != nullptr, "a profile opens");
@@ -72,10 +105,23 @@ static const char k_arcade[] =
 static const char k_tower[] = "{\"game\": \"tower\", \"achievements\": [{\"id\": \"tower.deep\", \"name\": \"DEEP DIVER\","
                               " \"goal\": \"REACH FLOOR 10\", \"metal\": \"steel\", \"counter\": \"trials.floor\", \"target\": 10}]}";
 
+/**
+ * Loads a data file.
+ * @param all The profile.
+ * @param game The game.
+ * @param text The file.
+ * @return The status of the load.
+ */
 static int load(MoTechAchievements *all, const char *game, const char *text) {
     return motech_achievement_load(all, game, text, strlen(text));
 }
 
+/**
+ * Tells whether an achievement is unlocked.
+ * @param all The profile.
+ * @param index Its place.
+ * @return True when it is.
+ */
 static bool unlocked(const MoTechAchievements *all, size_t index) {
     MoTechAchievementState state;
     return motech_achievement_at(all, index, nullptr, &state) && state.unlocked;
@@ -209,6 +255,12 @@ typedef struct Service {
     bool banner;
 } Service;
 
+/**
+ * Hears of an unlock.
+ * @param self The service.
+ * @param id The achievement.
+ * @return MOTECH_OK, or a refusal while the service is offline.
+ */
 static int service_unlock(void *self, const char *id) {
     Service *service = self;
     if (service->refuse != 0) {
@@ -220,6 +272,14 @@ static int service_unlock(void *self, const char *id) {
     return MOTECH_OK;
 }
 
+/**
+ * Hears how far a player is.
+ * @param self The service.
+ * @param id The achievement.
+ * @param value The value.
+ * @param target The target.
+ * @return A refusal, which costs nothing.
+ */
 static int service_progress(void *self, const char *id, uint32_t value, uint32_t target) {
     Service *service = self;
     (void)id;

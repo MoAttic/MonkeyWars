@@ -500,7 +500,6 @@ static const MwuiNode k_career_left[] = {
     CAREER_STEEL(PAGE_SEAM_LEFT, PAGE_SEAM_COLUMNS, .w = 1.0f),
     CAREER_STEEL(PAGE_SEAM_LEFT + PAGE_SEAM_COLUMNS, 102 - PAGE_SEAM_LEFT - PAGE_SEAM_COLUMNS, .x = 1.0f),
     {.kind = MWUI_FILL, .grow = PAGE_BAY_GROWS, .cells = {18, 15, 66, 192}},
-    {.kind = MWUI_FILL, .rock = 1, .grow = PAGE_BAY_GROWS, .cells = {18, 15, 66, 192}},
     {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .grow = PAGE_BAY_GROWS, .cells = {18, 15, 66, 192}},
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA, .grow = PAGE_BAY_GROWS,
      .cells = {18, 15, 66, 192}},
@@ -902,7 +901,8 @@ bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
     const float middle = k_career_bay.x + 0.5f * (k_career_bay.w + (float)s_career_widen.extra);
     const HonorsPoint bay = career ? (HonorsPoint){middle, CAREER_AWARD_Y} : AWARDS_BAY;
     const bool icons = item == HONORS_ITEM_ICONS;
-    const float page_closer = career ? CAREER_CLOSER : AWARDS_CLOSER, own_closer = icons ? ICONS_CLOSER : 1.0f;
+    const float page_closer = career ? CAREER_CLOSER : AWARDS_CLOSER;
+    const float own_closer = icons ? ICONS_CLOSER : 1.0f;
     const HonorsPoint stand = icons ? HONORS_STAND_ICONS : HONORS_STAND_MEDAL;
     const MwuiWiden *widen = career ? &s_career_widen : &k_awards_widen;
     out->item = item;

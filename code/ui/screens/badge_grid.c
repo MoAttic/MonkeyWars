@@ -373,7 +373,7 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
     }
     /* A direction moves the focus to a button with no area, so the page hears it and no pointer finds it. */
     const int ways[] = {ids->left, ids->right, ids->up, ids->down};
-    for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {
+    for (size_t i = 0; grid->columns > 0 && i < sizeof ways / sizeof ways[0]; i++) {
         add(&nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = ways[i], .bare = 1, .cells = {x, look->y, 0.0f, 0.0f}});
     }
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes.node, .child_count = nodes.count};

@@ -56,15 +56,15 @@ Any other value is refused, and so is a mode on a material with no image. A draw
 
 ## Achievements
 
-A mod may bring achievements of its own in `achievements.json` in its folder, and an additive pack in
-`data/<pack>/achievements.json`. The file is data alone, and `examples/mods/Arcade` holds one:
+A mod and an additive pack may bring achievements of their own in `data/<id>/achievements.json`, with the mod id or the pack id. The
+file is data alone, and `examples/mods/Arcade` holds one:
 
 ```json
 {
   "game": "arcade",
   "achievements": [
     {"id": "arcade.first_win", "name": "INSERT COIN", "goal": "WIN A MATCH WITH THIS MOD",
-     "badge": "badges/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}
+     "badge": "textures/arcade/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}
   ]
 }
 ```
@@ -74,9 +74,9 @@ A mod may bring achievements of its own in `achievements.json` in its folder, an
 | `game` | the mod id or the pack id |
 | `id` | that word, a dot and a name of your choice |
 | `name`, `goal` | what the player reads. The menus show capitals |
-| `badge` | a PNG beside the file, best 32 by 32. The game puts it on a metal octagon. Clear parts show the enamel. It may be left out |
+| `badge` | the path of a PNG in the mod or pack, best `textures/<id>/<name>.png` and 32 by 32. The game puts it on a metal octagon. Clear parts show the enamel. It may be left out |
 | `metal` | the rim: `bronze`, `steel` or `gold` |
-| `model` | a GLB in place of the octagon plate. It may be left out |
+| `model` | the path of a GLB, `models/<name>.glb`, in place of the octagon plate. It may be left out |
 | `counter`, `target` | the counter that unlocks it, and the value it has to reach |
 
 The game counts these for a mod while it is active, and for a pack when a match uses its arena or a fighter of it:

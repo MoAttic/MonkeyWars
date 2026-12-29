@@ -1,0 +1,7 @@
+{
+  "game": "arcade",
+  "achievements": [
+    {"id": "arcade.first_win", "name": "INSERT COIN", "goal": "WIN A MATCH WITH THIS MOD", "badge": "textures/arcade/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1},
+    {"id": "arcade.hundred_kills", "name": "HIGH SCORE", "goal": "GET 100 KILLS WITH THIS MOD", "badge": "textures/arcade/hundred_kills.png", "metal": "gold", "counter": "match.kills", "target": 100}
+  ]
+}

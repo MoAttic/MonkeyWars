@@ -513,7 +513,7 @@ static void test_screen_size_steps(void)
     CHECK(runner_steps_parse("mark same", steps, 8, &bad) == 2 && steps[0].kind == RUNNER_STEP_SCREEN_MARK &&
               steps[1].kind == RUNNER_STEP_SCREEN_SAME && steps[1].polls > 20,
           "screen words (bad %d)", bad);
-    CHECK(runner_steps_parse("shot=1", steps, 8, &bad) == -1 && runner_steps_parse("mark=1", steps, 8, &bad) == -1,
+    CHECK(runner_steps_parse("same=1", steps, 8, &bad) == -1 && runner_steps_parse("mark=1", steps, 8, &bad) == -1,
           "bad screen words");
 }
 

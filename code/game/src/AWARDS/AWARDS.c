@@ -47,7 +47,6 @@ static const char k_ragewars[] = "ragewars", k_port[] = "monkeywars";
 typedef struct Game {
     char id[PACK_ID_BYTES];
     char title[HONORS_NAME_BYTES]; /* what the pages call it, in capitals */
-    char folder[PACK_DIR_BYTES];   /* what its badges and models are read from, empty for the root */
     void *file;
     size_t size;
 } Game;
@@ -82,6 +81,11 @@ static int s_badge_count;
 
 /* ---- the trophy rule ------------------------------------------------------------------------------------------------ */
 
+/**
+ * The trophy rule of Rage Wars.
+ * @param record The profile record.
+ * @return True with all medals and all icons.
+ */
 bool Awards_RageWarsPlatinum(const uint8_t record[RECORD_BYTES]) {
     int medals = 0;
     for (int bit = 0; bit < BADGES_MEDAL_TOTAL; bit++) {
@@ -119,12 +123,11 @@ static void drop_games(void) {
  * Takes a data file when the contract accepts it.
  * @param id The game.
  * @param title What the pages call it.
- * @param folder What its pictures are read from.
  * @param file The bytes, which are copied.
  * @param size How many.
  * @return MOTECH_OK or the refusal, which is named on stderr.
  */
-static int take_game(const char *id, const char *title, const char *folder, const void *file, size_t size) {
+static int take_game(const char *id, const char *title, const void *file, size_t size) {
     int status = s_game_count < GAMES_MOST ? motech_achievement_load(s_catalog, id, file, size) : MOTECH_ERR_FULL;
     void *copy = status == MOTECH_OK ? malloc(size + 1) : nullptr;
     if (status == MOTECH_OK && copy == nullptr) {
@@ -138,27 +141,25 @@ static int take_game(const char *id, const char *title, const char *folder, cons
     Game *game = &s_games[s_game_count++];
     *game = (Game){.file = copy, .size = size};
     Com_Text(game->id, sizeof game->id, "%s", id);
-    Com_Text(game->folder, sizeof game->folder, "%s", folder);
     capitals(game->title, sizeof game->title, title);
     return MOTECH_OK;
 }
 
 /**
- * Reads the data file of a pack or a mod. Most have none.
+ * Reads the data file of a pack or a mod, data/<id>/achievements.json. Most have none.
  * @param id Its id.
  * @param title Its title.
- * @param folder The folder of the file with its last slash, empty for the root.
  */
-static void find_game(const char *id, const char *title, const char *folder) {
+static void find_game(const char *id, const char *title) {
     char path[PATH_BYTES];
     void *file = nullptr;
     size_t size = 0;
-    if (!Com_Format(path, sizeof path, "%sachievements.json", folder)) {
+    if (!Com_Format(path, sizeof path, "data/%s/achievements.json", id)) {
         return;
     }
     const int status = motech_vfs_read(Geometry_ModelsVfs(), path, &file, &size);
     if (status == MOTECH_OK) {
-        (void)take_game(id, title, folder, file, size); /* a refusal is named there and leaves the game out */
+        (void)take_game(id, title, file, size); /* a refusal is named there and leaves the game out */
         motech_vfs_free(file);
     } else if (status != MOTECH_ERR_NOT_FOUND) {
         (void)fprintf(stderr, "awards: %s does not read: %s\n", path, motech_status_name(status));
@@ -176,25 +177,28 @@ static int read_games(void) {
     motech_achievements_close(s_catalog);
     int status = motech_achievements_open(s_fs, nullptr, &s_catalog);
     if (status == MOTECH_OK) {
-        status = take_game(k_ragewars, "Rage Wars", "", file, size);
+        status = take_game(k_ragewars, "Rage Wars", file, size);
     }
     if (status == MOTECH_OK) {
         file = Builtin_Awards(k_port, &size);
-        status = take_game(k_port, "Monkey Wars", "", file, size);
+        status = take_game(k_port, "Monkey Wars", file, size);
     }
     s_packs = Pack_AdditiveCount();
     for (size_t i = 0; status == MOTECH_OK && i < s_packs; i++) {
         const Pack_Additive *pack = Pack_AdditiveAt(i);
-        char folder[PACK_DIR_BYTES];
-        Com_Text(folder, sizeof folder, "data/%s/", pack->id);
-        find_game(pack->id, pack->title, folder);
+        find_game(pack->id, pack->title);
     }
     if (status == MOTECH_OK && s_mod[0] != '\0') {
-        find_game(s_mod, s_mounted_title, "");
+        find_game(s_mod, s_mounted_title);
     }
     return status;
 }
 
+/**
+ * Says which mod is mounted.
+ * @param id Its folder, empty or nullptr for none.
+ * @param title What the player reads.
+ */
 void Awards_SetMod(const char *id, const char *title) {
     Com_Text(s_mounted, sizeof s_mounted, "%s", id != nullptr ? id : "");
     Com_Text(s_mounted_title, sizeof s_mounted_title, "%s", title != nullptr ? title : "");
@@ -311,6 +315,13 @@ static void name_refusal(int status) {
     }
 }
 
+/**
+ * Reports a counter of a game for a player.
+ * @param player The player.
+ * @param game The game.
+ * @param counter The counter.
+ * @param value Its value.
+ */
 void Awards_Report(int player, const char *game, const char *counter, uint32_t value) {
     MoTechAchievements *all = profile_of(player);
     if (all != nullptr) {
@@ -362,18 +373,6 @@ static const Game *game_of(const char *id) {
 }
 
 /**
- * Finds the pack path of a file an award names.
- * @param award The award.
- * @param name The file, or nullptr for none.
- * @param out Receives the path, which a model keeps in PACK_IMAGE_PATH_BYTES.
- * @return False for no file and for a path that is too long.
- */
-static bool file_of(const MoTechAchievement *award, const char *name, char out[PACK_IMAGE_PATH_BYTES]) {
-    const Game *game = game_of(award->game);
-    return name != nullptr && game != nullptr && Com_Format(out, PACK_IMAGE_PATH_BYTES, "%s%s", game->folder, name);
-}
-
-/**
  * Reads an award. The first achievements are the medals, which the pages know as the medals of the cartridge.
  * @param index The award, from 0.
  * @param out Receives it.
@@ -383,7 +382,10 @@ static bool award_at(int index, MoTechAchievement *out) {
     return index >= 0 && motech_achievement_at(s_catalog, (size_t)(BADGES_MEDAL_TOTAL + index), out, nullptr);
 }
 
-/** Counts the awards beside the medals. */
+/**
+ * Counts the awards beside the medals.
+ * @return How many are loaded.
+ */
 static int award_count(void) {
     const size_t total = motech_achievement_total(s_catalog);
     return total > BADGES_MEDAL_TOTAL ? (int)(total - BADGES_MEDAL_TOTAL) : 0;
@@ -411,15 +413,14 @@ static void drop_badges(void) {
 static void draw_badge(int index, Badge *badge) {
     MoTechAchievement award;
     Pack_Image picture = {0};
-    char path[PACK_IMAGE_PATH_BYTES];
     Com_Text(badge->key, sizeof badge->key, "award/%d", index);
     if (!award_at(index, &award)) {
         return;
     }
-    if (file_of(&award, award.badge, path)) {
-        const int status = Builtin_ImageLoad(Geometry_ModelsVfs(), path, &picture);
+    if (award.badge != nullptr) {
+        const int status = Builtin_ImageLoad(Geometry_ModelsVfs(), award.badge, &picture);
         if (status != MOTECH_OK) {
-            (void)fprintf(stderr, "awards: the badge %s of %s does not read: %s\n", path, award.id, motech_status_name(status));
+            (void)fprintf(stderr, "awards: the badge %s of %s does not read: %s\n", award.badge, award.id, motech_status_name(status));
         }
     }
     AwardArt_Draw(AwardArt_Metal(award.metal), &picture, badge->pixels);
@@ -450,28 +451,41 @@ static void load_badges(void) {
     }
 }
 
+/**
+ * Loads the 3D model of an award.
+ * @param index The award.
+ * @param out Receives the model.
+ * @return MOTECH_OK or the refusal of the load.
+ */
 int Awards_LoadModel(int index, Pack_Model *out) {
     MoTechAchievement award;
-    char path[PACK_IMAGE_PATH_BYTES];
     *out = (Pack_Model){0};
     if (!award_at(index, &award)) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    if (file_of(&award, award.model, path)) {
-        return Builtin_ModelLoad(Geometry_ModelsVfs(), path, out);
+    if (award.model != nullptr) {
+        return Builtin_ModelLoad(Geometry_ModelsVfs(), award.model, out);
     }
-    const bool pictured = file_of(&award, award.badge, path);
-    return AwardArt_Plate(Geometry_ModelsVfs(), AwardArt_Metal(award.metal), pictured ? path : nullptr, out);
+    return AwardArt_Plate(Geometry_ModelsVfs(), AwardArt_Metal(award.metal), award.badge, out);
 }
 
 /* ---- what the pages read -------------------------------------------------------------------------------------------- */
 
-/** Counts the awards the pages show: those that have a badge. */
+/**
+ * Counts the awards the pages show: those that have a badge.
+ * @return How many.
+ */
 static int shown_count(void) {
     return s_badge_count;
 }
 
-/** Reads an award of a player for the pages. */
+/**
+ * Reads an award of a player for the pages.
+ * @param player The player.
+ * @param index The award.
+ * @param out Receives it.
+ * @return False past the last one.
+ */
 static bool read_award(int player, int index, HonorsAward *out) {
     MoTechAchievement award;
     MoTechAchievementState state = {0};
@@ -575,6 +589,9 @@ static void show_new(int player) {
     G_ResultsSetAwards(player, count, keys);
 }
 
+/**
+ * Reports the finished match for every human in it and gives the results screen the badges it brought.
+ */
 void Awards_MatchEnd(void) {
     Finished match = {0};
     const int winner = G_ResultsWinner();
@@ -602,6 +619,11 @@ void Awards_MatchEnd(void) {
 
 /* ---- the start and the end ------------------------------------------------------------------------------------------ */
 
+/**
+ * Gives a service a place in every profile.
+ * @param sink The service.
+ * @return MOTECH_OK or why it is refused.
+ */
 int Awards_AddSink(const MoTechAchievementSink *sink) {
     if (s_sink_count == MOTECH_ACHIEVEMENT_SINKS) {
         return MOTECH_ERR_FULL;
@@ -616,6 +638,9 @@ int Awards_AddSink(const MoTechAchievementSink *sink) {
     return status;
 }
 
+/**
+ * Reads what changed, takes the medals over and loads the badges for the menus.
+ */
 void Awards_Prepare(void) {
     if (s_fs == nullptr) {
         return;
@@ -632,6 +657,12 @@ void Awards_Prepare(void) {
     load_badges();
 }
 
+/**
+ * Reads the data files and hands the awards to the pages.
+ * @param folder The folder of the profiles.
+ * @param fs The file seam.
+ * @return MOTECH_OK or the refusal of a file of the program.
+ */
 int Awards_Boot(const char *folder, const MoTechFs *fs) {
     static const HonorsAwards source = {.count = shown_count, .read = read_award};
     s_fs = fs;
@@ -646,6 +677,9 @@ int Awards_Boot(const char *folder, const MoTechFs *fs) {
     return MOTECH_OK;
 }
 
+/**
+ * Lets go of the profiles.
+ */
 void Awards_Shutdown(void) {
     Honors_SetAwards(nullptr);
     close_stores();

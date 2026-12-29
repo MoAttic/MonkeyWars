@@ -89,13 +89,18 @@ static void place(int item, bool turns) {
     } else if (item < HONORS_ITEM_AWARD) {
         model = map ? MEDAL_MODEL : MEDAL_FEATS_MODEL + item - MEDAL_MAPS;
     }
-    const f32 scale = icons ? ICON_SCALE : MEDAL_SCALE, turn = icons ? ICON_TURN : MEDAL_TURN;
+    const f32 scale = icons ? ICON_SCALE : MEDAL_SCALE;
+    const f32 turn = icons ? ICON_TURN : MEDAL_TURN;
     const CVector3 stand = icons ? k_icon_place : k_medal_place;
-    const f32 angle = turns ? 0.0f : REST_ANGLE, speed = turns ? turn : 0.0f;
+    const f32 angle = turns ? 0.0f : REST_ANGLE;
+    const f32 speed = turns ? turn : 0.0f;
     Menu_PlaceModel(&s_item, model, scale, stand, angle, speed);
     s_item.flags = map ? item : 0;
 }
 
+/**
+ * Draws the model of the badge under the cursor in its bay.
+ */
 void Menu_DrawHonorsModel(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     HonorsModel shown = {0};

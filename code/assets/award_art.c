@@ -30,6 +30,11 @@ enum { PLATE_RIM, PLATE_ENAMEL, PLATE_PICTURE, PLATE_MATERIALS };
  * width of the rim. */
 static constexpr float HALF = 15.0f, CORNER = 20.0f, RIM = 3.0f;
 
+/**
+ * Finds a metal by its name.
+ * @param name The name, which the contract has checked.
+ * @return The metal.
+ */
 AwardMetal AwardArt_Metal(const char *name) {
     for (int i = 0; i < AWARD_METAL_COUNT; i++) {
         if (strcmp(k_metals[i].name, name) == 0) {
@@ -101,6 +106,12 @@ static void draw_pixel(AwardMetal metal, const Pack_Image *picture, int column, 
     }
 }
 
+/**
+ * Draws a flat badge: the rim, the enamel in it and the picture over the enamel.
+ * @param metal The rim.
+ * @param picture The picture, one with no pixels for none.
+ * @param out Receives the pixels.
+ */
 void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWARD_ART_BYTES]) {
     memset(out, 0, AWARD_ART_BYTES);
     for (int row = 0; row < AWARD_ART_SIDE; row++) {
@@ -110,6 +121,14 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
     }
 }
 
+/**
+ * Loads the plate with a metal and a picture.
+ * @param vfs The mounted layers.
+ * @param metal The rim.
+ * @param picture The path of the picture, or nullptr.
+ * @param out Receives the model.
+ * @return MOTECH_OK or why there is none.
+ */
 int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out) {
     const int status = Builtin_ModelLoad(vfs, AWARD_ART_PLATE, out);
     if (status != MOTECH_OK) {

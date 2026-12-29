@@ -439,7 +439,7 @@ clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 3
 clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 16
-clean.function-complexity code/input/in_keymap.c 14
+clean.function-complexity code/input/in_keymap.c 10
 clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
 clean.function-complexity code/input/in_pfs.c 5

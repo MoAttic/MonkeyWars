@@ -7,6 +7,7 @@
  * fails fast through G_Fatal on a renderer error. Nothing here has a fallback.
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus

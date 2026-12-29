@@ -25,12 +25,6 @@ extern "C" {
 MoTechPluginInfo S_Plugin(void);
 
 /**
- * Returns the MoTech Audio API table.
- * @return Pointer to the static MoTechAudioApi table.
- */
-const MoTechAudioApi *S_AudioApi(void);
-
-/**
  * Opens the audio plugin on a host: registers the four archived volume cvars of MoTech and the commands
  * music, stopmusic and playsound, builds the mixer and starts the SDL playback device.
  * Call it once after the engine exists and before motech_engine_boot. There is no silent mode: a missing
@@ -62,9 +56,24 @@ MoTechAudioOptions *S_Options(void);
 /**
  * Flushes the decoded sound cache so the next play reads from the mounted packs again. Voices that play keep their old
  * sound until they end.
- * @return MOTECH_OK, MOTECH_ERR_CONTRACT while closed, or MOTECH_ERR_FULL when too many sounds still wait to retire.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while closed, or MOTECH_ERR_NOMEM.
  */
 [[nodiscard]] int S_CacheFlush(void);
+
+/**
+ * Reads and decodes a WAV into the cache ahead of its first play. A sound above the mixer rate of 22050 Hz is low pass
+ * resampled to it.
+ * @param wav_path Virtual pack path.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while closed, or the statuses of a failed read or decode.
+ */
+[[nodiscard]] int S_CacheLoad(const char *wav_path);
+
+/**
+ * Loads a music bank with its samples ahead of the first song.
+ * @param pack The id of an additive pack, or null for the bank of the cartridge.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while closed, or the statuses of a failed load.
+ */
+[[nodiscard]] int S_MusicLoad(const char *pack);
 
 /**
  * Closes the audio plugin: stops the device, then frees the mixer and every cached sound.
@@ -80,7 +89,7 @@ void S_Close(void);
  * @param pan Pan from -1 left to 1 right.
  * @param loop True to loop.
  * @return A positive voice id, or a negative MoTechStatus: MOTECH_ERR_NOT_FOUND for a missing file,
- * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice or cache slot is free, MOTECH_ERR_INVALID for an
+ * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice is free, MOTECH_ERR_INVALID for an
  * empty path or a refused voice description, or MOTECH_ERR_CONTRACT while closed.
  */
 int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop);
@@ -90,7 +99,7 @@ int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan
  * @param wav_path Virtual pack path such as audio/hit.wav.
  * @param gain Linear gain, 0 to 1.
  * @param pan Pan from -1 left to 1 right.
- * @param loop_start First frame of the loop.
+ * @param loop_start First frame of the loop, at the rate of the file.
  * @param loop_end Frame after the last one of the loop.
  * @return The answers of S_PlayFile, and MOTECH_ERR_INVALID for a loop outside the sound.
  */

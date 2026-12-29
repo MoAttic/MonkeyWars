@@ -47,6 +47,10 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
+int S_EventsPreload(void) {
+    return MOTECH_OK;
+}
+
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;
     ++event_plays;

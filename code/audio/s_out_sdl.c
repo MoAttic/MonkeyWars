@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/s_sample.h"
 #include "motech/audio_spatial.h"
 #include "motech/status.h"
 
@@ -22,6 +23,7 @@ struct S_OutSdl {
     void *context;
     _Atomic int status;
     MoTechSpatialOutput *stage; /* the output stage of spatial audio, null without it */
+    float headroom;             /* the gain of what goes into the stage */
     int src_channels;  /* channels of the stream the callback feeds: 2, or those of the output stage */
     int device_channels;
     int native_channels;
@@ -54,40 +56,27 @@ static void note_error(const char *what)
 }
 
 /**
- * Clamps a float to a 16 bit sample.
- *
- * @param value The sample.
- * @return The clamped sample.
- */
-static int16_t clamp16(float value)
-{
-    if (value > 32767.0f)
-        return INT16_MAX;
-    const float held = value < -32768.0f ? -32768.0f : value;
-    return (int16_t)held;
-}
-
-/**
  * Runs mixer frames through the output stage, which works in floats.
  *
  * @param stage The output stage.
+ * @param headroom The gain of the frames going in.
  * @param stereo Interleaved stereo frames.
  * @param frames The frame count, at most BLOCK_FRAMES.
  * @param out Receives frames times the channels of the stage samples.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int shape(MoTechSpatialOutput *stage, const int16_t *stereo, size_t frames, int16_t *out)
+static int shape(MoTechSpatialOutput *stage, float headroom, const int16_t *stereo, size_t frames, int16_t *out)
 {
     float mix[BLOCK_FRAMES * 2];
     float shaped[BLOCK_FRAMES * MAX_CHANNELS];
     for (size_t i = 0; i < frames * 2; ++i)
-        mix[i] = (float)stereo[i] / FULL_SCALE_16;
+        mix[i] = (float)stereo[i] / FULL_SCALE_16 * headroom;
     const int rc = motech_spatial_output_apply(stage, mix, shaped, frames);
     if (rc < 0)
         return rc;
     const size_t samples = frames * motech_spatial_output_channels(stage);
     for (size_t i = 0; i < samples; ++i)
-        out[i] = clamp16(shaped[i] * FULL_SCALE_16);
+        out[i] = S_Sample16(shaped[i] * FULL_SCALE_16);
     return MOTECH_OK;
 }
 
@@ -118,7 +107,7 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
         }
         const void *data = stereo;
         if (device->stage) {
-            const int staged = shape(device->stage, stereo, count, shaped);
+            const int staged = shape(device->stage, device->headroom, stereo, count, shaped);
             if (staged != MOTECH_OK) {
                 atomic_store_explicit(&device->status, staged, memory_order_release);
                 return;
@@ -280,10 +269,22 @@ static int open_stage(S_OutSdl *device, uint32_t sample_rate, int channels)
         note_text("spatial audio needs a stereo, 5.1 or 7.1 layout, this one has %d channels", layout_in_force);
         return MOTECH_ERR_UNSUPPORTED;
     }
+    device->headroom = S_StageHeadroom(speakers);
     const int staged = motech_spatial_output_create(speakers, sample_rate, &device->stage);
     if (staged != MOTECH_OK)
         note_text("motech_spatial_output_create: %s", motech_status_name(staged));
     return staged;
+}
+
+int S_OutSdlSetGain(S_OutSdl *device, float gain)
+{
+    if (!device)
+        return MOTECH_ERR_INVALID;
+    if (!SDL_SetAudioStreamGain(device->stream, gain)) {
+        note_error("SDL_SetAudioStreamGain");
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
 }
 
 /**
@@ -291,9 +292,10 @@ static int open_stage(S_OutSdl *device, uint32_t sample_rate, int channels)
  *
  * @param device The device, its stream open and its output stage made.
  * @param sample_rate The stream rate in Hz.
+ * @param muted True to start silent.
  * @return MOTECH_OK or MOTECH_ERR_IO, with the reason noted.
  */
-static int start_stream(S_OutSdl *device, uint32_t sample_rate)
+static int start_stream(S_OutSdl *device, uint32_t sample_rate, bool muted)
 {
     device->src_channels = device->stage ? (int)motech_spatial_output_channels(device->stage) : 2;
     const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
@@ -305,6 +307,8 @@ static int start_stream(S_OutSdl *device, uint32_t sample_rate)
         note_error("SDL_SetAudioStreamGetCallback");
         return MOTECH_ERR_IO;
     }
+    if (muted && S_OutSdlSetGain(device, 0.0f) != MOTECH_OK)
+        return MOTECH_ERR_IO;
     if (!SDL_ResumeAudioStreamDevice(device->stream)) {
         note_error("SDL_ResumeAudioStreamDevice");
         return MOTECH_ERR_IO;
@@ -348,7 +352,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     if (status == MOTECH_OK && config->spatial)
         status = open_stage(device, sample_rate, config->channels);
     if (status == MOTECH_OK)
-        status = start_stream(device, sample_rate);
+        status = start_stream(device, sample_rate, config->muted);
     if (status == MOTECH_OK) {
         *out = device;
         return MOTECH_OK;
@@ -364,22 +368,6 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
 int S_OutSdlNativeChannels(const S_OutSdl *device)
 {
     return device ? device->native_channels : 0;
-}
-
-int S_OutSdlSetGain(S_OutSdl *device, float gain)
-{
-    if (!device)
-        return MOTECH_ERR_INVALID;
-    if (!SDL_SetAudioStreamGain(device->stream, gain)) {
-        note_error("SDL_SetAudioStreamGain");
-        return MOTECH_ERR_IO;
-    }
-    return MOTECH_OK;
-}
-
-float S_OutSdlGain(const S_OutSdl *device)
-{
-    return device ? SDL_GetAudioStreamGain(device->stream) : -1.0f;
 }
 
 /**
@@ -406,17 +394,6 @@ void S_OutSdlClose(S_OutSdl *device)
 int S_OutSdlStatus(const S_OutSdl *device)
 {
     return device ? atomic_load_explicit(&device->status, memory_order_acquire) : MOTECH_ERR_INVALID;
-}
-
-/**
- * Reports the channels the device opened with.
- *
- * @param device The device.
- * @return The channel count, 0 for no device.
- */
-int S_OutSdlChannels(const S_OutSdl *device)
-{
-    return device ? device->device_channels : 0;
 }
 
 /**

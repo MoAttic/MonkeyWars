@@ -21,6 +21,7 @@ extern CNavData g_navigationGraph;
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/WORLD.H"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/LEVEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
@@ -508,6 +509,7 @@ scene_size_done:
     levelSet = Cache_LevelOpen((uint32_t)levelSelection);
     Scene_LoadLevelRig((uint32_t)levelSelection);
     Scene_ShowLight((uint32_t)levelSelection);
+    G_SoundPreload();
     (world->resources.levelIndexResourceHandle) = 0;
     ((world->sceneResources) = (levelSet));
     collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);

@@ -100,25 +100,6 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
     }
 }
 
-void Playerai_UpdateSurfaceHeightEffect(void *surface, CVector3 *position) {
-    f32 first;
-    f32 amount;
-
-    if (surface != 0 && position != 0 &&
-        ((u32)((Shared_CollisionSurface *)surface)->flags & 0x40u)) {
-        first = Graphu64_GetTrianglePlaneHeight(surface,
-            position->x, position->z);
-        amount = truncf(first - Region_GetPolygonHeight(surface,
-#line 118
-            position->x, position->z));
-        if (amount < g_playerSurfaceAudioHeightThreshold) {
-            G_EffectMix(g_playerSurfaceAudioBaseLevel - (amount * g_playerSurfaceAudioHeightScale));
-            return;
-        }
-    }
-    G_EffectMix(0.0f);
-}
-
 /** Test whether an actor satisfies the condition selected by an entry type. */
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     const SharedPlayer *owner = player;
@@ -284,4 +265,3 @@ s32 Playerai_CountTrailingSpaces(const u8 *textAddress, s32 length) {
     }
     return result;
 }
-

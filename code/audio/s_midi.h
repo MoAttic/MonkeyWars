@@ -48,18 +48,6 @@ typedef struct S_MidiBank S_MidiBank;
 typedef int (*S_MidiSampleLoader)(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames, uint32_t *rate);
 
 /**
- * Decodes a mono 16 bit PCM WAV file.
- * @param wav The file bytes. Chunks after the data chunk are ignored.
- * @param size The byte count.
- * @param pcm Receives a malloc'd buffer the caller frees.
- * @param frames Receives the sample count.
- * @param rate Receives the sample rate of the fmt chunk.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any other file or a rate outside 4000 to
- * 96000 Hz, or MOTECH_ERR_NOMEM.
- */
-[[nodiscard]] int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames, uint32_t *rate);
-
-/**
  * Computes how fast a voice reads its sample: the sample's rate over the output rate, shifted by a pitch in cents. The
  * cartridge's sequence player pitches a voice by its cents ratio alone, at the synth's output rate, and never reads the
  * bank's own sampleRate field.
@@ -117,20 +105,6 @@ bool S_MidiSongHasBank(const S_MidiSong *song);
  * @param song The song, may be null. No player may still use it.
  */
 void S_MidiFree(S_MidiSong *song);
-
-/**
- * Counts the events of a song.
- * @param song The song.
- * @return The number of events of every track, a note and its end counted once.
- */
-size_t S_MidiEventCount(const S_MidiSong *song);
-
-/**
- * Gives the length of a song.
- * @param song The song.
- * @return The length in ticks, end of track marks included.
- */
-uint32_t S_MidiLengthTicks(const S_MidiSong *song);
 
 /**
  * Creates a player.

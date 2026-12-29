@@ -30,6 +30,7 @@ typedef struct S_OutSdlConfig {
      * other layout refuses it. */
     bool spatial;
     int frames; /* the device's buffer in sample frames, 0 for the system's own */
+    bool muted; /* the stream starts at a gain of 0 */
 } S_OutSdlConfig;
 
 /**
@@ -59,13 +60,6 @@ enum { S_OUT_DEVICE_NAME = 128 };
 int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity);
 
 /**
- * Reports the channels the device opened with.
- * @param device The device.
- * @return The channel count, 0 for no device.
- */
-int S_OutSdlChannels(const S_OutSdl *device);
-
-/**
  * Reports the channels the system reported for the device before this open asked for a layout.
  * @param device The device.
  * @return The channel count, 0 for no device.
@@ -79,13 +73,6 @@ int S_OutSdlNativeChannels(const S_OutSdl *device);
  * @return MOTECH_OK, MOTECH_ERR_INVALID with no device or MOTECH_ERR_IO.
  */
 [[nodiscard]] int S_OutSdlSetGain(S_OutSdl *device, float gain);
-
-/**
- * Reads the gain of the whole stream.
- * @param device The device.
- * @return The gain, -1 for no device.
- */
-float S_OutSdlGain(const S_OutSdl *device);
 
 /**
  * Closes the device and waits for the callback to end.

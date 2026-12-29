@@ -15,13 +15,17 @@
 #include "motech/status.h"
 #include "../test_text.h"
 
+static const MoTechAudioApi *audio_api(void) {
+    return S_Plugin().api;
+}
+
 constexpr size_t BLOCK = 512;
 
 static int16_t block[BLOCK * 2];
 
 static void mix(size_t frames) {
     CHECK(frames <= BLOCK &&
-          S_AudioApi()->mix_frames(S_AudioApi()->self, block, frames) == (int)frames);
+          audio_api()->mix_frames(audio_api()->self, block, frames) == (int)frames);
 }
 
 /** Mixes blocks and tells whether any sample sounded. */
@@ -55,8 +59,8 @@ static void check_stale(int voice) {
     CHECK(S_VoiceGain(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_VoicePan(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_VoicePitch(voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_AudioApi()->set_gain(S_AudioApi()->self, voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
+    CHECK(audio_api()->stop_voice(audio_api()->self, voice) == MOTECH_ERR_NOT_FOUND);
+    CHECK(audio_api()->set_gain(audio_api()->self, voice, 0.5f) == MOTECH_ERR_NOT_FOUND);
 }
 
 static void check_values(void) {
@@ -130,7 +134,7 @@ static void check_slots_and_ring(void) {
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
         CHECK(S_VoiceActive(voices[i]));
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
-        CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voices[i]) == MOTECH_OK);
+        CHECK(audio_api()->stop_voice(audio_api()->self, voices[i]) == MOTECH_OK);
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
         check_stale(voices[i]);
     CHECK(!audible(2));
@@ -142,7 +146,7 @@ static void check_slots_and_ring(void) {
         rc = S_VoiceGain(voice, 1.0f);
     CHECK(rc == MOTECH_ERR_FULL);
     CHECK(S_VoiceStop(voice, 0) == MOTECH_ERR_FULL);
-    CHECK(S_AudioApi()->stop_voice(S_AudioApi()->self, voice) == MOTECH_ERR_FULL);
+    CHECK(audio_api()->stop_voice(audio_api()->self, voice) == MOTECH_ERR_FULL);
     CHECK(S_VoiceActive(voice));
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
     CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) ==

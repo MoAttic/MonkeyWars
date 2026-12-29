@@ -51,16 +51,15 @@ static int layout_channels(uint32_t speakers)
     return channels[speakers];
 }
 
-/** Opens a stream for a config and puts the mute on it. */
+/** Opens a stream for a config, silent from its first frame when the output is muted. */
 static int stream_open(S_Output *output, const MoTechAudioOutputConfig *config, S_OutSdl **stream)
 {
     const S_OutSdlConfig wanted = {.device = config->device,
                                    .channels = layout_channels(config->speakers),
                                    .spatial = config->spatial,
-                                   .frames = S_OutputFrames(config->latency)};
-    int status = S_OutSdlOpen(stream, output->sample_rate, &wanted, output->pull, output->context);
-    if (status == MOTECH_OK && output->muted)
-        status = S_OutSdlSetGain(*stream, 0.0f);
+                                   .frames = S_OutputFrames(config->latency),
+                                   .muted = output->muted};
+    const int status = S_OutSdlOpen(stream, output->sample_rate, &wanted, output->pull, output->context);
     if (status != MOTECH_OK) {
         S_OutSdlClose(*stream);
         *stream = nullptr;
@@ -185,9 +184,4 @@ const MoTechAudioOutputApi *S_OutputApi(const S_Output *output)
 MoTechAudioOutputConfig S_OutputConfig(const S_Output *output)
 {
     return (MoTechAudioOutputConfig){output->device, output->speakers, output->spatial, output->latency};
-}
-
-const S_OutSdl *S_OutputStream(const S_Output *output)
-{
-    return output ? output->stream : nullptr;
 }

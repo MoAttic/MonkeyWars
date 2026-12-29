@@ -316,7 +316,6 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
                 most = step > most ? step : most;
                 CHECK(abs(out[2 * i]) < 20000); /* under the knee of the limiter */
             }
-            CHECK(S_MixerMusicActive(m) == (seam != SEAM_STOP));
             S_MixerDestroy(m);
         }
         if (seam == SEAM_NONE)

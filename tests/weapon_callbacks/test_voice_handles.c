@@ -39,6 +39,10 @@ static int plays, stops, moves;
 static S_EventSource sources[VOICES]; /* where each voice plays */
 static bool silent;
 
+int S_EventsPreload(void) {
+    return MOTECH_OK;
+}
+
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     if (silent) return MOTECH_ERR_NOT_FOUND;
     sources[next_voice] = *source;

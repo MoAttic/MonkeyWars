@@ -148,7 +148,7 @@ static void check_missing_cues(void)
         voice = 77;
         CHECK(S_EventPlay(absent[i], &flat, &voice) == MOTECH_OK && voice == 0);
         CHECK(S_EventPlay(absent[i], &placed, nullptr) == MOTECH_OK);
-        CHECK(S_EventAnim(absent[i], 0.5f, &flat, nullptr) == MOTECH_OK);
+        CHECK(S_EventPlay(absent[i], &flat, nullptr) == MOTECH_OK);
         CHECK(S_EventPlay(absent[i], nullptr, &voice) == MOTECH_ERR_INVALID);
     }
     CHECK(errors == 0);
@@ -230,7 +230,6 @@ static void check_hostile(void)
         CHECK(S_EventPlay(1, &gain, nullptr) == MOTECH_ERR_INVALID);
         CHECK(S_EventPlay(1, &pitch, nullptr) == MOTECH_ERR_INVALID);
         CHECK(S_EventSet(5, &gain) == MOTECH_ERR_INVALID);
-        CHECK(S_EventAnim(1, wrong[i], &flat, nullptr) == MOTECH_ERR_INVALID);
         CHECK(S_MusicTrack(1, wrong[i], false) == MOTECH_ERR_INVALID);
     }
     for (int axis = 0; axis < 3; axis++) {
@@ -304,8 +303,6 @@ int main(void)
     CHECK(S_EventPlay(1, &no_one, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventPlay(1, &flat, &voice) == MOTECH_ERR_CONTRACT);
     CHECK(voice == 77);
-    CHECK(S_EventAnim(1, -1.0f, &flat, &voice) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(1, 1.0f, nullptr, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventStop(0) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_EventStop(5) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_EventState(0) == 0);

@@ -47,6 +47,13 @@ typedef struct S_EventSource {
 void S_EventsPacks(const S_PackSource *packs, size_t count);
 
 /**
+ * Reads every sound the cue tables name and every music bank they play into memory, so a first play during a match reads
+ * nothing. A level load calls it. What is already there is not read again.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a host, or the first failing status, each failure with a host log line.
+ */
+int S_EventsPreload(void);
+
+/**
  * Picks a row of one cue of a pack owner by the pick rule of the cue.
  * @param pack The pack id.
  * @param kind The owner kind.
@@ -75,17 +82,6 @@ uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw);
  * MOTECH_ERR_NOT_FOUND for any other unknown cue, or MOTECH_ERR_INVALID.
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);
-
-/**
- * Starts the cue an animation event names. The caller passes the cue and gain of one Pack_AnimEvent when the
- * clip reaches its frame, so weapon cues come from the model and not from code.
- * @param cue Pack_AnimEvent cue.
- * @param event_gain Pack_AnimEvent gain, multiplied into the cue gain.
- * @param source Gain, pitch, player, and spatial coordinates.
- * @param voice Optional destination receiving the allocated voice handle.
- * @return Same codes as S_EventPlay.
- */
-int S_EventAnim(uint32_t cue, float event_gain, const S_EventSource *source, uint32_t *voice);
 
 /**
  * Stops a playing event voice. It falls to silence over the release time of its cue, so the tail of a gun's loop is heard

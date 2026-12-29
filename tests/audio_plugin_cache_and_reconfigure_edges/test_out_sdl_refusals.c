@@ -30,6 +30,7 @@ static struct {
     int asked_channels; /* 0 when no layout was asked */
     char frames[16];    /* the buffer asked for, empty for the system's own */
     float gain;
+    float resumed_gain; /* the gain at the latest resume */
     SDL_AudioSpec source;
     SDL_AudioStreamCallback callback;
     void *userdata;
@@ -160,6 +161,7 @@ bool SDL_SetAudioStreamGetCallback(SDL_AudioStream *stream, SDL_AudioStreamCallb
 
 bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *stream) {
     CHECK(stream == &the_stream);
+    sdl.resumed_gain = sdl.gain;
     return !sdl.resume_fails;
 }
 
@@ -231,8 +233,8 @@ static void check_invalid(void) {
         CHECK(S_OutSdlOpen(&device, 22050, &bad[i], pull, &source) == MOTECH_ERR_INVALID &&
               !device);
     CHECK(sdl.inits == 0);
-    CHECK(S_OutSdlStatus(nullptr) == MOTECH_ERR_INVALID && S_OutSdlChannels(nullptr) == 0);
-    CHECK(S_OutSdlNativeChannels(nullptr) == 0 && S_OutSdlGain(nullptr) == -1.0f &&
+    CHECK(S_OutSdlStatus(nullptr) == MOTECH_ERR_INVALID);
+    CHECK(S_OutSdlNativeChannels(nullptr) == 0 &&
           S_OutSdlSetGain(nullptr, 1.0f) == MOTECH_ERR_INVALID);
     S_OutSdlClose(nullptr);
     CHECK(sdl.quits == 0 && sdl.destroys == 0);
@@ -296,6 +298,20 @@ static void check_refusals(void) {
             "spatial audio needs a stereo, 5.1 or 7.1 layout, this one has 4 channels");
 }
 
+static void check_muted_open(void) {
+    reset(2);
+    Source source = {0};
+    const S_OutSdlConfig muted = {.device = "auto", .muted = true};
+    S_OutSdl *device = nullptr;
+    sdl.gain = 1.0f;
+    CHECK(S_OutSdlOpen(&device, 22050, &muted, pull, &source) == MOTECH_OK);
+    CHECK(sdl.resumed_gain == 0.0f); /* silent before the device starts */
+    S_OutSdlClose(device);
+    reset(2);
+    sdl.gain_fails = true;
+    refused(&muted, MOTECH_ERR_IO, "SDL_SetAudioStreamGain: fake cause");
+}
+
 static void check_devices(void) {
     reset(2);
     char longest[S_OUT_DEVICE_NAME + 1];
@@ -328,9 +344,9 @@ static void check_devices(void) {
     const S_OutSdlConfig buffered = {.device = "auto", .frames = 256};
     CHECK(S_OutSdlOpen(&device, 22050, &buffered, pull, &source) == MOTECH_OK);
     CHECK(sdl.opened == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK && strcmp(sdl.frames, "256") == 0);
-    CHECK(S_OutSdlSetGain(device, 0.25f) == MOTECH_OK && S_OutSdlGain(device) == 0.25f);
+    CHECK(S_OutSdlSetGain(device, 0.25f) == MOTECH_OK && sdl.gain == 0.25f);
     sdl.gain_fails = true;
-    CHECK(S_OutSdlSetGain(device, 1.0f) == MOTECH_ERR_IO && S_OutSdlGain(device) == 0.25f);
+    CHECK(S_OutSdlSetGain(device, 1.0f) == MOTECH_ERR_IO && sdl.gain == 0.25f);
     CHECK(strcmp(S_OutSdlError(), "SDL_SetAudioStreamGain: fake cause") == 0);
     S_OutSdlClose(device);
 }
@@ -348,7 +364,7 @@ static void check_callback(void) {
     S_OutSdl *device = open_device(0, false, &source);
     CHECK(sdl.frames[0] == '\0');
     CHECK(sdl.asked_channels == 0 && sdl.source.channels == 2 && sdl.source.freq == 22050);
-    CHECK(S_OutSdlChannels(device) == 2 && S_OutSdlNativeChannels(device) == 2);
+    CHECK(S_OutSdlNativeChannels(device) == 2);
     want(0);
     want(-4);
     CHECK(source.pulls == 0);
@@ -364,18 +380,18 @@ static void check_callback(void) {
     source = (Source){.left = 10000, .right = 0};
     device = open_device(2, true, &source);
     want(64);
-    CHECK(sdl.first_put[0] == 7799 &&
+    CHECK(sdl.first_put[0] == 7222 &&
           sdl.first_put[1] == 0); /* the far ear hears nothing before its delay */
     for (int i = 0; i < 4; i++)
         want(64);
-    CHECK(sdl.first_put[0] == 7799 && sdl.first_put[1] > 2900 && sdl.first_put[1] <= 3000);
+    CHECK(sdl.first_put[0] == 7222 && sdl.first_put[1] > 2700 && sdl.first_put[1] <= 2778);
     S_OutSdlClose(device);
 
     for (int channels = 6; channels <= 8; channels += 2) {
         reset(channels);
         source = (Source){.left = 1000, .right = 2000};
         device = open_device(channels, true, &source);
-        CHECK(sdl.source.channels == channels && S_OutSdlChannels(device) == channels);
+        CHECK(sdl.source.channels == channels);
         want(channels * 2);
         CHECK(sdl.put_bytes == 9 * channels * 2);
         const int16_t *f = sdl.first_put;
@@ -413,6 +429,7 @@ static void check_callback(void) {
 int main(void) {
     check_invalid();
     check_refusals();
+    check_muted_open();
     check_devices();
     check_callback();
     reset(2);

@@ -94,6 +94,15 @@ MoTechPluginInfo S_Plugin(void) {
 }
 
 /**
+ * Has no sound to read.
+ *
+ * @return MOTECH_OK.
+ */
+int S_EventsPreload(void) {
+    return MOTECH_OK;
+}
+
+/**
  * Takes a cue and starts no voice.
  *
  * @param cue Not read.

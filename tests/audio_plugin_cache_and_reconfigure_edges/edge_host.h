@@ -41,6 +41,8 @@ MoTechCvar *edge_cvar(const char *name);
 void edge_put(const char *path, const void *data, size_t size);
 /** Puts a mono 16 bit WAV of one constant value into the pack. */
 void edge_put_wav(const char *path, size_t frames, int16_t value);
+/** Rewrites the sample rate in the header of a WAV of edge_put_wav. */
+void edge_set_wav_rate(const char *path, uint32_t rate);
 /** Removes a path from the pack. */
 void edge_drop(const char *path);
 /** Puts the music bank, its three samples and the songs music/a.mid and music/b.mid into the pack.

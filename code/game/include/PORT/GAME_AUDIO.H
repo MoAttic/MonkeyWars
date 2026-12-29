@@ -10,6 +10,12 @@
 #include "COMMON/VECTOR3.H"
 
 /**
+ * Reads every cue sound and music bank into memory while a level loads, so no first play reads during the match. A failed
+ * read is named in the host log. Without an audio device there is nothing to read.
+ */
+void G_SoundPreload(void);
+
+/**
  * Plays a cue with no position.
  * @param cue Cue id. -1, the empty sound field of the game data, starts nothing here and in the placed calls.
  * @return The voice handle, 0 when the cue did not start.

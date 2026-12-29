@@ -84,31 +84,3 @@ int S_CommandRingPop(S_CommandRing *ring, S_Command *command)
     atomic_store_explicit(&ring->head, head + 1, memory_order_release);
     return MOTECH_OK;
 }
-
-/**
- * Counts the records waiting.
- *
- * @param ring The ring.
- * @return Records pushed and not yet popped, 0 for a null or released ring.
- */
-size_t S_CommandRingCount(const S_CommandRing *ring)
-{
-    if (!ring || !ring->slots)
-        return 0;
-    /* head first: a tail read after it is never behind it, so the difference cannot wrap for a third thread */
-    const size_t head = atomic_load_explicit(&ring->head, memory_order_acquire);
-    const size_t tail = atomic_load_explicit(&ring->tail, memory_order_acquire);
-    const size_t waiting = tail - head;
-    return waiting > ring->mask ? ring->mask + 1 : waiting;
-}
-
-/**
- * Gives the ring size.
- *
- * @param ring The ring.
- * @return Records the ring holds at once, 0 for a null or released ring.
- */
-size_t S_CommandRingCapacity(const S_CommandRing *ring)
-{
-    return ring && ring->slots ? ring->mask + 1 : 0;
-}

@@ -38,7 +38,6 @@ typedef struct PlayerRespawnHealthView PlayerRespawnHealthView;
 
 
 
-extern float g_playerSurfaceAudioBaseLevel;
 
 
 
@@ -50,7 +49,6 @@ struct PlayerRespawnHealthView;
 
 
 
-extern float g_playerSurfaceAudioHeightScale;
 
 
 
@@ -59,7 +57,6 @@ extern float g_playerMovementReverseAnimationThreshold;
 
 
 
-extern float g_playerSurfaceAudioHeightThreshold;
 
 
 extern WeaponRecord *g_weaponInfoByType[];

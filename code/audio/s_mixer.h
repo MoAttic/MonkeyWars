@@ -190,11 +190,4 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames);
  */
 size_t S_MixerActiveVoices(const S_Mixer *mixer);
 
-/**
- * Tells whether a song is playing or fading.
- * @param mixer The mixer.
- * @return True while music is audible. Valid on the audio side.
- */
-bool S_MixerMusicActive(const S_Mixer *mixer);
-
 #endif

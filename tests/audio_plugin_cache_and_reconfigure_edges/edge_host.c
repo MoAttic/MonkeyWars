@@ -218,3 +218,14 @@ void edge_reset(void) {
     CHECK(console);
     motech_console_set_output(console, printed, nullptr);
 }
+
+void edge_set_wav_rate(const char *path, uint32_t rate) {
+    const MoTechHost *host = edge_host();
+    void *data = nullptr;
+    size_t size = 0;
+    CHECK(host->pack_read(host, path, &data, &size) == MOTECH_OK && size >= 44);
+    bank_put32((uint8_t *)data + 24, rate);
+    bank_put32((uint8_t *)data + 28, rate * 2);
+    edge_put(path, data, size);
+    host->pack_free(host, data);
+}

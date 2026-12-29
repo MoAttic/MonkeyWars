@@ -223,7 +223,6 @@ static void loop_checks(void)
     constexpr size_t LOOP_SKIP = 48;
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(file, sizeof file, &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 3);
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
     S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
@@ -351,7 +350,6 @@ static void bound_checks(void)
         0x00, 0x90, 60, 100, ZERO_LOOP, ZERO_LOOP, ZERO_LOOP, ZERO_LOOP, 0x60, 0x80, 60, 0, 0x00, 0xff, 0x2f, 0x00};
 #undef ZERO_LOOP
     CHECK(S_MidiParse(nested, sizeof nested, &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 5);
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
     S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
@@ -367,46 +365,6 @@ static void bound_checks(void)
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);
     S_MidiBankFree(bank);
-}
-
-/**
- * Checks the WAV decoder over a hand made file.
- */
-static void wav_checks(void)
-{
-    uint8_t wav[44 + 8 + 8 + 4] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0,
-                                   1,   0,   0x22, 0x56, 0, 0, 0x44, 0xac, 0, 0, 2, 0, 16, 0, 'd', 'a', 't', 'a', 8, 0, 0, 0};
-    const int16_t want[4] = {1, -2, 300, -32768};
-    for (size_t i = 0; i < 4; i++) {
-        wav[44 + 2 * i] = (uint8_t)want[i];
-        wav[44 + 2 * i + 1] = (uint8_t)((uint16_t)want[i] / 256);
-    }
-    static const uint8_t tag[4] = {'a', 'd', 'p', 'c'};
-    memcpy(wav + 52, tag, sizeof tag);
-    wav[56] = 4;
-    int16_t *pcm = nullptr;
-    size_t frames = 0;
-    uint32_t rate = 0;
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK);
-    CHECK(frames == 4 && pcm[0] == 1 && pcm[1] == -2 && pcm[2] == 300 && pcm[3] == -32768);
-    CHECK(rate == 22050);
-    free(pcm);
-    uint8_t stereo[sizeof wav];
-    memcpy(stereo, wav, sizeof wav);
-    stereo[22] = 2;
-    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    CHECK(pcm == nullptr);
-    CHECK(S_MidiWavDecode(wav, 40, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    memcpy(stereo, wav, sizeof wav);
-    stereo[40] = 99;
-    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    /* a fmt chunk rate under 4000 Hz is refused, the bank never plays a sample at a made up rate */
-    memcpy(stereo, wav, sizeof wav);
-    stereo[24] = 0x10;
-    stereo[25] = 0;
-    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT && rate == 0);
-    CHECK(S_MidiWavDecode(nullptr, 4, &pcm, &frames, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, nullptr) == MOTECH_ERR_INVALID);
 }
 
 /**
@@ -489,7 +447,6 @@ static void bank_checks(void)
  */
 int main(void)
 {
-    wav_checks();
     pitch_checks();
     bank_checks();
     control_checks();
@@ -499,8 +456,6 @@ int main(void)
 
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 2); /* the tempo and the note, whose off is its length */
-    CHECK(S_MidiLengthTicks(song) == 192);
 
     S_MidiSong *bad = nullptr;
     CHECK(S_MidiParse(SONG, 10, &bad) == MOTECH_ERR_FORMAT);

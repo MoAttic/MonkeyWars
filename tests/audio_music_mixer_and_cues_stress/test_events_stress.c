@@ -17,6 +17,10 @@
 #include "motech/status.h"
 #include "test_bank.h"
 
+static const MoTechAudioApi *audio_api(void) {
+    return S_Plugin().api;
+}
+
 #define CUE(id, path, gain, loop, start, end, cents, falloff)                                      \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":" #gain ",\"loop\":" #loop                     \
     ",\"loop_start\":" #start ",\"loop_end\":" #end ",\"cents\":" #cents                           \
@@ -360,7 +364,6 @@ static void check_hostile_sources(void) {
         CHECK(S_EventPlay(10, &pitch, &voice) == MOTECH_ERR_INVALID);
         CHECK(S_EventSet(1, &gain) == MOTECH_ERR_INVALID &&
               S_EventSet(1, &pitch) == MOTECH_ERR_INVALID);
-        CHECK(S_EventAnim(10, bad[i], &good, &voice) == MOTECH_ERR_INVALID);
     }
     S_EventSource zero = good;
     zero.pitch = 0.0f;
@@ -376,11 +379,7 @@ static void check_hostile_sources(void) {
         s.position[axis] = NAN;
         CHECK(S_EventPlay(10, &s, &voice) == MOTECH_ERR_INVALID);
     }
-    S_EventSource loud = good;
-    loud.gain = FLT_MAX;
-    CHECK(S_EventAnim(10, FLT_MAX, &loud, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventPlay(10, nullptr, &voice) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(10, 1.0f, nullptr, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventSet(1, nullptr) == MOTECH_ERR_INVALID);
     CHECK(voice == 984);
 }
@@ -411,7 +410,7 @@ static void check_closed(void) {
  * @param voice The voice id.
  */
 static void cut(uint32_t voice) {
-    const MoTechAudioApi *api = S_AudioApi();
+    const MoTechAudioApi *api = audio_api();
     CHECK(api->stop_voice(api->self, (int)voice) == MOTECH_OK);
 }
 

@@ -65,6 +65,11 @@ static uint32_t play(uint32_t cue, const S_EventSource *source, intptr_t owner) 
     return voice;
 }
 
+void G_SoundPreload(void) {
+    /* The event layer logs each failure, and the play of a sound that failed reports it again. */
+    (void)S_EventsPreload();
+}
+
 uint32_t G_SoundFlat(uint32_t cue) {
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
 

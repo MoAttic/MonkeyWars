@@ -303,8 +303,6 @@ static void sources_are_checked(void) {
         source.gain = bad_gains[i];
         CHECK(S_EventPlay(1840, &source, nullptr) == MOTECH_ERR_INVALID);
         CHECK(S_EventSet(1, &source) == MOTECH_ERR_INVALID);
-        CHECK(S_EventAnim(1840, 1.0f, &source, nullptr) == MOTECH_ERR_INVALID);
-        CHECK(S_EventAnim(1840, bad_gains[i], &good, nullptr) == MOTECH_ERR_INVALID);
     }
     for (size_t i = 0; i < COUNT(bad_pitches); i++) {
         S_EventSource source = good;
@@ -316,10 +314,6 @@ static void sources_are_checked(void) {
         source.gain = good_gains[i];
         CHECK(S_EventPlay(1840, &source, nullptr) == MOTECH_OK);
     }
-    S_EventSource loud = good;
-    loud.gain = FLT_MAX;
-    CHECK(S_EventAnim(1840, FLT_MAX, &loud, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(1840, 0.0f, &loud, nullptr) == MOTECH_OK);
 
     static const int bad_players[] = {INT_MIN, S_EVENT_NEAREST - 1, S_EVENT_PLAYERS, INT_MAX};
     for (size_t i = 0; i < COUNT(bad_players); i++) {

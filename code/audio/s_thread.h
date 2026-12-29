@@ -69,18 +69,4 @@ int S_CommandRingPush(S_CommandRing *ring, const S_Command *command);
  */
 int S_CommandRingPop(S_CommandRing *ring, S_Command *command);
 
-/**
- * Counts the records waiting.
- * @param ring The ring.
- * @return Records pushed and not yet popped, 0 for a null or released ring.
- */
-size_t S_CommandRingCount(const S_CommandRing *ring);
-
-/**
- * Gives the ring size.
- * @param ring The ring.
- * @return Records the ring holds at once, 0 for a null or released ring.
- */
-size_t S_CommandRingCapacity(const S_CommandRing *ring);
-
 #endif

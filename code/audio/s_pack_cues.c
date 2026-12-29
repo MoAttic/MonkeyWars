@@ -79,6 +79,11 @@ bool S_PackCueNamed(S_CueOwner kind, const char *name)
     return place(cue_list(kind), name) >= 0;
 }
 
+bool S_PackCueVoice(S_CueOwner kind, const char *name)
+{
+    return kind == S_OWNER_CHARACTER && name && (strcmp(name, "pain") == 0 || strcmp(name, "death") == 0);
+}
+
 /** @return The text of a string member that holds no NUL, or null. */
 static const char *text_of(const Com_Json *object, const char *key)
 {

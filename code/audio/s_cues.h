@@ -94,7 +94,7 @@ bool S_CuesAbsent(uint32_t id);
  * block of a hundred ids from 5000 on: the game adds the character's block to 5005 for a cry of pain and to 5015 for the
  * death cry, and asks for the 6305, 6405 and 6505 calls of the frag tag skins.
  * @param id The cue id.
- * @return True for an id of the voice blocks, 5000 to 6999. A pack cue is never one.
+ * @return True for an id of the voice blocks, 5000 to 6999. A pack cue is judged by S_PackCueVoice.
  */
 bool S_CuesVoice(uint32_t id);
 
@@ -207,6 +207,14 @@ int S_PackCuesAdd(const char *json, size_t size, const S_PackSource *pack, S_Pac
  * @return True for a name of the list.
  */
 bool S_PackCueNamed(S_CueOwner kind, const char *name);
+
+/**
+ * Tells whether a pack cue is a character's voice line, which s_voicevolume scales: the cries of pain and death.
+ * @param kind The owner kind.
+ * @param name The cue name.
+ * @return True for pain or death of a character.
+ */
+bool S_PackCueVoice(S_CueOwner kind, const char *name);
 
 /**
  * Releases the rows and zeros the table.

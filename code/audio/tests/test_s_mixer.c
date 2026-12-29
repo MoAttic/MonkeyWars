@@ -910,12 +910,43 @@ static void check_pull_cadence(const MoTechCvar *volume, const MoTechCvar *music
 }
 
 /**
+ * Checks that a gain of 0 glides to silence and that a menu cue stays out of the arena reverb.
+ */
+static void mute_glide_and_dry_menu(void)
+{
+    static int16_t level[2048];
+    for (size_t i = 0; i < 2048; i++)
+        level[i] = 1000;
+    const MoTechPcm pcm = {.samples = level, .frames = 2048, .sample_rate = 22050, .channels = 1};
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    const MoTechCvar *full = motech_cvar_register(registry, "s_glidefull", "1", 0);
+    S_Mixer *m = test_mixer(22050, full, full);
+    CHECK(m != nullptr && full != nullptr);
+    CHECK(S_MixerSetEffect(m, 1.0f) == MOTECH_OK);
+    const MoTechPlayDesc menu = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_UI, .gain = 1.0f, .loop = true};
+    const int voice = S_MixerPlay(m, &menu);
+    CHECK(voice > 0);
+    int16_t out[2 * 256];
+    CHECK(S_MixerMix(m, out, 256) == 256);
+    for (size_t i = 0; i < 2 * 256; i++)
+        CHECK(out[i] == 1000); /* dry at a full effect mix */
+    CHECK(S_MixerSetGain(m, voice, 0.0f) == MOTECH_OK);
+    CHECK(S_MixerMix(m, out, 256) == 256);
+    CHECK(out[0] > 900 && out[2 * 32] > 0 && out[2 * 32] < 1000 && out[2 * 128] == 0);
+    for (size_t i = 1; i < 256; i++)
+        CHECK(out[2 * i] <= out[2 * (i - 1)]);
+    S_MixerDestroy(m);
+    motech_cvar_registry_destroy(registry);
+}
+
+/**
  * Runs the mixer checks.
  *
  * @return 0 when every check passes.
  */
 int main(void)
 {
+    mute_glide_and_dry_menu();
     check_music_pcm_at_default_volumes();
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     CHECK(cvars != nullptr);
@@ -983,13 +1014,11 @@ int main(void)
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
     CHECK(S_MixerMusicPlay(songs, song, 1.0f, false, 0) == MOTECH_OK);
     CHECK(audible(songs));
-    CHECK(S_MixerMusicActive(songs));
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);
     skip_frames(songs, 256); /* the song glides to silence */
     CHECK(!audible(songs));
     CHECK(S_MixerMusicStop(songs) == MOTECH_OK);
     CHECK(!audible(songs));
-    CHECK(!S_MixerMusicActive(songs));
 
     S_MixerDestroy(songs);
     S_MidiBankFree(bank);

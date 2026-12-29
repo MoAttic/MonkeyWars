@@ -159,52 +159,6 @@ static void reverb_split(void)
 }
 
 /**
- * Checks the WAV decoder over truncated files, bad tags, oversized chunks and the ends of the rate range.
- */
-static void wav_edges(void)
-{
-    static const uint8_t wav[] = {'R', 'I', 'F', 'F', 0,    0,    0,    0,    'W', 'A', 'V', 'E', 'f', 'm', 't', ' ',
-                                  16,  0,   0,   0,   1,    0,    1,    0,    0x22, 0x56, 0,  0,   0x44, 0xac, 0,  0,
-                                  2,   0,   16,  0,   'd',  'a',  't',  'a',  4,   0,   0,   0,   1,   0,   2,   0};
-    int16_t *pcm = nullptr;
-    size_t frames = 0;
-    uint32_t rate = 0;
-    for (size_t size = 0; size < sizeof wav; size++) {
-        uint8_t *cut = malloc(size ? size : 1);
-        CHECK(cut != nullptr);
-        memcpy(cut, wav, size);
-        CHECK(S_MidiWavDecode(cut, size, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-        CHECK(pcm == nullptr && frames == 0 && rate == 0);
-        free(cut);
-    }
-    uint8_t bad[sizeof wav];
-    static const size_t tags[] = {0, 8, 12, 36};
-    for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++) {
-        memcpy(bad, wav, sizeof wav);
-        bad[tags[i]] = 'x';
-        CHECK(S_MidiWavDecode(bad, sizeof bad, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    }
-    static const size_t lengths[] = {16, 40};
-    for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; i++) {
-        memcpy(bad, wav, sizeof wav);
-        bank_put32(bad + lengths[i], UINT32_MAX);
-        CHECK(S_MidiWavDecode(bad, sizeof bad, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    }
-    static const uint32_t rates[] = {0, 3999, 4000, 96000, 96001, UINT32_MAX};
-    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
-        memcpy(bad, wav, sizeof wav);
-        bank_put32(bad + 24, rates[i]);
-        const int rc = S_MidiWavDecode(bad, sizeof bad, &pcm, &frames, &rate);
-        if (rates[i] == 4000 || rates[i] == 96000) {
-            CHECK(rc == MOTECH_OK && frames == 2 && rate == rates[i]);
-            free(pcm);
-        } else {
-            CHECK(rc == MOTECH_ERR_FORMAT && pcm == nullptr);
-        }
-    }
-}
-
-/**
  * Checks the pitch step and the bank loader at their limits.
  */
 static void bank_edges(void)
@@ -341,7 +295,6 @@ static void midi_limits(void)
     static uint8_t track[3 + 16 * 257 + 4];
     S_MidiSong *song = nullptr;
     CHECK(parse_events(track, loop_track(track, 256), &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 257);
     S_MidiFree(song);
     CHECK(parse_events(track, loop_track(track, 257), &song) == MOTECH_ERR_FORMAT && song == nullptr);
 
@@ -349,11 +302,10 @@ static void midi_limits(void)
     static const uint8_t chunk[12] = {'M', 'T', 'r', 'k', 0, 0, 0, 4, 0x01, 0xff, 0x2f, 0x00};
     for (size_t i = 0; i < 65; i++)
         memcpy(many + 14 + i * sizeof chunk, chunk, sizeof chunk);
-    CHECK(S_MidiParse(many, sizeof many - sizeof chunk, &song) == MOTECH_OK && S_MidiLengthTicks(song) == 1);
+    CHECK(S_MidiParse(many, sizeof many - sizeof chunk, &song) == MOTECH_OK);
     S_MidiFree(song);
     many[11] = 65;
     CHECK(S_MidiParse(many, sizeof many, &song) == MOTECH_ERR_FORMAT && song == nullptr);
-    CHECK(S_MidiEventCount(nullptr) == 0 && S_MidiLengthTicks(nullptr) == 0);
     S_MidiFree(nullptr);
 }
 
@@ -536,7 +488,6 @@ static void cadence(const S_MidiSong *song, const S_MidiBank *bank)
     for (int i = 0; i < 3; i++)
         CHECK(S_MixerMusicStop(mixer) == MOTECH_OK);
     CHECK(S_MixerMix(mixer, out[1], 64) == 64);
-    CHECK(!S_MixerMusicActive(mixer));
     S_MixerDestroy(mixer);
 }
 
@@ -550,7 +501,6 @@ int main(void)
     reverb_rates();
     reverb_levels();
     reverb_split();
-    wav_edges();
     bank_edges();
     S_MidiBank *bank = bank_make();
     midi_damage(bank);

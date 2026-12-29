@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio/s_cues.h"
+#include "audio/s_log.h"
 #include "audio/s_plugin.h"
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
@@ -57,18 +58,6 @@ static EventState events;
 /* The packs of this run. They are mounted once at start, so closing the audio keeps them. */
 static S_PackSource *packs;
 static size_t pack_count;
-
-/**
- * Sends one line to the host log.
- *
- * @param level The MoTechLogLevel.
- * @param text The message.
- */
-static void log_line(int level, const char *text)
-{
-    if (events.host && events.host->log)
-        events.host->log(events.host, level, text);
-}
 
 /**
  * Gives the event layer its host.
@@ -196,7 +185,7 @@ static int ensure_packs(void)
         if (rc != MOTECH_OK) {
             char line[480];
             (void)snprintf(line, sizeof line, "audio: %s: %s", path, why[0] ? why : motech_status_name(rc));
-            log_line(MOTECH_LOG_ERROR, line);
+            S_HostLog(events.host, MOTECH_LOG_ERROR, line);
             S_PackCuesFree(&events.pack_table);
             return rc;
         }
@@ -237,7 +226,7 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
         if (!declared(pack, kind, owner) || !S_PackCueNamed(kind, cue)) {
             char line[256];
             (void)snprintf(line, sizeof line, "audio: pack %s has no owner %s with a cue %s", pack, owner, cue);
-            log_line(MOTECH_LOG_ERROR, line);
+            S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         }
         return 0;
     }
@@ -307,7 +296,7 @@ static int ensure_table(void)
     int rc = events.host->pack_read(events.host, CUES_PATH, &data, &size);
     if (rc != MOTECH_OK) {
         (void)snprintf(line, sizeof line, "audio: %s: %s", CUES_PATH, motech_status_name(rc));
-        log_line(MOTECH_LOG_ERROR, line);
+        S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return rc;
     }
     char why[200];
@@ -315,7 +304,7 @@ static int ensure_table(void)
     events.host->pack_free(events.host, data);
     if (rc != MOTECH_OK) {
         (void)snprintf(line, sizeof line, "audio: %s: %s", CUES_PATH, why);
-        log_line(MOTECH_LOG_ERROR, line);
+        S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return rc;
     }
     events.loaded = true;
@@ -332,19 +321,19 @@ static int ensure_table(void)
 void S_ListenerSet(int player, const float position[3], const float forward[3])
 {
     if (player < 0 || player >= S_EVENT_PLAYERS || !position || !forward) {
-        log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a bad player or a null vector");
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a bad player or a null vector");
         return;
     }
     for (size_t i = 0; i < 3; i++) {
         if (!isfinite(position[i]) || !isfinite(forward[i])) {
-            log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a vector that is not finite");
+            S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a vector that is not finite");
             return;
         }
     }
     /* a sound pans by heading alone, so the listener is level however the camera tilts */
     const float level = hypotf(forward[0], forward[2]);
     if (!(level >= HEADING_MIN)) {
-        log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward with no heading");
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward with no heading");
         return;
     }
     events.listeners[player] = (Listener){
@@ -507,6 +496,50 @@ static VoiceRecord *record_of(int voice)
     return voice == 0 ? free_slot : nullptr;
 }
 
+/** Reads one sound of the preload into the cache and keeps the first failure. */
+static void preload_wav(const char *path, int *first)
+{
+    const int rc = S_CacheLoad(path);
+    if (rc == MOTECH_OK)
+        return;
+    char line[96 + S_CUE_PATH];
+    (void)snprintf(line, sizeof line, "audio: preload of %s failed: %s", path, motech_status_name(rc));
+    S_HostLog(events.host, MOTECH_LOG_ERROR, line);
+    *first = *first == MOTECH_OK ? rc : *first;
+}
+
+/** Reads one music bank of the preload and keeps the first failure. */
+static void preload_bank(const char *pack, int *first)
+{
+    const int rc = S_MusicLoad(pack);
+    if (rc == MOTECH_OK)
+        return;
+    char line[96 + S_CUE_PACK_ID];
+    (void)snprintf(line, sizeof line, "audio: preload of the music bank of %s failed: %s", pack ? pack : "the game",
+                   motech_status_name(rc));
+    S_HostLog(events.host, MOTECH_LOG_ERROR, line);
+    *first = *first == MOTECH_OK ? rc : *first;
+}
+
+int S_EventsPreload(void)
+{
+    int status = ensure_table();
+    if (status == MOTECH_OK)
+        status = ensure_packs();
+    if (status != MOTECH_OK)
+        return status;
+    for (size_t i = 0; i < events.table.cue_count; i++)
+        preload_wav(events.table.cues[i].path, &status);
+    for (size_t i = 0; i < events.pack_table.count; i++)
+        preload_wav(events.pack_table.rows[i].cue.path, &status);
+    if (events.table.track_count)
+        preload_bank(nullptr, &status);
+    for (size_t i = 0; i < pack_count; i++)
+        if (packs[i].song_count)
+            preload_bank(packs[i].id, &status);
+    return status;
+}
+
 /**
  * Starts one cue.
  *
@@ -538,7 +571,7 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         char line[96];
         (void)snprintf(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue,
                        packed ? "a pack cue table" : CUES_PATH);
-        log_line(MOTECH_LOG_ERROR, line);
+        S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return MOTECH_ERR_NOT_FOUND;
     }
     float gain;
@@ -550,16 +583,19 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     if (!record)
         return MOTECH_ERR_FULL;
     const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
-    const uint32_t class = source->ui         ? MOTECH_AUDIO_UI
-                           : S_CuesVoice(cue) ? MOTECH_AUDIO_VOICE
-                                              : MOTECH_AUDIO_SFX;
+    bool voiced = S_CuesVoice(cue);
+    if (packed) {
+        const S_PackRow *spoken = &events.pack_table.rows[cue - S_CUE_PACK_FIRST];
+        voiced = S_PackCueVoice(spoken->kind, spoken->name);
+    }
+    const uint32_t class = source->ui ? MOTECH_AUDIO_UI : voiced ? MOTECH_AUDIO_VOICE : MOTECH_AUDIO_SFX;
     const int id = row->loop ? S_PlayFileLoop(row->path, class, gain, pan, row->loop_start, row->loop_end)
                              : S_PlayFile(row->path, class, gain, pan, false);
     if (id < 0) {
         char line[96 + S_CUE_PATH];
         (void)snprintf(line, sizeof line, "audio: cue %u (%s) did not start: %s", (unsigned)cue, row->path,
                        motech_status_name(id));
-        log_line(MOTECH_LOG_ERROR, line);
+        S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return id;
     }
     const float pitch = base_pitch * source->pitch;
@@ -580,24 +616,6 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     if (voice)
         *voice = (uint32_t)id;
     return MOTECH_OK;
-}
-
-/**
- * Starts the cue of one animation event with the event gain folded into the source gain.
- *
- * @param cue The Pack_AnimEvent cue.
- * @param event_gain The Pack_AnimEvent gain.
- * @param source The source.
- * @param voice Receives the voice handle, may be null.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-int S_EventAnim(uint32_t cue, float event_gain, const S_EventSource *source, uint32_t *voice)
-{
-    if (!source || !isfinite(event_gain) || event_gain < 0.0f)
-        return MOTECH_ERR_INVALID;
-    S_EventSource scaled = *source;
-    scaled.gain *= event_gain;
-    return S_EventPlay(cue, &scaled, voice);
 }
 
 /**
@@ -743,7 +761,7 @@ static int track_missing(uint32_t track, const char *where)
 {
     char line[96];
     (void)snprintf(line, sizeof line, "audio: track %u is not in %s", (unsigned)track, where);
-    log_line(MOTECH_LOG_ERROR, line);
+    S_HostLog(events.host, MOTECH_LOG_ERROR, line);
     return MOTECH_ERR_NOT_FOUND;
 }
 

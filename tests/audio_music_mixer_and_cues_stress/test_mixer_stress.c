@@ -87,7 +87,7 @@ static void check_null_and_ids(void) {
     CHECK(S_MixerMusicPlay(nullptr, nullptr, 1.0f, false, 0) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMusicStop(nullptr) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMix(nullptr, out, 2) == MOTECH_ERR_INVALID);
-    CHECK(!S_MixerVoiceActive(nullptr, 1) && !S_MixerMusicActive(nullptr));
+    CHECK(!S_MixerVoiceActive(nullptr, 1));
     CHECK(S_MixerActiveVoices(nullptr) == 0);
 
     S_Mixer *m = make();
@@ -508,7 +508,6 @@ static void check_reverb(void) {
 static void check_ring_wrap(void) {
     S_CommandRing ring;
     CHECK(S_CommandRingInit(&ring, 3) == MOTECH_OK);
-    CHECK(S_CommandRingCapacity(&ring) == 4);
     uint32_t in = 0;
     uint32_t out = 0;
     uint32_t rng = 984;
@@ -525,7 +524,6 @@ static void check_ring_wrap(void) {
             if (rc == MOTECH_OK)
                 CHECK(command.kind == out++);
         }
-        CHECK(S_CommandRingCount(&ring) == in - out);
     }
     command.size = S_COMMAND_PAYLOAD + 1;
     CHECK(S_CommandRingPush(&ring, &command) == MOTECH_ERR_INVALID);

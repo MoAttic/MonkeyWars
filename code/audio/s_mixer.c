@@ -968,16 +968,16 @@ static void apply(S_Mixer *m, const S_Command *command)
  * @param started True for a voice already heard.
  * @param now Its weight.
  * @param aim The weight it glides to.
- * @return The weight now, or the aim for a new voice and for silence.
+ * @return The weight now, or the aim for a new voice.
  */
 static float glide_start(bool started, float now, float aim)
 {
-    return !started || aim == 0.0f ? aim : now;
+    return !started ? aim : now;
 }
 
 /**
  * Aims a voice at the weights its gain, pan, class and the volumes give it. A new voice stands there at once, a voice
- * already heard glides there, and a weight of 0 is silent at once.
+ * already heard glides there, down to silence too.
  *
  * @param m The mixer.
  * @param v The voice.
@@ -991,8 +991,9 @@ static void aim(const S_Mixer *m, Voice *v)
     else
         own = v->audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx;
     const float g = v->gain * unit(m->volumes.master->value) * unit(own->value);
-    const float dry = music ? 1.0f : m->effect_dry;
-    const float wet = music ? 0.0f : m->effect_wet;
+    const bool dead = music || v->audio_class == MOTECH_AUDIO_UI; /* music and menu cues sound in no arena */
+    const float dry = dead ? 1.0f : m->effect_dry;
+    const float wet = dead ? 0.0f : m->effect_wet;
     const Weights w = {g * v->pan_l * dry, g * v->pan_r * dry, g * (v->pan_l + v->pan_r) * HALF_POWER * wet};
     const bool aimed = w.left == v->target.left && w.right == v->target.right && w.send == v->target.send;
     if (v->started && aimed)
@@ -1252,15 +1253,4 @@ size_t S_MixerActiveVoices(const S_Mixer *mixer)
     for (size_t i = 0; mixer && i < MOTECH_AUDIO_MAX_VOICES; i++)
         n += atomic_load_explicit(&mixer->slot_id[i], memory_order_acquire) != 0;
     return n;
-}
-
-/**
- * Tells whether music is audible.
- *
- * @param mixer The mixer.
- * @return True while a song plays or its notes fade.
- */
-bool S_MixerMusicActive(const S_Mixer *mixer)
-{
-    return mixer && S_MidiPlayerActive(mixer->player);
 }

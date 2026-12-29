@@ -102,11 +102,8 @@ static void check_ring(void)
     S_CommandRing ring;
     CHECK(S_CommandRingInit(&ring, SIZE_MAX) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingInit(&ring, 0) == MOTECH_OK);
-    CHECK(S_CommandRingCapacity(&ring) == 2);
     S_CommandRingFree(&ring);
     S_Command command = {0};
-    CHECK(S_CommandRingCapacity(&ring) == 0 && S_CommandRingCount(&ring) == 0);
-    CHECK(S_CommandRingCapacity(nullptr) == 0 && S_CommandRingCount(nullptr) == 0);
     CHECK(S_CommandRingPush(&ring, &command) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingPop(&ring, &command) == MOTECH_ERR_INVALID);
 }

@@ -297,7 +297,6 @@ static void check_refused_forms(void) {
     CHECK(parse_exact(bad.bytes, bad.size, &song) == MOTECH_ERR_FORMAT && !song);
     CHECK(S_MidiParse(nullptr, 100, &song) == MOTECH_ERR_INVALID);
     CHECK(S_MidiParse(f.bytes, f.size, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiEventCount(nullptr) == 0 && S_MidiLengthTicks(nullptr) == 0);
     CHECK(!S_MidiSongHasBank(nullptr));
     S_MidiSongSetBank(nullptr, nullptr);
     S_MidiFree(nullptr);
@@ -404,7 +403,6 @@ static void check_flood_and_churn(const S_MidiBank *bank) {
     finish(&f, 100);
     S_MidiSong *song = nullptr;
     CHECK(parse_exact(f.bytes, f.size, &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 1280 && S_MidiLengthTicks(song) == 356);
 
     S_MidiPlayer *p = S_MidiPlayerCreate(RATE);
     CHECK(p != nullptr);
@@ -485,7 +483,6 @@ static void check_mixer_music_churn(const S_MidiBank *bank) {
     }
     CHECK(S_MixerMusicStop(m) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, 384) == 384);
-    CHECK(!S_MixerMusicActive(m));
     /* one song playing, one waiting for its fade and a few still in the ring */
     for (int i = 0; i < 8; i++) {
         CHECK(S_MixerMusicPlay(m, held_song(bank), 1.0f, true, 1000) == MOTECH_OK);
@@ -514,67 +511,6 @@ static void check_pitch_step(void) {
     CHECK(S_MidiPitchStep(22050, 22050, 1200) == (uint64_t)1 << 33u);
     CHECK(S_MidiPitchStep(3999, 8000, 0) == 0 && S_MidiPitchStep(96001, 8000, 0) == 0);
     CHECK(S_MidiPitchStep(UINT32_MAX, 8000, 0) == 0 && S_MidiPitchStep(22050, UINT32_MAX, 0) == 0);
-}
-
-/**
- * Writes a 16 bit mono WAV of three samples.
- *
- * @param out 50 writable bytes.
- * @param rate The sample rate.
- */
-static void small_wav(uint8_t *out, uint32_t rate) {
-    static const uint8_t base[50] = {'R', 'I', 'F', 'F', 42, 0, 0, 0, 'W', 'A', 'V', 'E', 'f',
-                                     'm', 't', ' ', 16,  0,  0, 0, 1, 0,   1,   0,   0,   0,
-                                     0,   0,   0,   0,   0,  0, 2, 0, 16,  0,   'd', 'a', 't',
-                                     'a', 6,   0,   0,   0,  1, 0, 2, 0,   3,   0};
-    memcpy(out, base, sizeof base);
-    bank_put32(out + 24, rate);
-}
-
-/**
- * Checks the WAV reader against truncated, corrupt and odd files.
- */
-static void check_wav(void) {
-    uint8_t wav[50];
-    int16_t *pcm = nullptr;
-    size_t frames = 0;
-    uint32_t rate = 0;
-    small_wav(wav, 4000);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK);
-    CHECK(frames == 3 && rate == 4000 && pcm[2] == 3);
-    free(pcm);
-    for (size_t size = 0; size < sizeof wav; size++) {
-        uint8_t *copy = malloc(size ? size : 1);
-        CHECK(copy != nullptr);
-        if (size)
-            memcpy(copy, wav, size);
-        CHECK(S_MidiWavDecode(copy, size, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-        CHECK(pcm == nullptr && frames == 0 && rate == 0);
-        free(copy);
-    }
-    static const uint32_t rates[] = {0, 1, 37, 984, 3999, 96001, UINT32_MAX};
-    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
-        small_wav(wav, rates[i]);
-        CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
-    }
-    static const struct {
-        size_t at;
-        uint32_t value;
-    } bad[] = {{16, 15}, {16, UINT32_MAX}, {16, 0}, {40, 0}, {40, 1},
-               {40, 7},  {40, UINT32_MAX}, {20, 3}, {34, 8}};
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
-        small_wav(wav, 22050);
-        bank_put32(wav + bad[i].at, bad[i].value);
-        CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT && !pcm);
-    }
-    small_wav(wav, 96000);
-    bank_put32(wav + 40, 5); /* an odd byte at the end is dropped */
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK && frames == 2);
-    free(pcm);
-    CHECK(S_MidiWavDecode(nullptr, 50, &pcm, &frames, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, 50, nullptr, &frames, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, 50, &pcm, nullptr, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, 50, &pcm, &frames, nullptr) == MOTECH_ERR_INVALID);
 }
 
 /* What the hostile loader hands back. */
@@ -665,7 +601,6 @@ int main(void) {
     check_flood_and_churn(bank);
     check_mixer_music_churn(bank);
     check_pitch_step();
-    check_wav();
     check_bank();
     S_MidiBankFree(bank);
     return 0;

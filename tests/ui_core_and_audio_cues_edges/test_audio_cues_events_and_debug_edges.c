@@ -224,11 +224,6 @@ static void check_bad_sources(void) {
         CHECK(S_EventSet(1, &bad[i]) == MOTECH_ERR_INVALID);
     }
     CHECK(S_EventPlay(7, nullptr, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(7, 1.0f, nullptr, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(7, NAN, &k_flat, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(7, -0.5f, &k_flat, nullptr) == MOTECH_ERR_INVALID);
-    const S_EventSource loud = {.gain = FLT_MAX, .pitch = 1.0f};
-    CHECK(S_EventAnim(7, FLT_MAX, &loud, nullptr) == MOTECH_ERR_INVALID);
 
     static const uint32_t voices[] = {0, 1, INT32_MAX, (uint32_t)INT32_MAX + 1u, UINT32_MAX};
     for (size_t i = 0; i < COUNT(voices); i++) {

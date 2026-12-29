@@ -19,6 +19,10 @@
 #include "motech/status.h"
 #include "../test_text.h"
 
+static const MoTechAudioApi *audio_api(void) {
+    return S_Plugin().api;
+}
+
 constexpr uint32_t PASSED = 2000;
 
 /**
@@ -27,12 +31,10 @@ constexpr uint32_t PASSED = 2000;
 static void ring_sizes(void)
 {
     static const size_t asked[] = {0, 1, 2, 3, 1024, 1025};
-    static const size_t given[] = {2, 2, 2, 4, 1024, 2048};
     S_CommandRing ring = {0};
     S_Command c = {.kind = 1};
     for (size_t i = 0; i < sizeof asked / sizeof asked[0]; i++) {
         CHECK(S_CommandRingInit(&ring, asked[i]) == MOTECH_OK);
-        CHECK(S_CommandRingCapacity(&ring) == given[i] && S_CommandRingCount(&ring) == 0);
         S_CommandRingFree(&ring);
     }
     /* a size whose bytes overflow is refused and leaves the ring as it was */
@@ -40,17 +42,13 @@ static void ring_sizes(void)
     CHECK(S_CommandRingPush(&ring, &c) == MOTECH_OK);
     CHECK(S_CommandRingInit(&ring, SIZE_MAX) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingInit(&ring, SIZE_MAX / 2) == MOTECH_ERR_INVALID);
-    CHECK(S_CommandRingCapacity(&ring) == 2 && S_CommandRingCount(&ring) == 1);
     CHECK(S_CommandRingPush(&ring, nullptr) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingPop(&ring, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_CommandRingCount(&ring) == 1);
     S_CommandRingFree(&ring);
     S_CommandRingFree(&ring);
     S_CommandRingFree(nullptr);
-    CHECK(S_CommandRingCapacity(&ring) == 0 && S_CommandRingCount(&ring) == 0);
     CHECK(S_CommandRingPush(&ring, &c) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingPop(&ring, &c) == MOTECH_ERR_INVALID);
-    CHECK(S_CommandRingCapacity(nullptr) == 0 && S_CommandRingCount(nullptr) == 0);
     CHECK(S_CommandRingPush(nullptr, &c) == MOTECH_ERR_INVALID);
     CHECK(S_CommandRingPop(nullptr, &c) == MOTECH_ERR_INVALID);
     for (int i = 0; i < 100; i++) {
@@ -76,7 +74,6 @@ static void ring_records(void)
     CHECK(out.kind == c.kind && out.size == c.size && memcmp(out.payload, c.payload, sizeof c.payload) == 0);
     c.size = UINT32_MAX;
     CHECK(S_CommandRingPush(&ring, &c) == MOTECH_ERR_INVALID);
-    CHECK(S_CommandRingCount(&ring) == 0);
     c.size = 0;
 
     atomic_store(&ring.head, SIZE_MAX - 1);
@@ -85,7 +82,6 @@ static void ring_records(void)
         c.kind = i;
         CHECK(S_CommandRingPush(&ring, &c) == MOTECH_OK);
     }
-    CHECK(S_CommandRingCount(&ring) == 4);
     CHECK(S_CommandRingPush(&ring, &c) == MOTECH_ERR_FULL);
     for (uint32_t i = 0; i < 4; i++)
         CHECK(S_CommandRingPop(&ring, &out) == MOTECH_OK && out.kind == i);
@@ -133,7 +129,7 @@ static void ring_threads(void)
     }
     int bad = 1;
     SDL_WaitThread(consumer, &bad);
-    CHECK(bad == 0 && S_CommandRingCount(&ring) == 0);
+    CHECK(bad == 0);
     S_CommandRingFree(&ring);
 }
 
@@ -159,8 +155,8 @@ static void closed_plugin(void)
     CHECK(S_OptionsOpen(nullptr, true, nullptr, nullptr) == MOTECH_ERR_CONTRACT);
 
     const MoTechPluginInfo info = S_Plugin();
-    CHECK(info.kind == MOTECH_PLUGIN_AUDIO && info.api == S_AudioApi() && info.api_size == sizeof(MoTechAudioApi));
-    const MoTechAudioApi *api = S_AudioApi();
+    CHECK(info.kind == MOTECH_PLUGIN_AUDIO && info.api != nullptr && info.api_size == sizeof(MoTechAudioApi));
+    const MoTechAudioApi *api = audio_api();
     int16_t out[2] = {0};
     CHECK(api->mix_frames(api->self, out, 1) == MOTECH_ERR_CONTRACT);
     CHECK(api->mix_frames(nullptr, nullptr, SIZE_MAX) == MOTECH_ERR_CONTRACT);
@@ -385,22 +381,19 @@ static void hostile_arguments(void)
 }
 
 /**
- * Checks the two limits of the sound cache: its slots, and the flushed sounds a playing voice may still read.
+ * Checks that the sound cache grows past its first room and takes flush after flush under a playing voice.
  */
-static void cache_limits(void)
+static void cache_growth(void)
 {
     CHECK(S_PlayFileLoop("audio/n-held", MOTECH_AUDIO_SFX, 0.5f, 0.0f, 0, 8) > 0);
     char path[32];
-    for (int i = 1; i < 256; i++) {
+    for (int i = 1; i < 300; i++) {
         Test_Text(path, sizeof path, "audio/n%d", i);
-        const int rc = S_PlayFile(path, MOTECH_AUDIO_SFX, 0.0f, 0.0f, false);
-        CHECK(rc > 0 || rc == MOTECH_ERR_FULL);
+        CHECK(S_CacheLoad(path) == MOTECH_OK);
     }
-    CHECK(S_PlayFile("audio/n-over", MOTECH_AUDIO_SFX, 0.0f, 0.0f, false) == MOTECH_ERR_FULL);
     CHECK(S_CacheFlush() == MOTECH_OK);
-    const int after = S_PlayFile("audio/n-over", MOTECH_AUDIO_SFX, 0.0f, 0.0f, false);
-    CHECK(after > 0 || after == MOTECH_ERR_FULL);
-    CHECK(S_CacheFlush() == MOTECH_ERR_FULL);
+    CHECK(S_CacheLoad("audio/n-over") == MOTECH_OK);
+    CHECK(S_CacheFlush() == MOTECH_OK);
 }
 
 /**
@@ -424,7 +417,7 @@ int main(void)
     hostile_hosts();
     CHECK(S_Open(&good_host) == MOTECH_OK);
     hostile_arguments();
-    cache_limits();
+    cache_growth();
     S_Close();
     S_Close();
     for (int i = 0; i < 2; i++) {

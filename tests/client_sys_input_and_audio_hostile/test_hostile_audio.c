@@ -205,41 +205,6 @@ static void reverb_split_stays_on_the_quarter_circle(void) {
     S_ReverbDestroy(reverb);
 }
 
-static void wav_files_survive_every_cut(void) {
-    static const uint8_t wav[] = {'R', 'I', 'F',  'F',  44, 0, 0, 0, 'W', 'A', 'V', 'E',  'f',
-                                  'm', 't', ' ',  16,   0,  0, 0, 1, 0,   1,   0,   0x22, 0x56,
-                                  0,   0,   0x44, 0xac, 0,  0, 2, 0, 16,  0,   'd', 'a',  't',
-                                  'a', 8,   0,    0,    0,  1, 0, 2, 0,   3,   0,   4,    0};
-    int16_t *pcm = nullptr;
-    size_t frames = 0;
-    uint32_t rate = 0;
-    CHECK(S_MidiWavDecode(nullptr, sizeof wav, &pcm, &frames, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, nullptr, &frames, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, nullptr, &rate) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK && frames == 4 &&
-          rate == 22050);
-    free(pcm);
-    for (size_t cut = 0; cut < sizeof wav; ++cut) {
-        uint8_t *copy = hostile_exact(wav, cut);
-        CHECK(S_MidiWavDecode(copy, cut, &pcm, &frames, &rate) != MOTECH_OK && pcm == nullptr &&
-              frames == 0);
-        free(copy);
-    }
-    uint32_t state = 0x1234567u;
-    for (int round = 0; round < 4000; ++round) {
-        uint8_t *copy = hostile_exact(wav, sizeof wav);
-        for (int k = 0; k < 1 + round % 4; ++k)
-            copy[hostile_next(&state) % sizeof wav] = (uint8_t)hostile_next(&state);
-        if (S_MidiWavDecode(copy, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK) {
-            CHECK(pcm != nullptr && frames > 0 && frames <= sizeof wav / 2 && rate >= 4000 &&
-                  rate <= 96000);
-            free(pcm);
-        }
-        free(copy);
-    }
-}
-
 static void songs_survive_cuts_and_noise(void) {
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(nullptr, 1, &song) == MOTECH_ERR_INVALID);
@@ -270,7 +235,6 @@ static void songs_survive_cuts_and_noise(void) {
         }
         free(copy);
     }
-    CHECK(S_MidiEventCount(nullptr) == 0 && S_MidiLengthTicks(nullptr) == 0);
     CHECK(!S_MidiSongHasBank(nullptr));
     S_MidiSongSetBank(nullptr, bank);
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
@@ -406,8 +370,6 @@ static void events_without_a_host_refuse(void) {
     bad.player = 0;
     bad.position[1] = NAN;
     CHECK(S_EventPlay(1, &bad, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(1, NAN, &flat, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(S_EventAnim(1, 1.0f, nullptr, nullptr) == MOTECH_ERR_INVALID);
     CHECK(S_EventPlay(1, &flat, nullptr) == MOTECH_ERR_CONTRACT);
     CHECK(S_EventStop(0) == MOTECH_ERR_NOT_FOUND &&
           S_EventStop(UINT32_MAX) == MOTECH_ERR_NOT_FOUND);
@@ -434,7 +396,6 @@ int main(void) {
     voices_take_the_extremes(volume);
     voice_slots_and_the_command_ring_fill_and_recover(volume);
     reverb_split_stays_on_the_quarter_circle();
-    wav_files_survive_every_cut();
     songs_survive_cuts_and_noise();
     banks_refuse_damage();
     pitch_steps_clamp_at_the_ends_of_the_range();

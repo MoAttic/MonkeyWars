@@ -66,7 +66,6 @@ static void mix_scenario(Det *det, int poison, uint32_t index) {
         audible += out[i] != 0;
     Test_Check(audible > SECOND / 2, "the mix is not silent");
     det_u64(det, S_MixerActiveVoices(mixer));
-    det_u64(det, S_MixerMusicActive(mixer));
     S_MixerDestroy(mixer);
     S_MidiBankFree(bank);
     motech_cvar_registry_destroy(cvars);
@@ -78,8 +77,6 @@ static void midi_scenario(Det *det, int poison, uint32_t index) {
     S_MidiSong *song = nullptr;
     Test_Check(S_MidiParse(song_file, sizeof song_file, &song) == MOTECH_OK, "the song parses");
     S_MidiSongSetBank(song, bank);
-    det_u64(det, S_MidiEventCount(song));
-    det_u64(det, S_MidiLengthTicks(song));
     S_MidiPlayer *player = S_MidiPlayerCreate(RATE);
     Test_Check(player && S_MidiPlayerStart(player, song, false) == MOTECH_OK, "the player starts");
     static float mix[2 * SECOND], send[SECOND];

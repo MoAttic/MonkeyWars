@@ -52,13 +52,6 @@ const MoTechAudioOutputApi *S_OutputApi(const S_Output *output);
 MoTechAudioOutputConfig S_OutputConfig(const S_Output *output);
 
 /**
- * Gives the stream of the backend.
- * @param output The backend.
- * @return The open stream, or null when no device could be opened again after a refused apply.
- */
-const S_OutSdl *S_OutputStream(const S_Output *output);
-
-/**
  * Gives the speaker layouts a device of a channel count renders.
  * @param channels The channels the system reports for the device.
  * @return Bit 1u << layout for every MoTechSpeakerLayout.

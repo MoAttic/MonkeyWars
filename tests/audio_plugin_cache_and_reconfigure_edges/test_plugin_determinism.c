@@ -12,6 +12,10 @@
 #include "edge_host.h"
 #include "motech/status.h"
 
+static const MoTechAudioApi *audio_api(void) {
+    return S_Plugin().api;
+}
+
 constexpr size_t RATE = 22050;
 constexpr size_t BLOCK = 1024;
 
@@ -125,7 +129,7 @@ static uint64_t run(unsigned hz, uint8_t fill) {
         const size_t frames = end - frame;
         CHECK(frames > 0 && frames <= BLOCK);
         memset(out, fill, sizeof out);
-        CHECK(S_AudioApi()->mix_frames(S_AudioApi()->self, out, frames) == (int)frames);
+        CHECK(audio_api()->mix_frames(audio_api()->self, out, frames) == (int)frames);
         hash(out, frames * 2 * sizeof out[0]);
         for (size_t i = 0; i < frames * 2; i++)
             sounding += out[i] != 0;

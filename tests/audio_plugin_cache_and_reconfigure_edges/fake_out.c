@@ -26,7 +26,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     fake_out.channels = config->channels;
     fake_out.spatial = config->spatial;
     fake_out.frames = config->frames;
-    fake_out.gain = 1.0f;
+    fake_out.gain = config->muted ? 0.0f : 1.0f;
     if (fake_out.refuse) {
         fake_out.refuse--;
         last_error = fake_out.error ? fake_out.error : "";
@@ -65,10 +65,6 @@ int S_OutSdlStatus(const S_OutSdl *device) {
     return device ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 
-int S_OutSdlChannels(const S_OutSdl *device) {
-    return device ? device->channels : 0;
-}
-
 int S_OutSdlNativeChannels(const S_OutSdl *device) {
     if (!device)
         return 0;
@@ -80,8 +76,4 @@ int S_OutSdlSetGain(S_OutSdl *device, float gain) {
         return MOTECH_ERR_INVALID;
     fake_out.gain = gain;
     return MOTECH_OK;
-}
-
-float S_OutSdlGain(const S_OutSdl *device) {
-    return device ? fake_out.gain : -1.0f;
 }

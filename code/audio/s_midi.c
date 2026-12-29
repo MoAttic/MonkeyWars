@@ -211,94 +211,6 @@ static uint32_t le32(const uint8_t *p)
 }
 
 /**
- * Tells whether a file starts as a WAV file does.
- *
- * @param b The file bytes.
- * @param size The byte count.
- * @return True for the head of a WAV file.
- */
-static bool wav_headed(const uint8_t *b, size_t size)
-{
-    return size >= 12 && memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WAVE", 4) == 0;
-}
-
-/**
- * Reads a fmt chunk.
- *
- * @param chunk Its first 16 bytes.
- * @param rate Receives the sample rate.
- * @return True for mono 16 bit PCM of a rate the bank plays.
- */
-static bool wav_format(const uint8_t *chunk, uint32_t *rate)
-{
-    *rate = le32(chunk + 4);
-    const bool mono16 = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16;
-    return mono16 && *rate >= BANK_MIN_RATE && *rate <= BANK_MAX_RATE;
-}
-
-/**
- * Copies the samples of a data chunk.
- *
- * @param chunk Its bytes.
- * @param count The sample count.
- * @return A malloc'd buffer, or null without memory.
- */
-static int16_t *wav_samples(const uint8_t *chunk, size_t count)
-{
-    int16_t *out = malloc(count * sizeof *out);
-    for (size_t i = 0; out && i < count; i++)
-        out[i] = (int16_t)le16(chunk + 2 * i);
-    return out;
-}
-
-/**
- * Decodes a mono 16 bit PCM WAV file.
- *
- * @param wav The file bytes.
- * @param size The byte count.
- * @param pcm Receives a malloc'd buffer.
- * @param frames Receives the sample count.
- * @param rate Receives the sample rate of the fmt chunk.
- * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
- */
-int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames, uint32_t *rate)
-{
-    const bool asked = pcm && frames && rate;
-    if (!wav || !asked)
-        return MOTECH_ERR_INVALID;
-    *pcm = nullptr;
-    *frames = 0;
-    *rate = 0;
-    const uint8_t *b = wav;
-    if (!wav_headed(b, size))
-        return MOTECH_ERR_FORMAT;
-    bool fmt_ok = false;
-    uint32_t fmt_rate = 0;
-    for (size_t at = 12; at <= size && size - at >= 8;) {
-        const uint8_t *chunk = b + at + 8;
-        const size_t len = le32(b + at + 4);
-        if (len > size - at - 8)
-            return MOTECH_ERR_FORMAT;
-        if (memcmp(b + at, "fmt ", 4) == 0) {
-            if (len < 16)
-                return MOTECH_ERR_FORMAT;
-            fmt_ok = wav_format(chunk, &fmt_rate);
-        } else if (memcmp(b + at, "data", 4) == 0) {
-            if (!fmt_ok || len < 2)
-                return MOTECH_ERR_FORMAT;
-            *pcm = wav_samples(chunk, len / 2);
-            if (!*pcm)
-                return MOTECH_ERR_NOMEM;
-            *frames = len / 2;
-            *rate = fmt_rate;
-            return MOTECH_OK;
-        }
-        at += 8 + len + (len & 1u);
-    }
-    return MOTECH_ERR_FORMAT;
-}
-
-/**
  * Frees a bank.
  *
  * @param bank The bank, may be null.
@@ -1009,28 +921,6 @@ void S_MidiFree(S_MidiSong *song)
         free(song->tracks[i].events);
     free(song->tracks);
     free(song);
-}
-
-/**
- * Counts the events of a song.
- *
- * @param song The song.
- * @return The number of events of every track, a note and its end counted once.
- */
-size_t S_MidiEventCount(const S_MidiSong *song)
-{
-    return song ? song->event_count : 0;
-}
-
-/**
- * Gives the length of a song.
- *
- * @param song The song.
- * @return The length in ticks.
- */
-uint32_t S_MidiLengthTicks(const S_MidiSong *song)
-{
-    return song ? song->length : 0;
 }
 
 /**

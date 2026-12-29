@@ -6,22 +6,32 @@
 #include <string.h>
 
 #include "audio/s_events.h"
+#include "audio/s_log.h"
 #include "audio/s_midi.h"
 #include "audio/s_mixer.h"
 #include "audio/s_output.h"
+#include "audio/s_resample.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 
 /* The mixer runs at the cartridge synth's own rate, and the SDL stream resamples to the device. Each
  * cartridge sample then plays one frame for one frame at its recorded pitch, with no image of it above its own band. */
 constexpr uint32_t OUTPUT_RATE = 22050;
-constexpr size_t CACHE_MAX = 256;
+constexpr size_t CACHE_FIRST_ROOM = 256;
 constexpr size_t CACHE_PATH = 128;
 
 typedef struct CachedSound {
     char path[CACHE_PATH];
     MoTechPcm pcm;
+    size_t source_frames; /* of the file, which loop points count in */
+    uint32_t source_rate;
 } CachedSound;
+
+/* A growing list of sounds. Each sound is a heap entry of its own, so its address holds while the list grows. */
+typedef struct SoundList {
+    CachedSound **items;
+    size_t count, room;
+} SoundList;
 
 /* The instruments of one additive pack. */
 typedef struct PackBank {
@@ -38,25 +48,11 @@ typedef struct AudioState {
     S_MidiBank *music_bank; /* the cartridge instruments, loaded when the first song plays */
     size_t pack_bank_count;
     PackBank *pack_banks; /* one for each pack whose music played */
-    size_t cached;
-    CachedSound *cache[CACHE_MAX];
-    size_t retired_count; /* flushed sounds that voices may still play, freed once no voice plays */
-    CachedSound *retired[CACHE_MAX];
+    SoundList cache;
+    SoundList retired; /* flushed sounds that voices may still play, freed once no voice plays */
 } AudioState;
 
 static AudioState state;
-
-/**
- * Sends a message to the host log.
- *
- * @param level The MoTechLogLevel.
- * @param text The message.
- */
-static void log_line(int level, const char *text)
-{
-    if (state.host && state.host->log)
-        state.host->log(state.host, level, text);
-}
 
 /**
  * Resolves the mixer of a table call.
@@ -156,54 +152,113 @@ MoTechPluginInfo S_Plugin(void)
 }
 
 /**
- * Returns the audio table.
+ * Makes room in a list.
  *
- * @return The static MoTechAudioApi.
+ * @param list The list.
+ * @param count The entries it has to hold.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
-const MoTechAudioApi *S_AudioApi(void)
+static int list_reserve(SoundList *list, size_t count)
 {
-    return &audio_api;
+    if (count <= list->room)
+        return MOTECH_OK;
+    size_t room = list->room ? list->room : CACHE_FIRST_ROOM;
+    while (room < count)
+        room *= 2;
+    CachedSound **items = (CachedSound **)realloc((void *)list->items, room * sizeof *items);
+    if (!items)
+        return MOTECH_ERR_NOMEM;
+    list->items = items;
+    list->room = room;
+    return MOTECH_OK;
+}
+
+/** Releases every sound of a list and keeps its room. */
+static void list_clear(SoundList *list)
+{
+    for (size_t i = 0; i < list->count; i++) {
+        motech_pcm_release(&list->items[i]->pcm);
+        free(list->items[i]);
+    }
+    list->count = 0;
+}
+
+/** Releases a list and its sounds. */
+static void list_free(SoundList *list)
+{
+    list_clear(list);
+    free((void *)list->items);
+    *list = (SoundList){0};
+}
+
+/**
+ * Reads and decodes a WAV of the pack, taking a sound above the mixer rate down to it.
+ *
+ * @param path The virtual pack path.
+ * @param slot Receives the sound.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int load_wav(const char *path, CachedSound *slot)
+{
+    void *data = nullptr;
+    size_t size = 0;
+    int rc = state.host->pack_read(state.host, path, &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    rc = motech_audio_wav_load(data, size, &slot->pcm);
+    state.host->pack_free(state.host, data);
+    if (rc != MOTECH_OK)
+        return rc;
+    slot->source_frames = slot->pcm.frames;
+    slot->source_rate = slot->pcm.sample_rate;
+    if (slot->pcm.sample_rate > OUTPUT_RATE)
+        rc = S_ResampleDown(&slot->pcm, OUTPUT_RATE);
+    return rc;
 }
 
 /**
  * Looks up or loads a WAV into the cache.
  *
  * @param path The virtual pack path.
- * @param out Receives the cached PCM.
+ * @param out Receives the cached sound.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int cache_wav(const char *path, const MoTechPcm **out)
+static int cache_wav(const char *path, const CachedSound **out)
 {
-    for (size_t i = 0; i < state.cached; i++) {
-        if (strcmp(state.cache[i]->path, path) == 0) {
-            *out = &state.cache[i]->pcm;
+    for (size_t i = 0; i < state.cache.count; i++) {
+        if (strcmp(state.cache.items[i]->path, path) == 0) {
+            *out = state.cache.items[i];
             return MOTECH_OK;
         }
     }
     if (strlen(path) >= CACHE_PATH)
         return MOTECH_ERR_INVALID;
-    if (state.cached == CACHE_MAX)
-        return MOTECH_ERR_FULL;
-    void *data = nullptr;
-    size_t size = 0;
-    const int rc = state.host->pack_read(state.host, path, &data, &size);
+    int rc = list_reserve(&state.cache, state.cache.count + 1);
     if (rc != MOTECH_OK)
         return rc;
     CachedSound *slot = calloc(1, sizeof *slot);
-    if (!slot) {
-        state.host->pack_free(state.host, data);
+    if (!slot)
         return MOTECH_ERR_NOMEM;
-    }
-    const int decoded = motech_audio_wav_load(data, size, &slot->pcm);
-    state.host->pack_free(state.host, data);
-    if (decoded != MOTECH_OK) {
+    rc = load_wav(path, slot);
+    if (rc != MOTECH_OK) {
+        motech_pcm_release(&slot->pcm);
         free(slot);
-        return decoded;
+        return rc;
     }
     memcpy(slot->path, path, strlen(path) + 1); /* its length was checked above */
-    state.cache[state.cached++] = slot;
-    *out = &slot->pcm;
+    state.cache.items[state.cache.count++] = slot;
+    *out = slot;
     return MOTECH_OK;
+}
+
+int S_CacheLoad(const char *wav_path)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!wav_path || !wav_path[0])
+        return MOTECH_ERR_INVALID;
+    const CachedSound *sound = nullptr;
+    return cache_wav(wav_path, &sound);
 }
 
 /**
@@ -222,11 +277,12 @@ int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan
         return MOTECH_ERR_CONTRACT;
     if (!wav_path || !wav_path[0])
         return MOTECH_ERR_INVALID;
-    const MoTechPcm *pcm = nullptr;
-    const int rc = cache_wav(wav_path, &pcm);
+    const CachedSound *sound = nullptr;
+    const int rc = cache_wav(wav_path, &sound);
     if (rc != MOTECH_OK)
         return rc;
-    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = loop};
+    const MoTechPlayDesc desc = {
+        .pcm = &sound->pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = loop};
     return S_MixerPlay(state.mixer, &desc);
 }
 
@@ -237,7 +293,7 @@ int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan
  * @param audio_class The MoTechAudioClass.
  * @param gain The linear gain.
  * @param pan The pan.
- * @param loop_start The first frame of the loop.
+ * @param loop_start The first frame of the loop, at the rate of the file.
  * @param loop_end The frame after the last one of the loop.
  * @return A voice id or a negative MoTechStatus.
  */
@@ -248,12 +304,17 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
         return MOTECH_ERR_CONTRACT;
     if (!wav_path || !wav_path[0])
         return MOTECH_ERR_INVALID;
-    const MoTechPcm *pcm = nullptr;
-    const int rc = cache_wav(wav_path, &pcm);
+    const CachedSound *sound = nullptr;
+    const int rc = cache_wav(wav_path, &sound);
     if (rc != MOTECH_OK)
         return rc;
-    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = true};
-    return S_MixerPlayLoop(state.mixer, &desc, loop_start, loop_end);
+    if (loop_end > sound->source_frames)
+        return MOTECH_ERR_INVALID;
+    const MoTechPlayDesc desc = {
+        .pcm = &sound->pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = true};
+    return S_MixerPlayLoop(state.mixer, &desc,
+                           (uint32_t)S_ResampleFrame(loop_start, sound->source_rate, sound->pcm.sample_rate),
+                           (uint32_t)S_ResampleFrame(loop_end, sound->source_rate, sound->pcm.sample_rate));
 }
 
 /**
@@ -372,9 +433,19 @@ static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_
     int rc = state.host->pack_read(state.host, path, &data, &size);
     if (rc != MOTECH_OK)
         return rc;
-    rc = S_MidiWavDecode(data, size, pcm, frames, rate);
+    MoTechPcm wav;
+    rc = motech_audio_wav_load(data, size, &wav);
     state.host->pack_free(state.host, data);
-    return rc;
+    if (rc != MOTECH_OK)
+        return rc;
+    if (wav.channels != 1) {
+        motech_pcm_release(&wav);
+        return MOTECH_ERR_FORMAT;
+    }
+    *pcm = wav.samples; /* the bank takes the buffer and frees it */
+    *frames = wav.frames;
+    *rate = wav.sample_rate;
+    return MOTECH_OK;
 }
 
 /**
@@ -431,6 +502,22 @@ static int pack_bank(const char *pack, const S_MidiBank **bank)
     return MOTECH_OK;
 }
 
+/** Loads the bank of the cartridge's music when it is not there yet. */
+static int cartridge_bank(void)
+{
+    return state.music_bank ? MOTECH_OK : load_music_bank("data/music/bank.bin", nullptr, &state.music_bank);
+}
+
+int S_MusicLoad(const char *pack)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!pack)
+        return cartridge_bank();
+    const S_MidiBank *bank = nullptr;
+    return pack_bank(pack, &bank);
+}
+
 /**
  * Starts a MIDI song on a bank.
  *
@@ -477,11 +564,9 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms)
         return MOTECH_ERR_CONTRACT;
     if (!midi_path || !midi_path[0])
         return MOTECH_ERR_INVALID;
-    if (!state.music_bank) {
-        const int rc = load_music_bank("data/music/bank.bin", nullptr, &state.music_bank);
-        if (rc != MOTECH_OK)
-            return rc;
-    }
+    const int rc = cartridge_bank();
+    if (rc != MOTECH_OK)
+        return rc;
     return play_song(state.music_bank, midi_path, gain, loop, fade_ms);
 }
 
@@ -653,8 +738,8 @@ int S_Open(const MoTechHost *host)
     if (rc != MOTECH_OK) {
         char line[320];
         if (!Com_Format(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError()))
-            log_line(MOTECH_LOG_ERROR, "audio: the next line is cut short");
-        log_line(MOTECH_LOG_ERROR, line);
+            S_HostLog(host, MOTECH_LOG_ERROR, "audio: the next line is cut short");
+        S_HostLog(host, MOTECH_LOG_ERROR, line);
         S_Close();
         return rc;
     }
@@ -716,32 +801,28 @@ MoTechAudioOptions *S_Options(void)
  */
 static void release_retired(void)
 {
-    if (!state.retired_count || (state.mixer && S_MixerActiveVoices(state.mixer) > 0))
+    if (!state.retired.count || (state.mixer && S_MixerActiveVoices(state.mixer) > 0))
         return;
-    for (size_t i = 0; i < state.retired_count; i++) {
-        motech_pcm_release(&state.retired[i]->pcm);
-        free(state.retired[i]);
-    }
-    state.retired_count = 0;
+    list_clear(&state.retired);
 }
 
 /**
  * Flushes the decoded sound cache so the next play reads the sound from the mounted packs again. A voice that is playing
  * keeps its old sound until it ends: the sound is retired and freed once no voice plays.
  *
- * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or MOTECH_ERR_FULL when voices still borrow so many
- * retired sounds that the retired list cannot take more.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or MOTECH_ERR_NOMEM with the cache unchanged.
  */
 int S_CacheFlush(void)
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
     release_retired();
-    if (state.retired_count + state.cached > CACHE_MAX)
-        return MOTECH_ERR_FULL;
-    for (size_t i = 0; i < state.cached; i++)
-        state.retired[state.retired_count++] = state.cache[i];
-    state.cached = 0;
+    const int rc = list_reserve(&state.retired, state.retired.count + state.cache.count);
+    if (rc != MOTECH_OK)
+        return rc;
+    for (size_t i = 0; i < state.cache.count; i++)
+        state.retired.items[state.retired.count++] = state.cache.items[i];
+    state.cache.count = 0;
     release_retired();
     return MOTECH_OK;
 }
@@ -765,15 +846,7 @@ void S_Close(void)
     free(state.pack_banks);
     state.pack_banks = nullptr;
     state.pack_bank_count = 0;
-    for (size_t i = 0; i < state.cached; i++) {
-        motech_pcm_release(&state.cache[i]->pcm);
-        free(state.cache[i]);
-    }
-    state.cached = 0;
-    for (size_t i = 0; i < state.retired_count; i++) {
-        motech_pcm_release(&state.retired[i]->pcm);
-        free(state.retired[i]);
-    }
-    state.retired_count = 0;
+    list_free(&state.cache);
+    list_free(&state.retired);
     state.host = nullptr;
 }

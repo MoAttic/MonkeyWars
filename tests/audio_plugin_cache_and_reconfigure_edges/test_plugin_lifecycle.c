@@ -12,6 +12,10 @@
 #include "fake_out.h"
 #include "motech/status.h"
 
+static const MoTechAudioApi *audio_api(void) {
+    return S_Plugin().api;
+}
+
 static int calloc_countdown; /* the calloc that fails, counted from 1, 0 for none */
 
 /* the two names --wrap=calloc links by */
@@ -28,7 +32,7 @@ void *counted_calloc(size_t count, size_t size) {
 }
 
 static void check_closed(void) {
-    const MoTechAudioApi *api = S_AudioApi();
+    const MoTechAudioApi *api = audio_api();
     int16_t block[8] = {0};
     const MoTechPlayDesc desc = {0};
     CHECK(api->play_pcm(api->self, &desc) == MOTECH_ERR_CONTRACT);
@@ -55,11 +59,11 @@ static void check_closed(void) {
 
 static void check_descriptor(void) {
     const MoTechPluginInfo info = S_Plugin();
-    CHECK(info.kind == MOTECH_PLUGIN_AUDIO && info.api == S_AudioApi() &&
+    CHECK(info.kind == MOTECH_PLUGIN_AUDIO && info.api != nullptr &&
           info.api_size == sizeof(MoTechAudioApi));
     CHECK(strcmp(info.name, "monkeywars.audio") == 0);
     CHECK(motech_table_check(&info.table, sizeof info) == MOTECH_OK);
-    CHECK(motech_audio_api_complete(S_AudioApi()));
+    CHECK(motech_audio_api_complete(audio_api()));
 }
 
 /** A refused open leaves the plugin closed, with no device left. */
@@ -159,14 +163,14 @@ static void check_output(void) {
     S_Output *output = nullptr;
     int context = 0;
     CHECK(S_OutputOpen(nullptr, 22050, silence, &context) == MOTECH_ERR_INVALID);
-    CHECK(!S_OutputApi(nullptr) && !S_OutputStream(nullptr));
+    CHECK(!S_OutputApi(nullptr));
     S_OutputClose(nullptr);
     calloc_countdown = 1;
     CHECK(S_OutputOpen(&output, 22050, silence, &context) == MOTECH_ERR_NOMEM && !output);
     CHECK(fake_out.opens == 0);
 
     CHECK(S_OutputOpen(&output, 22050, silence, &context) == MOTECH_OK && output);
-    CHECK(fake_out.pull == silence && fake_out.context == &context && S_OutputStream(output));
+    CHECK(fake_out.pull == silence && fake_out.context == &context);
     const MoTechAudioOutputApi *api = S_OutputApi(output);
     const MoTechAudioOutputConfig first = {"auto", MOTECH_SPEAKERS_AUTO, false,
                                            MOTECH_AUDIO_LATENCY_BALANCED};
@@ -216,15 +220,15 @@ static void check_output(void) {
     const MoTechAudioOutputConfig other = {"speakers", MOTECH_SPEAKERS_SURROUND71, false,
                                            MOTECH_AUDIO_LATENCY_SAFE};
     CHECK(api->apply(api->self, &other) == MOTECH_ERR_IO);
-    CHECK(in_force(output, phones, 2, 256) && S_OutputStream(output) && fake_out.live == 1);
+    CHECK(in_force(output, phones, 2, 256) && fake_out.live == 1);
     CHECK(fake_out.gain == 0.0f);
 
     /* when the previous output does not come back either there is no stream, until one opens */
     fake_out.refuse = 2;
     CHECK(api->apply(api->self, &other) == MOTECH_ERR_IO);
-    CHECK(!S_OutputStream(output) && fake_out.live == 0);
+    CHECK(fake_out.live == 0);
     CHECK(api->set_muted(api->self, false) == MOTECH_ERR_INVALID);
-    CHECK(api->apply(api->self, phones) == MOTECH_OK && S_OutputStream(output));
+    CHECK(api->apply(api->self, phones) == MOTECH_OK);
     CHECK(in_force(output, phones, 2, 256) && fake_out.live == 1 && fake_out.gain == 0.0f);
     CHECK(api->set_muted(api->self, false) == MOTECH_OK && fake_out.gain == 1.0f);
 

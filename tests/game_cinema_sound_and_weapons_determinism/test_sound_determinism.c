@@ -210,7 +210,7 @@ static void play_step(int step, unsigned char poison, uint32_t *last) {
     source.player = step % 5 - 1;
     source.spatial = step % 6 != 0;
     source.ui = false;
-    digest_u32((uint32_t)S_EventAnim(cue, 0.5f, &source, &voice));
+    digest_u32((uint32_t)S_EventPlay(cue, &source, &voice));
     if (*last != 0) {
         digest_u32((uint32_t)S_EventSet(*last, &source));
         digest_u32(G_SoundVoicePlays(*last, cue));

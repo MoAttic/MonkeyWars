@@ -95,6 +95,10 @@ int S_MusicEnd(void) {
     s_playing = 0;
     return MOTECH_OK;
 }
+int S_EventsPreload(void) {
+    return MOTECH_OK;
+}
+
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     (void)cue;
     (void)source;

@@ -332,8 +332,47 @@ static void beside_a_track(void)
     Test_Check(a.kind == MWUI_ACT_NONE, "a press on the words of a slider sets no level");
 }
 
+/* A drag across a button that swipes turns once for each width of it, hovers nothing and presses nothing. A short one is a
+ * press as on any button. */
+static void swipes(void)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = YES, .swipes = 1}, {.kind = MWUI_BUTTON, .id = NO}};
+    static const MwuiNode page = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    float x = 0, y = 0, other_x = 0, other_y = 0;
+    centre(b, n, YES, &x, &y);
+    centre(b, n, NO, &other_x, &other_y);
+    const float wide = box_of(b, n, YES)->rect.x1 - box_of(b, n, YES)->rect.x0;
+
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, x, y);
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_MOVE, other_x, other_y);
+    Test_Check(a.kind == MWUI_ACT_NONE, "a move under a swipe press hovers nothing");
+    a = point(&nav, b, n, MOTECH_POINTER_MOVE, x - wide, y);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == YES && a.delta == -1, "a drag of a width to the left turns on");
+    a = point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.delta == 1, "and back to the right turns back");
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x, y);
+    Test_Check(a.kind == MWUI_ACT_NONE, "letting a swipe go presses nothing");
+
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, x, y);
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x + wide, y);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.delta == 1, "a swipe with no move between still turns");
+
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, x, y);
+    a = point(&nav, b, n, MOTECH_POINTER_RELEASE, x + 0.25f * wide, y);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == YES, "a short drag is a press");
+
+    (void)point(&nav, b, n, MOTECH_POINTER_PRESS, other_x, other_y);
+    a = point(&nav, b, n, MOTECH_POINTER_MOVE, x, y);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == YES, "a press on any other button swipes nothing");
+}
+
 int main(void)
 {
+    swipes();
     near_a_row();
     left_arrow_and_the_rest();
     beside_a_track();

@@ -50,6 +50,10 @@ typedef struct {
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
     int events;                 /* the MWUI_EVENT_* bits of a focus that moved and of what a row counts as, until taken */
     bool dragging;              /* a press set a slider and has not let go yet */
+    int swipe_id;               /* the button that swipes under a press not let go yet, 0 for none */
+    float swipe_from;           /* the x the next answer of that swipe is counted from */
+    float swipe_step;           /* how far from there it is */
+    bool swiped;                /* that press answered a turn, so letting it go presses nothing */
 } MwuiNav;
 
 /* Answers the events the input raised since the last call and clears them. */

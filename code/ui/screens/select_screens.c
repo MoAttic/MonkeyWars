@@ -14,14 +14,18 @@
  *
  * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them those of the pack
  * characters the grid has no square to spare for (select_slots.h). A window that holds every column shows them around the
- * grid. A narrower one shows part of the ring, which turns with the cursors, the arrows, the track and the wheel.
+ * grid with nothing to turn it. A narrower one shows part of the ring to all players at once. It turns with the cursors, the
+ * chevrons at its sides, the pips under it, the wheel and a swipe, and a pin at its edge stands for each seat past it. The
+ * bay of a seated player always names the character of the seat.
  *
  * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
  * steel, the rack, the badge of the player and the 3D box all follow the one width it holds.
  */
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "motech/status.h"
@@ -355,6 +359,81 @@ static void add_costume_pips(PageNodes *page, int seat, MwuiCells bay, int worn,
     }
 }
 
+/** The nameplate of a bay: its lines and their rows, the most letters of a line and the longest name that is not split. */
+enum { NAME_LINES = 2, NAME_ROWS = 9, NAME_LETTERS = 12, NAME_WHOLE = 8 };
+/** The colour and the alpha of the plate behind the name. */
+enum { NAME_PLATE = 0x0B0D11, NAME_PLATE_ALPHA = 215 };
+
+/** The words of the lines of one nameplate, each a literal text key. */
+typedef struct NameLines {
+    int count;
+    char line[NAME_LINES][NAME_LETTERS + 2];
+} NameLines;
+
+/**
+ * Writes one line of a nameplate in capitals, cut to the letters a line holds.
+ * @param lines Receives it.
+ * @param from The first letter.
+ * @param length The letters.
+ */
+static void name_line(NameLines *lines, const char *from, size_t length) {
+    char *line = lines->line[lines->count++];
+    const size_t kept = length < NAME_LETTERS ? length : NAME_LETTERS;
+    line[0] = MWUI_LITERAL_PREFIX;
+    for (size_t i = 0; i < kept; i++) {
+        line[i + 1] = (char)toupper((unsigned char)from[i]);
+    }
+    line[kept + 1] = '\0';
+}
+
+/**
+ * Parts a name into the lines of a nameplate. A long name of several words breaks at the space that leaves its longer line
+ * the shortest, so its letters stay large on a narrow bay.
+ * @param lines Receives them, none for an empty name.
+ * @param name The name.
+ */
+static void name_lines(NameLines *lines, const char *name) {
+    const size_t length = strlen(name);
+    size_t cut = 0, longest = length;
+    for (size_t i = 1; length > NAME_WHOLE && i + 1 < length; i++) {
+        const size_t left = i, right = length - i - 1;
+        const size_t longer = left > right ? left : right;
+        if (name[i] == ' ' && longer < longest) {
+            cut = i;
+            longest = longer;
+        }
+    }
+    lines->count = 0;
+    if (length > 0) {
+        name_line(lines, name, cut > 0 ? cut : length);
+    }
+    if (cut > 0) {
+        name_line(lines, name + cut + 1, length - cut - 1);
+    }
+}
+
+/**
+ * Adds the nameplate of a seat along the foot of its bay.
+ * @param page The page.
+ * @param seat The seat.
+ * @param bay The bay.
+ * @param lines The words.
+ */
+static void add_nameplate(PageNodes *page, int seat, MwuiCells bay, const NameLines *lines) {
+    if (lines->count == 0) {
+        return;
+    }
+    const float high = (float)(NAME_ROWS * lines->count + 2);
+    const MwuiCells plate = {bay.x, bay.y + bay.h - high, bay.w, high};
+    const MwuiGrow grow = bay_grow(seat, page->gives);
+    add_seat(page, seat, (MwuiNode){.kind = MWUI_FILL, .rgb = NAME_PLATE, .alpha = NAME_PLATE_ALPHA, .grow = grow, .cells = plate});
+    for (int i = 0; i < lines->count; i++) {
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = lines->line[i], .bare = 1, .thin = 1,
+                                        .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .grow = grow,
+                                        .cells = {plate.x + 1, plate.y + 1 + (float)(NAME_ROWS * i), plate.w - 2, NAME_ROWS}});
+    }
+}
+
 /**
  * Adds the part of the racks of a side that the bays beside them leave free: the whole racks beside bays as wide as the
  * cartridge's, and less of them while the bays slide over them.
@@ -539,10 +618,18 @@ static const SelectSquare k_random = {SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW};
 /** The corner of the portrait grid, its columns and rows, and the frame around the portrait in a square of it. */
 enum { GRID_X = 91, GRID_Y = 8, GRID_COLUMNS = 3, GRID_ROWS = 6, GRID_FRAME = 2, GRID_ALPHA = 80 };
 static_assert(GRID_COLUMNS == SELECT_RING_HOME && GRID_ROWS == SELECT_RING_ROWS, "the ring turns the grid");
-/** The top of the arrows of the ring, the box of a pin and the rows from the pin of a seat to the next. */
-enum { ARROW_Y = 102, PIN_WIDTH = 3, PIN_HEIGHT = 6, PIN_STEP = 7 };
-/** The colours of the ring track, as 0xRRGGBB. */
-enum { TRACK_LIT = 0xF2C14E, TRACK_DARK = 0x565B63 };
+/** A chevron of the ring: its top, its rows and the cells of each, the width of its stroke and how far its tip stands out. */
+enum { CHEVRON_TOP = 96, CHEVRON_ROWS = 12, CHEVRON_ROW = 2, CHEVRON_STROKE = 4, CHEVRON_REACH = 4 };
+/** The box of a chevron, with a cell around it for its plate, and how far it stands from the outer column. */
+enum { CHEVRON_WIDE = CHEVRON_STROKE + CHEVRON_REACH + 2, CHEVRON_HIGH = CHEVRON_ROWS * CHEVRON_ROW + 4, CHEVRON_GAP = 1 };
+/** The box of a pin, its bar on the side it points to and the rows from the pin of a seat to the next. */
+enum { PIN_WIDTH = 13, PIN_HEIGHT = 8, PIN_BAR = 3, PIN_STEP = 8 };
+/** The rows the pips of the ring track stand in under the grid, the most cells from one to the next and their sides. */
+enum { TRACK_Y = 212, TRACK_HIGH = 10, PIP_PITCH = 12, PIP_LIT = 7, PIP_DARK = 5 };
+/** The colours of the ring track and the chevrons, as 0xRRGGBB. */
+enum { TRACK_LIT = 0xF2C14E, TRACK_DARK = 0x767C86 };
+/** The alpha of the plate behind a chevron. */
+enum { CHEVRON_PLATE_ALPHA = 190 };
 
 /* The words of each strap and, in its round socket, the keycap of the input that presses it. */
 static const MwuiNode k_character_strap_left[] = {
@@ -653,8 +740,9 @@ enum {
 /** The alpha of the portrait of a character that may not be chosen here. */
 enum { SHUT_ALPHA = 70 };
 
-/** The title under the grid. It widens with the page, so a long title has room. */
-static const MwuiCells k_pack_title = {91, 212, 102, 10};
+/** The title under the grid, and over it while the pips of a ring stand under it. It widens with the page, so a long title has
+ * room. */
+static const MwuiCells k_pack_title = {91, 212, 102, 10}, k_ring_title = {91, 0, 102, 8};
 /** The row of the costume button, and the rows of a column from the one beside it outward. */
 static const int k_strap_rows[SELECT_RING_ROWS] = {3, 2, 4, 1, 5, 0};
 
@@ -949,6 +1037,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     static Unseen unseen;
     static PageNodes page;
     bool faded = false;
+    const bool turns = window.shown < window.columns;
     page.count = 0;
     unseen.count = 0;
     for (int i = 0; i < window.shown * SELECT_RING_ROWS; i++) {
@@ -976,7 +1065,8 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         const MwuiCells at = portrait_cells(slot, square.row);
         steps[i] = cell_step(state, square);
         add(&page, grid_picture(portrait, at));
-        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = cell_id(cell), .bare = 1, .wheels = 1, .step = &steps[i], .cells = at});
+        add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = cell_id(cell), .bare = 1, .wheels = 1, .swipes = turns, .step = &steps[i],
+                              .cells = at});
         add_unseen(&page, &unseen, state, window, steps[i].left);
         add_unseen(&page, &unseen, state, window, steps[i].right);
     }
@@ -1005,22 +1095,24 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     if (line != nullptr) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = line, .bare = 1, .thin = 1,
                               .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_SPAN,
-                              .cells = k_pack_title});
+                              .cells = turns ? k_ring_title : k_pack_title});
     }
     return page_of(&page);
 }
 
 /**
- * Adds a pin for each seat whose character is past the window: a mark in the colour of the player in its row, at the edge
- * with the shorter way to it.
+ * Adds a pin for each seat whose cursor is past the window: the number of the player and a bar in its colour, stuck to the
+ * edge with the shorter way to it, in the row of its square.
  * @param page The page.
  * @param state The select state.
  * @param window The window.
  */
 static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow window) {
+    static const char *const numbers[UI_SELECT_PLAYERS] = {"=1", "=2", "=3", "=4"};
     const int last = window.first + window.shown - 1;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const int cell = state->seat[i].seated ? id_cell(seat_character(state, i)) : -1;
+        const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
+        const int cell = !state->seat[i].seated ? -1 : asks ? CELL_RANDOM : id_cell(seat_character(state, i));
         int slot = 0;
         if (cell < 0 || SelectRing_Slot(window, cell_square(cell).column, &slot)) {
             continue;
@@ -1028,47 +1120,70 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
         const SelectSquare at = cell_square(cell);
         const bool right = SelectRing_Wrap(at.column - window.turn - last, window.columns) <=
                            SelectRing_Wrap(window.turn + window.first - at.column, window.columns);
-        const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH - 1)
-                              : (float)(GRID_X + GRID_CELL * window.first + 1);
-        const float y = (float)(GRID_Y + GRID_CELL * at.row + GRID_FRAME + PIN_STEP * i);
+        const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH)
+                              : (float)(GRID_X + GRID_CELL * window.first);
+        const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * i);
+        const MwuiCells plate = {right ? x + 1 : x + PIN_BAR, y + 1, PIN_WIDTH - PIN_BAR - 1, PIN_HEIGHT - 2};
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.bar[i], .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x, y, PIN_WIDTH, PIN_HEIGHT}});
+        add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.plate, .alpha = BADGE_ALPHA_CHOSEN, .cells = plate});
+        add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[i], .bare = 1, .thin = 1, .bank = k_badge.number,
+                             .align = MWUI_ALIGN_CENTRE, .cells = {plate.x, y, plate.w, PIN_HEIGHT}});
     }
 }
 
 /**
- * Adds the arrows at the two edges of the window and the track over the grid, whose lit segments are the columns shown.
+ * Adds a chevron beside the window: its plate, its two arms and its button.
+ * @param page The page.
+ * @param x The left of its box.
+ * @param right Whether it points right.
+ */
+static void add_chevron(PageNodes *page, float x, bool right) {
+    const float top = (float)CHEVRON_TOP;
+    add(page, (MwuiNode){.kind = MWUI_FILL, .alpha = CHEVRON_PLATE_ALPHA,
+                         .cells = {x, top - 2, CHEVRON_WIDE, CHEVRON_HIGH}});
+    for (int row = 0; row < CHEVRON_ROWS; row++) {
+        const int off = abs(2 * row - (CHEVRON_ROWS - 1)) * CHEVRON_REACH / (CHEVRON_ROWS - 1);
+        add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = TRACK_LIT, .alpha = BADGE_ALPHA_CHOSEN,
+                             .cells = {x + 1 + (float)(right ? CHEVRON_REACH - off : off), top + (float)(CHEVRON_ROW * row),
+                                       CHEVRON_STROKE, CHEVRON_ROW}});
+    }
+    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = right ? UI_SELECT_ID_RING_NEXT : UI_SELECT_ID_RING_PREV, .bare = 1,
+                         .say = MWUI_SAY_TURN, .wheels = 1, .cells = {x, top - 4, CHEVRON_WIDE, CHEVRON_HIGH + 4}});
+}
+
+/**
+ * Adds the chevrons at the two sides of the window and the track of pips under the grid, whose lit pips are the columns shown.
  * @param page The page.
  * @param window The window.
  */
 static void add_turns(PageNodes *page, SelectWindow window) {
     const float left = (float)(GRID_X + GRID_CELL * window.first);
     const float right = left + (float)(GRID_CELL * window.shown);
-    add(page, grid_picture(UI_ART_ARROW_LEFT, (MwuiCells){left - 6, ARROW_Y, 5, 11}));
-    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_PREV, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
-                         .cells = {left - 9, ARROW_Y - 3, 10, 17}});
-    add(page, grid_picture(UI_ART_ARROW_RIGHT, (MwuiCells){right + 1, ARROW_Y, 5, 11}));
-    add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_NEXT, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
-                         .cells = {right - 1, ARROW_Y - 3, 10, 17}});
-    const int segments = window.columns < UI_SELECT_TRACK ? window.columns : UI_SELECT_TRACK;
-    const float width = (float)(GRID_CELL * SELECT_RING_HOME) / (float)segments;
-    for (int i = 0; i < segments; i++) {
+    add_chevron(page, left - CHEVRON_WIDE - CHEVRON_GAP, false);
+    add_chevron(page, right + CHEVRON_GAP, true);
+    const int pips = window.columns < UI_SELECT_TRACK ? window.columns : UI_SELECT_TRACK;
+    const float grid = (float)(GRID_CELL * SELECT_RING_HOME);
+    const float pitch = fminf(grid / (float)pips, (float)PIP_PITCH);
+    const float start = (float)GRID_X + 0.5f * (grid - pitch * (float)pips);
+    for (int i = 0; i < pips; i++) {
         bool lit = false;
-        for (int column = i * window.columns / segments; column < (i + 1) * window.columns / segments; column++) {
+        for (int column = i * window.columns / pips; column < (i + 1) * window.columns / pips; column++) {
             int slot = 0;
             lit = lit || SelectRing_Slot(window, column, &slot);
         }
-        const float x = (float)GRID_X + width * (float)i;
+        const float x = start + pitch * (float)i;
+        const float side = lit ? PIP_LIT : PIP_DARK;
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = lit ? TRACK_LIT : TRACK_DARK, .alpha = BADGE_ALPHA_CHOSEN,
-                             .cells = {x, 2, width - 0.5f, 3}});
+                             .cells = {x + 0.5f * (pitch - side), TRACK_Y + 0.5f * (TRACK_HIGH - side), side, side}});
         add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
-                             .cells = {x, 0, width, 7}});
+                             .cells = {x, TRACK_Y, pitch, TRACK_HIGH}});
     }
 }
 
 /**
  * Builds what stands over the consoles: the button of the costume strap, and for a ring the window does not hold whole its
- * arrows, its track and the pins of the seats past it.
+ * chevrons, its pips and the pins of the seats past it.
  * @param state The select state.
  * @param window The window.
  * @return The page.
@@ -1096,7 +1211,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
 }
 
 /**
- * Builds the bays and the racks of the seats, each bay with the badge of its player. The badges of the costumes a seat may wear
+ * Builds the bays and the racks of the seats, each bay with the badge of its player and the name of its character. The badges of the costumes a seat may wear
  * stand at the end of its rack next to the strap and every other slot is covered. Bays that cover the racks show the costumes
  * as pips under the badge of the player.
  * @param state The select state.
@@ -1105,6 +1220,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
 static MwuiNode build_seats(const UI_SelectState *state) {
     static const char *const badges[UI_SELECT_PLAYERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
     static PageNodes page;
+    static NameLines names[UI_SELECT_PLAYERS];
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
     page.gives = bay_motion_gives(width);
@@ -1124,6 +1240,8 @@ static MwuiNode build_seats(const UI_SelectState *state) {
         if (!seat->seated) {
             continue;
         }
+        name_lines(&names[i], seat->name);
+        add_nameplate(&page, i, bay, &names[i]);
         add_player_badge(&page, i, bay);
         if (width > BAY_WIDTH_CLASSIC) {
             add_costume_pips(&page, i, bay, seat->costume, seat->costumes);

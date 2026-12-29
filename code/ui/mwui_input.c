@@ -21,6 +21,7 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
     nav->focus = mwui_focus_first(boxes, count);
     nav->events = 0; /* a new screen owes no sound, whatever the storage held */
     nav->dragging = false;
+    nav->swipe_id = 0;
     (void)motech_pointer_state_init(&nav->pointer);
 }
 
@@ -225,6 +226,48 @@ static int step_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MoT
 }
 
 /**
+ * Reads a swipe out of the pointer stream. A press on a button that swipes starts one. Until it is let go, moves hover nothing
+ * and each stretch as long as the button is wide answers one turn. A press that answered a turn presses nothing.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param scale window pixels per design unit
+ * @param event the event
+ * @param out receives the turn, unchanged for none
+ * @return true for an event the swipe took, which the pointer stream does not see
+ */
+static bool follow_swipe(MwuiNav *nav, const MwuiBox *boxes, int count, float scale, const MoTechPointerEvent *event,
+                         MwuiAction *out)
+{
+    const bool primary = event->button == MOTECH_POINTER_PRIMARY;
+    if (event->kind == MOTECH_POINTER_PRESS && primary) {
+        const MwuiBox *box = find(boxes, count, mwui_reach(boxes, count, scale, event->point.x, event->point.y));
+        nav->swipe_id = box && box->node->swipes ? box->node->id : 0;
+        nav->swipe_from = event->point.x;
+        nav->swipe_step = box ? box->rect.x1 - box->rect.x0 : 0.0f;
+        nav->swiped = false;
+        return false;
+    }
+    const bool move = event->kind == MOTECH_POINTER_MOVE;
+    const bool release = event->kind == MOTECH_POINTER_RELEASE && primary;
+    if (nav->swipe_id == 0 || (!move && !release))
+        return false;
+    const float travel = event->point.x - nav->swipe_from;
+    if (nav->swipe_step > 0.0f && fabsf(travel) >= nav->swipe_step) {
+        const int way = travel > 0.0f ? 1 : -1;
+        nav->swipe_from += (float)way * nav->swipe_step;
+        nav->swiped = true;
+        *out = act(MWUI_ACT_ADJUST, nav->swipe_id, way);
+    }
+    if (move)
+        return true;
+    nav->swipe_id = 0;
+    if (nav->swiped)
+        nav->pointer.pressed = false;
+    return nav->swiped;
+}
+
+/**
  * Gives the level a press or drag sets. One past the end was moved onto the track, a hair short of the end it means.
  * @param slider the pointer box of the slider
  * @param x the x of the event
@@ -247,6 +290,10 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
     if (n < 0)
         return MOTECH_ERR_INVALID;
+    if (follow_swipe(nav, boxes, count, scale, event, out)) {
+        *out = told(nav, boxes, count, *out);
+        return MOTECH_OK;
+    }
     MoTechPointerGesture gesture = {0};
     const int status = step_pointer(nav, boxes, count, solved, n, scale, event, &gesture);
     if (status != MOTECH_OK)

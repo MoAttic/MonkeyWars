@@ -1048,6 +1048,84 @@ static void show_at(const UI_Assets *assets, float w, float h) {
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
 }
 
+/** The colours of the ring chrome and of the plate behind the name of a bay. */
+enum { RING_LIT = 0xF2C14E, RING_DARK = 0x767C86, NAME_PLATE = 0x0B0D11 };
+
+/**
+ * A ring the window holds shows nothing that turns it. One past the window has its chevrons and pips, a pin stuck to an edge
+ * for each seat past it, and takes a swipe. Every seated bay names its character in both.
+ * @param assets The assets.
+ */
+static void check_ring_chrome(const UI_Assets *assets) {
+    static const uint32_t bars[UI_SELECT_PLAYERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
+    cast_game(0);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        (void)snprintf(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1024.0f, 768.0f);
+    Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0, "a roster that fits has no chevrons and no pips");
+    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS, "and every seated bay has its nameplate");
+
+    s_game.seat[3] = (UI_SelectSeat){0};
+    (void)snprintf(s_game.seat[0].name, sizeof s_game.seat[0].name, "LORD OF THE DEAD");
+    (void)snprintf(s_game.seat[1].name, sizeof s_game.seat[1].name, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLM");
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the names refresh");
+    show_at(assets, 1024.0f, 768.0f);
+    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS - 1, "a free seat has none and a long name still draws");
+
+    /* 13 columns at 4:3: the window holds the grid alone. */
+    cast_game(CAST);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        s_game.seat[i].cell = UI_SELECT_ROSTER;
+        (void)snprintf(s_game.seat[i].name, sizeof s_game.seat[i].name, "SCOUT");
+    }
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1024.0f, 768.0f);
+    Test_Check(fills_of(RING_LIT) > 2 * 12 && fills_of(RING_DARK) > 0, "a ring has two chevrons, lit pips and dark pips");
+    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS, "a ring keeps every nameplate");
+    UI_SceneRow pip;
+    Test_Check(row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK - 1, &pip) && !row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK, &pip),
+               "a long ring has as many pips as the track holds");
+    UI_SceneRow cell;
+    Test_Check(row_of(UI_SELECT_ID_PACK_CELL, &cell) && pip.y0 >= cell.y1, "the pips stand under the grid");
+
+    int before[UI_SELECT_PLAYERS];
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        before[i] = fills_of(bars[i]);
+    UI_SelectStateGet()->ring.turn = 7;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+    show_at(assets, 1024.0f, 768.0f);
+    float left = 0.0f, top[UI_SELECT_PLAYERS] = {0};
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        Test_Check(fills_of(bars[i]) == before[i] + 1, "each seat past the window has a pin");
+        MwuiRect pin = {0};
+        for (int f = 0; f < s_drawn.fills; f++)
+            if (s_drawn.fill[f].rgb == bars[i])
+                pin = s_drawn.fill[f].at; /* the pins are drawn over the badges */
+        if (i == 0)
+            left = pin.x0;
+        top[i] = pin.y0;
+        Test_Check(pin.x0 == left && (i == 0 || top[i] > top[i - 1]), "the pins of one square stack on one edge");
+        Test_Check(pin.y1 - pin.y0 >= 768.0f * 7.0f / MWUI_PAGE_ROWS, "a pin is large enough to read on a television");
+    }
+
+    /* A swipe over a portrait turns the ring and chooses nothing. */
+    cast_game(CAST);
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1024.0f, 768.0f);
+    Test_Check(row_of(UI_SELECT_ID_CHARACTER_CELL + 9, &cell), "the first portrait has a box");
+    const float x = (cell.x0 + cell.x1) * 512.0f, y = (cell.y0 + cell.y1) * 384.0f, wide = (cell.x1 - cell.x0) * 1024.0f;
+    const MoTechPointerEvent press = {.serial = 1, .kind = MOTECH_POINTER_PRESS, .button = MOTECH_POINTER_PRIMARY, .point = {x, y}};
+    const MoTechPointerEvent release = {.serial = 2, .kind = MOTECH_POINTER_RELEASE, .button = MOTECH_POINTER_PRIMARY,
+                                        .point = {x + 1.5f * wide, y}};
+    Test_Check(UI_ScreenPointer(&press, 1024.0f, 768.0f) == MOTECH_OK, "the press is taken");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenPointer(&release, 1024.0f, 768.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&
+                   s_action.id == UI_SELECT_ID_CHARACTER_CELL + 9 && s_action.delta == 1,
+               "a swipe to the right over a portrait is a turn back");
+    memset(&s_game, 0, sizeof s_game);
+}
+
 /**
  * With pack characters the grid is a ring of columns: at every shape of window left and right reach each character and come
  * back around, the character under a cursor is on the screen, and a seat past the window has a pin.
@@ -1897,6 +1975,7 @@ int main(int argc, char **argv) {
     if (cast || loadout) {
         if (cast) {
             check_cast(assets);
+            check_ring_chrome(assets);
             check_cast_light(assets);
             check_unlock_square(assets);
             check_trial_seats(assets);

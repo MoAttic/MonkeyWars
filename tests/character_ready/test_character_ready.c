@@ -1462,6 +1462,7 @@ static void check_pack_character(void) {
     Test_Check(state->seat[0].cell == UI_SELECT_ROSTER && state->seat[0].costumes == 1 && state->named == 0 &&
                    strcmp(state->named_title, title) == 0,
                "it has one costume and its title stands under the grid");
+    Test_Check(strcmp(state->seat[0].name, title) == 0, "and names the bay");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK &&
                    shown(UI_SELECT_OWNER_CHARACTER)->named == -1,
                "a move off the portraits takes the title away");
@@ -1485,6 +1486,20 @@ static void check_pack_character(void) {
     s_select.bot = 0;
     Test_Check(strcmp(shown(UI_SELECT_OWNER_JOIN)->join[0].name, title) == 0, "a pack bot shows its title");
     g_joinRequestEntries[0] = bot;
+}
+
+/** The bay of a seated player names the character: of the cartridge by its roster name, and no one on the question mark. */
+static void check_seat_names(void) {
+    open_characters(1);
+    memset(s_unlocked, true, sizeof s_unlocked);
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK, "the cursor moves");
+    const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(strcmp(state->seat[0].name, "ADON") == 0 && state->seat[1].name[0] == '\0',
+               "the bay names the character and a free seat none");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK &&
+                   strcmp(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].name, "RANDOM") == 0,
+               "the question mark names no fighter");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
 /** The wheel, the arrows and the track turn the ring of one pack column after the three of the grid, and choose nobody. A
@@ -1618,6 +1633,7 @@ int main(void) {
     check_medals();
     check_pack_character();
     check_ring_turns();
+    check_seat_names();
     check_hostile_actions();
     check_broken_character();
     return 0;

@@ -14,6 +14,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
@@ -30,6 +31,7 @@
 #include "ui/ui_screen.h"
 
 extern void *g_characterSelectionMenu;
+extern struct ResultsHeadingCharacter g_resultCharacterHeadings[]; /* by roster row */
 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
@@ -68,6 +70,26 @@ static bool pack_shut(int place) {
 }
 
 /**
+ * Names the character of a seated player for the nameplate of the bay.
+ * @param seat The seat, its cell set.
+ * @param asks Whether the cursor is on the question mark, which names no one fighter.
+ * @param pack The number of a pack character, or -1 for a character of the cartridge.
+ */
+static void name_seat(UI_SelectSeat *seat, bool asks, int pack) {
+    const char *name = "RANDOM";
+    if (!asks && pack >= 0) {
+        const Pack_Character *character = Pack_CastByNumber(pack);
+        if (character == nullptr) {
+            G_Fatal("a seat plays character %d, which no pack has", pack);
+        }
+        name = character->title;
+    } else if (!asks) {
+        name = *(const char *const *)g_resultCharacterHeadings[seat->cell].name;
+    }
+    Com_Text(seat->name, sizeof seat->name, "%s", name);
+}
+
+/**
  * Copies the seats of the character page, the characters that may be chosen and the title of the pack character named. A player
  * whose pack character got hidden or locked is moved off it first.
  * @param state Receives them.
@@ -99,6 +121,9 @@ static void snapshot_characters(UI_SelectState *state) {
                                               .cell = cell,
                                               .costume = asks ? 0 : slot->choice,
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
+        if (slot->selectionState > 0) {
+            name_seat(&state->seat[player], asks, pack);
+        }
         /* The seats whose bay the game draws into: a player who chooses and one who is done. */
         const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
         state->waiting[player] = drawn && Menu_BayWaits(player);

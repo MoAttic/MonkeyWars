@@ -29,8 +29,8 @@ enum {
 
 /** Players a select screen seats. */
 constexpr int UI_SELECT_PLAYERS = 4;
-/** The most segments of the ring track: a longer ring has several columns to a segment. */
-constexpr int UI_SELECT_TRACK = 51;
+/** The most pips of the ring track: a longer ring has several columns to a pip. */
+constexpr int UI_SELECT_TRACK = 12;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -56,8 +56,8 @@ enum {
     UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
     UI_SELECT_ID_JOIN_ROW = 300,         /* + bot: its row, which left and right turn to another character */
     UI_SELECT_ID_JOIN_TEAM = 320,        /* the strap: turns the team of the bot under the cursor */
-    UI_SELECT_ID_RING_TRACK = 330,       /* + segment: the ring track, which jumps to its columns */
-    UI_SELECT_ID_RING_PREV = 390,        /* the arrow that turns the ring one column back */
+    UI_SELECT_ID_RING_TRACK = 330,       /* + pip: the ring track, which jumps to its columns */
+    UI_SELECT_ID_RING_PREV = 390,        /* the chevron that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
@@ -117,6 +117,7 @@ typedef struct UI_SelectSeat {
     int cell;     /* roster row of the character, or UI_SELECT_ROSTER plus the place of a pack character in the cast */
     int costume;  /* 0 to costumes - 1 */
     int costumes; /* 1 to UI_SELECT_COSTUMES */
+    char name[40]; /* the name its bay shows, empty for a seat with none */
 } UI_SelectSeat;
 
 /** One player of the equipment screen. */

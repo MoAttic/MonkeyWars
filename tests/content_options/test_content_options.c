@@ -13,6 +13,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "in_life.h"
 #include "in_pak.h"
 #include "in_pak_shelf.h"
@@ -31,6 +32,12 @@ Shared_Game g_gameSettings;
 
 /** Stands in for character select, which this page never opens. */
 int G_MenuOpenCharacterSelect(void)
+{
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/** Stands in for the humans and bots page, which only Player Select goes back to. */
+int G_PlayerFlowSplit(void)
 {
     return MOTECH_ERR_UNSUPPORTED;
 }

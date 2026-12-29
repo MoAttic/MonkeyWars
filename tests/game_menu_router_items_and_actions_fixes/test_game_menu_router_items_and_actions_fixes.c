@@ -19,6 +19,7 @@
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/CHEATS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/binding_menu.h"
@@ -112,6 +113,10 @@ int G_MenuMatchAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
 }
+int G_MenuPlayerFlowAction(int owner, const MwuiAction *action) {
+    (void)action;
+    return owner;
+}
 int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
@@ -196,6 +201,9 @@ int G_MenuOpenCharacterSelect(void) {
     return MOTECH_OK;
 }
 int G_MenuContinueTrials(void) {
+    return MOTECH_OK;
+}
+int G_PlayerFlowProfiles(void) {
     return MOTECH_OK;
 }
 bool menu_sweep_start(MenuCover cover, MenuSweep sweep) {
@@ -402,6 +410,9 @@ static void check_router(void) {
     Test_Check(G_MenuAction(-1, &none) == MOTECH_ERR_NOT_FOUND, "a negative owner has no slice");
     Test_Check(G_MenuAction(INT_MAX, &none) == MOTECH_ERR_NOT_FOUND,
                "an unknown owner has no slice");
+    Test_Check(G_MenuAction(HEADCOUNT_SCREEN_TOTAL, &none) == HEADCOUNT_SCREEN_TOTAL &&
+                   G_MenuAction(HEADCOUNT_SCREEN_SPLIT, &none) == HEADCOUNT_SCREEN_SPLIT,
+               "both screens that count the players go to the player flow");
     s_depth = 0;
     Test_Check(UI_ScreenOpen(5) == MOTECH_OK && UI_ScreenOpen(20022) == MOTECH_OK,
                "two screens open");
@@ -421,7 +432,7 @@ static void check_router(void) {
 
 /** The pages of the old menus are gone, and nothing takes their place. */
 static void check_dead_pages(void) {
-    static const int gone[] = {4, 6, 11, 13, 28, 20029, 20030, 20034};
+    static const int gone[] = {4, 6, 11, 13, 28, 20027, 20029, 20030, 20034, 20045, 20050, 20052};
     const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = 1};
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++)
         Test_Check(G_MenuAction(gone[i], &press) == MOTECH_ERR_NOT_FOUND, "an old page has no slice");

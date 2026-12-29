@@ -42,7 +42,7 @@ static constexpr float SHORE_APART = 4.0F * LEVEL_UNITS_PER_METRE;
 static constexpr float GROUND_REACH = 0.7F; /* metres that a polygon may miss the ground by */
 
 /* The snap reach of the bake, metres: sideways, down and up. */
-static const MoTechNavReach REACH = {1.0F, 2.0F, 0.5F};
+static const MoTechNavReach REACH = {1.7F, 2.0F, 0.5F};
 
 typedef struct Point {
     float at[3]; /* units */

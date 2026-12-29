@@ -395,7 +395,7 @@ int TrialsFlow_Resume(void) {
  * Raises small letters.
  * @param text The words.
  */
-static void raise(char *text) {
+static void capitalize(char *text) {
     for (; *text != '\0'; text++) {
         *text = (char)toupper((unsigned char)*text);
     }
@@ -422,7 +422,7 @@ static void name_room(const TrialsRoom *room, char out[NAME_BYTES]) {
         Scene_CopyLevelName(&g_world, room->level, name, NAME_BYTES - 1);
         Com_Text(out, NAME_BYTES, "%s", name);
     }
-    raise(out);
+    capitalize(out);
 }
 
 /**

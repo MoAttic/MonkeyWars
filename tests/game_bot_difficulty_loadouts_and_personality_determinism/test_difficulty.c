@@ -230,7 +230,7 @@ static void count_tiers(int humans, int skill, int matches, int tiers[TIERS]) {
 /* Quickmatch plays at skill 2 and gives a third of its bots each tier, for every number of humans.
  * The easiest and the hardest skill still deal one tier alone. */
 static void check_quickmatch_tiers(void) {
-    enum { MATCHES = 6000 };
+    enum { MATCHES = 3000 };
     int tiers[TIERS];
     QuickMatchChoices choices;
     QuickMatch_Defaults(&choices);

@@ -35,9 +35,6 @@ extern void Note_ProbeStatus(s32 kind);
 extern s32 Note_GetStatus(s32 index);
 extern s32 Note_IsChannelReady(s32 index);
 extern s32 Note_RefreshNotes(s32 ch);
-extern s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no,
-                                   u8 *ext_name, u8 *company, u8 *code);
-
 extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CountUsedSlots(void);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
@@ -147,54 +144,23 @@ static void card_is(const char *path) {
 
 /** A channel out of range or with no card is refused by every note call. */
 static void check_note_refusals(void) {
-    s32 value = 123;
-    u8 bytes[32] = {0};
-    u8 name[17] = {0};
-
     for (int i = 0; i <= HOSTILE; i++) {
         const s32 ch = i < HOSTILE ? k_hostile[i] : 4;
         Test_Check(Note_GetStatus(ch) == -2 && !Note_IsChannelReady(ch), "no such channel");
         Note_ProbeStatus(ch);
         Test_Check(Note_UpdateStatus(ch) == 0 && Note_RefreshNotes(ch) == -2,
                    "no such channel to refresh");
-        Test_Check(Note_CreateAndWriteNote(ch, 256, bytes, name, &value, bytes, bytes, bytes) == -2,
-                   "no channel to write");
     }
-    Test_Check(value == 123, "a refused call writes nothing");
 }
 
-/** A note with an overlong lower case name and foreign letters saves its bytes on the card. */
-static void check_note_round_trip(void) {
+/** A new card is ready, one with no id block is damaged and one that left is no card. */
+static void check_note_status(void) {
     static PakDirectory directories[4];
-    static u8 data[512], back[512];
-    static u8 name[40] = "rage wars \xff\x01 overlong name";
-    static u8 ext[8] = "z~\x80";
-    static u8 company[2] = {0xFF, 0xFF};
-    static u8 code[4] = {0xFF, 0x80, 0x00, 0x01};
-    s32 file = -1;
 
     g_controllerPakNoteLists = directories;
     card_is("notes.mpk");
     Note_ProbeStatus(0);
     Test_Check(Note_GetStatus(0) == 0 && !Note_IsChannelReady(0), "a new card is ready");
-
-    const s32 sizes[] = {INT_MIN, -1, 0, 123 * 256 + 1, INT_MAX};
-    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        Test_Check(Note_CreateAndWriteNote(0, sizes[i], data, name, &file, ext, company, code) ==
-                       -1,
-                   "a note of no real size");
-    }
-
-    for (size_t i = 0; i < sizeof data; i++) {
-        data[i] = (u8)(i * 37u);
-    }
-    Test_Check(Note_CreateAndWriteNote(0, sizeof data, data, name, &file, ext, company, code) ==
-                       0 &&
-                   file == 0,
-               "the note saves");
-    Test_Check(IN_PfsReadWriteFile(0, file, 0, 0, (int)sizeof back, back) == 0 &&
-                   memcmp(back, data, sizeof data) == 0,
-               "the card holds the bytes of the note");
 
     /* Every id block lost: the card is named damaged. */
     memset(IN_PakImage(0), 0, 256);
@@ -401,7 +367,7 @@ int main(void) {
                "the card store starts");
     Com_RngReseed(984);
     check_note_refusals();
-    check_note_round_trip();
+    check_note_status();
     check_join_requests();
     check_team_setup();
     check_splines();

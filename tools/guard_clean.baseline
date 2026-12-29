@@ -69,7 +69,6 @@ clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAY
 clean.boolean-chain code/game/src/AI/WEAPONAI/WEAPON_UPDATEIDLEWEAPONSELECTION.c 1
 clean.boolean-chain code/game/src/CAMERA/CAMERA/CAMERA.c 7
 clean.boolean-chain code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c 1
-clean.boolean-chain code/game/src/DATA/AMMO/AMMO/G_CONTROLLERPAKFILENAMEALPHABET.c 1
 clean.boolean-chain code/game/src/DATA/NATIVE/options.c 1
 clean.boolean-chain code/game/src/ENGINE/ANIM/ANIM_CLIP_CACHE.c 1
 clean.boolean-chain code/game/src/ENGINE/ANIM/POLYTRAK2/POLYTRAK2_READQUANTIZEDSTREAMVALUE.c 1

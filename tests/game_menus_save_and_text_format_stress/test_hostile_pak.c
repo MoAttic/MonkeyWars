@@ -16,15 +16,12 @@ extern void *g_controllerPakNoteLists;
 
 extern s32 Note_RefreshNotes(s32 ch);
 extern s32 Note_UpdateStatus(s32 ch);
-extern s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no,
-                                   u8 *ext_name, u8 *company, u8 *code);
 extern void Note_ProbeStatus(s32 kind);
 extern s32 Note_GetStatus(s32 index);
 extern s32 Note_IsChannelReady(s32 index);
-enum { PORTS = 4, CARD_BYTES = 123 * 256 };
+enum { PORTS = 4 };
 
 static const s32 k_bad_ports[] = {INT_MIN, -1000, -1, PORTS, PORTS + 1, 1337, INT_MAX};
-static const s32 k_bad_sizes[] = {INT_MIN, -1, 0, CARD_BYTES + 1, 0x10000, INT_MAX - 0xFF, INT_MAX};
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
@@ -48,22 +45,15 @@ static void check_bad_ports(PakDirectory *directories) {
     g_controllerPakNoteLists = directories;
     for (size_t i = 0; i < COUNT_OF(k_bad_ports); ++i) {
         const s32 port = k_bad_ports[i];
-        s32 file = 79;
-        u8 bytes[32] = {0};
-
         Test_Check(Note_RefreshNotes(port) == -2, "refresh: no such port");
         Test_Check(Note_UpdateStatus(port) == 0, "status update: no such port");
-        Test_Check(Note_CreateAndWriteNote(port, 16, bytes, bytes, &file, bytes, bytes, bytes) ==
-                       -2,
-                   "create: no such port");
         Note_ProbeStatus(port);
         Test_Check(Note_GetStatus(port) == -2, "status: no such port");
         Test_Check(Note_IsChannelReady(port) == 0, "ready: no such port");
-        Test_Check(file == 79 && bytes[0] == 0, "a refused port writes nothing");
     }
 }
 
-/** A card that is not ready, sizes no card holds and a directory that was never claimed. */
+/** A card that is not ready and a directory that was never claimed. */
 static void check_bad_states(PakDirectory *directories) {
     for (int state = -1; state <= 4; ++state) {
         if (state == 3)
@@ -73,13 +63,6 @@ static void check_bad_states(PakDirectory *directories) {
         Test_Check(Note_IsChannelReady(0) == (state == 2), "only state two waits for its setup");
     }
     set_ports(3, 0);
-    for (size_t i = 0; i < COUNT_OF(k_bad_sizes); ++i) {
-        s32 file = 9;
-        Test_Check(
-            Note_CreateAndWriteNote(0, k_bad_sizes[i], NULL, NULL, &file, NULL, NULL, NULL) == -1 &&
-                file == 9,
-            "create: no card holds the size");
-    }
     g_controllerPakNoteLists = NULL;
     Test_Check(Note_RefreshNotes(0) == -2, "refresh: no directory");
     g_controllerPakNoteLists = directories;

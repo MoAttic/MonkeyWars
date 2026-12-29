@@ -1,5 +1,3 @@
-#include <ctype.h>
-#include <string.h>
 #include "COMMON/ENTRYRECAT0V3.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "TYPES.H"
@@ -17,8 +15,8 @@
    and clearing the cached note when it does not exist (5), then reads the free space through
    IN_PfsFreeBytes into the buffer on success and returns that result. */
 
-/* Ports of the console, notes of a card and the bytes of its 123 user pages. */
-enum { PAK_CHANNELS = 4, PAK_NOTES = 16, PAK_NOTE_BYTES_MAX = 123 * 256 };
+/* Ports of the console and notes of a card. */
+enum { PAK_CHANNELS = 4, PAK_NOTES = 16 };
 
 extern void *g_controllerPakNoteLists;
 
@@ -27,29 +25,6 @@ extern u8 g_controllerPakFrontendState;
 extern PakRecord g_controllerPakChannelRecords[];
 
 extern s32 Note_UpdateStatus(s32);
-
-extern u8 g_controllerPakFilenameAlphabet[];
-
-static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
-    s32 i;
-    s32 j;
-
-    for (i = 0; i < n; i++) {
-        src[i] = (u8)toupper(src[i]);
-        for (j = 0; j < 66; j++) {
-            if (src[i] == g_controllerPakFilenameAlphabet[j]) {
-                dst[i] = (u8)j;
-                break;
-            }
-        }
-        if (j == 66) {
-            dst[i] = 0;
-        }
-    }
-}
-
-extern s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name,
-                         u8 *company, u8 *code);
 
 s32 Note_RefreshNotes(s32 ch) {
     PakDirectory *directories = (PakDirectory *)g_controllerPakNoteLists;
@@ -143,58 +118,4 @@ void Note_ProbeAllChannels(void) {
         else g_controllerPakChannelStates[channel] = 1;
     }
     Control_ReleasePakLock();
-}
-
-s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name,
-                  u8 *company, u8 *code) {
-    s32 result;
-    u8 name[16];
-    u8 ext[4];
-    u16 company_code;
-    u32 game_code;
-    u8 last_page[256] = {0};
-    s32 whole;
-    s32 rest;
-
-    if (ch < 0 || ch >= PAK_CHANNELS || g_controllerPakChannelStates[ch] != 3) {
-        return -2;
-    }
-    if (size <= 0 || size > PAK_NOTE_BYTES_MAX) {
-        return -1;
-    }
-    (void)Control_AcquireControllerLock(1);
-    Control_ReadControllerStates();
-    result = g_controllerPakChannelStatuses[ch];
-    g_controllerPakFrontendState = 2;
-    if (result == 0) {
-        Note_EncodeUppercaseFilename(ext, ext_name, 4);
-        /* The note takes whole pages. The caller's data ends inside the last one, which is padded with zeros. */
-        whole = (s32)((u32)size & ~0xFFu);
-        rest = size - whole;
-        memcpy(last_page, (const u8 *)data + whole, (size_t)rest);
-        size = (s32)(((u32)size + 0xFFu) & ~0xFFu);
-        memcpy(name, game_name, 16);
-        Note_EncodeUppercaseFilename(name, game_name, 16);
-        company_code = (u16)(((u32)company[0] << 8u) | (u32)company[1]);
-        game_code = ((u32)code[0] << 24u) | ((u32)code[1] << 16u) | ((u32)code[2] << 8u) | (u32)code[3];
-        result = IN_PfsAllocateFile(ch, company_code, game_code, name, ext, size, file_no);
-        if (result != 0) {
-            result = -1;
-        }
-        if (result == 0) {
-            if (whole > 0) {
-                result = IN_PfsReadWriteFile(ch, *file_no, 1, 0, whole, data);
-            }
-            if (result == 0 && rest > 0) {
-                result = IN_PfsReadWriteFile(ch, *file_no, 1, whole, (s32)sizeof last_page, last_page);
-            }
-            if (result != 0) {
-                IN_PfsDeleteFile(ch, company_code, game_code, name, ext);
-                result = -1;
-            }
-        }
-        Note_UpdateStatus(ch);
-    }
-    Control_ReleasePakLock();
-    return result;
 }

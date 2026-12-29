@@ -552,7 +552,7 @@ int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *d, const S_VoiceStart *st
         return id;
     }
     /* only this side pushes, so the room seen here stays until the push below, and a claimed slot never goes back */
-    if (S_CommandRingCount(&mixer->ring) >= S_CommandRingCapacity(&mixer->ring))
+    if (S_CommandRingFull(&mixer->ring))
         return MOTECH_ERR_FULL;
     const Claim claim = {.gain = d->gain, .priority = start->priority, .audio_class = d->audio_class};
     const int slot = claim_slot(mixer, &claim, id);

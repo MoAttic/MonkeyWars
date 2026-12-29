@@ -62,6 +62,14 @@ void S_CommandRingFree(S_CommandRing *ring);
 int S_CommandRingPush(S_CommandRing *ring, const S_Command *command);
 
 /**
+ * Tells whether a push would be refused, producer only. The consumer only makes room, so a ring that is not full takes the
+ * next push.
+ * @param ring A live ring.
+ * @return True when every place holds a record.
+ */
+bool S_CommandRingFull(const S_CommandRing *ring);
+
+/**
  * Pops a record, consumer only.
  * @param ring The ring.
  * @param command Receives the record.

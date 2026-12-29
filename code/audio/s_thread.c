@@ -65,6 +65,13 @@ int S_CommandRingPush(S_CommandRing *ring, const S_Command *command)
     return MOTECH_OK;
 }
 
+bool S_CommandRingFull(const S_CommandRing *ring)
+{
+    const size_t tail = atomic_load_explicit(&ring->tail, memory_order_relaxed);
+    const size_t head = atomic_load_explicit(&ring->head, memory_order_acquire);
+    return tail - head > ring->mask;
+}
+
 /**
  * Pops a record on the consumer.
  *

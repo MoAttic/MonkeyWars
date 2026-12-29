@@ -344,8 +344,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_GETTRACKTARGETPOSITION.c 250
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 128
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
-clean.duplicate-code code/sys/sys_gpu_gles3.c 127
-clean.duplicate-code code/sys/sys_gpu_sdl.c 127
 clean.function-complexity cmake/tools/deb_record.c 1
 clean.function-complexity code/assets/model_events.c 9
 clean.function-complexity code/assets/pack_additive.c 7
@@ -487,10 +485,9 @@ clean.function-complexity code/qcommon/com_award.c 4
 clean.function-complexity code/qcommon/com_matchspec.c 40
 clean.function-complexity code/qcommon/com_split.c 9
 clean.function-complexity code/qcommon/com_surface.c 7
-clean.function-complexity code/sys/sys_gpu_gles3.c 96
-clean.function-complexity code/sys/sys_gpu_sdl.c 146
-clean.function-complexity code/sys/sys_live_apply.c 9
-clean.function-complexity code/sys/sys_video.c 73
+clean.function-complexity code/sys/sys_gpu_sdl.c 135
+clean.function-complexity code/sys/sys_live_apply.c 3
+clean.function-complexity code/sys/sys_video.c 72
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_input.c 24

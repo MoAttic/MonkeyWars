@@ -981,6 +981,31 @@ uint64_t Sys_MemoryLimit(void) {
 }
 
 /**
+ * Fills the draw states of the prewarm from their table (sys_pipeline_states.h).
+ *
+ * @param material The material that each of them starts from.
+ * @param states Receives SYS_PIPELINE_STATES states.
+ * @param lit Receives whether each draws a lit pass, which a device without dynamic lights never does.
+ * @return True when the table held every one.
+ */
+static bool prewarm_states(const R_Material *material, R_DrawState *states, bool *lit) {
+    const bool draws_lights = gpu->draws_lights();
+    for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i) {
+        SysPipelineState wanted;
+        if (!sys_pipeline_state(i, &wanted))
+            return Sys_VideoFail("read the prewarm state table");
+        states[i] = R_DrawStateFromMaterial(material);
+        states[i].combiner_mode = wanted.combiner;
+        states[i].depth_test = wanted.depth_test;
+        states[i].depth_write = wanted.depth_write;
+        states[i].cull_mode = wanted.cull;
+        states[i].blend_mode = wanted.blend;
+        lit[i] = wanted.lit && draws_lights;
+    }
+    return true;
+}
+
+/**
  * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
@@ -1022,19 +1047,9 @@ static bool prewarm_pipelines(void) {
     R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
     if (!states)
         return Sys_VideoFail("allocate prewarm states");
-    for (uint32_t i = 0; i < kStates; ++i) {
-        SysPipelineState wanted;
-        if (!sys_pipeline_state(i, &wanted)) {
-            SDL_free(states);
-            return Sys_VideoFail("read the prewarm state table");
-        }
-        states[i] = R_DrawStateFromMaterial(&material);
-        states[i].combiner_mode = wanted.combiner;
-        states[i].depth_test = wanted.depth_test;
-        states[i].depth_write = wanted.depth_write;
-        states[i].cull_mode = wanted.cull;
-        states[i].blend_mode = wanted.blend;
-        lit[i] = wanted.lit && gpu->draws_lights();
+    if (!prewarm_states(&material, states, lit)) {
+        SDL_free(states);
+        return false;
     }
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};

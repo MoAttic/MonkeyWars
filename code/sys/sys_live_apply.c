@@ -173,10 +173,58 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
     return refuse(error, capacity, what, cause);
 }
 
+/* What the player set for the lights of the levels, the weapons and the props. */
+typedef struct {
+    int mode, weapon, prop, shadow, bump;
+} Lighting;
+
+/**
+ * Reads the lighting cvars.
+ *
+ * @param cvars Registry that holds them.
+ * @param out Receives the settings.
+ * @return True when every one is registered.
+ */
+static bool read_lighting(const MoTechCvarRegistry *cvars, Lighting *out) {
+    const struct {
+        const char *name;
+        int *value;
+    } rows[] = {{"r_levelDynamicLighting", &out->mode},
+                {"r_weaponDynamicLighting", &out->weapon},
+                {"r_propDynamicLighting", &out->prop},
+                {"r_shadowQuality", &out->shadow},
+                {"r_bumpMaps", &out->bump}};
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i)
+        if (Sys_CvarInt(cvars, rows[i].name, rows[i].value))
+            return false;
+    return true;
+}
+
+/**
+ * Applies the lights. With dynamic lighting off the weapon lights, the prop lights and the shadows are off too, whatever their
+ * own settings hold.
+ *
+ * @param platform The platform calls.
+ * @param want The settings.
+ * @param error Receives the refusal.
+ * @param capacity Size of the buffer.
+ * @return True when they are in force.
+ */
+static bool apply_lighting(const SysLivePlatform *platform, const Lighting *want, char *error, size_t capacity) {
+    const Lighting off = {.bump = want->bump};
+    const Lighting *shown = want->mode ? want : &off;
+    char cause[SYS_LIVE_ERROR] = "";
+    if (platform->lighting(platform->user, shown->mode, shown->weapon != 0, shown->prop != 0, shown->shadow, shown->bump != 0,
+                           cause, sizeof cause))
+        return true;
+    char what[64];
+    Com_Text(what, sizeof what, "r_levelDynamicLighting %d", want->mode);
+    return refuse(error, capacity, what, cause);
+}
+
 /**
  * Applies the graphics domain: the MSAA render targets, the sampler filter and the brightness, light and field of view
- * uniforms. The MSAA level comes first, since it is the one a device refuses. With dynamic lighting off the weapon lights,
- * the prop lights and the shadows are off too, whatever their own settings hold.
+ * uniforms. The MSAA level comes first, since it is the one a device refuses most.
  *
  * @param platform The platform calls.
  * @param cvars Registry that holds the settings.
@@ -186,17 +234,15 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
  */
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
-    int brightness, filter, msaa, weapon, prop, mode, shadow, bump, fov, fog;
+    int brightness, filter, msaa, fov, fog;
+    Lighting lighting;
     int player_fov[COM_SEAT_MAX];
     static const char *const player_names[] = {"r_fov1",  "r_fov2",  "r_fov3",  "r_fov4",  "r_fov5",  "r_fov6",
                                                "r_fov7",  "r_fov8",  "r_fov9",  "r_fov10", "r_fov11", "r_fov12",
                                                "r_fov13", "r_fov14", "r_fov15", "r_fov16"};
     static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
-        Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_levelDynamicLighting", &mode) ||
-        Sys_CvarInt(cvars, "r_weaponDynamicLighting", &weapon) ||
-        Sys_CvarInt(cvars, "r_propDynamicLighting", &prop) || Sys_CvarInt(cvars, "r_shadowQuality", &shadow) ||
-        Sys_CvarInt(cvars, "r_bumpMaps", &bump) ||
+        Sys_CvarInt(cvars, "r_msaa", &msaa) || !read_lighting(cvars, &lighting) ||
         Sys_CvarInt(cvars, "r_fov", &fov) || Sys_CvarInt(cvars, "r_fog", &fog))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
     for (int player = 0; player < COM_SEAT_MAX; ++player)
@@ -220,12 +266,8 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         (void)snprintf(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);
     }
-    const bool dynamic = mode != 0;
-    if (!platform->lighting(platform->user, mode, dynamic && weapon, dynamic && prop, dynamic ? shadow : 0, bump != 0, cause,
-                            sizeof cause)) {
-        Com_Text(what, sizeof what, "r_levelDynamicLighting %d", mode);
-        return refuse(error, capacity, what, cause);
-    }
+    if (!apply_lighting(platform, &lighting, error, capacity))
+        return false;
     platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < COM_SEAT_MAX; ++player)

@@ -350,7 +350,7 @@ clean.function-complexity code/game/src/ACHIEVE/MATCH/MATCH_GETRESULTTEXT.c 30
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18
-clean.function-complexity code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 19
+clean.function-complexity code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 17
 clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 16
 clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT_UPDATETEAMWHEEL.c 9
 clean.function-complexity code/game/src/AI/DEVICES/ACTIONAI/ACTION_UPDATEBREAKABLEPROXIMITY.c 12

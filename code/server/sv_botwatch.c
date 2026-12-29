@@ -412,7 +412,8 @@ static void botwatch_command(MoTechConsole *console, void *user, int argc,
                              const char *const *argv) {
     (void)user;
     int seconds = 0, bots = 0;
-    const bool timed = (argc == 4 || argc == 5) && Com_MatchParseInt(argv[1], 1, MOST_SECONDS, &seconds);
+    const bool counted = argc == 4 || argc == 5;
+    const bool timed = counted && Com_MatchParseInt(argv[1], 1, MOST_SECONDS, &seconds);
     const bool manned = timed && Com_MatchParseInt(argv[2], 2, COM_SEAT_MAX, &bots);
     const int mode = argc == 5 ? Com_MatchModeFind(argv[4]) : COM_MATCH_MODE_INDIVIDUAL;
     if (!manned || Com_MatchLevelFind(argv[3]) < 0 || mode == 0) {

@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* How a bot moves in a fight and whom it fights: it strafes both ways, stops short of a drop, keeps
  * its distance, changes range states, breaks off when hurt, and drops a target that dies, hides,
- * joins its team or gets out of reach. */
+ * joins its team or gets out of reach. The picture buffer in use changes none of it. */
+#include "AI/NAV/MANEUVER.H"
 #include "COMMON/ACTORREC.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "GAME/ATTACK_SELECTWEIGHTEDATTACKBEHAVIOR.H"
+#include "com_rng.h"
 #include "fixture.h"
 
+extern s32 g_lightingBufferIndex;
 extern void Nav_UpdateRangedCombat(SharedPlayer *actor);
 extern void Nav_UpdateCloseCombat(SharedPlayer *actor);
 extern void Nav_UpdateVisiblePursuit(SharedPlayer *actor);
@@ -64,6 +67,26 @@ static void test_strafe(void) {
         right += g_bot[0]->strafe > 0.0f;
     }
     Test_Check(left > 100 && right > 100, "the bot dodges to both sides");
+}
+
+/** Even and odd seats measure the ground on steps of the match in turn. The buffer the picture is
+ * built in flips with every frame since boot, also in the menu, so it may not name the turn. */
+static void test_probe_turns(void) {
+    for (s32 buffer = 0; buffer < 2; ++buffer) {
+        duel(0xA5, MEDIUM, 1000.0f);
+        g_lightingBufferIndex = buffer;
+        for (int step = 0; step < 8; ++step) {
+            for (int bot = 0; bot < 2; ++bot) {
+                for (int sector = 0; sector < 8; ++sector)
+                    g_brain[bot]->clearance[sector] = 0.0f;
+                const bool measured = Nav_HasRoomToward(g_brain[bot], 0.0f) != 0;
+                Test_Check(measured == ((bot + step) % 2 == 0), "the turn follows the step of the match");
+            }
+            Com_RngSharedAdvance();
+            g_lightingBufferIndex = 1 - g_lightingBufferIndex;
+        }
+    }
+    g_lightingBufferIndex = 0;
 }
 
 static void test_range(void) {
@@ -256,6 +279,7 @@ static void test_target_changes(void) {
 }
 
 int main(void) {
+    test_probe_turns();
     test_strafe();
     test_range();
     test_lost_sight();

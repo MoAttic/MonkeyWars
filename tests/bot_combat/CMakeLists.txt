@@ -48,7 +48,9 @@ set_source_files_properties("${game}/AI/NAV/WHEEL/WHEEL.c" PROPERTIES COMPILE_DE
     "Wheel_MeasureWheelReach=Real_Wheel_MeasureWheelReach;Wheel_MeasureWheelClearance=Real_Wheel_MeasureWheelClearance")
 target_sources(test_bot_stall PRIVATE ${stall_units}
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
-target_include_directories(test_bot_stall PRIVATE "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
+foreach(target test_bot_stall test_bot_close_combat)
+    target_include_directories(${target} PRIVATE "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
+endforeach()
 foreach(target test_bot_child_effect test_bot_close_combat test_bot_fire_aim test_bot_barrel_actors test_bot_stall)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)

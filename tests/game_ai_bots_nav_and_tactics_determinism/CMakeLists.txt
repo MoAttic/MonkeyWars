@@ -15,7 +15,8 @@ foreach(name targeting navigation tactics sight)
     target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types
         -Werror=implicit-function-declaration -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     target_link_libraries(${target} PRIVATE rw_engine)
-    foreach(stub CCollision_SweepPoint=Bot_SweepPoint Player_PlacePlayerForRound=Bot_PlacePlayer
+    foreach(stub CCollision_SweepPoint=Bot_SweepPoint Wheel_MeasureWheelClearance=Bot_MeasureClearance
+            Player_PlacePlayerForRound=Bot_PlacePlayer
             Scene_GetPlatformRoute=Bot_PatrolRoute Scene_GetPlatformRoutePoint=Bot_PatrolPoint)
         string(REGEX REPLACE "=.*" "" unit "${stub}")
         target_link_options(${target} PRIVATE -Wl,--wrap=${unit} -Wl,--defsym=__wrap_${stub})

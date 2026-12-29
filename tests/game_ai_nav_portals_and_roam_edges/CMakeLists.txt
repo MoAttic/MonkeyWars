@@ -35,6 +35,10 @@ function(add_nav_edge_test name)
     set_source_files_properties(${target}.c PROPERTIES COMPILE_OPTIONS "-Werror")
     target_compile_features(${target} PRIVATE c_std_23)
     target_include_directories(${target} PRIVATE "${root}/code" "${root}/tests")
+    if(TARGET motech_core)
+        target_include_directories(${target} PRIVATE
+            "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
+    endif()
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     # Only the tested functions of the game units are linked: the rest of them is dropped with the sections.
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections

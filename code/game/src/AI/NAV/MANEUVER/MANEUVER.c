@@ -6,9 +6,9 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/VECTOR4F.H"
 #include "TYPES.H"
+#include "qcommon/com_rng.h"
 
 extern CNavData g_navigationGraph;
-extern s32 g_lightingBufferIndex;
 extern s32 Graphu64_NextRandom(void);
 extern f32 Graphu64_GetSquaredDistance(CVector3 *from, CVector3 *to);
 extern s32 Scaled_SetBehaviourState(AiController *controller, s32 state);
@@ -25,7 +25,7 @@ extern void Portal_DispatchActorBehavior(void *controller);
 enum {
     CLIMB_OR_SWIM = 0x3000,
     SIGHT_FRAMES = 4, /* think frames from one look to the next */
-    PROBE_TURNS = 2,  /* half of the bots measure the ground each frame */
+    PROBE_TURNS = 2,  /* half of the bots measure the ground each step */
     PATTERN_LEFT = 0,
     PATTERN_RIGHT = 1,
     PATTERN_STILL = 2,
@@ -98,7 +98,7 @@ s32 Nav_LeaveWaterOrWall(AiController *brain, const SharedPlayer *target) {
 s32 Nav_HasRoomToward(AiController *brain, f32 angle) {
     SharedPlayer *player = brain->player;
     const s32 sector = Wheel_GetDirectionSector(angle);
-    if (player->playerIndex % PROBE_TURNS == g_lightingBufferIndex) {
+    if (((u64)player->playerIndex + Com_RngSharedStep()) % PROBE_TURNS == 0U) {
         Wheel_MeasureWheelClearance(player, sector);
     }
     return !(brain->clearance[sector] < ROOM_TO_WALK);

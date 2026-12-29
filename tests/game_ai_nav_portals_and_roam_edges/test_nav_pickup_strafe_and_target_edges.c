@@ -23,6 +23,11 @@
 
 enum { NODES = 8, LINKS = 16, TWO_WAY = 1, ONE_WAY = 2 };
 
+/** The match stands at its first step, on which the even seats measure the ground. */
+uint64_t Com_RngSharedStep(void) {
+    return 0;
+}
+
 /** No scenario runs, so the bots drive no seat of a human. */
 int Runner_BotPilot(void) {
     return 0;
@@ -33,7 +38,6 @@ Shared_World g_world;
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
 WeaponRecord *g_weaponInfoByType[22];
-s32 g_lightingBufferIndex;
 float g_portalEstimateEmptyDistance = -1.0f;
 float g_portalExitEstimateEmptyDistance = -1.0f;
 float g_portalSearchEmptyTotal = -1.0f;

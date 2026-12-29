@@ -43,6 +43,12 @@ s32 Bot_SweepPoint(void *actor, CVector3 from, CVector3 to, void *settings) {
     return 1;
 }
 
+/* The arena has ground everywhere, so a measured wheel ray stays as long as the reset of the brain made it. */
+void Bot_MeasureClearance(SharedPlayer *player, s32 wheel) {
+    (void)player;
+    (void)wheel;
+}
+
 void Bot_PlacePlayer(SharedPlayer *player) {
     ++bot_places;
     bot_placed = player;
@@ -204,7 +210,6 @@ void Bot_WorldInit(int fill, int seats, uint64_t seed) {
     bot_wall_x = BOT_NO_WALL;
     bot_places = 0;
     bot_placed = 0;
-    g_lightingBufferIndex = 2; /* no seat probes the wheel rays, which need level collision */
     build_graph(fill);
     for (int i = 0; i < BOT_SEATS; ++i)
         build_player(i, seats);

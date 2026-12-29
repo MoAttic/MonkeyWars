@@ -42,7 +42,6 @@ enum {
 #define BOT_FILL_B 0x5A
 
 extern CNavData g_navigationGraph;
-extern s32 g_lightingBufferIndex;
 extern s32 Graphu64_NextRandom(void);
 
 extern SharedPlayer bot_players[BOT_SEATS];

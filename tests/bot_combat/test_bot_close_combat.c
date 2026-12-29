@@ -7,16 +7,17 @@
 #include "COMMON/VECTOR4F.H"
 #include "test_check.h"
 
+#include <stdint.h>
 #include <string.h>
 
 extern void Nav_UpdateCloseCombat(SharedPlayer *actor);
 
 CNavData g_navigationGraph;
-s32 g_lightingBufferIndex;
 
 static NavigationPoint point;
 static int state = -1, dispatched;
 
+uint64_t Com_RngSharedStep(void) { return 0; }
 void Nav_RunBehaviorHandler(void *brain) { (void)brain; }
 s32 Nav_CanSeeTarget(const AiController *brain, const SharedPlayer *target) { (void)brain; (void)target; return 1; }
 void Scaled_SetBehaviourState(void *brain, s32 next) { (void)brain; state = next; }

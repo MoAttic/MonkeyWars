@@ -310,7 +310,8 @@ static MwuiNode build_marks(const TrialMap *map) {
         const Point at = middle_of(room);
         const float w = k_half[room->look].w, h = k_half[room->look].h;
         const bool cleared = room->stage == TRIAL_STAGE_FINISHED, open = room->stage == TRIAL_STAGE_PENDING;
-        if ((cleared || open) && in_view(at.y - h, at.y + h)) {
+        const bool marked = cleared || open;
+        if (marked && in_view(at.y - h, at.y + h)) {
             nodes[count++] = (MwuiNode){.kind = MWUI_MARK, .id = open ? row_of(room->number) : 0, .mark = mark_of(room), .done = cleared,
                                         .cells = {at.x - w, at.y - h, 2.0f * w, 2.0f * h}, .soft = pane()};
         }

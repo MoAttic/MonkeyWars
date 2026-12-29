@@ -93,7 +93,8 @@ static MwuiNode bar_part(MwuiCells cells, MwuiHold hold, uint32_t rgb) {
  * @return The new count.
  */
 static int add_bar_frame(MwuiNode *out, int count, MwuiCells at, const struct BarFrame *frame, bool wide) {
-    const MwuiHold flat = wide ? MWUI_HOLD_SPAN : MWUI_HOLD_LEFT, right = wide ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT;
+    const MwuiHold flat = wide ? MWUI_HOLD_SPAN : MWUI_HOLD_LEFT;
+    const MwuiHold right = wide ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT;
     const float width = frame->width;
     out[count++] = bar_part((MwuiCells){at.x, at.y + at.h - width, at.w, width}, flat, frame->shade);
     out[count++] = bar_part((MwuiCells){at.x + at.w - width, at.y, width, at.h}, right, frame->shade);

@@ -952,7 +952,7 @@ static bool part_copy(PartBuild *b) {
     ModelPart *part = &b->part;
     const uint32_t used = part->vertex_count;
     const size_t room = (size_t)used + (size_t)b->rims * 2u;
-    part->vertices = malloc(room * sizeof *part->vertices);
+    part->vertices = calloc(room, sizeof *part->vertices);
     part->shade_normals = calloc(room, sizeof *part->shade_normals);
     part->lit = malloc(room);
     part->slots = malloc(room * sizeof *part->slots);

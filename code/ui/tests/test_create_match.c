@@ -1778,6 +1778,8 @@ static void check_corners(const UI_Assets *assets) {
     MwuiRect whole[UI_SELECT_PLAYERS], bay[UI_SELECT_SEATS], found;
     UI_SceneRow row;
     memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = i, .costumes = 1, .name = "TUROK"};
     open_page(UI_SELECT_OWNER_CHARACTER);
@@ -1839,6 +1841,8 @@ static void check_team_step(const UI_Assets *assets) {
     enum { EMBLEM = UI_SELECT_ID_CHARACTER_TEAM, TEAMS = 4, MANY = 6 };
     UI_SceneRow row;
     memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i < 3, .cell = i, .costumes = 1, .leveled = i == 2, .level = 1,
                                          .levels = {true, true, true}, .step = i < 3 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i, .name = "TUROK"};

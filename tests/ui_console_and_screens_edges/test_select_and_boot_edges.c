@@ -44,12 +44,14 @@ static int s_actions;
 static const char *const *s_names; /* the rows of the Mods & Expansions tab, nullptr past the last */
 static int s_refreshes;
 
+static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3}; /* the seat each player chooses for */
+
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
     (void)owner;
     *state = s_game;
     for (int player = 0; player < UI_SELECT_PLAYERS; player++)
-        state->drives[player] = player;
+        state->drives[player] = s_drives[player];
 }
 
 int G_MenuAction(int owner, const MwuiAction *action)
@@ -327,12 +329,13 @@ static void check_level_plates(const UI_Assets *assets)
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
     s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .number = 3, .leveled = true, .level = 1,
                                      .levels = {true, true, true}, .costumes = 1, .name = "BASTILLE"};
-    s_game.drives[0] = 2;
+    s_drives[0] = 2;
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
     Test_Check(spelled("READY") && spelled("EASY") && spelled("NORMAL") && spelled("HARD"), "the badge and the plates show their words");
     Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 2), "a plate takes a press");
     Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.id == UI_SELECT_ID_CHARACTER_COSTUME && s_action.seat == 2,
                "the options input presses the strap for the bot");
+    s_drives[0] = 0;
     s_game = (UI_SelectState){0};
 }
 

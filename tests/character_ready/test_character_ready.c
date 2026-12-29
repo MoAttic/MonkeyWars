@@ -1604,9 +1604,9 @@ static void check_pack_character(void) {
                "a one player trial of The Arena shows a pack character and refuses it");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 
-    Test_Check(Join_SeatBot(0, number, 1) == MOTECH_OK && strcmp(g_joinRequestEntries[0].name, title) == 0 &&
+    Test_Check(Join_SeatBot(0, number, 1) == MOTECH_OK && strncmp(g_joinRequestEntries[0].name, title, sizeof g_joinRequestEntries[0].name - 1) == 0 &&
                    g_joinRequestEntries[0].variant == 1,
-               "a pack bot has its title on every level");
+               "a pack bot has as much of its title as a name holds, on every level");
 }
 
 /** The bay of a seated player names the character: of the cartridge by its roster name, and no one on the question mark. */

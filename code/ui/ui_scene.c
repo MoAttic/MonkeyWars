@@ -2521,10 +2521,16 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     const bool sized = words->glass || own_size;
     const bool lettered = sized && node->letters > 0.0f;
     words->font_px = lettered ? base_px * node->letters : base_px;
+    const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
+    if (lettered && node->bare && words->label) {
+        /* A bare row that asks for larger words has them as large as its box is wide at most. */
+        const float wide = UI_TextMeasure(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
+        const float room = rc.x1 - rc.x0 - 2.0f * pad;
+        words->font_px *= wide > room && room > 0.0f ? room / wide : 1.0f;
+    }
     const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;
     const bool low = node->caption || node->bare || words->glass;
     const float inset = fmaxf(over, low ? 0.0f : row_h * 0.20f) * 0.5f;
-    const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
     words->y0 = rc.y0 + inset;
     words->y1 = rc.y1 - inset;
     words->x0 = rc.x0 + pad;

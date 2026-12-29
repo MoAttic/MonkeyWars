@@ -53,9 +53,8 @@ enum { MODE_Y = 62, MODE_H = 18, MODE_ARROW_LEFT = 97, MODE_ARROW_RIGHT = 268 };
 static const MwuiCells k_map_column[2] = {{106, 87, 82, 11}, {193, 87, 80, 11}};
 static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_RIGHT};
 static constexpr float MAP_PITCH = 12.3f;
-/** The width of a letter of the thin font in cells, how much larger the maps may be written on a 16:9 page and the name of a mode
- * at most, and the room between its two arrows. */
-static constexpr float LETTER_W = 7.0f, MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f, MODE_ROOM = 160.0f;
+/** How much larger the maps may be written on a 16:9 page and the name of a mode at most. Longer words are as large as fits. */
+static constexpr float MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f;
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
@@ -237,8 +236,6 @@ static const char *mode_name(const MatchState *match) {
 static MwuiNode mode_page(void) {
     static MwuiNode nodes[5];
     static MwuiStep turn, strap;
-    const char *name = mode_name(&match_state);
-    const float fits = MODE_ROOM / (LETTER_W * (float)(name && name[0] != '\0' ? strlen(name) : 1));
     const int chosen = entry_row(match_state.selection);
 
     turn = (MwuiStep){.up = MATCH_ROW_HEAD + (chosen_head() < head_count() ? chosen_head() : 0), .down = chosen};
@@ -247,8 +244,8 @@ static MwuiNode mode_page(void) {
                                    .cells = {93, MODE_Y, 180, MODE_H}}, MWUI_HOLD_CENTRE);
     nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
                                    .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
-                                   .letters = fits < MODE_LETTERS ? fits : MODE_LETTERS, .cells = {90, MODE_Y, 187, MODE_H}},
-                        MWUI_HOLD_SPAN);
+                                   .letters = MODE_LETTERS, .cells = {105, MODE_Y, 160, MODE_H}},
+                        MWUI_HOLD_CENTRE);
     nodes[2] = on_glass(page_picture(UI_ART_ARROW_LEFT, (MwuiCells){MODE_ARROW_LEFT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
     nodes[2].turns_back = MATCH_ROW_MODE;
     nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, 0), MWUI_HOLD_CENTRE);
@@ -601,7 +598,7 @@ static MwuiNode option_page(const MatchOptions *options) {
 
 /** The lines of the name of a mode in the upper bay, the row of the first one of two and of three, and the rows of each. */
 enum { NAME_LINES = 3, NAME_LINE_BYTES = 16, NAME_TWO_Y = 63, NAME_THREE_Y = 59, NAME_LINE_H = 12 };
-static constexpr float NAME_LETTERS = 1.3f, NAME_ROOM = 64.0f;
+static constexpr float NAME_LETTERS = 1.3f;
 
 /**
  * Builds the upper bay of the options: under the head of the mode, which the game draws, its name with a word to a line. A mode
@@ -631,9 +628,8 @@ static MwuiNode name_page(const MatchOptions *options) {
     }
     for (int i = 0; i < used; i++) {
         const float y = (float)((used < NAME_LINES ? NAME_TWO_Y : NAME_THREE_Y) + NAME_LINE_H * i);
-        const float fits = NAME_ROOM / (LETTER_W * (float)(strlen(lines[i]) - 1));
         nodes[count] = (MwuiNode)PAGE_WORDS(lines[i], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, NAME_LINE_H);
-        nodes[count++].letters = fits < NAME_LETTERS ? fits : NAME_LETTERS;
+        nodes[count++].letters = NAME_LETTERS;
     }
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }

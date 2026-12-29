@@ -155,7 +155,7 @@ struct MwuiNode {
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
     int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
-                             letters sizes its words too, never past the height of its box */
+                             letters sizes its words too, never past the height or the width of its box */
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */

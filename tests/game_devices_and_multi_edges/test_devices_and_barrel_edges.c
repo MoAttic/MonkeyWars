@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The device, barrel, turret and team wheel helpers of the game library at zero, negative and extreme angles,
+/* The device, barrel and turret helpers of the game library at zero, negative and extreme angles,
  * degenerate target distances and the bounds of their teams and slots. */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -411,7 +411,7 @@ static void check_trigger_delay(void)
 }
 
 /**
- * Runs the device, barrel, turret and team wheel checks.
+ * Runs the device, barrel and turret checks.
  *
  * @return 0 when every check holds.
  */

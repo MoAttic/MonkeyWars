@@ -35,6 +35,7 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "test_matrix.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 
 /* The owners ROUTER.c routes, in its order. */
@@ -94,6 +95,14 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
     if (view->seats > 1) {
         view->seats = 1;
     }
+}
+
+/** No level is loaded, so the maps of a mode have no names here. */
+int Setup_Prepare(void)
+{
+    MatchState *match = Match_StateGet();
+    match->map_count = match->map_end = 17;
+    return MOTECH_OK;
 }
 
 /**

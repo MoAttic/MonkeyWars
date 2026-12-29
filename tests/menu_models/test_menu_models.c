@@ -498,7 +498,9 @@ static void check_plan(void) {
     s_match.selection = 1;
     s_match.plan[0] = '\0';
     s_views = 0;
-    for (int frame = 0; frame < 19; frame++) {
+    Menu_StepArenaView();
+    s_refreshes = 0; /* the window has another size than in the checks before, which builds the page again */
+    for (int frame = 1; frame < 19; frame++) {
         Menu_StepArenaView();
     }
     Test_Check(s_loads == 0 && s_jobs.started == 0 && s_match.plan[0] == '\0', "a cursor that moves on loads nothing");

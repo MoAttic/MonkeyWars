@@ -83,9 +83,9 @@ static void read_roster(bool open[UI_SELECT_ROSTER]) {
     Test_Check(G_PlayerFlowOpen(PLAYER_FLOW_MATCH) == MOTECH_OK &&
                    G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_TOTAL, &two) == MOTECH_OK &&
                    G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_SPLIT, &go_on) == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER,
-               "Create Match lets the player pick who to play as");
-    Test_Check(UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK,
+               "Create Match lets the player pick a map");
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&
                    G_MenuOpenCharacterSelect() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "and goes on to the character page");

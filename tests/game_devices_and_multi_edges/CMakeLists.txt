@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Edges of the device, barrel, turret, team wheel, multiplayer and achievement helpers of the real game library.
+# Edges of the device, barrel, turret, multiplayer and achievement helpers of the real game library.
 if(NOT TARGET rw_engine)
     return()
 endif()

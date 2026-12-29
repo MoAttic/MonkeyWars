@@ -288,6 +288,7 @@ static void select_take_back(void)
     select_up();
     SelectionScreenState *page = g_characterSelectionMenu;
     page->players[1].selectionState = 3;
+    SelectCrew_Confirmed(&page->crew, 1, 1);
     const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 1};
     (void)G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &back);
     Test_Check(s_reopened == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");

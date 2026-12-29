@@ -22,6 +22,7 @@
 #include "audio/s_events.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "ui/mwui_theme.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/options_rows.h"
 #include "test_no_mods.h"
 #include "ui/ui_screen.h"
@@ -880,6 +881,43 @@ static void check_foot(void) {
     }
 }
 
+/**
+ * The pause puts each options screen on the glass of the console. On every tab the glass holds the rows the main menu shows,
+ * in the same order and state.
+ */
+static void check_pause_parity(const int *owners, int count) {
+    for (int i = 0; i < count; ++i) {
+        const UI_ScreenDef *screen = screen_of(owners[i]);
+        const OptPage *page = Options_PageFind(owners[i]);
+        const int tabs = Options_TabCount(page);
+        for (int tab = 0; tab < (tabs > 0 ? tabs : 1); ++tab) {
+            MwuiNode menu[OPT_MAX_ROWS + 2];
+            int menu_focus = 0, pause_focus = 0;
+            Test_Check(tabs == 0 || Options_TabSet(page, tab) == MOTECH_OK, "the tab turns");
+            ConsoleFrame_Set(nullptr);
+            const MwuiNode *plain = screen->build(screen->state, &menu_focus);
+            Test_Check(plain && plain->child_count <= OPT_MAX_ROWS + 2, "the main menu builds the page");
+            const int rows = plain->child_count;
+            memcpy(menu, plain->children, (size_t)rows * sizeof menu[0]);
+
+            ConsoleFrame_Set(&(ConsoleFrame){.up = true, .fighters = 1});
+            const MwuiNode *framed = screen->build(screen->state, &pause_focus);
+            Test_Check(framed && framed->kind == MWUI_PAGE, "the pause builds the page in the console");
+            const MwuiNode *glass = &framed->children[3].children[0].children[1];
+            Test_Check(glass->child_count == rows && pause_focus == menu_focus, "as many rows and the same first focus");
+            for (int r = 0; r < rows; ++r) {
+                const MwuiNode *a = &menu[r], *b = &glass->children[r];
+                Test_Check(a->kind == b->kind && a->id == b->id && a->disabled == b->disabled &&
+                               !strcmp(a->text_key ? a->text_key : "", b->text_key ? b->text_key : "") &&
+                               !strcmp(a->value_key ? a->value_key : "", b->value_key ? b->value_key : ""),
+                           "each row is the main menu's row");
+            }
+            ConsoleFrame_Set(nullptr);
+        }
+        Options_TabReset(page);
+    }
+}
+
 /** The Game page: every row on its tab, in order, and the retired foot placement on none. */
 static void check_game_tabs(void) {
     static const struct {
@@ -1259,6 +1297,7 @@ static void check_menus(bool threaded) {
     check_audio_device(cvars);
     check_audio_rows(cvars);
     check_cheats_page();
+    check_pause_parity(owners, (int)(sizeof owners / sizeof owners[0]));
 
     /* An unregistered cvar fails fast. */
     static const char *const ghost_labels[] = {"OFF", "ON", nullptr};

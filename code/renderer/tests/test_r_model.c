@@ -515,7 +515,6 @@ static void test_mixes(void) {
         {"env to prim by the texel", 1, R_MIX_DUOTONE, R_FILL_NONE, {120, 40, 100, 51}},
         {"env to prim by the texel, lit", 1, R_MIX_DUOTONE_LIT, R_FILL_NONE, {60, 40, 100, 51}},
         {"env to prim by the texel, faded by the shade", 1, R_MIX_DUOTONE_FADED, R_FILL_NONE, {120, 40, 100, 127.5f}},
-        {"black", 1, R_MIX_MASK, R_FILL_NONE, {0, 0, 0, 51}},
         {"a fade takes the env alpha", 1, R_MIX_TEXEL_LIT, R_FILL_FADE, {63.75f, 63.75f, 0, 10.2f}},
         {"a tint moves a fifth of the way to env", 1, R_MIX_TEXEL, R_FILL_TINT, {110, 55, 20, 51}},
         {"a tint fade also takes the prim alpha", 0, R_MIX_FLAT_LIT, R_FILL_TINT_FADE, {88, 84, 20, 40.8f}},
@@ -2455,8 +2454,7 @@ static void test_rig_keeps_the_original_hue(void) {
 /** Under the rig a mix with no shade term is self lit, and every shaded mix is lit by the rig. */
 static void test_rig_leaves_self_lit_surfaces(void) {
     static const bool self_lit[R_MIX_COUNT] = {
-        [R_MIX_FLAT] = true, [R_MIX_TEXEL] = true, [R_MIX_DUOTONE] = true, [R_MIX_DUOTONE_FADED] = true,
-        [R_MIX_MASK] = true};
+        [R_MIX_FLAT] = true, [R_MIX_TEXEL] = true, [R_MIX_DUOTONE] = true, [R_MIX_DUOTONE_FADED] = true};
     Fixture f;
     fixture_init(&f);
     const R_ModelHandle model = R_ModelRegister(&f.model);

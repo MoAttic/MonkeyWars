@@ -34,7 +34,6 @@ extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
 extern void Fx_DrawRedParticleQuad(const void *matrix);
 extern void Particle_HitTarget(void *particle);
 extern Box g_cameraVolumeBounds;
-extern RibbonWorld g_actorParticleScene;
 
 enum { SHIFT_S = 4, SHIFT_T = 6, MARKS = 12, FORMAT_COLORS = 1, FORMAT_UNKNOWN = 2, FORMAT_INTENSITY = 3 };
 

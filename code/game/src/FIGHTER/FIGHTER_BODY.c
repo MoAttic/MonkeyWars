@@ -35,6 +35,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
+#include "assets/pack_gibs.h"
 #include "audio/s_events.h"
 #include "fighter/fighter_pose.h"
 #include "motech/status.h"

@@ -201,6 +201,9 @@ static BloodTint BeginBloodDraws(const EffectEntry *entry, const struct Shared_A
             break;
         case FORMAT_INTENSITY: {
             const struct CROMParticleColor_t *colors = Effect_PackRef(g_world.batchSlotPool.resource, entry->colorRef);
+            if (colors == NULL) {
+                G_Fatal("a blood mark is drawn with no effect pack loaded");
+            }
             memcpy(tint.white, colors->m_WhiteColor, sizeof tint.white);
             memcpy(tint.black, colors->m_BlackColor, sizeof tint.black);
             Particle_OrderChannels(tint.white, palette);

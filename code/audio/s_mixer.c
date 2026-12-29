@@ -24,8 +24,9 @@ constexpr uint32_t RELEASE_PER_SECOND = 200; /* the shortest release, and the en
 /* The cartridge's envelope mixer turns a volume down by one factor a step, from the full 32767 to 1 over the release. */
 constexpr float RELEASE_DEPTH = 10.3971770f; /* the natural logarithm of 32767 */
 constexpr float HALF_POWER = 0.70710678118f;
-constexpr size_t RECENT_STARTS = 16;
-constexpr uint32_t RESTART_GUARD_MS = 60; /* a one shot is not started again within this time of its last start */
+constexpr size_t RECENT_STARTS = 64;
+constexpr uint32_t RESTART_GUARD_MS = 60; /* one emitter does not start a one shot again within this time of its last start */
+constexpr float RELEASE_MOST_US = 60e6f;  /* a voice pitched far down still ends in a minute */
 
 typedef enum CommandKind : uint32_t {
     CMD_PLAY = 1,
@@ -48,8 +49,10 @@ typedef struct CmdPlay {
     float pan;
     int32_t slot;
     int32_t id;
-    uint32_t audio_class;
     uint32_t loop_start, loop_end; /* the frames a loop repeats */
+    float pitch;
+    uint32_t release_us; /* how long the voice falls when it is stolen, at pitch 1 */
+    uint8_t audio_class;
     uint8_t loop;
 } CmdPlay;
 
@@ -114,13 +117,31 @@ typedef struct Voice {
     uint64_t pos;  /* source frame in 32.32 fixed point */
     uint64_t base_step; /* source frames per output frame at pitch 1, 32.32 */
     uint64_t step;      /* source frames per output frame, 32.32 */
+    uint32_t release_us; /* how long the voice falls when it is stolen, at pitch 1 */
+    Weights last;        /* what the voice added to the last frame */
 } Voice;
 
-/* One accepted one shot start, kept so the same sound is not restarted every game frame. */
+/* One accepted one shot start, kept so one emitter does not restart the same sound every game frame. */
 typedef struct RecentStart {
     const MoTechPcm *pcm;
+    S_Emitter emitter;
     uint64_t at; /* the mixer clock at the start */
 } RecentStart;
+
+/* What the producer knows of the voice in a slot, to choose the one that gives way. */
+typedef struct Claim {
+    float gain;
+    uint32_t priority;
+    uint32_t audio_class;
+    bool releasing; /* it gives way before any voice that is not */
+} Claim;
+
+/* The members and the order of MoTechAudioRank. */
+typedef struct Rank {
+    uint32_t priority;
+    float level;
+    uint64_t started; /* a lower one started earlier */
+} Rank;
 
 struct S_Mixer {
     uint32_t rate;
@@ -129,7 +150,12 @@ struct S_Mixer {
     _Atomic int next_id;                         /* producer only */
     _Atomic int slot_id[MOTECH_AUDIO_MAX_VOICES]; /* shared: 0 when the slot is free */
     Voice voices[MOTECH_AUDIO_MAX_VOICES];       /* audio side only */
+    Voice tails[MOTECH_AUDIO_MAX_VOICES];        /* audio side only, stolen voices in their release */
+    Weights cut;                                 /* audio side, what tails cut short left behind */
+    uint32_t cut_left;                           /* audio side, the frames until that is silent */
     bool gameplay_held;                          /* audio side only */
+    bool hold_asked;                             /* producer only */
+    Claim claims[MOTECH_AUDIO_MAX_VOICES];       /* producer only */
     S_MidiPlayer *player;
     S_Reverb *reverb;
     float effect_dry, effect_wet; /* audio side, how the sound effects split between the direct mix and the effect bus */
@@ -137,8 +163,8 @@ struct S_Mixer {
     Weights tail;       /* audio side, what cut songs left behind, on its way to silence */
     Weights tail_step;
     uint32_t tail_frames; /* until the tail is silent */
-    uint64_t clock;     /* audio side, output frames mixed so far */
-    RecentStart recent[RECENT_STARTS]; /* audio side, the latest accepted one shot starts */
+    _Atomic uint64_t clock; /* output frames mixed so far, written by the audio side */
+    RecentStart recent[RECENT_STARTS]; /* producer only, the latest accepted one shot starts */
     size_t recent_next;
 };
 
@@ -337,20 +363,6 @@ void S_MixerDestroy(S_Mixer *mixer)
 }
 
 /**
- * Starts a voice.
- *
- * @param mixer The mixer.
- * @param d The voice description.
- * @return A positive voice id or a negative MoTechStatus.
- */
-int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *d)
-{
-    if (!d || !d->pcm || d->pcm->frames >= MAX_FRAMES)
-        return MOTECH_ERR_INVALID;
-    return S_MixerPlayLoop(mixer, d, 0, (uint32_t)d->pcm->frames);
-}
-
-/**
  * Tells whether the mixer can play a sound.
  *
  * @param pcm The sound, or null.
@@ -367,59 +379,220 @@ static bool pcm_valid(const MoTechPcm *pcm)
 }
 
 /**
- * Finds a free voice slot.
+ * Gives the volume cvar of a voice class.
  *
- * @param mixer The mixer.
- * @return The slot, or -1 when every voice is in use.
+ * @param m The mixer.
+ * @param audio_class The MoTechAudioClass.
+ * @return The cvar.
  */
-static int free_slot(const S_Mixer *mixer)
+static const MoTechCvar *class_volume(const S_Mixer *m, uint32_t audio_class)
 {
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
-        if (atomic_load_explicit(&mixer->slot_id[i], memory_order_acquire) == 0)
-            return (int)i;
-    return -1;
+    if (audio_class == MOTECH_AUDIO_MUSIC)
+        return m->volumes.music;
+    return audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx;
 }
 
 /**
- * Starts a voice that repeats a part of its sound.
+ * Tells whether a gameplay hold silences a voice class.
+ *
+ * @param audio_class The MoTechAudioClass.
+ * @return True for an effect or a voice line, false for music and a menu cue.
+ */
+static bool gameplay_class(uint32_t audio_class)
+{
+    return audio_class == MOTECH_AUDIO_SFX || audio_class == MOTECH_AUDIO_VOICE;
+}
+
+/**
+ * Tells whether two starts come from one emitter. A named owner is its own emitter. Without one a placed sound belongs to
+ * the emitter within S_EMITTER_RADIUS of it, and all sounds with no place belong to one.
+ *
+ * @param a The first emitter.
+ * @param b The second emitter.
+ * @return True for one emitter.
+ */
+static bool same_emitter(const S_Emitter *a, const S_Emitter *b)
+{
+    if (a->owner || b->owner)
+        return a->owner == b->owner;
+    if (!a->placed || !b->placed)
+        return a->placed == b->placed;
+    float apart = 0.0f;
+    for (size_t i = 0; i < 3; i++)
+        apart += (a->position[i] - b->position[i]) * (a->position[i] - b->position[i]);
+    return apart < S_EMITTER_RADIUS * S_EMITTER_RADIUS;
+}
+
+/**
+ * Tells whether an emitter started a sound inside the restart guard. A game that asks for a click every frame while a key
+ * is held would otherwise stack sixty copies of a 30 ms sound each second into a loud sustained buzz.
+ *
+ * @param m The mixer.
+ * @param pcm The sound.
+ * @param emitter Who starts it.
+ * @return True when the start repeats one.
+ */
+static bool guarded(const S_Mixer *m, const MoTechPcm *pcm, const S_Emitter *emitter)
+{
+    const uint64_t guard = (uint64_t)m->rate * RESTART_GUARD_MS / 1000u;
+    const uint64_t now = atomic_load_explicit(&m->clock, memory_order_acquire);
+    for (size_t i = 0; i < RECENT_STARTS; i++) {
+        const RecentStart *recent = &m->recent[i];
+        if (recent->pcm == pcm && now - recent->at < guard && same_emitter(&recent->emitter, emitter))
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Records an accepted one shot start for the restart guard.
+ *
+ * @param m The mixer.
+ * @param pcm The sound.
+ * @param emitter Who started it.
+ */
+static void remember_start(S_Mixer *m, const MoTechPcm *pcm, const S_Emitter *emitter)
+{
+    const uint64_t now = atomic_load_explicit(&m->clock, memory_order_acquire);
+    m->recent[m->recent_next] = (RecentStart){.pcm = pcm, .emitter = *emitter, .at = now};
+    m->recent_next = (m->recent_next + 1) % RECENT_STARTS;
+}
+
+/**
+ * Tells whether the first voice gives way before the second one, their age left aside.
+ *
+ * @param a The first rank.
+ * @param b The second rank.
+ * @return True for a lower priority, or the same and quieter.
+ */
+static bool ranks_below(const Rank *a, const Rank *b)
+{
+    return a->priority != b->priority ? a->priority < b->priority : a->level < b->level;
+}
+
+/**
+ * Ranks a voice by its priority and the gain that is heard with the volume of its class.
+ *
+ * @param m The mixer.
+ * @param claim The voice.
+ * @param id Its voice id.
+ * @return The rank.
+ */
+static Rank rank_of(const S_Mixer *m, const Claim *claim, int id)
+{
+    const float level = unit(claim->gain) * unit(class_volume(m, claim->audio_class)->value);
+    return (Rank){.priority = claim->priority, .level = level, .started = (uint64_t)id};
+}
+
+/**
+ * Finds the slot of a new voice: a free one, else that of the oldest releasing voice, else that of the voice
+ * motech_audio_steal would name, the quietest of the lowest priority and the oldest of equal ones.
+ *
+ * @param m The mixer.
+ * @param next The new voice.
+ * @param id Its voice id.
+ * @return The slot, or -1 when the new voice is of a lower priority than every voice, or of the same and quieter.
+ */
+static int claim_slot(const S_Mixer *m, const Claim *next, int id)
+{
+    int releasing = -1;
+    int release_id = INT_MAX;
+    int lowest = -1;
+    Rank least = {0};
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+        const int live = atomic_load_explicit(&m->slot_id[i], memory_order_acquire);
+        if (live == 0)
+            return (int)i;
+        if (m->claims[i].releasing && live < release_id) {
+            releasing = (int)i;
+            release_id = live;
+        }
+        const Rank rank = rank_of(m, &m->claims[i], live);
+        const bool older = lowest >= 0 && !ranks_below(&least, &rank) && rank.started < least.started;
+        if (lowest < 0 || older || ranks_below(&rank, &least)) {
+            lowest = (int)i;
+            least = rank;
+        }
+    }
+    if (releasing >= 0)
+        return releasing;
+    const Rank rank = rank_of(m, next, id);
+    return ranks_below(&rank, &least) ? -1 : lowest;
+}
+
+/**
+ * Starts a voice with its loop, pitch, priority, release time and emitter.
  *
  * @param mixer The mixer.
  * @param d The voice description. A voice that does not loop plays to its end.
- * @param loop_start The first frame of the loop.
- * @param loop_end The frame after the last one of the loop.
+ * @param start The rest of the start.
  * @return A positive voice id or a negative MoTechStatus.
  */
-int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *d, uint32_t loop_start, uint32_t loop_end)
+int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *d, const S_VoiceStart *start)
 {
-    if (!mixer || !d || !pcm_valid(d->pcm))
+    if (!mixer || !d || !start || !pcm_valid(d->pcm))
         return MOTECH_ERR_INVALID;
     if (d->audio_class > MOTECH_AUDIO_UI || !isfinite(d->gain) || !isfinite(d->pan))
         return MOTECH_ERR_INVALID;
-    const bool loops = loop_start < loop_end && loop_end <= d->pcm->frames;
+    if (!isfinite(start->pitch) || !(start->pitch > 0.0f))
+        return MOTECH_ERR_INVALID;
+    const bool loops = start->loop_start < start->loop_end && start->loop_end <= d->pcm->frames;
     if (d->loop && !loops)
         return MOTECH_ERR_INVALID;
     const int last = atomic_load_explicit(&mixer->next_id, memory_order_relaxed);
-    const int slot = last == INT_MAX ? -1 : free_slot(mixer);
-    if (slot < 0)
+    if (last == INT_MAX)
         return MOTECH_ERR_FULL;
     const int id = last + 1;
+    /* A one shot that nobody would hear takes an id and no voice: a silent one, one that starts during a hold, so a release
+     * plays no burst of old sounds, and one that its emitter started a moment ago. */
+    const bool unheard = !d->loop && (!(d->gain > 0.0f) || (mixer->hold_asked && gameplay_class(d->audio_class)) ||
+                                      guarded(mixer, d->pcm, &start->emitter));
+    if (unheard) {
+        atomic_store_explicit(&mixer->next_id, id, memory_order_relaxed);
+        return id;
+    }
+    /* only this side pushes, so the room seen here stays until the push below, and a claimed slot never goes back */
+    if (S_CommandRingCount(&mixer->ring) >= S_CommandRingCapacity(&mixer->ring))
+        return MOTECH_ERR_FULL;
+    const Claim claim = {.gain = d->gain, .priority = start->priority, .audio_class = d->audio_class};
+    const int slot = claim_slot(mixer, &claim, id);
+    if (slot < 0)
+        return MOTECH_ERR_FULL;
     const CmdPlay play = {.pcm = d->pcm,
                           .gain = d->gain,
                           .pan = d->pan,
                           .slot = slot,
                           .id = id,
-                          .audio_class = d->audio_class,
-                          .loop_start = loop_start,
-                          .loop_end = loop_end,
+                          .loop_start = start->loop_start,
+                          .loop_end = start->loop_end,
+                          .pitch = start->pitch,
+                          .release_us = start->release_us,
+                          .audio_class = (uint8_t)d->audio_class,
                           .loop = d->loop};
+    mixer->claims[slot] = claim;
     atomic_store_explicit(&mixer->slot_id[slot], id, memory_order_release);
     const int rc = post(mixer, CMD_PLAY, &play, sizeof play);
-    if (rc != MOTECH_OK) {
-        atomic_store_explicit(&mixer->slot_id[slot], 0, memory_order_release);
+    if (rc != MOTECH_OK)
         return rc;
-    }
     atomic_store_explicit(&mixer->next_id, id, memory_order_relaxed);
+    if (!d->loop)
+        remember_start(mixer, d->pcm, &start->emitter);
     return id;
+}
+
+/**
+ * Starts a voice over the whole sound, at its own pitch, of priority 0 and of no emitter.
+ *
+ * @param mixer The mixer.
+ * @param d The voice description.
+ * @return A positive voice id or a negative MoTechStatus.
+ */
+int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *d)
+{
+    if (!d || !d->pcm || d->pcm->frames >= MAX_FRAMES)
+        return MOTECH_ERR_INVALID;
+    const S_VoiceStart whole = {.loop_end = (uint32_t)d->pcm->frames, .pitch = 1.0f};
+    return S_MixerStart(mixer, d, &whole);
 }
 
 /**
@@ -460,7 +633,10 @@ int S_MixerRelease(S_Mixer *mixer, int voice, uint32_t release_us)
     if (slot < 0)
         return MOTECH_ERR_NOT_FOUND;
     const CmdVoice release = {.slot = slot, .id = voice, .value = (float)release_us};
-    return post(mixer, CMD_RELEASE, &release, sizeof release);
+    const int rc = post(mixer, CMD_RELEASE, &release, sizeof release);
+    if (rc == MOTECH_OK)
+        mixer->claims[slot].releasing = true;
+    return rc;
 }
 
 /**
@@ -491,7 +667,10 @@ int S_MixerGameplayHold(S_Mixer *mixer, bool held)
     if (!mixer)
         return MOTECH_ERR_INVALID;
     const uint8_t hold = held;
-    return post(mixer, CMD_GAMEPLAY_HOLD, &hold, sizeof hold);
+    const int rc = post(mixer, CMD_GAMEPLAY_HOLD, &hold, sizeof hold);
+    if (rc == MOTECH_OK)
+        mixer->hold_asked = held;
+    return rc;
 }
 
 /** Posts a new gain of a voice as a cut or a glide to silence. */
@@ -503,7 +682,10 @@ static int post_gain(S_Mixer *mixer, CommandKind kind, int voice, float gain)
     if (slot < 0)
         return MOTECH_ERR_NOT_FOUND;
     const CmdVoice set = {.slot = slot, .id = voice, .value = gain};
-    return post(mixer, kind, &set, sizeof set);
+    const int rc = post(mixer, kind, &set, sizeof set);
+    if (rc == MOTECH_OK)
+        mixer->claims[slot].gain = gain;
+    return rc;
 }
 
 int S_MixerSetGain(S_Mixer *mixer, int voice, float gain)
@@ -732,45 +914,22 @@ static void end_voice(S_Mixer *m, size_t slot)
 }
 
 /**
- * Tells whether a gameplay hold silences a voice class.
+ * Holds one live effect or voice line, or lets it go on. A voice that was not heard yet waits for its first frame.
  *
- * @param audio_class The MoTechAudioClass.
- * @return True for an effect or a voice line, false for music and a menu cue.
+ * @param v The voice, which may be free.
+ * @param held True to hold.
  */
-static bool gameplay_class(uint32_t audio_class)
+static void hold_voice(Voice *v, bool held)
 {
-    return audio_class == MOTECH_AUDIO_SFX || audio_class == MOTECH_AUDIO_VOICE;
+    if (v->id == 0 || !gameplay_class(v->audio_class))
+        return;
+    v->held = held;
+    if (!v->started)
+        v->hold_level = held ? 0 : HOLD_RAMP_FRAMES;
 }
 
 /**
- * Tells whether a one shot start repeats the same sound inside the restart guard, and records the start when it does
- * not. A game that asks for a click every frame while a key is held would otherwise stack sixty copies of a 30 ms sound
- * each second into a loud sustained buzz.
- *
- * @param m The mixer.
- * @param pcm The sound.
- * @return True when the start is refused.
- */
-static bool restart_refused(S_Mixer *m, const MoTechPcm *pcm)
-{
-    const uint64_t guard = (uint64_t)m->rate * RESTART_GUARD_MS / 1000u;
-    for (size_t i = 0; i < RECENT_STARTS; i++)
-        if (m->recent[i].pcm == pcm && m->clock - m->recent[i].at < guard)
-            return true;
-    for (size_t i = 0; i < RECENT_STARTS; i++) {
-        if (m->recent[i].pcm == pcm) {
-            m->recent[i].at = m->clock;
-            return false;
-        }
-    }
-    m->recent[m->recent_next] = (RecentStart){.pcm = pcm, .at = m->clock};
-    m->recent_next = (m->recent_next + 1) % RECENT_STARTS;
-    return false;
-}
-
-/**
- * Holds every live effect and voice line, or lets them go on, and remembers the hold for the voices that start during it. A
- * voice that was not heard yet waits for its first frame.
+ * Holds every live effect and voice line, or lets them go on, and remembers the hold for the loops that start during it.
  *
  * @param m The mixer.
  * @param held True to hold.
@@ -779,46 +938,20 @@ static void hold_voices(S_Mixer *m, bool held)
 {
     m->gameplay_held = held;
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
-        Voice *v = &m->voices[i];
-        if (v->id == 0 || !gameplay_class(v->audio_class))
-            continue;
-        v->held = held;
-        if (!v->started)
-            v->hold_level = held ? 0 : HOLD_RAMP_FRAMES;
+        hold_voice(&m->voices[i], held);
+        hold_voice(&m->tails[i], held);
     }
 }
 
 /**
- * Starts a voice on the audio side.
+ * Tells whether a pause has silenced a voice. Its place does not move then.
  *
- * @param m The mixer.
- * @param play The voice.
+ * @param v The voice.
+ * @return True while it stands.
  */
-static void apply_play(S_Mixer *m, const CmdPlay *play)
+static bool stands(const Voice *v)
 {
-    /* A one shot that starts during a hold is over at once, so a release plays no burst of old sounds. */
-    const bool held = m->gameplay_held && gameplay_class(play->audio_class);
-    const bool over = !play->loop && held;
-    const bool repeats = !play->loop && !over && restart_refused(m, play->pcm);
-    if (over || repeats) {
-        int expected = play->id;
-        atomic_compare_exchange_strong_explicit(&m->slot_id[play->slot], &expected, 0, memory_order_acq_rel,
-                                                memory_order_acquire);
-        return;
-    }
-    Voice *v = &m->voices[play->slot];
-    *v = (Voice){.id = play->id,
-                 .pcm = play->pcm,
-                 .audio_class = play->audio_class,
-                 .gain = unit(play->gain),
-                 .loop = play->loop != 0,
-                 .loop_start = play->loop_start,
-                 .loop_end = play->loop_end,
-                 .held = held,
-                 .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
-                 .base_step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate,
-                 .step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate};
-    set_pan(v, play->pan);
+    return v->held && v->hold_level == 0;
 }
 
 /**
@@ -854,6 +987,87 @@ static void begin_release(const S_Mixer *m, Voice *v, float release_us)
         v->release = frames < (double)UINT32_MAX ? (uint32_t)frames : UINT32_MAX;
     v->release_level = 1.0f;
     v->release_fall = longer ? expf(-RELEASE_DEPTH / (float)v->release) : 1.0f;
+}
+
+/**
+ * Gives how loud a tail is heard now.
+ *
+ * @param v The tail.
+ * @param glide_frames The frames of the glide that ends a release.
+ * @return The louder channel times the share the release leaves.
+ */
+static float loudness(const Voice *v, float glide_frames)
+{
+    return fmaxf(v->now.left, v->now.right) * v->release_level * unit((float)v->release / glide_frames);
+}
+
+/**
+ * Finds the place of one more tail. With every place in use the quietest tail is cut short, and what it last added falls
+ * to silence over the shortest release.
+ *
+ * @param m The mixer.
+ * @return The place.
+ */
+static Voice *tail_place(S_Mixer *m)
+{
+    const uint32_t shortest = m->rate / RELEASE_PER_SECOND;
+    Voice *quietest = &m->tails[0];
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+        if (m->tails[i].id == 0)
+            return &m->tails[i];
+        if (loudness(&m->tails[i], (float)shortest) < loudness(quietest, (float)shortest))
+            quietest = &m->tails[i];
+    }
+    const float rest = (float)m->cut_left / (float)shortest;
+    m->cut = (Weights){m->cut.left * rest + quietest->last.left, m->cut.right * rest + quietest->last.right,
+                       m->cut.send * rest + quietest->last.send};
+    m->cut_left = shortest;
+    return quietest;
+}
+
+/**
+ * Takes a stolen voice out of its slot and lets it fall to silence over its release time, which the cartridge divides by
+ * the pitch. A voice that a hold has silenced just ends.
+ *
+ * @param m The mixer.
+ * @param v The voice of the slot.
+ */
+static void retire_voice(S_Mixer *m, Voice *v)
+{
+    if (!stands(v)) {
+        Voice *tail = tail_place(m);
+        *tail = *v;
+        const float pitch = (float)((double)v->step / (double)v->base_step);
+        begin_release(m, tail, fminf((float)v->release_us / pitch, RELEASE_MOST_US));
+    }
+    v->id = 0;
+}
+
+/**
+ * Starts a voice on the audio side. A slot that still holds a voice was stolen for this one.
+ *
+ * @param m The mixer.
+ * @param play The voice.
+ */
+static void apply_play(S_Mixer *m, const CmdPlay *play)
+{
+    const bool held = m->gameplay_held && gameplay_class(play->audio_class);
+    Voice *v = &m->voices[play->slot];
+    if (v->id != 0)
+        retire_voice(m, v);
+    *v = (Voice){.id = play->id,
+                 .pcm = play->pcm,
+                 .audio_class = play->audio_class,
+                 .gain = unit(play->gain),
+                 .loop = play->loop != 0,
+                 .loop_start = play->loop_start,
+                 .loop_end = play->loop_end,
+                 .held = held,
+                 .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
+                 .base_step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate,
+                 .release_us = play->release_us};
+    set_pan(v, play->pan);
+    set_pitch(v, play->pitch);
 }
 
 /**
@@ -994,11 +1208,7 @@ static float glide_start(bool started, bool soft, float now, float aim)
 static void aim(const S_Mixer *m, Voice *v)
 {
     const bool music = v->audio_class == MOTECH_AUDIO_MUSIC;
-    const MoTechCvar *own;
-    if (music)
-        own = m->volumes.music;
-    else
-        own = v->audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx;
+    const MoTechCvar *own = class_volume(m, v->audio_class);
     const float g = v->gain * unit(m->volumes.master->value) * unit(own->value);
     const bool dead = music || v->audio_class == MOTECH_AUDIO_UI; /* music and menu cues sound in no arena */
     const float dry = dead ? 1.0f : m->effect_dry;
@@ -1035,17 +1245,6 @@ static void glide(Voice *v)
     v->now.left += v->step_w.left;
     v->now.right += v->step_w.right;
     v->now.send += v->step_w.send;
-}
-
-/**
- * Tells whether a pause has silenced a voice. Its place does not move then.
- *
- * @param v The voice.
- * @return True while it stands.
- */
-static bool stands(const Voice *v)
-{
-    return v->held && v->hold_level == 0;
 }
 
 /**
@@ -1113,9 +1312,10 @@ static bool mix_voice(Voice *v, float glide_frames, float *mix, float *send, siz
             r *= left;
             released = v->release == 0;
         }
-        mix[f * 2u] += l * v->now.left;
-        mix[f * 2u + 1u] += r * v->now.right;
-        send[f] += (l + r) * 0.5f * v->now.send;
+        v->last = (Weights){l * v->now.left, r * v->now.right, (l + r) * 0.5f * v->now.send};
+        mix[f * 2u] += v->last.left;
+        mix[f * 2u + 1u] += v->last.right;
+        send[f] += v->last.send;
         glide(v);
         v->pos += v->step;
         if (released)
@@ -1148,6 +1348,22 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
         aim(m, v);
         if (mix_voice(v, glide_frames, mix, send, frames))
             end_voice(m, vi);
+    }
+    /* a tail has no slot: it just ends */
+    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+        Voice *v = &m->tails[i];
+        if (v->id == 0)
+            continue;
+        if (!stands(v))
+            aim(m, v);
+        if (stands(v) || mix_voice(v, glide_frames, mix, send, frames))
+            v->id = 0;
+    }
+    for (size_t f = 0; f < frames && m->cut_left; f++) {
+        const float share = (float)--m->cut_left / glide_frames;
+        mix[f * 2u] += m->cut.left * share;
+        mix[f * 2u + 1u] += m->cut.right * share;
+        send[f] += m->cut.send * share;
     }
 }
 

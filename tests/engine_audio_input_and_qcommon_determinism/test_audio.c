@@ -50,7 +50,7 @@ static void mix_scenario(Det *det, int poison, uint32_t index) {
     det_u64(det, (uint64_t)voice);
     det_u64(det, (uint64_t)S_MixerSetPitch(mixer, voice, 1.37f));
     desc.loop = true;
-    det_u64(det, (uint64_t)S_MixerPlayLoop(mixer, &desc, 100, SOUND));
+    det_u64(det, (uint64_t)S_MixerStart(mixer, &desc, &(S_VoiceStart){.loop_start = 100, .loop_end = SOUND, .pitch = 1.0f}));
     det_u64(det, (uint64_t)S_MixerSetEffect(mixer, 0.25f));
     static int16_t out[2 * SECOND];
     memset(out, poison, sizeof out);
@@ -99,7 +99,7 @@ static void midi_scenario(Det *det, int poison, uint32_t index) {
 
 #define ROW                                                                                        \
     "\"loop_start\":32,\"loop_end\":640,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,"     \
-    "\"release_us\":400000,\"falloff\":"
+    "\"release_us\":400000,\"priority\":0,\"falloff\":"
 
 static void cue_scenario(Det *det, int poison, uint32_t index) {
     static const char json[] =

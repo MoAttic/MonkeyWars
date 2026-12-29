@@ -26,17 +26,15 @@ static int start_voice(const char *path, float gain, float pan) {
     return voice_next;
 }
 
-int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop) {
+int S_PlayCue(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop,
+              const S_VoiceStart *start) {
     digest_u32(audio_class);
     digest_u32(loop);
-    return start_voice(wav_path, gain, pan);
-}
-
-int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan,
-                   uint32_t loop_start, uint32_t loop_end) {
-    digest_u32(audio_class);
-    digest_u32(loop_start);
-    digest_u32(loop_end);
+    digest_u32(start->loop_start);
+    digest_u32(start->loop_end);
+    digest_f32(start->pitch);
+    digest_u32(start->priority);
+    digest_u32(start->release_us);
     return start_voice(wav_path, gain, pan);
 }
 
@@ -91,7 +89,7 @@ int S_EffectMix(float mix) {
 #define CUE(id, path, gain, loop, cents, base, reach, falloff)                                     \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":" #gain ",\"loop\":" #loop                     \
     ",\"loop_start\":3,\"loop_end\":977,\"cents\":" #cents ",\"swing_base\":" #base                \
-    ",\"swing_reach\":" #reach ",\"falloff\":" #falloff ",\"release_us\":400000}"
+    ",\"swing_reach\":" #reach ",\"falloff\":" #falloff ",\"release_us\":400000,\"priority\":0}"
 
 /* clang-format off */
 static char cue_text[] =

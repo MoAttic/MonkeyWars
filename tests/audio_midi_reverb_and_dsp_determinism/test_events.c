@@ -49,7 +49,7 @@ int device_native(const S_OutSdl *device) {
 #define CUE(id, path, loop, start, end, reach, falloff)                                            \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":1,\"loop\":" loop ",\"loop_start\":" #start    \
     ",\"loop_end\":" #end ",\"cents\":0,\"swing_base\":0,\"swing_reach\":" #reach                  \
-    ",\"falloff\":" #falloff ",\"release_us\":15000}"
+    ",\"falloff\":" #falloff ",\"release_us\":15000,\"priority\":0}"
 
 static const char TABLE[] = "{\"cues\":[" CUE(10, "a.wav", "false", 0, 0, 200, 3) "," CUE(
     11, "b.wav", "true", 64, 512, 0,

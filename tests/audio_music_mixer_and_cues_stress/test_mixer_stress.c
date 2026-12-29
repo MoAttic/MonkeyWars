@@ -76,7 +76,7 @@ static void check_null_and_ids(void) {
     CHECK(test_mixer(UINT32_MAX, &full, &full) == nullptr);
     S_MixerDestroy(nullptr);
     CHECK(S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(nullptr, &desc, 0, 64) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(nullptr, &desc, &(S_VoiceStart){.loop_start = 0, .loop_end = 64, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     CHECK(S_MixerStop(nullptr, 1) == MOTECH_ERR_INVALID);
     CHECK(S_MixerRelease(nullptr, 1, 0) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetEffect(nullptr, 0.0f) == MOTECH_ERR_INVALID);
@@ -142,11 +142,11 @@ static void check_hostile_descriptions(void) {
     static const uint32_t ranges[][2] = {{0, 0},  {64, 64},        {5, 4},
                                          {0, 65}, {0, UINT32_MAX}, {UINT32_MAX, 0}};
     for (size_t i = 0; i < sizeof ranges / sizeof ranges[0]; i++)
-        CHECK(S_MixerPlayLoop(m, &loop, ranges[i][0], ranges[i][1]) == MOTECH_ERR_INVALID);
+        CHECK(S_MixerStart(m, &loop, &(S_VoiceStart){.loop_start = ranges[i][0], .loop_end = ranges[i][1], .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     CHECK(S_MixerActiveVoices(m) == 0);
     /* a one shot ignores its loop range */
     const MoTechPlayDesc once = {&good, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    CHECK(S_MixerPlayLoop(m, &once, UINT32_MAX, 0) > 0);
+    CHECK(S_MixerStart(m, &once, &(S_VoiceStart){.loop_start = UINT32_MAX, .loop_end = 0, .pitch = 1.0f}) > 0);
     CHECK(peak(m, 128) == 8000);
     CHECK(S_MixerActiveVoices(m) == 0);
     S_MixerDestroy(m);
@@ -335,7 +335,7 @@ static void check_pitch_extremes(void) {
                 const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
                 const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
                 S_Mixer *m = make();
-                const int held = S_MixerPlayLoop(m, &desc, ranges[r][0], ranges[r][1]);
+                const int held = S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = ranges[r][0], .loop_end = ranges[r][1], .pitch = 1.0f});
                 const int shot = S_MixerPlay(m, &once);
                 CHECK(held > 0 && shot > 0);
                 CHECK(S_MixerSetPitch(m, held, pitches[p]) == MOTECH_OK);

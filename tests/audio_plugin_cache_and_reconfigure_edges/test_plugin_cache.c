@@ -75,7 +75,7 @@ static void check_hits_and_refusals(void) {
     size_t reads = edge.reads;
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && edge.reads == reads + 1);
-    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 100) > 0 && edge.reads == reads + 1);
+    CHECK(S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 100, .pitch = 1.0f}) > 0 && edge.reads == reads + 1);
 
     /* a refused asset is not cached: every try reads again */
     static const char *const bad = "audio/bad.wav";
@@ -133,8 +133,10 @@ static void check_preload_and_resample(void) {
     CHECK(S_CacheLoad("") == MOTECH_ERR_INVALID);
     reads = edge.reads;
     /* the loop points count frames of the file, which the cache holds at half that rate */
-    CHECK(S_PlayFileLoop("audio/high.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4411) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/high.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4410) > 0 && edge.reads == reads);
+    CHECK(S_PlayCue("audio/high.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true,
+                    &(S_VoiceStart){.loop_end = 4411, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("audio/high.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true,
+                    &(S_VoiceStart){.loop_end = 4410, .pitch = 1.0f}) > 0 && edge.reads == reads);
     mix(64);
     CHECK(block[126] == 1000);
     close_plugin();

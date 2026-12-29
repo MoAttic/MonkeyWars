@@ -34,7 +34,7 @@ static uint64_t mix_voices(const void *arg) {
                                      .gain = mix->gain,
                                      .pan = (float)(i % 5) / 4.0f - 0.5f + mix->pan_shift,
                                      .loop = i % 4 != 3};
-        ids[i] = i % 4 == 2 ? S_MixerPlayLoop(m, &desc, 100, 600) : S_MixerPlay(m, &desc);
+        ids[i] = i % 4 == 2 ? S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = 100, .loop_end = 600, .pitch = 1.0f}) : S_MixerPlay(m, &desc);
         CHECK(ids[i] == (int)i + 1);
         CHECK(S_MixerSetPitch(m, ids[i], mix->pitch * (0.5f + 0.25f * (float)(i % 7))) ==
               MOTECH_OK);

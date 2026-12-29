@@ -35,6 +35,7 @@ typedef struct S_EventSource {
     int player; /* the listener of a spatial sound, 0 to S_EVENT_PLAYERS - 1 or S_EVENT_NEAREST */
     bool spatial;
     bool ui; /* a menu cue: MOTECH_AUDIO_UI, heard while the gameplay sounds are held */
+    intptr_t emitter; /* who makes the sound, 0 for no one named, see S_Emitter */
 } S_EventSource;
 
 /**

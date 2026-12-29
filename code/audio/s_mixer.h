@@ -41,6 +41,25 @@ typedef struct S_MixerVolumes {
  */
 typedef struct S_Mixer S_Mixer;
 
+/** How near two placed starts with no owner lie to count as one emitter, in world units. */
+constexpr float S_EMITTER_RADIUS = 64.0f;
+
+/** Who starts a sound, as far as the restart guard tells two starts apart. */
+typedef struct S_Emitter {
+    intptr_t owner;    /* 0 for none */
+    bool placed;       /* position holds the place of the sound */
+    float position[3]; /* read only without an owner */
+} S_Emitter;
+
+/** The start of a voice past what MoTechPlayDesc says. */
+typedef struct S_VoiceStart {
+    uint32_t loop_start, loop_end; /* the frames a loop repeats, read only when the voice loops */
+    float pitch;                   /* rate multiplier above 0, 1 is the recorded pitch */
+    uint32_t priority;             /* a voice of a higher one is stolen later, 0 is the lowest */
+    uint32_t release_us;           /* how long a stolen voice falls at pitch 1, under five milliseconds takes five */
+    S_Emitter emitter;
+} S_VoiceStart;
+
 /**
  * Creates a mixer.
  * @param sample_rate The output rate in Hz, 8000 to 192000.
@@ -56,22 +75,25 @@ typedef struct S_Mixer S_Mixer;
 void S_MixerDestroy(S_Mixer *mixer);
 
 /**
- * Starts a voice.
+ * Starts a voice over the whole sound, at its own pitch, of priority 0 and of no emitter, see S_MixerStart.
  * @param mixer The mixer.
  * @param desc The voice description, its pcm is borrowed and must outlive the voice.
- * @return A positive voice id, MOTECH_ERR_INVALID or MOTECH_ERR_FULL.
+ * @return The answers of S_MixerStart.
  */
 int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
 
 /**
- * Starts a voice whose loop repeats a part of the sound, as a cartridge sample loops inside its own frames.
+ * Starts a voice. A one shot that nobody would hear takes an id and no voice: one of gain 0, one that starts during a
+ * gameplay hold, and one whose emitter started the same sound within 60 ms. With every voice in use a releasing voice
+ * gives its slot first, else the quietest voice of the lowest priority, the oldest of equal ones, as motech_audio_steal
+ * ranks them. The voice that gives way falls to silence over its release time.
  * @param mixer The mixer.
  * @param desc The voice description, its pcm is borrowed and must outlive the voice.
- * @param loop_start The first frame of the loop, read only when desc loops.
- * @param loop_end The frame after the last one of the loop.
- * @return A positive voice id, MOTECH_ERR_INVALID, also for a loop outside the sound, or MOTECH_ERR_FULL.
+ * @param start The loop, pitch, priority, release time and emitter.
+ * @return A positive voice id, MOTECH_ERR_INVALID, also for a loop outside the sound, or MOTECH_ERR_FULL when the new
+ * voice is of a lower priority than every voice, or of the same and quieter, or the ring is full.
  */
-int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *desc, uint32_t loop_start, uint32_t loop_end);
+int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *desc, const S_VoiceStart *start);
 
 /**
  * Stops a voice at once.

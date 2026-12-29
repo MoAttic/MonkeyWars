@@ -606,20 +606,22 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         return MOTECH_ERR_FULL;
     const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
     const uint32_t class = voice_class(source, cue);
-    const int id = row->loop ? S_PlayFileLoop(row->path, class, gain, pan, row->loop_start, row->loop_end)
-                             : S_PlayFile(row->path, class, gain, pan, false);
+    const float pitch = base_pitch * source->pitch;
+    const S_VoiceStart start = {.loop_start = row->loop_start,
+                                .loop_end = row->loop_end,
+                                .pitch = pitch,
+                                .priority = row->priority,
+                                .release_us = row->release_us,
+                                .emitter = {.owner = source->emitter,
+                                            .placed = source->spatial,
+                                            .position = {source->position[0], source->position[1], source->position[2]}}};
+    const int id = S_PlayCue(row->path, class, gain, pan, row->loop, &start);
     if (id < 0) {
         char line[96 + S_CUE_PATH];
         (void)snprintf(line, sizeof line, "audio: cue %u (%s) did not start: %s", (unsigned)cue, row->path,
                        motech_status_name(id));
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return id;
-    }
-    const float pitch = base_pitch * source->pitch;
-    rc = S_VoicePitch(id, pitch);
-    if (rc != MOTECH_OK) {
-        (void)S_VoiceStop(id, 0);
-        return rc;
     }
     *record = (VoiceRecord){.id = id,
                             .base_gain = row->gain,

@@ -4,7 +4,7 @@
 /**
  * @module The audio cue table. data/audio/cues.json is an object with two arrays, "cues" and "tracks". A cue is
  * { "id", "path", "gain", "loop", "loop_start", "loop_end", "cents", "swing_base", "swing_reach", "falloff",
- * "release_us" } where path names a WAV file of the pack, a track is { "id", "path", "gain", "loop", "fade_ms" } with a MIDI file.
+ * "release_us", "priority" } where path names a WAV file of the pack, a track is { "id", "path", "gain", "loop", "fade_ms" } with a MIDI file.
  *
  * The ids are the cartridge's own. A cue id is a sound id of the sound bank, the key the game passes to its sound
  * player. A track id is a song key of the bank's sequence table. The bank is the pack the audio table's fourth word
@@ -55,6 +55,7 @@ typedef struct {
     int32_t swing_base, swing_reach; /**< cues: the random pitch each start adds */
     int falloff;                     /**< cues: INST_FALLOFF_* */
     uint32_t release_us;             /**< cues: how long a stopped sound falls to silence */
+    uint8_t priority;                /**< cues: a higher one is stolen later */
     uint32_t fade_ms;                /**< tracks: how long the song fades out */
     size_t source; /**< the audio slice offset of the sample or song header the row names, 0 for a row added by hand */
 } InstCue;
@@ -93,7 +94,7 @@ void inst_cue_free(InstCueList *list);
  * @param pitch_presets The pitch presets, 12 bytes each, pitch_count of them.
  * @param pitch_count How many.
  * @param sound_volume The volume of the sound the record names, 0 to 127.
- * @param cue Receives the gain, pitch, swing and falloff.
+ * @param cue Receives the gain, pitch, swing, falloff and priority.
  * @return 0 on success, -1 with errno EILSEQ for a preset that is not there or a volume off the curve.
  */
 int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_t volume_count,

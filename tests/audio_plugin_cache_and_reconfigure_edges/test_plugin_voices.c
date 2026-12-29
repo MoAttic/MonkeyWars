@@ -78,11 +78,11 @@ static void check_values(void) {
     CHECK(S_EffectMix(0.0f) == MOTECH_OK);
     CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
     CHECK(S_PlayFile("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/none.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4) == MOTECH_ERR_NOT_FOUND);
-    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 4001) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("audio/none.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 4, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 4001, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
 
     const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 2.0f, 0.0f, true);
     CHECK(voice > 0 && S_VoiceActive(voice));
@@ -125,7 +125,7 @@ static void check_slots_and_ring(void) {
     open_plugin();
     int voices[MOTECH_AUDIO_MAX_VOICES];
     for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
-        voices[i] = S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 0.1f, 0.0f, 100, 200);
+        voices[i] = S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 0.1f, 0.0f, true, &(S_VoiceStart){.loop_start = 100, .loop_end = 200, .pitch = 1.0f});
         CHECK(voices[i] > 0 && (i == 0 || voices[i] > voices[i - 1]));
     }
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) == MOTECH_ERR_FULL);
@@ -320,7 +320,7 @@ static void check_commands(void) {
 static void check_menu_cue_over_a_hold(void) {
     static const char table[] =
         "{\"cues\":[{\"id\":7,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0,"
-        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}],\"tracks\":[]}";
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0,\"priority\":0}],\"tracks\":[]}";
     open_plugin();
     edge_put("data/audio/cues.json", table, sizeof table - 1);
     const S_EventSource game = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
@@ -358,7 +358,7 @@ static void check_rapid_fire_tap(void) {
     enum { GUN = 1130 };
     static const char table[] =
         "{\"cues\":[{\"id\":1130,\"path\":\"audio/a.wav\",\"gain\":1,\"loop\":true,\"loop_start\":2316,\"loop_end\":3900,"
-        "\"cents\":-386,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":400000}],\"tracks\":[]}";
+        "\"cents\":-386,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":400000,\"priority\":0}],\"tracks\":[]}";
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
     open_plugin();
     edge_put("data/audio/cues.json", table, sizeof table - 1);

@@ -42,6 +42,7 @@ typedef struct S_Cue {
     int32_t swing_base, swing_reach;  /* cues: the cents each start adds at random, see S_EventCents */
     S_CueFalloff falloff;             /* cues */
     uint32_t release_us;              /* cartridge cues: how long a stopped voice falls at pitch 1, 0 for a pack cue */
+    uint8_t priority;                 /* cartridge cues: a higher one is stolen later. 0, the lowest, for a pack cue */
     uint32_t fade_ms;                 /* tracks: how long the song fades out when another one follows */
 } S_Cue;
 

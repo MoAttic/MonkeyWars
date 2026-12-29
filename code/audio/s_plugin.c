@@ -287,18 +287,17 @@ int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan
 }
 
 /**
- * Plays a WAV from the pack whose loop repeats a part of it.
+ * Plays a WAV from the pack as a cue of a table asks.
  *
  * @param wav_path The virtual path.
  * @param audio_class The MoTechAudioClass.
  * @param gain The linear gain.
  * @param pan The pan.
- * @param loop_start The first frame of the loop, at the rate of the file.
- * @param loop_end The frame after the last one of the loop.
+ * @param loop True to loop.
+ * @param start The loop, its points at the rate of the file, pitch, priority, release time and emitter.
  * @return A voice id or a negative MoTechStatus.
  */
-int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
-                   uint32_t loop_end)
+int S_PlayCue(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop, const S_VoiceStart *start)
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
@@ -308,13 +307,15 @@ int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float
     const int rc = cache_wav(wav_path, &sound);
     if (rc != MOTECH_OK)
         return rc;
-    if (loop_end > sound->source_frames)
-        return MOTECH_ERR_INVALID;
-    const MoTechPlayDesc desc = {
-        .pcm = &sound->pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = true};
-    return S_MixerPlayLoop(state.mixer, &desc,
-                           (uint32_t)S_ResampleFrame(loop_start, sound->source_rate, sound->pcm.sample_rate),
-                           (uint32_t)S_ResampleFrame(loop_end, sound->source_rate, sound->pcm.sample_rate));
+    S_VoiceStart mixed = *start;
+    if (loop) {
+        if (start->loop_end > sound->source_frames)
+            return MOTECH_ERR_INVALID;
+        mixed.loop_start = (uint32_t)S_ResampleFrame(start->loop_start, sound->source_rate, sound->pcm.sample_rate);
+        mixed.loop_end = (uint32_t)S_ResampleFrame(start->loop_end, sound->source_rate, sound->pcm.sample_rate);
+    }
+    const MoTechPlayDesc desc = {.pcm = &sound->pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = loop};
+    return S_MixerStart(state.mixer, &desc, &mixed);
 }
 
 /**

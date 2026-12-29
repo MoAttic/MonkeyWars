@@ -82,7 +82,8 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
 
 uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain) {
     const S_EventSource source = {
-        .position = {position.x, position.y, position.z}, .gain = gain, .pitch = 1.0f, .player = -1, .spatial = true};
+        .position = {position.x, position.y, position.z}, .gain = gain, .pitch = 1.0f, .player = -1, .spatial = true,
+        .emitter = owner == -1 ? 0 : owner};
 
     return play(cue, &source, owner);
 }

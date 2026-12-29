@@ -428,9 +428,9 @@ static void check_loop_region(const MoTechCvar *volume, const MoTechCvar *music)
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
-    CHECK(S_MixerPlayLoop(m, &desc, 200, 100) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(m, &desc, 0, 301) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(m, &desc, 100, 200) > 0);
+    CHECK(S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = 200, .loop_end = 100, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = 0, .loop_end = 301, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = 100, .loop_end = 200, .pitch = 1.0f}) > 0);
     static int16_t buf[2 * 1000];
     CHECK(S_MixerMix(m, buf, 1000) == 1000);
     CHECK(buf[(size_t)2 * 50] == 1000);
@@ -711,7 +711,8 @@ static void check_pitch_range(const MoTechCvar *volume, const MoTechCvar *music)
         CHECK(id > 0);
         CHECK(S_MixerSetPitch(m, id, 1e-30f) == MOTECH_OK);
     }
-    CHECK(S_MixerPlay(m, &desc) == MOTECH_ERR_FULL);
+    const MoTechPlayDesc quieter = {&pcm, MOTECH_AUDIO_SFX, 0.5f, 0.0f, false};
+    CHECK(S_MixerPlay(m, &quieter) == MOTECH_ERR_FULL);
     skip_frames(m, (size_t)4 * 256);
     CHECK(S_MixerActiveVoices(m) == 0);
     CHECK(S_MixerPlay(m, &desc) > 0);
@@ -805,13 +806,13 @@ static void check_sound_bounds(const MoTechCvar *volume, const MoTechCvar *music
         for (int loop = 0; loop < 2; loop++) {
             const MoTechPlayDesc desc = {&bad[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, loop != 0};
             CHECK(S_MixerPlay(m, &desc) == MOTECH_ERR_INVALID);
-            CHECK(S_MixerPlayLoop(m, &desc, 0, 1) == MOTECH_ERR_INVALID);
+            CHECK(S_MixerStart(m, &desc, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
         }
     const MoTechPcm pcm = {one, 1, 2, 48000};
     const MoTechPlayDesc looped = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    CHECK(S_MixerPlayLoop(m, &looped, 0, 0) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(m, &looped, 1, 1) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(m, &looped, UINT32_MAX, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(m, &looped, &(S_VoiceStart){.loop_start = 0, .loop_end = 0, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(m, &looped, &(S_VoiceStart){.loop_start = 1, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(m, &looped, &(S_VoiceStart){.loop_start = UINT32_MAX, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     CHECK(S_MixerActiveVoices(m) == 0);
     CHECK(S_MixerMix(m, nullptr, 0) == 0);
     CHECK(S_MixerMix(m, nullptr, 1) == MOTECH_ERR_INVALID);
@@ -819,7 +820,7 @@ static void check_sound_bounds(const MoTechCvar *volume, const MoTechCvar *music
 
     /* a one shot does not read its loop points */
     const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    const int voice = S_MixerPlayLoop(m, &once, UINT32_MAX, 0);
+    const int voice = S_MixerStart(m, &once, &(S_VoiceStart){.loop_start = UINT32_MAX, .loop_end = 0, .pitch = 1.0f});
     CHECK(voice > 0);
     check_ends_after(m, voice, 1);
 

@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "audio/s_mixer.h"
 #include "motech/audio.h"
 #include "motech/audio_options.h"
 #include "motech/engine.h"
@@ -95,16 +96,16 @@ void S_Close(void);
 int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop);
 
 /**
- * Plays a WAV from the mounted VFS as a voice whose loop repeats a part of the sound.
+ * Plays a WAV from the pack as a cue of a table asks, see S_MixerStart.
  * @param wav_path Virtual pack path such as audio/hit.wav.
+ * @param audio_class The MoTechAudioClass.
  * @param gain Linear gain, 0 to 1.
  * @param pan Pan from -1 left to 1 right.
- * @param loop_start First frame of the loop, at the rate of the file.
- * @param loop_end Frame after the last one of the loop.
- * @return The answers of S_PlayFile, and MOTECH_ERR_INVALID for a loop outside the sound.
+ * @param loop True to loop.
+ * @param start The loop, its points at the rate of the file, pitch, priority, release time and emitter.
+ * @return The answers of S_PlayFile, and MOTECH_ERR_INVALID for a loop outside the sound or a pitch not above 0.
  */
-int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
-                   uint32_t loop_end);
+int S_PlayCue(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop, const S_VoiceStart *start);
 
 /**
  * Releases a live voice: it falls to silence over its release time.

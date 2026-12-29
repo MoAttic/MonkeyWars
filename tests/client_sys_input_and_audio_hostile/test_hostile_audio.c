@@ -95,9 +95,9 @@ static void voices_refuse_bad_descriptions(MoTechCvar const *volume) {
     }
     bad = good;
     bad.loop = true;
-    CHECK(S_MixerPlayLoop(mixer, &bad, 4, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(mixer, &bad, 5, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerPlayLoop(mixer, &bad, 0, 9) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(mixer, &bad, &(S_VoiceStart){.loop_start = 4, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(mixer, &bad, &(S_VoiceStart){.loop_start = 5, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerStart(mixer, &bad, &(S_VoiceStart){.loop_start = 0, .loop_end = 9, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     CHECK(S_MixerActiveVoices(mixer) == 0);
     CHECK(S_MixerActiveVoices(nullptr) == 0);
     S_MixerDestroy(mixer);
@@ -111,7 +111,7 @@ static void voices_take_the_extremes(MoTechCvar const *volume) {
     CHECK(mixer != nullptr);
     const MoTechPlayDesc loop = {&one, MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, true};
     const MoTechPlayDesc slow = {&stereo, MOTECH_AUDIO_MUSIC, FLT_TRUE_MIN, FLT_TRUE_MIN, false};
-    const int first = S_MixerPlayLoop(mixer, &loop, 0, 1);
+    const int first = S_MixerStart(mixer, &loop, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f});
     const int second = S_MixerPlay(mixer, &slow);
     CHECK(first > 0 && second > first);
     const float bad[] = {NAN, INFINITY, -INFINITY};
@@ -287,7 +287,7 @@ static void cue_tables_survive_cuts_and_bad_rows(void) {
     static const char table[] =
         "{\"cues\":[{\"id\":65535,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,"
         "\"loop_end\":1,"
-        "\"cents\":-32768,\"swing_base\":32767,\"swing_reach\":-32768,\"falloff\":4,\"release_us\":10000000}],"
+        "\"cents\":-32768,\"swing_base\":32767,\"swing_reach\":-32768,\"falloff\":4,\"release_us\":10000000,\"priority\":0}],"
         "\"tracks\":[{\"id\":0,\"path\":\"b\",\"gain\":0,\"loop\":false,\"fade_ms\":4294967295}]}";
     S_CueTable parsed;
     char why[64];
@@ -325,7 +325,7 @@ static void cue_tables_survive_cuts_and_bad_rows(void) {
     static const char nul_path[] =
         "{\"cues\":[{\"id\":1,\"path\":\"a\\u0000b\",\"gain\":1,\"loop\":false,\"loop_start\":0,"
         "\"loop_end\":0,"
-        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0}],\"tracks\":[]}";
+        "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0,\"release_us\":0,\"priority\":0}],\"tracks\":[]}";
     CHECK(S_CuesParse(nul_path, sizeof nul_path - 1, &parsed, why, sizeof why) ==
           MOTECH_ERR_FORMAT);
 }

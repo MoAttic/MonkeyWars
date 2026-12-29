@@ -23,6 +23,7 @@ static Told told[VOICES + 1]; /* by voice id, from 1 */
 static int started;
 static int commands; /* gain, pan and pitch commands posted */
 static bool ring_full;
+static S_VoiceStart asked; /* the start of the last voice */
 
 static const float ORIGIN[3] = {0.0f, 0.0f, 0.0f};
 static const float NORTH[3] = {0.0f, 0.0f, 1.0f};
@@ -37,22 +38,15 @@ static int start(float gain, float pan)
     return started;
 }
 
-int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop)
+int S_PlayCue(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop, const S_VoiceStart *how)
 {
     (void)wav_path;
     (void)audio_class;
     (void)loop;
-    return start(gain, pan);
-}
-
-int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
-                   uint32_t loop_end)
-{
-    (void)wav_path;
-    (void)audio_class;
-    (void)loop_start;
-    (void)loop_end;
-    return start(gain, pan);
+    const int voice = start(gain, pan);
+    told[voice].pitch = how->pitch;
+    asked = *how;
+    return voice;
 }
 
 int S_CacheLoad(const char *wav_path)
@@ -131,7 +125,7 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 static int read_table(const MoTechHost *host, const char *path, void **data, size_t *size)
 {
     static char table[] = "{\"cues\":[{\"id\":7,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,\"loop_end\":64,"
-                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":2,\"release_us\":0}],\"tracks\":[]}";
+                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":2,\"release_us\":0,\"priority\":9}],\"tracks\":[]}";
     (void)host;
     (void)path;
     *data = table;
@@ -168,6 +162,19 @@ static uint32_t play_at(float x, float y, float z)
     CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && voice != 0);
     commands = 0; /* the start posts the first pitch */
     return voice;
+}
+
+/** A start carries the priority of its cue, who makes the sound and where. */
+static void check_start_traits(void)
+{
+    open_layer();
+    const S_EventSource source = {.position = {1.0f, 2.0f, 500.0f}, .gain = 1.0f, .pitch = 1.0f,
+                                  .player = S_EVENT_NEAREST, .spatial = true, .emitter = 42};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && voice != 0);
+    CHECK(asked.priority == 9 && asked.emitter.owner == 42 && asked.emitter.placed);
+    CHECK(asked.emitter.position[0] == 1.0f && asked.emitter.position[1] == 2.0f && asked.emitter.position[2] == 500.0f);
+    S_EventsDetach();
 }
 
 /** A camera that turns moves a sound that stands still from ahead to one side, behind and back. */
@@ -315,6 +322,7 @@ static void check_body_radius(void)
 
 int main(void)
 {
+    check_start_traits();
     check_camera_turn();
     check_moving_source();
     check_posts_deltas();

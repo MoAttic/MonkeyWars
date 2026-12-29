@@ -124,13 +124,16 @@ const char *S_CuesReadCue(const Com_Json *row, S_Cue *cue)
  */
 static const char *read_cartridge_cue(const Com_Json *row, S_Cue *cue)
 {
-    int64_t release;
+    int64_t release, priority;
     const char *bad = S_CuesReadCue(row, cue);
     if (bad)
         return bad;
     if (!read_integer(row, "release_us", 0, S_CUE_RELEASE_MOST_US, &release))
         return "release_us";
     cue->release_us = (uint32_t)release;
+    if (!read_integer(row, "priority", 0, UINT8_MAX, &priority))
+        return "priority";
+    cue->priority = (uint8_t)priority;
     return nullptr;
 }
 

@@ -113,9 +113,9 @@ static int put_rows(InstJsonText *t, bool cues, const InstCueList *list)
         const int bad =
             cues ? inst_json_put(t,
                                  "\"loop_start\":%u,\"loop_end\":%u,\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,"
-                                 "\"falloff\":%d,\"release_us\":%u}",
+                                 "\"falloff\":%d,\"release_us\":%u,\"priority\":%u}",
                                  r->loop_start, r->loop_end, r->cents, r->swing_base, r->swing_reach, r->falloff,
-                                 r->release_us)
+                                 r->release_us, r->priority)
                  : inst_json_put(t, "\"fade_ms\":%u}", r->fade_ms);
         if (bad) return -1;
     }
@@ -400,6 +400,7 @@ int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_
     const float volume = level * (float)sound_volume / 127.0f;
     const uint32_t kind = flags >> 14;
     cue->gain = volume * volume;
+    cue->priority = record[4];
     cue->cents = (int32_t)lroundf(cents);
     cue->swing_base = s16(record + 18);
     cue->swing_reach = s16(record + 20);
@@ -558,6 +559,7 @@ static int add_sound(Reader *r, const SoundTable *table, const Presets *presets,
     row->swing_reach = voice.swing_reach;
     row->falloff = voice.falloff;
     row->release_us = sample.release_us;
+    row->priority = voice.priority;
     row->source = sample.start;
     return 0;
 }

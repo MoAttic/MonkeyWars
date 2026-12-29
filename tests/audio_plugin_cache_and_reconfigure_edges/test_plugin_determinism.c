@@ -59,7 +59,7 @@ static void step(Script *s, size_t index) {
     note(S_VoiceActive(s->shot));
     switch (index) {
     case 0:
-        s->loop = S_PlayFileLoop("audio/a.wav", MOTECH_AUDIO_SFX, 0.7f, -0.25f, 100, 900);
+        s->loop = S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 0.7f, -0.25f, true, &(S_VoiceStart){.loop_start = 100, .loop_end = 900, .pitch = 1.0f});
         CHECK(s->loop > 0);
         CHECK(S_MusicPlay("music/a.mid", 0.8f, true, 0) == MOTECH_OK);
         break;

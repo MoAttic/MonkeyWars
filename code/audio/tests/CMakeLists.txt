@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Unit tests of the audio slice. Each finishes in 100 ms and carries the label unit.
 foreach(module ring midi loop mixer voice pause cues events music out rate bounds pack_cues options
-        spatial sample)
+        spatial sample priority)
     add_executable(s_test_${module} test_s_${module}.c)
     target_link_libraries(s_test_${module} PRIVATE rw_audio)
     rw_warnings(s_test_${module})

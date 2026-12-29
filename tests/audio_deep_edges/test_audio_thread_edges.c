@@ -142,7 +142,7 @@ static void closed_plugin(void)
         S_Close();
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, NAN, NAN, true) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, UINT32_MAX, 0) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayCue(nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = UINT32_MAX, .loop_end = 0, .pitch = 1.0f}) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(0, 0) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceGain(-1, INFINITY) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoicePan(1, NAN) == MOTECH_ERR_CONTRACT);
@@ -343,11 +343,11 @@ static void hostile_arguments(void)
     CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false) == MOTECH_ERR_INVALID);
     CHECK(S_PlayFile("audio/n", MOTECH_AUDIO_SFX, NAN, 0.0f, false) == MOTECH_ERR_INVALID);
     CHECK(S_PlayFile("audio/n", MOTECH_AUDIO_SFX, 1.0f, INFINITY, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 4, 4) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 9) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, 0, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 4, .loop_end = 4, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("audio/n", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 9, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue("", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
 
-    const int voice = S_PlayFileLoop("audio/n", MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, 0, 8);
+    const int voice = S_PlayCue("audio/n", MOTECH_AUDIO_SFX, FLT_MAX, -FLT_MAX, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 8, .pitch = 1.0f});
     CHECK(voice > 0 && S_VoiceActive(voice));
     CHECK(S_VoiceGain(voice, NAN) == MOTECH_ERR_INVALID);
     CHECK(S_VoicePan(voice, -INFINITY) == MOTECH_ERR_INVALID);
@@ -385,7 +385,7 @@ static void hostile_arguments(void)
  */
 static void cache_growth(void)
 {
-    CHECK(S_PlayFileLoop("audio/n-held", MOTECH_AUDIO_SFX, 0.5f, 0.0f, 0, 8) > 0);
+    CHECK(S_PlayCue("audio/n-held", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 8, .pitch = 1.0f}) > 0);
     char path[32];
     for (int i = 1; i < 300; i++) {
         Test_Text(path, sizeof path, "audio/n%d", i);

@@ -24,7 +24,7 @@ static const MoTechAudioApi *audio_api(void) {
 #define CUE(id, path, gain, loop, start, end, cents, falloff)                                      \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":" #gain ",\"loop\":" #loop                     \
     ",\"loop_start\":" #start ",\"loop_end\":" #end ",\"cents\":" #cents                           \
-    ",\"swing_base\":0,\"swing_reach\":0,\"falloff\":" #falloff ",\"release_us\":0}"
+    ",\"swing_base\":0,\"swing_reach\":0,\"falloff\":" #falloff ",\"release_us\":0,\"priority\":0}"
 #define TRACK(id, path, gain, fade)                                                                \
     "{\"id\":" #id ",\"path\":\"" path "\",\"gain\":" #gain ",\"loop\":true,\"fade_ms\":" #fade "}"
 
@@ -396,7 +396,7 @@ static void check_closed(void) {
     CHECK(S_MusicEnd() == MOTECH_OK);
     CHECK(S_MusicFade(1.0f, 0) == MOTECH_ERR_CONTRACT && S_EffectMix(0.5f) == MOTECH_ERR_CONTRACT);
     CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_CONTRACT);
-    CHECK(S_PlayFileLoop("a.wav", MOTECH_AUDIO_SFX, 1, 0, 0, 1) == MOTECH_ERR_CONTRACT);
+    CHECK(S_PlayCue("a.wav", MOTECH_AUDIO_SFX, 1, 0, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_CONTRACT);
     CHECK(S_VoiceStop(1, 0) == MOTECH_ERR_CONTRACT && !S_VoiceActive(1));
     CHECK(S_CacheFlush() == MOTECH_ERR_CONTRACT && S_MusicStop() == MOTECH_ERR_CONTRACT);
     S_EventsReload();
@@ -549,7 +549,7 @@ static void check_music(void) {
     CHECK(S_MusicPlay("song.mid", NAN, false, 0) == MOTECH_ERR_INVALID);
     CHECK(S_PlayFile(nullptr, MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID &&
           S_PlayFile("", MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID);
-    CHECK(S_PlayFileLoop(nullptr, MOTECH_AUDIO_SFX, 1, 0, 0, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_PlayCue(nullptr, MOTECH_AUDIO_SFX, 1, 0, true, &(S_VoiceStart){.loop_start = 0, .loop_end = 1, .pitch = 1.0f}) == MOTECH_ERR_INVALID);
     char path[200] = {0};
     memset(path, 'p', sizeof path - 1);
     CHECK(S_PlayFile(path, MOTECH_AUDIO_SFX, 1, 0, false) == MOTECH_ERR_INVALID);

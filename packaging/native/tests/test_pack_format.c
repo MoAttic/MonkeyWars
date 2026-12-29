@@ -10,7 +10,7 @@
 #define SHA2 "0000000000000000000000000000000000000000000000000000000000000001"
 
 /* A complete document with every member. */
-#define HEAD "{\"format\": 3, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
+#define HEAD "{\"format\": 4, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
 #define FILE_ONE "{\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": \"" SHA "\"}"
 
 static InstManifest m;

@@ -26,7 +26,7 @@
 #define CUE_AT(id, path, gain, loop, start, end, cents, falloff)                                   \
     "{\"id\":" id ",\"path\":\"" path "\",\"gain\":" gain ",\"loop\":" loop                        \
     ",\"loop_start\":" start ",\"loop_end\":" end ",\"cents\":" cents                              \
-    ",\"swing_base\":0,\"swing_reach\":0,\"falloff\":" falloff ",\"release_us\":0}"
+    ",\"swing_base\":0,\"swing_reach\":0,\"falloff\":" falloff ",\"release_us\":0,\"priority\":0}"
 #define CUE(id) CUE_AT(id, "a.wav", "1", "false", "0", "0", "0", "0")
 #define TABLE(rows) "{\"cues\":[" rows "],\"tracks\":[]}"
 

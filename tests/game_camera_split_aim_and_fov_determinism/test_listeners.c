@@ -23,7 +23,7 @@ static float voice_gain;
 static float voice_pan;
 
 /* The mixer: it keeps the gain and the pan of the last voice. */
-int S_PlayFile(const char *, uint32_t, float gain, float pan, bool) {
+int S_PlayCue(const char *, uint32_t, float gain, float pan, bool, const S_VoiceStart *) {
     voice_gain = gain;
     voice_pan = pan;
     return ++voice_last;
@@ -109,7 +109,7 @@ void Cache_DrainAndCompactResources(s32) {
 static int read_table(const MoTechHost *, const char *, void **data, size_t *size) {
     static char table[] = "{\"cues\":[{\"id\":1840,\"path\":\"a\",\"gain\":1,\"loop\":false,"
                           "\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,"
-                          "\"swing_reach\":0,\"falloff\":2,\"release_us\":0}],\"tracks\":[]}";
+                          "\"swing_reach\":0,\"falloff\":2,\"release_us\":0,\"priority\":0}],\"tracks\":[]}";
     *data = table;
     *size = sizeof table - 1;
     return MOTECH_OK;

@@ -51,6 +51,7 @@
 #include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
+#include "game/include/PORT/MENU_SEAM.H"
 #include "game/include/PORT/NET_GAME.H"
 #include "game/include/PORT/PACK_ARMS.H"
 #include "game/include/PORT/PAUSE_STATE.H"
@@ -110,9 +111,10 @@
 #include "ui/menu_cues.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/title_state.h"
@@ -1155,9 +1157,9 @@ static int hot_reload_vfs(const char *fs_game) {
     Geometry_ModelsRelease();
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
-    /* The Mods page was built before the remount and lists what was mounted then. */
-    if (UI_ScreenTop(UI_LAYER_MENU) == EXPANSIONS_SCREEN_OWNER && UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER) != MOTECH_OK)
-        (void)fprintf(stderr, "vfs: the Mods page did not refresh\n");
+    /* Content Options was built before the remount and lists what was mounted then. */
+    if (UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && UI_ScreenRefresh(CONTENT_SCREEN_OWNER) != MOTECH_OK)
+        (void)fprintf(stderr, "vfs: Content Options did not refresh\n");
     (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
@@ -1448,32 +1450,46 @@ static void sync_dialog_policy(void) {
         Sys_DialogsRefuse(refuse != 0);
 }
 
-static int pak_import(char *path, size_t capacity) {
-    char picked[INST_PATH] = "", err[512] = "";
-    path[0] = '\0';
+static_assert((int)CONTENT_PATH_BYTES == (int)INST_PATH, "a picked path fits the page");
+
+/**
+ * Lets the player pick a Controller Pak file.
+ * @param path Receives its path, empty when the player picked none.
+ * @param capacity Bytes of path.
+ * @return MOTECH_OK.
+ */
+static int pak_pick(char *path, size_t capacity) {
     sync_dialog_policy();
-    if (!Sys_PickControllerPakDialog(picked, sizeof picked))
-        return MOTECH_OK;
-    if (inst_inbox_import_cpak(user_dir, picked, path, capacity, err, sizeof err) == 0)
-        return MOTECH_OK;
-    (void)fprintf(stderr, "input: %s is no Controller Pak: %s\n", picked, err);
-    return MOTECH_ERR_FORMAT;
+    if (!Sys_PickControllerPakDialog(path, capacity))
+        path[0] = '\0';
+    return MOTECH_OK;
 }
 
-static int pak_export(const uint8_t *image, size_t bytes) {
-    char picked[INST_PATH] = "";
-    sync_dialog_policy();
-    if (!Sys_SaveControllerPakDialog(picked, sizeof picked))
+/**
+ * Tells whether the shelf holds another pak under the name of a file.
+ * @param picked The file.
+ * @return True for a name that is taken.
+ */
+static bool pak_clashes(const char *picked) {
+    return inst_inbox_cpak_clashes(user_dir, picked);
+}
+
+/**
+ * Copies a picked file onto the shelf.
+ * @param picked The file.
+ * @param overwrite True to take the place of the pak of the same name.
+ * @param path Receives the path of the copy.
+ * @param capacity Bytes of path.
+ * @return MOTECH_OK, or MOTECH_ERR_FORMAT for a file that was not copied.
+ */
+static int pak_copy(const char *picked, bool overwrite, char *path, size_t capacity) {
+    char err[512] = "";
+    const int copied = overwrite ? inst_inbox_replace_cpak(user_dir, picked, path, capacity, err, sizeof err)
+                                 : inst_inbox_import_cpak(user_dir, picked, path, capacity, err, sizeof err);
+    if (copied == 0)
         return MOTECH_OK;
-    /* A pak that is in a controller is saved over by the game, so a copy never goes there. */
-    if (IN_PakShelfHolder(picked) >= 0) {
-        (void)fprintf(stderr, "input: %s is in a controller and takes no export\n", picked);
-        return MOTECH_ERR_CONTRACT;
-    }
-    if (SDL_SaveFile(picked, image, bytes))
-        return MOTECH_OK;
-    (void)fprintf(stderr, "input: %s could not be written: %s\n", picked, SDL_GetError());
-    return MOTECH_ERR_IO;
+    (void)fprintf(stderr, "input: %s is not copied to the Controller Paks: %s\n", picked, err);
+    return MOTECH_ERR_FORMAT;
 }
 
 static int pak_settings_save(void) {
@@ -1499,7 +1515,7 @@ static void import_pending_roms(void) {
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
 }
 
-/** Names a row of the Mods page: the additive packs, then the active fs_game mod. */
+/** Names a row of the Mods & Expansions tab: the additive packs, then the active fs_game mod. */
 static const char *expansions_active(void *ctx, size_t index) {
     (void)ctx;
     const size_t packs = Pack_AdditiveCount();
@@ -1573,6 +1589,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int scrolled = TrialMap_Tick();
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
+    const int fitted = PlayerSelect_Tick();
+    if (fitted != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the players were refused: %s\n", motech_status_name(fitted));
 }
 
 /** The menu input each menu action of the Input plugin sends. */
@@ -1596,7 +1615,7 @@ static void menu_send(MwuiInput input, int seat) {
 }
 
 /**
- * Offers a typed key to the name page of the Controller Pak.
+ * Offers a typed key to the name of a new player.
  *
  * @param key What the key types.
  * @param ch Its character, for a character.
@@ -1611,13 +1630,15 @@ static bool name_page_take(IN_TypedKey key, int ch) {
 }
 
 /**
- * Applies the keys typed since the last tick to the name page. The one keyboard of the menus types for the slot whose name is
- * up, whoever that slot belongs to.
+ * Applies the keys typed since the last tick to the name of a new player. The one keyboard of the menus types for the first
+ * player, or for the one whose name was tapped.
  */
 static void name_page_poll(void) {
-    const PakState *pak = Pak_State();
-    name_entry_tick(pak->page == PAK_PAGE_NAME && UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES ? pak->slot : -1);
-    const int status = Pak_Keys();
+    PlayerSelectAnswer answer;
+    name_entry_tick(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER ? PlayerSelect_Typist() : -1);
+    if (!PlayerSelect_Keys(&answer))
+        return;
+    const int status = G_MenuPlayerSelectAnswer(&answer);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "input: the name page refused a typed key: %s\n", motech_status_name(status));
 }
@@ -1813,7 +1834,8 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
-    Pak_HostSet(&(PakHost){.import = pak_import, .export_card = pak_export, .plugged = pak_settings_save});
+    Content_PakHostSet(
+        &(ContentPakHost){.pick = pak_pick, .clashes = pak_clashes, .copy = pak_copy, .plugged = pak_settings_save});
     IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;

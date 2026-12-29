@@ -18,7 +18,6 @@ enum {
     TITLE_OWNER_MAIN = 3,
     TITLE_OWNER_NEW_GAME = 9, /* a loaded player of the trials: a new game or the one on the card */
     TITLE_OWNER_PRESS = 24,
-    TITLE_OWNER_SIX = 27,
     TITLE_OWNER_PAIR = 33,
     TITLE_OWNER_MATCH_WIPE = 20037, /* the same sweep over the match start notice */
     TITLE_OWNER_UNPACK_WIPE = 20039 /* the same sweep over the held loading bar */
@@ -37,7 +36,6 @@ enum {
     TITLE_ID_NEW_GAME = 400,
     TITLE_ID_NEW_CONTINUE = 401,
     TITLE_ID_NEW_BACK = 402,
-    TITLE_ID_SIX_FIRST = 500, /* six rows: TITLE_ID_SIX_FIRST to TITLE_ID_SIX_FIRST + 5, the last one is Back */
     TITLE_ID_PAIR_RESET = 600,
     TITLE_ID_PAIR_KEEP = 601
 };

@@ -16,7 +16,7 @@
 #include "COMMON/STATERECAT91.H"
 #include "TYPES.H"
 #include "motech/status.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/pak_card.h"
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);

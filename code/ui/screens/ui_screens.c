@@ -19,5 +19,5 @@ void UI_ScreensRegisterAll(void) {
     UI_ScreensTrials();
     UI_ScreensResults();
     UI_ScreensPak();
-    UI_ScreensExpansions();
+    UI_ScreensContent();
 }

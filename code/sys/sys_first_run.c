@@ -73,7 +73,7 @@ static bool copy_content_uri(char *path, size_t cap, const char *extension)
 }
 #endif
 
-static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_count, const char *extension, bool save,
+static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_count, const char *extension,
                              char *out_path, size_t out_cap)
 {
     if (!out_path || !out_cap) return false;
@@ -87,10 +87,7 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
     if (!st) return false;
     atomic_init(&st->done, false);
     atomic_init(&st->owners, 2);
-    if (save)
-        SDL_ShowSaveFileDialog(on_dialog_done, st, Sys_Window(), filters, filter_count, nullptr);
-    else
-        SDL_ShowOpenFileDialog(on_dialog_done, st, Sys_Window(), filters, filter_count, nullptr, false);
+    SDL_ShowOpenFileDialog(on_dialog_done, st, Sys_Window(), filters, filter_count, nullptr, false);
 
     while (!atomic_load(&st->done)) {
         SDL_Event ev;
@@ -105,8 +102,7 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
         SDL_Delay(10);
     }
 #ifdef SDL_PLATFORM_ANDROID
-    /* A chosen save target is written through its own URI. There is nothing to copy from it. */
-    if (st->ok && !save) st->ok = copy_content_uri(st->path, sizeof st->path, extension);
+    if (st->ok) st->ok = copy_content_uri(st->path, sizeof st->path, extension);
 #else
     (void)extension;
 #endif
@@ -124,7 +120,7 @@ bool Sys_PickRomDialog(char *out_path, size_t out_cap)
         {"Game ROMs", "z64;v64;n64;rom;bin;zip"},
         {"All files", "*"},
     };
-    return pick_file_dialog(filters, 2, "rom", false, out_path, out_cap);
+    return pick_file_dialog(filters, 2, "rom", out_path, out_cap);
 }
 
 bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
@@ -133,15 +129,7 @@ bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
         {"N64 Controller Pak", "mpk;pak;n64;dex"},
         {"All files", "*"},
     };
-    return pick_file_dialog(filters, 2, "mpk", false, out_path, out_cap);
-}
-
-bool Sys_SaveControllerPakDialog(char *out_path, size_t out_cap)
-{
-    static const SDL_DialogFileFilter filters[] = {
-        {"N64 Controller Pak", "mpk"},
-    };
-    return pick_file_dialog(filters, 1, "mpk", true, out_path, out_cap);
+    return pick_file_dialog(filters, 2, "mpk", out_path, out_cap);
 }
 
 void Sys_RomSerial(const InstDump *dump, char *out, size_t cap)

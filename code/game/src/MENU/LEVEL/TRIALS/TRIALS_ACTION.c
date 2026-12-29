@@ -28,7 +28,6 @@
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/headcount.h"
-#include "ui/screens/pak_pages.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -83,18 +82,19 @@ static int trials_go(int from, int to) {
 }
 
 /**
- * Leaves one screen for character select, whose selection state is created for the trial in force.
- * @param from Owner to close. It opens again when character select refuses, so the player keeps a page.
- * @return MOTECH_OK or the first failing status.
+ * Leaves the humans and bots of a Trial for Player Select, which leads on to character select or to a kept run.
+ * @param humans The people who play.
+ * @param slot The controller of the one who asked, whose pak a Trial for one reads.
+ * @return MOTECH_OK or the first failing status. The page opens again when Player Select refuses.
  */
-static int trials_character(int from) {
-    const int closed = UI_ScreenClose(from);
+static int trials_profiles(int humans, int slot) {
+    const int closed = UI_ScreenClose(TRIALS_OWNER_PLAYERS);
     if (closed != MOTECH_OK) {
         return closed;
     }
-    const int opened = G_MenuOpenCharacterSelect();
+    const int opened = G_MenuOpenPlayerSelect(humans, slot);
     if (opened != MOTECH_OK) {
-        const int restored = UI_ScreenOpen(from);
+        const int restored = UI_ScreenOpen(TRIALS_OWNER_PLAYERS);
         return restored != MOTECH_OK ? restored : opened;
     }
     return MOTECH_OK;
@@ -310,7 +310,7 @@ static Headcount trials_count(const TrialsCampaign *campaign) {
 }
 
 /**
- * Leads from the players to character select, for one player of the cartridge's campaign and for a run through the Controller Pak.
+ * Leads from the humans and bots of a Trial to Player Select, in the play mode of the Trial.
  * @param seat Seat of the player who asked.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -329,18 +329,12 @@ static int trials_begin(int seat) {
         return trials_tell(UI_TRIAL_NOTICE_MAP);
     }
     if (campaign->graph[0] != '\0') {
-        g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
-        Pak_BeginTrials(seat); /* the profile of the first player holds the run */
-        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_NEXT_PAK_PROFILE);
-    }
-    if (trial->count.humans + trial->count.bots == 1) {
-        g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
-        Pak_BeginTrials(seat); /* a player of a card, or its Continue row, leads on to character select */
-        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_NEXT_PAK_PROFILE);
+        g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH; /* the pak of the first player keeps the run */
     } else {
-        g_gameSettings.controllerMode = TRIALS_MODE_TWO_PLAYER;
+        const bool alone = trial->count.humans + trial->count.bots == 1;
+        g_gameSettings.controllerMode = alone ? TRIALS_MODE_ONE_PLAYER : TRIALS_MODE_TWO_PLAYER;
     }
-    return trials_character(TRIALS_OWNER_PLAYERS);
+    return trials_profiles(trial->count.humans, seat);
 }
 
 /**

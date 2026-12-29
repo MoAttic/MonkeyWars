@@ -1,0 +1,149 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The players of a Controller Pak, read and written only through IN_PakRead and IN_PakWrite.
+ *
+ * The cartridge keeps four players in one note of the pak and knows only the first such note. A pak that several people share
+ * holds more: each further note of the same name carries four more, told apart by its extension B, C and D. The first note stays
+ * as the cartridge writes it, so the pak still works there. A player is named by its place, four to a note.
+ */
+#ifndef PAK_CARD_H
+#define PAK_CARD_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "input/in_cpak.h"
+#include "input/in_pakfmt.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Counts of the card. */
+enum {
+    PAK_NOTE_PLAYERS = IN_PAKFMT_PROFILES, /* the players of one note */
+    PAK_PLAYER_NOTES = 4,                  /* the player notes of one pak */
+    PAK_PLAYERS = PAK_NOTE_PLAYERS * PAK_PLAYER_NOTES,
+    PAK_PLAYER_NOTE_PAGES = 7,
+    PAK_NOTES = IN_CPAK_NOTES,
+    PAK_NAME_FIELD = 8, /* the name bytes of a player record */
+    PAK_NAME_CHARS = 7, /* the letters the name entry types */
+    PAK_NAME_BYTES = 17
+};
+
+/** What can be done with the pak of a player. */
+typedef enum PakCondition {
+    PAK_UNPLUGGED = 0, /* the player has no pak */
+    PAK_USABLE,
+    PAK_DAMAGED /* a file that is no pak, or one that cannot be read */
+} PakCondition;
+
+/** The players of a pak. */
+typedef struct PakPlayers {
+    PakCondition condition;
+    int count; /* the places with a player */
+    bool room; /* one more player fits */
+    char name[PAK_PLAYERS][PAK_NAME_BYTES]; /* empty for a free place */
+} PakPlayers;
+
+/**
+ * Reads a whole card through IN_PakRead.
+ * @param player Zero based player whose pak it is.
+ * @param image Receives IN_CPAK_BYTES bytes.
+ * @return MOTECH_OK, or the status of the first refused read.
+ */
+int Pak_CardRead(int player, uint8_t image[IN_CPAK_BYTES]);
+
+/**
+ * Writes a whole card through IN_PakWrite and saves it.
+ * @param player Zero based player whose pak it is.
+ * @param image IN_CPAK_BYTES bytes. Only the blocks that differ are written.
+ * @return MOTECH_OK once every block reads back equal and IN_PakFlush saved the file, MOTECH_ERR_IO when a block did not.
+ */
+int Pak_CardWrite(int player, const uint8_t image[IN_CPAK_BYTES]);
+
+/**
+ * Finds a note that holds players.
+ * @param image IN_CPAK_BYTES bytes.
+ * @param which 0 for the one the cartridge knows, then the further ones.
+ * @return The note number, MOTECH_ERR_NOT_FOUND when the card has none, or MOTECH_ERR_INVALID for a bad argument.
+ */
+int Pak_PlayersFind(const uint8_t image[IN_CPAK_BYTES], int which);
+
+/**
+ * Reads the player packet of a note in host order.
+ * @param image The card image.
+ * @param note Note number.
+ * @param packet Receives IN_PAKFMT_PLAYER_BYTES bytes.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a damaged chain, a short note or a checksum that does not fit.
+ */
+int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES]);
+
+/**
+ * Writes the player packet of a note in card order and seals the checksum.
+ * @param image The card image, changed in place.
+ * @param note Note number.
+ * @param packet IN_PAKFMT_PLAYER_BYTES bytes in host order. It is encoded in place.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT for a damaged chain or a short note.
+ */
+int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES]);
+
+/**
+ * Turns the name bytes of a player into text.
+ * @param bytes The player record.
+ * @param out Receives PAK_NAME_BYTES characters.
+ * @return True when every character is one the name entry types, false for a damaged name.
+ */
+bool Pak_NameText(const uint8_t *bytes, char out[PAK_NAME_BYTES]);
+
+/**
+ * Gives the letter after or before one in the order of the name entry: A to Z, the space, then the marks and digits of
+ * ASCII up to @, and A again.
+ * @param letter A character of the order.
+ * @param delta Plus one for the next, minus one for the one before.
+ * @return The letter, or A for a character outside the order.
+ */
+char Pak_LetterStep(char letter, int delta);
+
+/**
+ * Lists the players of the pak of a player. A note that cannot be read holds none, as the cartridge has it.
+ * @param player Zero based player whose pak it is.
+ * @param out Receives them.
+ */
+void Pak_PlayersList(int player, PakPlayers *out);
+
+/**
+ * Reads the record of a player of a pak.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @param record Receives IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no pak or no player there, or the error of
+ *         the card.
+ */
+int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
+
+/**
+ * Makes a new player in the first free place of a pak and saves the pak. No other player of the pak changes.
+ * @param player Zero based player whose pak it is.
+ * @param name The name, 1 to PAK_NAME_CHARS characters of the name entry.
+ * @param place Receives the place of the new player.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_IO for a pak with no room, or the error of the card.
+ */
+int Pak_PlayerCreate(int player, const char *name, int *place);
+
+/**
+ * Writes a player back to the place of the pak it was loaded from and saves the pak.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @param record IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK once the card file holds the record, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no
+ *         pak or no players on it, MOTECH_ERR_CONTRACT for a damaged note or another player in that place, which is never
+ *         overwritten, or the error of the write.
+ */
+int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -172,10 +172,10 @@ void UI_ScreensMatch(void);
 void UI_ScreensTrials(void);
 /** Registers the match results and trial results screens. */
 void UI_ScreensResults(void);
-/** Registers Controller Pak management screens. */
+/** Registers Player Select and the look at the Controller Paks of the boot. */
 void UI_ScreensPak(void);
-/** Registers the in-game Mods screen (owner 20035). */
-void UI_ScreensExpansions(void);
+/** Registers Content Options (owner 20035). */
+void UI_ScreensContent(void);
 
 #ifdef __cplusplus
 }

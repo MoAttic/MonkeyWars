@@ -9,6 +9,8 @@
 
 #include "ui/mwui_input.h"
 
+struct PlayerSelectAnswer;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,8 +41,26 @@ int G_MenuMatchAction(int owner, const MwuiAction *action);
 int G_MenuTrialsAction(int owner, const MwuiAction *action);
 /** Handles match results and model preview actions. */
 int G_MenuResultsAction(int owner, const MwuiAction *action);
-/** Handles Controller Pak management actions. */
+/** Handles the actions of Player Select. */
 int G_MenuPakAction(int owner, const MwuiAction *action);
+/** Handles the actions of Content Options, and lets go of the players of a pak that left its controller. */
+int G_MenuContentAction(const MwuiAction *action);
+
+/**
+ * Does what an action or a typed key of Player Select asked for and builds the page again. Once every player is ready the page
+ * makes way for the next one.
+ * @param answer The wish.
+ * @return MOTECH_OK or the first failing status.
+ */
+int G_MenuPlayerSelectAnswer(const struct PlayerSelectAnswer *answer);
+
+/**
+ * Opens Player Select, which leads on to character select. The game settings hold the play mode already.
+ * @param players The local players, from 1.
+ * @param slot The zero based controller whose pak the one player of a page for one reads.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for more players than the game has profiles, or the refusal of the page.
+ */
+int G_MenuOpenPlayerSelect(int players, int slot);
 
 /**
  * Opens character select for the play mode of the game settings: it seats the players of the mode, creates the selection

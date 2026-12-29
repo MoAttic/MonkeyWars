@@ -81,7 +81,7 @@ int PlayerCount_Begin(Headcount count) {
     clear_seats();
     MatchOptions_DealBots(count.bots);
     if (count.humans > 0) {
-        return G_MenuOpenCharacterSelect();
+        return G_MenuOpenPlayerSelect(count.humans, 0);
     }
     G_FrontendSetModeOne(2); /* as the loadouts leave it for the arena page */
     return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);

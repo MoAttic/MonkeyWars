@@ -31,11 +31,6 @@ static const struct {
     {"options", ROM_TEXT_OPTIONS, nullptr},
     {"quit_game", ROM_TEXT_QUIT_GAME, nullptr},
     {"new_game", ROM_TEXT_NEW_GAME, nullptr},
-    {"player_profiles", ROM_TEXT_CREATE_PLAYERS, nullptr},
-    {"game_profiles", ROM_TEXT_LOAD_PLAYERS, nullptr},
-    {"pak_notes", ROM_TEXT_MANAGE_PAK, nullptr},
-    {"copy_notes", ROM_TEXT_COPY_PLAYERS, nullptr},
-    {"delete_notes", ROM_TEXT_DELETE_PLAYERS, nullptr},
     /* Port literal for the reset prompt: the cartridge has no RESET THE PLAYED LEVELS? string. */
     {"reset_question", 0, "RESET THE PLAYED LEVELS?"},
     {"reset", ROM_TEXT_YES, nullptr},
@@ -266,32 +261,6 @@ static const MwuiNode *new_game_choice(void *state, int *focus_id) {
 }
 
 /**
- * Builds the six choice tree: five Controller Pak pages and Back.
- * @param state Unused.
- * @param focus_id Receives the first row.
- * @return The root of the tree.
- */
-static const MwuiNode *pak_menu(void *state, int *focus_id) {
-    static const MwuiNode rows[] = {
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST, .text_key = "player_profiles"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 1, .text_key = "game_profiles"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 2, .text_key = "pak_notes"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 3, .text_key = "copy_notes"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 4, .text_key = "delete_notes"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 5, .text_key = "back"},
-    };
-    static const MwuiNode column[] = {
-        TITLE_SPACER,
-        {.kind = MWUI_PANEL, .glass_kind = MENU_GLASS_CALM, MWUI_CHILDREN(rows)},
-        TITLE_SPACER,
-    };
-    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
-    (void)state;
-    *focus_id = TITLE_ID_SIX_FIRST;
-    return &root;
-}
-
-/**
  * Builds the paired choices tree: reset the played levels, or keep them.
  * @param state Unused.
  * @param focus_id Receives the Keep row, the safe answer.
@@ -342,7 +311,6 @@ void UI_ScreensTitle(void) {
          title_level, NULL, NULL, NULL, &UI_SCREEN_MENU},
         {TITLE_OWNER_PRESS, UI_BACKDROP_TITLE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
          title_level, NULL, NULL, NULL, &UI_SCREEN_PROMPT},
-        {TITLE_OWNER_SIX, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Six choice", pak_menu, title_words, title_level, NULL, NULL, NULL, &UI_SCREEN_MENU},
         {TITLE_OWNER_PAIR, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Paired choices", confirm_box, title_words, title_level,
          NULL, NULL, NULL, &UI_SCREEN_DIALOG},
         {TITLE_OWNER_MATCH_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Match start wipe", match_wipe, title_words,

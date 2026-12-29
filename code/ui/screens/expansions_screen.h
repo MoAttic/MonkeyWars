@@ -1,24 +1,27 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Mods page (under Options): the active mods and packs, and the refresh that loads what was added with no
- *         restart. Nothing is installed or switched here.
+ * @module The Mods & Expansions tab of Content Options (content_screen.h): the active mods and packs, and the refresh that loads
+ *         what was added with no restart. Nothing is installed or switched here. It lists what comes from packs alone, never a
+ *         mode the game has built in.
  */
 #ifndef UI_SCREENS_EXPANSIONS_SCREEN_H
 #define UI_SCREENS_EXPANSIONS_SCREEN_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
-#include "motech/status.h"
 #include "ui/mwui_input.h"
+#include "ui/mwui_menu.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** Screen owner ID registered in screens.h and linked from Options (20001). */
-#define EXPANSIONS_SCREEN_OWNER 20035
+/** The rows of the tab that take the cursor, and the most nodes it adds. */
+enum { EXPANSIONS_ROW_REFRESH = 1, EXPANSIONS_ROW_END };
+enum { EXPANSIONS_NODES = 2 };
 
-/** Composition-root hooks of the Mods page. */
+/** Composition-root hooks of the tab. */
 typedef struct ExpansionsHooks {
     /** Names the active mod or pack at index from 0, nullptr past the last. */
     const char *(*active)(void *ctx, size_t index);
@@ -27,14 +30,30 @@ typedef struct ExpansionsHooks {
     void *ctx;
 } ExpansionsHooks;
 
-/** Binds the composition-root hooks for the Mods page. */
+/** Binds the composition-root hooks for the tab. */
 void Expansions_Bind(const ExpansionsHooks *hooks);
 
-/** Registers the Mods page (owner 20035) in UI_ScreenRegister. */
-void UI_ScreensExpansions(void);
+/**
+ * Builds the tab from the packs of the moment: their list, when there are any, and REFRESH.
+ * @param out Receives at most EXPANSIONS_NODES nodes.
+ * @param lines Receives how many rows they stand high.
+ * @return How many nodes there are.
+ */
+int Expansions_Rows(MwuiNode *out, int *lines);
 
-/** Handles menu actions routed to owner 20035 from G_MenuAction. */
-int Expansions_Action(const MwuiAction *action);
+/**
+ * Answers the words of a key of the tab.
+ * @param key The key.
+ * @return The words, or nullptr for a key it has not.
+ */
+const char *Expansions_Words(const char *key);
+
+/**
+ * Takes a press or a turn of a row of the tab.
+ * @param action The action.
+ * @return True when a row took it, so the page is built again.
+ */
+bool Expansions_Act(const MwuiAction *action);
 
 #ifdef __cplusplus
 }

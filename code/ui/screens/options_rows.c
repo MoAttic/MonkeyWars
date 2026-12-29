@@ -192,7 +192,7 @@ static const OptRow k_options_rows[] = {
     LINK("AUDIO OPTIONS", 20028),
     LINK("CONTROL OPTIONS", 5),
     LINK("GAME OPTIONS", 20005),
-    LINK("MOD OPTIONS", 20035),
+    LINK("CONTENT OPTIONS", 20035),
     LINK(ROM(ROM_TEXT_CHEATS), 20032),
     BACK,
 };

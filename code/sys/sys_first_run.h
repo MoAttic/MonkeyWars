@@ -81,14 +81,6 @@ bool Sys_PickRomDialog(char *out_path, size_t out_cap);
  */
 bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap);
 
-/**
- * Opens the native save dialog for a copy of a Controller Pak.
- * @param out_path Receives the chosen file path on true.
- * @param out_cap Capacity of out_path.
- * @return true if the user chose a file, false if cancelled or the dialog is refused.
- */
-bool Sys_SaveControllerPakDialog(char *out_path, size_t out_cap);
-
 #ifdef __cplusplus
 }
 #endif

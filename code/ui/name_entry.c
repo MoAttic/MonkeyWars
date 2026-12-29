@@ -3,9 +3,10 @@
 #include <stdatomic.h>
 
 #define QUEUE 32
+static_assert(NAME_ENTRY_PLAYERS <= 8, "a state word holds a bit for each player");
 #define PLAYER_MASK ((1u << (unsigned)NAME_ENTRY_PLAYERS) - 1u)
-#define GEN_MASK 0x0FFFFFFFu
-#define GEN_SHIFT 4u /* the low bits of a state word hold the mask or the player, the rest its generation */
+#define GEN_MASK 0x00FFFFFFu
+#define GEN_SHIFT 8u /* the low bits of a state word hold the mask or the player, the rest its generation */
 
 typedef struct {
     NameKey key;
@@ -17,8 +18,8 @@ typedef struct {
 static QueuedKey queue[QUEUE];
 static _Atomic unsigned head;         /* consumer (game thread) */
 static _Atomic unsigned tail;         /* producer (window thread) */
-static _Atomic unsigned active_state; /* (active_gen << 4) | active_mask (game thread) */
-static _Atomic unsigned kbm_state;    /* (kbm_gen << 4) | (kbm_player + 1), 0 = none (window thread) */
+static _Atomic unsigned active_state; /* (active_gen << GEN_SHIFT) | active_mask (game thread) */
+static _Atomic unsigned kbm_state;    /* (kbm_gen << GEN_SHIFT) | (kbm_player + 1), 0 = none (window thread) */
 
 static int current_owner(unsigned *out_active_gen, unsigned *out_kbm_gen)
 {

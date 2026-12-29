@@ -18,6 +18,12 @@
 #define COM_SEAT_TEXT(number) COM_SEAT_QUOTE(number)
 #define COM_SEAT_MAX_TEXT COM_SEAT_TEXT(COM_SEAT_MAX)
 
+/** The people one machine seats, each with a pad, a profile, a card and a view of its own. It is a choice of the menus:
+ * every table of local players takes its length from it, so another number needs no other edit. */
+#define COM_SEAT_LOCAL_MAX 8
+#define COM_SEAT_LOCAL_MAX_TEXT COM_SEAT_TEXT(COM_SEAT_LOCAL_MAX)
+_Static_assert(COM_SEAT_LOCAL_MAX <= COM_SEAT_MAX, "every person of a machine has a seat in a match");
+
 enum { COM_SEAT_PROFILE_BYTES = 32, COM_SEAT_NO_DEVICE = -1 };
 
 typedef enum {

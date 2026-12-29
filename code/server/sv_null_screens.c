@@ -13,7 +13,7 @@
 #include "ui/menu_motion.h"
 #include "ui/screens.h"
 #include "ui/screens/match_ids.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
@@ -32,7 +32,7 @@ static int depth[UI_LAYER_COUNT];
 
 static MatchState match_state = {.count = {.humans = 1, .bots = 3}};
 static UI_SelectState select_state = {.named = -1};
-static PakState pak_state;
+static PlayerSelectState players;
 
 static bool results_sweeping;
 static double results_elapsed;
@@ -262,12 +262,12 @@ UI_SelectState *UI_SelectStateGet(void) {
 }
 
 /**
- * Gives the state of the card pages, which never open.
+ * Gives the state of Player Select, which never opens.
  *
  * @return The state, never null.
  */
-PakState *Pak_State(void) {
-    return &pak_state;
+PlayerSelectState *PlayerSelect_State(void) {
+    return &players;
 }
 
 /**

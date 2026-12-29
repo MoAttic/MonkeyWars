@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The shelf of Controller Paks: the folder of card files the paks of the four controllers come from. Every controller
- * always has a pak in it. A slot with no path gets a pak of its own when the shelf opens, and a new or another pak takes the
- * place of the one that is in.
+ * @module The shelf of Controller Paks: the folder of card files the paks of the players come from. One pak can be in the
+ * controllers of several players, who then share one card (in_pak.h). A player who plays unplugged has none, and nothing is
+ * read or written for that player.
  */
 #ifndef IN_PAK_SHELF_H
 #define IN_PAK_SHELF_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "motech/cvar.h"
@@ -25,7 +26,8 @@ typedef struct IN_PakShelfFile {
 } IN_PakShelfFile;
 
 /**
- * Opens the shelf and puts a pak in every slot that names none. IN_PakInit has run and the saved settings are read.
+ * Opens the shelf. A slot that was never given a pak takes the one of the first player, and the first player a pak of the
+ * shelf. A slot that was unplugged stays so. IN_PakInit has run and the saved settings are read.
  * @param registry The cvar registry of the engine.
  * @param fs The file seam of the card store.
  * @param folder The folder of the paks, made when it is missing.
@@ -42,21 +44,29 @@ int IN_PakShelfOpen(MoTechCvarRegistry *registry, const MoTechFs *fs, const char
 int IN_PakShelfList(IN_PakShelfFile *out, int capacity);
 
 /**
- * Finds the controller that has a pak in it.
- * @param path The path of the pak.
- * @return The zero based player, or -1 for a pak in no controller.
+ * Gives the pak in the controller of a player.
+ * @param player Zero based player.
+ * @return Its path, empty for a player who has none.
  */
-int IN_PakShelfHolder(const char *path);
+const char *IN_PakShelfPath(int player);
 
 /**
- * Puts another pak in the controller of a player. The one that was in is saved first, and it stays in when the other cannot be
- * used.
+ * Puts another pak in the controller of a player. Other players may have it in theirs. The one that was in is saved first, and
+ * it stays in when the other cannot be used.
  * @param player Zero based player.
  * @param path The path of the pak. A path with no file becomes a new blank pak.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_CONTRACT for a pak that another controller has,
- *         MOTECH_ERR_IO when the pak that was in cannot be saved, or MOTECH_ERR_FORMAT for a file that is no usable pak.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_IO when the pak that was in cannot be saved, or
+ *         MOTECH_ERR_FORMAT for a file that is no usable pak.
  */
 int IN_PakShelfPlug(int player, const char *path);
+
+/**
+ * Takes the pak out of the controller of a player. The pak is saved first and stays on the shelf.
+ * @param player Zero based player.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player or a shelf that is not open, MOTECH_ERR_IO when the pak cannot be
+ *         saved, or the refusal of the cvar.
+ */
+int IN_PakShelfUnplug(int player);
 
 #ifdef __cplusplus
 }

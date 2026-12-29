@@ -16,6 +16,7 @@
 
 static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
 static_assert(SYS_NET_PEERS_MAX == NET_PEERS_MAX, "a match holds every accepted peer limit");
+static_assert(COM_SEAT_LOCAL_MAX == 8, "every local player has an in_pak row");
 static_assert(SYS_NET_PLAYERS_MAX == NET_PLAYERS_MAX, "a match holds every accepted player limit");
 
 /** How a cvar value is checked before it is stored. */
@@ -200,6 +201,10 @@ static const SysCvarRow table[] = {
     {"in_pak2", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {"in_pak3", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {"in_pak4", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak5", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak6", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak7", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak8", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_PORT, "27960", 1, 65535),
     CHOICE(SYS_CVAR_NET_SCOPE, "lan", scope_choices),
     {SYS_CVAR_NET_NAME, "Player", ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},

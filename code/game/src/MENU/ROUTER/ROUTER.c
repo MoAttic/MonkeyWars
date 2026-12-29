@@ -13,7 +13,7 @@
 #include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/expansions_screen.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
@@ -29,10 +29,10 @@ static int wipe_action(int owner, const MwuiAction *action) {
     return MOTECH_OK;
 }
 
-/** Hands an action to the Mods page, which is one screen. */
-static int expansions_action(int owner, const MwuiAction *action) {
+/** Hands an action to Content Options, which is one screen. */
+static int content_action(int owner, const MwuiAction *action) {
     (void)owner;
-    return Expansions_Action(action);
+    return G_MenuContentAction(action);
 }
 
 /** The slice that answers each screen, by the owners of screens.h. */
@@ -41,14 +41,14 @@ static const struct {
     int (*handle)(int owner, const MwuiAction *action);
 } k_owners[] = {
     {0, G_MenuTitleAction}, {2, G_MenuTitleAction}, {3, G_MenuTitleAction}, {9, G_MenuTitleAction},
-    {24, G_MenuTitleAction}, {27, G_MenuTitleAction}, {33, G_MenuTitleAction},
+    {24, G_MenuTitleAction}, {33, G_MenuTitleAction},
     {20037, wipe_action}, {20038, wipe_action},
     {1, G_MenuPauseAction}, {14, G_MenuPauseAction}, {23, G_MenuPauseAction}, {25, G_MenuPauseAction},
     {31, G_MenuPauseAction}, {32, G_MenuPauseAction},
     {20001, G_MenuOptionsAction}, {20002, G_MenuOptionsAction}, {20005, G_MenuOptionsAction},
     {20028, G_MenuOptionsAction}, {20032, G_MenuOptionsAction}, {OPT_PAGE_CREDITS, G_MenuOptionsAction},
     {OPT_PAGE_N64_RESET, G_MenuOptionsAction},
-    {EXPANSIONS_SCREEN_OWNER, expansions_action},
+    {CONTENT_SCREEN_OWNER, content_action},
     {5, G_MenuPlayersAction}, {20003, G_MenuPlayersAction}, {20013, G_MenuPlayersAction},
     {20022, G_MenuPlayersAction}, {20023, G_MenuPlayersAction}, {20024, G_MenuPlayersAction},
     {7, G_MenuSelectAction}, {8, G_MenuSelectAction}, {12, G_MenuSelectAction},
@@ -59,7 +59,7 @@ static const struct {
     {20021, G_MenuTrialsAction}, {20045, G_MenuTrialsAction}, {20047, G_MenuTrialsAction}, {20052, G_MenuTrialsAction},
     {UI_SELECT_OWNER_BAG, G_MenuTrialsAction},
     {17, G_MenuResultsAction}, {18, G_MenuResultsAction},
-    {19, G_MenuPakAction}, {29, G_MenuPakAction},
+    {19, G_MenuPakAction},
 };
 
 /**

@@ -9,11 +9,12 @@
 #include "ui/mwui_menu.h"
 #include "ui/portrait_frame.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/expansions_screen.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pak_boot.h"
-#include "ui/screens/pak_pages.h"
+#include "ui/screens/pak_card.h"
+#include "ui/screens/player_select.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
@@ -113,13 +114,22 @@ const ConsoleFrame *ConsoleFrame_Get(void) {
 }
 
 /**
- * Refuses a row of the expansions page.
+ * Refuses a row of Content Options.
  *
  * @param action Not read.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int Expansions_Action(const MwuiAction *action) {
+int Content_Action(const MwuiAction *action) {
     return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Tells that no pak changed.
+ *
+ * @return 0.
+ */
+unsigned Content_TakeSwapped(void) {
+    return 0;
 }
 
 /**
@@ -392,88 +402,77 @@ bool PakBoot_Tick(PakBootProbeFn probe) {
 }
 
 /**
- * Opens the card pages.
- */
-void Pak_Begin(void) {
-}
-
-/**
- * Opens the card pages for the trials.
+ * Refuses to start Player Select.
  *
- * @param seat Not read.
- */
-void Pak_BeginTrials(int seat) {
-}
-
-/**
- * Tells that a slot holds no player.
- *
- * @param profile Not read.
- * @param record Not written.
- * @return MOTECH_ERR_NOT_FOUND.
- */
-int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-/**
- * Tells that a slot holds no card to save to.
- *
+ * @param players Not read.
  * @param slot Not read.
- * @param profile Not read.
- * @param record Not read.
- * @return MOTECH_ERR_NOT_FOUND.
- */
-int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-/**
- * Tells that there is no card page to turn.
- *
- * @param slot Not read.
- * @return MOTECH_ERR_NOT_FOUND.
- */
-int Pak_SeatShow(int slot) {
-    return MOTECH_ERR_NOT_FOUND;
-}
-
-/**
- * Tells that no card row can be chosen.
- *
- * @param id Not read.
- * @return False.
- */
-bool Pak_Can(int id) {
-    return false;
-}
-
-/**
- * Takes the row under the cursor.
- *
- * @param id Not read.
- */
-void Pak_Focus(int id) {
-}
-
-/**
- * Refuses a card row.
- *
- * @param id Not read.
- * @param delta Not read.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int Pak_Act(int id, int delta) {
+int PlayerSelect_Begin(int players, int slot) {
     return MOTECH_ERR_UNSUPPORTED;
 }
 
 /**
- * Leaves a card page.
+ * Refuses an action of Player Select.
  *
- * @return MOTECH_OK.
+ * @param action Not read.
+ * @param answer Receives no wish.
+ * @return MOTECH_ERR_UNSUPPORTED.
  */
-int Pak_Back(void) {
-    return MOTECH_OK;
+int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer) {
+    *answer = (PlayerSelectAnswer){0};
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Takes the pick of a player.
+ *
+ * @param player Not read.
+ * @param pick Not read.
+ */
+void PlayerSelect_Ready(int player, int pick) {
+}
+
+/**
+ * Takes a pick that failed.
+ *
+ * @param player Not read.
+ * @param why Not read.
+ */
+void PlayerSelect_Refuse(int player, const char *why) {
+}
+
+/**
+ * Tells that nobody picks.
+ *
+ * @return False.
+ */
+bool PlayerSelect_AllReady(void) {
+    return false;
+}
+
+/**
+ * Tells that no pak holds a player.
+ *
+ * @param player Not read.
+ * @param place Not read.
+ * @param record Not written.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Tells that no pak takes a player.
+ *
+ * @param player Not read.
+ * @param place Not read.
+ * @param record Not read.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    return MOTECH_ERR_NOT_FOUND;
 }
 
 /**

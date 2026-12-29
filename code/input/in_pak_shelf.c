@@ -9,14 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "in_actions.h"
 #include "in_pak.h"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 
-enum { NAME_TRIES = 1000 };
-
 static const char extension[] = ".mpk";
+
+/** The pak a new machine starts with, which its players share. */
+static const char first_pak[] = "controller-pak-1.mpk";
 
 static MoTechCvarRegistry *cvars;
 static const MoTechFs *files;
@@ -29,11 +29,11 @@ typedef struct Listing {
 } Listing;
 
 /**
- * Gives the path in the slot of a player.
+ * Gives the text of the slot of a player.
  * @param player Zero based player.
- * @return The path, empty for a slot that names no pak.
+ * @return The path of a pak, IN_PAK_UNPLUGGED, or empty for a slot that was never given one.
  */
-static const char *slot_path(int player)
+static const char *slot_text(int player)
 {
     char name[16];
     if (Com_PakCvarName(player, name, sizeof name) != COM_SEAT_OK)
@@ -56,24 +56,6 @@ static int slot_set(int player, const char *path)
     return motech_cvar_set(cvars, name, path);
 }
 
-/**
- * Finds a name on the shelf that no file and no controller has.
- * @param first The first number to try.
- * @param out Receives IN_PAK_SHELF_PATH characters.
- * @return MOTECH_OK, or MOTECH_ERR_IO when every name is taken or too long.
- */
-static int free_path(int first, char out[IN_PAK_SHELF_PATH])
-{
-    for (int number = first; number < first + NAME_TRIES; ++number) {
-        const int length = snprintf(out, IN_PAK_SHELF_PATH, "%s/controller-pak-%d%s", shelf, number, extension);
-        if (length < 0 || length >= IN_PAK_SHELF_PATH)
-            return MOTECH_ERR_IO;
-        if (files->kind(files->self, out) == MOTECH_FS_MISSING && IN_PakShelfHolder(out) < 0)
-            return MOTECH_OK;
-    }
-    return MOTECH_ERR_IO;
-}
-
 int IN_PakShelfOpen(MoTechCvarRegistry *registry, const MoTechFs *fs, const char *folder)
 {
     const bool folder_ok = folder && folder[0];
@@ -88,19 +70,15 @@ int IN_PakShelfOpen(MoTechCvarRegistry *registry, const MoTechFs *fs, const char
     const int made = motech_fs_mkdirs(fs, folder);
     if (made != MOTECH_OK)
         return made;
-    for (int player = 0; player < IN_PLAYERS; ++player) {
-        char path[IN_PAK_SHELF_PATH];
-        if (slot_path(player)[0])
-            continue;
-        /* The slot takes back its own pak of an earlier start when nobody else has it. */
-        const int length = snprintf(path, sizeof path, "%s/controller-pak-%d%s", shelf, player + 1, extension);
-        if (length < 0 || length >= (int)sizeof path)
-            return MOTECH_ERR_INVALID;
-        int status = MOTECH_OK;
-        if (IN_PakShelfHolder(path) >= 0)
-            status = free_path(IN_PLAYERS + 1, path);
-        if (status == MOTECH_OK)
-            status = slot_set(player, path);
+    char path[IN_PAK_SHELF_PATH];
+    const int length = snprintf(path, sizeof path, "%s/%s", shelf, first_pak);
+    if (length < 0 || length >= (int)sizeof path)
+        return MOTECH_ERR_INVALID;
+    const char *owned = IN_PakShelfPath(0);
+    if (strlen(owned) < sizeof path && owned[0])
+        memcpy(path, owned, strlen(owned) + 1);
+    for (int player = 0; player < IN_PAK_SLOTS; ++player) {
+        const int status = slot_text(player)[0] ? MOTECH_OK : slot_set(player, path);
         if (status != MOTECH_OK)
             return status;
     }
@@ -153,37 +131,38 @@ int IN_PakShelfList(IN_PakShelfFile *out, int capacity)
     return listing.count;
 }
 
-int IN_PakShelfHolder(const char *path)
+const char *IN_PakShelfPath(int player)
 {
-    if (!cvars || !path || !path[0])
-        return -1;
-    for (int player = 0; player < IN_PLAYERS; ++player)
-        if (strcmp(slot_path(player), path) == 0)
-            return player;
-    return -1;
+    const char *text = cvars && player >= 0 && player < IN_PAK_SLOTS ? slot_text(player) : "";
+    return strcmp(text, IN_PAK_UNPLUGGED) == 0 ? "" : text;
 }
 
 int IN_PakShelfPlug(int player, const char *path)
 {
     char before[IN_PAK_SHELF_PATH];
-    const bool player_ok = player >= 0 && player < IN_PLAYERS;
+    const bool player_ok = player >= 0 && player < IN_PAK_SLOTS;
     const bool path_ok = path && path[0];
     if (!files || !player_ok || !path_ok)
         return MOTECH_ERR_INVALID;
-    if (strlen(path) >= sizeof before || strlen(slot_path(player)) >= sizeof before)
+    if (strlen(path) >= sizeof before || strlen(slot_text(player)) >= sizeof before)
         return MOTECH_ERR_INVALID;
-    const int holder = IN_PakShelfHolder(path);
-    if (holder >= 0 && holder != player)
-        return MOTECH_ERR_CONTRACT;
     if (IN_PakFlush(1) != MOTECH_OK)
         return MOTECH_ERR_IO;
-    memcpy(before, slot_path(player), strlen(slot_path(player)) + 1);
+    memcpy(before, slot_text(player), strlen(slot_text(player)) + 1);
     const int status = slot_set(player, path);
     if (status != MOTECH_OK)
         return status;
-    if (IN_PakReload(player) == MOTECH_OK)
+    if (IN_PakCheck(player) == IN_PAK_READY)
         return MOTECH_OK;
     const int restored = slot_set(player, before);
-    (void)IN_PakReload(player); /* the health of the old pak shows on the pages */
     return restored != MOTECH_OK ? restored : MOTECH_ERR_FORMAT;
+}
+
+int IN_PakShelfUnplug(int player)
+{
+    if (!files || player < 0 || player >= IN_PAK_SLOTS)
+        return MOTECH_ERR_INVALID;
+    if (IN_PakFlush(1) != MOTECH_OK)
+        return MOTECH_ERR_IO;
+    return slot_set(player, IN_PAK_UNPLUGGED);
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods page: one row for each active mod or pack, then REFRESH and BACK. */
+/* The Mods & Expansions tab: one row for each active mod or pack, then REFRESH. */
 #include "ui/screens/expansions_screen.h"
 
 #include <ctype.h>
@@ -7,18 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui/mwui_menu.h"
-#include "ui/screens/console_frame.h"
-#include "ui/screens/rom_text.h"
-#include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
 
-enum {
-    EXP_ID_REFRESH = 1,
-    EXP_ID_BACK = 2,
-};
-
-/* The most rows of one column. A longer list takes more columns, so REFRESH and BACK stay on the screen. The columns
+/* The most rows of one column. A longer list takes more columns, so REFRESH and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
 enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS + 3 };
 
@@ -32,7 +23,7 @@ static ExpansionsCaption *s_captions;
 static MwuiNode *s_rows;
 static size_t s_room;
 
-/* Grows the row storage, which the page keeps for its next build. */
+/* Grows the row storage, which the tab keeps for its next build. */
 static void reserve(size_t count) {
     if (count <= s_room)
         return;
@@ -86,86 +77,35 @@ void Expansions_Bind(const ExpansionsHooks *hooks) {
     s_hooks = hooks ? *hooks : (ExpansionsHooks){0};
 }
 
-static const MwuiNode *expansions_build(void *state, int *focus_id) {
-    (void)state;
-    static MwuiNode kids[3];
-    static MwuiNode panel;
-
+int Expansions_Rows(MwuiNode *out, int *lines) {
     const size_t count = read_rows();
     const size_t columns = column_count(count);
-    int n = 0;
-    MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
-    if (columns > 1) {
-        list.kind = MWUI_GRID;
-        list.columns = (int)columns;
+    int nodes = 0;
+    *lines = 1;
+    if (count) {
+        MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
+        if (columns > 1) {
+            list.kind = MWUI_GRID;
+            list.columns = (int)columns;
+        }
+        out[nodes++] = list;
+        *lines += (int)((count + columns - 1) / columns);
     }
-    if (count)
-        kids[n++] = list;
-    kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_REFRESH, .text_key = "exp.refresh"};
-    kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_BACK, .text_key = "exp.back"};
-
-    panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = 300.0f, .children = kids, .child_count = n};
-    /* A rebuild keeps the row under the cursor. An opening (0) or a row the page does not have starts on REFRESH. */
-    if (*focus_id < EXP_ID_REFRESH || *focus_id > EXP_ID_BACK)
-        *focus_id = EXP_ID_REFRESH;
-    return ConsoleFrame_Wrap(&panel);
+    out[nodes++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_REFRESH, .text_key = "exp.refresh"};
+    return nodes;
 }
 
-static const char *expansions_text(void *state, const char *key) {
-    (void)state;
-    if (!key)
-        return nullptr;
-    /* Mods is a port page: the cartridge has no strings for these two, so they stay literal. */
+const char *Expansions_Words(const char *key) {
+    /* The cartridge has no strings for these two, so they stay literal. */
     if (strcmp(key, "exp.on") == 0)
         return "ON";
-    if (strcmp(key, "exp.refresh") == 0)
-        return "REFRESH";
-    if (strcmp(key, "exp.back") == 0)
-        return RomText(ROM_TEXT_GO_BACK);
-    return nullptr;
+    return strcmp(key, "exp.refresh") == 0 ? "REFRESH" : nullptr;
 }
 
-static float expansions_level(void *state, int id) {
-    (void)state;
-    (void)id;
-    return 0.0f;
-}
-
-void UI_ScreensExpansions(void) {
-    const UI_ScreenDef def = {
-        .owner = EXPANSIONS_SCREEN_OWNER,
-        .backdrop = UI_BACKDROP_ROCK,
-        .layer = UI_LAYER_MENU,
-        .name = "Mod options",
-        .type = &UI_SCREEN_MENU,
-        .build = expansions_build,
-        .text = expansions_text,
-        .level = expansions_level,
-        .state = nullptr,
-    };
-    const int status = UI_ScreenRegister(&def);
-    if (status != MOTECH_OK) {
-        (void)fprintf(stderr, "mods screen %d refused with status %d\n", def.owner, status);
-        abort();
-    }
-}
-
-int Expansions_Action(const MwuiAction *action) {
-    if (!action)
-        return MOTECH_ERR_INVALID;
-    if (action->kind == MWUI_ACT_BACK)
-        return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);
-    if (action->kind != MWUI_ACT_ACTIVATE)
-        return MOTECH_OK;
-
-    switch (action->id) {
-    case EXP_ID_REFRESH:
-        if (s_hooks.refresh)
-            s_hooks.refresh(s_hooks.ctx);
-        return UI_ScreenRefresh(EXPANSIONS_SCREEN_OWNER);
-    case EXP_ID_BACK:
-        return UI_ScreenClose(EXPANSIONS_SCREEN_OWNER);
-    default:
-        return MOTECH_OK;
-    }
+bool Expansions_Act(const MwuiAction *action) {
+    if (action->kind != MWUI_ACT_ACTIVATE || action->id != EXPANSIONS_ROW_REFRESH)
+        return false;
+    if (s_hooks.refresh)
+        s_hooks.refresh(s_hooks.ctx);
+    return true;
 }

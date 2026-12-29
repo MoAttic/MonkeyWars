@@ -25,7 +25,6 @@
 /* The pages the main menu leaves to. */
 enum {
     PAGE_PLAYER_STATS = 16,
-    PAGE_PAK = 19,
     PAGE_OPTIONS = 20001,
     PAGE_MULTIPLAYER = 20018,
     PAGE_TRIALS = 20020,
@@ -218,27 +217,6 @@ static int title_new_game(const MwuiAction *action) {
 }
 
 /**
- * Answers an action on the six choice: five rows open a Controller Pak page, the sixth goes back.
- * @param action The solved action.
- * @return MOTECH_OK or the status of the screen change.
- */
-static int title_six(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK) {
-        return UI_ScreenClose(TITLE_OWNER_SIX);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    if (action->id < TITLE_ID_SIX_FIRST || action->id > TITLE_ID_SIX_FIRST + 5) {
-        return MOTECH_ERR_INVALID;
-    }
-    if (action->id == TITLE_ID_SIX_FIRST + 5) {
-        return UI_ScreenClose(TITLE_OWNER_SIX);
-    }
-    return title_go(TITLE_OWNER_SIX, PAGE_PAK);
-}
-
-/**
  * Answers an action on the paired choices: Reset clears the played levels and opens the character select in place of the new
  * game page under it, Keep goes back to that page.
  * @param action The solved action.
@@ -286,8 +264,6 @@ int G_MenuTitleAction(int owner, const MwuiAction *action) {
         return title_menu(action);
     case TITLE_OWNER_NEW_GAME:
         return title_new_game(action);
-    case TITLE_OWNER_SIX:
-        return title_six(action);
     case TITLE_OWNER_PAIR:
         return title_pair(action);
     default:

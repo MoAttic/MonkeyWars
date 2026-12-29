@@ -216,7 +216,7 @@ int S_MixerMusicStop(S_Mixer *mixer);
  * Frees the songs the audio side has let go. The producer calls it once a tick, so no song is freed inside a mix.
  * @param mixer The mixer.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no mixer, or the first failure of a song since the last call. A song that
- * fails, as one with no length does, is cut and the mix goes on.
+ * fails is cut and the mix goes on.
  */
 int S_MixerMusicDrain(S_Mixer *mixer);
 

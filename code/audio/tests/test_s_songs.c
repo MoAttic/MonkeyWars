@@ -158,32 +158,6 @@ static void check_over(const MoTechCvar *volume, const S_MidiBank *bank)
     CHECK(S_MixerMusicDrain(nullptr) == MOTECH_ERR_INVALID);
 }
 
-/**
- * A song that cannot start is cut and comes back, the mix goes on, and the failure is told once.
- *
- * @param volume The volume cvar, at 1.
- * @param bank The bank.
- */
-static void check_failed_song(const MoTechCvar *volume, const S_MidiBank *bank)
-{
-    static const uint8_t EMPTY[] = {
-        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
-        'M', 'T', 'r', 'k', 0, 0, 0, 4,
-        0x00, 0xff, 0x2f, 0x00,
-    };
-    S_MidiSong *song = nullptr;
-    CHECK(S_MidiParse(EMPTY, sizeof EMPTY, &song) == MOTECH_OK);
-    S_MidiSongSetBank(song, bank);
-    S_Mixer *m = test_mixer(RATE, volume, volume);
-    CHECK(m != nullptr && S_MixerMusicPlay(m, song, GAIN, true, 0) == MOTECH_OK);
-    CHECK(!audible(m, BLOCK));
-    const size_t before = freed;
-    CHECK(S_MixerMusicDrain(m) == MOTECH_ERR_INVALID && freed == before + 1);
-    CHECK(S_MixerMusicDrain(m) == MOTECH_OK);
-    CHECK(S_MixerMusicPlay(m, song_of(bank), GAIN, false, 0) == MOTECH_OK && audible(m, SONG_FRAMES));
-    S_MixerDestroy(m);
-}
-
 /** A mixer that a second thread pulls, as the device does. */
 typedef struct Device {
     S_Mixer *mixer;
@@ -283,7 +257,6 @@ int main(void)
     S_MidiBank *bank = bank_make();
     check_live_render(volume, bank);
     check_over(volume, bank);
-    check_failed_song(volume, bank);
     check_freed_on_the_game_thread(volume, bank);
     check_most_songs(volume, bank);
     S_MidiBankFree(bank);

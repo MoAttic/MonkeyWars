@@ -26,8 +26,16 @@ typedef Elf32_Sym ElfSymbol;
 enum { ELF_CLASS = ELFCLASS32 };
 #endif
 
+/* This test and the server are built with the same sanitizer options, and clang links libresolv into every program
+ * that carries the AddressSanitizer runtime. A program without that runtime may not need it. */
+#if __has_feature(address_sanitizer)
+#define SANITIZER_RUNTIME_NEEDS "libresolv.so.",
+#else
+#define SANITIZER_RUNTIME_NEEDS
+#endif
+
 /** What the program may need at run time. */
-static const char *const allowed[] = {"libc.so.", "libm.so.", "ld-linux"};
+static const char *const allowed[] = {SANITIZER_RUNTIME_NEEDS "libc.so.", "libm.so.", "ld-linux"};
 
 /** The starts of names that belong to a window, a GPU or a sound device. */
 static const char *const banned[] = {

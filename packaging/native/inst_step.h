@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_format.h"
+
 /** Bytes of the longest step text including the NUL. A longer file name is cut at its front. */
 #define INST_STEP_TEXT_CAP 96
 /** Bytes of the longest file name a step holds including the NUL. */
@@ -61,19 +63,19 @@ static inline void inst_step_counted(char out[INST_STEP_TEXT_CAP], InstStepActiv
     const uint32_t of = total ? (uint32_t)total : 1u;
     const uint32_t at = done < of ? (uint32_t)done : of;
     if (activity == INST_STEP_INDEXING) {
-        (void)snprintf(out, INST_STEP_TEXT_CAP, "%s  (%" PRIu32 " / %" PRIu32 ")", verbs[activity], at, of);
+        Com_Text(out, INST_STEP_TEXT_CAP, "%s  (%" PRIu32 " / %" PRIu32 ")", verbs[activity], at, of);
         return;
     }
     char name[INST_STEP_FILE_CAP];
     inst_step_file(name, file);
-    (void)snprintf(out, INST_STEP_TEXT_CAP, "%s %s  (%" PRIu32 " / %" PRIu32 ")", verbs[activity], name, at, of);
+    Com_Text(out, INST_STEP_TEXT_CAP, "%s %s  (%" PRIu32 " / %" PRIu32 ")", verbs[activity], name, at, of);
 }
 
 /** Writes a step that writes a file at `rate` MB a second. */
 static inline void inst_step_written(char out[INST_STEP_TEXT_CAP], const char *file, double rate) {
     char name[INST_STEP_FILE_CAP];
     inst_step_file(name, file);
-    (void)snprintf(out, INST_STEP_TEXT_CAP, "Writing %s  %.1f MB/s", name, rate >= 0.0 && rate < 1e6 ? rate : 0.0);
+    Com_Text(out, INST_STEP_TEXT_CAP, "Writing %s  %.1f MB/s", name, rate >= 0.0 && rate < 1e6 ? rate : 0.0);
 }
 
 /* Reads "(n / total)" that ends the text at `open`. */
@@ -84,7 +86,9 @@ static inline bool inst_step_count(const char *open, InstStep *out) {
         return false;
     const char *second = end + 3;
     const unsigned long total = strtoul(second, &end, 10);
-    if (end == second || strcmp(end, ")") != 0 || total == 0 || done > total || total > UINT32_MAX)
+    const bool closed = end != second && strcmp(end, ")") == 0;
+    const bool counted = total > 0 && total <= UINT32_MAX;
+    if (!closed || !counted || done > total)
         return false;
     out->done = (uint32_t)done;
     out->total = (uint32_t)total;

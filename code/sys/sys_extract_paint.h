@@ -54,7 +54,9 @@ static inline MoTechExtractTheme sys_extract_theme(void) {
 }
 
 static inline void sys_extract_add(SysExtractPaint *out, SysExtractQuad quad) {
-    if (out->count < SYS_EXTRACT_QUADS && quad.w > 0.0f && quad.h > 0.0f && quad.color.a > 0.0f)
+    const bool sized = quad.w > 0.0f && quad.h > 0.0f;
+    const bool seen = sized && quad.color.a > 0.0f;
+    if (seen && out->count < SYS_EXTRACT_QUADS)
         out->quad[out->count++] = quad;
 }
 

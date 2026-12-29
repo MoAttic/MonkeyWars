@@ -843,7 +843,8 @@ static int extract_recipe(const Extraction *x, const RageWarsPackRecipe *recipe)
 }
 
 int inst_assets_hud_font(const InstRom *rom, uint8_t **rgba, uint32_t *width, uint32_t *height, uint8_t widths[96]) {
-    if (!rom || rom->kind != INST_ROM_SUPPORTED || !rom->dump || !rom->bytes) {
+    const bool supported = rom && rom->kind == INST_ROM_SUPPORTED;
+    if (!supported || !rom->dump || !rom->bytes) {
         errno = EINVAL;
         return -1;
     }

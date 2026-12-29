@@ -1114,6 +1114,25 @@ static bool prewarm_states(const R_Material *material, R_DrawState *states, bool
     return true;
 }
 
+/** Readies what a frame of the prewarm shows: a step of the extraction screen, or the scene of the loading bar. */
+static bool prewarm_picture(SysBootScene *scene, uint32_t w, uint32_t h, uint32_t drawn, uint32_t prepared,
+                            bool last) {
+    if (boot_extract) {
+        extract_prewarm_step(last ? prepared : drawn, prepared);
+        return true;
+    }
+    const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
+    SysBootLog log;
+    sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), &log);
+    char activity[SYS_BOOT_TEXT_MAX + 1] = SYS_BOOT_READY;
+    if (!last)
+        Com_Text(activity, sizeof activity, "Shader %u of %u: %s", (unsigned)drawn + 1u,
+                 (unsigned)SYS_PIPELINE_STATES,
+                 sys_pipeline_state_name(drawn < SYS_PIPELINE_STATES ? drawn : SYS_PIPELINE_STATES - 1u));
+    sys_boot_log_live(&log, activity, Sys_Nanoseconds() / 1000000u);
+    return boot_scene(scene, w, h, &log);
+}
+
 /**
  * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
@@ -1191,18 +1210,8 @@ static bool prewarm_pipelines(void) {
         const uint32_t count =
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, stop - drawn);
         last = !first && count == 0;
-        const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
-        if (boot_extract)
-            extract_prewarm_step(last ? prepared : drawn, prepared);
-        SysBootLog log;
-        sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), &log);
-        char activity[SYS_BOOT_TEXT_MAX + 1] = SYS_BOOT_READY;
-        if (!last)
-            Com_Text(activity, sizeof activity, "Shader %u of %u: %s", (unsigned)drawn + 1u, (unsigned)kStates,
-                     sys_pipeline_state_name(drawn < kStates ? drawn : kStates - 1u));
-        sys_boot_log_live(&log, activity, Sys_Nanoseconds() / 1000000u);
         SysBootScene scene;
-        if (!boot_extract && !boot_scene(&scene, w, h, &log)) {
+        if (!prewarm_picture(&scene, w, h, drawn, prepared, last)) {
             ok = false;
             break;
         }
@@ -1302,13 +1311,21 @@ bool Sys_VideoDrawLoadingBar(const SysBootLog *log) {
     return ok;
 }
 
-bool Sys_VideoDrawExtract(void) {
-    if (sys_headless || !gpu_ready || !sys_window || !boot_extract)
-        return true;
+/** Reads the render size of the window. False for a window with no pixels. */
+static bool extract_target_size(uint32_t *w, uint32_t *h) {
     int window_w = 0, window_h = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h))
+        return false;
+    const bool shown = window_w > 0 && window_h > 0;
+    return shown && render_size_for((uint32_t)window_w, (uint32_t)window_h, w, h);
+}
+
+bool Sys_VideoDrawExtract(void) {
+    const bool drawable = !sys_headless && gpu_ready;
+    if (!drawable || !sys_window || !boot_extract)
+        return true;
     uint32_t w = 0, h = 0;
-    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
-        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+    if (!extract_target_size(&w, &h))
         return false;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     R_CommandList commands;

@@ -305,7 +305,11 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
     sys_extract_paint(&frame, g_extract_font, (uint32_t)target_w, (uint32_t)target_h, &paint);
     for (uint32_t i = 0; status == MOTECH_OK && i < paint.count; ++i) {
         const SysExtractQuad *q = &paint.quad[i];
-        const MoTechImage *image = q->skin == SYS_EXTRACT_TEXT ? &atlas : q->skin == SYS_EXTRACT_WORDMARK ? &mark : nullptr;
+        const MoTechImage *image = nullptr;
+        if (q->skin == SYS_EXTRACT_TEXT)
+            image = &atlas;
+        else if (q->skin == SYS_EXTRACT_WORDMARK)
+            image = &mark;
         MoTechQuad quad = {.dst = {q->x, q->y, q->w, q->h}, .image = image, .color = extract_color(q->color)};
         if (image)
             quad.src = (MoTechRect){q->u0 * (float)image->width, q->v0 * (float)image->height,

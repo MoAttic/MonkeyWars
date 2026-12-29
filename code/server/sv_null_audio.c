@@ -179,6 +179,12 @@ void S_ListenerSet(int player, const float position[3], const float forward[3]) 
 }
 
 /**
+ * Drops the ears of every player, of which there are none.
+ */
+void S_ListenersClear(void) {
+}
+
+/**
  * Finds the cue of a pack owner, which is silent.
  *
  * @param pack Not read.

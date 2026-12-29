@@ -347,6 +347,14 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
 }
 
 /**
+ * Drops every listener. A positioned sound has no one to hear it until S_ListenerSet names a seat again.
+ */
+void S_ListenersClear(void)
+{
+    memset(events.listeners, 0, sizeof events.listeners);
+}
+
+/**
  * Draws the pitch of one start of a cue.
  *
  * @param cue The cue.
@@ -418,7 +426,20 @@ int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const flo
 }
 
 /**
- * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead.
+ * Takes a vector of the game world to the world of the picture. The camera draws the game world mirrored in X, and MoTech
+ * takes forward cross up for the right side, which is the right side of the picture in the mirrored world only.
+ *
+ * @param v A place or a direction of the game world.
+ * @return The same place or direction as the picture shows it.
+ */
+static MoTechVec3 as_drawn(MoTechVec3 v)
+{
+    return (MoTechVec3){-v.x, v.y, v.z};
+}
+
+/**
+ * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead. The listeners and the source are
+ * kept in the game world and go to MoTech as the picture shows them.
  *
  * @param source A valid source.
  * @param base The gain of the cue.
@@ -429,22 +450,25 @@ int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const flo
  */
 static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff, float *gain, float *pan)
 {
-    static const float here[3] = {0.0f, 0.0f, 0.0f};
+    MoTechVec3 place = {0.0f, 0.0f, 0.0f};
     MoTechSpatialListener ears[S_EVENT_PLAYERS] = {{.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}}};
     size_t count = 1;
-    const float *position = here;
     S_CueFalloff fade = S_FALLOFF_NONE;
     if (source->spatial) {
-        position = source->position;
+        place = as_drawn((MoTechVec3){source->position[0], source->position[1], source->position[2]});
         fade = falloff;
         count = 0;
         for (int i = 0; i < S_EVENT_PLAYERS; i++) {
-            if (events.listeners[i].set && (source->player == S_EVENT_NEAREST || source->player == i))
-                ears[count++] = events.listeners[i].ears;
+            const Listener *listener = &events.listeners[i];
+            if (listener->set && (source->player == S_EVENT_NEAREST || source->player == i))
+                ears[count++] = (MoTechSpatialListener){.position = as_drawn(listener->ears.position),
+                                                        .forward = as_drawn(listener->ears.forward),
+                                                        .up = listener->ears.up};
         }
         if (count == 0)
             return MOTECH_ERR_CONTRACT;
     }
+    const float position[3] = {place.x, place.y, place.z};
     float loud;
     const int rc = S_EventPlace(ears, count, position, source->gain, fade, &loud, pan);
     if (rc == MOTECH_OK)

@@ -162,6 +162,8 @@ void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
         {
             static const float k_listenerOrigin[3] = {0.0f, 0.0f, 0.0f};
             static const float k_listenerForward[3] = {0.0f, 0.0f, -1.0f};
+            /* The cameras of the last match are gone, so none of its seats may still hear. */
+            S_ListenersClear();
             S_ListenerSet(0, k_listenerOrigin, k_listenerForward);
         }
         owner->state = 0;

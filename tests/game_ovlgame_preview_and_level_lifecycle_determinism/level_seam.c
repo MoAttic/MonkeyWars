@@ -202,6 +202,10 @@ void Camera_UpdateViewProjectionAndEffects(void *camera) {
     Seam_NoteInt(camera != NULL);
 }
 
+void S_ListenersClear(void) {
+    Seam_NoteInt(-1);
+}
+
 void S_ListenerSet(int listener, const float *position, const float *forward) {
     Seam_NoteInt(listener);
     Seam_NoteInt((int64_t)(position[0] + forward[2]));

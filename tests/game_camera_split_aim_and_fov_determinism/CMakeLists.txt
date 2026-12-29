@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Player camera look and aim, zoom and field of view, split screen, camera effects and determinism, over the real game
-# units of rw_engine.
+# Player camera look and aim, zoom and field of view, split screen, camera effects, the listeners of the seats and
+# determinism, over the real game units of rw_engine.
 if(NOT TARGET rw_engine)
     return()
 endif()
-foreach(name look split effects determinism slow_turn stick_turn walk_look)
+foreach(name look split effects determinism slow_turn stick_turn walk_look listeners)
     set(target test_camera_view_${name})
     add_executable(${target} "test_${name}.c")
     target_compile_features(${target} PRIVATE c_std_23)

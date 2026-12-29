@@ -154,13 +154,20 @@ int S_GameplayHold(bool held);
 int S_MusicFade(float gain, uint32_t milliseconds);
 
 /**
- * Sets one player listener position and forward direction for spatial panning.
+ * Sets one player listener position and forward direction for spatial panning. Listeners and sources share the game world,
+ * and a sound pans to the side of the picture it is seen on.
  * @param player Zero-based player index.
  * @param position World-space listener XYZ position.
  * @param forward World-space forward direction. Only its heading is kept, and one with no heading is refused with a host
  * log line.
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3]);
+
+/**
+ * Drops the listener of every player. A match calls it before it seats its players, so no seat of the match before it
+ * still hears. Until S_ListenerSet names a listener again, a positioned sound is refused with MOTECH_ERR_CONTRACT.
+ */
+void S_ListenersClear(void);
 
 /**
  * Gives the event layer the host that serves data/audio/cues.json. S_Open calls it. The table loads on the
@@ -181,7 +188,8 @@ void S_EventsDetach(void);
 void S_EventsReload(void);
 
 /**
- * Places a sound for the nearest of some listeners through the MoTech spatial contract, with the fade of its cue.
+ * Places a sound for the nearest of some listeners through the MoTech spatial contract, with the fade of its cue. The
+ * coordinates are those of MoTech, whose right side is forward cross up. The game world is that world mirrored in X.
  * @param listeners The listeners, each with a level forward and +Y up.
  * @param count How many, above 0.
  * @param position Source position.

@@ -192,8 +192,11 @@ static void check_skins(void) {
 
     static float standing[GIB_RAPTOR_JOINTS][16];
     GibSheet sheet;
-    const GibWho strangers[] = {{GIB_CAST_JOINTS, GIB_CAST_BODIES, 0}, {GIB_CAST_JOINTS, -1, 0}, {GIB_CAST_JOINTS, 0, GIB_COSTUMES},
-                                {GIB_RAPTOR_JOINTS, 1, 0},             {6, 0, 0}};
+    const GibWho strangers[] = {{.joints = GIB_CAST_JOINTS, .body = GIB_CAST_BODIES},
+                                {.joints = GIB_CAST_JOINTS, .body = -1},
+                                {.joints = GIB_CAST_JOINTS, .costume = GIB_COSTUMES},
+                                {.joints = GIB_RAPTOR_JOINTS, .body = 1},
+                                {.joints = 6}};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; ++i) {
         Test_Check(!GibCast_Sheet(&strangers[i], &sheet, standing), "nobody else has a sheet");
     }

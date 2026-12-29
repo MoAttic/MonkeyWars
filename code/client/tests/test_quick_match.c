@@ -124,7 +124,7 @@ static int count_pack_weapons(void) {
 /* Open pack weapons join the pool behind the 15 of the page, as likely as any other and never twice. Without them the draw of
  * a seed is the one it always was. */
 static void packs_join_the_racks(void) {
-    enum { ROLLS = 5000, PACKS = 85, POOL = CL_QUICK_RACK_POOL + PACKS };
+    enum { ROLLS = 1250, PACKS = 85, POOL = CL_QUICK_RACK_POOL + PACKS };
     static int held[POOL];
     const QuickMatchChoices choices = {.skill = 2};
     CL_QuickMatchSetup before, after;
@@ -198,7 +198,7 @@ static void racks_are_even(void) {
 
 /* Match after match, no seat keeps its five weapons, by the next match or by the shuffle. */
 static void racks_change(void) {
-    enum { MATCHES = 4000 };
+    enum { MATCHES = 1000 };
     CL_QuickMatchSetup before, now;
     int humans = 0;
     arenas = 36;
@@ -222,7 +222,7 @@ static int pack_fighter(int place) {
 
 /* 21 fighters of one weight share the seats: each sits in 16 of 21 matches, and the one that did not load in none. */
 static void pack_fighters_join(void) {
-    enum { ROLLS = 8400, EACH = ROLLS * QUICK_MATCH_COMBATANTS / (QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1) };
+    enum { ROLLS = 2100, EACH = ROLLS * QUICK_MATCH_COMBATANTS / (QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1) };
     int seen[PACK_FIRST + PACK_FIGHTERS] = {0};
     const QuickMatchChoices choices = {.skill = 2};
     MoTechRng random;

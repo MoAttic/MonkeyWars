@@ -267,6 +267,25 @@ static void test_fell(void)
     way_shut = false;
 }
 
+/** A bot at the bottom of a pool. Its point lies on the bank far over it, or on the surface of the water. */
+static void test_sank(void)
+{
+    enum { BANK = 0, SURFACE = 3, SWIMMING = 0x1000, ON_SURFACE = 0x10 << 16 };
+    for (int kind = 0; kind < 4; ++kind) {
+        reset(WALK);
+        for (int i = 0; i < NODES; ++i) points.records[i].position.y = 600.0f;
+        if (kind != 3) points.records[SURFACE] = (NavigationPoint){points.records[SURFACE].position, ON_SURFACE};
+        player.actor.position0 = (CVector3){10, 0, 0};
+        player.actor.motionState = SWIMMING;
+        brain.current = kind == 1 ? SURFACE : BANK;
+        way_shut = kind == 2;
+        const s32 before = brain.current;
+        Nav_RejoinGraph(&brain);
+        Test_Check(brain.current == (kind == 0 ? SURFACE : before), "only a swimmer far under a point on land takes the free point in the water");
+    }
+    way_shut = false;
+}
+
 /** A bot at the top of a drop aims past the point it drops to while the edge holds it, and at that point once it falls. */
 static void test_drops(void)
 {
@@ -288,6 +307,7 @@ int main(void)
 {
     test_fell();
     test_drops();
+    test_sank();
     test_recovers(WALK);
     test_recovers(JUMP_LINK);
     test_shut_in();

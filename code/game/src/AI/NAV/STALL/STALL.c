@@ -28,7 +28,10 @@ enum {
     SECTORS = 8,
     ESCAPE_TURNS = 5,
     PRESS_JUMP = 0x10,
-    CLIMB_OR_SWIM = 0x3000,
+    SWIMS = 0x1000,
+    CLIMBS = 0x2000,
+    CLIMB_OR_SWIM = SWIMS | CLIMBS,
+    POINT_IN_WATER = 0x10 | 0x20, /* on its surface or under it */
     ON_GROUND = 7,
     STATE_CLIMB = 15,
     STATE_DEAD = 18
@@ -58,21 +61,49 @@ static f32 stallHeightTo(const SharedPlayer *player, s32 node) {
     return fabsf(point->position.y - player->actor.position0.y);
 }
 
+static s32 stallIsWet(s32 node) {
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, node);
+    return ((u32)navigation_point_flags(point) & (u32)POINT_IN_WATER) != 0U;
+}
+
+/* The nearest point in the water, or -1 for an arena without one. */
+static s32 stallNearestWater(const SharedPlayer *player) {
+    f32 least = 0.0f;
+    s32 nearest = -1;
+    s32 i;
+
+    for (i = 0; i < g_navigationGraph.m_nNavNodes; i++) {
+        const NavigationPoint *point = navigationRecord(g_navigationGraph.points, i);
+        const f32 x = point->position.x - player->actor.position0.x;
+        const f32 y = point->position.y - player->actor.position0.y;
+        const f32 z = point->position.z - player->actor.position0.z;
+        const f32 squared = x * x + y * y + z * z;
+        if (stallIsWet(i) && (nearest < 0 || squared < least)) {
+            nearest = i;
+            least = squared;
+        }
+    }
+    return nearest;
+}
+
 /* The point of a bot is the nearest one of its links seen from above, so a bot that a fight pushed off a ledge keeps the
- * point over it and walks the way of the upper floor into a wall. A bot on a lift or in a jump is between two points. */
+ * point over it and walks the way of the upper floor into a wall. One that swims far under a point on land takes itself to
+ * be there and waits. A bot on a lift or in a jump is between two points, and the points of water lie on its surface, so a
+ * swimmer deep under one of them is where he should be. */
 void Nav_RejoinGraph(AiController *controller) {
     SharedPlayer *player = controller->player;
     const u32 motion = (u32)player->actor.motionState;
+    const s32 swims = (motion & (u32)SWIMS) != 0U;
     s32 nearest;
     s32 i;
 
-    if (controller->current < 0 || controller->linkTraversalPhase != 0 || (motion & (u32)ON_GROUND) == 0U ||
-        (motion & (u32)CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB ||
-        stallHeightTo(player, controller->current) < OTHER_FLOOR) {
+    if (controller->current < 0 || controller->linkTraversalPhase != 0 || (!swims && (motion & (u32)ON_GROUND) == 0U) ||
+        (motion & (u32)CLIMBS) != 0U || player->actionState == STATE_CLIMB ||
+        stallHeightTo(player, controller->current) < OTHER_FLOOR || (swims && stallIsWet(controller->current))) {
         return;
     }
-    nearest = Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
-    if (nearest < 0 || nearest == controller->current || stallHeightTo(player, nearest) >= OTHER_FLOOR ||
+    nearest = swims ? stallNearestWater(player) : Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
+    if (nearest < 0 || nearest == controller->current || (!swims && stallHeightTo(player, nearest) >= OTHER_FLOOR) ||
         Portal_IsNodeMovementBlocked(&g_navigationGraph, player, nearest) == 0) {
         return;
     }

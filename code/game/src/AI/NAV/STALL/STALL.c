@@ -146,7 +146,10 @@ void Nav_RejoinGraph(AiController *controller) {
         return;
     }
     nearest = swims ? stallNearestWater(player) : Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
-    if (!stallMayTake(controller, player, nearest, swims) || (!swims && stallIsOnSlope(controller, nearest))) {
+    if (!swims && stallIsOnSlope(controller, nearest)) {
+        return;
+    }
+    if (!stallMayTake(controller, player, nearest, swims)) {
         return;
     }
     controller->current = nearest;

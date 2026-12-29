@@ -178,7 +178,7 @@ static void maths_stays_in_range(void) {
                                                .up = {0.0f, 1.0f, 0.0f}};
     static const float overhead[3] = {0.0f, 1e30f, 0.0f};
     static const float touching[3] = {1e-4f, 0.0f, 0.0f};
-    static const float side[3] = {-37.0f, 0.0f, 0.0f};
+    static const float side[3] = {-370.0f, 0.0f, 0.0f};
     static const float far_side[3] = {-1e30f, 0.0f, 0.0f};
     float gain = -1.0f, pan = -37.0f;
     CHECK(S_EventPlace(&ears, 1, overhead, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK &&

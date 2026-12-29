@@ -50,8 +50,8 @@ static float placed(float x, float z, float volume, S_CueFalloff falloff, float 
 static void check_placing(void)
 {
     float pan = 9.0f;
-    CHECK(near(placed(-10.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, 1.0f));
-    CHECK(near(placed(10.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, -1.0f));
+    CHECK(near(placed(-100.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, 1.0f));
+    CHECK(near(placed(100.0f, 0.0f, 1.0f, S_FALLOFF_NONE, &pan), 1.0f) && near(pan, -1.0f));
     CHECK(near(placed(0.0f, 10.0f, 1.0f, S_FALLOFF_NONE, &pan), CENTRE) && pan == 0.0f);
     CHECK(near(placed(0.0f, 0.0f, 1.0f, S_FALLOFF_STEEP, &pan), CENTRE) && pan == 0.0f);
 
@@ -72,7 +72,7 @@ static void check_placing(void)
     /* the nearest of the listeners hears the sound */
     MoTechSpatialListener two[2] = {EARS, EARS};
     two[1].position.x = 1000.0f;
-    const float beside[3] = {990.0f, 0.0f, 0.0f};
+    const float beside[3] = {900.0f, 0.0f, 0.0f};
     float gain = -1.0f;
     CHECK(S_EventPlace(two, 2, beside, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK && near(pan, 1.0f));
 

@@ -1,0 +1,309 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Unit test of the live placing of voices: a turned head and a moved source pan a sound that already plays, a
+ * still one posts nothing, and a sound of the listener's own body stays in the middle. The mixer is a stand in that keeps
+ * what it was told and counts the commands.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "audio/s_events.h"
+#include "audio/s_plugin.h"
+#include "check.h"
+#include "motech/status.h"
+
+enum { VOICES = 8 };
+
+typedef struct Told {
+    bool live;
+    float gain, pan, pitch;
+} Told;
+
+static Told told[VOICES + 1]; /* by voice id, from 1 */
+static int started;
+static int commands; /* gain, pan and pitch commands posted */
+static bool ring_full;
+
+static const float ORIGIN[3] = {0.0f, 0.0f, 0.0f};
+static const float NORTH[3] = {0.0f, 0.0f, 1.0f};
+static const float SOUTH[3] = {0.0f, 0.0f, -1.0f};
+static const float EAST[3] = {1.0f, 0.0f, 0.0f};
+
+/** Starts a voice of the stand in. */
+static int start(float gain, float pan)
+{
+    CHECK(started < VOICES);
+    told[++started] = (Told){.live = true, .gain = gain, .pan = pan, .pitch = 1.0f};
+    return started;
+}
+
+int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop)
+{
+    (void)wav_path;
+    (void)audio_class;
+    (void)loop;
+    return start(gain, pan);
+}
+
+int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
+                   uint32_t loop_end)
+{
+    (void)wav_path;
+    (void)audio_class;
+    (void)loop_start;
+    (void)loop_end;
+    return start(gain, pan);
+}
+
+/** Takes one command, or refuses it while the ring is full. */
+static int take(int voice, float *slot, float value)
+{
+    CHECK(voice > 0 && voice <= VOICES && told[voice].live);
+    if (ring_full)
+        return MOTECH_ERR_FULL;
+    *slot = value;
+    commands++;
+    return MOTECH_OK;
+}
+
+int S_VoiceGain(int voice, float gain)
+{
+    return take(voice, &told[voice].gain, gain);
+}
+
+int S_VoicePan(int voice, float pan)
+{
+    return take(voice, &told[voice].pan, pan);
+}
+
+int S_VoicePitch(int voice, float pitch)
+{
+    return take(voice, &told[voice].pitch, pitch);
+}
+
+int S_VoiceStop(int voice)
+{
+    told[voice].live = false;
+    return MOTECH_OK;
+}
+
+bool S_VoiceActive(int voice)
+{
+    return voice > 0 && voice <= VOICES && told[voice].live;
+}
+
+int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms)
+{
+    (void)midi_path;
+    (void)gain;
+    (void)loop;
+    (void)fade_ms;
+    return MOTECH_ERR_CONTRACT;
+}
+
+int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool loop, uint32_t fade_ms)
+{
+    (void)pack;
+    return S_MusicPlay(midi_path, gain, loop, fade_ms);
+}
+
+int S_MusicFade(float gain, uint32_t milliseconds)
+{
+    (void)gain;
+    (void)milliseconds;
+    return MOTECH_ERR_CONTRACT;
+}
+
+/** Serves a table with one looping cue, 7, that fades in the plain way. */
+static int read_table(const MoTechHost *host, const char *path, void **data, size_t *size)
+{
+    static char table[] = "{\"cues\":[{\"id\":7,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,\"loop_end\":64,"
+                          "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":2}],\"tracks\":[]}";
+    (void)host;
+    (void)path;
+    *data = table;
+    *size = sizeof table - 1;
+    return MOTECH_OK;
+}
+
+/** Takes the static table back. */
+static void keep_table(const MoTechHost *host, void *data)
+{
+    (void)host;
+    (void)data;
+}
+
+static const MoTechHost HOST = {.pack_read = read_table, .pack_free = keep_table};
+
+/** Opens a fresh event layer over a fresh mixer, with a head at the origin that looks along +Z. */
+static void open_layer(void)
+{
+    memset(told, 0, sizeof told);
+    started = 0;
+    commands = 0;
+    ring_full = false;
+    S_EventsAttach(&HOST);
+    S_ListenerSet(0, ORIGIN, NORTH);
+}
+
+/** Starts the cue at a place. */
+static uint32_t play_at(float x, float y, float z)
+{
+    const S_EventSource source = {
+        .position = {x, y, z}, .gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && voice != 0);
+    commands = 0; /* the start posts the first pitch */
+    return voice;
+}
+
+/** A camera that turns moves a sound that stands still from ahead to one side, behind and back. */
+static void check_camera_turn(void)
+{
+    open_layer();
+    const uint32_t voice = play_at(0.0f, 0.0f, 500.0f);
+    CHECK(told[voice].pan == 0.0f);
+
+    S_ListenerSet(0, ORIGIN, EAST);
+    S_EventsUpdate();
+    const float side = told[voice].pan;
+    CHECK(fabsf(side) > 0.99f);
+
+    const float west[3] = {-1.0f, 0.0f, 0.0f};
+    S_ListenerSet(0, ORIGIN, west);
+    S_EventsUpdate();
+    CHECK(fabsf(told[voice].pan + side) < 1e-4f);
+
+    S_ListenerSet(0, ORIGIN, SOUTH);
+    S_EventsUpdate();
+    CHECK(fabsf(told[voice].pan) < 1e-3f);
+    S_EventsDetach();
+}
+
+/** A source that moves is heard where it is now, and stays there on the ticks after. */
+static void check_moving_source(void)
+{
+    open_layer();
+    const uint32_t voice = play_at(-500.0f, 0.0f, 0.0f);
+    const float start_pan = told[voice].pan;
+    const float start_gain = told[voice].gain;
+    S_EventSource source = {
+        .position = {2000.0f, 0.0f, 0.0f}, .gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
+    CHECK(S_EventSet(voice, &source) == MOTECH_OK);
+    CHECK(fabsf(told[voice].pan + start_pan) < 1e-4f && told[voice].gain < start_gain);
+
+    /* the next tick places the new source and not the one the voice started with */
+    const float far_gain = told[voice].gain;
+    S_EventsUpdate();
+    CHECK(told[voice].gain == far_gain && fabsf(told[voice].pan + start_pan) < 1e-4f);
+
+    /* a head that walks up to it hears it louder */
+    const float close[3] = {1900.0f, 0.0f, 0.0f};
+    S_ListenerSet(0, close, NORTH);
+    S_EventsUpdate();
+    CHECK(told[voice].gain > start_gain);
+
+    source.position[0] = NAN;
+    CHECK(S_EventSet(voice, &source) == MOTECH_ERR_INVALID);
+    commands = 0;
+    S_EventsUpdate();
+    CHECK(commands == 0);
+    S_EventsDetach();
+}
+
+/** Only a change that can be heard is posted, many small ones add up, and a refused one is posted later. */
+static void check_posts_deltas(void)
+{
+    open_layer();
+    const uint32_t voice = play_at(0.0f, 0.0f, 500.0f);
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    uint32_t menu = 0;
+    CHECK(S_EventPlay(7, &flat, &menu) == MOTECH_OK);
+    commands = 0;
+    for (int tick = 0; tick < 600; tick++) {
+        S_ListenerSet(0, ORIGIN, NORTH);
+        S_EventsUpdate();
+    }
+    CHECK(commands == 0);
+
+    /* a pure turn posts the pan and the gain of the louder side, and never the pitch */
+    S_ListenerSet(0, ORIGIN, EAST);
+    S_EventsUpdate();
+    CHECK(commands == 2 && told[voice].pitch == 1.0f);
+    S_EventsUpdate();
+    CHECK(commands == 2);
+    CHECK(told[menu].pan == 0.0f); /* a sound with no place never pans */
+
+    /* a turn too slow to post on every tick still arrives */
+    S_EventsDetach();
+    open_layer();
+    const uint32_t slow = play_at(0.0f, 0.0f, 500.0f);
+    constexpr int TICKS = 10000;
+    for (int tick = 1; tick <= TICKS; tick++) {
+        const float angle = 0.5f * (float)tick / (float)TICKS;
+        const float forward[3] = {sinf(angle), 0.0f, cosf(angle)};
+        S_ListenerSet(0, ORIGIN, forward);
+        S_EventsUpdate();
+    }
+    float gain;
+    float pan;
+    const MoTechSpatialListener turned = {.forward = {sinf(0.5f), 0.0f, cosf(0.5f)}, .up = {0.0f, 1.0f, 0.0f}};
+    const float ahead[3] = {0.0f, 0.0f, 500.0f};
+    CHECK(S_EventPlace(&turned, 1, ahead, 1.0f, S_FALLOFF_PLAIN, &gain, &pan) == MOTECH_OK);
+    CHECK(fabsf(told[slow].pan - pan) < 0.002f && fabsf(told[slow].gain - gain) < 0.002f);
+    CHECK(commands > 0 && commands < TICKS / 4);
+
+    /* the same pan again after the ring had no room */
+    ring_full = true;
+    S_ListenerSet(0, ORIGIN, EAST);
+    S_EventsUpdate();
+    ring_full = false;
+    S_EventsUpdate();
+    CHECK(fabsf(told[slow].pan) > 0.99f);
+
+    /* a voice that ended is let go */
+    told[slow].live = false;
+    commands = 0;
+    S_ListenerSet(0, ORIGIN, NORTH);
+    S_EventsUpdate();
+    CHECK(commands == 0 && S_EventSet(slow, &flat) == MOTECH_ERR_NOT_FOUND);
+    S_EventsDetach();
+}
+
+/** The feet of the player who listens stay in the middle, and a sound a body away is all to its side. */
+static void check_body_radius(void)
+{
+    const MoTechSpatialListener ears = {.forward = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}};
+    const float feet[3] = {-1.0f, -60.0f, 0.0f};
+    float gain;
+    float pan;
+    CHECK(S_EventPlace(&ears, 1, feet, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK);
+    CHECK(pan != 0.0f && fabsf(pan) < 0.03f);
+
+    /* the way from the middle to the side is steady */
+    float last = 0.0f;
+    for (int x = 1; x <= 64; x++) {
+        const float at[3] = {-(float)x, -60.0f, 0.0f};
+        CHECK(S_EventPlace(&ears, 1, at, 1.0f, S_FALLOFF_NONE, &gain, &pan) == MOTECH_OK);
+        CHECK(fabsf(pan) > last && fabsf(pan) - last < 0.05f);
+        last = fabsf(pan);
+    }
+    CHECK(last == 1.0f);
+
+    open_layer();
+    const uint32_t voice = play_at(-1.0f, -60.0f, 0.0f);
+    CHECK(fabsf(told[voice].pan) < 0.03f);
+    S_ListenerSet(0, ORIGIN, SOUTH);
+    S_EventsUpdate();
+    CHECK(fabsf(told[voice].pan) < 0.03f);
+    S_EventsDetach();
+}
+
+int main(void)
+{
+    check_camera_turn();
+    check_moving_source();
+    check_posts_deltas();
+    check_body_radius();
+    return 0;
+}

@@ -128,6 +128,23 @@ int S_EventState(uint32_t voice) {
 }
 
 /**
+ * Tells that no voice plays.
+ *
+ * @param voice Not read.
+ * @param source Not read.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int S_EventSet(uint32_t voice, const S_EventSource *source) {
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Places the voices again, of which there are none.
+ */
+void S_EventsUpdate(void) {
+}
+
+/**
  * Takes a song and plays none.
  *
  * @param track Not read.

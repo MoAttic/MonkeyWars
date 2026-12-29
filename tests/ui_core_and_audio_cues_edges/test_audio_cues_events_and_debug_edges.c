@@ -115,7 +115,7 @@ static void check_cue_table(void) {
 
 static void check_maths(void) {
     const MoTechSpatialListener ears = {.forward = {0, 0, 1}, .up = {0, 1, 0}};
-    const float behind[3] = {0, 0, -1.0e9f}, off[3] = {1.0e18f, 0, 0}, side[3] = {-5, 0, 0};
+    const float behind[3] = {0, 0, -1.0e9f}, off[3] = {1.0e18f, 0, 0}, side[3] = {-500, 0, 0};
     float gain = -1.0f, pan = -2.0f;
     CHECK(S_EventPlace(&ears, 1, behind, 1.0f, S_FALLOFF_STEEP, &gain, &pan) == MOTECH_OK &&
           gain == 0.0f);

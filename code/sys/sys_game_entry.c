@@ -1551,6 +1551,7 @@ static void game_tick(void *self, double fixed_dt) {
     note_pause_reasons();
     menu_poll_inputs();
     game_inner->tick(self, fixed_dt);
+    S_EventsUpdate(); /* the tick moved the cameras and the sounds */
     /* the cartridge steps its menu panels once an authored frame */
     if (!G_TickAuthoredFrame())
         return;

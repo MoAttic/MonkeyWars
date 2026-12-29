@@ -158,6 +158,8 @@ static void check_devices(void) {
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1};
     Test_Check(S_EventPlay(1, &source, &voice) == MOTECH_OK && voice == 0,
                "a cue is taken and no voice starts");
+    S_EventsUpdate();
+    Test_Check(S_EventSet(voice, &source) == MOTECH_ERR_NOT_FOUND, "no voice is there to move");
     Test_Check(S_EventState(voice) == 0 && S_MusicTrack(1, 1.0f, true) == MOTECH_OK,
                "a song is taken");
 }

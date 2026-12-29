@@ -103,12 +103,20 @@ int S_EventStop(uint32_t voice);
 int S_EventState(uint32_t voice);
 
 /**
- * Updates spatial position, gain, or pitch on an active voice.
+ * Updates spatial position, gain, or pitch on an active voice. The voice keeps the source, and only what changed is
+ * posted to the mixer.
  * @param voice Voice handle returned by S_EventPlay.
  * @param source Updated source parameters.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_INVALID, MOTECH_ERR_CONTRACT for a positioned sound with no
+ * listener set, or MOTECH_ERR_FULL.
  */
 int S_EventSet(uint32_t voice, const S_EventSource *source);
+
+/**
+ * Places every live positioned voice again from where its source and the listeners are now. The host calls it once a
+ * tick, after the cameras set the listeners. A voice whose gain and pan stay the same posts nothing.
+ */
+void S_EventsUpdate(void);
 
 /**
  * Plays a numbered music track, of data/audio/cues.json or, from S_CUE_PACK_FIRST up, of a pack. Another one still playing

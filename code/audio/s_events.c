@@ -16,6 +16,10 @@ constexpr float HEADING_MIN = 1e-6f;
 constexpr float CENTS_MAX = 1200.0f;
 constexpr float CENTS_MIN = -6000.0f;
 constexpr float RELEASE_MOST_US = 60e6f; /* a voice pitched far down still ends in a minute */
+/* How far around a sound its body reaches, in world units. A sound this near the axis of the head narrows to the middle,
+ * so the feet and the weapon of the player who hears them do not jump to one side. */
+constexpr float BODY_RADIUS = 64.0f;
+constexpr float PLACE_STEP = 1.0f / 1024.0f; /* a smaller change of gain or pan is not heard and not posted */
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
 typedef struct Listener {
@@ -30,6 +34,8 @@ typedef struct VoiceRecord {
     float pitch; /* what the voice plays at now */
     uint32_t release_us;
     S_CueFalloff falloff;
+    S_EventSource source; /* where the sound is now, which S_EventsUpdate places again */
+    float gain, pan;      /* what the mixer was last told */
 } VoiceRecord;
 
 typedef struct EventState {
@@ -410,6 +416,7 @@ int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const flo
     if (!position || !gain || !pan)
         return MOTECH_ERR_INVALID;
     MoTechSpatialEmitter emitter = {.position = {position[0], position[1], position[2]},
+                                    .radius = BODY_RADIUS,
                                     .gain = volume,
                                     .curve = MOTECH_SPATIAL_CURVE_NONE};
     if (falloff < S_FALLOFF_NONE) {
@@ -566,7 +573,10 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
                             .base_pitch = base_pitch,
                             .pitch = pitch,
                             .release_us = row->release_us,
-                            .falloff = row->falloff};
+                            .falloff = row->falloff,
+                            .source = *source,
+                            .gain = gain,
+                            .pan = pan};
     if (voice)
         *voice = (uint32_t)id;
     return MOTECH_OK;
@@ -620,6 +630,45 @@ int S_EventState(uint32_t voice)
 }
 
 /**
+ * Tells whether a gain or a pan moved far enough to post. Silence and the middle are always reached.
+ *
+ * @param from What the mixer has.
+ * @param to The new value.
+ * @return True when the mixer must hear of it.
+ */
+static bool step_heard(float from, float to)
+{
+    const bool near_enough = fabsf(to - from) < PLACE_STEP;
+    const bool ends = to == 0.0f && from != 0.0f;
+    return !near_enough || ends;
+}
+
+/**
+ * Places a voice for the listeners of now and posts the gain and the pan that changed. A value the full ring refuses
+ * stays due, so the next call posts it.
+ *
+ * @param record The record of a live voice.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int place_voice(VoiceRecord *record)
+{
+    float gain;
+    float pan;
+    int rc = resolve(&record->source, record->base_gain, record->falloff, &gain, &pan);
+    if (rc == MOTECH_OK && step_heard(record->gain, gain)) {
+        rc = S_VoiceGain(record->id, gain);
+        if (rc == MOTECH_OK)
+            record->gain = gain;
+    }
+    if (rc == MOTECH_OK && step_heard(record->pan, pan)) {
+        rc = S_VoicePan(record->id, pan);
+        if (rc == MOTECH_OK)
+            record->pan = pan;
+    }
+    return rc;
+}
+
+/**
  * Updates one voice.
  *
  * @param voice The voice handle.
@@ -635,19 +684,34 @@ int S_EventSet(uint32_t voice, const S_EventSource *source)
     VoiceRecord *record = record_of((int)voice);
     if (!record)
         return MOTECH_ERR_NOT_FOUND;
-    float gain;
-    float pan;
-    int set = resolve(source, record->base_gain, record->falloff, &gain, &pan);
-    if (set == MOTECH_OK)
-        set = S_VoiceGain((int)voice, gain);
-    if (set == MOTECH_OK)
-        set = S_VoicePan((int)voice, pan);
-    const float pitch = record->base_pitch * source->pitch;
-    if (set == MOTECH_OK)
+    const float asked = record->source.pitch;
+    record->source = *source;
+    int set = place_voice(record);
+    if (set == MOTECH_OK && source->pitch != asked) {
+        const float pitch = record->base_pitch * source->pitch;
         set = S_VoicePitch((int)voice, pitch);
-    if (set == MOTECH_OK)
-        record->pitch = pitch;
+        if (set == MOTECH_OK)
+            record->pitch = pitch;
+    }
+    if (set != MOTECH_OK)
+        record->source.pitch = asked; /* the mixer still plays the old one */
     return set;
+}
+
+/**
+ * Places every live positioned voice again.
+ */
+void S_EventsUpdate(void)
+{
+    for (size_t i = 0; i < VOICE_RECORDS; i++) {
+        VoiceRecord *record = &events.voices[i];
+        if (record->id == 0 || !record->source.spatial)
+            continue;
+        if (!S_VoiceActive(record->id))
+            record->id = 0;
+        else
+            (void)place_voice(record); /* a voice whose listener is gone keeps its place, and a full ring is tried again */
+    }
 }
 
 void S_EventsTrackLost(void)

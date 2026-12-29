@@ -19,6 +19,8 @@ enum { SECONDS = 1, SETTLE_TICKS = 3, PHASES = 8, SEATS = 2 };
 static constexpr double NEAR_ENOUGH = 1e-4;
 /** A stick held at 160 degrees a second. */
 static constexpr double RATE = 160.0 * IN_LOOK_RAD_PER_DEGREE;
+/** All the way around, where a heading starts again. */
+static constexpr double TURN = 360.0 * IN_LOOK_RAD_PER_DEGREE;
 /** The angle of one unit of the mouse. */
 static constexpr double UNIT = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE;
 
@@ -147,10 +149,11 @@ static Steps hold(double picture_hz, double sim_hz, bool glide) {
         const double phase = fmin(fmax(at + 1.0 - (double)ticks, 0.0), 1.0);
         const double yaw = picture(glide ? phase : 1.0, 0).yaw;
         if (i > first) {
-            steps.least = fmin(steps.least, yaw - last);
-            steps.most = fmax(steps.most, yaw - last);
+            const double turned = remainder(yaw - last, TURN);
+            steps.least = fmin(steps.least, turned);
+            steps.most = fmax(steps.most, turned);
         }
-        steps.error = fmax(steps.error, fabs(yaw - at * RATE / sim_hz));
+        steps.error = fmax(steps.error, fabs(remainder(yaw - at * RATE / sim_hz, TURN)));
         last = yaw;
     }
     return steps;
@@ -169,7 +172,7 @@ static void test_held_stick_turns_evenly(void) {
                    "%g Hz over %g ticks turns by %g to %g and not %g", rates[r], sims[s], way.least, way.most, even);
             EXPECT(way.error < NEAR_ENOUGH, "%g Hz over %g ticks is %g radians off", rates[r], sims[s], way.error);
             if (rates[r] > sims[s] * 1.1) /* the measure sees the stepping that the way takes out */
-                EXPECT(newest.least < NEAR_ENOUGH && newest.most > even * 1.1, "the measure misses the steps of the stick");
+                EXPECT(fabs(newest.least) < NEAR_ENOUGH && newest.most > even * 1.1, "the measure misses the steps of the stick");
         }
     }
 }

@@ -954,7 +954,6 @@ static void open_trial(int place, int players, bool bot) {
     fresh_game();
     const Headcount count = {bot ? 1 : players, bot ? players - 1 : 0};
     s_select.trial = (UI_SelectTrial){0};
-    (void)UI_ScreenOpen(TRIALS_NEXT_MAIN); /* the main menu lies under the pages of the Trials */
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
     Test_Check(G_TrialsList(true, &list) == MOTECH_OK && list.count == 5 &&
                    act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK &&
@@ -967,6 +966,22 @@ static void open_trial(int place, int players, bool bot) {
     Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && s_select.trial.count.humans == count.humans &&
                    s_select.trial.count.bots == count.bots,
                "and they start it");
+}
+
+/** Back on character select in a Trial returns to its humans and bots, over the main menu that lies under the pages of the Trials
+ * and also with no page under it. */
+static void check_trials_back(void) {
+    for (int under = 0; under < 2; under++) {
+        open_trial(TRIAL_ARENA, 2, true);
+        s_depth = 0;
+        if (under) {
+            (void)UI_ScreenOpen(TRIALS_NEXT_MAIN);
+        }
+        (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS && s_depth == 1 + under &&
+                       s_blocks == 0,
+                   "back leads to the humans and bots of the Trial");
+    }
 }
 
 /** The first player chooses for a bot Player 2, whose seat, rack and side the match start keeps. */
@@ -1527,6 +1542,7 @@ int main(void) {
     check_every_arena();
     check_pack_modes();
     check_trials_selection();
+    check_trials_back();
     check_trials_bot();
     check_catacombs();
     check_trials_continue();

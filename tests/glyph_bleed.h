@@ -15,7 +15,7 @@
  * that reads its own cell alone gives the same bits from both. The filters are the trilinear one of the samplers, over image
  * levels that halve, and the sharp one of the glyph shader (triangle.frag) with the two taps of its drop shadow. */
 
-enum { BLEED_LEVELS = 8, BLEED_CHANNELS = 4, BLEED_ALPHA = 3 };
+enum { BLEED_LEVELS = 8, BLEED_CHANNELS = 4, BLEED_ALPHA = 3, BLEED_SIDE_MAX = 16384 };
 
 /** One level of an atlas. */
 typedef struct BleedLevel {
@@ -60,13 +60,14 @@ static inline float Bleed_Mean(const BleedLevel *from, uint32_t width, size_t va
 static inline BleedAtlas Bleed_Open(const uint8_t *rgba, uint32_t width, uint32_t height) {
     BleedAtlas atlas = {0};
     Test_Check(width > 0 && height > 0, "the atlas has texels");
+    Test_Check(width <= BLEED_SIDE_MAX && height <= BLEED_SIDE_MAX, "a device takes an atlas of this size");
     for (; atlas.count < BLEED_LEVELS; ++atlas.count) {
         BleedLevel *level = &atlas.level[atlas.count];
         const BleedLevel *above = atlas.count > 0 ? level - 1 : nullptr;
         level->width = above ? Bleed_Half(above->width) : width;
         level->height = above ? Bleed_Half(above->height) : height;
         level->values = (size_t)level->width * level->height * BLEED_CHANNELS;
-        level->texels = malloc(level->values * sizeof *level->texels);
+        level->texels = calloc(level->values, sizeof *level->texels);
         Test_Check(level->texels != nullptr, "a level of the atlas allocates");
         for (size_t i = 0; i < level->values; ++i)
             level->texels[i] = above ? Bleed_Mean(above, level->width, i) : (float)rgba[i];

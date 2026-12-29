@@ -174,7 +174,8 @@ void rig_init(Rig *rig, uint32_t parts) {
         R_Vertex *v = &rig->vertices[i];
         v->position[0] = v->uv[0] = corner[i % 3u][0];
         v->position[1] = v->uv[1] = corner[i % 3u][1];
-        v->position[2] = (float)(i / 3u) * 0.125f;
+        const uint32_t part = i / 3u;
+        v->position[2] = (float)part * 0.125f;
         for (int c = 0; c < 4; ++c)
             v->color[c] = 1.0f;
         rig->indices[i] = (uint16_t)i;

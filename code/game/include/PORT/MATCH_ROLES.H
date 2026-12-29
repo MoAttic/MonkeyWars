@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Who is the monkey of Frag Tag and who has the flag of Capture the Flag. The answers come from the seat flags and the
- * flag object of one MoTech match, code/modes/mode_roles.c. In every other match type nobody has a role.
+ * flag object of the MoTech match that plays a match type of the cartridge, code/modes/mode_roles.c. PORT/MATCH_SCORE.H counts
+ * its scores. In every other match type nobody has a role.
  */
 #ifndef PORT_MATCH_ROLES_H
 #define PORT_MATCH_ROLES_H
@@ -11,12 +12,13 @@
 struct Shared_PlayerSettingsRecord;
 
 /**
- * Starts the roles of a match, with no monkey and a free flag. Every match start calls it once the seats are filled.
+ * Starts the match of a match type of the cartridge, with no monkey, a free flag and the limits that the match counters hold.
+ * For a mode of the menus it ends the match before. Every match start calls it once the seats and the counters are filled.
  * @param kind g_currentResultMode.kind.
  */
 void G_RolesStart(int kind);
 
-/** Ends the roles, when the results or the menus take over from the match. */
+/** Ends the match and its roles, when the results or the menus take over. How it ended stays known until the next start. */
 void G_RolesEnd(void);
 
 /** Tells whether the match is Frag Tag. */
@@ -53,7 +55,7 @@ void G_MonkeyFree(const struct Shared_PlayerSettingsRecord *record);
  */
 bool G_FlagClaim(const struct Shared_PlayerSettingsRecord *record);
 
-/** Takes the flag from its carrier, who reached a base. The flag is free at once. */
+/** Takes the flag from its carrier, who reached a base, for a capture of the player and its team. The flag is free at once. */
 void G_FlagCapture(const struct Shared_PlayerSettingsRecord *record);
 
 /** Takes every role from a player that fell or starts a new round. The flag of a carrier is free at once. */

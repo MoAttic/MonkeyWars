@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MATCH_SCORE.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "PORT/GAME_FAIL.H"
@@ -280,7 +281,6 @@ void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
     f32 facingSine;
     f32 sourceForwardProjection;
     f32 accumulatedStun;
-    s32 *teamScoreSlot;
     s32 healedHealth;
     s32 victimPlayerIndex;
     s32 killerPlayerIndex;
@@ -296,12 +296,6 @@ void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
     s32 interactionType;
     u16 projectileType;
     s32 hitCounterIndex;
-    s32 specialKillerTeam;
-    s32 killerTeam;
-    s32 score_owner_6;
-    s32 score_owner_8;
-    s32 *first_score_slot;
-    s32 suicideTeam;
     u8 sourceKind;
     LevelActor *interactionObject;
     SharedPlayer *projectileOwner;
@@ -310,16 +304,11 @@ void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
     SharedPlayer *attributed_actor;
     s32 projectile_present;
     Shared_PlayerSettingsRecord *victimKillStatistics;
-    Shared_PlayerSettingsRecord *killerTeamStatistics;
     const Shared_Surface *sourceFlags;
     NavigationSearchNode *actorStatisticsNode;
 
     Shared_PlayerSettingsRecord *suicideStatistics;
-    Shared_PlayerSettingsRecord *suicideScoreStatistics;
     Shared_PlayerSettingsRecord *victimDeathStatistics;
-    Shared_PlayerSettingsRecord *specialKillStatistics;
-    Shared_PlayerSettingsRecord *specialScoreStatistics;
-    Shared_PlayerSettingsRecord *killerScoreStatistics;
     Shared_PlayerSettingsRecord *specialHitStatistics;
     Shared_PlayerSettingsRecord *countedDeathStatistics;
 
@@ -563,25 +552,6 @@ block_88:
                                 suicideStatistics = ((void *)(damagedPlayer->record));
 #line 552
                                 suicideStatistics->total = (s16) (suicideStatistics->total + 1);
-                                suicideScoreStatistics = ((void *)(damagedPlayer->record));
-#line 554
-                                statisticsValue = suicideScoreStatistics->score - 1;
-                                suicideScoreStatistics->score = (s16) statisticsValue;
-                                statisticsValue = g_gameSettings.counters.teams;
-                                if (statisticsValue != 0) {
-                                    suicideTeam = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
-#line 559
-
-                                    if (suicideTeam >= 0) {
-                                        if (suicideTeam < 5) {
-                                            teamScoreSlot = &g_gameSettings.counters.scores[suicideTeam];
-
-                                            if (!G_CaptureRuns() && !G_FragTagRuns()) {
-                                                goto block_134;
-                                            }
-                                        }
-                                    }
-                                }
                             } else {
                                 victimDeathStatistics = ((void *)(damagedPlayer->record));
 #line 576
@@ -597,80 +567,13 @@ block_88:
                                 if (actorStatisticsNode != 0) {
                                     actorStatisticsNode->delay = (s32) (actorStatisticsNode->delay + 1);
                                 }
-                                if (G_IsHunted(damagedPlayer->record)) {
-#line 582
-                                    if (G_FragTagRuns()) {
-                                        specialKillStatistics = ((void *)(creditedPlayer->record));
-#line 584
-                                        ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
-#line 585
-                                        specialKillStatistics->resultScore = (s16) (specialKillStatistics->resultScore + 1);
-                                        specialScoreStatistics = ((void *)(creditedPlayer->record));
-#line 587
-                                        statisticsValue = specialScoreStatistics->score + 1;
-                                        specialScoreStatistics->score = (s16) statisticsValue;
-                                        statisticsValue = g_gameSettings.counters.teams;
-                                        if (statisticsValue != 0) {
-                                            specialKillerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
-#line 592
-                                            score_owner_6 = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
-#line 593
-
-                                            if (specialKillerTeam >= 0) {
-                                                if (specialKillerTeam < 5) {
-                                                    first_score_slot = &g_gameSettings.counters.scores[specialKillerTeam];
-
-                                                    if (score_owner_6 != specialKillerTeam) {
-                                                        do {
-                                                            *first_score_slot = *first_score_slot + 1;
-                                                            goto reaction_statistics_done;
-                                                        } while (0);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        ((creditedPlayer->lastSquadVictim) = (damagedPlayer));
-#line 610
-                                    }
-                                } else {
-                                    if (g_gameSettings.counters.teams != 0) {
-                                        killerTeamStatistics = ((void *)(creditedPlayer->record));
-#line 617
-                                        if (killerTeamStatistics->rank == ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank) {
-#line 618
-                                            killerTeamStatistics->score = (s16) (killerTeamStatistics->score - 1);
-                                        } else {
-                                            killerTeamStatistics->score = (s16) (killerTeamStatistics->score + 1);
-                                        }
-                                    } else {
-                                        killerScoreStatistics = ((void *)(creditedPlayer->record));
-#line 624
-                                        killerScoreStatistics->score = (s16) (killerScoreStatistics->score + 1);
-                                    }
-                                    if (g_gameSettings.counters.teams != 0) {
-                                        killerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
-#line 628
-                                        score_owner_8 = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
-#line 629
-
-                                        if (killerTeam >= 0) {
-                                            if (killerTeam < 5) {
-                                                teamScoreSlot = &g_gameSettings.counters.scores[killerTeam];
-
-                                                if (score_owner_8 != killerTeam) {
-                                                    *teamScoreSlot = *teamScoreSlot + 1;
-                                                } else {
-block_134:
-                                                    *teamScoreSlot = *teamScoreSlot - 1;
-                                                }
-
-                                            }
-                                        }
-                                    }
+                                if (G_IsMonkey(damagedPlayer->record)) {
+                                    creditedPlayer->lastCountRuleVictim = damagedPlayer;
+                                } else if (G_HasFlag(damagedPlayer->record)) {
+                                    creditedPlayer->lastSquadVictim = damagedPlayer;
                                 }
                             }
-reaction_statistics_done:
+                            G_MatchFall(damagedPlayer->record, creditedPlayer->record);
                             Particle_RetireOwnedActors(&g_world.batchSlotPool, damagedPlayer);
                             Particle_ReleaseOwnerListOneEffects(&g_world.batchSlotPool, damagedPlayer);
 #line 649

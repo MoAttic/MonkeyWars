@@ -272,11 +272,6 @@ u8 *Playerai_FindTransientPlayer(u8 *menu) {
     return (u8 *)g_outside.transientPlayer;
 }
 
-void Playerai_UpdateTeamScore(void *player, void *other, s32 points) {
-    (void)other;
-    record(CALL_SCORE, player, points);
-}
-
 CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *view,
                                       u8 *text) {
     (void)owner;

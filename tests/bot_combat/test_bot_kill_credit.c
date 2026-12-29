@@ -11,6 +11,7 @@
 #include "COMMON/WORLD.H"
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 #include "qcommon/com_rng.h"
+#include "match_roles.h"
 #include "test_check.h"
 
 #include <string.h>
@@ -21,7 +22,7 @@ enum { VICTIM = 0, SHOOTER = 1, SEATS = 2, SHOT = 50, DAMAGE = 5120, EASY = 0, H
 
 static SharedPlayer players[SEATS];
 static AiController brains[SEATS];
-static Shared_PlayerSettingsRecord records[SEATS];
+static Shared_PlayerSettingsRecord *const records = g_gameSettings.playerSettings;
 static NavigationSearchNode nodes[SEATS];
 
 /** Hits a player who is out of health with a bot's shot and returns the damage that arrived. */
@@ -32,11 +33,11 @@ static s32 finish(int difficulty)
 
     memset(players, 0, sizeof players);
     memset(brains, 0, sizeof brains);
-    memset(records, 0, sizeof records);
     memset(nodes, 0, sizeof nodes);
     memset(&shot, 0, sizeof shot);
     memset(&packet, 0, sizeof packet);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    Test_Roles(ROLES_NONE);
     memset(&g_world, 0, sizeof g_world);
     memset(&g_navigationGraph, 0, sizeof g_navigationGraph);
     for (int i = 0; i < SEATS; ++i) {

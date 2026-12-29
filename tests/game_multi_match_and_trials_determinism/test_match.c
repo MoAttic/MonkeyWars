@@ -25,7 +25,6 @@
 #include "determinism.h"
 
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
-extern s32 Player_CheckScoreLimit(CPlayerPool *pool);
 extern s32 Frontend_GetMatchEndReason(void);
 extern int Playerai_BeginRoundEnd(char *pool);
 extern void Player_UpdateFragTagSelection(s8 *pool);
@@ -258,15 +257,17 @@ static void check_clock_stops(Digest *digest) {
 static void check_wins(Digest *digest) {
     CGameStatus *rules = seat_match(SEATS);
     rules->mode = 5;
-    s_players[6].record->score = 4;
+    Test_Roles(ROLES_NONE);
+    Test_SeatTotal(6, 4, 0);
     Test_Check(run_ticks(3) == 3 && rules->elapsed == 0, "one point short of the limit plays on");
-    s_players[6].record->score = 5;
+    Test_SeatTotal(6, 5, 0);
     Test_Check(run_ticks(3) == 1 && rules->elapsed == 1, "the frag limit ends the match");
     DIGEST_ADD(digest, g_gameSettings);
 
     rules = seat_match(SEATS);
     rules->mode = 5;
-    s_players[0].record->score = 5;
+    Test_Roles(ROLES_NONE);
+    Test_SeatTotal(0, 5, 0);
     g_gameSettings.laps = 1;
     rules->timeLimit = 0.25f;
     g_frameElapsedTime = 0.25f;

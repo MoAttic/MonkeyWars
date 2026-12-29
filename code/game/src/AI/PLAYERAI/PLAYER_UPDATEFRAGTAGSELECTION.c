@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MATCH_SCORE.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
@@ -49,8 +50,7 @@
 #include "ui/ui_screen.h"
 
 extern void Playerai_EndRound(void *);
-s32 Player_CheckTotalScoreWin(CPlayerPool *);
-s32 Player_CheckTeamPointWin(CPlayerPool *);
+static uint32_t people_of(const CPlayerPool *world);
 
 /* 80225D10_4.CPP */
 
@@ -69,9 +69,9 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 
 /* Advances an elimination round when Capture the Flag runs and not paused (Cinema_IsSequenceActive,
    Cinema_IsSequenceInWindow): counts the players still in, clears g_ctfWaitingPlayerFlag while one is waiting, then by the
-   round state at 0x84 of g_matchRoundCounters revives the first waiting player (crediting a point in state 1,
-   scheduling g_ctfMode = 3 otherwise) or moves to state 2, and ends the round through Playerai_EndRound
-   when Player_CheckTeamPointWin_PlayerUpdatefragtagselection reports it over. */
+   round state at 0x84 of g_matchRoundCounters revives the first waiting player,
+   scheduling g_ctfMode = 3, or moves to state 2, and ends the round through Playerai_EndRound
+   when a team has the captures of the flag limit. */
 
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -182,7 +182,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 
     if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && G_FragTagRuns()) {
         initial_rules = &g_gameSettings.counters;
-        if ((Player_CheckTotalScoreWin(world) != 0) && (initial_rules->elapsed == 0)) {
+        if (G_MatchReached(people_of((const CPlayerPool *)world)) && (initial_rules->elapsed == 0)) {
             Playerai_EndRound(world);
             return;
         }
@@ -555,9 +555,6 @@ state_end:;
     }
 }
 
-static inline void Weapons_CountRelease(s16 *counter) {
-    (*counter)++;
-}
 static inline s32 Weapons_CountPlayersIn(CPlayerPool *round) {
     SharedPlayer *node;
     s32 count = 0;
@@ -604,22 +601,11 @@ void Player_ReleaseWaitingPlayer(CPlayerPool *round) {
                     state->m_CTFMode = 2;
                 }
                 break;
-            case 1:
-                state->m_CTFMode = 2;
-                node = Weapons_FindWaitingPlayer(round);
-                if (node != 0) {
-                    ((Shared_PlayerSettingsRecord *)(node->record))->assigned = 0;
-#line 581
-                    Weapons_CountRelease(&((Shared_PlayerSettingsRecord *)(node->record))->score);
-#line 582
-                    g_ctfWaitingPlayerFlag = 0;
-                }
-                break;
             case 2:
             case 3:
                 break;
             }
-            if ((Player_CheckTeamPointWin((CPlayerPool *)round) != 0) && (g_gameSettings.counters.elapsed == 0)) {
+            if (G_MatchReached(people_of(round)) && (g_gameSettings.counters.elapsed == 0)) {
                 Playerai_EndRound(round);
             }
         }
@@ -633,77 +619,51 @@ static inline Shared_Game *currentGame(void) {
 static inline CGameStatus *gameStatus(void) {
     return &g_gameSettings.counters;
 }
-/* The rank of the first enabled player, or 0xFF when no player is enabled. */
-static inline s32 firstEnabledRank(const Shared_Game *game) {
-    for (u32 slot = 0; slot < sizeof game->playerSettings / sizeof game->playerSettings[0]; slot++) {
-        if (game->playerSettings[slot].enabled != 0) {
-            return game->playerSettings[slot].rank;
+/**
+ * Names the seats whose goal is a win of the people.
+ * @param world The players.
+ * @return One bit for each settings record of a person and of the partner of a Trial.
+ */
+static uint32_t people_of(const CPlayerPool *world) {
+    static_assert(COM_SEAT_MAX <= 32, "every seat has a bit");
+    uint32_t people = 0;
+    for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
+        const ptrdiff_t seat = player->record - g_gameSettings.playerSettings;
+        if (seat >= 0 && seat < COM_SEAT_MAX && Player_IsTrialSide(player)) {
+            people |= UINT32_C(1) << seat;
         }
     }
-    return 0xFF;
+    return people;
 }
-/* Returns 1 when a team (team rounds) or a player has reached the score limit. With a controller
-   mode set, humanWon records whether the human team or a human player got there; in mode 1 a
-   computer winner does not end the round. */
-s32 Player_CheckScoreLimit(CPlayerPool *round) {
-    Shared_Game *game;
-    SharedPlayer *player;
-    u32 team, i;
-    u8 mode;
-    if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()
-        || (gameStatus()->mode == 0 && (gameStatus()->teams || !G_OptionToggle("g_fragTagBug")))
-    ) {
-        return 0;
+
+/**
+ * The bug of the original that an option brings back: without teams and without a frag limit, the first player with no
+ * negative score counts as one that reached the limit. It ends no match, but a trial and the results take its word.
+ * @param world The players.
+ * @return True when a player counts so.
+ */
+bool Playerai_ZeroLimitWins(const CPlayerPool *world) {
+    CGameStatus *rules = gameStatus();
+    const int trial = currentGame()->controllerMode;
+    if (rules->mode != 0 || rules->teams != 0 || !G_OptionToggle("g_fragTagBug")) {
+        return false;
     }
-    if (gameStatus()->mode != 0) RUNNER_SCORE_WIN(gameStatus()->humanWon);
-    if (gameStatus()->teams != 0) {
-#if defined(VERSION_US)
-        if (gameStatus()->mode == 0) {
-            return 0;
+    if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()) {
+        return false;
+    }
+    for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
+        if (player->record->score < 0) {
+            continue;
         }
-#endif
-        team = 0xFF;
-        game = currentGame();
-        if (game->controllerMode != 0) {
-            team = firstEnabledRank(game);
+        const bool people = Player_IsTrialSide(player);
+        if (trial != 0) {
+            rules->humanWon = people;
         }
-        for (i = 0; (s32)i < 5; i++) {
-            if (gameStatus()->mode <= gameStatus()->scores[i]) {
-                mode = currentGame()->controllerMode;
-                if (mode == 0) {
-                    return 1;
-                }
-                if (i == team) {
-                    gameStatus()->humanWon = 1;
-                    return 1;
-                }
-                gameStatus()->humanWon = 0;
-                if (mode != 1) {
-                    return 1;
-                }
-            }
-        }
-    } else {
-        for (player = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
-#line 654
-            if (gameStatus()->mode <= ((Shared_PlayerSettingsRecord *)(player->record))->score) {
-#line 655
-                mode = currentGame()->controllerMode;
-                if (mode != 0) {
-                    if (Player_IsTrialSide(player)) {
-                        gameStatus()->humanWon = 1;
-                        return 1;
-                    }
-                    gameStatus()->humanWon = 0;
-                    if (mode == 1) {
-                        continue;
-                    }
-                }
-                return 1;
-            }
+        if (trial != 1 || people) {
+            return true;
         }
     }
-    return 0;
+    return false;
 }
 
 /* 80225D10_5.CPP */
@@ -711,15 +671,12 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
 
 extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
 
-/* Reports whether the captures of a team reached the flag limit (none when it is 0); in a trial it records
-   in humanWon whether that team is the human side's and, when it is not, keeps looking. */
-
 /* Ends a match when its conditions are met, unless a menu or pause is up (Cinema_IsSequenceActive,
    Cinema_IsSequenceInWindow), the match is locked at 0x1C of the rules g_matchRoundCounters or the game g_matchEndingTeamWheelClose disallows
    it at 0xCC9: outside a cutscene (Menu_CountLiveNodes_PlayerUpdatefragtagselection) the time limit at 0x14 of the rules counts down by
    the frame time while Playerai_CountActivePlayers says the clock runs and ends the match when it expires (clearing
-   humanWon at 0xA8 of the rules in trial kind 3); outside a cutscene a score limit reached through Player_CheckScoreLimit
-   ends it while the rules' limit at 0x18 is set and 0x54 is clear; and when g_gameSettings.counters.enabled asks, it counts
+   humanWon at 0xA8 of the rules in trial kind 3); outside a cutscene a side at the goal of the match (G_MatchReached)
+   ends it while 0x54 is clear; and when g_gameSettings.counters.enabled asks, it counts
    the active players among the first eight and how many of them are out, ending the match once all
    are out, directly or, when a mode 14 player takes part, only after the rules' round count at 0x9C
    reaches 3, marking humanWon. */
@@ -779,68 +736,6 @@ extern void Playerai_DrawAimMarker(void *);
 extern s32 g_gameLoopFrameCount;
 
 
-s32 Player_CheckTotalScoreWin(CPlayerPool *root) {
-    CGameStatus *state = gameStatus();
-    SharedPlayer *node;
-    int i, sum, skip;
-    if (state->m_FragTagLimit == 0) return 0;
-    node = (SharedPlayer *)(((CPlayerPool *)root)->m_ActiveList.head);
-    for (; node; node = ((SharedPlayer *)(node->next))) {
-        skip = Player_GetPlayerIndex(root, node);
-        sum = 0;
-        for (i = 0; i < COM_SEAT_MAX; i++) {
-            if (i != skip) {
-                sum += ((Shared_PlayerSettingsRecord *)(node->record))->deathsSpecial[i];
-                if (sum >= state->m_FragTagLimit) {
-                    unsigned char trialKind = currentGame()->controllerMode;
-                    if (trialKind) {
-                        if (Player_IsTrialSide(node)) {
-                            state->humanWon = 1;
-                            return 1;
-                        }
-                        state->humanWon = 0;
-                        if (trialKind == 1) continue;
-                    }
-                    return 1;
-                }
-            }
-        }
-    }
-    return 0;
-}
-
-s32 Player_CheckTeamPointWin(CPlayerPool *world) {
-    CGameStatus *rules;
-    Shared_Game *settings;
-    s32 humanTeam;
-    s32 team;
-    s32 kind;
-
-    rules = gameStatus();
-    if (rules->otherLimit == 0) {
-        return 0;
-    }
-    settings = currentGame();
-    humanTeam = 0xFF;
-    if (settings->controllerMode != 0) {
-        humanTeam = firstEnabledRank(settings);
-    }
-    for (team = 0; team < 5; team++) {
-        if (rules->counts[team] >= rules->otherLimit) {
-            if (team == humanTeam) {
-                rules->humanWon = 1;
-                return 1;
-            }
-            kind = settings->controllerMode;
-            rules->humanWon = 0;
-            if (kind == 0) {
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
-
 /** Runs the frame of a mode of code/modes or of a pack boss. @return True when it decided the round. */
 static bool decided_elsewhere(CPlayerPool *world) {
     return G_GameModeFrame(world) || BossMatch_Frame(world);
@@ -863,28 +758,33 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
         if (rules->elapsed != 0 || g_gameSettings.local == 0) {
             return;
         }
+        const uint32_t people = people_of(world);
         if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
             if (Playerai_CountActivePlayers(world) != 0) {
                 rules->timeLimit -= g_frameElapsedTime;
             }
-            if (rules->timeLimit <= 0.0f && rules->elapsed == 0) {
+            const bool timeUp = rules->timeLimit <= 0.0f;
+            if (timeUp) {
                 rules->timeLimit = 0.0f;
                 if (g_gameSettings.controllerMode == 3) {
                     rules->humanWon = 0;
                 }
+            }
+            /* The runner can end a match that has no time limit, so the clock itself counts too. */
+            if (G_MatchClock(people) || timeUp) {
                 Playerai_EndRound(world);
             }
         }
         game = &g_gameSession.match;
-        /* Boss trials have no score limit. Their win is an elimination. */
-        if (rules->mode == 0 && rules->elapsed == 0 && g_gameSession.simFrozen == 0 &&
+        if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 &&
             Menu_CountLiveNodes(&game->messages.list.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
             rules->humanWon = 1;
             Playerai_EndRound(world);
             return;
         }
-        if (Menu_CountLiveNodes(&game->messages.list.head) == 0 && Player_CheckScoreLimit(world) != 0) {
-            if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 && rules->mode > 0 && !G_FragTagRuns()) {
+        if (Menu_CountLiveNodes(&game->messages.list.head) == 0) {
+            (void)Playerai_ZeroLimitWins(world);
+            if (g_gameSession.simFrozen == 0 && G_MatchReached(people) && rules->elapsed == 0) {
                 Playerai_EndRound(world);
             }
         }

@@ -35,8 +35,7 @@ constexpr int STAGE_GAME_SCREEN = 2;
 /* Prepares a match: stops the current screen, starts screen 2, resets the eight player status
    records (clearing bytes 0x94 and 0x95 and, for human slots, the team byte 0x92) while counting
    active humans, clears the match counters, and outside mode 0 looks up the stage default for the
-   first active player through Achieve_CopyPreset and resets the round state. It then runs the setup of
-   the current rule set g_currentResultMode, copies each active human's name and the five profile bytes at 0x189
+   first active player through Achieve_CopyPreset and resets the round state. It then copies each active human's name and the five profile bytes at 0x189
    of their player record into status bytes 0x7B, 0x7D, 0x79, 0x7A and 0x82, sets the game mode (team mode 2 falls back to 1 with fewer than two
    humans) and plays a random track of the pack arena's own music, or arena music track 0x38 to 0x3B, through G_MusicArena. */
 
@@ -130,22 +129,6 @@ void Stage_StartConfiguredMatch(void) {
             TrialsMatch_SeatLooks();
         }
     }
-    switch (g_currentResultMode.kind) {
-    case 0:
-        Random_StartCaptureTheFlagMatch();
-        break;
-    case 1:
-        Random_StartFragTagMatch();
-        break;
-    case 2:
-        Random_StartIndividualMatch();
-        break;
-    case 3:
-        Random_StartTeamMatch();
-        break;
-    default:
-        break;
-    }
     for (i = 0; i < IN_PLAYERS; i++) {
         status = &g_gameSettings.playerSettings[i];
         if (status->enabled == 1 && status->locked == 0) {
@@ -164,7 +147,8 @@ void Stage_StartConfiguredMatch(void) {
             status->controllerFlag = g_localPlayerProfiles[i].setting[4];
         }
     }
-    /* After both places above that clear the team of a person: a mode gives each seat the team it was dealt. */
+    /* After both places above that clear the team of a person: a mode of the menus gives each seat the team it was dealt, and a
+     * match type of the cartridge lets the person choose one at the wheel. */
     G_GameModeStart(g_currentResultMode.kind);
     PackArms_Reset();
     if (g_gameSettings.resolution == 2 && views >= 2) {

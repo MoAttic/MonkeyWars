@@ -18,6 +18,7 @@
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "game/src/FRONTEND/MATCH/MATCH_INTERNAL.h"
+#include "match_roles.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -325,9 +326,13 @@ static void check_match_end_reason(void) {
     }
     g_currentResultMode.kind = 0;
     g_gameSettings.counters.otherLimit = 10;
-    g_gameSettings.counters.counts[2] = 10;
+    g_gameSettings.playerSettings[0].rank = 2;
+    Test_Roles(ROLES_CAPTURE_THE_FLAG);
+    Test_TeamTotal(2, 0, 10);
+    Test_Check(G_MatchReached(0), "a team at the flag limit ends the match");
+    G_RolesEnd();
     Test_Check(Frontend_GetMatchEndReason() == MATCH_END_POINT_TARGET,
-               "a team with the captures of the limit ends the match");
+               "the results know the limit when the match is gone");
 }
 
 /* The simulation steps by the length of any tick, and refuses a length that is none. */

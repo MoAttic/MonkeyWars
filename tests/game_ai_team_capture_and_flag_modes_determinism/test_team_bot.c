@@ -74,10 +74,11 @@ static void check_team_limit(void) {
     World_Boot(0xA5, MODE_TEAM, 1);
     CGameStatus *rules = World_Rules();
     Test_Check(rules->teams == 1 && rules->mode == 10, "a team match plays to the frag limit");
-    rules->scores[4] = 9;
+    World_Teams(4, 4, 1, 1);
+    Test_TeamTotal(4, 9, 0);
     World_Tick(0.0f);
     Test_Check(rules->elapsed == 0, "a team below the limit plays on");
-    rules->scores[4] = 10;
+    Test_TeamTotal(4, 10, 0);
     World_Tick(0.0f);
     Test_Check(rules->elapsed == 1 && rules->round == 1, "the limit ends the match");
 }

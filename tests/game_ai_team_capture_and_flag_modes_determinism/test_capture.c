@@ -4,10 +4,7 @@
  * once. */
 #include "test_world.h"
 
-extern void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode);
-extern s32 Player_CheckTeamPointWin(CPlayerPool *pool);
-
-enum { STEP_REVIVE = 0, STEP_POINT = 1, STEP_OVER = 2, STEP_HELD = 3 };
+enum { STEP_REVIVE = 0, STEP_OVER = 2, STEP_HELD = 3 };
 enum { FIRST_BASE = 1619, BASES = 4 };
 
 static void boot_flag(void) {
@@ -130,13 +127,6 @@ static void check_capture_touch(void) {
 
 static void check_release_steps(void) {
     boot_flag();
-    World_Record(2)->assigned = 1;
-    World_Rules()->m_CTFMode = STEP_POINT;
-    World_Release();
-    Test_Check(World_Record(2)->assigned == 0 && World_Record(2)->score == 1 &&
-                   World_Rules()->m_CTFMode == STEP_OVER,
-               "the point step releases the waiting player with a point");
-
     for (int step = STEP_OVER; step <= STEP_HELD; ++step) {
         World_Record(2)->assigned = 1;
         World_Rules()->m_CTFMode = step;
@@ -160,67 +150,85 @@ static void check_release_steps(void) {
     Test_Check(World_Record(2)->assigned == 1, "a match without the flag rule releases nobody");
 }
 
+/** A seat takes the flag to a base, and the round of the flag goes on. */
+static void capture(int seat) {
+    World_ClaimFlag(seat, 1);
+    World_Release();
+    World_TouchBase(FIRST_BASE, seat, 0.0f);
+    World_Release();
+}
+
+/** Starts a flag match over with another flag limit. */
+static void limit_flags(int flags) {
+    boot_flag();
+    World_Rules()->otherLimit = flags;
+    G_RolesStart(ROLES_CAPTURE_THE_FLAG);
+}
+
 /* The menu calls the flag limit "Flags" and the match keeps it in otherLimit. The captures of a team
  * reach it, as the score on the screen counts them. Kill points never do. */
 static void check_limits(void) {
-    boot_flag();
-    CGameStatus *rules = World_Rules();
-    rules->otherLimit = 2;
-    rules->scores[1] = 99;
+    limit_flags(2);
+    const CGameStatus *rules = World_Rules();
+    for (int i = 0; i < 5; ++i) {
+        G_MatchFall(World_Record(2), World_Record(1));
+    }
     World_Release();
-    Test_Check(rules->elapsed == 0, "kill points do not end the match");
-
-    rules->counts[1] = 1;
-    World_Release();
-    Test_Check(rules->elapsed == 0, "a team below the limit plays on");
-    rules->counts[1] = 2;
+    Test_Check(rules->scores[1] == 5 && rules->elapsed == 0, "kill points do not end the match");
+    capture(1);
+    Test_Check(rules->counts[1] == 1 && rules->elapsed == 0, "a team below the limit plays on");
     World_ForgetEvents();
-    World_Release();
+    capture(1);
     Test_Check(rules->elapsed == 1 && rules->round == 1, "captures at the limit end the match");
+    Test_Check(G_MatchEndedAtGoal() && g_cartridge_host.match.result.team == 1, "and the team wins it");
     Test_Check(World_Events(EVENT_PLAYER_STATE) == SEATS && World_Last(EVENT_PLAYER_STATE) == 21,
                "every player leaves play");
+    G_MatchFall(World_Record(2), World_Record(1));
+    Test_Check(rules->scores[1] == 5 && !G_FlagClaim(World_Record(0)), "a match that is over counts nothing more");
 
-    boot_flag();
-    rules = World_Rules();
-    rules->otherLimit = 0;
-    rules->counts[1] = 99;
-    Test_Check(Player_CheckTeamPointWin(World_Pool()) == 0, "a limit of 0 is no limit");
+    limit_flags(0);
+    for (int i = 0; i < 20; ++i) {
+        capture(1);
+    }
+    Test_Check(rules->counts[1] == 20 && rules->elapsed == 0, "a limit of 0 is no limit");
 
-    rules->otherLimit = 2;
+    limit_flags(2);
     g_gameSettings.controllerMode = 1;
-    g_gameSettings.playerSettings[0].enabled = 1;
-    Test_Check(Player_CheckTeamPointWin(World_Pool()) == 0 && rules->humanWon == 0,
+    capture(1);
+    capture(1);
+    Test_Check(rules->counts[1] == 2 && rules->elapsed == 0 && rules->humanWon == 0,
                "in a trial a computer team does not end the round");
-    rules->counts[0] = 2;
-    Test_Check(Player_CheckTeamPointWin(World_Pool()) == 1 && rules->humanWon == 1,
-               "the human team does");
+    capture(0);
+    capture(0);
+    Test_Check(rules->elapsed == 1 && rules->humanWon == 1, "the human team does");
 }
 
 static void check_team_score(void) {
-    /* Mode, team of the other player, points and captures the team of the first player gets. */
-    static const int rows[][4] = {{0, 1, -1, 0}, {1, 2, 1, 0}, {1, 1, 0, 0}, {2, 2, 1, 0},
-                                  {2, 1, -1, 0}, {3, 1, 0, 1}, {4, 2, 0, 0}};
+    /* Match type, victim, team of the victim, then the points of the team and of the killer, who is seat 0 on team 1. */
+    static const int rows[][5] = {{MODE_TEAM, 1, 2, 1, 1}, {MODE_TEAM, 1, 1, -1, -1}, {MODE_TEAM, 0, 1, -1, -1},
+                                  {MODE_FLAG, 1, 2, 1, 1}, {MODE_FLAG, 1, 1, -1, -1}, {MODE_FLAG, 0, 1, 0, -1},
+                                  {MODE_SOLO, 1, 1, 0, 1}, {MODE_SOLO, 0, 1, 0, -1}};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
-        World_Boot(0x5A, MODE_TEAM, 1);
-        World_Teams(1, (u8)rows[i][1], 0, 0);
-        Playerai_UpdateTeamScore(&g_w.players[0], &g_w.players[1], rows[i][0]);
-        Test_Check(World_Rules()->scores[1] == rows[i][2] && World_Rules()->counts[1] == rows[i][3],
-                   "each scoring mode moves its own column");
+        World_Boot(0x5A, (MatchMode)rows[i][0], 1);
+        World_Teams(1, 1, 0, 0);
+        World_Record(rows[i][1])->rank = (u8)rows[i][2];
+        G_MatchFall(World_Record(rows[i][1]), World_Record(0));
+        Test_Check(World_Rules()->scores[1] == rows[i][3] && World_Record(0)->score == rows[i][4],
+                   "each match type counts a fall its own way");
+        Test_Check(World_Rules()->counts[1] == 0, "and no fall is a capture");
     }
     World_Boot(0x5A, MODE_FLAG, 1);
-    World_Teams(1, 2, 0, 0);
-    Playerai_UpdateTeamScore(&g_w.players[0], &g_w.players[1], 0);
-    Test_Check(World_Rules()->scores[1] == 0, "a flag match takes no point for a loss");
-
-    World_Teams(5, 2, 0, 0);
-    Playerai_UpdateTeamScore(&g_w.players[0], &g_w.players[1], 3);
-    World_Teams(1, 2, 0, 0);
-    World_Rules()->teams = 0;
-    Playerai_UpdateTeamScore(&g_w.players[0], &g_w.players[1], 3);
+    World_Teams(5, NO_TEAM, 0, 0);
+    capture(0);
+    G_MatchFall(World_Record(1), World_Record(0));
     for (int team = 0; team < 5; ++team) {
-        Test_Check(World_Rules()->counts[team] == 0,
-                   "no row moves for a team out of range or without teams");
+        Test_Check(World_Rules()->counts[team] == 0 && World_Rules()->scores[team] == 0,
+                   "no row moves for a team out of range");
     }
+    Test_Check(World_Record(0)->resultAlternate == 1, "the player keeps its own capture");
+    World_Boot(0x5A, MODE_TEAM, 1);
+    G_MatchFall(World_Record(1), World_Record(0));
+    Test_Check(World_Record(0)->score == -1, "two people who chose no team yet count as teammates");
 }
 
 void Test_Capture(void) {

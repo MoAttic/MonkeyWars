@@ -23,10 +23,7 @@
 extern void Pickup_TryCollectActor(void *actor, void *pickup);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
-extern void Random_StartFragTagMatch(void);
-extern void Random_StartCaptureTheFlagMatch(void);
-extern void Random_StartTeamMatch(void);
-extern void Random_StartIndividualMatch(void);
+extern void Random_BeginMatch(bool teams, bool by_frags);
 
 static int s_taken, s_dispatches, s_recycled, s_marked, s_links, s_started;
 static UI_SelectState s_select;
@@ -228,9 +225,6 @@ static void check_join_rank(void) {
 }
 
 static void check_match_timers(void) {
-    static void (*const starts[])(void) = {Random_StartFragTagMatch,
-                                           Random_StartCaptureTheFlagMatch, Random_StartTeamMatch,
-                                           Random_StartIndividualMatch};
     static const struct {
         s8 controllerMode, laps;
         int time;
@@ -241,7 +235,7 @@ static void check_match_timers(void) {
     };
     static __typeof__(*g_currentStagePreset) preset;
     g_currentStagePreset = &preset;
-    for (size_t s = 0; s < sizeof starts / sizeof starts[0]; s++) {
+    for (int s = 0; s < 4; s++) { /* with and without teams and a frag limit */
         for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
             memset(&g_gameSettings, 0, sizeof g_gameSettings);
             g_gameSettings.controllerMode = cases[i].controllerMode;
@@ -250,7 +244,7 @@ static void check_match_timers(void) {
             g_gameSettings.counters.elapsed = 123;
             g_gameSettings.counters.scores[4] = 9;
             const int before = s_started;
-            starts[s]();
+            Random_BeginMatch(s / 2 != 0, s % 2 != 0);
             Test_Check(g_gameSettings.counters.timeLimit == cases[i].limit,
                        "the time limit has its unit and none is -1");
             Test_Check(g_gameSettings.counters.elapsed == 0 &&

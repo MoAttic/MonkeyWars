@@ -10,10 +10,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "test_world.h"
 
-extern void Random_StartCaptureTheFlagMatch(void);
-extern void Random_StartFragTagMatch(void);
-extern void Random_StartTeamMatch(void);
-extern void Random_StartIndividualMatch(void);
+extern void Random_BeginMatch(bool teams, bool by_frags);
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *pool);
@@ -161,12 +158,10 @@ int World_OnlyIt(void) {
 }
 
 void World_StartMatch(MatchMode mode) {
-    static void (*const starts[])(void) = {Random_StartCaptureTheFlagMatch,
-                                           Random_StartFragTagMatch, Random_StartTeamMatch,
-                                           Random_StartIndividualMatch};
     /* The kinds of the four modes, by g_currentResultMode.kind. */
     static const int kinds[] = {0, 1, 3, 2};
-    starts[mode]();
+    Random_BeginMatch(mode == MODE_FLAG || mode == MODE_TEAM,
+                      mode == MODE_TEAM || mode == MODE_SOLO);
     G_RolesStart(kinds[mode]);
 }
 

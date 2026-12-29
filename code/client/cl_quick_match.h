@@ -91,7 +91,7 @@ enum {
     QUICK_MATCH_SKILL_MIN = 0, /* the five ranks the match options page offers, easiest first */
     QUICK_MATCH_SKILL_MAX = 4,
     QUICK_MATCH_KIND_CTF = 0,
-    QUICK_MATCH_KIND_FRAG_TAG = 1, /* g_currentResultMode.kind, as Stage_StartConfiguredMatch switches on it */
+    QUICK_MATCH_KIND_FRAG_TAG = 1, /* g_currentResultMode.kind, as Modes_Cartridge numbers it */
     QUICK_MATCH_KIND_INDIVIDUAL = 2,
     QUICK_MATCH_KIND_TEAM = 3,
     QUICK_MATCH_RULES = 10,

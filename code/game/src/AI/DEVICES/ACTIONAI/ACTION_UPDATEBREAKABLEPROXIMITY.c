@@ -31,7 +31,6 @@
 /* 8020402C.CPP */
 extern void *g_breakableNotificationText;
 extern u8 *Playerai_FindTransientPlayer(u8 *);
-extern void Playerai_UpdateTeamScore(void *, void *, s32);
 /* 182/182 words in us-rev1 and de (local j targets aside); not exact on the ROM path only because the switch jump table (k_actionUpdateBreakableProximityJumpTable) still lives in a separate rodata file; us/eu/eu-x differ in prologue size */
 typedef struct LvDelta {
     f32 x, y, z;
@@ -87,9 +86,6 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         if (distance < 123.0f) {
             G_FlagCapture(profile);
             profile->assigned = 1;
-            profile->resultAlternate += 1;
-#line 90
-            Playerai_UpdateTeamScore(player, player, 3);
             g_gameSettings.counters.m_CTFMode = 0;
             switch (profile->rank) {
 #line 95

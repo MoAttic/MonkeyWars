@@ -100,16 +100,30 @@ static void choose_teams(ModeHostSetup *setup) {
 }
 
 /**
+ * Starts the match of a match type of the cartridge. Its limits come from the counters.
+ * @param kind g_currentResultMode.kind.
+ */
+static void start_cartridge(int kind) {
+    const MoTechGameModeDef *mode = Modes_Cartridge(kind);
+    if (mode == nullptr) {
+        G_Fatal("stage start: no mode has the number %d", kind);
+    }
+    g_mode_host = (ModeHost){0};
+    Random_BeginMatch((mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0, Modes_GoalOf(kind) == MODES_GOAL_FRAGS);
+    G_RolesStart(kind);
+}
+
+/**
  * Starts the match of a mode.
  * @param kind g_currentResultMode.kind.
  */
 void G_GameModeStart(int kind) {
     const MoTechGameModeDef *mode = Modes_OfKind(kind);
-    G_RolesStart(kind);
     if (mode == nullptr) {
-        g_mode_host = (ModeHost){0};
+        start_cartridge(kind);
         return;
     }
+    G_RolesStart(kind);
     ModeHostSetup setup = {.mode = mode,
                            .values = Modes_Values(kind),
                            .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
@@ -120,12 +134,7 @@ void G_GameModeStart(int kind) {
         G_Fatal("game mode %s: the match did not start, status %d", mode->id, code);
     }
     ModeArrow_Reset();
-    if (has_teams()) {
-        Random_StartTeamMatch();
-    } else {
-        Random_StartIndividualMatch();
-    }
-    g_gameSettings.counters.mode = 0; /* the frag limit of the cartridge does not count */
+    Random_BeginMatch(has_teams(), false); /* the frag limit of the cartridge does not count */
     show_match();
 }
 

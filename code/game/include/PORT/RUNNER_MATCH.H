@@ -6,7 +6,7 @@
 #include "qcommon/com_seat.h"
 
 /* The round end the runner asks for, each through the cartridge's own path: the clock runs out (the time limit path of
- * Playerai_UpdateRoundLimits), or the first human reaches the score limit (Player_CheckScoreLimit, the win a trial needs). */
+ * Playerai_UpdateRoundLimits), or the people win (humanWon, which a trial needs). */
 enum { RUNNER_END_NONE, RUNNER_END_TIME_UP, RUNNER_END_WIN };
 int Runner_TakeRoundEnd(int kind);
 /* Drops an endmatch request no round took, so it cannot end the next match (STAGE.c, at every match start). */
@@ -16,13 +16,6 @@ void Runner_CancelRoundEnd(void);
 #define RUNNER_ROUND_CLOCK(time_limit) \
     do { \
         if (Runner_TakeRoundEnd(RUNNER_END_TIME_UP)) (time_limit) = 0.001f; \
-    } while (0)
-#define RUNNER_SCORE_WIN(human_won) \
-    do { \
-        if (Runner_TakeRoundEnd(RUNNER_END_WIN)) { \
-            (human_won) = 1; \
-            return 1; \
-        } \
     } while (0)
 
 /* Answers 1 while a match is in play, the round session of the cartridge (UPDATEFADETRANSITION.c). */

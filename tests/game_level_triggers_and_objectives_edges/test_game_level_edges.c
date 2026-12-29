@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern void Random_StartFragTagMatch(void);
+extern void Random_BeginMatch(bool teams, bool by_frags);
 extern struct Preset *g_currentStagePreset;
 extern float g_frameElapsedTime;
 extern s32 Defs_FindSortedGroupRange(u32 *keys, s32 entryCount, u32 group, s32 *firstOut,
@@ -33,8 +33,6 @@ extern s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr
 extern void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind);
 extern s32 Scene_TestTriggerKindFlags(char *object, s32 type);
 extern void Playerai_UpdateRoundLimits(CPlayerPool *world);
-extern s32 Player_CheckTeamPointWin(CPlayerPool *world);
-extern s32 Player_CheckTotalScoreWin(CPlayerPool *root);
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 extern s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actor);
@@ -277,7 +275,7 @@ static void check_time_limit_setup(void) {
         g_gameSettings.controllerMode = custom[i].mode;
         g_gameSettings.laps = custom[i].laps;
         memset(g_gameSettings.counters.scores, 0xFF, sizeof g_gameSettings.counters.scores);
-        Random_StartFragTagMatch();
+        Random_BeginMatch(false, false);
         Test_Check(g_gameSettings.counters.timeLimit == custom[i].units,
                    "a match takes its time limit, and none as -1");
         Test_Check(g_gameSettings.counters.scores[0] == 0 && g_gameSettings.counters.scores[4] == 0,
@@ -292,37 +290,13 @@ static void check_time_limit_setup(void) {
         g_currentStagePreset = &preset;
         g_gameSettings.controllerMode = short_modes[i];
         g_gameSettings.laps = 9;
-        Random_StartFragTagMatch();
+        Random_BeginMatch(false, false);
         Test_Check(g_gameSettings.counters.timeLimit == -1.0f,
                    "a stage with no time has no limit whatever the custom setting holds");
         preset.time = 1;
-        Random_StartFragTagMatch();
+        Random_BeginMatch(false, false);
         Test_Check(g_gameSettings.counters.timeLimit == 15.0f, "a stage time counts in seconds");
     }
-}
-
-static void check_score_limits(void) {
-    reset_match();
-    g_gameSettings.counters.counts[4] = INT32_MAX;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "a flag limit of zero is no limit");
-    g_gameSettings.counters.otherLimit = INT32_MAX;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 1, "the most captures meet the largest limit");
-    g_gameSettings.counters.counts[4] = INT32_MAX - 1;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "one capture short is no win");
-    g_gameSettings.counters.counts[4] = INT32_MIN;
-    g_gameSettings.counters.otherLimit = 1;
-    Test_Check(Player_CheckTeamPointWin(&pool) == 0, "the fewest captures win nothing");
-
-    reset_match();
-    settings[0].deathsSpecial[0] = 100;
-    settings[0].deathsSpecial[7] = 2;
-    Test_Check(Player_CheckTotalScoreWin(&pool) == 0, "a tag limit of zero is no limit");
-    g_gameSettings.counters.m_FragTagLimit = 3;
-    Test_Check(Player_CheckTotalScoreWin(&pool) == 0, "a player's own column does not count");
-    g_gameSettings.counters.m_FragTagLimit = 2;
-    Test_Check(Player_CheckTotalScoreWin(&pool) == 1, "the last column counts");
-    pool.m_ActiveList.head = nullptr;
-    Test_Check(Player_CheckTotalScoreWin(&pool) == 0, "an empty match has no winner");
 }
 
 static void check_clock_placement(void) {
@@ -385,7 +359,6 @@ int main(void) {
     check_trigger_kinds();
     check_match_clock();
     check_time_limit_setup();
-    check_score_limits();
     check_clock_placement();
     check_pickup_refusals();
     puts("game level edges: ok");

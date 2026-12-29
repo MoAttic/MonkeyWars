@@ -26,7 +26,7 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct CDamageInfo_t *damageInfo);
 
 enum { KILLER, VICTIM, PLAYERS };
-enum { TEAMS = 5, START_POINTS = 10, PLAYER_ACTOR = 0x300000 };
+enum { TEAMS = 5, PLAYER_ACTOR = 0x300000 };
 
 /* The state the unit reads. */
 Shared_World g_world;
@@ -98,20 +98,13 @@ void CopyString(char *out, const char *in) {
     memcpy(out, in, strlen(in) + 1U);
 }
 
-typedef struct Rules {
-    s32 teams, frag_tag, flag;
-} Rules;
-
-/** Kills the victim with a hit of the killer under a set of rules. A victim that is the killer hits itself. */
-static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u8 victim_is_it) {
+/** Kills the victim with a hit of the killer in a match of a type. A victim that is the killer hits itself. */
+static void land_kill(int kind, int victim, u8 killer_team, u8 victim_team, u8 victim_is_it) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(s_players, 0, sizeof s_players);
     memset(s_controllers, 0, sizeof s_controllers);
-    g_gameSettings.counters.teams = rules.teams;
-    Test_Roles(rules.flag ? ROLES_CAPTURE_THE_FLAG : rules.frag_tag ? ROLES_FRAG_TAG : ROLES_NONE);
-    for (int team = 0; team < TEAMS; ++team) {
-        g_gameSettings.counters.scores[team] = START_POINTS;
-    }
+    g_gameSettings.counters.teams = kind == ROLES_TEAM || kind == ROLES_CAPTURE_THE_FLAG;
+    Test_Roles(kind);
     for (int i = 0; i < PLAYERS; ++i) {
         s_players[i].record = &g_gameSettings.playerSettings[i];
         s_players[i].aiController = &s_controllers[i];
@@ -125,7 +118,7 @@ static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u
     if (victim != KILLER) {
         s_players[victim].record->rank = victim_team;
     }
-    if (victim_is_it && rules.frag_tag) {
+    if (victim_is_it && kind == ROLES_FRAG_TAG) {
         G_MonkeyMark(s_players[victim].record);
     } else if (victim_is_it) {
         Test_Check(G_FlagClaim(s_players[victim].record), "the victim has the flag");
@@ -137,13 +130,13 @@ static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u
 /** Checks that one team moved by some points and that no other word of the score and count rows moved. */
 static void check_points(int team, s32 points, const char *what) {
     for (int i = 0; i < TEAMS; ++i) {
-        Test_Check(g_gameSettings.counters.scores[i] == START_POINTS + (i == team ? points : 0), what);
+        Test_Check(g_gameSettings.counters.scores[i] == (i == team ? points : 0), what);
         Test_Check(g_gameSettings.counters.counts[i] == 0, "a kill leaves the counts of the teams alone");
     }
 }
 
 int main(void) {
-    const Rules none = {0}, teams = {.teams = 1}, tag = {.teams = 1, .frag_tag = 1}, flag = {.teams = 1, .flag = 1};
+    enum { none = ROLES_NONE, teams = ROLES_TEAM, tag = ROLES_FRAG_TAG, flag = ROLES_CAPTURE_THE_FLAG };
 
     land_kill(teams, VICTIM, 2, 3, 0);
     check_points(2, 1, "a kill of another team is a point for the team");
@@ -161,10 +154,9 @@ int main(void) {
     check_points(4, 0, "a suicide in a flag match leaves the team score");
 
     land_kill(tag, VICTIM, 1, 0, 1);
-    check_points(1, 1, "a tag of another team is a point for the team");
-    Test_Check(s_players[KILLER].record->resultScore == 1, "the tag counts for the player");
-    land_kill(tag, VICTIM, 1, 1, 1);
-    check_points(1, 0, "a tag of the own team is no point for the team");
+    check_points(1, 0, "Frag Tag has no teams");
+    Test_Check(s_players[KILLER].record->resultScore == 1 && s_players[KILLER].record->score == 1,
+               "the tag and its frag count for the player");
     land_kill(flag, VICTIM, 1, 0, 1);
     check_points(1, 0, "a flag victim is no kill point for the team");
     Test_Check(s_players[KILLER].lastSquadVictim == &s_players[VICTIM], "the flag victim is remembered");

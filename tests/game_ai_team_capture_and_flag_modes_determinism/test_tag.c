@@ -5,7 +5,6 @@
 
 extern void Playerai_RespawnFragTagPlayer(void *player);
 extern void *Playerai_FindTransientPlayer(CPlayerPool *pool);
-extern s32 Player_CheckTotalScoreWin(CPlayerPool *pool);
 extern void Player_DrawFragTagAssignmentIcon(const void *view);
 
 enum {
@@ -205,20 +204,30 @@ static void check_tag_limit(void) {
     World_Boot(0xA5, MODE_TAG, 1);
     CGameStatus *rules = World_Rules();
     Test_Check(rules->m_FragTagLimit == 10, "the match takes the tag limit from the settings");
-    World_Record(2)->deathsSpecial[0] = 6;
-    World_Record(2)->deathsSpecial[2] = 50;
-    World_Record(2)->deathsSpecial[3] = 3;
-    Test_Check(Player_CheckTotalScoreWin(World_Pool()) == 0,
-               "tags of the own seat do not count to the limit");
     make_it(0);
-    World_Record(2)->deathsSpecial[1] = 1;
+    for (int i = 0; i < 20; ++i) {
+        G_MatchFall(World_Record(1), World_Record(2));
+    }
+    for (int i = 0; i < 9; ++i) {
+        G_MatchFall(World_Record(0), World_Record(2));
+    }
     World_Select();
-    Test_Check(rules->elapsed == 1, "the tenth tag ends the round");
+    Test_Check(World_Record(2)->score == 29 && World_Record(2)->resultScore == 9 &&
+                   rules->elapsed == 0,
+               "a fall of the monkey is a frag and a tag, and frags alone reach no tag limit");
+    G_MatchFall(World_Record(0), World_Record(0));
+    Test_Check(World_Record(0)->score == -1 && World_Record(0)->resultScore == 0,
+               "a monkey that kills itself gives no tag");
+    G_MatchFall(World_Record(0), World_Record(2));
+    World_Select();
+    Test_Check(rules->elapsed == 1 && g_cartridge_host.match.result.seat == 2,
+               "the tenth tag ends the round for its player");
 
     World_Boot(0xA5, MODE_TAG, 1);
     World_Rules()->m_FragTagLimit = 0;
-    World_Record(2)->deathsSpecial[0] = 99;
-    Test_Check(Player_CheckTotalScoreWin(World_Pool()) == 0, "a limit of 0 is no limit");
+    G_RolesStart(ROLES_FRAG_TAG);
+    Test_SeatTotal(2, 99, 99);
+    Test_Check(!G_MatchReached(0), "a limit of 0 is no limit");
 }
 
 void Test_Tag(void) {

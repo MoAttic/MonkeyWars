@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The match of one mode as the game plays it. Each frame the game says who sits, who stands and who caused each fall.
- * The host states that as facts, runs the ticks and answers who enters the world now. It knows no record of the game.
+ * The host states that as facts, runs the ticks and answers who enters the world now. It knows no record of the game. A match
+ * type of the cartridge states each fact at once and keeps its own clock instead.
  */
 #ifndef MODES_MODE_HOST_H
 #define MODES_MODE_HOST_H
@@ -79,6 +80,39 @@ bool ModeHost_MayEnter(const ModeHost *host, uint32_t seat);
  * @return MOTECH_OK, or a refusal that ended the match without a winner.
  */
 int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], float elapsed);
+
+/**
+ * States a fall at once. A seat that the match had not seen before enters it first.
+ * @param host The host, with a match in play.
+ * @param victim The seat that fell.
+ * @param credited The seat that caused it, itself for a suicide.
+ * @return MOTECH_OK, or the refusal of MoTech.
+ */
+int ModeHost_Fall(ModeHost *host, uint32_t victim, uint32_t credited);
+
+/**
+ * States at once that a seat reached an object. A seat that the match had not seen before enters it first.
+ * @param host The host, with a match in play.
+ * @param seat The seat.
+ * @param object The object.
+ * @return MOTECH_OK, or the refusal of MoTech.
+ */
+int ModeHost_Touch(ModeHost *host, uint32_t seat, uint32_t object);
+
+/**
+ * Runs one tick, whatever the time.
+ * @param host The host, with a match in play.
+ * @return MOTECH_OK, or the refusal of MoTech.
+ */
+int ModeHost_Tick(ModeHost *host);
+
+/**
+ * Runs the ticks that a clock of the game is ahead. A match without a time limit has none.
+ * @param host The host.
+ * @param left The time the clock shows, in ticks. A part of a tick counts as a whole one.
+ * @return MOTECH_OK, or the refusal of MoTech.
+ */
+int ModeHost_FollowClock(ModeHost *host, float left);
 
 /**
  * Reads what a seat is shown.

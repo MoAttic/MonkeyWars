@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The game modes that play through the match of MoTech, beside the four match types of the cartridge.
+ * @module The game modes, which all play through the match of MoTech: the four match types of the cartridge and the modes of
+ * the menus.
  *
  * A mode is one file with one constant table. The game numbers its match types in g_currentResultMode.kind: 0 to 3 are those
  * of the cartridge, and the modes follow from MODES_KIND_FIRST in the order of the registry.
@@ -12,16 +13,31 @@
 
 #include "motech/gamemode.h"
 
-/** The kinds of the two match types of the cartridge that have a table, and the kind of the first mode of the menus. */
-enum { MODES_KIND_CAPTURE_THE_FLAG = 0, MODES_KIND_FRAG_TAG = 1, MODES_KIND_FIRST = 4 };
+/** The kinds of the match types of the cartridge, and the kind of the first mode of the menus. */
+enum {
+    MODES_KIND_CAPTURE_THE_FLAG = 0,
+    MODES_KIND_FRAG_TAG = 1,
+    MODES_KIND_BLOOD_LUST = 2,
+    MODES_KIND_TEAM_BLOOD_LUST = 3,
+    MODES_KIND_FIRST = 4
+};
 
-/** The objects of Capture the Flag. */
-enum { CAPTURE_FLAG = 0, CAPTURE_BASE = 1 };
+/** The objects of Capture the Flag. A carrier that dies touches the ground, before the game knows who killed it. */
+enum { CAPTURE_FLAG = 0, CAPTURE_BASE = 1, CAPTURE_GROUND = 2 };
 
-/** Frag Tag of the cartridge: the marked seat is the monkey. It is not in the registry, as the game plays its rules. */
+/** What a match type is played for. A mode of the menus shows points of its own. */
+typedef enum ModesGoal { MODES_GOAL_OWN, MODES_GOAL_FRAGS, MODES_GOAL_TAGS, MODES_GOAL_FLAGS } ModesGoal;
+
+/** Blood Lust of the cartridge: everybody hunts frags alone. The tables of the cartridge are not in the registry. */
+extern const MoTechGameModeDef g_mode_blood_lust;
+
+/** Team Blood Lust of the cartridge: a team hunts frags. */
+extern const MoTechGameModeDef g_mode_team_blood_lust;
+
+/** Frag Tag of the cartridge: the marked seat is the monkey. */
 extern const MoTechGameModeDef g_mode_frag_tag;
 
-/** Capture the Flag of the cartridge: one seat at a time carries the flag. It is not in the registry either. */
+/** Capture the Flag of the cartridge: one seat at a time carries the flag. */
 extern const MoTechGameModeDef g_mode_capture_the_flag;
 
 /** Golden Arrow: the side that holds the arrow for the chosen time first wins, and its holder cannot shoot. */
@@ -41,6 +57,12 @@ const MoTechGameModes *Modes_All(void);
 
 /** Gives the mode of a match type, or nullptr for a type of the cartridge and for a number without a mode. */
 const MoTechGameModeDef *Modes_OfKind(int kind);
+
+/** Gives the table of a match type of the cartridge, or nullptr for any other number. */
+const MoTechGameModeDef *Modes_Cartridge(int kind);
+
+/** Gives what a match type is played for, and MODES_GOAL_OWN for any number that is none of the cartridge. */
+ModesGoal Modes_GoalOf(int kind);
 
 /** Tells whether a mode needs nothing of an arena but places to start from, which every arena has. */
 static inline bool Modes_PlaysAnywhere(const MoTechGameModeDef *mode) {

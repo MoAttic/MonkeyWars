@@ -37,7 +37,6 @@ float g_frameElapsedTime;
 void *g_breakableNotificationText;
 
 static SharedPlayer *flag_carrier;
-static int score_calls;
 static int state_requests;
 static int handler_calls;
 static int reselect_calls;
@@ -47,10 +46,6 @@ static s32 random_draw;
 u8 *Playerai_FindTransientPlayer(u8 *menu) {
     (void)menu;
     return (u8 *)flag_carrier;
-}
-void Playerai_UpdateTeamScore(void *scorer, void *victim, s32 points) {
-    (void)scorer, (void)victim, (void)points;
-    ++score_calls;
 }
 uint32_t G_SoundFlat(uint32_t cue) {
     return cue;
@@ -170,10 +165,9 @@ static int captures(float distance) {
     flag.type = 1619;
     behavior.requestedState = 1;
     flag_carrier = &player;
-    score_calls = 0;
     Action_UpdateBreakableProximity(&flag, &behavior);
-    Test_Check(score_calls == !G_HasFlag(record), "a capture scores once and takes the flag");
-    return score_calls;
+    Test_Check(record->resultAlternate == !G_HasFlag(record), "a capture scores once and takes the flag");
+    return record->resultAlternate;
 }
 
 static void test_capture_distance(void) {

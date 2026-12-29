@@ -32,6 +32,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MATCH_SCORE.H"
 #include "test_check.h"
 
 extern struct ResultsOptionEntry g_trialCatalogueStages[36];
@@ -39,17 +40,15 @@ extern void Random_SetSelectedStage(s32 kind, s32 level);
 extern void Stage_StartConfiguredMatch(void);
 extern void Player_InitializeProfiles(void);
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor, struct Dest *behavior, struct CDamageInfo_t *damageInfo);
-extern void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode);
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
-extern s32 Player_CheckScoreLimit(CPlayerPool *pool);
-extern s32 Player_CheckTeamPointWin(CPlayerPool *pool);
-extern s32 Player_CheckTotalScoreWin(CPlayerPool *pool);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
-enum { STAGES = 36, PLAY_MODES = 4, COLUMNS = 20, HEADER = 22, CAPTURE = 3, PLAYER_ACTOR = 0x300000 };
+enum { STAGES = 36, PLAY_MODES = 4, COLUMNS = 20, HEADER = 22, PLAYER_ACTOR = 0x300000 };
 enum { KIND_FLAGS, KIND_FRAG_TAG, KIND_INDIVIDUAL, KIND_TEAM };
 /** The people's side, and where the seats stand in the pool: the two players first, then the opponents. */
 enum { FIRST = 0, SECOND = 1, FOE = 2, OPPONENTS = 3, FIGHTERS = 2 + OPPONENTS, TEAM_PEOPLE = 0, TEAM_FOES = 1 };
+/** The bits of the first two seats, who are the people of the Trial. */
+constexpr uint32_t PEOPLE = 0x3;
 /** The limits of the stand in stage, each another number, so a check that reads the wrong one shows. */
 enum { TAGS_OR_FRAGS = 3, TEAM_FRAGS = 4, FLAGS = 2, SECONDS = 200, UNITS_PER_SECOND = 15 };
 /** The kind of opponent that is a boss, and a plain fighter. */
@@ -232,6 +231,12 @@ static void kill(int killer, int victim) {
     s_players[victim].health = 1;
 }
 
+/** A player carries the free flag to a base. */
+static void capture(int player) {
+    Test_Check(G_FlagClaim(s_players[player].record), "the flag is free");
+    G_FlagCapture(s_players[player].record);
+}
+
 /** The stage start puts both players on one side, the opponents on another, and the limits of the stage in the match. */
 static void check_setup(int kind) {
     const CGameStatus *rules = &g_gameSettings.counters;
@@ -310,18 +315,18 @@ static void check_frag_tag(int stage, bool bot) {
     for (int i = 0; i < TAGS_OR_FRAGS; i++) {
         kill(SECOND, FOE);
     }
-    Test_Check(Player_CheckTotalScoreWin(s_pool) == 0 && s_players[SECOND].record->score == TAGS_OR_FRAGS,
+    Test_Check(!G_MatchReached(PEOPLE) && s_players[SECOND].record->score == TAGS_OR_FRAGS,
                "kills of a fighter nobody tagged win nothing");
     G_MonkeyMark(s_players[FOE].record);
     for (int i = 0; i < TAGS_OR_FRAGS - 1; i++) {
         kill(SECOND, FOE);
     }
     kill(FIRST, FOE);
-    Test_Check(Player_CheckTotalScoreWin(s_pool) == 0 && s_players[SECOND].record->resultScore == TAGS_OR_FRAGS - 1 &&
+    Test_Check(!G_MatchReached(PEOPLE) && s_players[SECOND].record->resultScore == TAGS_OR_FRAGS - 1 &&
                    s_players[FIRST].record->resultScore == 1,
                "each player tags alone");
     kill(SECOND, FOE);
-    Test_Check(Player_CheckTotalScoreWin(s_pool) == 1, "the tags of the second player reach the limit");
+    Test_Check(G_MatchReached(PEOPLE), "the tags of the second player reach the limit");
     check_record(stage, bot);
 }
 
@@ -331,11 +336,11 @@ static void check_flags(int stage, bool bot) {
     for (int i = 0; i < FLAGS + 1; i++) {
         kill(i % 2, FOE);
     }
-    Test_Check(rules->scores[TEAM_PEOPLE] == FLAGS + 1 && Player_CheckTeamPointWin(s_pool) == 0, "kills past the limit win nothing");
-    Playerai_UpdateTeamScore(&s_players[FIRST], &s_players[FIRST], CAPTURE);
-    Test_Check(rules->counts[TEAM_PEOPLE] == 1 && Player_CheckTeamPointWin(s_pool) == 0, "one capture is short of two");
-    Playerai_UpdateTeamScore(&s_players[SECOND], &s_players[SECOND], CAPTURE);
-    Test_Check(Player_CheckTeamPointWin(s_pool) == 1, "the capture of the second player wins");
+    Test_Check(rules->scores[TEAM_PEOPLE] == FLAGS + 1 && !G_MatchReached(PEOPLE), "kills past the limit win nothing");
+    capture(FIRST);
+    Test_Check(rules->counts[TEAM_PEOPLE] == 1 && !G_MatchReached(PEOPLE), "one capture is short of two");
+    capture(SECOND);
+    Test_Check(G_MatchReached(PEOPLE), "the capture of the second player wins");
     check_record(stage, bot);
 }
 
@@ -349,7 +354,7 @@ static void check_loss(int stage, bool bot) {
     for (int i = 0; i < TEAM_FRAGS; i++) {
         kill(FOE, i % 2);
     }
-    Test_Check(Player_CheckScoreLimit(s_pool) == 1 && g_gameSettings.counters.humanWon == 0, "the opponents win");
+    Test_Check(G_MatchReached(PEOPLE) && g_gameSettings.counters.humanWon == 0, "the opponents win");
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && Achieve_TrialOutcome()->failed == 1 &&
                    Defs_TestBit(g_localPlayerProfiles[FIRST].levelFlags[1], g_trialCatalogueStages[stage].second) == 0,
                "and no Trial is finished");

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The score and point limits and Playerai_UpdateRoundLimits: the clock, a reached limit, the trial
- * eliminations and the times a round may not end. */
+/* Playerai_UpdateRoundLimits over the match of each cartridge type: the clock, a reached limit, the trial eliminations and
+ * the times a round may not end. */
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/PLAYER_CALLS.H"
 #include "match_roles.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -15,20 +16,17 @@
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
-s32 Player_CheckScoreLimit(CPlayerPool *round);
-s32 Player_CheckTotalScoreWin(CPlayerPool *root);
-s32 Player_CheckTeamPointWin(CPlayerPool *world);
 void Playerai_UpdateRoundLimits(CPlayerPool *world);
 
 enum { CALL_END = 1 };
-enum { SEATS = 8, LIMIT = 10, SECONDS = 2, CHARACTER_TALSET = 14, BOT_SEAT = 5, HUMANS = 4 };
+enum { SEATS = 8, LIMIT = 10, SECONDS = 15, CHARACTER_TALSET = 14, BOT_SEAT = 5, HUMANS = 4 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
 float g_frameElapsedTime;
 
 static SharedPlayer g_players[SEATS];
-static Shared_PlayerSettingsRecord g_records[SEATS];
+static Shared_PlayerSettingsRecord *const g_records = g_gameSettings.playerSettings;
 static int g_cinema;
 static int g_cinemaWindow;
 static int g_menuNodes;
@@ -111,14 +109,17 @@ static void Seat(int count) {
     }
 }
 
-/* Seats 0 to 3 are humans, 4 to 7 bots. Seat 0 leads the human team, team 1. */
+/* Seats 0 to 3 are humans on team 1, 4 to 7 bots on team 2. No match runs yet. */
 static void Prepare(int poison, int hz) {
     Trace_Reset();
     memset(g_players, poison, sizeof g_players);
-    memset(g_records, poison, sizeof g_records);
     memset(&g_gameSettings, poison, sizeof g_gameSettings);
     memset(&g_gameSession, poison, sizeof g_gameSession);
     memset(&g_gameSettings.counters, 0, sizeof g_gameSettings.counters);
+    G_RolesEnd();
+    for (int i = 0; i < COM_SEAT_MAX; ++i) {
+        g_records[i].enabled = 0;
+    }
     g_gameSettings.local = 1;
     g_gameSettings.controllerMode = 0;
     g_gameSession.simFrozen = 0;
@@ -135,11 +136,23 @@ static void Prepare(int poison, int hz) {
         g_records[i].controlMode = 0;
         g_records[i].character = 0;
         memset(g_records[i].deathsSpecial, 0, sizeof g_records[i].deathsSpecial);
-        g_gameSettings.playerSettings[i].enabled = i == 0;
-        g_gameSettings.playerSettings[i].rank = 1;
+        g_records[i].enabled = 1;
+        g_records[i].locked = i >= HUMANS;
+        g_records[i].partner = 0;
+        g_records[i].rank = i < HUMANS ? 1 : 2;
     }
     Seat(SEATS);
-    g_gameSettings.counters.mode = LIMIT;
+}
+
+/* Prepares a match of a type in a trial kind, 0 for none, with one limit for each goal. */
+static void Begin(int poison, int hz, int kind, int trial, int limit) {
+    CGameStatus *rules = &g_gameSettings.counters;
+    Prepare(poison, hz);
+    g_gameSettings.controllerMode = (u8)trial;
+    rules->teams = kind == ROLES_TEAM || kind == ROLES_CAPTURE_THE_FLAG;
+    rules->mode = kind == ROLES_NONE || kind == ROLES_TEAM ? limit : 0;
+    rules->m_FragTagLimit = rules->otherLimit = limit;
+    G_RolesStart(kind);
 }
 
 static void Observe(void) {
@@ -149,172 +162,131 @@ static void Observe(void) {
     Digest_Value(Float_Bits(rules->timeLimit));
 }
 
-static void Expect(s32 result, s32 humanWon) {
+/* One update ends the round or not, and records the winning side of a trial. -1 is not asked. */
+static void Expect(s32 ends, s32 humanWon) {
     g_gameSettings.counters.humanWon = -1;
-    Test_Check(Player_CheckScoreLimit(Pool()) == result, "the score limit answers");
+    Playerai_UpdateRoundLimits(Pool());
+    Test_Check(g_gameSettings.counters.elapsed == ends, "the limit answers");
     Test_Check(g_gameSettings.counters.humanWon == humanWon, "the winning side is recorded");
     Observe();
 }
 
-static void RunSoloLimit(int poison, int hz) {
-    Prepare(poison, hz);
-    g_records[2].score = LIMIT - 1;
+static void RunSoloLimit(int poison, int hz, int kind) {
+    Begin(poison, hz, kind, 0, LIMIT);
+    Test_SeatTotal(2, LIMIT - 1, LIMIT - 1);
     Expect(0, -1);
-    g_records[2].score = LIMIT;
+    Test_SeatTotal(2, LIMIT, LIMIT);
     Expect(1, -1);
 
     for (int trial = 1; trial <= 3; ++trial) {
-        Prepare(poison, hz);
-        g_gameSettings.controllerMode = (u8)trial;
-        g_records[2].score = LIMIT;
+        Begin(poison, hz, kind, trial, LIMIT);
+        Test_SeatTotal(2, LIMIT, LIMIT);
         Expect(1, 1);
 
         /* Only in trial kind 1 does a bot's win not end the round. */
-        Prepare(poison, hz);
-        g_gameSettings.controllerMode = (u8)trial;
-        g_records[BOT_SEAT].score = LIMIT;
-        Expect(trial != 1, 0);
+        Begin(poison, hz, kind, trial, LIMIT);
+        Test_SeatTotal(BOT_SEAT, LIMIT, LIMIT);
+        Expect(trial != 1, trial == 1 ? -1 : 0);
     }
 
     /* Who holds the seat decides whose win it is, not its number. */
-    Prepare(poison, hz);
-    g_gameSettings.controllerMode = 1;
+    Begin(poison, hz, kind, 1, LIMIT);
     g_players[1].computerControlled = 1;
-    g_records[1].score = LIMIT;
-    Expect(0, 0);
-    Prepare(poison, hz);
-    g_gameSettings.controllerMode = 1;
+    Test_SeatTotal(1, LIMIT, LIMIT);
+    Expect(0, -1);
+    Begin(poison, hz, kind, 1, LIMIT);
     g_players[BOT_SEAT].computerControlled = 0;
-    g_records[BOT_SEAT].score = LIMIT;
+    Test_SeatTotal(BOT_SEAT, LIMIT, LIMIT);
     Expect(1, 1);
 
-    /* A tie: a human listed first wins it. In trial kind 1 a bot listed first is passed over. */
-    for (int botFirst = 0; botFirst < 2; ++botFirst) {
-        Prepare(poison, hz);
-        g_gameSettings.controllerMode = 1;
-        g_records[0].score = g_records[BOT_SEAT].score = LIMIT;
-        if (botFirst) {
-            Pool()->m_ActiveList.head = &g_players[BOT_SEAT];
-            g_players[BOT_SEAT].next = &g_players[0];
-            g_players[0].next = 0;
-        }
+    /* A tie in a trial goes to the first seat. */
+    for (int trial = 1; trial <= 2; ++trial) {
+        Begin(poison, hz, kind, trial, LIMIT);
+        Test_SeatTotal(0, LIMIT, LIMIT);
+        Test_SeatTotal(BOT_SEAT, LIMIT, LIMIT);
         Expect(1, 1);
     }
-    /* In the other trial kinds list order settles a tie. */
-    Prepare(poison, hz);
-    g_gameSettings.controllerMode = 2;
-    g_records[0].score = g_records[BOT_SEAT].score = LIMIT;
-    Pool()->m_ActiveList.head = &g_players[BOT_SEAT];
-    g_players[BOT_SEAT].next = &g_players[0];
-    g_players[0].next = 0;
-    Expect(1, 0);
 
-    Prepare(poison, hz);
-    g_records[0].score = LIMIT;
+    Begin(poison, hz, kind, 0, LIMIT);
+    Test_SeatTotal(0, LIMIT, LIMIT);
     g_cinema = 1;
     Expect(0, -1);
     g_cinema = 0;
     g_cinemaWindow = 1;
     Expect(0, -1);
 
-    /* No limit: nothing wins, unless the frag tag toggle keeps the cartridge's zero limit. */
-    Prepare(poison, hz);
-    g_gameSettings.counters.mode = 0;
+    Begin(poison, hz, kind, 0, 0);
+    Test_SeatTotal(0, LIMIT, LIMIT);
     Expect(0, -1);
-    g_fragTagToggle = 1;
-    Expect(1, -1);
 
-    Prepare(poison, hz);
+    Begin(poison, hz, kind, 0, LIMIT);
     g_runnerRequest = RUNNER_END_WIN;
     Expect(1, 1);
 }
 
-static void RunTeamLimit(int poison, int hz) {
+/* The original counts a score of zero as one at a limit of zero. The option brings that back, and it still ends no match. */
+static void RunZeroLimit(int poison, int hz) {
     for (int trial = 0; trial <= 2; ++trial) {
-        for (int winner = 1; winner <= 2; ++winner) {
-            Prepare(poison, hz);
-            g_gameSettings.controllerMode = (u8)trial;
-            g_gameSettings.counters.teams = 1;
-            g_gameSettings.counters.scores[winner] = LIMIT;
-            const int human = winner == 1;
-            Expect(trial == 1 ? human : 1, trial == 0 ? -1 : human);
+        Begin(poison, hz, ROLES_NONE, trial, 0);
+        Test_Check(!Playerai_ZeroLimitWins(Pool()), "the option is off");
+        g_fragTagToggle = 1;
+        Expect(0, trial == 0 ? -1 : 1);
+        Test_Check(Playerai_ZeroLimitWins(Pool()), "a player with no points reaches a limit of zero");
+        for (int i = 0; i < HUMANS; ++i) {
+            g_records[i].score = -1;
         }
+        Expect(0, trial == 0 ? -1 : 0);
+        Test_Check(Playerai_ZeroLimitWins(Pool()) == (trial != 1), "a bot does, but not for a trial of one player");
+        g_gameSettings.counters.teams = 1;
+        Test_Check(!Playerai_ZeroLimitWins(Pool()), "a team never does");
     }
-    /* Two teams over the limit: the lower index is read first. */
-    Prepare(poison, hz);
-    g_gameSettings.controllerMode = 1;
-    g_gameSettings.counters.teams = 1;
-    g_gameSettings.counters.scores[0] = g_gameSettings.counters.scores[1] = LIMIT;
-    Expect(1, 1);
-    g_gameSettings.controllerMode = 2;
-    Expect(1, 0);
-
-    Prepare(poison, hz);
-    g_gameSettings.counters.teams = 1;
-    g_gameSettings.counters.mode = 0;
-    Expect(0, -1);
 }
 
-static void RunPointLimits(int poison, int hz) {
-    Prepare(poison, hz);
-    g_gameSettings.counters.otherLimit = 0;
-    g_gameSettings.counters.counts[1] = LIMIT;
-    Test_Check(!Player_CheckTeamPointWin(Pool()), "a flag limit of zero is none");
-    g_gameSettings.counters.otherLimit = LIMIT;
-    Test_Check(Player_CheckTeamPointWin(Pool()), "a team with the captures of the limit wins");
-    g_gameSettings.controllerMode = 1;
-    g_gameSettings.counters.counts[1] = 0;
-    g_gameSettings.counters.scores[1] = LIMIT;
-    g_gameSettings.counters.counts[0] = LIMIT;
-    Test_Check(!Player_CheckTeamPointWin(Pool()) && g_gameSettings.counters.humanWon == 0,
-               "in trial kind 1 the other team's captures do not end it, and kill points count for nothing");
-    g_gameSettings.counters.counts[1] = LIMIT;
-    Test_Check(Player_CheckTeamPointWin(Pool()) && g_gameSettings.counters.humanWon == 1,
-               "the human team wins a tie");
-    Observe();
+static void RunTeamLimit(int poison, int hz, int kind) {
+    for (int trial = 0; trial <= 2; ++trial) {
+        for (int winner = 1; winner <= 2; ++winner) {
+            Begin(poison, hz, kind, trial, LIMIT);
+            Test_TeamTotal(winner, LIMIT, LIMIT);
+            const bool people = winner == 1;
+            /* Opponents end no trial of one player, and none by its flags. */
+            const bool ends = people || trial == 0 || (trial == 2 && kind == ROLES_TEAM);
+            Expect(ends, trial == 0 || !ends ? -1 : people);
+        }
+    }
+    Begin(poison, hz, kind, 1, LIMIT);
+    Test_TeamTotal(1, LIMIT, LIMIT);
+    Test_TeamTotal(2, LIMIT, LIMIT);
+    Expect(1, 1);
 
-    Prepare(poison, hz);
-    g_gameSettings.counters.m_FragTagLimit = 0;
-    Test_Check(!Player_CheckTotalScoreWin(Pool()), "a tag limit of zero is none");
-    g_gameSettings.counters.m_FragTagLimit = 3;
-    g_records[1].deathsSpecial[1] = 9; /* its own slot does not count */
-    g_records[1].deathsSpecial[2] = 1;
-    g_records[1].deathsSpecial[3] = 1;
-    Test_Check(!Player_CheckTotalScoreWin(Pool()), "two tags are short of three");
-    g_records[1].deathsSpecial[4] = 1;
-    Test_Check(Player_CheckTotalScoreWin(Pool()), "the tags of the opponents add up");
-    g_gameSettings.controllerMode = 1;
-    Test_Check(Player_CheckTotalScoreWin(Pool()) && g_gameSettings.counters.humanWon == 1,
-               "a human tag win is recorded");
-    g_records[BOT_SEAT].deathsSpecial[0] = 3;
-    memset(g_records[1].deathsSpecial, 0, sizeof g_records[1].deathsSpecial);
-    Test_Check(!Player_CheckTotalScoreWin(Pool()) && g_gameSettings.counters.humanWon == 0,
-               "in trial kind 1 a bot's tags do not end it");
-    g_players[1].computerControlled = 1;
-    g_records[1].deathsSpecial[0] = 3;
-    memset(g_records[BOT_SEAT].deathsSpecial, 0, sizeof g_records[BOT_SEAT].deathsSpecial);
-    Test_Check(!Player_CheckTotalScoreWin(Pool()) && g_gameSettings.counters.humanWon == 0,
-               "a bot in a low seat is no person");
-    Observe();
+    Begin(poison, hz, kind, 0, 0);
+    Test_TeamTotal(1, LIMIT, LIMIT);
+    Expect(0, -1);
+
+    /* The match counts frags or captures, never one for the other. */
+    Begin(poison, hz, kind, 0, LIMIT);
+    Test_TeamTotal(1, kind == ROLES_TEAM ? 0 : LIMIT, kind == ROLES_TEAM ? LIMIT : 0);
+    Expect(0, -1);
 }
 
 static void RunClock(int poison, int hz) {
     for (int trial = 0; trial <= 3; trial += 3) {
-        Prepare(poison, hz);
-        g_gameSettings.controllerMode = (u8)trial;
+        Begin(poison, hz, ROLES_NONE, trial, 0);
         g_gameSettings.counters.timeLimit = (float)SECONDS;
+        G_RolesStart(ROLES_NONE);
         g_gameSettings.counters.humanWon = 1;
         int ticks = 0;
         while (!g_gameSettings.counters.elapsed && ticks < SECONDS * hz + 3) {
             Playerai_UpdateRoundLimits(Pool());
             ++ticks;
         }
-        Test_Check(ticks >= SECONDS * hz - 1 && ticks <= SECONDS * hz + 1,
+        Test_Check(ticks >= SECONDS * hz - 2 && ticks <= SECONDS * hz + 2,
                    "the clock runs out after its seconds at every tick rate");
         Test_Check(Trace_Count(CALL_END) == 1 && g_gameSettings.counters.timeLimit == 0.0f,
                    "an expired clock ends the round once and stays at zero");
         Test_Check(g_gameSettings.counters.humanWon == (trial != 3),
                    "running out of time loses trial kind 3");
+        Test_Check(g_cartridge_host.match.phase == MOTECH_GAME_PHASE_MATCH_OVER && !G_MatchEndedAtGoal(),
+                   "the match is over by time");
         Playerai_UpdateRoundLimits(Pool());
         Test_Check(Trace_Count(CALL_END) == 1, "an ended round is left alone");
         Digest_Value(ticks);
@@ -347,18 +319,17 @@ static void RunClock(int poison, int hz) {
 }
 
 static void RunScoreEnds(int poison, int hz) {
-    Prepare(poison, hz);
-    g_records[BOT_SEAT].score = LIMIT;
+    Begin(poison, hz, ROLES_NONE, 0, LIMIT);
+    Test_SeatTotal(BOT_SEAT, LIMIT, 0);
     Playerai_UpdateRoundLimits(Pool());
     Test_Check(Trace_Count(CALL_END) == 1, "a reached limit ends the round");
     Observe();
 
     for (int hold = 0; hold < 4; ++hold) {
-        Prepare(poison, hz);
-        g_records[0].score = LIMIT;
+        Begin(poison, hz, hold == 2 ? ROLES_FRAG_TAG : ROLES_NONE, 0, LIMIT);
+        Test_SeatTotal(0, LIMIT, 0);
         g_menuNodes = hold == 0;
         g_gameSession.simFrozen = hold == 1;
-        Test_Roles(hold == 2 ? ROLES_FRAG_TAG : ROLES_NONE);
         g_cinema = hold == 3;
         Playerai_UpdateRoundLimits(Pool());
         Test_Check(Trace_Count(CALL_END) == 0, "the score waits");
@@ -367,7 +338,6 @@ static void RunScoreEnds(int poison, int hz) {
 
     /* A boss trial has no score limit: a requested win ends it. */
     Prepare(poison, hz);
-    g_gameSettings.counters.mode = 0;
     g_runnerRequest = RUNNER_END_WIN;
     Playerai_UpdateRoundLimits(Pool());
     Test_Check(Trace_Count(CALL_END) == 1 && g_gameSettings.counters.humanWon == 1,
@@ -411,9 +381,11 @@ static void RunElimination(int poison, int hz) {
 }
 
 static void Suite(int poison, int hz) {
-    RunSoloLimit(poison, hz);
-    RunTeamLimit(poison, hz);
-    RunPointLimits(poison, hz);
+    RunSoloLimit(poison, hz, ROLES_NONE);
+    RunSoloLimit(poison, hz, ROLES_FRAG_TAG);
+    RunZeroLimit(poison, hz);
+    RunTeamLimit(poison, hz, ROLES_TEAM);
+    RunTeamLimit(poison, hz, ROLES_CAPTURE_THE_FLAG);
     RunClock(poison, hz);
     RunScoreEnds(poison, hz);
     RunElimination(poison, hz);

@@ -29,7 +29,6 @@ typedef enum Call {
     CALL_RECYCLE,
     CALL_RELEASE,
     CALL_GRAPH_SOUND,
-    CALL_SCORE,
     CALL_MESSAGE,
     CALL_GOAL,
     CALL_COUNT

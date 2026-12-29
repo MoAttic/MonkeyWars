@@ -29,8 +29,8 @@ struct Shared_Game {
     f32 speedFactor;
     s8 laps;
     s8 players;
-    s8 trialOther; /* Random_StartFragTagMatch */
-    s8 trialScore;
+    s8 trialOther; /* the flag limit */
+    s8 trialScore; /* the tag limit */
     u8 multiplayerRuleBytes[3];
     u8 bonusIcon; /* shows the 0x2DA HUD icon */
     u8 firstMultiplayerWeaponEnabled;

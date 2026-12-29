@@ -1,7 +1,9 @@
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "COMMON/PLAYER_CALLS.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MATCH_SCORE.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/MENU_SEAM.H"
 #include "include_asm.h"
@@ -49,18 +51,8 @@ extern s32 ScenarioSetup_StartRandomCupStage(void);
 
 extern void Stage_StartConfiguredMatch(void);
 
-/* Reports why a match ended: time running out on a timed match, the score limit (Player_CheckScoreLimit),
-   the rule set's own target (Player_CheckTeamPointWin_PlayerUpdatefragtagselection for rule set 0, the Frag Tag limit Player_CheckTotalScoreWin_MatchReason for
-   rule set 1), or otherwise whether the last-player-standing check reached its end. */
-
-
-
-
-extern s32 Player_CheckScoreLimit(GameSession *session);
-
-extern s32 Player_CheckTotalScoreWin(GameSession *session);
-
-extern s32 Player_CheckTeamPointWin(GameSession *session);
+/* Reports why a match ended: time running out on a timed match, the goal of its match type, or otherwise whether the
+   last-player-standing check reached its end. */
 
 /* For each of the 8 occupied slots without the pending-remove flag, runs its two release callbacks. */
 
@@ -114,22 +106,11 @@ s32 Frontend_GetMatchEndReason(void) {
     if (g_gameSettings.laps > 0 && g_gameSettings.counters.timeLimit == 0.0f) {
         return MATCH_END_TIME_UP;
     }
-    if (Player_CheckScoreLimit(&g_gameSession) != 0) {
+    if (Playerai_ZeroLimitWins(&g_gameSession.menu[0])) {
         return MATCH_END_SCORE_LIMIT;
     }
-    switch (g_currentResultMode.kind) {
-    case 0:
-        if (Player_CheckTeamPointWin(&g_gameSession) != 0) {
-            return MATCH_END_POINT_TARGET;
-        }
-        break;
-    case 1:
-        if (Player_CheckTotalScoreWin(&g_gameSession) != 0) {
-            return MATCH_END_TAG_LIMIT;
-        }
-        break;
-    default:
-        break;
+    if (G_MatchEndedAtGoal()) {
+        return G_ResultsGoalReason();
     }
     return g_gameSettings.counters.enabled == 1;
 }

@@ -13,7 +13,7 @@ typedef struct CGameStatus_t {
     s32 round;
     s32 scores[5];
     s32 counts[5];
-    s32 m_FragTagLimit; /* +0x58: Random_InitGameStatus_Rendercounters stores its third argument here */
+    s32 m_FragTagLimit; /* +0x58 */
     s32 m_FragTagPlayerPos;
     s32 m_FragTagPlayerChosen;
     s32 m_FragTagSelectionType; /* +0x64: Session_StartRound stores 3 */

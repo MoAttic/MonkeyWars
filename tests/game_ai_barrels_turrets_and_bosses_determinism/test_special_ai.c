@@ -153,10 +153,10 @@ static uint64_t homecoming_scenario(int hz, int variant, int fill) {
         g_carrier.actor.position0 = (CVector3){inputs[variant].side, 0.0f, along};
         Action_UpdateBreakableProximity(&g_actor, &g_actor.behavior);
         const f32 distance = hypotf(inputs[variant].side, along);
-        if (scoredAt < 0.0f && g_outside.calls[CALL_SCORE] > 0) {
+        if (scoredAt < 0.0f && g_record->resultAlternate > 0) {
             scoredAt = distance;
         }
-        Test_Check(g_outside.calls[CALL_SCORE] <= 1, "a flag scores once");
+        Test_Check(g_record->resultAlternate <= 1, "a flag scores once");
         Digest_Float(distance);
         Digest_Int(G_HasFlag(g_record));
     }

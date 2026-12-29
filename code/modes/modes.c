@@ -11,6 +11,15 @@
 static const MoTechGameModeDef *const s_built_in[] = {&g_mode_golden_arrow, &g_mode_last_stand, &g_mode_color_tag,
                                                      &g_mode_arsenal_of_war};
 
+/** The match types of the cartridge by their kind. */
+static const MoTechGameModeDef *const s_cartridge[] = {
+    [MODES_KIND_CAPTURE_THE_FLAG] = &g_mode_capture_the_flag,
+    [MODES_KIND_FRAG_TAG] = &g_mode_frag_tag,
+    [MODES_KIND_BLOOD_LUST] = &g_mode_blood_lust,
+    [MODES_KIND_TEAM_BLOOD_LUST] = &g_mode_team_blood_lust,
+};
+static_assert(sizeof s_cartridge / sizeof s_cartridge[0] == MODES_KIND_FIRST, "every kind of the cartridge has a table");
+
 static MoTechGameModes s_modes;
 static int32_t s_values[MOTECH_GAME_MODES_MAX][MOTECH_GAME_RULES_MAX];
 
@@ -43,6 +52,31 @@ const MoTechGameModeDef *Modes_OfKind(int kind) {
         return nullptr;
     }
     return modes->defs[kind - MODES_KIND_FIRST];
+}
+
+/**
+ * Finds the table of a match type of the cartridge.
+ * @param kind The match type.
+ * @return The table, or nullptr.
+ */
+const MoTechGameModeDef *Modes_Cartridge(int kind) {
+    return kind >= 0 && kind < MODES_KIND_FIRST ? s_cartridge[kind] : nullptr;
+}
+
+/**
+ * Tells what a match type is played for, as its first rule says it.
+ * @param kind The match type.
+ * @return The goal.
+ */
+ModesGoal Modes_GoalOf(int kind) {
+    const MoTechGameModeDef *mode = Modes_Cartridge(kind);
+    if (mode == nullptr) {
+        return MODES_GOAL_OWN;
+    }
+    if (mode->rules[0].kind == MOTECH_GAME_RULE_SCORE) {
+        return MODES_GOAL_FRAGS;
+    }
+    return (mode->traits & MOTECH_GAME_TRAIT_CARRY) != 0 ? MODES_GOAL_FLAGS : MODES_GOAL_TAGS;
 }
 
 /**

@@ -79,28 +79,32 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
 extern s32 Random_GetStageTransitionResource(void);
 extern void Match_StartMatchTransition(GameSession *, s32);
 
-/** The limits of one match type and whether it has teams. */
-typedef struct MatchRules {
-    s32 mode, fragTagLimit, otherLimit;
-    bool teams;
-} MatchRules;
-
 /**
- * Starts the match status block: the limits, the time limit scaled by 900 (15 in controller modes 2 and 3,
- * -1 when there is no limit), and empty score and count rows.
- * @param duration Time limit in the units of the settings or of the stage.
- * @param rules The limits and the teams.
+ * Starts the match counters: the limits, the time limit scaled by 900 (15 in controller modes 2 and 3, -1 when there is no
+ * limit), and empty score and count rows. Outside the custom match type the stage preset gives the limits.
+ * @param teams True for a team match.
+ * @param by_frags True for a match that ends at the frag limit.
  */
-static void match_begin(f32 duration, const MatchRules *rules) {
+void Random_BeginMatch(bool teams, bool by_frags) {
+    const Shared_Game *game = &g_gameSettings;
+    const Preset *preset = game->controllerMode != 0 ? g_currentStagePreset : nullptr;
+    const bool shortClock = game->controllerMode == 2 || game->controllerMode == 3;
     CGameStatus *status = &g_gameSettings.counters;
-    const bool shortClock = g_gameSettings.controllerMode == 2 || g_gameSettings.controllerMode == 3;
+    f32 duration = (f32)game->laps;
+    s32 frags = game->players;
 
-    status->m_FragTagLimit = rules->fragTagLimit;
-    status->otherLimit = rules->otherLimit;
-    status->teams = rules->teams;
+    status->m_FragTagLimit = game->trialScore;
+    status->otherLimit = game->trialOther;
+    if (preset != nullptr) {
+        duration = (f32)preset->time;
+        frags = teams ? preset->limit : preset->score;
+        status->m_FragTagLimit = preset->score;
+        status->otherLimit = preset->other;
+    }
+    status->teams = teams;
     status->timeLimit = duration * (shortClock ? 15.0f : 900.0f);
     status->mask = 0xA00;
-    status->mode = rules->mode;
+    status->mode = by_frags ? frags : 0;
     status->elapsed = 0;
     for (s32 i = 0; i < 5; i++) {
         status->scores[i] = 0;
@@ -111,62 +115,4 @@ static void match_begin(f32 duration, const MatchRules *rules) {
         status->timeLimit = -1.0f;
     }
     Match_StartMatchTransition(&g_gameSession, Random_GetStageTransitionResource());
-}
-
-/** Starts a frag tag match. Outside the custom match type the stage preset gives the limits. */
-void Random_StartFragTagMatch(void) {
-    const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {0, g->trialScore, g->trialOther, false};
-    f32 duration = (f32)g->laps;
-
-    if (g->controllerMode != 0) {
-        duration = (f32)g_currentStagePreset->time;
-        rules.fragTagLimit = g_currentStagePreset->score;
-        rules.otherLimit = g_currentStagePreset->other;
-    }
-    match_begin(duration, &rules);
-}
-
-/** Starts a capture the flag match. */
-void Random_StartCaptureTheFlagMatch(void) {
-    const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {0, g->trialScore, g->trialOther, true};
-    f32 duration = (f32)g->laps;
-
-    if (g->controllerMode != 0) {
-        duration = (f32)g_currentStagePreset->time;
-        rules.fragTagLimit = g_currentStagePreset->score;
-        rules.otherLimit = g_currentStagePreset->other;
-    }
-    match_begin(duration, &rules);
-}
-
-/** Starts a team match. */
-void Random_StartTeamMatch(void) {
-    const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, true};
-    f32 duration = (f32)g->laps;
-
-    if (g->controllerMode != 0) {
-        duration = (f32)g_currentStagePreset->time;
-        rules.mode = g_currentStagePreset->limit;
-        rules.fragTagLimit = g_currentStagePreset->score;
-        rules.otherLimit = g_currentStagePreset->other;
-    }
-    match_begin(duration, &rules);
-}
-
-/** Starts an individual match. */
-void Random_StartIndividualMatch(void) {
-    const Shared_Game *g = &g_gameSettings;
-    MatchRules rules = {(int)g->players, g->trialScore, g->trialOther, false};
-    f32 duration = (f32)g->laps;
-
-    if (g->controllerMode != 0) {
-        duration = (f32)g_currentStagePreset->time;
-        rules.mode = g_currentStagePreset->score;
-        rules.fragTagLimit = g_currentStagePreset->score;
-        rules.otherLimit = g_currentStagePreset->other;
-    }
-    match_begin(duration, &rules);
 }

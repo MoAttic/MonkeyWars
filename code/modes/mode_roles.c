@@ -1,36 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The roles of the two match types of the cartridge that have one. See PORT/MATCH_ROLES.H. The game plays the rules of
- * both, so this match gets no tick and only the facts that move a role. The unit calls nothing of the game, so every part of
- * the game may ask.
+ * @module The start of a match type of the cartridge, and the roles of the two that have one. See PORT/MATCH_ROLES.H.
+ * mode_score.c counts the falls and ends the match. The unit calls nothing of the game, so every part of the game may ask.
  */
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MATCH_ROLES.H"
+#include "modes/mode_cartridge.h"
+#include "modes/mode_state.h"
 #include "modes/modes.h"
-#include "motech/shared_random.h"
 
-enum {
-    ROLE_SEATS = sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0],
-    ROLE_TICKS = 15,  /* ticks of a second, the unit of the frame time */
-    ROLE_EFFECTS = 2 /* the flag and the bases at the start of a round */
-};
-
-/** The match. It has no mode while no role exists. */
-static MoTechGameMatch s_match;
-static MoTechGameSeat s_seats[ROLE_SEATS];
-static MoTechSharedRandom s_random; /* no role is drawn here */
-static MoTechGameEffect s_effects[ROLE_EFFECTS];
+ModeHost g_cartridge_host;
 
 /**
- * Makes the step for one call into MoTech. The match keeps the state of the flag, so the game has no effect to carry out.
- * @return The step.
+ * Tells whether the match takes facts. One that is over keeps its roles until the menus take over.
+ * @return True while it is in play.
  */
-static MoTechGameStep step_of(void) {
-    return (MoTechGameStep){
-        .match = &s_match, .random = &s_random, .effects = s_effects, .effect_capacity = ROLE_EFFECTS};
+static bool in_play(void) {
+    return g_cartridge_host.match.phase == MOTECH_GAME_PHASE_PLAY;
 }
 
 /**
@@ -38,7 +27,7 @@ static MoTechGameStep step_of(void) {
  * @param status What MoTech returned.
  * @param fact What the game stated.
  */
-static void require(int status, const char *fact) {
+void Cartridge_Require(int status, const char *fact) {
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "match roles: %s refused, status %d\n", fact, status);
         abort();
@@ -46,12 +35,12 @@ static void require(int status, const char *fact) {
 }
 
 /**
- * Gives the seat of a settings record.
+ * Finds the seat of a settings record.
  * @param record The record.
  * @return The seat, or MOTECH_GAME_SEAT_NONE for the record of a player outside a match.
  */
-static uint32_t seat_of(const Shared_PlayerSettingsRecord *record) {
-    for (uint32_t i = 0; i < ROLE_SEATS; i++) {
+uint32_t Cartridge_SeatOf(const Shared_PlayerSettingsRecord *record) {
+    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
         if (record == &g_gameSettings.playerSettings[i]) {
             return i;
         }
@@ -66,8 +55,8 @@ static uint32_t seat_of(const Shared_PlayerSettingsRecord *record) {
  * @return True when it does.
  */
 static bool holds(const Shared_PlayerSettingsRecord *record, uint32_t flags) {
-    const uint32_t seat = s_match.mode != nullptr ? seat_of(record) : MOTECH_GAME_SEAT_NONE;
-    return seat != MOTECH_GAME_SEAT_NONE && (s_seats[seat].flags & flags) != 0;
+    const uint32_t seat = g_cartridge_host.match.mode != nullptr ? Cartridge_SeatOf(record) : MOTECH_GAME_SEAT_NONE;
+    return seat != MOTECH_GAME_SEAT_NONE && (g_cartridge_host.seats[seat].flags & flags) != 0;
 }
 
 /**
@@ -76,41 +65,64 @@ static bool holds(const Shared_PlayerSettingsRecord *record, uint32_t flags) {
  * @return The seat.
  */
 static uint32_t seat_for_role(const Shared_PlayerSettingsRecord *record) {
-    const uint32_t seat = seat_of(record);
-    require(seat != MOTECH_GAME_SEAT_NONE ? MOTECH_OK : MOTECH_ERR_INVALID, "a role without a seat");
-    s_seats[seat].flags |= MOTECH_GAME_SEAT_PRESENT;
+    const uint32_t seat = Cartridge_SeatOf(record);
+    Cartridge_Require(seat != MOTECH_GAME_SEAT_NONE ? MOTECH_OK : MOTECH_ERR_INVALID, "a role without a seat");
+    g_cartridge_host.seats[seat].flags |= MOTECH_GAME_SEAT_PRESENT;
     return seat;
 }
 
 /**
- * Starts the roles.
+ * Turns a time limit of the game into the value of a rule.
+ * @param ticks The limit in ticks. The game has 0 or less for none.
+ * @return The seconds.
+ */
+static int32_t seconds_of(float ticks) {
+    const float seconds = ticks / (float)MODE_HOST_TICKS;
+    if (!(seconds > 0.0f)) {
+        return 0;
+    }
+    return seconds < (float)CARTRIDGE_SECONDS_MAX ? (int32_t)seconds : CARTRIDGE_SECONDS_MAX;
+}
+
+/**
+ * Reads the limit that a mode is played to.
+ * @param kind The match type.
+ * @return The value of the first rule, 0 for none.
+ */
+static int32_t goal_of(int kind) {
+    const CGameStatus *status = &g_gameSettings.counters;
+    int32_t goal = status->mode;
+    if (Modes_GoalOf(kind) == MODES_GOAL_TAGS) {
+        goal = status->m_FragTagLimit;
+    } else if (Modes_GoalOf(kind) == MODES_GOAL_FLAGS) {
+        goal = status->otherLimit;
+    }
+    return goal > 0 ? goal : 0;
+}
+
+/**
+ * Starts the match.
  * @param kind The match type.
  */
 void G_RolesStart(int kind) {
+    const MoTechGameModeDef *mode = Modes_Cartridge(kind);
     G_RolesEnd();
-    if (kind != MODES_KIND_CAPTURE_THE_FLAG && kind != MODES_KIND_FRAG_TAG) {
+    Cartridge_ForgetEnd();
+    if (mode == nullptr) {
         return;
     }
-    const MoTechGameModeDef *mode = kind == MODES_KIND_FRAG_TAG ? &g_mode_frag_tag : &g_mode_capture_the_flag;
-    for (uint32_t i = 0; i < ROLE_SEATS; i++) {
-        s_seats[i].flags = g_gameSettings.playerSettings[i].enabled != 0 ? MOTECH_GAME_SEAT_PRESENT : 0;
-        s_seats[i].team = MOTECH_GAME_TEAM_NONE; /* the records of the game hold the teams */
+    const int32_t values[] = {goal_of(kind), seconds_of(g_gameSettings.counters.timeLimit)};
+    ModeHostSetup setup = {.mode = mode, .values = values, .markers = mode->markers};
+    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
+        setup.seated[i] = g_gameSettings.playerSettings[i].enabled != 0;
+        setup.team[i] = MOTECH_GAME_TEAM_NONE; /* people have none yet, so Cartridge_ReadTeams reads them all later */
     }
-    const MoTechGameSetup setup = {.mode = mode,
-                                   .seats = s_seats,
-                                   .seat_count = ROLE_SEATS,
-                                   .ticks_per_second = ROLE_TICKS,
-                                   .markers = mode->markers};
-    MoTechGameStep step = step_of();
-    require(motech_game_match_start(&step, &setup), mode->id);
+    Cartridge_Require(ModeHost_Start(&g_cartridge_host, &setup), mode->id);
 }
 
-/** Ends the roles. */
+/** Ends the match. */
 void G_RolesEnd(void) {
-    s_match = (MoTechGameMatch){0};
-    for (uint32_t i = 0; i < ROLE_SEATS; i++) {
-        s_seats[i] = (MoTechGameSeat){0};
-    }
+    g_cartridge_host = (ModeHost){0};
 }
 
 /**
@@ -118,7 +130,7 @@ void G_RolesEnd(void) {
  * @return True when it is.
  */
 bool G_FragTagRuns(void) {
-    return s_match.mode == &g_mode_frag_tag;
+    return g_cartridge_host.match.mode == &g_mode_frag_tag;
 }
 
 /**
@@ -126,7 +138,7 @@ bool G_FragTagRuns(void) {
  * @return True when it is.
  */
 bool G_CaptureRuns(void) {
-    return s_match.mode == &g_mode_capture_the_flag;
+    return g_cartridge_host.match.mode == &g_mode_capture_the_flag;
 }
 
 /**
@@ -161,7 +173,7 @@ bool G_IsHunted(const Shared_PlayerSettingsRecord *record) {
  * @return True when one does.
  */
 bool G_FlagIsCarried(void) {
-    return G_CaptureRuns() && s_match.objects[CAPTURE_FLAG].state == MOTECH_GAME_OBJECT_CARRIED;
+    return G_CaptureRuns() && g_cartridge_host.match.objects[CAPTURE_FLAG].state == MOTECH_GAME_OBJECT_CARRIED;
 }
 
 /**
@@ -177,8 +189,8 @@ bool G_FlagIsFree(void) {
  * @param record The record of the player.
  */
 void G_MonkeyMark(const Shared_PlayerSettingsRecord *record) {
-    require(G_FragTagRuns() ? MOTECH_OK : MOTECH_ERR_INVALID, "a monkey outside Frag Tag");
-    s_seats[seat_for_role(record)].flags |= MOTECH_GAME_SEAT_MARKED;
+    Cartridge_Require(G_FragTagRuns() ? MOTECH_OK : MOTECH_ERR_INVALID, "a monkey outside Frag Tag");
+    g_cartridge_host.seats[seat_for_role(record)].flags |= MOTECH_GAME_SEAT_MARKED;
 }
 
 /**
@@ -187,7 +199,7 @@ void G_MonkeyMark(const Shared_PlayerSettingsRecord *record) {
  */
 void G_MonkeyFree(const Shared_PlayerSettingsRecord *record) {
     if (G_IsMonkey(record)) {
-        s_seats[seat_of(record)].flags &= ~(uint32_t)MOTECH_GAME_SEAT_MARKED;
+        g_cartridge_host.seats[Cartridge_SeatOf(record)].flags &= ~(uint32_t)MOTECH_GAME_SEAT_MARKED;
     }
 }
 
@@ -197,26 +209,23 @@ void G_MonkeyFree(const Shared_PlayerSettingsRecord *record) {
  * @return True when the player carries it now and did not before.
  */
 bool G_FlagClaim(const Shared_PlayerSettingsRecord *record) {
-    if (!G_FlagIsFree()) {
+    if (!G_FlagIsFree() || !in_play()) {
         return false;
     }
-    const uint32_t seat = seat_for_role(record);
-    MoTechGameStep step = step_of();
-    if ((s_seats[seat].flags & MOTECH_GAME_SEAT_ALIVE) == 0) {
-        require(motech_game_match_spawned(&step, seat), "the entry of a carrier");
-    }
-    require(motech_game_match_touched(&step, seat, CAPTURE_FLAG), "a claim of the flag");
+    Cartridge_Require(ModeHost_Touch(&g_cartridge_host, seat_for_role(record), CAPTURE_FLAG), "a claim of the flag");
     return true;
 }
 
 /**
- * Takes the flag from its carrier at a base.
+ * Takes the flag from its carrier at a base, for a capture.
  * @param record The record of the player.
  */
 void G_FlagCapture(const Shared_PlayerSettingsRecord *record) {
-    if (G_HasFlag(record)) {
-        MoTechGameStep step = step_of();
-        require(motech_game_match_touched(&step, seat_of(record), CAPTURE_BASE), "a capture");
+    if (G_HasFlag(record) && in_play()) {
+        const uint32_t seat = Cartridge_SeatOf(record);
+        Cartridge_ReadTeams();
+        Cartridge_Require(ModeHost_Touch(&g_cartridge_host, seat, CAPTURE_BASE), "a capture");
+        Cartridge_ShowScore(seat);
     }
 }
 
@@ -226,8 +235,7 @@ void G_FlagCapture(const Shared_PlayerSettingsRecord *record) {
  */
 void G_RolesClear(const Shared_PlayerSettingsRecord *record) {
     G_MonkeyFree(record);
-    if (G_HasFlag(record)) {
-        MoTechGameStep step = step_of();
-        require(motech_game_match_eliminated(&step, seat_of(record), MOTECH_GAME_SEAT_NONE), "the fall of a carrier");
+    if (G_HasFlag(record) && in_play()) {
+        Cartridge_Require(ModeHost_Touch(&g_cartridge_host, Cartridge_SeatOf(record), CAPTURE_GROUND), "the loss of the flag");
     }
 }

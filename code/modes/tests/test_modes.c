@@ -29,6 +29,25 @@ static void check_registry(void) {
     Test_Check(strcmp(Modes_OfKind(Modes_KindOf("last-stand"))->id, "last-stand") == 0, "Last Stand is there");
 }
 
+/** Every match type of the cartridge has a table that MoTech takes, its own goal, and a time limit behind it. */
+static void check_cartridge(void) {
+    static const ModesGoal goals[] = {MODES_GOAL_FLAGS, MODES_GOAL_TAGS, MODES_GOAL_FRAGS, MODES_GOAL_FRAGS};
+    for (int kind = 0; kind < MODES_KIND_FIRST; kind++) {
+        const MoTechGameModeDef *def = Modes_Cartridge(kind);
+        Test_Check(def != nullptr && motech_game_mode_check(def) == MOTECH_OK, "MoTech takes the table");
+        Test_Check(Modes_GoalOf(kind) == goals[kind], "the first rule is the goal");
+        Test_Check(def->rule_count == 2 && def->rules[1].kind == MOTECH_GAME_RULE_SECONDS, "the second rule is the time");
+        Test_Check(Modes_KindOf(def->id) == -1, "the menus of the modes do not list it");
+        const bool teams = kind == MODES_KIND_CAPTURE_THE_FLAG || kind == MODES_KIND_TEAM_BLOOD_LUST;
+        Test_Check(((def->traits & MOTECH_GAME_TRAIT_TEAMS) != 0) == teams, "two of them are team matches");
+    }
+    static const int others[] = {-1, MODES_KIND_FIRST, INT32_MAX, INT32_MIN};
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; i++) {
+        Test_Check(Modes_Cartridge(others[i]) == nullptr && Modes_GoalOf(others[i]) == MODES_GOAL_OWN,
+                   "no other number is of the cartridge");
+    }
+}
+
 /** The console names each mode by its id and gives it the same number. */
 static void check_console(void) {
     const MoTechGameModes *modes = Modes_All();
@@ -67,6 +86,7 @@ static void check_values(void) {
 
 int main(void) {
     check_registry();
+    check_cartridge();
     check_console();
     check_values();
     return 0;

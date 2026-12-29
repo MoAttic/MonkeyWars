@@ -174,13 +174,6 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, Gameplay
     (void)text;
     return nullptr;
 }
-void Random_StartFragTagMatch(void) {
-    g_gameSettings.counters.m_FragTagMode = ROUND_PLAY;
-    g_gameSettings.counters.mask = MONKEY_HEALTH;
-}
-void Random_StartCaptureTheFlagMatch(void) {}
-void Random_StartIndividualMatch(void) {}
-void Random_StartTeamMatch(void) {}
 s32 Random_AddStageOpponent(u8 *request);
 s32 Random_AddStageOpponent(u8 *request) {
     (void)request;
@@ -199,8 +192,12 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
     (void)control_mode;
     (void)shield;
 }
-/* The bridge starts the roles. No mode runs here. */
-void G_GameModeStart(int kind) { G_RolesStart(kind); }
+/* The bridge starts the counters and the roles. No mode runs here. */
+void G_GameModeStart(int kind) {
+    g_gameSettings.counters.m_FragTagMode = ROUND_PLAY;
+    g_gameSettings.counters.mask = MONKEY_HEALTH;
+    G_RolesStart(kind);
+}
 bool G_GameModeFrame(struct CPlayerPool_t *world) {
     (void)world;
     return false;

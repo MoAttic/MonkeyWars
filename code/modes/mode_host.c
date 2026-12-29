@@ -58,12 +58,13 @@ int ModeHost_Start(ModeHost *host, const ModeHostSetup *setup) {
         host->seats[i].flags = setup->seated[i] ? MOTECH_GAME_SEAT_PRESENT : 0;
         host->seats[i].team = setup->seated[i] ? setup->team[i] : MOTECH_GAME_TEAM_NONE;
     }
+    const uint32_t teams = setup->teams > 0 ? setup->teams : MODE_HOST_SEATS;
     const MoTechGameSetup match = {.mode = setup->mode,
                                    .seats = host->seats,
                                    .teams = host->teams,
                                    .values = setup->values,
                                    .seat_count = MODE_HOST_SEATS,
-                                   .team_count = setup->teams > 0 ? setup->teams : MODE_HOST_SEATS,
+                                   .team_count = setup->mode->teams_max > 0 ? teams : 0,
                                    .value_count = setup->mode->rule_count,
                                    .ticks_per_second = MODE_HOST_TICKS,
                                    .markers = setup->markers};
@@ -233,6 +234,88 @@ int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], fl
         host->clock -= 1.0f;
         MoTechGameStep step = step_of(host);
         status = keep(host, &step, motech_game_match_tick(&step));
+    }
+    return status;
+}
+
+/**
+ * Puts a seat into the world when the match does not have it there.
+ * @param host The host.
+ * @param seat The seat.
+ * @return MOTECH_OK or the refusal.
+ */
+static int stand(ModeHost *host, uint32_t seat) {
+    if (seat >= MODE_HOST_SEATS) {
+        return MOTECH_ERR_INVALID;
+    }
+    host->seats[seat].flags |= MOTECH_GAME_SEAT_PRESENT;
+    if (seat_is(host, seat, MOTECH_GAME_SEAT_ALIVE)) {
+        return MOTECH_OK;
+    }
+    MoTechGameStep step = step_of(host);
+    return keep(host, &step, motech_game_match_spawned(&step, seat));
+}
+
+/**
+ * States a fall at once.
+ * @param host The host.
+ * @param victim The seat that fell.
+ * @param credited The seat that caused it.
+ * @return MOTECH_OK or the refusal.
+ */
+int ModeHost_Fall(ModeHost *host, uint32_t victim, uint32_t credited) {
+    host->effect_count = 0;
+    int status = stand(host, credited);
+    if (status == MOTECH_OK) {
+        status = stand(host, victim);
+    }
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    MoTechGameStep step = step_of(host);
+    return keep(host, &step, motech_game_match_eliminated(&step, victim, credited));
+}
+
+/**
+ * States at once that a seat reached an object.
+ * @param host The host.
+ * @param seat The seat.
+ * @param object The object.
+ * @return MOTECH_OK or the refusal.
+ */
+int ModeHost_Touch(ModeHost *host, uint32_t seat, uint32_t object) {
+    host->effect_count = 0;
+    const int status = stand(host, seat);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    MoTechGameStep step = step_of(host);
+    return keep(host, &step, motech_game_match_touched(&step, seat, object));
+}
+
+/**
+ * Runs one tick.
+ * @param host The host.
+ * @return MOTECH_OK or the refusal.
+ */
+int ModeHost_Tick(ModeHost *host) {
+    host->effect_count = 0;
+    MoTechGameStep step = step_of(host);
+    return keep(host, &step, motech_game_match_tick(&step));
+}
+
+/**
+ * Runs the ticks that a clock is ahead.
+ * @param host The host.
+ * @param left The time the clock shows.
+ * @return MOTECH_OK or the refusal.
+ */
+int ModeHost_FollowClock(ModeHost *host, float left) {
+    const float time = (float)motech_game_rule(&host->match, MOTECH_GAME_RULE_SECONDS);
+    int status = MOTECH_OK;
+    while (status == MOTECH_OK && host->match.phase == MOTECH_GAME_PHASE_PLAY &&
+           time - (float)host->match.round_ticks - 1.0f >= left) {
+        status = ModeHost_Tick(host);
     }
     return status;
 }

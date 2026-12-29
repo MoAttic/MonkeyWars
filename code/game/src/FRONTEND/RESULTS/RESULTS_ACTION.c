@@ -30,6 +30,7 @@
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "ui/screens/cover_screens.h"
@@ -106,7 +107,8 @@ static int results_team_total(const Shared_PlayerSettingsRecord *record) {
         /* A mode has more teams than the table of totals, and gives each player the score of its team. */
         return record->rank == RESULTS_RANK_NONE ? -1 : record->score;
     }
-    return g_currentResultMode.kind == RESULTS_GOAL_FLAGS ? status->counts[record->rank] : status->scores[record->rank];
+    const bool flags = Modes_GoalOf(g_currentResultMode.kind) == MODES_GOAL_FLAGS;
+    return flags ? status->counts[record->rank] : status->scores[record->rank];
 }
 
 /**
@@ -118,14 +120,7 @@ static int results_ranking(void) {
     if (reason != MATCH_END_TIME_UP) {
         return reason;
     }
-    switch (g_currentResultMode.kind) {
-    case RESULTS_GOAL_FLAGS:
-        return MATCH_END_POINT_TARGET;
-    case RESULTS_GOAL_FRAG_TAG:
-        return MATCH_END_TAG_LIMIT;
-    default:
-        return MATCH_END_SCORE_LIMIT;
-    }
+    return G_ResultsGoalReason();
 }
 
 /**
@@ -256,10 +251,14 @@ static bool results_seat(int slot, ResultsSeat *seat) {
     seat->frags = record->score;
     seat->deaths = record->unknown02 + record->total;
     seat->hit_percent = g_playerCountedShots[slot] > 0 ? g_playerHitCounts[slot] * 100 / g_playerCountedShots[slot] : 0;
-    if (g_currentResultMode.kind == RESULTS_GOAL_FLAGS)
+    const ModesGoal goal = Modes_GoalOf(g_currentResultMode.kind);
+    if (goal == MODES_GOAL_FLAGS) {
         seat->objective = record->resultAlternate;
-    else
-        seat->objective = g_currentResultMode.kind == RESULTS_GOAL_FRAG_TAG ? record->resultScore : 0;
+    } else if (goal == MODES_GOAL_TAGS) {
+        seat->objective = record->resultScore;
+    } else {
+        seat->objective = 0;
+    }
     return true;
 }
 
@@ -330,7 +329,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
     memset(view, 0, sizeof *view);
     view->goal = RESULTS_GOAL_FRAG_TAG;
-    view->trial_flags = g_currentResultMode.kind == RESULTS_GOAL_FLAGS;
+    view->trial_flags = Modes_GoalOf(g_currentResultMode.kind) == MODES_GOAL_FLAGS;
     results_lines(view);
     ResultsSeat *seat = &view->seat[0];
     if (!results_seat(outcome->player, seat)) {

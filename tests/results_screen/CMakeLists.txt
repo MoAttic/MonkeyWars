@@ -46,6 +46,7 @@ target_compile_definitions(test_results_screen_game PRIVATE RESULTS_GAME_SNAPSHO
 target_compile_options(test_results_screen_game PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_options(test_results_screen_game PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_results_screen_game PRIVATE rw_modes)
 foreach(test_case IN ITEMS bots_only trial_snapshot)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen_game "${test_case}")
     set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)

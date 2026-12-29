@@ -23,6 +23,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/CHEATS.H"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 #include "ui/screens/options_rows.h"
@@ -109,25 +110,17 @@ static void pause_match_forget(void) {
 }
 
 /**
- * The numeric rows the match kind does not use, in laps, players, other limit, score limit order.
+ * The numeric rows the match kind does not use, in laps, players, other limit, score limit order: the limits of the goals it
+ * is not played for. A mode of the menus greys none.
  * @param off Receives 1 for a row that is greyed.
  */
 static void pause_match_rows_off(int off[4]) {
-    off[0] = off[1] = off[2] = off[3] = 0;
-    switch (g_currentResultMode.kind) {
-    case 1:
-        off[2] = off[1] = 1;
-        break;
-    case 0:
-        off[3] = off[1] = 1;
-        break;
-    case 2:
-    case 3:
-        off[2] = off[3] = 1;
-        break;
-    default:
-        break;
-    }
+    const ModesGoal goal = Modes_GoalOf(g_currentResultMode.kind);
+    const bool limited = goal != MODES_GOAL_OWN;
+    off[0] = 0;
+    off[1] = limited && goal != MODES_GOAL_FRAGS;
+    off[2] = limited && goal != MODES_GOAL_FLAGS;
+    off[3] = limited && goal != MODES_GOAL_TAGS;
 }
 
 /**

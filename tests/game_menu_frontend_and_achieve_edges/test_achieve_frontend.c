@@ -30,10 +30,7 @@ extern s32 Match_ApplyLevelCompletionReward(s32 index);
 extern char *Match_GetResultText(s32 result);
 extern void Frontend_AccumulatePlayerStatistics(void);
 extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
-extern void Random_StartIndividualMatch(void);
-extern void Random_StartTeamMatch(void);
-extern void Random_StartFragTagMatch(void);
-extern void Random_StartCaptureTheFlagMatch(void);
+extern void Random_BeginMatch(bool teams, bool by_frags);
 extern s32 Random_ChooseRandomCharacter(void);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern int ScenarioSetup_CategoryToList(int category);
@@ -233,12 +230,11 @@ static void check_cups(void) {
 
 static void check_match_starts(void) {
     static Preset preset;
-    void (*const starts[])(void) = {Random_StartIndividualMatch, Random_StartTeamMatch,
-                                    Random_StartFragTagMatch, Random_StartCaptureTheFlagMatch};
     CGameStatus *status = &g_gameSettings.counters;
 
     g_currentStagePreset = &preset;
-    for (size_t i = 0; i < sizeof starts / sizeof starts[0]; i++) {
+    for (int i = 0; i < 4; i++) {
+        const bool teams = i / 2 != 0, by_frags = i % 2 != 0;
         reset();
         s_matches_started = 0;
         g_gameSettings.players = INT8_MIN;
@@ -247,18 +243,20 @@ static void check_match_starts(void) {
         status->round = INT_MAX;
         status->scores[4] = INT_MIN;
         status->counts[4] = INT_MAX;
-        starts[i]();
+        Random_BeginMatch(teams, by_frags);
         Test_Check(status->timeLimit == -1.0f, "no time is no limit");
-        Test_Check(status->m_FragTagLimit == INT8_MAX, "the score limit is taken as set");
+        Test_Check(status->m_FragTagLimit == INT8_MAX, "the tag limit is taken as set");
+        Test_Check(status->mode == (by_frags ? INT8_MIN : 0) && status->teams == teams,
+                   "the frag limit counts for frags alone");
         Test_Check(status->round == 0 && status->elapsed == 0 && status->scores[4] == 0 &&
                        status->counts[4] == 0,
                    "a match starts from empty scores");
         g_gameSettings.laps = INT8_MAX;
-        starts[i]();
+        Random_BeginMatch(teams, by_frags);
         Test_Check(status->timeLimit == 127.0f * 900.0f, "the longest time is scaled whole");
         g_gameSettings.controllerMode = 2;
         preset.time = INT8_MAX;
-        starts[i]();
+        Random_BeginMatch(teams, by_frags);
         Test_Check(status->timeLimit == (f32)preset.time * 15.0f,
                    "a trial clock takes the preset time");
         Test_Check(s_matches_started == 3, "each start begins one match");

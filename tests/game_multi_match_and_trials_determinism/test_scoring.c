@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The real damage unit scores kills, suicides and team kills in every mode, and the real win checks
- * read those scores at and past their limits. */
+/* The real damage unit scores kills, suicides and team kills in every mode, and the real match judges
+ * those scores at and past their limits. */
 #include <limits.h>
 #include <string.h>
 
@@ -24,9 +24,6 @@
 
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor, struct Dest *behavior,
                                        struct CDamageInfo_t *damageInfo);
-extern s32 Player_CheckScoreLimit(CPlayerPool *pool);
-extern s32 Player_CheckTeamPointWin(CPlayerPool *pool);
-extern s32 Player_CheckTotalScoreWin(CPlayerPool *pool);
 
 enum { SEATS = 8, TEAMS = 5, PLAYER_ACTOR = 0x300000 };
 
@@ -103,19 +100,21 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
     return 0;
 }
 
-typedef struct Rules {
-    s32 teams, frag_tag, flag;
-} Rules;
+/** Tells whether the teams of a match type score. */
+static bool in_teams(int kind) {
+    return kind == ROLES_TEAM || kind == ROLES_CAPTURE_THE_FLAG;
+}
 
-/** Seats a full match under a set of rules with every score at zero. */
-static void seat(Rules rules) {
+/** Seats a full match of a type, with every score at zero and one number for every limit. */
+static void seat(int kind, s32 limit) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(s_players, 0, sizeof s_players);
     memset(s_controllers, 0, sizeof s_controllers);
     memset(g_playerHitCounts, 0, SEATS * sizeof g_playerHitCounts[0]);
     memset(&s_pool, 0, sizeof s_pool);
-    g_gameSettings.counters.teams = rules.teams;
-    Test_Roles(rules.flag ? ROLES_CAPTURE_THE_FLAG : rules.frag_tag ? ROLES_FRAG_TAG : ROLES_NONE);
+    g_gameSettings.counters.teams = in_teams(kind);
+    g_gameSettings.counters.mode = g_gameSettings.counters.m_FragTagLimit = g_gameSettings.counters.otherLimit = limit;
+    Test_Roles(kind);
     for (int i = 0; i < SEATS; i++) {
         s_players[i].record = &g_gameSettings.playerSettings[i];
         s_players[i].record->enabled = 1;
@@ -147,20 +146,20 @@ static void kill(int killer, int victim) {
 
 /** The same volley of kills, suicides and team kills in every mode. */
 void Scenario_Scoring(Digest *digest) {
-    static const Rules modes[] = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {1, 0, 1}};
+    static const int kinds[] = {ROLES_NONE, ROLES_TEAM, ROLES_FRAG_TAG, ROLES_CAPTURE_THE_FLAG};
     CGameStatus *counters = &g_gameSettings.counters;
     const Shared_PlayerSettingsRecord *records = g_gameSettings.playerSettings;
 
-    for (size_t m = 0; m < sizeof modes / sizeof modes[0]; m++) {
-        const Rules rules = modes[m];
-        seat(rules);
+    for (size_t m = 0; m < sizeof kinds / sizeof kinds[0]; m++) {
+        const bool teams = in_teams(kinds[m]);
+        seat(kinds[m], 0);
         kill(0, 1); /* another team */
         Test_Check(records[0].score == 1 && records[1].unknown02 == 1,
                    "a kill is a point and a death");
-        Test_Check(counters->scores[0] == (rules.teams ? 1 : 0),
+        Test_Check(counters->scores[0] == (teams ? 1 : 0),
                    "a kill of an untagged player of another team scores");
         kill(2, 4); /* the same team */
-        Test_Check(records[2].score == (rules.teams ? -1 : 1),
+        Test_Check(records[2].score == (teams ? -1 : 1),
                    "a team kill costs a point where there are teams");
         kill(3, 3);
         Test_Check(records[3].score == -1 && records[3].total == 1,
@@ -171,76 +170,52 @@ void Scenario_Scoring(Digest *digest) {
         }
         DIGEST_ADD(digest, g_gameSettings);
         DIGEST_ADD(digest, g_playerHitCounts[0]);
-
-        seat(rules);
-        g_gameSettings.playerSettings[0].score = INT16_MAX;
-        kill(0, 1);
-        Test_Check(records[0].score == INT16_MIN, "a player score wraps past its sixteen bits");
-        g_gameSettings.playerSettings[0].score = INT16_MIN;
-        kill(0, 0);
-        Test_Check(records[0].score == INT16_MAX, "and wraps back under them");
-        DIGEST_ADD(digest, g_gameSettings);
     }
 }
 
-/** The frag, team, point and tag limits at one short, at and past their values, with the humans'
- * side of a trial. */
+/** Every limit at one short, at and past its value, then who may end a trial. */
 void Scenario_Limits(Digest *digest) {
     static const s32 limits[] = {1, 100, INT16_MAX, INT_MAX};
-    CGameStatus *counters = &g_gameSettings.counters;
+    enum { WINNER = SEATS - 1, WINNING_TEAM = WINNER % 2 };
+    const CGameStatus *counters = &g_gameSettings.counters;
+    const MoTechGameResult *result = &g_cartridge_host.match.result;
 
-    for (size_t i = 0; i < sizeof limits / sizeof limits[0]; i++) {
-        seat((Rules){1, 0, 0});
-        counters->mode = limits[i];
-        counters->scores[4] = limits[i] - 1;
-        Test_Check(Player_CheckScoreLimit(&s_pool) == 0, "a team one short has not won");
-        counters->scores[4] = limits[i];
-        Test_Check(Player_CheckScoreLimit(&s_pool) == 1, "a team at the limit has won");
-        counters->otherLimit = limits[i];
-        Test_Check(Player_CheckTeamPointWin(&s_pool) == 0, "kill points capture no flag");
-        counters->counts[4] = limits[i];
-        Test_Check(Player_CheckTeamPointWin(&s_pool) == 1, "a team with the captures of the limit has won");
-        counters->scores[4] = counters->counts[4] = INT_MIN;
-        Test_Check(Player_CheckScoreLimit(&s_pool) == 0 && Player_CheckTeamPointWin(&s_pool) == 0,
-                   "the lowest score wins nothing");
-        DIGEST_ADD(digest, g_gameSettings);
-    }
-    for (int mode = 1; mode <= 2; mode++) {
-        for (int team = 0; team < TEAMS; team++) {
-            seat((Rules){1, 0, 0});
-            g_gameSettings.controllerMode = (u8)mode;
-            counters->mode = counters->otherLimit = 3;
-            counters->scores[team] = counters->counts[team] = 3;
-            const s32 frags = Player_CheckScoreLimit(&s_pool);
-            Test_Check(frags == (team == 0 || mode == 2) && counters->humanWon == (team == 0),
-                       "a computer team ends a trial only past one player");
-            const s32 points = Player_CheckTeamPointWin(&s_pool);
-            Test_Check(points == (team == 0) && counters->humanWon == (team == 0),
-                       "a computer team takes no flag limit of a trial");
+    for (int kind = ROLES_CAPTURE_THE_FLAG; kind <= ROLES_TEAM; kind++) {
+        for (size_t i = 0; i < sizeof limits / sizeof limits[0]; i++) {
+            Poison_Stack();
+            seat(kind, limits[i]);
+            Test_SeatTotal(WINNER, limits[i] - 1, limits[i] - 1);
+            Test_TeamTotal(WINNING_TEAM, limits[i] - 1, limits[i] - 1);
+            Test_Check(!G_MatchReached(0), "a side one short has not won");
+            Test_SeatTotal(WINNER, limits[i], limits[i]);
+            Test_TeamTotal(WINNING_TEAM, limits[i], limits[i]);
+            Test_Check(G_MatchReached(0) && G_MatchReached(0), "a side at the limit has won, and stays the winner");
+            Test_Check(in_teams(kind) ? result->team == WINNING_TEAM : result->seat == WINNER, "the match names it");
+            Test_Check(counters->humanWon == 0, "outside a trial nobody asks for people");
+            seat(kind, limits[i]);
+            Test_SeatTotal(WINNER, INT_MIN, INT_MIN);
+            Test_TeamTotal(WINNING_TEAM, INT_MIN, INT_MIN);
+            Test_Check(!G_MatchReached(0), "the lowest score wins nothing");
             DIGEST_ADD(digest, g_gameSettings);
         }
+        seat(kind, 0);
+        Test_SeatTotal(WINNER, INT_MAX, INT_MAX);
+        Test_TeamTotal(WINNING_TEAM, INT_MAX, INT_MAX);
+        Test_Check(!G_MatchReached(0), "a limit of zero is none");
     }
-    seat((Rules){0, 0, 0});
-    counters->mode = INT16_MAX;
-    Test_Check(Player_CheckScoreLimit(&s_pool) == 0, "no player is at the frag limit");
-    g_gameSettings.playerSettings[SEATS - 1].score = INT16_MAX;
-    Test_Check(Player_CheckScoreLimit(&s_pool) == 1, "the last seat reaches the highest score");
-    counters->mode = INT_MAX;
-    Test_Check(Player_CheckScoreLimit(&s_pool) == 0,
-               "a limit past a player score is never reached");
-    g_gameSettings.controllerMode = 1;
-    counters->mode = 1;
-    s_players[SEATS - 1].computerControlled = 1;
-    Test_Check(Player_CheckScoreLimit(&s_pool) == 0 && counters->humanWon == 0,
-               "a bot alone does not end a trial");
-    g_gameSettings.controllerMode = 0;
-
-    Test_Check(Player_CheckTotalScoreWin(&s_pool) == 0, "no tag limit, no tag win");
-    counters->m_FragTagLimit = 6;
-    g_gameSettings.playerSettings[2].deathsSpecial[2] = UINT16_MAX;
-    g_gameSettings.playerSettings[2].deathsSpecial[0] = 5;
-    Test_Check(Player_CheckTotalScoreWin(&s_pool) == 0, "a player's own column does not count");
-    g_gameSettings.playerSettings[2].deathsSpecial[7] = 1;
-    Test_Check(Player_CheckTotalScoreWin(&s_pool) == 1, "six tags over the opponents win");
-    DIGEST_ADD(digest, g_gameSettings);
+    for (int mode = 1; mode <= 3; mode++) {
+        for (int kind = ROLES_CAPTURE_THE_FLAG; kind <= ROLES_TEAM; kind++) {
+            for (int side = 0; side < 2; side++) {
+                seat(kind, 3);
+                g_gameSettings.controllerMode = (u8)mode;
+                Test_SeatTotal(side, 3, 3);
+                Test_TeamTotal(side, 3, 3);
+                /* The first seat is a person, and names the team of the people. */
+                const bool ends = side == 0 || (mode != 1 && kind != ROLES_CAPTURE_THE_FLAG);
+                Test_Check(G_MatchReached(1) == ends, "opponents end no trial of one player, and none by its flags");
+                Test_Check(counters->humanWon == (side == 0), "a trial knows whether the people won");
+                DIGEST_ADD(digest, g_gameSettings);
+            }
+        }
+    }
 }

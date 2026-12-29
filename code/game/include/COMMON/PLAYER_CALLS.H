@@ -42,4 +42,5 @@ extern s32 Playerai_IsRoundEndState(void *actorObject);
 extern void Playerai_LoadActorModel(void *actor);
 extern void Playerai_StartDamageTimer(void *obj, float target, float rate, void *source, int tag);
 extern void Playerai_UpdateCharacterModel(void *actor);
+extern bool Playerai_ZeroLimitWins(const CPlayerPool *world);
 #endif

@@ -18,6 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 #include "determinism.h"
+#include "match_roles.h"
 #include "motech/status.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
@@ -25,7 +26,6 @@
 extern void Player_InitializeProfiles(void);
 extern void G_ResultsRecordMatch(void);
 extern s32 Frontend_GetMatchEndReason(void);
-extern s32 Player_CheckScoreLimit(CPlayerPool *pool);
 extern int g_playerHitCounts[COM_SEAT_MAX];
 extern int g_playerCountedShots[];
 
@@ -165,38 +165,32 @@ void Scenario_Scoreboard(Digest *digest) {
     }
 }
 
-/**
- * Frontend_GetMatchEndReason hands the frag limit check the session where it takes the player pool,
- * so it reads the pool of the match only when the two happen to start at one address. This pins
- * where it reads, not where it should.
+/** The match ends before the results open. Its end reason stays known until the next match starts.
  */
 void Scenario_EndReason(Digest *digest) {
-    static SharedPlayer player;
-    static Shared_PlayerSettingsRecord record;
-    CPlayerPool *pool = &g_gameSession.menu[0];
-
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    g_currentResultMode.kind = RESULTS_GOAL_DEATHMATCH;
-    g_gameSettings.counters.mode = 5;
-    record.enabled = 1;
-    record.score = 5;
-    player.record = &record;
-    pool->m_Players = &player;
-    pool->m_ActiveList.head = &player;
-    pool->m_ActiveList.count = 1;
-    Test_Check(Player_CheckScoreLimit(pool) == 1,
-               "the pool of the match holds a player at the frag limit");
-    const s32 from_pool = Frontend_GetMatchEndReason();
-
-    ((CPlayerPool *)&g_gameSession)->m_ActiveList.head = &player;
-    const s32 from_session = Frontend_GetMatchEndReason();
-    Test_Check(from_session == MATCH_END_SCORE_LIMIT,
-               "the reason is read from the list at the start of the session");
-    (void)printf("end_reason: pool at session offset %zu, reason %d with the winner in the pool, "
-                 "%d with the winner at "
-                 "offset 0 (score limit is %d)\n",
-                 offsetof(GameSession, menu), (int)from_pool, (int)from_session,
-                 (int)MATCH_END_SCORE_LIMIT);
-    DIGEST_ADD(digest, from_pool);
-    DIGEST_ADD(digest, from_session);
+    static const struct {
+        int kind, reason;
+    } goals[] = {{ROLES_NONE, MATCH_END_SCORE_LIMIT},
+                 {ROLES_TEAM, MATCH_END_SCORE_LIMIT},
+                 {ROLES_FRAG_TAG, MATCH_END_TAG_LIMIT},
+                 {ROLES_CAPTURE_THE_FLAG, MATCH_END_POINT_TARGET}};
+    CGameStatus *rules = &g_gameSettings.counters;
+    for (size_t i = 0; i < sizeof goals / sizeof goals[0]; i++) {
+        memset(&g_gameSettings, 0, sizeof g_gameSettings);
+        g_currentResultMode.kind = goals[i].kind;
+        rules->teams = 1; /* keeps the option of the original bug out of it */
+        rules->mode = rules->m_FragTagLimit = rules->otherLimit = 5;
+        Test_Roles(goals[i].kind);
+        Test_Check(!G_MatchReached(0) && Frontend_GetMatchEndReason() == 0,
+                   "a match in play has no reason yet");
+        Test_SeatTotal(3, 5, 5);
+        Test_TeamTotal(0, 5, 5);
+        Test_Check(G_MatchReached(0), "a side at the goal ends the match");
+        G_RolesEnd();
+        const s32 reason = Frontend_GetMatchEndReason();
+        Test_Check(reason == goals[i].reason, "the reason is the goal of the match type");
+        DIGEST_ADD(digest, reason);
+    }
+    Test_Roles(ROLES_NONE);
+    Test_Check(Frontend_GetMatchEndReason() == 0, "the next match forgets it");
 }

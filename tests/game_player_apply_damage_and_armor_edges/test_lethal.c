@@ -2,6 +2,7 @@
 /* The step from alive to dead, and who a hit is credited to: friendly fire, self damage, bot
  * difficulty, the world. */
 #include "harness.h"
+#include "match_roles.h"
 
 static void zero_threshold(void) {
     Harness_Reset(0);
@@ -133,6 +134,7 @@ static void self_and_difficulty(void) {
 
 static void credit(void) {
     Harness_Reset(0);
+    Test_Roles(ROLES_NONE);
     Harness_Packet(VICTIM, &g_players[OTHER].actor, LETHAL_HIT, 0);
     Harness_Packet(VICTIM, &g_players[OTHER].actor, LETHAL_HIT, 0);
     Test_Check(g_gameSettings.playerSettings[OTHER].score == 1,
@@ -146,6 +148,7 @@ static void credit(void) {
                "the killer remembers the victim");
 
     Harness_Reset(0);
+    Test_Roles(ROLES_NONE);
     Harness_Packet(VICTIM, 0, LETHAL_HIT, 0);
     Test_Check(g_players[VICTIM].health == 0 && g_log.deaths == 1, "the world can kill");
     Test_Check((s16)g_gameSettings.playerSettings[VICTIM].score == -1 &&
@@ -154,6 +157,7 @@ static void credit(void) {
                "a death to the world is the victim's own");
 
     Harness_Reset(0);
+    Test_Roles(ROLES_NONE);
     g_players[VICTIM].shield = 60.0f;
     Harness_Packet(VICTIM, &g_players[OTHER].actor, LETHAL_HIT, 0);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH &&

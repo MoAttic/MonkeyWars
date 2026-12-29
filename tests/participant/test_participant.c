@@ -13,7 +13,8 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { TICKS = 600, SWAP_TICK = 300, FIRE = 0x2000, BUTTONS = 0xFFFFF };
+enum { TICKS = 600, SWAP_TICK = 300 };
+enum : uint32_t { BUTTONS = 0xFFFFFu };
 
 /** The input fields that the world reads. */
 typedef struct {
